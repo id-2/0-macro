@@ -24,6 +24,8 @@ export type FuzzCaret = {
 export type LexFuzzApi = {
   /** Hands this peer a message from the server. */
   deliver: (event: WireEvent) => void;
+  /** Waits for the editor's collaboration flush acknowledgement. */
+  flush: () => Promise<boolean>;
   /** A server snapshot holding `markdown`, as a new document's would. */
   seed: (markdown: string) => Promise<string>;
   ready: () => boolean;

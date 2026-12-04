@@ -86,6 +86,10 @@ function importStatusToResult(
   return ok(importStatus.success.size > 0);
 }
 
+type SyncToLoroOptions<S extends GenericRootSchema> = {
+  beforeHistoryExcluded?: InferType<S>;
+};
+
 export interface SyncEngineManager<
   S extends GenericRootSchema = GenericRootSchema,
 > {
@@ -98,7 +102,8 @@ export interface SyncEngineManager<
     update: LoroRawUpdate
   ): Result<boolean, ResultError<LoroManagerError>[]>;
   syncToLoro(
-    state: InferType<S>
+    state: InferType<S>,
+    options?: SyncToLoroOptions<S>
   ): Promise<Result<void, ResultError<LoroManagerError>[]>>;
   reset(
     snapshot: LoroRawUpdate
@@ -420,7 +425,8 @@ export class LoroManager<S extends GenericRootSchema = GenericRootSchema>
   }
 
   async syncToLoro(
-    state: InferType<S>
+    state: InferType<S>,
+    options?: SyncToLoroOptions<S>
   ): Promise<Result<void, ResultError<LoroManagerError>[]>> {
     if (!this._initialized || !this._mirror) {
       return err([
@@ -429,6 +435,12 @@ export class LoroManager<S extends GenericRootSchema = GenericRootSchema>
     }
 
     try {
+      if (options?.beforeHistoryExcluded !== undefined) {
+        this._mirror.setState(options.beforeHistoryExcluded, {
+          tags: LoroStateTag.FromManager,
+          origin: 'history-markdown-version',
+        });
+      }
       this._mirror.setState(state, {
         tags: LoroStateTag.FromManager,
       });

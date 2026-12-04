@@ -136,6 +136,9 @@ export interface SetStateOptions {
    * Tags can be used for tracking the source of changes or grouping related changes
    */
   tags?: string[] | string;
+
+  /** Origin for the Loro commit; defaults to `to-loro`. */
+  origin?: string;
 }
 
 /**
@@ -272,6 +275,7 @@ export class Mirror<S extends SchemaType> {
    * Handle events from the LoroDoc
    */
   private handleLoroEvent = (event: LoroEventBatch) => {
+    // Loro flushes commit events synchronously, while updateLoro is still syncing.
     if (this.disposed || this.syncing) return;
     if (event.origin === 'to-loro') return;
 
@@ -304,7 +308,7 @@ export class Mirror<S extends SchemaType> {
   /**
    * Update Loro based on state changes
    */
-  private updateLoro(newState: InferType<S>) {
+  private updateLoro(newState: InferType<S>, origin?: string) {
     if (this.syncing) return;
 
     this.syncing = true;
@@ -333,7 +337,7 @@ export class Mirror<S extends SchemaType> {
         console.log('changes:', JSON.stringify(changes, null, 2));
       }
       // Apply the changes to the Loro document
-      this.applyChangesToLoro(changes);
+      this.applyChangesToLoro(changes, true, origin);
 
       // Log the doc state after changes
       if (this.options.debug) {
@@ -350,7 +354,11 @@ export class Mirror<S extends SchemaType> {
   /**
    * Apply a set of changes to the Loro document
    */
-  private applyChangesToLoro(changes: Change[], commit = true) {
+  private applyChangesToLoro(
+    changes: Change[],
+    commit = true,
+    origin = 'to-loro'
+  ) {
     // Group changes by container for batch processing
     const changesByContainer = new Map<ContainerID | '', Change[]>();
 
@@ -382,7 +390,7 @@ export class Mirror<S extends SchemaType> {
         }
       }
     }
-    if (commit) this.doc.commit({ origin: 'to-loro' });
+    if (commit) this.doc.commit({ origin });
   }
 
   /**
@@ -981,7 +989,7 @@ export class Mirror<S extends SchemaType> {
   /**
    * Update state and propagate changes to Loro
    * @param updater Function or object to update state
-   * @param options Optional settings including tags
+   * @param options Optional tags and Loro commit origin
    */
   setState(
     updater:
@@ -1016,7 +1024,7 @@ export class Mirror<S extends SchemaType> {
       : undefined;
 
     // Update Loro based on new state
-    this.updateLoro(newState);
+    this.updateLoro(newState, options?.origin);
 
     // Update the in-memory state
     this.state = newState;

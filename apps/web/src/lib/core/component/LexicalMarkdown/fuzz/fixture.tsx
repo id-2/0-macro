@@ -71,6 +71,7 @@ import {
 import { render } from 'solid-js/web';
 import { match } from 'ts-pattern';
 import { CollabProvider } from '../collaboration/CollabProvider';
+import { flushCollaboration } from '../collaboration/flush';
 import type { MarkdownEditorErrors } from '../constants';
 import {
   createLexicalWrapper,
@@ -355,6 +356,7 @@ function Peer() {
         .exhaustive();
       for (const listener of listeners) listener(message);
     },
+    flush: () => flushCollaboration(editor()),
     seed: async (markdown) => {
       const snapshot = await markdownToLoroSnapshot(markdown);
       if (!snapshot) throw new Error('markdownToLoroSnapshot returned nothing');
@@ -363,7 +365,13 @@ function Peer() {
     ready,
     editorMarkdown: () => editorStateAsMarkdown(editor(), 'internal'),
     loroMarkdown: () => stateToMarkdown(loroJson()),
-    editorJson: () => JSON.stringify(loroSyncState(editor().getEditorState())),
+    // What this editor would write now: searchText follows the stored blocks.
+    editorJson: () =>
+      JSON.stringify(
+        loroSyncState(editor().getEditorState(), {
+          stored: loroManager.doc.toJSON(),
+        })
+      ),
     loroJson,
     blocks: () =>
       editor()

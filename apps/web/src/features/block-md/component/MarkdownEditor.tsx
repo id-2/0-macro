@@ -486,9 +486,8 @@ export function MarkdownEditor(props: {
   });
 
   createEffect(() => {
-    // We still want the editor to be locked down (for certain things like click events on check
-    // lists) when the user does not have editor access.
-    editor.setEditable(editorReady() && (canEdit() ?? false));
+    // Controls inside Lexical (such as checklist items) also consult this flag.
+    editor.setEditable(editorReady() && (canEdit() ?? false) && !editorError());
   });
 
   plugins.useReactive(

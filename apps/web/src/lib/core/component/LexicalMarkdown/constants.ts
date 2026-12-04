@@ -14,6 +14,7 @@ export enum MarkdownEditorErrors {
   JSON_PARSE_ERROR = 'JSON_PARSE_ERROR',
   VERSION_MISMATCH_ERROR = 'VERSION_MISMATCH_ERROR',
   STAGING_VERSION_MISMATCH_ERROR = 'STAGING_VERSION_MISMATCH_ERROR',
+  SYNC_RECOVERY_ERROR = 'SYNC_RECOVERY_ERROR',
 }
 
 const MarkdownEditorErrorDescriptions: Record<
@@ -32,6 +33,8 @@ const MarkdownEditorErrorDescriptions: Record<
       : 'Refresh the page to edit this document. It may have been updated using a newer version of Rox.',
   [MarkdownEditorErrors.STAGING_VERSION_MISMATCH_ERROR]: () =>
     'This doc has been updated on an incompatible version of staging. If you are seeing this message, please open the document on staging to edit.',
+  [MarkdownEditorErrors.SYNC_RECOVERY_ERROR]: () =>
+    'Не удалось сохранить правку. Редактирование приостановлено. Если предупреждение не исчезнет, скопируйте несохранённый текст и откройте заметку заново.',
 };
 
 export const getErrorDescription = (

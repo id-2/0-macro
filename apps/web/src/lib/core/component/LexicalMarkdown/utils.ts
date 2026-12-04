@@ -1,4 +1,5 @@
 import { ENABLE_MARKDOWN_SEARCH_TEXT } from '@core/constant/featureFlags';
+import { deepEqual } from '@core/util/compareUtils';
 import { $isCodeNode } from '@lexical/code';
 import {
   $createListItemNode,
@@ -51,6 +52,7 @@ import {
   $isLineBreakNode,
   $isParagraphNode,
   $isRangeSelection,
+  $isRootNode,
   $isRootOrShadowRoot,
   $isTextNode,
   $normalizeSelection__EXPERIMENTAL,
@@ -863,18 +865,76 @@ function cleanState(state: SerializedEditorState): SerializedEditorState {
   ]);
 }
 
+type LoroSyncOptions = {
+  /** The state stored in Loro now. */
+  stored?: SerializedEditorState;
+  /**
+   * Keys of the top-level blocks that changed since the last write, from
+   * `recordChangedBlocks`. Only these are compared with the stored state;
+   * without it every block is.
+   */
+  changedBlocks?: ReadonlySet<NodeKey>;
+};
+
+type SerializedBlock = SerializedLexicalNode & {
+  $?: Record<string, unknown>;
+};
+
+type VersionedDocumentMetadata = Record<string, unknown> & {
+  version?: number;
+};
+
+function readVersionedDocumentMetadata(
+  value: unknown
+): VersionedDocumentMetadata | undefined {
+  if (value === null || typeof value !== 'object') return;
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return;
+  if (
+    'version' in value &&
+    (typeof value.version !== 'number' || !Number.isFinite(value.version))
+  ) {
+    return;
+  }
+  return value as VersionedDocumentMetadata;
+}
+
+/** Prepares only the format stamp for a write outside undo history. */
+export function prepareMarkdownVersionUpgrade(
+  stored: SerializedEditorState,
+  next: SerializedEditorState
+): SerializedEditorState | undefined {
+  const version = readVersionedDocumentMetadata(
+    next.root.$?.documentMetadata
+  )?.version;
+  if (version !== MARKDOWN_VERSION_COUNTER || !stored.root) return;
+
+  const storedValue = stored.root.$?.documentMetadata;
+  const metadata = readVersionedDocumentMetadata(storedValue);
+  if (storedValue !== undefined && !metadata) return;
+  if (metadata?.version !== undefined && metadata.version >= version) return;
+
+  return {
+    ...stored,
+    root: {
+      ...stored.root,
+      $: {
+        ...stored.root.$,
+        documentMetadata: { ...metadata, version },
+      },
+    },
+  };
+}
+
 /**
  * Transform a serialized editor state into one that is safe to the LORO sync plugin.
  */
-export function loroSyncState(state: EditorState): SerializedEditorState {
-  let serializedState;
-  if (ENABLE_MARKDOWN_SEARCH_TEXT) {
-    serializedState = serializedSateWithSearchText(state);
-  } else {
-    serializedState = state.toJSON();
-  }
-  return transformSerializedEditorState(
-    stripDraftCommentMarks(serializedState),
+export function loroSyncState(
+  state: EditorState,
+  options: LoroSyncOptions = {}
+): SerializedEditorState {
+  const serializedState = transformSerializedEditorState(
+    stripDraftCommentMarks(state.toJSON()),
     [
       // completion nodes should not be saved.
       (node) => {
@@ -883,31 +943,198 @@ export function loroSyncState(state: EditorState): SerializedEditorState {
       },
     ]
   );
+  addDerivedFields(
+    state,
+    serializedState,
+    options,
+    ENABLE_MARKDOWN_SEARCH_TEXT
+  );
+  return serializedState;
 }
 
-function serializedSateWithSearchText(
-  state: EditorState
-): SerializedEditorState {
-  const nodeIdToSearchText = new Map<string, string>();
+/** Adds the top-level blocks an update changed to `changed`. */
+export function recordChangedBlocks(
+  state: EditorState,
+  dirtyElements: ReadonlyMap<NodeKey, unknown>,
+  dirtyLeaves: ReadonlySet<NodeKey>,
+  changed: Set<NodeKey>
+) {
+  const record = (key: NodeKey) => {
+    const parent = $getNodeByKey(key)?.getParent();
+    if (parent && $isRootNode(parent)) changed.add(key);
+  };
   state.read(() => {
-    const root = $getRoot();
-    const children = root.getChildren();
-    for (const child of children) {
-      if ($isElementNode(child)) {
-        const id = $getId(child);
-        if (id) nodeIdToSearchText.set(id, child.getTextContent());
+    for (const key of dirtyElements.keys()) record(key);
+    for (const key of dirtyLeaves) record(key);
+  });
+}
+
+// searchText and the document's version stamp are derived, so each is written
+// only with a real change: searchText with a change to its block, the stamp
+// with any change to the document. Otherwise the stored value stays, including
+// none: documents created through the API store neither, and writing one would
+// count as an edit by whoever had the document open. A stored searchText that no
+// longer matches its block is corrected when the block is next compared:
+// concurrent edits to one block merge its text but keep one peer's searchText.
+function addDerivedFields(
+  state: EditorState,
+  serialized: SerializedEditorState,
+  { stored, changedBlocks }: LoroSyncOptions,
+  withSearchText: boolean
+) {
+  const storedChildren = (stored?.root?.children ?? []) as SerializedBlock[];
+  const storedBlocks = new Map<string, SerializedBlock>();
+  for (const block of storedChildren) {
+    const id = block.$?.id;
+    if (typeof id === 'string') storedBlocks.set(id, block);
+  }
+
+  const compared = new Set<string>();
+  const texts = new Map<string, string>();
+  state.read(() => {
+    for (const child of $getRoot().getChildren()) {
+      const id = $getId(child);
+      if (!id) continue;
+      const unchanged =
+        changedBlocks !== undefined &&
+        !changedBlocks.has(child.getKey()) &&
+        storedBlocks.has(id);
+      if (unchanged) continue;
+      compared.add(id);
+      if (withSearchText && $isElementNode(child)) {
+        texts.set(id, child.getTextContent());
       }
     }
   });
-  const result = state.toJSON();
-  const root = result.root;
-  for (const child of root.children) {
-    const id = child.$?.id as string | undefined;
-    if (id && nodeIdToSearchText.has(id)) {
-      child.$!.searchText = nodeIdToSearchText.get(id)!;
+
+  const blocks = serialized.root.children as SerializedBlock[];
+  let changed = blocks.length !== storedChildren.length;
+  blocks.forEach((block, index) => {
+    const meta = block.$;
+    const id = meta?.id;
+    if (!meta || typeof id !== 'string') {
+      changed = true;
+      return;
+    }
+    const prior = storedBlocks.get(id);
+    const blockChanged =
+      !prior || (compared.has(id) && !sameExceptSearchText(prior, block));
+    if (blockChanged || storedChildren[index]?.$?.id !== id) changed = true;
+    if (!withSearchText) return;
+    const { searchText: _derived, ...rest } = meta;
+    const text = texts.get(id);
+    const storedText = prior?.$?.searchText;
+    const searchText =
+      text !== undefined && (blockChanged || storedText !== undefined)
+        ? text
+        : storedText;
+    block.$ = searchText === undefined ? rest : { ...rest, searchText };
+  });
+
+  if (!stored?.root) return;
+  const storedMetadata = stored.root.$?.documentMetadata;
+  preserveStoredDocumentMetadata(serialized.root, storedMetadata);
+  if (
+    changed ||
+    serialized.root.$?.documentMetadata === storedMetadata ||
+    !sameRootExceptVersion(stored, serialized)
+  ) {
+    return;
+  }
+  const { documentMetadata: _stamp, ...rest } = serialized.root.$ ?? {};
+  serialized.root.$ =
+    storedMetadata === undefined
+      ? rest
+      : { ...rest, documentMetadata: storedMetadata };
+}
+
+function preserveStoredDocumentMetadata(
+  root: SerializedEditorState['root'],
+  storedValue: unknown
+) {
+  if (storedValue === undefined) return;
+
+  const editorValue = root.$?.documentMetadata;
+  const stored = readVersionedDocumentMetadata(storedValue);
+  const editor = readVersionedDocumentMetadata(editorValue);
+  let documentMetadata = storedValue;
+  if (stored && editor) {
+    const version = editor.version;
+    const newerVersion =
+      version !== undefined &&
+      (stored.version === undefined || version > stored.version);
+    const tagsChanged = hasEnvironmentTagEdit(stored, editor);
+    if (newerVersion || tagsChanged) {
+      // The editor only parses the fields it understands. Keep the stored
+      // object as the base instead of resaving that narrower projection.
+      const merged = { ...stored };
+      if (newerVersion) merged.version = version;
+      if (tagsChanged) {
+        if (editor.environmentTags === undefined) delete merged.environmentTags;
+        else merged.environmentTags = editor.environmentTags;
+      }
+      documentMetadata = merged;
     }
   }
-  return result;
+  if (documentMetadata !== editorValue) {
+    root.$ = { ...root.$, documentMetadata };
+  }
+}
+
+function hasEnvironmentTagEdit(
+  stored: VersionedDocumentMetadata,
+  editor: VersionedDocumentMetadata
+) {
+  if (!('environmentTags' in editor)) return false;
+  const tags = editor.environmentTags;
+  if (tags === undefined) return 'environmentTags' in stored;
+  // The parser reads non-arrays as null and filters non-string entries.
+  // Neither normalization is a request to change the stored tags.
+  const saved = stored.environmentTags;
+  return (
+    Array.isArray(tags) &&
+    !deepEqual(tags, saved) &&
+    (!Array.isArray(saved) ||
+      !deepEqual(
+        tags,
+        saved.filter((tag) => typeof tag === 'string')
+      ))
+  );
+}
+
+function sameExceptSearchText(a: SerializedBlock, b: SerializedBlock) {
+  const { $: aMeta, ...aContent } = a;
+  const { $: bMeta, ...bContent } = b;
+  const { searchText: _a, ...aRest } = aMeta ?? {};
+  const { searchText: _b, ...bRest } = bMeta ?? {};
+  return deepEqual(aRest, bRest) && deepEqual(aContent, bContent);
+}
+
+function sameRootExceptVersion(
+  a: SerializedEditorState,
+  b: SerializedEditorState
+) {
+  const { children: _a, $: aMeta, ...aRoot } = a.root;
+  const { children: _b, $: bMeta, ...bRoot } = b.root;
+  return (
+    deepEqual(aRoot, bRoot) &&
+    deepEqual(withoutVersion(aMeta), withoutVersion(bMeta))
+  );
+}
+
+function withoutVersion(meta: Record<string, unknown> | undefined) {
+  if (!meta) return {};
+  const metadata = readVersionedDocumentMetadata(meta.documentMetadata);
+  if (!metadata) return meta;
+  const { documentMetadata: _stamp, ...rest } = meta;
+  // The editor reads missing metadata fields as null, so null and missing match.
+  const fields = Object.fromEntries(
+    Object.entries(metadata).filter(
+      ([key, value]) => key !== 'version' && value !== null
+    )
+  );
+  if (Object.keys(fields).length === 0) return rest;
+  return { ...rest, documentMetadata: fields };
 }
 
 /**
@@ -915,7 +1142,8 @@ function serializedSateWithSearchText(
  * better plain text search.
  */
 export function getSaveState(state: EditorState): SerializedEditorState {
-  const serializedState = serializedSateWithSearchText(state);
+  const serializedState = state.toJSON();
+  addDerivedFields(state, serializedState, {}, true);
   return cleanState(serializedState);
 }
 

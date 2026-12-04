@@ -61,6 +61,8 @@ export type SyncEngineParams<S extends GenericRootSchema, D> = {
   bindings: EngineBindings<S>;
   readonly?: () => boolean;
   onRunningChange?: (v: boolean) => void;
+  /** Reports when partial-write recovery blocks editing and when it is safe to resume. */
+  onWriteBlocked?: (blocked: boolean) => void;
   snapshotStore?: LoroSnapshotStore;
   makeChatter?: (documentId: string) => Chatter;
 };
@@ -81,12 +83,15 @@ export class SyncEngine<S extends GenericRootSchema, D> {
   private readonly bindings: EngineBindings<S>;
   private readonly readonly: () => boolean;
   private readonly syncLock = new Mutex();
+  private localUpdateBatch?: { hasUpdates: boolean };
+  private writeRecovery?: 'awaiting-snapshot' | 'awaiting-start';
   private unsubscribe?: () => void;
   private liveUnsubscribe?: () => void;
   private snapshotInterval?: ReturnType<typeof setInterval>;
   private readonly snapshotStore?: LoroSnapshotStore;
   private readonly defaultSnapshotThunk: SnapshotThunk;
   private readonly onRunningChange: (v: boolean) => void;
+  private readonly onWriteBlocked?: (blocked: boolean) => void;
   private readonly makeChatter: (documentId: string) => Chatter;
   private chatter?: Chatter;
   private chatterUnsub?: () => void;
@@ -105,6 +110,7 @@ export class SyncEngine<S extends GenericRootSchema, D> {
     bindings,
     readonly = () => false,
     onRunningChange = () => {},
+    onWriteBlocked,
     snapshotStore,
     makeChatter = () => noopChatter(),
   }: SyncEngineParams<S, D>) {
@@ -116,6 +122,7 @@ export class SyncEngine<S extends GenericRootSchema, D> {
     this.readonly = readonly;
     this.defaultSnapshotThunk = syncs.live.requestSnapshot;
     this.onRunningChange = onRunningChange;
+    this.onWriteBlocked = onWriteBlocked;
     this.snapshotStore = snapshotStore;
     this.makeChatter = makeChatter;
   }
@@ -136,6 +143,11 @@ export class SyncEngine<S extends GenericRootSchema, D> {
   public start(): boolean {
     if (this._isRunning) return true; // already running — idempotent
 
+    if (this.writeRecovery === 'awaiting-snapshot') {
+      this.log('warn', 'engine.start: local edit batch needs recovery');
+      return false;
+    }
+
     if (!this.loroManager.initialized) {
       this.log('warn', 'engine.start: manager not initialized, aborting');
       return false;
@@ -143,7 +155,13 @@ export class SyncEngine<S extends GenericRootSchema, D> {
 
     this.unsubscribe?.();
     this.unsubscribe = this.loroManager.doc.subscribeLocalUpdates((update) => {
-      this.handleLocalUpdates(update);
+      if (this.localUpdateBatch) {
+        this.localUpdateBatch.hasUpdates = true;
+        return;
+      }
+      if (!this.writeRecovery && !this.readonly()) {
+        this.handleLocalUpdates(update);
+      }
     });
 
     this.chatter = this.makeChatter(this.syncs.live.documentId);
@@ -159,7 +177,7 @@ export class SyncEngine<S extends GenericRootSchema, D> {
     );
 
     this._isRunning = true;
-    this.lifecycleGeneration++;
+    const generation = ++this.lifecycleGeneration;
 
     this.liveUnsubscribe?.();
     this.liveUnsubscribe = this.syncs.live.listen((event) =>
@@ -175,6 +193,18 @@ export class SyncEngine<S extends GenericRootSchema, D> {
     }
 
     this.onRunningChange(true);
+    if (
+      this.writeRecovery === 'awaiting-start' &&
+      this.isActiveGeneration(generation)
+    ) {
+      // Replace the binding's stale state before letting it send edits again.
+      const state = this.loroManager.state?.state;
+      if (state) this.bindings.onRemoteState(state);
+      if (this.isActiveGeneration(generation)) {
+        this.writeRecovery = undefined;
+        this.onWriteBlocked?.(false);
+      }
+    }
     this.log('info', 'engine.start: ok');
     void this.convergeFromServer();
     return true;
@@ -206,11 +236,42 @@ export class SyncEngine<S extends GenericRootSchema, D> {
     this.log('info', 'engine.stop: ok');
   }
 
-  public async syncStateToLoro(state: InferType<S>) {
-    if (!this._isRunning) return;
+  /** Wait for queued edits without writing editor state again. */
+  public waitForLocalWrites(): Promise<boolean> {
+    const generation = this.lifecycleGeneration;
+    return this.syncLock.runExclusive(
+      () => this.isActiveGeneration(generation) && !this.writeRecovery
+    );
+  }
+
+  public async syncStateToLoro(
+    state: StateToSync<S>,
+    prepareHistoryExcluded?: PrepareHistoryExcluded<S>
+  ) {
+    if (!this._isRunning || this.writeRecovery) return;
 
     await this.syncLock.runExclusive(async () => {
-      const syncResult = await this.loroManager.syncToLoro(state);
+      if (this.writeRecovery) return;
+
+      // A builder runs here, under the lock remote updates also take, so the
+      // stored state it reads includes every earlier write and remote change.
+      const stored =
+        typeof state === 'function' || prepareHistoryExcluded
+          ? this.loroManager.state?.state
+          : undefined;
+      const next = typeof state === 'function' ? state(stored) : state;
+      const prepared =
+        stored === undefined
+          ? undefined
+          : prepareHistoryExcluded?.(stored, next);
+      if (prepared !== undefined) {
+        if (this._isRunning && !this.readonly()) {
+          await this.syncHistoryExcludedBatch(next, prepared);
+        }
+        return;
+      }
+
+      const syncResult = await this.loroManager.syncToLoro(next);
 
       if (syncResult.isErr()) {
         this.log('error', 'syncStateToLoro: failed, resetting engine', {
@@ -219,6 +280,45 @@ export class SyncEngine<S extends GenericRootSchema, D> {
         this.reset();
       }
     });
+  }
+
+  private async syncHistoryExcludedBatch(
+    next: InferType<S>,
+    beforeHistoryExcluded: InferType<S>
+  ) {
+    let update: LoroRawUpdate | undefined;
+    try {
+      const doc = this.loroManager.doc;
+      const from = doc.oplogVersion();
+      // Keep separate commits for undo, but publish them as a single update.
+      const batch = { hasUpdates: false };
+      this.localUpdateBatch = batch;
+      const result = await this.loroManager.syncToLoro(next, {
+        beforeHistoryExcluded,
+      });
+      if (result.isErr()) throw result.error;
+      if (batch.hasUpdates) update = doc.export({ mode: 'update', from });
+    } catch (error) {
+      // A partially committed batch is missing from the WAL. Do not allow
+      // more writes to depend on it until the document has been replaced.
+      this.writeRecovery = 'awaiting-snapshot';
+      this.onWriteBlocked?.(true);
+      this.log(
+        'error',
+        'syncStateToLoro: edit batch failed, resetting engine',
+        {
+          err: error instanceof Error ? error.message : JSON.stringify(error),
+        }
+      );
+    } finally {
+      this.localUpdateBatch = undefined;
+    }
+
+    if (update) {
+      void this.handleLocalUpdates(update);
+    } else if (this.writeRecovery === 'awaiting-snapshot' && this._isRunning) {
+      void this.reset();
+    }
   }
 
   public syncAwarenessToLoro(awarenessUpdate: D) {
@@ -263,6 +363,10 @@ export class SyncEngine<S extends GenericRootSchema, D> {
         return false;
       }
       if (generation !== this.lifecycleGeneration) return false;
+      if (this.writeRecovery) {
+        this.writeRecovery = 'awaiting-start';
+        return !wasRunning || this.start();
+      }
       if (!wasRunning) return true;
 
       // The binding still shows the replaced document, and local edits sync
@@ -274,7 +378,12 @@ export class SyncEngine<S extends GenericRootSchema, D> {
       return true;
     });
 
-    if (!replaced && wasRunning && generation === this.lifecycleGeneration) {
+    if (
+      !replaced &&
+      wasRunning &&
+      !this.writeRecovery &&
+      generation === this.lifecycleGeneration
+    ) {
       this.start();
     }
   }
@@ -307,7 +416,6 @@ export class SyncEngine<S extends GenericRootSchema, D> {
   }
 
   private async handleLocalUpdates(update: LoroRawUpdate) {
-    if (this.readonly()) return;
     this.log('debug', 'engine: local update, appending to WAL');
     void this.syncs.wal.append(update);
     this.chatter?.post({ type: 'update', data: update });
@@ -515,6 +623,17 @@ export class SyncEngine<S extends GenericRootSchema, D> {
   }
 }
 
+/** The state to write, or a function that builds it from the state stored now. */
+export type StateToSync<S extends GenericRootSchema> =
+  | InferType<S>
+  | ((stored: InferType<S> | undefined) => InferType<S>);
+
+/** Return a snapshot to persist outside undo history before the edit. */
+type PrepareHistoryExcluded<S extends GenericRootSchema> = (
+  stored: InferType<S>,
+  next: InferType<S>
+) => InferType<S> | undefined;
+
 export type ReactiveSyncEngine<S extends GenericRootSchema, D> = {
   isRunning: Accessor<boolean>;
   start: () => void;
@@ -522,7 +641,11 @@ export type ReactiveSyncEngine<S extends GenericRootSchema, D> = {
   reset: (
     snapshotThunk?: () => ResultAsync<Uint8Array, SyncError>
   ) => Promise<void>;
-  syncStateToLoro: (state: InferType<S>) => Promise<void>;
+  waitForLocalWrites: () => Promise<boolean>;
+  syncStateToLoro: (
+    state: StateToSync<S>,
+    prepareHistoryExcluded?: PrepareHistoryExcluded<S>
+  ) => Promise<void>;
   syncAwarenessToLoro: (awareness: D) => void;
 };
 
@@ -555,7 +678,9 @@ export function createSyncEngine<
     start: () => engine.start(),
     stop: () => engine.stop(),
     reset: (t) => engine.reset(t),
-    syncStateToLoro: (state) => engine.syncStateToLoro(state),
+    waitForLocalWrites: () => engine.waitForLocalWrites(),
+    syncStateToLoro: (state, prepareHistoryExcluded) =>
+      engine.syncStateToLoro(state, prepareHistoryExcluded),
     syncAwarenessToLoro: (a) => engine.syncAwarenessToLoro(a),
   };
 }

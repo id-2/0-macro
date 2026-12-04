@@ -2,6 +2,7 @@ import '@app/index.css';
 import { applyTheme } from '@app/features/theme/utils/themeUtils';
 import { AnalyticsContextProvider } from '@app/lib/analytics/analytics-context';
 import { PosthogProvider } from '@app/lib/analytics/posthog';
+import { MarkdownEditorErrors } from '@core/component/LexicalMarkdown/constants';
 import { ChannelsContextProvider } from '@core/context/channels';
 import { EmailLinksContextProvider } from '@core/context/emailLinks';
 import { QuickAccessContextProvider } from '@core/context/quickAccess/context';
@@ -37,6 +38,7 @@ import { markdownHeaderMenu } from '../views/markdown-header';
 import { mobileMarkdownHeaderMenu } from '../views/mobile/markdown-header';
 
 const PARAMS = new URLSearchParams(location.search);
+const RECOVERY_CHECKLIST = PARAMS.has('recovery-checklist');
 
 const MARKDOWN = `These notes came over from another workspace, where most pages were read at full width. Long paragraphs like this one wrap at the reading column in the standard layout, and run across the whole pane in wide mode, so a reader scrolls less to get through the same page.
 
@@ -85,6 +87,30 @@ function SeedComment() {
   return null;
 }
 
+function RecoveryControls() {
+  const { state } = useMarkdownDocument();
+  return (
+    <div class="relative z-10 flex gap-2 p-2 text-ink">
+      <button
+        type="button"
+        class="rounded border px-2 py-1"
+        onClick={() =>
+          state.editor.setError(MarkdownEditorErrors.SYNC_RECOVERY_ERROR)
+        }
+      >
+        Show recovery warning
+      </button>
+      <button
+        type="button"
+        class="rounded border px-2 py-1"
+        onClick={() => state.editor.setError(null)}
+      >
+        Clear recovery warning
+      </button>
+    </div>
+  );
+}
+
 function Menu() {
   const { actions } = useMarkdownDocumentTools();
   // The rows the real header for this platform offers.
@@ -122,9 +148,14 @@ function Menu() {
 }
 
 function Fixture() {
-  const documentId = 'wide-mode-fixture';
+  const documentId = RECOVERY_CHECKLIST
+    ? 'wide-mode-recovery-fixture'
+    : 'wide-mode-fixture';
+  const markdown = RECOVERY_CHECKLIST
+    ? `- [ ] Confirm recovery checklist\n\n${MARKDOWN}`
+    : MARKDOWN;
   const doInitialSync = () =>
-    ResultAsync.fromSafePromise(markdownToLoroSnapshot(MARKDOWN)).andThen(
+    ResultAsync.fromSafePromise(markdownToLoroSnapshot(markdown)).andThen(
       (snapshot) =>
         okAsync({ snapshot: snapshot!, awareness: new Uint8Array() })
     );
@@ -143,6 +174,7 @@ function Fixture() {
     >
       <SeedComment />
       <Menu />
+      {RECOVERY_CHECKLIST && <RecoveryControls />}
       <MarkdownDocumentContent doInitialSync={doInitialSync} />
     </MarkdownDocument>
   );
@@ -187,11 +219,9 @@ const client = new QueryClient({
   defaultOptions: { queries: { retry: false } },
 });
 
-// With `?discussion` the viewer is signed in, so the document shows its
-// Discussion; the test answers its message requests. No session exists, so
-// nothing here reaches a real account. `EntityProvider` hands everything below
-// it the app's query client, so that is the one that holds the identity.
-if (PARAMS.has('discussion')) {
+// Discussion and the recovery scenario use a synthetic identity so neither
+// waits on real credentials. EntityProvider supplies the app's query client.
+if (PARAMS.has('discussion') || RECOVERY_CHECKLIST) {
   queryClient.setQueryData(authKeys.userInfo.queryKey, {
     authenticated: true,
     id: 'rox|reader@example.com',

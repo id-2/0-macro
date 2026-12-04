@@ -1,10 +1,15 @@
+import { schema } from '@loro-mirror/core';
 import { LoroDoc } from 'loro-crdt';
 import { err, ok, ResultAsync } from 'neverthrow';
 import { describe, expect, it, vi } from 'vitest';
 import { SyncEngine } from './engine';
-import { LoroManagerError } from './manager';
+import { LoroManager, LoroManagerError } from './manager';
 import type { RawUpdate } from './shared';
-import { createNoopLiveSyncSource } from './source';
+import {
+  createNoopLiveSyncSource,
+  type LiveSyncSource,
+  SyncError,
+} from './source';
 import {
   MockChatter,
   MockLiveSyncSource,
@@ -23,6 +28,43 @@ function makeAwareness() {
     getEncodedLocalAwareness: vi.fn(() => new Uint8Array()),
     importRemoteAwareness: vi.fn(),
   } as any;
+}
+
+const versionedTextSchema = schema({
+  metadata: schema.LoroMap({
+    version: schema.Number(),
+    remote: schema.String(),
+  }),
+  text: schema.LoroText(),
+});
+
+async function makeVersionedTextEngine(
+  onWriteBlocked?: (blocked: boolean) => void
+) {
+  const seed = new LoroDoc();
+  seed.getMap('metadata').set('version', 1);
+  seed.getMap('metadata').set('remote', 'before');
+  seed.getText('text').insert(0, 'draft');
+  const snapshot = seed.export({ mode: 'snapshot' });
+  seed.free();
+
+  const source = new MockLiveSyncSource();
+  const { wal } = makeTestWAL(source);
+  const manager = new LoroManager(versionedTextSchema, {
+    documentId: source.documentId,
+  });
+  expect((await manager.initializeFromSnapshot(snapshot)).isOk()).toBe(true);
+  const chatter = new MockChatter();
+  const onRemoteState = vi.fn();
+  const engine = new SyncEngine({
+    loroManager: manager,
+    awareness: makeAwareness(),
+    syncs: { wal, live: source },
+    bindings: { onRemoteState },
+    onWriteBlocked,
+    makeChatter: () => chatter,
+  });
+  return { chatter, engine, manager, onRemoteState, snapshot, source, wal };
 }
 
 describe('SyncEngine', () => {
@@ -89,12 +131,233 @@ describe('SyncEngine', () => {
     const write = engine.syncStateToLoro({});
     await entered.promise;
     source.emit({ type: 'update', update: new Uint8Array([1, 2, 3]) });
+    const drained = engine.waitForLocalWrites();
     engine.stop();
     release.resolve();
     await write;
+    expect(await drained).toBe(false);
     expect(manager.importUpdate).not.toHaveBeenCalled();
     wal.destroy();
   });
+  it('builds a queued write from the state stored when its turn comes', async () => {
+    const source = new MockLiveSyncSource();
+    const { wal } = makeTestWAL(source);
+    const manager = new MockLoroManager();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    manager.syncToLoro.mockImplementationOnce(async () => {
+      entered.resolve();
+      await release.promise;
+      return ok(undefined);
+    });
+    const engine = new SyncEngine({
+      loroManager: manager,
+      awareness: makeAwareness(),
+      syncs: { wal, live: source },
+      bindings: { onRemoteState: () => {} },
+    });
+    engine.start();
+    const first = engine.syncStateToLoro({ written: 'first' });
+    await entered.promise;
+    const build = vi.fn((stored: unknown) => ({ builtOn: stored }));
+    const second = engine.syncStateToLoro(build as never);
+    const settled = vi.fn();
+    const drained = engine.waitForLocalWrites().then((ready) => {
+      settled(manager.syncToLoro.mock.calls.length);
+      return ready;
+    });
+    manager.state = {
+      state: { written: 'first' },
+      metadata: { direction: 'TO_LORO' },
+    } as never;
+    expect(build).not.toHaveBeenCalled();
+    await Promise.resolve();
+    expect(settled).not.toHaveBeenCalled();
+
+    release.resolve();
+    await Promise.all([first, second]);
+    expect(await drained).toBe(true);
+    expect(settled).toHaveBeenCalledWith(2);
+    expect(manager.syncToLoro).toHaveBeenCalledTimes(2);
+
+    expect(build).toHaveBeenCalledWith({ written: 'first' });
+    expect(manager.syncToLoro).toHaveBeenLastCalledWith({
+      builtOn: { written: 'first' },
+    });
+    wal.destroy();
+  });
+  it('publishes the version and text as one update before importing queued remote edits', async () => {
+    const { chatter, engine, manager, snapshot, source, wal } =
+      await makeVersionedTextEngine();
+    const append = vi.spyOn(wal, 'append');
+    const replica = new LoroDoc();
+    replica.import(snapshot);
+    const remote = new LoroDoc();
+    remote.import(snapshot);
+    const remoteFrom = remote.oplogVersion();
+    remote.getMap('metadata').set('remote', 'after');
+    const remoteUpdate = remote.export({ mode: 'update', from: remoteFrom });
+    remote.free();
+
+    const origins: (string | undefined)[] = [];
+    const appendCountAtImport: number[] = [];
+    manager.doc.subscribe((event) => {
+      if (event.by === 'local') origins.push(event.origin);
+      if (event.by === 'import') {
+        appendCountAtImport.push(append.mock.calls.length);
+      }
+    });
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const sync = manager.syncToLoro.bind(manager);
+    const syncToLoro = vi
+      .spyOn(manager, 'syncToLoro')
+      .mockImplementationOnce(async (next, options) => {
+        const result = sync(next, options);
+        entered.resolve();
+        await release.promise;
+        return result;
+      });
+
+    engine.start();
+    const write = engine.syncStateToLoro(
+      { text: 'edited', metadata: { version: 2, remote: 'before' } },
+      (stored, next) => ({ ...stored, metadata: next.metadata })
+    );
+    try {
+      await entered.promise;
+      expect(manager.doc.getText('text').toString()).toBe('edited');
+      expect(manager.doc.getMap('metadata').get('version')).toBe(2);
+      expect(append).not.toHaveBeenCalled();
+      expect(chatter.posted).toEqual([]);
+
+      source.emit({ type: 'update', update: remoteUpdate });
+      release.resolve();
+      await write;
+      await vi.waitFor(() => {
+        expect(manager.doc.getMap('metadata').get('remote')).toBe('after');
+      });
+
+      expect(syncToLoro).toHaveBeenCalledOnce();
+      expect(origins).toEqual(['history-markdown-version', 'to-loro']);
+      expect(appendCountAtImport).toEqual([1]);
+      expect(append).toHaveBeenCalledOnce();
+      const [update] = append.mock.calls[0]!;
+      expect(chatter.posted).toEqual([{ type: 'update', data: update }]);
+      expect(replica.import(update).pending?.size ?? 0).toBe(0);
+      expect(replica.getMap('metadata').get('version')).toBe(2);
+      expect(replica.getText('text').toString()).toBe('edited');
+      expect(replica.getMap('metadata').get('remote')).toBe('before');
+
+      await engine.syncStateToLoro(manager.state!.state, (stored) => stored);
+      expect(append).toHaveBeenCalledOnce();
+    } finally {
+      release.resolve();
+      await write;
+      engine.stop();
+      manager.dispose();
+      replica.free();
+      wal.destroy();
+    }
+  });
+
+  it.each(['automatic recovery', 'snapshot failure', 'owner stop'] as const)(
+    'blocks writes after a partial batch until safe to resume: %s',
+    async (mode) => {
+      const onWriteBlocked = vi.fn<(blocked: boolean) => void>();
+      const { chatter, engine, manager, onRemoteState, snapshot, source, wal } =
+        await makeVersionedTextEngine(onWriteBlocked);
+      const append = vi.spyOn(wal, 'append');
+      const entered = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const live: LiveSyncSource = source;
+      vi.spyOn(live, 'requestSnapshot').mockImplementationOnce(() => {
+        entered.resolve();
+        const pending = ResultAsync.fromSafePromise(
+          release.promise.then(() => snapshot)
+        );
+        return mode === 'snapshot failure'
+          ? pending.andThen(() =>
+              err(SyncError.invalidSnapshot('snapshot unavailable'))
+            )
+          : pending;
+      });
+      const reset = vi.spyOn(engine, 'reset');
+      const mirror = manager.mirror!;
+      const setState = mirror.setState.bind(mirror);
+      vi.spyOn(mirror, 'setState')
+        .mockImplementationOnce(setState)
+        .mockImplementationOnce(() => {
+          throw new Error('content write failed');
+        });
+
+      engine.start();
+      try {
+        const write = engine.syncStateToLoro(
+          { text: 'edited', metadata: { version: 2, remote: 'before' } },
+          (stored, next) => ({ ...stored, metadata: next.metadata })
+        );
+        const queued = engine.syncStateToLoro({
+          text: 'queued',
+          metadata: { version: 2, remote: 'before' },
+        });
+        await Promise.all([write, queued]);
+        expect(reset).toHaveBeenCalledOnce();
+        await entered.promise;
+
+        expect(onWriteBlocked.mock.calls).toEqual([[true]]);
+        expect(manager.doc.getMap('metadata').get('version')).toBe(2);
+        expect(manager.doc.getText('text').toString()).toBe('draft');
+        expect(append).not.toHaveBeenCalled();
+        expect(chatter.posted).toEqual([]);
+        expect(engine.isRunning).toBe(false);
+        expect(engine.start()).toBe(false);
+
+        if (mode === 'owner stop') engine.stop();
+        release.resolve();
+        await reset.mock.results[0]!.value;
+
+        if (mode !== 'automatic recovery') {
+          expect(onWriteBlocked.mock.calls).toEqual([[true]]);
+          expect(engine.isRunning).toBe(false);
+          expect(engine.start()).toBe(false);
+          expect(await engine.waitForLocalWrites()).toBe(false);
+          expect(manager.doc.getMap('metadata').get('version')).toBe(2);
+
+          await engine.reset(() =>
+            ResultAsync.fromSafePromise(Promise.resolve(snapshot))
+          );
+          expect(manager.doc.getMap('metadata').get('version')).toBe(1);
+          expect(onWriteBlocked.mock.calls).toEqual([[true]]);
+          expect(onRemoteState).not.toHaveBeenCalled();
+          expect(engine.start()).toBe(true);
+        }
+
+        expect(engine.isRunning).toBe(true);
+        expect(onRemoteState).toHaveBeenCalledOnce();
+        expect(onRemoteState).toHaveBeenCalledWith({
+          text: 'draft',
+          metadata: { version: 1, remote: 'before' },
+        });
+        expect(onWriteBlocked.mock.calls).toEqual([[true], [false]]);
+        expect(onRemoteState.mock.invocationCallOrder[0]).toBeLessThan(
+          onWriteBlocked.mock.invocationCallOrder[1]!
+        );
+        await engine.syncStateToLoro({
+          text: 'fresh edit',
+          metadata: { version: 1, remote: 'before' },
+        });
+        expect(manager.doc.getText('text').toString()).toBe('fresh edit');
+        expect(append).toHaveBeenCalledOnce();
+      } finally {
+        release.resolve();
+        await reset.mock.results[0]?.value;
+        engine.stop();
+        manager.dispose();
+        wal.destroy();
+      }
+    }
+  );
   it('registers peer id and calls onRunningChange(true) on start', () => {
     const source = new MockLiveSyncSource();
     const manager = new MockLoroManager();

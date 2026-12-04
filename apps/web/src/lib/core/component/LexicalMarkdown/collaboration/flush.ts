@@ -1,6 +1,6 @@
 import { createCommand, type LexicalEditor } from 'lexical';
 
-/** Resolve after the editor's current state has been synchronized and acknowledged. */
+/** Wait for queued editor writes and confirm that the WAL has been acknowledged. */
 export const FLUSH_COLLABORATION_COMMAND = createCommand<
   (acked: boolean) => void
 >('FLUSH_COLLABORATION_COMMAND');

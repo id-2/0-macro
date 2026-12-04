@@ -127,6 +127,60 @@ async function columnWidth(page: Page): Promise<number> {
 test.describe('desktop', () => {
   test.skip(({ isMobile }) => isMobile, 'Wide mode is desktop and tablet only');
 
+  test('recovery pauses checklist editing until the warning clears', async ({
+    page,
+    baseURL,
+  }) => {
+    // Notebook also asks for hosted document metadata, even with a local body.
+    await answerDiscussion(page, baseURL);
+    await openDocument(page, '?recovery-checklist');
+    const checkbox = page
+      .getByRole('textbox', { name: 'Document content' })
+      .getByRole('checkbox', { name: 'Confirm recovery checklist' });
+    const warning = page.getByText('Редактирование приостановлено.');
+
+    let lastClick: number | undefined;
+    const clickCheckbox = async () => {
+      // Lexical deduplicates clicks on the same item for 500 ms, even if
+      // the previous click was read-only. Each click must reach its handler.
+      if (lastClick !== undefined) {
+        await page.waitForFunction(
+          (at) => performance.now() >= at + 500,
+          lastClick
+        );
+      }
+      await checkbox.scrollIntoViewIfNeeded();
+      const point = await checkbox.evaluate((item) => {
+        const { left, top, bottom } = item.getBoundingClientRect();
+        const width = Number.parseFloat(
+          getComputedStyle(item, '::before').width
+        );
+        const x = left + width / 2;
+        // Inside the left hitbox, the click must land on the row, not its text.
+        for (let y = Math.ceil(top + 1); y < bottom; y++) {
+          if (document.elementFromPoint(x, y) === item) return { x, y };
+        }
+        throw new Error('Could not hit the left edge of the checklist row');
+      });
+      await page.mouse.click(point.x, point.y);
+      lastClick = await page.evaluate(() => performance.now());
+    };
+
+    await expect(checkbox).not.toBeChecked();
+    await clickCheckbox();
+    await expect(checkbox).toBeChecked();
+
+    await page.getByRole('button', { name: 'Show recovery warning' }).click();
+    await expect(warning).toBeVisible();
+    await clickCheckbox();
+    await expect(checkbox).toBeChecked();
+
+    await page.getByRole('button', { name: 'Clear recovery warning' }).click();
+    await expect(warning).toBeHidden();
+    await clickCheckbox();
+    await expect(checkbox).not.toBeChecked();
+  });
+
   test('wide mode fills the pane and survives a reload', async ({ page }) => {
     await page.setViewportSize({ width: 1600, height: 1000 });
     await openDocument(page);
