@@ -609,7 +609,7 @@ export const createAppViteConfig = (): UserConfigFn => {
   return ({ command, mode }) => {
     const ENV_MODE = process.env.MODE ?? mode;
     const NO_MINIFY = process.env.NO_MINIFY === 'true';
-    const base = command === 'serve' ? '/' : '/app';
+    const base = command === 'serve' ? '/' : '/app/';
     const sameHostGateway =
       process.env.VITE_ROX_SELF_HOSTED_ORIGIN?.trim() === 'same-origin';
 
