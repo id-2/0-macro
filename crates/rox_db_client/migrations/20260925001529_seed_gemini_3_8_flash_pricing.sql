@@ -1,5 +1,5 @@
 -- Seed pricing for Gemini 3.8 Flash (USD per million tokens), offered on the
--- in-memory Rox agent. Standard-tier rates from Google's Gemini API pricing
+-- in-memory Macro agent. Standard-tier rates from Google's Gemini API pricing
 -- page: $0.75 in / $3.75 out through 2026-12-31, rising to $1.50 / $7.50 on
 -- 2027-01-01. ON CONFLICT keeps any price already set at runtime via the
 -- set_pricing endpoint, which is also how the January increase gets applied.

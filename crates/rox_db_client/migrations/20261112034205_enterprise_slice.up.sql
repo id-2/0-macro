@@ -3,7 +3,7 @@ SET LOCAL lock_timeout = '5s';
 
 -- Axiom: new identity is separate from stored macro| user ids and carries no credentials.
 CREATE TABLE rox_identity_binding (
-    rox_user_id TEXT PRIMARY KEY REFERENCES "User"(id) ON DELETE CASCADE,
+    macro_user_id TEXT PRIMARY KEY REFERENCES "User"(id) ON DELETE CASCADE,
     rox_account_id TEXT NOT NULL UNIQUE,
     handle TEXT NOT NULL UNIQUE,
     bound_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -11,7 +11,7 @@ CREATE TABLE rox_identity_binding (
 
 -- Local lifecycle state lets independent services refuse new work after FusionAuth soft deletion.
 CREATE TABLE enterprise_member_state (
-    rox_user_id TEXT PRIMARY KEY REFERENCES "User"(id) ON DELETE CASCADE,
+    macro_user_id TEXT PRIMARY KEY REFERENCES "User"(id) ON DELETE CASCADE,
     disabled_at TIMESTAMPTZ
 );
 

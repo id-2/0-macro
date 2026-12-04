@@ -3,7 +3,7 @@
 -- When a non-admin requests the sync app install, GitHub's setup callback
 -- carries setup_action=request with no installation_id (the installation does
 -- not exist until an admin approves). The callback's OAuth code identifies the
--- requesting GitHub user, so the requested Rox source is parked here and the
+-- requesting GitHub user, so the requested Macro source is parked here and the
 -- association completes when the installation.created webhook arrives with a
 -- matching requester.
 --

@@ -57,7 +57,7 @@ $$;
 -- Which copy last wrote the entity's schedule (status, time, recurrence,
 -- occurrences, and for the canonical copy also attendees, organizer, and
 -- conference) and that write's provider update stamp. The canonical copy
--- takes the schedule when it is new to Rox, advanced its own sequence, or
+-- takes the schedule when it is new to Macro, advanced its own sequence, or
 -- is at least this fresh, a user edit through another copy lands when it is
 -- at least this fresh, and the writing copy keeps writing it until then.
 -- Retiring the writing copy hands the schedule back to the canonical one.

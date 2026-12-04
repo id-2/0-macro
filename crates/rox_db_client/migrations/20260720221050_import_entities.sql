@@ -1,6 +1,6 @@
 -- Import pipeline ledger: rows are staged by gather jobs / chat, flipped to
 -- imported by the import job. Unlike foreign_entity (live references to items
--- that stay external), import_entity tracks items being COPIED into Rox.
+-- that stay external), import_entity tracks items being COPIED into Macro.
 
 CREATE TABLE import_entity (
     id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -13,7 +13,7 @@ CREATE TABLE import_entity (
     status      TEXT NOT NULL DEFAULT 'staged',  -- 'staged' | 'importing' | 'imported' | 'discarded'
     initiator   TEXT NOT NULL,  -- 'onboarding' | 'chat' (provenance, not visibility)
     metadata    JSONB NOT NULL DEFAULT '{}',
-    entity_id   TEXT,           -- Rox entity once imported
+    entity_id   TEXT,           -- Macro entity once imported
     entity_type TEXT,           -- 'task' | 'md' | 'channel'
     last_error  TEXT,           -- failure detail from the last import attempt
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),

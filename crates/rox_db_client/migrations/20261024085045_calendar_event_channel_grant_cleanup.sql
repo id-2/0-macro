@@ -3,7 +3,7 @@
 --
 -- Sharing an event into a channel writes an entity_access row naming that
 -- event. The row is deleted by sync once its last source is gone (a delete
--- through Rox, a cancellation or removal synced from Google or Outlook, a
+-- through Macro, a cancellation or removal synced from Google or Outlook, a
 -- disabled calendar) and by the email_links cascade when the inbox is
 -- removed, so the cleanup lives on the row rather than on each of those
 -- paths. Ids are never reused, so a grant on a deleted row can never be read

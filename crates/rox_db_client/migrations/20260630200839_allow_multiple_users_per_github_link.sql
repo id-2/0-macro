@@ -1,5 +1,5 @@
 -- Relax GitHub account linking from "one GitHub account per user" to
--- "many Rox users may share one GitHub account". The unique index from
+-- "many Macro users may share one GitHub account". The unique index from
 -- migration 20260226142003 encoded the old assumption and blocks a second
 -- user from linking a GitHub account already linked by another user.
 DROP INDEX IF EXISTS uq_github_links_github_user_id;
@@ -10,5 +10,5 @@ CREATE INDEX idx_github_links_github_user_id
     ON public.github_links (github_user_id);
 
 -- Composite guard: a single user still cannot link the same GitHub account twice.
-CREATE UNIQUE INDEX uq_github_links_rox_id_github_user_id
-    ON public.github_links (rox_id, github_user_id);
+CREATE UNIQUE INDEX uq_github_links_macro_id_github_user_id
+    ON public.github_links (macro_id, github_user_id);

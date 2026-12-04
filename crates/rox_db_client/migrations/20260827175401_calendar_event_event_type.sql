@@ -1,7 +1,7 @@
 -- Google's eventType distinguishes status-style entries (working location,
 -- out of office, focus time, birthdays) from ordinary meetings. It gates
 -- which events resolve the calendar's default reminders: Google never
--- notifies for status events, so Rox must not either.
+-- notifies for status events, so Macro must not either.
 
 ALTER TABLE calendar_events
     ADD COLUMN event_type text NOT NULL DEFAULT 'default'

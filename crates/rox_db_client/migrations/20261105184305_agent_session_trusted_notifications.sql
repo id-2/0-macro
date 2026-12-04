@@ -24,6 +24,6 @@ CREATE TRIGGER agent_session_log_mark_trusted_notifications
     FOR EACH ROW
     WHEN (
         NEW.direction IN ('notification', 'to_runtime')
-        AND NEW.content->'params'->'_meta' ? 'rox.dev/notifications'
+        AND NEW.content->'params'->'_meta' ? 'macro.dev/notifications'
     )
     EXECUTE FUNCTION mark_agent_session_trusted_notifications();

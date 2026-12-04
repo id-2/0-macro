@@ -9,7 +9,7 @@
 -- `import_entity.waiting_on` is set on a row whose object a teammate is
 -- writing for the team at the same moment: the row stays `importing` until
 -- that teammate's row (`waiting_on`) becomes `imported`, then links to the
--- same Rox entity. A teammate's row going back to `staged` releases its
+-- same Macro entity. A teammate's row going back to `staged` releases its
 -- waiters back to `staged` too.
 --
 -- Both columns are nullable, so code deployed before this change keeps

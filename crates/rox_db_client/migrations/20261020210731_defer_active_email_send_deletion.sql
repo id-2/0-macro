@@ -47,7 +47,7 @@ BEGIN
     END IF;
     UPDATE email_send_attempts
     SET request = email_send_attempt_identity(request), prepared_content = NULL,
-        restore_body_html = NULL, restore_body_text = NULL, restore_body_rox = NULL
+        restore_body_html = NULL, restore_body_text = NULL, restore_body_macro = NULL
     WHERE message_id = OLD.id AND link_id = OLD.link_id;
     RETURN OLD;
 END;

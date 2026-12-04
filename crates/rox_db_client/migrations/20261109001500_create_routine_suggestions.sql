@@ -45,7 +45,7 @@ CREATE TABLE routine_suggestion (
 
 CREATE INDEX routine_suggestion_user_idx ON routine_suggestion (user_id);
 
--- Catalog routines the person dismissed as Rox's templates.
+-- Catalog routines the person dismissed as Macro's templates.
 CREATE TABLE routine_suggestion_dismissed_template (
     user_id text NOT NULL REFERENCES "User"(id) ON DELETE CASCADE,
     catalog_key text NOT NULL,

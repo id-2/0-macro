@@ -1,5 +1,5 @@
--- Agent teammates: an AI member of a team with its own Rox account, a
--- Rox computer that runs its brain, and a durable workspace repository.
+-- Agent teammates: an AI member of a team with its own Macro account, a
+-- Macro computer that runs its brain, and a durable workspace repository.
 -- Owned by crates/team_agents and crates/agent_git.
 
 SET LOCAL lock_timeout = '5s';
@@ -12,7 +12,7 @@ SET LOCAL lock_timeout = '5s';
 ALTER TABLE public.team_user
     ADD COLUMN seat_included BOOLEAN NOT NULL DEFAULT FALSE;
 
--- The agent a Rox computer runs, if any. hosted_runtimes knows only this
+-- The agent a Macro computer runs, if any. hosted_runtimes knows only this
 -- link; the persona lives in team_agents. Deleting the account leaves the
 -- computer to its normal release.
 ALTER TABLE public.hosted_runtime

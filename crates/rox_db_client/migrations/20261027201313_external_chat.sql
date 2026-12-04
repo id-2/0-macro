@@ -31,7 +31,7 @@ ALTER TABLE whatsapp_roster RENAME CONSTRAINT whatsapp_group_roster_account_id_f
 ALTER TABLE whatsapp_roster RENAME CONSTRAINT whatsapp_group_roster_group_jid_check TO whatsapp_roster_group_jid_check;
 ALTER TABLE whatsapp_roster RENAME CONSTRAINT whatsapp_group_roster_metadata_check TO whatsapp_roster_metadata_check;
 
--- A chat from another messaging service a person added to Rox as their own,
+-- A chat from another messaging service a person added to Macro as their own,
 -- independently shared entity: a group, or a direct chat with one person. A
 -- person's chats go with the person.
 CREATE TABLE external_chat (
@@ -84,7 +84,7 @@ CREATE INDEX whatsapp_chat_membership_account ON whatsapp_chat_membership(accoun
 CREATE TABLE external_chat_person (
     id uuid PRIMARY KEY,
     chat_id uuid NOT NULL REFERENCES external_chat(id) ON DELETE CASCADE,
-    -- Verified Rox association for display; never an authentication principal.
+    -- Verified Macro association for display; never an authentication principal.
     user_id text,
     display_name text CHECK (octet_length(display_name) <= 512),
     UNIQUE (id, chat_id)
@@ -113,7 +113,7 @@ CREATE TABLE external_chat_message (
     person_id uuid NOT NULL,
     source_id text NOT NULL CHECK (octet_length(source_id) BETWEEN 1 AND 256),
     message_id uuid UNIQUE,
-    -- 'remote': arrived from the provider live; 'macro': sent from Rox;
+    -- 'remote': arrived from the provider live; 'macro': sent from Macro;
     -- 'history': imported earlier messages.
     origin text NOT NULL CHECK (origin IN ('remote', 'macro', 'history')),
     source_at timestamptz NOT NULL,
@@ -134,7 +134,7 @@ CREATE TABLE external_chat_message (
     -- Provider ids of the people the text @-mentions.
     mentions text[] NOT NULL DEFAULT '{}' CHECK (cardinality(mentions) <= 256),
     forwarded boolean NOT NULL DEFAULT false,
-    -- Sent as view-once; Rox keeps and shows it like any media.
+    -- Sent as view-once; Macro keeps and shows it like any media.
     view_once boolean NOT NULL DEFAULT false,
     UNIQUE (chat_id, person_id, source_id),
     FOREIGN KEY (person_id, chat_id) REFERENCES external_chat_person(id, chat_id) ON DELETE CASCADE
@@ -156,11 +156,11 @@ CREATE TABLE whatsapp_message_observation (
 );
 
 -- One reservation per source attachment ordinal. The blob id is allocated
--- before any bytes exist (and is the upload id of a file sent from Rox), so
+-- before any bytes exist (and is the upload id of a file sent from Macro), so
 -- replays never stage the bytes twice; the static file id is recorded once
 -- the bytes are stored. The account, locator and claim columns are WhatsApp's
 -- download state: the locator is sealed by the session service with the
--- observing account's key; Rox never reads it.
+-- observing account's key; Macro never reads it.
 CREATE TABLE external_chat_attachment (
     chat_id uuid NOT NULL,
     person_id uuid NOT NULL,

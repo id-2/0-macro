@@ -12,5 +12,5 @@ ALTER TABLE microsoft_link_attempts ADD COLUMN grant_id uuid
     REFERENCES microsoft_oauth_grant_versions(grant_id) ON DELETE SET NULL;
 UPDATE microsoft_link_attempts a SET grant_id=g.grant_id
 FROM in_progress_user_link p JOIN microsoft_oauth_grant_versions g
-    ON g.fusionauth_user_id=p.rox_user_id::text AND g.email_address=p.linked_email
+    ON g.fusionauth_user_id=p.macro_user_id::text AND g.email_address=p.linked_email
 WHERE a.id=p.id AND a.completed_at IS NOT NULL AND p.email_provider='OUTLOOK';

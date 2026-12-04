@@ -1,4 +1,4 @@
--- Sharing is a Rox read entitlement, independent of provider write access.
+-- Sharing is a Macro read entitlement, independent of provider write access.
 -- Missing rows deliberately mean busy_only, including existing users.
 CREATE TABLE calendar_team_sharing (
     user_id text PRIMARY KEY REFERENCES "User"(id) ON DELETE CASCADE,

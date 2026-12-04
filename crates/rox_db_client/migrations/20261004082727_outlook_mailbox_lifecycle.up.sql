@@ -13,7 +13,7 @@ CREATE TABLE email_link_microsoft_scopes (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Each consenting Rox participant retains their own grant. Leaving an inbox
+-- Each consenting Macro participant retains their own grant. Leaving an inbox
 -- can transfer custody to another participant without moving encrypted tokens.
 CREATE TABLE email_mailbox_custodians (
     link_id uuid NOT NULL REFERENCES email_links(id) ON DELETE CASCADE,

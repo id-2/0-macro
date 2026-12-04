@@ -6,9 +6,9 @@
 UPDATE bots
 SET name = 'Rox'
 WHERE kind = 'system'
-  AND name = 'Rox';
+  AND name = 'Macro';
 
 UPDATE bots
 SET name = 'Rox Coder'
 WHERE kind = 'system'
-  AND name = 'Rox Coder';
+  AND name = 'Macro Coder';

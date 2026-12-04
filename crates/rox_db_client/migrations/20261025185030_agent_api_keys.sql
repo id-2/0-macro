@@ -1,5 +1,5 @@
 -- An agent's own Anthropic or OpenAI API key. An in-memory agent with one
--- runs every turn on it instead of Rox's allowance; usage on it is recorded
+-- runs every turn on it instead of Macro's allowance; usage on it is recorded
 -- against the key and never counted. One key per agent, for the provider of
 -- the agent's model; it goes when the agent's bot row does.
 SET LOCAL lock_timeout = '5s';
@@ -27,7 +27,7 @@ CREATE TABLE agent_api_keys (
 );
 
 -- Usage paid for by an agent's own key: recorded for visibility and never
--- counted against Rox usage. Added NOT VALID so this only takes a brief lock
+-- counted against Macro usage. Added NOT VALID so this only takes a brief lock
 -- on `ai_usage`; a later migration validates it and indexes the column outside
 -- a transaction.
 ALTER TABLE ai_usage ADD COLUMN agent_api_key_id UUID;

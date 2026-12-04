@@ -43,7 +43,7 @@ CREATE TABLE call_entity_sources (
 );
 CREATE INDEX call_entity_sources_call_idx ON call_entity_sources(call_id);
 
--- A call-local speaker need not be a Rox account or even have a known name.
+-- A call-local speaker need not be a Macro account or even have a known name.
 CREATE TABLE call_entity_participants (
     call_id UUID NOT NULL REFERENCES call_entities(id) ON DELETE CASCADE,
     id UUID NOT NULL,

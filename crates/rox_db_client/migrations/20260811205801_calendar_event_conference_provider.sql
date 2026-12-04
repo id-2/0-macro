@@ -1,7 +1,7 @@
 -- Records which conferencing system backs an event's conference_url so the
--- product only offers to attach or detach conferences Rox owns. A
+-- product only offers to attach or detach conferences Macro owns. A
 -- third-party conference (Zoom and friends, arriving as addOn conference
--- data) stays joinable but is never rewritten by a Rox edit.
+-- data) stays joinable but is never rewritten by a Macro edit.
 --
 -- Existing rows are backfilled to 'other': the ingestion that wrote them did
 -- not record a solution type, so nothing may claim they are Google Meet.

@@ -1,3 +1,3 @@
 -- no-transaction
-CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS email_links_rox_id_uq
-ON email_links (rox_id);
+CREATE UNIQUE INDEX CONCURRENTLY IF NOT EXISTS email_links_macro_id_uq
+ON email_links (macro_id);

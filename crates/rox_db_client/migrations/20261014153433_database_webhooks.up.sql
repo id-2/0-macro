@@ -1,5 +1,5 @@
 -- Incoming webhooks: a secret URL that inserts rows into one table of a
--- Rox database. Only the token's SHA-256 is kept; the raw token is shown
+-- Macro database. Only the token's SHA-256 is kept; the raw token is shown
 -- once, when the webhook is created. A webhook goes with its table, its
 -- database entity, and the user who created it, whose access its writes use.
 CREATE TABLE database_webhooks (

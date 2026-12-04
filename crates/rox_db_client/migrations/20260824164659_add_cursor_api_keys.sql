@@ -1,6 +1,6 @@
 -- A user's Cursor API key, encrypted with AWS KMS.
 --
--- One row per Rox user: a key is registered in settings and used for every
+-- One row per Macro user: a key is registered in settings and used for every
 -- `@cursor` session that user starts, replacing the single deployment-wide key
 -- the harness reads today.
 --

@@ -2,8 +2,8 @@
 -- current model of the same tier. Their model is frozen at creation and nothing
 -- else rewrites it, so they keep calling the old model forever.
 --
--- Only ids in Rox's own catalog space are touched: routines that run on the
--- Rox runtime, and agent configs whose harness is the in-memory one. Cursor,
+-- Only ids in Macro's own catalog space are touched: routines that run on the
+-- Macro runtime, and agent configs whose harness is the in-memory one. Cursor,
 -- Codex, Claude Cloud and macrod agents keep their provider's model ids.
 -- Agent sessions keep the model they actually ran on.
 

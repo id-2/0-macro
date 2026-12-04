@@ -1,4 +1,4 @@
--- Whether an event is Rox's snapshot of a shared meeting.
+-- Whether an event is Macro's snapshot of a shared meeting.
 --
 -- Adding a channel-shared event to a calendar imports a private copy of the
 -- meeting, listing the calendar's owner as its only guest so Google accepts

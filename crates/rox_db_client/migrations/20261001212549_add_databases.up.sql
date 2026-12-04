@@ -1,4 +1,4 @@
--- Rox Databases: databases of tables, with typed columns and ordered rows.
+-- Macro Databases: databases of tables, with typed columns and ordered rows.
 --
 -- * A column is a property definition. `database_columns` places one in a
 --   table; the definition carries the column's name, type, multi-select flag

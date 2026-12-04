@@ -1,4 +1,4 @@
--- Rox computers: team-owned hosted VMs running macrod, owned by
+-- Macro computers: team-owned hosted VMs running macrod, owned by
 -- crates/hosted_runtimes, plus what they need from existing tables.
 
 SET LOCAL lock_timeout = '5s';
@@ -6,13 +6,13 @@ SET LOCAL lock_timeout = '5s';
 -- Existing tables: additive, metadata-only changes (nullable columns or
 -- constant defaults; no rewrite).
 
--- `computer_id` is the Rox computer a harness runs on; null for a machine
+-- `computer_id` is the Macro computer a harness runs on; null for a machine
 -- the user paired. No foreign key: computers outlive soft-deleted harness
 -- rows.
 ALTER TABLE public.harnesses
     ADD COLUMN computer_id uuid;
 
--- Deleting a Rox computer's harness does not unbind its agents: the
+-- Deleting a Macro computer's harness does not unbind its agents: the
 -- computer's release deletes them right after, finding them by that binding,
 -- so a retried release still can. Other harnesses keep unbinding.
 CREATE OR REPLACE FUNCTION unbind_agents_from_deleted_harness()
@@ -38,7 +38,7 @@ CREATE TYPE account_notice_stage AS ENUM ('expires_soon', 'expires_today', 'expi
 -- outcome was never learned and that may no longer be sent.
 CREATE TYPE subscription_item_change_outcome AS ENUM
     ('pending', 'succeeded', 'payment_failed', 'abandoned');
--- A Rox computer's catalog size.
+-- A Macro computer's catalog size.
 CREATE TYPE computer_size AS ENUM ('standard', 'large', 'xl');
 -- Which worker carries out a computer's outbox effect.
 CREATE TYPE computer_effect_worker AS ENUM ('fleet', 'billing');
@@ -68,7 +68,7 @@ CREATE TABLE provider_accounts (
 -- One sign-in of a provider account on a machine. A new sign-in inserts a row
 -- and signs the previous one out, so history stays as signed-out rows. A
 -- machine uses its own account at a provider while it has an active row
--- (otherwise Rox credits). The control plane writes these from harnessd's
+-- (otherwise Macro credits). The control plane writes these from harnessd's
 -- status on the machine, after each sign-in command and on a timer, holding
 -- a per-computer lock from the command to the write so an older status
 -- never overwrites a newer outcome. `expires_at` is the credential's expiry

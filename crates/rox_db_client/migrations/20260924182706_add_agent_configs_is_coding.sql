@@ -1,7 +1,7 @@
 -- Whether a persona is a coding agent is its own setting, not a property
 -- of its runtime: a coding agent answers a channel mention with a magic
 -- chip into its live session, a chat agent replies in the thread. Seeded
--- from the harness the way the harness used to decide it - Rox's
+-- from the harness the way the harness used to decide it - Macro's
 -- in-memory runtime chats, every other runtime codes - and required from
 -- here on, so the row is the one source of truth.
 ALTER TABLE agent_configs

@@ -13,7 +13,7 @@ WHERE c.provider = 'whatsapp' AND c.state <> 'detached'
   AND (c.remote_id ~ '^[0-9]+@(s[.]whatsapp[.]net|lid)$' OR c.remote_id ~ '^[0-9-]+@g[.]us$')
 ON CONFLICT (account_id, jid) DO NOTHING;
 
--- Each person of an added chat who is not a Rox user, once, by their LID
+-- Each person of an added chat who is not a Macro user, once, by their LID
 -- when known, unless one of their aliases is already tracked (a direct
 -- chat's other person is, by the chat above).
 INSERT INTO whatsapp_profile_picture (account_id, jid, state)

@@ -1,5 +1,5 @@
 -- Seed Fireworks serverless prices (USD per million tokens) for DeepSeek V4.1
--- Flash, which replaces DeepSeek V4 Pro in the Rox agent catalog: Fireworks
+-- Flash, which replaces DeepSeek V4 Pro in the Macro agent catalog: Fireworks
 -- no longer serves deepseek-v4-pro-0813 serverless. Source:
 -- https://fireworks.ai/models (2026-10-20). ON CONFLICT preserves prices
 -- managed at runtime through set_pricing.

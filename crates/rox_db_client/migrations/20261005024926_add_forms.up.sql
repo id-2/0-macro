@@ -1,4 +1,4 @@
--- Rox Forms: questionnaires whose answers land as rows of a database table.
+-- Macro Forms: questionnaires whose answers land as rows of a database table.
 --
 -- * A form is a view of one table. Every question is a column of that table;
 --   the form stores presentation only (sections, order, help text, required,
@@ -22,7 +22,7 @@ CREATE TABLE forms (
     -- Columns the form writes itself. Deleting one in the grid just stops that write.
     submitted_column_id UUID REFERENCES database_columns(id) ON DELETE SET NULL,
     respondent_column_id UUID REFERENCES database_columns(id) ON DELETE SET NULL,
-    -- 'members': signed-in Rox users, one response each.
+    -- 'members': signed-in Macro users, one response each.
     -- 'public': anyone with the link, anonymous, no uniqueness.
     audience TEXT NOT NULL DEFAULT 'members' CHECK (audience IN ('members', 'public')),
     -- Whether respondents may see option tallies (polls).

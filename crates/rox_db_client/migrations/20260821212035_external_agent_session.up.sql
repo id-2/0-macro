@@ -20,7 +20,7 @@ CREATE TABLE external_agent_session (
 );
 
 -- Seed the "Cursor" system bot (bot_id::CURSOR_BOT_ID). Mentioning it opens
--- an agent session served by a Cursor cloud agent instead of a Rox-managed
+-- an agent session served by a Cursor cloud agent instead of a Macro-managed
 -- sandbox.
 INSERT INTO bots (id, kind, name, handle, has_agent)
 VALUES ('00000000-0000-0000-0000-00000000c5c5', 'system', 'Cursor', 'cursor', true)

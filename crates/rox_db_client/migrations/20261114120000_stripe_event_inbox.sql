@@ -124,7 +124,7 @@ CREATE TABLE stripe_audit_mismatch (
     kind stripe_audit_mismatch_kind NOT NULL,
     object_id TEXT NOT NULL,
     stripe_value JSONB,
-    rox_value JSONB,
+    macro_value JSONB,
     found_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

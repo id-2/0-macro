@@ -8,7 +8,7 @@ CREATE TABLE IF NOT EXISTS calendar_event_join_requests (
     event_id uuid NOT NULL REFERENCES calendar_events(id) ON DELETE CASCADE,
     requester_id text NOT NULL REFERENCES "User"(id) ON DELETE CASCADE ON UPDATE CASCADE,
     -- The address the sharer invites: the requester's primary calendar inbox,
-    -- else their Rox account address.
+    -- else their Macro account address.
     requester_email text NOT NULL,
     status text NOT NULL DEFAULT 'pending'
         CHECK (status IN ('pending', 'accepted', 'declined')),

@@ -1,5 +1,5 @@
 -- Extend the existing scheduled action schema for completed one-offs and
--- routines that combine schedules with Rox activity events.
+-- routines that combine schedules with Macro activity events.
 ALTER TABLE scheduled_action ADD COLUMN trigger_config JSONB;
 
 ALTER TABLE scheduled_action DROP CONSTRAINT scheduled_action_trigger_shape_check;

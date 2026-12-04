@@ -1,7 +1,7 @@
 -- AI billing: plan allowances, prepaid credits, and post-paid overage.
 --
 -- Pricing model (see crates/ai_billing): every paid plan includes a monthly AI
--- allowance equal to its list price, measured at Rox's list rate. The list
+-- allowance equal to its list price, measured at Macro's list rate. The list
 -- rate is provider cost marked up so that a fully consumed allowance yields the
 -- target gross margin (60% => 2.5x provider cost). Usage past the allowance is
 -- covered by prepaid credits, then by opt-in overage billed to the payer's

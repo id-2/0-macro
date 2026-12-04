@@ -1,5 +1,5 @@
 -- The Claude Cloud demo harness is gone. Forget every stored subscription
--- grant, and move agents that ran on it onto Rox's built-in runtime with its
+-- grant, and move agents that ran on it onto Macro's built-in runtime with its
 -- default model so they keep answering instead of routing nowhere.
 DROP TABLE claude_oauth_grants;
 

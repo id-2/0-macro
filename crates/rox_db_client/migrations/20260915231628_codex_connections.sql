@@ -1,4 +1,4 @@
--- One encrypted credential + device-attempt payload per Rox user.
+-- One encrypted credential + device-attempt payload per Macro user.
 -- Row locks serialize provider refresh/exchange across replicas. Keeping the row on
 -- disconnect preserves the lock identity; only the ciphertext is cleared.
 CREATE TABLE codex_connections (

@@ -30,7 +30,7 @@ CREATE TABLE agent_session_tool_approval (
     owner_id TEXT NOT NULL,
     -- Who prompted that turn; NULL for a bot acting on nobody's behalf.
     requested_by TEXT,
-    -- `macro` for Rox's own server, otherwise the connected app's slug.
+    -- `macro` for Macro's own server, otherwise the connected app's slug.
     server_slug TEXT NOT NULL,
     server_name TEXT NOT NULL,
     tool_name TEXT NOT NULL,

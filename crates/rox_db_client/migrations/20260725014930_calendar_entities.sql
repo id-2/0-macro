@@ -1,4 +1,4 @@
--- CalendarEvent is a canonical Rox entity. Provider and email records are
+-- CalendarEvent is a canonical Macro entity. Provider and email records are
 -- sources of that entity; recurring instances are query projections.
 
 CREATE EXTENSION IF NOT EXISTS btree_gist;

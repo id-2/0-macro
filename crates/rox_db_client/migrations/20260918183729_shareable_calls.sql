@@ -3,7 +3,7 @@ ALTER TABLE calls ALTER COLUMN channel_id DROP NOT NULL;
 ALTER TABLE call_records ALTER COLUMN channel_id DROP NOT NULL;
 
 -- Non-account guests are their own rows, never entries in the participant
--- tables: call_participants.user_id stays a Rox user id everywhere. A
+-- tables: call_participants.user_id stays a Macro user id everywhere. A
 -- guest's id doubles as its LiveKit participant identity.
 CREATE TABLE call_guests (
     id UUID PRIMARY KEY,

@@ -1,4 +1,4 @@
--- The change journal of Rox databases: every committed batch of ops, per
+-- The change journal of Macro databases: every committed batch of ops, per
 -- table version it produced, with the ops as sent and their inverse.
 --
 -- * One `database_changes` row per table version: a batch writing two

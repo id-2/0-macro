@@ -2,7 +2,7 @@
 -- applied it.
 --
 -- The rename was first applied in place to the migrations that introduced
--- these values (20260831201832_create_harnesses, 20261111230600_rox_computers).
+-- these values (20260831201832_create_harnesses, 20261111230600_macro_computers).
 -- That rewrote history sqlx checksums and databases already ran: they still
 -- hold `kind = 'macrod'` rows, the old column default, the old checks and the
 -- old enum label, while the edited files claim otherwise -- so sqlx refuses

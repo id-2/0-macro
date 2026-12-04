@@ -11,18 +11,15 @@
 -- колонку, его колонки-источники тоже переименовываются, и ключи, ссылающиеся
 -- уже на них, снимаются следующим шагом.
 --
--- Переписываются только значения, целиком являющиеся одним идентификатором
--- пользователя (<префикс><email>); тексты писем, документов и сообщений не
--- затрагиваются. Неизменяемые журналы (`enterprise_audit` и
--- `slack_import_job`) сохраняют исходные значения: их триггеры запрещают
--- UPDATE.
+-- Переписываются только колонки с идентификаторами пользователей: явный
+-- список и внешние ключи, найденные по цепочке. Тексты писем, документов,
+-- сообщений и пользовательских полей не затрагиваются. Неизменяемые
+-- журналы (`enterprise_audit` и `slack_import_job`) остаются без изменений.
 --
 -- Сгенерированные колонки, чьё выражение содержит прежний префикс, снимаются
 -- до обновления данных и восстанавливаются с новым префиксом. На текущей
 -- схеме `email_links.is_primary` уже не генерируемая колонка (20261112034207
 -- перевела её в явный факт с триггером), поэтому этот шаг ничего не меняет.
-
-BEGIN;
 
 SET LOCAL lock_timeout = '30s';
 SET LOCAL search_path = public, pg_temp;
@@ -72,7 +69,7 @@ DO $$
 DECLARE
     old_prefix CONSTANT text := 'mac' || 'ro|';
     new_prefix CONSTANT text := 'rox|';
-    ident_pattern CONSTANT text := '^[^@[:space:]]+@[^@[:space:]]+$';
+    suffix_start CONSTANT integer := length(old_prefix) + 1;
 
     fk record;
     chk record;
@@ -88,53 +85,148 @@ DECLARE
     target record;
     changed boolean;
 BEGIN
-    -- Пары «таблица, колонка», которые переписываются даже тогда, когда
-    -- значение не похоже на обычный <префикс><email>. Сюда входят таблицы из
-    -- задачи, ссылки без внешних ключей и таблицы, на чьи предикаты завязаны
-    -- проверки и частичные индексы.
+    -- Явно перечисляем колонки с идентификаторами, в том числе ссылки без
+    -- внешних ключей. Для смешанных типов указываем колонку с типом ссылки.
     CREATE TEMP TABLE _rename_targets (
         tbl oid NOT NULL,
         attnum smallint NOT NULL,
+        user_kind_col name,
         PRIMARY KEY (tbl, attnum)
     ) ON COMMIT DROP;
 
-    INSERT INTO _rename_targets (tbl, attnum)
-    SELECT to_regclass(v.tbl), a.attnum
-    FROM (VALUES
+    WITH identity_columns (tbl, col) AS (VALUES
         ('public."User"', 'id'),
-        ('public.email_links', 'rox_id'),
-        ('public.github_links', 'rox_id'),
-        ('public.import_entity_written', 'rox_id'),
-        ('public.promoted_shared_mailboxes', 'rox_id'),
+        ('public."Chat"', 'userId'),
+        ('public."Document"', 'owner'),
+        ('public."EmailThreadPermission"', 'userId'),
+        ('public."Project"', 'userId'),
         ('public.account_merge_request', 'rox_user_id'),
         ('public.account_merge_request', 'to_merge_rox_user_id'),
+        ('public.activity_events', 'actor_id'),
+        ('public.activity_events', 'subject_id'),
+        ('public.agent_preview_credential', 'user_id'),
+        ('public.agent_preview_lease', 'user_id'),
+        ('public.agent_preview_watcher', 'user_id'),
+        ('public.agent_session', 'owner_id'),
+        ('public.agent_session', 'turn_prompter'),
+        ('public.agent_session_log', 'user_id'),
+        ('public.agent_session_pull_request', 'linked_by'),
+        ('public.agent_session_source', 'actor_user_id'),
+        ('public.agent_session_source', 'on_behalf_of_user_id'),
+        ('public.agent_session_source', 'root_user_id'),
+        ('public.agent_session_tool_approval', 'owner_id'),
+        ('public.agent_session_tool_approval', 'requested_by'),
+        ('public.agent_session_tool_approval', 'resolved_by'),
+        ('public.agent_session_tool_standing_approval', 'granted_by'),
+        ('public.agent_session_tool_standing_approval', 'user_id'),
+        ('public.ai_billing_account', 'user_id'),
+        ('public.ai_billing_period_allowance', 'user_id'),
+        ('public.ai_billing_plan_change', 'user_id'),
+        ('public.ai_billing_usage_eligibility', 'user_id'),
+        ('public.ai_billing_usage_observation', 'user_id'),
+        ('public.ai_billing_usage_period', 'user_id'),
+        ('public.ai_credit_ledger', 'user_id'),
+        ('public.ai_credit_reload', 'purchased_by'),
+        ('public.ai_credit_reload', 'user_id'),
+        ('public.ai_free_allowance_bonus', 'user_id'),
+        ('public.ai_overage_charge', 'user_id'),
+        ('public.ai_usage', 'user_id'),
+        ('public.bots', 'created_by'),
+        ('public.bots', 'owner_user_id'),
+        ('public.calendar_accounts', 'owner_id'),
+        ('public.calendar_events', 'owner_id'),
+        ('public.calendar_projection_outbox', 'owner_id'),
+        ('public.call_declines', 'user_id'),
+        ('public.call_entities', 'user_id'),
+        ('public.call_participants', 'user_id'),
+        ('public.call_record_participants', 'user_id'),
+        ('public.call_records', 'created_by'),
+        ('public.calls', 'created_by'),
+        ('public.channel_notification_email_sent', 'user_id'),
+        ('public.comms_activity', 'user_id'),
+        ('public.comms_channel_agents', 'user_id'),
+        ('public.comms_channel_participants', 'user_id'),
+        ('public.comms_channels', 'owner_id'),
+        ('public.comms_entity_mentions', 'user_id'),
+        ('public.comms_message_threads', 'user_id'),
+        ('public.comms_messages', 'sender_id'),
+        ('public.comms_messages', 'triggered_by_user_id'),
+        ('public.comms_reactions', 'user_id'),
+        ('public.computer_reservation', 'created_by'),
+        ('public.database_changes', 'actor'),
+        ('public.email_draft_transfer_cancellations', 'actor_id'),
+        ('public.email_draft_transfers', 'actor_id'),
+        ('public.email_link_initializations', 'actor_id'),
+        ('public.email_links', 'rox_id'),
+        ('public.email_mailbox_commands', 'actor_id'),
+        ('public.email_mailbox_custodians', 'actor_id'),
+        ('public.email_mailbox_drafts', 'actor_id'),
+        ('public.email_scheduled_messages', 'actor_id'),
+        ('public.email_send_attempts', 'user_id'),
         ('public.enterprise_member_state', 'rox_user_id'),
+        ('public.external_chat_media_blob', 'user_id'),
+        ('public.external_chat_person', 'user_id'),
+        ('public.external_chat_poll_vote', 'user_id'),
+        ('public.external_chat_reaction', 'user_id'),
+        ('public.frecency_aggregates', 'user_id'),
+        ('public.frecency_events', 'user_id'),
+        ('public.github_links', 'rox_id'),
+        ('public.gtm_invite_link', 'created_by_user_id'),
+        ('public.gtm_invite_link', 'redeemed_by_user_id'),
+        ('public.harness_pairing_requests', 'approved_by'),
+        ('public.harnesses', 'created_by'),
+        ('public.harnesses', 'owner_user_id'),
+        ('public.hosted_runtime', 'created_by'),
+        ('public.import_entity', 'user_id'),
+        ('public.import_entity_written', 'rox_id'),
+        ('public.import_run', 'user_id'),
         ('public.in_progress_email_link', 'rox_user_id'),
         ('public.in_progress_user_link', 'rox_user_id'),
+        ('public.memory', 'user_id'),
+        ('public.notification', 'sender_id'),
+        ('public.notification_bulk_action', 'user_id'),
+        ('public.notification_email_sent', 'user_id'),
+        ('public.notification_user_device_registration', 'user_id'),
+        ('public.password_activity', 'user_id'),
+        ('public.password_item_entities', 'user_id'),
+        ('public.promoted_shared_mailboxes', 'rox_id'),
+        ('public.rox_identity_binding', 'rox_user_id'),
         ('public.rox_user_email_verification', 'rox_user_id'),
         ('public.rox_user_info', 'rox_user_id'),
         ('public.rox_user_links', 'primary_rox_id'),
         ('public.rox_user_links', 'child_rox_id'),
         ('public.rox_user_voice', 'rox_user_id'),
-        ('public.rox_identity_binding', 'rox_user_id'),
-        ('public.entity', 'owner_id'),
-        ('public.entity_access', 'source_id'),
-        ('public.contacts_connections', 'user1'),
-        ('public.contacts_connections', 'user2'),
-        ('public."Document"', 'owner'),
-        ('public."Project"', 'userId'),
-        ('public."Chat"', 'userId'),
-        ('public.agent_session', 'owner_id'),
         ('public.scheduled_action', 'owner'),
-        ('public.activity_events', 'actor_id'),
-        ('public.activity_events', 'subject_id'),
-        ('public.calendar_events', 'owner_id'),
-        ('public.email_scheduled_messages', 'actor_id'),
-        ('public.comms_messages', 'sender_id'),
-        ('public.comms_entity_mentions', 'entity_id'),
-        ('public.comms_channel_agents', 'user_id'),
-        ('public.comms_channel_participants', 'user_id')
-    ) AS v(tbl, col)
+        ('public.scheduled_action_draft', 'owner_id'),
+        ('public.system_status', 'user_id'),
+        ('public.task_duplicate_match', 'dismissed_by'),
+        ('public.team_invite_link', 'created_by'),
+        ('public.user_dismissed_prompt', 'user_id'),
+        ('public.user_mute_notification', 'user_id'),
+        ('public.user_notification', 'user_id'),
+        ('public.user_notification_item_unsubscribe', 'user_id'),
+        ('public.user_notification_type_preference', 'user_id'),
+        ('public.user_onboarding', 'user_id'),
+        ('public.webhook', 'created_by_user_id'),
+        ('public.webhook', 'owner_user_id'),
+        ('public.webhook', 'workspace_id'),
+        ('public.whatsapp_pairing', 'user_id'),
+        ('public.whatsapp_send', 'user_id')
+    ), typed_identity_columns (tbl, col, user_kind_col) AS (VALUES
+        ('public.comms_entity_mentions', 'entity_id', 'entity_type'),
+        ('public.entity', 'owner_id', 'owner_type'),
+        ('public.entity_access', 'source_id', 'source_type'),
+        ('public.foreign_entity', 'stored_for_id', 'stored_for_auth_entity'),
+        ('public.github_app_installation', 'source_id', 'source_type'),
+        ('public.github_app_installation_request', 'source_id', 'source_type')
+    )
+    INSERT INTO _rename_targets (tbl, attnum, user_kind_col)
+    SELECT a.attrelid, a.attnum, v.user_kind_col
+    FROM (
+        SELECT tbl, col, NULL::name AS user_kind_col FROM identity_columns
+        UNION ALL
+        SELECT tbl, col, user_kind_col::name FROM typed_identity_columns
+    ) AS v
     JOIN pg_attribute a
       ON a.attrelid = to_regclass(v.tbl)
      AND a.attname = v.col
@@ -142,13 +234,20 @@ BEGIN
      AND NOT a.attisdropped
     ON CONFLICT DO NOTHING;
 
-    -- contacts_connections держит строгий порядок (user1 < user2): обе колонки
-    -- переписываются одним оператором, чтобы проверка не увидела половину строки.
-    UPDATE contacts_connections
-       SET user1 = replace(user1, 'mac' || 'ro|', 'rox|'),
-           user2 = replace(user2, 'mac' || 'ro|', 'rox|')
-     WHERE user1 LIKE 'mac' || 'ro|' || '%' OR user2 LIKE 'mac' || 'ro|' || '%';
-    DELETE FROM _rename_targets WHERE tbl = to_regclass('public.contacts_connections');
+    -- Связь не направлена: после замены префикса заново упорядочиваем оба
+    -- конца по COLLATE "C". Проверки по-прежнему отклоняют дубли и петли.
+    WITH converted_contacts AS (
+        SELECT id,
+               CASE WHEN user1 LIKE old_prefix || '%' THEN new_prefix || substr(user1, suffix_start) ELSE user1 END AS endpoint1,
+               CASE WHEN user2 LIKE old_prefix || '%' THEN new_prefix || substr(user2, suffix_start) ELSE user2 END AS endpoint2
+        FROM public.contacts_connections
+        WHERE user1 LIKE old_prefix || '%' OR user2 LIKE old_prefix || '%'
+    )
+    UPDATE public.contacts_connections AS c
+       SET user1 = least(p.endpoint1 COLLATE "C", p.endpoint2),
+           user2 = greatest(p.endpoint1 COLLATE "C", p.endpoint2)
+      FROM converted_contacts AS p
+     WHERE c.id = p.id;
 
     -- Внешние ключи снимаются по замыканию: ключ, который ссылается на уже
     -- переименованную колонку, сам становится переименованным, и его снимают
@@ -260,11 +359,9 @@ BEGIN
 
     -- 4. Сначала переименовываем саму учётную запись: триггеры на дочерних
     -- таблицах смогут сразу найти нового владельца.
-    EXECUTE format(
-        'UPDATE public."User" SET id = replace(id, %L, %L)
-         WHERE id LIKE %L || ''%%''',
-        old_prefix, new_prefix, old_prefix
-    );
+    UPDATE public."User"
+       SET id = new_prefix || substr(id, suffix_start)
+     WHERE id LIKE old_prefix || '%';
 
     -- 5. Переписываем перечисленные колонки. Колонки с UUID (rox_user_id,
     -- to_merge_rox_user_id, rox_id в import_entity_written) пропускаются:
@@ -272,7 +369,7 @@ BEGIN
     -- детерминирован, чтобы зависимые триггеры видели уже обновлённого
     -- владельца (например, агенты прямых каналов раньше участников).
     FOR target IN
-        SELECT t.tbl::regclass::text AS tbl, a.attname AS col
+        SELECT t.tbl::regclass::text AS tbl, a.attname AS col, t.user_kind_col
         FROM _rename_targets t
         JOIN pg_class c ON c.oid = t.tbl
         JOIN pg_namespace n ON n.oid = c.relnamespace
@@ -280,50 +377,25 @@ BEGIN
           ON a.attrelid = t.tbl
          AND a.attnum = t.attnum
         WHERE n.nspname = 'public'
+          AND (t.tbl <> 'public."User"'::regclass OR a.attname <> 'id')
           AND NOT a.attisdropped
           AND a.attgenerated = ''
           AND a.atttypid IN ('text'::regtype, 'varchar'::regtype, 'bpchar'::regtype)
         ORDER BY t.tbl::regclass::text, a.attnum
     LOOP
         EXECUTE format(
-            'UPDATE %s SET %I = replace(%I, %L, %L)
-             WHERE %I LIKE %L || ''%%''',
-            target.tbl, target.col, target.col, old_prefix, new_prefix,
-            target.col, old_prefix
-        );
-    END LOOP;
-
-    -- 6. Остальные публичные текстовые колонки: только значения, целиком
-    -- состоящие из одного <префикс><email>. Так переименование доходит до
-    -- владельцев без внешних ключей, участников каналов и записей аудита
-    -- действий, но не переписывает тексты сообщений и документов.
-    -- enterprise_audit и slack_import_job пропущены: их триггеры запрещают
-    -- UPDATE, а строки этих журналов остаются историческим свидетельством.
-    FOR target IN
-        SELECT c.relname AS tbl, a.attname AS col
-        FROM pg_class c
-        JOIN pg_namespace n ON n.oid = c.relnamespace
-        JOIN pg_attribute a ON a.attrelid = c.oid
-        WHERE n.nspname = 'public'
-          AND c.relkind IN ('r', 'p')
-          AND c.relname NOT IN ('enterprise_audit', 'slack_import_job')
-          AND a.attnum > 0
-          AND NOT a.attisdropped
-          AND a.attgenerated = ''
-          AND a.atttypid IN ('text'::regtype, 'varchar'::regtype, 'bpchar'::regtype)
-        ORDER BY c.relname, a.attnum
-    LOOP
-        EXECUTE format(
-            'UPDATE public.%I SET %I = replace(%I, %L, %L)
-             WHERE %I LIKE %L || ''%%''
-               AND substr(%I, %s) ~ %L',
-            target.tbl, target.col, target.col, old_prefix, new_prefix,
+            'UPDATE %s SET %I = %L || substr(%I, %s)
+             WHERE %I LIKE %L || ''%%''%s',
+            target.tbl, target.col, new_prefix, target.col, suffix_start,
             target.col, old_prefix,
-            target.col, length(old_prefix) + 1, ident_pattern
+            CASE WHEN target.user_kind_col IS NOT NULL
+                THEN format(' AND %I = %L', target.user_kind_col, 'user')
+                ELSE ''
+            END
         );
     END LOOP;
 
-    -- 7. Значения по умолчанию, в которых зашит прежний префикс. Сейчас таких
+    -- 6. Значения по умолчанию, в которых зашит прежний префикс. Сейчас таких
     -- нет, но повторный запуск на промежуточной базе должен быть безопасным.
     FOR def IN
         SELECT a.attrelid::regclass::text AS tbl,
@@ -404,4 +476,3 @@ FOR EACH ROW WHEN (
 )
 EXECUTE FUNCTION public.crm_revoke_changed_mailbox_consent();
 
-COMMIT;

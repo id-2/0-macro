@@ -1,7 +1,7 @@
--- GTM invite links: personal, time-limited signup links created by Rox staff
+-- GTM invite links: personal, time-limited signup links created by Macro staff
 -- that grant the recipient a promotional first month of Premium.
 --
--- User references are Rox user ids (`macro|email`), matching "User".id, so
+-- User references are Macro user ids (`macro|email`), matching "User".id, so
 -- the auth service can attribute links straight from the request principal.
 CREATE TABLE public.gtm_invite_link
 (

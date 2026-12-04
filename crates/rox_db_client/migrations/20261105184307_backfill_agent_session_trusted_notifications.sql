@@ -11,5 +11,5 @@ WHERE NOT session.has_trusted_notifications
       WHERE log.agent_session_id = session.id
         AND log.created_at >= '2026-10-21'
         AND log.direction IN ('notification', 'to_runtime')
-        AND log.content->'params'->'_meta' ? 'rox.dev/notifications'
+        AND log.content->'params'->'_meta' ? 'macro.dev/notifications'
   );

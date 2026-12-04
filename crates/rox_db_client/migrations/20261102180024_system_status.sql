@@ -1,4 +1,4 @@
--- Every status Rox staff have set for the platform, newest last. The newest
+-- Every status Macro staff have set for the platform, newest last. The newest
 -- row is the current status every user sees; the rest are its history.
 CREATE TABLE system_status (
     id UUID PRIMARY KEY,

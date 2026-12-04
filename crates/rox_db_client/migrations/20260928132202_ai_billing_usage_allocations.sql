@@ -65,7 +65,7 @@ CREATE TABLE ai_funding_reservation (
     prepaid BIGINT NOT NULL DEFAULT 0 CHECK (prepaid >= 0),
     reclaimed_prepaid BIGINT NOT NULL DEFAULT 0 CHECK (reclaimed_prepaid BETWEEN 0 AND prepaid),
     postpaid BIGINT NOT NULL DEFAULT 0 CHECK (postpaid >= 0),
-    rox_absorbed BIGINT NOT NULL DEFAULT 0 CHECK (rox_absorbed >= 0),
+    macro_absorbed BIGINT NOT NULL DEFAULT 0 CHECK (macro_absorbed >= 0),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (payer_id, sequence),
     FOREIGN KEY (user_id, period_start) REFERENCES ai_billing_usage_period(user_id, period_start) ON DELETE RESTRICT,

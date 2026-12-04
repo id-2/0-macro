@@ -2,7 +2,7 @@
 
 -- Microsoft Graph lists a meeting's organizer as an attendee who has not
 -- answered, so every Outlook event stored before October 2026 holds its
--- organizer's row as needs_action, and Rox asked the organizer whether they
+-- organizer's row as needs_action, and Macro asked the organizer whether they
 -- were going to their own meeting. Sync now stores that row as accepted, but
 -- Graph's delta resends only events that changed, so rewrite the stored rows
 -- the same way: the entity's and its occurrences' attendees, and every Outlook

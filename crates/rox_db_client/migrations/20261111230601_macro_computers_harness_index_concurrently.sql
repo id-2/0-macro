@@ -1,5 +1,5 @@
 -- no-transaction
--- One live harness per Rox computer. Built CONCURRENTLY so harness writes
+-- One live harness per Macro computer. Built CONCURRENTLY so harness writes
 -- continue. IF NOT EXISTS does not repair an INVALID index left by an
 -- interrupted build: check `SELECT indisvalid FROM pg_index WHERE indexrelid =
 -- to_regclass('harnesses_computer_id_uq')`, and if false run

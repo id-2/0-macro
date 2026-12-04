@@ -2,7 +2,7 @@
 --
 -- A notification about a request to join an event that has gone leads nowhere,
 -- and nothing else clears it: only opening the event marks it seen. The event
--- row is deleted by sync once its last source is gone (a delete through Rox,
+-- row is deleted by sync once its last source is gone (a delete through Macro,
 -- a cancellation or removal synced from Google or Outlook, a disabled calendar)
 -- and by the email_links cascade when the inbox is removed, so, as with
 -- calendar_event_entity_access_cleanup, the cleanup lives on the row rather

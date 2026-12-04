@@ -5,7 +5,7 @@
 -- reminders or carries explicit overrides. Overrides are stored as a jsonb
 -- array of { "method": text, "minutes": int } objects in Google's shape so
 -- unknown methods survive a round trip; only "popup" reminders ever fire
--- Rox notifications ("email" reminders are sent by Google itself).
+-- Macro notifications ("email" reminders are sent by Google itself).
 
 ALTER TABLE calendars
     ADD COLUMN default_reminders jsonb NOT NULL DEFAULT '[]'::jsonb;

@@ -1,5 +1,5 @@
 -- no-transaction
--- One Rox copy per team for each Notion or Linear object: the first
+-- One Macro copy per team for each Notion or Linear object: the first
 -- teammate to claim an object (`importing`) or finish it (`imported`) owns
 -- it, and later importers link to that copy. Existing Notion and Linear rows
 -- never set team_id, so this cannot conflict with current data. Slack keeps

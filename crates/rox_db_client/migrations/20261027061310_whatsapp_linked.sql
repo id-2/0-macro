@@ -1,5 +1,5 @@
 -- Personal WhatsApp accounts linked as devices, and the WhatsApp chats people
--- add to Rox as their own, independently shared entities.
+-- add to Macro as their own, independently shared entities.
 SET LOCAL lock_timeout = '5s';
 
 -- One account row per person, reused across reconnects and explicit replacements.
@@ -99,7 +99,7 @@ CREATE INDEX whatsapp_group_membership_account ON whatsapp_group_membership(acco
 CREATE TABLE whatsapp_external_person (
     id uuid PRIMARY KEY,
     binding_id uuid NOT NULL REFERENCES whatsapp_group(id) ON DELETE CASCADE,
-    -- Verified Rox association for display; never an authentication principal.
+    -- Verified Macro association for display; never an authentication principal.
     user_id text,
     display_name text CHECK (octet_length(display_name) <= 512),
     UNIQUE (id, binding_id)
@@ -147,7 +147,7 @@ CREATE TABLE whatsapp_group_message (
     -- WhatsApp ids the text @-mentions.
     mentions text[] NOT NULL DEFAULT '{}' CHECK (cardinality(mentions) <= 256),
     forwarded boolean NOT NULL DEFAULT false,
-    -- Sent as view-once in WhatsApp; Rox keeps and shows it like any media.
+    -- Sent as view-once in WhatsApp; Macro keeps and shows it like any media.
     view_once boolean NOT NULL DEFAULT false,
     UNIQUE (binding_id, person_id, source_id),
     FOREIGN KEY (person_id, binding_id) REFERENCES whatsapp_external_person(id, binding_id) ON DELETE CASCADE
@@ -185,7 +185,7 @@ CREATE INDEX whatsapp_inbound_event_retry ON whatsapp_inbound_event(account_id, 
 -- One reservation per source attachment ordinal; the document id is allocated
 -- before any bytes exist so replays never create a second document. The
 -- locator is sealed by the session service with the observing account's key;
--- Rox never reads it.
+-- Macro never reads it.
 CREATE TABLE whatsapp_group_attachment (
     binding_id uuid NOT NULL,
     person_id uuid NOT NULL,
@@ -213,7 +213,7 @@ CREATE TABLE whatsapp_group_attachment (
 CREATE INDEX whatsapp_group_attachment_download ON whatsapp_group_attachment(account_id, retry_at) WHERE state = 'pending';
 CREATE INDEX whatsapp_group_attachment_import ON whatsapp_group_attachment(retry_at) WHERE state = 'downloaded';
 
--- Plaintext bytes between a download (or an upload) and their private Rox
+-- Plaintext bytes between a download (or an upload) and their private Macro
 -- document. Deleted once the document holds them; unsent uploads expire.
 CREATE TABLE whatsapp_media_blob (
     document_id uuid PRIMARY KEY,

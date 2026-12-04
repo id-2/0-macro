@@ -1,6 +1,6 @@
 SET LOCAL lock_timeout = '1s';
 
--- Gmail label changes Rox applied locally but Gmail has not confirmed yet,
+-- Gmail label changes Macro applied locally but Gmail has not confirmed yet,
 -- one row per write on a message's label, newest by seq. Inbox sync keeps the
 -- local label state while an unexpired row exists, so a rate-limited write
 -- waiting in the gmail_ops retry queue cannot be undone by sync.
