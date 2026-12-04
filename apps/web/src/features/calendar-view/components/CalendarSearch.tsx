@@ -345,10 +345,27 @@ function CalendarSearchControl(props: {
   const [filters, setFilters] = createSignal(DEFAULT_CALENDAR_SEARCH_FILTERS);
   let inputRef: HTMLInputElement | undefined;
   let searchButton: HTMLButtonElement | undefined;
+  let popupRef: HTMLDivElement | undefined;
+  let restoringFieldFocus = false;
   const dismissSearch = () => {
     inputRef?.blur();
     setOpen(false);
     if (props.onDismiss) queueMicrotask(() => searchButton?.focus());
+  };
+  const handlePopupEscape = (event: KeyboardEvent) => {
+    // With a Popover.Trigger, Kobalte already restores focus to the button.
+    if (!props.inline || event.defaultPrevented) return;
+    event.preventDefault();
+    const restoreFieldFocus =
+      !props.onDismiss &&
+      popupRef?.contains(popupRef.ownerDocument.activeElement);
+    dismissSearch();
+    if (restoreFieldFocus) {
+      // The anchor isn't a trigger, and the focused result is being removed.
+      restoringFieldFocus = true;
+      inputRef?.focus({ preventScroll: true });
+      restoringFieldFocus = false;
+    }
   };
   let listRef: HTMLDivElement | undefined;
   const [activeRow, setActiveRow] = createSignal(0);
@@ -597,6 +614,15 @@ function CalendarSearchControl(props: {
   );
 
   const handleSearchKeyDown = (event: KeyboardEvent) => {
+    if (!open()) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        setOpen(true);
+      }
+      return;
+    }
+    if (!popupVisible()) return;
+
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       moveActive(1);
@@ -713,7 +739,9 @@ function CalendarSearchControl(props: {
                 onValueChange={changeQuery}
                 actions={filterActions()}
                 onClick={() => setOpen(true)}
-                onFocus={() => setOpen(true)}
+                onFocus={() => {
+                  if (!restoringFieldFocus) setOpen(true);
+                }}
                 onKeyDown={handleSearchKeyDown}
                 onEscape={dismissSearch}
                 hotkey="cmd+f"
@@ -727,6 +755,7 @@ function CalendarSearchControl(props: {
       <Popover.Portal>
         <Layer depth={3}>
           <Popover.Content
+            ref={popupRef}
             class="portal-scope z-modal outline-none transition-opacity duration-200 ease-out motion-reduce:transition-none"
             classList={{
               'pointer-events-none opacity-0': !popupVisible(),
@@ -740,11 +769,7 @@ function CalendarSearchControl(props: {
             onCloseAutoFocus={(event) => {
               if (props.inline) event.preventDefault();
             }}
-            onEscapeKeyDown={(event) => {
-              if (!props.inline) return;
-              event.preventDefault();
-              dismissSearch();
-            }}
+            onEscapeKeyDown={handlePopupEscape}
             onKeyDown={handleContentKeyDown}
             onInteractOutside={(event) => {
               const target = event.detail.originalEvent.target;
