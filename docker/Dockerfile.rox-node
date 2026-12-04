@@ -135,9 +135,12 @@ RUN apt-get update \
 COPY --from=builder /out/ /app/out/
 COPY --from=deno /usr/bin/deno /usr/local/bin/deno
 COPY --chmod=644 services/search_processing_service/pdfium-lib/linux/libpdfium.so /app/pdfium-lib/linux/libpdfium.so
+# COPY --chmod can apply the file mode to newly created parent directories.
+RUN chmod 0755 /app/pdfium-lib /app/pdfium-lib/linux
 
 ENV DENO_BINARY=/usr/local/bin/deno \
     PORT=8080
 EXPOSE 8080
 USER 10001:10001
+RUN test -r /app/pdfium-lib/linux/libpdfium.so
 ENTRYPOINT ["dumb-init", "--"]
