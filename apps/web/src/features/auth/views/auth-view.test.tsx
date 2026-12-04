@@ -83,13 +83,10 @@ function setupWithTokenSignal(
 const click = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole('button', { name }));
 // Stepper swaps steps on the next frame, so each step is awaited.
-const typeEmail = async (value: string) => {
+const typeEmail = async (value: string) =>
   fireEvent.input(await screen.findByPlaceholderText('you@company.com'), {
     target: { value },
   });
-  const handle = screen.queryByPlaceholderText('Your Rox handle');
-  if (handle) fireEvent.input(handle, { target: { value: 'ada' } });
-};
 const typeCode = async (value: string) =>
   fireEvent.input(await screen.findByLabelText(/code/i), {
     target: { value },
@@ -187,10 +184,13 @@ describe('email sign-in', () => {
     click('Continue with email');
     await typeEmail('new@person.test');
     click('Continue');
-    const name = await screen.findByPlaceholderText('Your name');
+    const name = await screen.findByRole('textbox', {
+      name: 'Имя пользователя',
+    });
     fireEvent.input(name, { target: { value: 'Ada' } });
-    expect(screen.getByText('ada@rox.one')).toBeTruthy();
-    click('Use this address');
+    expect(name).toHaveProperty('value', 'Ada');
+    expect(screen.getByText('@rox.one', { exact: true })).toBeTruthy();
+    click('Использовать этот адрес');
     await typeCode('424242');
     await screen.findByRole('button', { name: 'Add a passkey' });
     click('Add a passkey');
@@ -199,8 +199,12 @@ describe('email sign-in', () => {
       'new@person.test new'
     );
     expect(fake.world.chosenHandles['new@person.test']).toBe('ada');
-    expect(fake.world.passkeys['new@person.test']).toBe('passkey:new@person.test');
-    expect(screen.queryByPlaceholderText('Your Rox handle')).toBeNull();
+    expect(fake.world.passkeys['new@person.test']).toBe(
+      'passkey:new@person.test'
+    );
+    expect(
+      screen.queryByRole('textbox', { name: 'Имя пользователя' })
+    ).toBeNull();
   });
 
   it('asks a known person with a passkey to use it, not to pick an address', async () => {
@@ -214,7 +218,9 @@ describe('email sign-in', () => {
     expect(
       await screen.findByRole('button', { name: 'Use your passkey' })
     ).toBeTruthy();
-    expect(screen.queryByPlaceholderText('Your name')).toBeNull();
+    expect(
+      screen.queryByRole('textbox', { name: 'Имя пользователя' })
+    ).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add a passkey' })).toBeNull();
     click('Use your passkey');
     await screen.findByTestId('signed-in');
