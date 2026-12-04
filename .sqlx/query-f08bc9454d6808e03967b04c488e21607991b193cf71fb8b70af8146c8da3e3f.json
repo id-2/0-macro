@@ -17,7 +17,8 @@
                 "capacity_changed",
                 "billing_ends",
                 "past_due_grace",
-                "retention_expired"
+                "retention_expired",
+                "macrod_missing"
               ]
             }
           }

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            UPDATE rox_user SET has_trialed = true\n            FROM \"User\" u\n            WHERE u.rox_user_id = rox_user.id AND u.id = $1\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "97faf2c8d85cc753697a841cb24fc1eaa9681553307ee0830dfcf9bc0c4a0f20"
+}

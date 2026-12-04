@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE rox_user\n        SET username = $2,\n            mailbox_handle_claimed_at = COALESCE(mailbox_handle_claimed_at, now())\n        WHERE id = $1\n          AND (mailbox_handle_claimed_at IS NULL OR lower(username) = lower($2))\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "670a9182ca66b0d0bf75341c9f1569e7123c7075388f9b0ce9c0586347f04e79"
+}

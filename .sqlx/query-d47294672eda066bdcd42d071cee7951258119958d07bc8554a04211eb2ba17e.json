@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT rox_id,\n            ($2::text = rox_id OR EXISTS (SELECT 1 FROM rox_user_links u WHERE u.link_id = email_links.id AND u.primary_rox_id = $2)) AS authorized\n        FROM email_links WHERE id = $1 AND provider = 'OUTLOOK' FOR UPDATE\n    ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rox_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "authorized",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "d47294672eda066bdcd42d071cee7951258119958d07bc8554a04211eb2ba17e"
+}

@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            \"id\",\n            \"rox_user_id\",\n            \"organizationId\" as \"organization_id?\",\n            \"stripeCustomerId\" as \"stripe_customer_id?\"\n        FROM \"User\"\n        WHERE LOWER(\"email\") = LOWER($1)\n        ORDER BY \"createdAt\" ASC NULLS LAST\n        LIMIT 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "rox_user_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "organization_id?",
+        "type_info": "Int4"
+      },
+      {
+        "ordinal": 3,
+        "name": "stripe_customer_id?",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "e6bd4503ea3ed36c9b5d4851eb75f10678e6a327b9b0f6e3412b342fc88e9408"
+}

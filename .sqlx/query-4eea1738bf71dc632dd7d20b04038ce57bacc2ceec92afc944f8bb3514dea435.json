@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO \"RolesOnUsers\" (\"userId\", \"roleId\")\n                VALUES ($1, $2)\n                ON CONFLICT (\"userId\", \"roleId\") DO NOTHING\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4eea1738bf71dc632dd7d20b04038ce57bacc2ceec92afc944f8bb3514dea435"
+}

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO in_progress_user_link (id, rox_user_id, email_provider)\n            SELECT $1, $2, 'OUTLOOK'\n            WHERE (SELECT count(*) FROM in_progress_user_link\n                WHERE rox_user_id = $2 AND created_at > now() - interval '24 hours') < 5\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "cd5b007bcd66cb9e09c4fa69437697fcdf548fac20137557b58ce502cc0814d5"
+}

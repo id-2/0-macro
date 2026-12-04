@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT id\n        FROM rox_user\n        WHERE lower(username) = lower($1)\n          AND mailbox_handle_claimed_at IS NOT NULL\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "00fbeb4fb5f9ca0d013d7b927c6e783a7946adfe00dbf57a53bfcaba39b72468"
+}

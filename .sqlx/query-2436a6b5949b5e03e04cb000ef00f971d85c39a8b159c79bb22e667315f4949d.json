@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE \"User\" SET \"rox_user_id\" = $1 WHERE \"rox_user_id\" = $2\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2436a6b5949b5e03e04cb000ef00f971d85c39a8b159c79bb22e667315f4949d"
+}

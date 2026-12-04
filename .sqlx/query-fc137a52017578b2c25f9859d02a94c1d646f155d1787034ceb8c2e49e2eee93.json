@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                COALESCE(d.name, chr(39)||chr(39)) AS document_name,\n                COALESCE(d.owner, '') AS \"owner: RoxUserIdStr\",\n                d.\"fileType\" AS file_type,\n                dst.sub_type::text AS sub_type\n            FROM \"Document\" d\n            LEFT JOIN document_sub_type dst ON dst.document_id = d.id\n            WHERE d.id = ANY($1)\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "document_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "owner: RoxUserIdStr",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "file_type",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "sub_type",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      true,
+      null
+    ]
+  },
+  "hash": "fc137a52017578b2c25f9859d02a94c1d646f155d1787034ceb8c2e49e2eee93"
+}

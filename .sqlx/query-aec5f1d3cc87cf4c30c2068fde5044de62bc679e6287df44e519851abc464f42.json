@@ -1,0 +1,44 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH input AS (\n                SELECT * FROM UNNEST($2::uuid[], $3::text[], $4::text[], $5::uuid[])\n                    AS input(import_id, kind, object, rox_id)\n            ),\n            inserted AS (\n                INSERT INTO import_entity_written (import_id, kind, object, rox_id)\n                SELECT input.import_id, input.kind, input.object, input.rox_id\n                FROM input\n                JOIN import_entity AS entity ON entity.id = input.import_id AND entity.user_id = $1\n                ON CONFLICT (import_id, kind, object) DO NOTHING\n                RETURNING import_id, kind, object, rox_id\n            )\n            SELECT import_id AS \"import_id!\", kind AS \"kind!\", object AS \"object!\",\n                   rox_id AS \"rox_id!\"\n            FROM inserted\n            UNION ALL\n            SELECT written.import_id, written.kind, written.object, written.rox_id\n            FROM import_entity_written AS written\n            JOIN input USING (import_id, kind, object)\n            JOIN import_entity AS entity ON entity.id = written.import_id AND entity.user_id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "import_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "kind!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "object!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "rox_id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "UuidArray",
+        "TextArray",
+        "TextArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "aec5f1d3cc87cf4c30c2068fde5044de62bc679e6287df44e519851abc464f42"
+}

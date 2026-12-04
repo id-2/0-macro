@@ -1,0 +1,143 @@
+# syntax=docker/dockerfile:1
+FROM denoland/deno:2.9.6 AS deno
+FROM rust:1.94.0-trixie AS builder_inputs
+
+# Use the repository's pinned Rust without installing its mobile and wasm targets.
+ENV RUSTUP_TOOLCHAIN=1.94.0 \
+    SQLX_OFFLINE=true \
+    CODE_MODE_ASSETS_DIR=/app/static_assets/code-mode-assets
+ARG TARGETARCH
+ARG CARGO_BUILD_JOBS=2
+WORKDIR /app
+
+# The tracked Linux PDFium library is amd64-only.
+RUN if [ "$TARGETARCH" != amd64 ]; then \
+        echo 'The Rox service bundle requires --platform linux/amd64 for PDFium.' >&2; exit 1; \
+    fi \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+        cmake pkg-config perl libssl-dev clang libclang-dev protobuf-compiler nasm libzstd-dev \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY . .
+
+FROM builder_inputs AS builder
+# Secret contents do not invalidate the compile layer; the schema digest does.
+ARG ROX_SQLX_SCHEMA_SHA
+
+# Build exactly the local bundle's binaries with their normal release features.
+RUN --mount=type=cache,id=rox-node-cargo-registry,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,id=rox-node-cargo-git,target=/usr/local/cargo/git,sharing=locked \
+    --mount=type=secret,id=rox-sqlx-db,required=false \
+    --mount=type=cache,id=rox-node-rust-1.94.0-amd64-release,target=/app/target,sharing=locked <<'BUILD'
+set -eu
+
+sqlx_secret=/run/secrets/rox-sqlx-db
+schema_sha=${ROX_SQLX_SCHEMA_SHA:-}
+if [ -f "$sqlx_secret" ]; then
+    case "$schema_sha" in
+        *[!0123456789abcdefABCDEF]*) valid_sha=false ;;
+        *) valid_sha=true ;;
+    esac
+    if [ "$valid_sha" = false ] || [ "${#schema_sha}" -ne 64 ]; then
+        echo 'Secret rox-sqlx-db requires ROX_SQLX_SCHEMA_SHA to be a 64-digit hexadecimal SHA-256 digest.' >&2
+        exit 1
+    fi
+elif [ -n "$schema_sha" ]; then
+    echo 'Live SQLx compilation with ROX_SQLX_SCHEMA_SHA requires secret rox-sqlx-db.' >&2
+    exit 1
+fi
+
+# The context excludes JS workspace sources. Generate these assets from the
+# same checkout before sending the context; they are not in a git archive.
+for asset in sdk.mjs handlebars.mjs documentation.json operations.json hosts.json sdk-types.json; do
+    if [ ! -s "$CODE_MODE_ASSETS_DIR/$asset" ]; then
+        printf 'Missing generated code-mode asset: %s/%s\n' "$CODE_MODE_ASSETS_DIR" "$asset" >&2
+        exit 1
+    fi
+done
+
+# A source archive can carry mtimes older than the persistent Cargo cache.
+# Refresh local inputs on a layer miss without invalidating registry or Git dependencies.
+find . -path ./target -prune -o -type f -exec touch -m -- {} +
+
+bins='
+    authentication_service
+    connection_gateway_service
+    contacts_service
+    document_storage_service
+    document_upload_finalizer_local_worker
+    email_service
+    pubsub_workers
+    notification_service
+    static_file_service
+    unfurl_service
+    image_proxy_service
+    agent_harness_service
+    seed_cli
+    calendar_service
+    search_processing_service
+    whatsapp_session_service
+'
+set --
+for bin in $bins; do
+    set -- "$@" --bin "$bin"
+done
+set -- cargo build --locked --release --jobs "$CARGO_BUILD_JOBS" "$@"
+if [ -n "$schema_sha" ]; then
+    database_url=$(cat "$sqlx_secret")
+    case "$database_url" in
+        *[![:space:]]*) ;;
+        *) echo 'Secret rox-sqlx-db must contain a database URL.' >&2; exit 1 ;;
+    esac
+    mkdir /sqlx-metadata
+    SQLX_OFFLINE=false DATABASE_URL="$database_url" SQLX_OFFLINE_DIR=/sqlx-metadata "$@"
+else
+    "$@"
+fi
+
+mkdir /out
+for bin in $bins; do
+    install -s -m 0755 "/app/target/release/$bin" /out/
+done
+BUILD
+
+FROM builder AS sqlx_metadata_ready
+RUN <<'CHECK'
+set -eu
+if [ ! -d /sqlx-metadata ]; then
+    echo 'The sqlx_metadata target requires secret rox-sqlx-db and build arg ROX_SQLX_SCHEMA_SHA.' >&2
+    exit 1
+fi
+set -- /sqlx-metadata/query-*.json
+if [ ! -s "$1" ]; then
+    echo 'The live release build produced no SQLx query metadata.' >&2
+    exit 1
+fi
+CHECK
+
+FROM scratch AS sqlx_metadata
+COPY --from=sqlx_metadata_ready /sqlx-metadata/query-*.json /
+
+FROM debian:trixie-slim AS services_bundle
+WORKDIR /app
+
+# The harness serves Git over HTTP and uses Deno for code mode. The dev-only
+# local Docker sandbox client is deliberately not part of this runtime.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+        ca-certificates dumb-init curl git libssl3t64 libstdc++6 libzstd1 \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --gid 10001 rox \
+    && useradd --uid 10001 --gid 10001 --create-home --no-log-init --shell /usr/sbin/nologin rox
+
+COPY --from=builder /out/ /app/out/
+COPY --from=deno /usr/bin/deno /usr/local/bin/deno
+COPY --chmod=644 services/search_processing_service/pdfium-lib/linux/libpdfium.so /app/pdfium-lib/linux/libpdfium.so
+
+ENV DENO_BINARY=/usr/local/bin/deno \
+    PORT=8080
+EXPOSE 8080
+USER 10001:10001
+ENTRYPOINT ["dumb-init", "--"]

@@ -76,7 +76,7 @@ pub async fn get_thread_summary_info(
                 uh.updated_at as "viewed_at?",
                 latest_msg.snippet,
                 earliest_msg.subject as "subject?",
-                l.rox_id,
+                l.rox_id as "rox_id?",
                 t.link_id,
                 latest_msg.sender as "sender?",
                 latest_msg.pretty_sender as "pretty_sender?",
