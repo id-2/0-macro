@@ -8,6 +8,7 @@ use gtm_invite::domain::models::{GtmInviteConfig, PromoCode};
 use rox_auth::InternalApiKey;
 pub use rox_env::Environment;
 use rox_env_var::{env_vars, maybe_env_vars};
+use url::Url;
 
 // BASE_URL config value. This is validated when creating the config in main.rs
 pub static BASE_URL: LazyLock<String> = LazyLock::new(|| {
@@ -42,6 +43,7 @@ env_vars! {
 maybe_env_vars! {
     /// Browser-reachable FusionAuth origin used for OAuth authorization redirects.
     pub struct FusionAuthPublicUrl;
+    pub(crate) struct FrontendOrigin;
     pub struct MicrosoftClientId;
     pub struct MicrosoftClientSecret;
     pub struct MicrosoftTenantId;
@@ -86,6 +88,39 @@ maybe_env_vars! {
     pub struct StripeComputerStandardYearlyPriceId;
     pub struct StripeComputerLargeYearlyPriceId;
     pub struct StripeComputerXlYearlyPriceId;
+}
+
+/// The exact browser origin for a host-only deployment. Resolve this once,
+/// before the server starts, so redirects never fall back to the shared site.
+pub(crate) fn self_host_frontend_origin() -> Result<Option<&'static Url>, &'static str> {
+    static ORIGIN: LazyLock<Result<Option<Url>, &'static str>> = LazyLock::new(|| {
+        if rox_auth::constant::session_cookie_domain().is_some() {
+            return Ok(None);
+        }
+        let origin = FrontendOrigin::new()
+            .ok_or("FRONTEND_ORIGIN is required when ROX_SESSION_COOKIE_SCOPE=host-only")?;
+        parse_self_host_frontend_origin(origin.as_ref()).map(Some)
+    });
+    ORIGIN.as_ref().map(Option::as_ref).map_err(|&error| error)
+}
+
+fn parse_self_host_frontend_origin(value: &str) -> Result<Url, &'static str> {
+    const INVALID_ORIGIN: &str =
+        "FRONTEND_ORIGIN must be an HTTPS origin without credentials, path, query, or fragment";
+    let (scheme, authority) = value.split_once("://").ok_or(INVALID_ORIGIN)?;
+    let authority = authority.strip_suffix('/').unwrap_or(authority);
+    // Check the original spelling before URL parsing normalizes it (for
+    // example, a non-root path ending in `/..` can normalize to `/`).
+    if !scheme.eq_ignore_ascii_case("https")
+        || authority.is_empty()
+        || authority.contains(['/', '\\', '@', '?', '#'])
+        || authority
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control())
+    {
+        return Err(INVALID_ORIGIN);
+    }
+    Url::parse(value).map_err(|_| INVALID_ORIGIN)
 }
 
 /// The configuration parameters for the application.
@@ -351,6 +386,7 @@ impl Config {
     }
 
     pub fn from_env() -> anyhow::Result<Self> {
+        self_host_frontend_origin().map_err(anyhow::Error::msg)?;
         let enforcement = ai_usage::config::load_ai_usage_enforcement()
             .map_err(|error| anyhow::anyhow!("{error}"))?;
         let billing = ai_billing::config::load_ai_usage_billing()

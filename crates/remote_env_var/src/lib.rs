@@ -1,13 +1,20 @@
 #![deny(missing_docs)]
 //! This crate is a low level interface for declaring secret env vars which might be defined locally,
 //! or alternatively might be defined inside of a remote secret manager.
-use std::sync::Arc;
+use std::{
+    ffi::{OsStr, OsString},
+    sync::Arc,
+};
 
 use rox_env::Environment;
 use thiserror::Error;
 
 #[cfg(test)]
 mod test;
+
+fn uses_direct_secrets(environment: Environment, source: impl FnOnce() -> Option<OsString>) -> bool {
+    matches!(environment, Environment::Local) || source().as_deref() == Some(OsStr::new("direct"))
+}
 
 /// a trait to abstract away the expected interface for fetching a secret from a remote server
 pub trait SecretManager: Send + Sync {
@@ -19,20 +26,19 @@ pub trait SecretManager: Send + Sync {
         secret_name: T,
     ) -> impl Future<Output = Result<Arc<str>, Self::Err>> + Send;
 
-    /// if we are in local mode, return the env var T,
-    /// if we are in dev or production read the secret with the name equal to the value of T
-    #[tracing::instrument(err, skip(self, var), fields(self = %std::any::type_name_of_val(self), var = %std::any::type_name_of_val(&var)))]
+    /// Use the supplied value directly in local mode or when `ROX_SECRET_SOURCE=direct`.
+    /// Otherwise use it as a remote secret name and propagate any lookup error.
+    #[tracing::instrument(skip(self, var), fields(self = %std::any::type_name_of_val(self), var = %std::any::type_name_of_val(&var)))]
     fn get_maybe_secret_value<T: AsRef<str> + Send>(
         &self,
         environment: Environment,
         var: T,
     ) -> impl Future<Output = Result<LocalOrRemoteSecret<T>, Self::Err>> + Send {
         async move {
-            match environment {
-                Environment::Local => Ok(LocalOrRemoteSecret::Local(var)),
-                Environment::Production | Environment::Develop => Ok(LocalOrRemoteSecret::Remote(
-                    self.get_secret_value(var).await?,
-                )),
+            if uses_direct_secrets(environment, || std::env::var_os("ROX_SECRET_SOURCE")) {
+                Ok(LocalOrRemoteSecret::Local(var))
+            } else {
+                Ok(LocalOrRemoteSecret::Remote(self.get_secret_value(var).await?))
             }
         }
     }

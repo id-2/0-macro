@@ -1,5 +1,3 @@
-use std::sync::LazyLock;
-
 use axum::{RequestPartsExt, extract::FromRequestParts, http::StatusCode};
 use axum_extra::{
     TypedHeader,
@@ -15,9 +13,8 @@ use crate::constant::{
 
 /// Extracts the access token from a cookie. Returns `UNAUTHORIZED` if the cookie is missing.
 ///
-/// Reads the current `rox-access-token` name first and falls back to the legacy
-/// `macro-access-token` name, so a session signed in before the rename keeps
-/// working until its next token rotation writes the current name.
+/// Shared-domain sessions fall back to the legacy name. Host-only sessions
+/// do not read any shared-domain names.
 pub struct AccessTokenCookieExtractor(pub Cookie<'static>);
 
 impl<S> FromRequestParts<S> for AccessTokenCookieExtractor
@@ -31,10 +28,7 @@ where
         _state: &S,
     ) -> Result<Self, Self::Rejection> {
         let jar: CookieJar = parts.extract().await.expect("This extractor is infallible");
-        static ACCESS_COOKIE_NAMES: LazyLock<[String; 2]> =
-            LazyLock::new(access_token_cookie_names);
-
-        ACCESS_COOKIE_NAMES
+        access_token_cookie_names()
             .iter()
             .find_map(|name| jar.get(name).cloned())
             .map(Self)
@@ -43,8 +37,7 @@ where
 }
 /// Extracts the refresh token from a cookie. Returns `UNAUTHORIZED` if the cookie is missing.
 ///
-/// Accepts the legacy `macro-refresh-token` name alongside the current
-/// `rox-refresh-token`, mirroring the access token extractor.
+/// Uses the same scope and legacy-name rules as the access token extractor.
 pub struct RefreshTokenCookieExtractor(pub Cookie<'static>);
 
 impl<S> FromRequestParts<S> for RefreshTokenCookieExtractor
@@ -58,10 +51,7 @@ where
         _state: &S,
     ) -> Result<Self, Self::Rejection> {
         let jar: CookieJar = parts.extract().await.expect("This extractor is infallible");
-        static REFRESH_COOKIE_NAMES: LazyLock<[String; 2]> =
-            LazyLock::new(refresh_token_cookie_names);
-
-        REFRESH_COOKIE_NAMES
+        refresh_token_cookie_names()
             .iter()
             .find_map(|name| jar.get(name).cloned())
             .map(Self)

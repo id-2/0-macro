@@ -188,41 +188,33 @@ async fn run_server() -> anyhow::Result<()> {
         .get_maybe_secret_value(config.environment, RoxApiTokenPrivateSecretKey::new()?)
         .await?;
 
-    let fusionauth_api_key = match config.environment {
-        Environment::Local => config.fusionauth_api_key_secret_key.to_string().clone(),
-        _ => secretsmanager_client
-            .get_secret_value(&config.fusionauth_api_key_secret_key)
-            .await
-            .context("unable to get secret")?
-            .to_string(),
-    };
+    let fusionauth_api_key = secretsmanager_client
+        .get_maybe_secret_value(config.environment, &config.fusionauth_api_key_secret_key)
+        .await
+        .context("unable to get secret")?
+        .as_ref()
+        .to_owned();
 
-    let fusionauth_client_secret = match config.environment {
-        Environment::Local => config.fusionauth_client_secret_key.to_string().clone(),
-        _ => secretsmanager_client
-            .get_secret_value(&config.fusionauth_client_secret_key)
-            .await
-            .context("unable to get secret")?
-            .to_string(),
-    };
+    let fusionauth_client_secret = secretsmanager_client
+        .get_maybe_secret_value(config.environment, &config.fusionauth_client_secret_key)
+        .await
+        .context("unable to get secret")?
+        .as_ref()
+        .to_owned();
 
-    let stripe_client_secret = match config.environment {
-        Environment::Local => config.stripe_secret_key.to_string().clone(),
-        _ => secretsmanager_client
-            .get_secret_value(&config.stripe_secret_key)
-            .await
-            .context("unable to get secret")?
-            .to_string(),
-    };
+    let stripe_client_secret = secretsmanager_client
+        .get_maybe_secret_value(config.environment, &config.stripe_secret_key)
+        .await
+        .context("unable to get secret")?
+        .as_ref()
+        .to_owned();
 
-    let google_client_secret = match config.environment {
-        Environment::Local => config.google_client_secret_key.to_string().clone(),
-        _ => secretsmanager_client
-            .get_secret_value(&config.google_client_secret_key)
-            .await
-            .context("unable to get google client secret")?
-            .to_string(),
-    };
+    let google_client_secret = secretsmanager_client
+        .get_maybe_secret_value(config.environment, &config.google_client_secret_key)
+        .await
+        .context("unable to get google client secret")?
+        .as_ref()
+        .to_owned();
 
     let fusionauth_public_url = config
         .fusionauth_public_url

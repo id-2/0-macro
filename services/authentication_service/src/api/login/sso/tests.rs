@@ -271,6 +271,40 @@ fn local_frontend_origin_requires_exact_https_origin_without_credentials() {
 }
 
 #[test]
+fn self_host_accepts_only_its_https_web_origin_and_native_callbacks() {
+    let origin = Url::parse("https://app.example.com").unwrap();
+    for allowed in [
+        "https://app.example.com/app/welcome?invite=example#continue",
+        "https://app.example.com:443/app/login",
+        "rox://login",
+        "macro://login",
+        "tauri://localhost/app/login",
+    ] {
+        assert!(
+            is_allowed_self_host_original_url(&Url::parse(allowed).unwrap(), &origin),
+            "{allowed}"
+        );
+    }
+    for rejected in [
+        "http://app.example.com/app/login",
+        "https://app.example.com:444/app/login",
+        "https://app.example.com.other.example/app/login",
+        "https://other.app.example.com/app/login",
+        "https://user:secret@app.example.com/app/login",
+        "https://app.example.com@other.example/app/login",
+        "https://rox.one/app/login",
+        "https://dev.rox.one/app/login",
+        "https://localhost/app/login",
+        "tauri://evil.example/app/login",
+    ] {
+        assert!(
+            !is_allowed_self_host_original_url(&Url::parse(rejected).unwrap(), &origin),
+            "{rejected}"
+        );
+    }
+}
+
+#[test]
 fn it_should_read_the_agent_signup_flag() {
     let query: Query<LoginQueryParams> = Query::try_from_uri(
         &"http://test/login/sso?idp_name=Google&is_agent=true"

@@ -2,6 +2,40 @@ use crate::service::signup_policy::SignupPolicyDenial;
 
 use super::*;
 
+#[test]
+fn self_host_frontend_origin_must_be_a_bare_https_origin() {
+    for valid in [
+        "https://app.rox.one",
+        "https://app.rox.one/",
+        "https://app.rox.one:8443",
+    ] {
+        let origin = parse_self_host_frontend_origin(valid).unwrap();
+        assert_eq!(origin.host_str(), Some("app.rox.one"));
+        assert_eq!(origin.path(), "/");
+    }
+    for invalid in [
+        "",
+        "app.rox.one",
+        "https://",
+        "https:///app.rox.one",
+        "http://app.rox.one",
+        "https://app.rox.one/app",
+        "https://app.rox.one/app/..",
+        "https://app.rox.one/?",
+        "https://app.rox.one/#",
+        "https://@app.rox.one",
+        "https://user:secret@app.example.com",
+        "https://app.rox.one:65536",
+        "https://app.rox.one\\",
+        "https://app.rox.one ",
+    ] {
+        assert!(
+            parse_self_host_frontend_origin(invalid).is_err(),
+            "{invalid}"
+        );
+    }
+}
+
 fn config_values() -> serde_json::Value {
     let mut values = serde_json::json!({ "ENVIRONMENT": "local" });
     for key in [

@@ -1,5 +1,48 @@
 use super::*;
 
+#[test]
+fn unset_transport_keeps_local_plaintext_and_deployed_iam() {
+    for (environment, expected) in [
+        (Environment::Local, KafkaTransport::Plaintext),
+        (Environment::Develop, KafkaTransport::MskIam),
+        (Environment::Production, KafkaTransport::MskIam),
+    ] {
+        assert_eq!(
+            KafkaTransport::select(None, || environment).unwrap(),
+            expected
+        );
+    }
+}
+
+#[test]
+fn private_plaintext_override_needs_no_environment() {
+    let configured = Some(OsStr::new("private-plaintext"));
+    assert_eq!(
+        KafkaTransport::select(configured, || panic!("override consulted ENVIRONMENT")).unwrap(),
+        KafkaTransport::Plaintext
+    );
+}
+
+#[test]
+fn invalid_explicit_transport_never_falls_back() {
+    for value in ["", "plaintext", "PRIVATE-PLAINTEXT", "private-plaintext "] {
+        let configured = Some(OsStr::new(value));
+        assert!(
+            KafkaTransport::select(configured, || panic!("invalid transport fell back"))
+                .is_err()
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn non_unicode_explicit_transport_is_rejected() {
+    use std::os::unix::ffi::OsStrExt as _;
+
+    let configured = Some(OsStr::from_bytes(b"private-plaintext\xff"));
+    assert!(KafkaTransport::select(configured, || Environment::Local).is_err());
+}
+
 struct TestConsumerGroup;
 
 impl GroupName for TestConsumerGroup {

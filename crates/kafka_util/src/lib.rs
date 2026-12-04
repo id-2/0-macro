@@ -1,14 +1,19 @@
 #![deny(missing_docs)]
 //! Environment-aware Kafka producer and consumer transports.
 //!
-//! These adapters centralize the repository's plaintext-local versus MSK-IAM
-//! transport setup. Application inbound adapters retain responsibility for
-//! decoding, retries, poison-message handling, and deciding when to commit.
+//! Local environments use plaintext; deployed environments use MSK IAM.
+//! Set `ROX_KAFKA_TRANSPORT=private-plaintext` only for a broker on an isolated
+//! private network. This opt-in applies in any environment. Any other explicitly
+//! configured value is rejected.
+//!
+//! Application inbound adapters retain responsibility for decoding, retries,
+//! poison-message handling, and deciding when to commit.
 
 #[cfg(test)]
 mod test;
 
 use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::marker::PhantomData;
 use std::time::Duration;
 
@@ -127,10 +132,18 @@ pub fn record_span_error(span: &tracing::Span, error: &(impl std::fmt::Display +
     span.record("otel.status_description", tracing::field::display(error));
 }
 
-/// Failure to construct an environment-specific Kafka consumer.
+/// An unsupported value was configured for `ROX_KAFKA_TRANSPORT`.
+#[derive(Debug, thiserror::Error)]
+#[error("invalid ROX_KAFKA_TRANSPORT: set it to private-plaintext or leave it unset")]
+pub struct KafkaTransportError;
+
+/// Failure to construct a Kafka consumer.
 #[derive(Debug, thiserror::Error)]
 pub enum KafkaConsumerError {
-    /// Failed to create the unauthenticated local consumer.
+    /// Invalid Kafka transport setting.
+    #[error(transparent)]
+    Transport(#[from] KafkaTransportError),
+    /// Failed to create the unauthenticated consumer.
     #[error("failed to create plaintext Kafka consumer")]
     Plaintext(#[source] KafkaError),
     /// Failed to create the TLS and MSK-IAM authenticated consumer.
@@ -138,10 +151,13 @@ pub enum KafkaConsumerError {
     MskIam(#[source] KafkaError),
 }
 
-/// Failure to construct an environment-specific Kafka producer.
+/// Failure to construct a Kafka producer.
 #[derive(Debug, thiserror::Error)]
 pub enum KafkaProducerError {
-    /// Failed to create the unauthenticated local producer.
+    /// Invalid Kafka transport setting.
+    #[error(transparent)]
+    Transport(#[from] KafkaTransportError),
+    /// Failed to create the unauthenticated producer.
     #[error("failed to create plaintext Kafka producer")]
     Plaintext(#[source] KafkaError),
     /// Failed to create the TLS and MSK-IAM authenticated producer.
@@ -149,7 +165,36 @@ pub enum KafkaProducerError {
     MskIam(#[source] KafkaError),
 }
 
-/// Underlying Kafka consumer transport selected from the runtime environment.
+#[derive(Debug, PartialEq, Eq)]
+enum KafkaTransport {
+    Plaintext,
+    MskIam,
+}
+
+impl KafkaTransport {
+    fn from_env() -> Result<Self, KafkaTransportError> {
+        Self::select(
+            std::env::var_os("ROX_KAFKA_TRANSPORT").as_deref(),
+            Environment::new_or_prod,
+        )
+    }
+
+    fn select(
+        configured: Option<&OsStr>,
+        default_environment: impl FnOnce() -> Environment,
+    ) -> Result<Self, KafkaTransportError> {
+        match configured {
+            Some(value) if value == "private-plaintext" => Ok(Self::Plaintext),
+            Some(_) => Err(KafkaTransportError),
+            None => match default_environment() {
+                Environment::Local => Ok(Self::Plaintext),
+                Environment::Develop | Environment::Production => Ok(Self::MskIam),
+            },
+        }
+    }
+}
+
+/// Underlying Kafka consumer transport.
 struct ConsumerTransport(
     Either<
         StreamConsumer<StatisticsContext<DefaultConsumerContext>>,
@@ -157,7 +202,7 @@ struct ConsumerTransport(
     >,
 );
 
-/// Underlying Kafka producer transport selected from the runtime environment.
+/// Underlying Kafka producer transport.
 #[derive(Clone)]
 struct ProducerTransport(Either<FutureProducer, FutureProducer<MskIamClientContext>>);
 
@@ -255,8 +300,8 @@ fn create_consumer_from_env<T>(
     config: ClientConfig,
     observer: Option<ConsumerStatistics>,
 ) -> Result<KafkaEventConsumer<T>, KafkaConsumerError> {
-    let consumer = match Environment::new_or_prod() {
-        Environment::Local => Either::Left(
+    let consumer = match KafkaTransport::from_env()? {
+        KafkaTransport::Plaintext => Either::Left(
             config
                 .create_with_context(StatisticsContext {
                     inner: DefaultConsumerContext,
@@ -264,7 +309,7 @@ fn create_consumer_from_env<T>(
                 })
                 .map_err(KafkaConsumerError::Plaintext)?,
         ),
-        Environment::Develop | Environment::Production => {
+        KafkaTransport::MskIam => {
             let config = configure_sasl_iam(config);
             Either::Right(
                 config
@@ -286,9 +331,11 @@ fn create_consumer_from_env<T>(
 fn create_producer_from_env(
     config: ClientConfig,
 ) -> Result<KafkaEventProducer, KafkaProducerError> {
-    let producer = match Environment::new_or_prod() {
-        Environment::Local => Either::Left(config.create().map_err(KafkaProducerError::Plaintext)?),
-        Environment::Develop | Environment::Production => {
+    let producer = match KafkaTransport::from_env()? {
+        KafkaTransport::Plaintext => {
+            Either::Left(config.create().map_err(KafkaProducerError::Plaintext)?)
+        }
+        KafkaTransport::MskIam => {
             let config = configure_sasl_iam(config);
             Either::Right(
                 config
@@ -363,7 +410,7 @@ where
 }
 
 impl KafkaEventProducer {
-    /// Creates a producer, selecting plaintext or MSK IAM transport from the runtime environment.
+    /// Creates a producer using the configured Kafka transport (see the crate-level docs).
     ///
     /// Producer creation is lazy: no broker connection or IAM token is created
     /// until a message is sent.
@@ -416,8 +463,7 @@ impl<T> KafkaEventConsumer<T> {
 }
 
 impl<T: GroupName> KafkaEventConsumer<T> {
-    /// Creates a named-group consumer, selecting plaintext or MSK IAM transport
-    /// from the runtime environment.
+    /// Creates a named-group consumer using the configured Kafka transport.
     pub fn from_env(brokers: &str) -> Result<Self, KafkaConsumerError> {
         create_consumer_from_env(grouped_config::<T>(brokers), None)
     }
@@ -438,8 +484,7 @@ impl<T: GroupName> KafkaEventConsumer<T> {
 }
 
 impl KafkaEventConsumer<Ungrouped> {
-    /// Creates an ungrouped consumer, selecting plaintext or MSK IAM transport
-    /// from the runtime environment.
+    /// Creates an ungrouped consumer using the configured Kafka transport.
     ///
     /// Call [`Self::assign_topics`] before receiving messages.
     pub fn from_env(brokers: &str) -> Result<Self, KafkaConsumerError> {

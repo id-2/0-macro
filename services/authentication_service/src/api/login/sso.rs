@@ -42,6 +42,12 @@ pub(crate) struct LoginQueryParams {
 }
 
 pub(crate) fn is_allowed_original_url(url: &Url) -> bool {
+    if let Some(origin) =
+        crate::config::self_host_frontend_origin().expect("frontend origin validated at startup")
+    {
+        return is_allowed_self_host_original_url(url, origin);
+    }
+
     let local_origin = match rox_env::Environment::new_or_prod() {
         rox_env::Environment::Local => Some(crate::api::utils::default_redirect_url()),
         _ => None,
@@ -49,14 +55,25 @@ pub(crate) fn is_allowed_original_url(url: &Url) -> bool {
     is_allowed_original_url_with_local_origin(url, local_origin.as_ref())
 }
 
+fn is_allowed_self_host_original_url(url: &Url, origin: &Url) -> bool {
+    match url.scheme() {
+        "macro" | "rox" => true,
+        "tauri" => url.host_str() == Some("localhost"),
+        _ => is_exact_https_origin(url, origin),
+    }
+}
+
+fn is_exact_https_origin(url: &Url, origin: &Url) -> bool {
+    url.scheme() == "https"
+        && url.username().is_empty()
+        && url.password().is_none()
+        && origin.origin() == url.origin()
+}
+
 fn is_allowed_original_url_with_local_origin(url: &Url, local_origin: Option<&Url>) -> bool {
     // Local stacks can run behind a remote HTTPS proxy. Trust only the exact
     // configured frontend origin, including its scheme and port.
-    if url.scheme() == "https"
-        && url.username().is_empty()
-        && url.password().is_none()
-        && local_origin.is_some_and(|origin| origin.origin() == url.origin())
-    {
+    if local_origin.is_some_and(|origin| is_exact_https_origin(url, origin)) {
         return true;
     }
 

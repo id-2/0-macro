@@ -21,6 +21,10 @@ http://:8080 {
 		@private path_regexp (?i)^/(?:(?:auth|connection-gateway|contacts|dss|email|calendar|notification|unfurl|image-proxy|agent-harness|preview|scheduled-action|cognition|mcp|lexical|sync|websocket|ai-editing|static-file)(?:/(?:api|v[0-9]+))?/(?:admin|api-doc|debug|docs|healthz?|internal|metrics|openapi[.]json|readyz?|schema|swagger)(?:/|$)|dss/(?:[^/]+/internal(?:/|$)|call/[^/]+/transcript(?:/|$))|sync/(?:document|surface)/[^/]+/(?:debug_[^/]*|migration)(?:/|$))
 		error @private 404
 
+		# FusionAuth delivers identity callbacks over the private service network.
+		@identity_hooks path /auth/webhooks/user /auth/webhooks/user/*
+		error @identity_hooks 404
+
 		# Inject the actual deployed FusionAuth Application client ID and Tenant
 		# ID as UUIDs. Register the app's logout URL there. The caller cannot
 		# supply either ID, a redirect URI, or any other upstream query value.

@@ -1,15 +1,17 @@
 use crate::api::context::ApiContext;
+use crate::config::{FrontendOrigin, self_host_frontend_origin};
 use cookie::{Cookie, SameSite};
 use email::domain::ports::{FirstInboxProvisionOutcome, FirstInboxProvisioner};
-use rox_auth::constant::{access_token_cookie_names, refresh_token_cookie_names};
+use rand::{Rng, seq::SliceRandom};
+use rox_auth::constant::{
+    access_token_cookie_names, refresh_token_cookie_names, session_cookie_domain,
+};
 use rox_env::Environment;
 use rox_env_var::maybe_env_vars;
-use rand::{Rng, seq::SliceRandom};
 use url::Url;
 
 maybe_env_vars! {
     struct FrontendPort;
-    struct FrontendOrigin;
 }
 
 /// Generates a random 25 character session code
@@ -47,8 +49,15 @@ pub fn generate_session_code() -> String {
     code_chars.into_iter().collect()
 }
 
-/// Returns the default redirect url based on the environment
+/// Returns the app URL for a sign-in without a return destination.
 pub fn default_redirect_url() -> Url {
+    if let Some(origin) = self_host_frontend_origin().expect("frontend origin validated at startup")
+    {
+        let mut url = origin.clone();
+        url.set_path("/app");
+        return url;
+    }
+
     match Environment::new_or_prod() {
         Environment::Local => {
             if let Some(origin) = FrontendOrigin::new() {
@@ -66,21 +75,6 @@ pub fn default_redirect_url() -> Url {
     }
 }
 
-/// The DOMAIN attribute of the session cookies, or `None` for a host-only
-/// cookie.
-///
-/// Local names the parent domain so every local hostname under `rox.one`
-/// (`app.rox.one` and `my.rox.one`, both served by the local reverse proxy)
-/// shares one session. Hosts outside that suffix — `localhost`, a machine
-/// name, a tunnel — receive no session cookie at all, because browsers drop a
-/// `Set-Cookie` whose domain is not a suffix of the request host.
-fn domain<'a>() -> Option<&'a str> {
-    match Environment::new_or_prod() {
-        Environment::Local => Some(".rox.one"),
-        Environment::Production | Environment::Develop => Some("rox.one"),
-    }
-}
-
 fn same_site() -> SameSite {
     match Environment::new_or_prod() {
         Environment::Production => SameSite::Strict,
@@ -95,12 +89,12 @@ fn same_site() -> SameSite {
 /// Builds a session cookie with the attributes every session cookie shares:
 /// secure, http-only, the environment's `SameSite`/domain, site-wide path and a
 /// one-year expiry.
-fn session_cookie(name: String, token: &str) -> Cookie<'static> {
+fn session_cookie(name: &'static str, token: &str) -> Cookie<'static> {
     let mut cookie = Cookie::new(name, token.to_owned());
     cookie.set_secure(true);
     cookie.set_http_only(true);
     cookie.set_same_site(same_site());
-    if let Some(domain) = domain() {
+    if let Some(domain) = session_cookie_domain() {
         cookie.set_domain(domain);
     }
     cookie.set_path("/");
@@ -111,25 +105,24 @@ fn session_cookie(name: String, token: &str) -> Cookie<'static> {
 }
 
 pub fn create_access_token_cookie(token: &str) -> Cookie<'static> {
-    session_cookie(access_token_cookie_names()[0].clone(), token)
+    session_cookie(access_token_cookie_names().current(), token)
 }
 
 pub fn create_refresh_token_cookie(token: &str) -> Cookie<'static> {
-    session_cookie(refresh_token_cookie_names()[0].clone(), token)
+    session_cookie(refresh_token_cookie_names().current(), token)
 }
 
-/// Cookies that expired the pre-rename `macro-*` session cookies the browser
-/// may still carry. Sent wherever the session is rotated or ended: the server
-/// accepts the legacy names on read, so an ended session has to clear them too
-/// or the browser would keep authenticating with them.
+/// Expires the pre-rename cookies on rotation or logout only where they are
+/// still accepted. Host-only sessions never touch shared-domain cookies.
 pub fn expired_legacy_session_cookies() -> Vec<Cookie<'static>> {
     let names = [
-        access_token_cookie_names()[1].clone(),
-        refresh_token_cookie_names()[1].clone(),
+        access_token_cookie_names().legacy(),
+        refresh_token_cookie_names().legacy(),
     ];
     let expires = Some(time::OffsetDateTime::now_utc());
     names
         .into_iter()
+        .flatten()
         .map(|name| {
             let mut cookie = session_cookie(name, "");
             cookie.set_expires(expires);
@@ -185,4 +178,43 @@ pub fn spawn_first_inbox_provision(ctx: &ApiContext, access_token: &str) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn session_cookies_have_their_scope_and_browser_security_attributes() {
+        let host_only =
+            rox_env_var::maybe_read_env("ROX_SESSION_COOKIE_SCOPE").as_deref() == Some("host-only");
+        let environment = Environment::new_or_prod();
+        let names = if host_only {
+            ["__Host-rox-access-token", "__Host-rox-refresh-token"]
+        } else {
+            match environment {
+                Environment::Production => ["rox-access-token", "rox-refresh-token"],
+                Environment::Develop => ["dev-rox-access-token", "dev-rox-refresh-token"],
+                Environment::Local => ["local-rox-access-token", "local-rox-refresh-token"],
+            }
+        };
+        let same_site = match environment {
+            Environment::Production => SameSite::Strict,
+            Environment::Develop => SameSite::None,
+            Environment::Local => SameSite::Lax,
+        };
+        let cookies = [
+            create_access_token_cookie("access"),
+            create_refresh_token_cookie("refresh"),
+        ];
+        for (cookie, name) in cookies.into_iter().zip(names) {
+            assert_eq!(cookie.name(), name);
+            assert_eq!(cookie.domain().is_none(), host_only);
+            assert_eq!(cookie.path(), Some("/"));
+            assert_eq!(cookie.secure(), Some(true));
+            assert_eq!(cookie.http_only(), Some(true));
+            assert_eq!(cookie.same_site(), Some(same_site));
+        }
+        assert_eq!(expired_legacy_session_cookies().is_empty(), host_only);
+    }
 }

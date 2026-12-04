@@ -6,6 +6,24 @@ rox_env_var::env_var! {
 }
 
 #[test]
+fn local_secrets_are_direct_without_a_source_override() {
+    assert!(uses_direct_secrets(Environment::Local, || None));
+    assert!(uses_direct_secrets(Environment::Local, || Some(
+        OsString::from("remote")
+    )));
+}
+
+#[test]
+fn nonlocal_secrets_require_the_exact_direct_override() {
+    for environment in [Environment::Production, Environment::Develop] {
+        assert!(uses_direct_secrets(environment, || Some(OsString::from("direct"))));
+        for source in [None, Some(""), Some("remote"), Some("DIRECT"), Some("direct ")] {
+            assert!(!uses_direct_secrets(environment, || source.map(OsString::from)));
+        }
+    }
+}
+
+#[test]
 fn local_or_remote_secret_deserializes_rox_env_var_as_local() {
     let secret = serde_json::from_str::<LocalOrRemoteSecret<TestSecretName>>(r#""secret-name""#)
         .expect("secret should deserialize");
