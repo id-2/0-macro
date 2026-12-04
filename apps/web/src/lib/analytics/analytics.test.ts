@@ -52,6 +52,9 @@ beforeEach(() => {
   vi.resetModules();
   vi.clearAllMocks();
   vi.stubEnv('DEV', false);
+  vi.stubEnv('MODE', 'production');
+  vi.stubEnv('VITE_LOCAL_STACK', undefined);
+  vi.stubEnv('VITE_ROX_SELF_HOSTED_ORIGIN', undefined);
   vi.stubEnv('VITE_POSTHOG_API_KEY', '');
   vi.stubGlobal('gtag', mocks.gtag);
   vi.stubGlobal('fbq', mocks.fbq);
@@ -158,6 +161,41 @@ describe('Meta pixel platform support', () => {
         'track',
         'PageView',
         expect.objectContaining({ content_name: 'Inbox' })
+      );
+    }
+  );
+});
+
+describe('self-hosted production analytics', () => {
+  it.each(['same-origin', 'https://deploy.example.test'])(
+    'does not send data to company pixels with origin %s but keeps configured PostHog',
+    async (origin) => {
+      vi.stubEnv('VITE_ROX_SELF_HOSTED_ORIGIN', origin);
+      vi.stubEnv('VITE_POSTHOG_API_KEY', 'operator-key');
+      vi.stubEnv('VITE_POSTHOG_HOST', 'https://analytics.example.test');
+      // Import after stubbing: the analytics singleton starts at module load.
+      const { analytics } = await import('./analytics');
+
+      analytics.track('test_event', {}, ['ga', 'meta-pixel', 'posthog']);
+      analytics.trackGoogleConversion('signup');
+      analytics.trackMeta('Lead');
+      analytics.identify('test-user', {});
+      analytics.pageView('Inbox');
+      analytics.reset();
+
+      expect(document.head.innerHTML).not.toMatch(
+        /googletagmanager\.com|connect\.facebook\.net|facebook\.com\/tr/
+      );
+      expect(mocks.gtag).not.toHaveBeenCalled();
+      expect(mocks.fbq).not.toHaveBeenCalled();
+      expect(mocks.init).toHaveBeenCalledWith(
+        'operator-key',
+        expect.objectContaining({ api_host: 'https://analytics.example.test' })
+      );
+      expect(mocks.identify).toHaveBeenCalledWith('test-user', {});
+      expect(mocks.capture).toHaveBeenCalledWith(
+        '$pageview',
+        expect.objectContaining({ $title: 'Inbox', rox_environment: 'prod' })
       );
     }
   );

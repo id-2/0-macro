@@ -609,9 +609,12 @@ export const createAppViteConfig = (): UserConfigFn => {
   return ({ command, mode }) => {
     const ENV_MODE = process.env.MODE ?? mode;
     const NO_MINIFY = process.env.NO_MINIFY === 'true';
+    const base = command === 'serve' ? '/' : '/app';
+    const sameHostGateway =
+      process.env.VITE_ROX_SELF_HOSTED_ORIGIN?.trim() === 'same-origin';
 
     return {
-      base: command === 'serve' ? '/' : '/app',
+      base,
       assetsInclude: ['**/*.glb'],
       css: {
         preprocessorMaxWorkers: true,
@@ -631,6 +634,21 @@ export const createAppViteConfig = (): UserConfigFn => {
         wasm(),
         loroAsyncWasm(),
         htmlPreloads(),
+        ...(sameHostGateway
+          ? [
+              {
+                name: 'rox-same-origin-preconnect',
+                transformIndexHtml: {
+                  order: 'pre' as const,
+                  handler: (html: string) =>
+                    html.replace(
+                      /<link\s+rel="preconnect"\s+href="(?:%GATEWAY_ORIGIN%|\/)"\s+crossorigin="use-credentials"\s*\/>/,
+                      ''
+                    ),
+                },
+              },
+            ]
+          : []),
         tailwind(),
         solidSvg({
           defaultAsComponent: true,
@@ -660,7 +678,7 @@ export const createAppViteConfig = (): UserConfigFn => {
         posthogSourceMapLimit(),
         acyclicStartupChunks(),
       ],
-      define: defineEnv(ENV_MODE, command),
+      define: defineEnv(ENV_MODE, command, base),
       clearScreen: false,
       worker: {
         format: 'es',
@@ -805,7 +823,7 @@ function getAssetsPath(mode: string, command: string): string {
   }
 }
 
-function defineEnv(mode: string, command: string) {
+function defineEnv(mode: string, command: string, base: string) {
   // `vite build` compiles DEV from NODE_ENV, not MODE. Local-backend static
   // bundles already set VITE_LOCAL_BACKEND_ORIGIN (stack up);
   // keep DEV so those artifacts match `just run_local` (vite serve). Hosted
@@ -815,16 +833,25 @@ function defineEnv(mode: string, command: string) {
     mode,
     localBackendOrigin: process.env.VITE_LOCAL_BACKEND_ORIGIN,
   });
+  const selfHostedOrigin = process.env.VITE_ROX_SELF_HOSTED_ORIGIN?.trim();
+  const gatewayOrigin = selfHostedOrigin
+    ? selfHostedOrigin === 'same-origin'
+      ? '/'
+      : new URL(selfHostedOrigin).origin
+    : mode === 'development'
+      ? 'https://dev-gateway.rox.one'
+      : 'https://gateway.rox.one';
+  const assetsPath = getAssetsPath(mode, command);
+  const markBase = assetsPath === '/' ? base : assetsPath;
   return {
     'import.meta.env.__APP_VERSION__': JSON.stringify(appVersion),
     'import.meta.env.__APP_BUILD_TIME__': JSON.stringify(appBuildTime),
-    'import.meta.env.ASSETS_PATH': JSON.stringify(getAssetsPath(mode, command)),
-    // index.html preconnects to the API gateway; keep in sync with servers.ts.
-    'import.meta.env.GATEWAY_ORIGIN': JSON.stringify(
-      mode === 'development'
-        ? 'https://dev-gateway.rox.one'
-        : 'https://gateway.rox.one'
+    'import.meta.env.ASSETS_PATH': JSON.stringify(assetsPath),
+    'import.meta.env.ROX_MARK_URL': JSON.stringify(
+      `${markBase.replace(/\/$/, '')}/rox-mark.png`
     ),
+    // index.html preconnects to the API gateway; keep in sync with servers.ts.
+    'import.meta.env.GATEWAY_ORIGIN': JSON.stringify(gatewayOrigin),
     'import.meta.env.__LOCAL_DOCKER__': process.env.LOCAL_DOCKER === 'true',
     'import.meta.env.__LOCAL_JWT__': JSON.stringify(process.env.LOCAL_JWT),
     'import.meta.env.__GIT_BRANCH__': JSON.stringify(

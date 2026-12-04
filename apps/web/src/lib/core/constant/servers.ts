@@ -43,7 +43,7 @@ const directServerHostRemote = {
   'document-storage-service': `${gatewayHost}/dss`,
   'websocket-service': `wss://services${devServerSuffix}.rox.one`,
   'cognition-service': `${gatewayHost}/cognition`,
-  'connection-gateway': `${gatewayHost.replace(/^http/, 'ws')}/connection-gateway`,
+  'connection-gateway': `${webSocketOrigin(gatewayHost)}/connection-gateway`,
   'notification-service': `${gatewayHost}/notification`,
   'static-file': `https://static-file-service${devServerSuffix}.rox.one`,
   'unfurl-service': `${gatewayHost}/unfurl`,
@@ -84,7 +84,6 @@ const proxyOrigin: string | undefined =
   rawLocalBackendOrigin === 'same-origin'
     ? globalThis.location?.origin
     : resolveProxyOrigin(rawLocalBackendOrigin);
-const wsProxyOrigin = proxyOrigin?.replace(/^http/, 'ws');
 
 // Follow the page's hostname (keeping the proxy's port) so the app works from
 // any `*.localhost` alias. Hostnames get separate cookie jars, so opening tabs
@@ -102,10 +101,46 @@ function resolveProxyOrigin(configured: string | undefined) {
   }
 }
 
+const selfHostedOrigin =
+  import.meta.env.MODE === 'production'
+    ? resolveSelfHostedOrigin(import.meta.env.VITE_ROX_SELF_HOSTED_ORIGIN)
+    : undefined;
+
+function resolveSelfHostedOrigin(configured: string | undefined) {
+  if (configured === undefined) return undefined;
+
+  const sameOrigin = configured === 'same-origin';
+  const origin = sameOrigin ? globalThis.location?.origin : configured;
+  try {
+    // Check the raw authority before URL parsing can normalize away dot
+    // segments, empty credentials, or query/fragment delimiters.
+    if (
+      origin &&
+      origin === origin.trim() &&
+      /^https?:\/\/[^/?#@\\\s]+\/?$/i.test(origin)
+    ) {
+      return new URL(origin).origin;
+    }
+  } catch {
+    // Report the configuration error without echoing the supplied URL.
+  }
+  throw new Error(
+    sameOrigin
+      ? 'VITE_ROX_SELF_HOSTED_ORIGIN=same-origin requires an HTTP(S) page origin; configure an explicit origin otherwise.'
+      : 'VITE_ROX_SELF_HOSTED_ORIGIN must be same-origin or an HTTP(S) origin without credentials, a path, a query, or a fragment.'
+  );
+}
+
+function webSocketOrigin(origin: string): string {
+  return origin.replace(/^http/, 'ws');
+}
+
 export const SERVER_HOSTS: Servers =
-  import.meta.env.MODE === 'development'
-    ? selectLocalServers()
-    : serverHostRemote;
+  selfHostedOrigin !== undefined
+    ? proxyServers(selfHostedOrigin, 'self-hosted')
+    : import.meta.env.MODE === 'development'
+      ? selectLocalServers()
+      : serverHostRemote;
 
 /**
  * The app talks to a self-contained local stack (`run_local`, `just stack`)
@@ -114,35 +149,43 @@ export const SERVER_HOSTS: Servers =
  */
 export function usesLocalStackProxy(): boolean {
   return (
+    selfHostedOrigin === undefined &&
     import.meta.env.VITE_LOCAL_STACK === 'true' &&
-    SERVER_HOSTS['auth-service'] === proxyServers()?.['auth-service']
+    !!proxyOrigin &&
+    SERVER_HOSTS['auth-service'] === `${proxyOrigin}/auth`
   );
 }
 
-function proxyServers(): Servers | undefined {
-  if (!proxyOrigin || !wsProxyOrigin) return undefined;
+function proxyServers(
+  origin: string,
+  deployment: 'local' | 'self-hosted'
+): Servers {
+  const wsOrigin = webSocketOrigin(origin);
   return {
-    'auth-service': `${proxyOrigin}/auth`,
-    'auth-logout': serverHostLocal['auth-logout'],
-    'pdf-service': serverHostLocal['pdf-service'], // no local container
-    'document-storage-service': `${proxyOrigin}/dss`,
-    'websocket-service': `${wsProxyOrigin}/websocket`,
-    'cognition-service': `${proxyOrigin}/cognition`,
-    'connection-gateway': `${wsProxyOrigin}/connection-gateway`,
-    'notification-service': `${proxyOrigin}/notification`,
-    'static-file': `${proxyOrigin}/static-file`,
-    'unfurl-service': `${proxyOrigin}/unfurl`,
-    'agent-harness': `${proxyOrigin}/agent-harness`,
-    preview: `${proxyOrigin}/preview`,
-    contacts: `${proxyOrigin}/contacts`,
-    'email-service': `${proxyOrigin}/email`,
-    // calendar_service is in the local inventory, so the proxy has a /calendar
-    // route to it (Caddy strips the prefix); the client drops /calendar and
-    // re-appends it via this host.
-    'calendar-service': `${proxyOrigin}/calendar`,
-    'image-proxy-service': `${proxyOrigin}/image-proxy`,
-    'scheduled-action': `${proxyOrigin}/scheduled-action`,
-    'agent-git': `${proxyOrigin}/agent-git`,
+    'auth-service': `${origin}/auth`,
+    'auth-logout':
+      deployment === 'self-hosted'
+        ? `${origin}/auth-logout`
+        : serverHostLocal['auth-logout'],
+    'pdf-service':
+      deployment === 'self-hosted'
+        ? `${origin}/pdf`
+        : serverHostLocal['pdf-service'],
+    'document-storage-service': `${origin}/dss`,
+    'websocket-service': `${wsOrigin}/websocket`,
+    'cognition-service': `${origin}/cognition`,
+    'connection-gateway': `${wsOrigin}/connection-gateway`,
+    'notification-service': `${origin}/notification`,
+    'static-file': `${origin}/static-file`,
+    'unfurl-service': `${origin}/unfurl`,
+    'agent-harness': `${origin}/agent-harness`,
+    preview: `${origin}/preview`,
+    contacts: `${origin}/contacts`,
+    'email-service': `${origin}/email`,
+    'calendar-service': `${origin}/calendar`,
+    'image-proxy-service': `${origin}/image-proxy`,
+    'scheduled-action': `${origin}/scheduled-action`,
+    'agent-git': `${origin}/agent-git`,
   };
 }
 
@@ -154,7 +197,7 @@ function selectLocalServers(): Servers {
 
   // Keyword to make running everything locally easier
   if (selectedLocalServers === 'ALL') {
-    return proxyServers() ?? serverHostLocal;
+    return proxyOrigin ? proxyServers(proxyOrigin, 'local') : serverHostLocal;
   }
 
   function assertValidName(name: string): name is keyof Servers {
@@ -214,21 +257,20 @@ function selectSyncServiceHost():
       ws: `wss://${overrideHost}`,
     };
   }
-  if (import.meta.env.MODE !== 'development') {
-    return syncServiceHostRemote;
-  }
-  const selectedLocalServers: string = import.meta.env.VITE_LOCAL_SERVERS;
-  if (
-    selectedLocalServers === 'ALL' ||
-    selectedLocalServers?.includes('sync-service')
-  ) {
-    // Route sync through the single-origin proxy when it is in use.
-    if (proxyOrigin && wsProxyOrigin) {
-      return { worker: `${proxyOrigin}/sync`, ws: `${wsProxyOrigin}/sync` };
+  let origin = selfHostedOrigin;
+  if (import.meta.env.MODE === 'development') {
+    const selectedLocalServers: string = import.meta.env.VITE_LOCAL_SERVERS;
+    if (
+      selectedLocalServers === 'ALL' ||
+      selectedLocalServers?.includes('sync-service')
+    ) {
+      if (!proxyOrigin) return syncServiceHostLocal;
+      origin = proxyOrigin;
     }
-    return syncServiceHostLocal;
   }
-  return syncServiceHostRemote;
+  return origin
+    ? { worker: `${origin}/sync`, ws: `${webSocketOrigin(origin)}/sync` }
+    : syncServiceHostRemote;
 }
 
 export const SYNC_SERVICE_HOSTS = selectSyncServiceHost();
@@ -259,8 +301,8 @@ const nativeSessionServices = {
 
 /**
  * The DSS host to use for sync-service permission tokens.
- * When the sync service is remote, permission tokens must come from the remote DSS
- * because they need to be signed with the matching JWT secret.
+ * The built-in hosted sync service needs tokens signed by the hosted DSS.
+ * An explicit sync host override must share the configured DSS signing secret.
  */
 export const SYNC_PERMISSION_TOKEN_DSS_HOST =
   SYNC_SERVICE_HOSTS === syncServiceHostRemote

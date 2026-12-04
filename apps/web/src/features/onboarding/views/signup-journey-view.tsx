@@ -10,6 +10,7 @@ import {
 import { OnboardingShell } from '../components/onboarding-shell';
 import { SignInInstead } from '../components/sign-in-instead';
 import { OnboardingTrustDetails } from '../components/trust-details';
+import { isSelfHostedOnboarding } from '../core/deployment';
 import {
   nextSignupStep,
   previousSignupStep,
@@ -84,16 +85,19 @@ export function SignupJourneyView(props: {
             legal={
               journey.step() === 'work' ? (
                 <>
-                  Your work email becomes your Rox sign-in. By continuing, you
-                  agree to our{' '}
-                  <a href="/terms" class="underline underline-offset-2">
-                    terms
-                  </a>{' '}
-                  and{' '}
-                  <a href="/privacy" class="underline underline-offset-2">
-                    privacy policy
-                  </a>
-                  .
+                  Your work email becomes your Rox sign-in.
+                  <Show when={!isSelfHostedOnboarding()}>
+                    {' '}
+                    By continuing, you agree to our{' '}
+                    <a href="/terms" class="underline underline-offset-2">
+                      terms
+                    </a>{' '}
+                    and{' '}
+                    <a href="/privacy" class="underline underline-offset-2">
+                      privacy policy
+                    </a>
+                    .
+                  </Show>
                 </>
               ) : undefined
             }

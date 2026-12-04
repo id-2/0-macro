@@ -132,9 +132,12 @@ interface PageViewOptions {
 }
 
 const GA_ID = 'G-52HPEL3FTV';
-/** Local product builds do not load the company Google tag or pixel. */
+/** Local and self-hosted builds do not load the company Google tags or Meta pixel. */
 const companyPixelsEnabled =
-  !LOCAL_ONLY && import.meta.env.VITE_LOCAL_STACK !== 'true';
+  !LOCAL_ONLY &&
+  import.meta.env.VITE_LOCAL_STACK !== 'true' &&
+  (import.meta.env.MODE !== 'production' ||
+    import.meta.env.VITE_ROX_SELF_HOSTED_ORIGIN === undefined);
 
 // Meta Pixel distinguishes standard events (fbq('track', ...)) from custom
 // events (fbq('trackCustom', ...)). Calling `track` with a non-standard name

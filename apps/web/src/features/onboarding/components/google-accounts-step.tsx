@@ -6,6 +6,10 @@ import LockIcon from '@icon/system/regular/lock-key.svg';
 import ShieldIcon from '@icon/system/regular/shield-check.svg';
 import SpinnerIcon from '@icon/system/regular/spinner-gap.svg';
 import { Match, onCleanup, onMount, Show, Switch } from 'solid-js';
+import {
+  isSelfHostedOnboarding,
+  SELF_HOSTED_DATA_NOTICE,
+} from '../core/deployment';
 import { ContinueButton } from './controls';
 import { animateOnboardingStep } from './motion/step-transition';
 
@@ -40,6 +44,7 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
     const animation = animateOnboardingStep(root, 'in');
     onCleanup(() => animation?.cancel());
   });
+  const selfHosted = isSelfHostedOnboarding();
   const personal = () => props.mode === 'personal';
   const connected = () =>
     personal() ? !!props.personalEmail : !!props.workConnected;
@@ -97,14 +102,16 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
                 <br /> Disconnect anytime.
               </span>
               <span class="hidden sm:inline">
-                Sync your inbox and calendar securely.
+                {selfHosted
+                  ? 'Sync your inbox and calendar.'
+                  : 'Sync your inbox and calendar securely.'}
                 <br /> You can disconnect anytime.
               </span>
             </Match>
             <Match when={personal()}>
               Add a personal account for email and calendar in Rox. This is
-              optional; your Rox sign-in stays the same. Agents ask for
-              approval before sending email, and you can disconnect anytime.
+              optional; your Rox sign-in stays the same. Agents ask for approval
+              before sending email, and you can disconnect anytime.
             </Match>
           </Switch>
         </p>
@@ -213,44 +220,56 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
         </p>
       </Show>
 
-      <section
-        aria-label="Privacy assurances"
-        class="mt-9 grid w-full grid-cols-1 gap-6 border-t border-edge-muted pt-6 min-[360px]:grid-cols-3 min-[360px]:gap-3 sm:gap-6"
+      <Show
+        when={!selfHosted}
+        fallback={
+          <p
+            data-privacy-item
+            class="mt-9 w-full border-t border-edge-muted pt-6 text-sm leading-6 text-ink-muted [text-wrap:balance]"
+          >
+            {SELF_HOSTED_DATA_NOTICE}
+          </p>
+        }
       >
-        <div data-privacy-item class="flex min-w-0 flex-col items-center">
-          <LockIcon class="size-5 text-ink-muted" aria-hidden="true" />
-          <h2 class="mt-3 text-xs font-medium leading-5 text-ink">
-            Zero retention
-          </h2>
-          <p class="mt-1 text-[11px] leading-[1.6] text-ink-extra-muted sm:text-xs">
-            Agreements with
-            <br />
-            OpenAI &amp; Anthropic
-          </p>
-        </div>
-        <div data-privacy-item class="flex min-w-0 flex-col items-center">
-          <ShieldIcon class="size-5 text-ink-muted" aria-hidden="true" />
-          <h2 class="mt-3 text-xs font-medium leading-5 text-ink">
-            Audited security
-          </h2>
-          <p class="mt-1 text-[11px] leading-[1.6] text-ink-extra-muted sm:text-xs">
-            SOC 2 · ISO 27001
-            <br />
-            CASA Tier 2
-          </p>
-        </div>
-        <div data-privacy-item class="flex min-w-0 flex-col items-center">
-          <HandIcon class="size-5 text-ink-muted" aria-hidden="true" />
-          <h2 class="mt-3 text-xs font-medium leading-5 text-ink">
-            Never sold
-          </h2>
-          <p class="mt-1 text-[11px] leading-[1.6] text-ink-extra-muted sm:text-xs">
-            No generalized
-            <br />
-            AI model training.
-          </p>
-        </div>
-      </section>
+        <section
+          aria-label="Privacy assurances"
+          class="mt-9 grid w-full grid-cols-1 gap-6 border-t border-edge-muted pt-6 min-[360px]:grid-cols-3 min-[360px]:gap-3 sm:gap-6"
+        >
+          <div data-privacy-item class="flex min-w-0 flex-col items-center">
+            <LockIcon class="size-5 text-ink-muted" aria-hidden="true" />
+            <h2 class="mt-3 text-xs font-medium leading-5 text-ink">
+              Zero retention
+            </h2>
+            <p class="mt-1 text-[11px] leading-[1.6] text-ink-extra-muted sm:text-xs">
+              Agreements with
+              <br />
+              OpenAI &amp; Anthropic
+            </p>
+          </div>
+          <div data-privacy-item class="flex min-w-0 flex-col items-center">
+            <ShieldIcon class="size-5 text-ink-muted" aria-hidden="true" />
+            <h2 class="mt-3 text-xs font-medium leading-5 text-ink">
+              Audited security
+            </h2>
+            <p class="mt-1 text-[11px] leading-[1.6] text-ink-extra-muted sm:text-xs">
+              SOC 2 · ISO 27001
+              <br />
+              CASA Tier 2
+            </p>
+          </div>
+          <div data-privacy-item class="flex min-w-0 flex-col items-center">
+            <HandIcon class="size-5 text-ink-muted" aria-hidden="true" />
+            <h2 class="mt-3 text-xs font-medium leading-5 text-ink">
+              Never sold
+            </h2>
+            <p class="mt-1 text-[11px] leading-[1.6] text-ink-extra-muted sm:text-xs">
+              No generalized
+              <br />
+              AI model training.
+            </p>
+          </div>
+        </section>
+      </Show>
     </div>
   );
 }

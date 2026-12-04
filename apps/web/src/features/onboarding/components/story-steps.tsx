@@ -1,9 +1,17 @@
+import {
+  ROX_SOURCE_REPOSITORY,
+  ROX_SOURCE_URL,
+} from '@app/lib/service-clients/service-github-public/client';
 import IconGithub from '@icon/mcp-github.svg';
 import { Show } from 'solid-js';
 import LogoA16z from '../assets/a16z.svg';
 import IconCasa from '../assets/design-casa.svg';
 import IconIso from '../assets/design-iso.svg';
 import IconSoc2 from '../assets/design-soc2.svg';
+import {
+  isSelfHostedOnboarding,
+  SELF_HOSTED_DATA_NOTICE,
+} from '../core/deployment';
 import { ContinueButton } from './controls';
 import { FeatureOverview } from './feature-overview';
 
@@ -20,7 +28,8 @@ export function SecurityStep(props: {
   githubStars: number | undefined;
   onContinue: () => void;
 }) {
-  const starCount = () => props.githubStars;
+  const selfHosted = isSelfHostedOnboarding();
+  const starCount = () => (selfHosted ? undefined : props.githubStars);
   const formatStars = new Intl.NumberFormat('en-US', {
     notation: 'compact',
     maximumFractionDigits: 1,
@@ -30,12 +39,16 @@ export function SecurityStep(props: {
       <section
         data-security-scene
         data-security-proof
-        aria-label="Built on trust"
-        class="grid w-full grid-cols-1 gap-6 border-b border-edge-muted pb-8 min-[360px]:grid-cols-3 min-[360px]:gap-3 sm:gap-6"
+        aria-label={selfHosted ? 'Source code' : 'Built on trust'}
+        class="grid w-full grid-cols-1 gap-6 border-b border-edge-muted pb-8 sm:gap-6"
+        classList={{
+          'min-[360px]:gap-3': !selfHosted,
+          'min-[360px]:grid-cols-3': !selfHosted,
+        }}
       >
         <a
           data-security-item
-          href="https://github.com/rox-inc/rox"
+          href={ROX_SOURCE_URL}
           target="_blank"
           rel="noreferrer"
           class="group flex min-w-0 flex-col items-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
@@ -58,42 +71,48 @@ export function SecurityStep(props: {
             </Show>
           </span>
           <span class="mt-3 text-sm font-normal leading-6 text-ink-extra-muted">
-            Open source
+            {selfHosted
+              ? `View the ${ROX_SOURCE_REPOSITORY} fork on GitHub`
+              : 'Open source'}
           </span>
         </a>
-        <div data-security-item class="flex min-w-0 flex-col items-center">
-          <span class="flex h-10 w-full items-center justify-center text-ink-muted">
-            <LogoA16z
-              viewBox="0 0 169 40"
-              class="h-auto w-24 max-w-full sm:w-28"
-              aria-label="Andreessen Horowitz"
-            />
-          </span>
-          <span class="mt-3 text-sm font-normal leading-6 text-ink-extra-muted">
-            $30M+ raised
-          </span>
-        </div>
-        <div data-security-item class="flex min-w-0 flex-col items-center">
-          <div
-            class="flex h-10 items-center justify-center gap-1.5 text-ink-muted"
-            aria-label="Security certifications"
-          >
-            <IconIso class="size-6 sm:size-7" aria-label="ISO 27001" />
-            <IconSoc2 class="size-6 sm:size-7" aria-label="SOC 2" />
-            <IconCasa class="size-6 sm:size-7" aria-label="CASA Tier 2" />
+        <Show when={!selfHosted}>
+          <div data-security-item class="flex min-w-0 flex-col items-center">
+            <span class="flex h-10 w-full items-center justify-center text-ink-muted">
+              <LogoA16z
+                viewBox="0 0 169 40"
+                class="h-auto w-24 max-w-full sm:w-28"
+                aria-label="Andreessen Horowitz"
+              />
+            </span>
+            <span class="mt-3 text-sm font-normal leading-6 text-ink-extra-muted">
+              $30M+ raised
+            </span>
           </div>
-          <span class="mt-3 text-sm font-normal leading-6 text-ink-extra-muted">
-            Audited security
-          </span>
-        </div>
+          <div data-security-item class="flex min-w-0 flex-col items-center">
+            <div
+              class="flex h-10 items-center justify-center gap-1.5 text-ink-muted"
+              aria-label="Security certifications"
+            >
+              <IconIso class="size-6 sm:size-7" aria-label="ISO 27001" />
+              <IconSoc2 class="size-6 sm:size-7" aria-label="SOC 2" />
+              <IconCasa class="size-6 sm:size-7" aria-label="CASA Tier 2" />
+            </div>
+            <span class="mt-3 text-sm font-normal leading-6 text-ink-extra-muted">
+              Audited security
+            </span>
+          </div>
+        </Show>
       </section>
       <h1 tabindex="-1" class="sr-only">
-        A workspace built to earn your trust.
+        {selfHosted
+          ? 'About this self-hosted workspace'
+          : 'A workspace built to earn your trust.'}
       </h1>
       <p class="mb-6 mt-9 max-w-[440px] font-[Inter_Variable] text-sm font-normal leading-6 text-ink-muted sm:text-[15px] [text-wrap:balance]">
-        We don’t sell your data or train AI on it. Our agreements with OpenAI
-        and Anthropic ensure zero data retention. Review permissions and
-        disconnect anytime.
+        {selfHosted
+          ? SELF_HOSTED_DATA_NOTICE
+          : 'We don’t sell your data or train AI on it. Our agreements with OpenAI and Anthropic ensure zero data retention. Review permissions and disconnect anytime.'}
       </p>
       <ContinueButton label="Continue" onClick={props.onContinue} />
     </div>

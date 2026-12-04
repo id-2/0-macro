@@ -1,0 +1,174 @@
+{
+	admin off
+	auto_https off
+}
+
+# Compose publishes this HTTP port on host loopback only; the external edge
+# owns TLS. Mount only the released web dist, read-only at /srv/rox-web.
+# Compose DNS: use the service names and aliases below on `services`, and
+# `fusionauth` on `auth`. Caddy does not need the `databases` network.
+http://:8080 {
+	route {
+		@health {
+			path /healthz
+			method GET HEAD
+		}
+		header @health Cache-Control no-store
+		respond @health "ok" 200
+
+		# Do not pass service health, API docs, or internal/diagnostic routes
+		# through the browser gateway. Containers probe their own native ports.
+		@private path_regexp (?i)^/(?:(?:auth|connection-gateway|contacts|dss|email|calendar|notification|unfurl|image-proxy|agent-harness|preview|scheduled-action|cognition|mcp|lexical|sync|websocket|ai-editing|static-file)(?:/(?:api|v[0-9]+))?/(?:admin|api-doc|debug|docs|healthz?|internal|metrics|openapi[.]json|readyz?|schema|swagger)(?:/|$)|dss/(?:[^/]+/internal(?:/|$)|call/[^/]+/transcript(?:/|$))|sync/(?:document|surface)/[^/]+/(?:debug_[^/]*|migration)(?:/|$))
+		error @private 404
+
+		# Inject the actual deployed FusionAuth Application client ID and Tenant
+		# ID as UUIDs. Register the app's logout URL there. The caller cannot
+		# supply either ID, a redirect URI, or any other upstream query value.
+		handle /auth-logout {
+			route {
+				header >Cache-Control no-store
+				vars fusionauth_logout_ids "{env.FUSIONAUTH_CLIENT_ID}:{env.FUSIONAUTH_TENANT_ID}"
+				@configured_logout {
+					method GET
+					vars_regexp logout_ids fusionauth_logout_ids (?i)^([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}):([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$
+				}
+				handle @configured_logout {
+					rewrite * /oauth2/logout?client_id={re.logout_ids.1}&tenantId={re.logout_ids.2}
+					reverse_proxy fusionauth:9011
+				}
+				@logout_get method GET
+				error @logout_get 503
+				header Allow GET
+				respond 405
+			}
+		}
+
+		# The production gateway forwards these native prefixes unchanged.
+		# In particular, browser call endpoints are under /dss/call.
+		@auth path /auth /auth/*
+		reverse_proxy @auth authentication-service:8080
+		@dss path /dss /dss/*
+		reverse_proxy @dss document_storage_service:8080
+		@email path /email /email/*
+		reverse_proxy @email email_service:8080
+		@connection path /connection-gateway /connection-gateway/*
+		reverse_proxy @connection connection_gateway:8080
+		@contacts path /contacts /contacts/*
+		reverse_proxy @contacts contacts_service:8080
+		@calendar path /calendar /calendar/*
+		reverse_proxy @calendar calendar_service:8080
+		@notification path /notification /notification/*
+		reverse_proxy @notification notification_service:8080
+		@unfurl path /unfurl /unfurl/*
+		reverse_proxy @unfurl unfurl_service:8080
+		@image_proxy path /image-proxy /image-proxy/*
+		reverse_proxy @image_proxy image_proxy_service:8080
+		@agent path /agent-harness /agent-harness/* /preview /preview/* /scheduled-action /scheduled-action/* /cognition /cognition/* /mcp /mcp/* /agent-git /agent-git/*
+		reverse_proxy @agent agent_harness_service:8080
+
+		# Workers on their own ports use root paths. Preserve the real origin
+		# for the WebSocket origin check; Caddy handles the upgrade itself.
+		@sync path /sync /sync/*
+		handle @sync {
+			uri strip_prefix /sync
+			reverse_proxy sync-service:8787
+		}
+		@websocket path /websocket /websocket/*
+		handle @websocket {
+			uri strip_prefix /websocket
+			reverse_proxy websocket-service:6969
+		}
+		handle_path /ai-editing/* {
+			reverse_proxy ai-editing-worker:8933
+		}
+		# Lexical strips its own production prefix; do not publish its root docs.
+		error /lexical/ 404
+		reverse_proxy /lexical/* lexical-service:8096
+
+		handle_path /static-file/* {
+			route {
+				reverse_proxy /api/* static-file-service:8080
+				@static_object {
+					path /file/*
+					method GET HEAD
+				}
+				handle @static_object {
+					header {
+						Content-Security-Policy "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+						X-Content-Type-Options nosniff
+						defer
+					}
+					rewrite * /static-file-storage{path}?
+					reverse_proxy minio:8333 {
+						header_up -Authorization
+						header_up -Cookie
+					}
+				}
+				error 404
+			}
+		}
+
+		# Browser presigned URLs contain a bucket and object key. Do not expose
+		# the S3 root, bucket administration, or MinIO administration. Storage
+		# still validates the signature against its configured signing endpoint.
+		@presigned_object {
+			path_regexp ^/local-storage/[a-z0-9][a-z0-9.-]*/.+$
+			query X-Amz-Signature=*
+			not path /local-storage/minio/*
+		}
+		handle @presigned_object {
+			uri strip_prefix /local-storage
+			header {
+				Cache-Control no-store
+				Content-Security-Policy "sandbox; default-src 'none'"
+				X-Content-Type-Options nosniff
+				defer
+			}
+			reverse_proxy minio:8333 {
+				header_up -Authorization
+				header_up -Cookie
+			}
+		}
+
+		redir / "/app/?{query}" 302
+		redir /app "/app/?{query}" 308
+		handle_path /app/* {
+			root * /srv/rox-web
+			route {
+				@private_asset path_regexp (?:^|/)[.]|[.]map$
+				error @private_asset 404
+				header Cache-Control no-store
+				# Vite/Rolldown emits eight-character content hashes in the
+				# release build. Check existence before marking anything immutable.
+				@hashed_asset {
+					method GET HEAD
+					path_regexp ^/(?:assets/)?[^/]+-[A-Za-z0-9_-]{8}[.](?:js|mjs|css|wasm|woff2?|ttf|otf|png|svg|webp|avif|jpe?g|gif|ico)$
+					file
+				}
+				header @hashed_asset Cache-Control "public, max-age=31536000, immutable"
+				encode zstd gzip
+
+				# A missing asset is a 404, not a copy of index.html. As in
+				# production, routes containing @ may include dots in a handle.
+				@navigation {
+					method GET HEAD
+					not path_regexp ^/(?:assets(?:/|$)|(?:[^/@]*/)*[^/@]*[.][^/@]+/?$)
+				}
+				handle @navigation {
+					try_files {path} /index.html
+					file_server
+				}
+				file_server
+			}
+		}
+
+		# No PDF renderer is deployed in this stack. /pdf and all unknown
+		# paths return 404; do not forward them to another deployment.
+		error 404
+	}
+
+	handle_errors {
+		header Cache-Control no-store
+		respond "{err.status_text}"
+	}
+}

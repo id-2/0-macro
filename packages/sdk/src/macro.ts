@@ -623,9 +623,3 @@ export type {
   WorkspaceTag,
   WorkspaceType,
 } from './entities/workspace/types';
-/**
- * @deprecated The client class is now `Rox`. This alias keeps existing
- * `import { Rox }` code working and will be removed in a future major
- * version.
- */
-export { Rox as Rox };

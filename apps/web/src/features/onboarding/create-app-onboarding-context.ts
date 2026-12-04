@@ -53,6 +53,7 @@ import type {
   ViewerState,
 } from './context/onboarding-context';
 import { onboardingCheckoutRequest } from './core/checkout';
+import { isSelfHostedOnboarding } from './core/deployment';
 import {
   onboardingConnectedTools,
   onboardingToolState,
@@ -464,6 +465,7 @@ export function createAppOnboardingContext(): OnboardingContext {
 
     applyAccent: applyWorkspaceAccent,
     createGithubStars: () => {
+      if (isSelfHostedOnboarding()) return () => undefined;
       const stars = useGithubStarsQuery();
       return () => (queryReadyGate(stars) ? stars.data : undefined);
     },

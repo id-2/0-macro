@@ -1,11 +1,12 @@
+export const ROX_SOURCE_REPOSITORY = 'id-2/macro';
+export const ROX_SOURCE_URL = `https://github.com/${ROX_SOURCE_REPOSITORY}`;
+
 /** Public repository metadata; never send Rox credentials to GitHub. */
-export async function getRoxGithubStars(
-  signal?: AbortSignal
-): Promise<number> {
-  const response = await fetch('https://api.github.com/repos/rox-inc/rox', {
-    credentials: 'omit',
-    signal,
-  });
+export async function getRoxGithubStars(signal?: AbortSignal): Promise<number> {
+  const response = await fetch(
+    `https://api.github.com/repos/${ROX_SOURCE_REPOSITORY}`,
+    { credentials: 'omit', signal }
+  );
   if (!response.ok) throw new Error('Unable to load GitHub stars');
   const data: unknown = await response.json();
   if (

@@ -18,6 +18,10 @@ interface ImportMetaEnv {
    * Unset for `run_dev`, whose proxy shares cookies with the dev gateway.
    */
   readonly VITE_LOCAL_STACK?: string;
+  /** Production service proxy: `same-origin` or an explicit HTTP(S) origin. */
+  readonly VITE_ROX_SELF_HOSTED_ORIGIN?: string;
+  /** Optional sync host (hostname and optional port); uses HTTPS and WSS. */
+  readonly VITE_SYNC_SERVICE_HOST?: string;
   readonly VITE_OTEL_EXPORTER_URL?: string;
   readonly VITE_OTEL_ENV?: string;
   readonly VITE_ENABLE_BROWSER_OTEL?: string;

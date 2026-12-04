@@ -20,6 +20,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
 });
 
 function setup() {
@@ -62,8 +63,10 @@ describe('sign-up starts before authentication', () => {
       })
     ).toBeTruthy();
     expect(
-      screen.getByRole('link', { name: /12\.3k GitHub stars/ })
-    ).toBeTruthy();
+      screen
+        .getByRole('link', { name: /12\.3k GitHub stars/ })
+        .getAttribute('href')
+    ).toBe('https://github.com/id-2/macro');
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(google).not.toHaveBeenCalled();
     fireEvent.click(
@@ -76,6 +79,43 @@ describe('sign-up starts before authentication', () => {
       authenticating: true,
       provider: 'google',
     });
+  });
+
+  it('shows the fork and consent information without hosted privacy claims when self-hosted', () => {
+    vi.stubEnv('MODE', 'production');
+    vi.stubEnv('VITE_ROX_SELF_HOSTED_ORIGIN', 'same-origin');
+    saveSignupDraft({ step: 'security', authenticating: false });
+    setup();
+
+    expect(
+      screen
+        .getByRole('link', { name: 'View the id-2/macro fork on GitHub' })
+        .getAttribute('href')
+    ).toBe('https://github.com/id-2/macro');
+    expect(screen.getByText(/This self-hosted deployment uses/)).toBeTruthy();
+    expect(
+      screen.queryByText(/GitHub stars|\$30M|Audited security/i)
+    ).toBeNull();
+    expect(screen.queryByText(/zero data retention|Trust Center/i)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    expect(screen.getByText(/Google lists the permissions/)).toBeTruthy();
+    expect(
+      screen.getByText(/Outlook mail and calendar access is a separate/)
+    ).toBeTruthy();
+    expect(screen.getByText(/How do I revoke access/)).toBeTruthy();
+    expect(
+      screen.getByText(/Your work email becomes your Rox sign-in/)
+    ).toBeTruthy();
+    expect(screen.getByText(/workspace operator’s policies/)).toBeTruthy();
+    expect(
+      screen.queryByText(/zero retention|audited security|never sold/i)
+    ).toBeNull();
+    expect(screen.queryByText(/is my email used to train AI/i)).toBeNull();
+    expect(
+      screen.queryByRole('link', { name: /privacy policy|terms/i })
+    ).toBeNull();
   });
 
   it('skips the local opening slides without bypassing authentication', () => {

@@ -1,6 +1,14 @@
+import {
+  ROX_SOURCE_REPOSITORY,
+  ROX_SOURCE_URL,
+} from '@app/lib/service-clients/service-github-public/client';
 import ArrowUpIcon from '@icon/system/regular/arrow-up.svg';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import { For, type JSX, Match, Show, Switch } from 'solid-js';
+import {
+  isSelfHostedOnboarding,
+  SELF_HOSTED_DATA_NOTICE,
+} from '../core/deployment';
 
 function EvidenceLink(props: { href: string; children: JSX.Element }) {
   return (
@@ -15,7 +23,12 @@ function EvidenceLink(props: { href: string; children: JSX.Element }) {
   );
 }
 
-type TrustQuestion = { title: string; answer: JSX.Element };
+type TrustQuestion = {
+  title: string;
+  answer: JSX.Element;
+  hostedOnly?: boolean;
+  hostedDetail?: JSX.Element;
+};
 
 const GOOGLE_QUESTIONS: TrustQuestion[] = [
   {
@@ -42,6 +55,7 @@ const GOOGLE_QUESTIONS: TrustQuestion[] = [
   },
   {
     title: 'Is my email used to train AI?',
+    hostedOnly: true,
     answer: (
       <>
         Data received through Google Workspace APIs is not used to develop or
@@ -56,8 +70,13 @@ const GOOGLE_QUESTIONS: TrustQuestion[] = [
       <>
         You can disconnect in Rox’s Settings or revoke access from your Google
         account. Revoking access and deleting data already stored in Rox are
-        separate actions. You can request account and data deletion as described
-        in our{' '}
+        separate actions.
+      </>
+    ),
+    hostedDetail: (
+      <>
+        {' '}
+        You can request account and data deletion as described in our{' '}
         <EvidenceLink href="https://rox.one/privacy/">
           Privacy Policy
         </EvidenceLink>
@@ -152,16 +171,13 @@ const SECURITY_QUESTIONS: TrustQuestion[] = [
     answer: (
       <>
         Rox is open source: you can inspect our{' '}
-        <EvidenceLink href="https://github.com/rox-inc/rox">
-          code on GitHub
-        </EvidenceLink>
-        .
+        <EvidenceLink href={ROX_SOURCE_URL}>code on GitHub</EvidenceLink>.
       </>
     ),
   },
 ];
 
-/** Optional reading, grounded in Rox's privacy policy, DPA, and security material. */
+/** Optional reading about deployment policies and account permissions. */
 export function OnboardingTrustDetails(props: {
   topic: 'security' | 'google';
   /**
@@ -172,13 +188,17 @@ export function OnboardingTrustDetails(props: {
   /** Fine print shown under the policy links, such as sign-up terms. */
   legal?: JSX.Element;
 }) {
+  const selfHosted = isSelfHostedOnboarding();
   const google = () => props.topic === 'google';
   const microsoft = () => google() && props.microsoft === true;
   const questions = () => {
     if (!google()) return SECURITY_QUESTIONS;
-    return microsoft()
-      ? [...GOOGLE_QUESTIONS, ...MICROSOFT_QUESTIONS]
+    const googleQuestions = selfHosted
+      ? GOOGLE_QUESTIONS.filter((question) => !question.hostedOnly)
       : GOOGLE_QUESTIONS;
+    return microsoft()
+      ? [...googleQuestions, ...MICROSOFT_QUESTIONS]
+      : googleQuestions;
   };
 
   return (
@@ -202,22 +222,36 @@ export function OnboardingTrustDetails(props: {
         <Show
           when={google()}
           fallback={
-            <>
+            <Show
+              when={selfHosted}
+              fallback={
+                <>
+                  <p>
+                    Rox stores your workspace content to provide the service. We
+                    do not sell your data.
+                  </p>
+                  <p>
+                    Your data is encrypted in transit and at rest. Production
+                    access is restricted to authorized engineering staff.
+                    Development runs in a separate environment.
+                  </p>
+                  <p>
+                    Rox is open source. Our security program includes
+                    independent audits and penetration testing. The FAQs below
+                    link to our code, security information, and data policies.
+                  </p>
+                </>
+              }
+            >
               <p>
-                Rox stores your workspace content to provide the service. We do
-                not sell your data.
+                This self-hosted deployment uses the{' '}
+                <EvidenceLink href={ROX_SOURCE_URL}>
+                  {ROX_SOURCE_REPOSITORY} fork on GitHub
+                </EvidenceLink>
+                .
               </p>
-              <p>
-                Your data is encrypted in transit and at rest. Production access
-                is restricted to authorized engineering staff. Development runs
-                in a separate environment.
-              </p>
-              <p>
-                Rox is open source. Our security program includes independent
-                audits and penetration testing. The FAQs below link to our code,
-                security information, and data policies.
-              </p>
-            </>
+              <p>{SELF_HOSTED_DATA_NOTICE}</p>
+            </Show>
           }
         >
           <p>
@@ -259,36 +293,43 @@ export function OnboardingTrustDetails(props: {
           </p>
         </div>
       </Show>
-      <h3 class="mb-3 mt-12 text-base font-medium text-ink">
-        Frequently asked questions
-      </h3>
-      <div class="border-t border-edge-muted">
-        <For each={questions()}>
-          {(question) => (
-            <details class="group border-b border-edge-muted">
-              <summary class="flex list-none items-start justify-between gap-5 rounded-sm py-5 text-sm font-medium leading-6 text-ink-muted hover:text-ink focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-ink [&::-webkit-details-marker]:hidden">
-                {question.title}
-                <CaretDownIcon
-                  class="mt-1 size-4 shrink-0 text-ink-extra-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
-                  aria-hidden="true"
-                />
-              </summary>
-              <p class="pb-6 pr-6 font-normal">{question.answer}</p>
-            </details>
-          )}
-        </For>
-      </div>
-      <p class="mt-8 text-xs leading-6 text-ink-extra-muted">
-        More detail in our{' '}
-        <EvidenceLink href="https://rox.one/privacy/">
-          Privacy Policy
-        </EvidenceLink>{' '}
-        and{' '}
-        <EvidenceLink href="https://security.rox.one">
-          Trust Center
-        </EvidenceLink>
-        .
-      </p>
+      <Show when={google() || !selfHosted}>
+        <h3 class="mb-3 mt-12 text-base font-medium text-ink">
+          Frequently asked questions
+        </h3>
+        <div class="border-t border-edge-muted">
+          <For each={questions()}>
+            {(question) => (
+              <details class="group border-b border-edge-muted">
+                <summary class="flex list-none items-start justify-between gap-5 rounded-sm py-5 text-sm font-medium leading-6 text-ink-muted hover:text-ink focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-ink [&::-webkit-details-marker]:hidden">
+                  {question.title}
+                  <CaretDownIcon
+                    class="mt-1 size-4 shrink-0 text-ink-extra-muted transition-transform group-open:rotate-180 motion-reduce:transition-none"
+                    aria-hidden="true"
+                  />
+                </summary>
+                <p class="pb-6 pr-6 font-normal">
+                  {question.answer}
+                  {!selfHosted && question.hostedDetail}
+                </p>
+              </details>
+            )}
+          </For>
+        </div>
+      </Show>
+      <Show when={!selfHosted}>
+        <p class="mt-8 text-xs leading-6 text-ink-extra-muted">
+          More detail in our{' '}
+          <EvidenceLink href="https://rox.one/privacy/">
+            Privacy Policy
+          </EvidenceLink>{' '}
+          and{' '}
+          <EvidenceLink href="https://security.rox.one">
+            Trust Center
+          </EvidenceLink>
+          .
+        </p>
+      </Show>
       <Show when={props.legal}>
         <p class="mt-3 text-xs leading-6 text-ink-extra-muted">{props.legal}</p>
       </Show>
