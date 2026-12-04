@@ -11,7 +11,10 @@ use crate::{
     },
 };
 use anyhow::Context;
-use aws_sdk_sqs::{self as sqs, types::SendMessageBatchRequestEntry};
+use aws_sdk_sqs::{
+    self as sqs, operation::send_message_batch::SendMessageBatchOutput,
+    types::SendMessageBatchRequestEntry,
+};
 use futures::StreamExt;
 use strum::Display;
 
@@ -205,9 +208,72 @@ pub async fn bulk_enqueue_search_text_extractor(
     .collect()
     .await;
 
+    let mut batch_status = Ok(());
     for result in results {
-        result?;
+        // Preserve the existing SDK error precedence across batches.
+        let output = result?;
+        if batch_status.is_ok() {
+            batch_status = check_search_batch_output(&output);
+        }
     }
 
+    batch_status
+}
+
+fn check_search_batch_output(output: &SendMessageBatchOutput) -> anyhow::Result<()> {
+    let failed = output.failed().len();
+    anyhow::ensure!(
+        failed == 0,
+        "SQS search queue batch was not fully accepted (accepted: {}, rejected: {failed})",
+        output.successful().len(),
+    );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{SendMessageBatchOutput, check_search_batch_output};
+    use aws_sdk_sqs::types::{BatchResultErrorEntry, SendMessageBatchResultEntry};
+
+    fn accepted_entry() -> SendMessageBatchResultEntry {
+        SendMessageBatchResultEntry::builder()
+            .id("accepted-entry")
+            .message_id("accepted-message")
+            .md5_of_message_body("d41d8cd98f00b204e9800998ecf8427e")
+            .build()
+            .unwrap()
+    }
+
+    #[test]
+    fn search_batch_accepts_full_success() {
+        let output = SendMessageBatchOutput::builder()
+            .successful(accepted_entry())
+            .set_failed(Some(Vec::new()))
+            .build()
+            .unwrap();
+
+        assert!(check_search_batch_output(&output).is_ok());
+    }
+
+    #[test]
+    fn search_batch_rejects_partial_success() {
+        let rejected = BatchResultErrorEntry::builder()
+            .id("rejected-entry")
+            .sender_fault(true)
+            .code("InvalidParameterValue")
+            .message("details about the rejected parameter")
+            .build()
+            .unwrap();
+        let output = SendMessageBatchOutput::builder()
+            .successful(accepted_entry())
+            .failed(rejected)
+            .build()
+            .unwrap();
+
+        let error = check_search_batch_output(&output).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "SQS search queue batch was not fully accepted (accepted: 1, rejected: 1)",
+        );
+    }
 }
