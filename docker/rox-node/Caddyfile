@@ -134,6 +134,13 @@ http://:8080 {
 			}
 		}
 
+		# The public ROX site owns the policies linked from the sign-in screen.
+		@legal {
+			path /terms /privacy
+			method GET HEAD
+		}
+		redir @legal https://rox.one{path} 302
+
 		redir / "/app/?{query}" 302
 		redir /app "/app/?{query}" 308
 		handle_path /app/* {
