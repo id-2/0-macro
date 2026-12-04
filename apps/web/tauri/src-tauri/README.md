@@ -636,13 +636,13 @@ Browser sessions instead have `app.runtime=browser`.
 Quit an existing Rox instance first, then launch the built **app bundle**:
 
 ```sh
-open -a /absolute/path/to/Macro.app --args --record-memory \
-  --otel-traces-url https://macro-prox-prod.macroverse.workers.dev/i/otlp/v1/traces
+open -a /absolute/path/to/Rox.app --args --record-memory \
+  --otel-traces-url "$VITE_OTEL_EXPORTER_URL"
 ```
 
-For dev telemetry use `https://macro-prox-dev.macroverse.workers.dev/i/otlp/v1/traces`;
-for a local collector use its full HTTP `/v1/traces` URL. The endpoint is required
-and applies to this launch only; the corresponding `/v1/logs` endpoint is derived
+Set `VITE_OTEL_EXPORTER_URL` to your own collector's full `/v1/traces` URL.
+The endpoint is required and applies to this launch only; the corresponding
+`/v1/logs` endpoint is derived
 from it. No collector credentials are embedded in the app. Selecting a telemetry
 endpoint does not change which backend the frontend uses.
 

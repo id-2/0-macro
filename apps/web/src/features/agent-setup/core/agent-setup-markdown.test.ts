@@ -10,6 +10,20 @@ const COPY = new Proxy({} as AgentSetupCopy, {
 });
 
 describe('agentSetupMarkdown', () => {
+  it('shows how to import the Rox SDK and use an environment API key', () => {
+    const markdown = agentSetupMarkdown({
+      copy: COPY,
+      apiKey: 'token',
+      teamJoinFailed: false,
+      openAppUrl: 'https://app.test/done',
+    });
+
+    expect(markdown).toContain('export ROX_API_KEY="<your token>"');
+    expect(markdown).toContain(
+      '## setProfile\n\n```ts\nimport { Rox } from "@rox-one/sdk";\n\nconst rox = new Rox({});'
+    );
+  });
+
   it('sends the agent through roxd setup with clickable docs and source', () => {
     const markdown = agentSetupMarkdown({
       copy: COPY,

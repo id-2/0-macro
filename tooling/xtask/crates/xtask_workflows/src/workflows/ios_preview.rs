@@ -26,7 +26,7 @@ const LABEL: &str = "ios-preview";
 /// Where `build_ios_simulator_app.sh` leaves the zipped bundle. The CI artifact
 /// and the bytes handed to Appetize are the same archive, so a preview that
 /// misbehaves can be reproduced in a local simulator from the artifact.
-const ARCHIVE_PATH: &str = "artifacts/macro-sim.zip";
+const ARCHIVE_PATH: &str = "artifacts/rox-sim.zip";
 
 /// Build the workflow.
 pub fn ios_preview() -> Workflow {
@@ -100,7 +100,7 @@ fn build_simulator_app() -> Step<Run> {
 /// since a build that dies at the smoke test is exactly when they are wanted.
 fn upload_app_artifact() -> Step<Use> {
     steps::upload_artifact(
-        "macro-ios-simulator-app",
+        "rox-ios-simulator-app",
         xtask_paths::runtime_path!("artifacts/*"),
     )
     .add_with(("if-no-files-found", "warn"))

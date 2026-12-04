@@ -77,11 +77,52 @@ scan_hits() {
   local file line token
   while IFS=: read -r file line token; do
     [ -n "$token" ] || continue
+    if [[ $file == apps/web/tests/native/tauri.e2e.conf.json &&
+          ( $token == macro.app || $token == macro-e2e ) ]]; then
+      printf 'Прежнее имя в проверочной сборке: %s:%s %s\n' "$file" "$line" "$token"
+      fail=1
+      continue
+    fi
     if allowed "$file" "$token"; then
       continue
     fi
     bad+=("$file:$line $token")
   done
+}
+
+scan_page_title() {
+  local file=$1
+  # Разбиение по «<» сохраняет многострочные заголовки и не читает весь файл в строку.
+  if awk '
+    BEGIN { RS = "<" }
+    /^!--/ || comment { comment = ($0 !~ /-->/); next }
+    tolower($0) ~ /^\/head[[:space:]]*>/ { exit }
+    tolower($0) ~ /^\/title[[:space:]]*>/ && legacy { found = 1; exit }
+    { legacy = 0 }
+    tolower($0) ~ /^title([[:space:]][^>]*)?>/ {
+      sub(/^[^>]*>/, "")
+      legacy = /(^|[^[:alnum:]_])Macro([^[:alnum:]_]|$)/
+    }
+    END { exit !found }
+  ' "$file"; then
+    printf 'Прежнее имя в заголовке страницы: %s (<title>: Macro)\n' "$file"
+    fail=1
+  fi
+}
+
+scan_cef_package_name() {
+  local file=$1
+  if awk '
+    /^[[:space:]]*\[/ { package = ($0 ~ /^[[:space:]]*\[package\][[:space:]]*(#.*)?$/) }
+    package && /^[[:space:]]*name[[:space:]]*=[[:space:]]*("macro-desktop-cef"|\047macro-desktop-cef\047)[[:space:]]*(#.*)?$/ {
+      found = 1
+      exit
+    }
+    END { exit !found }
+  ' "$file"; then
+    printf 'Прежнее имя пакета CEF: %s ([package].name: macro-desktop-cef)\n' "$file"
+    fail=1
+  fi
 }
 
 # Сканируются файлы, отслеживаемые git, и новые файлы вне игнорируемых папок,
@@ -102,6 +143,12 @@ slug_files=()
 for f in ${tracked[@]+"${tracked[@]}"}; do
   case $f in
     scripts/check-old-brand.sh|docs/old-brand-allowlist.md) continue ;;
+    apps/web/tauri/desktop-cef/Cargo.toml) scan_cef_package_name "$f" ;;
+    *.html)
+      case ${f%/*} in
+        apps/web|apps/marketing|apps/marketing/public/startups) scan_page_title "$f" ;;
+      esac
+      ;;
   esac
   ext=${f##*.}
   case $code_types in *" $ext "*) code_files+=("$f") ;; esac
@@ -146,4 +193,4 @@ scan_names
 if [ "$fail" -ne 0 ]; then
   exit 1
 fi
-echo "ok: прежнего имени нет в коде, данных, документации и именах файлов"
+echo "ok: проверка названий в исходниках, именах файлов и метаданных сборок пройдена"

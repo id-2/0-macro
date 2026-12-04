@@ -79,7 +79,7 @@ pub fn build(artifact: Artifact) -> Step<Run> {
         .add_env(("VITE_POSTHOG_API_KEY", vars::POSTHOG_API_KEY))
         .add_env((
             "VITE_OTEL_EXPORTER_URL",
-            "https://macro-prox-prod.macroverse.workers.dev/i/otlp/v1/traces",
+            "${{ vars.ROX_OTEL_EXPORTER_URL_PROD }}",
         ))
         .add_env(("VITE_OTEL_ENV", "prod"))
 }

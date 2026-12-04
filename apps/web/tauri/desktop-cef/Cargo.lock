@@ -4709,16 +4709,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "macro-desktop-cef"
-version = "0.1.0"
-dependencies = [
- "app",
- "tauri",
- "tauri-build",
- "tauri-runtime-cef",
-]
-
-[[package]]
 name = "markup5ever"
 version = "0.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6902,6 +6892,16 @@ dependencies = [
  "hashbrown 0.14.5",
  "rustc-hash 1.1.0",
  "text-size",
+]
+
+[[package]]
+name = "rox-desktop-cef"
+version = "0.1.0"
+dependencies = [
+ "app",
+ "tauri",
+ "tauri-build",
+ "tauri-runtime-cef",
 ]
 
 [[package]]

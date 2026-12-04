@@ -93,7 +93,7 @@ jobs:
       env:
         VITE_SEGMENT_WRITE_KEY: ${{ secrets.SEGMENT_WRITE_KEY_PRODUCTION }}
         VITE_POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
-        VITE_OTEL_EXPORTER_URL: https://macro-prox-prod.macroverse.workers.dev/i/otlp/v1/traces
+        VITE_OTEL_EXPORTER_URL: ${{ vars.ROX_OTEL_EXPORTER_URL_PROD }}
         VITE_OTEL_ENV: prod
       working-directory: apps/web
     - name: Preserve Android build log
@@ -155,7 +155,7 @@ jobs:
     - name: Attach APK and checksum to the release
       run: |
         set -euo pipefail
-        mapfile -t files < <(find android-artifacts -maxdepth 1 -type f -name 'macro-*-android-arm64.apk*')
+        mapfile -t files < <(find android-artifacts -maxdepth 1 -type f -name 'rox-*-android-arm64.apk*')
         if [ "${#files[@]}" -ne 2 ]; then
           echo "Expected the APK and its .sha256, found ${#files[@]} files" >&2
           exit 1

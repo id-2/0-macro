@@ -47,9 +47,11 @@ const releaseConfig = {
 describe('Android release versions', () => {
   it('names pull-request releases by version code', () => {
     const code = releaseConfig.bundle.android.versionCode;
-    expect(androidReleaseMetadata(`vc${code}`, releaseConfig).filename).toBe(
-      `macro-vc${code}-android-arm64.aab`
-    );
+    expect(androidReleaseMetadata(`vc${code}`, releaseConfig)).toEqual({
+      version: releaseConfig.version,
+      versionCode: code,
+      filename: `rox-vc${code}-android-arm64.aab`,
+    });
     expect(() => androidReleaseMetadata(`vc${code + 1}`, releaseConfig)).toThrow(
       /does not match/
     );
@@ -62,7 +64,7 @@ describe('Android release versions', () => {
       expect(androidReleaseMetadata(tag, releaseConfig)).toEqual({
         version: '2.5.0',
         versionCode: 7,
-        filename: `macro-${tag}-android-arm64.aab`,
+        filename: `rox-${tag}-android-arm64.aab`,
       });
     }
   );

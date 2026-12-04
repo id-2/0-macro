@@ -157,9 +157,10 @@ fn build() -> Step<Run> {
         .working_directory(xtask_paths::repo_dir!("apps/web"))
         .add_env(Env::new("VITE_SEGMENT_WRITE_KEY", vars::SEGMENT_WRITE_KEY))
         .add_env(Env::new("VITE_POSTHOG_API_KEY", vars::POSTHOG_API_KEY))
+        // Choose the variable name first so an unset prod URL never selects dev.
         .add_env(Env::new(
             "VITE_OTEL_EXPORTER_URL",
-            "${{ inputs.environment == 'prod' && 'https://macro-prox-prod.macroverse.workers.dev/i/otlp/v1/traces' || 'https://macro-prox-dev.macroverse.workers.dev/i/otlp/v1/traces' }}",
+            "${{ vars[inputs.environment == 'prod' && 'ROX_OTEL_EXPORTER_URL_PROD' || 'ROX_OTEL_EXPORTER_URL_DEV'] }}",
         ))
         .add_env(Env::new(
             "VITE_OTEL_ENV",

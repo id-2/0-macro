@@ -40,7 +40,7 @@ ios-build *ARGS: ios-prepare
 # of compiler flags breaks whichever one loses. CI builds the frontend in a
 # clean nix shell and then calls this with prebuilt=true.
 #
-# Output: tauri/src-tauri/gen/apple/build/arm64-sim/macro.app
+# Output: tauri/src-tauri/gen/apple/build/arm64-sim/Rox.app
 ios-build-sim prebuilt="false": ios-prepare
     #!/usr/bin/env bash
     set -euo pipefail

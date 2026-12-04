@@ -1,6 +1,6 @@
 //! `Android APK on Release` — builds a signed ARM64 APK from each production
 //! release tag and attaches it to that GitHub release as
-//! `macro-<tag>-android-arm64.apk` plus its `.sha256`, for sideloading
+//! `rox-<tag>-android-arm64.apk` plus its `.sha256`, for sideloading
 //! outside Google Play.
 //!
 //! It runs on the same `release: released` event as `Deploy Production
@@ -171,7 +171,7 @@ fn upload_release_assets() -> Step<Run> {
     Step::new("Attach APK and checksum to the release")
         .run(indoc::indoc! {r#"
             set -euo pipefail
-            mapfile -t files < <(find android-artifacts -maxdepth 1 -type f -name 'macro-*-android-arm64.apk*')
+            mapfile -t files < <(find android-artifacts -maxdepth 1 -type f -name 'rox-*-android-arm64.apk*')
             if [ "${#files[@]}" -ne 2 ]; then
               echo "Expected the APK and its .sha256, found ${#files[@]} files" >&2
               exit 1

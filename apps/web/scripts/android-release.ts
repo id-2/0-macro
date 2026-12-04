@@ -39,29 +39,25 @@ export function androidReleaseMetadata(tag: string, config: unknown) {
       throw new Error(
         `Label ${tag} does not match the configured versionCode ${release.bundle.android.versionCode}`
       );
-    return {
-      version: release.version,
-      versionCode: release.bundle.android.versionCode,
-      filename: `macro-${tag}-android-arm64.aab`,
-    };
+  } else {
+    const match = /^v(20\d{2})\.(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?$/.exec(tag);
+    if (!match || match[0] !== tag)
+      throw new Error(
+        'Expected release tag vYYYY.M.D or vYYYY.M.D.N (N: 0–99), or vc<versionCode>'
+      );
+    const [year, month, day] = match.slice(1, 4).map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (
+      date.getUTCFullYear() !== year ||
+      date.getUTCMonth() !== month - 1 ||
+      date.getUTCDate() !== day
+    )
+      throw new Error('Release tag must contain a valid calendar date');
   }
-  const match = /^v(20\d{2})\.(\d{1,2})\.(\d{1,2})(?:\.(\d{1,2}))?$/.exec(tag);
-  if (!match || match[0] !== tag)
-    throw new Error(
-      'Expected release tag vYYYY.M.D or vYYYY.M.D.N (N: 0–99), or vc<versionCode>'
-    );
-  const [year, month, day] = match.slice(1, 4).map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  )
-    throw new Error('Release tag must contain a valid calendar date');
   return {
     version: release.version,
     versionCode: release.bundle.android.versionCode,
-    filename: `macro-${tag}-android-arm64.aab`,
+    filename: `rox-${tag}-android-arm64.aab`,
   };
 }
 

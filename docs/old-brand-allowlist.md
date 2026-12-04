@@ -8,6 +8,8 @@
 
 Проверка ловит слаг (`macro-foo`), змеиный идентификатор (`macro_foo`), имя в стиле CamelCase (`MacroFoo`), переменную окружения (`MACRO_FOO`) и домен целиком (`macro.ai`, `macro.app`). В коде ищутся только идентификаторы, в документации, данных, стилях и сценариях — ещё слаги и домены.
 
+У действующих страниц в `apps/web`, `apps/marketing` и `apps/marketing/public/startups` дополнительно проверяется отдельное слово `Macro` в заголовке (`<title>`). У сборки CEF проверяется имя пакета в `apps/web/tauri/desktop-cef/Cargo.toml`, а у проверочной сборки — прежние идентификатор и схема ссылки в `apps/web/tests/native/tauri.e2e.conf.json`. Для этих проверок прежнего имени исключения не действуют; обычная проверка документации и тестовых образцов сохраняется.
+
 | Имя | Где | Почему |
 | --- | --- | --- |
 | `macro-inc` | `*` | ссылки на исходный публичный репозиторий `macro-inc/macro` и одноимённую организацию на GitHub; это чужое имя, а не наше |
@@ -26,13 +28,14 @@
 | `macro-message` | `apps/marketing/*`, `apps/web/*`, `docs/*` | имена CSS-классов пузыря сообщения и их упоминание в документации |
 | `macro-database` | `apps/marketing/*`, `infra/stacks/*` | имена CSS-классов макета базы и панели наблюдения за базой |
 | `macro-call` | `apps/marketing/*`, `services/call_recording_preview_handler/*` | имена CSS-классов макета звонка и ключ события в образце обработчика записи |
-| `MACRO_SHEET`, `macro-assets`, `macro-await`, `macro-cef`, `macro-e2e`, `macro-enabled`, `macro-ios`, `macro-prox`, `macro-shell`, `macro-tauri`, `macro-toast`, `macro_quote` | `apps/web/*` | имена CSS-классов, префиксы кэша в service worker, переменные сборки и термины про макросы таблиц |
+| `MACRO_SHEET`, `macro-assets`, `macro-await`, `macro-cef`, `macro-enabled`, `macro-ios`, `macro-prox`, `macro-shell`, `macro-tauri`, `macro-toast`, `macro_quote` | `apps/web/*` | имена CSS-классов, префиксы кэша в service worker, ветка и инструмент сборки внешнего форка Tauri, переменные сборки и термины про макросы таблиц |
 | `macro_rules` | `apps/web/*`, `crates/*`, `services/document_storage_service/*`, `services/email_service/*`, `services/sync-service/*`, `tooling/xtask/*`, `vendor/ironcalc/*` | служебное слово Rust для объявления макроса; не имя продукта |
 | `macro_export` | `apps/web/*`, `crates/*`, `services/email_service/*`, `services/sync-service/*`, `tooling/xtask/*`, `vendor/ironcalc/*` | атрибут Rust, открывающий макрос наружу; не имя продукта |
 | `macro-connect` | `apps/web/*`, `crates/connect_client/*`, `crates/pipedream_mcp/*`, `packages/sdk/*` | имя службы подключений в описании API и в документации |
 | `macro-computers` | `apps/web/*`, `crates/feature_flags/*`, `crates/hosted_runtimes/*`, `docs/*`, `infra/stacks/*`, `nix/hosts/*`, `services/agent_harness_service/*`, `services/authentication_service/*` | имя подсистемы удалённых компьютеров и её флага `enable-macro-computers` |
 | `macro-local` | `apps/web/*`, `crates/openbao_client/*`, `docs/*`, `infra/local/*`, `tooling/xtask/*` | имена локального стенда: кэш пакетов, профиль compose и путь OpenBao |
-| `macro-free`, `macro.app` | `apps/web/*`, `docs/*` | «macro-free» — про таблицы Excel без макросов; `macro.app` осталось только в отдельном идентификаторе проверочной сборки `com.macro.app.e2e` |
+| `macro-free` | `apps/web/*`, `docs/*` | английское «macro-free» о таблицах Excel без макросов, а не о продукте |
+| `macro.app` | `docs/agent-guide/login.md`, `docs/design/android-readiness-audit.md`, `docs/development/android.md` | имя уже выпущенного приложения `com.macro.app.prod` в руководствах и в записи проверки Android |
 | `macro-component`, `macro-style` | `apps/web/*`, `docs/*`, `services/ai-editing-worker/*` | имена директив разметки холста блоков в описании и подсказке |
 | `macro-access`, `macro-api` | `apps/web/*`, `packages/sdk/*` | имена заголовков доступа в описаниях API; клиенты их уже отправляют |
 | `macro-agent` | `crates/agent_harness/*`, `crates/coding_agent_worker/*`, `nix/macro-box/*`, `packages/starter-agent/*` | имя службы агента внутри MicroVM и её файлов запуска |

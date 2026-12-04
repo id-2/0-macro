@@ -73,8 +73,8 @@ jobs:
           [[ "$RELEASE_TAG" =~ ^v20[0-9]{2}\.[0-9]{1,2}\.[0-9]{1,2}(\.[0-9]{1,2})?$ ]]
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease \
             | jq -e '.isDraft == false and .isPrerelease == false'
-          filename="macro-$RELEASE_TAG-android-arm64.aab"
-          mapping="macro-$RELEASE_TAG-android-arm64-mapping.txt"
+          filename="rox-$RELEASE_TAG-android-arm64.aab"
+          mapping="rox-$RELEASE_TAG-android-arm64-mapping.txt"
           mkdir -p "$RUNNER_TEMP/play-release"
           gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
             --dir "$RUNNER_TEMP/play-release" \

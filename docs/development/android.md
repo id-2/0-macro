@@ -136,7 +136,7 @@ its fingerprint to production associations before testing Play-installed links.
 ### APK for sideloading
 
 Each production release gets a signed ARM64 APK,
-`macro-<tag>-android-arm64.apk`, and its `.sha256` as release assets. The
+`rox-<tag>-android-arm64.apk`, and its `.sha256` as release assets. The
 `Android APK on Release` workflow builds them on the same `released` event as
 `Deploy Production Release`. It is a separate workflow, so the deploy never
 waits on it, and a failed APK build leaves the release in place.
@@ -321,7 +321,7 @@ before the publishing API can find the package. See the
 1. Build the first AAB locally from the intended source and verify it using
    the release signing procedure above (the `Android Play Release` workflow
    cannot run before the package exists in Play Console).
-2. Download `macro-<tag>-android-arm64.aab` and its checksum from the release (or
+2. Download `rox-<tag>-android-arm64.aab` and its checksum from the release (or
    from the `android-release` Actions artifact for a build-only run). Verify the
    checksum before upload.
 3. In Play Console, open Rox → **Testing → Internal testing**, create a release,

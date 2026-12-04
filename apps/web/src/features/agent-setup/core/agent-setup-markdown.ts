@@ -1,7 +1,9 @@
 const QUICK_START = `npm install @rox-one/sdk
 export ROX_API_KEY="<your token>"`;
 
-const PROFILE_SNIPPET = `const rox = new Macro({});
+const PROFILE_SNIPPET = `import { Rox } from "@rox-one/sdk";
+
+const rox = new Rox({}); // Uses ROX_API_KEY from the environment.
 const image = await rox.me.uploadProfilePicture(bytes, {
   fileName: 'avatar.png',
   contentType: 'image/png',

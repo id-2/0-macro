@@ -89,7 +89,7 @@ nix develop --command bash -euo pipefail -c '
   just ios-build-sim true
 '
 
-APP="apps/web/tauri/src-tauri/gen/apple/build/arm64-sim/macro.app"
+APP="apps/web/tauri/src-tauri/gen/apple/build/arm64-sim/Rox.app"
 if [ ! -d "$APP" ]; then
   echo "Expected a simulator .app at $APP" >&2
   find apps/web/tauri/src-tauri/gen/apple/build -maxdepth 3 -name '*.app' >&2 || true
@@ -118,9 +118,9 @@ mkdir -p artifacts
 # sees the build directory — it installs the archive — so testing $APP directly
 # would leave the round-trip itself unverified, which is precisely where a
 # preview can differ from a build that looked fine in CI.
-ditto -c -k --sequesterRsrc --keepParent "$APP" artifacts/macro-sim.zip
+ditto -c -k --sequesterRsrc --keepParent "$APP" artifacts/rox-sim.zip
 rm -rf artifacts/roundtrip
-ditto -x -k artifacts/macro-sim.zip artifacts/roundtrip
+ditto -x -k artifacts/rox-sim.zip artifacts/roundtrip
 ROUNDTRIP_APP="artifacts/roundtrip/$(basename "$APP")"
 test -d "$ROUNDTRIP_APP" || { echo "zip round-trip produced no .app" >&2; exit 1; }
 
@@ -139,7 +139,7 @@ xcrun simctl io "$DEVICE" screenshot artifacts/launch.png
 # The app's own log, filtered by process name as AGENTS.md prescribes for
 # diagnosing iOS freezes. Kept whether or not the shot looks right — it is what
 # says *why* a screen was blank.
-xcrun simctl spawn "$DEVICE" log show --predicate 'process == "macro"' \
+xcrun simctl spawn "$DEVICE" log show --predicate 'process == "Rox"' \
   --last 3m --style compact >artifacts/launch.log 2>&1 || true
 echo "--- last 40 app log lines ---"
 tail -40 artifacts/launch.log || true

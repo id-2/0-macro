@@ -13,7 +13,7 @@ configs:
 settingGroups:
   app:
     base:
-      PRODUCT_NAME: macro
+      PRODUCT_NAME: Rox
       PRODUCT_BUNDLE_IDENTIFIER: com.rox.one
       DEVELOPMENT_TEAM: TY74Q77JBD
       CODE_SIGN_STYLE: Automatic
