@@ -41,6 +41,7 @@
       # *project* key, public by design — it ships inside every web and mobile
       # bundle already — so embedding it in the derivation is not a new exposure.
       posthogApiKey = builtins.getEnv "VITE_POSTHOG_API_KEY";
+      roxSelfHostedOrigin = builtins.getEnv "VITE_ROX_SELF_HOSTED_ORIGIN";
 
       # Without an exporter URL the bundle records spans and logs but never
       # sends them. Default to the production OTLP proxy like the iOS build
@@ -312,7 +313,8 @@
           "src-tauri/binaries/roxd-${rustHostTriple}"
       '';
 
-      frontend = pkgs.stdenvNoCC.mkDerivation {
+      frontend = pkgs.stdenvNoCC.mkDerivation frontendAttrs;
+      frontendAttrs = {
         pname = "rox-tauri-frontend";
         version = appVersion;
         src = jsSrc;
@@ -390,6 +392,10 @@
           cp -r apps/web/dist "$out"
           runHook postInstall
         '';
+      }
+      # Vite selects the upstream origin only when the variable is absent.
+      // lib.optionalAttrs (isAarch64Darwin && roxSelfHostedOrigin != "") {
+        VITE_ROX_SELF_HOSTED_ORIGIN = roxSelfHostedOrigin;
       };
 
       # Both Tauri workspaces reach the webauthn fork through src-tauri. The

@@ -48,6 +48,9 @@ pub fn patch(root: &mut serde_yaml::Value) -> anyhow::Result<()> {
             MACOS_DEVELOPER_ID_CERTIFICATE_PASSWORD:
               description: Password for the Developer ID certificate
               required: true
+            MACOS_DEVELOPER_ID_PROVISIONING_PROFILE_BASE64:
+              description: Developer ID provisioning profile for the macOS app entitlements
+              required: true
             MACOS_RELEASE_DOPPLER_TOKEN:
               description: Doppler token for notarizing the macOS DMG
               required: true
@@ -121,6 +124,10 @@ fn nix_build_dmg() -> Step<Run> {
         .run(include_str!("scripts/build_dmg.sh"))
         .shell("bash")
         .add_env(("VITE_POSTHOG_API_KEY", vars::POSTHOG_API_KEY))
+        .add_env((
+            "VITE_ROX_SELF_HOSTED_ORIGIN",
+            "${{ vars.VITE_ROX_SELF_HOSTED_ORIGIN }}",
+        ))
 }
 
 pub(super) fn configure_nix_cache() -> Step<Run> {

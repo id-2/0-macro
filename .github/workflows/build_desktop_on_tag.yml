@@ -377,6 +377,7 @@ jobs:
       shell: bash
       env:
         VITE_POSTHOG_API_KEY: ${{ secrets.POSTHOG_API_KEY }}
+        VITE_ROX_SELF_HOSTED_ORIGIN: ${{ vars.VITE_ROX_SELF_HOSTED_ORIGIN }}
     - name: Prune and save macOS Nix build dependencies
       if: '!cancelled() && steps.nix-cache.outcome == ''success'''
       run: |
