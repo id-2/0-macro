@@ -1,0 +1,65 @@
+name: ROX upstream sync plan
+
+# The separate read-only controller owns the daily schedule. Validate here on
+# the exact feature push; manual dispatch requires this workflow on the default
+# branch. Do not push to legacy main to enable dispatch: its push workflow deploys.
+on:
+  workflow_dispatch: {}
+  push:
+    branches:
+      - feature/rox-autosync-v1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rox-upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: >-
+      github.repository == 'id-2/0-macro' &&
+      (github.ref == 'refs/heads/feature/rox-autosync-v1' ||
+       github.ref == 'refs/heads/rox/work' ||
+       github.ref == format('refs/heads/{0}', github.event.repository.default_branch))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out the workflow's control code
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: rox-sync-control
+          sparse-checkout: tooling/rox-sync
+          persist-credentials: false
+
+      - name: Pin inputs and run the planner
+        id: plan
+        shell: bash
+        run: |
+          control="$GITHUB_WORKSPACE/rox-sync-control"
+          if [[ "$(git -C "$control" rev-parse --verify HEAD)" != "$GITHUB_WORKFLOW_SHA" ]]; then
+            echo '::error::Control checkout does not match the workflow SHA.'
+            exit 1
+          fi
+
+          printf 'Workflow: %s\n' "$GITHUB_WORKFLOW_SHA"
+          artifact_dir="$(mktemp -d "$RUNNER_TEMP/rox-sync-plan.XXXXXXXX")"
+          artifact="$artifact_dir/plan.json"
+
+          status=0
+          bash "$control/tooling/rox-sync/intake.sh" --output "$artifact" || status=$?
+          printf 'Intake exit status: %s\n' "$status"
+          if (( status == 0 || status == 2 )) && [[ -f "$artifact" ]]; then
+            printf 'artifact=%s\n' "$artifact" >> "$GITHUB_OUTPUT"
+          fi
+          exit "$status"
+
+      - name: Upload the exact plan, including conflicts
+        if: ${{ !cancelled() && steps.plan.outputs.artifact != '' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: rox-upstream-plan-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ steps.plan.outputs.artifact }}
+          if-no-files-found: error

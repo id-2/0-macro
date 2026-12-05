@@ -83,6 +83,7 @@ Real files live in `.agents/`; tool-specific directories only symlink to it.
   Once authorized, finish in-scope review fixes and follow-up pushes without
   per-fix confirmation.
 - Keep each feature's development, validation, and local preview on one branch/worktree.
+- Maintain every downstream Rox change as a versioned, replayable patch or scoped program with pinned inputs and a verification gate; use the [upstream sync contract](docs/rox-autosync/spec.md), not one-off mass edits or changes to applied migrations.
 - Flag real risks; once the user decides, act on it.
 - When the user gives improvement advice that applies beyond the current task, update the agent guidance it belongs in, in the same change (see **Keeping guidance current**).
 - Disagree when they're wrong. No flattery.
