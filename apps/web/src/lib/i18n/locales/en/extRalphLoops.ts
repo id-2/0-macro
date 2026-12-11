@@ -42,9 +42,9 @@ export default {
   'setting_agent-id_label': 'Round agent',
   'setting_agent-id_help': 'Leave empty to use the calling session agent.',
   ui_status_running: 'Running (round {{rounds}})',
-  ui_status_complete: 'Completed after {{rounds}} rounds',
-  ui_status_blocked: 'Blocked after {{rounds}} rounds',
-  'ui_status_budget-limited': 'Reached limit of {{rounds}} rounds',
+  ui_status_complete: 'Completed (rounds: {{rounds}})',
+  ui_status_blocked: 'Blocked (rounds: {{rounds}})',
+  'ui_status_budget-limited': 'Round limit reached: {{rounds}}',
   ui_status_aborted: 'Stopped at round {{rounds}}',
   'ui_status_round-failed': 'Round {{rounds}} failed without a report',
   ui_agents_started: 'Fresh sessions started: {{count}}',
@@ -61,6 +61,7 @@ export default {
   error_round_failed: 'Round {{round}} ended without a report.',
   error_invalid_result:
     'A round returned a report that does not match the schema.',
-  error_args_invalid: 'Objective is empty or maxRounds is outside 1..{{max}}.',
+  error_args_invalid:
+    'Objective is empty or the round limit is outside 1..{{max}}.',
   error_aborted: 'The Ralph loop was stopped.',
 };

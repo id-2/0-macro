@@ -18,11 +18,16 @@ export function Section(props: {
 }) {
   return (
     <section
+      id={props.id}
       aria-labelledby={`${props.id}-title`}
       class="flex flex-col gap-2 border-t border-edge-muted pt-4"
       data-section={props.id}
     >
-      <h2 id={`${props.id}-title`} class="text-sm font-semibold text-ink">
+      <h2
+        id={`${props.id}-title`}
+        tabIndex={-1}
+        class="text-sm font-semibold text-ink outline-none"
+      >
         {props.title}
       </h2>
       {props.children}
@@ -186,7 +191,7 @@ export function VersionList(props: {
         <For each={props.releases}>
           {(release, index) => (
             <li class="flex flex-col gap-1" data-version={release.version}>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <span class="font-medium text-ink">{release.version}</span>
                 <Show when={release.version === props.activeVersion}>
                   <Badge size="xs" variant="success">
@@ -251,7 +256,7 @@ export function SourceInfo(props: { details: ExtensionDetails }) {
     <Section id="source" title={t('extensions.sectionSource')}>
       <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
         <dt class="text-ink-muted">{t('extensions.publisher')}</dt>
-        <dd class="text-ink">
+        <dd class="min-w-0 text-ink">
           {listing().publisher.name}
           <Show when={listing().publisher.verified}>
             <span class="ml-2 text-xs text-ink-muted">
@@ -260,16 +265,16 @@ export function SourceInfo(props: { details: ExtensionDetails }) {
           </Show>
         </dd>
         <dt class="text-ink-muted">{t(SOURCE_KEYS[listing().source.kind])}</dt>
-        <dd class="text-ink">{listing().source.upstreamName ?? ''}</dd>
+        <dd class="min-w-0 text-ink">{listing().source.upstreamName ?? ''}</dd>
         <dt class="text-ink-muted">{t('extensions.license')}</dt>
-        <dd class="text-ink">{listing().license}</dd>
+        <dd class="min-w-0 text-ink">{listing().license}</dd>
         <dt class="text-ink-muted">{t('extensions.version')}</dt>
-        <dd class="text-ink">{listing().version}</dd>
+        <dd class="min-w-0 text-ink">{listing().version}</dd>
         <Show when={current()}>
           {(release) => (
             <>
               <dt class="text-ink-muted">{t('extensions.contentHash')}</dt>
-              <dd class="truncate font-mono text-xs text-ink">
+              <dd class="min-w-0 truncate font-mono text-xs text-ink">
                 {release().contentHash}
               </dd>
             </>

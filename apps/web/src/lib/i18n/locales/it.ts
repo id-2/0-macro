@@ -953,5 +953,17 @@ export default {
     startedFrom: 'Avviato da {{origin}}',
     personal: 'Personale',
   },
+  passwords: {
+    openTeamSettings: 'Apri impostazioni del team',
+    noVaultTitle: 'Nessuna cassaforte da aprire',
+    noVaultBody:
+      'Password non dispone di alcuna cassaforte che questo account possa aprire. Se ritieni di dover avere accesso, chiedi a un amministratore del team e riprova.',
+    providerUnavailableTitle: 'L’archivio di Password non è disponibile',
+    providerUnavailableBody:
+      'Password non riesce a raggiungere il proprio archivio sicuro. Riprova più tardi oppure rivolgiti all’amministratore dello spazio di lavoro se il problema persiste.',
+    loadFailedTitle: 'Impossibile caricare Password',
+    loadFailedBody:
+      'Si è verificato un errore durante il caricamento della cassaforte. Riprova.',
+  },
   ...extensionNamespaces,
 } satisfies PartialDictionary;

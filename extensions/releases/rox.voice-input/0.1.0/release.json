@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 4,
     "format": "tar.gz",
-    "sha256": "22c388ddc687bd81c03ce86b3a04d731b673aad7f837cf33f878144f1de346c8",
-    "size": 3377,
-    "unpackedSize": 9678
+    "sha256": "a83c66007e7bccc2e49d36e76e15d678eb649b14b2ad24c742b0b072c13fc8b4",
+    "size": 3400,
+    "unpackedSize": 9682
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:b452598af9ab28eff5188e6559ded22cdcf6141b6556e7e44496f1e3770bee8c",
+  "contentHash": "sha256:9be1d9c7cf8d48b6a1d04ee19427e6869ce823b98158932c839a014d38569231",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -27,8 +27,8 @@
     },
     {
       "path": "locale/ru/ext-voice-input.json",
-      "sha256": "960b5a30a074f800050edfdf84f932b194c63589d74f6838b18bcf417d9c5bf5",
-      "size": 3359
+      "sha256": "9ea20baa57f4312f676dd36efcbec6ae9de8ae9bb3bf2200a35fd831d7a222c4",
+      "size": 3363
     },
     {
       "path": "web/index.ts",

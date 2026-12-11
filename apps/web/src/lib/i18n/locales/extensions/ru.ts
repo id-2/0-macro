@@ -12,6 +12,9 @@
 
 export const ruSettingsNavAdditions = {
   tabExtensions: 'Расширения',
+  persistListFilters: 'Сохранять фильтры списков',
+  persistListFiltersDescription:
+    'Сохранять фильтры списков и последнюю выбранную вкладку после перезагрузки на этом устройстве.',
 } as const;
 
 export const ruExtensionNamespaces = {
@@ -32,12 +35,12 @@ export const ruExtensionNamespaces = {
     card_description:
       'Перед запуском инструмента модель сверяет вызов с вашей просьбой и оценивает риск. Рискованный вызов ждёт вашего подтверждения. Решают всегда правила хоста: положительная рекомендация не открывает запрещённое действие.',
     help_overview:
-      'Каждая проверка делает один дополнительный запрос к модели. Правила хоста всегда главнее рецензента: запрещённая запись останется заблокированной, даже если модель вернёт allow.',
+      'Каждая проверка делает один дополнительный запрос к модели. Правила хоста всегда главнее рецензента: запрещённая запись останется заблокированной, даже если модель одобрит вызов.',
     listing_task: 'Проверять рискованные вызовы инструментов до выполнения',
     listing_example:
       'Удерживать рискованную запись до подтверждения владельца при гарантии, что запрет политики хоста нельзя обойти.',
     listing_cap_advise:
-      'Совещательная оценка риска (low, medium, high) перед выполнением инструмента',
+      'Совещательная оценка риска (низкий, средний, высокий) перед выполнением инструмента',
     listing_cap_hold:
       'Режим удержания переводит рискованный вызов в подтверждение владельцем',
     listing_cap_host_wins:
@@ -165,7 +168,7 @@ export const ruExtensionNamespaces = {
     setting_run_timeout_label: 'Таймаут действия (секунды)',
     setting_preview_enabled_label:
       'Показывать живые кадры предпросмотра в чате',
-    state_live: 'В эфире',
+    state_live: 'Активен',
     state_ended: 'Завершён',
     state_revoked: 'Отозвано',
     state_unavailable: 'Недоступен',
@@ -189,12 +192,12 @@ export const ruExtensionNamespaces = {
     card_description:
       'Показывает живые связи задач, сессий, вызовов инструментов и подагентов. Откройте любой узел, чтобы перейти к источнику. Сессии и ветки, к которым у вас нет доступа, не показываются.',
     help_overview:
-      'Откройте Граф агентов рядом с задачей или сессией, чтобы следить за запусками подагентов и вызовов инструментов. Нажмите на узел, чтобы открыть его источник.',
+      'Откройте «Граф агентов» рядом с задачей или сессией, чтобы следить за запусками подагентов и вызовов инструментов. Нажмите на узел, чтобы открыть его источник.',
     listing_task:
       'Отслеживать в реальном времени связи между задачами, сессиями, вызовами инструментов и подагентами.',
     listing_example:
       'Откройте запуск задачи, чтобы увидеть сессию, вызовы и подагентов на одном дереве.',
-    listing_first_run: 'Открыть Граф агентов',
+    listing_first_run: 'Открыть «Граф агентов»',
     cap_live_graph:
       'Живой граф задач, сессий, вызовов инструментов и подагентов',
     cap_jump_source: 'Переход из любого узла к исходной сессии или задаче',
@@ -206,9 +209,9 @@ export const ruExtensionNamespaces = {
     panel_graph: 'Граф агентов',
     panel_overview: 'Обзор графа агентов',
     panel_settings: 'Граф агентов',
-    action_open_graph: 'Открыть в Графе агентов',
+    action_open_graph: 'Открыть в «Графе агентов»',
     action_open_source: 'Открыть источник',
-    command_open_graph: 'Открыть Граф агентов',
+    command_open_graph: 'Открыть «Граф агентов»',
     perm_sessions_read_reason:
       'Читать доступные вам сессии, вызовы инструментов и подагентов для построения графа.',
     perm_tasks_read_reason: 'Показывать, какая задача запустила сессию.',
@@ -245,9 +248,9 @@ export const ruExtensionNamespaces = {
     ui_zoom_in: 'Приблизить',
     ui_zoom_out: 'Отдалить',
     ui_node_count: 'Узлов: {{count}}',
-    ui_earlier_steps: 'Ещё {{count}} ранних шагов',
+    ui_earlier_steps: 'Предыдущих шагов: +{{count}}',
     ui_click_to_show: 'Нажмите, чтобы развернуть',
-    state_truncated: 'Граф обрезан на {{count}} узлах.',
+    state_truncated: 'Граф обрезан (предел узлов: {{count}}).',
     help_collapsed:
       'Завершённые ходы свёрнуты. Разверните узел, чтобы увидеть его шаги.',
     error_no_permission: 'Графу нужно разрешение на чтение сессий агентов.',
@@ -272,7 +275,7 @@ export const ruExtensionNamespaces = {
     card_description:
       'Показывает, что Rox записал для сессии агента: события по ходам и шагам, поиск сбоя по событию и статистику по токенам, кэшу, задержке первого токена, времени модели и инструментов. Секреты скрыты в интерфейсе и в экспорте. Чужие сессии недоступны.',
     help_overview:
-      'Откройте Инспектор рядом с любой доступной вам сессией агента. Переключайтесь между «События» и «Статистика», фильтруйте события для поиска сбоя и экспортируйте очищенный JSON диагностики.',
+      'Откройте «Инспектор» рядом с любой доступной вам сессией агента. Переключайтесь между «События» и «Статистика», фильтруйте события для поиска сбоя и экспортируйте очищенный JSON диагностики.',
     listing_task:
       'Находить сбои по событиям и просматривать статистику токенов и задержек по ходам сессии.',
     listing_example:
@@ -324,7 +327,7 @@ export const ruExtensionNamespaces = {
     col_tool_ms: 'Инструменты',
     col_errors: 'Ошибки',
     toast_export_ready:
-      'Откройте Инспектор на сессии, чтобы скачать очищенный JSON диагностики.',
+      'Откройте «Инспектор» на сессии, чтобы скачать очищенный JSON диагностики.',
     redacted: '[скрыто]',
     help_redaction:
       'Секреты, заголовки, сырые аргументы инструментов и метаданные скрыты на экране и в экспорте.',
@@ -393,7 +396,7 @@ export const ruExtensionNamespaces = {
       'Разобраться, на что ушло время хода агента: инструменты, ожидания, ошибки и подагенты.',
     listing_example:
       'Найти самый долгий вызов среди трёх перекрывающихся операций и выгрузить трассировку без секретов.',
-    listing_first_run: 'Открыть Трассировку агента',
+    listing_first_run: 'Открыть «Трассировку агента»',
     cap_waterfall:
       'Временная диаграмма хода с разбивкой по фазам без двойного учёта',
     cap_slowest_call:
@@ -409,7 +412,7 @@ export const ruExtensionNamespaces = {
     action_trace_session: 'Открыть трассировку сессии',
     action_export_otlp: 'Экспорт OTLP JSON',
     action_export_html: 'Экспорт HTML-снимка',
-    command_open_traces: 'Открыть Трассировку агента',
+    command_open_traces: 'Открыть «Трассировку агента»',
     tool_agent_traces_title: 'Анализ трассировки агента',
     perm_sessions_read_reason:
       'Читать очищенную проекцию журнала доступных сессий для построения диаграммы.',
@@ -445,7 +448,7 @@ export const ruExtensionNamespaces = {
     ui_turn_label: 'Ход #{{index}}',
     ui_compare_none: 'Без сравнения',
     ui_compare_heading: 'Сравнение ходов',
-    ui_filter_placeholder: 'Фильтр интервалов...',
+    ui_filter_placeholder: 'Фильтр интервалов…',
     ui_open_session_first:
       'Откройте сессию агента, чтобы увидеть её трассировку.',
     ui_no_turns: 'Для этой сессии пока нет записанных ходов.',
@@ -488,6 +491,8 @@ export const ruExtensionNamespaces = {
       'Читать список настроенных источников каталога и черновиков.',
     perm_profile_write_reason:
       'Сохранять список источников и их закреплённые открытые ключи.',
+    perm_catalog_propose_reason:
+      'Отправлять проверенные внешние записи расширений в черновики куратора без публикации и установки.',
     setting_sources_label: 'Подписанные источники индексов',
     setting_sources_help:
       'Список HTTPS-адресов индексов с закреплёнными открытыми ключами Ed25519.',
@@ -1185,7 +1190,7 @@ export const ruExtensionNamespaces = {
     card_name: 'Панель GitLab',
     card_summary: 'Изменения и проверки merge request рядом с сессией.',
     card_description:
-      'Держите merge request GitLab рядом с беседой. Видны его состояние, задания pipeline и diff на текущем head. Запускайте сессию в отдельной рабочей копии, чтобы изолировать задачу.',
+      'Держите merge request GitLab рядом с беседой. Видны его состояние, задания конвейера (pipeline) и diff текущей ревизии. Запускайте сессию в отдельной рабочей копии, чтобы изолировать задачу.',
     help_readonly:
       'Версия 1 работает только на чтение. Комментируйте, одобряйте и сливайте в GitLab.',
     listing_first_run: 'Открыть панель merge request GitLab',
@@ -1211,17 +1216,19 @@ export const ruExtensionNamespaces = {
     label_changed_files: 'Изменённые файлы',
     state_no_mr_linked: 'К этой сессии пока не привязан merge request GitLab.',
     error_unauthenticated:
-      'GitLab отклонил вход для {host}. Подключите GitLab заново.',
-    error_unavailable: 'GitLab на {host} не ответил.',
+      'GitLab отклонил вход для {{host}}. Подключите GitLab заново.',
+    error_unavailable: 'GitLab на {{host}} не ответил.',
+    error_worktree_unavailable:
+      'Провайдер рабочих копий недоступен. Включите расширение рабочих копий Git или повторите попытку.',
     error_not_found:
       'Такого merge request нет, или он недоступен вашей учётной записи.',
     error_stale:
-      'Merge request изменился. Обновите, чтобы загрузить новый head.',
+      'Merge request изменился. Обновите, чтобы загрузить актуальную ревизию.',
     error_too_large:
       'Этот diff слишком велик для показа. Откройте его в GitLab.',
     error_host_not_configured:
-      '{host} нет в списке хостов GitLab. Добавьте его в настройках расширения.',
-    error_host_conflict: '{host} уже обслуживает интеграция GitHub.',
+      '{{host}} нет в списке хостов GitLab. Добавьте его в настройках расширения.',
+    error_host_conflict: '{{host}} уже обслуживает интеграция GitHub.',
   },
   extImBots: {
     card_name: 'Боты Feishu/Lark и QQ',
@@ -1256,12 +1263,12 @@ export const ruExtensionNamespaces = {
     state_running: 'Подключён',
     state_stopped: 'Остановлен',
     state_failed: 'Ошибка соединения',
-    state_simulator: 'Локальный имитатор',
+    state_simulator: 'Локальный симулятор',
     error_conflict: 'Бот с таким ID приложения уже есть.',
     error_configuration: 'Настройки бота заполнены не полностью.',
     error_unavailable: 'Эта платформа недоступна.',
     error_live_disabled:
-      'Реальные каналы выключены. Работают только локальные имитаторы.',
+      'Реальные каналы выключены. Работают только локальные симуляторы.',
     error_uncertain:
       'Ответ мог не дойти. Проверьте переписку перед повторной отправкой.',
     error_permission: 'Отправка для этого бота выключена.',
@@ -1298,7 +1305,7 @@ export const ruExtensionNamespaces = {
     card_description:
       'Использует вашу учётную запись Linear через официальный MCP-сервер Linear. Назовите ключ задачи и получите карточку с названием, статусом и исполнителем. В этой версии только чтение.',
     help_overview:
-      'Отключение расширения сохраняет подключение Linear. Отключить его можно в разделе Настройки -> Интеграции.',
+      'Отключение расширения сохраняет подключение Linear. Отключить его можно в разделе Настройки → Интеграции.',
     listing_first_run: 'Открыть задачу Linear',
     tool_find_issue_title: 'Найти задачу Linear по ключу',
     page_settings_title: 'Linear',
@@ -1318,7 +1325,7 @@ export const ruExtensionNamespaces = {
     field_priority: 'Приоритет',
     status_connected: 'Подключено',
     error_not_connected:
-      'Linear не подключён. Подключите его в разделе Настройки -> Интеграции.',
+      'Linear не подключён. Подключите его в разделе Настройки → Интеграции.',
     error_consent_revoked: 'Доступ к Linear для этого расширения отозван.',
     error_issue_not_found:
       'Задача с таким ключом недоступна вашей учётной записи.',
@@ -1335,7 +1342,7 @@ export const ruExtensionNamespaces = {
       'Работайте с файлами на компьютере Rox или подключённой машине в пределах одного каталога, к которому вы дали доступ. Загружайте файлы частями с возобновлением, переименовывайте, открывайте и передавайте файл агенту сессии.',
     help_grant:
       'Выберите один каталог. Расширение не читает и не меняет ничего за его пределами.',
-    listing_first_run: 'Открыть Файлы машины',
+    listing_first_run: 'Открыть «Файлы машины»',
     panel_machine_files: 'Файлы машины',
     panel_session_files: 'Файлы сессии',
     panel_settings: 'Настройки Файлов машины',
@@ -1343,7 +1350,7 @@ export const ruExtensionNamespaces = {
     action_rename: 'Переименовать',
     action_send_to_agent: 'Передать агенту',
     action_upload: 'Загрузить',
-    command_open: 'Открыть Файлы машины',
+    command_open: 'Открыть «Файлы машины»',
     adapter_files: 'Адаптер исполнителя Файлы машины',
     perm_sessions_read_reason:
       'Проверять сессию, в которую передаётся вложение файла.',
@@ -1374,7 +1381,7 @@ export const ruExtensionNamespaces = {
     card_description:
       'Использует вашу учётную запись Notion через официальный MCP-сервер Notion. Подключите страницу и задавайте вопросы по её блокам. Rox читает только подключённые вами страницы и не хранит их содержимое.',
     help_overview:
-      'Чтобы скопировать страницы Notion в документы Rox, используйте «Импорт» в разделе Настройки -> Интеграции.',
+      'Чтобы скопировать страницы Notion в документы Rox, используйте «Импорт» в разделе Настройки → Интеграции.',
     listing_first_run: 'Подключить страницу Notion',
     action_attach_page: 'Подключить страницу Notion',
     action_open_in_notion: 'Открыть в Notion',
@@ -1393,7 +1400,7 @@ export const ruExtensionNamespaces = {
     setting_max_block_bytes_help:
       'Ограничение на объём текста, возвращаемого за одно чтение блока (от 1024 до 65536).',
     error_not_connected:
-      'Notion не подключён. Подключите его в разделе Настройки -> Интеграции.',
+      'Notion не подключён. Подключите его в разделе Настройки → Интеграции.',
     error_consent_revoked: 'Доступ к Notion для этого расширения отозван.',
     error_page_not_found:
       'Страница не найдена или не открыта для вашего подключения.',
@@ -1402,7 +1409,7 @@ export const ruExtensionNamespaces = {
     error_upstream_unavailable: 'MCP-сервер Notion сейчас недоступен.',
   },
   extOfficeReadonly: {
-    card_name: 'Документы Office',
+    card_name: 'Документы Office (только чтение)',
     card_summary:
       'Просмотр файлов DOCX, XLSX и PPTX только для чтения без изменения исходника.',
     card_description:
@@ -1535,7 +1542,7 @@ export const ruExtensionNamespaces = {
       'Провайдер не ответил. Показано последнее известное значение.',
     diag_no_permissions: 'Не выдано ни одного разрешения на чтение квот.',
     diag_raw_secret_rejected:
-      'Указанное значение похоже на открытый ключ API вместо непрозрачной ссылки secretRef.',
+      'Указанное значение похоже на открытый ключ API вместо непрозрачной ссылки на секрет.',
     ui_refresh_done: 'Лимиты провайдеров обновлены',
     ui_no_providers: 'Нет подключённых провайдеров',
   },
@@ -1586,9 +1593,9 @@ export const ruExtensionNamespaces = {
     'setting_agent-id_help':
       'Оставьте пустым, чтобы использовать агента вызывающей сессии.',
     ui_status_running: 'Выполняется (проход {{rounds}})',
-    ui_status_complete: 'Завершено за {{rounds}} проходов',
+    ui_status_complete: 'Завершено (проходов: {{rounds}})',
     ui_status_blocked: 'Обнаружено препятствие на проходе {{rounds}}',
-    'ui_status_budget-limited': 'Достигнут лимит в {{rounds}} проходов',
+    'ui_status_budget-limited': 'Достигнут лимит проходов: {{rounds}}',
     ui_status_aborted: 'Остановлено на проходе {{rounds}}',
     'ui_status_round-failed': 'Проход {{rounds}} завершился без отчёта',
     ui_agents_started: 'Запущено новых сессий: {{count}}',
@@ -1680,7 +1687,7 @@ export const ruExtensionNamespaces = {
     card_description:
       'Откройте сессию агента коллеге в режиме только просмотра или ограниченной записи и отдельно решите, можно ли создавать свою копию. Отзыв доступа сразу закрывает поток и блокирует повторный вход.',
     help_overview:
-      'Откройте «Совместная работа» у своей сессии, чтобы управлять уровнями доступа, разрешением копий и журналом аудита. Отключение убирает элементы управления, сохраняя базовый шаринг и созданные копии.',
+      'Откройте «Совместная работа» у своей сессии, чтобы управлять уровнями доступа, разрешением копий и журналом аудита. Отключение убирает элементы управления, сохраняя базовый общий доступ и созданные копии.',
     listing_first_run: 'Создать свою копию общей сессии',
     action_collaborate: 'Совместная работа',
     panel_collab: 'Совместная работа',
@@ -1714,7 +1721,7 @@ export const ruExtensionNamespaces = {
     action_grant: 'Открыть доступ',
     action_fork: 'Создать мою копию',
     action_revoke: 'Отозвать доступ',
-    ui_user_placeholder: 'Идентификатор коллеги...',
+    ui_user_placeholder: 'Идентификатор коллеги…',
     ui_user_aria: 'Идентификатор коллеги',
     ui_shares_heading: 'Активные участники',
     ui_no_shares: 'У этой сессии пока нет совместного доступа.',
@@ -1928,7 +1935,7 @@ export const ruExtensionNamespaces = {
       'Строк контекста вокруг совпадения',
     'setting_highlight-context-lines_help':
       'Число соседних строк в предпросмотре, от 1 до 10.',
-    ui_query_placeholder: 'Поиск сообщений в прошлых сессиях...',
+    ui_query_placeholder: 'Поиск сообщений в прошлых сессиях…',
     ui_query_aria: 'Поиск прошлых сессий по фразе',
     ui_search_button: 'Найти',
     ui_suggestions_label: 'Подсказки',
@@ -2036,7 +2043,7 @@ export const ruExtensionNamespaces = {
       'Ограничение числа сохранённых ссылок на ветви для одной беседы, от 1 до 100.',
     ui_backlink: 'Ответвлено от {{sourceId}} на сообщении {{messageId}}',
     ui_return_main: 'Вернуться к основному диалогу',
-    ui_reply_placeholder: 'Ответить в боковой беседе...',
+    ui_reply_placeholder: 'Ответить в боковой беседе…',
     ui_reply_aria: 'Текст ответа в боковой беседе',
     ui_send_reply: 'Отправить',
     ui_empty_list: 'Из этой беседы пока нет боковых ответвлений.',
@@ -2047,7 +2054,7 @@ export const ruExtensionNamespaces = {
     error_no_turn: 'В этой беседе нет сообщений для ответвления.',
     error_side_source:
       'Из боковой беседы нельзя начать ещё одну боковую беседу.',
-    error_subagent_source: 'Из беседы субагента нельзя начать боковую беседу.',
+    error_subagent_source: 'Из беседы подагента нельзя начать боковую беседу.',
     error_create_failed:
       'Не удалось создать боковую беседу. Повторите попытку.',
     error_permission_denied:
@@ -2119,7 +2126,7 @@ export const ruExtensionNamespaces = {
     kw_delegate: 'делегирование',
     kw_cancel: 'отмена',
     tool_subagent_claude_code_title: 'Подагент Claude Code',
-    adapter_claude_title: 'Адаптер Claude Code CLI (безголовый режим)',
+    adapter_claude_title: 'Адаптер Claude Code CLI (фоновый режим)',
     command_cancel_delegation: 'Отменить делегацию Claude Code',
     panel_settings: 'Подагент Claude Code',
     perm_sessions_read_reason:
@@ -2136,7 +2143,7 @@ export const ruExtensionNamespaces = {
       'Оставьте пустым, чтобы использовать настройки самого Claude Code.',
     'setting_permission-mode_label': 'Режим разрешений',
     'setting_permission-mode_help':
-      'Неинтерактивный режим разрешений для безголового запуска Claude Code.',
+      'Неинтерактивный режим разрешений для автономного запуска Claude Code без интерфейса.',
     'setting_permission-mode_dont-ask':
       'Отклонять всё, что не разрешено заранее',
     'setting_permission-mode_accept-edits':
@@ -2383,7 +2390,7 @@ export const ruExtensionNamespaces = {
       'Использовать облачный маршрут диктовки Rox при наличии согласия.',
     perm_profile_read_reason: 'Читать настройки голосового ввода профиля.',
     setting_provider_label: 'Способ распознавания',
-    setting_language_label: 'Язык (ISO 639-1 или auto)',
+    setting_language_label: 'Язык (ISO 639-1 или «auto»)',
     setting_device_label: 'Микрофон',
     setting_cloud_consent_label:
       'Разрешить отправку аудио в облако Rox (/dictation/transcribe)',
@@ -2407,7 +2414,7 @@ export const ruExtensionNamespaces = {
     card_name: 'Стоимость работы',
     card_summary: 'Стоимость шага, всей сессии и дочерних задач.',
     card_description:
-      'Показывает стоимость каждого шага сессии агента, всей сессии и итог с дочерними задачами. У каждой суммы указаны версия тарифа и валюта, а кешированные токены выделены отдельно. Общая дочерняя задача считается ровно один раз. Модели без известной цены явно помечаются как неоценённые.',
+      'Показывает стоимость каждого шага сессии агента, всей сессии и итог с дочерними задачами. У каждой суммы указаны версия тарифа и валюта, а кэшированные токены выделены отдельно. Общая дочерняя задача считается ровно один раз. Модели без известной цены явно помечаются как неоценённые.',
     help_overview:
       'Суммы рассчитываются строго по записям расхода и тарифам Rox. Это не счёт на оплату.',
     listing_first_run: 'Открыть стоимость работы',
@@ -2433,13 +2440,13 @@ export const ruExtensionNamespaces = {
       'Учитывать дочерние задачи в бюджете',
     'setting_budget-alerts_label': 'Предупреждения на 80% и 100% бюджета',
     'setting_show-cache-split_label':
-      'Показывать разбивку стоимости кешированных токенов',
+      'Показывать разбивку стоимости кэшированных токенов',
     label_unpriced: 'Цена неизвестна',
     label_partial: 'Неполно: у части вызовов цена неизвестна',
     label_tariff_version: 'Версия тарифа {{version}}',
     label_session_total: 'Сессия: {{amount}} {{currency}}',
     label_family_total: 'С дочерними: {{amount}} {{currency}}',
-    label_cache_split: 'Чтение кеша {{read}} / запись {{write}} {{currency}}',
+    label_cache_split: 'Чтение кэша {{read}} / запись {{write}} {{currency}}',
     error_permission_denied: 'Доступ к записям расхода не выдан.',
     error_pricing_unavailable:
       'Не удалось прочитать тариф. Показаны токены без стоимости.',
@@ -2501,7 +2508,7 @@ export const ruExtensionNamespaces = {
     listing_first_run: 'Искать в файлах рабочей копии',
     panel_workspace_files: 'Файлы рабочей копии',
     panel_workspace_browser: 'Обзор рабочей копии',
-    panel_settings: 'Настройки Редактора рабочей копии',
+    panel_settings: 'Настройки «Редактора рабочей копии»',
     command_search_in_files: 'Искать в файлах рабочей копии',
     command_go_to_file: 'Перейти к файлу рабочей копии',
     action_open_in_editor: 'Открыть в редакторе',
@@ -2632,7 +2639,7 @@ export const ruExtensionNamespaces = {
     originOriginal: 'Написано для Rox',
     license: 'Лицензия',
     version: 'Версия',
-    contentHash: 'Хэш выпуска',
+    contentHash: 'Хеш выпуска',
     signatureVerified: 'Подпись проверена',
     signatureUnverified: 'Подпись не проверена. Установка запрещена.',
     sectionHealth: 'Состояние и диагностика',

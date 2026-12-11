@@ -1,6 +1,9 @@
 // Localized extension namespaces for `nl` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: 'Extensies',
+  persistListFilters: 'Lijstfilters behouden',
+  persistListFiltersDescription:
+    'Behoud lijstfilters en het laatst geselecteerde tabblad na herladen op dit apparaat.',
 } as const;
 
 export const extensionNamespaces = {
@@ -236,9 +239,9 @@ export const extensionNamespaces = {
     ui_zoom_in: 'Inzoomen',
     ui_zoom_out: 'Uitzoomen',
     ui_node_count: '{{count}} knooppunten',
-    ui_earlier_steps: '+{{count}} eerdere stappen',
+    ui_earlier_steps: 'Eerdere stappen: +{{count}}',
     ui_click_to_show: 'Klik om uit te klappen',
-    state_truncated: 'De grafiek is afgekapt bij {{count}} knooppunten.',
+    state_truncated: 'De grafiek is ingekort (knooppuntlimiet: {{count}}).',
     help_collapsed:
       'Voltooide beurten zijn standaard ingeklapt. Klap een knooppunt uit om de stappen te bekijken.',
     error_no_permission:
@@ -441,7 +444,7 @@ export const extensionNamespaces = {
     ui_turn_label: 'Beurt #{{index}}',
     ui_compare_none: 'Geen vergelijking',
     ui_compare_heading: 'Beurtvergelijking',
-    ui_filter_placeholder: 'Spans filteren...',
+    ui_filter_placeholder: 'Spans filteren…',
     ui_open_session_first: 'Open een agentsessie om de trace te inspecteren.',
     ui_no_turns: 'Nog geen vastgelegde beurten voor deze sessie.',
     ui_timing_unavailable:
@@ -484,6 +487,8 @@ export const extensionNamespaces = {
       'Geconfigureerde externe catalogusbronnen en klaargezette concepten lezen.',
     perm_profile_write_reason:
       'Definities van externe catalogusbronnen en vastgezette publieke sleutels opslaan.',
+    perm_catalog_propose_reason:
+      'Dien geverifieerde externe extensievermeldingen in als curatorconcepten zonder ze te publiceren of installeren.',
     setting_sources_label: 'Ondertekende indexbronnen',
     setting_sources_help:
       "Lijst van HTTPS-index-URL's gekoppeld aan vastgezette Ed25519-publieke sleutels.",
@@ -1220,8 +1225,10 @@ export const extensionNamespaces = {
     state_no_mr_linked:
       'Nog geen GitLab merge request gekoppeld aan deze sessie.',
     error_unauthenticated:
-      'GitLab heeft de aanmelding voor {host} geweigerd. Koppel GitLab opnieuw.',
-    error_unavailable: 'GitLab op {host} antwoordde niet.',
+      'GitLab heeft de aanmelding voor {{host}} geweigerd. Koppel GitLab opnieuw.',
+    error_unavailable: 'GitLab op {{host}} antwoordde niet.',
+    error_worktree_unavailable:
+      'De worktree-provider is niet beschikbaar. Schakel Git-worktrees in of probeer het opnieuw.',
     error_not_found:
       'Deze merge request bestaat niet of je account kan deze niet zien.',
     error_stale:
@@ -1229,8 +1236,8 @@ export const extensionNamespaces = {
     error_too_large:
       'Deze diff is te groot om hier te tonen. Open deze in GitLab.',
     error_host_not_configured:
-      '{host} staat niet in de lijst met GitLab-hosts. Voeg deze toe in de extensie-instellingen.',
-    error_host_conflict: '{host} wordt al bediend door de GitHub-integratie.',
+      '{{host}} staat niet in de lijst met GitLab-hosts. Voeg deze toe in de extensie-instellingen.',
+    error_host_conflict: '{{host}} wordt al bediend door de GitHub-integratie.',
   },
   extImBots: {
     card_name: 'Feishu/Lark- en QQ-bots',
@@ -1306,7 +1313,7 @@ export const extensionNamespaces = {
     card_description:
       'Gebruikt je Linear-account via de officiële MCP-server van Linear. Vraag een issue op met de sleutel en ontvang een kaart met titel, status en toegewezen persoon. Alleen-lezen in deze versie.',
     help_overview:
-      'Als je de extensie uitschakelt, blijft je Linear-verbinding behouden. Ontkoppel deze via Instellingen -> Integraties.',
+      'Als je de extensie uitschakelt, blijft je Linear-verbinding behouden. Ontkoppel deze via Instellingen → Integraties.',
     listing_first_run: 'Een Linear-issue openen',
     tool_find_issue_title: 'Linear-issue op sleutel zoeken',
     page_settings_title: 'Linear',
@@ -1326,7 +1333,7 @@ export const extensionNamespaces = {
     field_priority: 'Prioriteit',
     status_connected: 'Verbonden',
     error_not_connected:
-      'Linear is niet gekoppeld. Koppel het via Instellingen -> Integraties.',
+      'Linear is niet gekoppeld. Koppel het via Instellingen → Integraties.',
     error_consent_revoked:
       'Toegang tot Linear is ingetrokken voor deze extensie.',
     error_issue_not_found:
@@ -1383,7 +1390,7 @@ export const extensionNamespaces = {
     card_description:
       "Gebruikt je Notion-account via de officiële MCP-server van Notion. Koppel een pagina en stel vragen over de blokken. Rox leest alleen pagina's die je hebt gekoppeld en slaat geen pagina-inhoud op.",
     help_overview:
-      "Gebruik Importeren in Instellingen -> Integraties om Notion-pagina's naar Rox-documenten te kopiëren.",
+      "Gebruik Importeren in Instellingen → Integraties om Notion-pagina's naar Rox-documenten te kopiëren.",
     listing_first_run: 'Een Notion-pagina koppelen',
     action_attach_page: 'Notion-pagina koppelen',
     action_open_in_notion: 'Openen in Notion',
@@ -1402,7 +1409,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_help:
       'Bovengrens voor tekst die bij één bloklezing wordt teruggegeven (1024 tot 65536).',
     error_not_connected:
-      'Notion is niet gekoppeld. Koppel het via Instellingen -> Integraties.',
+      'Notion is niet gekoppeld. Koppel het via Instellingen → Integraties.',
     error_consent_revoked:
       'Toegang tot Notion is ingetrokken voor deze extensie.',
     error_page_not_found:
@@ -1550,7 +1557,7 @@ export const extensionNamespaces = {
     diag_no_permissions:
       'Er zijn geen machtigingen verleend om providers uit te lezen.',
     diag_raw_secret_rejected:
-      'De geconfigureerde verwijzing lijkt op een onbewerkte API-sleutel in plaats van een ondoorzichtige secretRef.',
+      'De geconfigureerde verwijzing lijkt op een onbewerkte API-sleutel in plaats van een ondoorzichtige geheimverwijzing.',
     ui_refresh_done: 'Providerlimieten vernieuwd',
     ui_no_providers: 'Geen gekoppelde providers geconfigureerd',
   },
@@ -1600,9 +1607,9 @@ export const extensionNamespaces = {
     'setting_agent-id_help':
       'Laat leeg om de agent van de aanroepende sessie te gebruiken.',
     ui_status_running: 'Actief (ronde {{rounds}})',
-    ui_status_complete: 'Voltooid na {{rounds}} rondes',
-    ui_status_blocked: 'Geblokkeerd na {{rounds}} rondes',
-    'ui_status_budget-limited': 'Limiet van {{rounds}} rondes bereikt',
+    ui_status_complete: 'Voltooid (rondes: {{rounds}})',
+    ui_status_blocked: 'Geblokkeerd (rondes: {{rounds}})',
+    'ui_status_budget-limited': 'Rondelimiet bereikt: {{rounds}}',
     ui_status_aborted: 'Gestopt bij ronde {{rounds}}',
     'ui_status_round-failed': 'Ronde {{rounds}} mislukt zonder rapport',
     ui_agents_started: 'Nieuwe sessies gestart: {{count}}',
@@ -1620,7 +1627,8 @@ export const extensionNamespaces = {
     error_round_failed: 'Ronde {{round}} is geëindigd zonder rapport.',
     error_invalid_result:
       'Een ronde gaf een rapport terug dat niet aan het schema voldoet.',
-    error_args_invalid: 'Doel is leeg of maxRounds valt buiten 1..{{max}}.',
+    error_args_invalid:
+      'Doel is leeg of de rondelimiet valt buiten 1..{{max}}.',
     error_aborted: 'De Ralph-lus is gestopt.',
   },
   extReadAloud: {
@@ -1730,7 +1738,7 @@ export const extensionNamespaces = {
     action_grant: 'Toegang delen',
     action_fork: 'Mijn kopie maken',
     action_revoke: 'Toegang intrekken',
-    ui_user_placeholder: 'Gebruikers-ID van samenwerker...',
+    ui_user_placeholder: 'Gebruikers-ID van samenwerker…',
     ui_user_aria: 'Gebruikers-ID van samenwerker',
     ui_shares_heading: 'Actieve samenwerkers',
     ui_no_shares: 'Geen actieve delingen voor deze sessie.',
@@ -1946,7 +1954,7 @@ export const extensionNamespaces = {
     'setting_highlight-context-lines_label': 'Contextregels rondom treffer',
     'setting_highlight-context-lines_help':
       'Aantal omliggende regels in voorvertoningen, van 1 tot 10.',
-    ui_query_placeholder: 'Zoek berichten in eerdere sessies...',
+    ui_query_placeholder: 'Zoek berichten in eerdere sessies…',
     ui_query_aria: 'Eerdere sessies doorzoeken op tekstfragment',
     ui_search_button: 'Zoeken',
     ui_suggestions_label: 'Suggesties',
@@ -2056,7 +2064,7 @@ export const extensionNamespaces = {
       'Limiet op opgeslagen zijkoppelingen per brongesprek, van 1 tot 100.',
     ui_backlink: 'Afgetakt van {{sourceId}} bij bericht {{messageId}}',
     ui_return_main: 'Terug naar hoofdgesprek',
-    ui_reply_placeholder: 'Reageer in zijgesprek...',
+    ui_reply_placeholder: 'Reageer in zijgesprek…',
     ui_reply_aria: 'Antwoordbericht in zijgesprek',
     ui_send_reply: 'Verzenden',
     ui_empty_list: 'Nog geen zijgesprekken afgetakt van dit gesprek.',

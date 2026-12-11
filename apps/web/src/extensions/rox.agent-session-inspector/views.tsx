@@ -357,14 +357,14 @@ export function InspectorPanel(props: ComponentProps): JSX.Element {
                 >
                   <thead>
                     <tr>
-                      <th>{props.host.ui.t('col_turn')}</th>
-                      <th>{props.host.ui.t('col_steps')}</th>
-                      <th>{props.host.ui.t('col_tokens')}</th>
-                      <th>{props.host.ui.t('col_cache')}</th>
-                      <th>{props.host.ui.t('col_first_token')}</th>
-                      <th>{props.host.ui.t('col_model_ms')}</th>
-                      <th>{props.host.ui.t('col_tool_ms')}</th>
-                      <th>{props.host.ui.t('col_errors')}</th>
+                      <th scope="col">{props.host.ui.t('col_turn')}</th>
+                      <th scope="col">{props.host.ui.t('col_steps')}</th>
+                      <th scope="col">{props.host.ui.t('col_tokens')}</th>
+                      <th scope="col">{props.host.ui.t('col_cache')}</th>
+                      <th scope="col">{props.host.ui.t('col_first_token')}</th>
+                      <th scope="col">{props.host.ui.t('col_model_ms')}</th>
+                      <th scope="col">{props.host.ui.t('col_tool_ms')}</th>
+                      <th scope="col">{props.host.ui.t('col_errors')}</th>
                     </tr>
                   </thead>
                   <tbody>

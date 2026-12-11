@@ -60,9 +60,9 @@ export default {
   ui_zoom_in: 'Zoom in',
   ui_zoom_out: 'Zoom out',
   ui_node_count: '{{count}} nodes',
-  ui_earlier_steps: '+{{count}} earlier steps',
+  ui_earlier_steps: 'Earlier steps: +{{count}}',
   ui_click_to_show: 'Click to expand',
-  state_truncated: 'The graph is truncated at {{count}} nodes.',
+  state_truncated: 'The graph is truncated (node limit: {{count}}).',
   help_collapsed:
     'Finished turns start collapsed. Expand a node to inspect its steps.',
   error_no_permission: 'The graph needs permission to read agent sessions.',

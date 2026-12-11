@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "ef469d6a033bdbda45e482a9e7e3a26f657b71e9cf04d51c838c53c51b89ff4b",
-    "size": 7534,
-    "unpackedSize": 24022
+    "sha256": "f621d5b2a6dd17c82c9fcf6902688d4639abd663f85479cbf9c99eec02bd51f5",
+    "size": 7652,
+    "unpackedSize": 24411
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:2ee8140dc8e26d2ac09c97a3b8f77a7aa93eb593127989b30fd2dd9c1da31878",
+  "contentHash": "sha256:b2b20edc1f483e420ddbf7d9364724652514ba8ed24bc47eb4c4a2bd206523ba",
   "dependencies": [
     {
       "id": "rox.git-worktrees",
@@ -31,13 +31,13 @@
   "files": [
     {
       "path": "locale/en/extGitlabMergeRequests.ts",
-      "sha256": "597d3aa8e2d410c41e094ac77e45c7fc133ee12f120ea88906c8b644daf84b23",
-      "size": 2175
+      "sha256": "a52ff700e3b62cdf5a41f41175e76a3e43b96c85f3978d7f612f5c51e4b0b63a",
+      "size": 2289
     },
     {
       "path": "locale/ru/ext-gitlab-merge-requests.json",
-      "sha256": "a20eb4ea108a66386ce46af79738d3d7198cfe7a08fa5633bb12ba9b3e0888f9",
-      "size": 3082
+      "sha256": "ab4299b29f82aaa3a45647de5d36b90634af364d3de5867bfcb0de12dfcf63bb",
+      "size": 3348
     },
     {
       "path": "web/gitlab-merge-requests.test.tsx",
@@ -46,8 +46,8 @@
     },
     {
       "path": "web/index.ts",
-      "sha256": "d66d62f9e51ac2ab92ed929d8458191e1d209f59f54e877ec9fc56cace5243c3",
-      "size": 2933
+      "sha256": "c3e7a923353d249c6140272c62487d59bb341311e148aa08aabaac52197cfc2d",
+      "size": 2942
     },
     {
       "path": "web/model.ts",

@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 4,
     "format": "tar.gz",
-    "sha256": "a3da8b2a6b8c812fd9de75066a88938789e0d84b4cab9e7703ffb1044dc4a587",
-    "size": 4519,
-    "unpackedSize": 13468
+    "sha256": "5ba3df66fde11078da0ca5d8748514d830845d23d872b4c3d650a7ba2a96793b",
+    "size": 4532,
+    "unpackedSize": 13479
   },
   "compatibility": {
     "rox": {
@@ -16,19 +16,19 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:17b2f7c28eeab2dfa1b9e455c3e3099b63f805c8ecb917696c8429314d32f744",
+  "contentHash": "sha256:93cd428d849a8d9b0661cbb758af50875902f228bf695648092161e451668912",
   "dependencies": [],
   "execution": "bundled",
   "files": [
     {
       "path": "locale/en/extSessionCollab.ts",
-      "sha256": "6ad376119a58ae391e552246f7dab29b63996c14651c2af9126bddb2c4e3af2c",
+      "sha256": "c467e4cdf6c77015303458b241ee310e87afcc493806288682ce611b3f0d596d",
       "size": 3047
     },
     {
       "path": "locale/ru/ext-session-collab.json",
-      "sha256": "c9678b6ca56bbf45bfee2987dbd0d0ae5771bf82220644b1e638de0dff3bd459",
-      "size": 4771
+      "sha256": "5a3d3b7513f0ae3a95f488eb80906ea0ff773bd0fb7200e8122c791c485a4c99",
+      "size": 4782
     },
     {
       "path": "web/index.ts",

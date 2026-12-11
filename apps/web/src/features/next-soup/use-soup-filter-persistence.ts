@@ -5,5 +5,5 @@ const SOUP_FILTER_PERSISTENCE_STORAGE_KEY =
 
 /** Whether soup filters should persist across reloads on this device. */
 export function useSoupFilterPersistence() {
-  return usePreference(SOUP_FILTER_PERSISTENCE_STORAGE_KEY, { default: false });
+  return usePreference(SOUP_FILTER_PERSISTENCE_STORAGE_KEY, { default: true });
 }

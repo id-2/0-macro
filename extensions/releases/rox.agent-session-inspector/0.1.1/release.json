@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 10,
     "format": "tar.gz",
-    "sha256": "1ccee989f332b438f09aa2ed9bc0882649b2bdcb4149a2bacc7e6145f2370603",
-    "size": 16048,
-    "unpackedSize": 60911
+    "sha256": "2aafbeb418698f532030352c626ac22eab39a72b797d9970611040ad2bf5ecee",
+    "size": 16108,
+    "unpackedSize": 61015
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:8e465dd5502a477833693dd3cf1322757c7f9c3035337509774b4fc73c56148a",
+  "contentHash": "sha256:30a29ce00eaefaf604f82f2224327d4af1628d6303fd3ca1b358c5484f066e69",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -27,8 +27,8 @@
     },
     {
       "path": "locale/ru/ext-agent-session-inspector.json",
-      "sha256": "3e1780e85051cd2f569f50edd4c0e2cc7a699fe49c35b7ab42d3f92da350be2b",
-      "size": 5709
+      "sha256": "2267b76d0e3dc4e0ee81c3aaf4c591f32b6a81ed05be289985797884a7a171d0",
+      "size": 5717
     },
     {
       "path": "web/core/export.ts",
@@ -67,8 +67,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "b7342484dbf304a488cbe28c65c21e37c6b233edd68c47752fda5deb347ce5e2",
-      "size": 14831
+      "sha256": "2f66610088442dca786b7c9f97497b5915b9bdc2a9842cecbcfc058dcdd626c7",
+      "size": 14927
     }
   ],
   "id": "rox.agent-session-inspector",

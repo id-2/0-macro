@@ -16,6 +16,7 @@
 //! [`BuiltinHost`] activates nothing and registers no listener, and package tool calls refuse with
 //! `handler_missing`. The catalog is the list of [`ReleaseFacts`] the build passes in.
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -41,8 +42,11 @@ use crate::outbound::authority_pg::PgAuthority;
 use crate::outbound::postgres::PgLifecycleStore;
 
 pub mod agent;
+pub mod catalog_loader;
 pub mod http;
 pub mod tool_gate;
+
+pub use catalog_loader::{CatalogLoadError, CatalogLoadOptions};
 
 #[cfg(test)]
 mod test;
@@ -76,11 +80,27 @@ pub struct BundledRelease {
     pub current: bool,
 }
 
+/// Package-level metadata loaded from a verified catalog index.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PackageCatalogMeta {
+    /// Publisher identifier from the verified index.
+    pub publisher_id: String,
+    /// Categories from the verified package card.
+    pub categories: Vec<String>,
+    /// Lowercase searchable text (`id` plus localized names and summaries).
+    pub search_text: String,
+    /// Declared capability names per release version (for display and policy checks).
+    pub declared_permissions: BTreeMap<Version, Vec<String>>,
+    /// Direct dependency package ids per release version.
+    pub dependencies: BTreeMap<Version, Vec<String>>,
+}
+
 /// The releases this build carries, with the verified index sequence they came from.
 #[derive(Debug, Clone, Default)]
 pub struct BuiltinCatalog {
     sequence: u64,
     releases: Arc<Vec<BundledRelease>>,
+    metadata: Arc<BTreeMap<PackageId, PackageCatalogMeta>>,
 }
 
 impl BuiltinCatalog {
@@ -90,7 +110,78 @@ impl BuiltinCatalog {
         Self {
             sequence,
             releases: Arc::new(releases),
+            metadata: Arc::new(BTreeMap::new()),
         }
+    }
+
+    /// A catalog of `releases` with verified package-level `metadata` at index `sequence`.
+    #[must_use]
+    pub fn with_metadata(
+        sequence: u64,
+        releases: Vec<BundledRelease>,
+        metadata: BTreeMap<PackageId, PackageCatalogMeta>,
+    ) -> Self {
+        Self {
+            sequence,
+            releases: Arc::new(releases),
+            metadata: Arc::new(metadata),
+        }
+    }
+
+    /// Number of current (top-level) packages in this catalog.
+    #[must_use]
+    pub fn package_count(&self) -> usize {
+        self.releases
+            .iter()
+            .filter(|release| release.current)
+            .count()
+    }
+
+    /// Verified card categories of a package, or empty when constructed without metadata.
+    #[must_use]
+    pub fn categories_of(&self, package_id: &PackageId) -> &[String] {
+        self.metadata
+            .get(package_id)
+            .map_or(&[], |meta| meta.categories.as_slice())
+    }
+
+    /// Publisher identifier of a package, falling back to the prefix before `.`.
+    #[must_use]
+    pub fn publisher_of<'a>(&'a self, package_id: &'a PackageId) -> &'a str {
+        self.metadata
+            .get(package_id)
+            .map(|meta| meta.publisher_id.as_str())
+            .filter(|publisher| !publisher.is_empty())
+            .unwrap_or_else(|| package_id.as_str().split('.').next().unwrap_or_default())
+    }
+
+    /// Whether `package_id` matches a lowercase search substring (package id or localized card text).
+    #[must_use]
+    pub fn matches_query(&self, package_id: &PackageId, lowercase_query: &str) -> bool {
+        if package_id.as_str().contains(lowercase_query) {
+            return true;
+        }
+        self.metadata
+            .get(package_id)
+            .is_some_and(|meta| meta.search_text.contains(lowercase_query))
+    }
+
+    /// Declared capability names of `(package_id, version)` from the verified index.
+    #[must_use]
+    pub fn declared_permissions_of(&self, package_id: &PackageId, version: &Version) -> &[String] {
+        self.metadata
+            .get(package_id)
+            .and_then(|meta| meta.declared_permissions.get(version))
+            .map_or(&[], Vec::as_slice)
+    }
+
+    /// Direct dependency package ids of `(package_id, version)` from the verified index.
+    #[must_use]
+    pub fn dependencies_of(&self, package_id: &PackageId, version: &Version) -> &[String] {
+        self.metadata
+            .get(package_id)
+            .and_then(|meta| meta.dependencies.get(version))
+            .map_or(&[], Vec::as_slice)
     }
 
     /// Every bundled release.

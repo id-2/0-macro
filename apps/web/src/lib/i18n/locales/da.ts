@@ -924,5 +924,16 @@ export default {
     startedFrom: 'Startet fra {{origin}}',
     personal: 'Personligt',
   },
+  passwords: {
+    openTeamSettings: 'Åbn teamindstillinger',
+    noVaultTitle: 'Ingen boks at åbne',
+    noVaultBody:
+      'Adgangskoder har ingen boks, som denne konto kan åbne. Hvis du forventer adgang, skal du spørge en teamadministrator og derefter prøve igen.',
+    providerUnavailableTitle: 'Lager til adgangskoder er utilgængeligt',
+    providerUnavailableBody:
+      'Adgangskoder kan ikke nå sit sikre lager. Prøv igen senere, eller spørg din arbejdsområdeadministrator, hvis problemet fortsætter.',
+    loadFailedTitle: 'Kunne ikke indlæse Adgangskoder',
+    loadFailedBody: 'Noget gik galt under indlæsningen af boksen. Prøv igen.',
+  },
   ...extensionNamespaces,
 } satisfies PartialDictionary;

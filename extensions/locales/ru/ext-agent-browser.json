@@ -23,7 +23,7 @@
   "setting_idle_timeout_label": "Таймаут простоя (минуты)",
   "setting_run_timeout_label": "Таймаут действия (секунды)",
   "setting_preview_enabled_label": "Показывать живые кадры предпросмотра в чате",
-  "state_live": "В эфире",
+  "state_live": "Активен",
   "state_ended": "Завершён",
   "state_revoked": "Отозвано",
   "state_unavailable": "Недоступен",

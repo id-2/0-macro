@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 4,
     "format": "tar.gz",
-    "sha256": "51ab083b23ec0272e9e881cc682425ae13c1ad8030b353d8d526750a5fecd086",
-    "size": 4058,
-    "unpackedSize": 10891
+    "sha256": "ff128bbdfc9e10db6a84b6398363c1537d1f6be7b6721117aadc4e8160843740",
+    "size": 4078,
+    "unpackedSize": 10893
   },
   "compatibility": {
     "rox": {
@@ -16,14 +16,14 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:570bc680917368196b986e3ed8c6968f144c7a3878e294254a27fcac15261661",
+  "contentHash": "sha256:0c86b6c43fdc1ceaf7a2320f9a42cea0946cb93de7a927840c9f102a48ed2492",
   "dependencies": [],
   "execution": "bundled",
   "files": [
     {
       "path": "locale/en/extConnectorTencentMeeting.ts",
-      "sha256": "9e0aba74627c535b838d05739d76dad46a3e41a87201e02bc7dc76ed90000d4b",
-      "size": 2781
+      "sha256": "c577d217512f5c79371e50072c624596521a97b5cada8a48b7ccf5ffa76991bc",
+      "size": 2783
     },
     {
       "path": "locale/ru/ext-connector-tencent-meeting.json",

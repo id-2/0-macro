@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE extension_curator_draft_queue SET installable = TRUE WHERE draft_id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e224db2b588d2c62ea3276adff3eec8fc7028105805d60c08ec9356a097fa92f"
+}

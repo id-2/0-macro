@@ -1,6 +1,9 @@
 // Localized extension namespaces for `vi` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: 'Tiện ích mở rộng',
+  persistListFilters: 'Giữ bộ lọc danh sách',
+  persistListFiltersDescription:
+    'Giữ lại bộ lọc danh sách và tab đã chọn gần nhất sau khi tải lại trên thiết bị này.',
 } as const;
 
 export const extensionNamespaces = {
@@ -237,9 +240,9 @@ export const extensionNamespaces = {
     ui_zoom_in: 'Phóng to',
     ui_zoom_out: 'Thu nhỏ',
     ui_node_count: '{{count}} nút',
-    ui_earlier_steps: '+{{count}} bước trước đó',
+    ui_earlier_steps: 'Bước trước đó: +{{count}}',
     ui_click_to_show: 'Nhấp để mở rộng',
-    state_truncated: 'Sơ đồ đã được cắt gọn ở mức {{count}} nút.',
+    state_truncated: 'Đồ thị đã bị cắt bớt (giới hạn nút: {{count}}).',
     help_collapsed:
       'Các lượt đã hoàn tất sẽ mặc định thu gọn. Mở rộng một nút để kiểm tra các bước bên trong.',
     error_no_permission: 'Sơ đồ cần quyền đọc các phiên tác nhân.',
@@ -436,7 +439,7 @@ export const extensionNamespaces = {
     ui_turn_label: 'Lượt #{{index}}',
     ui_compare_none: 'Không so sánh',
     ui_compare_heading: 'So sánh lượt',
-    ui_filter_placeholder: 'Lọc khoảng dấu vết...',
+    ui_filter_placeholder: 'Lọc khoảng dấu vết…',
     ui_open_session_first:
       'Mở một phiên tác nhân để kiểm tra dấu vết của phiên đó.',
     ui_no_turns: 'Chưa có lượt nào được ghi nhận cho phiên này.',
@@ -477,6 +480,8 @@ export const extensionNamespaces = {
       'Đọc các nguồn danh mục bên ngoài đã cấu hình và các bản nháp đang chờ.',
     perm_profile_write_reason:
       'Lưu định nghĩa nguồn danh mục bên ngoài và các khóa công khai đã ghim.',
+    perm_catalog_propose_reason:
+      'Gửi các mục tiện ích bên ngoài đã xác minh dưới dạng bản nháp kiểm duyệt mà không xuất bản hoặc cài đặt.',
     setting_sources_label: 'Nguồn chỉ mục có chữ ký',
     setting_sources_help:
       'Danh sách URL chỉ mục HTTPS đi kèm khóa công khai Ed25519 đã ghim.',
@@ -1211,8 +1216,10 @@ export const extensionNamespaces = {
     state_no_mr_linked:
       'Chưa có merge request GitLab nào được liên kết với phiên này.',
     error_unauthenticated:
-      'GitLab đã từ chối đăng nhập cho {host}. Hãy kết nối lại GitLab.',
-    error_unavailable: 'GitLab tại {host} không phản hồi.',
+      'GitLab đã từ chối đăng nhập cho {{host}}. Hãy kết nối lại GitLab.',
+    error_unavailable: 'GitLab tại {{host}} không phản hồi.',
+    error_worktree_unavailable:
+      'Nhà cung cấp worktree hiện không khả dụng. Hãy bật Git worktrees hoặc thử lại.',
     error_not_found:
       'Merge request này không tồn tại hoặc tài khoản của bạn không xem được.',
     error_stale:
@@ -1220,8 +1227,8 @@ export const extensionNamespaces = {
     error_too_large:
       'Bản diff này quá lớn để hiển thị tại đây. Hãy mở trong GitLab.',
     error_host_not_configured:
-      '{host} không có trong danh sách máy chủ GitLab. Hãy thêm vào phần cài đặt tiện ích mở rộng.',
-    error_host_conflict: '{host} hiện đã được tích hợp GitHub sử dụng.',
+      '{{host}} không có trong danh sách máy chủ GitLab. Hãy thêm vào phần cài đặt tiện ích mở rộng.',
+    error_host_conflict: '{{host}} hiện đã được tích hợp GitHub sử dụng.',
   },
   extImBots: {
     card_name: 'Bot Feishu/Lark và QQ',
@@ -1297,7 +1304,7 @@ export const extensionNamespaces = {
     card_description:
       'Sử dụng tài khoản Linear của bạn thông qua máy chủ MCP chính thức của Linear. Tìm một mục theo mã và nhận thẻ chứa tiêu đề, trạng thái và người phụ trách. Chỉ đọc trong phiên bản này.',
     help_overview:
-      'Tắt tiện ích mở rộng vẫn giữ kết nối Linear của bạn. Để ngắt kết nối, vào Cài đặt -> Tích hợp.',
+      'Tắt tiện ích mở rộng vẫn giữ kết nối Linear của bạn. Để ngắt kết nối, vào Cài đặt → Tích hợp.',
     listing_first_run: 'Mở một mục Linear',
     tool_find_issue_title: 'Tìm mục Linear theo mã',
     page_settings_title: 'Linear',
@@ -1317,7 +1324,7 @@ export const extensionNamespaces = {
     field_priority: 'Độ ưu tiên',
     status_connected: 'Đã kết nối',
     error_not_connected:
-      'Linear chưa được kết nối. Hãy kết nối trong Cài đặt -> Tích hợp.',
+      'Linear chưa được kết nối. Hãy kết nối trong Cài đặt → Tích hợp.',
     error_consent_revoked:
       'Quyền truy cập Linear đã bị thu hồi đối với tiện ích mở rộng này.',
     error_issue_not_found: 'Tài khoản của bạn không thấy mục nào có mã này.',
@@ -1372,7 +1379,7 @@ export const extensionNamespaces = {
     card_description:
       'Sử dụng tài khoản Notion của bạn thông qua máy chủ MCP chính thức của Notion. Đính kèm một trang rồi hỏi về các khối bên trong. Rox chỉ đọc những trang bạn đã đính kèm và không lưu trữ nội dung trang.',
     help_overview:
-      'Để sao chép trang Notion thành tài liệu Rox, hãy dùng Nhập trong Cài đặt -> Tích hợp.',
+      'Để sao chép trang Notion thành tài liệu Rox, hãy dùng Nhập trong Cài đặt → Tích hợp.',
     listing_first_run: 'Đính kèm trang Notion',
     action_attach_page: 'Đính kèm trang Notion',
     action_open_in_notion: 'Mở trong Notion',
@@ -1390,7 +1397,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_help:
       'Giới hạn trên về lượng văn bản trả về cho mỗi lần đọc khối (từ 1024 đến 65536).',
     error_not_connected:
-      'Notion chưa được kết nối. Hãy kết nối trong Cài đặt -> Tích hợp.',
+      'Notion chưa được kết nối. Hãy kết nối trong Cài đặt → Tích hợp.',
     error_consent_revoked:
       'Quyền truy cập Notion đã bị thu hồi đối với tiện ích mở rộng này.',
     error_page_not_found:
@@ -1534,7 +1541,7 @@ export const extensionNamespaces = {
       'Nhà cung cấp không phản hồi. Đang hiển thị số liệu gần nhất.',
     diag_no_permissions: 'Chưa cấp quyền đọc thông tin nhà cung cấp nào.',
     diag_raw_secret_rejected:
-      'Tham chiếu đã cấu hình trông giống khóa API thô thay vì một secretRef ẩn.',
+      'Tham chiếu đã cấu hình trông giống khóa API thô thay vì một tham chiếu bí mật ẩn.',
     ui_refresh_done: 'Đã làm mới hạn mức nhà cung cấp',
     ui_no_providers: 'Chưa cấu hình nhà cung cấp kết nối nào',
   },
@@ -1581,9 +1588,9 @@ export const extensionNamespaces = {
     'setting_agent-id_label': 'Tác nhân chạy vòng',
     'setting_agent-id_help': 'Để trống để dùng tác nhân của phiên gọi.',
     ui_status_running: 'Đang chạy (vòng {{rounds}})',
-    ui_status_complete: 'Hoàn tất sau {{rounds}} vòng',
-    ui_status_blocked: 'Bị chặn sau {{rounds}} vòng',
-    'ui_status_budget-limited': 'Đã đạt giới hạn {{rounds}} vòng',
+    ui_status_complete: 'Hoàn tất (vòng: {{rounds}})',
+    ui_status_blocked: 'Bị chặn (vòng: {{rounds}})',
+    'ui_status_budget-limited': 'Đã đạt giới hạn vòng: {{rounds}}',
     ui_status_aborted: 'Đã dừng ở vòng {{rounds}}',
     'ui_status_round-failed': 'Vòng {{rounds}} thất bại mà không có báo cáo',
     ui_agents_started: 'Phiên mới đã khởi chạy: {{count}}',
@@ -1600,7 +1607,7 @@ export const extensionNamespaces = {
     error_round_failed: 'Vòng {{round}} kết thúc mà không có báo cáo.',
     error_invalid_result: 'Một vòng đã trả về báo cáo không khớp với lược đồ.',
     error_args_invalid:
-      'Mục tiêu trống hoặc maxRounds nằm ngoài khoảng 1..{{max}}.',
+      'Mục tiêu trống hoặc giới hạn vòng nằm ngoài khoảng 1..{{max}}.',
     error_aborted: 'Vòng lặp Ralph đã bị dừng.',
   },
   extReadAloud: {
@@ -1707,7 +1714,7 @@ export const extensionNamespaces = {
     action_grant: 'Chia sẻ quyền truy cập',
     action_fork: 'Tạo bản sao của tôi',
     action_revoke: 'Thu hồi quyền truy cập',
-    ui_user_placeholder: 'ID người dùng cộng tác...',
+    ui_user_placeholder: 'ID người dùng cộng tác…',
     ui_user_aria: 'ID người dùng cộng tác',
     ui_shares_heading: 'Người cộng tác đang hoạt động',
     ui_no_shares: 'Chưa có lượt chia sẻ nào đang hoạt động cho phiên này.',
@@ -1921,7 +1928,7 @@ export const extensionNamespaces = {
     'setting_highlight-context-lines_label': 'Số dòng ngữ cảnh quanh kết quả',
     'setting_highlight-context-lines_help':
       'Số dòng xung quanh hiển thị trong bản xem trước, từ 1 đến 10.',
-    ui_query_placeholder: 'Tìm tin nhắn trong các phiên trước...',
+    ui_query_placeholder: 'Tìm tin nhắn trong các phiên trước…',
     ui_query_aria: 'Tìm trong các phiên trước theo cụm từ',
     ui_search_button: 'Tìm kiếm',
     ui_suggestions_label: 'Gợi ý',
@@ -2029,7 +2036,7 @@ export const extensionNamespaces = {
       'Giới hạn số liên kết nhánh phụ lưu cho mỗi cuộc trò chuyện nguồn, từ 1 đến 100.',
     ui_backlink: 'Tách nhánh từ {{sourceId}} tại tin nhắn {{messageId}}',
     ui_return_main: 'Quay lại hội thoại chính',
-    ui_reply_placeholder: 'Trả lời trong cuộc trò chuyện phụ...',
+    ui_reply_placeholder: 'Trả lời trong cuộc trò chuyện phụ…',
     ui_reply_aria: 'Tin nhắn trả lời trong cuộc trò chuyện phụ',
     ui_send_reply: 'Gửi',
     ui_empty_list:

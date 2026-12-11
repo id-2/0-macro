@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 4,
     "format": "tar.gz",
-    "sha256": "a767bbe62b7984174864cb836b21a5384d801d2be3e0010991537e47900341f0",
-    "size": 3387,
-    "unpackedSize": 9104
+    "sha256": "bdedb4a304215c9ee7f2afefabd67b21abda537e677995425058083787a6ebb2",
+    "size": 3408,
+    "unpackedSize": 9108
   },
   "compatibility": {
     "rox": {
@@ -16,19 +16,19 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:1fa76f6d23dbfb1eb8b5877ec8f80e4aa72553e550dc0298e9fe31e81911e11d",
+  "contentHash": "sha256:c7f56e37d6cf8ef16ef3cf3f74a72996966266d69dd293638c8e0cbb9b2b4f97",
   "dependencies": [],
   "execution": "bundled",
   "files": [
     {
       "path": "locale/en/extNotion.ts",
-      "sha256": "d7c4ece9ed4efc7a38807358cf3cb949953d100170ac843f1259f28cf7b289d7",
-      "size": 1730
+      "sha256": "c19b2210cf30c99a4bf704cb76831e72b4de590bcbb98776e76e911ed23e8d98",
+      "size": 1732
     },
     {
       "path": "locale/ru/ext-notion.json",
-      "sha256": "6900d813ab862fccc339c4b018d8691653cd2d774691d694ee30a84ecee82a58",
-      "size": 2591
+      "sha256": "7fe970d1a7a94dadead7b04635202d9e3080740aae9082389dd31f990890dcaa",
+      "size": 2593
     },
     {
       "path": "web/index.ts",

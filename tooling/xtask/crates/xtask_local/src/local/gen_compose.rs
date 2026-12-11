@@ -135,15 +135,27 @@ pub fn generate(
         }
         let pubsub_workers_env = microsoft_emulator::pubsub_workers_env(instance);
         if sidecars.outlook_emulator && svc.compose_name == microsoft_emulator::PUBSUB_WORKERS {
-            environment.extend(
+            extra.extend(
                 pubsub_workers_env
                     .iter()
                     .map(|(name, value)| (*name, value.as_str())),
             );
         }
+        let mut svc_volumes: Vec<dct::Volumes> =
+            mounts.iter().cloned().map(dct::Volumes::Simple).collect();
+        if svc.compose_name == "document_storage_service" {
+            let ext_dir = repo_root().join("extensions");
+            if ext_dir.is_dir() {
+                svc_volumes.push(dct::Volumes::Simple(format!(
+                    "{}:/app/extensions:ro",
+                    ext_dir.display()
+                )));
+                extra.push(("EXTENSIONS_CATALOG_DIR", "/app/extensions"));
+            }
+        }
         let mut s = dct::Service {
             image: Some(runtime_image.clone()),
-            volumes: mounts.iter().cloned().map(dct::Volumes::Simple).collect(),
+            volumes: svc_volumes,
             environment: rust_service_env(svc.compose_name, &extra),
             ..Default::default()
         };
@@ -409,10 +421,7 @@ fn add_localstack_service(
             // Community LocalStack ignores PERSISTENCE for object bytes.
             // Durable uploads live on MinIO. These volumes stay so
             // certificates, logs, and leftover LocalStack state still survive.
-            environment: kv(&[
-                ("SERVICES", "sqs,dynamodb,s3,kms"),
-                ("PERSISTENCE", "1"),
-            ]),
+            environment: kv(&[("SERVICES", "sqs,dynamodb,s3,kms"), ("PERSISTENCE", "1")]),
             // Probe the readiness endpoint over loopback instead of the
             // image's own healthcheck, which shells out to `localstack status
             // services`. That CLI resolves `localhost.localstack.cloud`, a
@@ -438,9 +447,7 @@ fn add_localstack_service(
             ports: dct::Ports::Short(vec![format!("{}:4566", instance.port(Port::LocalStack))]),
             volumes: vec![
                 dct::Volumes::Simple("localstack_data:/var/lib/localstack".to_string()),
-                dct::Volumes::Simple(
-                    "localstack_s3:/tmp/localstack-s3-storage".to_string(),
-                ),
+                dct::Volumes::Simple("localstack_s3:/tmp/localstack-s3-storage".to_string()),
             ],
             networks: net_aliases(&[
                 ("databases", &["localstack"]),

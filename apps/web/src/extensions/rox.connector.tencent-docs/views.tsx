@@ -22,10 +22,13 @@ export function TencentDocsCard(props: ChatCardProps) {
               </span>
             </header>
             <table>
+              <caption class="sr-only">{item().title}</caption>
               <Show when={item().headers.length > 0}>
                 <thead>
                   <tr>
-                    <For each={item().headers}>{(h) => <th>{h}</th>}</For>
+                    <For each={item().headers}>
+                      {(h) => <th scope="col">{h}</th>}
+                    </For>
                   </tr>
                 </thead>
               </Show>

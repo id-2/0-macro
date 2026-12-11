@@ -1,6 +1,9 @@
 // Localized extension namespaces for `th` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: 'ส่วนขยาย',
+  persistListFilters: 'คงค่าตัวกรองรายการไว้',
+  persistListFiltersDescription:
+    'คงค่าตัวกรองรายการและแท็บที่เลือกล่าสุดไว้เมื่อโหลดหน้าซ้ำบนอุปกรณ์นี้',
 } as const;
 
 export const extensionNamespaces = {
@@ -215,9 +218,9 @@ export const extensionNamespaces = {
     ui_zoom_in: 'ขยายเข้า',
     ui_zoom_out: 'ย่อออก',
     ui_node_count: '{{count}} โหนด',
-    ui_earlier_steps: '+{{count}} ขั้นตอนก่อนหน้า',
+    ui_earlier_steps: 'ขั้นตอนก่อนหน้า: +{{count}}',
     ui_click_to_show: 'คลิกเพื่อขยาย',
-    state_truncated: 'กราฟถูกตัดทอนไว้ที่ {{count}} โหนด',
+    state_truncated: 'กราฟถูกตัดทอน (ขีดจำกัดโหนด: {{count}})',
     help_collapsed: 'รอบที่เสร็จสิ้นแล้วจะถูกยุบไว้เริ่มต้น ขยายโหนดเพื่อตรวจสอบขั้นตอนภายใน',
     error_no_permission: 'กราฟต้องได้รับสิทธิ์ในการอ่านเซสชันของเอเจนต์',
     error_no_task_permission: 'กราฟต้องได้รับสิทธิ์ในการอ่านงาน',
@@ -402,7 +405,7 @@ export const extensionNamespaces = {
     ui_turn_label: 'รอบ #{{index}}',
     ui_compare_none: 'ไม่เปรียบเทียบ',
     ui_compare_heading: 'การเปรียบเทียบรอบ',
-    ui_filter_placeholder: 'กรองช่วงเวลา...',
+    ui_filter_placeholder: 'กรองช่วงเวลา…',
     ui_open_session_first: 'เปิดเซสชันเอเจนต์เพื่อตรวจสอบการติดตาม',
     ui_no_turns: 'ยังไม่มีรอบที่บันทึกไว้สำหรับเซสชันนี้',
     ui_timing_unavailable: 'ตรวจพบประวัติที่เล่นซ้ำ: เวลาของแต่ละช่วงอาจเป็นค่าประมาณ',
@@ -439,6 +442,8 @@ export const extensionNamespaces = {
     perm_profile_read_reason: 'อ่านแหล่งแคตตาล็อกภายนอกที่กำหนดค่าไว้และฉบับร่างที่พักไว้',
     perm_profile_write_reason:
       'บันทึกการกำหนดแหล่งแคตตาล็อกภายนอกและคีย์สาธารณะที่ปักหมุดไว้',
+    perm_catalog_propose_reason:
+      'ส่งรายการส่วนขยายภายนอกที่ตรวจสอบแล้วเป็นฉบับร่างของผู้ดูแลโดยไม่เผยแพร่หรือติดตั้ง',
     setting_sources_label: 'แหล่งดัชนีที่มีลายเซ็น',
     setting_sources_help:
       'รายการ HTTPS URL ของดัชนีที่จับคู่กับคีย์สาธารณะ Ed25519 ที่ปักหมุดไว้',
@@ -1099,14 +1104,16 @@ export const extensionNamespaces = {
     label_changed_files: 'ไฟล์ที่เปลี่ยนแปลง',
     state_no_mr_linked: 'ยังไม่มี GitLab merge request ที่เชื่อมโยงกับเซสชันนี้',
     error_unauthenticated:
-      'GitLab ปฏิเสธการลงชื่อเข้าใช้สำหรับ {host} เชื่อมต่อ GitLab ใหม่อีกครั้ง',
-    error_unavailable: 'GitLab ที่ {host} ไม่ตอบกลับ',
+      'GitLab ปฏิเสธการลงชื่อเข้าใช้สำหรับ {{host}} เชื่อมต่อ GitLab ใหม่อีกครั้ง',
+    error_unavailable: 'GitLab ที่ {{host}} ไม่ตอบกลับ',
+    error_worktree_unavailable:
+      'ผู้ให้บริการเวิร์กทรีไม่พร้อมใช้งาน โปรดเปิดใช้ Git worktrees หรือลองอีกครั้ง',
     error_not_found: 'ไม่มี merge request นี้หรือบัญชีของคุณไม่สามารถมองเห็นได้',
     error_stale: 'merge request มีการเปลี่ยนแปลง รีเฟรชเพื่อโหลดคอมมิตล่าสุดใหม่',
     error_too_large: 'diff นี้ใหญ่เกินกว่าจะแสดงที่นี่ เปิดดูใน GitLab',
     error_host_not_configured:
-      '{host} ไม่อยู่ในรายการโฮสต์ GitLab เพิ่มโฮสต์นี้ในการตั้งค่าส่วนขยาย',
-    error_host_conflict: '{host} ถูกใช้งานโดยการผสานรวม GitHub อยู่แล้ว',
+      '{{host}} ไม่อยู่ในรายการโฮสต์ GitLab เพิ่มโฮสต์นี้ในการตั้งค่าส่วนขยาย',
+    error_host_conflict: '{{host}} ถูกใช้งานโดยการผสานรวม GitHub อยู่แล้ว',
   },
   extImBots: {
     card_name: 'บอต Feishu/Lark และ QQ',
@@ -1172,7 +1179,7 @@ export const extensionNamespaces = {
     card_description:
       'ใช้บัญชี Linear ของคุณผ่านเซิร์ฟเวอร์ MCP อย่างเป็นทางการของ Linear ขอรายการงานด้วยคีย์เพื่อรับการ์ดที่แสดงชื่อเรื่อง สถานะ และผู้รับผิดชอบ เวอร์ชันนี้อ่านได้อย่างเดียว',
     help_overview:
-      'การปิดส่วนขยายจะยังคงการเชื่อมต่อ Linear ของคุณไว้ ยกเลิกการเชื่อมต่อได้ที่ การตั้งค่า -> การเชื่อมต่อภายนอก',
+      'การปิดส่วนขยายจะยังคงการเชื่อมต่อ Linear ของคุณไว้ ยกเลิกการเชื่อมต่อได้ที่ การตั้งค่า → การเชื่อมต่อภายนอก',
     listing_first_run: 'เปิดรายการงาน Linear',
     tool_find_issue_title: 'ค้นหารายการงาน Linear ด้วยคีย์',
     page_settings_title: 'Linear',
@@ -1191,7 +1198,7 @@ export const extensionNamespaces = {
     field_priority: 'ลำดับความสำคัญ',
     status_connected: 'เชื่อมต่อแล้ว',
     error_not_connected:
-      'ยังไม่ได้เชื่อมต่อ Linear เชื่อมต่อได้ที่ การตั้งค่า -> การเชื่อมต่อภายนอก',
+      'ยังไม่ได้เชื่อมต่อ Linear เชื่อมต่อได้ที่ การตั้งค่า → การเชื่อมต่อภายนอก',
     error_consent_revoked: 'สิทธิ์การเข้าถึง Linear ถูกเพิกถอนสำหรับส่วนขยายนี้',
     error_issue_not_found: 'ไม่พบรายการงานที่มีคีย์นี้ที่บัญชีของคุณมองเห็นได้',
     error_invalid_key: 'กรอกคีย์ เช่น ENG-123',
@@ -1239,7 +1246,7 @@ export const extensionNamespaces = {
     card_description:
       'ใช้บัญชี Notion ของคุณผ่านเซิร์ฟเวอร์ MCP อย่างเป็นทางการของ Notion แนบหน้าแล้วถามเกี่ยวกับบล็อกในหน้านั้น Rox อ่านเฉพาะหน้าที่คุณแนบและไม่จัดเก็บเนื้อหาหน้าเว็บ',
     help_overview:
-      'หากต้องการคัดลอกหน้า Notion เป็นเอกสาร Rox ให้ใช้นำเข้าใน การตั้งค่า -> การเชื่อมต่อภายนอก',
+      'หากต้องการคัดลอกหน้า Notion เป็นเอกสาร Rox ให้ใช้นำเข้าใน การตั้งค่า → การเชื่อมต่อภายนอก',
     listing_first_run: 'แนบหน้า Notion',
     action_attach_page: 'แนบหน้า Notion',
     action_open_in_notion: 'เปิดใน Notion',
@@ -1257,7 +1264,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_help:
       'ขีดจำกัดสูงสุดของข้อความที่ส่งคืนจากการอ่านบล็อกหนึ่งครั้ง (1024 ถึง 65536)',
     error_not_connected:
-      'ยังไม่ได้เชื่อมต่อ Notion เชื่อมต่อได้ที่ การตั้งค่า -> การเชื่อมต่อภายนอก',
+      'ยังไม่ได้เชื่อมต่อ Notion เชื่อมต่อได้ที่ การตั้งค่า → การเชื่อมต่อภายนอก',
     error_consent_revoked: 'สิทธิ์การเข้าถึง Notion ถูกเพิกถอนสำหรับส่วนขยายนี้',
     error_page_not_found: 'ไม่พบหน้านี้หรือหน้านี้ไม่ได้แชร์กับการเชื่อมต่อของคุณ',
     error_page_not_attached: 'แนบหน้านี้ก่อนอ่าน',
@@ -1384,7 +1391,7 @@ export const extensionNamespaces = {
     error_unreachable: 'ผู้ให้บริการไม่ตอบกลับ กำลังแสดงค่าล่าสุดที่ทราบ',
     diag_no_permissions: 'ยังไม่ได้รับสิทธิ์ในการอ่านข้อมูลผู้ให้บริการใดๆ',
     diag_raw_secret_rejected:
-      'การอ้างอิงที่กำหนดค่ามีลักษณะเหมือน API คีย์ดิบแทนที่จะเป็น secretRef แบบปิดบังค่า',
+      'ข้อมูลอ้างอิงที่กำหนดไว้มีลักษณะเหมือนคีย์ API แบบเปิดเผยแทนที่จะเป็นการอ้างอิงข้อมูลลับแบบทึบแสง',
     ui_refresh_done: 'รีเฟรชขีดจำกัดผู้ให้บริการแล้ว',
     ui_no_providers: 'ยังไม่ได้กำหนดค่าผู้ให้บริการที่เชื่อมต่อ',
   },
@@ -1426,9 +1433,9 @@ export const extensionNamespaces = {
     'setting_agent-id_label': 'เอเจนต์ประจำรอบ',
     'setting_agent-id_help': 'เว้นว่างไว้เพื่อใช้เอเจนต์ของเซสชันผู้เรียก',
     ui_status_running: 'กำลังทำงาน (รอบที่ {{rounds}})',
-    ui_status_complete: 'เสร็จสมบูรณ์หลังจาก {{rounds}} รอบ',
-    ui_status_blocked: 'ติดขัดหลังจาก {{rounds}} รอบ',
-    'ui_status_budget-limited': 'ถึงขีดจำกัด {{rounds}} รอบแล้ว',
+    ui_status_complete: 'เสร็จสิ้น (รอบ: {{rounds}})',
+    ui_status_blocked: 'ถูกบล็อก (รอบ: {{rounds}})',
+    'ui_status_budget-limited': 'ถึงขีดจำกัดรอบแล้ว: {{rounds}}',
     ui_status_aborted: 'หยุดที่รอบที่ {{rounds}}',
     'ui_status_round-failed': 'รอบที่ {{rounds}} ล้มเหลวโดยไม่มีรายงาน',
     ui_agents_started: 'เซสชันใหม่ที่เริ่มแล้ว: {{count}}',
@@ -1444,7 +1451,7 @@ export const extensionNamespaces = {
     diag_max_rounds_invalid: 'ขีดจำกัดรอบต้องเป็นจำนวนเต็มระหว่าง 1 ถึง 256',
     error_round_failed: 'รอบที่ {{round}} สิ้นสุดโดยไม่มีรายงาน',
     error_invalid_result: 'มีรอบที่ส่งคืนรายงานไม่ตรงตามโครงสร้างที่กำหนด',
-    error_args_invalid: 'เป้าหมายว่างเปล่าหรือ maxRounds อยู่นอกช่วง 1..{{max}}',
+    error_args_invalid: 'เป้าหมายว่างเปล่าหรือขีดจำกัดรอบอยู่นอกช่วง 1..{{max}}',
     error_aborted: 'Ralph loop ถูกหยุดแล้ว',
   },
   extReadAloud: {
@@ -1541,7 +1548,7 @@ export const extensionNamespaces = {
     action_grant: 'แชร์สิทธิ์การเข้าถึง',
     action_fork: 'สร้างสำเนาของฉัน',
     action_revoke: 'เพิกถอนสิทธิ์',
-    ui_user_placeholder: 'รหัสผู้ใช้ของผู้ร่วมงาน...',
+    ui_user_placeholder: 'รหัสผู้ใช้ของผู้ร่วมงาน…',
     ui_user_aria: 'รหัสผู้ใช้ของผู้ร่วมงาน',
     ui_shares_heading: 'ผู้ร่วมงานที่ใช้งานอยู่',
     ui_no_shares: 'ไม่มีการแชร์ที่ใช้งานอยู่สำหรับเซสชันนี้',
@@ -1732,7 +1739,7 @@ export const extensionNamespaces = {
     'setting_highlight-context-lines_label': 'บรรทัดบริบทรอบข้อความที่ตรงกัน',
     'setting_highlight-context-lines_help':
       'จำนวนบรรทัดข้างเคียงที่แสดงในตัวอย่าง ตั้งแต่ 1 ถึง 10',
-    ui_query_placeholder: 'ค้นหาข้อความในเซสชันที่ผ่านมา...',
+    ui_query_placeholder: 'ค้นหาข้อความในเซสชันที่ผ่านมา…',
     ui_query_aria: 'ค้นหาเซสชันที่ผ่านมาด้วยวลี',
     ui_search_button: 'ค้นหา',
     ui_suggestions_label: 'คำแนะนำ',
@@ -1829,7 +1836,7 @@ export const extensionNamespaces = {
       'ขีดจำกัดลิงก์ข้างเคียงที่จัดเก็บต่อบทสนทนาต้นทาง ตั้งแต่ 1 ถึง 100',
     ui_backlink: 'แยกสาขาจาก {{sourceId}} ที่ข้อความ {{messageId}}',
     ui_return_main: 'กลับไปยังบทสนทนาหลัก',
-    ui_reply_placeholder: 'ตอบกลับในบทสนทนาข้างเคียง...',
+    ui_reply_placeholder: 'ตอบกลับในบทสนทนาข้างเคียง…',
     ui_reply_aria: 'ข้อความตอบกลับในบทสนทนาข้างเคียง',
     ui_send_reply: 'ส่ง',
     ui_empty_list: 'ยังไม่มีบทสนทนาข้างเคียงที่แยกจากบทสนทนานี้',

@@ -215,6 +215,101 @@ fn soup_consumer_restart_delay(consecutive_failures: u32) -> Duration {
 maybe_env_vars! {
     struct AppleBundleId;
     struct SnsApnsVoipPlatformArn;
+    struct ExtensionsCatalogDir;
+    struct ExtensionsTrustRootsFile;
+    struct RoxExtensionsIncludeControl;
+}
+
+fn find_default_extensions_catalog_dir() -> Option<std::path::PathBuf> {
+    if let Ok(cwd) = std::env::current_dir() {
+        for ancestor in cwd.ancestors() {
+            let candidate = ancestor.join("extensions");
+            if candidate.join("index").join("index.json").is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    let repo_fallback = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../extensions");
+    if repo_fallback.join("index").join("index.json").is_file() {
+        return Some(repo_fallback);
+    }
+    None
+}
+
+fn curator_accepted_domains(
+    environment: Environment,
+) -> Vec<extension_catalog::model::TrustDomain> {
+    if matches!(environment, Environment::Local) {
+        vec![
+            extension_catalog::model::TrustDomain::Production,
+            extension_catalog::model::TrustDomain::Test,
+        ]
+    } else {
+        vec![extension_catalog::model::TrustDomain::Production]
+    }
+}
+
+fn load_extensions_catalog(
+    environment: Environment,
+) -> anyhow::Result<extensions::compose::BuiltinCatalog> {
+    let is_local = matches!(environment, Environment::Local);
+    let explicit_dir = ExtensionsCatalogDir::new()
+        .map(|val| val.as_ref().trim().to_owned())
+        .filter(|val| !val.is_empty())
+        .map(std::path::PathBuf::from);
+    let explicit = explicit_dir.is_some();
+    let catalog_dir = explicit_dir.or_else(find_default_extensions_catalog_dir);
+
+    let Some(dir) = catalog_dir else {
+        tracing::warn!(
+            environment = ?environment,
+            "extensions catalog directory not found; serving empty fail-closed catalog"
+        );
+        return Ok(extensions::compose::BuiltinCatalog::default());
+    };
+
+    let include_control = is_local
+        && RoxExtensionsIncludeControl::new().is_some_and(|val| {
+            let trimmed = val.as_ref().trim();
+            trimmed == "1" || trimmed.eq_ignore_ascii_case("true")
+        });
+    let trust_roots_file = ExtensionsTrustRootsFile::new()
+        .map(|val| val.as_ref().trim().to_owned())
+        .filter(|val| !val.is_empty())
+        .map(std::path::PathBuf::from);
+
+    let options = extensions::compose::CatalogLoadOptions {
+        allow_test_domain: is_local,
+        include_control,
+        trust_roots_file,
+    };
+
+    match extensions::compose::BuiltinCatalog::from_repo_extensions_dir(&dir, options) {
+        Ok(catalog) => {
+            tracing::info!(
+                catalog_dir = %dir.display(),
+                packages = catalog.package_count(),
+                releases = catalog.releases().len(),
+                include_control,
+                "loaded verified extensions catalog"
+            );
+            Ok(catalog)
+        }
+        Err(err) if explicit || is_local => Err(err).with_context(|| {
+            format!(
+                "failed to load verified extensions catalog from {}",
+                dir.display()
+            )
+        }),
+        Err(err) => {
+            tracing::warn!(
+                error = %err,
+                catalog_dir = %dir.display(),
+                "extensions catalog not verified for non-local environment; serving empty fail-closed catalog"
+            );
+            Ok(extensions::compose::BuiltinCatalog::default())
+        }
+    }
 }
 
 /// Published warehouse address for LiveKit Cloud, when one can be opened
@@ -1004,10 +1099,13 @@ async fn run_server() -> anyhow::Result<()> {
         authorization: authorization_state.clone(),
     };
     // Extension management API (R3 + M4B v0.2): lifecycle, authority, curator draft queue, dictation adapter.
+    let extensions_catalog = load_extensions_catalog(config.environment)?;
     let extensions_platform = Arc::new(extensions::compose::Platform::postgres(
         db.clone(),
-        extensions::compose::BuiltinCatalog::default(),
-        Arc::new(extensions::compose::NoCallerRights),
+        extensions_catalog,
+        Arc::new(extensions::outbound::caller_rights_pg::PgCallerRights::new(
+            db.clone(),
+        )),
     ));
     let extensions_state = extensions_platform.router_state(authorization_state.clone());
     let extensions_curator_queue_state =
@@ -1015,9 +1113,11 @@ async fn run_server() -> anyhow::Result<()> {
             queue: Arc::new(extensions::domain::curator_queue::CuratorQueueService::new(
                 Arc::new(extensions_platform.broker()),
                 Arc::new(
-                    extensions::domain::curator_queue::InMemoryCuratorDraftQueueStore::default(),
+                    extensions::outbound::curator_queue_pg::PgCuratorDraftQueueStore::new(
+                        db.clone(),
+                    ),
                 ),
-                vec![extension_catalog::model::TrustDomain::Production],
+                curator_accepted_domains(config.environment),
                 Arc::new(chrono::Utc::now),
             )),
             authorization: authorization_state.clone(),
@@ -2980,3 +3080,25 @@ async fn run_server() -> anyhow::Result<()> {
 }
 
 const EVENT_BROKER_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
+
+#[cfg(test)]
+mod extensions_wiring_test {
+    use super::*;
+    use extension_catalog::model::TrustDomain;
+
+    #[test]
+    fn local_environment_loads_50_signed_packages_and_enables_test_trust_domain() {
+        let catalog = load_extensions_catalog(Environment::Local)
+            .expect("local environment must verify and load 50-package catalog");
+        assert_eq!(catalog.package_count(), 50);
+        assert_eq!(catalog.releases().len(), 100);
+        assert_eq!(
+            curator_accepted_domains(Environment::Local),
+            vec![TrustDomain::Production, TrustDomain::Test]
+        );
+        assert_eq!(
+            curator_accepted_domains(Environment::Production),
+            vec![TrustDomain::Production]
+        );
+    }
+}

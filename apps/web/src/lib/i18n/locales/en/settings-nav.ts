@@ -58,4 +58,7 @@ export default {
   createTeam: 'Create a team',
   inviteTeam: 'Invite your team',
   teamActions: 'Team actions',
+  persistListFilters: 'Persist list filters',
+  persistListFiltersDescription:
+    'Keep list filters and the last selected tab across reloads on this device.',
 };

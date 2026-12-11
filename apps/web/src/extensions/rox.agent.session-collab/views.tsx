@@ -98,6 +98,7 @@ export function CollabPanel(props: CollabPanelProps): JSX.Element {
           <div class="flex items-center gap-2">
             <select
               class="rounded border border-edge px-2 py-1 text-xs"
+              aria-label={props.host.ui.t('setting_default-tier_label')}
               value={tier()}
               onChange={(e) => setTier(e.currentTarget.value as AccessTier)}
             >

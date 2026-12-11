@@ -891,5 +891,16 @@ export default {
     startedFrom: '{{origin}}에서 시작함',
     personal: '개인',
   },
+  passwords: {
+    openTeamSettings: '팀 설정 열기',
+    noVaultTitle: '열 수 있는 금고가 없습니다',
+    noVaultBody:
+      '이 계정으로 열 수 있는 금고가 비밀번호에 없습니다. 접근 권한이 있어야 한다면 팀 관리자에게 문의한 뒤 다시 시도하세요.',
+    providerUnavailableTitle: '비밀번호 저장소를 사용할 수 없습니다',
+    providerUnavailableBody:
+      '비밀번호가 보안 저장소에 연결할 수 없습니다. 나중에 다시 시도하거나 문제가 계속되면 워크스페이스 관리자에게 문의하세요.',
+    loadFailedTitle: '비밀번호를 불러올 수 없습니다',
+    loadFailedBody: '금고를 불러오는 중 문제가 발생했습니다. 다시 시도하세요.',
+  },
   ...extensionNamespaces,
 } satisfies PartialDictionary;

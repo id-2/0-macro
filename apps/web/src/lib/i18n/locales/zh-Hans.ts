@@ -875,5 +875,16 @@ export default {
     startedFrom: '从 {{origin}} 启动',
     personal: '个人',
   },
+  passwords: {
+    openTeamSettings: '打开团队设置',
+    noVaultTitle: '没有可打开的保险库',
+    noVaultBody:
+      '密码中没有此账号可以打开的保险库。如果您预期拥有访问权限，请联系团队管理员后再试。',
+    providerUnavailableTitle: '密码存储不可用',
+    providerUnavailableBody:
+      '密码无法访问其安全存储。请稍后重试，如果问题持续存在，请联系工作区管理员。',
+    loadFailedTitle: '无法加载密码',
+    loadFailedBody: '加载保险库时出现问题，请重试。',
+  },
   ...extensionNamespaces,
 } satisfies PartialDictionary;

@@ -139,7 +139,7 @@ function ItemPane(props: {
     ].join(' / ');
   return (
     <div class="flex h-full min-h-0 flex-col">
-      <header class="flex h-12 shrink-0 items-center gap-2 border-b border-edge-muted px-3">
+      <header class="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-edge-muted px-3 py-2">
         <DetailBack onBack={props.onBack} />
         <ItemLogo
           name={props.item.name}
@@ -147,7 +147,7 @@ function ItemPane(props: {
           url={props.item.url}
           loadLogo={loadLogo(source)}
         />
-        <div class="flex min-w-0 flex-1 flex-col">
+        <div class="flex min-w-32 flex-1 flex-col">
           <h2 class="truncate text-sm font-semibold text-ink">
             {props.item.name}
           </h2>
@@ -159,7 +159,7 @@ function ItemPane(props: {
             <div
               role="group"
               aria-label={t('passwords.itemActions')}
-              class="flex shrink-0 items-center gap-2"
+              class="flex shrink-0 flex-wrap items-center gap-2"
             >
               <FavoriteToggle
                 favorite={props.item.favorite}
@@ -381,7 +381,7 @@ function NewDraftPane(props: {
     <Show when={entry()}>
       {(current) => (
         <div class="flex h-full min-h-0 flex-col">
-          <header class="flex h-12 shrink-0 items-center gap-2 border-b border-edge-muted px-3">
+          <header class="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-edge-muted px-3 py-2">
             <DetailBack onBack={props.onBack} />
             <span class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-edge-muted text-ink-muted">
               <Dynamic
@@ -389,7 +389,7 @@ function NewDraftPane(props: {
                 class="size-4"
               />
             </span>
-            <div class="flex min-w-0 flex-1 flex-col">
+            <div class="flex min-w-32 flex-1 flex-col">
               <h2 class="truncate text-sm font-semibold text-ink">
                 {current().draft.name.trim() || t('passwords.untitled')}
               </h2>

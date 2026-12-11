@@ -1,6 +1,9 @@
 // Localized extension namespaces for `pt-PT` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: 'Extensões',
+  persistListFilters: 'Manter filtros das listas',
+  persistListFiltersDescription:
+    'Mantém os filtros das listas e o último separador selecionado após recarregar neste dispositivo.',
 } as const;
 
 export const extensionNamespaces = {
@@ -239,9 +242,9 @@ export const extensionNamespaces = {
     ui_zoom_in: 'Ampliar',
     ui_zoom_out: 'Reduzir',
     ui_node_count: '{{count}} nós',
-    ui_earlier_steps: '+{{count}} passos anteriores',
+    ui_earlier_steps: 'Passos anteriores: +{{count}}',
     ui_click_to_show: 'Clique para expandir',
-    state_truncated: 'O grafo está truncado em {{count}} nós.',
+    state_truncated: 'O grafo foi truncado (limite de nós: {{count}}).',
     help_collapsed:
       'Os turnos concluídos começam recolhidos. Expanda um nó para inspecionar os respetivos passos.',
     error_no_permission:
@@ -441,7 +444,7 @@ export const extensionNamespaces = {
     ui_turn_label: 'Turno #{{index}}',
     ui_compare_none: 'Sem comparação',
     ui_compare_heading: 'Comparação de turnos',
-    ui_filter_placeholder: 'Filtrar segmentos...',
+    ui_filter_placeholder: 'Filtrar segmentos…',
     ui_open_session_first:
       'Abra uma sessão de agente para inspecionar o respetivo rasto.',
     ui_no_turns: 'Ainda não existem turnos registados para esta sessão.',
@@ -484,6 +487,8 @@ export const extensionNamespaces = {
       'Ler fontes externas de catálogo configuradas e rascunhos preparados.',
     perm_profile_write_reason:
       'Guardar definições de fontes externas de catálogo e chaves públicas fixadas.',
+    perm_catalog_propose_reason:
+      'Submeter entradas verificadas de extensões externas como rascunhos de curadoria sem as publicar nem instalar.',
     setting_sources_label: 'Fontes de índices assinados',
     setting_sources_help:
       'Lista de URLs de índices HTTPS emparelhados com chaves públicas Ed25519 fixadas.',
@@ -1224,8 +1229,10 @@ export const extensionNamespaces = {
     state_no_mr_linked:
       'Ainda não existe nenhum merge request do GitLab associado a esta sessão.',
     error_unauthenticated:
-      'O GitLab rejeitou o início de sessão para {host}. Ligue o GitLab novamente.',
-    error_unavailable: 'O GitLab em {host} não respondeu.',
+      'O GitLab rejeitou o início de sessão para {{host}}. Ligue o GitLab novamente.',
+    error_unavailable: 'O GitLab em {{host}} não respondeu.',
+    error_worktree_unavailable:
+      'O fornecedor de worktrees está indisponível. Ative Git worktrees ou tente novamente.',
     error_not_found:
       'Este merge request não existe ou a sua conta não consegue vê-lo.',
     error_stale:
@@ -1233,8 +1240,8 @@ export const extensionNamespaces = {
     error_too_large:
       'Este diff é demasiado grande para mostrar aqui. Abra-o no GitLab.',
     error_host_not_configured:
-      '{host} não consta da lista de anfitriões GitLab. Adicione-o nas definições da extensão.',
-    error_host_conflict: '{host} já é servido pela integração do GitHub.',
+      '{{host}} não consta da lista de anfitriões GitLab. Adicione-o nas definições da extensão.',
+    error_host_conflict: '{{host}} já é servido pela integração do GitHub.',
   },
   extImBots: {
     card_name: 'Bots de Feishu/Lark e QQ',
@@ -1312,7 +1319,7 @@ export const extensionNamespaces = {
     card_description:
       'Utiliza a sua conta Linear através do servidor MCP oficial do Linear. Peça uma issue pela respetiva chave e obtenha um cartão com o título, o estado e o responsável. Apenas de leitura nesta versão.',
     help_overview:
-      'Desativar a extensão mantém a sua ligação ao Linear. Desligue-a em Definições -> Integrações.',
+      'Desativar a extensão mantém a sua ligação ao Linear. Desligue-a em Definições → Integrações.',
     listing_first_run: 'Abrir uma issue do Linear',
     tool_find_issue_title: 'Encontrar issue do Linear por chave',
     page_settings_title: 'Linear',
@@ -1332,7 +1339,7 @@ export const extensionNamespaces = {
     field_priority: 'Prioridade',
     status_connected: 'Ligado',
     error_not_connected:
-      'O Linear não está ligado. Ligue-o em Definições -> Integrações.',
+      'O Linear não está ligado. Ligue-o em Definições → Integrações.',
     error_consent_revoked:
       'O acesso ao Linear foi revogado para esta extensão.',
     error_issue_not_found:
@@ -1390,7 +1397,7 @@ export const extensionNamespaces = {
     card_description:
       'Utiliza a sua conta Notion através do servidor MCP oficial do Notion. Anexe uma página e faça perguntas sobre os respetivos blocos. O Rox lê apenas as páginas que anexou e não armazena qualquer conteúdo de página.',
     help_overview:
-      'Para copiar páginas do Notion para documentos do Rox, utilize Importar em Definições -> Integrações.',
+      'Para copiar páginas do Notion para documentos do Rox, utilize Importar em Definições → Integrações.',
     listing_first_run: 'Anexar uma página do Notion',
     action_attach_page: 'Anexar página do Notion',
     action_open_in_notion: 'Abrir no Notion',
@@ -1409,7 +1416,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_help:
       'Limite máximo de texto devolvido numa única leitura de bloco (1024 a 65536).',
     error_not_connected:
-      'O Notion não está ligado. Ligue-o em Definições -> Integrações.',
+      'O Notion não está ligado. Ligue-o em Definições → Integrações.',
     error_consent_revoked:
       'O acesso ao Notion foi revogado para esta extensão.',
     error_page_not_found:
@@ -1558,7 +1565,7 @@ export const extensionNamespaces = {
     diag_no_permissions:
       'Não estão concedidas permissões de leitura de fornecedores.',
     diag_raw_secret_rejected:
-      'A referência configurada parece uma chave de API em texto simples em vez de uma secretRef opaca.',
+      'A referência configurada parece uma chave de API em texto simples em vez de uma referência opaca ao segredo.',
     ui_refresh_done: 'Limites de fornecedores atualizados',
     ui_no_providers: 'Nenhum fornecedor ligado configurado',
   },
@@ -1609,9 +1616,9 @@ export const extensionNamespaces = {
     'setting_agent-id_help':
       'Deixe vazio para utilizar o agente da sessão de origem.',
     ui_status_running: 'Em execução (ronda {{rounds}})',
-    ui_status_complete: 'Concluído após {{rounds}} rondas',
-    ui_status_blocked: 'Bloqueado após {{rounds}} rondas',
-    'ui_status_budget-limited': 'Atingiu o limite de {{rounds}} rondas',
+    ui_status_complete: 'Concluído (rondas: {{rounds}})',
+    ui_status_blocked: 'Bloqueado (rondas: {{rounds}})',
+    'ui_status_budget-limited': 'Limite de rondas atingido: {{rounds}}',
     ui_status_aborted: 'Parado na ronda {{rounds}}',
     'ui_status_round-failed': 'A ronda {{rounds}} falhou sem relatório',
     ui_agents_started: 'Novas sessões iniciadas: {{count}}',
@@ -1630,7 +1637,7 @@ export const extensionNamespaces = {
     error_invalid_result:
       'Uma ronda devolveu um relatório que não corresponde ao esquema.',
     error_args_invalid:
-      'O objetivo está vazio ou maxRounds está fora de 1..{{max}}.',
+      'O objetivo está vazio ou o limite de rondas está fora de 1..{{max}}.',
     error_aborted: 'O ciclo Ralph foi parado.',
   },
   extReadAloud: {
@@ -1740,7 +1747,7 @@ export const extensionNamespaces = {
     action_grant: 'Partilhar acesso',
     action_fork: 'Criar a minha cópia',
     action_revoke: 'Revogar acesso',
-    ui_user_placeholder: 'ID de utilizador do colaborador...',
+    ui_user_placeholder: 'ID de utilizador do colaborador…',
     ui_user_aria: 'ID de utilizador do colaborador',
     ui_shares_heading: 'Colaboradores ativos',
     ui_no_shares: 'Não existem partilhas ativas para esta sessão.',
@@ -1958,7 +1965,7 @@ export const extensionNamespaces = {
       'Linhas de contexto em torno da correspondência',
     'setting_highlight-context-lines_help':
       'Número de linhas circundantes mostradas nas pré-visualizações, de 1 a 10.',
-    ui_query_placeholder: 'Pesquisar mensagens em sessões anteriores...',
+    ui_query_placeholder: 'Pesquisar mensagens em sessões anteriores…',
     ui_query_aria: 'Pesquisar sessões anteriores por frase',
     ui_search_button: 'Pesquisar',
     ui_suggestions_label: 'Sugestões',
@@ -2066,7 +2073,7 @@ export const extensionNamespaces = {
       'Limite de ligações laterais guardadas por conversa de origem, de 1 a 100.',
     ui_backlink: 'Ramificada de {{sourceId}} na mensagem {{messageId}}',
     ui_return_main: 'Voltar ao diálogo principal',
-    ui_reply_placeholder: 'Responder na conversa lateral...',
+    ui_reply_placeholder: 'Responder na conversa lateral…',
     ui_reply_aria: 'Mensagem de resposta na conversa lateral',
     ui_send_reply: 'Enviar',
     ui_empty_list:

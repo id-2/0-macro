@@ -1,6 +1,9 @@
 // Localized extension namespaces for `nb` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: 'Utvidelser',
+  persistListFilters: 'Behold listefiltre',
+  persistListFiltersDescription:
+    'Behold listefiltre og den sist valgte fanen etter ny innlasting på denne enheten.',
 } as const;
 
 export const extensionNamespaces = {
@@ -234,9 +237,9 @@ export const extensionNamespaces = {
     ui_zoom_in: 'Zoom inn',
     ui_zoom_out: 'Zoom ut',
     ui_node_count: '{{count}} noder',
-    ui_earlier_steps: '+{{count}} tidligere steg',
+    ui_earlier_steps: 'Tidligere steg: +{{count}}',
     ui_click_to_show: 'Klikk for å utvide',
-    state_truncated: 'Grafen er avkortet ved {{count}} noder.',
+    state_truncated: 'Grafen er avkortet (nodegrense: {{count}}).',
     help_collapsed:
       'Fullførte turer starter sammenslått. Utvid en node for å inspisere stegene.',
     error_no_permission: 'Grafen trenger tillatelse til å lese agentøkter.',
@@ -472,6 +475,8 @@ export const extensionNamespaces = {
       'Les konfigurerte eksterne katalogkilder og klargjorte utkast.',
     perm_profile_write_reason:
       'Lagre eksterne katalogkildedefinisjoner og festede offentlige nøkler.',
+    perm_catalog_propose_reason:
+      'Send inn verifiserte eksterne utvidelsesoppføringer som kuratorutkast uten å publisere eller installere dem.',
     setting_sources_label: 'Signerte indekskilder',
     setting_sources_help:
       'Liste over HTTPS-indeks-URL-er paret med festede offentlige Ed25519-nøkler.',
@@ -1197,8 +1202,10 @@ export const extensionNamespaces = {
     state_no_mr_linked:
       'Ingen GitLab merge request er knyttet til denne økten ennå.',
     error_unauthenticated:
-      'GitLab avviste innloggingen for {host}. Koble til GitLab på nytt.',
-    error_unavailable: 'GitLab på {host} svarte ikke.',
+      'GitLab avviste innloggingen for {{host}}. Koble til GitLab på nytt.',
+    error_unavailable: 'GitLab på {{host}} svarte ikke.',
+    error_worktree_unavailable:
+      'Worktree-leverandøren er utilgjengelig. Aktiver Git-worktrees eller prøv igjen.',
     error_not_found:
       'Denne merge requesten finnes ikke eller er ikke synlig for kontoen din.',
     error_stale:
@@ -1206,8 +1213,8 @@ export const extensionNamespaces = {
     error_too_large:
       'Denne diffen er for stor til å vises her. Åpne den i GitLab.',
     error_host_not_configured:
-      '{host} står ikke på listen over GitLab-verter. Legg den til i utvidelsesinnstillingene.',
-    error_host_conflict: '{host} håndteres allerede av GitHub-integrasjonen.',
+      '{{host}} står ikke på listen over GitLab-verter. Legg den til i utvidelsesinnstillingene.',
+    error_host_conflict: '{{host}} håndteres allerede av GitHub-integrasjonen.',
   },
   extImBots: {
     card_name: 'Feishu-/Lark- og QQ-boter',
@@ -1283,7 +1290,7 @@ export const extensionNamespaces = {
     card_description:
       'Bruker Linear-kontoen din gjennom Linears offisielle MCP-server. Be om en sak med nøkkelen og få et kort med tittel, status og ansvarlig. Skrivebeskyttet i denne versjonen.',
     help_overview:
-      'Hvis du slår av utvidelsen, beholdes Linear-tilkoblingen din. Koble den fra i Innstillinger -> Integrasjoner.',
+      'Hvis du slår av utvidelsen, beholdes Linear-tilkoblingen din. Koble den fra i Innstillinger → Integrasjoner.',
     listing_first_run: 'Åpne en Linear-sak',
     tool_find_issue_title: 'Finn Linear-sak etter nøkkel',
     page_settings_title: 'Linear',
@@ -1303,7 +1310,7 @@ export const extensionNamespaces = {
     field_priority: 'Prioritet',
     status_connected: 'Tilkoblet',
     error_not_connected:
-      'Linear er ikke tilkoblet. Koble til i Innstillinger -> Integrasjoner.',
+      'Linear er ikke tilkoblet. Koble til i Innstillinger → Integrasjoner.',
     error_consent_revoked:
       'Tilgangen til Linear ble tilbakekalt for denne utvidelsen.',
     error_issue_not_found:
@@ -1360,7 +1367,7 @@ export const extensionNamespaces = {
     card_description:
       'Bruker Notion-kontoen din gjennom Notions offisielle MCP-server. Legg ved en side og spør om blokkene i den. Rox leser bare sider du har lagt ved og lagrer ikke sideinnhold.',
     help_overview:
-      'For å kopiere Notion-sider til Rox-dokumenter, bruk Import i Innstillinger -> Integrasjoner.',
+      'For å kopiere Notion-sider til Rox-dokumenter, bruk Import i Innstillinger → Integrasjoner.',
     listing_first_run: 'Legg ved en Notion-side',
     action_attach_page: 'Legg ved Notion-side',
     action_open_in_notion: 'Åpne i Notion',
@@ -1379,7 +1386,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_help:
       'Øvre grense for tekst som returneres ved lesing av én blokk (1 024 til 65 536).',
     error_not_connected:
-      'Notion er ikke tilkoblet. Koble til i Innstillinger -> Integrasjoner.',
+      'Notion er ikke tilkoblet. Koble til i Innstillinger → Integrasjoner.',
     error_consent_revoked:
       'Tilgangen til Notion ble tilbakekalt for denne utvidelsen.',
     error_page_not_found:
@@ -1526,7 +1533,7 @@ export const extensionNamespaces = {
     error_unreachable: 'Leverandøren svarte ikke. Viser siste kjente måling.',
     diag_no_permissions: 'Ingen lesetillatelser for leverandører er gitt.',
     diag_raw_secret_rejected:
-      'Den konfigurerte referansen ser ut som en rå API-nøkkel i stedet for en skjult secretRef.',
+      'Den konfigurerte referansen ser ut som en rå API-nøkkel i stedet for en skjult hemmelighetsreferanse.',
     ui_refresh_done: 'Leverandørgrenser oppdatert',
     ui_no_providers: 'Ingen tilkoblede leverandører konfigurert',
   },
@@ -1575,9 +1582,9 @@ export const extensionNamespaces = {
     'setting_agent-id_help':
       'La stå tomt for å bruke agenten fra kallende økt.',
     ui_status_running: 'Kjører (runde {{rounds}})',
-    ui_status_complete: 'Fullført etter {{rounds}} runder',
-    ui_status_blocked: 'Blokkert etter {{rounds}} runder',
-    'ui_status_budget-limited': 'Nådde grensen på {{rounds}} runder',
+    ui_status_complete: 'Fullført (runder: {{rounds}})',
+    ui_status_blocked: 'Blokkert (runder: {{rounds}})',
+    'ui_status_budget-limited': 'Rundegrense nådd: {{rounds}}',
     ui_status_aborted: 'Stoppet på runde {{rounds}}',
     'ui_status_round-failed': 'Runde {{rounds}} feilet uten rapport',
     ui_agents_started: 'Nye økter startet: {{count}}',
@@ -1594,7 +1601,8 @@ export const extensionNamespaces = {
     error_round_failed: 'Runde {{round}} avsluttet uten rapport.',
     error_invalid_result:
       'En runde returnerte en rapport som ikke samsvarer med skjemaet.',
-    error_args_invalid: 'Målet er tomt eller maxRounds er utenfor 1..{{max}}.',
+    error_args_invalid:
+      'Målet er tomt eller rundegrensen er utenfor 1..{{max}}.',
     error_aborted: 'Ralph-løkken ble stoppet.',
   },
   extReadAloud: {

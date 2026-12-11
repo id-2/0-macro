@@ -13,7 +13,7 @@
   "perm_connections_use_reason": "Использовать облачный маршрут диктовки Rox при наличии согласия.",
   "perm_profile_read_reason": "Читать настройки голосового ввода профиля.",
   "setting_provider_label": "Способ распознавания",
-  "setting_language_label": "Язык (ISO 639-1 или auto)",
+  "setting_language_label": "Язык (ISO 639-1 или «auto»)",
   "setting_device_label": "Микрофон",
   "setting_cloud_consent_label": "Разрешить отправку аудио в облако Rox (/dictation/transcribe)",
   "setting_cloud_consent_help": "Выключено по умолчанию. Без согласия аудио не покидает устройство.",

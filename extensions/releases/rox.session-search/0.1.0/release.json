@@ -2,8 +2,8 @@
   "archive": {
     "fileCount": 4,
     "format": "tar.gz",
-    "sha256": "29b559cead10c16a20480c5ebb3b49f31f8fce490eabd9689835be204afb37a1",
-    "size": 4295,
+    "sha256": "1e5e7858e2b4c113a2fa4176b4e28916853ab8e5562c83b5d17698d7f9f0a738",
+    "size": 4319,
     "unpackedSize": 13417
   },
   "compatibility": {
@@ -16,18 +16,18 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:fabf1763bd44e08942e5f391fb3f4c8f4954d44fdf5ba8e8549492bcbcd51388",
+  "contentHash": "sha256:1031f189077886db0a285adf55b963b517b5af983cadd0dfc53387a9921b4b90",
   "dependencies": [],
   "execution": "bundled",
   "files": [
     {
       "path": "locale/en/extSessionSearch.ts",
-      "sha256": "395ec903a73541c4f190050a53470d7b641dc83839ad7abd994a293a39a60022",
+      "sha256": "a002f971a1e76e4091d022debffb8903853688cc1e45b2bcbd4f13a4b1c06c4d",
       "size": 2741
     },
     {
       "path": "locale/ru/ext-session-search.json",
-      "sha256": "391c6716fe46cbc587c4cbe998616d69db27edca5c46aca329c18e18df215248",
+      "sha256": "d395f8fdc0b90001546a3e7ad8d4b49ea4a818a71f1eac2f2f2383cc650d74d2",
       "size": 4083
     },
     {

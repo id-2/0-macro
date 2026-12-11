@@ -41,7 +41,7 @@ export default {
     'The provider did not answer. Showing the last known reading.',
   diag_no_permissions: 'No provider reading permissions are granted.',
   diag_raw_secret_rejected:
-    'Configured reference looks like a raw API key instead of an opaque secretRef.',
+    'Configured reference looks like a raw API key instead of an opaque secret reference.',
   ui_refresh_done: 'Provider limits refreshed',
   ui_no_providers: 'No connected providers configured',
 };

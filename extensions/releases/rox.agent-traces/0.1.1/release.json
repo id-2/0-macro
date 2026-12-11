@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 12,
     "format": "tar.gz",
-    "sha256": "6489bb43199f307e1fe8040c06ab6c6aae40b5a29729aa2282423ec89d0c5699",
-    "size": 24090,
-    "unpackedSize": 89950
+    "sha256": "bc3f8df14d4e7d6aca07b0a680d8c64f82bf4ebbddd3aea45901f174f007aedc",
+    "size": 24141,
+    "unpackedSize": 89958
   },
   "compatibility": {
     "rox": {
@@ -16,19 +16,19 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:4ae62a733b3d8133b537ea8a7b095cf0d8b79b867c1da7ddd9820aba7fdba3bf",
+  "contentHash": "sha256:2e5595fa4af610a691bfd95f3cb9176451d6649cd92c2e9017c8d19b4e96e5a5",
   "dependencies": [],
   "execution": "bundled",
   "files": [
     {
       "path": "locale/en/extAgentTraces.ts",
-      "sha256": "9421976f4e58b58c4d87f0bf0eed509ead6a9f108a68b15bfd9f97375cdb984c",
+      "sha256": "cccdadb07d7178577aa68003f8a2e8cea0212800e76b446871449d629894ae84",
       "size": 4029
     },
     {
       "path": "locale/ru/ext-agent-traces.json",
-      "sha256": "63efd64717d4777bf3b809694c0e83e69ca9da24d9616aa5cc0d56f9204310ed",
-      "size": 6433
+      "sha256": "dc3a1d24be94122812d9a2aae1beec37b8e3f46fba80be73b7c81b7254247be6",
+      "size": 6441
     },
     {
       "path": "web/agent-traces.test.tsx",

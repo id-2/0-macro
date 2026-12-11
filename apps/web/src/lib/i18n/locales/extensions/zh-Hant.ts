@@ -1,6 +1,9 @@
 // Localized extension namespaces for `zh-Hant` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: '擴充功能',
+  persistListFilters: '保留清單篩選條件',
+  persistListFiltersDescription:
+    '在此裝置重新載入後保留清單篩選條件與上次選擇的分頁。',
 } as const;
 
 export const extensionNamespaces = {
@@ -209,9 +212,9 @@ export const extensionNamespaces = {
     ui_zoom_in: '放大',
     ui_zoom_out: '縮小',
     ui_node_count: '{{count}} 個節點',
-    ui_earlier_steps: '+{{count}} 個較早步驟',
+    ui_earlier_steps: '較早步驟：+{{count}}',
     ui_click_to_show: '點選以展開',
-    state_truncated: '關係圖已於 {{count}} 個節點處截斷。',
+    state_truncated: '圖譜已截斷（節點上限：{{count}}）。',
     help_collapsed: '已完成的回合預設為收合狀態。展開節點即可檢視其步驟。',
     error_no_permission: '關係圖需要讀取代理程式工作階段的權限。',
     error_no_task_permission: '關係圖需要讀取任務的權限。',
@@ -428,6 +431,8 @@ export const extensionNamespaces = {
       '下載已簽署的索引檔案與其分離式 Ed25519 簽章。',
     perm_profile_read_reason: '讀取已設定的外部目錄來源與暫存草稿。',
     perm_profile_write_reason: '儲存外部目錄來源定義與釘選公開金鑰。',
+    perm_catalog_propose_reason:
+      '將已驗證的外部擴充功能項目提交為策展草稿，不自動發布或安裝。',
     setting_sources_label: '已簽署的索引來源',
     setting_sources_help: '搭配釘選 Ed25519 公開金鑰的 HTTPS 索引 URL 清單。',
     setting_max_bytes_label: '索引大小上限（位元組）',
@@ -1057,14 +1062,16 @@ export const extensionNamespaces = {
     label_ci_checks: 'CI 檢查',
     label_changed_files: '變更的檔案',
     state_no_mr_linked: '此工作階段尚未連結任何 GitLab 合併要求。',
-    error_unauthenticated: 'GitLab 拒絕了 {host} 的登入，請重新連線 GitLab。',
-    error_unavailable: '位於 {host} 的 GitLab 沒有回應。',
+    error_unauthenticated: 'GitLab 拒絕了 {{host}} 的登入，請重新連線 GitLab。',
+    error_unavailable: '位於 {{host}} 的 GitLab 沒有回應。',
+    error_worktree_unavailable:
+      '工作樹提供者無法使用。請啟用 Git 工作樹或再試一次。',
     error_not_found: '此合併要求不存在，或你的帳號無法檢視。',
     error_stale: '此合併要求已更新，請重新整理以載入最新的 HEAD。',
     error_too_large: '此差異過大，無法在此顯示，請在 GitLab 中開啟。',
     error_host_not_configured:
-      '{host} 不在 GitLab 主機清單中，請在擴充功能設定中新增。',
-    error_host_conflict: '{host} 已由 GitHub 整合服務管理。',
+      '{{host}} 不在 GitLab 主機清單中，請在擴充功能設定中新增。',
+    error_host_conflict: '{{host}} 已由 GitHub 整合服務管理。',
   },
   extImBots: {
     card_name: 'Feishu/Lark 與 QQ 機器人',
@@ -1337,7 +1344,7 @@ export const extensionNamespaces = {
     error_unreachable: '提供者未回應，目前顯示最後已知的數據。',
     diag_no_permissions: '尚未授予任何提供者讀取權限。',
     diag_raw_secret_rejected:
-      '設定的參照看起來像是明文 API 金鑰，而非不透明的 secretRef。',
+      '設定的參照看起來像是明文 API 金鑰，而非不透明金鑰參照。',
     ui_refresh_done: '已重新整理提供者配額',
     ui_no_providers: '尚未設定任何已連線的提供者',
   },
@@ -1378,9 +1385,9 @@ export const extensionNamespaces = {
     'setting_agent-id_label': '輪次代理程式',
     'setting_agent-id_help': '留空以使用呼叫端工作階段的代理程式。',
     ui_status_running: '執行中（第 {{rounds}} 輪）',
-    ui_status_complete: '於 {{rounds}} 輪後完成',
-    ui_status_blocked: '於 {{rounds}} 輪後受阻',
-    'ui_status_budget-limited': '已達 {{rounds}} 輪上限',
+    ui_status_complete: '已完成（輪數：{{rounds}}）',
+    ui_status_blocked: '已阻擋（輪數：{{rounds}}）',
+    'ui_status_budget-limited': '已達輪數上限：{{rounds}}',
     ui_status_aborted: '已於第 {{rounds}} 輪停止',
     'ui_status_round-failed': '第 {{rounds}} 輪失敗且未回傳報告',
     ui_agents_started: '已啟動全新工作階段：{{count}}',
@@ -1396,7 +1403,7 @@ export const extensionNamespaces = {
     diag_max_rounds_invalid: '輪數上限必須為 1 至 256 之間的整數。',
     error_round_failed: '第 {{round}} 輪結束但未提供報告。',
     error_invalid_result: '某一輪回傳的報告不符合結構描述。',
-    error_args_invalid: '目標為空，或 maxRounds 超出 1..{{max}} 範圍。',
+    error_args_invalid: '目標為空，或輪數上限超出 1..{{max}} 範圍。',
     error_aborted: 'Ralph 迴圈已停止。',
   },
   extReadAloud: {

@@ -35,7 +35,7 @@ export function PermissionList(props: {
             const title = () => pickText(row.spec.title, props.language);
             return (
               <li
-                class="flex items-start gap-3 py-2 touch:min-h-[44px]"
+                class="flex flex-wrap items-start gap-3 py-2 touch:min-h-[44px]"
                 data-capability={row.spec.capability}
               >
                 <div class="min-w-0 flex-1">
@@ -49,7 +49,7 @@ export function PermissionList(props: {
                     })}
                   </p>
                 </div>
-                <div class="flex shrink-0 items-center gap-2">
+                <div class="flex flex-wrap shrink-0 items-center gap-2">
                   <Badge size="xs" variant="outline">
                     {row.spec.required
                       ? t('extensions.permissionRequired')

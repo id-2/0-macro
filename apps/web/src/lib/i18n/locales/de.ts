@@ -934,5 +934,17 @@ export default {
     startedFrom: 'Gestartet über {{origin}}',
     personal: 'Persönlich',
   },
+  passwords: {
+    openTeamSettings: 'Teameinstellungen öffnen',
+    noVaultTitle: 'Kein Tresor zum Öffnen',
+    noVaultBody:
+      'Passwörter enthält keinen Tresor, den dieses Konto öffnen kann. Wenn Sie Zugriff erwarten, fragen Sie eine Team-Administratorin oder einen Team-Administrator und versuchen Sie es erneut.',
+    providerUnavailableTitle: 'Passwortspeicher nicht verfügbar',
+    providerUnavailableBody:
+      'Passwörter kann den sicheren Speicher nicht erreichen. Versuchen Sie es später erneut oder wenden Sie sich an Ihre Arbeitsbereichsadministration, falls das Problem weiterhin besteht.',
+    loadFailedTitle: 'Passwörter konnten nicht geladen werden',
+    loadFailedBody:
+      'Beim Laden des Tresors ist ein Fehler aufgetreten. Versuchen Sie es erneut.',
+  },
   ...extensionNamespaces,
 } satisfies PartialDictionary;

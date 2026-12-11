@@ -1,6 +1,9 @@
 // Localized extension namespaces for `it` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: 'Estensioni',
+  persistListFilters: 'Mantieni i filtri delle liste',
+  persistListFiltersDescription:
+    'Conserva i filtri delle liste e l’ultima scheda selezionata al ricaricamento su questo dispositivo.',
 } as const;
 
 export const extensionNamespaces = {
@@ -242,9 +245,9 @@ export const extensionNamespaces = {
     ui_zoom_in: 'Ingrandisci',
     ui_zoom_out: 'Riduci',
     ui_node_count: '{{count}} nodi',
-    ui_earlier_steps: '+{{count}} passaggi precedenti',
+    ui_earlier_steps: 'Passaggi precedenti: +{{count}}',
     ui_click_to_show: 'Fai clic per espandere',
-    state_truncated: 'Il grafo è troncato a {{count}} nodi.',
+    state_truncated: 'Il grafo è troncato (limite nodi: {{count}}).',
     help_collapsed:
       'I turni completati sono inizialmente compressi. Espandi un nodo per ispezionarne i passaggi.',
     error_no_permission:
@@ -490,6 +493,8 @@ export const extensionNamespaces = {
       'Legge le origini catalogo esterne configurate e le bozze in attesa.',
     perm_profile_write_reason:
       'Salva le definizioni delle origini catalogo esterne e le chiavi pubbliche fissate.',
+    perm_catalog_propose_reason:
+      'Invia voci di estensioni esterne verificate come bozze per i curatori senza pubblicarle o installarle.',
     setting_sources_label: 'Origini indici firmati',
     setting_sources_help:
       'Elenco di URL HTTPS degli indici abbinati alle chiavi pubbliche Ed25519 fissate.',
@@ -1232,8 +1237,10 @@ export const extensionNamespaces = {
     state_no_mr_linked:
       'Nessuna merge request GitLab collegata a questa sessione al momento.',
     error_unauthenticated:
-      'GitLab ha rifiutato l’accesso per {host}. Connetti di nuovo GitLab.',
-    error_unavailable: 'GitLab su {host} non ha risposto.',
+      'GitLab ha rifiutato l’accesso per {{host}}. Connetti di nuovo GitLab.',
+    error_unavailable: 'GitLab su {{host}} non ha risposto.',
+    error_worktree_unavailable:
+      'Il provider di worktree non è disponibile. Abilita Git worktree o riprova.',
     error_not_found:
       'Questa merge request non esiste o il tuo account non può vederla.',
     error_stale:
@@ -1241,8 +1248,8 @@ export const extensionNamespaces = {
     error_too_large:
       'Questo diff è troppo grande per essere mostrato qui. Aprilo in GitLab.',
     error_host_not_configured:
-      '{host} non è nell’elenco degli host GitLab. Aggiungilo nelle impostazioni dell’estensione.',
-    error_host_conflict: '{host} è già gestito dall’integrazione GitHub.',
+      '{{host}} non è nell’elenco degli host GitLab. Aggiungilo nelle impostazioni dell’estensione.',
+    error_host_conflict: '{{host}} è già gestito dall’integrazione GitHub.',
   },
   extImBots: {
     card_name: 'Bot Feishu/Lark e QQ',
@@ -1320,7 +1327,7 @@ export const extensionNamespaces = {
     card_description:
       'Usa il tuo account Linear tramite il server MCP ufficiale di Linear. Chiedi una issue tramite chiave per ottenere una scheda con titolo, stato e assegnatario. Solo lettura in questa versione.',
     help_overview:
-      'Disattivando l’estensione la connessione a Linear resta attiva. Disconnettila in Impostazioni -> Integrazioni.',
+      'Disattivando l’estensione la connessione a Linear resta attiva. Disconnettila in Impostazioni → Integrazioni.',
     listing_first_run: 'Apri una issue Linear',
     tool_find_issue_title: 'Trova issue Linear tramite chiave',
     page_settings_title: 'Linear',
@@ -1340,7 +1347,7 @@ export const extensionNamespaces = {
     field_priority: 'Priorità',
     status_connected: 'Connesso',
     error_not_connected:
-      'Linear non è connesso. Connettilo in Impostazioni -> Integrazioni.',
+      'Linear non è connesso. Connettilo in Impostazioni → Integrazioni.',
     error_consent_revoked:
       'L’accesso a Linear è stato revocato per questa estensione.',
     error_issue_not_found:
@@ -1398,7 +1405,7 @@ export const extensionNamespaces = {
     card_description:
       'Usa il tuo account Notion tramite il server MCP ufficiale di Notion. Allega una pagina, poi fai domande sui suoi blocchi. Rox legge solo le pagine che hai allegato e non salva alcun contenuto delle pagine.',
     help_overview:
-      'Per copiare pagine Notion nei documenti Rox, usa Importa in Impostazioni -> Integrazioni.',
+      'Per copiare pagine Notion nei documenti Rox, usa Importa in Impostazioni → Integrazioni.',
     listing_first_run: 'Allega una pagina Notion',
     action_attach_page: 'Allega pagina Notion',
     action_open_in_notion: 'Apri in Notion',
@@ -1417,7 +1424,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_help:
       'Limite massimo di testo restituito per la lettura di un singolo blocco (da 1024 a 65536).',
     error_not_connected:
-      'Notion non è connesso. Connettilo in Impostazioni -> Integrazioni.',
+      'Notion non è connesso. Connettilo in Impostazioni → Integrazioni.',
     error_consent_revoked:
       'L’accesso a Notion è stato revocato per questa estensione.',
     error_page_not_found:
@@ -1566,7 +1573,7 @@ export const extensionNamespaces = {
     diag_no_permissions:
       'Non sono concesse autorizzazioni di lettura dei provider.',
     diag_raw_secret_rejected:
-      'Il riferimento configurato sembra una chiave API in chiaro anziché un secretRef opaco.',
+      'Il riferimento configurato sembra una chiave API in chiaro anziché un riferimento opaco al segreto.',
     ui_refresh_done: 'Limiti provider aggiornati',
     ui_no_providers: 'Nessun provider connesso configurato',
   },
@@ -1616,9 +1623,9 @@ export const extensionNamespaces = {
     'setting_agent-id_help':
       'Lascia vuoto per usare l’agente della sessione chiamante.',
     ui_status_running: 'In esecuzione (giro {{rounds}})',
-    ui_status_complete: 'Completato dopo {{rounds}} giri',
-    ui_status_blocked: 'Bloccato dopo {{rounds}} giri',
-    'ui_status_budget-limited': 'Raggiunto il limite di {{rounds}} giri',
+    ui_status_complete: 'Completato (round: {{rounds}})',
+    ui_status_blocked: 'Bloccato (round: {{rounds}})',
+    'ui_status_budget-limited': 'Limite di round raggiunto: {{rounds}}',
     ui_status_aborted: 'Fermato al giro {{rounds}}',
     'ui_status_round-failed': 'Il giro {{rounds}} non è riuscito senza report',
     ui_agents_started: 'Nuove sessioni avviate: {{count}}',
@@ -1637,7 +1644,7 @@ export const extensionNamespaces = {
     error_invalid_result:
       'Un giro ha restituito un report non conforme allo schema.',
     error_args_invalid:
-      'L’obiettivo è vuoto o maxRounds è fuori dall’intervallo 1..{{max}}.',
+      'L’obiettivo è vuoto o il limite di round è fuori dall’intervallo 1..{{max}}.',
     error_aborted: 'Il ciclo Ralph è stato fermato.',
   },
   extReadAloud: {

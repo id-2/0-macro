@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 4,
     "format": "tar.gz",
-    "sha256": "5d1112877a8a3a2dbc81c5fc4854feec482231f03bacb1d73d1f77775fa8b338",
-    "size": 5049,
-    "unpackedSize": 15915
+    "sha256": "c669dd8dd79c3270b4254bdf66625ecdba4d1f2e6503ce74ddbeacef0fcdfc64",
+    "size": 5056,
+    "unpackedSize": 15912
   },
   "compatibility": {
     "rox": {
@@ -16,19 +16,19 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:cdefbe58563f391326b27a9b034a3e1e7bcd3714e5573a6322f0957802a122b3",
+  "contentHash": "sha256:2fe19c5512f76d7384b55c5b0d9de275f74cc1397ed2f59dfcf7413572c85f50",
   "dependencies": [],
   "execution": "bundled",
   "files": [
     {
       "path": "locale/en/extRalphLoops.ts",
-      "sha256": "101a8738cec00ee8e4d1c4fe4692284227010773e6ece74339dbfdfd067a6d08",
-      "size": 3526
+      "sha256": "b15989e503be79609529affcb38f6e4df4ef177e52b16ea1d795c0b8def75607",
+      "size": 3527
     },
     {
       "path": "locale/ru/ext-ralph-loops.json",
-      "sha256": "a2829cfaf2203ab7e85d454138bdcd73eb6f02708a78ac70034442adf79ff225",
-      "size": 5398
+      "sha256": "351f1b38abb6d0dfc16146ce84a3d648d21adccd1456f01a29124e80353c8393",
+      "size": 5394
     },
     {
       "path": "web/index.ts",

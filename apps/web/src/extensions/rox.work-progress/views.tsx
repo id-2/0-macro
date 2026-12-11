@@ -28,6 +28,7 @@ function Bar(props: { host: Host; measure: Measure | undefined }): JSX.Element {
       <div
         class="h-1.5 w-full overflow-hidden rounded bg-edge"
         role="progressbar"
+        aria-label={props.host.ui.t('panel_progress')}
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={percent()}
@@ -59,6 +60,8 @@ function TaskList(props: { host: Host; tasks: readonly Task[] }): JSX.Element {
           >
             <span
               class="text-xs text-ink-muted"
+              role="img"
+              aria-label={props.host.ui.t(statusKey(task.status))}
               title={props.host.ui.t(statusKey(task.status))}
             >
               {task.status === 'done'

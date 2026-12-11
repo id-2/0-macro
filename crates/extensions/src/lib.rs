@@ -37,5 +37,7 @@ pub mod inbound {
 /// Adapters to Postgres and other crates.
 pub mod outbound {
     pub mod authority_pg;
+    pub mod caller_rights_pg;
+    pub mod curator_queue_pg;
     pub mod postgres;
 }

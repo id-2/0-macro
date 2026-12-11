@@ -28,13 +28,15 @@ export default {
   label_changed_files: 'Changed files',
   state_no_mr_linked: 'No GitLab merge request linked to this session yet.',
   error_unauthenticated:
-    'GitLab rejected the sign-in for {host}. Connect GitLab again.',
-  error_unavailable: 'GitLab at {host} did not answer.',
+    'GitLab rejected the sign-in for {{host}}. Connect GitLab again.',
+  error_unavailable: 'GitLab at {{host}} did not answer.',
+  error_worktree_unavailable:
+    'Worktree provider is unavailable. Enable Git worktrees or try again.',
   error_not_found:
     'This merge request does not exist or your account cannot see it.',
   error_stale: 'The merge request changed. Refresh to load the new head.',
   error_too_large: 'This diff is too large to show here. Open it in GitLab.',
   error_host_not_configured:
-    '{host} is not in the list of GitLab hosts. Add it in the extension settings.',
-  error_host_conflict: '{host} is already served by the GitHub integration.',
+    '{{host}} is not in the list of GitLab hosts. Add it in the extension settings.',
+  error_host_conflict: '{{host}} is already served by the GitHub integration.',
 } as const;

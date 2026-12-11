@@ -311,6 +311,7 @@ fn compatibility_verdict(admission: Admission) -> CompatibilityVerdict {
 fn policy_verdict(
     policy: Option<&TeamPolicy>,
     facts: Option<&models::ReleaseFacts>,
+    declared_permissions: &[String],
 ) -> PolicyVerdict {
     let Some(policy) = policy else {
         return PolicyVerdict {
@@ -335,6 +336,15 @@ fn policy_verdict(
                 code: Some(DomainCode::PolicyDenied.as_str().to_owned()),
             };
         }
+    }
+    let declared_blocked = declared_permissions.iter().any(|permission| {
+        Capability::parse(permission).is_some_and(|capability| !policy.admits(capability))
+    });
+    if declared_blocked {
+        return PolicyVerdict {
+            allowed: false,
+            code: Some(DomainCode::PolicyDenied.as_str().to_owned()),
+        };
     }
     PolicyVerdict {
         allowed: true,
@@ -373,9 +383,12 @@ fn catalog_item(
         package_id: id.to_owned(),
         name_key: format!("{id}:name"),
         summary_key: format!("{id}:summary"),
-        publisher: id.split('.').next().unwrap_or_default().to_owned(),
+        publisher: platform
+            .catalog()
+            .publisher_of(&facts.package_id)
+            .to_owned(),
         latest_version: current.version.as_str().to_owned(),
-        categories: Vec::new(),
+        categories: platform.catalog().categories_of(&facts.package_id).to_vec(),
         installed_version: installed,
         compatibility: compatibility_verdict(current.admission),
         revoked,
@@ -482,10 +495,21 @@ impl ExtensionLifecycle for HttpLifecycle {
             .iter()
             .filter(|release| release.current)
             .filter(|release| {
-                text.as_deref()
-                    .is_none_or(|text| release.facts.package_id.as_str().contains(text))
+                text.as_deref().is_none_or(|text| {
+                    self.platform
+                        .catalog()
+                        .matches_query(&release.facts.package_id, text)
+                })
             })
-            .filter(|_| query.category.is_none())
+            .filter(|release| {
+                query.category.as_deref().is_none_or(|category| {
+                    self.platform
+                        .catalog()
+                        .categories_of(&release.facts.package_id)
+                        .iter()
+                        .any(|item| item.eq_ignore_ascii_case(category))
+                })
+            })
         {
             let installed = installs
                 .iter()
@@ -497,11 +521,15 @@ impl ExtensionLifecycle for HttpLifecycle {
                 .policy(&caller.user_id, team, &release.facts.package_id)
                 .await
                 .map_err(authority_failure)?;
+            let declared = self
+                .platform
+                .catalog()
+                .declared_permissions_of(&release.facts.package_id, &release.facts.version);
             items.push(catalog_item(
                 &self.platform,
                 &release.facts,
                 installed,
-                policy_verdict(policy.as_ref(), Some(&release.facts)),
+                policy_verdict(policy.as_ref(), Some(&release.facts), declared),
             ));
         }
         let total = u32::try_from(items.len()).unwrap_or(u32::MAX);
@@ -548,6 +576,37 @@ impl ExtensionLifecycle for HttpLifecycle {
             .into_iter()
             .map(release_summary)
             .collect();
+        let declared = self
+            .platform
+            .catalog()
+            .declared_permissions_of(&package_id, &facts.version);
+        let permissions: Vec<PermissionRequirement> = if !facts.requested_permissions.is_empty() {
+            facts
+                .requested_permissions
+                .iter()
+                .map(|permission| {
+                    let scope = models::canonical_json_string(&permission.scope);
+                    PermissionRequirement {
+                        granted: granted.iter().any(|(capability, held)| {
+                            *capability == permission.capability && *held == scope
+                        }),
+                        capability: permission.capability.clone(),
+                        reason_key: format!("{package}:perm_{}", permission.capability),
+                        scope,
+                    }
+                })
+                .collect()
+        } else {
+            declared
+                .iter()
+                .map(|capability| PermissionRequirement {
+                    granted: granted.iter().any(|(cap, _)| cap == capability),
+                    capability: capability.clone(),
+                    reason_key: format!("{package}:perm_{capability}"),
+                    scope: String::new(),
+                })
+                .collect()
+        };
         Ok(PackageDetail {
             item: catalog_item(
                 &self.platform,
@@ -555,7 +614,7 @@ impl ExtensionLifecycle for HttpLifecycle {
                 install
                     .as_ref()
                     .map(|install| install.active_version.as_str().to_owned()),
-                policy_verdict(policy.as_ref(), Some(&facts)),
+                policy_verdict(policy.as_ref(), Some(&facts), declared),
             ),
             bundled_versions: self.platform.catalog().versions_of(&package_id),
             releases,
@@ -570,22 +629,12 @@ impl ExtensionLifecycle for HttpLifecycle {
                         .is_some_and(|install| install.part_enabled(part)),
                 })
                 .collect(),
-            permissions: facts
-                .requested_permissions
-                .iter()
-                .map(|permission| {
-                    let scope = models::canonical_json_string(&permission.scope);
-                    PermissionRequirement {
-                        granted: granted.iter().any(|(capability, held)| {
-                            *capability == permission.capability && *held == scope
-                        }),
-                        capability: permission.capability.clone(),
-                        reason_key: format!("{package}:perm_{}", permission.capability),
-                        scope,
-                    }
-                })
-                .collect(),
-            dependencies: Vec::new(),
+            permissions,
+            dependencies: self
+                .platform
+                .catalog()
+                .dependencies_of(&package_id, &facts.version)
+                .to_vec(),
         })
     }
 
@@ -933,7 +982,15 @@ impl ExtensionLifecycle for HttpLifecycle {
                     install.active_version.as_str(),
                     &live,
                 ),
-                policy: policy_verdict(policy.as_ref(), current),
+                policy: policy_verdict(
+                    policy.as_ref(),
+                    current,
+                    current.map_or(&[], |facts| {
+                        self.platform
+                            .catalog()
+                            .declared_permissions_of(&facts.package_id, &facts.version)
+                    }),
+                ),
             });
         }
         Ok(records)

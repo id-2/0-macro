@@ -2,8 +2,8 @@
   "archive": {
     "fileCount": 8,
     "format": "tar.gz",
-    "sha256": "7144fd66ca1e0b9f0cc66fc8f70e189b12855922c9978dd617c9e01dd9dc34e2",
-    "size": 10688,
+    "sha256": "70da5468fe2c9691b38012ba586c7e8454d48723af93022e7063025495a43fd2",
+    "size": 10715,
     "unpackedSize": 36672
   },
   "compatibility": {
@@ -16,18 +16,18 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:89388278102ebdcfd7a247d3805d32f27789e81a77b0518d3b7c670af93fdc91",
+  "contentHash": "sha256:b718b86f3233c69597efdb61a19dd923e77d05ef0c7a5a9e705434715b27786d",
   "dependencies": [],
   "execution": "bundled",
   "files": [
     {
       "path": "locale/en/extSideChat.ts",
-      "sha256": "b13ff2246a8033e5b092df80703a8671522872c70d5ffe39f5547d36a59246a4",
+      "sha256": "e6a6070ae93528e1d473191f69c862f40554a4e9721963f68fc48ddc7f73fe27",
       "size": 2881
     },
     {
       "path": "locale/ru/ext-side-chat.json",
-      "sha256": "47b940cdcdcb324c47dd5a11eab1059177f0ca1a68413c383e817b752be4cd6c",
+      "sha256": "c71c85b23e156bd7ea55d56e2487f848ad081b89254a7fb334c511d80822feaa",
       "size": 4113
     },
     {

@@ -3,7 +3,7 @@ export default {
   card_name: 'Tencent Meeting',
   card_summary: 'See your Tencent Meeting schedule in Rox through tmeet.',
   card_description:
-    'Connect the Tencent Meeting account that tmeet uses on your computer. The agent lists the day meetings in your time zone. Changing a meeting needs your separate permission. Rox does not install tmeet.',
+    "Connect the Tencent Meeting account that tmeet uses on your computer. The agent lists the day's meetings in your time zone. Changing a meeting needs your separate permission. Rox does not install tmeet.",
   tool_run_title: 'List or update Tencent Meeting schedule',
   adapter_cli_title: 'tmeet provider adapter',
   setting_bin_dir_label: 'Folder with tmeet',

@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 9,
     "format": "tar.gz",
-    "sha256": "2836cf0048cadb23b54024f468b34655457e2d5440b2ba7d3909c5d75b5c4bff",
-    "size": 17686,
-    "unpackedSize": 66712
+    "sha256": "d3ed7d6e0f12cac4f1a0369c0e1b6dc6b395e2cc905d516e3ebd34c40f3a34f6",
+    "size": 17732,
+    "unpackedSize": 66748
   },
   "compatibility": {
     "rox": {
@@ -16,19 +16,19 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:15c3d37fde4e07d4abc5c184613e8fa408851c5dbb7301a2add93cd604e3377e",
+  "contentHash": "sha256:be8e39d62a29381706534c4706ecfad0bb0785fe4db9466fd1412d427060a7d4",
   "dependencies": [],
   "execution": "bundled",
   "files": [
     {
       "path": "locale/en/extAgentGraph.ts",
-      "sha256": "a4a8fd8ae2677c8440f461c31a82231225f2f29bec356bff017ba29bf4bb6467",
-      "size": 3722
+      "sha256": "35593955bde96238374c3dce00890e3ef99aabc47d2d886c3bcfdfd5105e5128",
+      "size": 3728
     },
     {
       "path": "locale/ru/ext-agent-graph.json",
-      "sha256": "1a6d89e0e0255badaebb41e0832be228fd3c4de529d1f9a6c18ff4e69d6533a2",
-      "size": 5626
+      "sha256": "08ec068efa97a361251d9a8556396bb5c94378052805d34932466807792a1a7e",
+      "size": 5656
     },
     {
       "path": "web/agent-graph.test.tsx",

@@ -2,8 +2,8 @@
   "archive": {
     "fileCount": 4,
     "format": "tar.gz",
-    "sha256": "939423844e2ada55484e0bed8d7aa487da427c8b6352a617cc4bee8e7f4e46bf",
-    "size": 3854,
+    "sha256": "4f5df0bed141aabce2076cdda6473919a563f0550d0766285b9a5260b8da93d2",
+    "size": 3869,
     "unpackedSize": 11182
   },
   "compatibility": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:bf1cd5de03a933fb8c1a04600c442de1d9208cfe33080887dcad604c72037826",
+  "contentHash": "sha256:83c3cd63c06111a840693aeac09191b288ed92846939e676f3bf4c68b198783c",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -27,7 +27,7 @@
     },
     {
       "path": "locale/ru/ext-work-cost.json",
-      "sha256": "3cf7e3d85d8258f70f9abbc31655f9f59e075a57120889f43b2f956a24261c59",
+      "sha256": "0ee96dcf5c4df18d32541b7c3d77ee0eb07780a3390361f65dff09ffc5d2059c",
       "size": 3192
     },
     {

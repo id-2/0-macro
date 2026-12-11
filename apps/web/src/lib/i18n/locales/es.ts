@@ -955,5 +955,17 @@ export default {
     startedFrom: 'Iniciado desde {{origin}}',
     personal: 'Personal',
   },
+  passwords: {
+    openTeamSettings: 'Abrir ajustes del equipo',
+    noVaultTitle: 'No hay ninguna bóveda que abrir',
+    noVaultBody:
+      'Contraseñas no tiene ninguna bóveda que esta cuenta pueda abrir. Si esperas tener acceso, consulta con un administrador del equipo e inténtalo de nuevo.',
+    providerUnavailableTitle:
+      'El almacenamiento de Contraseñas no está disponible',
+    providerUnavailableBody:
+      'Contraseñas no puede conectarse con su almacenamiento seguro. Inténtalo más tarde o consulta con el administrador de tu espacio de trabajo si el problema continúa.',
+    loadFailedTitle: 'No se pudo cargar Contraseñas',
+    loadFailedBody: 'Algo salió mal al cargar la bóveda. Inténtalo de nuevo.',
+  },
   ...extensionNamespaces,
 } satisfies PartialDictionary;

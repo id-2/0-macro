@@ -924,5 +924,16 @@ export default {
     startedFrom: 'Startad från {{origin}}',
     personal: 'Personligt',
   },
+  passwords: {
+    openTeamSettings: 'Öppna teaminställningar',
+    noVaultTitle: 'Inget valv att öppna',
+    noVaultBody:
+      'Lösenord har inget valv som det här kontot kan öppna. Om du förväntar dig åtkomst, fråga en teamadministratör och försök igen.',
+    providerUnavailableTitle: 'Lagring för Lösenord är inte tillgänglig',
+    providerUnavailableBody:
+      'Lösenord kan inte nå sin säkra lagring. Försök igen senare, eller kontakta administratören för din arbetsyta om problemet kvarstår.',
+    loadFailedTitle: 'Det gick inte att läsa in Lösenord',
+    loadFailedBody: 'Något gick fel när valvet lästes in. Försök igen.',
+  },
   ...extensionNamespaces,
 } satisfies PartialDictionary;

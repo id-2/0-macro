@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 8,
     "format": "tar.gz",
-    "sha256": "42ad807ea4e271e593d87c97ebfda153715272adb33fc5a5a479ed1f4cd532c0",
-    "size": 8324,
-    "unpackedSize": 27331
+    "sha256": "684fb579227ce8d5ec77d7c6c5a4c0bcb5ee74a75c8b9e563af99e2163080c56",
+    "size": 8360,
+    "unpackedSize": 27353
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:5a8ca7c0d61e2c00e27b29061f5f0e67ae06f6d56169cc3af7df1724c8dc9a57",
+  "contentHash": "sha256:4dc0505e44d8ea6426b4e919c51702c808069bb3e791bb94ea6374d9c6de3d81",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -27,8 +27,8 @@
     },
     {
       "path": "locale/ru/ext-subagent-claude-code.json",
-      "sha256": "a74eb3a513049fba19a98299b8cab4a58429ff093b9d11e92b7c0d9723512fd9",
-      "size": 5605
+      "sha256": "0f10bb9ff11d61f4254e720cde391366909ef48c5da9b61325406f64c29a51b8",
+      "size": 5627
     },
     {
       "path": "web/index.ts",

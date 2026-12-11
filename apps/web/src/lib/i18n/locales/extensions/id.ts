@@ -1,6 +1,9 @@
 // Localized extension namespaces for `id` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: 'Ekstensi',
+  persistListFilters: 'Pertahankan filter daftar',
+  persistListFiltersDescription:
+    'Simpan filter daftar dan tab terakhir yang dipilih saat memuat ulang di perangkat ini.',
 } as const;
 
 export const extensionNamespaces = {
@@ -231,9 +234,9 @@ export const extensionNamespaces = {
     ui_zoom_in: 'Perbesar',
     ui_zoom_out: 'Perkecil',
     ui_node_count: '{{count}} node',
-    ui_earlier_steps: '+{{count}} langkah sebelumnya',
+    ui_earlier_steps: 'Langkah sebelumnya: +{{count}}',
     ui_click_to_show: 'Klik untuk meluaskan',
-    state_truncated: 'Grafik dipotong pada {{count}} node.',
+    state_truncated: 'Graf dipotong (batas simpul: {{count}}).',
     help_collapsed:
       'Giliran yang sudah selesai dimulai dalam keadaan diciutkan. Luaskan node untuk memeriksa langkah-langkahnya.',
     error_no_permission: 'Grafik memerlukan izin untuk membaca sesi agen.',
@@ -430,7 +433,7 @@ export const extensionNamespaces = {
     ui_turn_label: 'Giliran #{{index}}',
     ui_compare_none: 'Tanpa perbandingan',
     ui_compare_heading: 'Perbandingan giliran',
-    ui_filter_placeholder: 'Filter span...',
+    ui_filter_placeholder: 'Filter span…',
     ui_open_session_first: 'Buka sesi agen untuk memeriksa jejaknya.',
     ui_no_turns: 'Belum ada giliran yang tercatat untuk sesi ini.',
     ui_timing_unavailable:
@@ -471,6 +474,8 @@ export const extensionNamespaces = {
       'Membaca sumber katalog eksternal yang dikonfigurasi dan draf yang disiapkan.',
     perm_profile_write_reason:
       'Menyimpan definisi sumber katalog eksternal dan kunci publik yang disematkan.',
+    perm_catalog_propose_reason:
+      'Ajukan entri ekstensi eksternal terverifikasi sebagai draf kurator tanpa memublikasikan atau memasangnya.',
     setting_sources_label: 'Sumber indeks bertanda tangan',
     setting_sources_help:
       'Daftar URL indeks HTTPS yang dipasangkan dengan kunci publik Ed25519 yang disematkan.',
@@ -1190,8 +1195,10 @@ export const extensionNamespaces = {
     state_no_mr_linked:
       'Belum ada merge request GitLab yang ditautkan ke sesi ini.',
     error_unauthenticated:
-      'GitLab menolak sesi masuk untuk {host}. Hubungkan GitLab lagi.',
-    error_unavailable: 'GitLab di {host} tidak menjawab.',
+      'GitLab menolak sesi masuk untuk {{host}}. Hubungkan GitLab lagi.',
+    error_unavailable: 'GitLab di {{host}} tidak menjawab.',
+    error_worktree_unavailable:
+      'Penyedia worktree tidak tersedia. Aktifkan Git worktree atau coba lagi.',
     error_not_found:
       'Merge request ini tidak ada atau akun Anda tidak dapat melihatnya.',
     error_stale:
@@ -1199,8 +1206,8 @@ export const extensionNamespaces = {
     error_too_large:
       'Diff ini terlalu besar untuk ditampilkan di sini. Buka di GitLab.',
     error_host_not_configured:
-      '{host} tidak ada dalam daftar host GitLab. Tambahkan di setelan ekstensi.',
-    error_host_conflict: '{host} sudah dilayani oleh integrasi GitHub.',
+      '{{host}} tidak ada dalam daftar host GitLab. Tambahkan di setelan ekstensi.',
+    error_host_conflict: '{{host}} sudah dilayani oleh integrasi GitHub.',
   },
   extImBots: {
     card_name: 'Bot Feishu/Lark dan QQ',
@@ -1275,7 +1282,7 @@ export const extensionNamespaces = {
     card_description:
       'Menggunakan akun Linear Anda melalui server MCP resmi Linear. Minta issue berdasarkan kuncinya untuk mendapatkan kartu berisi judul, status, dan penanggung jawab. Hanya-baca di versi ini.',
     help_overview:
-      'Menonaktifkan ekstensi tetap mempertahankan koneksi Linear Anda. Putuskan koneksi di Setelan -> Integrasi.',
+      'Menonaktifkan ekstensi tetap mempertahankan koneksi Linear Anda. Putuskan koneksi di Setelan → Integrasi.',
     listing_first_run: 'Buka issue Linear',
     tool_find_issue_title: 'Cari issue Linear berdasarkan kunci',
     page_settings_title: 'Linear',
@@ -1295,7 +1302,7 @@ export const extensionNamespaces = {
     field_priority: 'Prioritas',
     status_connected: 'Terhubung',
     error_not_connected:
-      'Linear tidak terhubung. Hubungkan di Setelan -> Integrasi.',
+      'Linear tidak terhubung. Hubungkan di Setelan → Integrasi.',
     error_consent_revoked: 'Akses ke Linear telah dicabut untuk ekstensi ini.',
     error_issue_not_found:
       'Tidak ada issue dengan kunci ini yang terlihat oleh akun Anda.',
@@ -1350,7 +1357,7 @@ export const extensionNamespaces = {
     card_description:
       'Menggunakan akun Notion Anda melalui server MCP resmi Notion. Lampirkan halaman, lalu tanyakan tentang bloknya. Rox hanya membaca halaman yang Anda lampirkan dan tidak menyimpan konten halaman.',
     help_overview:
-      'Untuk menyalin halaman Notion ke dokumen Rox, gunakan Impor di Setelan -> Integrasi.',
+      'Untuk menyalin halaman Notion ke dokumen Rox, gunakan Impor di Setelan → Integrasi.',
     listing_first_run: 'Lampirkan halaman Notion',
     action_attach_page: 'Lampirkan halaman Notion',
     action_open_in_notion: 'Buka di Notion',
@@ -1369,7 +1376,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_help:
       'Batas atas teks yang dikembalikan untuk satu pembacaan blok (1024 hingga 65536).',
     error_not_connected:
-      'Notion tidak terhubung. Hubungkan di Setelan -> Integrasi.',
+      'Notion tidak terhubung. Hubungkan di Setelan → Integrasi.',
     error_consent_revoked: 'Akses ke Notion telah dicabut untuk ekstensi ini.',
     error_page_not_found:
       'Halaman ini tidak ditemukan atau tidak dibagikan dengan koneksi Anda.',
@@ -1513,7 +1520,7 @@ export const extensionNamespaces = {
       'Penyedia tidak menjawab. Menampilkan pembacaan terakhir yang diketahui.',
     diag_no_permissions: 'Tidak ada izin pembacaan penyedia yang diberikan.',
     diag_raw_secret_rejected:
-      'Referensi yang dikonfigurasi terlihat seperti kunci API mentah, bukan secretRef buram.',
+      'Referensi yang dikonfigurasi terlihat seperti kunci API mentah, bukan referensi rahasia buram.',
     ui_refresh_done: 'Batas penyedia disegarkan',
     ui_no_providers: 'Tidak ada penyedia terhubung yang dikonfigurasi',
   },
@@ -1563,9 +1570,9 @@ export const extensionNamespaces = {
     'setting_agent-id_help':
       'Biarkan kosong untuk menggunakan agen sesi pemanggil.',
     ui_status_running: 'Berjalan (putaran {{rounds}})',
-    ui_status_complete: 'Selesai setelah {{rounds}} putaran',
-    ui_status_blocked: 'Terhalang setelah {{rounds}} putaran',
-    'ui_status_budget-limited': 'Mencapai batas {{rounds}} putaran',
+    ui_status_complete: 'Selesai (putaran: {{rounds}})',
+    ui_status_blocked: 'Terhambat (putaran: {{rounds}})',
+    'ui_status_budget-limited': 'Batas putaran tercapai: {{rounds}}',
     ui_status_aborted: 'Dihentikan pada putaran {{rounds}}',
     'ui_status_round-failed': 'Putaran {{rounds}} gagal tanpa laporan',
     ui_agents_started: 'Sesi baru dimulai: {{count}}',
@@ -1584,7 +1591,7 @@ export const extensionNamespaces = {
     error_invalid_result:
       'Sebuah putaran mengembalikan laporan yang tidak sesuai dengan skema.',
     error_args_invalid:
-      'Tujuan kosong atau maxRounds berada di luar 1..{{max}}.',
+      'Tujuan kosong atau batas putaran berada di luar 1..{{max}}.',
     error_aborted: 'Loop Ralph dihentikan.',
   },
   extReadAloud: {
@@ -1690,7 +1697,7 @@ export const extensionNamespaces = {
     action_grant: 'Bagikan akses',
     action_fork: 'Buat salinan saya',
     action_revoke: 'Cabut akses',
-    ui_user_placeholder: 'ID pengguna kolaborator...',
+    ui_user_placeholder: 'ID pengguna kolaborator…',
     ui_user_aria: 'ID pengguna kolaborator',
     ui_shares_heading: 'Kolaborator aktif',
     ui_no_shares: 'Tidak ada berbagi aktif untuk sesi ini.',
@@ -1906,7 +1913,7 @@ export const extensionNamespaces = {
       'Baris konteks di sekitar kecocokan',
     'setting_highlight-context-lines_help':
       'Jumlah baris sekitar yang ditampilkan dalam pratinjau, dari 1 hingga 10.',
-    ui_query_placeholder: 'Cari pesan di sesi terdahulu...',
+    ui_query_placeholder: 'Cari pesan di sesi terdahulu…',
     ui_query_aria: 'Cari sesi terdahulu berdasarkan frasa',
     ui_search_button: 'Cari',
     ui_suggestions_label: 'Saran',
@@ -2013,7 +2020,7 @@ export const extensionNamespaces = {
       'Batas tautan sampingan tersimpan per percakapan sumber, dari 1 hingga 100.',
     ui_backlink: 'Dicabangkan dari {{sourceId}} pada pesan {{messageId}}',
     ui_return_main: 'Kembali ke dialog utama',
-    ui_reply_placeholder: 'Balas di percakapan sampingan...',
+    ui_reply_placeholder: 'Balas di percakapan sampingan…',
     ui_reply_aria: 'Pesan balasan di percakapan sampingan',
     ui_send_reply: 'Kirim',
     ui_empty_list:

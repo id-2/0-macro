@@ -31,7 +31,7 @@ export default {
   'setting_highlight-context-lines_label': 'Context lines around match',
   'setting_highlight-context-lines_help':
     'Number of surrounding lines shown in previews, from 1 to 10.',
-  ui_query_placeholder: 'Search messages in past sessions...',
+  ui_query_placeholder: 'Search messages in past sessions…',
   ui_query_aria: 'Search past sessions by phrase',
   ui_search_button: 'Search',
   ui_suggestions_label: 'Suggestions',

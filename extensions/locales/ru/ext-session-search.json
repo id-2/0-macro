@@ -23,7 +23,7 @@
   "setting_scope_all_accessible": "Все доступные сессии",
   "setting_highlight-context-lines_label": "Строк контекста вокруг совпадения",
   "setting_highlight-context-lines_help": "Число соседних строк в предпросмотре, от 1 до 10.",
-  "ui_query_placeholder": "Поиск сообщений в прошлых сессиях...",
+  "ui_query_placeholder": "Поиск сообщений в прошлых сессиях…",
   "ui_query_aria": "Поиск прошлых сессий по фразе",
   "ui_search_button": "Найти",
   "ui_suggestions_label": "Подсказки",

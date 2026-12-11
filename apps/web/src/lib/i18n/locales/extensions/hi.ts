@@ -1,6 +1,9 @@
 // Localized extension namespaces for `hi` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: 'एक्सटेंशन',
+  persistListFilters: 'सूची फ़िल्टर सहेजें',
+  persistListFiltersDescription:
+    'इस डिवाइस पर रीलोड के बाद भी सूची फ़िल्टर और अंतिम चयनित टैब बनाए रखें।',
 } as const;
 
 export const extensionNamespaces = {
@@ -219,9 +222,9 @@ export const extensionNamespaces = {
     ui_zoom_in: 'ज़ूम इन करें',
     ui_zoom_out: 'ज़ूम आउट करें',
     ui_node_count: '{{count}} नोड',
-    ui_earlier_steps: '+{{count}} पिछले चरण',
+    ui_earlier_steps: 'पिछले चरण: +{{count}}',
     ui_click_to_show: 'विस्तार करने के लिए क्लिक करें',
-    state_truncated: 'ग्राफ़ {{count}} नोड पर सीमित कर दिया गया है।',
+    state_truncated: 'ग्राफ़ छोटा किया गया (नोड सीमा: {{count}})।',
     help_collapsed:
       'पूरे हुए टर्न संक्षिप्त रूप में खुलते हैं। इसके चरण देखने के लिए किसी नोड को फैलाएं।',
     error_no_permission: 'ग्राफ़ को एजेंट सेशन पढ़ने की अनुमति चाहिए।',
@@ -409,7 +412,7 @@ export const extensionNamespaces = {
     ui_turn_label: 'टर्न #{{index}}',
     ui_compare_none: 'कोई तुलना नहीं',
     ui_compare_heading: 'टर्न तुलना',
-    ui_filter_placeholder: 'स्पैन फ़िल्टर करें...',
+    ui_filter_placeholder: 'स्पैन फ़िल्टर करें…',
     ui_open_session_first: 'इसका ट्रेस जांचने के लिए कोई एजेंट सेशन खोलें।',
     ui_no_turns: 'इस सेशन के लिए अभी तक कोई टर्न दर्ज नहीं है।',
     ui_timing_unavailable:
@@ -450,6 +453,8 @@ export const extensionNamespaces = {
       'कॉन्फ़िगर किए गए बाहरी कैटलॉग स्रोत और तैयार ड्राफ़्ट पढ़ें।',
     perm_profile_write_reason:
       'बाहरी कैटलॉग स्रोत परिभाषाएं और पिन की गई सार्वजनिक कुंजियां सहेजें।',
+    perm_catalog_propose_reason:
+      'सत्यापित बाहरी एक्सटेंशन प्रविष्टियों को प्रकाशित या इंस्टॉल किए बिना क्यूरेटर ड्राफ़्ट के रूप में सबमिट करें।',
     setting_sources_label: 'हस्ताक्षरित इंडेक्स स्रोत',
     setting_sources_help:
       'पिन की गई Ed25519 सार्वजनिक कुंजियों के साथ जुड़े HTTPS इंडेक्स URL की सूची।',
@@ -1132,14 +1137,16 @@ export const extensionNamespaces = {
     label_changed_files: 'बदली गई फ़ाइलें',
     state_no_mr_linked: 'इस सेशन से अभी तक कोई GitLab मर्ज रिक्वेस्ट लिंक नहीं है।',
     error_unauthenticated:
-      'GitLab ने {host} के लिए साइन-इन अस्वीकार कर दिया। GitLab फिर से कनेक्ट करें।',
-    error_unavailable: '{host} पर GitLab ने उत्तर नहीं दिया।',
+      'GitLab ने {{host}} के लिए साइन-इन अस्वीकार कर दिया। GitLab फिर से कनेक्ट करें।',
+    error_unavailable: '{{host}} पर GitLab ने उत्तर नहीं दिया।',
+    error_worktree_unavailable:
+      'वर्कट्री प्रदाता उपलब्ध नहीं है। Git वर्कट्री सक्षम करें या पुनः प्रयास करें।',
     error_not_found: 'यह मर्ज रिक्वेस्ट मौजूद नहीं है या आपका खाता इसे नहीं देख सकता।',
     error_stale: 'मर्ज रिक्वेस्ट बदल गई है। नया हेड लोड करने के लिए रीफ़्रेश करें।',
     error_too_large: 'यह डिफ़ यहां दिखाने के लिए बहुत बड़ा है। इसे GitLab में खोलें।',
     error_host_not_configured:
-      '{host} GitLab होस्ट की सूची में नहीं है। इसे एक्सटेंशन सेटिंग में जोड़ें।',
-    error_host_conflict: '{host} पहले से GitHub इंटीग्रेशन द्वारा संचालित है।',
+      '{{host}} GitLab होस्ट की सूची में नहीं है। इसे एक्सटेंशन सेटिंग में जोड़ें।',
+    error_host_conflict: '{{host}} पहले से GitHub इंटीग्रेशन द्वारा संचालित है।',
   },
   extImBots: {
     card_name: 'Feishu/Lark और QQ बॉट',
@@ -1210,7 +1217,7 @@ export const extensionNamespaces = {
     card_description:
       'Linear के आधिकारिक MCP सर्वर के माध्यम से आपके Linear खाते का उपयोग करता है। कुंजी से किसी इश्यू के बारे में पूछें और उसके शीर्षक, स्थिति और असाइनी वाला कार्ड पाएं। इस वर्ज़न में केवल पढ़ने योग्य।',
     help_overview:
-      'एक्सटेंशन बंद करने पर भी आपका Linear कनेक्शन बना रहता है। इसे सेटिंग -> इंटीग्रेशन में डिस्कनेक्ट करें।',
+      'एक्सटेंशन बंद करने पर भी आपका Linear कनेक्शन बना रहता है। इसे सेटिंग → इंटीग्रेशन में डिस्कनेक्ट करें।',
     listing_first_run: 'Linear इश्यू खोलें',
     tool_find_issue_title: 'कुंजी से Linear इश्यू खोजें',
     page_settings_title: 'Linear',
@@ -1229,7 +1236,7 @@ export const extensionNamespaces = {
     field_assignee: 'असाइनी',
     field_priority: 'प्राथमिकता',
     status_connected: 'कनेक्टेड',
-    error_not_connected: 'Linear कनेक्ट नहीं है। इसे सेटिंग -> इंटीग्रेशन में कनेक्ट करें।',
+    error_not_connected: 'Linear कनेक्ट नहीं है। इसे सेटिंग → इंटीग्रेशन में कनेक्ट करें।',
     error_consent_revoked: 'इस एक्सटेंशन के लिए Linear की पहुंच वापस ले ली गई।',
     error_issue_not_found: 'इस कुंजी वाला कोई इश्यू आपके खाते को दिखाई नहीं देता।',
     error_invalid_key: 'ENG-123 जैसी कोई कुंजी दर्ज करें।',
@@ -1279,7 +1286,7 @@ export const extensionNamespaces = {
     card_description:
       'Notion के आधिकारिक MCP सर्वर के माध्यम से आपके Notion खाते का उपयोग करता है। एक पेज संलग्न करें, फिर उसके ब्लॉक के बारे में पूछें। Rox केवल आपके द्वारा संलग्न किए गए पेज पढ़ता है और कोई पेज कॉन्टेंट संग्रहीत नहीं करता।',
     help_overview:
-      'Notion पेज को Rox दस्तावेज़ में कॉपी करने के लिए, सेटिंग -> इंटीग्रेशन में इम्पोर्ट का उपयोग करें।',
+      'Notion पेज को Rox दस्तावेज़ में कॉपी करने के लिए, सेटिंग → इंटीग्रेशन में इम्पोर्ट का उपयोग करें।',
     listing_first_run: 'Notion पेज संलग्न करें',
     action_attach_page: 'Notion पेज संलग्न करें',
     action_open_in_notion: 'Notion में खोलें',
@@ -1296,7 +1303,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_label: 'अधिकतम ब्लॉक आकार (बाइट्स)',
     setting_max_block_bytes_help:
       'एक ब्लॉक पढ़ने पर लौटाए जाने वाले टेक्स्ट की ऊपरी सीमा (1024 से 65536)।',
-    error_not_connected: 'Notion कनेक्ट नहीं है। इसे सेटिंग -> इंटीग्रेशन में कनेक्ट करें।',
+    error_not_connected: 'Notion कनेक्ट नहीं है। इसे सेटिंग → इंटीग्रेशन में कनेक्ट करें।',
     error_consent_revoked: 'इस एक्सटेंशन के लिए Notion की पहुंच वापस ले ली गई।',
     error_page_not_found:
       'यह पेज नहीं मिला या आपके कनेक्शन के साथ साझा नहीं किया गया है।',
@@ -1432,7 +1439,7 @@ export const extensionNamespaces = {
       'प्रोवाइडर ने उत्तर नहीं दिया। अंतिम ज्ञात रीडिंग दिखाई जा रही है।',
     diag_no_permissions: 'प्रोवाइडर पढ़ने की कोई अनुमति नहीं दी गई है।',
     diag_raw_secret_rejected:
-      'कॉन्फ़िगर किया गया संदर्भ अपारदर्शी secretRef के बजाय कच्ची API कुंजी जैसा लगता है।',
+      'कॉन्फ़िगर किया गया संदर्भ अपारदर्शी सीक्रेट संदर्भ के बजाय कच्ची API कुंजी जैसा लगता है।',
     ui_refresh_done: 'प्रोवाइडर सीमाएं रीफ़्रेश की गईं',
     ui_no_providers: 'कोई कनेक्टेड प्रोवाइडर कॉन्फ़िगर नहीं है',
   },
@@ -1476,9 +1483,9 @@ export const extensionNamespaces = {
     'setting_agent-id_help':
       'कॉल करने वाले सेशन के एजेंट का उपयोग करने के लिए खाली छोड़ें।',
     ui_status_running: 'चल रहा है (राउंड {{rounds}})',
-    ui_status_complete: '{{rounds}} राउंड के बाद पूर्ण',
-    ui_status_blocked: '{{rounds}} राउंड के बाद अवरुद्ध',
-    'ui_status_budget-limited': '{{rounds}} राउंड की सीमा पूरी हुई',
+    ui_status_complete: 'पूर्ण (राउंड: {{rounds}})',
+    ui_status_blocked: 'अवरुद्ध (राउंड: {{rounds}})',
+    'ui_status_budget-limited': 'राउंड सीमा पूरी हुई: {{rounds}}',
     ui_status_aborted: 'राउंड {{rounds}} पर रोका गया',
     'ui_status_round-failed': 'राउंड {{rounds}} बिना रिपोर्ट के विफल रहा',
     ui_agents_started: 'शुरू किए गए नए सेशन: {{count}}',
@@ -1494,8 +1501,7 @@ export const extensionNamespaces = {
     diag_max_rounds_invalid: 'राउंड सीमा 1 से 256 के बीच एक पूर्णांक होनी चाहिए।',
     error_round_failed: 'राउंड {{round}} बिना रिपोर्ट के समाप्त हो गया।',
     error_invalid_result: 'एक राउंड ने ऐसी रिपोर्ट लौटाई जो स्कीमा से मेल नहीं खाती।',
-    error_args_invalid:
-      'उद्देश्य खाली है या maxRounds 1..{{max}} की सीमा से बाहर है।',
+    error_args_invalid: 'उद्देश्य खाली है या राउंड सीमा 1..{{max}} के बाहर है।',
     error_aborted: 'Ralph लूप रोक दिया गया।',
   },
   extReadAloud: {
@@ -1595,7 +1601,7 @@ export const extensionNamespaces = {
     action_grant: 'पहुंच साझा करें',
     action_fork: 'मेरी कॉपी बनाएं',
     action_revoke: 'पहुंच वापस लें',
-    ui_user_placeholder: 'सहयोगी का यूज़र आईडी...',
+    ui_user_placeholder: 'सहयोगी का यूज़र आईडी…',
     ui_user_aria: 'सहयोगी का यूज़र आईडी',
     ui_shares_heading: 'सक्रिय सहयोगी',
     ui_no_shares: 'इस सेशन के लिए कोई सक्रिय साझाकरण नहीं है।',
@@ -1794,7 +1800,7 @@ export const extensionNamespaces = {
     'setting_highlight-context-lines_label': 'मिलान के आसपास की संदर्भ पंक्तियां',
     'setting_highlight-context-lines_help':
       'प्रीव्यू में दिखाई जाने वाली आसपास की पंक्तियों की संख्या, 1 से 10 तक।',
-    ui_query_placeholder: 'पिछले सेशन के संदेशों में खोजें...',
+    ui_query_placeholder: 'पिछले सेशन के संदेशों में खोजें…',
     ui_query_aria: 'वाक्यांश से पिछले सेशन खोजें',
     ui_search_button: 'खोजें',
     ui_suggestions_label: 'सुझाव',
@@ -1892,7 +1898,7 @@ export const extensionNamespaces = {
       'प्रति स्रोत बातचीत सहेजे गए साइड लिंक की सीमा, 1 से 100 तक।',
     ui_backlink: '{{sourceId}} के संदेश {{messageId}} से शाखा बनाई गई',
     ui_return_main: 'मुख्य संवाद पर लौटें',
-    ui_reply_placeholder: 'साइड बातचीत में जवाब दें...',
+    ui_reply_placeholder: 'साइड बातचीत में जवाब दें…',
     ui_reply_aria: 'साइड बातचीत में उत्तर संदेश',
     ui_send_reply: 'भेजें',
     ui_empty_list: 'इस संवाद से अभी तक कोई साइड बातचीत शाखा नहीं बनाई गई है।',

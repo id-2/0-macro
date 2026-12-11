@@ -4,7 +4,7 @@ export default {
   card_summary:
     'Find colleagues in the WeCom directory from Rox through wecom-cli.',
   card_description:
-    'Connect the WeCom bot that wecom-cli uses on your computer. The agent searches the directory by name and shows the person department and title. Rox does not install wecom-cli.',
+    "Connect the WeCom bot that wecom-cli uses on your computer. The agent searches the directory by name and shows the person's department and title. Rox does not install wecom-cli.",
   tool_run_title: 'Search WeCom directory',
   adapter_cli_title: 'wecom-cli provider adapter',
   setting_bin_dir_label: 'Folder with wecom-cli',

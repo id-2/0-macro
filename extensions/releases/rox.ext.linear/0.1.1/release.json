@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "08b9083472a2f133dfd6ad94aeeb71eb8b4088a307c11797f03a9079335ec35f",
-    "size": 5800,
-    "unpackedSize": 17045
+    "sha256": "bd1f7c64038e8a998822a0fa5aba5876dc524cfcf680993059a15123dc931399",
+    "size": 5831,
+    "unpackedSize": 17049
   },
   "compatibility": {
     "rox": {
@@ -16,19 +16,19 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:4395440312032df0e6d7eecd4cfa820d2f994050c905afcb2dd0a7accf1fa50d",
+  "contentHash": "sha256:d178d10109d11b9a46db3783959d458546acc938b98eb9c51c31d8c24a5cdeee",
   "dependencies": [],
   "execution": "bundled",
   "files": [
     {
       "path": "locale/en/extLinear.ts",
-      "sha256": "47a82374cece34e845422e19fc8dfd52b432282b49a4e029e616baca76cc9aa8",
-      "size": 1764
+      "sha256": "adbb66a8aa36a33fb370877fea8a1ece3a56baa74a97340bbe45a3ce54dac288",
+      "size": 1766
     },
     {
       "path": "locale/ru/ext-linear.json",
-      "sha256": "ead923ad0f5b39c9082300d7602463a04d63aa0ef0b8ce9e590d1c87fd882980",
-      "size": 2518
+      "sha256": "9ac0ea84c345bae5c0eec21e750499147e97a91e85fe834dcf72c502719f14be",
+      "size": 2520
     },
     {
       "path": "web/index.ts",

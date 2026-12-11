@@ -1,6 +1,9 @@
 // Localized extension namespaces for `ko` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: '확장 프로그램',
+  persistListFilters: '목록 필터 유지',
+  persistListFiltersDescription:
+    '이 기기에서 새로고침해도 목록 필터와 마지막으로 선택한 탭을 유지합니다.',
 } as const;
 
 export const extensionNamespaces = {
@@ -225,9 +228,9 @@ export const extensionNamespaces = {
     ui_zoom_in: '확대',
     ui_zoom_out: '축소',
     ui_node_count: '노드 {{count}}개',
-    ui_earlier_steps: '이전 단계 +{{count}}개',
+    ui_earlier_steps: '이전 단계: +{{count}}',
     ui_click_to_show: '클릭하여 펼치기',
-    state_truncated: '그래프가 노드 {{count}}개에서 잘렸습니다.',
+    state_truncated: '그래프가 잘렸습니다(노드 한도: {{count}}).',
     help_collapsed:
       '완료된 턴은 접힌 상태로 시작합니다. 노드를 펼쳐 단계를 확인하세요.',
     error_no_permission: '그래프에 에이전트 세션 읽기 권한이 필요합니다.',
@@ -417,7 +420,7 @@ export const extensionNamespaces = {
     ui_turn_label: '턴 #{{index}}',
     ui_compare_none: '비교 안 함',
     ui_compare_heading: '턴 비교',
-    ui_filter_placeholder: '스팬 필터링...',
+    ui_filter_placeholder: '스팬 필터링…',
     ui_open_session_first: '트레이스를 검사하려면 에이전트 세션을 여세요.',
     ui_no_turns: '이 세션에 아직 기록된 턴이 없습니다.',
     ui_timing_unavailable:
@@ -459,6 +462,8 @@ export const extensionNamespaces = {
       '구성된 외부 카탈로그 소스와 준비된 초안을 읽습니다.',
     perm_profile_write_reason:
       '외부 카탈로그 소스 정의와 고정된 공개 키를 저장합니다.',
+    perm_catalog_propose_reason:
+      '검증된 외부 확장 항목을 게시하거나 설치하지 않고 큐레이터 초안으로 제출합니다.',
     setting_sources_label: '서명된 인덱스 소스',
     setting_sources_help:
       '고정된 Ed25519 공개 키와 짝지어진 HTTPS 인덱스 URL 목록입니다.',
@@ -1164,16 +1169,18 @@ export const extensionNamespaces = {
     label_changed_files: '변경된 파일',
     state_no_mr_linked: '이 세션에 아직 연결된 GitLab 병합 요청이 없습니다.',
     error_unauthenticated:
-      'GitLab이 {host}의 로그인을 거부했습니다. GitLab을 다시 연결하세요.',
-    error_unavailable: '{host}의 GitLab이 응답하지 않습니다.',
+      'GitLab이 {{host}}의 로그인을 거부했습니다. GitLab을 다시 연결하세요.',
+    error_unavailable: '{{host}}의 GitLab이 응답하지 않습니다.',
+    error_worktree_unavailable:
+      '워크트리 공급자를 사용할 수 없습니다. Git 워크트리를 활성화하거나 다시 시도하세요.',
     error_not_found: '이 병합 요청이 존재하지 않거나 계정에서 볼 수 없습니다.',
     error_stale:
       '병합 요청이 변경되었습니다. 새 HEAD를 불러오려면 새로 고치세요.',
     error_too_large:
       'diff가 너무 커서 여기에 표시할 수 없습니다. GitLab에서 여세요.',
     error_host_not_configured:
-      '{host}이(가) GitLab 호스트 목록에 없습니다. 확장 프로그램 설정에서 추가하세요.',
-    error_host_conflict: '{host}은(는) 이미 GitHub 연동에서 사용 중입니다.',
+      '{{host}}이(가) GitLab 호스트 목록에 없습니다. 확장 프로그램 설정에서 추가하세요.',
+    error_host_conflict: '{{host}}은(는) 이미 GitHub 연동에서 사용 중입니다.',
   },
   extImBots: {
     card_name: 'Feishu/Lark 및 QQ 봇',
@@ -1247,7 +1254,7 @@ export const extensionNamespaces = {
     card_description:
       'Linear의 공식 MCP 서버를 통해 Linear 계정을 사용합니다. 키로 이슈를 요청하면 제목, 상태 및 담당자가 포함된 카드를 받습니다. 이 버전에서는 읽기 전용입니다.',
     help_overview:
-      '확장 프로그램을 꺼도 Linear 연결은 유지됩니다. 설정 -> 연동에서 연결을 끊을 수 있습니다.',
+      '확장 프로그램을 꺼도 Linear 연결은 유지됩니다. 설정 → 연동에서 연결을 끊을 수 있습니다.',
     listing_first_run: 'Linear 이슈 열기',
     tool_find_issue_title: '키로 Linear 이슈 찾기',
     page_settings_title: 'Linear',
@@ -1267,7 +1274,7 @@ export const extensionNamespaces = {
     field_priority: '우선순위',
     status_connected: '연결됨',
     error_not_connected:
-      'Linear가 연결되어 있지 않습니다. 설정 -> 연동에서 연결하세요.',
+      'Linear가 연결되어 있지 않습니다. 설정 → 연동에서 연결하세요.',
     error_consent_revoked: '이 확장 프로그램의 Linear 액세스가 해지되었습니다.',
     error_issue_not_found: '계정에서 이 키의 이슈를 볼 수 없습니다.',
     error_invalid_key: 'ENG-123과 같은 키를 입력하세요.',
@@ -1320,7 +1327,7 @@ export const extensionNamespaces = {
     card_description:
       'Notion의 공식 MCP 서버를 통해 Notion 계정을 사용합니다. 페이지를 첨부한 뒤 해당 블록에 대해 질문할 수 있습니다. Rox는 첨부한 페이지만 읽으며 페이지 콘텐츠를 저장하지 않습니다.',
     help_overview:
-      'Notion 페이지를 Rox 문서로 복사하려면 설정 -> 연동에서 가져오기를 사용하세요.',
+      'Notion 페이지를 Rox 문서로 복사하려면 설정 → 연동에서 가져오기를 사용하세요.',
     listing_first_run: 'Notion 페이지 첨부',
     action_attach_page: 'Notion 페이지 첨부',
     action_open_in_notion: 'Notion에서 열기',
@@ -1338,7 +1345,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_help:
       '단일 블록 읽기에서 반환되는 텍스트의 상한입니다(1024~65536).',
     error_not_connected:
-      'Notion이 연결되어 있지 않습니다. 설정 -> 연동에서 연결하세요.',
+      'Notion이 연결되어 있지 않습니다. 설정 → 연동에서 연결하세요.',
     error_consent_revoked: '이 확장 프로그램의 Notion 액세스가 해지되었습니다.',
     error_page_not_found:
       '이 페이지를 찾을 수 없거나 연결과 공유되지 않았습니다.',
@@ -1478,7 +1485,7 @@ export const extensionNamespaces = {
       '공급자가 응답하지 않습니다. 마지막으로 확인된 측정값을 표시합니다.',
     diag_no_permissions: '부여된 공급자 읽기 권한이 없습니다.',
     diag_raw_secret_rejected:
-      '구성된 참조가 불투명 secretRef가 아니라 원본 API 키로 보입니다.',
+      '구성된 참조가 불투명한 시크릿 참조가 아니라 원본 API 키로 보입니다.',
     ui_refresh_done: '공급자 한도를 새로 고쳤습니다',
     ui_no_providers: '연결된 공급자가 구성되어 있지 않습니다',
   },
@@ -1522,9 +1529,9 @@ export const extensionNamespaces = {
     'setting_agent-id_label': '라운드 에이전트',
     'setting_agent-id_help': '비워 두면 호출 세션의 에이전트를 사용합니다.',
     ui_status_running: '실행 중({{rounds}}라운드)',
-    ui_status_complete: '{{rounds}}라운드 후 완료됨',
-    ui_status_blocked: '{{rounds}}라운드 후 차단됨',
-    'ui_status_budget-limited': '{{rounds}}라운드 한도에 도달함',
+    ui_status_complete: '완료(라운드: {{rounds}})',
+    ui_status_blocked: '차단됨(라운드: {{rounds}})',
+    'ui_status_budget-limited': '라운드 한도 도달: {{rounds}}',
     ui_status_aborted: '{{rounds}}라운드에서 중지됨',
     'ui_status_round-failed': '{{rounds}}라운드가 보고서 없이 실패함',
     ui_agents_started: '시작된 새 세션: {{count}}개',
@@ -1542,7 +1549,7 @@ export const extensionNamespaces = {
     error_invalid_result:
       '라운드가 스키마와 일치하지 않는 보고서를 반환했습니다.',
     error_args_invalid:
-      '목표가 비어 있거나 maxRounds가 1..{{max}} 범위를 벗어났습니다.',
+      '목표가 비어 있거나 라운드 한도가 1..{{max}} 범위를 벗어났습니다.',
     error_aborted: 'Ralph 루프가 중지되었습니다.',
   },
   extReadAloud: {
@@ -1647,7 +1654,7 @@ export const extensionNamespaces = {
     action_grant: '액세스 공유',
     action_fork: '내 사본 만들기',
     action_revoke: '액세스 해지',
-    ui_user_placeholder: '협업자 사용자 ID...',
+    ui_user_placeholder: '협업자 사용자 ID…',
     ui_user_aria: '협업자 사용자 ID',
     ui_shares_heading: '활성 협업자',
     ui_no_shares: '이 세션에 활성 공유가 없습니다.',
@@ -1849,7 +1856,7 @@ export const extensionNamespaces = {
     'setting_highlight-context-lines_label': '일치 항목 전후 컨텍스트 줄 수',
     'setting_highlight-context-lines_help':
       '미리 보기에 표시되는 주변 줄 수입니다(1~10).',
-    ui_query_placeholder: '이전 세션의 메시지 검색...',
+    ui_query_placeholder: '이전 세션의 메시지 검색…',
     ui_query_aria: '구문으로 이전 세션 검색',
     ui_search_button: '검색',
     ui_suggestions_label: '제안',
@@ -1949,7 +1956,7 @@ export const extensionNamespaces = {
       '원본 대화당 저장되는 보조 링크의 한도입니다(1~100).',
     ui_backlink: '{{sourceId}}의 메시지 {{messageId}}에서 분기됨',
     ui_return_main: '기본 대화로 돌아가기',
-    ui_reply_placeholder: '보조 대화에 답장 입력...',
+    ui_reply_placeholder: '보조 대화에 답장 입력…',
     ui_reply_aria: '보조 대화 답장 메시지',
     ui_send_reply: '보내기',
     ui_empty_list: '이 대화에서 분기된 보조 대화가 아직 없습니다.',

@@ -18,6 +18,8 @@ export default {
     'Read configured external catalog sources and staged drafts.',
   perm_profile_write_reason:
     'Save external catalog source definitions and pinned public keys.',
+  perm_catalog_propose_reason:
+    'Submit verified external extension entries as curator drafts without publishing or installing them.',
   setting_sources_label: 'Signed index sources',
   setting_sources_help:
     'List of HTTPS index URLs paired with pinned Ed25519 public keys.',

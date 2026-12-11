@@ -66,7 +66,6 @@ describe('the feature flag registry', () => {
       'blocked: enableCalendarSearchUi',
       'blocked: enableEmailFocus',
       'blocked: enableRoutineSuggestions',
-      'blocked: enableSoupFilterPersistence',
       'blocked: enableSuggestions',
       'diagnostic: ENABLE_TTFT',
       'stop: disableAutoUpdateUi',

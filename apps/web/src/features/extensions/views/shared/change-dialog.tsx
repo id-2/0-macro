@@ -1,7 +1,7 @@
 import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { ActionDialogShell, Button, Checkbox, Dialog, Spinner } from '@ui';
-import { Match, Show, Switch } from 'solid-js';
+import { createEffect, Match, Show, Switch } from 'solid-js';
 import {
   confirmLabel,
   errorText,
@@ -61,11 +61,22 @@ export function ChangeDialog(props: {
     const current = phase();
     return current.t === 'closed' ? undefined : current.change;
   };
+  let cancelButton: HTMLButtonElement | undefined;
+  createEffect(() => {
+    if (phase().t !== 'review') return;
+    queueMicrotask(() => cancelButton?.focus());
+  });
   return (
     <Dialog
       open={phase().t !== 'closed'}
       onOpenChange={(open) => {
         if (!open && phase().t !== 'applying') props.flow.close();
+      }}
+      onOpenAutoFocus={(event) => {
+        if (cancelButton) {
+          event.preventDefault();
+          cancelButton.focus();
+        }
       }}
       position="center"
     >
@@ -157,6 +168,7 @@ export function ChangeDialog(props: {
               {(review) => (
                 <>
                   <Button
+                    ref={cancelButton}
                     type="button"
                     variant="ghost"
                     onClick={() => props.flow.close()}

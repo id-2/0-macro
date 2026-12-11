@@ -124,7 +124,12 @@ describe('rox.ext-catalog-sources web', () => {
     const th = createTestHost({
       manifest: webManifest,
       module,
-      granted: ['network.connect', 'profile.read', 'profile.write'],
+      granted: [
+        'network.connect',
+        'profile.read',
+        'profile.write',
+        'catalog.propose',
+      ],
     });
     await th.activate();
     expect(th.registrations().panel).toBe(1);

@@ -90,6 +90,14 @@ export function ThemeCheckPanel(props: ThemeCheckPanelProps) {
         </Show>
       </div>
       <table data-section="token-sheet">
+        <caption class="sr-only">{props.host.ui.t('ui_token_sheet')}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{props.host.ui.t('ui_surfaces')}</th>
+            <th scope="col">{props.host.ui.t('ui_token_sheet')}</th>
+            <th scope="col">{props.host.ui.t('setting_threshold_label')}</th>
+          </tr>
+        </thead>
         <tbody>
           <For each={audit().results}>
             {(row) => (

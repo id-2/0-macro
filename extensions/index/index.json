@@ -1,7 +1,7 @@
 {
   "catalogId": "rox",
-  "expiresAt": "2027-01-10T04:05:33Z",
-  "generatedAt": "2026-12-11T04:05:33Z",
+  "expiresAt": "2027-01-10T05:57:19Z",
+  "generatedAt": "2026-12-11T05:57:19Z",
   "packages": [
     {
       "card": {
@@ -42,7 +42,7 @@
           "contentHash": "sha256:8c88468e6219ddde7b3e529456d39fd23ff3bdb077ebd7854d69cf9e7a747229",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -57,7 +57,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -75,7 +75,7 @@
           "contentHash": "sha256:615327df0d79bf91f4436e945a31ca93389eb5725e9b03cf7055ec890d5d81f7",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -90,7 +90,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -140,10 +140,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:5d04e7f069e8cf4a9f75b013af898aec991a1d41e8c393b79862733afddee64d",
+          "contentHash": "sha256:7351cdb4a807bb4893cb30d6c130741f8ff00ca78a3878bea6d08e8147c1bb57",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -160,7 +160,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -175,10 +175,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:741c4261d1275e49b525e8c5ff862ed3deab78dac22b0b2045aa69305463fb93",
+          "contentHash": "sha256:21f482de8c4831771c859bf7be3d8e263f0c1c857d3b767954336b9a3ec40e1e",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -195,7 +195,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -246,10 +246,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:15c3d37fde4e07d4abc5c184613e8fa408851c5dbb7301a2add93cd604e3377e",
+          "contentHash": "sha256:be8e39d62a29381706534c4706ecfad0bb0785fe4db9466fd1412d427060a7d4",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -263,7 +263,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -278,10 +278,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:6166e9f305f207be097d1f48b209f9238c8ca4f589daab2e9d204507a6f4f8cf",
+          "contentHash": "sha256:b3897562434f985b6d9c329847ef9ad2ab095b0a2521a772f289df045372c652",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -295,7 +295,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -345,10 +345,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:8e465dd5502a477833693dd3cf1322757c7f9c3035337509774b4fc73c56148a",
+          "contentHash": "sha256:30a29ce00eaefaf604f82f2224327d4af1628d6303fd3ca1b358c5484f066e69",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -361,7 +361,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -376,10 +376,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:dfa5f08b475c9ef81247664a961f52c5cb500789159e059e934d9b27ab572a6f",
+          "contentHash": "sha256:18e0b8a63dfea08101e706d65424f0f0fba8ca6285970528c041fa908ab0e962",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -392,7 +392,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -446,7 +446,7 @@
           "contentHash": "sha256:22773ee88f8c45dba85d72137e115d8ae986064708dd5474ffd02d415ee80c8f",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -460,7 +460,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -478,7 +478,7 @@
           "contentHash": "sha256:d385a1de533510e8accc6892bcd40e736ba2d27db5a2cb4fdea3b93c49177456",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -492,7 +492,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -543,10 +543,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:4ae62a733b3d8133b537ea8a7b095cf0d8b79b867c1da7ddd9820aba7fdba3bf",
+          "contentHash": "sha256:2e5595fa4af610a691bfd95f3cb9176451d6649cd92c2e9017c8d19b4e96e5a5",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -560,7 +560,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -575,10 +575,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:f51e8c7f2a424ff39086545579b704595e5aaf036966f49c0510538009c5c04e",
+          "contentHash": "sha256:70f10ea50414bc50ec747a93b6f06a03176d2402794e4ed76837661dc6c58637",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -592,7 +592,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -643,10 +643,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:f41a1c5db03d92cc813c2de5da48868322e1807b47aecf8e1a2103705b8bcdeb",
+          "contentHash": "sha256:abcfbf0e9b7710f2b4c51f72a5f09deab706494e7c846ab973f5d0932281a2c6",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -660,7 +660,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -675,10 +675,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:0577c0e16cf0e6e1be1ea595339e9e55ebac9351ea3a95288acca660cc0559ce",
+          "contentHash": "sha256:e88cb911309dd37973c294ae62cf64764f5bd39fc12c4260d5f0aa4713ab73aa",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -692,7 +692,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -743,10 +743,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:25f6528b5b3834034b18c22a9dbbe7feb022e6a976ce56ab8edf0d5b5a9cd3e4",
+          "contentHash": "sha256:638556a12d8b1a76ddbeaf9325da4e6ff6e9112883136b52afb35fbea5f85b60",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -761,7 +761,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -776,10 +776,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:17b2f7c28eeab2dfa1b9e455c3e3099b63f805c8ecb917696c8429314d32f744",
+          "contentHash": "sha256:93cd428d849a8d9b0661cbb758af50875902f228bf695648092161e451668912",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -794,7 +794,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -848,7 +848,7 @@
           "contentHash": "sha256:d6e875692e11d5e81a89ec28a89feafe9a28f574f7708baeedfef46b69dd46be",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -862,7 +862,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -880,7 +880,7 @@
           "contentHash": "sha256:28e86ca7328f04389581885a0e9d812bae2f7b2ec2d6450ae0b10b910708f65c",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -894,7 +894,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -948,7 +948,7 @@
           "contentHash": "sha256:993beed3489a21f8a2a9714ca58e0c0bb46b59947bc2c501ef1c92ce810938e9",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -961,7 +961,7 @@
             "ios",
             "android"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -979,7 +979,7 @@
           "contentHash": "sha256:743fffcc424498257ed5e4901a7d4f34e55ca5aa50b28e018c3abb50983e966c",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -992,7 +992,7 @@
             "ios",
             "android"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -1045,7 +1045,7 @@
           "contentHash": "sha256:e5202c27f552cce68d8c6413d818c7cc2dab91e97cda3e6480213078efc07a59",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1059,7 +1059,7 @@
           "platforms": [
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -1077,7 +1077,7 @@
           "contentHash": "sha256:392aa3454816800ce8b9e0f930a03379a867144a288e97d8059241b97ba7082e",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1090,7 +1090,7 @@
           "platforms": [
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -1144,7 +1144,7 @@
           "contentHash": "sha256:bdaa251414cd3d03a7b56c41bcb8a17a91996da5f21c39c86d1398234cd10be1",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1159,7 +1159,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -1177,7 +1177,7 @@
           "contentHash": "sha256:85c388fc280f760dd69b2e7e45a3b7002cf324fcf0687b198a5802dbdf1537c6",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1192,7 +1192,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -1246,7 +1246,7 @@
           "contentHash": "sha256:3021f88784a853352043b1b471acee0ff0e99676b9f5e5dbf2c342dbe195cff2",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1261,7 +1261,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -1279,7 +1279,7 @@
           "contentHash": "sha256:1d16896da56ace16191582d76cb89922f10096c1bd2a3713c1e78687caf3de22",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1293,7 +1293,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -1347,7 +1347,7 @@
           "contentHash": "sha256:43b6003a0f7234dd365b177fdfb033df54dd9fd4af8e9a0cb5dca97deb7c9cab",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1362,7 +1362,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -1380,7 +1380,7 @@
           "contentHash": "sha256:ec90961556aa12eb4fdf4f355638627309314e791c5bd4734a9011ac7019f5f5",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1394,7 +1394,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -1445,10 +1445,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:72a68475de461f834ca7bb8fb8f923a44de2ac78c89a5f8c2d84b81a6dc0230c",
+          "contentHash": "sha256:4a80a97639ccdeb7b384f9f8988bda4998725e34aea81957652f5e88c9765496",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1463,7 +1463,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -1481,7 +1481,7 @@
           "contentHash": "sha256:f9e1b635bb547fa40c52051f6be84c0bfb6f75b4e6fb6b6583c212a1999c9dc7",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1496,7 +1496,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -1547,10 +1547,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:4f69090cc830d502f7f203b834a43fbb8c0b43bb529575bd3eceee2d26539dbd",
+          "contentHash": "sha256:e0f7b5849ed1d5edd825e1808ed65d4c7c6d62fe8dbd8b755ad9ba69342afd02",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1565,7 +1565,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -1580,10 +1580,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:570bc680917368196b986e3ed8c6968f144c7a3878e294254a27fcac15261661",
+          "contentHash": "sha256:0c86b6c43fdc1ceaf7a2320f9a42cea0946cb93de7a927840c9f102a48ed2492",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1597,7 +1597,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -1648,10 +1648,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:1ba80ce1b724e9a91aee86d1cf16157180f3ddae7510be2beff9d3f94b475be0",
+          "contentHash": "sha256:d8aa61dfe7b28c583a3cedfa1264150a5e171afeb9198a34ccf2504c4738e410",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1666,7 +1666,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -1681,10 +1681,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:587cb84156c556a170729eaa6a874b850fb3ae678d6a0d2347ed893e3b44ef84",
+          "contentHash": "sha256:37700e3f6d514d764d8c812c66e9af31b6ee2311692ee71d9d01cfad76024852",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1698,7 +1698,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -1752,7 +1752,7 @@
           "contentHash": "sha256:7ff04aee8df578c6602177877801397db517ac2dff3004308c358dccf52d949c",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1767,7 +1767,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -1785,7 +1785,7 @@
           "contentHash": "sha256:14df50449146066fa8cd870a498018ae971024d075f3a537e173a89806410f00",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1800,7 +1800,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -1850,25 +1850,26 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:ac76879f94e93e94ec9f89df0b300242a0573248491d4e0cc795bb755b0070d1",
+          "contentHash": "sha256:f4ba9f7b44769f39a7ac98dd71b12b0c16b7f1a4703e557b9c37cb7360ee29ce",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
           "execution": "bundled",
           "permissions": [
+            "catalog.propose",
             "network.connect",
             "profile.read",
             "profile.write"
           ],
-          "permissionsSha256": "df873e114fed53d811ae08f502d4bef734e9ce652ad55935169aaa5801ffadf0",
+          "permissionsSha256": "1ebc7ed76600c9035b42693472edcc70312510ca44a563c7d44175ca1c103d6f",
           "platforms": [
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -1883,25 +1884,26 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:ef6ec2e0a000a669760c73b50b5992b5020edb8a711a853a2939b68c8add4d3b",
+          "contentHash": "sha256:1c2ad3fcf3cf4f7fa6d4be28f5c232a107d0adc666b11d909705939e5d2ee618",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
           "execution": "bundled",
           "permissions": [
+            "catalog.propose",
             "network.connect",
             "profile.read",
             "profile.write"
           ],
-          "permissionsSha256": "df873e114fed53d811ae08f502d4bef734e9ce652ad55935169aaa5801ffadf0",
+          "permissionsSha256": "1ebc7ed76600c9035b42693472edcc70312510ca44a563c7d44175ca1c103d6f",
           "platforms": [
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -1955,7 +1957,7 @@
           "contentHash": "sha256:7116215b8a855bea6d838b37ce3f0cb63e52a2326e7f3f7f8fb2c04e31c04c82",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -1972,7 +1974,7 @@
             "ios",
             "android"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -1990,7 +1992,7 @@
           "contentHash": "sha256:7ac8cb83253f6d7139952e8862f4854ce738f82fd71417483c9abd9a4acc3639",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2007,7 +2009,7 @@
             "ios",
             "android"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2061,7 +2063,7 @@
           "contentHash": "sha256:3e0b7549b7e08716d22bd0dcf055076aa51098e70fdacef1bdf24de6240a696c",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2075,7 +2077,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -2093,7 +2095,7 @@
           "contentHash": "sha256:9cb05341a6831d419ff8b4395d6c6db3cb9b26ed8357429e27725ca801b51251",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2107,7 +2109,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2158,10 +2160,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:4395440312032df0e6d7eecd4cfa820d2f994050c905afcb2dd0a7accf1fa50d",
+          "contentHash": "sha256:d178d10109d11b9a46db3783959d458546acc938b98eb9c51c31d8c24a5cdeee",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2176,7 +2178,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -2191,10 +2193,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:ab28f143d22c61e3aaab6377f6851a7516b3fd1898f472bb57526cb80466c47b",
+          "contentHash": "sha256:7cd8da7a21d88feac015a926939d707507167ab077eb9021f4547fb146b22a73",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2209,7 +2211,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2260,10 +2262,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:7d3d8b006a21a80b179d7cce9493716bfc2b68b1d2462c3c0f0ce11c1dc08f57",
+          "contentHash": "sha256:9d58bf8109ecfcc7fadca3d485dd539025f6fcfd5bfc14991c672763f1301587",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2278,7 +2280,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -2293,10 +2295,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:1fa76f6d23dbfb1eb8b5877ec8f80e4aa72553e550dc0298e9fe31e81911e11d",
+          "contentHash": "sha256:c7f56e37d6cf8ef16ef3cf3f74a72996966266d69dd293638c8e0cbb9b2b4f97",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2311,7 +2313,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2365,7 +2367,7 @@
           "contentHash": "sha256:84e6adeae9ed3be46461fc809c6a69dbd3b59481ee391d66085c532fe4eb6ff4",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2381,7 +2383,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -2399,7 +2401,7 @@
           "contentHash": "sha256:bbba95eafdc527539a908fb7dc237fcde0215dc969edb3e867c41942b6483cff",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2415,7 +2417,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2469,7 +2471,7 @@
           "contentHash": "sha256:b1dd7a7feda7dba25ed2113b436e7d4e982f2f2acb503547816a227ae164938e",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2485,7 +2487,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -2503,7 +2505,7 @@
           "contentHash": "sha256:14d314ef7c1843c8c7f62f8326c5a0cb700b27bbe10c21a4062cfc80b8b6f9af",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2519,7 +2521,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2573,7 +2575,7 @@
           "contentHash": "sha256:af6cb28cfff48e5ba7ecd7c1a0e60c5ed9e201c79aeb739ab8339e3e3fddbac2",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2589,7 +2591,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -2607,7 +2609,7 @@
           "contentHash": "sha256:c6add027b114e9ea96133a57a67be3916c74fa59a2c9de559ab850b919a350ad",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2623,7 +2625,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2674,10 +2676,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:2ee8140dc8e26d2ac09c97a3b8f77a7aa93eb593127989b30fd2dd9c1da31878",
+          "contentHash": "sha256:b2b20edc1f483e420ddbf7d9364724652514ba8ed24bc47eb4c4a2bd206523ba",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [
@@ -2702,7 +2704,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -2717,10 +2719,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:dbe6a8008fc3891f1d3112c1adc2f3bbd1b9442670317bfc797436d103f44691",
+          "contentHash": "sha256:c1ec6fe4868d88f66c0355af00e93cbcf3f2f843725d7d7c0be70b52b0b77960",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [
@@ -2745,7 +2747,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2796,10 +2798,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:9cf10ffdc6f5327ff0ec191c49b3cae2be8a53e9029dda65b6537381649aecc1",
+          "contentHash": "sha256:0d7fecd279fd46ce2a3e1417041eb789ddc42b9b6e8bdba27d8f7f440255a8d0",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2815,7 +2817,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -2830,10 +2832,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:c0dacdcc8ba63e7f6bccbd117423ec0df335b32f57eb2f6e689bdcc1946e9072",
+          "contentHash": "sha256:2b6becd6634adb2179f438108160715fc738daef110fcc3420acc321adc1e0a3",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2848,7 +2850,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2901,7 +2903,7 @@
           "contentHash": "sha256:23d4157b0ef38ae198ef41f01f07cb9470ed2c46368b4a2c0413c2f9e63abc3c",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2915,7 +2917,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -2933,7 +2935,7 @@
           "contentHash": "sha256:2d5cfbee44d5bd19022e800217b13af17f9b4551fd14fb6039ee5fde9c41593e",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -2947,7 +2949,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -2997,10 +2999,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:ba90332855ee3946352e870d3b6837d6b4b85a8e283f5b7c9e2ccc951de3ae71",
+          "contentHash": "sha256:9cc059498cf455b5e48d93f4f36847aba8a4cb36fda069fa7d0eba1a1f46a46e",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3016,7 +3018,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -3031,10 +3033,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:3db369a76f8ff7370fd8f17ab2cd64582639432a256f77c9775ef9dbc8fb76ec",
+          "contentHash": "sha256:ef09350b9bc67de1ca7ffad177ad865f45351886be4555637bdb5a40dcc4b1bd",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3050,7 +3052,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -3101,10 +3103,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:90b33b2f3d1d1159f9dcee2461677f7729e5ffbf66c9da5845977d2fc17c7e6a",
+          "contentHash": "sha256:cf9d2a7012fabf5cfbac87c0c347bdf04b93882b643cde2f670330c1c3113a2d",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3120,7 +3122,7 @@
             "ios",
             "android"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -3135,10 +3137,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:f42480500ea23e9864eac2b516148cc9babf0bad3f95920f1e8c0a12435c9cc3",
+          "contentHash": "sha256:3947e0b6458cea2d4688164909347e95b6e57200dd9d3a1152a3ead4abfcb0f5",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3154,7 +3156,7 @@
             "ios",
             "android"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -3208,7 +3210,7 @@
           "contentHash": "sha256:3483e0fc1297a8f0eaa52ba4bf093d47dd0ece77f519bb75a704c2f3dc67d3be",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3223,7 +3225,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -3241,7 +3243,7 @@
           "contentHash": "sha256:5ed9152731344776af71ff0ca37ba7ab582f01422f7e1505a4defe20923cd3e6",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3256,7 +3258,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -3307,10 +3309,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:8b128d8a3d7d551d8f42cc171f693438495015df578fbdc5a7793fbb9f65f35c",
+          "contentHash": "sha256:7d8c538e5b27bf8a3c6e5df1873d269c5966438dae6c62078a6f807694e52c51",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3325,7 +3327,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -3340,10 +3342,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:26fa5289ac066ca9b8c347d3c2bc477fa1065dabe3937051eef63a8034584766",
+          "contentHash": "sha256:3202ffd1623faf017abd16542c8224d7b8158372d44c3062b9b434dd9212d11e",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3358,7 +3360,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -3409,10 +3411,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:d6c10450d4c079a4ecedc993c4cd59453c0ccf8193e67b50ae414b89c3d30d0a",
+          "contentHash": "sha256:d30d1b33523e971a4ed882ca5b0aa05b7df3dbea9b0fb324429824f3604331ea",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3430,7 +3432,7 @@
             "ios",
             "android"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -3445,10 +3447,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:cdefbe58563f391326b27a9b034a3e1e7bcd3714e5573a6322f0957802a122b3",
+          "contentHash": "sha256:2fe19c5512f76d7384b55c5b0d9de275f74cc1397ed2f59dfcf7413572c85f50",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3466,7 +3468,7 @@
             "ios",
             "android"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -3520,7 +3522,7 @@
           "contentHash": "sha256:9d828ca3b883d9f0be45c37aac887fcfae7ba3bde5349b92e0f997b0456ea462",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3534,7 +3536,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -3552,7 +3554,7 @@
           "contentHash": "sha256:b8604255652f295f23498ff0c6d51f0914f74e6bd0f0153241e0de6f987bedef",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3566,7 +3568,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -3620,7 +3622,7 @@
           "contentHash": "sha256:16a892be27af04bf78b290f2b48f9ea792c2d1f9de5a49fa611c11c348cb400e",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3633,7 +3635,7 @@
             "ios",
             "android"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -3651,7 +3653,7 @@
           "contentHash": "sha256:9a430582790c41e9a426c38c023d503db34b67ae2ab1c96f77925429fe4f60c7",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3664,7 +3666,7 @@
             "ios",
             "android"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -3717,7 +3719,7 @@
           "contentHash": "sha256:8e619b0c2f5f8d8705cef89ffb0b5794224b848a5febe805d91031d3dc1375e1",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3733,7 +3735,7 @@
           "platforms": [
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -3751,7 +3753,7 @@
           "contentHash": "sha256:1999f396cfbc9e8c792deeffd53a3f85311270d6db7dc1bc54e72fb1ac5b18b0",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3767,7 +3769,7 @@
           "platforms": [
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -3821,7 +3823,7 @@
           "contentHash": "sha256:4b5d4b5c03c8f29c484e55c6e239d1aa3cc989e666822fa3bc454130b68d0fc6",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3836,7 +3838,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -3854,7 +3856,7 @@
           "contentHash": "sha256:a5f9567da928a58cba213b5c63f44704fcf05994ff062372b2259cb35b4e11a0",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3869,7 +3871,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -3919,10 +3921,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:29b2c9ff016a11650fc8d66038860b0de7a48ad609ea58c063c7ea6fad96c834",
+          "contentHash": "sha256:40bb692bfd5504451f4e4a085820fb6999c273a4297fea2157eff90272db1b38",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3935,7 +3937,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -3950,10 +3952,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:fabf1763bd44e08942e5f391fb3f4c8f4954d44fdf5ba8e8549492bcbcd51388",
+          "contentHash": "sha256:1031f189077886db0a285adf55b963b517b5af983cadd0dfc53387a9921b4b90",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -3966,7 +3968,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4020,7 +4022,7 @@
           "contentHash": "sha256:7e920890ddc96fdcf27ee1a42418d3edef14979e63d57c5777bd80b5d49bd6c0",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4038,7 +4040,7 @@
             "ios",
             "android"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -4056,7 +4058,7 @@
           "contentHash": "sha256:bb489f5d05b996942ad2a15830ce3c9e5fc13f6a2343e3b50cd71bdeae4924f1",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4074,7 +4076,7 @@
             "ios",
             "android"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4125,10 +4127,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:89388278102ebdcfd7a247d3805d32f27789e81a77b0518d3b7c670af93fdc91",
+          "contentHash": "sha256:b718b86f3233c69597efdb61a19dd923e77d05ef0c7a5a9e705434715b27786d",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4143,7 +4145,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -4158,10 +4160,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:dd4027793a9995c80f44ef0a9037b6f581eb405cd9a565c73d3d431fdde4f2c2",
+          "contentHash": "sha256:86f60decde95b9ac715597a8e3158cbba4a5b85863fc9dd8283cc5fd1d71142a",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4176,7 +4178,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4230,7 +4232,7 @@
           "contentHash": "sha256:3cbaaa05997766efd598912bb69c82d491ff3c30dfa0074c940afe30dc8970c0",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4246,7 +4248,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -4264,7 +4266,7 @@
           "contentHash": "sha256:dd41b9948a1998394ec9aa899d24ccdf7da090925269254cb23ab84f2ab3c575",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4280,7 +4282,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4325,10 +4327,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:5a8ca7c0d61e2c00e27b29061f5f0e67ae06f6d56169cc3af7df1724c8dc9a57",
+          "contentHash": "sha256:4dc0505e44d8ea6426b4e919c51702c808069bb3e791bb94ea6374d9c6de3d81",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4343,7 +4345,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -4358,10 +4360,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:2d94e1ddb0c33beb1e5f6fe87f40693088be3e5dfa72b31658e5dcc20b0fe900",
+          "contentHash": "sha256:2dedb22475b22286002c12270ad2a85da39be88f7742ea66975b51965a1fdb4e",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4376,7 +4378,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4430,7 +4432,7 @@
           "contentHash": "sha256:8991800ec7feb6c73ae5371cfc11fb4415ed6bbd46982b69c8e29dccf7e29568",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4445,7 +4447,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -4463,7 +4465,7 @@
           "contentHash": "sha256:1833ed2d5e11d2045f40ac7e37ade463aafe3af0d25a5a98a52bc59a2658d7c0",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4478,7 +4480,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4532,7 +4534,7 @@
           "contentHash": "sha256:d15341eb1dcd38fee4322a612b3b5b4a1844358a0c1a4bf480886617c30e5447",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4548,7 +4550,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -4566,7 +4568,7 @@
           "contentHash": "sha256:15b3031d1b3f7f215cda9781a39aa506cd0e8a5c119212f1c983979458982f0e",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4582,7 +4584,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4627,10 +4629,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:0527cb6d55e961fba0b9a190826bf1e3de58696d4d588ba0a8ff84aa3d2aa056",
+          "contentHash": "sha256:3e991723b814164b9016ceb7395f975937bee7c01361355accc6eefb4d01e290",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4643,7 +4645,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -4661,7 +4663,7 @@
           "contentHash": "sha256:8a46b89e9bf3af4ae7b526dc84c1598617aff0246a69b5af7300cde3caa23589",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4674,7 +4676,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4725,10 +4727,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:69958524c783598b826016f9cb21b940ee79518ba1feb6c16f4b4455e2337ffe",
+          "contentHash": "sha256:6b1f7255d54ee881360a354d7e3bfca7f2113c5d641b260d0e7ca15e3723c33a",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4744,7 +4746,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -4759,10 +4761,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:b452598af9ab28eff5188e6559ded22cdcf6141b6556e7e44496f1e3770bee8c",
+          "contentHash": "sha256:9be1d9c7cf8d48b6a1d04ee19427e6869ce823b98158932c839a014d38569231",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4778,7 +4780,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4829,10 +4831,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:68a0141605a3d2d9e2cbbc166d0eaebd69544bebf208e5cb7504107dd91b882d",
+          "contentHash": "sha256:70ed4aeb42fa332e0f6f8ef496b79733391dc16c7de0e40c53e5ddd963b2ec5c",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4846,7 +4848,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -4861,10 +4863,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:bf1cd5de03a933fb8c1a04600c442de1d9208cfe33080887dcad604c72037826",
+          "contentHash": "sha256:83c3cd63c06111a840693aeac09191b288ed92846939e676f3bf4c68b198783c",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4878,7 +4880,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -4928,10 +4930,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:6790ee92dd8f1b343a2012cb5d70b8f4ba53409a3a6a3a174f090ecafc8a849c",
+          "contentHash": "sha256:9847546d7f37c147e5613e0bb65d011b5fc4773fe34e3fb413230ff6975d1cc8",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4945,7 +4947,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -4963,7 +4965,7 @@
           "contentHash": "sha256:adf02d9469b9b4b6b196239debad88e44a8f7887992ee13abb233316abca3f3b",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -4977,7 +4979,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }
@@ -5028,10 +5030,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:a8c35d15e5728f95e2d684fba3bc1ad885414c6670ce246811192ef9b97a1b26",
+          "contentHash": "sha256:a23a317ba89a510a231150441f15e4e77a825a8b4b9f4fca142c5d52e36c77fe",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -5046,7 +5048,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.1"
         },
@@ -5061,10 +5063,10 @@
               "min": "0.1.0"
             }
           },
-          "contentHash": "sha256:f8f0cef49d95b504f394f9906392c26387f58cfdd552a6cabdc159b09776d711",
+          "contentHash": "sha256:7c84618dc2190153f791e7227809d97bf8e1a125c241681ad46b0c15ca7b7c5f",
           "decision": {
             "curator": "rox-curator-bot",
-            "decidedAt": "2026-12-11T04:05:33Z",
+            "decidedAt": "2026-12-11T05:57:19Z",
             "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
           },
           "dependencies": [],
@@ -5079,7 +5081,7 @@
             "web",
             "desktop"
           ],
-          "publishedAt": "2026-12-11T04:05:33Z",
+          "publishedAt": "2026-12-11T05:57:19Z",
           "state": "published",
           "version": "0.1.0"
         }

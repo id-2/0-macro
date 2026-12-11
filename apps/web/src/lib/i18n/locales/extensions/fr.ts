@@ -1,6 +1,9 @@
 // Localized extension namespaces for `fr` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: 'Extensions',
+  persistListFilters: 'Conserver les filtres de liste',
+  persistListFiltersDescription:
+    'Conservez les filtres de liste et le dernier onglet sélectionné après rechargement sur cet appareil.',
 } as const;
 
 export const extensionNamespaces = {
@@ -243,9 +246,9 @@ export const extensionNamespaces = {
     ui_zoom_in: 'Zoom avant',
     ui_zoom_out: 'Zoom arrière',
     ui_node_count: '{{count}} nœuds',
-    ui_earlier_steps: '+{{count}} étapes précédentes',
+    ui_earlier_steps: 'Étapes précédentes : +{{count}}',
     ui_click_to_show: 'Cliquer pour développer',
-    state_truncated: 'Le graphe est tronqué à {{count}} nœuds.',
+    state_truncated: 'Le graphe est tronqué (limite de nœuds : {{count}}).',
     help_collapsed:
       'Les tours terminés sont repliés par défaut. Développez un nœud pour inspecter ses étapes.',
     error_no_permission:
@@ -493,6 +496,8 @@ export const extensionNamespaces = {
       'Lire les sources de catalogue externes configurées et les brouillons en attente.',
     perm_profile_write_reason:
       'Enregistrer les définitions de sources de catalogue externes et les clés publiques épinglées.',
+    perm_catalog_propose_reason:
+      'Soumettre des entrées d’extensions externes vérifiées en tant que brouillons de curation sans les publier ni les installer.',
     setting_sources_label: 'Sources d’index signés',
     setting_sources_help:
       'Liste d’URL d’index HTTPS associées à des clés publiques Ed25519 épinglées.',
@@ -1241,8 +1246,10 @@ export const extensionNamespaces = {
     state_no_mr_linked:
       'Aucune merge request GitLab liée à cette session pour le moment.',
     error_unauthenticated:
-      'GitLab a rejeté la connexion pour {host}. Reconnectez GitLab.',
-    error_unavailable: 'GitLab sur {host} n’a pas répondu.',
+      'GitLab a rejeté la connexion pour {{host}}. Reconnectez GitLab.',
+    error_unavailable: 'GitLab sur {{host}} n’a pas répondu.',
+    error_worktree_unavailable:
+      'Le fournisseur de worktrees est indisponible. Activez Git worktrees ou réessayez.',
     error_not_found:
       'Cette merge request n’existe pas ou votre compte ne peut pas la voir.',
     error_stale:
@@ -1250,9 +1257,9 @@ export const extensionNamespaces = {
     error_too_large:
       'Ce diff est trop volumineux pour être affiché ici. Ouvrez-le dans GitLab.',
     error_host_not_configured:
-      '{host} ne figure pas dans la liste des hôtes GitLab. Ajoutez-le dans les paramètres de l’extension.',
+      '{{host}} ne figure pas dans la liste des hôtes GitLab. Ajoutez-le dans les paramètres de l’extension.',
     error_host_conflict:
-      '{host} est déjà pris en charge par l’intégration GitHub.',
+      '{{host}} est déjà pris en charge par l’intégration GitHub.',
   },
   extImBots: {
     card_name: 'Bots Feishu/Lark et QQ',
@@ -1332,7 +1339,7 @@ export const extensionNamespaces = {
     card_description:
       'Utilise votre compte Linear via le serveur MCP officiel de Linear. Demandez un ticket par sa clé pour obtenir une carte avec son titre, son état et son responsable. Lecture seule dans cette version.',
     help_overview:
-      'La désactivation de l’extension conserve votre connexion Linear. Déconnectez-la dans Paramètres -> Intégrations.',
+      'La désactivation de l’extension conserve votre connexion Linear. Déconnectez-la dans Paramètres → Intégrations.',
     listing_first_run: 'Ouvrir un ticket Linear',
     tool_find_issue_title: 'Trouver un ticket Linear par clé',
     page_settings_title: 'Linear',
@@ -1352,7 +1359,7 @@ export const extensionNamespaces = {
     field_priority: 'Priorité',
     status_connected: 'Connecté',
     error_not_connected:
-      'Linear n’est pas connecté. Connectez-le dans Paramètres -> Intégrations.',
+      'Linear n’est pas connecté. Connectez-le dans Paramètres → Intégrations.',
     error_consent_revoked:
       'L’accès à Linear a été révoqué pour cette extension.',
     error_issue_not_found:
@@ -1411,7 +1418,7 @@ export const extensionNamespaces = {
     card_description:
       'Utilise votre compte Notion via le serveur MCP officiel de Notion. Joignez une page, puis posez des questions sur ses blocs. Rox lit uniquement les pages que vous avez jointes et ne stocke aucun contenu de page.',
     help_overview:
-      'Pour copier des pages Notion dans des documents Rox, utilisez Importer dans Paramètres -> Intégrations.',
+      'Pour copier des pages Notion dans des documents Rox, utilisez Importer dans Paramètres → Intégrations.',
     listing_first_run: 'Joindre une page Notion',
     action_attach_page: 'Joindre une page Notion',
     action_open_in_notion: 'Ouvrir dans Notion',
@@ -1430,7 +1437,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_help:
       'Limite supérieure du texte renvoyé pour la lecture d’un bloc unique (de 1 024 à 65 536).',
     error_not_connected:
-      'Notion n’est pas connecté. Connectez-le dans Paramètres -> Intégrations.',
+      'Notion n’est pas connecté. Connectez-le dans Paramètres → Intégrations.',
     error_consent_revoked:
       'L’accès à Notion a été révoqué pour cette extension.',
     error_page_not_found:
@@ -1581,7 +1588,7 @@ export const extensionNamespaces = {
     diag_no_permissions:
       'Aucune autorisation de lecture des fournisseurs n’est accordée.',
     diag_raw_secret_rejected:
-      'La référence configurée ressemble à une clé API brute au lieu d’un secretRef opaque.',
+      'La référence configurée ressemble à une clé API brute au lieu d’une référence opaque au secret.',
     ui_refresh_done: 'Limites des fournisseurs actualisées',
     ui_no_providers: 'Aucun fournisseur connecté configuré',
   },
@@ -1633,9 +1640,9 @@ export const extensionNamespaces = {
     'setting_agent-id_help':
       'Laissez vide pour utiliser l’agent de la session appelante.',
     ui_status_running: 'En cours (passe {{rounds}})',
-    ui_status_complete: 'Terminée après {{rounds}} passes',
-    ui_status_blocked: 'Bloquée après {{rounds}} passes',
-    'ui_status_budget-limited': 'Limite de {{rounds}} passes atteinte',
+    ui_status_complete: 'Terminé (tours : {{rounds}})',
+    ui_status_blocked: 'Bloqué (tours : {{rounds}})',
+    'ui_status_budget-limited': 'Limite de tours atteinte : {{rounds}}',
     ui_status_aborted: 'Arrêtée à la passe {{rounds}}',
     'ui_status_round-failed': 'La passe {{rounds}} a échoué sans rapport',
     ui_agents_started: 'Nouvelles sessions démarrées : {{count}}',
@@ -1654,7 +1661,7 @@ export const extensionNamespaces = {
     error_invalid_result:
       'Une passe a renvoyé un rapport non conforme au schéma.',
     error_args_invalid:
-      'L’objectif est vide ou maxRounds est hors de 1..{{max}}.',
+      'L’objectif est vide ou la limite de tours est hors de 1..{{max}}.',
     error_aborted: 'La boucle Ralph a été arrêtée.',
   },
   extReadAloud: {

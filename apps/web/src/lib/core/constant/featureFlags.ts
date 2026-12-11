@@ -612,16 +612,12 @@ export const enableSoupGroupBy = defineFlag({
   key: 'enable-soup-group-by',
 });
 
-// Persist soup filters, predicates and tabs across reloads. Blocked: the flag
-// only shows the "Persist list filters" toggle on the staff-only Debug page
-// (Settings, `WRITE_ADMIN_PANEL`), and that preference is off by default, so
-// turning the flag on gives other users nothing. It needs a toggle in user
-// settings or a preference that is on by default.
+// Persist soup filters, predicates and tabs across reloads (on by default;
+// users can toggle it in Appearance -> Interface).
 // VITE_ENABLE_SOUP_FILTER_PERSISTENCE overrides locally.
 export const enableSoupFilterPersistence = defineFlag({
   key: 'enable-soup-filter-persistence',
   env: 'ENABLE_SOUP_FILTER_PERSISTENCE',
-  kind: 'blocked',
 });
 
 export const enableSupportedSoupForeignEntities = defineFlag({

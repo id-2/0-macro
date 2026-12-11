@@ -1,6 +1,9 @@
 // Localized extension namespaces for `pl` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: 'Rozszerzenia',
+  persistListFilters: 'Zachowuj filtry list',
+  persistListFiltersDescription:
+    'Zachowuj filtry list i ostatnio wybraną kartę po ponownym załadowaniu na tym urządzeniu.',
 } as const;
 
 export const extensionNamespaces = {
@@ -237,9 +240,9 @@ export const extensionNamespaces = {
     ui_zoom_in: 'Powiększ',
     ui_zoom_out: 'Pomniejsz',
     ui_node_count: 'Węzły: {{count}}',
-    ui_earlier_steps: '+{{count}} wcześniejszych kroków',
+    ui_earlier_steps: 'Wcześniejsze kroki: +{{count}}',
     ui_click_to_show: 'Kliknij, aby rozwinąć',
-    state_truncated: 'Graf został skrócony przy {{count}} węzłach.',
+    state_truncated: 'Graf został skrócony (limit węzłów: {{count}}).',
     help_collapsed:
       'Zakończone tury są domyślnie zwinięte. Rozwiń węzeł, aby zobaczyć jego kroki.',
     error_no_permission: 'Graf wymaga uprawnienia do odczytu sesji agentów.',
@@ -439,7 +442,7 @@ export const extensionNamespaces = {
     ui_turn_label: 'Tura #{{index}}',
     ui_compare_none: 'Bez porównania',
     ui_compare_heading: 'Porównanie tur',
-    ui_filter_placeholder: 'Filtruj odcinki...',
+    ui_filter_placeholder: 'Filtruj odcinki…',
     ui_open_session_first: 'Otwórz sesję agenta, aby sprawdzić jej ślad.',
     ui_no_turns: 'Brak zarejestrowanych tur dla tej sesji.',
     ui_timing_unavailable:
@@ -481,6 +484,8 @@ export const extensionNamespaces = {
       'Odczyt skonfigurowanych zewnętrznych źródeł katalogu i przygotowanych szkiców.',
     perm_profile_write_reason:
       'Zapisywanie definicji zewnętrznych źródeł katalogu i przypiętych kluczy publicznych.',
+    perm_catalog_propose_reason:
+      'Przesyłaj zweryfikowane zewnętrzne wpisy rozszerzeń jako szkice kuratorskie bez ich publikowania ani instalowania.',
     setting_sources_label: 'Źródła podpisanych indeksów',
     setting_sources_help:
       'Lista adresów URL HTTPS indeksów sparowanych z przypiętymi kluczami publicznymi Ed25519.',
@@ -1228,8 +1233,10 @@ export const extensionNamespaces = {
     state_no_mr_linked:
       'Z tą sesją nie powiązano jeszcze żadnego merge requestu GitLab.',
     error_unauthenticated:
-      'GitLab odrzucił logowanie dla {host}. Połącz się z GitLab ponownie.',
-    error_unavailable: 'GitLab pod adresem {host} nie odpowiedział.',
+      'GitLab odrzucił logowanie dla {{host}}. Połącz się z GitLab ponownie.',
+    error_unavailable: 'GitLab pod adresem {{host}} nie odpowiedział.',
+    error_worktree_unavailable:
+      'Dostawca kopii roboczych jest niedostępny. Włącz kopie robocze Git lub spróbuj ponownie.',
     error_not_found:
       'Ten merge request nie istnieje lub Twoje konto go nie widzi.',
     error_stale:
@@ -1237,9 +1244,9 @@ export const extensionNamespaces = {
     error_too_large:
       'Ten diff jest zbyt duży, aby wyświetlić go tutaj. Otwórz go w GitLab.',
     error_host_not_configured:
-      'Host {host} nie znajduje się na liście hostów GitLab. Dodaj go w ustawieniach rozszerzenia.',
+      'Host {{host}} nie znajduje się na liście hostów GitLab. Dodaj go w ustawieniach rozszerzenia.',
     error_host_conflict:
-      'Host {host} jest już obsługiwany przez integrację GitHub.',
+      'Host {{host}} jest już obsługiwany przez integrację GitHub.',
   },
   extImBots: {
     card_name: 'Boty Feishu/Lark i QQ',
@@ -1318,7 +1325,7 @@ export const extensionNamespaces = {
     card_description:
       'Korzysta z Twojego konta Linear przez oficjalny serwer MCP Linear. Podaj klucz zgłoszenia, aby otrzymać kartę z jego tytułem, statusem i osobą przypisaną. Tylko do odczytu w tej wersji.',
     help_overview:
-      'Wyłączenie rozszerzenia zachowuje połączenie z Linear. Rozłącz je w Ustawienia -> Integracje.',
+      'Wyłączenie rozszerzenia zachowuje połączenie z Linear. Rozłącz je w Ustawienia → Integracje.',
     listing_first_run: 'Otwórz zgłoszenie Linear',
     tool_find_issue_title: 'Znajdź zgłoszenie Linear po kluczu',
     page_settings_title: 'Linear',
@@ -1338,7 +1345,7 @@ export const extensionNamespaces = {
     field_priority: 'Priorytet',
     status_connected: 'Połączono',
     error_not_connected:
-      'Linear nie jest połączony. Połącz go w Ustawienia -> Integracje.',
+      'Linear nie jest połączony. Połącz go w Ustawienia → Integracje.',
     error_consent_revoked:
       'Dostęp do Linear został cofnięty dla tego rozszerzenia.',
     error_issue_not_found:
@@ -1395,7 +1402,7 @@ export const extensionNamespaces = {
     card_description:
       'Korzysta z Twojego konta Notion przez oficjalny serwer MCP Notion. Dołącz stronę, a następnie pytaj o jej bloki. Rox odczytuje tylko dołączone przez Ciebie strony i nie przechowuje ich zawartości.',
     help_overview:
-      'Aby skopiować strony Notion do dokumentów Rox, użyj funkcji Import w Ustawienia -> Integracje.',
+      'Aby skopiować strony Notion do dokumentów Rox, użyj funkcji Import w Ustawienia → Integracje.',
     listing_first_run: 'Dołącz stronę Notion',
     action_attach_page: 'Dołącz stronę Notion',
     action_open_in_notion: 'Otwórz w Notion',
@@ -1414,7 +1421,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_help:
       'Górny limit tekstu zwracanego przy odczycie jednego bloku (od 1024 do 65536).',
     error_not_connected:
-      'Notion nie jest połączone. Połącz je w Ustawienia -> Integracje.',
+      'Notion nie jest połączone. Połącz je w Ustawienia → Integracje.',
     error_consent_revoked:
       'Dostęp do Notion został cofnięty dla tego rozszerzenia.',
     error_page_not_found:
@@ -1560,7 +1567,7 @@ export const extensionNamespaces = {
       'Dostawca nie odpowiedział. Wyświetlany jest ostatni znany odczyt.',
     diag_no_permissions: 'Nie przyznano żadnych uprawnień odczytu dostawców.',
     diag_raw_secret_rejected:
-      'Skonfigurowane odniesienie wygląda na surowy klucz API zamiast niejawnego secretRef.',
+      'Skonfigurowane odniesienie wygląda na surowy klucz API zamiast niejawnego odniesienia do sekretu.',
     ui_refresh_done: 'Odświeżono limity dostawców',
     ui_no_providers: 'Brak skonfigurowanych połączonych dostawców',
   },
@@ -1611,9 +1618,9 @@ export const extensionNamespaces = {
     'setting_agent-id_help':
       'Pozostaw puste, aby użyć agenta sesji wywołującej.',
     ui_status_running: 'Działa (runda {{rounds}})',
-    ui_status_complete: 'Ukończono po {{rounds}} rundach',
-    ui_status_blocked: 'Zablokowano po {{rounds}} rundach',
-    'ui_status_budget-limited': 'Osiągnięto limit {{rounds}} rund',
+    ui_status_complete: 'Ukończono (rundy: {{rounds}})',
+    ui_status_blocked: 'Zablokowano (rundy: {{rounds}})',
+    'ui_status_budget-limited': 'Osiągnięto limit rund: {{rounds}}',
     ui_status_aborted: 'Zatrzymano w rundzie {{rounds}}',
     'ui_status_round-failed':
       'Runda {{rounds}} zakończyła się błędem bez raportu',
@@ -1632,7 +1639,7 @@ export const extensionNamespaces = {
     error_round_failed: 'Runda {{round}} zakończyła się bez raportu.',
     error_invalid_result: 'Runda zwróciła raport niezgodny ze schematem.',
     error_args_invalid:
-      'Cel jest pusty lub wartość maxRounds wykracza poza zakres 1..{{max}}.',
+      'Cel jest pusty lub limit rund wykracza poza zakres 1..{{max}}.',
     error_aborted: 'Pętla Ralph została zatrzymana.',
   },
   extReadAloud: {
@@ -1743,7 +1750,7 @@ export const extensionNamespaces = {
     action_grant: 'Udostępnij dostęp',
     action_fork: 'Utwórz moją kopię',
     action_revoke: 'Cofnij dostęp',
-    ui_user_placeholder: 'Identyfikator użytkownika współpracownika...',
+    ui_user_placeholder: 'Identyfikator użytkownika współpracownika…',
     ui_user_aria: 'Identyfikator użytkownika współpracownika',
     ui_shares_heading: 'Aktywni współpracownicy',
     ui_no_shares: 'Brak aktywnych udostępnień dla tej sesji.',
@@ -1958,7 +1965,7 @@ export const extensionNamespaces = {
       'Wiersze kontekstu wokół dopasowania',
     'setting_highlight-context-lines_help':
       'Liczba sąsiednich wierszy wyświetlanych w podglądzie, od 1 do 10.',
-    ui_query_placeholder: 'Szukaj wiadomości w poprzednich sesjach...',
+    ui_query_placeholder: 'Szukaj wiadomości w poprzednich sesjach…',
     ui_query_aria: 'Przeszukaj poprzednie sesje po frazie',
     ui_search_button: 'Szukaj',
     ui_suggestions_label: 'Podpowiedzi',
@@ -2067,7 +2074,7 @@ export const extensionNamespaces = {
       'Limit zapisanych łączy pobocznych na rozmowę źródłową, od 1 do 100.',
     ui_backlink: 'Rozgałęziono z {{sourceId}} w wiadomości {{messageId}}',
     ui_return_main: 'Wróć do głównego dialogu',
-    ui_reply_placeholder: 'Odpowiedz w rozmowie pobocznej...',
+    ui_reply_placeholder: 'Odpowiedz w rozmowie pobocznej…',
     ui_reply_aria: 'Wiadomość odpowiedzi w rozmowie pobocznej',
     ui_send_reply: 'Wyślij',
     ui_empty_list:

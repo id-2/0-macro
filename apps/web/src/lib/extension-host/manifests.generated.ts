@@ -7860,6 +7860,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "scope": {
           "kind": "team"
         }
+      },
+      {
+        "capability": "catalog.propose",
+        "reasonKey": "perm_catalog_propose_reason",
+        "scope": {
+          "kind": "curatorQueue"
+        }
       }
     ],
     "settings": [
@@ -8046,6 +8053,13 @@ export const EXTENSION_MANIFESTS: readonly HostManifest[] = [
         "optional": true,
         "scope": {
           "kind": "team"
+        }
+      },
+      {
+        "capability": "catalog.propose",
+        "reasonKey": "perm_catalog_propose_reason",
+        "scope": {
+          "kind": "curatorQueue"
         }
       }
     ],

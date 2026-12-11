@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 6,
     "format": "tar.gz",
-    "sha256": "e83754f9d70a888206eba82172d735f8e194590b17ce8f4c9ffb5dd8013e1b0e",
-    "size": 6514,
-    "unpackedSize": 19062
+    "sha256": "7bc0fdba357c0c89eb7a5fffeac6e28672c0da99d17840d8fef022c2d488a553",
+    "size": 6546,
+    "unpackedSize": 19064
   },
   "compatibility": {
     "rox": {
@@ -16,14 +16,14 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:1ba80ce1b724e9a91aee86d1cf16157180f3ddae7510be2beff9d3f94b475be0",
+  "contentHash": "sha256:d8aa61dfe7b28c583a3cedfa1264150a5e171afeb9198a34ccf2504c4738e410",
   "dependencies": [],
   "execution": "bundled",
   "files": [
     {
       "path": "locale/en/extConnectorWecom.ts",
-      "sha256": "208f83aa7a01493b24722a5c2e6b29362e84873621a3754205bbcf20e0e0d173",
-      "size": 2797
+      "sha256": "2aead3e9d560742201b33414769e919c47387080dbcac28523327f99b44a99d9",
+      "size": 2799
     },
     {
       "path": "locale/ru/ext-connector-wecom.json",

@@ -60,7 +60,7 @@ export default {
   ui_turn_label: 'Turn #{{index}}',
   ui_compare_none: 'No comparison',
   ui_compare_heading: 'Turn comparison',
-  ui_filter_placeholder: 'Filter spans...',
+  ui_filter_placeholder: 'Filter spans…',
   ui_open_session_first: 'Open an agent session to inspect its trace.',
   ui_no_turns: 'No recorded turns for this session yet.',
   ui_timing_unavailable:

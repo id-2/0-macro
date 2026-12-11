@@ -900,5 +900,16 @@ export default {
     startedFrom: 'Dimulai dari {{origin}}',
     personal: 'Pribadi',
   },
+  passwords: {
+    openTeamSettings: 'Buka pengaturan tim',
+    noVaultTitle: 'Tidak ada brankas untuk dibuka',
+    noVaultBody:
+      'Kata Sandi tidak memiliki brankas yang dapat dibuka oleh akun ini. Jika Anda seharusnya memiliki akses, tanyakan kepada admin tim lalu coba lagi.',
+    providerUnavailableTitle: 'Penyimpanan Kata Sandi tidak tersedia',
+    providerUnavailableBody:
+      'Kata Sandi tidak dapat menjangkau penyimpanan amannya. Coba lagi nanti, atau tanyakan kepada admin ruang kerja Anda jika hal ini terus berlanjut.',
+    loadFailedTitle: 'Tidak dapat memuat Kata Sandi',
+    loadFailedBody: 'Terjadi kesalahan saat memuat brankas. Coba lagi.',
+  },
   ...extensionNamespaces,
 } satisfies PartialDictionary;

@@ -1,6 +1,9 @@
 // Localized extension namespaces for `sv` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: 'Tillägg',
+  persistListFilters: 'Behåll listfilter',
+  persistListFiltersDescription:
+    'Behåll listfilter och den senast valda fliken vid omladdning på den här enheten.',
 } as const;
 
 export const extensionNamespaces = {
@@ -238,9 +241,9 @@ export const extensionNamespaces = {
     ui_zoom_in: 'Zooma in',
     ui_zoom_out: 'Zooma ut',
     ui_node_count: '{{count}} noder',
-    ui_earlier_steps: '+{{count}} tidigare steg',
+    ui_earlier_steps: 'Tidigare steg: +{{count}}',
     ui_click_to_show: 'Klicka för att visa',
-    state_truncated: 'Grafen är trunkerad vid {{count}} noder.',
+    state_truncated: 'Grafen har trunkerats (nodgräns: {{count}}).',
     help_collapsed:
       'Avslutade omgångar visas hopfällda. Expandera en nod för att granska dess steg.',
     error_no_permission: 'Grafen behöver behörighet att läsa agentsessioner.',
@@ -438,7 +441,7 @@ export const extensionNamespaces = {
     ui_turn_label: 'Omgång #{{index}}',
     ui_compare_none: 'Ingen jämförelse',
     ui_compare_heading: 'Omgångsjämförelse',
-    ui_filter_placeholder: 'Filtrera spann...',
+    ui_filter_placeholder: 'Filtrera spann…',
     ui_open_session_first:
       'Öppna en agentsession för att granska dess spårning.',
     ui_no_turns: 'Inga registrerade omgångar för den här sessionen ännu.',
@@ -481,6 +484,8 @@ export const extensionNamespaces = {
       'Läs konfigurerade externa katalogkällor och förberedda utkast.',
     perm_profile_write_reason:
       'Spara definitioner av externa katalogkällor och fästa publika nycklar.',
+    perm_catalog_propose_reason:
+      'Skicka in verifierade externa tilläggsposter som kuratorutkast utan att publicera eller installera dem.',
     setting_sources_label: 'Signerade indexkällor',
     setting_sources_help:
       'Lista med HTTPS-index-URL:er kopplade till fästa publika Ed25519-nycklar.',
@@ -1205,8 +1210,10 @@ export const extensionNamespaces = {
     state_no_mr_linked:
       'Ingen GitLab merge request är kopplad till den här sessionen ännu.',
     error_unauthenticated:
-      'GitLab avvisade inloggningen för {host}. Anslut GitLab igen.',
-    error_unavailable: 'GitLab på {host} svarade inte.',
+      'GitLab avvisade inloggningen för {{host}}. Anslut GitLab igen.',
+    error_unavailable: 'GitLab på {{host}} svarade inte.',
+    error_worktree_unavailable:
+      'Worktree-leverantören är inte tillgänglig. Aktivera Git-worktrees eller försök igen.',
     error_not_found:
       'Den här merge requesten finns inte eller så kan ditt konto inte se den.',
     error_stale:
@@ -1214,8 +1221,8 @@ export const extensionNamespaces = {
     error_too_large:
       'Den här diffen är för stor för att visas här. Öppna den i GitLab.',
     error_host_not_configured:
-      '{host} finns inte i listan över GitLab-värdar. Lägg till den i tilläggets inställningar.',
-    error_host_conflict: '{host} hanteras redan av GitHub-integrationen.',
+      '{{host}} finns inte i listan över GitLab-värdar. Lägg till den i tilläggets inställningar.',
+    error_host_conflict: '{{host}} hanteras redan av GitHub-integrationen.',
   },
   extImBots: {
     card_name: 'Feishu/Lark- och QQ-botar',
@@ -1290,7 +1297,7 @@ export const extensionNamespaces = {
     card_description:
       'Använder ditt Linear-konto via Linears officiella MCP-server. Be om ett ärende med dess nyckel och få ett kort med titel, status och tilldelad person. Skrivskyddad i den här versionen.',
     help_overview:
-      'Om du inaktiverar tillägget behålls din Linear-anslutning. Koppla från den under Inställningar -> Integrationer.',
+      'Om du inaktiverar tillägget behålls din Linear-anslutning. Koppla från den under Inställningar → Integrationer.',
     listing_first_run: 'Öppna ett Linear-ärende',
     tool_find_issue_title: 'Hitta Linear-ärende via nyckel',
     page_settings_title: 'Linear',
@@ -1310,7 +1317,7 @@ export const extensionNamespaces = {
     field_priority: 'Prioritet',
     status_connected: 'Ansluten',
     error_not_connected:
-      'Linear är inte anslutet. Anslut det under Inställningar -> Integrationer.',
+      'Linear är inte anslutet. Anslut det under Inställningar → Integrationer.',
     error_consent_revoked:
       'Åtkomsten till Linear återkallades för det här tillägget.',
     error_issue_not_found:
@@ -1369,7 +1376,7 @@ export const extensionNamespaces = {
     card_description:
       'Använder ditt Notion-konto via Notions officiella MCP-server. Bifoga en sida och fråga sedan om dess block. Rox läser bara sidor du har bifogat och lagrar inget sidinnehåll.',
     help_overview:
-      'För att kopiera Notion-sidor till Rox-dokument använder du Importera under Inställningar -> Integrationer.',
+      'För att kopiera Notion-sidor till Rox-dokument använder du Importera under Inställningar → Integrationer.',
     listing_first_run: 'Bifoga en Notion-sida',
     action_attach_page: 'Bifoga Notion-sida',
     action_open_in_notion: 'Öppna i Notion',
@@ -1388,7 +1395,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_help:
       'Övre gräns för text som returneras vid en blockläsning (1024 till 65536).',
     error_not_connected:
-      'Notion är inte anslutet. Anslut det under Inställningar -> Integrationer.',
+      'Notion är inte anslutet. Anslut det under Inställningar → Integrationer.',
     error_consent_revoked:
       'Åtkomsten till Notion återkallades för det här tillägget.',
     error_page_not_found:
@@ -1534,7 +1541,7 @@ export const extensionNamespaces = {
       'Leverantören svarade inte. Visar senast kända avläsning.',
     diag_no_permissions: 'Inga läsbehörigheter för leverantörer är beviljade.',
     diag_raw_secret_rejected:
-      'Den konfigurerade referensen ser ut som en rå API-nyckel i stället för en skyddad secretRef.',
+      'Den konfigurerade referensen ser ut som en rå API-nyckel i stället för en skyddad hemlighetsreferens.',
     ui_refresh_done: 'Leverantörsgränser uppdaterade',
     ui_no_providers: 'Inga anslutna leverantörer konfigurerade',
   },
@@ -1584,9 +1591,9 @@ export const extensionNamespaces = {
     'setting_agent-id_help':
       'Lämna tomt för att använda den anropande sessionens agent.',
     ui_status_running: 'Körs (omgång {{rounds}})',
-    ui_status_complete: 'Slutförd efter {{rounds}} omgångar',
-    ui_status_blocked: 'Blockerad efter {{rounds}} omgångar',
-    'ui_status_budget-limited': 'Nådde gränsen på {{rounds}} omgångar',
+    ui_status_complete: 'Slutförd (rundor: {{rounds}})',
+    ui_status_blocked: 'Blockerad (rundor: {{rounds}})',
+    'ui_status_budget-limited': 'Rundgräns nådd: {{rounds}}',
     ui_status_aborted: 'Stoppad vid omgång {{rounds}}',
     'ui_status_round-failed': 'Omgång {{rounds}} misslyckades utan rapport',
     ui_agents_started: 'Nya sessioner startade: {{count}}',
@@ -1605,7 +1612,7 @@ export const extensionNamespaces = {
     error_invalid_result:
       'En omgång returnerade en rapport som inte matchar schemat.',
     error_args_invalid:
-      'Målet är tomt eller maxRounds ligger utanför 1..{{max}}.',
+      'Målet är tomt eller så ligger rundgränsen utanför 1..{{max}}.',
     error_aborted: 'Ralph-loopen stoppades.',
   },
   extReadAloud: {
@@ -1712,7 +1719,7 @@ export const extensionNamespaces = {
     action_grant: 'Dela åtkomst',
     action_fork: 'Skapa min kopia',
     action_revoke: 'Återkalla åtkomst',
-    ui_user_placeholder: 'Användar-ID för samarbetspartner...',
+    ui_user_placeholder: 'Användar-ID för samarbetspartner…',
     ui_user_aria: 'Användar-ID för samarbetspartner',
     ui_shares_heading: 'Aktiva samarbetspartner',
     ui_no_shares: 'Inga aktiva delningar för den här sessionen.',
@@ -1926,7 +1933,7 @@ export const extensionNamespaces = {
     'setting_highlight-context-lines_label': 'Kontextrader kring träff',
     'setting_highlight-context-lines_help':
       'Antal omgivande rader som visas i förhandsgranskningar, från 1 till 10.',
-    ui_query_placeholder: 'Sök efter meddelanden i tidigare sessioner...',
+    ui_query_placeholder: 'Sök efter meddelanden i tidigare sessioner…',
     ui_query_aria: 'Sök i tidigare sessioner efter fras',
     ui_search_button: 'Sök',
     ui_suggestions_label: 'Förslag',
@@ -2036,7 +2043,7 @@ export const extensionNamespaces = {
       'Gräns för sparade sidolänkar per källkonversation, från 1 till 100.',
     ui_backlink: 'Förgrenad från {{sourceId}} vid meddelande {{messageId}}',
     ui_return_main: 'Tillbaka till huvudsamtalet',
-    ui_reply_placeholder: 'Svara i sidokonversationen...',
+    ui_reply_placeholder: 'Svara i sidokonversationen…',
     ui_reply_aria: 'Svarsmeddelande i sidokonversation',
     ui_send_reply: 'Skicka',
     ui_empty_list:

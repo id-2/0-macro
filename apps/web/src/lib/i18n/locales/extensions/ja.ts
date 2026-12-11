@@ -1,6 +1,9 @@
 // Localized extension namespaces for `ja` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: '拡張機能',
+  persistListFilters: '一覧フィルターを保持',
+  persistListFiltersDescription:
+    'このデバイスで再読み込みしても、一覧フィルターと最後に選択したタブを保持します。',
 } as const;
 
 export const extensionNamespaces = {
@@ -235,9 +238,9 @@ export const extensionNamespaces = {
     ui_zoom_in: '拡大',
     ui_zoom_out: '縮小',
     ui_node_count: '{{count}} 個のノード',
-    ui_earlier_steps: '他 {{count}} 件の前のステップ',
+    ui_earlier_steps: '以前のステップ: +{{count}}',
     ui_click_to_show: 'クリックして展開',
-    state_truncated: 'グラフは {{count}} 個のノードで省略されています。',
+    state_truncated: 'グラフは省略されています（ノード上限: {{count}}）。',
     help_collapsed:
       '完了したターンは折りたたまれた状態で表示されます。ノードを展開してステップを確認してください。',
     error_no_permission:
@@ -436,7 +439,7 @@ export const extensionNamespaces = {
     ui_turn_label: 'ターン #{{index}}',
     ui_compare_none: '比較なし',
     ui_compare_heading: 'ターン比較',
-    ui_filter_placeholder: 'スパンをフィルタ...',
+    ui_filter_placeholder: 'スパンをフィルタ…',
     ui_open_session_first:
       'トレースを検査するにはエージェントセッションを開いてください。',
     ui_no_turns: 'このセッションに記録されたターンはまだありません。',
@@ -479,6 +482,8 @@ export const extensionNamespaces = {
       '設定済みの外部カタログソースとステージングされた下書きを読み取ります。',
     perm_profile_write_reason:
       '外部カタログソースの定義とピン留めした公開鍵を保存します。',
+    perm_catalog_propose_reason:
+      '検証済みの外部拡張機能エントリを公開・インストールせずにキュレーター下書きとして提出します。',
     setting_sources_label: '署名済みインデックスソース',
     setting_sources_help:
       'ピン留めした Ed25519 公開鍵と対になった HTTPS インデックス URL の一覧です。',
@@ -1228,8 +1233,10 @@ export const extensionNamespaces = {
     state_no_mr_linked:
       'このセッションに紐付いた GitLab マージリクエストはまだありません。',
     error_unauthenticated:
-      'GitLab が {host} へのサインインを拒否しました。もう一度 GitLab に接続してください。',
-    error_unavailable: '{host} の GitLab から応答がありませんでした。',
+      'GitLab が {{host}} へのサインインを拒否しました。もう一度 GitLab に接続してください。',
+    error_unavailable: '{{host}} の GitLab から応答がありませんでした。',
+    error_worktree_unavailable:
+      'ワークツリープロバイダーが利用できません。Git ワークツリーを有効にするか、もう一度お試しください。',
     error_not_found:
       'このマージリクエストは存在しないか、アカウントから閲覧できません。',
     error_stale:
@@ -1237,9 +1244,9 @@ export const extensionNamespaces = {
     error_too_large:
       'この差分は大きすぎるためここで表示できません。GitLab で開いてください。',
     error_host_not_configured:
-      '{host} は GitLab ホスト一覧に含まれていません。拡張機能の設定で追加してください。',
+      '{{host}} は GitLab ホスト一覧に含まれていません。拡張機能の設定で追加してください。',
     error_host_conflict:
-      '{host} はすでに GitHub 連携によって処理されています。',
+      '{{host}} はすでに GitHub 連携によって処理されています。',
   },
   extImBots: {
     card_name: 'Feishu/Lark および QQ ボット',
@@ -1316,7 +1323,7 @@ export const extensionNamespaces = {
     card_description:
       'Linear 公式 MCP サーバー経由で Linear アカウントを使用します。キーで課題を問い合わせると、タイトル、ステータス、担当者を含むカードが表示されます。このバージョンでは読み取り専用です。',
     help_overview:
-      'この拡張機能を無効にしても Linear との接続は維持されます。接続を解除するには「設定 -> 連携」から行ってください。',
+      'この拡張機能を無効にしても Linear との接続は維持されます。接続を解除するには「設定 → 連携」から行ってください。',
     listing_first_run: 'Linear の課題を開く',
     tool_find_issue_title: 'キーで Linear の課題を検索',
     page_settings_title: 'Linear',
@@ -1336,7 +1343,7 @@ export const extensionNamespaces = {
     field_priority: '優先度',
     status_connected: '接続済み',
     error_not_connected:
-      'Linear が接続されていません。「設定 -> 連携」から接続してください。',
+      'Linear が接続されていません。「設定 → 連携」から接続してください。',
     error_consent_revoked:
       'この拡張機能に対する Linear へのアクセスが取り消されました。',
     error_issue_not_found: 'このキーの課題はアカウントから閲覧できません。',
@@ -1390,7 +1397,7 @@ export const extensionNamespaces = {
     card_description:
       'Notion 公式 MCP サーバー経由で Notion アカウントを使用します。ページを添付すると、そのブロックについて質問できます。Rox が読み取るのは添付したページのみで、ページ内容は保存しません。',
     help_overview:
-      'Notion ページを Rox ドキュメントにコピーするには、「設定 -> 連携」のインポートを使用してください。',
+      'Notion ページを Rox ドキュメントにコピーするには、「設定 → 連携」のインポートを使用してください。',
     listing_first_run: 'Notion ページを添付',
     action_attach_page: 'Notion ページを添付',
     action_open_in_notion: 'Notion で開く',
@@ -1409,7 +1416,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_help:
       '1 回のブロック読み取りで返されるテキストサイズの上限です（1024〜65536）。',
     error_not_connected:
-      'Notion が接続されていません。「設定 -> 連携」から接続してください。',
+      'Notion が接続されていません。「設定 → 連携」から接続してください。',
     error_consent_revoked:
       'この拡張機能に対する Notion へのアクセスが取り消されました。',
     error_page_not_found:
@@ -1555,7 +1562,7 @@ export const extensionNamespaces = {
       'プロバイダーから応答がありません。最後に取得した値を表示しています。',
     diag_no_permissions: 'プロバイダー読み取り権限が付与されていません。',
     diag_raw_secret_rejected:
-      '設定された参照は不透明な secretRef ではなく生の API キーのように見えます。',
+      '設定された参照は不透明なシークレット参照ではなく生の API キーのように見えます。',
     ui_refresh_done: 'プロバイダー上限を更新しました',
     ui_no_providers: '接続済みのプロバイダーが設定されていません',
   },
@@ -1603,9 +1610,9 @@ export const extensionNamespaces = {
     'setting_agent-id_help':
       '空のままにすると呼び出し元セッションのエージェントを使用します。',
     ui_status_running: '実行中（ラウンド {{rounds}}）',
-    ui_status_complete: '{{rounds}} ラウンドで完了',
-    ui_status_blocked: '{{rounds}} ラウンドでブロック',
-    'ui_status_budget-limited': '上限の {{rounds}} ラウンドに到達',
+    ui_status_complete: '完了（ラウンド数: {{rounds}}）',
+    ui_status_blocked: 'ブロック（ラウンド数: {{rounds}}）',
+    'ui_status_budget-limited': 'ラウンド上限に到達: {{rounds}}',
     ui_status_aborted: 'ラウンド {{rounds}} で停止',
     'ui_status_round-failed': 'ラウンド {{rounds}} がレポートなしで失敗',
     ui_agents_started: '開始した新規セッション数: {{count}}',
@@ -1623,7 +1630,7 @@ export const extensionNamespaces = {
     error_invalid_result:
       'ラウンドから返されたレポートがスキーマに一致しません。',
     error_args_invalid:
-      '目標が空であるか、maxRounds が 1..{{max}} の範囲外です。',
+      '目標が空であるか、ラウンド上限が 1..{{max}} の範囲外です。',
     error_aborted: 'Ralph ループは停止されました。',
   },
   extReadAloud: {
@@ -1729,7 +1736,7 @@ export const extensionNamespaces = {
     action_grant: 'アクセスを共有',
     action_fork: '自分のコピーを作成',
     action_revoke: 'アクセスを取り消す',
-    ui_user_placeholder: '共同作業者のユーザー ID...',
+    ui_user_placeholder: '共同作業者のユーザー ID…',
     ui_user_aria: '共同作業者のユーザー ID',
     ui_shares_heading: 'アクティブな共同作業者',
     ui_no_shares: 'このセッションにアクティブな共有はありません。',
@@ -1940,7 +1947,7 @@ export const extensionNamespaces = {
     'setting_highlight-context-lines_label': '一致箇所の前後の文脈行数',
     'setting_highlight-context-lines_help':
       'プレビューに表示する前後の行数です（1〜10）。',
-    ui_query_placeholder: '過去のセッション内のメッセージを検索...',
+    ui_query_placeholder: '過去のセッション内のメッセージを検索…',
     ui_query_aria: '過去のセッションをフレーズで検索',
     ui_search_button: '検索',
     ui_suggestions_label: '候補',
@@ -2045,7 +2052,7 @@ export const extensionNamespaces = {
       '元の会話ごとに保存するサイドリンク数の上限です（1〜100）。',
     ui_backlink: '{{sourceId}} のメッセージ {{messageId}} から分岐',
     ui_return_main: 'メインの対話に戻る',
-    ui_reply_placeholder: 'サイド会話で返信...',
+    ui_reply_placeholder: 'サイド会話で返信…',
     ui_reply_aria: 'サイド会話の返信メッセージ',
     ui_send_reply: '送信',
     ui_empty_list: 'この対話から分岐したサイド会話はまだありません。',

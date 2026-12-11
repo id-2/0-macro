@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 8,
     "format": "tar.gz",
-    "sha256": "0e0cb6cccedcf062c9542993846c90be3301a340da552cfd1ee0c3ad8a885ada",
-    "size": 6166,
-    "unpackedSize": 18707
+    "sha256": "33f6428e8eee6aabc79f5958db8de596e4b6926ef474c40dddeb5ecab73860d6",
+    "size": 6216,
+    "unpackedSize": 18827
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:72a68475de461f834ca7bb8fb8f923a44de2ac78c89a5f8c2d84b81a6dc0230c",
+  "contentHash": "sha256:4a80a97639ccdeb7b384f9f8988bda4998725e34aea81957652f5e88c9765496",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -57,8 +57,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "1753415a0729462f94839a6f78502f434967b6c92033f410d7d6f6c3f1654aa2",
-      "size": 2192
+      "sha256": "e0a66aba577bdaed9509c7caf34a52a1b13f59388798d057b4e49e9a47f2d76a",
+      "size": 2312
     }
   ],
   "id": "rox.connector.tencent-docs",

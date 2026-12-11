@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 8,
     "format": "tar.gz",
-    "sha256": "31a8dbd6eb03815757438b40076b24f64bce8cf37411d3fba3385fe13117c5e5",
-    "size": 9185,
-    "unpackedSize": 29873
+    "sha256": "e4f16236a8a066698357158bbed758db901fbf20b65df1940972c9c9bf12b582",
+    "size": 9270,
+    "unpackedSize": 30229
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:0527cb6d55e961fba0b9a190826bf1e3de58696d4d588ba0a8ff84aa3d2aa056",
+  "contentHash": "sha256:3e991723b814164b9016ceb7395f975937bee7c01361355accc6eefb4d01e290",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -57,8 +57,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "a4a825a7f8d47eb6847b421a13c6f1ff39fb0ac0c650d67ae355ba2632e76969",
-      "size": 3897
+      "sha256": "d7736677b0fef53d7e6be0b96ce2832db105fb12c15f19571f341d9d7d3d1924",
+      "size": 4253
     }
   ],
   "id": "rox.theme-check",

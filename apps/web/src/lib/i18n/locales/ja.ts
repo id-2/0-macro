@@ -894,5 +894,17 @@ export default {
     startedFrom: '{{origin}}から開始',
     personal: '個人',
   },
+  passwords: {
+    openTeamSettings: 'チーム設定を開く',
+    noVaultTitle: '開ける保管庫がありません',
+    noVaultBody:
+      'このアカウントで開ける保管庫がパスワードにありません。アクセス権があるはずの場合は、チーム管理者に確認してからもう一度お試しください。',
+    providerUnavailableTitle: 'パスワードストレージを利用できません',
+    providerUnavailableBody:
+      'パスワードが安全なストレージに接続できません。しばらくしてからもう一度お試しいただくか、問題が続く場合はワークスペース管理者にお問い合わせください。',
+    loadFailedTitle: 'パスワードを読み込めませんでした',
+    loadFailedBody:
+      '保管庫の読み込み中に問題が発生しました。もう一度お試しください。',
+  },
   ...extensionNamespaces,
 } satisfies PartialDictionary;

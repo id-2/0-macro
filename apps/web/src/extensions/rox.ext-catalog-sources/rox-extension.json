@@ -86,6 +86,11 @@
       "reasonKey": "perm_profile_write_reason",
       "optional": true,
       "scope": { "kind": "team" }
+    },
+    {
+      "capability": "catalog.propose",
+      "reasonKey": "perm_catalog_propose_reason",
+      "scope": { "kind": "curatorQueue" }
     }
   ],
   "settings": [

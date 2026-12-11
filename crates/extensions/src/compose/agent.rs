@@ -174,10 +174,22 @@ impl ExtensionManagement for AgentManagement {
             .catalog()
             .releases()
             .iter()
-            .filter(|release| release.current && query.category.is_none())
+            .filter(|release| release.current)
             .filter(|release| {
-                text.as_deref()
-                    .is_none_or(|text| release.facts.package_id.as_str().contains(text))
+                query.category.as_deref().is_none_or(|category| {
+                    self.platform
+                        .catalog()
+                        .categories_of(&release.facts.package_id)
+                        .iter()
+                        .any(|item| item.eq_ignore_ascii_case(category))
+                })
+            })
+            .filter(|release| {
+                text.as_deref().is_none_or(|text| {
+                    self.platform
+                        .catalog()
+                        .matches_query(&release.facts.package_id, text)
+                })
             })
             .filter_map(|release| {
                 let install = view

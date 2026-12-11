@@ -925,5 +925,16 @@ export default {
     startedFrom: 'Aloitettu palvelusta {{origin}}',
     personal: 'Henkilökohtainen',
   },
+  passwords: {
+    openTeamSettings: 'Avaa tiimin asetukset',
+    noVaultTitle: 'Ei avattavaa holvia',
+    noVaultBody:
+      'Salasanoissa ei ole holvia, jonka tämä tili voi avata. Jos sinulla pitäisi olla pääsy, kysy tiimin ylläpitäjältä ja yritä sitten uudelleen.',
+    providerUnavailableTitle: 'Salasanojen tallennustila ei ole käytettävissä',
+    providerUnavailableBody:
+      'Salasanat ei saa yhteyttä suojattuun tallennustilaan. Yritä myöhemmin uudelleen tai kysy työtilan ylläpitäjältä, jos ongelma jatkuu.',
+    loadFailedTitle: 'Salasanojen lataaminen epäonnistui',
+    loadFailedBody: 'Holvin lataamisessa tapahtui virhe. Yritä uudelleen.',
+  },
   ...extensionNamespaces,
 } satisfies PartialDictionary;

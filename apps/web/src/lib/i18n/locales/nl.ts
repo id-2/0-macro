@@ -925,5 +925,17 @@ export default {
     startedFrom: 'Gestart vanuit {{origin}}',
     personal: 'Persoonlijk',
   },
+  passwords: {
+    openTeamSettings: 'Teaminstellingen openen',
+    noVaultTitle: 'Geen kluis om te openen',
+    noVaultBody:
+      'Wachtwoorden heeft geen kluis die dit account kan openen. Als je toegang verwacht, vraag het dan aan een teambeheerder en probeer het opnieuw.',
+    providerUnavailableTitle: 'Opslag voor Wachtwoorden is niet beschikbaar',
+    providerUnavailableBody:
+      'Wachtwoorden kan de beveiligde opslag niet bereiken. Probeer het later opnieuw of neem contact op met je werkruimtebeheerder als dit blijft gebeuren.',
+    loadFailedTitle: 'Kan Wachtwoorden niet laden',
+    loadFailedBody:
+      'Er is iets misgegaan bij het laden van de kluis. Probeer het opnieuw.',
+  },
   ...extensionNamespaces,
 } satisfies PartialDictionary;

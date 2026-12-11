@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 4,
     "format": "tar.gz",
-    "sha256": "c43252759833f164cad4e92dadec3bdf443902c3d084a384645819a2db4f23e9",
-    "size": 4954,
-    "unpackedSize": 15211
+    "sha256": "f1fd685652e71f01972ba83fe380178a8aacea09fa9398d4812d0397254327a4",
+    "size": 4968,
+    "unpackedSize": 15219
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:dfa5f08b475c9ef81247664a961f52c5cb500789159e059e934d9b27ab572a6f",
+  "contentHash": "sha256:18e0b8a63dfea08101e706d65424f0f0fba8ca6285970528c041fa908ab0e962",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -27,8 +27,8 @@
     },
     {
       "path": "locale/ru/ext-agent-session-inspector.json",
-      "sha256": "3e1780e85051cd2f569f50edd4c0e2cc7a699fe49c35b7ab42d3f92da350be2b",
-      "size": 5709
+      "sha256": "2267b76d0e3dc4e0ee81c3aaf4c591f32b6a81ed05be289985797884a7a171d0",
+      "size": 5717
     },
     {
       "path": "web/index.ts",

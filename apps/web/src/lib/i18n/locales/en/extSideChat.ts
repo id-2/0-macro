@@ -33,7 +33,7 @@ export default {
     'Limit on stored side links per source conversation, from 1 to 100.',
   ui_backlink: 'Branched from {{sourceId}} at message {{messageId}}',
   ui_return_main: 'Return to main dialog',
-  ui_reply_placeholder: 'Reply in side conversation...',
+  ui_reply_placeholder: 'Reply in side conversation…',
   ui_reply_aria: 'Reply message in side conversation',
   ui_send_reply: 'Send',
   ui_empty_list: 'No side conversations branched from this dialog yet.',

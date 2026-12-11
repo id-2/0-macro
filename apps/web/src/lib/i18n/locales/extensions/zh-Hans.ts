@@ -1,6 +1,9 @@
 // Localized extension namespaces for `zh-Hans` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: '扩展',
+  persistListFilters: '保留列表筛选条件',
+  persistListFiltersDescription:
+    '在此设备上重新加载后保留列表筛选条件和上次选择的标签页。',
 } as const;
 
 export const extensionNamespaces = {
@@ -205,9 +208,9 @@ export const extensionNamespaces = {
     ui_zoom_in: '放大',
     ui_zoom_out: '缩小',
     ui_node_count: '{{count}} 个节点',
-    ui_earlier_steps: '+{{count}} 个更早的步骤',
+    ui_earlier_steps: '较早步骤：+{{count}}',
     ui_click_to_show: '点击展开',
-    state_truncated: '关系图已在 {{count}} 个节点处截断。',
+    state_truncated: '图谱已截断（节点上限：{{count}}）。',
     help_collapsed: '已完成的轮次默认折叠。展开节点即可查看其步骤。',
     error_no_permission: '关系图需要读取智能体会话的权限。',
     error_no_task_permission: '关系图需要读取任务的权限。',
@@ -381,7 +384,7 @@ export const extensionNamespaces = {
     ui_turn_label: '第 {{index}} 轮',
     ui_compare_none: '不对比',
     ui_compare_heading: '轮次对比',
-    ui_filter_placeholder: '筛选跨度...',
+    ui_filter_placeholder: '筛选跨度…',
     ui_open_session_first: '请先打开一个智能体会话以查看其追踪。',
     ui_no_turns: '此会话尚无已记录的轮次。',
     ui_timing_unavailable: '检测到回放历史记录：单个跨度的耗时可能为估算值。',
@@ -416,6 +419,8 @@ export const extensionNamespaces = {
       '下载已签名的索引文件及其分离的 Ed25519 签名。',
     perm_profile_read_reason: '读取已配置的外部目录源和暂存草稿。',
     perm_profile_write_reason: '保存外部目录源定义及固定公钥。',
+    perm_catalog_propose_reason:
+      '将已验证的外部扩展条目作为审核草稿提交，不自动发布或安装。',
     setting_sources_label: '已签名索引源',
     setting_sources_help: 'HTTPS 索引 URL 及其对应固定 Ed25519 公钥的列表。',
     setting_max_bytes_label: '最大索引大小（字节）',
@@ -1040,14 +1045,16 @@ export const extensionNamespaces = {
     label_ci_checks: 'CI 检查',
     label_changed_files: '变更文件',
     state_no_mr_linked: '此会话尚未关联任何 GitLab 合并请求。',
-    error_unauthenticated: 'GitLab 拒绝了 {host} 的登录，请重新连接 GitLab。',
-    error_unavailable: '位于 {host} 的 GitLab 无响应。',
+    error_unauthenticated: 'GitLab 拒绝了 {{host}} 的登录，请重新连接 GitLab。',
+    error_unavailable: '位于 {{host}} 的 GitLab 无响应。',
+    error_worktree_unavailable:
+      '工作树提供程序不可用。请启用 Git 工作树或重试。',
     error_not_found: '此合并请求不存在，或你的账号无权查看。',
     error_stale: '合并请求已更新，请刷新以加载最新提交头部。',
     error_too_large: '此差异过大，无法在此显示，请在 GitLab 中打开。',
     error_host_not_configured:
-      '{host} 不在 GitLab 主机列表中，请在扩展设置中添加。',
-    error_host_conflict: '{host} 已由 GitHub 集成提供服务。',
+      '{{host}} 不在 GitLab 主机列表中，请在扩展设置中添加。',
+    error_host_conflict: '{{host}} 已由 GitHub 集成提供服务。',
   },
   extImBots: {
     card_name: 'Feishu/Lark 和 QQ 机器人',
@@ -1114,7 +1121,7 @@ export const extensionNamespaces = {
     card_description:
       '通过 Linear 官方 MCP 服务器使用你的 Linear 账号。按编号查询议题，即可获得包含标题、状态和负责人的卡片。此版本为只读模式。',
     help_overview:
-      '禁用此扩展不会断开你的 Linear 连接。如需断开，请前往“设置 -> 集成”。',
+      '禁用此扩展不会断开你的 Linear 连接。如需断开，请前往“设置 → 集成”。',
     listing_first_run: '打开 Linear 议题',
     tool_find_issue_title: '按编号查找 Linear 议题',
     page_settings_title: 'Linear',
@@ -1131,7 +1138,7 @@ export const extensionNamespaces = {
     field_assignee: '负责人',
     field_priority: '优先级',
     status_connected: '已连接',
-    error_not_connected: '尚未连接 Linear。请在“设置 -> 集成”中进行连接。',
+    error_not_connected: '尚未连接 Linear。请在“设置 → 集成”中进行连接。',
     error_consent_revoked: '此扩展对 Linear 的访问权限已被撤销。',
     error_issue_not_found: '你的账号无法查看此编号对应的议题。',
     error_invalid_key: '请输入类似 ENG-123 的编号。',
@@ -1177,7 +1184,7 @@ export const extensionNamespaces = {
     card_description:
       '通过 Notion 官方 MCP 服务器使用你的 Notion 账号。附加页面后即可就其内容块提问。Rox 仅读取你附加的页面，且不存储任何页面内容。',
     help_overview:
-      '如需将 Notion 页面复制到 Rox 文档中，请前往“设置 -> 集成”使用导入功能。',
+      '如需将 Notion 页面复制到 Rox 文档中，请前往“设置 → 集成”使用导入功能。',
     listing_first_run: '附加 Notion 页面',
     action_attach_page: '附加 Notion 页面',
     action_open_in_notion: '在 Notion 中打开',
@@ -1193,7 +1200,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_label: '最大内容块大小（字节）',
     setting_max_block_bytes_help:
       '单次内容块读取返回的文本字节上限（1024 至 65536）。',
-    error_not_connected: '尚未连接 Notion。请在“设置 -> 集成”中进行连接。',
+    error_not_connected: '尚未连接 Notion。请在“设置 → 集成”中进行连接。',
     error_consent_revoked: '此扩展对 Notion 的访问权限已被撤销。',
     error_page_not_found: '未找到此页面，或该页面尚未共享给你的连接。',
     error_page_not_attached: '请先附加该页面再读取内容。',
@@ -1314,7 +1321,7 @@ export const extensionNamespaces = {
     error_unreachable: '提供商无响应，正在显示上次已知读数。',
     diag_no_permissions: '未授予任何提供商读取权限。',
     diag_raw_secret_rejected:
-      '配置的引用疑似原始 API 密钥，而非不透明 secretRef。',
+      '配置的引用疑似原始 API 密钥，而非不透明密钥引用。',
     ui_refresh_done: '提供商配额已刷新',
     ui_no_providers: '尚未配置已连接的提供商',
   },
@@ -1355,9 +1362,9 @@ export const extensionNamespaces = {
     'setting_agent-id_label': '轮次智能体',
     'setting_agent-id_help': '留空以使用调用会话的智能体。',
     ui_status_running: '运行中（第 {{rounds}} 轮）',
-    ui_status_complete: '经 {{rounds}} 轮后完成',
-    ui_status_blocked: '经 {{rounds}} 轮后受阻',
-    'ui_status_budget-limited': '已达 {{rounds}} 轮上限',
+    ui_status_complete: '已完成（轮数：{{rounds}}）',
+    ui_status_blocked: '已阻塞（轮数：{{rounds}}）',
+    'ui_status_budget-limited': '已达轮数上限：{{rounds}}',
     ui_status_aborted: '已在第 {{rounds}} 轮停止',
     'ui_status_round-failed': '第 {{rounds}} 轮失败且未提交报告',
     ui_agents_started: '已启动新会话数：{{count}}',
@@ -1373,7 +1380,7 @@ export const extensionNamespaces = {
     diag_max_rounds_invalid: '轮次上限必须是 1 至 256 之间的整数。',
     error_round_failed: '第 {{round}} 轮在未提交报告的情况下结束。',
     error_invalid_result: '某轮返回的报告不符合模式规范。',
-    error_args_invalid: '目标为空，或 maxRounds 超出 1..{{max}} 范围。',
+    error_args_invalid: '目标为空，或轮数上限超出 1..{{max}} 范围。',
     error_aborted: 'Ralph 循环已停止。',
   },
   extReadAloud: {
@@ -1466,7 +1473,7 @@ export const extensionNamespaces = {
     action_grant: '共享访问权限',
     action_fork: '创建我的副本',
     action_revoke: '撤销访问权限',
-    ui_user_placeholder: '协作者用户 ID...',
+    ui_user_placeholder: '协作者用户 ID…',
     ui_user_aria: '协作者用户 ID',
     ui_shares_heading: '活动协作者',
     ui_no_shares: '此会话暂无活动共享。',
@@ -1647,7 +1654,7 @@ export const extensionNamespaces = {
     'setting_highlight-context-lines_label': '匹配项上下文行数',
     'setting_highlight-context-lines_help':
       '预览中显示的上下文行数（1 至 10）。',
-    ui_query_placeholder: '搜索过往会话中的消息...',
+    ui_query_placeholder: '搜索过往会话中的消息…',
     ui_query_aria: '按短语搜索过往会话',
     ui_search_button: '搜索',
     ui_suggestions_label: '建议',
@@ -1738,7 +1745,7 @@ export const extensionNamespaces = {
       '每个源对话可保存的侧边链接上限（1 至 100）。',
     ui_backlink: '分支自 {{sourceId}} 的消息 {{messageId}}',
     ui_return_main: '返回主对话',
-    ui_reply_placeholder: '在侧边对话中回复...',
+    ui_reply_placeholder: '在侧边对话中回复…',
     ui_reply_aria: '在侧边对话中回复消息',
     ui_send_reply: '发送',
     ui_empty_list: '尚未从此对话分出任何侧边对话。',

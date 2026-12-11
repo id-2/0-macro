@@ -1,9 +1,11 @@
 import { t } from '@app/lib/i18n';
 import { FloatRegion } from '@components/app/mobile/float-regions/FloatRegion';
 import { MobileHeader } from '@components/app/mobile-header/mobile-header';
+import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
 import { fireAndForget } from '@core/util/fireAndForget';
+import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { Button, Tabs, TextField } from '@ui';
-import { For, Match, Show, Switch } from 'solid-js';
+import { createEffect, For, Match, Show, Switch } from 'solid-js';
 import {
   actionLabel,
   actionName,
@@ -36,6 +38,7 @@ const TAB_KEYS = {
  */
 export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
   const screen = () => props.screen;
+  const panel = useSplitPanel();
   const tab = () => screen().location.tab();
   const ready = () => {
     const view = screen().detail();
@@ -47,16 +50,71 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
       ? phase.change.packageId
       : undefined;
   };
+  let rootRef: HTMLDivElement | undefined;
+  createEffect(() => {
+    const section = screen().location.search().section;
+    if (screen().detail().t !== 'ready' || !section) return;
+    queueMicrotask(() => {
+      const target = rootRef?.querySelector<HTMLElement>(
+        `#${section}-title, [data-section="${section}"]`
+      );
+      if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ block: 'start' });
+      }
+      target?.focus();
+    });
+  });
   return (
-    <div class="flex h-full min-h-0 flex-col pt-(--mobile-content-inset-top)">
-      <MobileHeader>
-        <MobileHeader.Title
-          label={ready()?.card.name ?? t('extensions.title')}
-        />
-      </MobileHeader>
+    <div
+      ref={rootRef}
+      class={
+        panel
+          ? 'flex h-full min-h-0 flex-col pt-(--mobile-content-inset-top)'
+          : 'flex h-full min-h-0 flex-col'
+      }
+    >
+      <Show
+        when={panel}
+        fallback={
+          <header class="flex shrink-0 items-center gap-2 border-b border-edge-muted px-4 py-3">
+            <Show when={screen().location.packageId()}>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => screen().back()}
+              >
+                <ArrowLeftIcon class="size-4" aria-hidden="true" />
+                {t('extensions.back')}
+              </Button>
+            </Show>
+            <Show
+              when={!screen().location.packageId()}
+              fallback={
+                <span class="truncate text-base font-semibold text-ink">
+                  {ready()?.card.name ?? t('extensions.title')}
+                </span>
+              }
+            >
+              <h1 class="truncate text-base font-semibold text-ink">
+                {t('extensions.title')}
+              </h1>
+            </Show>
+          </header>
+        }
+      >
+        <MobileHeader>
+          <MobileHeader.Title
+            label={ready()?.card.name ?? t('extensions.title')}
+          />
+        </MobileHeader>
+        <Show when={!screen().location.packageId()}>
+          <h1 class="sr-only">{t('extensions.title')}</h1>
+        </Show>
+      </Show>
       <Switch>
         <Match when={screen().location.packageId()}>
-          <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--safe-bottom,0px)+96px)]">
+          <main class="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--safe-bottom,0px)+96px)]">
             <Switch>
               <Match when={screen().detail().t === 'loading'}>
                 <p role="status" class="py-4 text-sm text-ink-muted">
@@ -70,16 +128,28 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                 })()}
               >
                 {(view) => (
-                  <p role="alert" class="py-4 text-sm">
-                    {errorText(view().failure.code)}
-                  </p>
+                  <div role="alert" class="flex flex-col gap-1 py-4 text-sm">
+                    <Show
+                      when={view().failure.code !== 'unknown_package'}
+                      fallback={<p>{t('extensions.detailNotFound')}</p>}
+                    >
+                      <p>{t('extensions.detailLoadFailed')}</p>
+                      <p>{errorText(view().failure.code)}</p>
+                    </Show>
+                  </div>
                 )}
               </Match>
               <Match when={ready()}>
                 {(view) => (
                   <article class="flex flex-col gap-4 py-3">
                     <div class="flex flex-wrap items-center gap-2">
-                      <h1 class="text-lg font-semibold text-ink">
+                      <h1
+                        ref={(el) => {
+                          queueMicrotask(() => el.focus());
+                        }}
+                        tabIndex={-1}
+                        class="text-lg font-semibold text-ink outline-none"
+                      >
                         {view().card.name}
                       </h1>
                       <StateBadge state={view().card.state} />
@@ -130,8 +200,9 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                       packageName={view().card.name}
                     />
                     <Show when={view().card.primary !== 'none'}>
-                      <FloatRegion region="accessory">
-                        <div class="pointer-events-auto px-(--mobile-chrome-gutter)">
+                      <Show
+                        when={panel}
+                        fallback={
                           <Button
                             type="button"
                             variant="primary"
@@ -150,14 +221,37 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                           >
                             {actionLabel(view().card.primary)}
                           </Button>
-                        </div>
-                      </FloatRegion>
+                        }
+                      >
+                        <FloatRegion region="accessory">
+                          <div class="pointer-events-auto px-(--mobile-chrome-gutter)">
+                            <Button
+                              type="button"
+                              variant="primary"
+                              class="w-full"
+                              disabled={view().card.primaryDisabled}
+                              aria-describedby={
+                                view().card.state === 'unsupported'
+                                  ? `unsupported-${view().card.id}`
+                                  : undefined
+                              }
+                              aria-label={actionName(
+                                view().card.primary,
+                                view().card.name
+                              )}
+                              onClick={() => screen().runPrimary(view().card)}
+                            >
+                              {actionLabel(view().card.primary)}
+                            </Button>
+                          </div>
+                        </FloatRegion>
+                      </Show>
                     </Show>
                   </article>
                 )}
               </Match>
             </Switch>
-          </div>
+          </main>
         </Match>
         <Match when={true}>
           <div class="flex flex-col gap-3 px-4 pt-2">
@@ -187,11 +281,20 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                 <TextField.Input
                   type="search"
                   placeholder={t('extensions.searchPlaceholder')}
+                  onKeyDown={(event: KeyboardEvent) => {
+                    if (
+                      event.key === 'Escape' &&
+                      screen().location.search().q
+                    ) {
+                      event.stopPropagation();
+                      screen().setQuery('');
+                    }
+                  }}
                 />
               </TextField>
             </Show>
           </div>
-          <div class="min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-[calc(var(--safe-bottom,0px)+24px)]">
+          <main class="min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-[calc(var(--safe-bottom,0px)+24px)]">
             <Show
               when={tab() !== 'profiles'}
               fallback={
@@ -216,7 +319,7 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                 columns="list"
               />
             </Show>
-          </div>
+          </main>
         </Match>
       </Switch>
       <ChangeDialog

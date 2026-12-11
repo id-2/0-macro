@@ -1,7 +1,7 @@
 {
   "card_name": "Панель GitLab",
   "card_summary": "Изменения и проверки merge request рядом с сессией.",
-  "card_description": "Держите merge request GitLab рядом с беседой. Видны его состояние, задания pipeline и diff на текущем head. Запускайте сессию в отдельной рабочей копии, чтобы изолировать задачу.",
+  "card_description": "Держите merge request GitLab рядом с беседой. Видны его состояние, задания конвейера (pipeline) и diff текущей ревизии. Запускайте сессию в отдельной рабочей копии, чтобы изолировать задачу.",
   "help_readonly": "Версия 1 работает только на чтение. Комментируйте, одобряйте и сливайте в GitLab.",
   "listing_first_run": "Открыть панель merge request GitLab",
   "panel_gitlab_mr": "Merge request GitLab",
@@ -21,11 +21,12 @@
   "label_ci_checks": "Проверки CI",
   "label_changed_files": "Изменённые файлы",
   "state_no_mr_linked": "К этой сессии пока не привязан merge request GitLab.",
-  "error_unauthenticated": "GitLab отклонил вход для {host}. Подключите GitLab заново.",
-  "error_unavailable": "GitLab на {host} не ответил.",
+  "error_unauthenticated": "GitLab отклонил вход для {{host}}. Подключите GitLab заново.",
+  "error_unavailable": "GitLab на {{host}} не ответил.",
+  "error_worktree_unavailable": "Провайдер рабочих копий недоступен. Включите расширение рабочих копий Git или повторите попытку.",
   "error_not_found": "Такого merge request нет, или он недоступен вашей учётной записи.",
-  "error_stale": "Merge request изменился. Обновите, чтобы загрузить новый head.",
+  "error_stale": "Merge request изменился. Обновите, чтобы загрузить актуальную ревизию.",
   "error_too_large": "Этот diff слишком велик для показа. Откройте его в GitLab.",
-  "error_host_not_configured": "{host} нет в списке хостов GitLab. Добавьте его в настройках расширения.",
-  "error_host_conflict": "{host} уже обслуживает интеграция GitHub."
+  "error_host_not_configured": "{{host}} нет в списке хостов GitLab. Добавьте его в настройках расширения.",
+  "error_host_conflict": "{{host}} уже обслуживает интеграция GitHub."
 }

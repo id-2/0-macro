@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "2ae073d9a70ee318db79562d15d8292973895135c221874f27e350c2f77a6c06",
-    "size": 6860,
-    "unpackedSize": 20849
+    "sha256": "ceeabf81549ab0f7a23e0d927b2c2e76552cd5bcd7eedae4328ccb07dc786f51",
+    "size": 7003,
+    "unpackedSize": 21410
   },
   "compatibility": {
     "rox": {
@@ -16,24 +16,24 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:ac76879f94e93e94ec9f89df0b300242a0573248491d4e0cc795bb755b0070d1",
+  "contentHash": "sha256:f4ba9f7b44769f39a7ac98dd71b12b0c16b7f1a4703e557b9c37cb7360ee29ce",
   "dependencies": [],
   "execution": "bundled",
   "files": [
     {
       "path": "locale/en/extCatalogSources.ts",
-      "sha256": "7069e490ed201fb1f1aed4face7f94e399e67e8b50ecee09b4a35cfc95a92e12",
-      "size": 2309
+      "sha256": "8ada64d6b319e6dbfbdfc5017b90a5b41eb3a23c92d3c3bb18cce06e88c03e9a",
+      "size": 2447
     },
     {
       "path": "locale/ru/ext-catalog-sources.json",
-      "sha256": "a831061850bae195076b747c42de5cd5c2c7d228a06e6f0a2b3ba5f44323d4f5",
-      "size": 3639
+      "sha256": "176b6eacd0b2bb9695fb2bcf4e399adbb48bedbac14deeca306080eb6d1679a8",
+      "size": 3858
     },
     {
       "path": "web/catalog-sources.test.tsx",
-      "sha256": "3407f7fc18929805c09238cdd10201befa88f6e0214d034338102e230ae0c346",
-      "size": 5001
+      "sha256": "f4894b6bb86c806304561ee390bd9641c2955279823e7ef326975a524dc057dd",
+      "size": 5061
     },
     {
       "path": "web/index.ts",
@@ -47,8 +47,8 @@
     },
     {
       "path": "web/rox-extension.json",
-      "sha256": "b13db7d95ea7f5a3154b2aabc862d5edf46d20dfd027a029d5cbd87e1149f4cf",
-      "size": 3886
+      "sha256": "912c560d4d7e02ff68002829ecae97715ac1f7fb1bc95042bb812cf2fc8dc039",
+      "size": 4030
     },
     {
       "path": "web/views.tsx",
@@ -58,11 +58,12 @@
   ],
   "id": "rox.ext-catalog-sources",
   "permissions": [
+    "catalog.propose",
     "network.connect",
     "profile.read",
     "profile.write"
   ],
-  "permissionsSha256": "df873e114fed53d811ae08f502d4bef734e9ce652ad55935169aaa5801ffadf0",
+  "permissionsSha256": "1ebc7ed76600c9035b42693472edcc70312510ca44a563c7d44175ca1c103d6f",
   "platforms": [
     "web",
     "desktop"

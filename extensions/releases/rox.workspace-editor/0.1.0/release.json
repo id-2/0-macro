@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 4,
     "format": "tar.gz",
-    "sha256": "865609ffdcdf511f0910349952613592f84b949bc9123baa1c43e8e69b8944f4",
-    "size": 3562,
-    "unpackedSize": 10356
+    "sha256": "f3691d86070a6ad787e0eb3cc1c78fa729c23028a6bb1e2aa75c841e311ad1c2",
+    "size": 3589,
+    "unpackedSize": 10360
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:f8f0cef49d95b504f394f9906392c26387f58cfdd552a6cabdc159b09776d711",
+  "contentHash": "sha256:7c84618dc2190153f791e7227809d97bf8e1a125c241681ad46b0c15ca7b7c5f",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -27,8 +27,8 @@
     },
     {
       "path": "locale/ru/ext-workspace-editor.json",
-      "sha256": "d2e717b5d1de09a1b6c95735431c7e10ba882b43dca8af90c54a5302fd7ad971",
-      "size": 3155
+      "sha256": "208770b1dc5dae02767d7dabd9913651e32aeef3498de5c405ab506cd2280ac0",
+      "size": 3159
     },
     {
       "path": "web/index.ts",

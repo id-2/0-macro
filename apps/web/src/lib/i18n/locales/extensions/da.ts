@@ -1,6 +1,9 @@
 // Localized extension namespaces for `da` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: 'Udvidelser',
+  persistListFilters: 'Bevar listefiltre',
+  persistListFiltersDescription:
+    'Behold listefiltre og den senest valgte fane efter genindlæsning på denne enhed.',
 } as const;
 
 export const extensionNamespaces = {
@@ -235,9 +238,9 @@ export const extensionNamespaces = {
     ui_zoom_in: 'Zoom ind',
     ui_zoom_out: 'Zoom ud',
     ui_node_count: '{{count}} knuder',
-    ui_earlier_steps: '+{{count}} tidligere trin',
+    ui_earlier_steps: 'Tidligere trin: +{{count}}',
     ui_click_to_show: 'Klik for at udvide',
-    state_truncated: 'Grafen er afkortet ved {{count}} knuder.',
+    state_truncated: 'Grafen er afkortet (knudegrænse: {{count}}).',
     help_collapsed:
       'Afsluttede ture starter sammenfoldet. Udvid en knude for at gennemse dens trin.',
     error_no_permission: 'Grafen kræver tilladelse til at læse agentsessioner.',
@@ -432,7 +435,7 @@ export const extensionNamespaces = {
     ui_turn_label: 'Tur #{{index}}',
     ui_compare_none: 'Ingen sammenligning',
     ui_compare_heading: 'Tursammenligning',
-    ui_filter_placeholder: 'Filtrér spans...',
+    ui_filter_placeholder: 'Filtrér spans…',
     ui_open_session_first: 'Åbn en agentsession for at gennemse dens sporing.',
     ui_no_turns: 'Ingen registrerede ture for denne session endnu.',
     ui_timing_unavailable:
@@ -474,6 +477,8 @@ export const extensionNamespaces = {
       'Læs konfigurerede eksterne katalogkilder og klargjorte kladder.',
     perm_profile_write_reason:
       'Gem definitioner for eksterne katalogkilder og fastgjorte offentlige nøgler.',
+    perm_catalog_propose_reason:
+      'Indsend verificerede eksterne udvidelsesposter som kuratorkladder uden at udgive eller installere dem.',
     setting_sources_label: 'Signerede indekskilder',
     setting_sources_help:
       "Liste over HTTPS-indeks-URL'er parret med fastgjorte offentlige Ed25519-nøgler.",
@@ -1194,8 +1199,10 @@ export const extensionNamespaces = {
     state_no_mr_linked:
       'Ingen GitLab merge request er tilknyttet denne session endnu.',
     error_unauthenticated:
-      'GitLab afviste login for {host}. Forbind GitLab igen.',
-    error_unavailable: 'GitLab på {host} svarede ikke.',
+      'GitLab afviste login for {{host}}. Forbind GitLab igen.',
+    error_unavailable: 'GitLab på {{host}} svarede ikke.',
+    error_worktree_unavailable:
+      'Worktree-udbyderen er utilgængelig. Aktivér Git-worktrees eller prøv igen.',
     error_not_found:
       'Denne merge request findes ikke, eller din konto kan ikke se den.',
     error_stale:
@@ -1203,8 +1210,8 @@ export const extensionNamespaces = {
     error_too_large:
       'Denne diff er for stor til at blive vist her. Åbn den i GitLab.',
     error_host_not_configured:
-      '{host} står ikke på listen over GitLab-værter. Tilføj den i udvidelsens indstillinger.',
-    error_host_conflict: '{host} betjenes allerede af GitHub-integrationen.',
+      '{{host}} står ikke på listen over GitLab-værter. Tilføj den i udvidelsens indstillinger.',
+    error_host_conflict: '{{host}} betjenes allerede af GitHub-integrationen.',
   },
   extImBots: {
     card_name: 'Feishu/Lark- og QQ-bots',
@@ -1280,7 +1287,7 @@ export const extensionNamespaces = {
     card_description:
       'Bruger din Linear-konto via Linears officielle MCP-server. Bed om en sag ved hjælp af dens nøgle og få et kort med titel, status og ansvarlig. Skrivebeskyttet i denne version.',
     help_overview:
-      'Deaktivering af udvidelsen bevarer din Linear-forbindelse. Afbryd den under Indstillinger -> Integrationer.',
+      'Deaktivering af udvidelsen bevarer din Linear-forbindelse. Afbryd den under Indstillinger → Integrationer.',
     listing_first_run: 'Åbn en Linear-sag',
     tool_find_issue_title: 'Find Linear-sag via nøgle',
     page_settings_title: 'Linear',
@@ -1300,7 +1307,7 @@ export const extensionNamespaces = {
     field_priority: 'Prioritet',
     status_connected: 'Forbundet',
     error_not_connected:
-      'Linear er ikke forbundet. Forbind den under Indstillinger -> Integrationer.',
+      'Linear er ikke forbundet. Forbind den under Indstillinger → Integrationer.',
     error_consent_revoked:
       'Adgang til Linear blev tilbagekaldt for denne udvidelse.',
     error_issue_not_found: 'Ingen sag med denne nøgle er synlig for din konto.',
@@ -1356,7 +1363,7 @@ export const extensionNamespaces = {
     card_description:
       'Bruger din Notion-konto via Notions officielle MCP-server. Vedhæft en side, og spørg derefter om dens blokke. Rox læser kun sider, du har vedhæftet, og gemmer intet sideindhold.',
     help_overview:
-      'For at kopiere Notion-sider til Rox-dokumenter skal du bruge Import under Indstillinger -> Integrationer.',
+      'For at kopiere Notion-sider til Rox-dokumenter skal du bruge Import under Indstillinger → Integrationer.',
     listing_first_run: 'Vedhæft en Notion-side',
     action_attach_page: 'Vedhæft Notion-side',
     action_open_in_notion: 'Åbn i Notion',
@@ -1375,7 +1382,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_help:
       'Øvre grænse for tekst returneret ved en enkelt bloklæsning (1024 til 65536).',
     error_not_connected:
-      'Notion er ikke forbundet. Forbind den under Indstillinger -> Integrationer.',
+      'Notion er ikke forbundet. Forbind den under Indstillinger → Integrationer.',
     error_consent_revoked:
       'Adgang til Notion blev tilbagekaldt for denne udvidelse.',
     error_page_not_found:
@@ -1523,7 +1530,7 @@ export const extensionNamespaces = {
       'Udbyderen svarede ikke. Viser den senest kendte aflæsning.',
     diag_no_permissions: 'Ingen tilladelser til udbyderaflæsning er givet.',
     diag_raw_secret_rejected:
-      'Den konfigurerede reference ligner en rå API-nøgle i stedet for en uigennemsigtig secretRef.',
+      'Den konfigurerede reference ligner en rå API-nøgle i stedet for en uigennemsigtig hemmelighedsreference.',
     ui_refresh_done: 'Udbydergrænser opdateret',
     ui_no_providers: 'Ingen forbundne udbydere konfigureret',
   },
@@ -1574,9 +1581,9 @@ export const extensionNamespaces = {
     'setting_agent-id_help':
       'Lad feltet stå tomt for at bruge den kaldende sessions agent.',
     ui_status_running: 'Kører (runde {{rounds}})',
-    ui_status_complete: 'Fuldført efter {{rounds}} runder',
-    ui_status_blocked: 'Blokeret efter {{rounds}} runder',
-    'ui_status_budget-limited': 'Nåede grænsen på {{rounds}} runder',
+    ui_status_complete: 'Fuldført (runder: {{rounds}})',
+    ui_status_blocked: 'Blokeret (runder: {{rounds}})',
+    'ui_status_budget-limited': 'Rundegrænse nået: {{rounds}}',
     ui_status_aborted: 'Stoppet ved runde {{rounds}}',
     'ui_status_round-failed': 'Runde {{rounds}} mislykkedes uden rapport',
     ui_agents_started: 'Nye sessioner startet: {{count}}',
@@ -1595,7 +1602,7 @@ export const extensionNamespaces = {
     error_invalid_result:
       'En runde returnerede en rapport, der ikke matcher skemaet.',
     error_args_invalid:
-      'Målet er tomt, eller maxRounds er uden for 1..{{max}}.',
+      'Målet er tomt, eller rundegrænsen er uden for 1..{{max}}.',
     error_aborted: 'Ralph-løkken blev stoppet.',
   },
   extReadAloud: {
@@ -1702,7 +1709,7 @@ export const extensionNamespaces = {
     action_grant: 'Del adgang',
     action_fork: 'Opret min kopi',
     action_revoke: 'Tilbagekald adgang',
-    ui_user_placeholder: 'Samarbejdspartners bruger-id...',
+    ui_user_placeholder: 'Samarbejdspartners bruger-id…',
     ui_user_aria: 'Samarbejdspartners bruger-id',
     ui_shares_heading: 'Aktive samarbejdspartnere',
     ui_no_shares: 'Ingen aktive delinger for denne session.',
@@ -1917,7 +1924,7 @@ export const extensionNamespaces = {
     'setting_highlight-context-lines_label': 'Kontekstlinjer omkring træffer',
     'setting_highlight-context-lines_help':
       'Antal omkringliggende linjer vist i forhåndsvisninger, fra 1 til 10.',
-    ui_query_placeholder: 'Søg i beskeder fra tidligere sessioner...',
+    ui_query_placeholder: 'Søg i beskeder fra tidligere sessioner…',
     ui_query_aria: 'Søg i tidligere sessioner efter frase',
     ui_search_button: 'Søg',
     ui_suggestions_label: 'Forslag',
@@ -2025,7 +2032,7 @@ export const extensionNamespaces = {
       'Grænse for gemte sidelinks pr. kildesamtale, fra 1 til 100.',
     ui_backlink: 'Forgrenet fra {{sourceId}} ved besked {{messageId}}',
     ui_return_main: 'Tilbage til hoveddialog',
-    ui_reply_placeholder: 'Svar i sidesamtale...',
+    ui_reply_placeholder: 'Svar i sidesamtale…',
     ui_reply_aria: 'Svarbesked i sidesamtale',
     ui_send_reply: 'Send',
     ui_empty_list: 'Ingen sidesamtaler forgrenet fra denne dialog endnu.',

@@ -2,7 +2,7 @@ import { t } from '@app/lib/i18n';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { Button, Dropdown, Tabs, TextField } from '@ui';
-import { For, Match, Show, Switch } from 'solid-js';
+import { createEffect, For, Match, Show, Switch } from 'solid-js';
 import {
   actionLabel,
   actionName,
@@ -38,9 +38,55 @@ function busyPackage(screen: ExtensionsScreen): string | undefined {
 export function ExtensionsView(props: { screen: ExtensionsScreen }) {
   const screen = () => props.screen;
   const tab = () => screen().location.tab();
+  let rootRef: HTMLDivElement | undefined;
+  let listHeading: HTMLHeadingElement | undefined;
   let heading: HTMLHeadingElement | undefined;
+  let lastOpenedPackageId: string | undefined;
+  let previousPackageId: string | undefined;
+
+  createEffect(() => {
+    const currentId = screen().location.packageId();
+    if (currentId) {
+      lastOpenedPackageId = currentId;
+    } else if (previousPackageId) {
+      const returnId = lastOpenedPackageId ?? previousPackageId;
+      queueMicrotask(() => {
+        const escapedId =
+          typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+            ? CSS.escape(returnId)
+            : returnId.replace(/"/g, '\\"');
+        const tileLink = rootRef?.querySelector<HTMLAnchorElement>(
+          `[data-package="${escapedId}"] a`
+        );
+        if (tileLink) {
+          tileLink.focus();
+        } else {
+          listHeading?.focus();
+        }
+      });
+    }
+    previousPackageId = currentId;
+  });
+
+  createEffect(() => {
+    const section = screen().location.search().section;
+    if (screen().detail().t !== 'ready' || !section) return;
+    queueMicrotask(() => {
+      const target = rootRef?.querySelector<HTMLElement>(
+        `#${section}-title, [data-section="${section}"]`
+      );
+      if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ block: 'start' });
+      }
+      target?.focus();
+    });
+  });
+
   return (
-    <div class="@container/extensions flex h-full min-h-0 flex-col">
+    <div
+      ref={rootRef}
+      class="@container/extensions flex h-full min-h-0 flex-col"
+    >
       <header class="flex flex-wrap items-center gap-3 border-b border-edge-muted px-4 py-3">
         {/* One h1 per screen (S1): the open card's name replaces it. */}
         <Show
@@ -51,13 +97,18 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
             </span>
           }
         >
-          <h1 class="text-base font-semibold text-ink">
+          <h1
+            ref={listHeading}
+            tabIndex={-1}
+            class="text-base font-semibold text-ink outline-none"
+          >
             {t('extensions.title')}
           </h1>
         </Show>
         <Tabs
           aria-label={t('extensions.tabsLabel')}
           size="md"
+          wrap
           options={(Object.keys(TAB_KEYS) as ExtensionsTab[]).map((value) => ({
             value,
             label: t(TAB_KEYS[value]),

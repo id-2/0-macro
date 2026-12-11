@@ -37,7 +37,7 @@ export default {
   action_grant: 'Share access',
   action_fork: 'Create my copy',
   action_revoke: 'Revoke access',
-  ui_user_placeholder: 'Collaborator user id...',
+  ui_user_placeholder: 'Collaborator user id…',
   ui_user_aria: 'Collaborator user id',
   ui_shares_heading: 'Active collaborators',
   ui_no_shares: 'No active shares for this session.',

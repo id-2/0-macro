@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "b0f581bc14ddaeb363ca2c405d7b40c611e3f25fec14dbf32e11e5e6c4fff3f8",
-    "size": 7417,
-    "unpackedSize": 23939
+    "sha256": "9824ae184559ba28d690de626d38b069b7491adc39e829729604ee3e102b80e0",
+    "size": 7451,
+    "unpackedSize": 23967
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:90b33b2f3d1d1159f9dcee2461677f7729e5ffbf66c9da5845977d2fc17c7e6a",
+  "contentHash": "sha256:cf9d2a7012fabf5cfbac87c0c347bdf04b93882b643cde2f670330c1c3113a2d",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -27,8 +27,8 @@
     },
     {
       "path": "locale/ru/ext-office-readonly.json",
-      "sha256": "b039a8da147fe6250a441600133a954e494fc5d40d9fcfdcfc52b883727c27b2",
-      "size": 3219
+      "sha256": "8740b02c2281499842112c624c103017c89bec2d1dc9f43c6ffb84e0802cfc2f",
+      "size": 3247
     },
     {
       "path": "web/index.ts",

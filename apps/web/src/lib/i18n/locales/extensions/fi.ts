@@ -1,6 +1,9 @@
 // Localized extension namespaces for `fi` (54 namespaces, 2034 keys + settingsNav.tabExtensions).
 export const settingsNavAdditions = {
   tabExtensions: 'Laajennukset',
+  persistListFilters: 'Säilytä luettelosuodattimet',
+  persistListFiltersDescription:
+    'Säilytä luettelosuodattimet ja viimeksi valittu välilehti sivun uudelleenlatausten yli tällä laitteella.',
 } as const;
 
 export const extensionNamespaces = {
@@ -235,9 +238,9 @@ export const extensionNamespaces = {
     ui_zoom_in: 'Lähennä',
     ui_zoom_out: 'Loitonna',
     ui_node_count: '{{count}} solmua',
-    ui_earlier_steps: '+{{count}} aiempaa vaihetta',
+    ui_earlier_steps: 'Aiemmat vaiheet: +{{count}}',
     ui_click_to_show: 'Laajenna napsauttamalla',
-    state_truncated: 'Kaavio on katkaistu {{count}} solmun kohdalta.',
+    state_truncated: 'Kaavio katkaistiin (solmuraja: {{count}}).',
     help_collapsed:
       'Valmiit vuorot ovat aluksi pienennettyinä. Laajenna solmu tarkastellaksesi sen vaiheita.',
     error_no_permission: 'Kaavio tarvitsee luvan lukea agentti-istuntoja.',
@@ -433,7 +436,7 @@ export const extensionNamespaces = {
     ui_turn_label: 'Vuoro #{{index}}',
     ui_compare_none: 'Ei vertailua',
     ui_compare_heading: 'Vuorojen vertailu',
-    ui_filter_placeholder: 'Suodata jaksoja...',
+    ui_filter_placeholder: 'Suodata jaksoja…',
     ui_open_session_first:
       'Avaa agentti-istunto tarkastellaksesi sen jäljitystä.',
     ui_no_turns: 'Tälle istunnolle ei ole vielä tallennettu vuoroja.',
@@ -476,6 +479,8 @@ export const extensionNamespaces = {
       'Lue määritetyt ulkoiset luettelolähteet ja valmistellut luonnokset.',
     perm_profile_write_reason:
       'Tallenna ulkoisten luettelolähteiden määritykset ja kiinnitetyt julkiset avaimet.',
+    perm_catalog_propose_reason:
+      'Lähetä vahvistetut ulkoiset laajennusmerkinnät kuraattorin luonnoksiksi julkaisematta tai asentamatta niitä.',
     setting_sources_label: 'Allekirjoitetut hakemistolähteet',
     setting_sources_help:
       'Luettelo HTTPS-hakemisto-URL-osoitteista ja niihin kiinnitetyistä Ed25519-julkisista avaimista.',
@@ -1212,16 +1217,18 @@ export const extensionNamespaces = {
     state_no_mr_linked:
       'Tähän istuntoon ei ole vielä linkitetty GitLab merge requestia.',
     error_unauthenticated:
-      'GitLab hylkäsi kirjautumisen isännälle {host}. Yhdistä GitLab uudelleen.',
-    error_unavailable: 'GitLab osoitteessa {host} ei vastannut.',
+      'GitLab hylkäsi kirjautumisen isännälle {{host}}. Yhdistä GitLab uudelleen.',
+    error_unavailable: 'GitLab osoitteessa {{host}} ei vastannut.',
+    error_worktree_unavailable:
+      'Worktree-palveluntarjoaja ei ole käytettävissä. Ota Git-työpuut käyttöön tai yritä uudelleen.',
     error_not_found:
       'Tätä merge requestia ei ole olemassa tai tilisi ei näe sitä.',
     error_stale: 'Merge request on muuttunut. Lataa uusi pää päivittämällä.',
     error_too_large:
       'Tämä muutosvertailu on liian suuri näytettäväksi tässä. Avaa se GitLabissa.',
     error_host_not_configured:
-      '{host} ei ole GitLab-isäntien luettelossa. Lisää se laajennuksen asetuksissa.',
-    error_host_conflict: '{host} on jo GitHub-integraation käytössä.',
+      '{{host}} ei ole GitLab-isäntien luettelossa. Lisää se laajennuksen asetuksissa.',
+    error_host_conflict: '{{host}} on jo GitHub-integraation käytössä.',
   },
   extImBots: {
     card_name: 'Feishu-/Lark- ja QQ-botit',
@@ -1300,7 +1307,7 @@ export const extensionNamespaces = {
     card_description:
       'Käyttää Linear-tiliäsi Linearin virallisen MCP-palvelimen kautta. Pyydä tikettiä sen avaimella ja saat kortin, jossa on sen otsikko, tila ja vastuuhenkilö. Vain luku -tilassa tässä versiossa.',
     help_overview:
-      'Laajennuksen poistaminen käytöstä säilyttää Linear-yhteytesi. Katkaise se kohdassa Asetukset -> Integraatiot.',
+      'Laajennuksen poistaminen käytöstä säilyttää Linear-yhteytesi. Katkaise se kohdassa Asetukset → Integraatiot.',
     listing_first_run: 'Avaa Linear-tiketti',
     tool_find_issue_title: 'Etsi Linear-tiketti avaimella',
     page_settings_title: 'Linear',
@@ -1320,7 +1327,7 @@ export const extensionNamespaces = {
     field_priority: 'Prioriteetti',
     status_connected: 'Yhdistetty',
     error_not_connected:
-      'Linear ei ole yhdistetty. Yhdistä se kohdassa Asetukset -> Integraatiot.',
+      'Linear ei ole yhdistetty. Yhdistä se kohdassa Asetukset → Integraatiot.',
     error_consent_revoked: 'Pääsy Lineariin kumottiin tältä laajennukselta.',
     error_issue_not_found: 'Tilillesi ei näy tikettiä tällä avaimella.',
     error_invalid_key: 'Anna avain, kuten ENG-123.',
@@ -1375,7 +1382,7 @@ export const extensionNamespaces = {
     card_description:
       'Käyttää Notion-tiliäsi Notionin virallisen MCP-palvelimen kautta. Liitä sivu ja kysy sen lohkoista. Rox lukee vain liittämäsi sivut eikä tallenna sivujen sisältöä.',
     help_overview:
-      'Kopioidaksesi Notion-sivuja Rox-dokumentteihin käytä Tuonti-toimintoa kohdassa Asetukset -> Integraatiot.',
+      'Kopioidaksesi Notion-sivuja Rox-dokumentteihin käytä Tuonti-toimintoa kohdassa Asetukset → Integraatiot.',
     listing_first_run: 'Liitä Notion-sivu',
     action_attach_page: 'Liitä Notion-sivu',
     action_open_in_notion: 'Avaa Notionissa',
@@ -1394,7 +1401,7 @@ export const extensionNamespaces = {
     setting_max_block_bytes_help:
       'Yläraja yksittäisen lohkon lukemisessa palautettavalle tekstille (1024–65536).',
     error_not_connected:
-      'Notion ei ole yhdistetty. Yhdistä se kohdassa Asetukset -> Integraatiot.',
+      'Notion ei ole yhdistetty. Yhdistä se kohdassa Asetukset → Integraatiot.',
     error_consent_revoked: 'Pääsy Notioniin kumottiin tältä laajennukselta.',
     error_page_not_found:
       'Tätä sivua ei löytynyt tai sitä ei ole jaettu yhteytesi kanssa.',
@@ -1540,7 +1547,7 @@ export const extensionNamespaces = {
       'Palveluntarjoaja ei vastannut. Näytetään viimeisin tunnettu lukema.',
     diag_no_permissions: 'Palveluntarjoajien lukulupia ei ole myönnetty.',
     diag_raw_secret_rejected:
-      "Määritetty viite näyttää raa'alta API-avaimelta läpinäkymättömän secretRef-viitteen sijaan.",
+      'Määritetty viite näyttää raakalta API-avaimelta läpinäkymättömän salaisuusviitteen sijaan.',
     ui_refresh_done: 'Palveluntarjoajien rajat päivitetty',
     ui_no_providers: 'Yhdistettyjä palveluntarjoajia ei ole määritetty',
   },
@@ -1590,9 +1597,9 @@ export const extensionNamespaces = {
     'setting_agent-id_help':
       'Jätä tyhjäksi käyttääksesi kutsuvan istunnon agenttia.',
     ui_status_running: 'Käynnissä (kierros {{rounds}})',
-    ui_status_complete: 'Valmis {{rounds}} kierroksen jälkeen',
-    ui_status_blocked: 'Estynyt {{rounds}} kierroksen jälkeen',
-    'ui_status_budget-limited': 'Saavutettiin {{rounds}} kierroksen raja',
+    ui_status_complete: 'Valmis (kierrokset: {{rounds}})',
+    ui_status_blocked: 'Estetty (kierrokset: {{rounds}})',
+    'ui_status_budget-limited': 'Kierrosraja saavutettu: {{rounds}}',
     ui_status_aborted: 'Pysäytetty kierroksella {{rounds}}',
     'ui_status_round-failed': 'Kierros {{rounds}} epäonnistui ilman raporttia',
     ui_agents_started: 'Uusia istuntoja käynnistetty: {{count}}',
@@ -1610,7 +1617,7 @@ export const extensionNamespaces = {
     error_round_failed: 'Kierros {{round}} päättyi ilman raporttia.',
     error_invalid_result: 'Kierros palautti raportin, joka ei vastaa skeemaa.',
     error_args_invalid:
-      'Tavoite on tyhjä tai maxRounds on alueen 1..{{max}} ulkopuolella.',
+      'Tavoite on tyhjä tai kierrosraja ei ole välillä 1..{{max}}.',
     error_aborted: 'Ralph-silmukka pysäytettiin.',
   },
   extReadAloud: {
@@ -1718,7 +1725,7 @@ export const extensionNamespaces = {
     action_grant: 'Jaa pääsy',
     action_fork: 'Luo oma kopio',
     action_revoke: 'Kumoa pääsy',
-    ui_user_placeholder: 'Osallistujan käyttäjätunnus...',
+    ui_user_placeholder: 'Osallistujan käyttäjätunnus…',
     ui_user_aria: 'Osallistujan käyttäjätunnus',
     ui_shares_heading: 'Aktiiviset osallistujat',
     ui_no_shares: 'Tällä istunnolla ei ole aktiivisia jakoja.',
@@ -1929,7 +1936,7 @@ export const extensionNamespaces = {
     'setting_highlight-context-lines_label': 'Kontekstirivit osuman ympärillä',
     'setting_highlight-context-lines_help':
       'Esikatseluissa näytettävien ympäröivien rivien määrä, 1–10.',
-    ui_query_placeholder: 'Hae viesteistä aiemmissa istunnoissa...',
+    ui_query_placeholder: 'Hae viesteistä aiemmissa istunnoissa…',
     ui_query_aria: 'Hae aiemmista istunnoista ilmaisulla',
     ui_search_button: 'Hae',
     ui_suggestions_label: 'Ehdotukset',
@@ -2040,7 +2047,7 @@ export const extensionNamespaces = {
     ui_backlink:
       'Haaroitettu kohteesta {{sourceId}} viestin {{messageId}} kohdalta',
     ui_return_main: 'Palaa pääkeskusteluun',
-    ui_reply_placeholder: 'Vastaa sivukeskustelussa...',
+    ui_reply_placeholder: 'Vastaa sivukeskustelussa…',
     ui_reply_aria: 'Vastausviesti sivukeskustelussa',
     ui_send_reply: 'Lähetä',
     ui_empty_list:

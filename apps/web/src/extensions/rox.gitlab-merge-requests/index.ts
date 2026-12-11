@@ -43,7 +43,7 @@ export default defineExtension(manifest as unknown as ExtensionManifest, {
       if (!target) return;
       // Uses the SINGLE shared worktree provider without registering a second one.
       if (sharedWorktreeRegistry.providerCount(host.context.profileId) !== 1) {
-        host.ui.toast('error_unavailable');
+        host.ui.toast('error_worktree_unavailable');
         return;
       }
       await host.ui.open('gitlab-mr', target);
