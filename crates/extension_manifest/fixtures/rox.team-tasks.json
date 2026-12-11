@@ -1,0 +1,181 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.team-tasks",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "icon": "check-square",
+    "categories": ["tasks", "agents"]
+  },
+  "listing": {
+    "taskKey": "listing_task",
+    "firstRun": { "labelKey": "listing_first_run", "command": "delegate-current-task" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extTeamTasks", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "objectAction",
+      "id": "delegate-task",
+      "titleKey": "action_delegate_task",
+      "objectTypes": ["task"],
+      "selection": "single",
+      "handler": "delegateTask"
+    },
+    {
+      "kind": "objectAction",
+      "id": "attach-to-task",
+      "titleKey": "action_attach_to_task",
+      "objectTypes": ["agent-session"],
+      "selection": "single",
+      "handler": "attachToTask"
+    },
+    {
+      "kind": "panel",
+      "id": "task-runs",
+      "titleKey": "panel_task_runs",
+      "placement": "side-panel",
+      "objectTypes": ["task"],
+      "handler": "taskRunsPanel"
+    },
+    {
+      "kind": "chatCard",
+      "id": "run-card",
+      "tool": "runs",
+      "render": "component",
+      "handler": "runCard"
+    },
+    {
+      "kind": "command",
+      "id": "delegate-current-task",
+      "titleKey": "command_delegate_current_task",
+      "handler": "delegateCurrentTask"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "presets",
+      "titleKey": "panel_presets",
+      "handler": "presetsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "delegate",
+      "titleKey": "tool_delegate_title",
+      "description": "Delegate one task to an agent teammate. Starts at most one agent run per task and call; a repeated call returns the existing run.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "taskId": { "type": "string" },
+          "agentId": { "type": "string" },
+          "instructions": { "type": "string", "maxLength": 4000 }
+        },
+        "required": ["taskId", "agentId"],
+        "additionalProperties": false
+      },
+      "requires": ["tasks.read", "tasks.write", "sessions.start"],
+      "handler": "toolDelegate"
+    },
+    {
+      "kind": "agentTool",
+      "id": "attach",
+      "titleKey": "tool_attach_title",
+      "description": "Attach an existing agent session to a task.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": { "taskId": { "type": "string" }, "sessionId": { "type": "string" } },
+        "required": ["taskId", "sessionId"],
+        "additionalProperties": false
+      },
+      "requires": ["tasks.read", "sessions.read"],
+      "handler": "toolAttach"
+    },
+    {
+      "kind": "agentTool",
+      "id": "detach",
+      "titleKey": "tool_detach_title",
+      "description": "Detach an agent session from a task. The session keeps running.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": { "taskId": { "type": "string" }, "sessionId": { "type": "string" } },
+        "required": ["taskId", "sessionId"],
+        "additionalProperties": false
+      },
+      "requires": ["tasks.read", "sessions.read"],
+      "handler": "toolDetach"
+    },
+    {
+      "kind": "agentTool",
+      "id": "runs",
+      "titleKey": "tool_runs_title",
+      "description": "List the agent runs of one task with their status.",
+      "hint": "readonly",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "taskId": { "type": "string" } },
+        "required": ["taskId"],
+        "additionalProperties": false
+      },
+      "requires": ["tasks.read", "sessions.read"],
+      "alwaysListed": true,
+      "limits": { "maxResultBytes": 32768 },
+      "handler": "toolRuns"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "session-lifecycle",
+      "events": ["session.opened", "session.turn-started", "session.turn-finished", "session.closed", "task.linked"],
+      "runsOn": "server",
+      "handler": "onSessionLifecycle"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "session-updated",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    { "capability": "tasks.read", "reasonKey": "perm_tasks_read_reason", "scope": { "kind": "team" } },
+    { "capability": "tasks.write", "reasonKey": "perm_tasks_write_reason", "scope": { "kind": "team" } },
+    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
+    { "capability": "sessions.start", "reasonKey": "perm_sessions_start_reason" },
+    { "capability": "messages.write", "reasonKey": "perm_messages_write_reason", "optional": true }
+  ],
+  "settings": [
+    {
+      "type": "json",
+      "key": "delegation-presets",
+      "labelKey": "setting_delegation_presets_label",
+      "descriptionKey": "setting_delegation_presets_help",
+      "schema": {
+        "type": "array",
+        "maxItems": 20,
+        "items": {
+          "type": "object",
+          "properties": { "name": { "type": "string", "maxLength": 60 }, "agentId": { "type": "string" } },
+          "required": ["name", "agentId"],
+          "additionalProperties": false
+        }
+      },
+      "default": []
+    }
+  ],
+  "limits": { "callsPerMinute": 120 },
+  "license": "MIT",
+  "source": { "kind": "original" }
+}

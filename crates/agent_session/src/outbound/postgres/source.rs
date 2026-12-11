@@ -3,7 +3,9 @@
 
 use super::*;
 use trigger_context::TriggerOrigin;
-use trigger_context::origin::{AgentActor, Caller, Lineage, Root, RoutineCause};
+use trigger_context::origin::{
+    AgentActor, Caller, Lineage, Root, RoutineCause, SpawningSession,
+};
 
 #[cfg(test)]
 mod test;
@@ -62,6 +64,22 @@ impl SourceRow {
         Some(Lineage::Session { session, root })
     }
 
+    /// The spawning session of a dispatched session. Present only with its
+    /// agent and exactly one root, as `agent_session_source_lineage` requires;
+    /// `Some(None)` when no session spawned it.
+    fn spawned_from(&self) -> Option<Option<SpawningSession>> {
+        let Some(session) = self.acting_session_id else {
+            return Some(None);
+        };
+        let bot = BotId::new_from_uuid(self.actor_bot_id?);
+        let root = match (&self.root_user_id, self.root_routine_id) {
+            (Some(user), None) => Root::Person { user: user.clone() },
+            (None, Some(routine)) => Root::Routine { routine },
+            _ => return None,
+        };
+        Some(Some(SpawningSession { bot, session, root }))
+    }
+
     fn origin(&self) -> Option<TriggerOrigin> {
         Some(match self.kind.as_str() {
             "mentioned" => TriggerOrigin::Mentioned {
@@ -86,6 +104,7 @@ impl SourceRow {
             },
             "dispatched" => TriggerOrigin::Dispatched {
                 on_behalf_of: self.on_behalf_of_user_id.clone()?,
+                spawned_from: self.spawned_from()?,
             },
             "routine" => TriggerOrigin::Routine {
                 routine: self.routine_id?,
@@ -122,6 +141,24 @@ struct SourceColumns {
 }
 
 impl SourceColumns {
+    /// Record the session that spawned this one in `acting_session_id`, with
+    /// the agent it ran as and its root, so the lineage constraint holds.
+    fn with_spawning_session(mut self, spawned_from: Option<&SpawningSession>) -> Self {
+        if let Some(SpawningSession { bot, session, root }) = spawned_from {
+            self.actor_bot_id = Some(bot.as_uuid());
+            self.acting_session_id = Some(*session);
+            match root {
+                Root::Person { user } => {
+                    self.root_user_id = Some(user.as_ref().to_owned());
+                }
+                Root::Routine { routine } => {
+                    self.root_routine_id = Some(*routine);
+                }
+            }
+        }
+        self
+    }
+
     fn with_caller(mut self, caller: &Caller) -> Self {
         match caller {
             Caller::Person { user } => {
@@ -195,12 +232,16 @@ fn source_columns(origin: &TriggerOrigin) -> Option<(&'static str, SourceColumns
                 ..columns
             },
         ),
-        TriggerOrigin::Dispatched { on_behalf_of } => (
+        TriggerOrigin::Dispatched {
+            on_behalf_of,
+            spawned_from,
+        } => (
             "dispatched",
             SourceColumns {
                 on_behalf_of_user_id: Some(on_behalf_of.as_ref().to_owned()),
                 ..columns
-            },
+            }
+            .with_spawning_session(spawned_from.as_ref()),
         ),
         TriggerOrigin::Routine { routine, firing } => {
             let (routine_firing, event_id) = match firing {

@@ -1,10 +1,12 @@
 //! The view an agent presents to a person, as the web's dynamic-UI renderer
 //! draws it. [`View`] is the source of truth: decoding into it is the check,
 //! and the JSON Schema the model reads and the TypeScript the web renders are
-//! generated from it.
+//! generated from it. [`view_to_markdown`] is the same view as text, for a
+//! surface that does not draw widgets.
 #![deny(missing_docs)]
 
 mod decode;
+mod markdown;
 // A doc comment on a field or variant becomes a description in the schema the
 // model reads on every turn; these name what they are.
 #[expect(missing_docs, reason = "doc comments grow the model's schema")]
@@ -12,7 +14,11 @@ mod query;
 #[expect(missing_docs, reason = "doc comments grow the model's schema")]
 mod view;
 
-pub use decode::{decode_view, deserialize_view};
+pub use decode::{
+    MAX_CHART_LABELS, MAX_CHART_SERIES, MAX_CHOICE_OPTIONS, MAX_TEXT_CHARS, MIN_CHOICE_OPTIONS,
+    decode_view, deserialize_view,
+};
+pub use markdown::view_to_markdown;
 pub use query::*;
 pub use view::*;
 
@@ -28,6 +34,7 @@ const PRESENT_VIEW_DESCRIPTION: &str = concat!(
     "Entity-backed widgets take real workspace entity ids obtained from other tools such as ListEntities or search; never invent ids. Prefer list sources with kind \"items\" and those entity references. ",
     "To present calendar events, use an events widget with the eventIds a calendar tool returned: it renders an agenda loaded live from the calendar, so never restate the times in prose. Present one to four specific items - a document or spreadsheet, a database, an email thread, an event, a routine - in a cards widget, and a longer set in a list widget. ",
     "To present tags - the user's own, or a taxonomy or ontology of any depth - use a tags widget, never a table or a list in markdown. Nest narrower tags under the tags they belong to, and give a tag that exists the tagId a tag tool returned. ",
+    "To show numbers the answer already holds, use a chart widget with one value per label in each series; never draw a chart in markdown. ",
     "In a direct message with the user, the view is posted with your reply. ",
     "The view is checked against this schema before it is presented: a view that does not match throws with what to fix. Present it again rather than running the program again.",
 );

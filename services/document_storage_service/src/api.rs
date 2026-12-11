@@ -76,6 +76,10 @@ pub(crate) async fn setup_and_serve(state: ApiContext) -> anyhow::Result<()> {
                         // the one clients sent before the rename.
                         axum::http::HeaderName::from_static("x-rox-passwords"),
                         axum::http::HeaderName::from_static("x-macro-passwords"),
+                        // CSRF marker of the extension management API.
+                        axum::http::HeaderName::from_static(
+                            extensions::inbound::http::router::CSRF_HEADER,
+                        ),
                         axum::http::HeaderName::from_static(middleware::crm_access::REQUEST_HEADER),
                         axum::http::HeaderName::from_static(
                             complete_graph::MAIL_CACHE_PROFILE_HEADER,
@@ -531,6 +535,22 @@ fn api_router(state: ApiContext) -> Router {
         .nest(
             "/passwords/agent",
             passwords::inbound::agent_router::agent_router(state.passwords_agent_state.clone()),
+        )
+        .nest(
+            "/extensions",
+            extensions::inbound::http::router::router(state.extensions_state.clone()),
+        )
+        .nest(
+            "/extensions/curator",
+            extensions::inbound::http::curator_queue::curator_queue_router(
+                state.extensions_curator_queue_state.clone(),
+            ),
+        )
+        .nest(
+            "/extensions/dictation",
+            extensions::inbound::http::dictation::dictation_router(
+                state.extensions_dictation_state.clone(),
+            ),
         )
         .layer(axum::middleware::from_fn_with_state(
             (

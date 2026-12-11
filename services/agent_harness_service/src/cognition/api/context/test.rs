@@ -569,6 +569,7 @@ pub async fn test_api_context(pool: sqlx::Pool<sqlx::Postgres>) -> std::sync::Ar
             pool.clone(),
             entity_access_service.clone(),
         ),
+        extension_tool_context: ai_tools::ToolExtensionToolContext::unavailable(),
         coding_agent_tool_context: ai_tools::build_coding_agent_tool_context(
             macro_service_urls::ServiceUrl::owned("http://localhost:0").into(),
             "test-internal-api-key".to_string(),

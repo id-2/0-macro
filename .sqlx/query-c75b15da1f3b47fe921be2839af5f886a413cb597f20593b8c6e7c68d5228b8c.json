@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) FILTER (WHERE state = 'active') AS \"active!\",\n                  count(*) FILTER (WHERE state IN ('stopping', 'cleanup_due')) AS \"cleanup!\"\n           FROM extension_leases WHERE install_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "active!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 1,
+        "name": "cleanup!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "c75b15da1f3b47fe921be2839af5f886a413cb597f20593b8c6e7c68d5228b8c"
+}

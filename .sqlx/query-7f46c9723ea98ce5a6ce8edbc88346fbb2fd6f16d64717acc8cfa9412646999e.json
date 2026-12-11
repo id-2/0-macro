@@ -1,0 +1,52 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT package_id, profile_id, enabled, generation, authority_epoch,\n                      (removed_at IS NOT NULL) AS \"removed!\"\n               FROM extension_installs WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "package_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "profile_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "enabled",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 3,
+        "name": "generation",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "authority_epoch",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "removed!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "7f46c9723ea98ce5a6ce8edbc88346fbb2fd6f16d64717acc8cfa9412646999e"
+}

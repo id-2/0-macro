@@ -123,6 +123,10 @@ pub struct EntityPropertyUpdatedMetadata {
     /// [`Self::actor`]. Absent means the actor is also the subject.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub on_behalf_of: Option<MacroUserIdStr<'static>>,
+    /// Agent session that executed this property update (when made by an agent),
+    /// recorded into `agent_session_source.acting_session_id` (v0.2 lineage writer).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acting_session_id: Option<Uuid>,
     /// The outside event behind the change, when an integration made it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<PropertyChangeSource>,

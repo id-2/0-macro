@@ -2206,7 +2206,16 @@ pub struct ToolServiceContext {
     /// Direct uploads of channel images and videos; exposed to MCP clients only.
     pub channel_media_upload_tool_context: ToolChannelMediaUploadToolContext,
     pub bot_tool_context: ToolBotToolContext,
+    /// Built per request by a manual `FromRef` below, so a dispatch records
+    /// the running session as the spawning session.
+    #[from_ref(skip)]
     pub coding_agent_tool_context: ToolCodingAgentToolContext,
+    /// Extension profile management (`SearchExtensions` and seven more).
+    /// Answers `host_unavailable` until the host calls
+    /// [`ToolServiceContext::with_extensions`]. Built per request by a manual
+    /// `FromRef` below, so it carries the running session.
+    #[from_ref(skip)]
+    pub extension_tool_context: ToolExtensionToolContext,
     /// Authorized agent-session conversation reads.
     pub read_agent_session_context: ToolReadAgentSessionContext,
     pub project_tool_context: ToolProjectToolContext,
@@ -2310,6 +2319,27 @@ impl FromRef<ToolServiceContext> for ToolDocumentToolContext {
     }
 }
 
+/// Extension profile management for the agent tools.
+pub type ToolExtensionToolContext = extensions::inbound::agent_tools::ExtensionAgentToolContext;
+
+impl FromRef<ToolServiceContext> for ToolExtensionToolContext {
+    fn from_ref(context: &ToolServiceContext) -> Self {
+        context
+            .extension_tool_context
+            .clone()
+            .with_session(context.usage_context.agent_session_id)
+    }
+}
+
+impl FromRef<ToolServiceContext> for ToolCodingAgentToolContext {
+    fn from_ref(context: &ToolServiceContext) -> Self {
+        context
+            .coding_agent_tool_context
+            .clone()
+            .with_acting_session(context.usage_context.agent_session_id)
+    }
+}
+
 impl ToolServiceContext {
     /// Run the mutating tools as `actor`, delegated for the requesting user,
     /// instead of the default Rox AI bot. Hosts running a specific agent
@@ -2327,6 +2357,7 @@ impl ToolServiceContext {
         self.pipeline_tool_context.actor = actor;
         self.crm_transfer_tool_context.actor = actor;
         self.databases_sql_tool_context = self.databases_sql_tool_context.with_actor(actor);
+        self.coding_agent_tool_context = self.coding_agent_tool_context.with_actor(actor);
         self
     }
 
@@ -2370,6 +2401,17 @@ impl ToolServiceContext {
     /// team-owned bot has no name the tools can find on their own.
     pub fn with_actor_name(mut self, name: &str) -> Self {
         self.document_tool_context = self.document_tool_context.with_actor_name(name);
+        self
+    }
+
+    /// Serve the extension management tools from `management`. Hosts that
+    /// compose the extension platform call this once at startup.
+    #[must_use]
+    pub fn with_extensions(
+        mut self,
+        management: Arc<dyn extensions::inbound::agent_tools::ExtensionManagement>,
+    ) -> Self {
+        self.extension_tool_context = ToolExtensionToolContext::new(management);
         self
     }
 }

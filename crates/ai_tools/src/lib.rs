@@ -117,6 +117,7 @@ pub use tool_context::{
     build_team_tool_context,
 };
 pub use tool_context::{ToolConnectorToolContext, build_connector_tool_context};
+pub use tool_context::ToolExtensionToolContext;
 #[cfg(any(test, feature = "test-support"))]
 pub use tool_context::{
     build_channel_media_upload_tool_context_test, build_image_generation_tool_context_test,
@@ -197,6 +198,9 @@ pub(crate) fn base_toolset() -> AiToolSet {
         .add_subtoolset::<ToolFormsToolContext>(forms::inbound::toolset::authoring_toolset())
         .add_subtoolset::<ToolDatabasesSqlToolContext>(databases_sql_toolset())
         .add_subtoolset::<ToolSkillToolContext>(skill_toolset())
+        .add_subtoolset::<ToolExtensionToolContext>(
+            extensions::inbound::agent_tools::management_toolset(),
+        )
         .add_subtoolset::<AnthropicToolContext>(anthropic_toolset())
         .add_subtoolset::<web_search::inbound::toolset::WebToolContext>(
             web_search::inbound::toolset::web_toolset(),

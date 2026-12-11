@@ -123,6 +123,59 @@ expression: schema
       ],
       "type": "string"
     },
+    "ChartKind": {
+      "description": "How a chart draws its series.",
+      "enum": [
+        "bar",
+        "line"
+      ],
+      "type": "string"
+    },
+    "ChartSeries": {
+      "description": "One named row of numbers of a chart.",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "values": {
+          "description": "One number per label.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "values"
+      ],
+      "type": "object"
+    },
+    "ChoiceOption": {
+      "description": "One option of a choice.",
+      "properties": {
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "description": "What the user reads, as plain text.",
+          "type": "string"
+        },
+        "value": {
+          "description": "What the answer carries: letters, digits, \"_\" and \"-\", at most 64,\nunique in the choice.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "value",
+        "label"
+      ],
+      "type": "object"
+    },
     "DateRangeFilter": {
       "description": "Bounds on a timestamp, as ISO 8601 strings.",
       "properties": {
@@ -1527,6 +1580,94 @@ expression: schema
           "type": "object"
         },
         {
+          "description": "A bar or line chart of numbers the answer already holds. Each series\nhas one value per label, in label order. At most 50 labels and 8\nseries; labels and names are plain text.",
+          "properties": {
+            "chart": {
+              "$ref": "#/$defs/ChartKind"
+            },
+            "labels": {
+              "description": "The categories along the axis.",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "type": "array"
+            },
+            "series": {
+              "items": {
+                "$ref": "#/$defs/ChartSeries"
+              },
+              "maxItems": 8,
+              "minItems": 1,
+              "type": "array"
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "const": "chart",
+              "type": "string"
+            },
+            "unit": {
+              "description": "The unit of every value, such as \"h\" or \"USD\".",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type",
+            "chart",
+            "labels",
+            "series"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "One question the user answers by picking options. The answer comes\nback once, as the next input of the session. At most one per view.",
+          "properties": {
+            "choiceId": {
+              "description": "Names the question in the answer: lower-case letters, digits and\n\"-\", at most 64.",
+              "type": "string"
+            },
+            "multiple": {
+              "description": "true lets the user pick several options.",
+              "type": [
+                "boolean",
+                "null"
+              ]
+            },
+            "options": {
+              "items": {
+                "$ref": "#/$defs/ChoiceOption"
+              },
+              "maxItems": 12,
+              "minItems": 2,
+              "type": "array"
+            },
+            "prompt": {
+              "description": "The question, as plain text.",
+              "type": "string"
+            },
+            "type": {
+              "const": "choice",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "choiceId",
+            "prompt",
+            "options"
+          ],
+          "type": "object"
+        },
+        {
           "description": "A nestable flex container of widgets.",
           "properties": {
             "align": {
@@ -1602,7 +1743,7 @@ expression: schema
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Inside ExecuteCode, `await execution.views.present(view)` presents the user a rich, interactive view (item cards, lists, timelines, calendar agendas, tags, channel messages) in the conversation, where `view` is the `view` property below. Nothing is saved and nothing comes back. Decide for yourself when to present something: the user will not ask. When a turn made, changed or sent something the user will want to open, end it by presenting that item. Present the smallest set that does the job: usually one to four cards for the items that matter, never every item a step touched. Leave out what you only read along the way, supporting or intermediate items, and items you already presented unless this turn changed them. Do not present a view when the answer is a sentence or two, or when nothing in the turn is worth opening. For questions about workspace data - summaries of tasks, documents or activity, lists of items, anything that would otherwise need a markdown table or a long list - the view is the answer. Typical triggers: \"what did I get done this week?\", \"what is a teammate working on?\", \"my open tasks\", \"summarize this project\", and \"what happened in this channel?\". Keep accompanying prose to a one-line lead-in that says what you did, and do not restate what the view shows. Never add a mention or link in your reply for an item the view shows: the view already opens it. The one exception is a database table or view you built or changed: a database card opens the database on its first tab, so also give the table's or view's webUrl() in the lead-in. Entity-backed widgets take real workspace entity ids obtained from other tools such as ListEntities or search; never invent ids. Prefer list sources with kind \"items\" and those entity references. To present calendar events, use an events widget with the eventIds a calendar tool returned: it renders an agenda loaded live from the calendar, so never restate the times in prose. Present one to four specific items - a document or spreadsheet, a database, an email thread, an event, a routine - in a cards widget, and a longer set in a list widget. To present tags - the user's own, or a taxonomy or ontology of any depth - use a tags widget, never a table or a list in markdown. Nest narrower tags under the tags they belong to, and give a tag that exists the tagId a tag tool returned. In a direct message with the user, the view is posted with your reply. The view is checked against this schema before it is presented: a view that does not match throws with what to fix. Present it again rather than running the program again.",
+  "description": "Inside ExecuteCode, `await execution.views.present(view)` presents the user a rich, interactive view (item cards, lists, timelines, calendar agendas, tags, channel messages) in the conversation, where `view` is the `view` property below. Nothing is saved and nothing comes back. Decide for yourself when to present something: the user will not ask. When a turn made, changed or sent something the user will want to open, end it by presenting that item. Present the smallest set that does the job: usually one to four cards for the items that matter, never every item a step touched. Leave out what you only read along the way, supporting or intermediate items, and items you already presented unless this turn changed them. Do not present a view when the answer is a sentence or two, or when nothing in the turn is worth opening. For questions about workspace data - summaries of tasks, documents or activity, lists of items, anything that would otherwise need a markdown table or a long list - the view is the answer. Typical triggers: \"what did I get done this week?\", \"what is a teammate working on?\", \"my open tasks\", \"summarize this project\", and \"what happened in this channel?\". Keep accompanying prose to a one-line lead-in that says what you did, and do not restate what the view shows. Never add a mention or link in your reply for an item the view shows: the view already opens it. The one exception is a database table or view you built or changed: a database card opens the database on its first tab, so also give the table's or view's webUrl() in the lead-in. Entity-backed widgets take real workspace entity ids obtained from other tools such as ListEntities or search; never invent ids. Prefer list sources with kind \"items\" and those entity references. To present calendar events, use an events widget with the eventIds a calendar tool returned: it renders an agenda loaded live from the calendar, so never restate the times in prose. Present one to four specific items - a document or spreadsheet, a database, an email thread, an event, a routine - in a cards widget, and a longer set in a list widget. To present tags - the user's own, or a taxonomy or ontology of any depth - use a tags widget, never a table or a list in markdown. Nest narrower tags under the tags they belong to, and give a tag that exists the tagId a tag tool returned. To show numbers the answer already holds, use a chart widget with one value per label in each series; never draw a chart in markdown. In a direct message with the user, the view is posted with your reply. The view is checked against this schema before it is presented: a view that does not match throws with what to fix. Present it again rather than running the program again.",
   "properties": {
     "view": {
       "$ref": "#/$defs/View"

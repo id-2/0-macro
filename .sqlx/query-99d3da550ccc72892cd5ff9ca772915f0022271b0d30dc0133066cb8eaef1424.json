@@ -1,0 +1,142 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, operation_id, install_id, package_id, package_version, profile_id, user_id, team_id,\n                      origin AS \"origin: Json<LeaseOrigin>\", machine_id, resource_kind, resource_key, capability,\n                      exclusive, instance_hash, authority_epoch, state, stop_reason, cleanup, expires_at, created_at\n               FROM extension_leases WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "operation_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "install_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 3,
+        "name": "package_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "package_version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "profile_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 6,
+        "name": "user_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "team_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 8,
+        "name": "origin: Json<LeaseOrigin>",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 9,
+        "name": "machine_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 10,
+        "name": "resource_kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "resource_key",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "capability",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 13,
+        "name": "exclusive",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 14,
+        "name": "instance_hash",
+        "type_info": "Bytea"
+      },
+      {
+        "ordinal": 15,
+        "name": "authority_epoch",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 16,
+        "name": "state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 17,
+        "name": "stop_reason",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 18,
+        "name": "cleanup",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 19,
+        "name": "expires_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 20,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "99d3da550ccc72892cd5ff9ca772915f0022271b0d30dc0133066cb8eaef1424"
+}

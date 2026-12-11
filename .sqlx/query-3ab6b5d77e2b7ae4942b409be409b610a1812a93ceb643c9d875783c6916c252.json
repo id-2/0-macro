@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO extension_data_snapshots (install_id, audience, user_id, key, value, revision)\n            SELECT $1, rows.audience, rows.user_id, rows.key, rows.value, rows.revision\n            FROM UNNEST($2::text[], $3::text[], $4::text[], $5::jsonb[], $6::bigint[])\n                AS rows(audience, user_id, key, value, revision)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "JsonbArray",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "3ab6b5d77e2b7ae4942b409be409b610a1812a93ceb643c9d875783c6916c252"
+}

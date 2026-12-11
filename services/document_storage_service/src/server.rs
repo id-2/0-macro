@@ -1003,6 +1003,27 @@ async fn run_server() -> anyhow::Result<()> {
         }),
         authorization: authorization_state.clone(),
     };
+    // Extension management API (R3 + M4B v0.2): lifecycle, authority, curator draft queue, dictation adapter.
+    let extensions_platform = Arc::new(extensions::compose::Platform::postgres(
+        db.clone(),
+        extensions::compose::BuiltinCatalog::default(),
+        Arc::new(extensions::compose::NoCallerRights),
+    ));
+    let extensions_state = extensions_platform.router_state(authorization_state.clone());
+    let extensions_curator_queue_state =
+        extensions::inbound::http::curator_queue::CuratorQueueRouterState {
+            queue: Arc::new(extensions::domain::curator_queue::CuratorQueueService::new(
+                Arc::new(extensions_platform.broker()),
+                Arc::new(extensions::domain::curator_queue::InMemoryCuratorDraftQueueStore::default()),
+                vec![extension_catalog::model::TrustDomain::Production],
+                Arc::new(chrono::Utc::now),
+            )),
+            authorization: authorization_state.clone(),
+        };
+    let extensions_dictation_state = extensions::inbound::http::dictation::DictationRouterState {
+        transcriber: Arc::new(extensions::inbound::http::dictation::UnconfiguredDictationTranscriber),
+        authorization: authorization_state.clone(),
+    };
     consumer_tracker.spawn(crate::passwords_cleanup::run(
         passwords_state.service.clone(),
         passwords_agent_state.service.clone(),
@@ -2800,6 +2821,9 @@ async fn run_server() -> anyhow::Result<()> {
         opensearch_client: Arc::new(opensearch_client),
         passwords_state,
         passwords_agent_state,
+        extensions_state,
+        extensions_curator_queue_state,
+        extensions_dictation_state,
         authorization_state: authorization_state.clone(),
         jwt_validation_args,
         dss_auth_key,

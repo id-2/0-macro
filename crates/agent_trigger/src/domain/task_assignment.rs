@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use agent_session::domain::error::{AgentSessionError, Result as AgentResult};
 use chrono::{DateTime, Utc};
-use trigger_context::origin::{AgentActor, Caller, Lineage};
+use trigger_context::origin::{AgentActor, Caller, Lineage, Root};
 use trigger_context::{TaskAssignedContext, TaskSnapshot, TriggerContext, TriggerOrigin};
 
 use crate::domain::context::PeopleDirectory;
@@ -120,11 +120,22 @@ fn assignment_origin(
 ) -> TriggerOrigin {
     let acting_bot = updated.actor.as_ref().and_then(|actor| actor.as_bot());
     let by = match acting_bot {
-        Some(bot) => Caller::Agent(AgentActor {
-            bot: bot.bot_id(),
-            on_behalf_of: actor,
-            lineage: Lineage::Unattributed,
-        }),
+        Some(bot) => {
+            let lineage = match updated.acting_session_id {
+                Some(session) => Lineage::Session {
+                    session,
+                    root: Root::Person {
+                        user: actor.clone(),
+                    },
+                },
+                None => Lineage::Unattributed,
+            };
+            Caller::Agent(AgentActor {
+                bot: bot.bot_id(),
+                on_behalf_of: actor,
+                lineage,
+            })
+        }
         None => Caller::Person { user: actor },
     };
     let task = updated.entity_id.clone();

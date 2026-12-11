@@ -53,6 +53,10 @@ pub struct MessagePostedMetadata {
     pub sender: ChannelSender<'static>,
     /// User whose invocation produced a bot response.
     pub triggered_by: Option<String>,
+    /// Agent session that posted this message (when sent by an agent),
+    /// propagated into `agent_session_source.acting_session_id` (v0.2 lineage writer).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub acting_session_id: Option<Uuid>,
     /// Rox Markdown body.
     pub content: String,
     /// Explicit mentions recorded with the post.
@@ -83,6 +87,7 @@ impl MessagePostedMetadata {
             root_id: message.root_id(),
             sender: message.sender_id.clone(),
             triggered_by: message.triggered_by.clone(),
+            acting_session_id: None,
             content: message.content.clone(),
             mentions,
             attachments: message

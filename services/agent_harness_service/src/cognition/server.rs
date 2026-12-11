@@ -934,6 +934,7 @@ pub async fn build(
             db.clone(),
             entity_access_service.clone(),
         ),
+        extension_tool_context: ai_tools::ToolExtensionToolContext::unavailable(),
         coding_agent_tool_context: ai_tools::build_coding_agent_tool_context(
             macro_service_urls::AgentHarnessServiceUrl::new()?,
             internal_api_key.clone(),

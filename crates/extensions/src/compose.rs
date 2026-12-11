@@ -1,0 +1,408 @@
+//! Composition root of the extension platform: one [`Platform`] over the host's Postgres pool connects every port.
+//!
+//! | Port (owner) | Implemented by |
+//! |---|---|
+//! | `domain::ports::{LifecycleStore, PackageDataStore}` (P3) | [`PgLifecycleStore`] |
+//! | `domain::ports::{PermissionBroker<PgTx>, AuditSink<PgTx>}` (P3) | [`PgAuthority`] |
+//! | `domain::ports::{Catalog, ReleaseHost}` (P3) | [`BuiltinCatalog`], [`BuiltinHost`] |
+//! | `authority::ports::{EffectiveInstalls, ProfileAccess, PlanReader}` (P4) | [`PgLifecycleStore`] |
+//! | `authority::ports::ListenerRegistry` (P4) | [`BuiltinHost`] |
+//! | `authority::ports::{AuthorityStore, AuthorityAudit}` (P4) | [`PgAuthority`] |
+//! | `authority::ports::{AdapterAvailability, InFlightCalls, CallerRights}` (P4, root) | [`EnforcedAdapters`], [`NoInFlightCalls`], the caller's choice ([`NoCallerRights`] refuses) |
+//! | `http::ports::{ExtensionLifecycle, ExtensionAuthority}` (P9) | [`http::HttpLifecycle`], [`http::HttpAuthority`] |
+//! | `agent_tools::ports::{ExtensionManagement, HostToolDecision}` (P8) | [`agent::AgentManagement`], [`tool_gate::ToolGate`] |
+//!
+//! v0.1 builds carry no server module of any package yet (`crates/extension_packages` does not exist), so
+//! [`BuiltinHost`] activates nothing and registers no listener, and package tool calls refuse with
+//! `handler_missing`. The catalog is the list of [`ReleaseFacts`] the build passes in.
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use macro_authorization::MacroAuthorizationState;
+use macro_user_id::user_id::MacroUserIdStr;
+use sqlx::PgPool;
+
+use crate::domain::authority::capability::{Capability, CapabilityStatus, Target};
+use crate::domain::authority::consent::{ConsentPorts, ConsentService};
+use crate::domain::authority::decide::Broker;
+use crate::domain::authority::ids::InstallId as AuthorityInstallId;
+use crate::domain::authority::model::AuthorityError;
+use crate::domain::authority::model_call::{InFlightRegistry, ModelBackend, ModelMediator};
+use crate::domain::authority::ports::{
+    AdapterAvailability, CallerRights, InFlightCalls, ListenerRegistry,
+};
+use crate::domain::models::{ErrorCode, InstallId, PackageId, ReleaseFacts, Settings, Version};
+use crate::domain::ports::{Activation, Catalog, Clock, PortError, ReleaseHost, SystemClock};
+use crate::domain::service::ExtensionLifecycle;
+use crate::inbound::agent_tools::ports::{ExtensionManagement, HostToolDecision};
+use crate::inbound::http::router::ExtensionRouterState;
+use crate::outbound::authority_pg::PgAuthority;
+use crate::outbound::postgres::PgLifecycleStore;
+
+pub mod agent;
+pub mod http;
+pub mod tool_gate;
+
+#[cfg(test)]
+mod test;
+
+/// A shared clock handle so the lifecycle, consent service, broker and mediator read the same clock.
+#[derive(Clone)]
+pub struct SharedClock(pub Arc<dyn Clock>);
+
+impl Clock for SharedClock {
+    fn now(&self) -> chrono::DateTime<chrono::Utc> {
+        self.0.now()
+    }
+}
+
+/// The lifecycle service as the platform composes it.
+pub type PgLifecycle = ExtensionLifecycle<
+    PgLifecycleStore,
+    BuiltinCatalog,
+    PgAuthority,
+    PgAuthority,
+    BuiltinHost,
+    SharedClock,
+>;
+
+/// One release in the build, current or previous (lead decision 2: at most two per package).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BundledRelease {
+    /// Release facts from the verified manifest.
+    pub facts: ReleaseFacts,
+    /// Whether install and update pin this release.
+    pub current: bool,
+}
+
+/// The releases this build carries, with the verified index sequence they came from.
+#[derive(Debug, Clone, Default)]
+pub struct BuiltinCatalog {
+    sequence: u64,
+    releases: Arc<Vec<BundledRelease>>,
+}
+
+impl BuiltinCatalog {
+    /// A catalog of `releases` at index `sequence`.
+    #[must_use]
+    pub fn new(sequence: u64, releases: Vec<BundledRelease>) -> Self {
+        Self {
+            sequence,
+            releases: Arc::new(releases),
+        }
+    }
+
+    /// Every bundled release.
+    #[must_use]
+    pub fn releases(&self) -> &[BundledRelease] {
+        &self.releases
+    }
+
+    /// The current release of a package.
+    #[must_use]
+    pub fn current_of(&self, package_id: &PackageId) -> Option<&ReleaseFacts> {
+        self.releases
+            .iter()
+            .find(|release| release.current && release.facts.package_id == *package_id)
+            .map(|release| &release.facts)
+    }
+
+    /// Releases of a package in this build, current first.
+    #[must_use]
+    pub fn releases_of(&self, package_id: &PackageId) -> Vec<&ReleaseFacts> {
+        let mut releases: Vec<&BundledRelease> = self
+            .releases
+            .iter()
+            .filter(|release| release.facts.package_id == *package_id)
+            .collect();
+        releases.sort_by_key(|release| !release.current);
+        releases.into_iter().map(|release| &release.facts).collect()
+    }
+
+    /// Versions of a package in this build, current first.
+    #[must_use]
+    pub fn versions_of(&self, package_id: &PackageId) -> Vec<String> {
+        self.releases_of(package_id)
+            .into_iter()
+            .map(|facts| facts.version.as_str().to_owned())
+            .collect()
+    }
+}
+
+impl Catalog for BuiltinCatalog {
+    async fn sequence(&self) -> Result<u64, PortError> {
+        Ok(self.sequence)
+    }
+
+    async fn current(&self, package_id: &PackageId) -> Result<Option<ReleaseFacts>, PortError> {
+        Ok(self.current_of(package_id).cloned())
+    }
+
+    async fn release(
+        &self,
+        package_id: &PackageId,
+        version: &Version,
+    ) -> Result<Option<ReleaseFacts>, PortError> {
+        Ok(self
+            .releases
+            .iter()
+            .find(|release| {
+                release.facts.package_id == *package_id && release.facts.version == *version
+            })
+            .map(|release| release.facts.clone()))
+    }
+}
+
+/// The server side of the built-in packages. No package ships a server module in v0.1, so activation and the
+/// health check pass with nothing to run and no listener is ever registered; deactivation still cancels any
+/// in-flight host-mediated calls of the install (C4).
+#[derive(Clone, Default)]
+pub struct BuiltinHost {
+    in_flight: Arc<InFlightRegistry>,
+}
+
+impl BuiltinHost {
+    /// Host bound to the platform's in-flight call registry.
+    #[must_use]
+    pub fn with_in_flight(in_flight: Arc<InFlightRegistry>) -> Self {
+        Self { in_flight }
+    }
+}
+
+impl ReleaseHost for BuiltinHost {
+    async fn activate(&self, _activation: &Activation) -> Result<(), ErrorCode> {
+        Ok(())
+    }
+
+    async fn deactivate(&self, install_id: InstallId, _generation: u64) {
+        self.in_flight.cancel_install(install_id);
+    }
+
+    fn validate_settings(
+        &self,
+        _release: &ReleaseFacts,
+        value: &serde_json::Value,
+    ) -> Result<(), ErrorCode> {
+        // Without a settings schema in the release facts, only the shape is checked: an object.
+        if value.is_object() {
+            Ok(())
+        } else {
+            Err(ErrorCode::InvalidInput)
+        }
+    }
+
+    fn migrate_settings(
+        &self,
+        _from: &ReleaseFacts,
+        _to: &ReleaseFacts,
+        settings: &Settings,
+    ) -> Result<serde_json::Value, ErrorCode> {
+        Ok(settings.value.clone())
+    }
+}
+
+#[async_trait]
+impl ListenerRegistry for BuiltinHost {
+    async fn stop_requiring(
+        &self,
+        _install: AuthorityInstallId,
+        _capabilities: &[Capability],
+    ) -> usize {
+        0
+    }
+}
+
+/// v0.1 adapters: a capability has one exactly when the contract marks it enforced.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct EnforcedAdapters;
+
+impl AdapterAvailability for EnforcedAdapters {
+    fn available(&self, capability: Capability) -> bool {
+        capability.status() == CapabilityStatus::Enforced
+    }
+}
+
+/// No host-mediated call runs outside the decision yet; a revocation has nothing to cancel.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NoInFlightCalls;
+
+#[async_trait]
+impl InFlightCalls for NoInFlightCalls {
+    async fn cancel_below(&self, _install: AuthorityInstallId, _epoch: i64) -> usize {
+        0
+    }
+}
+
+/// Refuses every entity target: the composition has no `entity_access` adapter. Fail closed until one exists.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NoCallerRights;
+
+#[async_trait]
+impl CallerRights for NoCallerRights {
+    async fn holds(
+        &self,
+        _user: &MacroUserIdStr<'_>,
+        _capability: Capability,
+        _target: &Target,
+    ) -> Result<bool, AuthorityError> {
+        Ok(false)
+    }
+}
+
+/// Every port of the platform over one pool.
+pub struct Platform {
+    pool: PgPool,
+    catalog: BuiltinCatalog,
+    store: PgLifecycleStore,
+    authority: PgAuthority,
+    lifecycle: Arc<PgLifecycle>,
+    consent: Arc<ConsentService>,
+    rights: Arc<dyn CallerRights>,
+    in_flight: Arc<InFlightRegistry>,
+    clock: Arc<dyn Clock>,
+}
+
+impl Platform {
+    /// Compose the platform on the host's pool, with the build's catalog and the caller-rights adapter.
+    #[must_use]
+    pub fn postgres(pool: PgPool, catalog: BuiltinCatalog, rights: Arc<dyn CallerRights>) -> Self {
+        Self::postgres_with_clock(pool, catalog, rights, Arc::new(SystemClock))
+    }
+
+    /// Compose the platform with an explicit clock (used by tests that advance time across TTL windows).
+    #[must_use]
+    pub fn postgres_with_clock(
+        pool: PgPool,
+        catalog: BuiltinCatalog,
+        rights: Arc<dyn CallerRights>,
+        clock: Arc<dyn Clock>,
+    ) -> Self {
+        let store = PgLifecycleStore::new(pool.clone());
+        let authority = PgAuthority::new(pool.clone());
+        let in_flight = Arc::new(InFlightRegistry::new());
+        let host = BuiltinHost::with_in_flight(Arc::clone(&in_flight));
+        let lifecycle = Arc::new(ExtensionLifecycle::new(
+            store.clone(),
+            catalog.clone(),
+            authority.clone(),
+            authority.clone(),
+            host.clone(),
+            SharedClock(Arc::clone(&clock)),
+        ));
+        let reads = Arc::new(store.clone());
+        let consent = Arc::new(ConsentService::new(ConsentPorts {
+            plans: reads.clone(),
+            profiles: reads.clone(),
+            installs: reads,
+            store: Arc::new(authority.clone()),
+            calls: Arc::clone(&in_flight) as Arc<dyn InFlightCalls>,
+            listeners: Arc::new(host),
+            audit: Arc::new(authority.clone()),
+            clock: Arc::clone(&clock),
+        }));
+        Self {
+            pool,
+            catalog,
+            store,
+            authority,
+            lifecycle,
+            consent,
+            rights,
+            in_flight,
+            clock,
+        }
+    }
+
+    /// The pool.
+    #[must_use]
+    pub fn pool(&self) -> &PgPool {
+        &self.pool
+    }
+
+    /// The build's catalog.
+    #[must_use]
+    pub fn catalog(&self) -> &BuiltinCatalog {
+        &self.catalog
+    }
+
+    /// The lifecycle service.
+    #[must_use]
+    pub fn lifecycle(&self) -> &Arc<PgLifecycle> {
+        &self.lifecycle
+    }
+
+    /// Consent, grant and revocation.
+    #[must_use]
+    pub fn consent(&self) -> &Arc<ConsentService> {
+        &self.consent
+    }
+
+    /// The lifecycle store.
+    #[must_use]
+    pub fn store(&self) -> &PgLifecycleStore {
+        &self.store
+    }
+
+    /// The authority store.
+    #[must_use]
+    pub fn authority(&self) -> &PgAuthority {
+        &self.authority
+    }
+
+    /// The permission broker: the one host decision function for package calls.
+    #[must_use]
+    pub fn broker(&self) -> Broker {
+        Broker::new(
+            Arc::new(self.store.clone()),
+            Arc::new(self.authority.clone()),
+            self.rights.clone(),
+            Arc::new(EnforcedAdapters),
+            Arc::new(self.authority.clone()),
+            Arc::clone(&self.clock),
+        )
+    }
+
+    /// Registry of in-flight host calls cancelled on revocation and deactivation.
+    #[must_use]
+    pub fn in_flight(&self) -> &Arc<InFlightRegistry> {
+        &self.in_flight
+    }
+
+    /// Broker-enforced `model.complete` mediator (C1..C4) over `backend`.
+    #[must_use]
+    pub fn model_mediator(&self, backend: Arc<dyn ModelBackend>) -> ModelMediator {
+        ModelMediator::new(
+            Arc::new(self.broker()),
+            Arc::new(self.authority.clone()),
+            Arc::clone(&self.in_flight),
+            backend,
+            Arc::clone(&self.clock),
+        )
+    }
+
+    /// State of the management router (`inbound::http::router::router`).
+    #[must_use]
+    pub fn router_state<A>(
+        self: &Arc<Self>,
+        authorization: MacroAuthorizationState<A>,
+    ) -> ExtensionRouterState<A> {
+        ExtensionRouterState {
+            lifecycle: Arc::new(http::HttpLifecycle::new(self.clone())),
+            authority: Arc::new(http::HttpAuthority::new(self.clone())),
+            authorization,
+        }
+    }
+
+    /// The management service of the agent tools (`ExtensionToolSet::for_caller`, `ExtensionManagementTools`).
+    #[must_use]
+    pub fn management(self: &Arc<Self>) -> Arc<dyn ExtensionManagement> {
+        Arc::new(agent::AgentManagement::new(self.clone()))
+    }
+
+    /// The host decision function of package tool calls.
+    #[must_use]
+    pub fn tool_decision(self: &Arc<Self>) -> Arc<dyn HostToolDecision> {
+        Arc::new(tool_gate::ToolGate::new(self.clone()))
+    }
+}

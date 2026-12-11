@@ -1,0 +1,1044 @@
+//! Lifecycle service tests against the port fakes: success, refusal and cleanup
+//! for every operation.
+
+use chrono::Duration;
+
+use super::fakes::{
+    Harness, REVIEW, change, package, part, person, program, release, release_with_restart, version,
+};
+use crate::domain::models::{
+    Actor, Admission, Application, ApplyOutcome, AuditAction, AuditDecision, ChangeKind,
+    DataAudience, DataRow, ErrorCode, Install, LifecycleError, OperationPhase, Plan, ProfileAccess,
+    ProfileId, ProfileOwner, RestartScope, TeamId, UserId,
+};
+
+const TASKS: &str = "rox.team-tasks";
+const ANSWERS: &str = "rox.interactive-answers";
+const ALICE: &str = "macro|alice@example.com";
+const BOB: &str = "macro|bob@example.com";
+const TEAM: TeamId = TeamId(uuid::Uuid::from_u128(
+    0x0193_a1b2_0000_7000_8000_0000_0000_00aa,
+));
+
+fn refused(result: Result<impl std::fmt::Debug, LifecycleError>) -> ErrorCode {
+    match result {
+        Err(LifecycleError::Refused(code)) => code,
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+}
+
+impl Harness {
+    async fn plan_one(&self, actor: &Actor, kind: ChangeKind, package_id: &str) -> Plan {
+        self.service
+            .plan(actor, None, vec![change(kind, package_id)])
+            .await
+            .unwrap()
+    }
+
+    async fn apply_plan(&self, actor: &Actor, plan: &Plan) -> ApplyOutcome {
+        self.service
+            .apply(actor, plan.plan_id, &plan.digest)
+            .await
+            .unwrap()
+    }
+
+    async fn run(&self, actor: &Actor, kind: ChangeKind, package_id: &str) -> ApplyOutcome {
+        let plan = self.plan_one(actor, kind, package_id).await;
+        self.apply_plan(actor, &plan).await
+    }
+
+    /// Plan, consent, apply: the path of a person who confirmed in the app.
+    async fn run_with_consent(
+        &self,
+        actor: &Actor,
+        kind: ChangeKind,
+        package_id: &str,
+    ) -> ApplyOutcome {
+        let plan = self.plan_one(actor, kind, package_id).await;
+        self.consent(plan.plan_id, &plan.digest);
+        self.apply_plan(actor, &plan).await
+    }
+
+    fn install_of(&self, package_id: &str) -> Install {
+        self.store
+            .snapshot()
+            .installs
+            .values()
+            .find(|install| {
+                install.package_id == package(package_id) && install.removed_at.is_none()
+            })
+            .cloned()
+            .expect("live install")
+    }
+
+    async fn profile_id(&self, actor: &Actor) -> ProfileId {
+        self.service.ensure_default_profile(actor).await.unwrap().id
+    }
+}
+
+fn shared(key: &str, value: serde_json::Value) -> DataRow {
+    DataRow {
+        audience: DataAudience::Shared,
+        key: key.to_owned(),
+        value,
+        revision: 0,
+    }
+}
+
+fn applied(outcome: &ApplyOutcome) {
+    assert_eq!(outcome.application, Application::Applied, "{outcome:?}");
+    assert!(outcome.changed);
+    assert_eq!(outcome.code, None);
+}
+
+// ---------------------------------------------------------------- profiles
+
+#[tokio::test]
+async fn default_profile_is_created_once() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    let first = h.service.ensure_default_profile(&alice).await.unwrap();
+    let second = h.service.ensure_default_profile(&alice).await.unwrap();
+    assert_eq!(first.id, second.id);
+    assert!(first.is_default);
+    assert_eq!(h.store.snapshot().profiles.len(), 1);
+    assert_eq!(
+        h.store
+            .snapshot()
+            .audit
+            .iter()
+            .filter(|entry| entry.action == AuditAction::ProfileCreate)
+            .count(),
+        1
+    );
+}
+
+#[tokio::test]
+async fn team_profile_needs_an_admin() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    let bob = person(BOB);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    {
+        let mut config = h.broker.config.lock().unwrap();
+        config
+            .team_access
+            .insert((TEAM, UserId::new(ALICE)), ProfileAccess::Manage);
+        config
+            .team_access
+            .insert((TEAM, UserId::new(BOB)), ProfileAccess::Read);
+    }
+    let owner = ProfileOwner::Team { team_id: TEAM };
+
+    // A member cannot create a team profile.
+    assert_eq!(
+        refused(h.service.create_profile(&bob, owner.clone(), "Team").await),
+        ErrorCode::Forbidden
+    );
+    let team = h
+        .service
+        .create_profile(&alice, owner, "Team")
+        .await
+        .unwrap();
+
+    // The admin installs; the member reads but cannot plan; an outsider sees nothing.
+    let plan = h
+        .service
+        .plan(
+            &alice,
+            Some(team.id),
+            vec![change(ChangeKind::Install, TASKS)],
+        )
+        .await
+        .unwrap();
+    applied(&h.apply_plan(&alice, &plan).await);
+    assert_eq!(
+        h.service
+            .list(&bob, Some(team.id))
+            .await
+            .unwrap()
+            .installs
+            .len(),
+        1
+    );
+    assert_eq!(
+        refused(
+            h.service
+                .plan(&bob, Some(team.id), vec![change(ChangeKind::Enable, TASKS)])
+                .await
+        ),
+        ErrorCode::Forbidden
+    );
+    assert_eq!(
+        refused(
+            h.service
+                .list(&person("macro|eve@example.com"), Some(team.id))
+                .await
+        ),
+        ErrorCode::NotFound
+    );
+}
+
+#[tokio::test]
+async fn foreign_personal_profile_is_not_found() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    let bob = person(BOB);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    let alice_profile = h.profile_id(&alice).await;
+    assert_eq!(
+        refused(
+            h.service
+                .plan(
+                    &bob,
+                    Some(alice_profile),
+                    vec![change(ChangeKind::Install, TASKS)]
+                )
+                .await
+        ),
+        ErrorCode::NotFound
+    );
+    assert_eq!(
+        refused(h.service.select_profile(&bob, alice_profile).await),
+        ErrorCode::NotFound
+    );
+
+    // Bob cannot apply or read Alice's plan either.
+    let plan = h.plan_one(&alice, ChangeKind::Install, TASKS).await;
+    assert_eq!(
+        refused(h.service.apply(&bob, plan.plan_id, &plan.digest).await),
+        ErrorCode::NotFound
+    );
+    assert_eq!(
+        refused(h.service.get_operation(&bob, plan.plan_id).await),
+        ErrorCode::NotFound
+    );
+}
+
+// ---------------------------------------------------------------- install
+
+#[tokio::test]
+async fn install_pins_current_release_disabled_without_grants() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+
+    let plan = h.plan_one(&alice, ChangeKind::Install, TASKS).await;
+    let before_apply = h.store.snapshot();
+    assert!(
+        before_apply.installs.is_empty(),
+        "plan writes no profile row"
+    );
+    assert_eq!(
+        before_apply.operations[&plan.plan_id].phase,
+        OperationPhase::Planned
+    );
+
+    let outcome = h.apply_plan(&alice, &plan).await;
+    applied(&outcome);
+    let install = h.install_of(TASKS);
+    assert_eq!(install.active_version, version("1.0.0"));
+    assert!(!install.enabled);
+    assert_eq!(install.generation, 1);
+    assert_eq!(install.authority_epoch, 1);
+    let state = h.store.snapshot();
+    assert!(
+        state.active_grants(install.id).is_empty(),
+        "install creates no grant"
+    );
+    assert_eq!(
+        state.settings[&install.id].value,
+        serde_json::json!({ "columns": 3 })
+    );
+    assert_eq!(
+        state.operations[&plan.plan_id].phase,
+        OperationPhase::Committed
+    );
+    assert_eq!(state.profiles.values().next().unwrap().revision, 1);
+    assert!(
+        h.host.calls().is_empty(),
+        "a disabled install loads no code"
+    );
+    assert!(
+        state
+            .audit
+            .iter()
+            .any(|entry| entry.action == AuditAction::Install
+                && entry.decision == Some(AuditDecision::Allow))
+    );
+}
+
+#[tokio::test]
+async fn apply_is_idempotent_on_plan_id() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    let plan = h.plan_one(&alice, ChangeKind::Install, TASKS).await;
+    let first = h.apply_plan(&alice, &plan).await;
+    let after_first = h.store.snapshot();
+    let second = h.apply_plan(&alice, &plan).await;
+    assert_eq!(first, second);
+    assert_eq!(h.store.snapshot(), after_first, "a repeat writes nothing");
+}
+
+#[tokio::test]
+async fn reinstalling_an_installed_package_is_unchanged() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    applied(&h.run(&alice, ChangeKind::Install, TASKS).await);
+    let before = h.store.snapshot().profile_facts();
+    let outcome = h.run(&alice, ChangeKind::Install, TASKS).await;
+    assert_eq!(outcome.application, Application::Applied);
+    assert!(!outcome.changed);
+    assert_eq!(h.store.snapshot().profile_facts(), before);
+}
+
+#[tokio::test]
+async fn install_of_revoked_release_is_refused_and_changes_nothing() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.catalog
+        .set_admission(&package(TASKS), &version("1.0.0"), Admission::Revoked);
+    let plan = h.plan_one(&alice, ChangeKind::Install, TASKS).await;
+    assert_eq!(plan.effect.blocked_by[0].code, ErrorCode::ReleaseRevoked);
+
+    let before = h.store.snapshot().profile_facts();
+    let outcome = h.apply_plan(&alice, &plan).await;
+    assert_eq!(outcome.application, Application::Refused);
+    assert_eq!(outcome.code, Some(ErrorCode::ReleaseRevoked));
+    assert!(!outcome.changed);
+    let state = h.store.snapshot();
+    assert_eq!(state.profile_facts(), before);
+    assert_eq!(
+        state.operations[&plan.plan_id].phase,
+        OperationPhase::Refused
+    );
+    assert!(
+        state
+            .audit
+            .iter()
+            .any(|entry| entry.decision == Some(AuditDecision::Deny)
+                && entry.result_code == "release_revoked")
+    );
+}
+
+#[tokio::test]
+async fn install_of_unknown_package_or_version_is_blocked() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.1.0", 1));
+    let plan = h.plan_one(&alice, ChangeKind::Install, ANSWERS).await;
+    assert_eq!(plan.effect.blocked_by[0].code, ErrorCode::UnknownPackage);
+
+    let mut old = change(ChangeKind::Install, TASKS);
+    old.version = Some(version("1.0.0"));
+    let plan = h.service.plan(&alice, None, vec![old]).await.unwrap();
+    assert_eq!(plan.effect.blocked_by[0].code, ErrorCode::ReleaseNotBundled);
+}
+
+#[tokio::test]
+async fn cancelled_plan_leaves_no_install() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    let plan = h.plan_one(&alice, ChangeKind::Install, TASKS).await;
+    let cancelled = h.service.cancel(&alice, plan.plan_id).await.unwrap();
+    assert_eq!(cancelled.application, Application::Cancelled);
+    // Apply after cancel returns the stored cancel outcome and installs nothing.
+    assert_eq!(h.apply_plan(&alice, &plan).await, cancelled);
+    assert!(h.store.snapshot().installs.is_empty());
+    // A second cancel repeats the outcome; cancelling a committed plan is too late.
+    assert_eq!(
+        h.service.cancel(&alice, plan.plan_id).await.unwrap(),
+        cancelled
+    );
+    let done = h.plan_one(&alice, ChangeKind::Install, TASKS).await;
+    applied(&h.apply_plan(&alice, &done).await);
+    assert_eq!(
+        refused(h.service.cancel(&alice, done.plan_id).await),
+        ErrorCode::TooLate
+    );
+}
+
+// ---------------------------------------------------------------- plan checks
+
+#[tokio::test]
+async fn stale_plan_is_refused() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.catalog.publish(release(ANSWERS, "1.0.0", 1));
+    let stale = h.plan_one(&alice, ChangeKind::Install, TASKS).await;
+    applied(&h.run(&alice, ChangeKind::Install, ANSWERS).await);
+    let outcome = h.apply_plan(&alice, &stale).await;
+    assert_eq!(outcome.code, Some(ErrorCode::PlanStale));
+    assert!(
+        h.store
+            .snapshot()
+            .installs
+            .values()
+            .all(|i| i.package_id != package(TASKS))
+    );
+
+    // A new index sequence makes a plan stale too.
+    let stale = h.plan_one(&alice, ChangeKind::Install, TASKS).await;
+    h.catalog.bump_sequence();
+    assert_eq!(
+        h.apply_plan(&alice, &stale).await.code,
+        Some(ErrorCode::PlanStale)
+    );
+}
+
+#[tokio::test]
+async fn expired_plan_is_refused() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    let plan = h.plan_one(&alice, ChangeKind::Install, TASKS).await;
+    h.clock.advance(Duration::minutes(11));
+    assert_eq!(
+        h.apply_plan(&alice, &plan).await.code,
+        Some(ErrorCode::PlanExpired)
+    );
+    assert!(h.store.snapshot().installs.is_empty());
+}
+
+#[tokio::test]
+async fn another_digest_for_the_same_plan_is_refused() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    let plan = h.plan_one(&alice, ChangeKind::Install, TASKS).await;
+    let wrong = crate::domain::models::PlanDigest::from_hex("00");
+    assert_eq!(
+        refused(h.service.apply(&alice, plan.plan_id, &wrong).await),
+        ErrorCode::IdempotencyKeyReused
+    );
+    // The plan is still usable with its own digest.
+    applied(&h.apply_plan(&alice, &plan).await);
+}
+
+#[tokio::test]
+async fn plan_rejects_malformed_requests() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    assert_eq!(
+        refused(h.service.plan(&alice, None, vec![]).await),
+        ErrorCode::InvalidInput
+    );
+    let twice = vec![
+        change(ChangeKind::Install, TASKS),
+        change(ChangeKind::Enable, TASKS),
+    ];
+    assert_eq!(
+        refused(h.service.plan(&alice, None, twice).await),
+        ErrorCode::InvalidInput
+    );
+}
+
+#[tokio::test]
+async fn team_policy_deny_refuses_install() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.broker
+        .config
+        .lock()
+        .unwrap()
+        .denied
+        .insert(package(TASKS));
+    let plan = h.plan_one(&alice, ChangeKind::Install, TASKS).await;
+    let outcome = h.apply_plan(&alice, &plan).await;
+    assert_eq!(outcome.code, Some(ErrorCode::PolicyDenied));
+    let state = h.store.snapshot();
+    assert!(state.installs.is_empty());
+    assert!(
+        state
+            .audit
+            .iter()
+            .any(|entry| entry.action == AuditAction::PolicyDecision
+                && entry.decision == Some(AuditDecision::Deny))
+    );
+}
+
+// ---------------------------------------------------------------- enable
+
+#[tokio::test]
+async fn enable_activates_a_new_generation() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    applied(&h.run(&alice, ChangeKind::Install, TASKS).await);
+    applied(&h.run(&alice, ChangeKind::Enable, TASKS).await);
+    let install = h.install_of(TASKS);
+    assert!(install.enabled);
+    assert_eq!(install.enabled_parts, None);
+    assert_eq!(install.generation, 2);
+    assert_eq!(h.host.live_for(install.id), vec![2]);
+}
+
+#[tokio::test]
+async fn enable_twice_is_unchanged_and_loads_nothing() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+    h.run(&alice, ChangeKind::Enable, TASKS).await;
+    let calls = h.host.calls().len();
+    let audit = h.store.snapshot().audit.len();
+    let outcome = h.run(&alice, ChangeKind::Enable, TASKS).await;
+    assert_eq!(outcome.application, Application::Applied);
+    assert!(!outcome.changed);
+    assert_eq!(h.host.calls().len(), calls, "no hook call");
+    assert_eq!(
+        h.store.snapshot().audit.len(),
+        audit,
+        "no audit 'changed' row"
+    );
+}
+
+#[tokio::test]
+async fn enable_needing_grants_waits_for_a_persons_consent() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    let agent = program(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.broker
+        .config
+        .lock()
+        .unwrap()
+        .required
+        .insert(package(TASKS), vec!["tasks.read".to_owned()]);
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+
+    // A program gets confirmation_required with the review id; nothing changes.
+    let plan = h.plan_one(&agent, ChangeKind::Enable, TASKS).await;
+    assert_eq!(plan.consent, crate::domain::models::ConsentNeed::Required);
+    let before = h.store.snapshot().profile_facts();
+    let outcome = h.apply_plan(&agent, &plan).await;
+    assert_eq!(outcome.application, Application::ConfirmationRequired);
+    assert_eq!(outcome.review_id, Some(REVIEW));
+    assert_eq!(h.store.snapshot().profile_facts(), before);
+    assert_eq!(
+        h.store.snapshot().operations[&plan.plan_id].phase,
+        OperationPhase::Planned
+    );
+
+    // A person without a consent row gets consent_missing; still nothing changes.
+    let plan = h.plan_one(&alice, ChangeKind::Enable, TASKS).await;
+    let outcome = h.apply_plan(&alice, &plan).await;
+    assert_eq!(outcome.code, Some(ErrorCode::ConsentMissing));
+    assert_eq!(h.store.snapshot().profile_facts(), before);
+
+    // After consent the same plan applies and the grant is written with it.
+    h.consent(plan.plan_id, &plan.digest);
+    applied(&h.apply_plan(&alice, &plan).await);
+    let install = h.install_of(TASKS);
+    assert!(install.enabled);
+    assert!(
+        h.store
+            .snapshot()
+            .active_grants(install.id)
+            .contains("tasks.read")
+    );
+}
+
+#[tokio::test]
+async fn enable_failing_health_check_restores_and_unloads() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+    h.host_fails(
+        &package(TASKS),
+        &version("1.0.0"),
+        ErrorCode::HealthCheckFailed,
+    );
+    let before = h.store.snapshot().profile_facts();
+
+    let plan = h.plan_one(&alice, ChangeKind::Enable, TASKS).await;
+    let outcome = h.apply_plan(&alice, &plan).await;
+    assert_eq!(outcome.application, Application::Failed);
+    assert_eq!(outcome.code, Some(ErrorCode::HealthCheckFailed));
+    assert_eq!(outcome.restored, Some(true));
+    let state = h.store.snapshot();
+    assert_eq!(
+        state.profile_facts(),
+        before,
+        "the rollback restored every row"
+    );
+    assert_eq!(
+        state.operations[&plan.plan_id].phase,
+        OperationPhase::Restored
+    );
+    assert!(
+        h.host.live_for(h.install_of(TASKS).id).is_empty(),
+        "provisional registrations removed"
+    );
+    assert!(
+        state
+            .audit
+            .iter()
+            .any(|entry| entry.action == AuditAction::Error
+                && entry.result_code == "health_check_failed")
+    );
+}
+
+#[tokio::test]
+async fn enable_of_unknown_part_is_refused() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+    let mut enable = change(ChangeKind::Enable, TASKS);
+    enable.parts = Some([part("nope")].into_iter().collect());
+    let plan = h.service.plan(&alice, None, vec![enable]).await.unwrap();
+    assert_eq!(
+        plan.effect.blocked_by[0].code,
+        ErrorCode::RegistrationUnknownPart
+    );
+    assert_eq!(
+        h.apply_plan(&alice, &plan).await.code,
+        Some(ErrorCode::RegistrationUnknownPart)
+    );
+    assert!(!h.install_of(TASKS).enabled);
+}
+
+#[tokio::test]
+async fn enable_of_a_release_that_needs_a_reload_reports_restart_pending() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release_with_restart(TASKS, "1.0.0", 1));
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+    let outcome = h.run(&alice, ChangeKind::Enable, TASKS).await;
+    assert_eq!(outcome.application, Application::RestartPending);
+    assert_eq!(outcome.restart_scope, Some(RestartScope::ClientReload));
+    assert_eq!(
+        h.install_of(TASKS).restart_scope,
+        Some(RestartScope::ClientReload)
+    );
+}
+
+// ---------------------------------------------------------------- disable
+
+#[tokio::test]
+async fn disable_keeps_data_settings_and_grants_and_stops_listening() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.broker
+        .config
+        .lock()
+        .unwrap()
+        .required
+        .insert(package(TASKS), vec!["tasks.read".to_owned()]);
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+    applied(&h.run_with_consent(&alice, ChangeKind::Enable, TASKS).await);
+    let install = h.install_of(TASKS);
+    let profile_id = install.profile_id;
+    h.store.put_data(
+        profile_id,
+        &package(TASKS),
+        vec![shared(
+            "board:layout",
+            serde_json::json!({ "lanes": ["todo", "done"] }),
+        )],
+    );
+    let before = h.store.snapshot();
+    assert_eq!(h.host.live_for(install.id), vec![2]);
+
+    applied(&h.run(&alice, ChangeKind::Disable, TASKS).await);
+    let after = h.store.snapshot();
+    let disabled = h.install_of(TASKS);
+    assert!(!disabled.enabled);
+    assert_eq!(disabled.generation, 3);
+    assert_eq!(after.data, before.data, "documents and layout untouched");
+    assert_eq!(after.settings, before.settings);
+    assert_eq!(after.grants, before.grants);
+    assert!(
+        h.host.live_for(install.id).is_empty(),
+        "a disabled extension stops listening"
+    );
+
+    // Disabling again changes nothing.
+    assert!(!h.run(&alice, ChangeKind::Disable, TASKS).await.changed);
+}
+
+#[tokio::test]
+async fn disabling_one_part_keeps_the_other() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+    h.run(&alice, ChangeKind::Enable, TASKS).await;
+    let mut disable = change(ChangeKind::Disable, TASKS);
+    disable.parts = Some([part("digest")].into_iter().collect());
+    let plan = h.service.plan(&alice, None, vec![disable]).await.unwrap();
+    applied(&h.apply_plan(&alice, &plan).await);
+    let install = h.install_of(TASKS);
+    assert!(install.enabled);
+    assert!(install.part_enabled(&part("board")));
+    assert!(!install.part_enabled(&part("digest")));
+    assert_eq!(
+        h.host.live_for(install.id),
+        vec![3],
+        "old generation replaced"
+    );
+}
+
+#[tokio::test]
+async fn disable_of_a_package_not_installed_is_refused() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    let plan = h.plan_one(&alice, ChangeKind::Disable, TASKS).await;
+    assert_eq!(plan.effect.blocked_by[0].code, ErrorCode::NotInstalled);
+    assert_eq!(
+        h.apply_plan(&alice, &plan).await.code,
+        Some(ErrorCode::NotInstalled)
+    );
+}
+
+// ---------------------------------------------------------------- configure
+
+#[tokio::test]
+async fn configure_writes_settings_and_refuses_invalid_ones() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+    let mut configure = change(ChangeKind::Configure, TASKS);
+    configure.settings = Some(serde_json::json!({ "columns": 5 }));
+    let plan = h
+        .service
+        .plan(&alice, None, vec![configure.clone()])
+        .await
+        .unwrap();
+    applied(&h.apply_plan(&alice, &plan).await);
+    let id = h.install_of(TASKS).id;
+    assert_eq!(
+        h.store.snapshot().settings[&id].value,
+        serde_json::json!({ "columns": 5 })
+    );
+    assert_eq!(h.store.snapshot().settings[&id].revision, 1);
+
+    configure.settings = Some(serde_json::json!({ "invalid": true }));
+    let before = h.store.snapshot().profile_facts();
+    let plan = h.service.plan(&alice, None, vec![configure]).await.unwrap();
+    assert_eq!(
+        h.apply_plan(&alice, &plan).await.code,
+        Some(ErrorCode::SchemaInvalid)
+    );
+    assert_eq!(h.store.snapshot().profile_facts(), before);
+}
+
+// ---------------------------------------------------------------- update
+
+#[tokio::test]
+async fn update_snapshots_state_and_copies_data_when_data_version_changes() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+    h.run(&alice, ChangeKind::Enable, TASKS).await;
+    let install = h.install_of(TASKS);
+    let rows = vec![shared("task:1", serde_json::json!({ "title": "A" }))];
+    h.store
+        .put_data(install.profile_id, &package(TASKS), rows.clone());
+
+    h.catalog.publish(release(TASKS, "1.1.0", 2));
+    applied(&h.run(&alice, ChangeKind::Update, TASKS).await);
+    let updated = h.install_of(TASKS);
+    assert_eq!(updated.active_version, version("1.1.0"));
+    assert_eq!(updated.previous_version, Some(version("1.0.0")));
+    assert_eq!(updated.generation, install.generation + 1);
+    let state = h.store.snapshot();
+    let snapshot = state.snapshots.last().unwrap();
+    assert_eq!(snapshot.version, version("1.0.0"));
+    assert!(snapshot.enabled);
+    assert!(snapshot.data_copied);
+    assert_eq!(state.data_snapshots[&install.id], rows);
+    assert_eq!(
+        state.settings[&install.id].value["migrated_to"],
+        serde_json::json!("1.1.0")
+    );
+    assert_eq!(
+        h.host.live_for(install.id),
+        vec![updated.generation],
+        "old code unloaded"
+    );
+}
+
+#[tokio::test]
+async fn update_to_the_pinned_release_is_unchanged() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+    let outcome = h.run(&alice, ChangeKind::Update, TASKS).await;
+    assert!(!outcome.changed);
+    assert!(h.store.snapshot().snapshots.is_empty());
+}
+
+#[tokio::test]
+async fn failed_update_keeps_the_old_release_and_writes_no_snapshot() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+    h.run(&alice, ChangeKind::Enable, TASKS).await;
+    let install = h.install_of(TASKS);
+    h.catalog.publish(release(TASKS, "1.1.0", 2));
+    h.host_fails(
+        &package(TASKS),
+        &version("1.1.0"),
+        ErrorCode::ActivationFailed,
+    );
+    let before = h.store.snapshot().profile_facts();
+
+    let outcome = h.run(&alice, ChangeKind::Update, TASKS).await;
+    assert_eq!(outcome.code, Some(ErrorCode::ActivationFailed));
+    assert_eq!(outcome.restored, Some(true));
+    assert_eq!(h.store.snapshot().profile_facts(), before);
+    assert_eq!(h.install_of(TASKS).active_version, version("1.0.0"));
+    assert_eq!(
+        h.host.live_for(install.id),
+        vec![install.generation],
+        "old generation still live"
+    );
+}
+
+// ---------------------------------------------------------------- rollback
+
+#[tokio::test]
+async fn rollback_restores_the_snapshot() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.broker
+        .config
+        .lock()
+        .unwrap()
+        .required
+        .insert(package(TASKS), vec!["tasks.read".to_owned()]);
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+    let mut enable = change(ChangeKind::Enable, TASKS);
+    enable.parts = Some([part("board")].into_iter().collect());
+    let plan = h.service.plan(&alice, None, vec![enable]).await.unwrap();
+    h.consent(plan.plan_id, &plan.digest);
+    applied(&h.apply_plan(&alice, &plan).await);
+    let install = h.install_of(TASKS);
+    let original_rows = vec![shared("task:1", serde_json::json!({ "title": "A" }))];
+    h.store
+        .put_data(install.profile_id, &package(TASKS), original_rows.clone());
+    let before_update = h.store.snapshot();
+
+    // Update, then change data, settings, parts and grants under the new release.
+    h.catalog.publish(release(TASKS, "2.0.0", 2));
+    applied(&h.run(&alice, ChangeKind::Update, TASKS).await);
+    h.store.put_data(
+        install.profile_id,
+        &package(TASKS),
+        vec![shared(
+            "task:1",
+            serde_json::json!({ "title": "B", "v": 2 }),
+        )],
+    );
+    let mut grant = change(ChangeKind::Grant, TASKS);
+    grant.capabilities = Some(vec!["tasks.write".to_owned()]);
+    let plan = h.service.plan(&alice, None, vec![grant]).await.unwrap();
+    h.consent(plan.plan_id, &plan.digest);
+    applied(&h.apply_plan(&alice, &plan).await);
+    h.run(&alice, ChangeKind::Enable, TASKS).await;
+    assert!(
+        h.store
+            .snapshot()
+            .active_grants(install.id)
+            .contains("tasks.write")
+    );
+
+    let plan = h.plan_one(&alice, ChangeKind::Rollback, TASKS).await;
+    assert!(
+        plan.effect.steps[0]
+            .consequences
+            .contains(&crate::domain::models::Consequence::DataReverted)
+    );
+    applied(&h.apply_plan(&alice, &plan).await);
+
+    let rolled = h.install_of(TASKS);
+    let state = h.store.snapshot();
+    assert_eq!(rolled.id, install.id);
+    assert_eq!(rolled.active_version, version("1.0.0"));
+    assert_eq!(rolled.previous_version, None);
+    assert_eq!(
+        rolled.enabled_parts, install.enabled_parts,
+        "parts restored"
+    );
+    assert_eq!(
+        state.data[&(install.profile_id, package(TASKS))],
+        original_rows,
+        "data restored"
+    );
+    assert!(
+        !state.data_snapshots.contains_key(&install.id),
+        "data snapshot consumed"
+    );
+    assert_eq!(
+        state.settings[&install.id].value, before_update.settings[&install.id].value,
+        "settings restored"
+    );
+    assert_eq!(
+        state.active_grants(install.id),
+        before_update.active_grants(install.id),
+        "grant set restored"
+    );
+    assert!(
+        rolled.authority_epoch > install.authority_epoch,
+        "revoked grant raised the epoch"
+    );
+    assert_eq!(h.host.live_for(install.id), vec![rolled.generation]);
+
+    // A second rollback has no target.
+    let plan = h.plan_one(&alice, ChangeKind::Rollback, TASKS).await;
+    assert_eq!(plan.effect.blocked_by[0].code, ErrorCode::NoPreviousVersion);
+}
+
+#[tokio::test]
+async fn rollback_without_previous_release_is_refused() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+    let outcome = h.run(&alice, ChangeKind::Rollback, TASKS).await;
+    assert_eq!(outcome.code, Some(ErrorCode::NoPreviousVersion));
+}
+
+#[tokio::test]
+async fn rollback_to_a_revoked_or_unbundled_release_is_refused() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+    h.catalog.publish(release(TASKS, "1.1.0", 1));
+    h.run(&alice, ChangeKind::Update, TASKS).await;
+    let before = h.store.snapshot().profile_facts();
+
+    h.catalog
+        .set_admission(&package(TASKS), &version("1.0.0"), Admission::Revoked);
+    assert_eq!(
+        h.run(&alice, ChangeKind::Rollback, TASKS).await.code,
+        Some(ErrorCode::ReleaseRevoked)
+    );
+    h.catalog
+        .set_admission(&package(TASKS), &version("1.0.0"), Admission::NotBundled);
+    assert_eq!(
+        h.run(&alice, ChangeKind::Rollback, TASKS).await.code,
+        Some(ErrorCode::ReleaseNotBundled)
+    );
+    assert_eq!(h.store.snapshot().profile_facts(), before);
+}
+
+// ---------------------------------------------------------------- remove
+
+#[tokio::test]
+async fn remove_tombstones_revokes_grants_and_keeps_data() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.broker
+        .config
+        .lock()
+        .unwrap()
+        .required
+        .insert(package(TASKS), vec!["tasks.read".to_owned()]);
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+    h.run_with_consent(&alice, ChangeKind::Enable, TASKS).await;
+    let install = h.install_of(TASKS);
+    let rows = vec![shared("task:1", serde_json::json!({ "title": "A" }))];
+    h.store
+        .put_data(install.profile_id, &package(TASKS), rows.clone());
+
+    applied(&h.run(&alice, ChangeKind::Remove, TASKS).await);
+    let state = h.store.snapshot();
+    let tombstone = &state.installs[&install.id];
+    assert!(tombstone.removed_at.is_some());
+    assert!(!tombstone.enabled);
+    assert!(state.active_grants(install.id).is_empty());
+    assert_eq!(tombstone.authority_epoch, install.authority_epoch + 1);
+    assert_eq!(
+        state.data[&(install.profile_id, package(TASKS))],
+        rows,
+        "data kept"
+    );
+    assert!(h.host.live_for(install.id).is_empty());
+    assert!(
+        h.service
+            .list(&alice, None)
+            .await
+            .unwrap()
+            .installs
+            .is_empty()
+    );
+
+    // Reinstall: a new install id, no grant revives, the data is still there.
+    applied(&h.run(&alice, ChangeKind::Install, TASKS).await);
+    let again = h.install_of(TASKS);
+    assert_ne!(again.id, install.id);
+    assert!(h.store.snapshot().active_grants(again.id).is_empty());
+    assert_eq!(
+        h.store.snapshot().data[&(install.profile_id, package(TASKS))],
+        rows
+    );
+
+    // Removing twice: the second plan finds nothing installed.
+    applied(&h.run(&alice, ChangeKind::Remove, TASKS).await);
+    assert_eq!(
+        h.run(&alice, ChangeKind::Remove, TASKS).await.code,
+        Some(ErrorCode::NotInstalled)
+    );
+}
+
+// ---------------------------------------------------------------- recovery
+
+#[tokio::test]
+async fn lost_commit_is_recovered_as_restored() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "1.0.0", 1));
+    h.run(&alice, ChangeKind::Install, TASKS).await;
+    let plan = h.plan_one(&alice, ChangeKind::Enable, TASKS).await;
+    let before = h.store.snapshot().profile_facts();
+
+    // Commit 1 is the claim, commit 2 the run: the run's commit is lost.
+    h.store.fail_commit_in(2);
+    let result = h.service.apply(&alice, plan.plan_id, &plan.digest).await;
+    assert!(matches!(result, Err(LifecycleError::Port(_))));
+    assert_eq!(h.store.snapshot().profile_facts(), before);
+    assert_eq!(
+        h.store.snapshot().operations[&plan.plan_id].phase,
+        OperationPhase::Confirmed
+    );
+    let install = h.install_of(TASKS);
+    assert!(
+        h.host.live_for(install.id).is_empty(),
+        "activation undone after the lost commit"
+    );
+
+    // A second apply sees the claim; recovery settles it.
+    assert_eq!(
+        refused(h.service.apply(&alice, plan.plan_id, &plan.digest).await),
+        ErrorCode::OperationInProgress
+    );
+    assert_eq!(
+        h.service.recover(Duration::minutes(2)).await.unwrap(),
+        0,
+        "claim is fresh"
+    );
+    h.clock.advance(Duration::minutes(5));
+    assert_eq!(h.service.recover(Duration::minutes(2)).await.unwrap(), 1);
+    let operation = h.service.get_operation(&alice, plan.plan_id).await.unwrap();
+    assert_eq!(operation.phase, OperationPhase::Restored);
+    assert_eq!(operation.outcome.unwrap().restored, Some(true));
+    assert_eq!(h.store.snapshot().profile_facts(), before);
+}

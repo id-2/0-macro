@@ -1,0 +1,95 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.interactive-answers",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "icon": "message-square",
+    "categories": ["chat"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop", "ios", "android"],
+  "locales": { "namespace": "extInteractiveAnswers", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "agentTool",
+      "id": "ask",
+      "titleKey": "tool_ask_title",
+      "description": "Show the person a card with a question and collect one answer. The answer arrives once, as the next input of this session.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "question": { "type": "string", "maxLength": 500 },
+          "choices": { "type": "array", "items": { "type": "string", "maxLength": 120 }, "maxItems": 8 },
+          "allowText": { "type": "boolean" }
+        },
+        "required": ["question"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read", "sessions.write"],
+      "alwaysListed": true,
+      "handler": "toolAsk"
+    },
+    {
+      "kind": "chatCard",
+      "id": "answer-card",
+      "tool": "ask",
+      "render": "view",
+      "answerSchema": {
+        "type": "object",
+        "properties": { "choice": { "type": "string" }, "text": { "type": "string", "maxLength": 2000 } },
+        "additionalProperties": false
+      }
+    },
+    {
+      "kind": "eventHandler",
+      "id": "card-answered",
+      "events": ["card.answered"],
+      "runsOn": "server",
+      "handler": "onCardAnswered"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "widgets",
+      "titleKey": "panel_widgets",
+      "handler": "widgetsPage"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": { "kind": "entities", "objectTypes": ["agent-session"] }
+    },
+    {
+      "capability": "sessions.write",
+      "reasonKey": "perm_sessions_write_reason",
+      "scope": { "kind": "entities", "objectTypes": ["agent-session"] }
+    }
+  ],
+  "settings": [
+    {
+      "type": "json",
+      "key": "allowed-widgets",
+      "labelKey": "setting_allowed_widgets_label",
+      "schema": {
+        "type": "array",
+        "uniqueItems": true,
+        "items": { "enum": ["choice", "text", "confirm"] }
+      },
+      "default": ["choice", "text", "confirm"]
+    },
+    { "type": "boolean", "key": "allow-free-text", "labelKey": "setting_allow_free_text_label", "default": true },
+    { "type": "boolean", "key": "show-text-version", "labelKey": "setting_show_text_version_label", "default": false }
+  ],
+  "license": "MIT",
+  "source": { "kind": "original" }
+}

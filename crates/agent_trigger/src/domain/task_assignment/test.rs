@@ -63,6 +63,7 @@ fn update() -> EntityPropertyUpdatedMetadata {
         actor_user_id: Some(MacroUserIdStr::try_from_email("assigner@example.com").unwrap()),
         actor: None,
         on_behalf_of: None,
+        acting_session_id: None,
         source: None,
         value: value(&["bot|00000000-0000-0000-0000-00000000b07a"]),
         previous_value: None,

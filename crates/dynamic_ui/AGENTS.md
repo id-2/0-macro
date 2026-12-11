@@ -15,7 +15,12 @@ and the web's TypeScript through specta.
   `DisplayResults` tool schema.
 - `src/query.rs`: the list widget's filter, the web's Next Soup `Query`.
 - `src/decode.rs`: `decode_view` and `deserialize_view`. A field the types do
-  not name is ignored.
+  not name is ignored. Counts and lengths serde cannot express (chart labels,
+  choice options, one choice per view) are checked after deserializing, with
+  the same place-only problems.
+- `src/markdown.rs`: `view_to_markdown`, the view as Markdown for a surface
+  that draws no widgets: a stored card read without its extension, a model
+  result. Text from the view is escaped, so it cannot add a link or HTML.
 
 ## Boundaries
 
@@ -26,7 +31,8 @@ and the web's TypeScript through specta.
 
 ## Recipes
 
-- Add a widget: add a `Widget` variant with its doc comment, run
+- Add a widget: add a `Widget` variant with its doc comment, its arm in
+  `view_to_markdown` (the `match` is exhaustive), run
   `just gen-dynamic-ui-types` in `apps/web`, and add its arm to `Render` in
   `apps/web/src/features/dynamic-ui/render.tsx`; the exhaustive `match` fails
   to compile until you do.
@@ -59,6 +65,9 @@ and the web's TypeScript through specta.
   type nested one level deeper fails the same tests.
 - Paths stop at an internally tagged widget: serde buffers a tagged variant's
   fields, so a problem inside one names the widget, not the field.
+- `choice` is the only widget that sends something back. It is answered only
+  inside a card of `rox.interactive-answers`, which provides the submit path;
+  everywhere else it renders read-only.
 - The browser never validates a view: every path decodes it on the server
   first. Render views only from decoded data (a `DisplayResults` result, a
   presented view's result, a stored activity card), never from the model's

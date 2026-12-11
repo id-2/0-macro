@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT effect, permission_ceiling FROM extension_team_policies\n               WHERE package_id = $1\n                 AND (team_id IN (SELECT team_id FROM team_user WHERE user_id = $2) OR team_id = $3)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "effect",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "permission_ceiling",
+        "type_info": "TextArray"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "a71e136128d0dda7a1e2588080f294d91f329a89430fe0bc32225ba58d221b88"
+}

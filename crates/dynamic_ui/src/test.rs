@@ -1,4 +1,4 @@
-use crate::{View, Widget, decode_view, present_view_schema};
+use crate::{View, Widget, decode_view, present_view_schema, view_to_markdown};
 use serde_json::json;
 
 /// One of every widget, with every field the types name.
@@ -64,6 +64,24 @@ fn a_view_of_every_widget_decodes() {
                 "botId": "bot-1",
                 "label": "github-webhook",
                 "expiresAt": "2027-01-01T00:00:00Z"
+            },
+            {
+                "type": "chart",
+                "title": "Review hours",
+                "chart": "bar",
+                "labels": ["Mon", "Tue"],
+                "series": [{ "name": "Hours", "values": [3.0, 1.5] }],
+                "unit": "h"
+            },
+            {
+                "type": "choice",
+                "choiceId": "next-step",
+                "prompt": "Which plan?",
+                "options": [
+                    { "value": "a", "label": "Plan A", "description": "Faster" },
+                    { "value": "b", "label": "Plan B" }
+                ],
+                "multiple": false
             },
             {
                 "type": "container",
@@ -169,7 +187,7 @@ fn fields_the_types_do_not_name_are_dropped() {
 /// where the problem is.
 #[test]
 fn what_the_renderer_cannot_draw_is_named_by_its_place() {
-    let widget_types = "`md`, `timeline`, `list`, `channelMessage`, `events`, `cards`, `tags`, `agentUpdates`, `botCredential`, `container`";
+    let widget_types = "`md`, `timeline`, `list`, `channelMessage`, `events`, `cards`, `tags`, `agentUpdates`, `botCredential`, `chart`, `choice`, `container`";
     let cases = [
         (
             json!({ "widgets": [{ "type": "markdown", "markdown": "### Routines" }] }),
@@ -229,6 +247,9 @@ fn a_problem_never_repeats_what_the_view_holds() {
         json!({ "widgets": [{ "type": "container", "gap": "private gap", "children": [] }] }),
         json!({ "widgets": [{ "type": "list", "source": { "kind": "items", "entities": [{ "id": "a", "type": "private kind" }] } }] }),
         json!("private view"),
+        json!({ "widgets": [{ "type": "chart", "chart": "private chart", "labels": [], "series": [] }] }),
+        json!({ "widgets": [{ "type": "choice", "choiceId": "private id", "prompt": "p", "options": [] }] }),
+        json!({ "widgets": [{ "type": "choice", "choiceId": "c", "prompt": "p", "options": [{ "value": "private value", "label": "l" }, { "value": "b", "label": "l" }] }] }),
     ];
     for view in cases {
         let problem = decode_view(&view).expect_err("turned back");
@@ -237,6 +258,135 @@ fn a_problem_never_repeats_what_the_view_holds() {
             "{problem}"
         );
     }
+}
+
+/// Chart and choice bounds that serde cannot express, each named by its place
+/// and none repeating what the view holds.
+#[test]
+fn chart_and_choice_bounds_are_named_by_their_place() {
+    let option = |value: &str| json!({ "value": value, "label": "Option" });
+    let cases = [
+        (
+            json!({ "widgets": [{ "type": "chart", "chart": "bar", "labels": [], "series": [{ "name": "Hours", "values": [] }] }] }),
+            "view.widgets[0].labels should hold 1 to 50 items",
+        ),
+        (
+            json!({ "widgets": [{ "type": "chart", "chart": "bar", "labels": ["Mon", "Tue"], "series": [{ "name": "Hours", "values": [1] }] }] }),
+            "view.widgets[0].series[0].values should hold one number per label",
+        ),
+        (
+            json!({ "widgets": [{ "type": "chart", "chart": "pie", "labels": ["Mon"], "series": [] }] }),
+            "view.widgets[0] should be `bar` or `line`",
+        ),
+        (
+            json!({ "widgets": [{ "type": "choice", "choiceId": "Next Step", "prompt": "Which?", "options": [option("a"), option("b")] }] }),
+            "view.widgets[0].choiceId should be 1 to 64 lower-case letters, digits or \"-\"",
+        ),
+        (
+            json!({ "widgets": [{ "type": "choice", "choiceId": "next", "prompt": "Which?", "options": [option("a")] }] }),
+            "view.widgets[0].options should hold 2 to 12 items",
+        ),
+        (
+            json!({ "widgets": [{ "type": "choice", "choiceId": "next", "prompt": "Which?", "options": [option("a"), option("a")] }] }),
+            "view.widgets[0].options[1].value should differ from the other options",
+        ),
+        (
+            json!({ "widgets": [{ "type": "container", "children": [{ "type": "choice", "choiceId": "next", "prompt": " ", "options": [option("a"), option("b")] }] }] }),
+            "view.widgets[0].children[0].prompt should not be empty",
+        ),
+        (
+            json!({ "widgets": [
+                { "type": "choice", "choiceId": "one", "prompt": "Which?", "options": [option("a"), option("b")] },
+                { "type": "container", "children": [{ "type": "choice", "choiceId": "two", "prompt": "Which?", "options": [option("a"), option("b")] }] }
+            ] }),
+            "view should hold at most one choice",
+        ),
+    ];
+    for (view, problem) in cases {
+        assert_eq!(decode_view(&view), Err(problem.to_owned()), "{view}");
+    }
+}
+
+/// A script in a chart label decodes as text and stays inert text in the
+/// Markdown version.
+#[test]
+fn a_script_in_a_chart_label_stays_text() {
+    let view = json!({
+        "widgets": [{
+            "type": "chart",
+            "chart": "line",
+            "labels": ["<script>alert(1)</script>", "[x](javascript:alert(1))"],
+            "series": [{ "name": "Hours", "values": [1, 2.5] }]
+        }]
+    });
+    let decoded = decode_view(&view).expect("a label is plain text");
+    let markdown = view_to_markdown(&decoded);
+    assert!(!markdown.contains("<script>"), "{markdown}");
+    assert!(!markdown.contains("](javascript"), "{markdown}");
+    assert!(markdown.contains("\\<script\\>"), "{markdown}");
+}
+
+#[test]
+fn a_chart_reads_as_a_table() {
+    let view = json!({
+        "title": "Review time",
+        "widgets": [
+            { "type": "md", "markdown": "Median hours per review." },
+            {
+                "type": "chart",
+                "chart": "bar",
+                "title": "This week",
+                "labels": ["Mon", "Tue"],
+                "series": [{ "name": "Hours", "values": [3, 1.5] }, { "name": "Goal", "values": [2, 2] }],
+                "unit": "h"
+            }
+        ]
+    });
+    assert_eq!(
+        view_to_markdown(&decode_view(&view).unwrap()),
+        "## Review time\n\nMedian hours per review.\n\n### This week\n\n| | Hours | Goal |\n|---|---|---|\n| Mon | 3 h | 2 h |\n| Tue | 1.5 h | 2 h |"
+    );
+}
+
+#[test]
+fn a_choice_reads_as_its_options() {
+    let view = json!({
+        "widgets": [{
+            "type": "choice",
+            "choiceId": "next-step",
+            "prompt": "Which plan?",
+            "multiple": true,
+            "options": [
+                { "value": "a", "label": "Plan A", "description": "Faster" },
+                { "value": "b", "label": "Plan B" }
+            ]
+        }]
+    });
+    assert_eq!(
+        view_to_markdown(&decode_view(&view).unwrap()),
+        "**Which plan?**\n_Pick one or more:_\n- Plan A (`a`): Faster\n- Plan B (`b`)"
+    );
+}
+
+/// Every widget has a text version, so a stored card stays readable.
+#[test]
+fn every_widget_has_a_text_version() {
+    let view = json!({
+        "widgets": [
+            { "type": "timeline", "title": "Today", "events": [{ "time": "9:00", "title": "Standup" }] },
+            { "type": "list", "source": { "kind": "items", "entities": [{ "id": "doc-1", "type": "document" }] } },
+            { "type": "channelMessage", "channelId": "channel-1", "messageId": "message-1" },
+            { "type": "events", "events": [{ "eventId": "event-1" }] },
+            { "type": "cards", "items": [{ "type": "project", "id": "project-1" }] },
+            { "type": "tags", "tags": [{ "label": "Type", "children": [{ "label": "bug" }] }] },
+            { "type": "botCredential", "botId": "bot-1" },
+            { "type": "container", "title": "Side", "children": [{ "type": "md", "markdown": "Nested" }] }
+        ]
+    });
+    assert_eq!(
+        view_to_markdown(&decode_view(&view).unwrap()),
+        "### Today\n\n- 9:00: Standup\n\n- Document doc\\-1\n\n_Message message\\-1 in channel channel\\-1._\n\n- Calendar event event\\-1\n\n- Project project\\-1\n\n- Type\n  - bug\n\n_A card to create a token for bot bot\\-1._\n\n### Side\n\nNested"
+    );
 }
 
 /// Maps are sorted: serde_json keeps insertion order only when a build

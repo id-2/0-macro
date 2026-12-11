@@ -130,6 +130,7 @@ fn command(agent_id: Uuid) -> DispatchCodingAgentRequest {
         user_id: user(),
         agent_id,
         prompt: "In owner/product, fix the login bug and add regression coverage.".into(),
+        spawned_from: None,
     }
 }
 
@@ -171,6 +172,43 @@ async fn dispatch_prepares_and_prompts_once_with_the_callers_identity() {
     assert_eq!(prompted[0].prompt, request.prompt);
     assert_eq!(response.agent_id, agent.agent.id);
     assert_eq!(response.agent_name, agent.agent.name);
+}
+
+#[tokio::test]
+async fn dispatch_from_a_session_records_the_spawning_session() {
+    let (service, _, sessions, agent) = fixture();
+    let spawned_from = trigger_context::origin::SpawningSession {
+        bot: BotId::new_from_uuid(macro_uuid::generate_uuid_v7()),
+        session: macro_uuid::generate_uuid_v7(),
+        root: trigger_context::origin::Root::Person { user: user() },
+    };
+    let mut request = command(agent.agent.id);
+    request.spawned_from = Some(spawned_from.clone());
+    service.dispatch(request).await.unwrap();
+
+    let prepared = sessions.prepared.lock().unwrap();
+    assert_eq!(
+        prepared[0].origin,
+        trigger_context::TriggerOrigin::Dispatched {
+            on_behalf_of: user(),
+            spawned_from: Some(spawned_from),
+        }
+    );
+}
+
+#[tokio::test]
+async fn dispatch_outside_a_session_records_no_parent() {
+    let (service, _, sessions, agent) = fixture();
+    service.create(command(agent.agent.id)).await.unwrap();
+
+    let prepared = sessions.prepared.lock().unwrap();
+    assert_eq!(
+        prepared[0].origin,
+        trigger_context::TriggerOrigin::Dispatched {
+            on_behalf_of: user(),
+            spawned_from: None,
+        }
+    );
 }
 
 #[tokio::test]
