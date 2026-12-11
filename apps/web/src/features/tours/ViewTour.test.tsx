@@ -24,6 +24,16 @@ const [flagOn, setFlagOn] = createSignal(true);
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: () => () => ({ enabled: flagOn() }),
 }));
+// `override` is what VITE_ENABLE_IN_APP_TOURS set at build time.
+const toursFlag = vi.hoisted(() => ({
+  key: 'enable-in-app-tours-v2',
+  override: undefined as boolean | undefined,
+  fallback: true,
+}));
+vi.mock('@core/constant/featureFlags', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@core/constant/featureFlags')>()),
+  enableInAppTours: toursFlag,
+}));
 vi.mock('@core/context/user', () => ({ useUserId: () => () => wiring.userId }));
 vi.mock('@core/constant/SettingsState', () => ({
   useSettingsState: () => ({ openSettingsInSplit: wiring.settings }),
@@ -72,6 +82,7 @@ beforeEach(() => {
   vi.stubEnv('DEV', false);
   setDesktop(true);
   setFlagOn(true);
+  toursFlag.override = undefined;
   localStorage.clear();
   wiring.userId = 'tour-user';
   wiring.links = [];
@@ -127,7 +138,19 @@ describe('ViewTour', () => {
     expect(screen.getByRole('dialog', { name: 'First step' })).toBeTruthy();
   });
 
-  it('reopens on localhost without touching saved dismissals', () => {
+  it('keeps a dismissal on a localhost dev build', () => {
+    vi.stubEnv('DEV', true);
+    vi.stubGlobal('location', { hostname: 'localhost' });
+    const view = render(() => <ViewTour tour={plain} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(saved('plain')).toEqual({ status: 'dismissed' });
+    view.unmount();
+    render(() => <ViewTour tour={plain} />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('reopens on localhost for a tour author without touching saved dismissals', () => {
+    toursFlag.override = true;
     vi.stubEnv('DEV', true);
     vi.stubGlobal('location', { hostname: 'localhost' });
     localStorage.setItem(key('plain'), JSON.stringify({ status: 'dismissed' }));

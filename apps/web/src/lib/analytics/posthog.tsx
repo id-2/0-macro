@@ -18,6 +18,11 @@ export const [PosthogProvider, usePosthog] = createAssertedContextProvider(
   () => {
     const analytics = useAnalytics();
 
+    // `init` never ran: this build has no PostHog project, or analytics is off
+    // (the dev server). No answer will ever arrive, so nothing waits for one
+    // and every flag settles on its fallback.
+    const connected = analytics.posthog.__loaded === true;
+
     // PostHog only reports flags once `/flags` answers, but it already serves
     // the flags it cached on the previous visit. Starting from that cache means
     // returning users paint flagged UI once, not flags-off first and then again
@@ -30,8 +35,11 @@ export const [PosthogProvider, usePosthog] = createAssertedContextProvider(
     // Distinguishes "flags not fetched yet" from "no flags enabled": both
     // leave featureFlags empty, but destructive flag-off fallbacks (e.g.
     // RedirectSplit) must not fire before the answer arrives. Set even on
-    // errorsLoading so a PostHog outage degrades to flags-off, not a hang.
-    const [flagsLoaded, setFlagsLoaded] = createSignal(cachedFlags.length > 0);
+    // errorsLoading so a PostHog outage degrades to each flag's fallback, not
+    // a hang.
+    const [flagsLoaded, setFlagsLoaded] = createSignal(
+      cachedFlags.length > 0 || !connected
+    );
     // Whether the last fetch got no answer at all (blocked, offline, PostHog
     // down), as opposed to an answer that says a flag is off.
     const [flagsUnreachable, setFlagsUnreachable] = createSignal(false);
@@ -54,8 +62,17 @@ export const [PosthogProvider, usePosthog] = createAssertedContextProvider(
 
     onCleanup(unsub);
 
+    // PostHog skips its `/flags` request for a project that has no flags, and
+    // then never reports any, so nothing would stop loading. Asking makes the
+    // answer arrive either way. It does nothing once flags are loaded or a
+    // request is under way.
+    if (connected) {
+      analytics.posthog.featureFlags?.ensureFlagsLoaded();
+    }
+
     return {
       instance: analytics.posthog,
+      connected,
       featureFlags,
       flagsLoaded,
       flagsUnreachable,
@@ -97,8 +114,20 @@ function readFeatureFlag<T extends JsonType>(
         return { enabled: override, payload: fallbackPayload, loading: false };
       }
 
+      // What the flag is while PostHog has no answer for it: still loading, no
+      // such key, or no PostHog at all. An answer of "off" still wins.
+      const unanswered = remote?.fallback ?? false;
+
+      if (!posthog.connected) {
+        return {
+          enabled: unanswered || opts?.enabledWhenUnreachable === true,
+          payload: fallbackPayload,
+          loading: false,
+        };
+      }
+
       if (!posthog.flagsLoaded()) {
-        return { enabled: false, payload: fallbackPayload, loading: true };
+        return { enabled: unanswered, payload: fallbackPayload, loading: true };
       }
 
       // The SDK is not reactive. Re-read on each successful refresh, including
@@ -109,7 +138,7 @@ function readFeatureFlag<T extends JsonType>(
         opts?.enabledWhenUnreachable === true && posthog.flagsUnreachable();
 
       return {
-        enabled: result?.enabled ?? unreachableDefault,
+        enabled: result?.enabled ?? (unanswered || unreachableDefault),
         payload: (result?.payload as T) ?? fallbackPayload,
         loading: false,
       };

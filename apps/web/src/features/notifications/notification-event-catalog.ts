@@ -25,7 +25,7 @@ export type NotificationEventDefinition = {
   type: string;
   label: string;
   description: string;
-  /** Shown only with `enable-macro-computers` on. */
+  /** Shown only with `enable-macro-computers-v2` on. */
   macroComputers?: true;
 };
 
