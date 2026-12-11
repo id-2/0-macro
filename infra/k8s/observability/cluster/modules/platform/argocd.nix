@@ -29,7 +29,7 @@ in
     };
     googleDomain = mkOption {
       type = types.str;
-      default = "macro.com";
+      default = "rox.one";
       description = "The Google Workspace domain whose accounts may sign in.";
     };
   };

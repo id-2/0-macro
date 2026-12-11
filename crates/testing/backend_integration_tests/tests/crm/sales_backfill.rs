@@ -28,9 +28,9 @@ use {
     system_properties_core::model::StageOption, system_properties_core::model::SystemPropertyKey,
 };
 
-const OWNER: &str = "macro|backfill-owner@macro.com";
-const MEMBER: &str = "macro|backfill-member@macro.com";
-const OUTSIDER: &str = "macro|backfill-outsider@macro.com";
+const OWNER: &str = "macro|backfill-owner@rox.one";
+const MEMBER: &str = "macro|backfill-member@rox.one";
+const OUTSIDER: &str = "macro|backfill-outsider@rox.one";
 
 const CLEANUP_DEAL_VALUES: i64 = 20261207220738;
 

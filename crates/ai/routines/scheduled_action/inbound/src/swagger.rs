@@ -54,7 +54,7 @@ use {ai_billing_core::PlanTier, ai_billing_inbound::admission::AiAdmissionErrorB
     info(
         title = "scheduled_action",
         description = "API for managing scheduled actions",
-        terms_of_service = "https://macro.com/terms",
+        terms_of_service = "https://rox.one/terms",
     ),
     paths(
         crate::axum_router::health,

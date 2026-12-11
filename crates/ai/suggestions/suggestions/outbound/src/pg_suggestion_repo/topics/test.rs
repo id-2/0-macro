@@ -6,7 +6,7 @@ use super::*;
 use crate::pg_suggestion_repo::test::insert_user;
 use suggestions_core::model::SessionKind;
 
-const OWNER: &str = "macro|suggestions-topics@macro.com";
+const OWNER: &str = "macro|suggestions-topics@rox.one";
 
 fn session() -> GenerationSession {
     GenerationSession {

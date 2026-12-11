@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Issue a service's internal-RPC leaf from the development CA: its one URI SAN
-# is the service's identity, spiffe://macro.com/local/<service>, and it serves
+# is the service's identity, spiffe://rox.one/local/<service>, and it serves
 # and calls (serverAuth and clientAuth).
 set -euo pipefail
 certs_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -20,7 +20,7 @@ openssl x509 -req -in "$output_dir/request.csr" \
   -set_serial "0x$(openssl rand -hex 16)" -days 365 \
   -out "$output_dir/certificate.pem" \
   -extfile <(printf '%s\n' \
-    "subjectAltName=URI:spiffe://macro.com/local/$service" \
+    "subjectAltName=URI:spiffe://rox.one/local/$service" \
     'basicConstraints=critical,CA:FALSE' \
     'keyUsage=critical,digitalSignature' \
     'extendedKeyUsage=serverAuth,clientAuth')

@@ -4,8 +4,8 @@ use rox_db_migrator::ROX_DB_MIGRATIONS;
 use reminders_core::email_followup::EmailFollowup;
 
 mod email_collection;
-const USER_A: &str = "macro|reminders-a@macro.com";
-const USER_B: &str = "macro|reminders-b@macro.com";
+const USER_A: &str = "macro|reminders-a@rox.one";
+const USER_B: &str = "macro|reminders-b@rox.one";
 fn user(id: &str) -> RoxUserIdStr<'_> {
     RoxUserIdStr::parse_from_str(id).unwrap()
 }

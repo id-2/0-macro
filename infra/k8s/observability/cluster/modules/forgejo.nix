@@ -16,8 +16,8 @@
 #   webhook sets; minio-go v7.1.0 in Forgejo v17.0.2).
 # - Queue, cache and indexer are Forgejo's built-in ones on that volume;
 #   sessions are in the database. No Valkey.
-# - Sign-in is Google only, for accounts in macro.com: an OAuth source the
-#   chart creates at startup with the required claim `hd = macro.com`, and
+# - Sign-in is Google only, for accounts in rox.one: an OAuth source the
+#   chart creates at startup with the required claim `hd = rox.one`, and
 #   accounts made on first sign-in. Passwords work nowhere: not in the web UI
 #   and not as HTTP basic auth. The API and git over HTTPS take access tokens
 #   (and OAuth2 tokens of applications users register); the break-glass admin
@@ -608,7 +608,7 @@ in
                 autoDiscoverUrl = "https://accounts.google.com/.well-known/openid-configuration";
                 scopes = "email,profile";
                 requiredClaimName = "hd";
-                requiredClaimValue = "macro.com";
+                requiredClaimValue = "rox.one";
               }
             ];
 

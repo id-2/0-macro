@@ -101,7 +101,7 @@ describe('eventForwardSummary', () => {
   );
 
   it('leaves out the guest list and every join link', () => {
-    const callUrl = 'https://macro.com/app/meet/AbCdEfGhIjKlMnOpQr';
+    const callUrl = 'https://rox.one/app/meet/AbCdEfGhIjKlMnOpQr';
     const summary = eventForwardSummary(
       event({
         attendees: [

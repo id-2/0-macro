@@ -34,7 +34,7 @@ use crate::session::MAX_CLEANUP_ATTEMPTS;
 const PEOPLE: usize = 32;
 
 fn person(n: usize) -> RoxUserIdStr<'static> {
-    RoxUserIdStr::try_from(format!("macro|generation-{n}@macro.com")).unwrap()
+    RoxUserIdStr::try_from(format!("macro|generation-{n}@rox.one")).unwrap()
 }
 
 fn user() -> RoxUserIdStr<'static> {

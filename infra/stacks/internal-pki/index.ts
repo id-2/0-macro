@@ -97,7 +97,7 @@ for (const [service, project] of Object.entries(dopplerProjects)) {
   const leaf = new KmsSignedLeafCert(`${service}-rpc-kms-leaf`, {
     keyArn: caKey.arn,
     caCertPem: ca.certPem,
-    identity: `spiffe://macro.com/${environment}/${service}`,
+    identity: `spiffe://rox.one/${environment}/${service}`,
     region,
   });
 

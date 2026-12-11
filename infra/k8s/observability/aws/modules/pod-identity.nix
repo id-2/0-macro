@@ -203,7 +203,7 @@ let
             "autoscaling:TerminateInstanceInAutoScalingGroup"
           ];
           Resource = "*";
-          Condition.StringEquals."aws:ResourceTag/macro.com/cluster-autoscaler" = lib.unique (
+          Condition.StringEquals."aws:ResourceTag/rox.one/cluster-autoscaler" = lib.unique (
             lib.mapAttrsToList (_: group: group.autoscaled) autoscaled
           );
         }

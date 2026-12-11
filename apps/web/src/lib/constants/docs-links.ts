@@ -1,7 +1,7 @@
 import type { ListView } from '@app/constants/list-views';
 
 /** Base URL for the public documentation site. */
-export const DOCS_BASE = 'https://docs.macro.com';
+export const DOCS_BASE = 'https://docs.rox.one';
 
 /** The operators Mail's search reads, on the Search page. */
 export const EMAIL_SEARCH_DOCS_URL = `${DOCS_BASE}/product/search#search-mail`;

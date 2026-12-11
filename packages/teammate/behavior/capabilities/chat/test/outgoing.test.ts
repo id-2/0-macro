@@ -94,9 +94,9 @@ test('ordinary prose about Macro is not internal wording', async () => {
   for (const text of [
     'Welcome to Macro. Let me know what you need.',
     'I use Macro.app on my laptop.',
-    'Here it is: https://macro.com/app/md/0190a1b2',
-    'Ask <m-user-mention>{"userId":"macro|ada@macro.com","email":"ada@macro.com"}</m-user-mention> about it.',
-    'Write to ada@macro.com.',
+    'Here it is: https://rox.one/app/md/0190a1b2',
+    'Ask <m-user-mention>{"userId":"macro|ada@rox.one","email":"ada@rox.one"}</m-user-mention> about it.',
+    'Write to ada@rox.one.',
     'We watched the Muppets last night.',
     'I posted your message in the channel.',
     'The meeting is at 4:05.',

@@ -332,7 +332,7 @@ in
           terminationGracePeriodSeconds = 60;
           # Gates are added when a pod is created: turning them on or off
           # replaces the pods.
-          podAnnotations."observability.macro.com/alb-readiness-gate" = lib.boolToString cfg.albReadinessGate;
+          podAnnotations."observability.rox.one/alb-readiness-gate" = lib.boolToString cfg.albReadinessGate;
           volumes = [
             {
               name = "auth";

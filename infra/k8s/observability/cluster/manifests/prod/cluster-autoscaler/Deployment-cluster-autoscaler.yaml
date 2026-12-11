@@ -27,7 +27,7 @@ spec:
             - ./cluster-autoscaler
             - --cloud-provider=aws
             - --namespace=kube-system
-            - --node-group-auto-discovery=asg:tag=macro.com/cluster-autoscaler=ci
+            - --node-group-auto-discovery=asg:tag=rox.one/cluster-autoscaler=ci
             - --expander=least-waste
             - --logtostderr=true
             - --scale-down-unneeded-time=15m

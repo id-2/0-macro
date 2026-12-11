@@ -183,7 +183,7 @@ async fn record<Engine: TurnEngine, Out>(
         delivery: crate::engine::ReplyDelivery::Streamed,
         session_id,
         owner: model_owner::Owner::User(
-            RoxUserIdStr::try_from_email("owner@macro.com").expect("a valid user id"),
+            RoxUserIdStr::try_from_email("owner@rox.one").expect("a valid user id"),
         ),
         engine,
         funding: agent_api_keys_core::SessionFunding::new(agent_keys, admission),
@@ -362,7 +362,7 @@ async fn direct_acp_denials_preserve_history_and_allow_retry() {
                 .lock()
                 .unwrap()
                 .iter()
-                .all(|(user, feature)| user == "macro|owner@macro.com"
+                .all(|(user, feature)| user == "macro|owner@rox.one"
                     && *feature == ai_usage_core::AiFeature::AgentSession)
         );
     }
@@ -1981,7 +1981,7 @@ async fn serve_with_mcp(
         delivery: crate::engine::ReplyDelivery::Streamed,
         session_id,
         owner: model_owner::Owner::User(
-            RoxUserIdStr::try_from_email("owner@macro.com").expect("a valid user id"),
+            RoxUserIdStr::try_from_email("owner@rox.one").expect("a valid user id"),
         ),
         engine,
         funding: agent_api_keys_core::SessionFunding::new(
@@ -2044,7 +2044,7 @@ async fn session_new_dials_the_advertised_servers_except_macros_own() {
         delivery: crate::engine::ReplyDelivery::Streamed,
         session_id,
         owner: model_owner::Owner::User(
-            RoxUserIdStr::try_from_email("owner@macro.com").expect("a valid user id"),
+            RoxUserIdStr::try_from_email("owner@rox.one").expect("a valid user id"),
         ),
         engine: Arc::new(ScriptedEngine::new(Vec::new())),
         funding: agent_api_keys_core::SessionFunding::new(
@@ -2140,7 +2140,7 @@ async fn first_prompt_waits_for_background_mcp_connect() {
         delivery: crate::engine::ReplyDelivery::Streamed,
         session_id,
         owner: model_owner::Owner::User(
-            RoxUserIdStr::try_from_email("owner@macro.com").expect("a valid user id"),
+            RoxUserIdStr::try_from_email("owner@rox.one").expect("a valid user id"),
         ),
         engine: Arc::clone(&engine) as Arc<dyn TurnEngine>,
         funding: agent_api_keys_core::SessionFunding::new(
@@ -2251,7 +2251,7 @@ where
         delivery: crate::engine::ReplyDelivery::Streamed,
         session_id,
         owner: model_owner::Owner::User(
-            RoxUserIdStr::try_from_email("owner@macro.com").expect("a valid user id"),
+            RoxUserIdStr::try_from_email("owner@rox.one").expect("a valid user id"),
         ),
         engine,
         funding: agent_api_keys_core::SessionFunding::new(
@@ -3691,7 +3691,7 @@ async fn turns_redial_a_session_whose_connect_lacks_code_mode_tools() {
         delivery: crate::engine::ReplyDelivery::Streamed,
         session_id,
         owner: model_owner::Owner::User(
-            RoxUserIdStr::try_from_email("owner@macro.com").expect("a valid user id"),
+            RoxUserIdStr::try_from_email("owner@rox.one").expect("a valid user id"),
         ),
         engine: Arc::new(ScriptedEngine::new(Vec::new())),
         funding: agent_api_keys_core::SessionFunding::new(

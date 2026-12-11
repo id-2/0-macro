@@ -333,7 +333,7 @@ fn invitation_logos_keep_the_png_aspect_ratio() {
     ] {
         let body = email.body.split_whitespace().collect::<Vec<_>>().join(" ");
         assert!(body.contains(
-            r#"src="https://static-file-service.macro.com/file/b911aba9-94a6-435c-aa16-8404739f13b0" width="54" height="36""#
+            r#"src="https://static-file-service.rox.one/file/b911aba9-94a6-435c-aa16-8404739f13b0" width="54" height="36""#
         ));
     }
 }
@@ -348,8 +348,8 @@ fn referral_url_does_not_panic() {
 fn get_url_all_environments() {
     let code = ReferralCode("CODE".to_string());
     let cases = [
-        (Environment::Production, "macro.com"),
-        (Environment::Develop, "dev.macro.com"),
+        (Environment::Production, "rox.one"),
+        (Environment::Develop, "dev.rox.one"),
         (Environment::Local, "localhost"),
     ];
     for (env, expected_host) in cases {

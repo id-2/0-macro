@@ -48,8 +48,8 @@ function listed(
 }
 it('ranks an empty field once per list, people on the sending domain first', () => {
   const outside = user('Ana Outside', 'ana@elsewhere.example');
-  const colleague = user('Bo Colleague', 'bo@macro.com');
-  const list = listed([outside, colleague], [], 'macro.com');
+  const colleague = user('Bo Colleague', 'bo@rox.one');
+  const list = listed([outside, colleague], [], 'rox.one');
   const first = suggestRecipients(list, '', [], []);
   expect(first[0]).toBe(colleague);
   // Reopening the menu or clearing the field reuses that order.

@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test';
 import { mentionLinks, mentionOf } from '../links.ts';
 
-const app = 'https://dev.macro.com';
+const app = 'https://dev.rox.one';
 const doc = '01a23dc9-d468-7e56-8a61-8ac9cb486684';
 const task = '01a23dc4-dd9e-7103-9738-fd8d597f02bd';
 const chip = (id: string, blockName: string, blockParams = {}) =>
@@ -30,7 +30,7 @@ test('channels, projects and the SDK’s mail form get their own block names; a 
 
 test('other sites, another environment’s app, and Macro pages that are no one item stay links', () => {
   const text = [
-    `https://macro.com/app/md/${doc}`,
+    `https://rox.one/app/md/${doc}`,
     `[my screen](${app}/app/screen/${doc}?mode=drive)`,
     'https://commons.wikimedia.org/wiki/File:Frog.jpg',
     `${app}/app/md/not-an-id`,

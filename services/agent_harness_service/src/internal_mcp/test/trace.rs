@@ -87,7 +87,7 @@ async fn a_marked_calls_misfit_arguments_come_back_without_their_value() {
             cognition: None,
             reviews: Arc::new(OnceLock::new()),
             gate: Arc::new(agent_inmem_core::tool_gate::UngatedNativeTools),
-            app_url: "https://macro.com".into(),
+            app_url: "https://rox.one".into(),
         },
     );
     for marked in [false, true] {
@@ -167,7 +167,7 @@ async fn a_withheld_turns_misfit_call_leaves_its_value_in_no_event() {
             cognition: None,
             reviews: Arc::new(OnceLock::new()),
             gate: Arc::new(agent_inmem_core::tool_gate::UngatedNativeTools),
-            app_url: "https://macro.com".into(),
+            app_url: "https://rox.one".into(),
         },
     );
     use agent_inmem_core::mcp::McpToolConnector as _;
@@ -283,7 +283,7 @@ async fn an_execution_joins_the_trace_of_the_turn_that_called_it() {
             cognition: None,
             reviews: Arc::new(OnceLock::new()),
             gate: Arc::new(agent_inmem_core::tool_gate::UngatedNativeTools),
-            app_url: "https://macro.com".into(),
+            app_url: "https://rox.one".into(),
         },
     );
     use agent_inmem_core::mcp::McpToolConnector as _;

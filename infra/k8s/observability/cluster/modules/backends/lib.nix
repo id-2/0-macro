@@ -22,7 +22,7 @@ rec {
 
   # Lets a pod reach S3 and the Pod Identity agent
   # (platform/observability-namespace.nix).
-  awsApis."observability.macro.com/aws-apis" = "true";
+  awsApis."observability.rox.one/aws-apis" = "true";
 
   # Replicas spread one per zone, and a replica waits for its zone rather
   # than doubling up in another, so a lost zone takes one copy of the data,

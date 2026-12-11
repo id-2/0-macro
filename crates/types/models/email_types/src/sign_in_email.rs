@@ -12,9 +12,9 @@ mod test;
 /// sends its account-merge codes and verification links from the same
 /// addresses, and nothing but auth mail comes from them.
 const SIGN_IN_SENDERS: [&str; 4] = [
-    "auth@macro.com",
-    "authdev@macro.com",
-    "auth-local@macro.com",
+    "auth@rox.one",
+    "authdev@rox.one",
+    "auth-local@rox.one",
     "noreply@macro.local",
 ];
 

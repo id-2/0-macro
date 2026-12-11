@@ -10,7 +10,7 @@ use super::{FavoritesServiceImpl, MAX_FAVORITES_PER_COLLECTION};
 use crate::models::{Favorite, FavoriteFilter, FavoritesError};
 use crate::ports::{FavoriteView, FavoritesRepo, FavoritesService};
 
-const USER_ID: &str = "macro|favorites-user@macro.com";
+const USER_ID: &str = "macro|favorites-user@rox.one";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum RepoCall {

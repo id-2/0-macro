@@ -6,7 +6,7 @@
 #
 # Policies that more than one app needs live here, selected by pod label:
 # - every pod may resolve DNS;
-# - pods labelled `observability.macro.com/aws-apis: "true"` may reach AWS
+# - pods labelled `observability.rox.one/aws-apis: "true"` may reach AWS
 #   APIs and S3 on 443 and the Pod Identity agent for credentials.
 { lib, ... }:
 let
@@ -66,7 +66,7 @@ in
         };
 
         allow-aws-apis.spec = {
-          podSelector.matchLabels."observability.macro.com/aws-apis" = "true";
+          podSelector.matchLabels."observability.rox.one/aws-apis" = "true";
           policyTypes = [ "Egress" ];
           egress = [
             # STS, Secrets Manager, CloudWatch, SNS and S3 (gateway endpoint,

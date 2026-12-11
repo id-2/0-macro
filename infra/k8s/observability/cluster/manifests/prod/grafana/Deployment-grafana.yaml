@@ -33,7 +33,7 @@ spec:
         app.kubernetes.io/instance: grafana
         app.kubernetes.io/name: grafana
         app.kubernetes.io/version: 13.0.9
-        observability.macro.com/aws-apis: "true"
+        observability.rox.one/aws-apis: "true"
     spec:
       automountServiceAccountToken: false
       containers:

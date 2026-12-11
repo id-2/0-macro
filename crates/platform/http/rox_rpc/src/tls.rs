@@ -8,7 +8,7 @@
 //! The server requires a client certificate that chains to the bundle. The
 //! client checks that the server's certificate chains to the bundle and
 //! names the service it means to reach as a URI SAN (its identity, e.g.
-//! `spiffe://macro.com/prd/authentication-service`), not the URL's host:
+//! `spiffe://rox.one/prd/authentication-service`), not the URL's host:
 //! callers dial a load balancer's name, which no leaf carries. Leaves are
 //! issued for both server and client use.
 

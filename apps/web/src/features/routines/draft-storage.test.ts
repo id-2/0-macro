@@ -50,7 +50,7 @@ describe('routine composer storage', () => {
   it('keeps a template’s draft apart from a new routine’s', () => {
     const template = {
       id: 'template-1',
-      author: 'macro|eric@macro.com',
+      author: 'macro|eric@rox.one',
       updatedAt: '2026-09-20T10:00:00Z',
       references: [
         {

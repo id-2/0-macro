@@ -8,7 +8,7 @@ use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use properties_outbound::properties_pg_repo::PropertiesPgRepo;
 
-const OWNER: &str = "macro|pipeline-owner@macro.com";
+const OWNER: &str = "macro|pipeline-owner@rox.one";
 
 async fn seed(pool: &PgPool) -> Uuid {
     let user = Uuid::now_v7();

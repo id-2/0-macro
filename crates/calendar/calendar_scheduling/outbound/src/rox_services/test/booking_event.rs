@@ -1,7 +1,7 @@
 use super::*;
 use model_user::Language;
 
-const ORIGIN: &str = "https://macro.com";
+const ORIGIN: &str = "https://rox.one";
 
 fn record(language: Option<Language>) -> BookingRecord {
     let start = starts_at();

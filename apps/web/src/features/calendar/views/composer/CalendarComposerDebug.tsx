@@ -370,7 +370,7 @@ function JoinPreviewPair() {
         </div>
         <div class="w-105 min-w-0">
           <CallJoinPreview
-            call={{ kind: 'macro', url: 'https://macro.com/meet/debug' }}
+            call={{ kind: 'macro', url: 'https://rox.one/meet/debug' }}
           />
         </div>
       </div>

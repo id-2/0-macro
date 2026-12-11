@@ -44,7 +44,7 @@ function setUp(overrides: Partial<AgentCreatorCapabilities> = {}) {
     storeFace: async (face: AgentFace) =>
       face.kind === 'picture'
         ? face.url
-        : `https://macro.com/static/portrait-${face.look.colour}-${face.look.background}.png`,
+        : `https://rox.one/static/portrait-${face.look.colour}-${face.look.background}.png`,
     computerKnown: () => true,
     create: vi.fn(async (_request: CreateTeamAgent) => ADA),
     openAgent: vi.fn(async (_agent: TeamAgent) => true),
@@ -137,7 +137,7 @@ describe('createAgentCreator', () => {
       name: 'Ada',
       jobDescription: 'Answer support email',
       personality: 'Short and warm.',
-      avatarUrl: 'https://macro.com/static/portrait-teal-dunes.png',
+      avatarUrl: 'https://rox.one/static/portrait-teal-dunes.png',
       portrait: { colour: 'teal', background: 'dunes' },
       purchaseKey: expect.any(String),
     });

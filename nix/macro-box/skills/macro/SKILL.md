@@ -12,7 +12,7 @@ description: Read and change the team's Macro workspace (documents, channels, em
 - For scripts and apps on this machine, use the SDK:
   `npm install @rox-one/sdk`. Read its README before guessing methods;
   methods take entity handles, not raw id strings.
-- Link Macro items as `https://macro.com/app/<type>/<id>` (`md`, `channel`,
+- Link Macro items as `https://rox.one/app/<type>/<id>` (`md`, `channel`,
   `chat`, `project`, `task`, `email`, `database`).
 - You act as the person or agent identity that prompted you; only touch what
   the task needs.

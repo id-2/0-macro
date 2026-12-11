@@ -21,7 +21,7 @@ use agent_session_core::session_task::TaskPullRequests;
 pub struct TaskPullRequestsTool {
     /// The task to look up.
     #[schemars(
-        description = "Macro task id, MACRO-<id> reference, or task link, e.g. https://macro.com/app/task/<id>"
+        description = "Macro task id, MACRO-<id> reference, or task link, e.g. https://rox.one/app/task/<id>"
     )]
     pub task: String,
 }

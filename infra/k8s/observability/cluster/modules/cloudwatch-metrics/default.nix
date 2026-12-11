@@ -49,7 +49,7 @@ in
           # Replace, never run two: both would write the same buckets.
           updateStrategy.type = "Recreate";
           podLabels = endpoints.clientLabels.write // {
-            "observability.macro.com/aws-apis" = "true";
+            "observability.rox.one/aws-apis" = "true";
           };
           volumes.extra = [
             {

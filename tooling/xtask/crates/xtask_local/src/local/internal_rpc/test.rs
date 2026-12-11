@@ -59,7 +59,7 @@ fn every_service_gets_a_leaf_of_the_local_ca_naming_it_for_both_ends() {
             .collect();
         assert_eq!(
             uris,
-            [format!("spiffe://macro.com/local/{}", service.name())],
+            [format!("spiffe://rox.one/local/{}", service.name())],
             "{names}"
         );
     }

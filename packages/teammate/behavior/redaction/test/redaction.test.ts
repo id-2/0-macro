@@ -190,7 +190,7 @@ test('ids, hashes, words, paths, public keys and images stay', () => {
     'commit 9fceb02d0ae598e95dc970b74767f19372d61af8',
     'sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
     'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-    'https://macro.com/app/md/550e8400-e29b-41d4-a716-446655440000',
+    'https://rox.one/app/md/550e8400-e29b-41d4-a716-446655440000',
     '/home/agent/state/private/owner/screenshots/1764600000000.png',
     'agentSessionLogSubscription',
     'RoxAgentSessionLogAppended',

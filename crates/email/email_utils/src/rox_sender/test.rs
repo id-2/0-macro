@@ -1,41 +1,41 @@
-use super::is_rox_notification_sender;
+use super::is_macro_notification_sender;
 
 #[test]
 fn matches_every_environment_prefix() {
     assert!(is_macro_notification_sender(
-        "no-reply@notification.macro.com"
+        "no-reply@notification.rox.one"
     ));
     assert!(is_macro_notification_sender(
-        "no-reply-dev@notification.macro.com"
+        "no-reply-dev@notification.rox.one"
     ));
     assert!(is_macro_notification_sender(
-        "no-reply-local@notification.macro.com"
+        "no-reply-local@notification.rox.one"
     ));
 }
 
 #[test]
 fn is_case_and_whitespace_insensitive() {
     assert!(is_macro_notification_sender(
-        "No-Reply@Notification.Macro.COM"
+        "No-Reply@Notification.Rox.one"
     ));
     assert!(is_macro_notification_sender(
-        "  no-reply@notification.macro.com\n"
+        "  no-reply@notification.rox.one\n"
     ));
 }
 
 #[test]
 fn rejects_other_macro_and_lookalike_domains() {
-    assert!(!is_macro_notification_sender("teo@macro.com"));
-    assert!(!is_macro_notification_sender("no-reply@macro.com"));
+    assert!(!is_macro_notification_sender("teo@rox.one"));
+    assert!(!is_macro_notification_sender("no-reply@rox.one"));
     assert!(!is_macro_notification_sender(
-        "no-reply@sub.notification.macro.com"
+        "no-reply@sub.notification.rox.one"
     ));
     assert!(!is_macro_notification_sender(
-        "no-reply@notification.macro.com.evil.example"
+        "no-reply@notification.rox.one.evil.example"
     ));
     assert!(!is_macro_notification_sender(
-        "no-reply@notification-macro.com"
+        "no-reply@notification-rox.one"
     ));
-    assert!(!is_macro_notification_sender("notification.macro.com"));
+    assert!(!is_macro_notification_sender("notification.rox.one"));
     assert!(!is_macro_notification_sender(""));
 }

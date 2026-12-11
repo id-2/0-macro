@@ -15,7 +15,7 @@ fn message(thread_id: Option<Uuid>, deleted_at: Option<&str>) -> Message {
         "id": MESSAGE,
         "parent": { "type": "channel", "id": CHANNEL },
         "thread_id": thread_id,
-        "sender_id": "macro|author@macro.com",
+        "sender_id": "macro|author@rox.one",
         "imported_author": null,
         "bot_profile": null,
         "mentions": [],

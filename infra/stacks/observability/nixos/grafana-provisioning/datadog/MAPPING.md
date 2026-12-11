@@ -1187,7 +1187,7 @@ Not ported. It counts distinct RUM views with source errors against all views, a
 
 [STAGING] Web-App Increased Error Count · Datadog [1177082](https://us5.datadoghq.com/monitors/1177082) · sends nothing in Datadog
 
-Not ported. It counts every browser error Datadog RUM collects on pages under staging.macro.com, which runs the production build. The web app's own telemetry in Loki has only the errors the app reports, with no page host to tell staging from production, and reaches the cluster from development builds only. Porting needs the browser's error records with their page host.
+Not ported. It counts every browser error Datadog RUM collects on pages under staging.rox.one, which runs the production build. The web app's own telemetry in Loki has only the errors the app reports, with no page host to tell staging from production, and reaches the cluster from development builds only. Porting needs the browser's error records with their page host.
 
 ## `monitors/ai-providers.ts`
 

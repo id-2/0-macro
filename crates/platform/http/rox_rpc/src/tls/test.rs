@@ -79,8 +79,8 @@ fn leaf(ca: &Ca, params: CertificateParams) -> Leaf {
     }
 }
 
-const SERVER: &str = "spiffe://macro.com/test/server";
-const CLIENT: &str = "spiffe://macro.com/test/client";
+const SERVER: &str = "spiffe://rox.one/test/server";
+const CLIENT: &str = "spiffe://rox.one/test/client";
 
 /// A leaf naming `identity` as its URI SAN, and no host.
 fn named(ca: &Ca, identity: &str) -> Leaf {
@@ -235,7 +235,7 @@ async fn a_client_refuses_a_server_that_names_another_service() {
             address,
             &ours.certificate,
             &client_leaf(&ours),
-            "spiffe://macro.com/test/elsewhere"
+            "spiffe://rox.one/test/elsewhere"
         )
         .await
     );
@@ -254,7 +254,7 @@ async fn the_server_hands_each_request_the_callers_identity() {
         .subject_alt_names
         .push(SanType::URI(CLIENT.try_into().unwrap()));
     unnamed.subject_alt_names.push(SanType::URI(
-        "spiffe://macro.com/test/other".try_into().unwrap(),
+        "spiffe://rox.one/test/other".try_into().unwrap(),
     ));
 
     assert_eq!(

@@ -365,7 +365,7 @@ pub fn world() -> Shared {
                             specific_message_id: None,
                         }]),
                     ),
-                    (CONTACT, reference("macro|maria@macro.com")),
+                    (CONTACT, reference("macro|maria@rox.one")),
                 ],
             },
             StoredRow {
@@ -396,7 +396,7 @@ pub fn world() -> Shared {
                 cells: vec![(PLAN_NAME, PropertyValue::Str("Launch".into()))],
             },
         ],
-        contacts: vec!["macro|maria@macro.com", "macro|sam@macro.com"],
+        contacts: vec!["macro|maria@rox.one", "macro|sam@rox.one"],
         ..World::default()
     }))
 }

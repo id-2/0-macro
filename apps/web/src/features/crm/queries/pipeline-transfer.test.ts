@@ -31,7 +31,7 @@ const pipeline: Pipeline = {
   id: 'pipeline',
   teamId: 'team',
   name: 'Deals',
-  userId: 'macro|owner@macro.com',
+  userId: 'macro|owner@rox.one',
   recordType: 'company',
   databaseId: 'database',
   tableId: 'table',

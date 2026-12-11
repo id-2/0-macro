@@ -288,7 +288,7 @@ describe('Notion markdown to Lexical', () => {
       const [link] = children(paragraph);
       expect(link.type).toBe('link');
       expect(link.url).toEqual(expect.any(String));
-      expect(new URL(String(link.url), 'https://macro.com').pathname).toBe(
+      expect(new URL(String(link.url), 'https://rox.one').pathname).toBe(
         '/app/md/0e5b6a2c-7c39-4a63-9a0c-5c1f2f6c0001'
       );
       expect(text(link)).toBe('Quarterly plan');

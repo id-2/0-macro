@@ -72,7 +72,7 @@ use {
 #[derive(OpenApi)]
 #[openapi(
     info(
-        terms_of_service = "https://macro.com/terms",
+        terms_of_service = "https://rox.one/terms",
     ),
     paths(
         agent_mailbox_inbound::axum_router::get_own_mailbox,

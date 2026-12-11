@@ -171,7 +171,7 @@ impl FakeClient {
 
 impl GithubSyncClient for FakeClient {
     fn task_comment_url(&self) -> String {
-        "https://macro.com/app/task".to_string()
+        "https://rox.one/app/task".to_string()
     }
 
     async fn get_pull_request_stack(

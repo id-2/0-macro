@@ -153,7 +153,7 @@ test('the share policy: what may be on a shared screen, with no override', () =>
   const allowed = [
     ['https://example.com/a?b=1', 'example.com'],
     ['http://news.ycombinator.com/item?id=1', 'news.ycombinator.com'],
-    ['https://macro.com/app/md/abc', 'macro.com'],
+    ['https://rox.one/app/md/abc', 'rox.one'],
     ['https://github.com/macro-inc/macro/pull/1', 'github.com'],
     ['https://www.youtube.com/feed/subscriptions', 'www.youtube.com'],
     ['https://piano.example/keys', 'piano.example'],
@@ -186,12 +186,12 @@ test('the share policy: what may be on a shared screen, with no override', () =>
     ['https://mail.proton.me/u/0/inbox', 'mail', 'mail.proton.me'],
     ['https://app.fastmail.com/', 'mail', 'app.fastmail.com'],
     ['https://www.icloud.com/mail/', 'mail', 'www.icloud.com'],
-    ['https://macro.com/app/mail', 'mail', 'macro.com'],
-    ['https://macro.com/app/email/thread-1', 'mail', 'macro.com'],
-    ['https://dev.macro.com/app/md/a/~/mail/thread-1', 'mail', 'dev.macro.com'],
-    ['https://macro.com/app/#/mail', 'mail', 'macro.com'],
+    ['https://rox.one/app/mail', 'mail', 'rox.one'],
+    ['https://rox.one/app/email/thread-1', 'mail', 'rox.one'],
+    ['https://dev.rox.one/app/md/a/~/mail/thread-1', 'mail', 'dev.rox.one'],
+    ['https://rox.one/app/#/mail', 'mail', 'rox.one'],
     // Password managers and vaults, Macro's passwords view included.
-    ['https://macro.com/app/passwords', 'passwords', 'macro.com'],
+    ['https://rox.one/app/passwords', 'passwords', 'rox.one'],
     ['https://my.1password.com/vaults', 'passwords', 'my.1password.com'],
     ['https://vault.bitwarden.com/#/vault', 'passwords', 'vault.bitwarden.com'],
     ['https://lastpass.com/', 'passwords', 'lastpass.com'],
@@ -325,16 +325,16 @@ test('a page with no host is said as "that page"', async () => {
 test('a blocked page open in any tab refuses the share before the capture starts', async () => {
   const { share, log } = setup({}, {}, [
     'https://example.com/',
-    'https://macro.com/app/passwords',
+    'https://rox.one/app/passwords',
   ]);
   expect(await share.tools.share_screen()).toStartWith(
-    'Refused: a tab is open on macro.com (passwords); close it first.'
+    'Refused: a tab is open on rox.one (passwords); close it first.'
   );
   expect(log).toEqual([
     'watch',
     'watch-stop',
     'share.refused:passwords',
-    "say:I can't show macro.com on a call, so I'm not sharing my screen.",
+    "say:I can't show rox.one on a call, so I'm not sharing my screen.",
   ]);
 });
 
@@ -353,7 +353,7 @@ test('a tab going to a blocked page stops the share, with the host said in place
   tabs.events?.moved('https://example.com/other');
   expect(log).not.toContain('share.blocked:mail');
 
-  tabs.events?.moved('https://macro.com/app/md/a/~/mail/thread-1');
+  tabs.events?.moved('https://rox.one/app/md/a/~/mail/thread-1');
   // At once: the capture stops before anything else runs.
   expect(log).toContain('feed-stop');
   await turn();
@@ -362,7 +362,7 @@ test('a tab going to a blocked page stops the share, with the host said in place
   expect(log).toContain('unpublish');
   expect(log).toContain('watch-stop');
   expect(log.at(-1)).toBe(
-    "say:I stopped sharing: macro.com can't be shown on a call."
+    "say:I stopped sharing: rox.one can't be shown on a call."
   );
   expect(log).not.toContain('say:Stopped sharing.');
 
@@ -520,7 +520,7 @@ test('the page watch: tabs open at the start, then every new url a tab goes to',
     params: { discover: true },
   });
   fake.target('Target.targetCreated', 'a', 'https://example.com/');
-  fake.target('Target.targetCreated', 'b', 'https://macro.com/app/passwords');
+  fake.target('Target.targetCreated', 'b', 'https://rox.one/app/passwords');
   fake.target(
     'Target.targetCreated',
     'u',
@@ -532,7 +532,7 @@ test('the page watch: tabs open at the start, then every new url a tab goes to',
   const watch = await watching;
   expect(watch.open).toEqual([
     'https://example.com/',
-    'https://macro.com/app/passwords',
+    'https://rox.one/app/passwords',
   ]);
 
   // A navigation, a route change inside the page, a title change (same url), a new tab.

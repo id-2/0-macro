@@ -6,7 +6,7 @@ export const APP_BASE_URL = resolveAppBaseUrl(
 
 export const GOOGLE_SSO_URL =
   import.meta.env.VITE_GOOGLE_SSO_URL ||
-  'https://gateway.macro.com/auth/login/sso?idp_name=google_gmail';
+  'https://gateway.rox.one/auth/login/sso?idp_name=google_gmail';
 
 // Ad-attribution params forwarded into the app, where rootPreload cookies them
 // and PostHog picks them up as campaign properties.

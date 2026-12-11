@@ -896,7 +896,7 @@ async fn a_delayed_call_cannot_adopt_a_new_turn_or_receive_credentials() {
 async fn returned_images_reach_the_model_as_pixels() {
     let service = CodeModeService::new(
         Some(Arc::new(ValueExecutor(json!({
-            "data": {"link": "https://macro.com/app/canvas/1"},
+            "data": {"link": "https://rox.one/app/canvas/1"},
             "images": [{"id": "render-1", "url": "https://static/file/render-1", "width": 10}],
         })))),
         Arc::new(Credentials::default()),

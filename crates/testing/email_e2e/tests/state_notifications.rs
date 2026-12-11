@@ -241,7 +241,7 @@ async fn macros_own_notification_mail_is_not_signal(provider: Provider) -> Resul
     take_new_mail(&stack).await?;
 
     // The domain every notification mail of Macro is sent from.
-    let sender = format!("Macro <no-reply@{}>", "notification.macro.com");
+    let sender = format!("Macro <no-reply@{}>", "notification.rox.one");
     inbox.deliver(&Mail::new(
         &sender,
         "Grace mentioned you",

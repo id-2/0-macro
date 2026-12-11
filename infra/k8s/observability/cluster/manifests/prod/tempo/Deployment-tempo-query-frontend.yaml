@@ -35,7 +35,7 @@ spec:
         app.kubernetes.io/part-of: memberlist
         app.kubernetes.io/version: 2.10.7
         helm.sh/chart: tempo-distributed-2.26.2
-        observability.macro.com/aws-apis: "true"
+        observability.rox.one/aws-apis: "true"
     spec:
       affinity:
         podAntiAffinity:

@@ -163,7 +163,7 @@ async fn a_project_lists_the_rows_whose_projects_cell_names_it(pool: PgPool) {
     assert_eq!(referencing(&pool, &viewer(), SPRING).await, vec![]);
 
     // Someone the database is not shared with sees none of its rows.
-    let outsider = "macro|references-outsider@macro.com";
+    let outsider = "macro|references-outsider@rox.one";
     insert_named_user(&pool, outsider).await;
     let outsider = Viewer {
         user_id: RoxUserIdStr::parse_from_str(outsider)

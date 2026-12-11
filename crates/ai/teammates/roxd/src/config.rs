@@ -129,9 +129,9 @@ impl Default for RoxApi {
     fn default() -> Self {
         Self {
             egress_url: None,
-            api_url: "https://gateway.macro.com/agent-harness".to_owned(),
-            storage_url: "https://gateway.macro.com/dss".to_owned(),
-            web_url: "https://macro.com/app".to_owned(),
+            api_url: "https://gateway.rox.one/agent-harness".to_owned(),
+            storage_url: "https://gateway.rox.one/dss".to_owned(),
+            web_url: "https://rox.one/app".to_owned(),
         }
     }
 }

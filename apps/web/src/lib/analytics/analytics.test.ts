@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('./metaHost', () => ({
   isProductionMetaHost: () =>
-    mocks.metaHost === 'macro.com' || mocks.metaHost === 'www.macro.com',
+    mocks.metaHost === 'rox.one' || mocks.metaHost === 'www.rox.one',
 }));
 
 vi.mock('@core/util/platform', () => ({
@@ -134,7 +134,7 @@ describe('Meta pixel platform support', () => {
     'keeps Meta initialization and tracking on web (touch: %s)',
     async (touch) => {
       mocks.touch = touch;
-      mocks.metaHost = 'macro.com';
+      mocks.metaHost = 'rox.one';
       const { analytics } = await import('./analytics');
       expect(hasMetaPixel()).toBe(true);
 
@@ -171,9 +171,9 @@ describe('Meta pixel platform support', () => {
   );
 
   it.each([
-    'dev.macro.com',
-    'staging.macro.com',
-    'branch-abc-preview.macro.com',
+    'dev.rox.one',
+    'staging.rox.one',
+    'branch-abc-preview.rox.one',
     'macro-dev.zeta.health',
     'localhost',
   ])('does not load or call the production pixel on %s', async (hostname) => {

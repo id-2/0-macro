@@ -123,7 +123,7 @@ async fn authenticated_mcp_runs_javascript_and_persists_source_and_result(pool: 
             cognition: None,
             reviews: Arc::new(std::sync::OnceLock::new()),
             gate: Arc::new(agent_inmem_core::tool_gate::UngatedNativeTools),
-            app_url: "https://macro.com".into(),
+            app_url: "https://rox.one".into(),
         },
     );
     assert_eq!(

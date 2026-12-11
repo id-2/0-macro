@@ -18,7 +18,7 @@ const message: MessageData = {
   reactions: [],
 };
 
-const LINK = 'https://macro.com/app/channel/channel-1?message_id=message-1';
+const LINK = 'https://rox.one/app/channel/channel-1?message_id=message-1';
 
 const writeText = vi.fn<(text: string) => Promise<void>>();
 

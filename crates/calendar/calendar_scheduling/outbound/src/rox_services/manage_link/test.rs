@@ -1,13 +1,13 @@
 use super::*;
 
-const URL: &str = "https://macro.com/app/booking/019a0000-0000-7000-8000-000000000001#4f2d8a3e-5b6c-4d7e-8f90-a1b2c3d4e5f6";
-const OTHER: &str = "https://macro.com/app/booking/019a0000-0000-7000-8000-000000000002#0d1e2f30-4152-4637-8899-aabbccddeeff";
+const URL: &str = "https://rox.one/app/booking/019a0000-0000-7000-8000-000000000001#4f2d8a3e-5b6c-4d7e-8f90-a1b2c3d4e5f6";
+const OTHER: &str = "https://rox.one/app/booking/019a0000-0000-7000-8000-000000000002#0d1e2f30-4152-4637-8899-aabbccddeeff";
 
 #[test]
 fn the_line_is_written_in_the_language_or_in_english_when_unknown() {
     assert_eq!(
-        manage_url("https://macro.com/", Uuid::from_u128(1), Uuid::from_u128(2)),
-        "https://macro.com/app/booking/00000000-0000-0000-0000-000000000001#00000000-0000-0000-0000-000000000002"
+        manage_url("https://rox.one/", Uuid::from_u128(1), Uuid::from_u128(2)),
+        "https://rox.one/app/booking/00000000-0000-0000-0000-000000000001#00000000-0000-0000-0000-000000000002"
     );
     assert_eq!(
         manage_line(None, URL),

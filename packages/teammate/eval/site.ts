@@ -275,7 +275,7 @@ export const startChromium = async ({
       '--password-store=basic',
       '--window-size=1600,1000',
       // No eval page ever reaches Macro itself, whichever way it navigates.
-      '--host-resolver-rules=MAP macro.com ~NOTFOUND, MAP *.macro.com ~NOTFOUND',
+      '--host-resolver-rules=MAP rox.one ~NOTFOUND, MAP *.rox.one ~NOTFOUND',
       'about:blank',
     ],
     { stdout: 'ignore', stderr: 'ignore' }

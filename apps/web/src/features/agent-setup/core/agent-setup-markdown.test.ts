@@ -28,8 +28,8 @@ describe('agentSetupMarkdown', () => {
       )
     ).toEqual(
       expect.arrayContaining([
-        'https://macro.com/docs',
-        'https://sdk.macro.com',
+        'https://rox.one/docs',
+        'https://sdk.rox.one',
       ])
     );
   });

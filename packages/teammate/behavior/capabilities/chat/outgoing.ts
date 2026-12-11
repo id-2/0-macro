@@ -8,7 +8,7 @@ type Outgoing = Pick<Chat, 'send' | 'reply' | 'dm'>;
 // the warning meaningless. Case-sensitive where the real thing always is.
 const internalWording = [
   {
-    // `macro.email.inbox()`, never "Macro.", a macro.com URL or an email.
+    // `macro.email.inbox()`, never "Macro.", a rox.one URL or an email.
     reason: 'sdk-call',
     pattern: /(?<![@/.\w])macro\.(?!com\b)[a-z_$][\w$]*(?:\.[a-z_$][\w$]*)*/,
   },

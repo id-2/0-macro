@@ -36,7 +36,7 @@ export function DesktopHandoff(props: {
         Macro is better on desktop.
       </h1>
       <p class="mt-5 max-w-[340px] font-[Inter_Variable] text-sm leading-6 text-ink-muted [text-wrap:balance]">
-        Your workspace is ready. Open macro.com on your computer, and get the
+        Your workspace is ready. Open rox.one on your computer, and get the
         app to keep up from your phone.
       </p>
       <div class="mt-9 flex w-full max-w-xs flex-col items-stretch gap-3">

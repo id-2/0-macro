@@ -324,7 +324,7 @@ describe('$reconcileLexicalState', () => {
       remote: {
         slug: 'follow-up',
         label: 'Follow-up',
-        url: 'https://macro.com/app/book/follow-up',
+        url: 'https://rox.one/app/book/follow-up',
       },
     },
     {

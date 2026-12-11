@@ -861,7 +861,7 @@ describe('routines opened from a template', () => {
   const OPENED: TemplateDraft = {
     template: {
       id: 'template-1',
-      author: 'macro|eric@macro.com',
+      author: 'macro|eric@rox.one',
       name: 'Weekly digest',
       description: '',
       appearance: { color: 'blue' },
@@ -1043,7 +1043,7 @@ describe('routines opened from a template', () => {
   it('carries the template, so creating it activates the template', () => {
     const draft = opened();
     expect(draft.template?.id).toBe('template-1');
-    expect(draft.template?.author).toBe('macro|eric@macro.com');
+    expect(draft.template?.author).toBe('macro|eric@rox.one');
     // Each event filter's reference is tied to the draft trigger it became.
     const events = (draft.triggers ?? []).filter(
       (trigger) => trigger.kind === 'event'
@@ -1142,7 +1142,7 @@ describe('one of the author’s items in several places', () => {
       templateDraftFor({
         template: {
           id: 'template-1',
-          author: 'macro|eric@macro.com',
+          author: 'macro|eric@rox.one',
           name: 'Digest',
           description: '',
           active_count: 0,
@@ -1191,8 +1191,8 @@ describe('one of the author’s items in several places', () => {
           variables: [],
         },
         viewer: {
-          userId: 'macro|jun@macro.com',
-          email: 'jun@macro.com',
+          userId: 'macro|jun@rox.one',
+          email: 'jun@rox.one',
           timezone: 'UTC',
         },
         access: new Map([
@@ -1265,7 +1265,7 @@ describe('an item picked for a group of another kind', () => {
       templateDraftFor({
         template: {
           id: 'template-1',
-          author: 'macro|eric@macro.com',
+          author: 'macro|eric@rox.one',
           name: 'Digest',
           description: '',
           active_count: 0,
@@ -1296,8 +1296,8 @@ describe('an item picked for a group of another kind', () => {
           variables: [],
         },
         viewer: {
-          userId: 'macro|jun@macro.com',
-          email: 'jun@macro.com',
+          userId: 'macro|jun@rox.one',
+          email: 'jun@rox.one',
           timezone: 'UTC',
         },
         access: new Map([['pdf-private', false]]),
@@ -1342,7 +1342,7 @@ describe('templates with several one-off times', () => {
       templateDraftFor({
         template: {
           id: 'template-1',
-          author: 'macro|eric@macro.com',
+          author: 'macro|eric@rox.one',
           name: 'Kickoffs',
           description: '',
           active_count: 0,
@@ -1360,8 +1360,8 @@ describe('templates with several one-off times', () => {
           variables: [],
         },
         viewer: {
-          userId: 'macro|jun@macro.com',
-          email: 'jun@macro.com',
+          userId: 'macro|jun@rox.one',
+          email: 'jun@rox.one',
           timezone: 'UTC',
         },
         access: new Map(),
@@ -1384,7 +1384,7 @@ describe('templateItems', () => {
     expect(
       templateItems({
         id: 'template-1',
-        author: 'macro|eric@macro.com',
+        author: 'macro|eric@rox.one',
         name: 'Weekly digest',
         description: '',
         active_count: 0,
@@ -1429,7 +1429,7 @@ describe('templateItems', () => {
                   name: 'person',
                   label: 'Person',
                   entity_types: ['user'],
-                  value: { type: 'user', id: 'macro|eric@macro.com' },
+                  value: { type: 'user', id: 'macro|eric@rox.one' },
                 },
               ],
             },

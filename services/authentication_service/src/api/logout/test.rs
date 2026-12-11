@@ -298,7 +298,7 @@ async fn a_page_outside_macro_cannot_sign_anyone_out() {
 
     // The web app's own origin.
     let (status, set_cookies) =
-        post_logout_from(&fusionauth, &cookies, Some("https://macro.com")).await;
+        post_logout_from(&fusionauth, &cookies, Some("https://rox.one")).await;
     assert_eq!(status, StatusCode::OK);
     assert_clears_session_cookies(&set_cookies);
 }
@@ -313,8 +313,8 @@ async fn rox_apps_and_same_host_pages_can_sign_out() {
         "tauri://localhost",
         "http://tauri.localhost",
         "https://tauri.localhost",
-        "https://dev.macro.com",
-        "https://pr-1.preview.macro.com",
+        "https://dev.rox.one",
+        "https://pr-1.preview.rox.one",
         "http://localhost:3000",
     ] {
         let (status, set_cookies) = post_logout_from(&fusionauth, &[], Some(origin)).await;

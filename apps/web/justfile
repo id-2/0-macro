@@ -209,7 +209,7 @@ build-tauri: build-wasm
     find dist -type f -name '*.map' -delete
     rm -rf dist/web-hosted
 
-# As build-tauri, but MODE=development so the bundle talks to dev.macro.com.
+# As build-tauri, but MODE=development so the bundle talks to dev.rox.one.
 # Used by `ios-build-sim`: a PR preview must never be wired to production.
 [private]
 build-tauri-dev: build-cache-wasm build-agent-fold-wasm

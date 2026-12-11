@@ -11,7 +11,7 @@ use databases_core::{
     ports::{CellStore, ColumnDefinitionStore, DatabasesRepo},
 };
 
-const USER: &str = "macro|starter-database@macro.com";
+const USER: &str = "macro|starter-database@rox.one";
 
 fn viewer() -> Viewer {
     Viewer {

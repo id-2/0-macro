@@ -89,7 +89,7 @@ fs.rmSync(`${dest}/people/valentina.webp`, { force: true });
 rewrite((t) =>
   t
     .replaceAll('valentina.webp', 'peter.jpeg')
-    .replaceAll('valentina@macro.com', 'peter@macro.com')
+    .replaceAll('valentina@rox.one', 'peter@rox.one')
     .replaceAll('Valentina', 'Peter')
     .replaceAll('valentina', 'peter')
 );

@@ -685,7 +685,7 @@ describe('pipe table external transformer', () => {
 
 describe('pipe characters inside pipe-table cells', () => {
   const GAB_MENTION =
-    '<m-user-mention>{"userId":"macro|gab@macro.com","email":"gab@macro.com"}</m-user-mention>';
+    '<m-user-mention>{"userId":"macro|gab@rox.one","email":"gab@rox.one"}</m-user-mention>';
 
   async function importWith(
     editor: ReturnType<typeof createEditor>,
@@ -740,8 +740,8 @@ describe('pipe characters inside pipe-table cells', () => {
 
         const [mention] = $inlineNodes(grid[1][0]).filter($isUserMentionNode);
         expect(mention).toBeDefined();
-        expect(mention.getUserId()).toBe('macro|gab@macro.com');
-        expect(mention.getEmail()).toBe('gab@macro.com');
+        expect(mention.getUserId()).toBe('macro|gab@rox.one');
+        expect(mention.getEmail()).toBe('gab@rox.one');
         expect(grid[1][1].getTextContent().trim()).toBe('206');
         const [share] = $inlineNodes(grid[1][2]).filter($isEquationNode);
         expect(share?.getEquation().trim()).toBe('26.8\\%');
@@ -767,7 +767,7 @@ describe('pipe characters inside pipe-table cells', () => {
       const [person, share, notify] = grid[1];
 
       const [mention] = $inlineNodes(person).filter($isUserMentionNode);
-      expect(mention?.getUserId()).toBe('macro|gab@macro.com');
+      expect(mention?.getUserId()).toBe('macro|gab@rox.one');
 
       const [equation] = $inlineNodes(share).filter($isEquationNode);
       expect(equation?.getEquation()).toBe('26.8\\%');
@@ -973,7 +973,7 @@ describe('pipe characters inside pipe-table cells', () => {
     );
     const first = exportMarkdown(editor, INTERNAL_TRANSFORMERS);
     expect(first).toContain(
-      '<m-user-mention>{"userId":"macro|gab@macro.com","email":"gab@macro.com"'
+      '<m-user-mention>{"userId":"macro|gab@rox.one","email":"gab@rox.one"'
     );
     expect(first).toContain('<m-table-cell header="row" align="left">Person');
 
@@ -983,8 +983,8 @@ describe('pipe characters inside pipe-table cells', () => {
     editor.getEditorState().read(() => {
       const grid = $cellGrid();
       const [mention] = $inlineNodes(grid[1][0]).filter($isUserMentionNode);
-      expect(mention?.getUserId()).toBe('macro|gab@macro.com');
-      expect(mention?.getEmail()).toBe('gab@macro.com');
+      expect(mention?.getUserId()).toBe('macro|gab@rox.one');
+      expect(mention?.getEmail()).toBe('gab@rox.one');
       expect(grid[0][1].hasHeaderState(TableCellHeaderStates.ROW)).toBe(true);
       expect(grid[1][1].getFormatType()).toBe('center');
     });
@@ -1337,7 +1337,7 @@ describe('video link transformer', () => {
     const editor = createTestEditor();
     await importMarkdown(
       editor,
-      '[Screen Recording 2026-10-06 at 4.03.28 PM.mov](https://static-file-service.macro.com/file/3d7ab8c8-05b7-477f-aa83-7dd514219867)'
+      '[Screen Recording 2026-10-06 at 4.03.28 PM.mov](https://static-file-service.rox.one/file/3d7ab8c8-05b7-477f-aa83-7dd514219867)'
     );
 
     editor.getEditorState().read(() => {
@@ -1345,7 +1345,7 @@ describe('video link transformer', () => {
       const video = root.getChildren().find($isVideoNode);
       expect(video).toBeDefined();
       expect(video!.getUrl()).toBe(
-        'https://static-file-service.macro.com/file/3d7ab8c8-05b7-477f-aa83-7dd514219867'
+        'https://static-file-service.rox.one/file/3d7ab8c8-05b7-477f-aa83-7dd514219867'
       );
     });
   });
@@ -1390,7 +1390,7 @@ describe('video link transformer', () => {
     const editor = createTestEditor();
     await importMarkdown(
       editor,
-      '[Report.pdf](https://static-file-service.macro.com/file/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee)'
+      '[Report.pdf](https://static-file-service.rox.one/file/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee)'
     );
 
     editor.getEditorState().read(() => {
@@ -1398,7 +1398,7 @@ describe('video link transformer', () => {
       expect($getRoot().getTextContent()).toContain('Report.pdf');
     });
     expect(exportMarkdown(editor)).toContain(
-      'static-file-service.macro.com/file/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+      'static-file-service.rox.one/file/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
     );
   });
 

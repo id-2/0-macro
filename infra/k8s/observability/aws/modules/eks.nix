@@ -80,7 +80,7 @@ let
   autoscalerTags =
     group:
     {
-      "macro.com/cluster-autoscaler" = group.autoscaled;
+      "rox.one/cluster-autoscaler" = group.autoscaled;
     }
     # Without a node to look at, the autoscaler would otherwise take the
     # disk size from the launch template, which it may not read.

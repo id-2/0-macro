@@ -235,8 +235,8 @@ impl ServiceUrlVarErr {
 ///         #[derive(Debug, Clone)]
 ///         pub struct DocumentStorageServiceUrl {
 ///             local: "http://localhost:8086",
-///             dev: "https://dev-gateway.macro.com/dss",
-///             prod: "https://gateway.macro.com/dss",
+///             dev: "https://dev-gateway.rox.one/dss",
+///             prod: "https://gateway.rox.one/dss",
 ///         }
 ///     }
 ///

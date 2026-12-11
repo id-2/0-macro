@@ -118,7 +118,7 @@ fn deploy_transcription_agent() -> CallJob {
         .needs(vec![DEPLOY_CLOUD_STORAGE.to_string()])
 }
 
-/// Also owns the macro.com CloudFront distribution in front of the web app.
+/// Also owns the rox.one CloudFront distribution in front of the web app.
 fn deploy_website() -> CallJob {
     CallDeployWebsite::new(ENVIRONMENT)
         .secret_aws_access_key(vars::AWS_ACCESS_KEY)

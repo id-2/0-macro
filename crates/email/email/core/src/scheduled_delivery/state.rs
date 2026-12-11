@@ -185,7 +185,7 @@ pub async fn claim_delivery(
     let header = schedule.delivery_message_id.or_else(|| {
         (!reconcile).then(|| {
             format!(
-                "{}.{}@send.macro.com",
+                "{}.{}@send.rox.one",
                 message_id,
                 rox_uuid::generate_uuid_v7()
             )

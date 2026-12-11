@@ -101,7 +101,7 @@ fn every_rendered_sign_in_template_is_hidden() {
 fn mail_from_anyone_else_is_not_a_sign_in() {
     assert!(!is_macro_sign_in_sender("someone@example.com"));
     assert!(!is_macro_sign_in_sender(
-        "Macro <auth@macro.com.example.com>"
+        "Macro <auth@rox.one.example.com>"
     ));
     let mut message =
         json!({"subject": "Log into Macro - 482913", "from": {"email": "someone@example.com"}});
@@ -114,7 +114,7 @@ fn a_parsed_message_loses_its_subject_text_and_headers() {
     let mut message = json!({
         "db_id": "m1",
         "subject": "Log into Macro - 482913",
-        "from": {"email": "auth@macro.com", "name": "Macro"},
+        "from": {"email": "auth@rox.one", "name": "Macro"},
         "snippet": "Your temporary code to log in to Macro. 482913",
         "body_text": "Here is your temporary login code: 482913",
         "body_html_sanitized": "<p>482913</p>",
@@ -125,14 +125,14 @@ fn a_parsed_message_loses_its_subject_text_and_headers() {
 
     assert!(!message.to_string().contains("482913"), "{message}");
     assert_eq!(message["db_id"], "m1");
-    assert_eq!(message["from"]["email"], "auth@macro.com");
+    assert_eq!(message["from"]["email"], "auth@rox.one");
 }
 
 #[test]
 fn a_thread_hides_only_its_sign_in_messages() {
     let mut thread = json!({
         "messages": [
-            {"subject": "Log into Macro - 482913", "from": {"email": "auth@macro.com"}, "body_text": "482913"},
+            {"subject": "Log into Macro - 482913", "from": {"email": "auth@rox.one"}, "body_text": "482913"},
             {"subject": "Lunch?", "from": {"email": "friend@example.com"}, "body_text": "noon"},
         ],
     });
@@ -149,15 +149,15 @@ fn a_workspace_preview_and_a_search_result_are_hidden() {
         "id": "t1",
         "name": "Log into Macro - 482913",
         "snippet": "482913",
-        "senderEmail": "auth@macro.com",
+        "senderEmail": "auth@rox.one",
     }]);
     let mut search = json!([{
         "subject": "Log into Macro - 482913",
         "name": "Log into Macro - 482913",
         "snippet": "482913",
-        "participants": [{"email": "auth@macro.com", "name": "Macro"}],
+        "participants": [{"email": "auth@rox.one", "name": "Macro"}],
         "email_message_search_results": [
-            {"sender": "auth@macro.com", "highlight": {"name": "482913", "content": ["code: 482913"]}},
+            {"sender": "auth@rox.one", "highlight": {"name": "482913", "content": ["code: 482913"]}},
         ],
     }]);
 
@@ -171,7 +171,7 @@ fn a_workspace_preview_and_a_search_result_are_hidden() {
 
 #[test]
 fn a_raw_sign_in_message_is_recognised_by_its_headers() {
-    let sign_in = b"From: Macro <auth@macro.com>\r\nSubject: Log into Macro - 482913\r\n\r\nHere is your temporary login code: 482913";
+    let sign_in = b"From: Macro <auth@rox.one>\r\nSubject: Log into Macro - 482913\r\n\r\nHere is your temporary login code: 482913";
     let other = b"From: Friend <friend@example.com>\r\nSubject: Log into Macro - 482913\r\n\r\nhi";
 
     assert!(is_macro_sign_in_eml(sign_in));

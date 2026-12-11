@@ -37,7 +37,7 @@ or generated files.
 
 | Runtime environment | Doppler slug | Bypass | Effective signup policy |
 | --- | --- | --- | --- |
-| `Environment::Develop` | `dev` | Off | Allows `@macro.com` addresses and the addresses in `DEVELOPMENT_SIGNUP_ALLOWLIST_JSON`, which must be present, nonblank, valid, and non-empty. Denies every other signup. |
+| `Environment::Develop` | `dev` | Off | Allows `@rox.one` addresses and the addresses in `DEVELOPMENT_SIGNUP_ALLOWLIST_JSON`, which must be present, nonblank, valid, and non-empty. Denies every other signup. |
 | `Environment::Develop` | `dev` | On | Allows all public signups. The allowlist setting is ignored even if missing or malformed. |
 | `Environment::Production` | `prd` | No effect | Allows all public signups. The allowlist setting is ignored even if present or malformed. |
 | `Environment::Local` | `lcl` | No effect | Allows all public signups. The allowlist setting is ignored even if present or malformed. |
@@ -70,7 +70,7 @@ Matching rules:
 - Matching is exact after normalization.
 - Case differences do not matter.
 - `+` aliases remain distinct addresses.
-- Every `@macro.com` address is allowed without being listed; subdomains and
+- Every `@rox.one` address is allowed without being listed; subdomains and
   look-alike domains are not.
 - Domains, wildcards, suffixes, patterns, and regular expressions are not
   supported in the allowlist.
@@ -78,7 +78,7 @@ Matching rules:
 
 ## GTM invite links
 
-Macro staff (any `@macro.com` account) mint personal, 48-hour signup links from
+Macro staff (any `@rox.one` account) mint personal, 48-hour signup links from
 `/app/internal/invite-links`. The recipient opens `/app/invite?token=…`, signs up,
 and the account is attributed to the staff member who created the link. At the
 plan step of onboarding the account sees a free-month offer instead of the plan

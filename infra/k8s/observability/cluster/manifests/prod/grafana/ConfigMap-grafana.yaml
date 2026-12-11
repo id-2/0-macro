@@ -15,13 +15,13 @@ data:
     [auth.google]
     allow_assign_grafana_admin = true
     allow_sign_up = true
-    allowed_domains = macro.com
+    allowed_domains = rox.one
     api_url = https://openidconnect.googleapis.com/v1/userinfo
     auth_url = https://accounts.google.com/o/oauth2/v2/auth
     client_id = $__file{/etc/grafana/secrets/google_client_id}
     client_secret = $__file{/etc/grafana/secrets/google_client_secret}
     enabled = true
-    hosted_domain = macro.com
+    hosted_domain = rox.one
     jwk_set_url = https://www.googleapis.com/oauth2/v3/certs
     role_attribute_path = "'GrafanaAdmin'"
     role_attribute_strict = true

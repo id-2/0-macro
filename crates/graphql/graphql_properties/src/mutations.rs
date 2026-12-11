@@ -1378,7 +1378,7 @@ mod tests {
             definition: properties_types::service::property_definition::PropertyDefinition {
                 id: property_definition_id,
                 owner: properties_types::PropertyOwner::User {
-                    user_id: "macro|austin@macro.com".to_owned(),
+                    user_id: "macro|austin@rox.one".to_owned(),
                 },
                 display_name: "Tags".to_owned(),
                 data_type: properties_types::DataType::Tag,

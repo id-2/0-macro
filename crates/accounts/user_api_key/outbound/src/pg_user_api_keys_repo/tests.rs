@@ -9,8 +9,8 @@ use user_api_key_core::models::UserApiKeyId;
 use user_api_key_core::ports::{UserApiKeyService, UserApiKeysRepo};
 use user_api_key_core::service::UserApiKeyServiceImpl;
 
-const USER_A: &str = "macro|user-a@macro.com";
-const USER_B: &str = "macro|user-b@macro.com";
+const USER_A: &str = "macro|user-a@rox.one";
+const USER_B: &str = "macro|user-b@rox.one";
 
 fn user(id: &str) -> RoxUserIdStr<'_> {
     RoxUserIdStr::parse_from_str(id).expect("valid user id")

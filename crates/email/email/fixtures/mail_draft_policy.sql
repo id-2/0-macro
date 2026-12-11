@@ -13,5 +13,5 @@ VALUES ('00000000-0000-0000-0000-00000000e510',
     '00000000-0000-0000-0000-0000000ce004',
     false, true, false, true, false, NOW(), NOW());
 
-UPDATE email_contacts SET email_address = 'no-reply@NOTIFICATION.MACRO.COM'
+UPDATE email_contacts SET email_address = 'no-reply@NOTIFICATION.ROX.ONE'
 WHERE id = '00000000-0000-0000-0000-0000000ce004';

@@ -69,12 +69,12 @@ describe('onboarding steps', () => {
 const testMailbox = 'onboarding-test@';
 
 describe('canBypassOnboarding', () => {
-  it('shows Bypass for @macro.com accounts', () => {
-    expect(canBypassOnboarding(`${testMailbox}macro.com`)).toBe(true);
-    expect(canBypassOnboarding(`${testMailbox.toUpperCase()}Macro.com`)).toBe(
+  it('shows Bypass for @rox.one accounts', () => {
+    expect(canBypassOnboarding(`${testMailbox}rox.one`)).toBe(true);
+    expect(canBypassOnboarding(`${testMailbox.toUpperCase()}Rox.one`)).toBe(
       true
     );
-    expect(canBypassOnboarding(`  ${testMailbox}macro.com  `)).toBe(true);
+    expect(canBypassOnboarding(`  ${testMailbox}rox.one  `)).toBe(true);
   });
 
   it('hides Bypass from everyone else', () => {
@@ -86,10 +86,10 @@ describe('canBypassOnboarding', () => {
 });
 
 describe('isMacroStaffEmail', () => {
-  it('matches only the macro.com domain', () => {
-    expect(isMacroStaffEmail(`${testMailbox}macro.com`)).toBe(true);
-    expect(isMacroStaffEmail(`${testMailbox}MACRO.com`)).toBe(true);
-    expect(isMacroStaffEmail(`${testMailbox}sub.macro.com`)).toBe(false);
+  it('matches only the rox.one domain', () => {
+    expect(isMacroStaffEmail(`${testMailbox}rox.one`)).toBe(true);
+    expect(isMacroStaffEmail(`${testMailbox}Rox.one`)).toBe(true);
+    expect(isMacroStaffEmail(`${testMailbox}sub.rox.one`)).toBe(false);
     expect(isMacroStaffEmail('test-user@example.com')).toBe(false);
   });
 });

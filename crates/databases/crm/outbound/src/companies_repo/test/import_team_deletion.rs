@@ -16,7 +16,7 @@ use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-const OWNER: &str = "macro|user@macro.com";
+const OWNER: &str = "macro|user@rox.one";
 
 /// A deletion that holds `team`'s row and `table`, so the next read of
 /// either waits for it, with its backend.

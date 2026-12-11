@@ -43,8 +43,12 @@ TEXT_EXTENSIONS: frozenset[str] = frozenset({
     ".ts", ".tsx", ".js", ".mjs", ".cjs", ".jsx",
     ".toml", ".json", ".jsonc", ".yml", ".yaml",
     ".sh", ".just", ".nix", ".py", ".go",
-    ".html", ".css", ".md", ".mdx", ".xml", ".plist", ".kt", ".swift",
-    ".nsh", ".cfg",
+    ".html", ".css", ".md", ".mdx", ".xml", ".plist", ".entitlements", ".kt", ".swift",
+    ".nsh", ".cfg", ".svg",
+})
+
+DOMAIN_ONLY_EXTENSIONS: frozenset[str] = frozenset({
+    ".snap", ".sse", ".jsonl",
 })
 
 TEXT_FILENAMES: frozenset[str] = frozenset({
@@ -131,7 +135,7 @@ RUST_EXTERN_CRATE_RE = re.compile(
 )
 RUST_MOD_DECL_RE = re.compile(r"\b(mod\s+)(macro_[a-z0-9_]+|macrod|[a-z0-9_]*_macro_[a-z0-9_]*)\b")
 RUST_SUBMOD_USE_INFIX_RE = re.compile(
-    r"\b(use\s+(?:super|crate|self)(?:::[a-z0-9_]+)*::)([a-z0-9_]*_macro_[a-z0-9_]*)(?=::|;)"
+    r"\b(use\s+(?:super|crate|self)(?:::[a-z0-9_]+)*::)([a-z0-9_]*_macro_[a-z0-9_]*)(?=::)"
 )
 RUST_NONMIGRATION_SQL_PATH_RE = re.compile(
     r'(")((?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_]*(?:_macro_|_macro\.|_macrotation_|_macrod_)[A-Za-z0-9_.]*\.sql)(")'
@@ -154,6 +158,33 @@ REL_CRATE_PATH_RE = re.compile(
 )
 HTML_TITLE_RE = re.compile(r"(<title(?:\s[^>]*)?>)(.*?)(</title\s*>)", re.IGNORECASE | re.DOTALL)
 STANDALONE_MACRO_WORD_RE = re.compile(r"(?<![A-Za-z0-9_])Macro(?![A-Za-z0-9_])")
+LEGACY_MACRO_DOMAIN_RE = re.compile(r"(?:(?<=%40)|(?<![A-Za-z0-9_]))macro\.com(?![A-Za-z0-9_-])", re.IGNORECASE)
+
+
+def _replace_macro_com_match(match: re.Match[str]) -> str:
+    raw = match.group(0)
+    if raw.isupper():
+        return "ROX.ONE"
+    if raw[0].isupper():
+        return "Rox.one"
+    return "rox.one"
+
+
+def should_preserve_legacy_macro_com(rel: str) -> bool:
+    """Keep historical snapshots, forward-migration data rewrites, PII safe lists, and negative host tests."""
+    if is_sql_migration_rel(rel):
+        return True
+    if rel.startswith("apps/docs/changelog/"):
+        return True
+    if rel.startswith("docs/") and not rel.startswith("docs/agent-guide/") and rel != "docs/development/running-locally.md":
+        return True
+    if rel.startswith("apps/marketing/seo/"):
+        return True
+    if rel == "apps/marketing/src/app/utils/metaHost.test.ts":
+        return True
+    if rel.startswith("tooling/pii/"):
+        return True
+    return False
 
 
 def is_sql_migration_rel(rel: str) -> bool:
@@ -496,25 +527,8 @@ def rewrite_text_content(rel: str, text: str) -> str:
         text = text.replace("macro-e2e", "rox-e2e")
         text = text.replace("macro-qa", "rox-qa")
         text = text.replace("macro-task03", "rox-task03")
-    if (
-        rel in ("README.md", ".github/readme/README.md", ".mcp.json", ".agents/skills/customer-docs/SKILL.md")
-        or (rel.startswith("apps/docs/") and not rel.startswith("apps/docs/changelog/"))
-        or (rel.startswith("apps/marketing/") and (rel.endswith(".html") or rel == "apps/marketing/README.md"))
-        or (rel.startswith("apps/web/tauri/") and rel.endswith((".json", ".md")))
-        or rel.startswith("apps/web/docs/")
-        or rel == "apps/web/tests/native/fixtures/links.html"
-        or (rel.startswith("apps/web/src/lib/service-clients/") and rel.endswith("/openapi.json"))
-        or (rel.startswith("packages/sdk/specs/") and rel.endswith(".json"))
-        or rel.startswith("packages/sdk-docs/")
-        or rel.startswith("docs/agent-guide/")
-        or (rel.startswith("crates/aws/ses_client/templates/") and rel.endswith(".html"))
-        or (rel.startswith("crates/email/email_formatting/templates/") and rel.endswith(".html"))
-        or (rel.startswith("crates/email/invite_email/templates/") and rel.endswith(".html"))
-        or (rel.startswith("services/authentication_service/src/api/") and rel.endswith("_template.html"))
-        or (rel.startswith("services/document_storage_service/src/api/documents/template/") and rel.endswith(".md"))
-        or (rel.startswith("infra/stacks/fusionauth-instance/templates/") and rel.endswith(".html"))
-    ):
-        text = text.replace("macro.com", "rox.one")
+    if not should_preserve_legacy_macro_com(rel):
+        text = LEGACY_MACRO_DOMAIN_RE.sub(_replace_macro_com_match, text)
         text = text.replace("@macrodotcom", "@roxdotone")
     if rel == "docs/development/running-locally.md":
         text = text.replace("macro.dev", "rox.one")
@@ -604,7 +618,9 @@ def rewrite_files(root: Path, check_only: bool) -> list[str]:
             rel = fpath.relative_to(root).as_posix()
             if is_protected_rel(rel) or is_fixture_or_snapshot(rel):
                 continue
-            if fpath.suffix.lower() not in TEXT_EXTENSIONS and fname not in TEXT_FILENAMES:
+            ext = fpath.suffix.lower()
+            is_domain_only = ext in DOMAIN_ONLY_EXTENSIONS
+            if not is_domain_only and ext not in TEXT_EXTENSIONS and fname not in TEXT_FILENAMES:
                 continue
             try:
                 raw = fpath.read_bytes()
@@ -616,7 +632,10 @@ def rewrite_files(root: Path, check_only: bool) -> list[str]:
                 text = raw.decode("utf-8")
             except UnicodeDecodeError:
                 continue
-            new_text = rewrite_text_content(rel, text)
+            if is_domain_only:
+                new_text = LEGACY_MACRO_DOMAIN_RE.sub(_replace_macro_com_match, text) if not should_preserve_legacy_macro_com(rel) else text
+            else:
+                new_text = rewrite_text_content(rel, text)
             if new_text != text:
                 changed.append(rel)
                 if not check_only:
@@ -639,6 +658,7 @@ def rehash_sqlx_cache(root: Path, check_only: bool) -> list[str]:
         data = json.loads(raw)
         query = data.get("query", "")
         new_query = IDENTIFIER_TOKEN_RE.sub(repl, query)
+        new_query = LEGACY_MACRO_DOMAIN_RE.sub(_replace_macro_com_match, new_query)
         changed_cols = False
         for col in data.get("describe", {}).get("columns", []):
             cname = col.get("name", "")
@@ -771,6 +791,30 @@ def apply_downstream_patches(root: Path, check_only: bool) -> list[str]:
             patched.append("static_assets/schema.graphql")
             if not check_only:
                 schema_gql.write_text(new_sg, encoding="utf-8")
+
+    # 5. Ensure https://app.rox.one is explicitly allowed in Axum & sync_service CORS lists
+    for cors_rel in (
+        "crates/platform/http/rox_cors/src/lib.rs",
+        "services/sync_service/src/inbound/cors.rs",
+    ):
+        cors_file = root / cors_rel
+        if cors_file.is_file():
+            c_txt = cors_file.read_text(encoding="utf-8")
+            new_c = c_txt
+            if '"https://app.rox.one"' not in new_c and '"https://rox.one",' in new_c:
+                new_c = new_c.replace(
+                    '"https://rox.one",',
+                    '"https://rox.one",\n    "https://app.rox.one",',
+                    1,
+                )
+                new_c = new_c.replace(
+                    "static ALLOWED_ORIGINS: [&str; 11] = [",
+                    "static ALLOWED_ORIGINS: [&str; 12] = [",
+                )
+            if new_c != c_txt:
+                patched.append(cors_rel)
+                if not check_only:
+                    cors_file.write_text(new_c, encoding="utf-8")
 
     return patched
 

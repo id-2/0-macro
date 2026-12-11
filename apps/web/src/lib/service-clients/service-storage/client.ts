@@ -234,8 +234,8 @@ const dssHost = SERVER_HOSTS['document-storage-service'];
 const syncServiceWorkerHost = SYNC_SERVICE_HOSTS.worker;
 const syncOrigin =
   import.meta.env.MODE === 'development'
-    ? 'https://dev.macro.com'
-    : 'https://macro.com';
+    ? 'https://dev.rox.one'
+    : 'https://rox.one';
 
 export function dssFetch(
   url: string,

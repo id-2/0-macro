@@ -53,7 +53,7 @@ impl NotificationIngress for RecordingIngress {
 }
 
 fn owner() -> RoxUserIdStr<'static> {
-    RoxUserIdStr::try_from_email("owner@macro.com").unwrap()
+    RoxUserIdStr::try_from_email("owner@rox.one").unwrap()
 }
 
 fn settled() -> AgentSessionLifecycleEvent {

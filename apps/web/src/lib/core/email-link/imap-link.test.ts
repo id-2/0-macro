@@ -47,7 +47,7 @@ vi.mock('@core/util/platform', () => ({
   isTauri: () => mocks.mobile || mocks.desktop,
 }));
 vi.mock('@core/util/webOrigin', () => ({
-  getWebOrigin: () => 'https://dev.macro.com',
+  getWebOrigin: () => 'https://dev.rox.one',
 }));
 vi.mock('@queries/auth', () => ({
   useInitGmailLink: () => ({ mutateAsync: mocks.start }),

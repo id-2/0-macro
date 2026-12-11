@@ -9,7 +9,7 @@ import { FakeKmsSigner } from './fake-kms';
 import { leafNeedsRenewal } from './kms-certificates';
 
 const issuedAt = Date.parse('2030-01-01T00:00:00Z');
-const identity = 'spiffe://macro.com/dev/authentication-service';
+const identity = 'spiffe://rox.one/dev/authentication-service';
 
 test('the KMS root and leaf have the required signatures and extensions', async () => {
   const signer = new FakeKmsSigner();

@@ -190,7 +190,7 @@ in
     pool = {
       nodeSelector = mkOption {
         type = types.attrsOf types.str;
-        default."macro.com/pool" = "ci";
+        default."rox.one/pool" = "ci";
         description = "Label of the `ci` node group's nodes (../aws).";
       };
       toleration = mkOption {

@@ -6,7 +6,7 @@ export type CalendarCall = { kind: CalendarCallKind; url: string };
 
 /** What a call's link starts with, shown until the provider makes the link. */
 export const CALENDAR_CALL_LINK_STUBS: Record<CalendarCallKind, string> = {
-  macro: 'macro.com/meet/…',
+  macro: 'rox.one/meet/…',
   google_meet: 'meet.google.com/…',
   microsoft_teams: 'teams.microsoft.com/…',
 };

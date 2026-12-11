@@ -53,7 +53,7 @@ fn only_a_new_sessions_first_prompt_carries_the_runtime_section() {
         "params": {
             "cwd": "/home/operator/code",
             "mcpServers": [{"type": "http", "name": "macro", "url": "https://example.test/mcp", "headers": []}],
-            "_meta": {"macro.com/permissionPolicy": "autoAccept"}
+            "_meta": {"rox.one/permissionPolicy": "autoAccept"}
         }
     }));
     self_knowledge.outbound(&mut open);

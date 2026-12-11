@@ -8,8 +8,8 @@ use super::UserLanguageServiceImpl;
 use crate::models::UserLanguageError;
 use crate::ports::{UserLanguageRepo, UserLanguageService};
 
-const USER: &str = "macro|user@macro.com";
-const MISSING_USER: &str = "macro|missing@macro.com";
+const USER: &str = "macro|user@rox.one";
+const MISSING_USER: &str = "macro|missing@rox.one";
 
 fn user(id: &str) -> RoxUserIdStr<'_> {
     RoxUserIdStr::parse_from_str(id).expect("valid user id")

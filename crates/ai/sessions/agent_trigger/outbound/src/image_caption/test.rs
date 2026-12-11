@@ -6,7 +6,7 @@ use rox_uuid::Uuid;
 use std::sync::Mutex;
 
 fn user() -> RoxUserIdStr<'static> {
-    RoxUserIdStr::parse_from_str("macro|image-caption-test@macro.com")
+    RoxUserIdStr::parse_from_str("macro|image-caption-test@rox.one")
         .expect("valid user id")
         .into_owned()
 }

@@ -16,18 +16,18 @@ describe('meta click ids', () => {
   it('reads production pixel cookies and ignores other hosts', () => {
     document.cookie = '_fbp=fb.1.2.3';
     document.cookie = '_fbc=fb.1.4.Ab';
-    expect(metaClickIds('dev.macro.com')).toEqual({});
+    expect(metaClickIds('dev.rox.one')).toEqual({});
 
-    expect(metaClickIds('macro.com')).toEqual({
+    expect(metaClickIds('rox.one')).toEqual({
       fbp: 'fb.1.2.3',
       fbc: 'fb.1.4.Ab',
     });
 
-    const url = new URL('https://gateway.macro.com/auth/login/sso');
-    appendMetaClickIds(url, 'macro.com');
+    const url = new URL('https://gateway.rox.one/auth/login/sso');
+    appendMetaClickIds(url, 'rox.one');
     expect(url.searchParams.get('fbp')).toBe('fb.1.2.3');
     expect(url.searchParams.get('fbc')).toBe('fb.1.4.Ab');
-    expect(metaClickHeaders('macro.com')).toEqual({
+    expect(metaClickHeaders('rox.one')).toEqual({
       'X-Macro-Fbp': 'fb.1.2.3',
       'X-Macro-Fbc': 'fb.1.4.Ab',
     });
@@ -35,37 +35,37 @@ describe('meta click ids', () => {
 
   it('drops click ids that are not safe to forward', () => {
     document.cookie = '_fbp=fb.1.2.3%3Cscript%3E';
-    expect(metaClickIds('www.macro.com').fbp).toBeUndefined();
+    expect(metaClickIds('www.rox.one').fbp).toBeUndefined();
   });
 
   it('keeps the ad click from a landing url the pixel never saw', () => {
-    rememberMetaClick('?fbclid=IwAR0abc_-1', 'dev.macro.com');
-    expect(metaClickIds('macro.com').fbc).toBeUndefined();
+    rememberMetaClick('?fbclid=IwAR0abc_-1', 'dev.rox.one');
+    expect(metaClickIds('rox.one').fbc).toBeUndefined();
 
-    rememberMetaClick('?fbclid=%3Cscript%3E', 'macro.com');
-    expect(metaClickIds('macro.com').fbc).toBeUndefined();
+    rememberMetaClick('?fbclid=%3Cscript%3E', 'rox.one');
+    expect(metaClickIds('rox.one').fbc).toBeUndefined();
 
-    rememberMetaClick('?utm_source=meta&fbclid=IwAR0abc_-1', 'macro.com');
-    const stored = metaClickIds('macro.com').fbc;
+    rememberMetaClick('?utm_source=meta&fbclid=IwAR0abc_-1', 'rox.one');
+    const stored = metaClickIds('rox.one').fbc;
     expect(stored).toMatch(/^fb\.1\.\d+\.IwAR0abc_-1$/);
 
     document.cookie = '_fbc=fb.1.111.IwAR0abc_-1';
-    rememberMetaClick('?fbclid=IwAR0abc_-1', 'macro.com');
-    expect(metaClickIds('macro.com').fbc).toBe('fb.1.111.IwAR0abc_-1');
+    rememberMetaClick('?fbclid=IwAR0abc_-1', 'rox.one');
+    expect(metaClickIds('rox.one').fbc).toBe('fb.1.111.IwAR0abc_-1');
 
-    rememberMetaClick('?fbclid=IwAR9new', 'macro.com');
-    expect(metaClickIds('macro.com').fbc).toMatch(/^fb\.1\.\d+\.IwAR9new$/);
+    rememberMetaClick('?fbclid=IwAR9new', 'rox.one');
+    expect(metaClickIds('rox.one').fbc).toMatch(/^fb\.1\.\d+\.IwAR9new$/);
   });
 });
 
 describe('production Meta pixel host', () => {
   it('allows only the production site', () => {
-    expect(isProductionMetaHost('macro.com')).toBe(true);
-    expect(isProductionMetaHost('www.macro.com')).toBe(true);
+    expect(isProductionMetaHost('rox.one')).toBe(true);
+    expect(isProductionMetaHost('www.rox.one')).toBe(true);
     for (const host of [
-      'dev.macro.com',
-      'staging.macro.com',
-      'branch-abc-preview.macro.com',
+      'dev.rox.one',
+      'staging.rox.one',
+      'branch-abc-preview.rox.one',
       'macro-dev.zeta.health',
       'localhost',
     ]) {

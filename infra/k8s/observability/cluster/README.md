@@ -109,7 +109,7 @@ DNS record and certificate from `../aws/` settings `hosts.argocd`) → the edge
 → `argocd-server`, plain HTTP inside the cluster (`server.insecure`).
 
 - **Sign-in** is Google only, through Argo CD's Dex
-  (`modules/platform/argocd.nix`), for accounts in `macro.com`: Dex rejects
+  (`modules/platform/argocd.nix`), for accounts in `rox.one`: Dex rejects
   any account without that hosted domain. It uses Grafana's Google OAuth
   client (`google_client_id`, `google_client_secret` in `observability/prod`,
   through the ExternalSecret `argocd-google`), whose authorized redirect URIs
@@ -151,10 +151,10 @@ DNS record and certificate from `../aws/` settings `hosts.argocd`) → the edge
 - A managed node group `ci` for the runners (amd64, m7a.2xlarge, min 0,
   max 4, root volumes of at least 100 GiB: each runner pod's Docker keeps
   images and containers in an emptyDir and asks for 40 GiB), with the
-  Kubernetes label `macro.com/pool=ci` and the taint `ci=true:NoSchedule`.
-  Its Auto Scaling group carries the tag `macro.com/cluster-autoscaler=ci`,
+  Kubernetes label `rox.one/pool=ci` and the taint `ci=true:NoSchedule`.
+  Its Auto Scaling group carries the tag `rox.one/cluster-autoscaler=ci`,
   by which the autoscaler finds it, and the node-template tags
-  `k8s.io/cluster-autoscaler/node-template/label/macro.com/pool=ci` and
+  `k8s.io/cluster-autoscaler/node-template/label/rox.one/pool=ci` and
   `k8s.io/cluster-autoscaler/node-template/taint/ci=true:NoSchedule`, without
   which it can't scale up from zero.
 - Secrets Manager secrets `forgejo/runner-secret` and `forgejo/keda-token`
@@ -331,15 +331,15 @@ Grafana, ingest and the edge each come as one module under
 
 - brings its own NetworkPolicies for its traffic: the namespace denies
   everything else. DNS is already allowed; label a pod
-  `observability.macro.com/aws-apis: "true"` to let it reach AWS APIs, S3 and
+  `observability.rox.one/aws-apis: "true"` to let it reach AWS APIs, S3 and
   the Pod Identity agent;
 - reads secrets with an `ExternalSecret` against the `secrets-manager`
   ClusterSecretStore (`config.macro.cluster.secretStore`);
 - uses a service account named in the table above, so Pod Identity applies.
 
 Their pods reach the backends at the URLs in `modules/backends/endpoints.nix`;
-label writers `observability.macro.com/telemetry-write: "true"` and readers
-`observability.macro.com/telemetry-read: "true"` (`clientLabels` there).
+label writers `observability.rox.one/telemetry-write: "true"` and readers
+`observability.rox.one/telemetry-read: "true"` (`clientLabels` there).
 
 ## Derived metrics
 
@@ -499,7 +499,7 @@ its trace ID, over the headless Service's DNS. Each replica:
   before anything is dropped. Series carry the replica's name in `sampler`, so
   sum across it. Span metrics break each service down by `endpoint` (a route
   with its method, a call's URL template, a topic, else the span's name),
-  `peer` (who a call or message goes to: a host outside macro.com is a known
+  `peer` (who a call or message goes to: a host outside rox.one is a known
   provider's domain or `external`) and `http_response_status_code`;
   `modules/sampler/dimensions.nix` says how, and local and CI stacks get none
   of the three. Internal spans count there by service only; their names go to
@@ -989,9 +989,9 @@ runners (forgejo-runners), KEDA (keda) ─────────────�
   no access key: minio-go's IAM provider (v7.1.0 in Forgejo 17.0.2) reads
   Pod Identity's `AWS_CONTAINER_CREDENTIALS_FULL_URI` and
   `AWS_CONTAINER_AUTHORIZATION_TOKEN_FILE`. Sessions are in the database.
-- **Sign-in** is Google only, for macro.com accounts: the chart creates or
+- **Sign-in** is Google only, for rox.one accounts: the chart creates or
   updates the OAuth source `Google` at every start (`gitea.oauth`, required
-  claim `hd = macro.com`), and an account is made at its first sign-in
+  claim `hd = rox.one`), and an account is made at its first sign-in
   (username: the email's local part). Its OAuth client is `forgejo/google-oauth`;
   its authorized redirect URI is
   `https://git.macro-internal.com/user/oauth2/Google/callback`. Passwords
@@ -1072,7 +1072,7 @@ runners (forgejo-runners), KEDA (keda) ─────────────�
    ready (the readiness gate means the ALB sees it healthy), and
    `kubectl ... logs deploy/forgejo -c configure-gitea` shows the admin and
    the `Google` source configured. Open https://git.macro-internal.com and
-   sign in with Google; a non-macro.com account is refused.
+   sign in with Google; a non-rox.one account is refused.
 6. **Make admins**: with the break-glass admin, give the first Google
    accounts admin rights (above).
 7. **KEDA's token**: as an admin, create an access token that can read the

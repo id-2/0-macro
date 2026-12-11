@@ -1,6 +1,6 @@
 # The cluster autoscaler grows the `ci` node group from zero when runner pods
 # are Pending and removes a node after 15 idle minutes. It discovers only the
-# Auto Scaling group tagged `macro.com/cluster-autoscaler=ci` (../aws), so it
+# Auto Scaling group tagged `rox.one/cluster-autoscaler=ci` (../aws), so it
 # never touches the observability node group; that group's tags tell it the
 # label and taint a new node gets, which it needs to scale up from zero. Its
 # role, from Pod Identity on `kube-system/cluster-autoscaler`, can change only

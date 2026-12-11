@@ -15,8 +15,8 @@ use sqlx::PgPool;
 use uuid::Uuid;
 use {entity_access_core::models::EditAccessLevel, entity_access_core::models::TeamRole};
 
-const OWNER: &str = "macro|user@macro.com";
-const MAILBOX: &str = "user@macro.com";
+const OWNER: &str = "macro|user@rox.one";
+const MAILBOX: &str = "user@rox.one";
 
 type Service = CrmServiceImpl<CompaniesRepositoryImpl, NoOpCompanyMetadataResolver>;
 
@@ -442,7 +442,7 @@ async fn a_members_mailbox_domain_cannot_join_a_company_whose_sync_is_off(
     let company = insert_company(&pool, team, false, &["example.com"]).await?;
 
     let err = service
-        .add_company_domain(&receipt(company, team, TeamRole::Owner).await, "macro.com")
+        .add_company_domain(&receipt(company, team, TeamRole::Owner).await, "rox.one")
         .await
         .expect_err("would keep a member's own mailbox out of sync");
     assert!(matches!(err, CrmError::BlocksConnectedMailbox(_)));

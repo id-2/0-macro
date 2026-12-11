@@ -5,7 +5,7 @@
 use crate::Report;
 use crate::api::{Account, AccountKind};
 
-/// The API key of the `@macro.com` test account: a Macro user API key
+/// The API key of the `@rox.one` test account: a Macro user API key
 /// (`mak_…`). A secret.
 pub const FLAGGED_API_KEY: &str = "CONNECTORS_E2E_FLAGGED_API_KEY";
 /// The API key of the other test account. A secret.
@@ -21,7 +21,7 @@ pub const NOTION_PAGE: &str = "CONNECTORS_E2E_NOTION_PAGE";
 
 /// One run's accounts and fixtures.
 pub struct Suite {
-    /// The `@macro.com` account.
+    /// The `@rox.one` account.
     pub flagged: Account,
     /// The other test account.
     pub unflagged: Account,

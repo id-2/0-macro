@@ -393,15 +393,15 @@ resumes the same way.
 
 ### Against dev (deployed service)
 
-The internal routes are behind the gateway: `https://dev-gateway.macro.com/search-processing`
-on dev and `https://gateway.macro.com/search-processing` in production
+The internal routes are behind the gateway: `https://dev-gateway.rox.one/search-processing`
+on dev and `https://gateway.rox.one/search-processing` in production
 (`SearchProcessingServiceUrl` in `crates/platform/config/service_urls`). They take the
 service's `INTERNAL_API_KEY`, which `doppler run` hands to curl without printing
 it:
 
 ```bash
 doppler run -p search-processing-service -c dev -- sh -c '
-  curl -X POST https://dev-gateway.macro.com/search-processing/internal/backfill/calls \
+  curl -X POST https://dev-gateway.rox.one/search-processing/internal/backfill/calls \
     -H "Content-Type: application/json" \
     -H "x-internal-auth-key: $INTERNAL_API_KEY" \
     -d "{}"'

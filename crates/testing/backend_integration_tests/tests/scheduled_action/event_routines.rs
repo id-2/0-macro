@@ -93,8 +93,8 @@ use {
     task_date_firings_core::models::TaskDateFiring, task_date_firings_core::models::TaskDateKind,
 };
 
-const USER: &str = "macro|event-run@macro.com";
-const ACTOR: &str = "macro|event-actor@macro.com";
+const USER: &str = "macro|event-run@rox.one";
+const ACTOR: &str = "macro|event-actor@rox.one";
 /// USER's team, the same in every test database: a user's access source ids
 /// are cached per process for a few seconds, by user alone.
 const USER_TEAM: Uuid = Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_00a1);
@@ -971,7 +971,7 @@ async fn an_agent_steps_document_and_channel_outputs_cannot_start_a_routine_loop
     assert!(h.dispatch().pending(page()).await.unwrap().is_empty());
 }
 
-const TEAM_INBOX: &str = "macro|team-inbox@macro.com";
+const TEAM_INBOX: &str = "macro|team-inbox@rox.one";
 
 /// A mailbox that is its own account, delegated to `USER` (multi-inbox) as
 /// one of its inboxes; its other inbox is not.
@@ -995,8 +995,8 @@ async fn delegated_team_inbox(pool: &PgPool) -> (Uuid, Uuid) {
     .unwrap();
     let (shared, private) = (generate_uuid_v7(), generate_uuid_v7());
     for (link, address) in [
-        (shared, "team-inbox@macro.com"),
-        (private, "team-inbox-private@macro.com"),
+        (shared, "team-inbox@rox.one"),
+        (private, "team-inbox-private@rox.one"),
     ] {
         sqlx::query!(
             "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
@@ -1077,7 +1077,7 @@ async fn own_inbox(pool: &PgPool) -> Uuid {
     let link = generate_uuid_v7();
     sqlx::query!(
         "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
-         VALUES ($1, $2, $2, 'user@macro.com', 'GMAIL')",
+         VALUES ($1, $2, $2, 'user@rox.one', 'GMAIL')",
         link,
         USER,
     )

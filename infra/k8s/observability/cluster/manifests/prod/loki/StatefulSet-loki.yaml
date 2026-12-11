@@ -30,7 +30,7 @@ spec:
         app.kubernetes.io/instance: loki
         app.kubernetes.io/name: loki
         app.kubernetes.io/part-of: memberlist
-        observability.macro.com/aws-apis: "true"
+        observability.rox.one/aws-apis: "true"
     spec:
       affinity:
         podAntiAffinity:

@@ -9,7 +9,7 @@ use super::*;
 use scheduled_action_core::event_runs::EventExecutionResult;
 use scheduled_action_core::models::ActionExecutionRecord;
 
-const USER: &str = "macro|event-run@macro.com";
+const USER: &str = "macro|event-run@rox.one";
 
 fn page(size: u16) -> PageSize {
     size.try_into().unwrap()

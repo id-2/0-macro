@@ -90,7 +90,7 @@ proxy or Tailscale is needed. Vite forwards hosted development API and WebSocket
 requests through `/__macro_dev/` on this same origin, so arbitrary machine
 hostnames do not need to be added to the deployed CORS allowlist. Authentication
 cookies are scoped to the visiting hostname; sign in with an email code on that
-hostname rather than relying on an existing `.macro.com` cookie. Google/SSO
+hostname rather than relying on an existing `.rox.one` cookie. Google/SSO
 redirects still use the hosted authentication service’s redirect allowlist, which
 does not currently include arbitrary development hostnames.
 

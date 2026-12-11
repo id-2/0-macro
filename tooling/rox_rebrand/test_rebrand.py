@@ -167,6 +167,55 @@ class RoxRebrandTests(unittest.TestCase):
             res2 = run_engine(root, check_only=True)
             self.assertEqual(sum(res2.values()), 0, f"Expected idempotent second pass, got {res2}")
 
+    def test_zero_macro_com_email_and_domain_rewrite(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            svc = root / "services" / "auth" / "src"
+            svc.mkdir(parents=True)
+            (svc / "lib.rs").write_text(
+                'const FROM: &str = "auth@macro.com";\n'
+                'const UPPER: &str = "ADMIN@MACRO.COM";\n'
+                'const ENCODED: &str = "macro%7Cteo%40macro.com";\n'
+                'const SPOOF: &str = "foo@notmacro.com";\n'
+                'const EVIL: &str = "https://evilmacro.com/app";\n'
+                'const LABEL: &str = "macro.computer_id";\n',
+                encoding="utf-8",
+            )
+            snap_dir = root / "crates" / "replay" / "snapshots"
+            snap_dir.mkdir(parents=True)
+            (snap_dir / "fixture.sse").write_text('{"email":"support@macro.com"}\n', encoding="utf-8")
+            (snap_dir / "fixture.sse.snap").write_text('---\nsource: test.rs\n---\n{"email":"support@macro.com"}\n', encoding="utf-8")
+            svg_dir = root / "apps" / "marketing" / "src"
+            svg_dir.mkdir(parents=True)
+            (svg_dir / "demo.svg").write_text('<svg><text>ada@macro.com</text></svg>\n', encoding="utf-8")
+
+            sqlx_dir = root / ".sqlx"
+            sqlx_dir.mkdir()
+            orig_q = "SELECT id FROM email_links WHERE rox_id NOT LIKE '%@macro.com'"
+            orig_h = hashlib.sha256(orig_q.encode()).hexdigest()
+            (sqlx_dir / f"query-{orig_h}.json").write_text(
+                json.dumps({"db_name": "PostgreSQL", "query": orig_q, "describe": {"columns": []}, "hash": orig_h}),
+                encoding="utf-8",
+            )
+
+            run_engine(root, check_only=False)
+
+            rs_txt = (svc / "lib.rs").read_text(encoding="utf-8")
+            self.assertIn('"auth@rox.one"', rs_txt)
+            self.assertIn('"ADMIN@ROX.ONE"', rs_txt)
+            self.assertIn('"macro%7Cteo%40rox.one"', rs_txt)
+            self.assertIn('"foo@notmacro.com"', rs_txt)
+            self.assertIn('"https://evilmacro.com/app"', rs_txt)
+            self.assertIn('"macro.computer_id"', rs_txt)
+            self.assertIn("support@rox.one", (snap_dir / "fixture.sse").read_text(encoding="utf-8"))
+            self.assertIn("support@rox.one", (snap_dir / "fixture.sse.snap").read_text(encoding="utf-8"))
+            self.assertIn("ada@rox.one", (svg_dir / "demo.svg").read_text(encoding="utf-8"))
+
+            exp_q = "SELECT id FROM email_links WHERE rox_id NOT LIKE '%@rox.one'"
+            exp_h = hashlib.sha256(exp_q.encode()).hexdigest()
+            self.assertTrue((sqlx_dir / f"query-{exp_h}.json").is_file())
+            self.assertEqual(sum(run_engine(root, check_only=True).values()), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

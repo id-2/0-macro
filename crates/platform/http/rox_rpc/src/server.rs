@@ -549,7 +549,7 @@ impl AcceptBackoff {
 }
 
 /// Who called: the URI SAN of the caller's verified client certificate, e.g.
-/// `spiffe://macro.com/prd/email-service`. On every request of a connection
+/// `spiffe://rox.one/prd/email-service`. On every request of a connection
 /// whose certificate names exactly one; a service decides what each
 /// identity may call.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -576,7 +576,7 @@ impl PeerIdentity {
         request.extensions().get::<Self>()
     }
 
-    /// The identity, e.g. `spiffe://macro.com/prd/email-service`.
+    /// The identity, e.g. `spiffe://rox.one/prd/email-service`.
     pub fn as_str(&self) -> &str {
         &self.0
     }

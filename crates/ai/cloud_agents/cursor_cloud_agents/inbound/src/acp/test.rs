@@ -1235,7 +1235,7 @@ async fn a_usage_limit_refusal_answers_the_prompt_with_a_notice() {
     );
     assert_eq!(
         error["data"]["link"]["url"],
-        "https://macro.com/docs/AI/cursor#cursor-usage-and-billing"
+        "https://rox.one/docs/AI/cursor#cursor-usage-and-billing"
     );
     let message = error["message"].as_str().expect("a message");
     assert!(

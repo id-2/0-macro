@@ -8,7 +8,7 @@ use search_cursor_types::SearchCursorOption;
 
 fn main() {
     let args = UnifiedSearchArgs {
-        user_id: "macro|gab@macro.com".to_string(),
+        user_id: "macro|gab@rox.one".to_string(),
         page: 0,
         page_size: 10,
         match_type: "partial".to_string(),

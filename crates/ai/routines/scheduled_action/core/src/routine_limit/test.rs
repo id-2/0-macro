@@ -12,7 +12,7 @@ fn action(trigger: Value, enabled: bool, next_run: bool) -> ScheduledAction {
     let now = Utc::now();
     ScheduledAction {
         id: None,
-        owner: Owner::from_principal_str("macro|routine-owner@macro.com").unwrap(),
+        owner: Owner::from_principal_str("macro|routine-owner@rox.one").unwrap(),
         name: "routine".into(),
         trigger: serde_json::from_value(trigger).unwrap(),
         kind: ActionKind::Agent,

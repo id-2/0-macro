@@ -167,7 +167,7 @@ async fn permanent_rejections_do_not_query_candidates() {
     *payload = serde_json::from_value(json!({"event_type":"document.updated", "metadata": {
         "document_id":generate_uuid_v7(),"share_permission_updated":false,
         "actor":"guest|01900000-0000-7000-8000-000000000004",
-        "actor_user_id":"macro|event-actor@macro.com", "owner":"macro|event-actor@macro.com"
+        "actor_user_id":"macro|event-actor@rox.one", "owner":"macro|event-actor@rox.one"
     }}))
     .unwrap();
     assert_eq!(
@@ -219,7 +219,7 @@ async fn mentions_mail_and_calls_only_admit_their_recipient_even_when_others_hav
         subscribed.filters = serde_json::from_value(json!([{"events":[name]}])).unwrap();
         let mut other = subscribed.clone();
         other.action_id = generate_uuid_v7();
-        other.owner = Owner::User(RoxUserIdStr::parse_from_str("macro|other@macro.com").unwrap());
+        other.owner = Owner::User(RoxUserIdStr::parse_from_str("macro|other@rox.one").unwrap());
         let action_id = subscribed.action_id;
         let repo = Arc::new(Repo::default());
         repo.0.lock().unwrap().configurations = vec![subscribed, other];
@@ -252,16 +252,16 @@ async fn mentions_mail_and_calls_only_admit_their_recipient_even_when_others_hav
             })).unwrap()),
             "call.ended" => EventPayload::Call(serde_json::from_value(json!({
                 "event_type":"call.record_archived", "metadata": {
-                    "call_id": id, "channel_id": null, "created_by": "macro|host@macro.com",
+                    "call_id": id, "channel_id": null, "created_by": "macro|host@rox.one",
                     "started_at": Utc::now(), "ended_at": Utc::now(), "duration_ms": 1_000,
-                    "participant_count": 2, "participants": ["macro|host@macro.com", owner],
+                    "participant_count": 2, "participants": ["macro|host@rox.one", owner],
                     "has_recording": false, "archive_reason": "last_participant_left"
                 }
             })).unwrap()),
             _ => EventPayload::Message(MessageFact::Mentioned(
                 serde_json::from_value(json!({
                     "parent": {"type":"channel", "id": id}, "message_id": id, "root_id": id,
-                    "sender": "macro|sender@macro.com", "content":"", "created_at": Utc::now(),
+                    "sender": "macro|sender@rox.one", "content":"", "created_at": Utc::now(),
                     "mentioned": {"entity_type":"user", "entity_id": owner}
                 }))
                 .unwrap(),
@@ -486,9 +486,9 @@ fn account(email: &str) -> RoxUserIdStr<'static> {
 
 #[tokio::test]
 async fn mail_into_a_delegated_inbox_reaches_the_routines_of_who_reads_it() {
-    let team_inbox = account("team-inbox@macro.com");
-    let reader = account("reader@macro.com");
-    let stranger = account("stranger@macro.com");
+    let team_inbox = account("team-inbox@rox.one");
+    let reader = account("reader@rox.one");
+    let stranger = account("stranger@rox.one");
     let (shared, private) = (generate_uuid_v7(), generate_uuid_v7());
     let routines = [
         mail_routine(&reader),
@@ -582,7 +582,7 @@ async fn delegations_are_read_only_for_mail_another_owner_could_receive() {
 
 #[tokio::test]
 async fn unreadable_delegations_defer_intake_until_redelivery() {
-    let team_inbox = account("team-inbox@macro.com");
+    let team_inbox = account("team-inbox@rox.one");
     let reader = user();
     let link = generate_uuid_v7();
     let repo = Arc::new(Repo::default());
@@ -615,7 +615,7 @@ const BOT: &str = "bot|01900000-0000-7000-8000-000000000004";
 /// A document edit by an agent, for `on_behalf_of` when it names someone.
 fn agent_update(on_behalf_of: Option<&str>) -> IncomingEvent {
     let mut metadata = json!({
-        "document_id": generate_uuid_v7(), "owner": "macro|event-actor@macro.com",
+        "document_id": generate_uuid_v7(), "owner": "macro|event-actor@rox.one",
         "actor": BOT, "share_permission_updated": false
     });
     if let Some(user) = on_behalf_of {
@@ -649,7 +649,7 @@ async fn an_agents_change_starts_routines_unless_it_worked_for_their_owner() {
     repo.0.lock().unwrap().configurations.push(configuration());
     let service = service_for(&repo, AutomatedRunBudget::DEFAULT);
     // An autonomous agent, and one working for someone else.
-    for for_whom in [None, Some("macro|someone-else@macro.com")] {
+    for for_whom in [None, Some("macro|someone-else@rox.one")] {
         assert_eq!(
             service.ingest(&agent_update(for_whom)).await.unwrap(),
             EventIngestionResult::Admitted { inserted: 1 },

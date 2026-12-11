@@ -34,7 +34,7 @@ mod schemas;
 mod views;
 use databases_core::models::{Column, ColumnDetail, Database, Table, TableDetail, TableVersion};
 
-const USER: &str = "macro|wolf@macro.com";
+const USER: &str = "macro|wolf@rox.one";
 
 fn user() -> RoxUserIdStr<'static> {
     RoxUserIdStr::parse_from_str(USER).expect("valid user id")

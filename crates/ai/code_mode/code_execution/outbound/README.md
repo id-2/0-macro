@@ -293,7 +293,7 @@ default) is the old path.
 `RunEnvironment::endpoints` carries the SDK's hosts and the web app origin; the
 host fills both from `service_urls`. Leaving `webAppUrl` out of
 `new Macro(...)` makes the SDK default to prod, so `webUrl()` links on dev and
-local would point at macro.com.
+local would point at rox.one.
 
 `ExecutionService` checks every attended program before it takes a process
 slot; one with type errors fails with `FailureCode::Compile` and the checker's

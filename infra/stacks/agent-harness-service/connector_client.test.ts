@@ -35,7 +35,7 @@ function build(privateDns: boolean) {
   return new ConnectorClient(`connector-client-${privateDns}`, {
     settings: { endpointServiceName: SERVICE_NAME, privateDns },
     stack: 'dev',
-    apiHost: 'api.connect.dev.macro.com',
+    apiHost: 'api.connect.dev.rox.one',
     vpcId: 'vpc-1',
     subnetIds: Object.keys(SUBNET_ZONES),
     harness: { role, securityGroupId: 'sg-harness' },
@@ -215,7 +215,7 @@ describe('ConnectorClient', () => {
       'aws:route53/record:Record',
       'connector-client-false'
     );
-    expect(record[0].inputs.name).toBe('api.connect.dev.macro.com');
+    expect(record[0].inputs.name).toBe('api.connect.dev.rox.one');
     expect(record[0].inputs.aliases[0].name).toBe(
       'vpce-1.vpce-svc.amazonaws.com'
     );

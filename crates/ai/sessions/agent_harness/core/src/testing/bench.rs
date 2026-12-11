@@ -81,7 +81,7 @@ pub fn sender() -> RoxUserIdStr<'static> {
 /// A sender whose email domain is `is_macro_staff` - the identity the
 /// Daytona staff gate admits.
 pub fn staff_sender() -> RoxUserIdStr<'static> {
-    RoxUserIdStr::try_from_email("staff@macro.com").expect("a valid user id")
+    RoxUserIdStr::try_from_email("staff@rox.one").expect("a valid user id")
 }
 
 pub fn open_command() -> OpenSession {

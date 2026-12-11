@@ -16,7 +16,7 @@ async function credentials(identity: string) {
 }
 
 const [server, client] = await Promise.all([
-  credentials('spiffe://macro.com/test/server'),
-  credentials('spiffe://macro.com/test/client'),
+  credentials('spiffe://rox.one/test/server'),
+  credentials('spiffe://rox.one/test/client'),
 ]);
 console.log(JSON.stringify({ server, client }));
