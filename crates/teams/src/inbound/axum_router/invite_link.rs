@@ -29,6 +29,16 @@ use super::TeamRouterState;
 pub struct TeamInviteLinkResponse {
     /// The link's token, or null when the team has no invite link.
     pub token: Option<TeamInviteLinkToken>,
+    /// Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`),
+    /// decrypted from `token_ciphertext` so admins can re-copy without rotation.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub invite_url: Option<String>,
+    /// Active team `@handle` bound to the invite link, when present.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub handle: Option<String>,
+    /// Active v2 link generation number, when present.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub generation: Option<i32>,
 }
 
 /// A newly created team invite link.
@@ -36,6 +46,16 @@ pub struct TeamInviteLinkResponse {
 pub struct CreatedTeamInviteLinkResponse {
     /// The new link's token. Any previous link stops working.
     pub token: TeamInviteLinkToken,
+    /// Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`),
+    /// when the team has an active `@handle`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub invite_url: Option<String>,
+    /// Active team `@handle` bound to the invite link, when present.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub handle: Option<String>,
+    /// Newly minted v2 link generation number, when present.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub generation: Option<i32>,
 }
 
 /// The result of opening a team invite link.
@@ -128,11 +148,20 @@ pub async fn get_handler<
     access: MacroUserTeamExtractorV2<MemberTeamRole, Eas, Auth>,
     State(state): State<TeamRouterState<T, Eas, Auth>>,
 ) -> Result<Json<TeamInviteLinkResponse>, ManageTeamInviteLinkError> {
-    let token = state
+    let receipt = access.entity_access_receipt;
+    let token = state.service.get_team_invite_link(receipt.clone()).await?;
+    let v2 = state
         .service
-        .get_team_invite_link(access.entity_access_receipt)
-        .await?;
-    Ok(Json(TeamInviteLinkResponse { token }))
+        .get_team_invite_link_v2(receipt)
+        .await
+        .ok()
+        .flatten();
+    Ok(Json(TeamInviteLinkResponse {
+        token,
+        invite_url: v2.as_ref().map(|link| link.url.clone()),
+        handle: v2.as_ref().map(|link| link.handle.clone()),
+        generation: v2.as_ref().map(|link| link.generation),
+    }))
 }
 
 /// Creates the team's invite link, replacing any existing one. Anyone who may
@@ -158,13 +187,25 @@ pub async fn create_handler<
     access: MacroUserTeamExtractorV2<MemberTeamRole, Eas, Auth>,
     State(state): State<TeamRouterState<T, Eas, Auth>>,
 ) -> Result<(StatusCode, Json<CreatedTeamInviteLinkResponse>), ManageTeamInviteLinkError> {
+    let receipt = access.entity_access_receipt;
     let token = state
         .service
-        .create_team_invite_link(access.entity_access_receipt)
+        .create_team_invite_link(receipt.clone())
         .await?;
+    let v2 = state
+        .service
+        .get_team_invite_link_v2(receipt)
+        .await
+        .ok()
+        .flatten();
     Ok((
         StatusCode::CREATED,
-        Json(CreatedTeamInviteLinkResponse { token }),
+        Json(CreatedTeamInviteLinkResponse {
+            token,
+            invite_url: v2.as_ref().map(|link| link.url.clone()),
+            handle: v2.as_ref().map(|link| link.handle.clone()),
+            generation: v2.as_ref().map(|link| link.generation),
+        }),
     ))
 }
 

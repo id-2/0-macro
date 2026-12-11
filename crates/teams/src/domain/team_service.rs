@@ -1,6 +1,10 @@
 //! Contains the service logic for teams
 
+/// Team join applications (`team_join_applications`).
+pub mod applications;
 mod invite_link;
+/// Version 2 encrypted shareable team invite links and public invite exchange.
+pub mod invite_link_v2;
 #[cfg(feature = "ports")]
 pub mod invite_reminders;
 mod subscription_items;
@@ -23,6 +27,7 @@ use macro_event_broker::{MacroEventBroker, NoopMacroEventBroker};
 use macro_user_id::{
     cowlike::CowLike,
     email::{Email, ReadEmailParts},
+    handle::{MailboxHandle, ROX_MAIL_DOMAIN},
     lowercased::Lowercase,
     user_id::MacroUserIdStr,
 };
@@ -48,13 +53,14 @@ use crate::domain::{
     },
     invite_rewards::{InviteRewardEvent, InviteRewarder, NoOpInviteRewarder},
     model::{
-        CreateTeamError, CustomerError, DeleteTeamError, InviteUsersToTeamError,
-        JoinTeamDirectlyError, JoinTeamError, PatchTeamCrmSettingsResponse, PatchTeamRequest,
-        RemoveTeamInviteError, RemoveUserFromAllTeamsError, RemoveUserFromTeamError,
-        RemovedTeamMember, RestorePermissionsForTeamMembersError,
-        RevokePermissionsForTeamMembersError, SeatPlan, SetTeamMemberPlanError, Team, TeamError,
-        TeamInvite, TeamInviteDetails, TeamMember, TeamMembers, TeamRole, TeamWithMembers,
-        ToggleAutoJoinDomainError, is_generic_email_domain, team_slug_from_name,
+        CreateTeamError, CreateTeamOptions, CustomerError, DeleteTeamError,
+        InviteUsersToTeamError, JoinTeamDirectlyError, JoinTeamError,
+        PatchTeamCrmSettingsResponse, PatchTeamRequest, RemoveTeamInviteError,
+        RemoveUserFromAllTeamsError, RemoveUserFromTeamError, RemovedTeamMember,
+        RestorePermissionsForTeamMembersError, RevokePermissionsForTeamMembersError, SeatPlan,
+        SetTeamMemberPlanError, Team, TeamError, TeamInvite, TeamInviteDetails, TeamMember,
+        TeamMembers, TeamRole, TeamWithMembers, ToggleAutoJoinDomainError, is_generic_email_domain,
+        team_slug_from_name,
     },
     open_seat_release::{NoOpOpenSeatRelease, OpenSeatRelease, SeatPlanChange, SubscriptionStart},
     owned_entity_cleanup::{
@@ -1502,6 +1508,36 @@ where
         subscription_id: Option<&stripe::SubscriptionId>,
         allow_domain_join: bool,
     ) -> Result<Team, CreateTeamError> {
+        self.create_team_with_options(
+            user_id,
+            team_name,
+            subscription_id,
+            allow_domain_join,
+            CreateTeamOptions::default(),
+        )
+        .await
+    }
+
+    #[tracing::instrument(skip(self), err)]
+    async fn create_team_with_options(
+        &self,
+        user_id: &MacroUserIdStr<'_>,
+        team_name: &str,
+        subscription_id: Option<&stripe::SubscriptionId>,
+        allow_domain_join: bool,
+        mut options: CreateTeamOptions,
+    ) -> Result<Team, CreateTeamError> {
+        if let Some(raw_handle) = options.handle.take() {
+            let parsed = MailboxHandle::parse_normalized(&raw_handle)
+                .map_err(|_| CreateTeamError::InvalidHandle(raw_handle))?;
+            options.handle = Some(parsed.into_string());
+        }
+        if options.storage_contribution_cap_bytes < 0 {
+            return Err(CreateTeamError::InvalidStorageContribution(
+                options.storage_contribution_cap_bytes,
+            ));
+        }
+
         // CRM records are available immediately. Email backfill is requested
         // separately when each member explicitly consents to their mailbox.
         let team_slug = team_slug_from_name(team_name);
@@ -1515,21 +1551,24 @@ where
                 .map_err(|e| CreateTeamError::StorageLayerError(e.into()))?,
         );
         // Colleagues who sign up with the owner's work domain join the team
-        // automatically unless the owner opted out. Owners can change it in
-        // settings.
+        // automatically unless the owner opted out. Generic domains and
+        // `rox.one` are never allowed for automatic domain join.
         let owner_email = user_id.email_part().lowercase();
+        let owner_domain = owner_email.domain_part();
         let auto_join_domain = (allow_domain_join
-            && !is_generic_email_domain(owner_email.domain_part()))
-        .then(|| owner_email.domain_part().to_owned());
+            && !is_generic_email_domain(owner_domain)
+            && !owner_domain.eq_ignore_ascii_case(ROX_MAIL_DOMAIN))
+        .then(|| owner_domain.to_owned());
         let team = self
             .team_repository
-            .create_team(
+            .create_team_with_options(
                 user_id,
                 team_name,
                 &team_slug,
                 subscription_id,
                 owner_plan,
                 auto_join_domain.as_deref(),
+                &options,
             )
             .await?;
         let owner_id = user_id.clone().into_owned();
@@ -2872,5 +2911,92 @@ where
             .await?;
 
         Ok(())
+    }
+}
+
+impl<TR, CR, CS, URPS, NI, CE, TCRMS, TA, CNE, EB, OSR, OEC>
+    applications::TeamJoinApplicationService
+    for TeamServiceImpl<TR, CR, CS, URPS, NI, CE, TCRMS, TA, CNE, EB, OSR, OEC>
+where
+    TR: TeamRepository,
+    CR: CustomerRepository,
+    CS: ChannelService + Clone,
+    URPS: UserRolesAndPermissionsService,
+    NI: NotificationIngress,
+    CE: CrmEnqueuer,
+    TCRMS: TeamCrmSettingsRepository,
+    TA: TeamAnalytics,
+    CNE: ContactsEnqueuer,
+    EB: MacroEventBroker + Clone,
+    OSR: OpenSeatRelease,
+    OEC: OwnedEntityCleanup,
+{
+    #[tracing::instrument(skip(self), err)]
+    async fn submit_team_join_application(
+        &self,
+        applicant_user_id: &MacroUserIdStr<'_>,
+        team_id: uuid::Uuid,
+        note: Option<String>,
+    ) -> Result<applications::TeamJoinApplication, applications::TeamJoinApplicationError> {
+        self.team_repository
+            .submit_team_join_application(applicant_user_id, team_id, note)
+            .await
+    }
+
+    #[tracing::instrument(skip(self, entity_access_receipt), err)]
+    async fn list_team_join_applications(
+        &self,
+        entity_access_receipt: EntityAccessReceipt<AdminTeamRole>,
+        status: Option<applications::TeamJoinApplicationStatus>,
+    ) -> Result<Vec<applications::TeamJoinApplication>, applications::TeamJoinApplicationError> {
+        let team_id = macro_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id)
+            .map_err(|_| applications::TeamJoinApplicationError::TeamNotFound)?;
+        self.team_repository
+            .list_team_join_applications(team_id, status)
+            .await
+    }
+
+    #[tracing::instrument(skip(self, entity_access_receipt), err)]
+    async fn approve_team_join_application(
+        &self,
+        entity_access_receipt: EntityAccessReceipt<AdminTeamRole>,
+        application_id: uuid::Uuid,
+    ) -> Result<applications::ApproveApplicationResult, applications::TeamJoinApplicationError>
+    {
+        let team_id = macro_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id)
+            .map_err(|_| applications::TeamJoinApplicationError::TeamNotFound)?;
+        let reviewer = entity_access_receipt
+            .get_authenticated_user()
+            .map_err(|e| applications::TeamJoinApplicationError::Forbidden(e.to_string()))?;
+        self.team_repository
+            .approve_team_join_application(team_id, reviewer, application_id)
+            .await
+    }
+
+    #[tracing::instrument(skip(self, entity_access_receipt), err)]
+    async fn reject_team_join_application(
+        &self,
+        entity_access_receipt: EntityAccessReceipt<AdminTeamRole>,
+        application_id: uuid::Uuid,
+    ) -> Result<applications::TeamJoinApplication, applications::TeamJoinApplicationError> {
+        let team_id = macro_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id)
+            .map_err(|_| applications::TeamJoinApplicationError::TeamNotFound)?;
+        let reviewer = entity_access_receipt
+            .get_authenticated_user()
+            .map_err(|e| applications::TeamJoinApplicationError::Forbidden(e.to_string()))?;
+        self.team_repository
+            .reject_team_join_application(team_id, reviewer, application_id)
+            .await
+    }
+
+    #[tracing::instrument(skip(self), err)]
+    async fn withdraw_team_join_application(
+        &self,
+        applicant_user_id: &MacroUserIdStr<'_>,
+        application_id: uuid::Uuid,
+    ) -> Result<applications::TeamJoinApplication, applications::TeamJoinApplicationError> {
+        self.team_repository
+            .withdraw_team_join_application(applicant_user_id, application_id)
+            .await
     }
 }

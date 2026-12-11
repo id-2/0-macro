@@ -1,20 +1,34 @@
 //! Implementation for TeamRepository using RoxDB.
 use crate::domain::{
     model::{
-        AcceptedTeamInvite, CreateTeamError, DueInviteReminder, InviteUsersToTeamError,
-        PatchTeamRequest, RemoveTeamInviteError, RemoveUserFromTeamError, RemovedTeamMember,
-        SeatPlan, Team, TeamError, TeamInvite, TeamInviteDetails, TeamInviteLinkTeam,
-        TeamInviteLinkToken, TeamInviteSnapshot, TeamMember, TeamMembers, TeamPlan, TeamRole,
-        TeamWithMembers, ToggleAutoJoinDomainError, is_generic_email_domain, normalize_team_slug,
+        AcceptedTeamInvite, CreateTeamError, CreateTeamOptions, DueInviteReminder,
+        InviteUsersToTeamError, PatchTeamRequest, RemoveTeamInviteError, RemoveUserFromTeamError,
+        RemovedTeamMember, SeatPlan, Team, TeamError, TeamInvite, TeamInviteDetails,
+        TeamInviteLinkTeam, TeamInviteLinkToken, TeamInviteSnapshot, TeamMember, TeamMembers,
+        TeamPlan, TeamRole, TeamWithMembers, ToggleAutoJoinDomainError, is_generic_email_domain,
+        normalize_team_slug,
     },
     owned_entity_cleanup::ClearedTeam,
     team_repo::{TeamMembersService, TeamRepository},
-    team_service::invite_resend_interval,
+    team_service::{
+        applications::{
+            ApproveApplicationResult, PgTeamApplicationsRepo, TeamJoinApplication,
+            TeamJoinApplicationError, TeamJoinApplicationStatus,
+        },
+        invite_link_v2::{
+            InviteLinkV2Keyring, MintedInviteLinkV2, PgInviteLinkV2Store, TEAM_BASE_QUOTA_BYTES,
+            TEAM_CREATED_OUTBOX_EVENT_TYPE, TEAM_CREATED_OUTBOX_EVENT_VERSION,
+            format_v2_invite_url,
+        },
+        invite_resend_interval,
+    },
 };
+use chrono::{DateTime, Utc};
 use entity_access_db_utils::{EntityAccessSourceType, delete_source_grants, team_share};
 use macro_user_id::{
     cowlike::CowLike,
     email::{Email, ReadEmailParts},
+    handle::ROX_MAIL_DOMAIN,
     lowercased::Lowercase,
     user_id::MacroUserIdStr,
 };
@@ -40,12 +54,23 @@ mod test;
 pub struct TeamRepositoryImpl {
     /// The underlying sqlx::PgPool connected to macrodb.
     pool: PgPool,
+    /// Key material for v2 team invite link HMAC indexing and AES-256-GCM encryption.
+    invite_v2_keyring: InviteLinkV2Keyring,
 }
 
 impl TeamRepositoryImpl {
     /// Creates a new instance of TeamRepositoryImpl
     pub fn new(pool: PgPool) -> Self {
-        Self { pool }
+        Self {
+            pool,
+            invite_v2_keyring: InviteLinkV2Keyring::from_env_or_ephemeral(),
+        }
+    }
+
+    /// Overrides the keyring used for v2 invite links.
+    pub fn with_invite_v2_keyring(mut self, keyring: InviteLinkV2Keyring) -> Self {
+        self.invite_v2_keyring = keyring;
+        self
     }
 }
 
@@ -73,6 +98,11 @@ impl TeamRepositoryImpl {
     }
 
     #[tracing::instrument(skip(self), err)]
+    #[allow(
+        clippy::disallowed_methods,
+        clippy::too_many_arguments,
+        reason = "runtime queries for additive Rox account tables (handles, public_profiles, storage_accounts, team_invite_links_v2, domain_outbox)"
+    )]
     async fn create_team_inner(
         &self,
         user_id: &MacroUserIdStr<'_>,
@@ -81,12 +111,13 @@ impl TeamRepositoryImpl {
         subscription_id: Option<&stripe::SubscriptionId>,
         owner_plan: SeatPlan,
         auto_join_domain: Option<&str>,
-    ) -> Result<Team, sqlx::Error> {
+        options: &CreateTeamOptions,
+    ) -> Result<Team, CreateTeamError> {
         let mut transaction = self.pool.begin().await?;
 
         let id = macro_uuid::generate_uuid_v7();
 
-        let team = sqlx::query!(
+        let mut team = sqlx::query!(
             r#"
             INSERT INTO team (
                 id, name, slug, owner_id, seat_count, subscription_id, paying, auto_join_domain
@@ -120,6 +151,10 @@ impl TeamRepositoryImpl {
                 allow_non_admin_invites: row.allow_non_admin_invites,
                 default_link_share: row.default_link_share,
                 language: row.language,
+                handle: None,
+                visibility: None,
+                storage_contribution_cap_bytes: None,
+                invite_url: None,
             })
         })
         .fetch_one(&mut *transaction)
@@ -149,9 +184,225 @@ impl TeamRepositoryImpl {
         .execute(&mut *transaction)
         .await?;
 
+        // Resolve immutable account_id when linked; fall back to deterministic UUIDv5
+        // for non-FK audit columns in legacy test fixtures.
+        let linked_account_id: Option<uuid::Uuid> = sqlx::query_scalar(
+            "SELECT account_id FROM account_user_links WHERE user_profile_id = $1 LIMIT 1",
+        )
+        .bind(user_id.as_ref())
+        .fetch_optional(&mut *transaction)
+        .await?;
+        let owner_uuid = linked_account_id.unwrap_or_else(|| {
+            uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_OID, user_id.as_ref().as_bytes())
+        });
+
+        // 1. Bind optional public `@handle` in the unified `handles` registry.
+        if let Some(normalized_handle) = options.handle.as_deref() {
+            let existing = sqlx::query(
+                r#"
+                SELECT state, expires_at
+                FROM handles
+                WHERE normalized = $1
+                FOR UPDATE
+                "#,
+            )
+            .bind(normalized_handle)
+            .fetch_optional(&mut *transaction)
+            .await?;
+
+            if let Some(row) = existing {
+                let state: String = row.try_get("state")?;
+                let expires_at: Option<DateTime<Utc>> = row.try_get("expires_at")?;
+                let expired_reservation =
+                    state == "reserved" && expires_at.is_some_and(|exp| exp <= Utc::now());
+                if !expired_reservation {
+                    return Err(CreateTeamError::HandleTaken);
+                }
+                sqlx::query(
+                    r#"
+                    UPDATE handles
+                    SET owner_kind = 'team',
+                        account_id = NULL,
+                        team_id = $2,
+                        reservation_id = NULL,
+                        state = 'active',
+                        expires_at = NULL,
+                        version = version + 1,
+                        updated_at = NOW()
+                    WHERE normalized = $1
+                    "#,
+                )
+                .bind(normalized_handle)
+                .bind(team.id)
+                .execute(&mut *transaction)
+                .await?;
+            } else {
+                let insert_handle = sqlx::query(
+                    r#"
+                    INSERT INTO handles (normalized, owner_kind, account_id, team_id, state)
+                    VALUES ($1, 'team', NULL, $2, 'active')
+                    "#,
+                )
+                .bind(normalized_handle)
+                .bind(team.id)
+                .execute(&mut *transaction)
+                .await;
+
+                if let Err(err) = insert_handle {
+                    if err
+                        .as_database_error()
+                        .is_some_and(|db| db.is_unique_violation())
+                    {
+                        return Err(CreateTeamError::HandleTaken);
+                    }
+                    return Err(err.into());
+                }
+            }
+            team.handle = Some(normalized_handle.to_owned());
+        }
+
+        // 2. Create `public_profiles` row (`owner_kind = 'team'`, private by default).
+        let visibility = options.visibility.as_str();
+        sqlx::query(
+            r#"
+            INSERT INTO public_profiles (
+                owner_kind, owner_id, visibility, display_name,
+                allow_indexing, show_rox_email, dm_policy
+            )
+            VALUES ('team', $1, $2, $3, FALSE, FALSE, 'requests')
+            ON CONFLICT (owner_kind, owner_id) DO NOTHING
+            "#,
+        )
+        .bind(team.id)
+        .bind(visibility)
+        .bind(team_name)
+        .execute(&mut *transaction)
+        .await?;
+        team.visibility = Some(visibility.to_owned());
+
+        // 3. Provision 10 GB base team storage account.
+        sqlx::query(
+            r#"
+            INSERT INTO storage_accounts (owner_kind, owner_id, quota_bytes)
+            VALUES ('team', $1, $2)
+            ON CONFLICT (owner_kind, owner_id) DO NOTHING
+            "#,
+        )
+        .bind(team.id)
+        .bind(TEAM_BASE_QUOTA_BYTES)
+        .execute(&mut *transaction)
+        .await?;
+
+        // Record explicit storage contribution cap only when consented (> 0) and linked.
+        if options.storage_contribution_cap_bytes > 0
+            && let Some(account_id) = linked_account_id
+        {
+            sqlx::query(
+                r#"
+                INSERT INTO team_storage_contributions (
+                    account_id, team_id, consented_cap_bytes, allocated_bytes
+                )
+                VALUES ($1, $2, $3, 0)
+                ON CONFLICT (account_id) DO UPDATE
+                SET team_id = EXCLUDED.team_id,
+                    consented_cap_bytes = EXCLUDED.consented_cap_bytes,
+                    version = team_storage_contributions.version + 1,
+                    updated_at = NOW()
+                "#,
+            )
+            .bind(account_id)
+            .bind(team.id)
+            .bind(options.storage_contribution_cap_bytes)
+            .execute(&mut *transaction)
+            .await?;
+        }
+        team.storage_contribution_cap_bytes = Some(options.storage_contribution_cap_bytes);
+
+        // 4. Mint generation-1 encrypted v2 invite link (`team_invite_links_v2`).
+        let (_v2_record, v2_code) = PgInviteLinkV2Store::mint_or_rotate_in_tx(
+            &mut transaction,
+            &self.invite_v2_keyring,
+            team.id,
+            owner_uuid,
+            None,
+            None,
+        )
+        .await?;
+        if let Some(handle) = team.handle.as_deref() {
+            team.invite_url = Some(format_v2_invite_url(handle, &v2_code));
+        }
+
+        // 5. Idempotently write PII-free `team.created.v1` event to `domain_outbox`.
+        let existing_outbox: Option<uuid::Uuid> = sqlx::query_scalar(
+            r#"
+            SELECT id
+            FROM domain_outbox
+            WHERE aggregate_id = $1
+              AND event_type = $2
+              AND event_version = $3
+            LIMIT 1
+            "#,
+        )
+        .bind(team.id)
+        .bind(TEAM_CREATED_OUTBOX_EVENT_TYPE)
+        .bind(TEAM_CREATED_OUTBOX_EVENT_VERSION)
+        .fetch_optional(&mut *transaction)
+        .await?;
+
+        if existing_outbox.is_none() {
+            let outbox_id = uuid::Uuid::now_v7();
+            let payload = serde_json::json!({
+                "team_id": team.id,
+                "handle": team.handle.as_deref().unwrap_or(""),
+                "owner_account_id": owner_uuid,
+            });
+            sqlx::query(
+                r#"
+                INSERT INTO domain_outbox (id, event_type, event_version, aggregate_id, payload)
+                VALUES ($1, $2, $3, $4, $5)
+                "#,
+            )
+            .bind(outbox_id)
+            .bind(TEAM_CREATED_OUTBOX_EVENT_TYPE)
+            .bind(TEAM_CREATED_OUTBOX_EVENT_VERSION)
+            .bind(team.id)
+            .bind(payload)
+            .execute(&mut *transaction)
+            .await?;
+        }
+
         transaction.commit().await?;
 
         Ok(team)
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime enrichment from additive handles and public_profiles tables"
+    )]
+    async fn enrich_team_rox_metadata(&self, team: &mut Team) {
+        let row = sqlx::query(
+            r#"
+            SELECT h.normalized AS handle, p.visibility AS visibility
+            FROM (SELECT $1::uuid AS team_id) q
+            LEFT JOIN handles h
+              ON h.owner_kind = 'team' AND h.team_id = q.team_id AND h.state = 'active'
+            LEFT JOIN public_profiles p
+              ON p.owner_kind = 'team' AND p.owner_id = q.team_id
+            "#,
+        )
+        .bind(team.id)
+        .fetch_optional(&self.pool)
+        .await;
+
+        if let Ok(Some(row)) = row {
+            if let Ok(handle) = row.try_get::<Option<String>, _>("handle") {
+                team.handle = handle;
+            }
+            if let Ok(visibility) = row.try_get::<Option<String>, _>("visibility") {
+                team.visibility = visibility;
+            }
+        }
     }
 }
 
@@ -381,6 +632,29 @@ impl TeamRepository for TeamRepositoryImpl {
         owner_plan: SeatPlan,
         auto_join_domain: Option<&str>,
     ) -> Result<Team, CreateTeamError> {
+        self.create_team_with_options(
+            user_id,
+            team_name,
+            team_slug,
+            subscription_id,
+            owner_plan,
+            auto_join_domain,
+            &CreateTeamOptions::default(),
+        )
+        .await
+    }
+
+    #[tracing::instrument(skip(self), err)]
+    async fn create_team_with_options(
+        &self,
+        user_id: &MacroUserIdStr<'_>,
+        team_name: &str,
+        team_slug: &str,
+        subscription_id: Option<&stripe::SubscriptionId>,
+        owner_plan: SeatPlan,
+        auto_join_domain: Option<&str>,
+        options: &CreateTeamOptions,
+    ) -> Result<Team, CreateTeamError> {
         if team_name.is_empty() || team_name.len() > 50 {
             return Err(CreateTeamError::InvalidTeamName(team_name.to_string()));
         }
@@ -392,9 +666,9 @@ impl TeamRepository for TeamRepositoryImpl {
             subscription_id,
             owner_plan,
             auto_join_domain,
+            options,
         )
         .await
-        .map_err(|e| e.into())
     }
 
     #[tracing::instrument(skip(self), err)]
@@ -1224,7 +1498,7 @@ impl TeamRepository for TeamRepositoryImpl {
 
     #[tracing::instrument(skip(self), err)]
     async fn get_team_by_id(&self, team_id: &uuid::Uuid) -> Result<TeamWithMembers, TeamError> {
-        let team = sqlx::query!(
+        let mut team = sqlx::query!(
             r#"
             SELECT t.id, t.name, t.slug, t.owner_id, t.auto_join_domain, t.enterprise,
                 t.allow_non_admin_invites,
@@ -1251,10 +1525,15 @@ impl TeamRepository for TeamRepositoryImpl {
                 allow_non_admin_invites: row.allow_non_admin_invites,
                 default_link_share: row.default_link_share,
                 language: row.language,
+                handle: None,
+                visibility: None,
+                storage_contribution_cap_bytes: None,
+                invite_url: None,
             })
         })
         .fetch_one(&self.pool)
         .await?;
+        self.enrich_team_rox_metadata(&mut team).await;
 
         let members = sqlx::query!(
             r#"
@@ -1298,7 +1577,7 @@ impl TeamRepository for TeamRepositoryImpl {
 
     #[tracing::instrument(skip(self), err)]
     async fn get_user_teams(&self, user_id: &MacroUserIdStr<'_>) -> Result<Vec<Team>, TeamError> {
-        let teams = sqlx::query!(
+        let mut teams = sqlx::query!(
             r#"
             SELECT t.id, t.name, t.slug, t.owner_id, t.auto_join_domain, t.enterprise,
                 t.allow_non_admin_invites,
@@ -1326,10 +1605,18 @@ impl TeamRepository for TeamRepositoryImpl {
                 allow_non_admin_invites: row.allow_non_admin_invites,
                 default_link_share: row.default_link_share,
                 language: row.language,
+                handle: None,
+                visibility: None,
+                storage_contribution_cap_bytes: None,
+                invite_url: None,
             })
         })
         .fetch_all(&self.pool)
         .await?;
+
+        for team in &mut teams {
+            self.enrich_team_rox_metadata(team).await;
+        }
 
         Ok(teams)
     }
@@ -1750,7 +2037,7 @@ impl TeamRepository for TeamRepositoryImpl {
             let owner_email = owner_id.email_part().lowercase();
             let domain = owner_email.domain_part();
 
-            if is_generic_email_domain(domain) {
+            if is_generic_email_domain(domain) || domain.eq_ignore_ascii_case(ROX_MAIL_DOMAIN) {
                 return Err(ToggleAutoJoinDomainError::GenericDomainNotAllowed(
                     domain.to_owned(),
                 ));
@@ -1791,7 +2078,14 @@ impl TeamRepository for TeamRepositoryImpl {
         token: &TeamInviteLinkToken,
         created_by: &MacroUserIdStr<'_>,
     ) -> Result<(), TeamError> {
-        invite_link::set_team_invite_link(&self.pool, team_id, token, created_by).await
+        invite_link::set_team_invite_link(
+            &self.pool,
+            &self.invite_v2_keyring,
+            team_id,
+            token,
+            created_by,
+        )
+        .await
     }
 
     #[tracing::instrument(skip(self, token), err)]
@@ -1813,6 +2107,72 @@ impl TeamRepository for TeamRepositoryImpl {
         token: &TeamInviteLinkToken,
     ) -> Result<Option<TeamInviteLinkTeam>, TeamError> {
         invite_link::get_team_by_invite_link(&self.pool, token).await
+    }
+
+    #[tracing::instrument(skip(self), err)]
+    async fn get_team_invite_link_v2(
+        &self,
+        team_id: &uuid::Uuid,
+    ) -> Result<Option<MintedInviteLinkV2>, TeamError> {
+        invite_link::get_team_invite_link_v2(&self.pool, &self.invite_v2_keyring, team_id).await
+    }
+
+    #[tracing::instrument(skip(self), err)]
+    async fn submit_team_join_application(
+        &self,
+        applicant_user_id: &MacroUserIdStr<'_>,
+        team_id: uuid::Uuid,
+        note: Option<String>,
+    ) -> Result<TeamJoinApplication, TeamJoinApplicationError> {
+        PgTeamApplicationsRepo::new(self.pool.clone())
+            .submit_application(applicant_user_id, team_id, note)
+            .await
+    }
+
+    #[tracing::instrument(skip(self), err)]
+    async fn list_team_join_applications(
+        &self,
+        team_id: uuid::Uuid,
+        status: Option<TeamJoinApplicationStatus>,
+    ) -> Result<Vec<TeamJoinApplication>, TeamJoinApplicationError> {
+        PgTeamApplicationsRepo::new(self.pool.clone())
+            .list_applications(team_id, status)
+            .await
+    }
+
+    #[tracing::instrument(skip(self), err)]
+    async fn approve_team_join_application(
+        &self,
+        expected_team_id: uuid::Uuid,
+        reviewer_user_id: &MacroUserIdStr<'_>,
+        application_id: uuid::Uuid,
+    ) -> Result<ApproveApplicationResult, TeamJoinApplicationError> {
+        PgTeamApplicationsRepo::new(self.pool.clone())
+            .approve_application(expected_team_id, reviewer_user_id, application_id)
+            .await
+    }
+
+    #[tracing::instrument(skip(self), err)]
+    async fn reject_team_join_application(
+        &self,
+        expected_team_id: uuid::Uuid,
+        reviewer_user_id: &MacroUserIdStr<'_>,
+        application_id: uuid::Uuid,
+    ) -> Result<TeamJoinApplication, TeamJoinApplicationError> {
+        PgTeamApplicationsRepo::new(self.pool.clone())
+            .reject_application(expected_team_id, reviewer_user_id, application_id)
+            .await
+    }
+
+    #[tracing::instrument(skip(self), err)]
+    async fn withdraw_team_join_application(
+        &self,
+        applicant_user_id: &MacroUserIdStr<'_>,
+        application_id: uuid::Uuid,
+    ) -> Result<TeamJoinApplication, TeamJoinApplicationError> {
+        PgTeamApplicationsRepo::new(self.pool.clone())
+            .withdraw_application(applicant_user_id, application_id)
+            .await
     }
 
     #[tracing::instrument(skip(self), err)]

@@ -1,5 +1,7 @@
 //! Axum router for team endpoints.
 
+/// Team join applications (`POST /team/applications`, review, withdraw).
+pub mod applications;
 /// Create a new team.
 pub mod create_team;
 /// Delete a team.
@@ -19,6 +21,8 @@ pub mod get_user_teams;
 /// Read, create, and turn off a team's shareable invite link, and join
 /// through it.
 pub mod invite_link;
+/// Public invite exchange (`POST /public/invites/exchange`) for v2 & legacy links.
+pub mod invite_link_v2;
 /// Invite users to a team.
 pub mod invite_to_team;
 /// Join a team via invite.
@@ -66,6 +70,7 @@ use crate::domain::{
         ToggleAutoJoinDomainError,
     },
     team_repo::{TeamInviteLinkService, TeamService},
+    team_service::applications::TeamJoinApplicationService,
 };
 
 /// Why a team route refused a request that named a team other than the
@@ -131,7 +136,7 @@ impl<T, Eas, Auth> Clone for TeamRouterState<T, Eas, Auth> {
 /// Build the teams router with all endpoints.
 pub fn teams_router<T, Eas, Auth, S>(state: TeamRouterState<T, Eas, Auth>) -> Router<S>
 where
-    T: TeamService + TeamInviteLinkService,
+    T: TeamService + TeamInviteLinkService + TeamJoinApplicationService,
     Eas: EntityAccessService,
     Auth: MacroAuthorizationService,
     S: Send + Sync + 'static,
@@ -187,6 +192,26 @@ where
         .route(
             "/invite-link/join",
             post(invite_link::join_handler::<T, Eas, Auth>),
+        )
+        .route(
+            "/applications",
+            post(applications::submit_handler::<T, Eas, Auth>),
+        )
+        .route(
+            "/{team_id}/applications",
+            get(applications::list_handler::<T, Eas, Auth>),
+        )
+        .route(
+            "/applications/{id}/approve",
+            post(applications::approve_handler::<T, Eas, Auth>).layer(people_only.clone()),
+        )
+        .route(
+            "/applications/{id}/reject",
+            post(applications::reject_handler::<T, Eas, Auth>).layer(people_only.clone()),
+        )
+        .route(
+            "/applications/{id}/withdraw",
+            post(applications::withdraw_handler::<T, Eas, Auth>),
         )
         .route(
             "/join/{team_invite_id}",
@@ -325,6 +350,30 @@ impl IntoResponse for CreateTeamError {
                 StatusCode::BAD_REQUEST,
                 Json(ErrorResponse {
                     message: "invalid team name".into(),
+                }),
+            ),
+            CreateTeamError::InvalidHandle(_) => (
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse {
+                    message: "invalid or reserved team handle".into(),
+                }),
+            ),
+            CreateTeamError::HandleTaken => (
+                StatusCode::CONFLICT,
+                Json(ErrorResponse {
+                    message: "team handle is already taken".into(),
+                }),
+            ),
+            CreateTeamError::InvalidVisibility(_) => (
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse {
+                    message: "invalid team visibility; expected \"private\" or \"public\"".into(),
+                }),
+            ),
+            CreateTeamError::InvalidStorageContribution(_) => (
+                StatusCode::BAD_REQUEST,
+                Json(ErrorResponse {
+                    message: "storage contribution cap must be non-negative".into(),
                 }),
             ),
             CreateTeamError::AlreadyOnTeam => (

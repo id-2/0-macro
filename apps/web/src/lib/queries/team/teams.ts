@@ -113,7 +113,69 @@ export function invalidateTeam(teamId: string) {
   });
 }
 
-type CreateTeamArgs = CreateTeamRequest;
+export type TeamVisibility = 'private' | 'public';
+
+export type CreateTeamExtendedRequest = CreateTeamRequest & {
+  /** Public `@handle` for the team (separate from internal `slug`). */
+  handle?: string;
+  /** Profile visibility (`'private'` by default). */
+  visibility?: TeamVisibility;
+  /** Explicit creator contribution cap in bytes (`0` until consented). */
+  storage_contribution_cap_bytes?: number;
+};
+
+export type TeamWithRoxMetadata = Team & {
+  handle?: string | null;
+  visibility?: TeamVisibility | null;
+  storage_contribution_cap_bytes?: number | null;
+  invite_url?: string | null;
+};
+
+const GIGABYTE = 1_000_000_000;
+
+/** Explicit opt-in storage contribution presets from unused personal 1 TB quota. */
+export const TEAM_STORAGE_CONTRIBUTION_OPTIONS = [
+  { bytes: 0, label: '0 ГБ (не выделять — только базовые 10 ГБ команды)' },
+  { bytes: 50 * GIGABYTE, label: '50 ГБ из личного хранилища' },
+  { bytes: 100 * GIGABYTE, label: '100 ГБ из личного хранилища' },
+  { bytes: 250 * GIGABYTE, label: '250 ГБ из личного хранилища' },
+  { bytes: 500 * GIGABYTE, label: '500 ГБ из личного хранилища' },
+] as const;
+
+/** Strips surrounding whitespace and leading `@`, then lowercases a team handle. */
+export function normalizeTeamHandleInput(raw: string): string {
+  return raw.trim().replace(/^@+/, '').toLowerCase();
+}
+
+/** Formats the canonical public team profile URL (`https://rox.one/@handle`). */
+export function formatTeamProfileUrl(handle: string): string {
+  return `https://rox.one/@${normalizeTeamHandleInput(handle)}`;
+}
+
+export type PendingTeamCreationOptions = {
+  handle?: string;
+  visibility?: TeamVisibility;
+  storageContributionCapBytes?: number;
+};
+
+let pendingTeamCreationOptions: PendingTeamCreationOptions | undefined;
+
+/** Stores optional team creation fields from onboarding until `createTeam` submits. */
+export function setPendingTeamCreationOptions(
+  options: PendingTeamCreationOptions | undefined
+) {
+  pendingTeamCreationOptions = options;
+}
+
+function consumePendingTeamCreationOptions():
+  | PendingTeamCreationOptions
+  | undefined {
+  const current = pendingTeamCreationOptions;
+  pendingTeamCreationOptions = undefined;
+  return current;
+}
+
+type CreateTeamArgs = CreateTeamExtendedRequest;
 type CreateTeamCallbacks = MutationCallbacks<Team, Error, CreateTeamArgs>;
 
 function _useCreateTeamMutation(callbacks?: CreateTeamCallbacks) {
@@ -369,6 +431,12 @@ type CreateTeamWithInvitesArgs = {
    * Sent only when `allowDomainJoin` is also `true` and the team got an
    * auto-join domain; the server sends nothing to a team without one. */
   notifyDomain?: boolean;
+  /** Optional public `@handle` for the team (separate from internal `slug`). */
+  handle?: string;
+  /** Initial team visibility (`'private'` by default). */
+  visibility?: TeamVisibility;
+  /** Explicit creator contribution cap in bytes (`0` until explicitly consented). */
+  storageContributionCapBytes?: number;
 };
 type CreateTeamWithInvitesContext = { previousTeams: Team[] | undefined };
 
@@ -402,12 +470,31 @@ export function useCreateTeamWithInvitesMutation(
       invites,
       allowDomainJoin,
       notifyDomain,
+      handle,
+      visibility,
+      storageContributionCapBytes,
     }: CreateTeamWithInvitesArgs) => {
+      const pendingOptions = consumePendingTeamCreationOptions();
+      const resolvedHandle = normalizeTeamHandleInput(
+        handle ?? pendingOptions?.handle ?? ''
+      );
+      const resolvedVisibility =
+        visibility ?? pendingOptions?.visibility ?? 'private';
+      const resolvedStorageCap =
+        storageContributionCapBytes ??
+        pendingOptions?.storageContributionCapBytes ??
+        0;
+
+      const payload: CreateTeamExtendedRequest = {
+        name,
+        allow_domain_join: allowDomainJoin,
+        ...(resolvedHandle ? { handle: resolvedHandle } : {}),
+        visibility: resolvedVisibility,
+        storage_contribution_cap_bytes: resolvedStorageCap,
+      };
+
       const team = await throwOnErr(() =>
-        authServiceClient.createTeam({
-          name,
-          allow_domain_join: allowDomainJoin,
-        })
+        authServiceClient.createTeam(payload)
       );
 
       if (invites && invites.length > 0) {

@@ -1,0 +1,642 @@
+//! Verification suite for RX-06: Team creation with `@handle`, v2 encrypted
+//! invite links (`https://rox.one/@handle/join/<code>`), `POST /public/invites/exchange`,
+//! unified v2 + legacy revocation, serialized last-use races, and Team join applications
+//! (tests T08 & T09).
+
+use std::{
+    sync::{Arc, Barrier},
+    thread,
+};
+
+use axum::{
+    body::{Body, to_bytes},
+    http::{Request, StatusCode, header},
+};
+use chrono::{Duration, Utc};
+use serde_json::{Value, json};
+use teams::{
+    domain::{
+        model::{CreateTeamError, TeamRole, TeamVisibility, is_generic_email_domain},
+        team_service::{
+            applications::{
+                InMemoryTeamApplicationsEngine, TeamJoinApplicationError,
+                TeamJoinApplicationStatus,
+            },
+            invite_link_v2::{
+                ExchangeInviteRequest, INVITE_INTENT_TTL_SECS, InMemoryInviteLinkV2Engine,
+                InviteExchangeError, InviteLinkV2CryptoError, InviteLinkV2Keyring,
+                InviteRedeemError, InviteRedeemOutcome, TEAM_BASE_QUOTA_BYTES,
+                format_v2_invite_url,
+            },
+        },
+    },
+    inbound::axum_router::invite_link_v2::{PublicInvitesRouterState, public_invites_full_router},
+};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+fn test_keyring() -> InviteLinkV2Keyring {
+    InviteLinkV2Keyring::new([0x11; 32], [0x22; 32])
+}
+
+async fn send_exchange(
+    engine: Arc<InMemoryInviteLinkV2Engine>,
+    body: Value,
+) -> (StatusCode, Value) {
+    let router: axum::Router = public_invites_full_router(PublicInvitesRouterState {
+        service: engine,
+    });
+    let request = Request::builder()
+        .method("POST")
+        .uri("/public/invites/exchange")
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(body.to_string()))
+        .expect("build exchange request");
+
+    let response = router.oneshot(request).await.expect("exchange response");
+    let status = response.status();
+    let bytes = to_bytes(response.into_body(), usize::MAX)
+        .await
+        .expect("read body");
+    let json_body: Value = serde_json::from_slice(&bytes).expect("parse json body");
+    (status, json_body)
+}
+
+#[test]
+fn t08_team_creation_is_idempotent_and_get_preview_never_joins_or_bills() {
+    let engine = InMemoryInviteLinkV2Engine::new(test_keyring());
+    let owner = Uuid::now_v7();
+    let visitor = Uuid::now_v7();
+    let now = Utc::now();
+
+    // `rox.one` must never be treated as a corporate auto-join domain.
+    assert!(is_generic_email_domain("rox.one"));
+    assert!(is_generic_email_domain("ROX.ONE"));
+
+    // Reserved or invalid handles are rejected via MailboxHandle::parse_normalized.
+    assert!(matches!(
+        engine.create_team_idempotent("idem-bad-1", owner, "Acme", "docs", None, None, now),
+        Err(CreateTeamError::InvalidHandle(_))
+    ));
+    assert!(matches!(
+        engine.create_team_idempotent("idem-bad-2", owner, "Acme", "..bad", None, None, now),
+        Err(CreateTeamError::InvalidHandle(_))
+    ));
+    // Negative storage contribution cap is rejected.
+    assert!(matches!(
+        engine.create_team_idempotent("idem-bad-3", owner, "Acme", "acme-team", None, Some(-1), now),
+        Err(CreateTeamError::InvalidStorageContribution(-1))
+    ));
+
+    // First creation binds normalized `@handle`, private profile, 10 GB base quota,
+    // 0 default storage contribution, generation-1 v2 invite, and one outbox event.
+    let first = engine
+        .create_team_idempotent("idem-create-1", owner, "Acme Labs", "  Acme.Labs  ", None, None, now)
+        .expect("create team");
+    assert_eq!(first.handle, "acme.labs");
+    assert_eq!(first.visibility, TeamVisibility::Private);
+    assert_eq!(first.base_quota_bytes, TEAM_BASE_QUOTA_BYTES);
+    assert_eq!(first.storage_contribution_cap_bytes, 0);
+    assert_eq!(first.initial_invite.generation, 1);
+    assert_eq!(
+        first.initial_invite.url,
+        format_v2_invite_url("acme.labs", &first.initial_invite.code)
+    );
+    assert!(
+        first
+            .initial_invite
+            .url
+            .starts_with("https://rox.one/@acme.labs/join/")
+    );
+
+    // Retrying with the same idempotency key is strictly idempotent.
+    let retry = engine
+        .create_team_idempotent("idem-create-1", owner, "Acme Labs", "acme.labs", None, None, now)
+        .expect("idempotent retry");
+    assert_eq!(retry.team_id, first.team_id);
+    assert_eq!(retry.handle, first.handle);
+    assert_eq!(retry.initial_invite.id, first.initial_invite.id);
+    assert_eq!(retry.initial_invite.code, first.initial_invite.code);
+    assert_eq!(retry.outbox_event_id, first.outbox_event_id);
+    assert_eq!(engine.outbox_events_for_team(first.team_id).len(), 1);
+    assert_eq!(engine.member_count(first.team_id), 1);
+    assert_eq!(engine.billed_seat_count(first.team_id), 0);
+
+    // Another account cannot claim the same handle.
+    let other_owner = Uuid::now_v7();
+    assert!(matches!(
+        engine.create_team_idempotent("idem-other", other_owner, "Other", "ACME.LABS", None, None, now),
+        Err(CreateTeamError::HandleTaken)
+    ));
+
+    // GET / bot unfurl preview NEVER joins, NEVER increments uses_count, NEVER bills.
+    for _ in 0..5 {
+        let preview = engine
+            .preview_get_link("v2", Some("acme.labs"), &first.initial_invite.code, now)
+            .expect("preview succeeds");
+        assert_eq!(preview.team_id, first.team_id);
+        assert_eq!(preview.team_name, "Acme Labs");
+    }
+    assert_eq!(engine.member_count(first.team_id), 1);
+    assert_eq!(engine.billed_seat_count(first.team_id), 0);
+    assert_eq!(engine.link_uses_count(first.initial_invite.id), 0);
+
+    // Exchanging link -> opaque 15-minute intentToken ALSO never joins or bills.
+    let exchanged = engine
+        .exchange_invite_to_intent_at(
+            &ExchangeInviteRequest {
+                format: "v2".to_owned(),
+                handle: Some("acme.labs".to_owned()),
+                code: first.initial_invite.code.clone(),
+            },
+            now,
+        )
+        .expect("exchange succeeds");
+    assert_ne!(exchanged.intent_token, first.initial_invite.code);
+    assert_eq!(
+        exchanged.expires_at,
+        now + Duration::seconds(INVITE_INTENT_TTL_SECS)
+    );
+    assert_eq!(engine.member_count(first.team_id), 1);
+    assert_eq!(engine.billed_seat_count(first.team_id), 0);
+    assert_eq!(engine.link_uses_count(first.initial_invite.id), 0);
+
+    // Only explicit authenticated POST redemption joins and increments uses_count / seats.
+    let redeemed = engine
+        .redeem_intent(&exchanged.intent_token, visitor, now + Duration::seconds(30))
+        .expect("explicit POST redeem joins");
+    assert_eq!(
+        redeemed,
+        InviteRedeemOutcome::Joined {
+            team_id: first.team_id,
+            account_id: visitor,
+            uses_count: 1,
+        }
+    );
+    assert_eq!(engine.member_count(first.team_id), 2);
+    assert_eq!(engine.billed_seat_count(first.team_id), 1);
+    assert_eq!(engine.link_uses_count(first.initial_invite.id), 1);
+
+    // Single-use intentToken cannot be replayed.
+    assert_eq!(
+        engine.redeem_intent(&exchanged.intent_token, Uuid::now_v7(), now + Duration::seconds(31)),
+        Err(InviteRedeemError::IntentAlreadyConsumed)
+    );
+}
+
+#[tokio::test]
+async fn t09_revocation_of_both_formats_handle_mismatch_expiry_and_last_use_race() {
+    let engine = Arc::new(InMemoryInviteLinkV2Engine::new(test_keyring()));
+    let owner = Uuid::now_v7();
+    let now = Utc::now();
+
+    let created = engine
+        .create_team_idempotent("idem-t09", owner, "Rocket", "rocket-hq", None, None, now)
+        .expect("create team");
+    let team_id = created.team_id;
+    let legacy_code = Uuid::new_v4().to_string();
+    engine.register_legacy_link(team_id, &legacy_code);
+
+    // 1. HTTP contract checks on POST /public/invites/exchange.
+    let (status, body) = send_exchange(
+        engine.clone(),
+        json!({
+            "format": "v2",
+            "handle": "rocket-hq",
+            "code": created.initial_invite.code,
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(body["intentToken"].as_str().is_some_and(|s| !s.is_empty()));
+    assert!(body["expiresAt"].as_str().is_some());
+
+    // Invalid format -> 400 Bad Request ("invalid").
+    let (status, body) = send_exchange(
+        engine.clone(),
+        json!({
+            "format": "v99",
+            "handle": "rocket-hq",
+            "code": created.initial_invite.code,
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(body["code"], "invalid");
+
+    // Unknown code -> 404 Not Found ("invalid").
+    let (status, body) = send_exchange(
+        engine.clone(),
+        json!({
+            "format": "v2",
+            "handle": "rocket-hq",
+            "code": "nonexistent-secret-code",
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(body["code"], "invalid");
+
+    // Handle mismatch -> 403 Forbidden ("handle_mismatch").
+    let (status, body) = send_exchange(
+        engine.clone(),
+        json!({
+            "format": "v2",
+            "handle": "other-team",
+            "code": created.initial_invite.code,
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["code"], "handle_mismatch");
+
+    // Legacy link works prior to revocation.
+    let (status, _) = send_exchange(
+        engine.clone(),
+        json!({
+            "format": "legacy",
+            "code": legacy_code,
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // 2. Unified revocation immediately blocks BOTH v2 and legacy with 410 Gone ("revoked").
+    engine.revoke_all_team_links(team_id, now);
+    let (v2_status, v2_body) = send_exchange(
+        engine.clone(),
+        json!({
+            "format": "v2",
+            "handle": "rocket-hq",
+            "code": created.initial_invite.code,
+        }),
+    )
+    .await;
+    assert_eq!(v2_status, StatusCode::GONE);
+    assert_eq!(v2_body["code"], "revoked");
+
+    let (legacy_status, legacy_body) = send_exchange(
+        engine.clone(),
+        json!({
+            "format": "legacy",
+            "code": legacy_code,
+        }),
+    )
+    .await;
+    assert_eq!(legacy_status, StatusCode::GONE);
+    assert_eq!(legacy_body["code"], "revoked");
+
+    // 3. Expiry returns 409 Conflict ("expired").
+    let expired_link = engine
+        .mint_or_rotate_v2_link(
+            team_id,
+            owner,
+            Some(5),
+            Some(now - Duration::seconds(1)),
+            now,
+        )
+        .expect("mint expired link");
+    let (exp_status, exp_body) = send_exchange(
+        engine.clone(),
+        json!({
+            "format": "v2",
+            "handle": "rocket-hq",
+            "code": expired_link.code,
+        }),
+    )
+    .await;
+    assert_eq!(exp_status, StatusCode::CONFLICT);
+    assert_eq!(exp_body["code"], "expired");
+
+    // 4. Handle change immediately blocks old handle (403) and revokes old code (410).
+    let pre_rename_link = engine
+        .mint_or_rotate_v2_link(team_id, owner, None, None, now)
+        .expect("mint pre-rename link");
+    engine
+        .change_team_handle(team_id, "rocket-v2", now)
+        .expect("change handle");
+
+    let (old_handle_status, old_handle_body) = send_exchange(
+        engine.clone(),
+        json!({
+            "format": "v2",
+            "handle": "rocket-hq",
+            "code": pre_rename_link.code,
+        }),
+    )
+    .await;
+    assert_eq!(old_handle_status, StatusCode::FORBIDDEN);
+    assert_eq!(old_handle_body["code"], "handle_mismatch");
+
+    let (replayed_code_status, replayed_code_body) = send_exchange(
+        engine.clone(),
+        json!({
+            "format": "v2",
+            "handle": "rocket-v2",
+            "code": pre_rename_link.code,
+        }),
+    )
+    .await;
+    assert_eq!(replayed_code_status, StatusCode::GONE);
+    assert_eq!(replayed_code_body["code"], "revoked");
+
+    // 5. Last-use serialization race (`max_uses = 1`): 8 concurrent joiners -> exactly 1 winner.
+    let one_use_link = engine
+        .mint_or_rotate_v2_link(team_id, owner, Some(1), None, now)
+        .expect("mint single-use link");
+    let joiner_count = 8;
+    let barrier = Arc::new(Barrier::new(joiner_count));
+    let mut handles = Vec::with_capacity(joiner_count);
+    for _ in 0..joiner_count {
+        let eng = engine.clone();
+        let bar = barrier.clone();
+        let code = one_use_link.code.clone();
+        let account = Uuid::now_v7();
+        handles.push(thread::spawn(move || {
+            bar.wait();
+            eng.consume_v2_code_directly("rocket-v2", &code, account, now)
+        }));
+    }
+    let outcomes: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+    let winners = outcomes
+        .iter()
+        .filter(|o| matches!(o, Ok(InviteRedeemOutcome::Joined { .. })))
+        .count();
+    let exhausted = outcomes
+        .iter()
+        .filter(|o| matches!(o, Err(InviteRedeemError::LinkExpiredOrExhausted)))
+        .count();
+    assert_eq!(winners, 1);
+    assert_eq!(exhausted, joiner_count - 1);
+    assert_eq!(engine.link_uses_count(one_use_link.id), 1);
+    assert_eq!(engine.member_count(team_id), 2);
+    assert_eq!(engine.billed_seat_count(team_id), 1);
+
+    // After max_uses is reached, exchange returns 409 Conflict ("expired").
+    let (maxed_status, maxed_body) = send_exchange(
+        engine.clone(),
+        json!({
+            "format": "v2",
+            "handle": "rocket-v2",
+            "code": one_use_link.code,
+        }),
+    )
+    .await;
+    assert_eq!(maxed_status, StatusCode::CONFLICT);
+    assert_eq!(maxed_body["code"], "expired");
+
+    // 6. Race between last use (`max_uses = 1`) and admin revocation: at most 1 winner,
+    // never overuse, and subsequent attempts are rejected.
+    let race_link = engine
+        .mint_or_rotate_v2_link(team_id, owner, Some(1), None, now)
+        .expect("mint race link");
+    let race_barrier = Arc::new(Barrier::new(5));
+    let mut race_threads = Vec::new();
+    for _ in 0..4 {
+        let eng = engine.clone();
+        let bar = race_barrier.clone();
+        let code = race_link.code.clone();
+        let account = Uuid::now_v7();
+        race_threads.push(thread::spawn(move || {
+            bar.wait();
+            eng.consume_v2_code_directly("rocket-v2", &code, account, now)
+        }));
+    }
+    {
+        let eng = engine.clone();
+        let bar = race_barrier.clone();
+        thread::spawn(move || {
+            bar.wait();
+            eng.revoke_all_team_links(team_id, now);
+        })
+        .join()
+        .unwrap();
+    }
+    let race_outcomes: Vec<_> = race_threads
+        .into_iter()
+        .map(|h| h.join().unwrap())
+        .collect();
+    let race_winners = race_outcomes
+        .iter()
+        .filter(|o| matches!(o, Ok(InviteRedeemOutcome::Joined { .. })))
+        .count();
+    assert!(race_winners <= 1, "expected at most 1 winner, got {race_winners}");
+    assert_eq!(engine.link_uses_count(race_link.id), race_winners as i32);
+    assert_eq!(engine.billed_seat_count(team_id), 1 + race_winners);
+}
+
+#[test]
+fn t09_concurrent_application_approvals_create_at_most_one_membership_and_reject_other_team_member() {
+    let engine = Arc::new(InMemoryTeamApplicationsEngine::new());
+    let team_a = Uuid::now_v7();
+    let team_b = Uuid::now_v7();
+    let owner_a = Uuid::now_v7();
+    let admin_a = Uuid::now_v7();
+    let plain_member_a = Uuid::now_v7();
+    let owner_b = Uuid::now_v7();
+    let applicant = Uuid::now_v7();
+    let applicant_already_on_b = Uuid::now_v7();
+    let applicant_who_joins_b_later = Uuid::now_v7();
+    let now = Utc::now();
+
+    engine.register_team(team_a, owner_a);
+    engine.add_member(team_a, admin_a, TeamRole::Admin);
+    engine.add_member(team_a, plain_member_a, TeamRole::Member);
+    engine.register_team(team_b, owner_b);
+    engine.add_member(team_b, applicant_already_on_b, TeamRole::Member);
+
+    // 1. Account already on Team B cannot submit an application to Team A.
+    assert!(matches!(
+        engine.submit_application(team_a, applicant_already_on_b, Some("hi".into()), now),
+        Err(TeamJoinApplicationError::AlreadyInAnotherTeam)
+    ));
+    assert_eq!(engine.billed_seat_count(team_a), 0);
+
+    // 2. Submitting an application never bills a seat or creates membership.
+    let app = engine
+        .submit_application(team_a, applicant, Some("Would love to join!".into()), now)
+        .expect("submit application");
+    assert_eq!(app.status, TeamJoinApplicationStatus::Pending);
+    assert_eq!(engine.billed_seat_count(team_a), 0);
+    assert_eq!(engine.account_team(applicant), None);
+
+    // Duplicate pending application for the same (team_id, account_id) is rejected.
+    assert!(matches!(
+        engine.submit_application(team_a, applicant, None, now),
+        Err(TeamJoinApplicationError::AlreadyPending)
+    ));
+
+    // Plain member cannot list or approve applications.
+    assert!(matches!(
+        engine.list_applications(team_a, plain_member_a, None),
+        Err(TeamJoinApplicationError::Forbidden(_))
+    ));
+    assert!(matches!(
+        engine.approve_application(app.id, plain_member_a, now),
+        Err(TeamJoinApplicationError::Forbidden(_))
+    ));
+    assert_eq!(engine.billed_seat_count(team_a), 0);
+
+    // Admin listing does not bill or mutate status.
+    let listed = engine
+        .list_applications(team_a, admin_a, Some(TeamJoinApplicationStatus::Pending))
+        .expect("admin lists pending applications");
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].id, app.id);
+    assert_eq!(engine.billed_seat_count(team_a), 0);
+
+    // 3. Two admins concurrently approving the SAME pending application ->
+    // exactly ONE succeeds, ONE fails with NotPending(Approved), and only ONE
+    // membership / seat / bonus is created.
+    let barrier = Arc::new(Barrier::new(2));
+    let t1 = {
+        let eng = engine.clone();
+        let bar = barrier.clone();
+        let app_id = app.id;
+        thread::spawn(move || {
+            bar.wait();
+            eng.approve_application(app_id, owner_a, now)
+        })
+    };
+    let t2 = {
+        let eng = engine.clone();
+        let bar = barrier.clone();
+        let app_id = app.id;
+        thread::spawn(move || {
+            bar.wait();
+            eng.approve_application(app_id, admin_a, now)
+        })
+    };
+    let r1 = t1.join().unwrap();
+    let r2 = t2.join().unwrap();
+
+    let results = [r1, r2];
+    let ok_count = results
+        .iter()
+        .filter(|r| matches!(r, Ok(res) if res.membership_created && res.application.status == TeamJoinApplicationStatus::Approved))
+        .count();
+    let conflict_count = results
+        .iter()
+        .filter(|r| matches!(r, Err(TeamJoinApplicationError::NotPending(TeamJoinApplicationStatus::Approved))))
+        .count();
+    assert_eq!(ok_count, 1);
+    assert_eq!(conflict_count, 1);
+    assert_eq!(engine.account_team(applicant), Some(team_a));
+    assert_eq!(engine.billed_seat_count(team_a), 1);
+    assert_eq!(engine.bonus_grant_count(team_a, applicant), 1);
+    assert_eq!(engine.team_member_count(team_a), 4);
+
+    // 4. Applicant submits to Team A, joins Team B before review, then Team A
+    // approval rejects with AlreadyInAnotherTeam without billing Team A.
+    let app2 = engine
+        .submit_application(team_a, applicant_who_joins_b_later, None, now)
+        .expect("submit app2");
+    engine.add_member(team_b, applicant_who_joins_b_later, TeamRole::Member);
+    assert!(matches!(
+        engine.approve_application(app2.id, owner_a, now),
+        Err(TeamJoinApplicationError::AlreadyInAnotherTeam)
+    ));
+    assert_eq!(engine.account_team(applicant_who_joins_b_later), Some(team_b));
+    assert_eq!(engine.billed_seat_count(team_a), 1);
+    assert_eq!(engine.bonus_grant_count(team_a, applicant_who_joins_b_later), 0);
+
+    // 5. Withdraw and reject lifecycle transitions.
+    let withdrawn = engine
+        .withdraw_application(app2.id, applicant_who_joins_b_later, now)
+        .expect("withdraw app2");
+    assert_eq!(withdrawn.status, TeamJoinApplicationStatus::Withdrawn);
+
+    let third_applicant = Uuid::now_v7();
+    let app3 = engine
+        .submit_application(team_a, third_applicant, None, now)
+        .expect("submit app3");
+    let rejected = engine
+        .reject_application(app3.id, admin_a, now)
+        .expect("reject app3");
+    assert_eq!(rejected.status, TeamJoinApplicationStatus::Rejected);
+    assert_eq!(engine.billed_seat_count(team_a), 1);
+}
+
+#[test]
+fn t09_aes_256_gcm_and_hmac_index_support_recopy_without_plaintext_in_storage() {
+    let keyring = test_keyring();
+    let engine = InMemoryInviteLinkV2Engine::new(keyring.clone());
+    let owner = Uuid::now_v7();
+    let now = Utc::now();
+
+    let created = engine
+        .create_team_idempotent("idem-crypto", owner, "Vault Team", "vault-team", None, None, now)
+        .expect("create team");
+    let original_code = created.initial_invite.code.clone();
+    let original_url = created.initial_invite.url.clone();
+
+    // Stored record keeps ONLY HMAC index + AES-256-GCM ciphertext (never plaintext!).
+    let stored = engine
+        .stored_v2_record(created.initial_invite.id)
+        .expect("stored v2 record");
+    assert_eq!(stored.token_hmac.len(), 32);
+    assert!(keyring.verify_hmac(&original_code, &stored.token_hmac));
+    assert!(!keyring.verify_hmac("wrong-code", &stored.token_hmac));
+    assert!(
+        !stored
+            .token_ciphertext
+            .windows(original_code.len())
+            .any(|window| window == original_code.as_bytes()),
+        "ciphertext must never contain plaintext code"
+    );
+    assert!(
+        !stored
+            .token_hmac
+            .windows(original_code.len().min(stored.token_hmac.len()))
+            .any(|window| window == &original_code.as_bytes()[..window.len()]),
+        "hmac must never contain plaintext code"
+    );
+
+    // Debug output across all sensitive types redacts codes and keys.
+    assert!(!format!("{stored:?}").contains(&original_code));
+    assert!(!format!("{:?}", created.initial_invite).contains(&original_code));
+    assert!(!format!("{keyring:?}").contains("11"));
+    let req = ExchangeInviteRequest {
+        format: "v2".to_owned(),
+        handle: Some("vault-team".to_owned()),
+        code: original_code.clone(),
+    };
+    assert!(!format!("{req:?}").contains(&original_code));
+
+    // Re-copying returns the exact same code and URL without rotating generation.
+    let copied_again = engine
+        .get_active_v2_link(created.team_id)
+        .expect("decrypt active link")
+        .expect("active link exists");
+    assert_eq!(copied_again.generation, 1);
+    assert_eq!(copied_again.code, original_code);
+    assert_eq!(copied_again.url, original_url);
+
+    // Wrong AAD (different team_id or generation) or tampered ciphertext fails decryption.
+    assert!(matches!(
+        keyring.decrypt_code(Uuid::now_v7(), 1, &stored.token_ciphertext),
+        Err(InviteLinkV2CryptoError::DecryptionFailed)
+    ));
+    assert!(matches!(
+        keyring.decrypt_code(created.team_id, 2, &stored.token_ciphertext),
+        Err(InviteLinkV2CryptoError::DecryptionFailed)
+    ));
+    let mut tampered = stored.token_ciphertext.clone();
+    let last = tampered.len() - 1;
+    tampered[last] ^= 0xFF;
+    assert!(matches!(
+        keyring.decrypt_code(created.team_id, 1, &tampered),
+        Err(InviteLinkV2CryptoError::DecryptionFailed)
+    ));
+
+    // Rotating bumps generation to 2 and revokes generation 1 immediately.
+    let rotated = engine
+        .mint_or_rotate_v2_link(created.team_id, owner, None, None, now)
+        .expect("rotate link");
+    assert_eq!(rotated.generation, 2);
+    assert_ne!(rotated.code, original_code);
+    assert_eq!(
+        engine.exchange_invite_to_intent_at(&req, now),
+        Err(InviteExchangeError::Revoked)
+    );
+}

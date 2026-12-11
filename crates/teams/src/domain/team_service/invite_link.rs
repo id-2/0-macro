@@ -23,6 +23,7 @@ use crate::domain::{
     team_analytics::TeamAnalytics,
     team_crm_settings_repo::TeamCrmSettingsRepository,
     team_repo::{TeamInviteLinkService, TeamRepository},
+    team_service::invite_link_v2::MintedInviteLinkV2,
 };
 
 /// The team and caller a member-level receipt was minted for.
@@ -125,6 +126,19 @@ where
         let (team_id, user_id) = receipt_team_and_user(&entity_access_receipt)?;
         self.caller_may_invite(&team_id, user_id).await?;
         Ok(self.team_repository.get_team_invite_link(&team_id).await?)
+    }
+
+    #[tracing::instrument(skip(self), err)]
+    async fn get_team_invite_link_v2(
+        &self,
+        entity_access_receipt: EntityAccessReceipt<MemberTeamRole>,
+    ) -> Result<Option<MintedInviteLinkV2>, ManageTeamInviteLinkError> {
+        let (team_id, user_id) = receipt_team_and_user(&entity_access_receipt)?;
+        self.caller_may_invite(&team_id, user_id).await?;
+        Ok(self
+            .team_repository
+            .get_team_invite_link_v2(&team_id)
+            .await?)
     }
 
     #[tracing::instrument(skip(self), err)]
