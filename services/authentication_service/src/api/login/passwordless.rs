@@ -208,17 +208,34 @@ pub async fn handler(
 
     // Send the login code through the configured email transport (SES in
     // dev/prod, SMTP when configured) instead of FusionAuth's mailer.
+    let subject = format!("Your Rox sign-in code: {}", code.as_str());
     let html = html! {
-        p { "Ваш код для входа в Rox:" }
-        p { strong { (code.as_str()) } }
+        (maud::DOCTYPE)
+        html lang="en" {
+            body style="margin:0;padding:32px 16px;background:#e8eef6;font-family:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',sans-serif;color:#232b35;" {
+                div style="max-width:440px;margin:0 auto;background:#ffffff;border-radius:20px;padding:32px;border:1px solid #d5dde7;" {
+                    p style="margin:0 0 8px;font-size:13px;color:#5a6573;" { "Rox" }
+                    h1 style="margin:0 0 16px;font-size:22px;font-weight:500;color:#232b35;" { "Your sign-in code" }
+                    p style="margin:0 0 20px;font-size:14px;line-height:1.5;color:#4b5563;" {
+                        "Enter this code in Rox to continue signing in:"
+                    }
+                    div style="margin:0 0 20px;padding:18px 20px;border-radius:14px;background:#f4f7fb;border:1px solid #d5dde7;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:28px;font-weight:600;letter-spacing:0.28em;color:#232b35;" {
+                        (code.as_str())
+                    }
+                    p style="margin:0;font-size:12px;line-height:1.5;color:#6c7784;" {
+                        "This code expires shortly. If you didn't request it, you can safely ignore this email."
+                    }
+                }
+            }
+        }
     }
     .into_string();
 
     ctx.ses_client
         .send_email(
-            "no-reply@rox.one",
+            "Rox <no-reply@rox.one>",
             &lowercase_email,
-            "Код для входа в Rox",
+            &subject,
             &html,
         )
         .await

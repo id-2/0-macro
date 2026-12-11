@@ -5,8 +5,7 @@
 use std::fmt::{self, Formatter};
 
 use anyhow::{Context, Result};
-use lettre::message::Mailbox;
-use lettre::message::header::ContentType;
+use lettre::message::{Mailbox, MultiPart};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{Address, AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
@@ -135,7 +134,7 @@ fn parse_tls(value: Option<&str>) -> Option<SmtpTls> {
     }
 }
 
-/// Send an HTML email over SMTP using the configured auth/TLS mode.
+/// Send a multipart plain+HTML email over SMTP using the configured auth/TLS mode.
 pub(crate) async fn send_email_smtp(
     config: &SmtpConfig,
     from_email: &str,
@@ -145,13 +144,13 @@ pub(crate) async fn send_email_smtp(
 ) -> Result<()> {
     let from = mailbox(from_email).context("parsing from address")?;
     let to = mailbox(to_email).context("parsing to address")?;
+    let plain = html_to_plain_text(content);
 
     let email = Message::builder()
         .from(from)
         .to(to)
         .subject(subject)
-        .header(ContentType::TEXT_HTML)
-        .body(content.to_string())
+        .multipart(MultiPart::alternative_plain_html(plain, content.to_string()))
         .context("building SMTP message")?;
 
     config
@@ -163,10 +162,43 @@ pub(crate) async fn send_email_smtp(
 }
 
 fn mailbox(email: &str) -> Result<Mailbox> {
+    if let Ok(parsed) = email.parse::<Mailbox>() {
+        return Ok(parsed);
+    }
     let address: Address = email
         .parse()
         .with_context(|| format!("invalid email '{email}'"))?;
     Ok(Mailbox::new(None, address))
+}
+
+fn html_to_plain_text(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    let mut in_tag = false;
+    let mut prev_space = false;
+    for ch in html.chars() {
+        match ch {
+            '<' => {
+                in_tag = true;
+                if !out.ends_with('\n') && !out.is_empty() && !prev_space {
+                    out.push(' ');
+                    prev_space = true;
+                }
+            }
+            '>' => in_tag = false,
+            _ if in_tag => {}
+            c if c.is_whitespace() => {
+                if !prev_space && !out.is_empty() {
+                    out.push(' ');
+                    prev_space = true;
+                }
+            }
+            c => {
+                out.push(c);
+                prev_space = false;
+            }
+        }
+    }
+    out.trim().to_string()
 }
 
 #[cfg(test)]
@@ -245,5 +277,22 @@ mod tests {
         let debug = format!("{config:?}");
         assert!(!debug.contains("super-secret-key"));
         assert!(debug.contains("<redacted>"));
+    }
+
+    #[test]
+    fn mailbox_parses_display_name_and_bare_address() {
+        let named = mailbox("Rox <no-reply@rox.one>").expect("named mailbox");
+        assert_eq!(named.name.as_deref(), Some("Rox"));
+        assert_eq!(named.email.to_string(), "no-reply@rox.one");
+
+        let bare = mailbox("no-reply@rox.one").expect("bare mailbox");
+        assert_eq!(bare.name, None);
+        assert_eq!(bare.email.to_string(), "no-reply@rox.one");
+    }
+
+    #[test]
+    fn html_to_plain_text_strips_tags_cleanly() {
+        let plain = html_to_plain_text("<p>Your code:</p><div><strong>424242</strong></div>");
+        assert_eq!(plain, "Your code: 424242");
     }
 }
