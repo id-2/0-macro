@@ -183,7 +183,7 @@ const ACCOUNT_ALICE: AccountIdentity = {
   accountId: 'acct-alice',
   displayName: 'Alice Novak',
   handle: 'alice',
-  externalSignInEmail: 'alice.private.login@gmail.com',
+  externalSignInEmail: 'alice.private.login@example.com',
   teams: [
     {
       id: 'team-acme',
@@ -198,7 +198,7 @@ const ACCOUNT_BOB: AccountIdentity = {
   accountId: 'acct-bob',
   displayName: 'Bob Orlov',
   handle: 'bob',
-  externalSignInEmail: 'bob.private.login@outlook.com',
+  externalSignInEmail: 'bob.private.login@example.org',
   teams: [],
 };
 
@@ -288,7 +288,7 @@ function makeClient(
   const securityMap: Record<string, SecurityDevicesSnapshot> = {
     'acct-alice': {
       accountId: 'acct-alice',
-      externalSignInEmail: 'alice.private.login@gmail.com',
+      externalSignInEmail: 'alice.private.login@example.com',
       passkeys: [
         {
           id: 'pk-1',
@@ -316,7 +316,7 @@ function makeClient(
     },
     'acct-bob': {
       accountId: 'acct-bob',
-      externalSignInEmail: 'bob.private.login@outlook.com',
+      externalSignInEmail: 'bob.private.login@example.org',
       passkeys: [
         {
           id: 'pk-b1',
@@ -433,7 +433,7 @@ function makeClient(
         handle: 'dan',
         displayName: 'Dan Petrov',
         showRoxEmail: false,
-        externalSignInEmail: 'dan.secret.login@gmail.com',
+        externalSignInEmail: 'dan.secret.login@example.net',
         relationship: 'incoming_request',
         favorite: false,
         personalNote: '',
@@ -889,7 +889,7 @@ describe('T22: account & Personal <-> Team scope isolation (desktop & mobile)', 
           page={mobileState.page()}
           groups={groups}
           name="Alice Novak"
-          email="alice.private.login@gmail.com"
+          email="alice.private.login@example.com"
           avatar={<span>A</span>}
           headerAccessory={<ScopeSwitcher compact />}
           onClose={mobileState.close}
@@ -1248,7 +1248,7 @@ describe('T22: RU/EN localization, keyboard navigation, Contacts directory, Over
       'claire.secret.login@proton.me'
     );
     expect(document.body.textContent).not.toContain(
-      'dan.secret.login@gmail.com'
+      'dan.secret.login@example.net'
     );
 
     // Keyboard ArrowRight navigates Contacts tabs (Все -> Друзья -> Заявки)
@@ -1283,7 +1283,7 @@ describe('T22: RU/EN localization, keyboard navigation, Contacts directory, Over
 
     // SecurityDevices shows external sign-in email separately and disables revoke on last passkey.
     expect(
-      await screen.findByText('alice.private.login@gmail.com')
+      await screen.findByText('alice.private.login@example.com')
     ).toBeTruthy();
     const revokeBtn = screen.getByRole('button', {
       name: 'Отозвать',

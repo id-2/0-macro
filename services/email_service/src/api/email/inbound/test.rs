@@ -644,8 +644,8 @@ async fn outbound_sender_if_rox_and_provider_wrapper_allow_owner_and_reject_bloc
     assert!(is_rox_email_address("ALICE@ROX.ONE"));
     assert!(is_rox_email_address("Alice <alice@rox.one>"));
     assert!(is_rox_email_address("*@rox.one"));
-    assert!(is_rox_email_address("ok@gmail.com, spoof@rox.one"));
-    assert!(!is_rox_email_address("alice@gmail.com"));
+    assert!(is_rox_email_address("ok@example.com, spoof@rox.one"));
+    assert!(!is_rox_email_address("alice@example.com"));
     assert!(!is_rox_email_address("alice@rox.one.evil.example"));
 
     let (store, processor, alice_id, bob_id) = setup_two_mailboxes();
@@ -681,7 +681,7 @@ async fn outbound_sender_if_rox_and_provider_wrapper_allow_owner_and_reject_bloc
         .verify_outbound_sender_if_rox(
             "macro|alice@example.com",
             Some(alice_fusion),
-            "alice@gmail.com",
+            "alice@example.com",
         )
         .await
         .unwrap();
@@ -720,7 +720,7 @@ async fn outbound_sender_if_rox_and_provider_wrapper_allow_owner_and_reject_bloc
         addresses: vec![
             SendAsAddress {
                 email_address: macro_user_id::email::EmailStr::try_from(
-                    "alice@gmail.com".to_owned(),
+                    "alice@example.com".to_owned(),
                 )
                 .unwrap(),
                 display_name: Some("Alice".to_owned()),
@@ -759,7 +759,7 @@ async fn outbound_sender_if_rox_and_provider_wrapper_allow_owner_and_reject_bloc
     let gmail_link = make_test_link(
         "macro|alice@example.com",
         alice_fusion,
-        "alice@gmail.com",
+        "alice@example.com",
         UserProvider::Gmail,
     );
     let filtered = wrapped.send_as(&gmail_link, true).await.unwrap();
@@ -767,7 +767,7 @@ async fn outbound_sender_if_rox_and_provider_wrapper_allow_owner_and_reject_bloc
         .iter()
         .map(|addr| addr.email_address.0.as_ref())
         .collect();
-    assert_eq!(allowed_emails, vec!["alice@gmail.com", "alice@rox.one"]);
+    assert_eq!(allowed_emails, vec!["alice@example.com", "alice@rox.one"]);
 
     // Rox link owned by active Alice is verified; Rox link for suspended Carol or foreign handle fails closed.
     let alice_rox_link = make_test_link(
@@ -1285,7 +1285,7 @@ async fn pg_outbound_sender_verification_allows_active_owner_and_rejects_suspend
     let alice_gmail_link = make_test_link(
         &alice_profile,
         alice_fusion,
-        "alice@gmail.com",
+        "alice@example.com",
         UserProvider::Gmail,
     );
     let allowed = wrapped.send_as(&alice_gmail_link, true).await.unwrap();

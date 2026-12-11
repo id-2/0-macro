@@ -4747,7 +4747,7 @@ mod tests {
             SocialProfileVisibility::Public,
             true,
             DmPolicy::Everyone,
-            "alice.secret.login@gmail.com",
+            "alice.secret.login@example.com",
         );
         let bob = seed_account(
             &store,
@@ -4756,7 +4756,7 @@ mod tests {
             SocialProfileVisibility::Private,
             false,
             DmPolicy::Requests,
-            "bob.private.login@icloud.com",
+            "bob.private.login@example.org",
         );
         let carol = seed_account(
             &store,
@@ -4765,12 +4765,12 @@ mod tests {
             SocialProfileVisibility::Private,
             false,
             DmPolicy::Friends,
-            "carol.hidden@proton.me",
+            "carol.hidden@example.net",
         );
         let forbidden_emails = [
-            "alice.secret.login@gmail.com",
-            "bob.private.login@icloud.com",
-            "carol.hidden@proton.me",
+            "alice.secret.login@example.com",
+            "bob.private.login@example.org",
+            "carol.hidden@example.net",
         ];
 
         // Alice stores strictly private metadata for Bob in her personal contact book.
@@ -4822,7 +4822,7 @@ mod tests {
         // user's private contact-book notes/nicknames/tags.
         assert!(
             service
-                .search_contacts_and_public(bob, "alice.secret.login@gmail.com", None)
+                .search_contacts_and_public(bob, "alice.secret.login@example.com", None)
                 .await
                 .expect("search by external email")
                 .is_empty()
@@ -5578,7 +5578,7 @@ mod tests {
             SocialProfileVisibility::Public,
             true,
             DmPolicy::Requests,
-            "alice.private@gmail.com",
+            "alice.private@example.com",
         );
         let bob = seed_account(
             &store,
@@ -5587,7 +5587,7 @@ mod tests {
             SocialProfileVisibility::Public,
             false,
             DmPolicy::Requests,
-            "bob.private@gmail.com",
+            "bob.private@example.org",
         );
 
         let service = Arc::new(SocialService::with_rate_limits(
@@ -5640,7 +5640,7 @@ mod tests {
         assert_eq!(put_contact.status(), StatusCode::OK);
         let body = put_contact.into_body().collect().await.unwrap().to_bytes();
         let body_str = std::str::from_utf8(&body).unwrap();
-        assert!(!body_str.contains("bob.private@gmail.com"));
+        assert!(!body_str.contains("bob.private@example.org"));
 
         // DM check endpoint returns RequireMessageRequest for non-friend Bob.
         let dm_check = app
