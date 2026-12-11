@@ -1,0 +1,540 @@
+#!/usr/bin/env python3
+"""Deterministic, idempotent Rox deep-rebrand and downstream patch runner.
+
+Modes:
+  python3 tooling/rox-rebrand/apply.py [--root DIR]          # apply in place
+  python3 tooling/rox-rebrand/apply.py [--root DIR] --check  # exit 1 if any change needed
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import sys
+
+HERE = Path(__file__).resolve().parent
+if str(HERE) not in sys.path:
+    sys.path.insert(0, str(HERE))
+
+from rules import (  # noqa: E402
+    EXPLICIT_FILE_RENAMES,
+    IDENTIFIER_TOKEN_RE,
+    NPM_EXACT_RENAMES,
+    NPM_SCOPE_FROM,
+    NPM_SCOPE_TO,
+    PRESERVED_IDENTIFIERS,
+    PROTECTED_PATH_PREFIXES,
+    RENAMED_CRATE_BASES,
+    SKIP_DIRS,
+    UPSTREAM_WORKFLOWS_DISABLE_AUTO_TRIGGERS,
+    map_crate_name,
+    transform_identifier_token,
+)
+
+TEXT_EXTENSIONS: frozenset[str] = frozenset({
+    ".rs", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".jsx",
+    ".toml", ".json", ".jsonc", ".yml", ".yaml",
+    ".sh", ".just", ".nix", ".py", ".go",
+    ".html", ".css", ".md", ".mdx", ".xml", ".plist", ".kt", ".swift",
+})
+
+TEXT_FILENAMES: frozenset[str] = frozenset({
+    "justfile", "Dockerfile", "Caddyfile", "CODEOWNERS",
+})
+
+# File-basename replacements in code/UI directories (excluding migrations & fixtures).
+BASENAME_SUBS: tuple[tuple[str, str], ...] = (
+    ("MacroLogo", "RoxLogo"),
+    ("MacroMark", "RoxMark"),
+    ("MacroHero", "RoxHero"),
+    ("MacroToolCall", "RoxToolCall"),
+    ("MacroComputers", "RoxComputers"),
+    ("hideIncompleteMacroXml", "hideIncompleteRoxXml"),
+    ("in-macro-section", "in-rox-section"),
+    ("macro-mark-icon", "rox-mark-icon"),
+    ("macro-comments", "rox-comments"),
+    ("macroAppUrl", "roxAppUrl"),
+    ("macro-light", "rox-light"),
+    ("macro-dark", "rox-dark"),
+    ("macro-gruvbox", "rox-gruvbox"),
+    ("MacroVsLinear", "RoxVsLinear"),
+    ("MacroVsNotion", "RoxVsNotion"),
+    ("ic_macro_notification", "ic_rox_notification"),
+    ("Macro.icns", "Rox.icns"),
+)
+
+# Relative import/path reference updates paired with BASENAME_SUBS and file moves.
+IMPORT_STRING_SUBS: tuple[tuple[str, str], ...] = (
+    ("MacroLogo", "RoxLogo"),
+    ("MacroMark", "RoxMark"),
+    ("MacroHero", "RoxHero"),
+    ("MacroToolCall", "RoxToolCall"),
+    ("MacroComputers", "RoxComputers"),
+    ("hideIncompleteMacroXml", "hideIncompleteRoxXml"),
+    ("in-macro-section", "in-rox-section"),
+    ("macro-mark-icon", "rox-mark-icon"),
+    ("macro-comments", "rox-comments"),
+    ("macroAppUrl", "roxAppUrl"),
+    ("macro-light", "rox-light"),
+    ("macro-dark", "rox-dark"),
+    ("macro-gruvbox", "rox-gruvbox"),
+    ("MacroVsLinear", "RoxVsLinear"),
+    ("MacroVsNotion", "RoxVsNotion"),
+    ("ic_macro_notification", "ic_rox_notification"),
+    ("Macro.icns", "Rox.icns"),
+    ("Macro.icon", "Rox.icon"),
+    ("macro_bundle_updater_plugin", "rox_bundle_updater_plugin"),
+    ("crates/macro_db/", "crates/rox_db/"),
+)
+
+ICON_DIR_REL = "apps/web/src/components/icon"
+
+# Regexes for contextual `macro_user_id` crate vs struct/SQL column disambiguation.
+RUST_CRATE_USE_RE = re.compile(
+    r"(?<![.\w])(" + "|".join(re.escape(c) for c in sorted(RENAMED_CRATE_BASES, key=len, reverse=True)) + r")(?=::)"
+)
+RUST_EXTERN_CRATE_RE = re.compile(
+    r"\b(extern\s+crate\s+)(" + "|".join(re.escape(c) for c in sorted(RENAMED_CRATE_BASES, key=len, reverse=True)) + r")\b"
+)
+RUST_MOD_DECL_RE = re.compile(r"\b(mod\s+)(macro_[a-z0-9_]+|macrod)\b")
+CLI_PKG_FLAG_RE = re.compile(
+    r"((?:-p|--package)\s+[\"']?)("
+    + "|".join(re.escape(c) for c in sorted(RENAMED_CRATE_BASES | {"macro-desktop-cef"}, key=len, reverse=True))
+    + r")([\"']?)(?![\w-])"
+)
+QUOTED_CRATE_NAME_RE = re.compile(
+    r'(")('
+    + "|".join(re.escape(c) for c in sorted((RENAMED_CRATE_BASES - {"macro_user_id"}) | {"macro-desktop-cef"}, key=len, reverse=True))
+    + r')(")'
+)
+CRATE_DIR_PATH_RE = re.compile(
+    r"(?<=[/\"'\s])(crates/(?:[a-z0-9_]+/)*)(macro_[a-z0-9_]+|macrod)(?=[/\"'\s,\]\)])"
+)
+REL_CRATE_PATH_RE = re.compile(
+    r'(\.\./)(macro_[a-z0-9_]+|macrod)(?=[/"\'])'
+)
+HTML_TITLE_RE = re.compile(r"(<title(?:\s[^>]*)?>)(.*?)(</title\s*>)", re.IGNORECASE | re.DOTALL)
+STANDALONE_MACRO_WORD_RE = re.compile(r"(?<![A-Za-z0-9_])Macro(?![A-Za-z0-9_])")
+
+
+def is_protected_rel(rel: str) -> bool:
+    if rel.startswith(".sqlx/") or "/migrations/" in f"/{rel}":
+        return True
+    return any(rel == p or rel.startswith(p) for p in PROTECTED_PATH_PREFIXES)
+
+
+def is_fixture_or_snapshot(rel: str) -> bool:
+    return (
+        rel.endswith((".xlsm", ".xlsx", ".woff2", ".ttf", ".png", ".jpg", ".jpeg", ".webp", ".mp4", ".gif", ".icns"))
+        or "/xlsx-fixtures/" in rel
+    )
+
+
+def merge_move_dir(src: Path, dst: Path) -> None:
+    if not dst.exists():
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        src.rename(dst)
+        return
+    for child in list(src.iterdir()):
+        target = dst / child.name
+        if child.is_dir() and not child.is_symlink():
+            merge_move_dir(child, target)
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.exists() or target.is_symlink():
+                target.unlink()
+            child.rename(target)
+    try:
+        src.rmdir()
+    except OSError:
+        shutil.rmtree(src)
+
+
+def compute_new_filename(rel: str, name: str) -> str:
+    if "/migrations/" in f"/{rel}" or is_protected_rel(rel) or is_fixture_or_snapshot(rel):
+        return name
+    for old_sub, new_sub in BASENAME_SUBS:
+        if old_sub in name:
+            return name.replace(old_sub, new_sub)
+    if rel.startswith(ICON_DIR_REL + "/") and name.startswith("macro") and name.endswith(".svg"):
+        return "rox" + name[5:]
+    # Enforce check-old-brand.sh scan_names: no `macro_*` or `*_macro_*` in crates, services, apps/web/src, packages
+    if rel.startswith(("crates/", "services/", "apps/web/src/", "packages/")):
+        if name == "macrod.rs":
+            return "roxd.rs"
+        if name.startswith("macro_"):
+            return "rox_" + name[6:]
+        if "_macro_" in name:
+            return name.replace("_macro_", "_rox_")
+    return name
+
+
+def rename_paths(root: Path, check_only: bool) -> list[tuple[str, str]]:
+    """Rename macro_* crate directories and file names. Returns [(old_rel, new_rel)]."""
+    moves: list[tuple[str, str]] = []
+
+    # 1. Explicit file/dir moves (e.g. Macro.icon, Macro.icns, ic_macro_notification.xml)
+    explicit_dirs = [
+        ("apps/web/tauri/macro_bundle_updater_plugin", "apps/web/tauri/rox_bundle_updater_plugin"),
+        ("apps/web/tauri/src-tauri/icons/macos/Macro.icon", "apps/web/tauri/src-tauri/icons/macos/Rox.icon"),
+    ]
+    for old_rel, new_rel in explicit_dirs:
+        src = root / old_rel
+        if src.exists():
+            moves.append((old_rel, new_rel))
+            if not check_only:
+                merge_move_dir(src, root / new_rel)
+
+    for old_rel, new_rel in EXPLICIT_FILE_RENAMES.items():
+        src = root / old_rel
+        if src.exists():
+            moves.append((old_rel, new_rel))
+            if not check_only:
+                dst = root / new_rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                if dst.exists():
+                    dst.unlink()
+                src.rename(dst)
+
+    # 2. Directory renames under crates/ (bottom-up so nested macro_db/macro_db_client works cleanly)
+    crates_root = root / "crates"
+    if crates_root.is_dir():
+        all_dirs: list[Path] = []
+        for dirpath, dirnames, _ in os.walk(crates_root):
+            dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+            for d in dirnames:
+                all_dirs.append(Path(dirpath) / d)
+        # Sort deepest paths first
+        all_dirs.sort(key=lambda p: len(p.parts), reverse=True)
+        for dpath in all_dirs:
+            if not dpath.exists():
+                continue
+            rel = dpath.relative_to(root).as_posix()
+            if "/migrations" in rel:
+                continue
+            bname = dpath.name
+            new_bname = None
+            if bname == "macrod":
+                new_bname = "roxd"
+            elif bname.startswith("macro_"):
+                new_bname = "rox_" + bname[6:]
+            if new_bname and new_bname != bname:
+                target = dpath.parent / new_bname
+                moves.append((rel, target.relative_to(root).as_posix()))
+                if not check_only:
+                    merge_move_dir(dpath, target)
+
+    # 3. File renames across tracked tree
+    for dirpath, dirnames, filenames in os.walk(root):
+        rel_dir = Path(dirpath).relative_to(root)
+        dirnames[:] = [
+            d for d in dirnames
+            if d not in SKIP_DIRS and not (rel_dir == Path(".") and d == ".sqlx")
+        ]
+        for fname in sorted(filenames):
+            fpath = Path(dirpath) / fname
+            rel = fpath.relative_to(root).as_posix()
+            new_fname = compute_new_filename(rel, fname)
+            if new_fname != fname:
+                target = fpath.parent / new_fname
+                moves.append((rel, target.relative_to(root).as_posix()))
+                if not check_only:
+                    if target.exists() or target.is_symlink():
+                        target.unlink()
+                    fpath.rename(target)
+
+    return moves
+
+
+CARGO_SECTION_RE = re.compile(r"^\[([^\]]+)\]", re.MULTILINE)
+
+
+def rewrite_cargo_toml(text: str) -> str:
+    """Rewrite package names, dependency keys, features, and paths in Cargo.toml."""
+    # Rewrite relative and root-relative crate paths first
+    text = CRATE_DIR_PATH_RE.sub(
+        lambda m: re.sub(r"\bmacro_", "rox_", m.group(1)) + map_crate_name(m.group(2)),
+        text,
+    )
+    text = REL_CRATE_PATH_RE.sub(lambda m: m.group(1) + map_crate_name(m.group(2)), text)
+    text = text.replace("macro_bundle_updater_plugin", "rox_bundle_updater_plugin")
+
+    # Rewrite `[...dependencies.macro_foo]` headers
+    for c in sorted(RENAMED_CRATE_BASES, key=len, reverse=True):
+        rc = map_crate_name(c)
+        text = re.sub(
+            rf"^(\[[^\]]*dependencies\.)({re.escape(c)})(\])",
+            rf"\g<1>{rc}\3",
+            text,
+            flags=re.MULTILINE,
+        )
+        text = re.sub(rf'"(dep:)?{re.escape(c)}(\??/[^"]*)"', rf'"\1{rc}\2"', text)
+        text = re.sub(rf'"dep:{re.escape(c)}"', f'"dep:{rc}"', text)
+        text = re.sub(rf'(\bpackage\s*=\s*"){re.escape(c)}"', rf'\g<1>{rc}"', text)
+
+    # Section-aware rewrite for `[package] name = ...` and `[...dependencies] key = ...`
+    lines = text.splitlines(keepends=True)
+    section = ""
+    out: list[str] = []
+    for line in lines:
+        m_sec = re.match(r"^\s*\[([^\]]+)\]", line)
+        if m_sec:
+            section = m_sec.group(1).strip()
+            out.append(line)
+            continue
+        if section == "package":
+            m_name = re.match(r'^(\s*name\s*=\s*")([^"]+)(".*)$', line, re.DOTALL)
+            if m_name:
+                old_pkg = m_name.group(2)
+                new_pkg = map_crate_name(old_pkg)
+                if new_pkg != old_pkg:
+                    line = f"{m_name.group(1)}{new_pkg}{m_name.group(3)}"
+        elif "dependencies" in section and "dependencies." not in section:
+            m_dep = re.match(r"^(\s*)(macro_[a-z0-9_]+|macrod)(\s*=|\.workspace\s*=)(.*)$", line, re.DOTALL)
+            if m_dep:
+                new_dep = map_crate_name(m_dep.group(2))
+                line = f"{m_dep.group(1)}{new_dep}{m_dep.group(3)}{m_dep.group(4)}"
+        elif section == "bin" or section.endswith("bin"):
+            m_bin = re.match(r'^(\s*name\s*=\s*")(macro_[a-z0-9_]+|macrod)(".*)$', line, re.DOTALL)
+            if m_bin:
+                line = f"{m_bin.group(1)}{map_crate_name(m_bin.group(2))}{m_bin.group(3)}"
+        out.append(line)
+    return "".join(out)
+
+
+def neutralize_upstream_workflow(text: str) -> str:
+    """Replace automatic push/schedule/workflow_run triggers with manual workflow_dispatch only."""
+    # Preserve header comments, replace top-level `on:` block up to `permissions:`/`env:`/`concurrency:`/`defaults:`/`jobs:`
+    pattern = re.compile(
+        r"(?m)^on:\s*(?:\n(?:[ \t]+.*|[ \t]*))+(?=^(?:permissions|env|concurrency|defaults|jobs):)"
+    )
+    if pattern.search(text):
+        return pattern.sub("on:\n  workflow_dispatch: {}\n\n", text, count=1)
+    pattern_inline = re.compile(r"(?m)^on:\s*\[[^\]]*\]\s*$")
+    if pattern_inline.search(text):
+        return pattern_inline.sub("on:\n  workflow_dispatch: {}", text, count=1)
+    return text
+
+
+def rewrite_text_content(rel: str, text: str) -> str:
+    orig = text
+
+    # 1. Upstream auto-deploy / noisy schedule workflow neutralization
+    if rel.startswith(".github/workflows/"):
+        wf_name = Path(rel).name
+        if wf_name in UPSTREAM_WORKFLOWS_DISABLE_AUTO_TRIGGERS:
+            text = neutralize_upstream_workflow(text)
+
+    # 2. Cargo.toml specialized handling
+    if rel.endswith("Cargo.toml"):
+        text = rewrite_cargo_toml(text)
+
+    # 3. NPM package scopes (@macro-inc/* -> @rox-one/*)
+    for old_npm, new_npm in NPM_EXACT_RENAMES:
+        text = text.replace(old_npm, new_npm)
+    text = text.replace(NPM_SCOPE_FROM, NPM_SCOPE_TO)
+
+    # 4. Crate directory paths & CLI flags & config lists
+    text = CRATE_DIR_PATH_RE.sub(
+        lambda m: re.sub(r"\bmacro_", "rox_", m.group(1)) + map_crate_name(m.group(2)),
+        text,
+    )
+    text = CLI_PKG_FLAG_RE.sub(lambda m: m.group(1) + map_crate_name(m.group(2)) + m.group(3), text)
+    if rel in (".config/hakari.toml", ".config/layers.toml", ".github/services-config.json") or rel.startswith("checks/"):
+        for c in sorted(RENAMED_CRATE_BASES, key=len, reverse=True):
+            text = re.sub(rf'"{re.escape(c)}"', f'"{map_crate_name(c)}"', text)
+    else:
+        text = QUOTED_CRATE_NAME_RE.sub(lambda m: m.group(1) + map_crate_name(m.group(2)) + m.group(3), text)
+
+    # 5. File/component import path strings
+    for old_s, new_s in IMPORT_STRING_SUBS:
+        text = text.replace(old_s, new_s)
+    text = re.sub(r"(components/icon/)macro([-\w]*\.svg)", r"\1rox\2", text)
+
+    # 6. Rust-specific crate use/extern/mod rewrites (disambiguates `rox_user_id::` crate vs `.macro_user_id` field!)
+    if rel.endswith(".rs"):
+        text = RUST_CRATE_USE_RE.sub(lambda m: map_crate_name(m.group(1)), text)
+        text = RUST_EXTERN_CRATE_RE.sub(lambda m: m.group(1) + map_crate_name(m.group(2)), text)
+        text = re.sub(
+            r"\b(use\s+(?:\{[^{}]*\b)?)("
+            + "|".join(re.escape(c) for c in sorted(RENAMED_CRATE_BASES, key=len, reverse=True))
+            + r")\b",
+            lambda m: m.group(1) + map_crate_name(m.group(2)),
+            text,
+        )
+        text = RUST_MOD_DECL_RE.sub(
+            lambda m: m.group(1) + ("roxd" if m.group(2) == "macrod" else "rox_" + m.group(2)[6:]),
+            text,
+        )
+
+    # 7. Code & UI identifier tokens (skips PRESERVED_IDENTIFIERS automatically)
+    # Do not rewrite historical doc prose changelogs under apps/docs/changelog or legal notices
+    text = IDENTIFIER_TOKEN_RE.sub(lambda m: transform_identifier_token(m.group(0)), text)
+
+    # 8. Native Tauri / iOS / Android bundle & test gates required by check-old-brand.sh
+    if rel == "apps/web/tests/native/tauri.e2e.conf.json":
+        text = text.replace("com.macro.app.e2e", "com.rox.one.e2e")
+        text = text.replace("macro.app", "rox.one")
+        text = text.replace("macro-e2e", "rox-e2e")
+    if rel.startswith("apps/web/tauri/") and rel.endswith((".json", ".yml", ".yaml", ".plist", ".pbxproj", ".toml")):
+        text = text.replace("com.macro.workspace.mobile", "com.rox.one.mobile")
+        text = text.replace("com.macro.workspace", "com.rox.one")
+        text = text.replace("macro-desktop-cef", "rox-desktop-cef")
+
+    # 9. HTML <title> Macro -> Rox check in apps/web and apps/marketing
+    if rel.endswith(".html") and Path(rel).parent.as_posix() in (
+        "apps/web", "apps/marketing", "apps/marketing/public/startups"
+    ):
+        text = HTML_TITLE_RE.sub(
+            lambda m: m.group(1) + STANDALONE_MACRO_WORD_RE.sub("Rox", m.group(2)) + m.group(3),
+            text,
+        )
+
+    return text if text != orig else orig
+
+
+def rewrite_files(root: Path, check_only: bool) -> list[str]:
+    changed: list[str] = []
+    for dirpath, dirnames, filenames in os.walk(root):
+        rel_dir = Path(dirpath).relative_to(root)
+        dirnames[:] = [
+            d for d in dirnames
+            if d not in SKIP_DIRS and not (rel_dir == Path(".") and d == ".sqlx")
+        ]
+        for fname in sorted(filenames):
+            fpath = Path(dirpath) / fname
+            if fpath.is_symlink():
+                # Update symlink target if it pointed to a renamed file
+                target = os.readlink(fpath)
+                new_target = target.replace("macro_", "rox_") if "macro_" in target else target
+                if new_target != target:
+                    changed.append(fpath.relative_to(root).as_posix())
+                    if not check_only:
+                        fpath.unlink()
+                        fpath.symlink_to(new_target)
+                continue
+            rel = fpath.relative_to(root).as_posix()
+            if is_protected_rel(rel) or is_fixture_or_snapshot(rel):
+                continue
+            if fpath.suffix.lower() not in TEXT_EXTENSIONS and fname not in TEXT_FILENAMES:
+                continue
+            try:
+                raw = fpath.read_bytes()
+            except OSError:
+                continue
+            if b"\0" in raw[:8192]:
+                continue
+            try:
+                text = raw.decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+            new_text = rewrite_text_content(rel, text)
+            if new_text != text:
+                changed.append(rel)
+                if not check_only:
+                    fpath.write_bytes(new_text.encode("utf-8"))
+    return changed
+
+
+def rehash_sqlx_cache(root: Path, check_only: bool) -> list[str]:
+    """Deterministically update Rust type overrides in .sqlx/query-*.json and recompute SHA-256."""
+    sqlx_dir = root / ".sqlx"
+    if not sqlx_dir.is_dir():
+        return []
+    modified: list[str] = []
+    for qfile in sorted(sqlx_dir.glob("query-*.json")):
+        raw = qfile.read_text(encoding="utf-8")
+        if "MacroUserId" not in raw:
+            continue
+        data = json.loads(raw)
+        query = data.get("query", "")
+        new_query = query.replace("MacroUserIdStr", "RoxUserIdStr").replace("MacroUserId", "RoxUserId")
+        changed_cols = False
+        for col in data.get("describe", {}).get("columns", []):
+            cname = col.get("name", "")
+            new_cname = cname.replace("MacroUserIdStr", "RoxUserIdStr").replace("MacroUserId", "RoxUserId")
+            if new_cname != cname:
+                col["name"] = new_cname
+                changed_cols = True
+        if new_query == query and not changed_cols:
+            continue
+        new_hash = hashlib.sha256(new_query.encode("utf-8")).hexdigest()
+        data["query"] = new_query
+        data["hash"] = new_hash
+        modified.append(qfile.relative_to(root).as_posix())
+        if not check_only:
+            out_path = sqlx_dir / f"query-{new_hash}.json"
+            rendered = json.dumps(data, indent=2) + "\n"
+            out_path.write_text(rendered, encoding="utf-8")
+            if out_path != qfile and qfile.exists():
+                qfile.unlink()
+    return modified
+
+
+def apply_downstream_patches(root: Path, check_only: bool) -> list[str]:
+    """Apply structural compatibility shims (rox| + macro| dual ID parser, JWT claim alias)."""
+    patched: list[str] = []
+
+    # 1. Dual prefix parser in rox_user_id/src/user_id.rs (works in flat OR hexagonal path!)
+    candidates = list(root.glob("crates/**/rox_user_id/src/user_id.rs")) + list(
+        root.glob("crates/**/macro_user_id/src/user_id.rs")
+    )
+    for uid_file in candidates:
+        txt = uid_file.read_text(encoding="utf-8")
+        new_txt = txt
+        if 'const LEGACY_PREFIX: &str = "macro";' not in new_txt and 'const ROX_PREFIX: &str = "macro";' in new_txt:
+            new_txt = new_txt.replace(
+                'const ROX_PREFIX: &str = "macro";',
+                'const ROX_PREFIX: &str = "rox";\nconst LEGACY_PREFIX: &str = "macro";',
+            )
+        if "tag(ROX_PREFIX).and(char('|'))" in new_txt and "alt((tag(ROX_PREFIX), tag(LEGACY_PREFIX)))" not in new_txt:
+            if "branch::alt" not in new_txt:
+                new_txt = new_txt.replace("bytes::complete::tag,", "branch::alt, bytes::complete::tag,")
+            new_txt = new_txt.replace(
+                "tag(ROX_PREFIX).and(char('|'))",
+                "alt((tag(ROX_PREFIX), tag(LEGACY_PREFIX))).and(char('|'))",
+            )
+        if new_txt != txt:
+            patched.append(uid_file.relative_to(root).as_posix())
+            if not check_only:
+                uid_file.write_text(new_txt, encoding="utf-8")
+
+    return patched
+
+
+def run_engine(root: Path, check_only: bool = False) -> dict[str, int]:
+    moves = rename_paths(root, check_only=check_only)
+    rewritten = rewrite_files(root, check_only=check_only)
+    sqlx_updated = rehash_sqlx_cache(root, check_only=check_only)
+    patched = apply_downstream_patches(root, check_only=check_only)
+    return {
+        "moved_paths": len(moves),
+        "rewritten_files": len(rewritten),
+        "sqlx_rehashed": len(sqlx_updated),
+        "downstream_patches": len(patched),
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", type=Path, default=Path("."), help="Repository root directory")
+    parser.add_argument("--check", action="store_true", help="Check idempotency without modifying files")
+    args = parser.parse_args(argv)
+
+    root = args.root.resolve(strict=True)
+    summary = run_engine(root, check_only=args.check)
+    total = sum(summary.values())
+    mode = "check" if args.check else "apply"
+    print(f"rox-rebrand ({mode}): {json.dumps(summary, sort_keys=True)}")
+    if args.check and total > 0:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
