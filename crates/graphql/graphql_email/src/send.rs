@@ -43,7 +43,7 @@ pub struct SendEmailAttemptInput {
     /// Editor plain text before the watermark.
     pub restore_body_text: Option<String>,
     /// Editor document before the watermark.
-    pub restore_body_macro: Option<String>,
+    pub restore_body_rox: Option<String>,
 }
 
 /// Authoritative delivery state; acceptance is not proof of provider delivery.
@@ -156,7 +156,7 @@ impl<S: EmailSendService + 'static, O: EmailThreadMutationOutput> GraphqlEmailSe
                 .collect::<Result<_, _>>()?,
             restore_body_html: input.restore_body_html,
             restore_body_text: input.restore_body_text,
-            restore_body_macro: input.restore_body_macro,
+            restore_body_rox: input.restore_body_rox,
         };
         let service = Arc::clone(ctx.data::<Arc<S>>()?);
         let sender = actor.clone();

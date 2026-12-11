@@ -158,7 +158,7 @@ pub async fn list_tags<
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     team: PropertyTeamExtractor<A, Auth>,
 ) -> Result<Json<Vec<TagSetResponse>>, TagsError> {
-    let user = user.authorization.user.macro_user_id;
+    let user = user.authorization.user.rox_user_id;
     let sets = state
         .properties_service
         .list_tag_sets(&user, team.entity_access_receipt.as_ref())
@@ -191,7 +191,7 @@ pub async fn ensure_tag_set<
     team: PropertyTeamExtractor<A, Auth>,
     Json(request): Json<EnsureTagSetRequest>,
 ) -> Result<Json<TagSetResponse>, TagsError> {
-    let user = user.authorization.user.macro_user_id;
+    let user = user.authorization.user.rox_user_id;
     let set = state
         .properties_service
         .ensure_tag_set(
@@ -235,7 +235,7 @@ pub async fn promote_tag<
     team: PropertyTeamExtractor<A, Auth>,
     Json(request): Json<PromoteTagRequest>,
 ) -> Result<Json<PropertyOptionResponse>, TagsError> {
-    let user = user.authorization.user.macro_user_id;
+    let user = user.authorization.user.rox_user_id;
     let option = state
         .properties_service
         .promote_tag_option(
@@ -282,7 +282,7 @@ pub async fn merge_tag<
     team: PropertyTeamExtractor<A, Auth>,
     Json(request): Json<MergeTagRequest>,
 ) -> Result<Json<PropertyOptionResponse>, TagsError> {
-    let user = user.authorization.user.macro_user_id;
+    let user = user.authorization.user.rox_user_id;
     let option = state
         .properties_service
         .merge_tag_option(

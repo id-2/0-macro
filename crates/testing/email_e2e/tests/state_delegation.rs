@@ -34,7 +34,7 @@ async fn share_with(
     };
     sqlx::query(
         "INSERT INTO in_progress_user_link \
-             (id, macro_user_id, linked_email, email_provider, requested_google_scopes, granted_google_scopes) \
+             (id, rox_user_id, linked_email, email_provider, requested_google_scopes, granted_google_scopes) \
          VALUES ($1, $2, $3, $4::email_user_provider_enum, $5, $5)",
     )
     .bind(attempt)
@@ -279,7 +279,7 @@ async fn gmail_a_delegate_is_told_of_new_mail_and_can_open_it() -> Result<(), Re
         .collect();
     assert_eq!(
         recipients,
-        BTreeSet::from([olga.macro_id().to_owned(), dan.macro_id().to_owned()])
+        BTreeSet::from([olga.rox_id().to_owned(), dan.rox_id().to_owned()])
     );
 
     // Each opens the thread from the notification: by the id it carries,
@@ -432,7 +432,7 @@ async fn gmail_linking_a_colleagues_mailbox_first_creates_it_as_theirs() -> Resu
         .find(|listed| listed["id"] == link.as_str())
         .cloned()
         .unwrap_or_default();
-    assert_eq!(listed["macro_id"], carol.macro_id());
+    assert_eq!(listed["rox_id"], carol.rox_id());
     assert_eq!(listed["fusionauth_user_id"], carol.fusion_id().to_string());
     assert_eq!(listed["is_primary"], true);
     // Dan reaches it, but it is Carol's.
@@ -583,9 +583,9 @@ async fn outlook_deleting_a_delegate_removes_their_access() -> Result<(), Report
         email_e2e::DEFAULT_TIMEOUT,
         async || {
             let edges: i64 = sqlx::query_scalar(
-                "SELECT count(*) FROM macro_user_links WHERE primary_macro_id = $1",
+                "SELECT count(*) FROM rox_user_links WHERE primary_rox_id = $1",
             )
-            .bind(zed.macro_id())
+            .bind(zed.rox_id())
             .fetch_one(stack.db())
             .await?;
             Ok((edges == 0).then_some(()))
@@ -616,7 +616,7 @@ async fn outlook_deleting_a_delegate_removes_their_access() -> Result<(), Report
     .await?;
     let first = effects.first().cloned().unwrap_or_default();
     assert!(
-        first["kind"] == "access_removed" && first["viewer"] == zed.macro_id(),
+        first["kind"] == "access_removed" && first["viewer"] == zed.rox_id(),
         "removing the deleted user's access comes first: {effects:?}"
     );
     assert!(link_ids(&zed).await?.is_empty());

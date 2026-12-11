@@ -67,7 +67,7 @@ impl ContactListIngress for FakeContactsIngress {
     }
 }
 
-fn macro_user_id(value: &str) -> RoxUserIdStr<'static> {
+fn rox_user_id(value: &str) -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from(value.to_string()).expect("valid macro user id")
 }
 
@@ -75,9 +75,9 @@ fn macro_user_id(value: &str) -> RoxUserIdStr<'static> {
 async fn contacts_ingress_enqueuer_maps_pairs() {
     let ingress = Arc::new(FakeContactsIngress::default());
     let enqueuer = ContactsIngressEnqueuer::new(ingress.clone()).clone();
-    let first = macro_user_id("macro|first@example.com");
-    let second = macro_user_id("macro|second@example.com");
-    let third = macro_user_id("macro|third@example.com");
+    let first = rox_user_id("macro|first@example.com");
+    let second = rox_user_id("macro|second@example.com");
+    let third = rox_user_id("macro|third@example.com");
 
     enqueuer
         .enqueue_contact_connections(vec![

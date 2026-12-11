@@ -21,7 +21,7 @@ jobs:
       RUSTFLAGS: -Dwarnings -C link-arg=-fuse-ld=mold
       SQLX_OFFLINE: 'true'
       SCCACHE_IDLE_TIMEOUT: '0'
-      EMAIL_E2E_DATABASE_URL: postgres://user:password@127.0.0.1:5432/macrodb
+      EMAIL_E2E_DATABASE_URL: postgres://user:password@127.0.0.1:5432/roxdb
       EMAIL_E2E_REDIS_URL: redis://127.0.0.1:6379
       EMAIL_E2E_SQS_URL: http://127.0.0.1:9324
       EMAIL_E2E_KAFKA_BROKERS: '127.0.0.1:9092'
@@ -36,7 +36,7 @@ jobs:
         env:
           POSTGRES_USER: user
           POSTGRES_PASSWORD: password
-          POSTGRES_DB: macrodb
+          POSTGRES_DB: roxdb
         ports:
           - '5432:5432'
         options: --health-cmd pg_isready --health-interval 1s --health-start-period 30s --health-timeout 5s --health-retries 5 --shm-size 1g -v /dev/shm/pgdata:/var/lib/postgresql/data
@@ -506,7 +506,7 @@ jobs:
           # several scenarios run at once. The setting takes effect when the next step
           # restarts the server.
           postgres_container="$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 == "pgvector/pgvector:pg14" { print $1; exit }')"
-          docker exec "$postgres_container" psql -U user -d macrodb -c "ALTER SYSTEM SET max_connections = 600;"
+          docker exec "$postgres_container" psql -U user -d roxdb -c "ALTER SYSTEM SET max_connections = 600;"
       - name: configure postgres for concurrent tests
         run: |
           postgres_container="$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 == "pgvector/pgvector:pg14" { print $1; exit }')"
@@ -516,7 +516,7 @@ jobs:
             exit 1
           fi
 
-          docker exec -i "$postgres_container" psql -U user -d macrodb <<'SQL'
+          docker exec -i "$postgres_container" psql -U user -d roxdb <<'SQL'
           ALTER SYSTEM SET fsync = off;
           ALTER SYSTEM SET synchronous_commit = off;
           ALTER SYSTEM SET full_page_writes = off;
@@ -526,10 +526,10 @@ jobs:
           ALTER SYSTEM SET max_connections = 600;
           SQL
           docker restart "$postgres_container"
-          until docker exec "$postgres_container" pg_isready -U user -d macrodb; do
+          until docker exec "$postgres_container" pg_isready -U user -d roxdb; do
             sleep 1
           done
-          docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_locks_per_transaction;"
+          docker exec "$postgres_container" psql -U user -d roxdb -c "SHOW max_locks_per_transaction;"
       - name: build the services
         run: |
           set -euo pipefail
@@ -941,7 +941,7 @@ jobs:
       RUSTFLAGS: -Dwarnings -C link-arg=-fuse-ld=mold
       SQLX_OFFLINE: 'true'
       SCCACHE_IDLE_TIMEOUT: '0'
-      EMAIL_E2E_DATABASE_URL: postgres://user:password@127.0.0.1:5432/macrodb
+      EMAIL_E2E_DATABASE_URL: postgres://user:password@127.0.0.1:5432/roxdb
       EMAIL_E2E_REDIS_URL: redis://127.0.0.1:6379
       EMAIL_E2E_SQS_URL: http://127.0.0.1:9324
       EMAIL_E2E_KAFKA_BROKERS: '127.0.0.1:9092'
@@ -957,7 +957,7 @@ jobs:
         env:
           POSTGRES_USER: user
           POSTGRES_PASSWORD: password
-          POSTGRES_DB: macrodb
+          POSTGRES_DB: roxdb
         ports:
           - '5432:5432'
         options: --health-cmd pg_isready --health-interval 1s --health-start-period 30s --health-timeout 5s --health-retries 5 --shm-size 1g -v /dev/shm/pgdata:/var/lib/postgresql/data
@@ -1442,7 +1442,7 @@ jobs:
           # several scenarios run at once. The setting takes effect when the next step
           # restarts the server.
           postgres_container="$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 == "pgvector/pgvector:pg14" { print $1; exit }')"
-          docker exec "$postgres_container" psql -U user -d macrodb -c "ALTER SYSTEM SET max_connections = 600;"
+          docker exec "$postgres_container" psql -U user -d roxdb -c "ALTER SYSTEM SET max_connections = 600;"
       - name: configure postgres for concurrent tests
         run: |
           postgres_container="$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 == "pgvector/pgvector:pg14" { print $1; exit }')"
@@ -1452,7 +1452,7 @@ jobs:
             exit 1
           fi
 
-          docker exec -i "$postgres_container" psql -U user -d macrodb <<'SQL'
+          docker exec -i "$postgres_container" psql -U user -d roxdb <<'SQL'
           ALTER SYSTEM SET fsync = off;
           ALTER SYSTEM SET synchronous_commit = off;
           ALTER SYSTEM SET full_page_writes = off;
@@ -1462,10 +1462,10 @@ jobs:
           ALTER SYSTEM SET max_connections = 600;
           SQL
           docker restart "$postgres_container"
-          until docker exec "$postgres_container" pg_isready -U user -d macrodb; do
+          until docker exec "$postgres_container" pg_isready -U user -d roxdb; do
             sleep 1
           done
-          docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_locks_per_transaction;"
+          docker exec "$postgres_container" psql -U user -d roxdb -c "SHOW max_locks_per_transaction;"
       - name: build the services
         run: |
           set -euo pipefail
@@ -1937,7 +1937,7 @@ jobs:
       RUSTFLAGS: -Dwarnings -C link-arg=-fuse-ld=mold
       SQLX_OFFLINE: 'true'
       SCCACHE_IDLE_TIMEOUT: '0'
-      EMAIL_E2E_DATABASE_URL: postgres://user:password@127.0.0.1:5432/macrodb
+      EMAIL_E2E_DATABASE_URL: postgres://user:password@127.0.0.1:5432/roxdb
       EMAIL_E2E_REDIS_URL: redis://127.0.0.1:6379
       EMAIL_E2E_SQS_URL: http://127.0.0.1:9324
       EMAIL_E2E_KAFKA_BROKERS: '127.0.0.1:9092'
@@ -1951,7 +1951,7 @@ jobs:
         env:
           POSTGRES_USER: user
           POSTGRES_PASSWORD: password
-          POSTGRES_DB: macrodb
+          POSTGRES_DB: roxdb
         ports:
           - '5432:5432'
         options: --health-cmd pg_isready --health-interval 1s --health-start-period 30s --health-timeout 5s --health-retries 5 --shm-size 1g -v /dev/shm/pgdata:/var/lib/postgresql/data
@@ -2414,7 +2414,7 @@ jobs:
           # several scenarios run at once. The setting takes effect when the next step
           # restarts the server.
           postgres_container="$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 == "pgvector/pgvector:pg14" { print $1; exit }')"
-          docker exec "$postgres_container" psql -U user -d macrodb -c "ALTER SYSTEM SET max_connections = 600;"
+          docker exec "$postgres_container" psql -U user -d roxdb -c "ALTER SYSTEM SET max_connections = 600;"
       - name: configure postgres for concurrent tests
         run: |
           postgres_container="$(docker ps --format '{{.ID}} {{.Image}}' | awk '$2 == "pgvector/pgvector:pg14" { print $1; exit }')"
@@ -2424,7 +2424,7 @@ jobs:
             exit 1
           fi
 
-          docker exec -i "$postgres_container" psql -U user -d macrodb <<'SQL'
+          docker exec -i "$postgres_container" psql -U user -d roxdb <<'SQL'
           ALTER SYSTEM SET fsync = off;
           ALTER SYSTEM SET synchronous_commit = off;
           ALTER SYSTEM SET full_page_writes = off;
@@ -2434,10 +2434,10 @@ jobs:
           ALTER SYSTEM SET max_connections = 600;
           SQL
           docker restart "$postgres_container"
-          until docker exec "$postgres_container" pg_isready -U user -d macrodb; do
+          until docker exec "$postgres_container" pg_isready -U user -d roxdb; do
             sleep 1
           done
-          docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_locks_per_transaction;"
+          docker exec "$postgres_container" psql -U user -d roxdb -c "SHOW max_locks_per_transaction;"
       - name: build the services
         run: |
           set -euo pipefail

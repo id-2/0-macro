@@ -18,7 +18,7 @@ use email_types::service::{
 ///
 /// No-ops (acks the message) when the user has no email link.
 /// Team-deletion does NOT go through this path; the
-/// `crm_companies.team_id` FK cascade handles it in macrodb.
+/// `crm_companies.team_id` FK cascade handles it in roxdb.
 #[tracing::instrument(skip(ctx, payload), err, fields(team_id = %payload.team_id))]
 pub(super) async fn depopulate_crm_for_user<R, G, Q, E, C>(
     ctx: &BackfillService<R, G, Q, E, C>,
@@ -31,11 +31,11 @@ where
     E: BackfillEffects,
     C: BackfillCrm,
 {
-    let rox_id_str = payload.macro_id.0.as_ref();
+    let rox_id_str = payload.rox_id.0.as_ref();
     // Must resolve the same link `populate_crm_for_user` seeded from — the
-    // inbox whose address matches the macro_id email — so teardown targets
+    // inbox whose address matches the rox_id email — so teardown targets
     // the link that was actually populated.
-    let email_address = payload.macro_id.email_str();
+    let email_address = payload.rox_id.email_str();
 
     let link = ctx
         .repository
@@ -46,7 +46,7 @@ where
                 reason: FailureReason::DatabaseQueryFailed,
                 source: e
                     .into_original()
-                    .context("Failed to fetch link by macro_id and email_address"),
+                    .context("Failed to fetch link by rox_id and email_address"),
             })
         })?;
 

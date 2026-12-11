@@ -80,7 +80,7 @@ fn soup_response_schema_exposes_frontend_fields() {
         "sendAs: [GraphqlEmailSendAsAddress!]",
         "type GraphqlEmailSendAsAddress {",
         "displayName: String",
-        "macroId: String!",
+        "roxId: String!",
         "emailAddress: String!",
         "photoUrl: String",
         "provider: GraphqlEmailProvider!",

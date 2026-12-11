@@ -165,7 +165,7 @@ fn push_access(query: &mut QueryBuilder<'_, Postgres>, user_id: RoxUserIdStr<'_>
     query.push("(event.owner_id = ");
     query.push_bind(user_id.as_ref().to_string());
     query.push(
-        " OR event.source_link_id = ANY(ARRAY(SELECT link.link_id FROM macro_user_links link WHERE link.primary_macro_id = $1)))",
+        " OR event.source_link_id = ANY(ARRAY(SELECT link.link_id FROM rox_user_links link WHERE link.primary_rox_id = $1)))",
     );
 }
 

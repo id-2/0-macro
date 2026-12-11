@@ -557,7 +557,7 @@ where
     let actions = state
         .service
         .get_actions(
-            user.authorization.user.macro_user_id.clone(),
+            user.authorization.user.rox_user_id.clone(),
             query.include_events.unwrap_or(false),
             match (query.parent, query.include_children.unwrap_or(false)) {
                 (Some(parent), _) => ListScope::ChildrenOf(parent),

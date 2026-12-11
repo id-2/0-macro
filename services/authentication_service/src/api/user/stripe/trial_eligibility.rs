@@ -30,7 +30,7 @@ pub async fn trial_eligibility(
 ) -> Result<Json<TrialEligibility>, StripeOperationError> {
     Ok(Json(
         ctx.subscription_checkout
-            .trial_eligibility(&user.authorization.user.macro_user_id)
+            .trial_eligibility(&user.authorization.user.rox_user_id)
             .await?,
     ))
 }

@@ -1,5 +1,5 @@
 # DO NOT EDIT — regenerate with `cargo x workflows` (from the repository root).
-# Source: tooling/xtask/crates/xtask_workflows/src/workflows/composite/check_macro_db_migrations.rs
+# Source: tooling/xtask/crates/xtask_workflows/src/workflows/composite/check_rox_db_migrations.rs
 name: Check Macro Database Migrations
 description: Fail unless every migration in the checked-out commit is applied to the environment's database. Applies nothing.
 inputs:

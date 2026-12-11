@@ -63,7 +63,7 @@ pub struct CalendarEventSearchInfo {
 ///
 /// Visibility mirrors the event's access check: the requester owns the
 /// projection, the event's source link is delegated to them through
-/// `macro_user_links`, or it was shared with a channel they currently belong
+/// `rox_user_links`, or it was shared with a channel they currently belong
 /// to and is still live and neither private nor confidential. An id the
 /// requester cannot see is simply absent from the result, which drops the hit
 /// during enrichment.
@@ -126,9 +126,9 @@ pub async fn get_calendar_events_for_search(
                 event.owner_id = $1
                 OR EXISTS (
                     SELECT 1
-                    FROM macro_user_links link
+                    FROM rox_user_links link
                     WHERE link.link_id = event.source_link_id
-                      AND link.primary_macro_id = $1
+                      AND link.primary_rox_id = $1
                 )
             ) AS on_calendar
         ) viewer
@@ -146,9 +146,9 @@ pub async fn get_calendar_events_for_search(
                             held.owner_id = $1
                             OR EXISTS (
                                 SELECT 1
-                                FROM macro_user_links link
+                                FROM rox_user_links link
                                 WHERE link.link_id = held.source_link_id
-                                  AND link.primary_macro_id = $1
+                                  AND link.primary_rox_id = $1
                             )
                       )
                 )
@@ -282,9 +282,9 @@ pub async fn get_channel_shared_calendar_event_ids(
                         held.owner_id = $1
                         OR EXISTS (
                             SELECT 1
-                            FROM macro_user_links link
+                            FROM rox_user_links link
                             WHERE link.link_id = held.source_link_id
-                              AND link.primary_macro_id = $1
+                              AND link.primary_rox_id = $1
                         )
                   )
           )

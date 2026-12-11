@@ -14,7 +14,7 @@ async fn authorized(
 ) -> Result<SettingsMailbox, MailboxError> {
     let row = sqlx::query!(r#"SELECT sync_generation,grant_generation,provider::text AS "provider!" FROM email_links l
         WHERE l.id=$1 AND l.is_sync_active AND l.disconnect_requested_at IS NULL
-        AND (l.macro_id=$2 OR EXISTS(SELECT 1 FROM macro_user_links u WHERE u.link_id=l.id AND u.primary_macro_id=$2)) FOR UPDATE"#,link,actor.as_ref())
+        AND (l.rox_id=$2 OR EXISTS(SELECT 1 FROM rox_user_links u WHERE u.link_id=l.id AND u.primary_rox_id=$2)) FOR UPDATE"#,link,actor.as_ref())
         .fetch_optional(tx).await.map_err(db_error)?.ok_or(EmailApiError::NotFound)?;
     settings_mailbox(
         link,
@@ -91,7 +91,7 @@ impl MailboxSettingsRepository for PgMailboxSync {
         // own transaction, so the reads behind this never wait on that lock.
         let row = sqlx::query!(r#"SELECT sync_generation,grant_generation,provider::text AS "provider!" FROM email_links l
             WHERE l.id=$1 AND l.is_sync_active AND l.disconnect_requested_at IS NULL
-            AND (l.macro_id=$2 OR EXISTS(SELECT 1 FROM macro_user_links u WHERE u.link_id=l.id AND u.primary_macro_id=$2))"#,link,actor.as_ref())
+            AND (l.rox_id=$2 OR EXISTS(SELECT 1 FROM rox_user_links u WHERE u.link_id=l.id AND u.primary_rox_id=$2))"#,link,actor.as_ref())
             .fetch_optional(&self.db).await.map_err(db_error)?.ok_or(EmailApiError::NotFound)?;
         settings_mailbox(
             link,

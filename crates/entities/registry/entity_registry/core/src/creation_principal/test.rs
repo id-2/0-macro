@@ -22,7 +22,7 @@ fn user() -> RoxUserAuthentication {
         agent_via: None,
         routine_id: None,
         artifact_id: None,
-        macro_user_id: user_id(),
+        rox_user_id: user_id(),
         user_context: Default::default(),
     }
 }
@@ -47,7 +47,7 @@ fn harness() -> RoxAuthorization {
         harness_id: HarnessId::new_from_uuid(Uuid::from_u128(2)),
         token_id: Uuid::from_u128(3),
         owner: HarnessAuthorizationOwner::User {
-            user_id: user().macro_user_id.to_string(),
+            user_id: user().rox_user_id.to_string(),
         },
         acting_user: user(),
     })

@@ -322,7 +322,7 @@ impl RoutineCredentials for SignedTokens {
         rox_auth::rox_api_token::encode_macro_api_token(
             rox_auth::rox_api_token::EncodeMacroApiTokenArgs {
                 fusionauth_id: "fixture".into(),
-                macro_user_id: "macro|owner@example.com".into(),
+                rox_user_id: "macro|owner@example.com".into(),
                 organization_id: None,
                 issuer: "fixture".into(),
                 private_key: PRIVATE.into(),

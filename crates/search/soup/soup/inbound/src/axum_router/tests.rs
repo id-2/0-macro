@@ -267,7 +267,7 @@ struct MockEmail;
 impl EmailService for MockEmail {
     async fn resolve_thread_read_id(
         &self,
-        _macro_id: RoxUserIdStr<'_>,
+        _rox_id: RoxUserIdStr<'_>,
         thread_id: EmailThreadId,
     ) -> Result<Uuid, EmailErr> {
         let thread_id = thread_id.into_uuid();
@@ -302,7 +302,7 @@ impl EmailService for MockEmail {
 
     async fn mark_thread_unread(
         &self,
-        _macro_id: RoxUserIdStr<'static>,
+        _rox_id: RoxUserIdStr<'static>,
         _thread_id: EmailThreadId,
     ) -> Result<(), EmailErr> {
         Err(EmailErr::RepoErr(anyhow::anyhow!("Not implemented")))
@@ -323,14 +323,14 @@ impl EmailService for MockEmail {
         Err(EmailErr::RepoErr(anyhow::anyhow!("Not implemented")))
     }
 
-    async fn get_link_by_auth_id_and_macro_id(
+    async fn get_link_by_auth_id_and_rox_id(
         &self,
         _auth_id: &str,
-        _macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        _rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
     ) -> Result<Option<email_core::models::Link>, email_core::models::EmailErr> {
         Ok(Some(email_core::models::Link {
             id: Uuid::new_v4(),
-            macro_id: RoxUserIdStr::parse_from_str("macro|example@test.com").unwrap(),
+            rox_id: RoxUserIdStr::parse_from_str("macro|example@test.com").unwrap(),
             fusionauth_user_id: String::new(),
             email_address: EmailStr::try_from("example@test.com".to_string()).unwrap(),
             provider: UserProvider::Gmail,
@@ -343,22 +343,22 @@ impl EmailService for MockEmail {
 
     async fn resolve_sending_inbox(
         &self,
-        _macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        _rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         _request: email_core::models::SendingInboxRequest<'_>,
     ) -> Result<email_core::models::ResolvedSendingInbox, email_core::models::EmailErr> {
         Err(EmailErr::RepoErr(anyhow::anyhow!("Not implemented")))
     }
 
-    async fn get_inboxes_for_macro_id(
+    async fn get_inboxes_for_rox_id(
         &self,
-        _macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        _rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
     ) -> Result<Vec<email_core::models::Link>, email_core::models::EmailErr> {
         Ok(Vec::new())
     }
 
     async fn get_owned_link_for_thread(
         &self,
-        _macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        _rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         _thread_id: EmailThreadId,
     ) -> Result<Option<email_core::models::Link>, email_core::models::EmailErr> {
         Ok(None)
@@ -393,7 +393,7 @@ impl EmailService for MockEmail {
 
     async fn save_draft_for_user(
         &self,
-        _macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        _rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         _link_id: Option<uuid::Uuid>,
         _input: email_core::models::CreateDraftInput,
     ) -> Result<email_core::models::SavedUserDraft, EmailErr> {
@@ -402,7 +402,7 @@ impl EmailService for MockEmail {
 
     async fn delete_draft_for_user(
         &self,
-        _macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        _rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         _draft_id: uuid::Uuid,
         _expected_generation: i32,
     ) -> Result<email_core::models::DeletedUserDraft, EmailErr> {
@@ -775,7 +775,7 @@ struct MockEmailLinkResult {
 impl EmailService for MockEmailLinkResult {
     async fn resolve_thread_read_id(
         &self,
-        _macro_id: RoxUserIdStr<'_>,
+        _rox_id: RoxUserIdStr<'_>,
         thread_id: EmailThreadId,
     ) -> Result<Uuid, EmailErr> {
         let thread_id = thread_id.into_uuid();
@@ -810,7 +810,7 @@ impl EmailService for MockEmailLinkResult {
 
     async fn mark_thread_unread(
         &self,
-        _macro_id: RoxUserIdStr<'static>,
+        _rox_id: RoxUserIdStr<'static>,
         _thread_id: EmailThreadId,
     ) -> Result<(), EmailErr> {
         Err(EmailErr::RepoErr(anyhow::anyhow!("Not implemented")))
@@ -831,32 +831,32 @@ impl EmailService for MockEmailLinkResult {
         Err(EmailErr::RepoErr(anyhow::anyhow!("Not implemented")))
     }
 
-    async fn get_link_by_auth_id_and_macro_id(
+    async fn get_link_by_auth_id_and_rox_id(
         &self,
         _auth_id: &str,
-        _macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        _rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
     ) -> Result<Option<email_core::models::Link>, email_core::models::EmailErr> {
         (self.get_link_result)()
     }
 
     async fn resolve_sending_inbox(
         &self,
-        _macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        _rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         _request: email_core::models::SendingInboxRequest<'_>,
     ) -> Result<email_core::models::ResolvedSendingInbox, email_core::models::EmailErr> {
         Err(EmailErr::RepoErr(anyhow::anyhow!("Not implemented")))
     }
 
-    async fn get_inboxes_for_macro_id(
+    async fn get_inboxes_for_rox_id(
         &self,
-        _macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        _rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
     ) -> Result<Vec<email_core::models::Link>, email_core::models::EmailErr> {
         (self.get_link_result)().map(|opt| opt.into_iter().collect())
     }
 
     async fn get_owned_link_for_thread(
         &self,
-        _macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        _rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         _thread_id: EmailThreadId,
     ) -> Result<Option<email_core::models::Link>, email_core::models::EmailErr> {
         (self.get_link_result)()
@@ -891,7 +891,7 @@ impl EmailService for MockEmailLinkResult {
 
     async fn save_draft_for_user(
         &self,
-        _macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        _rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         _link_id: Option<uuid::Uuid>,
         _input: email_core::models::CreateDraftInput,
     ) -> Result<email_core::models::SavedUserDraft, EmailErr> {
@@ -900,7 +900,7 @@ impl EmailService for MockEmailLinkResult {
 
     async fn delete_draft_for_user(
         &self,
-        _macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        _rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         _draft_id: uuid::Uuid,
         _expected_generation: i32,
     ) -> Result<email_core::models::DeletedUserDraft, EmailErr> {

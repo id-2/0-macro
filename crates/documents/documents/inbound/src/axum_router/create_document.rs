@@ -81,7 +81,7 @@ pub async fn create_document_handler<
 ///
 /// Creates a document owned by the calling or acting user. Only an internal
 /// caller may import an email attachment.
-#[tracing::instrument(skip(state, caller, project), fields(user_id=?caller.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(state, caller, project), fields(user_id=?caller.authorization.user.rox_user_id))]
 pub async fn create_document_internal_handler<
     T: DocumentService,
     Svc: EntityAccessService,
@@ -95,7 +95,7 @@ pub async fn create_document_internal_handler<
     let result: Result<_, DocumentError> = async {
         let req = project.into_inner();
         let is_internal = caller.authorization.caller == UserOrInternalCaller::Internal;
-        let user = caller.authorization.user.macro_user_id;
+        let user = caller.authorization.user.rox_user_id;
 
         let response_data = match req.email_attachment_id {
             Some(email_attachment_id) if is_internal => {

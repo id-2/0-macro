@@ -45,12 +45,12 @@ async fn seed_companies(pool: &PgPool, team: Uuid) -> sqlx::Result<()> {
 async fn seed_other_users(pool: &PgPool) -> sqlx::Result<()> {
     sqlx::raw_sql(&format!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         SELECT ('00000000-0000-0000-0001-' || lpad(i::text, 12, '0'))::uuid,
                'macro|other' || i || '@example.com', 'macro|other' || i || '@example.com',
                'stripe_other_' || i
         FROM generate_series(1, {OTHER_USERS}) i;
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         SELECT 'macro|other' || i || '@example.com', 'macro|other' || i || '@example.com',
                ('00000000-0000-0000-0001-' || lpad(i::text, 12, '0'))::uuid
         FROM generate_series(1, {OTHER_USERS}) i;

@@ -51,12 +51,12 @@ pub struct PgMailboxInitialization(pub PgPool);
 pub async fn ensure_rox_mailbox(
     db: &PgPool,
     fusionauth_user_id: &str,
-    macro_id: RoxUserIdStr<'static>,
+    rox_id: RoxUserIdStr<'static>,
     writers_enabled: bool,
 ) -> anyhow::Result<Option<email_types::email::service::link::Link>> {
     use email_types::email::service::link::{Link, UserProvider};
 
-    let user = rox_db_client::rox_user::get_macro_user(db, fusionauth_user_id).await?;
+    let user = rox_db_client::rox_user::get_rox_user(db, fusionauth_user_id).await?;
     let Ok(handle) = rox_user_id::handle::MailboxHandle::parse(&user.username) else {
         return Ok(None);
     };
@@ -64,7 +64,7 @@ pub async fn ensure_rox_mailbox(
     if let Some(link) =
         email_db_client::links::get::fetch_link_by_email(db, &address, UserProvider::Rox).await?
     {
-        if link.macro_id.as_ref() != macro_id.as_ref()
+        if link.rox_id.as_ref() != rox_id.as_ref()
             || link.fusionauth_user_id != fusionauth_user_id
         {
             anyhow::bail!("Rox mailbox link belongs to a different account");
@@ -77,7 +77,7 @@ pub async fn ensure_rox_mailbox(
     let email_address = rox_user_id::email::EmailStr::try_from(address.clone())?;
     let link = Link {
         id: rox_uuid::generate_uuid_v7(),
-        macro_id: macro_id.clone(),
+        rox_id: rox_id.clone(),
         fusionauth_user_id: fusionauth_user_id.to_owned(),
         email_address,
         provider: UserProvider::Rox,
@@ -110,7 +110,7 @@ pub async fn ensure_rox_mailbox(
             email_db_client::links::get::fetch_link_by_email(db, &address, UserProvider::Rox)
                 .await?
                 .context("ROX link disappeared during initialization")?;
-        if link.macro_id.as_ref() != macro_id.as_ref()
+        if link.rox_id.as_ref() != rox_id.as_ref()
             || link.fusionauth_user_id != fusionauth_user_id
         {
             anyhow::bail!("Rox mailbox link belongs to a different account");
@@ -119,8 +119,8 @@ pub async fn ensure_rox_mailbox(
     }
 
     sqlx::query!(
-        "UPDATE email_links SET is_primary = false WHERE macro_id = $1 AND provider <> 'ROX'",
-        macro_id.as_ref(),
+        "UPDATE email_links SET is_primary = false WHERE rox_id = $1 AND provider <> 'ROX'",
+        rox_id.as_ref(),
     )
     .execute(tx.as_mut())
     .await?;
@@ -128,7 +128,7 @@ pub async fn ensure_rox_mailbox(
     sqlx::query!(
         "INSERT INTO enterprise_audit (id, actor_id, action, resource_id, result) VALUES ($1, $2, $3, $4, 'local_link_created')",
         rox_uuid::generate_uuid_v7(),
-        macro_id.as_ref(),
+        rox_id.as_ref(),
         enterprise::audit::AuditAction::MailboxProvision.as_ref(),
         link.id.to_string()
     )
@@ -179,22 +179,22 @@ pub async fn lock_gmail_connection(
                     -- Another user's IMAP link is a private claim made with credentials
                     -- for a server they chose; it neither blocks nor reveals this one.
                     AND (l.provider <> 'IMAP'
-                        OR l.macro_id = $2
+                        OR l.rox_id = $2
                         OR EXISTS (
                             SELECT
                                 1
                             FROM
-                                macro_user_links u
+                                rox_user_links u
                             WHERE
                                 u.link_id = l.id
-                                AND u.primary_macro_id = $2)
+                                AND u.primary_rox_id = $2)
                         OR EXISTS (
                             SELECT
                                 1
                             FROM
                                 "User" account
                             WHERE
-                                account.id = l.macro_id
+                                account.id = l.rox_id
                                 AND lower(account.email) = lower($1)))) AS "conflict!"
         "#,
         address,
@@ -209,9 +209,9 @@ pub async fn lock_gmail_connection(
     let facts=sqlx::query!(r#"SELECT
         EXISTS(SELECT 1 FROM "RolesOnUsers" ru JOIN "RolesOnPermissions" rp ON rp."roleId"=ru."roleId"
             WHERE ru."userId"=$1 AND rp."permissionId"='read:professional_features') AS "professional!",
-        (SELECT count(*) FROM email_links l WHERE l.macro_id=$1 OR EXISTS(SELECT 1 FROM macro_user_links u WHERE u.link_id=l.id AND u.primary_macro_id=$1)) AS "inboxes!",
+        (SELECT count(*) FROM email_links l WHERE l.rox_id=$1 OR EXISTS(SELECT 1 FROM rox_user_links u WHERE u.link_id=l.id AND u.primary_rox_id=$1)) AS "inboxes!",
         EXISTS(SELECT 1 FROM email_links l WHERE l.provider='GMAIL' AND lower(l.email_address)=lower($2)
-            AND (l.macro_id=$1 OR EXISTS(SELECT 1 FROM macro_user_links u WHERE u.link_id=l.id AND u.primary_macro_id=$1))) AS "reconnecting!"
+            AND (l.rox_id=$1 OR EXISTS(SELECT 1 FROM rox_user_links u WHERE u.link_id=l.id AND u.primary_rox_id=$1))) AS "reconnecting!"
     "#,actor,address).fetch_one(&mut *conn).await.map_err(unavailable)?;
     if !(email_core::inbox_entitlement::InboxConnectionFacts {
         professional: facts.professional,
@@ -254,22 +254,22 @@ async fn snapshot(
                     -- Another user's IMAP link is a private claim made with credentials
                     -- for a server they chose; it neither blocks nor reveals this one.
                     AND (l.provider <> 'IMAP'
-                        OR l.macro_id = $2
+                        OR l.rox_id = $2
                         OR EXISTS (
                             SELECT
                                 1
                             FROM
-                                macro_user_links u
+                                rox_user_links u
                             WHERE
                                 u.link_id = l.id
-                                AND u.primary_macro_id = $2)
+                                AND u.primary_rox_id = $2)
                         OR EXISTS (
                             SELECT
                                 1
                             FROM
                                 "User" account
                             WHERE
-                                account.id = l.macro_id
+                                account.id = l.rox_id
                                 AND lower(account.email) = lower($1)))) AS "conflict!"
         "#,
         grant.email,
@@ -282,11 +282,11 @@ async fn snapshot(
         return Err(InitializationError::IdentityConflict);
     }
     let row = sqlx::query!(r#"
-        SELECT l.id,l.macro_id,l.grant_id,l.grant_generation,l.sync_generation,
+        SELECT l.id,l.rox_id,l.grant_id,l.grant_generation,l.sync_generation,
             l.provider_tenant_id,l.provider_mailbox_id,
             (l.disconnect_requested_at IS NOT NULL OR l.deleting_at IS NOT NULL) AS "being_removed!",
-            EXISTS(SELECT 1 FROM macro_user_links e WHERE e.link_id = l.id
-                AND e.primary_macro_id = $4 AND e.child_macro_id = l.macro_id) AS "actor_has_access!"
+            EXISTS(SELECT 1 FROM rox_user_links e WHERE e.link_id = l.id
+                AND e.primary_rox_id = $4 AND e.child_rox_id = l.rox_id) AS "actor_has_access!"
         FROM email_links l WHERE l.provider = 'OUTLOOK'
             AND ((l.provider_tenant_id = $1 AND l.provider_mailbox_id = $2) OR lower(l.email_address) = lower($3))
         ORDER BY (l.provider_tenant_id = $1 AND l.provider_mailbox_id = $2) DESC NULLS LAST,l.id
@@ -300,7 +300,7 @@ async fn snapshot(
             // check and the access edges a commit writes for it.
             let owner_account_exists = sqlx::query_scalar!(
                 r#"SELECT 1 AS "locked!" FROM "User" WHERE id = $1 FOR KEY SHARE"#,
-                row.macro_id
+                row.rox_id
             )
             .fetch_optional(&mut *conn)
             .await
@@ -308,7 +308,7 @@ async fn snapshot(
             .is_some();
             Some(ExistingMailbox {
                 id: row.id,
-                owner: RoxUserIdStr::try_from(row.macro_id).map_err(unavailable)?,
+                owner: RoxUserIdStr::try_from(row.rox_id).map_err(unavailable)?,
                 grant_id: row.grant_id,
                 grant_generation: row.grant_generation,
                 sync_generation: row.sync_generation,
@@ -333,7 +333,7 @@ async fn snapshot(
     let facts=sqlx::query!(r#"SELECT
         EXISTS(SELECT 1 FROM "RolesOnUsers" ru JOIN "RolesOnPermissions" rp ON rp."roleId"=ru."roleId"
             WHERE ru."userId"=$1 AND rp."permissionId"='read:professional_features') AS "professional!",
-        (SELECT count(*) FROM email_links l WHERE l.macro_id=$1 OR EXISTS(SELECT 1 FROM macro_user_links u WHERE u.link_id=l.id AND u.primary_macro_id=$1)) AS "inboxes!"
+        (SELECT count(*) FROM email_links l WHERE l.rox_id=$1 OR EXISTS(SELECT 1 FROM rox_user_links u WHERE u.link_id=l.id AND u.primary_rox_id=$1)) AS "inboxes!"
         "#,request.actor.as_ref()).fetch_one(&mut *conn).await.map_err(unavailable)?;
     let entitlement = email_core::inbox_entitlement::InboxConnectionFacts {
         professional: facts.professional,
@@ -353,7 +353,7 @@ impl MailboxInitializationRepository for PgMailboxInitialization {
     async fn recognizes(&self, request: &InitializeMailbox) -> Result<bool, InitializationError> {
         sqlx::query_scalar!(r#"
             SELECT (EXISTS(SELECT 1 FROM in_progress_user_link WHERE id = $1
-                AND macro_user_id = $2 AND email_provider = 'OUTLOOK') OR
+                AND rox_user_id = $2 AND email_provider = 'OUTLOOK') OR
                 EXISTS(SELECT 1 FROM email_link_initializations WHERE attempt_id = $1 AND actor_id = $3)) AS "recognized!"
         "#,request.attempt,request.actor_fusion_id,request.actor.as_ref())
             .fetch_one(&self.0).await.map_err(unavailable)
@@ -364,9 +364,9 @@ impl MailboxInitializationRepository for PgMailboxInitialization {
     ) -> Result<Option<Uuid>, InitializationError> {
         sqlx::query_scalar!(r#"
             SELECT r.link_id FROM email_link_initializations r JOIN email_links l ON l.id = r.link_id
-            WHERE r.attempt_id = $1 AND r.actor_id = $2 AND (l.macro_id = $2 OR EXISTS (
-                SELECT 1 FROM macro_user_links e WHERE e.link_id = l.id
-                    AND e.primary_macro_id = $2 AND e.child_macro_id = l.macro_id))
+            WHERE r.attempt_id = $1 AND r.actor_id = $2 AND (l.rox_id = $2 OR EXISTS (
+                SELECT 1 FROM rox_user_links e WHERE e.link_id = l.id
+                    AND e.primary_rox_id = $2 AND e.child_rox_id = l.rox_id))
         "#,request.attempt,request.actor.as_ref()).fetch_optional(&self.0).await.map_err(unavailable)
     }
 
@@ -433,7 +433,7 @@ impl MailboxInitializationRepository for PgMailboxInitialization {
             r#"
             DELETE FROM in_progress_user_link
             WHERE id = $1
-                AND macro_user_id = $2
+                AND rox_user_id = $2
                 AND email_provider = 'OUTLOOK'
                 AND linked_email = $3
                 AND created_at > now() - interval '24 hours'
@@ -453,7 +453,7 @@ impl MailboxInitializationRepository for PgMailboxInitialization {
             (InitializationDecision::Create { owner }, None) => {
                 let id = rox_uuid::generate_uuid_v7();
                 sqlx::query!(r#"
-                    INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider,
+                    INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,
                         grant_id,grant_generation,provider_tenant_id,provider_mailbox_id,is_sync_active)
                     VALUES ($1,$2,$3,$4,'OUTLOOK',$5,$6,$7,$8,true)
                 "#,id,owner.as_ref(),grant.owner.to_string(),grant.email,grant.id,grant.generation,grant.tenant_id,grant.mailbox_id)
@@ -483,7 +483,7 @@ impl MailboxInitializationRepository for PgMailboxInitialization {
                 .map_err(unavailable)?;
                 (
                     existing.id,
-                    RoxUserIdStr::try_from(promoted.mailbox_macro_id).map_err(unavailable)?,
+                    RoxUserIdStr::try_from(promoted.mailbox_rox_id).map_err(unavailable)?,
                     true,
                 )
             }
@@ -492,7 +492,7 @@ impl MailboxInitializationRepository for PgMailboxInitialization {
                 // link keeps its id and synced copy, and a previous owner who
                 // still has an account keeps access through an edge.
                 sqlx::query!(
-                    "UPDATE email_links SET macro_id = $2 WHERE id = $1",
+                    "UPDATE email_links SET rox_id = $2 WHERE id = $1",
                     existing.id,
                     owner.as_ref()
                 )

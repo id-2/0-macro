@@ -32,7 +32,7 @@ where
         sender_email.into_iter().collect()
     };
 
-    let connections = build_contact_connections(&link.macro_id, link.id, connection_emails);
+    let connections = build_contact_connections(&link.rox_id, link.id, connection_emails);
 
     if connections.is_empty() {
         return Ok(());

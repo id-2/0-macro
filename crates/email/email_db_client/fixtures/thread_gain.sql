@@ -2,7 +2,7 @@
 -- an older one labeled Finance, a newer one without labels, and a draft
 -- labeled Travel.
 
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
 VALUES ('00000000-0000-0000-0000-0000000000a1', 'macro|gain@example.com', '00000000-0000-0000-0000-0000000000a1', 'gain@example.com', 'GMAIL', true, NOW(), NOW()),
        ('00000000-0000-0000-0000-0000000000a2', 'macro|gain@example.com', '00000000-0000-0000-0000-0000000000a1', 'other@example.com', 'OUTLOOK', true, NOW(), NOW());
 

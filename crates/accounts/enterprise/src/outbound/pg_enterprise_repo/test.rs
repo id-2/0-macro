@@ -32,7 +32,7 @@ async fn migrate_for_test(pool: &PgPool) {
 async fn create_user(pool: &PgPool, email: &str) -> RoxUserIdStr<'static> {
     let rox_uuid = Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)",
     )
     .bind(rox_uuid)
     .bind(email)
@@ -41,7 +41,7 @@ async fn create_user(pool: &PgPool, email: &str) -> RoxUserIdStr<'static> {
     .execute(pool)
     .await
     .unwrap();
-    sqlx::query("INSERT INTO \"User\" (id, email, name, macro_user_id) VALUES ($1, $2, $3, $4)")
+    sqlx::query("INSERT INTO \"User\" (id, email, name, rox_user_id) VALUES ($1, $2, $3, $4)")
         .bind(format!("macro|{email}"))
         .bind(email)
         .bind(email)
@@ -104,13 +104,13 @@ async fn identity_binding_enforces_all_three_unique_keys(pool: PgPool) {
     );
 
     let bindings =
-        sqlx::query("SELECT macro_user_id, rox_account_id, handle FROM rox_identity_binding")
+        sqlx::query("SELECT rox_user_id, rox_account_id, handle FROM rox_identity_binding")
             .fetch_all(&pool)
             .await
             .unwrap();
     assert_eq!(bindings.len(), 1);
     assert_eq!(
-        bindings[0].get::<String, _>("macro_user_id"),
+        bindings[0].get::<String, _>("rox_user_id"),
         member.as_ref()
     );
     assert_eq!(

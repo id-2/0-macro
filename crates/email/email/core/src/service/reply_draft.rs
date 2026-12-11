@@ -55,13 +55,13 @@ where
     ) -> Result<SavedReplyDraft, SaveReplyDraftError> {
         let inboxes = self
             .email_repo
-            .inboxes_for_macro_id(owner.clone())
+            .inboxes_for_rox_id(owner.clone())
             .await
             .map_err(|error| internal(anyhow::Error::from(error)))?;
         // The person's own inbox only: a delegated inbox is someone else's mail.
         let link = inboxes
             .iter()
-            .find(|link| link.id == draft.link_id && link.macro_id == *owner)
+            .find(|link| link.id == draft.link_id && link.rox_id == *owner)
             .ok_or_else(|| internal(EmailErr::InboxNotFound))?
             .clone();
 
@@ -80,7 +80,7 @@ where
             bcc: Vec::new(),
             body_text: Some(draft.body_text),
             body_html: Some(URL_SAFE_NO_PAD.encode(draft.body_html)),
-            body_macro: None,
+            body_rox: None,
             body_markdown: None,
             headers_json: None,
             send_time: None,
@@ -117,7 +117,7 @@ where
                 // thread update Soup sends lists and open threads.
                 self.publish_email_event(&EmailMacroEvent::thread_reindex_requested(
                     link.id,
-                    link.macro_id.clone(),
+                    link.rox_id.clone(),
                     settled.thread_db_id,
                 ));
                 Ok(SavedReplyDraft {

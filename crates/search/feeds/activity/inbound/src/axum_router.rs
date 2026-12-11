@@ -113,7 +113,7 @@ where
     R: ActivityReads,
     Auth: RoxAuthorizationService,
 {
-    let subject = &user.authorization.user.macro_user_id;
+    let subject = &user.authorization.user.rox_user_id;
 
     match ReadActivityResponse::read(&state.service, subject, range.from, range.to).await {
         Ok(response) => Json(response).into_response(),

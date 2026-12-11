@@ -128,7 +128,7 @@ where
     let range = SessionRange::new(query.from, query.to)?;
     let sessions = state
         .service
-        .sessions_between(&user.authorization.macro_user_id, range)
+        .sessions_between(&user.authorization.rox_user_id, range)
         .await?;
     Ok(Json(sessions))
 }
@@ -160,7 +160,7 @@ where
 {
     let session = state
         .service
-        .session(&user.authorization.macro_user_id, params.session_id)
+        .session(&user.authorization.rox_user_id, params.session_id)
         .await?;
     Ok(Json(session))
 }
@@ -297,7 +297,7 @@ where
     let session = state
         .service
         .move_session(
-            &user.authorization.macro_user_id,
+            &user.authorization.rox_user_id,
             params.session_id,
             request.starts_at,
             request.ends_at,
@@ -334,7 +334,7 @@ where
 {
     state
         .service
-        .remove_session(&user.authorization.macro_user_id, params.session_id)
+        .remove_session(&user.authorization.rox_user_id, params.session_id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -377,7 +377,7 @@ where
     };
     let logged = state
         .service
-        .log_session(&user.authorization.macro_user_id, params.session_id, log)
+        .log_session(&user.authorization.rox_user_id, params.session_id, log)
         .await?;
     Ok(Json(logged))
 }

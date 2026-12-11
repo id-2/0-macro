@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { agentInitial } from './agent-initial';
 import { getInitialsFromName, shownEmail } from './displayName';
-import { emailToMacroId, type RoxId } from './macroId';
+import { emailToRoxId, type RoxId } from './roxId';
 
 it("draws an agent's avatar with one letter, even for a name of several words", () => {
   expect(agentInitial('ada')).toBe('A');
@@ -44,7 +44,7 @@ it('leaves people with their two initials', () => {
 });
 
 it("shows an agent teammate's mailbox address, never its placeholder", () => {
-  const agent = emailToMacroId('timmy-2994fc@agents.macro.invalid') as RoxId;
+  const agent = emailToRoxId('timmy-2994fc@agents.macro.invalid') as RoxId;
 
   expect(shownEmail(agent, { email: 'timmy@agents.example.com' })).toBe(
     'timmy@agents.example.com'
@@ -59,7 +59,7 @@ it("shows an agent teammate's mailbox address, never its placeholder", () => {
 });
 
 it("shows a person's email as their id carries it", () => {
-  const person = emailToMacroId('Ada@Example.com') as RoxId;
+  const person = emailToRoxId('Ada@Example.com') as RoxId;
 
   expect(shownEmail(person, undefined)).toBe('Ada@Example.com');
 });

@@ -265,7 +265,7 @@ export function samplePrPage(
       ? [{ githubUserId: '101', login: 'example-user' }]
       : [],
     assignees: [{ githubUserId: '100', login: 'octocat' }],
-    linkedMacroUsers: {},
+    linkedRoxUsers: {},
     mergeState: scenario.endsWith('-conflicts') ? 'conflicting' : 'mergeable',
     conflictingFiles: scenario.endsWith('-conflicts')
       ? ['src/example.ts', 'src/config.ts']

@@ -69,7 +69,7 @@ def main():
     for target in ['writer', 'replica']:
         values[target + '_dsn'] = (
             'postgresql://grafana_monitor:' + urllib.parse.quote(password, safe='')
-            + '@' + settings[target + 'Host'] + ':5432/macrodb?' + options
+            + '@' + settings[target + 'Host'] + ':5432/roxdb?' + options
         )
     directory = Path('/run/macro-database-collector')
     directory.mkdir(mode=0o700, exist_ok=True)

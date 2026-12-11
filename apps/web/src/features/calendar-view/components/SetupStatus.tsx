@@ -74,7 +74,7 @@ function useCalendarSetup(props: SetupProps) {
   const ownLinks = () =>
     linksQuery.isSuccess
       ? (linksQuery.data?.links ?? []).filter(
-          (link) => link.macro_id === userId() && link.provider !== 'IMAP'
+          (link) => link.rox_id === userId() && link.provider !== 'IMAP'
         )
       : [];
 

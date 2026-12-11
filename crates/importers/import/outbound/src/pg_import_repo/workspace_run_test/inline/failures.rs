@@ -40,7 +40,7 @@ async fn audit_delta_a_changed_approved_review_replaces_prior_dependency_inclusi
             .iter()
             .any(|fact| fact.kind == WrittenKind::DependencyIncluded
                 && fact.object == review.to_string()
-                && fact.macro_id == review)
+                && fact.rox_id == review)
     );
     let other_review = Uuid::now_v7();
     service
@@ -51,7 +51,7 @@ async fn audit_delta_a_changed_approved_review_replaces_prior_dependency_inclusi
                 import_id: ids[1],
                 kind: WrittenKind::DependencyIncluded,
                 object: other_review.to_string(),
-                macro_id: other_review,
+                rox_id: other_review,
             }],
         )
         .await

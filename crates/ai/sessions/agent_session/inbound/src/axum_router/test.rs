@@ -151,7 +151,7 @@ impl BotAuthorizer for SelfBotAuthorizer {
         }
         let acting_user = match acting_user.and_then(|claims| claims.user_id) {
             Some(user_id) => {
-                let macro_user_id = RoxUserIdStr::try_from(user_id.clone())
+                let rox_user_id = RoxUserIdStr::try_from(user_id.clone())
                     .map_err(|_| Report::new(RoxAuthorizationError::ActingUserNotAuthorized))?;
                 Some(RoxUserAuthentication {
                     origin: rox_authorization_core::models::CredentialOrigin::Bot,
@@ -159,7 +159,7 @@ impl BotAuthorizer for SelfBotAuthorizer {
                     agent_via: None,
                     routine_id: None,
                     artifact_id: None,
-                    macro_user_id,
+                    rox_user_id,
                     user_context: model_user::UserContext {
                         user_id,
                         fusion_user_id: "fusion-owner".to_owned(),
@@ -194,10 +194,10 @@ impl HarnessAuthorizer for SelfHarnessAuthorizer {
         if harness_token != HARNESS_TOKEN {
             return Err(Report::new(RoxAuthorizationError::InvalidCredentials));
         }
-        let macro_user_id =
+        let rox_user_id =
             RoxUserIdStr::try_from(acting_user_claim.unwrap_or_else(|| OWNER.to_owned()))
                 .map_err(|_| Report::new(RoxAuthorizationError::ActingUserNotAuthorized))?;
-        let user_id = macro_user_id.as_ref().to_owned();
+        let user_id = rox_user_id.as_ref().to_owned();
         Ok(HarnessAuthentication {
             harness_id: harness_id::HarnessId::TEST_A,
             token_id: Uuid::new_v4(),
@@ -210,7 +210,7 @@ impl HarnessAuthorizer for SelfHarnessAuthorizer {
                 agent_via: None,
                 routine_id: None,
                 artifact_id: None,
-                macro_user_id,
+                rox_user_id,
                 user_context: model_user::UserContext {
                     user_id,
                     fusion_user_id: "fusion-owner".to_owned(),
@@ -1941,7 +1941,7 @@ async fn internal_notifications_use_the_session_mount_once() {
         NoUserApiKeyAuthorizer,
     )));
     let pool = sqlx::postgres::PgPoolOptions::new()
-        .connect_lazy("postgres://user:password@localhost/macrodb")
+        .connect_lazy("postgres://user:password@localhost/roxdb")
         .unwrap();
     let service = Arc::new(agent_session_core::notifications::NotificationService(
         Arc::new(agent_session_outbound::notifications::PgNotificationStore(
@@ -1986,7 +1986,7 @@ fn an_agents_program_is_not_a_user_principal() {
             agent_via: None,
             routine_id: None,
             artifact_id: None,
-            macro_user_id: RoxUserIdStr::try_from_email("owner@example.com").unwrap(),
+            rox_user_id: RoxUserIdStr::try_from_email("owner@example.com").unwrap(),
             user_context: model_user::UserContext {
                 user_id: "macro|owner@example.com".to_owned(),
                 fusion_user_id: "fusion-owner".to_owned(),

@@ -13,8 +13,8 @@ DECLARE
     u6 CONSTANT TEXT := 'macro|user-0006@example.com';
     u2_owner CONSTANT TEXT := 'macro|user-1050@example.com';
     outsider CONSTANT TEXT := 'macro|outsider@other.example.com';
-    shared_macro CONSTANT TEXT := 'macro|sales@team1.example.com';
-    shared_macro2 CONSTANT TEXT := 'macro|support@team2.example.com';
+    shared_rox CONSTANT TEXT := 'macro|sales@team1.example.com';
+    shared_rox2 CONSTANT TEXT := 'macro|support@team2.example.com';
     l1_pri CONSTANT UUID := '00000000-0000-0000-0001-000000000001';
     l2_pri CONSTANT UUID := '00000000-0000-0000-0001-000000000002';
     l3_pri CONSTANT UUID := '00000000-0000-0000-0001-000000000003';
@@ -47,7 +47,7 @@ BEGIN
     END IF;
     IF EXISTS (
         SELECT 1 FROM crm_email_consent
-        WHERE owner_kind <> 'member' OR member_user_id IS DISTINCT FROM user_id OR shared_macro_id IS NOT NULL
+        WHERE owner_kind <> 'member' OR member_user_id IS DISTINCT FROM user_id OR shared_rox_id IS NOT NULL
     ) THEN
         RAISE EXCEPTION 'consent row did not map 1:1 to member scope';
     END IF;
@@ -97,12 +97,12 @@ BEGIN
     END IF;
 
     -- Remaining 6 tables mapped 1:1
-    IF EXISTS (SELECT 1 FROM crm_email_policy_work WHERE member_user_id IS DISTINCT FROM user_id OR shared_macro_id IS NOT NULL)
-       OR EXISTS (SELECT 1 FROM crm_email_policy_previews WHERE member_user_id IS DISTINCT FROM user_id OR shared_macro_id IS NOT NULL)
-       OR EXISTS (SELECT 1 FROM crm_email_rule_revisions WHERE member_user_id IS DISTINCT FROM user_id OR shared_macro_id IS NOT NULL)
-       OR EXISTS (SELECT 1 FROM crm_email_policy_audit WHERE member_user_id IS DISTINCT FROM user_id OR shared_macro_id IS NOT NULL)
-       OR EXISTS (SELECT 1 FROM crm_email_policy_idempotency WHERE member_user_id IS DISTINCT FROM user_id OR shared_macro_id IS NOT NULL)
-       OR EXISTS (SELECT 1 FROM crm_email_thread_exclusions WHERE member_user_id IS DISTINCT FROM user_id OR shared_macro_id IS NOT NULL) THEN
+    IF EXISTS (SELECT 1 FROM crm_email_policy_work WHERE member_user_id IS DISTINCT FROM user_id OR shared_rox_id IS NOT NULL)
+       OR EXISTS (SELECT 1 FROM crm_email_policy_previews WHERE member_user_id IS DISTINCT FROM user_id OR shared_rox_id IS NOT NULL)
+       OR EXISTS (SELECT 1 FROM crm_email_rule_revisions WHERE member_user_id IS DISTINCT FROM user_id OR shared_rox_id IS NOT NULL)
+       OR EXISTS (SELECT 1 FROM crm_email_policy_audit WHERE member_user_id IS DISTINCT FROM user_id OR shared_rox_id IS NOT NULL)
+       OR EXISTS (SELECT 1 FROM crm_email_policy_idempotency WHERE member_user_id IS DISTINCT FROM user_id OR shared_rox_id IS NOT NULL)
+       OR EXISTS (SELECT 1 FROM crm_email_thread_exclusions WHERE member_user_id IS DISTINCT FROM user_id OR shared_rox_id IS NOT NULL) THEN
         RAISE EXCEPTION 'one of the 6 policy/exclusion tables failed 1:1 member mapping';
     END IF;
 
@@ -147,7 +147,7 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'legacy unconditional team_user FK was not dropped';
     END IF;
-    -- Stored generated columns derive member_user_id / shared_macro_id without triggers
+    -- Stored generated columns derive member_user_id / shared_rox_id without triggers
     IF NOT EXISTS (
         SELECT 1 FROM pg_attribute
         WHERE attrelid = 'crm_email_consent'::regclass
@@ -155,9 +155,9 @@ BEGIN
     ) OR NOT EXISTS (
         SELECT 1 FROM pg_attribute
         WHERE attrelid = 'crm_email_consent'::regclass
-          AND attname = 'shared_macro_id' AND attgenerated = 's'
+          AND attname = 'shared_rox_id' AND attgenerated = 's'
     ) THEN
-        RAISE EXCEPTION 'member_user_id / shared_macro_id are not stored generated columns';
+        RAISE EXCEPTION 'member_user_id / shared_rox_id are not stored generated columns';
     END IF;
 
     FOREACH idx IN ARRAY ARRAY[
@@ -265,43 +265,43 @@ BEGIN
 
     -- 6. Promoted shared-inbox rows succeed across all 8 tables (NOT in team_user!)
     INSERT INTO crm_email_rule_revisions (team_id, user_id, owner_kind, revision, link_id, schema_version, definition)
-    VALUES (team1, shared_macro, 'shared', 1, l_shared1, 1, '{"domains":["client.example.com"]}'::jsonb);
+    VALUES (team1, shared_rox, 'shared', 1, l_shared1, 1, '{"domains":["client.example.com"]}'::jsonb);
 
     INSERT INTO crm_email_consent (team_id, user_id, owner_kind, link_id, consent_incarnation)
-    VALUES (team1, shared_macro, 'shared', l_shared1, inc_s1);
+    VALUES (team1, shared_rox, 'shared', l_shared1, inc_s1);
     UPDATE crm_email_consent
     SET mode = 'selected', selected_enabled = TRUE, active_rule_revision = 1
     WHERE team_id = team1 AND link_id = l_shared1;
 
     INSERT INTO crm_email_backfill_outbox
         (team_id, user_id, owner_kind, link_id, consent_incarnation, policy_version, work_id)
-    VALUES (team1, shared_macro, 'shared', l_shared1, inc_s1, 1, work_s1);
+    VALUES (team1, shared_rox, 'shared', l_shared1, inc_s1, 1, work_s1);
 
     INSERT INTO crm_email_policy_work
         (team_id, user_id, owner_kind, work_id, link_id, consent_incarnation, policy_version)
-    VALUES (team1, shared_macro, 'shared', work_s1, l_shared1, inc_s1, 1);
+    VALUES (team1, shared_rox, 'shared', work_s1, l_shared1, inc_s1, 1);
 
     INSERT INTO crm_email_policy_previews
         (team_id, user_id, owner_kind, preview_id, link_id, consent_incarnation, policy_version, context_id, definition, expires_at)
-    VALUES (team1, shared_macro, 'shared', prev_s1, l_shared1, inc_s1, 1, ctx_s1, '{}'::jsonb, now() + interval '1 hour');
+    VALUES (team1, shared_rox, 'shared', prev_s1, l_shared1, inc_s1, 1, ctx_s1, '{}'::jsonb, now() + interval '1 hour');
 
     INSERT INTO crm_email_policy_audit
         (team_id, user_id, owner_kind, actor_user_id, event_id, link_id, consent_incarnation, policy_version, action, actor_kind, next_revision)
-    VALUES (team1, shared_macro, 'shared', u1, evt_s1, l_shared1, inc_s1, 1, 'rules_activated', 'member', 1);
+    VALUES (team1, shared_rox, 'shared', u1, evt_s1, l_shared1, inc_s1, 1, 'rules_activated', 'member', 1);
 
     INSERT INTO crm_email_policy_idempotency
         (team_id, user_id, owner_kind, consent_incarnation, request_id, link_id, expected_policy_version, policy_version, request_hash, outcome)
-    VALUES (team1, shared_macro, 'shared', inc_s1, req_s1, l_shared1, 0, 1, decode(repeat('ef', 32), 'hex'), '{"ok":true}'::jsonb);
+    VALUES (team1, shared_rox, 'shared', inc_s1, req_s1, l_shared1, 0, 1, decode(repeat('ef', 32), 'hex'), '{"ok":true}'::jsonb);
 
     INSERT INTO crm_email_thread_exclusions (team_id, user_id, owner_kind, link_id, thread_id)
-    VALUES (team1, shared_macro, 'shared', l_shared1, t_shared1);
+    VALUES (team1, shared_rox, 'shared', l_shared1, t_shared1);
 
     IF NOT EXISTS (
         SELECT 1 FROM crm_email_consent
         WHERE team_id = team1 AND link_id = l_shared1
-          AND owner_kind = 'shared' AND member_user_id IS NULL AND shared_macro_id = shared_macro
+          AND owner_kind = 'shared' AND member_user_id IS NULL AND shared_rox_id = shared_rox
     ) THEN
-        RAISE EXCEPTION 'shared consent insert did not sync shared_macro_id';
+        RAISE EXCEPTION 'shared consent insert did not sync shared_rox_id';
     END IF;
 
     -- 7. Cascade A: DELETE FROM team_user removes member (even with active_rule_revision) but keeps shared rows
@@ -321,15 +321,15 @@ BEGIN
     END IF;
 
     -- 8. Cascade B: DELETE FROM promoted_shared_mailboxes removes shared rows (with active_rule_revision) but keeps members
-    DELETE FROM promoted_shared_mailboxes WHERE macro_id = shared_macro;
-    IF EXISTS (SELECT 1 FROM crm_email_consent WHERE team_id = team1 AND user_id = shared_macro)
-       OR EXISTS (SELECT 1 FROM crm_email_backfill_outbox WHERE team_id = team1 AND user_id = shared_macro)
-       OR EXISTS (SELECT 1 FROM crm_email_policy_work WHERE team_id = team1 AND user_id = shared_macro)
-       OR EXISTS (SELECT 1 FROM crm_email_policy_previews WHERE team_id = team1 AND user_id = shared_macro)
-       OR EXISTS (SELECT 1 FROM crm_email_rule_revisions WHERE team_id = team1 AND user_id = shared_macro)
-       OR EXISTS (SELECT 1 FROM crm_email_policy_audit WHERE team_id = team1 AND user_id = shared_macro)
-       OR EXISTS (SELECT 1 FROM crm_email_policy_idempotency WHERE team_id = team1 AND user_id = shared_macro)
-       OR EXISTS (SELECT 1 FROM crm_email_thread_exclusions WHERE team_id = team1 AND user_id = shared_macro) THEN
+    DELETE FROM promoted_shared_mailboxes WHERE rox_id = shared_rox;
+    IF EXISTS (SELECT 1 FROM crm_email_consent WHERE team_id = team1 AND user_id = shared_rox)
+       OR EXISTS (SELECT 1 FROM crm_email_backfill_outbox WHERE team_id = team1 AND user_id = shared_rox)
+       OR EXISTS (SELECT 1 FROM crm_email_policy_work WHERE team_id = team1 AND user_id = shared_rox)
+       OR EXISTS (SELECT 1 FROM crm_email_policy_previews WHERE team_id = team1 AND user_id = shared_rox)
+       OR EXISTS (SELECT 1 FROM crm_email_rule_revisions WHERE team_id = team1 AND user_id = shared_rox)
+       OR EXISTS (SELECT 1 FROM crm_email_policy_audit WHERE team_id = team1 AND user_id = shared_rox)
+       OR EXISTS (SELECT 1 FROM crm_email_policy_idempotency WHERE team_id = team1 AND user_id = shared_rox)
+       OR EXISTS (SELECT 1 FROM crm_email_thread_exclusions WHERE team_id = team1 AND user_id = shared_rox) THEN
         RAISE EXCEPTION 'promoted_shared_mailboxes DELETE did not cascade shared rows across all 8 tables';
     END IF;
     IF NOT EXISTS (SELECT 1 FROM crm_email_consent WHERE team_id = team1 AND user_id = u2) THEN
@@ -345,7 +345,7 @@ BEGIN
 
     -- 9b. Purging an old link after primary replacement or legacy upsert must NOT
     --     cascade-delete queued legacy outbox work whose consent points at a live link.
-    INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider) VALUES
+    INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider) VALUES
         (l3_new, u3, 'fa_pri_3_new', 'user-0003@example.com', 'GMAIL'),
         (l3_temp, u3, 'fa_temp_3', 'temp-3@other.example.com', 'GMAIL');
     UPDATE crm_email_consent SET link_id = l3_new WHERE team_id = team1 AND user_id = u3;
@@ -378,13 +378,13 @@ BEGIN
 
     -- 10. Cascade D: DELETE FROM team cascades BOTH member and shared rows (with active_rule_revision)
     INSERT INTO crm_email_rule_revisions (team_id, user_id, owner_kind, revision, link_id, schema_version, definition)
-    VALUES (team2, shared_macro2, 'shared', 1, l_shared2, 1, '{}'::jsonb);
+    VALUES (team2, shared_rox2, 'shared', 1, l_shared2, 1, '{}'::jsonb);
     INSERT INTO crm_email_consent (team_id, user_id, owner_kind, link_id, consent_incarnation)
-    VALUES (team2, shared_macro2, 'shared', l_shared2, inc_s2);
+    VALUES (team2, shared_rox2, 'shared', l_shared2, inc_s2);
     UPDATE crm_email_consent SET mode = 'selected', selected_enabled = TRUE, active_rule_revision = 1
     WHERE team_id = team2 AND link_id = l_shared2;
     INSERT INTO crm_email_thread_exclusions (team_id, user_id, owner_kind, link_id, thread_id)
-    VALUES (team2, shared_macro2, 'shared', l_shared2, t_shared2);
+    VALUES (team2, shared_rox2, 'shared', l_shared2, t_shared2);
 
     DELETE FROM team WHERE id = team2;
     IF EXISTS (SELECT 1 FROM crm_email_consent WHERE team_id = team2)

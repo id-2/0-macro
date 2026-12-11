@@ -436,11 +436,11 @@ async fn linked_people_stay_source_scoped_and_resolve_current_links(pool: PgPool
         "outside@example.com",
     ] {
         let id = uuid::Uuid::now_v7();
-        sqlx::query!("INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)", id, email)
+        sqlx::query!("INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)", id, email)
             .execute(&pool).await.unwrap();
         let user_id = format!("macro|{email}");
         sqlx::query!(
-            r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#,
+            r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
             user_id,
             email,
             id
@@ -448,7 +448,7 @@ async fn linked_people_stay_source_scoped_and_resolve_current_links(pool: PgPool
         .execute(&pool)
         .await
         .unwrap();
-        sqlx::query!("INSERT INTO github_links (id, macro_id, fusionauth_user_id, github_username, github_user_id) VALUES ($1, $2, $3, 'reviewer', '42')", uuid::Uuid::now_v7(), user_id, id)
+        sqlx::query!("INSERT INTO github_links (id, rox_id, fusionauth_user_id, github_username, github_user_id) VALUES ($1, $2, $3, 'reviewer', '42')", uuid::Uuid::now_v7(), user_id, id)
             .execute(&pool).await.unwrap();
     }
     for (id, slug, owner) in [
@@ -481,7 +481,7 @@ async fn linked_people_stay_source_scoped_and_resolve_current_links(pool: PgPool
     }
     sqlx::query!("INSERT INTO team_user (team_id, user_id, team_role) VALUES ($1, 'macro|outside@example.com', 'member')", other_team)
         .execute(&pool).await.unwrap();
-    sqlx::query!("INSERT INTO github_links (id, macro_id, fusionauth_user_id, github_username, github_user_id) VALUES ($1, 'macro|outside@example.com', $2, 'outside-only', '43')", uuid::Uuid::now_v7(), uuid::Uuid::now_v7())
+    sqlx::query!("INSERT INTO github_links (id, rox_id, fusionauth_user_id, github_username, github_user_id) VALUES ($1, 'macro|outside@example.com', $2, 'outside-only', '43')", uuid::Uuid::now_v7(), uuid::Uuid::now_v7())
         .execute(&pool).await.unwrap();
 
     let repo = PgGithubPullRequestRepo::new(pool.clone());
@@ -490,19 +490,19 @@ async fn linked_people_stay_source_scoped_and_resolve_current_links(pool: PgPool
     let source = SourceId::team(team_id);
     let ids = vec!["42".to_string(), "43".to_string(), "999".to_string()];
     assert_eq!(
-        repo.linked_macro_users(&ids, &source, &viewer)
+        repo.linked_rox_users(&ids, &source, &viewer)
             .await
             .unwrap(),
         BTreeMap::from([("42".to_string(), viewer.to_string())])
     );
     assert!(
-        repo.linked_macro_users(&ids, &source, &outside)
+        repo.linked_rox_users(&ids, &source, &outside)
             .await
             .unwrap()
             .is_empty()
     );
     assert_eq!(
-        repo.linked_macro_users(&ids, &SourceId::user(outside.to_string()), &outside)
+        repo.linked_rox_users(&ids, &SourceId::user(outside.to_string()), &outside)
             .await
             .unwrap(),
         BTreeMap::from([
@@ -511,13 +511,13 @@ async fn linked_people_stay_source_scoped_and_resolve_current_links(pool: PgPool
         ])
     );
     assert!(
-        repo.linked_macro_users(&ids, &SourceId::user(outside.to_string()), &viewer)
+        repo.linked_rox_users(&ids, &SourceId::user(outside.to_string()), &viewer)
             .await
             .unwrap()
             .is_empty()
     );
     assert!(
-        repo.linked_macro_users(&[], &source, &viewer)
+        repo.linked_rox_users(&[], &source, &viewer)
             .await
             .unwrap()
             .is_empty()
@@ -574,12 +574,12 @@ async fn linked_people_stay_source_scoped_and_resolve_current_links(pool: PgPool
             .await
             .is_err()
     );
-    sqlx::query!("DELETE FROM github_links WHERE macro_id = 'macro|viewer@example.com'")
+    sqlx::query!("DELETE FROM github_links WHERE rox_id = 'macro|viewer@example.com'")
         .execute(&pool)
         .await
         .unwrap();
     assert_eq!(
-        repo.linked_macro_users(&ids, &source, &viewer)
+        repo.linked_rox_users(&ids, &source, &viewer)
             .await
             .unwrap(),
         BTreeMap::from([("42".to_string(), "macro|a@example.com".to_string())])
@@ -592,7 +592,7 @@ async fn linked_people_stay_source_scoped_and_resolve_current_links(pool: PgPool
     .await
     .unwrap();
     assert!(
-        repo.linked_macro_users(&ids, &source, &viewer)
+        repo.linked_rox_users(&ids, &source, &viewer)
             .await
             .unwrap()
             .is_empty()

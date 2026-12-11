@@ -1,7 +1,7 @@
 -- Macro's grants at the connector service (ConnectV2; Macro is its OAuth
 -- client), one per connector_connections row, whose grant_id names it. The
 -- refresh token is KMS ciphertext bound to its user and grant
--- (macro_kms::DirectCipher).
+-- (rox_kms::DirectCipher).
 SET LOCAL lock_timeout = '1s';
 
 CREATE TABLE connector_grants (

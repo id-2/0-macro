@@ -398,7 +398,7 @@ fn test_deserialization() -> anyhow::Result<()> {
                 "comment@noreply.github.com"
               ],
               "bcc": [],
-              "subject": "Re: [macro-inc/macro-api] Update macrodb to use sqlx (PR #2423)",
+              "subject": "Re: [macro-inc/macro-api] Update roxdb to use sqlx (PR #2423)",
               "message_id": "019a12d7-9a39-7ce4-a407-a737db30bdfd",
               "entity_id": "019a12cf-ed6d-7cbc-b705-a78bbbe1bba0",
               "link_id": "01976c0a-7554-719c-a2fc-d4dcf7e8a8bf",

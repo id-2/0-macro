@@ -148,18 +148,18 @@ impl EmailRuleDiscoveryReader for Reader<'_> {
             // Empty policies occupy at most one row per link, so this total cap
             // still returns a rule-overflow sentinel without losing a header.
             let rows = sqlx::query_as!(InputRow, r#"
-                SELECT l.id AS link_id,l.macro_id AS "user_id?",member.team_role::text AS "role?",
+                SELECT l.id AS link_id,l.rox_id AS "user_id?",member.team_role::text AS "role?",
                     c.active_rule_revision AS revision,r.kind AS "kind?",r.value AS "value?"
                 FROM unnest($2::uuid[]) selected(id)
-                CROSS JOIN LATERAL (SELECT id,macro_id FROM email_links WHERE id=selected.id AND is_primary AND deleting_at IS NULL OFFSET 0)l
-                CROSS JOIN LATERAL (SELECT active_rule_revision FROM crm_email_consent WHERE team_id=$1 AND user_id=l.macro_id AND link_id=l.id AND mode='selected' AND selected_enabled OFFSET 0)c
-                CROSS JOIN LATERAL (SELECT team_role FROM team_user WHERE team_id=$1 AND user_id=l.macro_id OFFSET 0)member
+                CROSS JOIN LATERAL (SELECT id,rox_id FROM email_links WHERE id=selected.id AND is_primary AND deleting_at IS NULL OFFSET 0)l
+                CROSS JOIN LATERAL (SELECT active_rule_revision FROM crm_email_consent WHERE team_id=$1 AND user_id=l.rox_id AND link_id=l.id AND mode='selected' AND selected_enabled OFFSET 0)c
+                CROSS JOIN LATERAL (SELECT team_role FROM team_user WHERE team_id=$1 AND user_id=l.rox_id OFFSET 0)member
                 LEFT JOIN LATERAL (
-                    SELECT 'thread'::text kind,thread_id::text value FROM crm_email_rule_threads WHERE team_id=$1 AND user_id=l.macro_id AND revision=c.active_rule_revision
-                    UNION ALL SELECT 'address',address FROM crm_email_rule_addresses WHERE team_id=$1 AND user_id=l.macro_id AND revision=c.active_rule_revision
-                    UNION ALL SELECT 'contact',contact_id::text FROM crm_email_rule_contacts WHERE team_id=$1 AND user_id=l.macro_id AND revision=c.active_rule_revision
-                    UNION ALL SELECT 'domain',domain FROM crm_email_rule_domains WHERE team_id=$1 AND user_id=l.macro_id AND revision=c.active_rule_revision
-                    UNION ALL SELECT 'company',company_id::text FROM crm_email_rule_companies WHERE team_id=$1 AND user_id=l.macro_id AND revision=c.active_rule_revision
+                    SELECT 'thread'::text kind,thread_id::text value FROM crm_email_rule_threads WHERE team_id=$1 AND user_id=l.rox_id AND revision=c.active_rule_revision
+                    UNION ALL SELECT 'address',address FROM crm_email_rule_addresses WHERE team_id=$1 AND user_id=l.rox_id AND revision=c.active_rule_revision
+                    UNION ALL SELECT 'contact',contact_id::text FROM crm_email_rule_contacts WHERE team_id=$1 AND user_id=l.rox_id AND revision=c.active_rule_revision
+                    UNION ALL SELECT 'domain',domain FROM crm_email_rule_domains WHERE team_id=$1 AND user_id=l.rox_id AND revision=c.active_rule_revision
+                    UNION ALL SELECT 'company',company_id::text FROM crm_email_rule_companies WHERE team_id=$1 AND user_id=l.rox_id AND revision=c.active_rule_revision
                     OFFSET 0
                 )r ON TRUE LIMIT $3
             "#,request.team_id,links,(rule_limit+links.len()) as i64)
@@ -177,7 +177,7 @@ impl EmailRuleDiscoveryReader for Reader<'_> {
                     SELECT l.id AS link_id,c.user_id,member.team_role::text AS role,c.active_rule_revision AS revision
                     FROM crm_email_consent c
                     CROSS JOIN LATERAL (
-                        SELECT id FROM email_links WHERE id=c.link_id AND macro_id=c.user_id
+                        SELECT id FROM email_links WHERE id=c.link_id AND rox_id=c.user_id
                             AND is_primary AND deleting_at IS NULL OFFSET 0
                     )l
                     CROSS JOIN LATERAL (
@@ -188,8 +188,8 @@ impl EmailRuleDiscoveryReader for Reader<'_> {
                         AND ($3::text IS NULL OR c.user_id<>$3)
                     UNION ALL
                     SELECT l.id,member.user_id,member.team_role::text,NULL::bigint
-                    FROM email_links l JOIN team_user member ON member.user_id=l.macro_id AND member.team_id=$1
-                    WHERE l.id=$4 AND l.macro_id=$3 AND l.is_primary AND l.deleting_at IS NULL
+                    FROM email_links l JOIN team_user member ON member.user_id=l.rox_id AND member.team_id=$1
+                    WHERE l.id=$4 AND l.rox_id=$3 AND l.is_primary AND l.deleting_at IS NULL
                 )scoped LIMIT $5
             ), rules AS (
                 SELECT cb.link_id,r.kind,r.value FROM contributors cb

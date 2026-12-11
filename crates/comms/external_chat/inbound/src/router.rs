@@ -221,7 +221,7 @@ pub async fn list<P: ChatProvider, Eas, Auth: RoxAuthorizationService>(
     Ok(Json(
         state
             .service
-            .list(&auth.authorization.macro_user_id)
+            .list(&auth.authorization.rox_user_id)
             .await?,
     ))
 }
@@ -236,7 +236,7 @@ pub async fn add<P: ChatProvider, Eas, Auth: RoxAuthorizationService>(
     let chat = state
         .service
         .add(
-            &auth.authorization.macro_user_id,
+            &auth.authorization.rox_user_id,
             &body,
             authority(&auth.authorization),
         )

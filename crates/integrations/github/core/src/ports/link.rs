@@ -46,7 +46,7 @@ pub trait GithubRepo: Send + Sync + 'static {
     /// not linked GitHub.
     fn get_github_link_by_user_id<'a>(
         &self,
-        macro_user_id: &RoxUserId<Lowercase<'a>>,
+        rox_user_id: &RoxUserId<Lowercase<'a>>,
     ) -> impl Future<Output = Result<Option<GithubLink>, Self::Err>> + Send;
 
     /// Gets the owner's github link for the github user id, or `None` when no

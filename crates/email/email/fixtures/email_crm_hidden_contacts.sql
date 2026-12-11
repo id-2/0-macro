@@ -24,12 +24,12 @@
 --       outlook_plain, outlook_hidden, outlook_company, outlook_draft,
 --       outlook_sync_off
 
-INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
 ('00000000-0000-4000-8000-000000000201', 'olga@kappa.example.com', 'olga@kappa.example.com', 'kappa-olga'),
 ('00000000-0000-4000-8000-000000000202', 'ari@kappa.example.com', 'ari@kappa.example.com', 'kappa-ari'),
 ('00000000-0000-4000-8000-000000000203', 'mia@kappa.example.com', 'mia@kappa.example.com', 'kappa-mia'),
 ('00000000-0000-4000-8000-000000000204', 'otto@kappa.example.com', 'otto@kappa.example.com', 'kappa-otto');
-INSERT INTO "User" (id, email, macro_user_id) VALUES
+INSERT INTO "User" (id, email, rox_user_id) VALUES
 ('macro|olga@kappa.example.com', 'olga@kappa.example.com', '00000000-0000-4000-8000-000000000201'),
 ('macro|ari@kappa.example.com', 'ari@kappa.example.com', '00000000-0000-4000-8000-000000000202'),
 ('macro|mia@kappa.example.com', 'mia@kappa.example.com', '00000000-0000-4000-8000-000000000203'),
@@ -43,13 +43,13 @@ INSERT INTO team_user (team_id, user_id, team_role) VALUES
 ('00000000-0000-4000-8000-000000000200', 'macro|otto@kappa.example.com', 'member');
 INSERT INTO team_crm_settings (team_id, crm_enabled) VALUES
 ('00000000-0000-4000-8000-000000000200', TRUE);
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active) VALUES
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active) VALUES
 ('00000000-0000-4000-8000-000000000211', 'macro|olga@kappa.example.com', 'kappa-olga', 'olga@kappa.example.com', 'GMAIL', TRUE),
 ('00000000-0000-4000-8000-000000000212', 'macro|ari@kappa.example.com', 'kappa-ari', 'ari@kappa.example.com', 'GMAIL', TRUE),
 ('00000000-0000-4000-8000-000000000213', 'macro|mia@kappa.example.com', 'kappa-mia', 'mia@kappa.example.com', 'GMAIL', TRUE),
 ('00000000-0000-4000-8000-000000000214', 'macro|otto@kappa.example.com', 'kappa-otto', 'otto@kappa.example.com', 'OUTLOOK', TRUE);
 INSERT INTO crm_email_consent (team_id, user_id, link_id, enabled)
-SELECT '00000000-0000-4000-8000-000000000200', macro_id, id, TRUE FROM email_links
+SELECT '00000000-0000-4000-8000-000000000200', rox_id, id, TRUE FROM email_links
 WHERE id IN ('00000000-0000-4000-8000-000000000211', '00000000-0000-4000-8000-000000000212',
              '00000000-0000-4000-8000-000000000213', '00000000-0000-4000-8000-000000000214');
 

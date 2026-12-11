@@ -115,7 +115,7 @@ export async function mentionInDocument(
 ): Promise<void> {
   await mailbox.stack.sql(
     `INSERT INTO comms_entity_mentions (source_entity_type, source_entity_id, entity_type, entity_id, user_id)
-     VALUES ('document', '${crypto.randomUUID()}', 'email_thread', '${threadId}', '${mailbox.user.macroUserId}')
+     VALUES ('document', '${crypto.randomUUID()}', 'email_thread', '${threadId}', '${mailbox.user.roxUserId}')
      RETURNING id`
   );
 }

@@ -134,7 +134,7 @@ fn unsubscribe_placeholders_become_signed_links_for_the_recipient() {
     let base = Url::parse("https://notifications.example.com").unwrap();
     let body = format!(
         "<a href=\"{}\">Unsubscribe</a>",
-        unsubscribe_placeholder("colleague_joined_macro")
+        unsubscribe_placeholder("colleague_joined_rox")
     );
 
     let signed = sign_unsubscribe_placeholders(&body, &base, "macro|bob@acme.com", &secret)
@@ -149,7 +149,7 @@ fn unsubscribe_placeholders_become_signed_links_for_the_recipient() {
     let url = Url::parse(&href).unwrap();
     assert_eq!(
         url.path(),
-        "/user_notifications/preferences/colleague_joined_macro/disable"
+        "/user_notifications/preferences/colleague_joined_rox/disable"
     );
     assert!(
         url.query_pairs()

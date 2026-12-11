@@ -44,7 +44,7 @@ where
             ));
         }
 
-        let claimed_macro_user_id = claims
+        let claimed_rox_user_id = claims
             .user_id
             .as_deref()
             .map(RoxUserIdStr::parse_from_str)
@@ -64,9 +64,9 @@ where
             .map_err(|error| repository_error(error, "find acting user"))?
             .ok_or_else(|| Report::new(RoxAuthorizationError::ActingUserNotAuthorized))?;
 
-        let rox_user_id_matches = claimed_macro_user_id
+        let rox_user_id_matches = claimed_rox_user_id
             .as_ref()
-            .is_none_or(|claimed| claimed.as_ref() == acting_user.macro_user_id.as_ref());
+            .is_none_or(|claimed| claimed.as_ref() == acting_user.rox_user_id.as_ref());
         let fusion_user_id_matches = claims
             .fusion_user_id
             .as_deref()
@@ -83,7 +83,7 @@ where
 
         let authorized = match &token.owner {
             BotAuthorizationOwner::User { user_id } => {
-                user_id == acting_user.macro_user_id.as_ref()
+                user_id == acting_user.rox_user_id.as_ref()
             }
             BotAuthorizationOwner::Team { team_id } => self
                 .repo
@@ -151,14 +151,14 @@ where
 }
 
 fn user_authentication(acting_user: ResolvedBotActingUser) -> RoxUserAuthentication {
-    let user_id = acting_user.macro_user_id.as_ref().to_owned();
+    let user_id = acting_user.rox_user_id.as_ref().to_owned();
     RoxUserAuthentication {
         origin: CredentialOrigin::Bot,
         agent_id: None,
         agent_via: None,
         routine_id: None,
         artifact_id: None,
-        macro_user_id: acting_user.macro_user_id,
+        rox_user_id: acting_user.rox_user_id,
         user_context: UserContext {
             user_id,
             fusion_user_id: acting_user.fusion_user_id,

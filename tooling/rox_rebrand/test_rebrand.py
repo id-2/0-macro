@@ -45,22 +45,36 @@ class RoxRebrandTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            # 3. Historical SQL migration must stay byte-for-byte untouched
+            # 3. Historical & future SQL migrations + migration filenames ARE rebranded to rox_* schema
             mig_dir = root / "crates" / "macro_db" / "macro_db_client" / "migrations"
             mig_dir.mkdir(parents=True)
-            mig_bytes = b"CREATE TABLE macro_user (id uuid PRIMARY KEY, macro_id text);\n"
-            (mig_dir / "0001_baseline.sql").write_bytes(mig_bytes)
+            (mig_dir / "0001_baseline.sql").write_text(
+                "CREATE TABLE macro_user (id uuid PRIMARY KEY, macro_id text, body_macro text);\n"
+                'CREATE TABLE "MacroPrompt" (id text PRIMARY KEY, macro_prompt_id text);\n'
+                "CREATE TYPE computer_timer_kind AS ENUM ('macrod_missing', 'restart_due');\n",
+                encoding="utf-8",
+            )
+            (mig_dir / "20260528154851_macro_user_links.sql").write_text(
+                "CREATE TABLE macro_user_links (primary_macro_id text, child_macro_id text, to_merge_macro_user_id uuid);\n",
+                encoding="utf-8",
+            )
 
-            # 4. .sqlx query cache with MacroUserIdStr type override
+            # 4. .sqlx query cache with MacroUserIdStr type override, SQL schema columns & body_macro
             sqlx_dir = root / ".sqlx"
             sqlx_dir.mkdir()
-            orig_q = 'SELECT id AS "id: MacroUserIdStr", macro_user_id FROM "User"'
+            orig_q = 'SELECT id AS "id: MacroUserIdStr", macro_user_id, body_macro FROM macro_user'
             orig_h = hashlib.sha256(orig_q.encode()).hexdigest()
             (sqlx_dir / f"query-{orig_h}.json").write_text(
                 json.dumps({
                     "db_name": "PostgreSQL",
                     "query": orig_q,
-                    "describe": {"columns": [{"ordinal": 0, "name": "id: MacroUserIdStr", "type_info": "Text"}]},
+                    "describe": {
+                        "columns": [
+                            {"ordinal": 0, "name": "id: MacroUserIdStr", "type_info": "Text"},
+                            {"ordinal": 1, "name": "macro_user_id!", "type_info": "Uuid"},
+                            {"ordinal": 2, "name": "body_macro?", "type_info": "Text"},
+                        ]
+                    },
                     "hash": orig_h,
                 }),
                 encoding="utf-8",
@@ -93,13 +107,13 @@ class RoxRebrandTests(unittest.TestCase):
             self.assertIn("rox_user_id = { workspace = true }", new_cargo)
             self.assertIn('rox_env = { path = "../../config/rox_env" }', new_cargo)
 
-            # Verify Rust disambiguation: crate & PascalType renamed, SQL ::text cast & macro_rules! & .macro_user_id field preserved!
+            # Verify Rust + SQL schema rebrand: macro_rules! preserved, macro_user_id -> rox_user_id everywhere!
             new_rs = (root / "crates" / "platform" / "auth" / "rox_auth" / "src" / "rox_helper.rs").read_text()
             self.assertIn("use rox_user_id::RoxUserIdStr;", new_rs)
             self.assertIn("macro_rules! check_id", new_rs)
-            self.assertIn("$x.macro_user_id", new_rs)
-            self.assertIn("pub struct RoxAuthToken { pub macro_user_id: RoxUserIdStr<'static> }", new_rs)
-            self.assertIn("WHERE macro_user_id::text = $1", new_rs)
+            self.assertIn("$x.rox_user_id", new_rs)
+            self.assertIn("pub struct RoxAuthToken { pub rox_user_id: RoxUserIdStr<'static> }", new_rs)
+            self.assertIn("WHERE rox_user_id::text = $1", new_rs)
             self.assertIn("rox_db_client::rox_user_links::insert_edge()", new_rs)
 
             # Verify frontend renames + MacRoman/allowMacros preservation
@@ -110,17 +124,31 @@ class RoxRebrandTests(unittest.TestCase):
             self.assertIn("'MacRoman'", logo_txt)
             self.assertIn("function RoxLogo()", logo_txt)
 
-            # Verify SQL migration byte-for-byte untouched inside renamed crates/rox_db/rox_db_client/migrations
-            self.assertEqual(
-                (root / "crates" / "rox_db" / "rox_db_client" / "migrations" / "0001_baseline.sql").read_bytes(),
-                mig_bytes,
+            # Verify SQL migrations & migration filenames rebranded to rox_* while preserving historical 'macrod_missing' enum literal
+            baseline_sql = (root / "crates" / "rox_db" / "rox_db_client" / "migrations" / "0001_baseline.sql").read_text()
+            self.assertIn("CREATE TABLE rox_user (id uuid PRIMARY KEY, rox_id text, body_rox text);", baseline_sql)
+            self.assertIn('CREATE TABLE "RoxPrompt" (id text PRIMARY KEY, rox_prompt_id text);', baseline_sql)
+            self.assertIn("'macrod_missing'", baseline_sql)
+
+            renamed_mig = root / "crates" / "rox_db" / "rox_db_client" / "migrations" / "20260528154851_rox_user_links.sql"
+            self.assertTrue(renamed_mig.is_file())
+            self.assertFalse((root / "crates" / "rox_db" / "rox_db_client" / "migrations" / "20260528154851_macro_user_links.sql").exists())
+            self.assertIn(
+                "CREATE TABLE rox_user_links (primary_rox_id text, child_rox_id text, to_merge_rox_user_id uuid);",
+                renamed_mig.read_text(),
             )
 
-            # Verify .sqlx rehash
-            exp_q = 'SELECT id AS "id: RoxUserIdStr", macro_user_id FROM "User"'
+            # Verify .sqlx rehash & column descriptor update
+            exp_q = 'SELECT id AS "id: RoxUserIdStr", rox_user_id, body_rox FROM rox_user'
             exp_h = hashlib.sha256(exp_q.encode()).hexdigest()
-            self.assertTrue((sqlx_dir / f"query-{exp_h}.json").is_file())
+            sqlx_out = sqlx_dir / f"query-{exp_h}.json"
+            self.assertTrue(sqlx_out.is_file())
             self.assertFalse((sqlx_dir / f"query-{orig_h}.json").exists())
+            sqlx_data = json.loads(sqlx_out.read_text())
+            self.assertEqual(
+                [c["name"] for c in sqlx_data["describe"]["columns"]],
+                ["id: RoxUserIdStr", "rox_user_id!", "body_rox?"],
+            )
 
             # Verify workflow trigger neutralized + product macro.com + _macro_ module/sql renames
             wf_txt = (wf_dir / "deploy_on_push.yml").read_text()

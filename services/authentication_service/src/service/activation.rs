@@ -43,8 +43,8 @@ pub struct CompleteRegistrationInput {
     pub handle: String,
     /// Optional handle reservation identifier from `POST /auth/registration/handles`.
     pub reservation_id: Option<Uuid>,
-    /// Optional legacy `macro_user.id`; resolved via `account_user_links` when omitted.
-    pub macro_user_id: Option<Uuid>,
+    /// Optional legacy `rox_user.id`; resolved via `account_user_links` when omitted.
+    pub rox_user_id: Option<Uuid>,
 }
 
 /// Strictly PII-free payload persisted in `domain_outbox` for `account.activated.v1`.
@@ -154,7 +154,7 @@ pub async fn complete_registration_tx(
 /// Steps performed atomically:
 /// 1. Lock `accounts` row, reject `suspended`/`closed`, set `status = 'active'` and
 ///    `activated_at = COALESCE(activated_at, NOW())`.
-/// 2. Claim the handle via `claim_handle_for_account_in_tx` and update `macro_user.username`
+/// 2. Claim the handle via `claim_handle_for_account_in_tx` and update `rox_user.username`
 ///    + `mailbox_handle_claimed_at`.
 /// 3. Insert default private `public_profiles` row (`ON CONFLICT DO NOTHING`).
 /// 4. Insert 1 TB personal quota into `storage_accounts` (`ON CONFLICT DO NOTHING`).
@@ -209,20 +209,20 @@ pub async fn complete_registration_in_tx(
     let plan_tier: String = updated_account.try_get("plan_tier")?;
     let activated_at: DateTime<Utc> = updated_account.try_get("activated_at")?;
 
-    // 2. Claim reserved handle in unified `handles` table and mirror onto `macro_user`.
+    // 2. Claim reserved handle in unified `handles` table and mirror onto `rox_user`.
     let claimed =
         claim_handle_for_account_in_tx(&mut *conn, input.account_id, &handle, input.reservation_id)
             .await?;
 
-    let macro_user_id = match input.macro_user_id {
+    let rox_user_id = match input.rox_user_id {
         Some(id) => Some(id),
         None => {
             sqlx::query_scalar::<_, Uuid>(
                 r#"
-                SELECT macro_user_id
+                SELECT rox_user_id
                 FROM account_user_links
                 WHERE account_id = $1
-                  AND macro_user_id IS NOT NULL
+                  AND rox_user_id IS NOT NULL
                 ORDER BY is_primary DESC, created_at ASC
                 LIMIT 1
                 "#,
@@ -233,17 +233,17 @@ pub async fn complete_registration_in_tx(
         }
     };
 
-    if let Some(macro_user_id) = macro_user_id {
+    if let Some(rox_user_id) = rox_user_id {
         let update_res = sqlx::query(
             r#"
-            UPDATE macro_user
+            UPDATE rox_user
             SET username = $2,
                 mailbox_handle_claimed_at = COALESCE(mailbox_handle_claimed_at, NOW())
             WHERE id = $1
               AND (mailbox_handle_claimed_at IS NULL OR lower(username) = lower($2))
             "#,
         )
-        .bind(macro_user_id)
+        .bind(rox_user_id)
         .bind(&claimed.normalized)
         .execute(&mut *conn)
         .await;
@@ -252,9 +252,9 @@ pub async fn complete_registration_in_tx(
             Ok(done) if done.rows_affected() > 0 => {}
             Ok(_) => {
                 let user_exists = sqlx::query_scalar::<_, bool>(
-                    "SELECT EXISTS(SELECT 1 FROM macro_user WHERE id = $1)",
+                    "SELECT EXISTS(SELECT 1 FROM rox_user WHERE id = $1)",
                 )
-                .bind(macro_user_id)
+                .bind(rox_user_id)
                 .fetch_one(&mut *conn)
                 .await?;
                 if user_exists {
@@ -501,7 +501,7 @@ mod tests {
     async fn cleanup_account_fixture(
         pool: &PgPool,
         account_id: Uuid,
-        macro_user_id: Uuid,
+        rox_user_id: Uuid,
         handle: &str,
     ) {
         let _ = sqlx::query(
@@ -535,8 +535,8 @@ mod tests {
             .bind(account_id)
             .execute(pool)
             .await;
-        let _ = sqlx::query("DELETE FROM macro_user WHERE id = $1")
-            .bind(macro_user_id)
+        let _ = sqlx::query("DELETE FROM rox_user WHERE id = $1")
+            .bind(rox_user_id)
             .execute(pool)
             .await;
         let _ = sqlx::query("DELETE FROM accounts WHERE id = $1")
@@ -552,7 +552,7 @@ mod tests {
         };
 
         let account_id = Uuid::now_v7();
-        let macro_user_id = Uuid::now_v7();
+        let rox_user_id = Uuid::now_v7();
         let reservation_id = Uuid::now_v7();
         let suffix = &account_id.simple().to_string()[..8];
         let handle = format!("rx04act{suffix}");
@@ -568,20 +568,20 @@ mod tests {
         .await
         .expect("insert pending account");
         sqlx::query(
-            "INSERT INTO macro_user (id, username, stripe_customer_id, email, has_trialed) VALUES ($1, $2, $3, $4, false)",
+            "INSERT INTO rox_user (id, username, stripe_customer_id, email, has_trialed) VALUES ($1, $2, $3, $4, false)",
         )
-        .bind(macro_user_id)
+        .bind(rox_user_id)
         .bind(&email)
         .bind(&stripe_id)
         .bind(&email)
         .execute(&pool)
         .await
-        .expect("insert macro_user");
+        .expect("insert rox_user");
         sqlx::query(
-            "INSERT INTO account_user_links (account_id, macro_user_id, user_profile_id, is_primary) VALUES ($1, $2, $3, TRUE)",
+            "INSERT INTO account_user_links (account_id, rox_user_id, user_profile_id, is_primary) VALUES ($1, $2, $3, TRUE)",
         )
         .bind(account_id)
-        .bind(macro_user_id)
+        .bind(rox_user_id)
         .bind(&profile_id)
         .execute(&pool)
         .await
@@ -597,7 +597,7 @@ mod tests {
                 account_id,
                 handle: handle.to_uppercase(),
                 reservation_id: Some(reservation_id),
-                macro_user_id: Some(macro_user_id),
+                rox_user_id: Some(rox_user_id),
             },
         )
         .await
@@ -622,10 +622,10 @@ mod tests {
                 .is_some()
         );
 
-        // Verify macro_user username + mailbox_handle_claimed_at updated.
+        // Verify rox_user username + mailbox_handle_claimed_at updated.
         let mu_row =
-            sqlx::query("SELECT username, mailbox_handle_claimed_at FROM macro_user WHERE id = $1")
-                .bind(macro_user_id)
+            sqlx::query("SELECT username, mailbox_handle_claimed_at FROM rox_user WHERE id = $1")
+                .bind(rox_user_id)
                 .fetch_one(&pool)
                 .await
                 .unwrap();
@@ -699,7 +699,7 @@ mod tests {
                 account_id,
                 handle: handle.clone(),
                 reservation_id: Some(reservation_id),
-                macro_user_id: Some(macro_user_id),
+                rox_user_id: Some(rox_user_id),
             },
         )
         .await
@@ -722,7 +722,7 @@ mod tests {
                 .unwrap();
         assert_eq!(outbox_count, 1);
 
-        cleanup_account_fixture(&pool, account_id, macro_user_id, &handle).await;
+        cleanup_account_fixture(&pool, account_id, rox_user_id, &handle).await;
     }
 
     #[tokio::test]
@@ -733,7 +733,7 @@ mod tests {
         };
 
         let account_id = Uuid::now_v7();
-        let macro_user_id = Uuid::now_v7();
+        let rox_user_id = Uuid::now_v7();
         let wrong_reservation_id = Uuid::now_v7();
         let suffix = &account_id.simple().to_string()[..8];
         let handle = format!("rx04rb{suffix}");
@@ -749,9 +749,9 @@ mod tests {
         .await
         .unwrap();
         sqlx::query(
-            "INSERT INTO macro_user (id, username, stripe_customer_id, email, has_trialed) VALUES ($1, $2, $3, $4, false)",
+            "INSERT INTO rox_user (id, username, stripe_customer_id, email, has_trialed) VALUES ($1, $2, $3, $4, false)",
         )
-        .bind(macro_user_id)
+        .bind(rox_user_id)
         .bind(&email)
         .bind(&stripe_id)
         .bind(&email)
@@ -759,10 +759,10 @@ mod tests {
         .await
         .unwrap();
         sqlx::query(
-            "INSERT INTO account_user_links (account_id, macro_user_id, user_profile_id, is_primary) VALUES ($1, $2, $3, TRUE)",
+            "INSERT INTO account_user_links (account_id, rox_user_id, user_profile_id, is_primary) VALUES ($1, $2, $3, TRUE)",
         )
         .bind(account_id)
-        .bind(macro_user_id)
+        .bind(rox_user_id)
         .bind(&profile_id)
         .execute(&pool)
         .await
@@ -776,7 +776,7 @@ mod tests {
                 account_id,
                 handle: handle.clone(),
                 reservation_id: Some(wrong_reservation_id),
-                macro_user_id: Some(macro_user_id),
+                rox_user_id: Some(rox_user_id),
             },
         )
         .await
@@ -846,7 +846,7 @@ mod tests {
                     account_id,
                     handle: handle.clone(),
                     reservation_id: None,
-                    macro_user_id: Some(macro_user_id),
+                    rox_user_id: Some(rox_user_id),
                 },
             )
             .await
@@ -858,7 +858,7 @@ mod tests {
             }
         }
 
-        cleanup_account_fixture(&pool, account_id, macro_user_id, &handle).await;
+        cleanup_account_fixture(&pool, account_id, rox_user_id, &handle).await;
     }
 
     #[tokio::test]

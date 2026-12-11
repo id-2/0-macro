@@ -619,7 +619,7 @@ fn pull_request_task_reference_prefers_the_team_reference() {
 }
 
 #[test]
-fn pull_request_task_reference_falls_back_to_the_macro_id() {
+fn pull_request_task_reference_falls_back_to_the_rox_id() {
     let task = RoxTaskId::from_short_uuid(SHORT_UUID_A).unwrap();
     assert_eq!(
         pull_request_task_reference(&task, None),

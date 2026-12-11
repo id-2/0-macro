@@ -47,7 +47,7 @@ where
 {
     let page = state
         .service
-        .page(&user.authorization.user.macro_user_id, request)
+        .page(&user.authorization.user.rox_user_id, request)
         .await?;
     Ok(Json(page))
 }

@@ -71,7 +71,7 @@ fn error(status: StatusCode, message: &str) -> (StatusCode, Json<ErrorResponse<'
     name = "agent.setup",
     skip_all,
     fields(
-        user_id = %authorization.authorization.user.macro_user_id,
+        user_id = %authorization.authorization.user.rox_user_id,
         rotate = params.rotate,
         joined_team_id,
         token_issued = tracing::field::Empty,
@@ -82,8 +82,8 @@ pub async fn handler(
     Query(params): Query<AgentSetupParams>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
 ) -> Result<Json<AgentSetupResponse>, (StatusCode, Json<ErrorResponse<'static>>)> {
-    let macro_user_id = &authorization.authorization.user.macro_user_id;
-    let user = rox_db_client::user::get::get_legacy_user_info(&ctx.db, macro_user_id)
+    let rox_user_id = &authorization.authorization.user.rox_user_id;
+    let user = rox_db_client::user::get::get_legacy_user_info(&ctx.db, rox_user_id)
         .await
         .map_err(|e| {
             tracing::error!(error=?e, "unable to load user");
@@ -97,7 +97,7 @@ pub async fn handler(
         return Err(error(StatusCode::CONFLICT, "setup is already confirmed"));
     }
 
-    let user_id = RoxUserIdStr::parse_from_str(macro_user_id.as_ref()).map_err(|e| {
+    let user_id = RoxUserIdStr::parse_from_str(rox_user_id.as_ref()).map_err(|e| {
         tracing::error!(error=?e, "unable to parse user id");
         error(StatusCode::INTERNAL_SERVER_ERROR, "invalid user id")
     })?;

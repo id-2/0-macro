@@ -33,7 +33,7 @@ pub async fn principal_entity_access_receipt<T: RequiredPermission>(
         RoxAuthorization::User(user) | RoxAuthorization::Internal(Some(user)) => {
             service
                 .generate_entity_access_receipt::<T>(
-                    &user.macro_user_id,
+                    &user.rox_user_id,
                     user.user_context.organization_id.map(i64::from),
                     entity_id,
                     entity_type,
@@ -61,7 +61,7 @@ pub async fn message_sender_entity_access_receipt<T: RequiredPermission>(
             .generate_bot_entity_access_receipt::<T>(
                 agent_id,
                 BotAccessScope::User {
-                    user_id: user.macro_user_id.clone(),
+                    user_id: user.rox_user_id.clone(),
                     user_org_id: user.user_context.organization_id.map(i64::from),
                 },
                 entity_id,

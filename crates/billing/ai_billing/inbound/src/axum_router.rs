@@ -371,12 +371,12 @@ fn error_response(e: BillingError) -> Response {
     ),
     tag = "ai_billing"
 )]
-#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.rox_user_id))]
 pub async fn get_summary_handler<B: BillingService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<B>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Response {
-    let user_id = &user.authorization.user.macro_user_id;
+    let user_id = &user.authorization.user.rox_user_id;
     if let Err(e) = service.settle(user_id).await {
         // Collection problems show up in the snapshot; don't fail the read.
         tracing::warn!(error = ?e, "settlement before summary failed");
@@ -443,7 +443,7 @@ pub async fn get_plans_handler(State(pricing): State<AiPricing>) -> Json<PlanCat
     ),
     tag = "ai_billing"
 )]
-#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.rox_user_id))]
 pub async fn update_overage_handler<B: BillingService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<B>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
@@ -451,7 +451,7 @@ pub async fn update_overage_handler<B: BillingService, Auth: RoxAuthorizationSer
 ) -> Response {
     match service
         .update_overage(
-            &user.authorization.user.macro_user_id,
+            &user.authorization.user.rox_user_id,
             req.enabled,
             req.limit_cents,
         )
@@ -480,7 +480,7 @@ pub async fn update_overage_handler<B: BillingService, Auth: RoxAuthorizationSer
     ),
     tag = "ai_billing"
 )]
-#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.rox_user_id))]
 pub async fn update_auto_reload_handler<B: BillingService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<B>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
@@ -488,7 +488,7 @@ pub async fn update_auto_reload_handler<B: BillingService, Auth: RoxAuthorizatio
 ) -> Response {
     match service
         .update_auto_reload(
-            &user.authorization.user.macro_user_id,
+            &user.authorization.user.rox_user_id,
             req.enabled,
             AutoReloadThresholds::from(&req),
         )
@@ -539,13 +539,13 @@ pub struct CreditPurchaseResponse {
     ),
     tag = "ai_billing"
 )]
-#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.macro_user_id, cents = req.amount_cents))]
+#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.rox_user_id, cents = req.amount_cents))]
 pub async fn purchase_credits_handler<B: BillingService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<B>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Json(req): Json<CreditPurchaseRequestBody>,
 ) -> Response {
-    let user_id = &user.authorization.user.macro_user_id;
+    let user_id = &user.authorization.user.rox_user_id;
     let purchase = match service.purchase_credits(user_id, req.amount_cents).await {
         Ok(purchase) => purchase,
         Err(e) => return error_response(e),
@@ -581,7 +581,7 @@ pub async fn purchase_credits_handler<B: BillingService, Auth: RoxAuthorizationS
     ),
     tag = "ai_billing"
 )]
-#[tracing::instrument(skip(service, user, req), fields(user_id = %user.authorization.user.macro_user_id, cents = req.amount_cents))]
+#[tracing::instrument(skip(service, user, req), fields(user_id = %user.authorization.user.rox_user_id, cents = req.amount_cents))]
 pub async fn create_credit_checkout_handler<B: BillingService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<B>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
@@ -593,7 +593,7 @@ pub async fn create_credit_checkout_handler<B: BillingService, Auth: RoxAuthoriz
     }
     match service
         .create_credit_checkout(
-            &user.authorization.user.macro_user_id,
+            &user.authorization.user.rox_user_id,
             req.amount_cents,
             req.success_url,
             req.cancel_url,

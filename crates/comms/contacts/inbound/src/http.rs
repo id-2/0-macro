@@ -130,7 +130,7 @@ pub async fn search_people_handler<S: PeopleSearchService, Auth: RoxAuthorizatio
         Some(limit) => PeopleSearchLimit::new(limit)
             .ok_or((StatusCode::BAD_REQUEST, "limit must be at least 1"))?,
     };
-    let viewer = authorization.authorization.user.macro_user_id.clone();
+    let viewer = authorization.authorization.user.rox_user_id.clone();
     let people = service
         .search_people(viewer, &query, limit)
         .await
@@ -204,7 +204,7 @@ pub async fn list_members_handler<S: ContactListMembersService, Auth: RoxAuthori
                 .ok_or((StatusCode::BAD_REQUEST, "invalid cursor"))
         })
         .transpose()?;
-    let viewer = authorization.authorization.user.macro_user_id.clone();
+    let viewer = authorization.authorization.user.rox_user_id.clone();
     let page = service
         .list_members(viewer, list, after.as_ref(), limit)
         .await
@@ -245,7 +245,7 @@ pub async fn handler<S: ContactsService, Auth: RoxAuthorizationService>(
 ) -> impl IntoResponse {
     let user = authorization.authorization.user;
 
-    match contacts.query_contacts(user.macro_user_id.clone()).await {
+    match contacts.query_contacts(user.rox_user_id.clone()).await {
         Ok(contacts) if !contacts.is_empty() => {
             (StatusCode::OK, Json(Some(GetContactsResponse { contacts })))
         }
@@ -274,7 +274,7 @@ pub async fn add_contact_handler<S: ContactsService, Auth: RoxAuthorizationServi
     let user = authorization.authorization.user;
 
     service
-        .invite_contact(user.macro_user_id.clone().into_owned(), body.user_id)
+        .invite_contact(user.rox_user_id.clone().into_owned(), body.user_id)
         .await
         .map_err(|e| {
             tracing::error!(error=?e, "failed to record invited contact");
@@ -301,7 +301,7 @@ where
 
     fn key(&self) -> RateLimitKey {
         RateLimitKey::builder(&"per-user-add-contact")
-            .append(&self.0.authorization.user.macro_user_id.as_ref())
+            .append(&self.0.authorization.user.rox_user_id.as_ref())
             .finish()
     }
 }
@@ -343,7 +343,7 @@ where
 
     fn key(&self) -> RateLimitKey {
         RateLimitKey::builder(&"per-user-people-search")
-            .append(&self.0.authorization.user.macro_user_id.as_ref())
+            .append(&self.0.authorization.user.rox_user_id.as_ref())
             .finish()
     }
 }

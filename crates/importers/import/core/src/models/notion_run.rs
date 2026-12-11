@@ -186,7 +186,7 @@ pub enum WrittenKind {
 }
 
 /// One durable identity or planning fact: `kind` for ledger row `import_id` (and, for
-/// per-row kinds, the Notion `object` it stands for) is Macro's `macro_id`.
+/// per-row kinds, the Notion `object` it stands for) is Macro's `rox_id`.
 /// Structural folders may also name a visibility branch in `object`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WrittenObject {
@@ -197,27 +197,27 @@ pub struct WrittenObject {
     /// The Notion row/property, folder branch, or typed task-notice JSON; empty for an own object.
     pub object: String,
     /// The Macro id.
-    pub macro_id: Uuid,
+    pub rox_id: Uuid,
 }
 
 impl WrittenObject {
     /// The ledger row's own object of `kind`.
-    pub fn own(import_id: Uuid, kind: WrittenKind, macro_id: Uuid) -> Self {
+    pub fn own(import_id: Uuid, kind: WrittenKind, rox_id: Uuid) -> Self {
         Self {
             import_id,
             kind,
             object: String::new(),
-            macro_id,
+            rox_id,
         }
     }
 
     /// The object of `kind` for Notion row `row`.
-    pub fn for_row(import_id: Uuid, kind: WrittenKind, row: &NotionId, macro_id: Uuid) -> Self {
+    pub fn for_row(import_id: Uuid, kind: WrittenKind, row: &NotionId, rox_id: Uuid) -> Self {
         Self {
             import_id,
             kind,
             object: row.as_str().to_string(),
-            macro_id,
+            rox_id,
         }
     }
 }

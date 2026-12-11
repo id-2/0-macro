@@ -514,7 +514,7 @@ async fn allowance_and_credits_are_not_double_billed(pool: PgPool) {
         CustomerMoney::from_cents(1_050).unwrap()
     );
     assert_eq!(allocation.postpaid.units(), 0);
-    assert_eq!(allocation.macro_absorbed.units(), 0);
+    assert_eq!(allocation.rox_absorbed.units(), 0);
     assert_eq!(
         allocation.extra_money().unwrap(),
         CustomerMoney::from_cents(1_050).unwrap()
@@ -668,7 +668,7 @@ async fn unfunded_overshoot_is_absorbed_not_debt(pool: PgPool) {
     assert_eq!(allocation.prepaid.units(), 0);
     assert_eq!(allocation.postpaid.units(), 0);
     assert_eq!(
-        allocation.macro_absorbed,
+        allocation.rox_absorbed,
         CustomerMoney::from_cents(1_050).unwrap()
     );
 }

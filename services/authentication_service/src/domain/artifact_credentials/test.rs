@@ -20,7 +20,7 @@ impl TokenSubjects for Subjects {
     ) -> Result<Option<TokenSubject>, rootcause::Report> {
         Ok((user.as_ref() == VIEWER).then(|| TokenSubject {
             fusion_user_id: "fusion-viewer".into(),
-            macro_user_id: VIEWER.into(),
+            rox_user_id: VIEWER.into(),
             organization_id: Some(7),
         }))
     }
@@ -67,7 +67,7 @@ async fn a_credential_signs_the_viewer_the_artifact_and_its_scope() {
         .unwrap() else {
             panic!("an artifact credential is a Macro API token");
         };
-        assert_eq!(claims.macro_user_id, VIEWER);
+        assert_eq!(claims.rox_user_id, VIEWER);
         assert_eq!(claims.fusion_user_id, "fusion-viewer");
         assert_eq!(claims.rox_organization_id, Some(7));
         assert_eq!(claims.artifact_id, Some(Uuid::from_u128(0xa271)));

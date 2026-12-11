@@ -315,7 +315,7 @@ where
             MessageSyncEventKind::DraftSynced => {
                 EmailMacroEvent::message_draft_synced(MessageDraftSyncedMetadata {
                     link_id: link.id,
-                    owner: link.macro_id.clone(),
+                    owner: link.rox_id.clone(),
                     message_id: message_db_id,
                     provider_message_id: payload.provider_message_id.clone(),
                     thread_id: thread_db_id,
@@ -327,7 +327,7 @@ where
                 gains_published = true;
                 EmailMacroEvent::message_received(MessageReceivedMetadata {
                     link_id: link.id,
-                    owner: link.macro_id.clone(),
+                    owner: link.rox_id.clone(),
                     message_id: message_db_id,
                     provider_message_id: payload.provider_message_id.clone(),
                     thread_id: thread_db_id,
@@ -345,7 +345,7 @@ where
             }
             MessageSyncEventKind::Sent => EmailMacroEvent::message_sent(MessageSentMetadata {
                 link_id: link.id,
-                owner: link.macro_id.clone(),
+                owner: link.rox_id.clone(),
                 actor: None,
                 message_id: message_db_id,
                 provider_message_id: payload.provider_message_id.clone(),
@@ -370,7 +370,7 @@ where
             &ctx.effects,
             &EmailMacroEvent::thread_reindex_requested(
                 link.id,
-                link.macro_id.clone(),
+                link.rox_id.clone(),
                 thread_db_id,
             ),
         );
@@ -398,7 +398,7 @@ where
             &ctx.effects,
             &EmailMacroEvent::thread_labels_updated(ThreadLabelsUpdatedMetadata {
                 link_id: link.id,
-                owner: link.macro_id.clone(),
+                owner: link.rox_id.clone(),
                 actor: None,
                 thread_id: thread_db_id,
                 added,
@@ -433,7 +433,7 @@ where
     // trigger FE inbox refresh
     ctx.effects
         .refresh(
-            link.macro_id.as_ref(),
+            link.rox_id.as_ref(),
             InboxSyncRefresh::UpsertMessage(link.id),
         )
         .await;

@@ -176,7 +176,7 @@ pub fn router() -> Router<ApiContext> {
         (status = 503, body = UpstreamErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization, request), fields(user_id = %authorization.authorization.user.macro_user_id), err)]
+#[tracing::instrument(skip(ctx, authorization, request), fields(user_id = %authorization.authorization.user.rox_user_id), err)]
 pub async fn handler(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
@@ -187,7 +187,7 @@ pub async fn handler(
     let pull_requests = ctx
         .github_link_service
         .enrich_pull_requests(
-            &authorization.authorization.user.macro_user_id,
+            &authorization.authorization.user.rox_user_id,
             request.pull_requests,
         )
         .await?;
@@ -216,7 +216,7 @@ pub async fn handler(
         (status = 503, body = UpstreamErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization, request), fields(user_id = %authorization.authorization.user.macro_user_id), err)]
+#[tracing::instrument(skip(ctx, authorization, request), fields(user_id = %authorization.authorization.user.rox_user_id), err)]
 pub async fn merge_handler(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
@@ -226,7 +226,7 @@ pub async fn merge_handler(
 
     let response = ctx
         .github_link_service
-        .merge_pull_request(&authorization.authorization.user.macro_user_id, request)
+        .merge_pull_request(&authorization.authorization.user.rox_user_id, request)
         .await?;
 
     Ok(Json(response))
@@ -258,7 +258,7 @@ pub async fn merge_status_handler(
     Ok(Json(
         ctx.github_link_service
             .read_pull_request_merge_status(
-                &authorization.authorization.user.macro_user_id,
+                &authorization.authorization.user.rox_user_id,
                 request,
             )
             .await?,
@@ -292,7 +292,7 @@ pub async fn merge_options_handler(
     Ok(Json(
         ctx.github_link_service
             .get_pull_request_merge_options(
-                &authorization.authorization.user.macro_user_id,
+                &authorization.authorization.user.rox_user_id,
                 request,
             )
             .await?,
@@ -326,7 +326,7 @@ pub async fn auto_merge_handler(
 ) -> Result<Json<GithubPullRequestMergeOptions>, MergeGithubPullRequestError> {
     Ok(Json(
         ctx.github_link_service
-            .set_pull_request_auto_merge(&authorization.authorization.user.macro_user_id, request)
+            .set_pull_request_auto_merge(&authorization.authorization.user.rox_user_id, request)
             .await?,
     ))
 }
@@ -350,7 +350,7 @@ pub async fn auto_merge_handler(
         (status = 503, body = UpstreamErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization, request), fields(user_id = %authorization.authorization.user.macro_user_id), err)]
+#[tracing::instrument(skip(ctx, authorization, request), fields(user_id = %authorization.authorization.user.rox_user_id), err)]
 pub async fn draft_handler(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
@@ -360,7 +360,7 @@ pub async fn draft_handler(
 
     let response = ctx
         .github_link_service
-        .set_pull_request_draft(&authorization.authorization.user.macro_user_id, request)
+        .set_pull_request_draft(&authorization.authorization.user.rox_user_id, request)
         .await?;
 
     Ok(Json(response))
@@ -385,7 +385,7 @@ pub async fn draft_handler(
         (status = 503, body = UpstreamErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization, request), fields(user_id = %authorization.authorization.user.macro_user_id), err)]
+#[tracing::instrument(skip(ctx, authorization, request), fields(user_id = %authorization.authorization.user.rox_user_id), err)]
 pub async fn state_handler(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
@@ -395,7 +395,7 @@ pub async fn state_handler(
 
     let response = ctx
         .github_link_service
-        .set_pull_request_state(&authorization.authorization.user.macro_user_id, request)
+        .set_pull_request_state(&authorization.authorization.user.rox_user_id, request)
         .await?;
 
     Ok(Json(response))
@@ -420,7 +420,7 @@ pub async fn state_handler(
         (status = 503, body = UpstreamErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization, request), fields(user_id = %authorization.authorization.user.macro_user_id), err)]
+#[tracing::instrument(skip(ctx, authorization, request), fields(user_id = %authorization.authorization.user.rox_user_id), err)]
 pub async fn mergeability_handler(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
@@ -429,7 +429,7 @@ pub async fn mergeability_handler(
     let pull_requests = ctx
         .github_link_service
         .get_pull_request_mergeability(
-            &authorization.authorization.user.macro_user_id,
+            &authorization.authorization.user.rox_user_id,
             request.pull_requests,
         )
         .await?;

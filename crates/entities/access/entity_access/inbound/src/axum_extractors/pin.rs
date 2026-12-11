@@ -79,9 +79,9 @@ where
             .map_err(ExtractorError::from)?
             .authorization
             .ok_or(ExtractorError::Unauthorized)?;
-        let macro_user_id = match &authorization {
+        let rox_user_id = match &authorization {
             RoxAuthorization::User(user) | RoxAuthorization::Internal(Some(user)) => {
-                Some(user.macro_user_id.clone())
+                Some(user.rox_user_id.clone())
             }
             RoxAuthorization::Bot(_) => None,
             RoxAuthorization::Harness(_) | RoxAuthorization::Internal(None) => {
@@ -120,15 +120,15 @@ where
                 .await?
             }
             RoxAuthorization::User(_) | RoxAuthorization::Internal(Some(_)) => {
-                let macro_user_id = macro_user_id.ok_or(ExtractorError::Unauthorized)?;
+                let rox_user_id = rox_user_id.ok_or(ExtractorError::Unauthorized)?;
                 let access_level = service
-                    .get_access_level(Some(&macro_user_id), &pinned_item_id, entity_type)
+                    .get_access_level(Some(&rox_user_id), &pinned_item_id, entity_type)
                     .await
                     .map_err(ExtractorError::from)?
                     .ok_or(ExtractorError::Unauthorized)?;
                 let permission = EntityPermission::AccessLevel { access_level };
                 EntityAccessReceipt::try_new(
-                    EntityAccessAuth::Authenticated(macro_user_id),
+                    EntityAccessAuth::Authenticated(rox_user_id),
                     Entity {
                         entity_id: pinned_item_id,
                         entity_type,

@@ -323,7 +323,7 @@ fn stored_pull_request(github_key: &str, head_sha: Option<&str>) -> StoredGithub
         github_created_at: None,
         requested_reviewers: Vec::new(),
         default_branch: None,
-        linked_macro_users: std::collections::BTreeMap::new(),
+        linked_rox_users: std::collections::BTreeMap::new(),
         base: Some(GitRefDto {
             name: Some("main".to_string()),
             sha: Some("base-sha".to_string()),

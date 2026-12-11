@@ -1,7 +1,7 @@
 //! Viewer-aware channel names, backed by Postgres: batch resolution and name
 //! search share one rule. A channel is known by its stored name when it has
 //! one. DMs and unnamed private channels are known by the *other*
-//! participants: people by `first_name last_name` from `macro_user_info`
+//! participants: people by `first_name last_name` from `rox_user_info`
 //! (skipping `N/A` parts) or else the local part of their email, bots by their
 //! registry name or `bots` row. Unnamed public and team channels fall back to
 //! `#<id prefix>`. [`match_channel_names`] applies the same rule in SQL, so a

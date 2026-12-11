@@ -14,7 +14,7 @@ async fn insert_agent(pool: &PgPool) {
     let agent = Uuid::from_u128(0x0193_a1b2_0000_7000_8000_0000_0000_0022);
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, 'admin@example.com', 'admin@example.com', 'cus_admin'),
                ($2, 'bot@agents.macro.invalid', 'bot@agents.macro.invalid', 'cus_bot')
         "#,
@@ -26,7 +26,7 @@ async fn insert_agent(pool: &PgPool) {
     .unwrap();
     sqlx::query!(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         VALUES ('macro|admin@example.com', 'admin@example.com', $1),
                ('macro|bot@agents.macro.invalid', 'bot@agents.macro.invalid', $2)
         "#,

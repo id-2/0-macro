@@ -221,7 +221,7 @@ Override `SEARCH_EVENT_QUEUE` on a per-run basis (e.g. backfills onto a scratch 
 SEARCH_EVENT_QUEUE=search-event-queue-<scope>-<you> cargo run
 ```
 
-When `DATABASE_URL_READONLY` is set, backfill reads run against the macrodb read-replica so they do not contend with writes on the primary. The queue workers always read from the primary (replica lag could cause them to miss rows they are meant to index). When the env var is absent, backfills fall back to the primary.
+When `DATABASE_URL_READONLY` is set, backfill reads run against the roxdb read-replica so they do not contend with writes on the primary. The queue workers always read from the primary (replica lag could cause them to miss rows they are meant to index). When the env var is absent, backfills fall back to the primary.
 
 To run the API surface without the SQS or Kafka worker loops:
 

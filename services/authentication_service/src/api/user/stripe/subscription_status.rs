@@ -30,7 +30,7 @@ pub async fn subscription_status(
 ) -> Result<Json<SubscriptionStatus>, StripeOperationError> {
     Ok(Json(
         ctx.subscription_status
-            .status(&user.authorization.user.macro_user_id)
+            .status(&user.authorization.user.rox_user_id)
             .await?,
     ))
 }

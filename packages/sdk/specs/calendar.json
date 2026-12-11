@@ -1972,7 +1972,7 @@
             "type": "string",
             "description": "Meeting location."
           },
-          "macroCall": {
+          "roxCall": {
             "type": "boolean",
             "description": "Generate a Macro call and attach its join link when someone books.\nMutually exclusive with Google Meet. Omitted on links saved before\nMacro calls were a booking option, which keep their previous conference."
           },
@@ -2152,7 +2152,7 @@
           },
           "googleMeet": {
             "type": "boolean",
-            "description": "Generate a Google Meet conference. Mutually exclusive with `macroCall`."
+            "description": "Generate a Google Meet conference. Mutually exclusive with `roxCall`."
           },
           "horizonDays": {
             "type": "integer",
@@ -2177,7 +2177,7 @@
             "type": "string",
             "description": "Meeting location."
           },
-          "macroCall": {
+          "roxCall": {
             "type": "boolean",
             "description": "Attach a Macro call when someone books. A join link is created for that\nbooking and written onto the calendar invitation. Mutually exclusive\nwith `googleMeet`. Set it when the user wants a Macro call; omit or false when\nthe link should use Google Meet or no video. False is omitted so drafts\nsaved before this field still round-trip unchanged."
           },
@@ -3201,7 +3201,7 @@
             "type": ["string", "null"],
             "description": "Optional location label."
           },
-          "macroCall": {
+          "roxCall": {
             "type": "boolean",
             "description": "Mint a Macro call and write its join link into the description and\nlocation before creating the event, so the invitation carries it.\nCannot be combined with `conference`."
           },
@@ -3971,7 +3971,7 @@
             "type": ["string", "null"],
             "description": "Replacement location; an empty string clears it."
           },
-          "macroCall": {
+          "roxCall": {
             "type": "boolean",
             "description": "Switch the event to a Macro call in this write: mint one, write its\njoin link into the description and location, and detach any provider\nconference. An event already holding a Macro call keeps it. Cannot be\ncombined with `conference`."
           },

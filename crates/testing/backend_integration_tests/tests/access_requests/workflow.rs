@@ -818,24 +818,24 @@ async fn notification_supersession_follows_revisions_when_transaction_times_are_
 /// A runtime owned by `owner`, who shares a team with `teammate` but not `outsider`.
 async fn seed_harness(pool: &PgPool) -> ShareEntity {
     for name in ["owner", "teammate", "outsider"] {
-        let macro_user_id = Uuid::now_v7();
+        let rox_user_id = Uuid::now_v7();
         let email = format!("{name}@requests.test");
         let id = user(name);
         sqlx::query!(
-            r#"INSERT INTO macro_user (id, username, email, stripe_customer_id)
+            r#"INSERT INTO rox_user (id, username, email, stripe_customer_id)
             VALUES ($1, $2, $2, $3)"#,
-            macro_user_id,
+            rox_user_id,
             email,
-            format!("stripe_{macro_user_id}"),
+            format!("stripe_{rox_user_id}"),
         )
         .execute(pool)
         .await
         .unwrap();
         sqlx::query!(
-            r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#,
+            r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
             id.as_ref(),
             email,
-            macro_user_id,
+            rox_user_id,
         )
         .execute(pool)
         .await

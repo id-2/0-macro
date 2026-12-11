@@ -22,7 +22,7 @@ use gtm_invite_core::models::GtmInviteError;
 /// Authenticated Macro staff principal for GTM invite staff endpoints.
 pub struct GtmMacroStaffExtractor<Auth> {
     /// The authenticated staff user's id.
-    pub macro_user_id: RoxUserIdStr<'static>,
+    pub rox_user_id: RoxUserIdStr<'static>,
     _auth: PhantomData<fn() -> Auth>,
 }
 
@@ -59,13 +59,13 @@ where
         let authorization =
             RoxAuthorizationExtractor::<Auth, UserOrInternal>::from_request_parts(parts, state)
                 .await?;
-        let macro_user_id = authorization.authorization.user.macro_user_id;
-        if !macro_user_id.is_macro_staff() {
+        let rox_user_id = authorization.authorization.user.rox_user_id;
+        if !rox_user_id.is_macro_staff() {
             return Err(GtmMacroStaffRejection::NotStaff);
         }
 
         Ok(Self {
-            macro_user_id,
+            rox_user_id,
             _auth: PhantomData,
         })
     }

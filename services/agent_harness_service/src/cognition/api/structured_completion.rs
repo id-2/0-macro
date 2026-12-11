@@ -98,7 +98,7 @@ impl IntoResponse for StructuredCompletionError {
         (status = 504, description = "Tool-free completion deadline exceeded", body = StructuredCompletionError),
     )
 )]
-#[tracing::instrument(skip(state, model_access, user, request), fields(user_id = %user.authorization.user.macro_user_id), err)]
+#[tracing::instrument(skip(state, model_access, user, request), fields(user_id = %user.authorization.user.rox_user_id), err)]
 pub async fn structured_completion(
     State(state): State<ApiContext>,
     model_access: DcsChatModelAccess,
@@ -124,7 +124,7 @@ pub async fn structured_completion(
         }
     })?;
 
-    let user_id = user.authorization.user.macro_user_id.clone();
+    let user_id = user.authorization.user.rox_user_id.clone();
 
     if tools_refused_to_current_session(&request.toolset) {
         return Err(StructuredCompletionError {

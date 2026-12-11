@@ -181,7 +181,7 @@ async fn keyed_agent(
 ) -> Result<KeyedAgent, AgentApiKeyError> {
     let agent: Agent = ctx
         .bots
-        .manageable_agent(caller.authorization.macro_user_id.clone(), agent_id)
+        .manageable_agent(caller.authorization.rox_user_id.clone(), agent_id)
         .await?;
     let owner = match agent.bot.owner {
         Some(BotOwner::User { user_id }) => AgentOwner::User(

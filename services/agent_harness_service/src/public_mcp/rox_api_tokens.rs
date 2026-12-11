@@ -36,7 +36,7 @@ impl RoxApiTokenMinter for SignedMacroApiTokens {
             else {
                 anyhow::bail!("upstream access token is not a FusionAuth access token");
             };
-            let user = RoxUserIdStr::try_from(access.macro_user_id)
+            let user = RoxUserIdStr::try_from(access.rox_user_id)
                 .context("upstream access token names an invalid user")?;
             // The signer refuses lifetimes past its cap, so a long FusionAuth
             // token gets a shorter Macro API token; the client refreshes.

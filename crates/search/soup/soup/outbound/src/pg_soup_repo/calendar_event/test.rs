@@ -15,7 +15,7 @@ async fn frecency_fallback_keeps_calendar_events_with_aggregates(
     sqlx::query!(
         r#"
         INSERT INTO email_links (
-            id, macro_id, fusionauth_user_id, email_address, provider
+            id, rox_id, fusionauth_user_id, email_address, provider
         )
         VALUES ($1, $2, $2, 'calendar-frecency@example.com', 'GMAIL')
         "#,
@@ -88,7 +88,7 @@ async fn recency_sort_uses_reminder_delivery_time(pool: PgPool) -> anyhow::Resul
     sqlx::query!(
         r#"
         INSERT INTO email_links (
-            id, macro_id, fusionauth_user_id, email_address, provider
+            id, rox_id, fusionauth_user_id, email_address, provider
         )
         VALUES ($1, $2, $2, 'calendar-fired@example.com', 'GMAIL')
         "#,
@@ -187,23 +187,23 @@ async fn seed_unread(pool: &PgPool) -> anyhow::Result<UnreadFixture> {
         (UNREAD_CHILD, child_link),
         (UNREAD_STRANGER, stranger_link),
     ] {
-        let macro_user = Uuid::now_v7();
+        let rox_user = Uuid::now_v7();
         sqlx::query!(
-            "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
-            macro_user,
+            "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
+            rox_user,
             user,
         )
         .execute(pool)
         .await?;
         sqlx::query!(
-            r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+            r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
             user,
-            macro_user,
+            rox_user,
         )
         .execute(pool)
         .await?;
         sqlx::query!(
-            "INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider) VALUES ($1, $2, $2, $3, 'GMAIL')",
+            "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider) VALUES ($1, $2, $2, $3, 'GMAIL')",
             link,
             user,
             user,
@@ -212,7 +212,7 @@ async fn seed_unread(pool: &PgPool) -> anyhow::Result<UnreadFixture> {
         .await?;
     }
     sqlx::query!(
-        "INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id) VALUES ($1, $2, $3)",
+        "INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id) VALUES ($1, $2, $3)",
         UNREAD_OWNER,
         UNREAD_CHILD,
         child_link,

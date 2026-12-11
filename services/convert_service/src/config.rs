@@ -49,7 +49,7 @@ pub struct Config {
     /// The path to the LibreOffice binary
     pub lok_path: LokPath,
 
-    /// The url of macrodb
+    /// The url of roxdb
     pub database_url: DatabaseUrl,
 
     /// The name of the document storage bucket

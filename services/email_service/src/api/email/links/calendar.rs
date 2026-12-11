@@ -42,9 +42,9 @@ pub async fn disable_link_calendar_handler(
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Path(link_id): Path<Uuid>,
 ) -> Result<Response, InboxActionError> {
-    let macro_user_id = &authorization.authorization.user.macro_user_id;
+    let rox_user_id = &authorization.authorization.user.rox_user_id;
     ctx.calendar_disconnect
-        .disconnect(macro_user_id.as_ref(), link_id)
+        .disconnect(rox_user_id.as_ref(), link_id)
         .await
         .map_err(|error| match error {
             InboxCalendarError::Access(error) => InboxActionError::from(error),

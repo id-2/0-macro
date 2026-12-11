@@ -1,7 +1,7 @@
 //! Immutable `account_id` identity layer and managed `staff_roles` loader (RX-01).
 //!
 //! Separates the durable human/account resource owner (`accounts.id`) from
-//! mutable login identifiers (`User.id = "macro|<email>"`) and `macro_user.id`
+//! mutable login identifiers (`User.id = "macro|<email>"`) and `rox_user.id`
 //! so recovery, login email changes, and extra mailbox bindings never split or
 //! reassign resources, and never merge two distinct people.
 
@@ -86,7 +86,7 @@ pub struct AccountRecord {
 /// inside the caller's transaction/connection without mutating existing resource ownership.
 pub async fn ensure_account_link_in_tx(
     conn: &mut PgConnection,
-    macro_user_id: Uuid,
+    rox_user_id: Uuid,
     user_profile_id: &str,
     status: AccountStatus,
     is_primary: bool,
@@ -95,24 +95,24 @@ pub async fn ensure_account_link_in_tx(
         r#"
         SELECT account_id
         FROM account_user_links
-        WHERE macro_user_id = $1 OR user_profile_id = $2
+        WHERE rox_user_id = $1 OR user_profile_id = $2
         LIMIT 1
         "#,
     )
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .bind(user_profile_id)
     .fetch_optional(&mut *conn)
     .await?
     {
         sqlx::query(
             r#"
-            INSERT INTO account_user_links (account_id, macro_user_id, user_profile_id, is_primary)
+            INSERT INTO account_user_links (account_id, rox_user_id, user_profile_id, is_primary)
             VALUES ($1, $2, $3, $4)
             ON CONFLICT (account_id, user_profile_id) DO NOTHING
             "#,
         )
         .bind(existing_account_id)
-        .bind(macro_user_id)
+        .bind(rox_user_id)
         .bind(user_profile_id)
         .bind(is_primary)
         .execute(&mut *conn)
@@ -136,13 +136,13 @@ pub async fn ensure_account_link_in_tx(
 
     sqlx::query(
         r#"
-        INSERT INTO account_user_links (account_id, macro_user_id, user_profile_id, is_primary)
+        INSERT INTO account_user_links (account_id, rox_user_id, user_profile_id, is_primary)
         VALUES ($1, $2, $3, $4)
         ON CONFLICT (account_id, user_profile_id) DO NOTHING
         "#,
     )
     .bind(account_id)
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .bind(user_profile_id)
     .bind(is_primary)
     .execute(&mut *conn)
@@ -170,34 +170,34 @@ pub async fn resolve_account_id_by_profile(
     Ok(row)
 }
 
-/// Resolves the immutable `account_id` for a `macro_user.id`.
-pub async fn resolve_account_id_by_macro_user(
+/// Resolves the immutable `account_id` for a `rox_user.id`.
+pub async fn resolve_account_id_by_rox_user(
     db: &Pool<Postgres>,
-    macro_user_id: Uuid,
+    rox_user_id: Uuid,
 ) -> anyhow::Result<Option<Uuid>> {
     let row = sqlx::query_scalar::<_, Uuid>(
         r#"
         SELECT account_id
         FROM account_user_links
-        WHERE macro_user_id = $1
+        WHERE rox_user_id = $1
         "#,
     )
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .fetch_optional(db)
     .await?;
 
     Ok(row)
 }
 
-/// Updates a user's `macro_user_id` or `user_profile_id` during recovery/login change
+/// Updates a user's `rox_user_id` or `user_profile_id` during recovery/login change
 /// while strictly preserving the same immutable `account_id`.
 ///
 /// Refuses to merge two distinct accounts if the target `new_profile_id` or
-/// `new_macro_user_id` already belongs to a different `account_id`.
+/// `new_rox_user_id` already belongs to a different `account_id`.
 pub async fn relink_preserving_account(
     db: &Pool<Postgres>,
     account_id: Uuid,
-    new_macro_user_id: Option<Uuid>,
+    new_rox_user_id: Option<Uuid>,
     old_profile_id: &str,
     new_profile_id: &str,
 ) -> anyhow::Result<()> {
@@ -220,12 +220,12 @@ pub async fn relink_preserving_account(
         );
     }
 
-    if let Some(new_muid) = new_macro_user_id
+    if let Some(new_muid) = new_rox_user_id
         && let Some(other) = sqlx::query_scalar::<_, Uuid>(
             r#"
             SELECT account_id
             FROM account_user_links
-            WHERE macro_user_id = $1 AND account_id <> $2
+            WHERE rox_user_id = $1 AND account_id <> $2
             "#,
         )
         .bind(new_muid)
@@ -234,7 +234,7 @@ pub async fn relink_preserving_account(
         .await?
     {
         anyhow::bail!(
-            "refusing to merge distinct accounts: macro_user_id already linked to account {other}"
+            "refusing to merge distinct accounts: rox_user_id already linked to account {other}"
         );
     }
 
@@ -242,12 +242,12 @@ pub async fn relink_preserving_account(
         r#"
         UPDATE account_user_links
         SET user_profile_id = $1,
-            macro_user_id = COALESCE($2, macro_user_id)
+            rox_user_id = COALESCE($2, rox_user_id)
         WHERE account_id = $3 AND user_profile_id = $4
         "#,
     )
     .bind(new_profile_id)
-    .bind(new_macro_user_id)
+    .bind(new_rox_user_id)
     .bind(account_id)
     .bind(old_profile_id)
     .execute(&mut *tx)
@@ -316,10 +316,10 @@ pub enum AccountIdentityError {
 
 impl AccountIdentityModel {
     /// Creates a new human account with an immutable `account_id`, linked to its
-    /// initial external login email and `macro_user_id`.
+    /// initial external login email and `rox_user_id`.
     pub fn register_human_account(
         &mut self,
-        macro_user_id: Uuid,
+        rox_user_id: Uuid,
         external_login_email: &str,
     ) -> Result<Uuid, AccountIdentityError> {
         let normalized = external_login_email.trim().to_ascii_lowercase();
@@ -330,7 +330,7 @@ impl AccountIdentityModel {
         }
         let profile_id = format!("macro|{normalized}");
         if self.profile_to_account.contains_key(&profile_id)
-            || self.rox_user_to_account.contains_key(&macro_user_id)
+            || self.rox_user_to_account.contains_key(&rox_user_id)
         {
             return Err(AccountIdentityError::AccountMergeForbidden);
         }
@@ -338,7 +338,7 @@ impl AccountIdentityModel {
         let account_id = Uuid::now_v7();
         self.accounts.insert(account_id, AccountStatus::Pending);
         self.profile_to_account.insert(profile_id, account_id);
-        self.rox_user_to_account.insert(macro_user_id, account_id);
+        self.rox_user_to_account.insert(rox_user_id, account_id);
         Ok(account_id)
     }
 
@@ -366,13 +366,13 @@ impl AccountIdentityModel {
         Ok(address)
     }
 
-    /// Re-links a changed `macro_user_id` and/or login email during recovery while
+    /// Re-links a changed `rox_user_id` and/or login email during recovery while
     /// preserving the exact same immutable `account_id`.
     pub fn relink_after_recovery(
         &mut self,
         account_id: Uuid,
         old_profile_id: &str,
-        new_macro_user_id: Uuid,
+        new_rox_user_id: Uuid,
         new_login_email: &str,
     ) -> Result<(), AccountIdentityError> {
         if !self.accounts.contains_key(&account_id) {
@@ -384,7 +384,7 @@ impl AccountIdentityModel {
         {
             return Err(AccountIdentityError::AccountMergeForbidden);
         }
-        if let Some(&other) = self.rox_user_to_account.get(&new_macro_user_id)
+        if let Some(&other) = self.rox_user_to_account.get(&new_rox_user_id)
             && other != account_id
         {
             return Err(AccountIdentityError::AccountMergeForbidden);
@@ -393,7 +393,7 @@ impl AccountIdentityModel {
         self.profile_to_account.remove(old_profile_id);
         self.profile_to_account.insert(new_profile_id, account_id);
         self.rox_user_to_account
-            .insert(new_macro_user_id, account_id);
+            .insert(new_rox_user_id, account_id);
         Ok(())
     }
 
@@ -469,7 +469,7 @@ mod tests {
             Err(AccountIdentityError::IssuedMailboxCannotCreateAccount)
         );
 
-        // Recovery changes macro_user_id and login email, keeping the same immutable account_id.
+        // Recovery changes rox_user_id and login email, keeping the same immutable account_id.
         let recovered_muid = Uuid::new_v4();
         model
             .relink_after_recovery(

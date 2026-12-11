@@ -13,16 +13,16 @@ $$;
 CREATE OR REPLACE FUNCTION crm_email_thread_allowed(crm_team UUID, email_thread UUID)
 RETURNS BOOLEAN LANGUAGE SQL STABLE AS $$
     WITH policy AS MATERIALIZED (
-        SELECT t.id AS thread_id, l.id AS link_id, l.macro_id AS user_id,
+        SELECT t.id AS thread_id, l.id AS link_id, l.rox_id AS user_id,
                consent.mode, consent.active_rule_revision, member.team_role
         FROM email_threads t
         JOIN email_links l ON l.id = t.link_id AND l.is_primary AND l.deleting_at IS NULL
         JOIN crm_email_consent consent
-          ON consent.team_id = crm_team AND consent.user_id = l.macro_id
+          ON consent.team_id = crm_team AND consent.user_id = l.rox_id
          AND consent.link_id = l.id AND (consent.enabled OR consent.selected_enabled)
-        JOIN team_user member ON member.team_id = crm_team AND member.user_id = l.macro_id
+        JOIN team_user member ON member.team_id = crm_team AND member.user_id = l.rox_id
         WHERE t.id = email_thread
-          AND NOT crm_email_thread_excluded(crm_team, l.macro_id, l.id, t.id)
+          AND NOT crm_email_thread_excluded(crm_team, l.rox_id, l.id, t.id)
     ), participants AS MATERIALIZED (
         SELECT lower(ec.email_address) AS address,
                lower(split_part(ec.email_address, '@', 2)) AS domain

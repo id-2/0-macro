@@ -40,7 +40,7 @@ fn create_access_token(
         "tid": "tenant_id",
         "email": email,
         "fusion_user_id": "fusion_testing",
-        "macro_user_id": format!("macro|{email}"),
+        "rox_user_id": format!("macro|{email}"),
         "rox_organization_id": 1,
     });
 
@@ -181,7 +181,7 @@ fn valid_token_in_header_returns_decoded_jwt() {
     assert_eq!(jwt.user_context.organization_id, Some(1));
     assert!(jwt.jwt_context.is_some());
     assert_eq!(jwt.jwt_context.unwrap().audience, TEST_AUDIENCE);
-    assert_eq!(jwt.macro_user_id.as_ref(), "macro|user@test.com");
+    assert_eq!(jwt.rox_user_id.as_ref(), "macro|user@test.com");
 }
 
 #[test]
@@ -268,14 +268,14 @@ fn wrong_issuer_returns_invalid() {
 }
 
 #[test]
-fn invalid_macro_user_id_in_token_returns_invalid_user_id() {
+fn invalid_rox_user_id_in_token_returns_invalid_user_id() {
     let exp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_secs() as usize
         + 3600;
 
-    // Build a token whose macro_user_id lacks the required "macro|" prefix
+    // Build a token whose rox_user_id lacks the required "macro|" prefix
     let claims = serde_json::json!({
         "aud": TEST_AUDIENCE,
         "exp": exp,
@@ -283,7 +283,7 @@ fn invalid_macro_user_id_in_token_returns_invalid_user_id() {
         "tid": "tenant_id",
         "email": "user@test.com",
         "fusion_user_id": "fusion_testing",
-        "macro_user_id": "no_pipe_prefix",
+        "rox_user_id": "no_pipe_prefix",
     });
 
     let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);

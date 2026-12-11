@@ -11,7 +11,7 @@ const addressBook: Record<string, string> = {
 };
 
 vi.mock('@core/user', () => ({
-  emailToMacroId: (email: string) => `macro|${email.toLowerCase()}`,
+  emailToRoxId: (email: string) => `macro|${email.toLowerCase()}`,
   getDisplayName: (id: string) => addressBook[id] ?? id.replace('macro|', ''),
 }));
 vi.mock('@core/context/user', () => ({

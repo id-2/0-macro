@@ -888,7 +888,7 @@ async fn load_account_handle(db: &PgPool, account_id: Uuid) -> Result<String, Ca
         r#"
         SELECT mu.username
         FROM account_user_links l
-        INNER JOIN macro_user mu ON mu.id = l.macro_user_id
+        INNER JOIN rox_user mu ON mu.id = l.rox_user_id
         WHERE l.account_id = $1
           AND mu.mailbox_handle_claimed_at IS NOT NULL
         ORDER BY l.is_primary DESC, l.created_at ASC
@@ -1510,7 +1510,7 @@ where
         r#"
         SELECT mu.email
         FROM account_user_links l
-        INNER JOIN macro_user mu ON mu.id = l.macro_user_id
+        INNER JOIN rox_user mu ON mu.id = l.rox_user_id
         WHERE l.account_id = $1
         ORDER BY l.is_primary DESC, l.created_at ASC
         LIMIT 1
@@ -1941,7 +1941,7 @@ where
         r#"
         SELECT id
         FROM email_links
-        WHERE macro_id = $1
+        WHERE rox_id = $1
           AND LOWER(email_address::text) = $2
           AND deleting_at IS NULL
           AND disconnect_requested_at IS NULL
@@ -1981,7 +1981,7 @@ where
             SET is_primary = TRUE,
                 updated_at = NOW()
             WHERE id = $1
-              AND macro_id = $2
+              AND rox_id = $2
             "#,
         )
         .bind(link_id)
@@ -1998,7 +1998,7 @@ where
             UPDATE email_links
             SET is_primary = FALSE,
                 updated_at = NOW()
-            WHERE macro_id = $1
+            WHERE rox_id = $1
               AND is_primary = TRUE
             "#,
         )
@@ -2223,7 +2223,7 @@ async fn load_mail_snapshot(
         SELECT id, email_address::text AS email_address, provider::text AS provider,
                is_primary, needs_reauth, last_sync_error_at, is_sync_active
         FROM email_links
-        WHERE macro_id = $1
+        WHERE rox_id = $1
           AND deleting_at IS NULL
           AND disconnect_requested_at IS NULL
         ORDER BY is_primary DESC, created_at ASC
@@ -3801,7 +3801,7 @@ mod tests {
 
     struct AccountFixture {
         account_id: Uuid,
-        macro_user_id: Uuid,
+        rox_user_id: Uuid,
         user_id: String,
         email: String,
         handle: String,
@@ -3810,7 +3810,7 @@ mod tests {
     impl AccountFixture {
         async fn seed(pool: &PgPool, tag: &str) -> Self {
             let account_id = Uuid::now_v7();
-            let macro_user_id = Uuid::now_v7();
+            let rox_user_id = Uuid::now_v7();
             let suffix = &account_id.simple().to_string()[..8];
             let handle = format!("cab{tag}{suffix}");
             let email = format!("cab-{tag}-{suffix}@external.example");
@@ -3826,32 +3826,32 @@ mod tests {
             .expect("insert account");
 
             sqlx::query(
-                "INSERT INTO macro_user (id, username, stripe_customer_id, email, has_trialed) VALUES ($1, $2, $3, $4, false)",
+                "INSERT INTO rox_user (id, username, stripe_customer_id, email, has_trialed) VALUES ($1, $2, $3, $4, false)",
             )
-            .bind(macro_user_id)
+            .bind(rox_user_id)
             .bind(&handle)
             .bind(&stripe_id)
             .bind(&email)
             .execute(pool)
             .await
-            .expect("insert macro_user");
+            .expect("insert rox_user");
 
             sqlx::query(
-                r#"INSERT INTO "User" (id, email, name, macro_user_id) VALUES ($1, $2, $3, $4)"#,
+                r#"INSERT INTO "User" (id, email, name, rox_user_id) VALUES ($1, $2, $3, $4)"#,
             )
             .bind(&user_id)
             .bind(&email)
             .bind(format!("User {tag}"))
-            .bind(macro_user_id)
+            .bind(rox_user_id)
             .execute(pool)
             .await
             .expect("insert User");
 
             sqlx::query(
-                "INSERT INTO account_user_links (account_id, macro_user_id, user_profile_id, is_primary) VALUES ($1, $2, $3, TRUE)",
+                "INSERT INTO account_user_links (account_id, rox_user_id, user_profile_id, is_primary) VALUES ($1, $2, $3, TRUE)",
             )
             .bind(account_id)
-            .bind(macro_user_id)
+            .bind(rox_user_id)
             .bind(&user_id)
             .execute(pool)
             .await
@@ -3877,7 +3877,7 @@ mod tests {
 
             Self {
                 account_id,
-                macro_user_id,
+                rox_user_id,
                 user_id,
                 email,
                 handle,
@@ -4037,8 +4037,8 @@ mod tests {
                 .bind(&self.user_id)
                 .execute(pool)
                 .await;
-            let _ = sqlx::query("DELETE FROM macro_user WHERE id = $1")
-                .bind(self.macro_user_id)
+            let _ = sqlx::query("DELETE FROM rox_user WHERE id = $1")
+                .bind(self.rox_user_id)
                 .execute(pool)
                 .await;
             let _ = sqlx::query("DELETE FROM accounts WHERE id = $1")

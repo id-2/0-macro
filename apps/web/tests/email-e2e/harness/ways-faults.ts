@@ -48,7 +48,7 @@ export async function fileIntoDrive(
       headers: {
         'content-type': 'application/json',
         'x-internal-auth-key': mailbox.stack.info.internalApiKey,
-        'x-internal-macro-user-id': mailbox.user.macroUserId,
+        'x-internal-macro-user-id': mailbox.user.roxUserId,
       },
       body: JSON.stringify({
         sha: createHash('sha256').update(file.text).digest('hex'),

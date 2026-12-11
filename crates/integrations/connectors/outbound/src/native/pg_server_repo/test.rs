@@ -54,14 +54,14 @@ fn token(record: &McpServerRecord) -> Option<String> {
 
 async fn add_other_user(pool: &PgPool) {
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id)
          VALUES ('019a0000-0000-7000-8000-000000000012', 'other', 'other@example.com', 'other')"
     )
     .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id)
+        r#"INSERT INTO "User" (id, email, rox_user_id)
            VALUES ($1, 'other@example.com', '019a0000-0000-7000-8000-000000000012')"#,
         OTHER
     )

@@ -29,9 +29,9 @@ async fn users(pool: &PgPool) -> anyhow::Result<Users> {
             .into_owned();
     for user in [&owner, &teammate] {
         let id = Uuid::now_v7();
-        sqlx::query!("INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)", id, user.as_ref()).execute(pool).await?;
+        sqlx::query!("INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)", id, user.as_ref()).execute(pool).await?;
         sqlx::query!(
-            r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+            r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
             user.as_ref(),
             id
         )

@@ -84,7 +84,7 @@ pub struct Config {
     pub database_url: DatabaseUrl,
 
     /// Optional connection URL
-    /// for the macrodb read-replica. When present, backfill reads run against
+    /// for the roxdb read-replica. When present, backfill reads run against
     /// the replica so they do not contend with writes on the primary; queue
     /// workers always read from the primary because replica lag would cause
     /// them to miss rows they are meant to index. When absent, backfills fall

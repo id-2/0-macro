@@ -37,7 +37,7 @@ where
     req.extensions_mut()
         .insert(email_types::email::service::link::Link {
             id: link.id,
-            macro_id: link.macro_id.clone(),
+            rox_id: link.rox_id.clone(),
             fusionauth_user_id: link.fusionauth_user_id.clone(),
             email_address: link.email_address.clone(),
             provider,

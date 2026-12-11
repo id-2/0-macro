@@ -589,7 +589,7 @@ describe('RespondView', () => {
           description: 'A short hello.',
           durationMinutes: 30,
           location: '',
-          macroCall: false,
+          roxCall: false,
           googleMeet: true,
           questions: [],
           requiresConfirmation: false,

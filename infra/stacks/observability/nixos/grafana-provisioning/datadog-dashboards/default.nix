@@ -17,7 +17,7 @@ let
   files = [
     ./harness-runtimes.nix
     ./ai-providers.nix
-    ./macrodb.nix
+    ./roxdb.nix
     ./queues.nix
     ./redis.nix
     ./outlook-sync.nix

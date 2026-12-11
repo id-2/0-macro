@@ -85,10 +85,10 @@ pub trait EmailUserRepo: Send + Sync + 'static {
         &self,
         link_id: Uuid,
     ) -> impl Future<Output = Result<Vec<EmailFilter>, EmailErr>> + Send;
-    /// Resolve every owned or delegated inbox accessible to `macro_id`.
+    /// Resolve every owned or delegated inbox accessible to `rox_id`.
     fn user_accessible_inboxes(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
     ) -> impl Future<Output = Result<Vec<Link>, EmailErr>> + Send;
 
     /// Fetch all labels belonging to one already-authorized inbox.
@@ -100,7 +100,7 @@ pub trait EmailUserRepo: Send + Sync + 'static {
     /// Fetch enriched persisted facts for every owned or delegated inbox.
     fn user_inbox_details(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
     ) -> impl Future<Output = Result<Vec<EmailInboxDetails>, EmailErr>> + Send;
 }
 
@@ -199,10 +199,10 @@ pub trait EmailRepo: Send + Sync + 'static {
         reader: Option<&RoxUserIdStr<'_>>,
     ) -> impl Future<Output = Result<Vec<Label>, Self::Err>> + Send;
 
-    fn link_by_fusionauth_and_macro_id(
+    fn link_by_fusionauth_and_rox_id(
         &self,
         fusionauth_user_id: &str,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
         provider: UserProvider,
     ) -> impl Future<Output = Result<Option<Link>, Self::Err>> + Send;
 
@@ -211,23 +211,23 @@ pub trait EmailRepo: Send + Sync + 'static {
     fn owned_link_for_thread(
         &self,
         thread_id: Uuid,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
     ) -> impl Future<Output = Result<Option<Link>, Self::Err>> + Send;
 
-    /// Returns every inbox accessible to `macro_id`: their own email_links plus
-    /// any reachable via a `macro_user_links` edge (narrow-graph multi-inbox).
-    fn inboxes_for_macro_id(
+    /// Returns every inbox accessible to `rox_id`: their own email_links plus
+    /// any reachable via a `rox_user_links` edge (narrow-graph multi-inbox).
+    fn inboxes_for_rox_id(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
     ) -> impl Future<Output = Result<Vec<Link>, Self::Err>> + Send;
 
-    /// Which of `ids` are among the inboxes [`Self::inboxes_for_macro_id`]
-    /// returns for `macro_id`, read by those ids alone, so the cost follows
+    /// Which of `ids` are among the inboxes [`Self::inboxes_for_rox_id`]
+    /// returns for `rox_id`, read by those ids alone, so the cost follows
     /// `ids` and not how many inboxes the account reaches. The caller bounds
     /// `ids`.
     fn inbox_ids_among(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
         ids: &[Uuid],
     ) -> impl Future<Output = Result<Vec<Uuid>, Self::Err>> + Send;
 
@@ -684,7 +684,7 @@ pub trait EmailThreadPreviewService: Send + Sync + 'static {
     /// A thread outside them, or without a row, is `None`.
     fn get_owned_email_thread_preview(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
         thread_id: Uuid,
     ) -> impl Future<Output = Result<Option<EnrichedEmailThreadPreview>, EmailErr>> + Send;
 }
@@ -753,10 +753,10 @@ impl<T: EmailThreadPreviewService> EmailThreadPreviewService for ReadonlyEmailPr
 
     fn get_owned_email_thread_preview(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
         thread_id: Uuid,
     ) -> impl Future<Output = Result<Option<EnrichedEmailThreadPreview>, EmailErr>> + Send {
-        self.0.get_owned_email_thread_preview(macro_id, thread_id)
+        self.0.get_owned_email_thread_preview(rox_id, thread_id)
     }
 }
 
@@ -766,20 +766,20 @@ pub trait EmailUserService: Send + Sync + 'static {
     /// provider access; an inaccessible inbox is indistinguishable from absent.
     fn get_user_email_senders(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
         link_id: Uuid,
     ) -> impl Future<Output = Result<Vec<crate::senders::SendAsAddress>, EmailErr>> + Send;
 
     /// List labels across every owned or delegated inbox accessible to the user.
     fn get_user_email_labels(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
     ) -> impl Future<Output = Result<Vec<LinkLabel>, EmailErr>> + Send;
 
     /// List enriched owned or delegated email links accessible to the user.
     fn get_user_email_links(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
     ) -> impl Future<Output = Result<Vec<UserEmailLink>, EmailErr>> + Send;
 }
 
@@ -816,7 +816,7 @@ pub trait EmailService: Send + Sync + 'static {
     /// already in that state.
     fn change_thread_mailbox_state(
         &self,
-        _macro_id: RoxUserIdStr<'static>,
+        _rox_id: RoxUserIdStr<'static>,
         _thread_id: EmailThreadId,
         _action: crate::models::mailbox_action::MailboxAction,
     ) -> impl Future<Output = Result<usize, EmailErr>> + Send {
@@ -826,7 +826,7 @@ pub trait EmailService: Send + Sync + 'static {
     /// delivery with attribution to the authenticated actor.
     fn send_message_for_user(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
         link_id: Option<Uuid>,
         input: CreateDraftInput,
     ) -> impl Future<Output = Result<CreatedDraft, EmailErr>> + Send;
@@ -841,17 +841,17 @@ pub trait EmailService: Send + Sync + 'static {
         >,
     > + Send;
 
-    fn get_link_by_auth_id_and_macro_id(
+    fn get_link_by_auth_id_and_rox_id(
         &self,
         auth_id: &str,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
     ) -> impl Future<Output = Result<Option<Link>, EmailErr>> + Send;
 
     /// Fetch every inbox the caller can read — their own email_links rows plus
-    /// any rows reachable via a `macro_user_links` edge (narrow-graph multi-inbox).
-    fn get_inboxes_for_macro_id(
+    /// any rows reachable via a `rox_user_links` edge (narrow-graph multi-inbox).
+    fn get_inboxes_for_rox_id(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
     ) -> impl Future<Output = Result<Vec<Link>, EmailErr>> + Send;
 
     /// Resolve which inbox a composed email is sent from, for a transport
@@ -863,7 +863,7 @@ pub trait EmailService: Send + Sync + 'static {
     /// [`send_message`]: EmailService::send_message
     fn resolve_sending_inbox(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
         request: SendingInboxRequest<'_>,
     ) -> impl Future<Output = Result<ResolvedSendingInbox, EmailErr>> + Send;
 
@@ -872,7 +872,7 @@ pub trait EmailService: Send + Sync + 'static {
     /// the thread instead of an `X-Email-Link-Id` header.
     fn get_owned_link_for_thread(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
         thread_id: EmailThreadId,
     ) -> impl Future<Output = Result<Option<Link>, EmailErr>> + Send;
 
@@ -880,7 +880,7 @@ pub trait EmailService: Send + Sync + 'static {
     /// The returned thread still requires normal entity authorization at the caller.
     fn resolve_thread_read_id(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
         thread_id: EmailThreadId,
     ) -> impl Future<Output = Result<Uuid, EmailErr>> + Send;
 
@@ -919,7 +919,7 @@ pub trait EmailService: Send + Sync + 'static {
     /// bound to server-minted rows, never used as primary keys.
     fn save_draft_for_user(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
         link_id: Option<Uuid>,
         input: CreateDraftInput,
     ) -> impl Future<Output = Result<SavedUserDraft, EmailErr>> + Send;
@@ -933,7 +933,7 @@ pub trait EmailService: Send + Sync + 'static {
     /// a draft that has since been sent fails with `MessageAlreadySent`.
     fn delete_draft_for_user(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
         draft_id: Uuid,
 
         expected_generation: i32,
@@ -968,7 +968,7 @@ pub trait EmailService: Send + Sync + 'static {
     /// Mark a caller-accessible thread as seen and read.
     fn mark_thread_seen(
         &self,
-        _macro_id: RoxUserIdStr<'static>,
+        _rox_id: RoxUserIdStr<'static>,
         _thread_id: EmailThreadId,
     ) -> impl Future<Output = Result<(), EmailErr>> + Send {
         async { Err(no_op_email_err()) }
@@ -978,7 +978,7 @@ pub trait EmailService: Send + Sync + 'static {
     /// Provider synchronization and read-state updates use the thread-label flow.
     fn mark_thread_unread(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
         thread_id: EmailThreadId,
     ) -> impl Future<Output = Result<(), EmailErr>> + Send;
 
@@ -986,7 +986,7 @@ pub trait EmailService: Send + Sync + 'static {
     /// resolves the thread's inbox and system label, then queues provider sync.
     fn set_thread_archived(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
         thread_id: EmailThreadId,
         archived: bool,
     ) -> impl Future<Output = Result<(), EmailErr>> + Send;
@@ -998,7 +998,7 @@ pub trait EmailService: Send + Sync + 'static {
     /// [`MAX_BULK_ARCHIVE_THREADS`]: super::models::MAX_BULK_ARCHIVE_THREADS
     fn set_threads_archived(
         &self,
-        _macro_id: RoxUserIdStr<'static>,
+        _rox_id: RoxUserIdStr<'static>,
         _thread_ids: Vec<Uuid>,
         _archived: bool,
     ) -> impl Future<Output = Result<SetThreadsArchivedResult, EmailErr>> + Send {
@@ -1008,7 +1008,7 @@ pub trait EmailService: Send + Sync + 'static {
     /// Add or remove a label from a caller-accessible thread.
     fn update_thread_labels_for_user(
         &self,
-        _macro_id: RoxUserIdStr<'static>,
+        _rox_id: RoxUserIdStr<'static>,
         _thread_id: EmailThreadId,
         _label_id: Uuid,
         _add: bool,
@@ -1191,7 +1191,7 @@ pub trait DraftSendService: Send + Sync + 'static {
     /// See [`EmailService::delete_draft_for_user`].
     fn delete_draft_for_user(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
         draft_id: Uuid,
 
         expected_generation: i32,
@@ -1219,12 +1219,12 @@ impl<T: EmailService> DraftSendService for T {
 
     fn delete_draft_for_user(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
         draft_id: Uuid,
 
         expected_generation: i32,
     ) -> impl Future<Output = Result<DeletedUserDraft, EmailErr>> + Send {
-        EmailService::delete_draft_for_user(self, macro_id, draft_id, expected_generation)
+        EmailService::delete_draft_for_user(self, rox_id, draft_id, expected_generation)
     }
 }
 
@@ -1234,7 +1234,7 @@ pub trait SendingInboxResolver: Send + Sync + 'static {
     /// See [`EmailService::resolve_sending_inbox`].
     fn resolve_sending_inbox(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
         request: SendingInboxRequest<'_>,
     ) -> impl Future<Output = Result<ResolvedSendingInbox, EmailErr>> + Send;
 }
@@ -1242,10 +1242,10 @@ pub trait SendingInboxResolver: Send + Sync + 'static {
 impl<T: EmailService> SendingInboxResolver for T {
     fn resolve_sending_inbox(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
         request: SendingInboxRequest<'_>,
     ) -> impl Future<Output = Result<ResolvedSendingInbox, EmailErr>> + Send {
-        EmailService::resolve_sending_inbox(self, macro_id, request)
+        EmailService::resolve_sending_inbox(self, rox_id, request)
     }
 }
 
@@ -1362,7 +1362,7 @@ fn no_op_email_err() -> EmailErr {
 impl EmailUserService for NoOpEmailService {
     async fn get_user_email_senders(
         &self,
-        _macro_id: RoxUserIdStr<'static>,
+        _rox_id: RoxUserIdStr<'static>,
         _link_id: Uuid,
     ) -> Result<Vec<crate::senders::SendAsAddress>, EmailErr> {
         Err(no_op_email_err())
@@ -1370,14 +1370,14 @@ impl EmailUserService for NoOpEmailService {
 
     async fn get_user_email_labels(
         &self,
-        _macro_id: RoxUserIdStr<'static>,
+        _rox_id: RoxUserIdStr<'static>,
     ) -> Result<Vec<LinkLabel>, EmailErr> {
         Err(no_op_email_err())
     }
 
     async fn get_user_email_links(
         &self,
-        _macro_id: RoxUserIdStr<'static>,
+        _rox_id: RoxUserIdStr<'static>,
     ) -> Result<Vec<UserEmailLink>, EmailErr> {
         Err(no_op_email_err())
     }
@@ -1386,7 +1386,7 @@ impl EmailUserService for NoOpEmailService {
 impl EmailService for NoOpEmailService {
     async fn resolve_thread_read_id(
         &self,
-        _macro_id: RoxUserIdStr<'_>,
+        _rox_id: RoxUserIdStr<'_>,
         thread_id: EmailThreadId,
     ) -> Result<Uuid, EmailErr> {
         let thread_id = thread_id.into_uuid();
@@ -1402,7 +1402,7 @@ impl EmailService for NoOpEmailService {
     }
     async fn send_message_for_user(
         &self,
-        _macro_id: RoxUserIdStr<'static>,
+        _rox_id: RoxUserIdStr<'static>,
         _link_id: Option<Uuid>,
         _input: CreateDraftInput,
     ) -> Result<CreatedDraft, EmailErr> {
@@ -1411,7 +1411,7 @@ impl EmailService for NoOpEmailService {
 
     async fn set_thread_archived(
         &self,
-        _macro_id: RoxUserIdStr<'static>,
+        _rox_id: RoxUserIdStr<'static>,
         _thread_id: EmailThreadId,
         _archived: bool,
     ) -> Result<(), EmailErr> {
@@ -1426,24 +1426,24 @@ impl EmailService for NoOpEmailService {
         Err(no_op_email_err())
     }
 
-    async fn get_link_by_auth_id_and_macro_id(
+    async fn get_link_by_auth_id_and_rox_id(
         &self,
         _auth_id: &str,
-        _macro_id: RoxUserIdStr<'_>,
+        _rox_id: RoxUserIdStr<'_>,
     ) -> Result<Option<Link>, EmailErr> {
         Err(no_op_email_err())
     }
 
-    async fn get_inboxes_for_macro_id(
+    async fn get_inboxes_for_rox_id(
         &self,
-        _macro_id: RoxUserIdStr<'_>,
+        _rox_id: RoxUserIdStr<'_>,
     ) -> Result<Vec<Link>, EmailErr> {
         Err(no_op_email_err())
     }
 
     async fn resolve_sending_inbox(
         &self,
-        _macro_id: RoxUserIdStr<'_>,
+        _rox_id: RoxUserIdStr<'_>,
         _request: SendingInboxRequest<'_>,
     ) -> Result<ResolvedSendingInbox, EmailErr> {
         Err(no_op_email_err())
@@ -1451,7 +1451,7 @@ impl EmailService for NoOpEmailService {
 
     async fn get_owned_link_for_thread(
         &self,
-        _macro_id: RoxUserIdStr<'_>,
+        _rox_id: RoxUserIdStr<'_>,
         _thread_id: EmailThreadId,
     ) -> Result<Option<Link>, EmailErr> {
         Err(no_op_email_err())
@@ -1486,7 +1486,7 @@ impl EmailService for NoOpEmailService {
 
     async fn save_draft_for_user(
         &self,
-        _macro_id: RoxUserIdStr<'_>,
+        _rox_id: RoxUserIdStr<'_>,
         _link_id: Option<Uuid>,
         _input: CreateDraftInput,
     ) -> Result<SavedUserDraft, EmailErr> {
@@ -1495,7 +1495,7 @@ impl EmailService for NoOpEmailService {
 
     async fn delete_draft_for_user(
         &self,
-        _macro_id: RoxUserIdStr<'_>,
+        _rox_id: RoxUserIdStr<'_>,
         _draft_id: Uuid,
 
         _expected_generation: i32,
@@ -1528,7 +1528,7 @@ impl EmailService for NoOpEmailService {
 
     async fn mark_thread_unread(
         &self,
-        _macro_id: RoxUserIdStr<'static>,
+        _rox_id: RoxUserIdStr<'static>,
         _thread_id: EmailThreadId,
     ) -> Result<(), EmailErr> {
         Err(no_op_email_err())
@@ -1603,7 +1603,7 @@ impl EmailThreadPreviewService for NoOpEmailService {
 
     async fn get_owned_email_thread_preview(
         &self,
-        _macro_id: RoxUserIdStr<'static>,
+        _rox_id: RoxUserIdStr<'static>,
         _thread_id: Uuid,
     ) -> Result<Option<EnrichedEmailThreadPreview>, EmailErr> {
         Err(no_op_email_err())

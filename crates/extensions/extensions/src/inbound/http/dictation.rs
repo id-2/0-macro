@@ -221,7 +221,7 @@ pub async fn transcribe<A: RoxAuthorizationService>(
         .transcriber
         .transcribe(ValidatedDictationInput {
             caller: Caller {
-                user_id: user.authorization.macro_user_id,
+                user_id: user.authorization.rox_user_id,
             },
             mime_type: mime,
             audio_bytes,

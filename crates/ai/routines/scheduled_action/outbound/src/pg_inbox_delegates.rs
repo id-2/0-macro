@@ -1,4 +1,4 @@
-//! Who an inbox is delegated to, read from `macro_user_links` (multi-inbox):
+//! Who an inbox is delegated to, read from `rox_user_links` (multi-inbox):
 //! each edge lets its primary read one of its child's inboxes.
 
 use rox_user_id::user_id::RoxUserIdStr;
@@ -37,10 +37,10 @@ impl InboxDelegates for PgInboxDelegates {
         // An edge whose child isn't the inbox's owner grants nothing.
         let primaries = sqlx::query_scalar!(
             r#"
-            SELECT primary_macro_id
-            FROM macro_user_links
+            SELECT primary_rox_id
+            FROM rox_user_links
             WHERE link_id = $1
-              AND child_macro_id = $2
+              AND child_rox_id = $2
             "#,
             link_id,
             owner.as_ref(),

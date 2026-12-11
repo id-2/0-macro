@@ -78,7 +78,7 @@ impl<B: RoxEventBroker> ConnectedInboxEvents for ConnectionEvents<B> {
             &self.0,
             &EmailMacroEvent::link_connected(LinkConnectedMetadata {
                 link_id: link.id,
-                owner: link.macro_id.clone(),
+                owner: link.rox_id.clone(),
                 email_address: link.email_address.0.as_ref().to_string(),
                 provider: link.provider.as_str().to_string(),
                 is_primary: link.is_primary,

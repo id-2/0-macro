@@ -44,7 +44,7 @@ async fn audit_final_unknown_source_error_survives_replanning_and_is_not_an_outa
                         import_id: source_id,
                         kind: WrittenKind::ViewName,
                         object: "private payload".into(),
-                        macro_id: Uuid::now_v7(),
+                        rox_id: Uuid::now_v7(),
                     }],
                 )
                 .await
@@ -150,13 +150,13 @@ async fn audit_final_reset_is_owned_idempotent_and_preserves_other_markers(pool:
                 import_id: ids[0],
                 kind: WrittenKind::DatabaseReservationFailure,
                 object: receipt.to_string(),
-                macro_id: receipt,
+                rox_id: receipt,
             },
             import_core::models::WrittenObject {
                 import_id: ids[0],
                 kind: WrittenKind::View,
                 object: page_id('b').to_string(),
-                macro_id: Uuid::now_v7(),
+                rox_id: Uuid::now_v7(),
             },
         ],
     )

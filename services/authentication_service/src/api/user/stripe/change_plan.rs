@@ -58,7 +58,7 @@ pub async fn change_plan(
     user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Json(req): Json<ChangePlanRequest>,
 ) -> Result<Json<ChangePlanResponse>, StripeOperationError> {
-    let user_id = &user.authorization.user.macro_user_id;
+    let user_id = &user.authorization.user.rox_user_id;
 
     // A member of a team billed per seat is billed through the team: move
     // their seat. Nobody on a team pays for a plan of their own, so on a

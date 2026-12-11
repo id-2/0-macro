@@ -149,9 +149,9 @@ pub(super) async fn labels_by_message_ids(
         ) labels
         WHERE labels.type = 'System'
             OR labels.link_id IN (
-                SELECT el.id FROM email_links el WHERE el.macro_id = $2
+                SELECT el.id FROM email_links el WHERE el.rox_id = $2
                 UNION ALL
-                SELECT mul.link_id FROM macro_user_links mul WHERE mul.primary_macro_id = $2
+                SELECT mul.link_id FROM rox_user_links mul WHERE mul.primary_rox_id = $2
             )
         ORDER BY labels.message_id, labels.name
         "#,
@@ -478,15 +478,15 @@ pub(crate) async fn delete_draft_message(
             AND m.thread_id = $2
             AND l.id = ANY ($3)
             AND l.provider IN ('OUTLOOK', 'IMAP')
-            AND ($4::text = l.macro_id
+            AND ($4::text = l.rox_id
                 OR EXISTS (
                     SELECT
                         1
                     FROM
-                        macro_user_links u
+                        rox_user_links u
                     WHERE
                         u.link_id = l.id
-                        AND u.primary_macro_id = $4))
+                        AND u.primary_rox_id = $4))
             FOR SHARE OF l
         "#,
         message_id,

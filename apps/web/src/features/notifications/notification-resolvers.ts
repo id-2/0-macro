@@ -22,14 +22,14 @@ export type NotificationBlockNameResolver = (
 const RESOLVER_TIMEOUT = 1000;
 
 export const DefaultUserNameResolver: UserNameResolver = async (id: string) => {
-  const macroId = tryRoxId(id);
+  const roxId = tryRoxId(id);
   const resolvedName = await raceTimeout(
-    until(() => getDisplayName(macroId)),
+    until(() => getDisplayName(roxId)),
     RESOLVER_TIMEOUT
   );
   if (resolvedName) return resolvedName;
-  if (!macroId) return id || undefined;
-  return getShownEmail(macroId) ?? getDisplayName(macroId);
+  if (!roxId) return id || undefined;
+  return getShownEmail(roxId) ?? getDisplayName(roxId);
 };
 
 export const DefaultUserAvatarResolver: UserAvatarResolver = async (

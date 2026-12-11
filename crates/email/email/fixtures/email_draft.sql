@@ -2,7 +2,7 @@
 -- get_simple_message, get_draft_replying_to, upsert_contacts, insert_draft_message
 
 -- Insert test link
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
 VALUES
     ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'macro|user1@test.com', 'fa-user-1', 'user1@test.com', 'GMAIL', true, NOW(), NOW());
 
@@ -74,7 +74,7 @@ VALUES
 
 -- A second inbox (cccc) + msg5: a reply draft to msg1 that was moved here by
 -- switching the sender (lives in a different thread) — for cross_inbox_reply_drafts.
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
 VALUES
     ('cccccccc-cccc-cccc-cccc-cccccccccccc', 'macro|user1@test.com', 'fa-user-1', 'user1-alt@test.com', 'GMAIL', true, NOW(), NOW());
 

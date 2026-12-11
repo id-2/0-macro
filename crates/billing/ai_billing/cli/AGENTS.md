@@ -14,7 +14,7 @@ the billing family's credit grant service.
   Repeat with `--execute --grant-id <id>` and confirm. Use `--yes` for an
   unattended write. Reuse the same grant ID on retries.
 - Pass `--user 'macro|user@example.com'`, an amount in customer cents, and the
-  reason. Use the billing ID rather than the `macro_user` UUID. Credit funds
+  reason. Use the billing ID rather than the `rox_user` UUID. Credit funds
   paid usage beyond the allowance at the overage markup
   (`AI_USAGE_OVERAGE_MARKUP_PERCENT`). At 25%, $15 of credit covers $12 of
   usage. Credit leaves the allowance unchanged. Free plans are hard-capped

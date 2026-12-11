@@ -207,7 +207,7 @@ impl GithubSyncRepo for PgGithubSyncRepo {
     }
 
     #[tracing::instrument(skip(self), err)]
-    async fn get_macro_ids_by_github_user_ids(
+    async fn get_rox_ids_by_github_user_ids(
         &self,
         github_user_ids: &[String],
     ) -> Result<std::collections::HashMap<String, Vec<String>>, Self::Err> {
@@ -217,7 +217,7 @@ impl GithubSyncRepo for PgGithubSyncRepo {
 
         let rows = sqlx::query!(
             r#"
-            SELECT github_user_id, macro_id
+            SELECT github_user_id, rox_id
             FROM github_links
             WHERE github_user_id = ANY($1::text[])
             "#,
@@ -232,14 +232,14 @@ impl GithubSyncRepo for PgGithubSyncRepo {
             links
                 .entry(row.github_user_id)
                 .or_default()
-                .push(row.macro_id);
+                .push(row.rox_id);
         }
 
         Ok(links)
     }
 
     #[tracing::instrument(skip(self), err)]
-    async fn get_macro_ids_by_github_logins(
+    async fn get_rox_ids_by_github_logins(
         &self,
         github_logins: &[String],
     ) -> Result<std::collections::HashMap<String, Vec<String>>, Self::Err> {
@@ -253,7 +253,7 @@ impl GithubSyncRepo for PgGithubSyncRepo {
             .collect();
         let rows = sqlx::query!(
             r#"
-            SELECT LOWER(github_username) AS "login!", macro_id
+            SELECT LOWER(github_username) AS "login!", rox_id
             FROM github_links
             WHERE LOWER(github_username) = ANY($1::text[])
             "#,
@@ -265,21 +265,21 @@ impl GithubSyncRepo for PgGithubSyncRepo {
         let mut links: std::collections::HashMap<String, Vec<String>> =
             std::collections::HashMap::new();
         for row in rows {
-            links.entry(row.login).or_default().push(row.macro_id);
+            links.entry(row.login).or_default().push(row.rox_id);
         }
 
         Ok(links)
     }
 
     #[tracing::instrument(skip(self), err)]
-    async fn get_user_team_ids(&self, macro_id: &str) -> Result<Vec<uuid::Uuid>, Self::Err> {
+    async fn get_user_team_ids(&self, rox_id: &str) -> Result<Vec<uuid::Uuid>, Self::Err> {
         let team_ids = sqlx::query_scalar!(
             r#"
             SELECT team_id
             FROM team_user
             WHERE user_id = $1
             "#,
-            macro_id,
+            rox_id,
         )
         .fetch_all(&self.pool)
         .await?;
@@ -368,7 +368,7 @@ impl GithubSyncRepo for PgGithubSyncRepo {
     #[tracing::instrument(skip(self), err)]
     async fn get_installation_ids_for_sources(
         &self,
-        macro_id: &str,
+        rox_id: &str,
         team_ids: &[uuid::Uuid],
     ) -> Result<Vec<String>, Self::Err> {
         // `source_id` is text for both source types, so team ids are compared
@@ -384,7 +384,7 @@ impl GithubSyncRepo for PgGithubSyncRepo {
                    AND source_id = ANY($2::text[]))
             ORDER BY id
             "#,
-            macro_id,
+            rox_id,
             &team_source_ids,
         )
         .fetch_all(&self.pool)

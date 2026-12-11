@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT mui.profile_picture as \"profile_picture!\"\n        FROM \"User\" u\n        JOIN rox_user mu ON mu.id = u.rox_user_id\n        JOIN rox_user_info mui ON mui.rox_user_id = mu.id\n        WHERE u.id = $1\n          AND mui.profile_picture IS NOT NULL\n        LIMIT 1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "profile_picture!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "59c029680720b35ec41e96c1325fdc4aefe88f65d57f4457010d7d83dbe47fa1"
+}

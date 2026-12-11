@@ -300,7 +300,7 @@ async fn t06_unactivated_pending_account_receives_no_webhook_business_effects_an
         .expect("connect to test PostgreSQL");
 
     let account_id = uuid::Uuid::now_v7();
-    let macro_user_id = uuid::Uuid::now_v7();
+    let rox_user_id = uuid::Uuid::now_v7();
     let suffix = &account_id.simple().to_string()[..8];
     let email = format!("rx04-wh-{suffix}@external.example");
     let profile_id = format!("macro|{email}");
@@ -311,10 +311,10 @@ async fn t06_unactivated_pending_account_receives_no_webhook_business_effects_an
         .await
         .unwrap();
     sqlx::query(
-        "INSERT INTO account_user_links (account_id, macro_user_id, user_profile_id, is_primary) VALUES ($1, $2, $3, TRUE)",
+        "INSERT INTO account_user_links (account_id, rox_user_id, user_profile_id, is_primary) VALUES ($1, $2, $3, TRUE)",
     )
     .bind(account_id)
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .bind(&profile_id)
     .execute(&pool)
     .await
@@ -443,7 +443,7 @@ mod recovery_integration {
             Ok(())
         }
         async fn delete_account(&self, account: &Uuid) -> Result<(), Report> {
-            rox_db_client::rox_user::delete_macro_user(&self.db, account)
+            rox_db_client::rox_user::delete_rox_user(&self.db, account)
                 .await
                 .map_err(|e| rootcause::report!("{e}"))?;
             self.deleted_accounts.lock().unwrap().push(*account);
@@ -676,7 +676,7 @@ mod recovery_integration {
         )
         .await
         .unwrap();
-        rox_db_client::rox_user::confirm_macro_user_signup(&pool, &old_id.to_string())
+        rox_db_client::rox_user::confirm_rox_user_signup(&pool, &old_id.to_string())
             .await
             .unwrap();
 
@@ -738,7 +738,7 @@ mod recovery_integration {
         let user_id = format!("macro|{email}");
 
         sqlx::query!(
-            r#"INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)"#,
+            r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)"#,
             shared_id,
             &user_id,
             email,
@@ -748,7 +748,7 @@ mod recovery_integration {
         .await
         .unwrap();
         sqlx::query!(
-            r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#,
+            r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
             &user_id,
             email,
             shared_id,
@@ -757,7 +757,7 @@ mod recovery_integration {
         .await
         .unwrap();
         sqlx::query!(
-            r#"INSERT INTO promoted_shared_mailboxes (macro_id) VALUES ($1)"#,
+            r#"INSERT INTO promoted_shared_mailboxes (rox_id) VALUES ($1)"#,
             &user_id,
         )
         .execute(&pool)
@@ -832,7 +832,7 @@ mod recovery_integration {
         )
         .await
         .unwrap();
-        rox_db_client::rox_user::confirm_macro_user_signup(&pool, &old_id.to_string())
+        rox_db_client::rox_user::confirm_rox_user_signup(&pool, &old_id.to_string())
             .await
             .unwrap();
 

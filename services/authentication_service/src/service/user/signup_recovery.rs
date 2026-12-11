@@ -1,17 +1,17 @@
-//! Recognising and recovering a stranded `macro_user` when `user.create` fires
+//! Recognising and recovering a stranded `rox_user` when `user.create` fires
 //! for an email address already stored under a different FusionAuth id.
 //!
-//! Two failure modes leave a `macro_user` whose FusionAuth id no longer exists:
+//! Two failure modes leave a `rox_user` whose FusionAuth id no longer exists:
 //!
 //! 1. An aborted sign-up: `user.create` exceeded FusionAuth's read timeout, so
 //!    FusionAuth rolled back its user while the webhook finished committing
-//!    RoxDB rows (`signup_confirmed = false`). Re-keying `macro_user.id` to
+//!    RoxDB rows (`signup_confirmed = false`). Re-keying `rox_user.id` to
 //!    the new FusionAuth id adopts those rows in one transaction without
 //!    duplicating the Stripe customer, support channel, or starter documents.
 //! 2. A failed account deletion: FusionAuth hard-deleted the user, then the
 //!    non-transactional `user.delete.complete` webhook failed halfway
 //!    (`signup_confirmed = true`, or `"User"` is already gone leaving only
-//!    `macro_user`). We finish `delete_user_data` fail-closed before onboarding
+//!    `rox_user`). We finish `delete_user_data` fail-closed before onboarding
 //!    fresh so half-deleted data is never resurrected.
 //!
 //! Real accounts (any existing FusionAuth user, secondary linked emails,
@@ -27,12 +27,12 @@ use rox_db_client::user::signup_recovery::ExistingSignupAccount;
 use upstream_error::UpstreamError;
 use uuid::Uuid;
 
-/// Legacy `macro_user.stripe_customer_id` prefixes reserved for non-human
+/// Legacy `rox_user.stripe_customer_id` prefixes reserved for non-human
 /// accounts minted directly in Postgres (`shared_inbox.rs`, `pg_team_agents_repo.rs`).
 const SHARED_MAILBOX_CUSTOMER_PREFIX: &str = "cus_shared_";
 const TEAM_AGENT_CUSTOMER_PREFIX: &str = "cus_agent_";
 
-/// Whether FusionAuth currently holds a user for an existing `macro_user.id`.
+/// Whether FusionAuth currently holds a user for an existing `rox_user.id`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum FusionAuthUserPresence {
     /// FusionAuth returned the user (active or deactivated).
@@ -128,7 +128,7 @@ pub(crate) trait SignupRecoveryPort: Send + Sync {
         fusionauth_user_id: &Uuid,
     ) -> impl Future<Output = Result<FusionAuthUserPresence, SignupRecoveryError>> + Send;
 
-    /// Atomically re-key an unconfirmed `macro_user` from `old_id` to
+    /// Atomically re-key an unconfirmed `rox_user` from `old_id` to
     /// `incoming.fusionauth_user_id`. Returns `Ok(true)` if this call updated
     /// the row, or `Ok(false)` if it was confirmed or replaced concurrently.
     fn rekey_unconfirmed_signup(
@@ -181,7 +181,7 @@ fn can_adopt_as_aborted_signup(existing: &ExistingSignupAccount, email: &str) ->
     skip_all,
     fields(
         fusionauth_user_id = %incoming.fusionauth_user_id,
-        existing_macro_user_id = tracing::field::Empty,
+        existing_rox_user_id = tracing::field::Empty,
         outcome = tracing::field::Empty,
     ),
     err
@@ -199,15 +199,15 @@ pub(crate) async fn resolve_existing_signup_account<P: SignupRecoveryPort>(
     };
 
     span.record(
-        "existing_macro_user_id",
-        tracing::field::display(existing.macro_user_id),
+        "existing_rox_user_id",
+        tracing::field::display(existing.rox_user_id),
     );
 
-    if existing.macro_user_id == *incoming.fusionauth_user_id {
+    if existing.rox_user_id == *incoming.fusionauth_user_id {
         if let Some(profile) = existing.profile {
             span.record("outcome", "already_onboarded");
             tracing::info!(
-                existing_macro_user_id = %existing.macro_user_id,
+                existing_rox_user_id = %existing.rox_user_id,
                 organization_id = ?profile.organization_id,
                 "user profile already exists for FusionAuth user; skipping onboarding"
             );
@@ -219,15 +219,15 @@ pub(crate) async fn resolve_existing_signup_account<P: SignupRecoveryPort>(
 
         span.record("outcome", "same_id_missing_profile");
         return Err(SignupRecoveryError::Infrastructure(anyhow::anyhow!(
-            "macro_user {} exists without a matching user profile",
-            existing.macro_user_id
+            "rox_user {} exists without a matching user profile",
+            existing.rox_user_id
         )));
     }
 
     if is_protected_account(&existing) {
         span.record("outcome", "rejected_protected_account");
         tracing::warn!(
-            existing_macro_user_id = %existing.macro_user_id,
+            existing_rox_user_id = %existing.rox_user_id,
             has_merge_request = existing.has_merge_request,
             "email belongs to a protected account; rejecting signup"
         );
@@ -237,17 +237,17 @@ pub(crate) async fn resolve_existing_signup_account<P: SignupRecoveryPort>(
     if !existing.account_email.eq_ignore_ascii_case(incoming.email) {
         span.record("outcome", "rejected_secondary_email_link");
         tracing::warn!(
-            existing_macro_user_id = %existing.macro_user_id,
+            existing_rox_user_id = %existing.rox_user_id,
             "email matches a secondary profile on another account; rejecting signup"
         );
         return Err(SignupRecoveryError::SecondaryAccountConflict);
     }
 
-    match port.check_fusionauth_user(&existing.macro_user_id).await? {
+    match port.check_fusionauth_user(&existing.rox_user_id).await? {
         FusionAuthUserPresence::Present { active } => {
             span.record("outcome", "rejected_existing_fusionauth_user");
             tracing::warn!(
-                existing_macro_user_id = %existing.macro_user_id,
+                existing_rox_user_id = %existing.rox_user_id,
                 active,
                 "email already belongs to an existing FusionAuth user; rejecting signup through secondary account link"
             );
@@ -264,7 +264,7 @@ pub(crate) async fn resolve_existing_signup_account<P: SignupRecoveryPort>(
             .await?;
         let adopted = port
             .rekey_unconfirmed_signup(
-                &existing.macro_user_id,
+                &existing.rox_user_id,
                 incoming,
                 &profile.user_id,
                 is_agent,
@@ -274,7 +274,7 @@ pub(crate) async fn resolve_existing_signup_account<P: SignupRecoveryPort>(
         if !adopted {
             span.record("outcome", "concurrent_claim");
             tracing::warn!(
-                existing_macro_user_id = %existing.macro_user_id,
+                existing_rox_user_id = %existing.rox_user_id,
                 "aborted signup was confirmed or claimed concurrently"
             );
             return Err(SignupRecoveryError::ConcurrentClaim);
@@ -284,7 +284,7 @@ pub(crate) async fn resolve_existing_signup_account<P: SignupRecoveryPort>(
         let became_human = profile.is_agent && !is_agent;
         span.record("outcome", "adopted_aborted_signup");
         tracing::info!(
-            existing_macro_user_id = %existing.macro_user_id,
+            existing_rox_user_id = %existing.rox_user_id,
             new_fusionauth_user_id = %incoming.fusionauth_user_id,
             became_verified,
             became_human,
@@ -303,12 +303,12 @@ pub(crate) async fn resolve_existing_signup_account<P: SignupRecoveryPort>(
     }
 
     tracing::info!(
-        existing_macro_user_id = %existing.macro_user_id,
+        existing_rox_user_id = %existing.rox_user_id,
         signup_confirmed = existing.signup_confirmed,
         profile_count = existing.profile_count,
         "cleaning up orphaned RoxDB account whose FusionAuth user no longer exists"
     );
-    port.cleanup_orphaned_account(&existing.macro_user_id)
+    port.cleanup_orphaned_account(&existing.rox_user_id)
         .await?;
     span.record("outcome", "cleaned_up_orphaned_account");
 

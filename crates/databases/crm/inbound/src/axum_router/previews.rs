@@ -59,7 +59,7 @@ pub async fn handler<
     let previews = state
         .service
         .preview_records(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             &request.company_ids,
             &request.contact_ids,
         )

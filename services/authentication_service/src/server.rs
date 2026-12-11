@@ -447,10 +447,10 @@ async fn run_server() -> anyhow::Result<()> {
     };
     tracing::trace!("initialized loops client");
 
-    let user_roles_and_permissions_macro_db = RoxDB::new(db.clone());
+    let user_roles_and_permissions_rox_db = RoxDB::new(db.clone());
 
     let user_roles_and_permissions_service =
-        UserRolesAndPermissionsServiceImpl::new(user_roles_and_permissions_macro_db);
+        UserRolesAndPermissionsServiceImpl::new(user_roles_and_permissions_rox_db);
 
     let stripe_prices = api::StripePrices {
         premium: config.stripe_price_id.to_string(),

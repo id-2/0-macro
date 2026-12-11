@@ -250,7 +250,7 @@ pub(super) fn actor<A: RoxAuthorizationService>(
         return Err(ApiError(Error::Forbidden));
     }
     Ok(Actor {
-        user_id: user.authorization.macro_user_id,
+        user_id: user.authorization.rox_user_id,
     })
 }
 #[derive(Deserialize, utoipa::IntoParams)]

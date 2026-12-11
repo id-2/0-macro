@@ -96,7 +96,7 @@ pub type DeletedChatMessageRepair = domain::chat_message_repair::DeletedChatMess
     outbound::chat_message_repair::PgChatRows,
 >;
 
-/// Resolve a read-replica macrodb URL and
+/// Resolve a read-replica roxdb URL and
 /// connect a small pool. Returns `None` when the replica URL is missing,
 /// blank. Failures
 /// are intentionally warning-level rather than fatal: the readonly pool is a
@@ -112,7 +112,7 @@ async fn resolve_readonly_pool(read_only_db_url: DatabaseUrlReadonly) -> Option<
         {
             Ok(pool) => Some(pool),
             Err(e) => {
-                tracing::warn!(error=?e, "could not connect to readonly macrodb; backfills will use primary");
+                tracing::warn!(error=?e, "could not connect to readonly roxdb; backfills will use primary");
                 None
             }
         }

@@ -156,7 +156,7 @@ async fn run() -> anyhow::Result<()> {
         .max_connections(5)
         .connect(config.database_url.as_ref())
         .await
-        .context("failed to connect to macrodb")?;
+        .context("failed to connect to roxdb")?;
 
     let lexical = LexicalClient::new(
         config.internal_api_key.clone(),

@@ -170,14 +170,14 @@ fn internal_error(message: &str) -> Response {
 /// favorites. Called by the authentication service when a new user signs up.
 /// Safe to retry: deterministic per-user ids dedupe concurrent duplicate
 /// deliveries, and a create conflict means that document was already seeded.
-#[tracing::instrument(skip(state, user_context), fields(user_id=?user_context.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(state, user_context), fields(user_id=?user_context.authorization.user.rox_user_id))]
 pub async fn handler(
     State(state): State<ApiContext>,
     user_context: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
 ) -> Result<Response, Response> {
     tracing::info!("initialize starter docs");
 
-    let user_id = &user_context.authorization.user.macro_user_id;
+    let user_id = &user_context.authorization.user.rox_user_id;
     let system_for_user = &CreationPrincipal::BotForUser {
         bot: bot_id::ROX_SYSTEM_BOT_ID,
         user: user_id.clone(),
@@ -419,7 +419,7 @@ pub async fn handler(
         .conn_gateway_client
         .send_message(
             EntityType::User
-                .with_entity_str(user_context.authorization.user.macro_user_id.as_ref()),
+                .with_entity_str(user_context.authorization.user.rox_user_id.as_ref()),
             STARTER_DOCS_INITIALIZED_MESSAGE_TYPE.to_string(),
             serde_json::json!({}),
         )

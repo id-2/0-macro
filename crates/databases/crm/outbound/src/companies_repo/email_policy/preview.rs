@@ -119,8 +119,8 @@ impl EmailPreviewRepository for CompaniesRepositoryImpl {
             return Err(CrmError::EmailPolicyConflict);
         };
         let locked=sqlx::query_scalar!(
-            r#"SELECT l.id FROM email_links l JOIN team_user member ON member.user_id=l.macro_id AND member.team_id=$1
-               WHERE l.id=$3 AND l.macro_id=$2 AND l.is_primary AND l.deleting_at IS NULL
+            r#"SELECT l.id FROM email_links l JOIN team_user member ON member.user_id=l.rox_id AND member.team_id=$1
+               WHERE l.id=$3 AND l.rox_id=$2 AND l.is_primary AND l.deleting_at IS NULL
                  AND l.disconnect_requested_at IS NULL AND NOT l.needs_reauth FOR SHARE OF l,member"#,
             team,user,link
         ).fetch_optional(&mut *tx).await.map_err(|e|CrmError::StorageLayerError(e.into()))?;

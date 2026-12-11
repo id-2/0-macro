@@ -52,7 +52,7 @@ pub async fn handler(
     let label = ctx
         .mailbox_settings
         .create_label(
-            &authorization.authorization.user.macro_user_id,
+            &authorization.authorization.user.rox_user_id,
             link.id,
             &request_body.label_name,
         )

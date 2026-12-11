@@ -115,7 +115,7 @@ pub enum BackfillOperation {
     // plus the contact/company rows that become orphaned as a result
     // (preserving companies with `email_sync = false`). Triggered when a
     // user is removed from a team. Team deletion is handled separately
-    // via the `crm_companies.team_id` FK cascade in macrodb.
+    // via the `crm_companies.team_id` FK cascade in roxdb.
     DepopulateCrmForUser(DepopulateCrmForUserPayload),
 }
 
@@ -167,7 +167,7 @@ impl BackfillOperation {
 pub struct BackfillPubsubMessage {
     // the operation being performed (init, backfill_thread, backfill_message,
     // populate_crm_for_user, ...). Each variant carries its
-    // own link_id/job_id/macro_id as needed — see JobScopedPayload,
+    // own link_id/job_id/rox_id as needed — see JobScopedPayload,
     // LinkScopedPayload, and PopulateCrmForUserPayload.
     pub backfill_operation: BackfillOperation,
 }
@@ -339,14 +339,14 @@ pub struct DepopulateCrmContactPayload {
 
 #[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq)]
 pub struct PopulateCrmForUserPayload {
-    pub macro_id: RoxUserIdStr<'static>,
+    pub rox_id: RoxUserIdStr<'static>,
 }
 
 /// Identity captured when durable history was scheduled, retained across retries.
 #[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq)]
 pub struct PopulateCrmPolicyPayload {
     pub team_id: Uuid,
-    pub macro_id: RoxUserIdStr<'static>,
+    pub rox_id: RoxUserIdStr<'static>,
     pub link_id: Uuid,
     pub work_id: Uuid,
     pub consent_incarnation: Uuid,
@@ -355,7 +355,7 @@ pub struct PopulateCrmPolicyPayload {
 
 #[derive(Debug, Deserialize, Serialize, Clone, PartialEq, Eq)]
 pub struct DepopulateCrmForUserPayload {
-    pub macro_id: RoxUserIdStr<'static>,
+    pub rox_id: RoxUserIdStr<'static>,
     /// Team the user was just removed from. Passed explicitly because
     /// the consumer cannot recover this via `get_team_id_for_user` —
     /// by the time it runs the user has already been removed from

@@ -76,7 +76,7 @@ impl ReadReceiptRepository for ReadReceiptPgRepository {
     #[tracing::instrument(skip(self, user), err)]
     async fn accessible_inboxes(&self, user: &RoxUserIdStr<'_>) -> Result<Vec<Uuid>, Report> {
         Ok(
-            email_db_client::links::get::fetch_inboxes_for_macro_id(&self.0, user.as_ref())
+            email_db_client::links::get::fetch_inboxes_for_rox_id(&self.0, user.as_ref())
                 .await
                 .into_rootcause()?
                 .into_iter()

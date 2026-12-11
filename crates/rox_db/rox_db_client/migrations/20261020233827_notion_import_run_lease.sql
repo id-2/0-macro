@@ -33,7 +33,7 @@ CREATE TABLE import_entity_written (
     kind       TEXT NOT NULL,
     -- The Notion row or property it is for; empty for the object itself.
     object     TEXT NOT NULL DEFAULT '',
-    macro_id   UUID NOT NULL,
+    rox_id   UUID NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     PRIMARY KEY (import_id, kind, object)
 );

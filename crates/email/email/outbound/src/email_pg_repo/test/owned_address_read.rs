@@ -915,7 +915,7 @@ async fn team_requests_read_general(pool: Pool<Postgres>) -> anyhow::Result<()> 
     let acme = Expr::Literal(EmailLiteral::Sender(Email::Domain(
         "acme.example.com".to_owned(),
     )));
-    let caller = sqlx::query_scalar!("SELECT macro_id FROM email_links WHERE id = $1", dave[0])
+    let caller = sqlx::query_scalar!("SELECT rox_id FROM email_links WHERE id = $1", dave[0])
         .fetch_one(&pool)
         .await?;
     let request = Request {

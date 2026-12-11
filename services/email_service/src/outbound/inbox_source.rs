@@ -23,7 +23,7 @@ pub fn inbox_provider(provider: UserProvider) -> Option<InboxProvider> {
 /// inbox, so the rows go when the inbox is disconnected.
 pub fn inbox_source(link: &Link) -> Option<InboxSource> {
     inbox_provider(link.provider).map(|provider| InboxSource {
-        owner: link.macro_id.clone(),
+        owner: link.rox_id.clone(),
         link_id: link.id,
         provider,
     })

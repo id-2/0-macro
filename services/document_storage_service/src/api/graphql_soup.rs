@@ -82,7 +82,7 @@ async fn graphql_handler(
         let request = graphql_query_context_data(
             request,
             &state,
-            acting_user.map(|user| user.macro_user_id.clone()),
+            acting_user.map(|user| user.rox_user_id.clone()),
             acting_user.and_then(|user| user.user_context.organization_id.map(i64::from)),
             acting_user.and_then(opaque_viewer_id),
             None,
@@ -110,7 +110,7 @@ fn graphql_response(result: async_graphql::Response) -> Response {
 /// The span records the account the socket is authenticated as, by its opaque
 /// id. The client's identity check compares Macro user ids and records only a
 /// SHA-256 of the signed-in one (`user.id_hash`), so matching a mismatched
-/// socket to its upgrade goes through `macro_user`, which holds both ids.
+/// socket to its upgrade goes through `rox_user`, which holds both ids.
 #[tracing::instrument(
     skip_all,
     name = "graphql.websocket.upgrade",
@@ -134,7 +134,7 @@ async fn subscription_handler(
         )
             .into_response();
     };
-    let macro_user_id = acting_user.macro_user_id.clone();
+    let rox_user_id = acting_user.rox_user_id.clone();
     let organization_id = acting_user.user_context.organization_id.map(i64::from);
     let viewer_id = opaque_viewer_id(acting_user);
     if let Some(viewer_id) = viewer_id {
@@ -143,7 +143,7 @@ async fn subscription_handler(
 
     let schema = state.graphql_soup_schema.clone();
     let mut data =
-        graphql_subscription_context_data(&state, macro_user_id, organization_id, viewer_id);
+        graphql_subscription_context_data(&state, rox_user_id, organization_id, viewer_id);
     data.insert(passwords_viewer(auth.authorization.as_ref()));
     upgrade.serve(schema, data)
 }
@@ -159,14 +159,14 @@ fn passwords_viewer(
             if user.origin == rox_authorization_core::models::CredentialOrigin::Session =>
         {
             Some(passwords_core::models::Actor {
-                user_id: user.macro_user_id.clone(),
+                user_id: user.rox_user_id.clone(),
             })
         }
         _ => None,
     })
 }
 
-/// The viewer's opaque account id (`macro_user.id`, the FusionAuth user id),
+/// The viewer's opaque account id (`rox_user.id`, the FusionAuth user id),
 /// logged in place of the email-bearing Macro user id.
 fn opaque_viewer_id(user: &RoxUserAuthentication) -> Option<Uuid> {
     Uuid::parse_str(&user.user_context.fusion_user_id).ok()
@@ -208,18 +208,18 @@ fn email_content_limits(stream_page: Option<PageBudget>) -> complete_graph::Emai
 fn graphql_query_context_data(
     mut req: async_graphql::Request,
     state: &ApiContext,
-    macro_user_id: Option<RoxUserIdStr<'static>>,
+    rox_user_id: Option<RoxUserIdStr<'static>>,
     organization_id: Option<i64>,
     viewer_id: Option<Uuid>,
     stream_page: Option<PageBudget>,
 ) -> async_graphql::Request {
-    let share_provenance = macro_user_id.clone().map(|user| {
+    let share_provenance = rox_user_id.clone().map(|user| {
         graphql_soup::share_provenance_loader(user, state.entity_access_service.clone())
     });
     insert_graphql_context_data(
         &mut req.data,
         state,
-        macro_user_id,
+        rox_user_id,
         organization_id,
         viewer_id,
         stream_page,
@@ -235,7 +235,7 @@ fn graphql_query_context_data(
 fn insert_graphql_context_data(
     data: &mut Data,
     state: &ApiContext,
-    macro_user_id: Option<RoxUserIdStr<'static>>,
+    rox_user_id: Option<RoxUserIdStr<'static>>,
     organization_id: Option<i64>,
     viewer_id: Option<Uuid>,
     stream_page: Option<PageBudget>,
@@ -244,7 +244,7 @@ fn insert_graphql_context_data(
     let saved_views: std::sync::Arc<dyn saved_views_core::SavedViewApi> = state.saved_views.clone();
     data.insert(saved_views);
 
-    let Some(macro_user_id) = macro_user_id else {
+    let Some(rox_user_id) = rox_user_id else {
         return;
     };
 
@@ -260,7 +260,7 @@ fn insert_graphql_context_data(
         read_access.clone(),
     );
     let dependencies = complete_graph::task_dependency_loader(
-        macro_user_id.clone(),
+        rox_user_id.clone(),
         complete_graph::PropertiesTaskDependencyReader::new(
             state.task_dependency_repository.clone(),
             state.entity_access_service.clone(),
@@ -269,7 +269,7 @@ fn insert_graphql_context_data(
     let property_writer = complete_graph::PropertiesEntityPropertyWriter::new(
         state.properties_service.clone(),
         state.entity_access_service.clone(),
-        macro_user_id.clone(),
+        rox_user_id.clone(),
     )
     .with_managed_team_definitions(properties_core::managed::ManagedTeamDefinitions::new(
         crate::api::context::managed_team_property_definitions(),
@@ -279,13 +279,13 @@ fn insert_graphql_context_data(
         state.entity_access_service.clone(),
         viewer_id,
     );
-    data.insert(macro_user_id.clone());
+    data.insert(rox_user_id.clone());
     data.insert(entity_mutation_core::EntityMutationActor {
-        user_id: macro_user_id.clone(),
+        user_id: rox_user_id.clone(),
         organization_id,
     });
     data.insert(favorites_core::models::FavoritesMutationActor {
-        user_id: macro_user_id.clone(),
+        user_id: rox_user_id.clone(),
         organization_id,
     });
     data.insert(state.graphql_entity_mutation_service.clone());
@@ -319,19 +319,19 @@ fn insert_graphql_context_data(
     data.insert(state.graphql_primary_channel_soup.clone());
     data.insert(graphql_initiative::initiative_loader(
         state.graphql_initiative_context.clone(),
-        macro_user_id.clone(),
+        rox_user_id.clone(),
     ));
     data.insert(graphql_crm::pipeline_entries_loader(
         state.graphql_crm_context.clone(),
-        macro_user_id.clone(),
+        rox_user_id.clone(),
     ));
     data.insert(graphql_crm::project_pipeline_rows_loader(
         state.graphql_crm_context.clone(),
-        macro_user_id.clone(),
+        rox_user_id.clone(),
     ));
     data.insert(graphql_databases::project_row_references_loader(
         state.graphql_database_references_context.clone(),
-        macro_user_id.clone(),
+        rox_user_id.clone(),
     ));
     data.insert(state.graphql_time_tracking_context.clone());
     data.insert(state.graphql_passwords_context.clone());
@@ -341,7 +341,7 @@ fn insert_graphql_context_data(
     data.insert(state.graphql_team_agent_mail_hints.clone());
     data.insert(graphql_time_tracking::time_entries_loader(
         state.graphql_time_tracking_context.clone(),
-        macro_user_id.clone(),
+        rox_user_id.clone(),
     ));
     data.insert(state.graphql_notification_reader.clone());
     data.insert(state.graphql_notification_writer.clone());
@@ -368,27 +368,27 @@ fn insert_graphql_context_data(
         ),
     ));
     let properties =
-        complete_graph::entity_properties_loader(macro_user_id.clone(), property_reader);
+        complete_graph::entity_properties_loader(rox_user_id.clone(), property_reader);
     // Dependency states read their properties through the same loader as the
     // entity's `properties` edge, so one read serves both.
     data.insert(complete_graph::task_state_property_loader(&properties));
     data.insert(complete_graph::email_content_loader(
-        macro_user_id.clone(),
+        rox_user_id.clone(),
         email_content_reader.clone(),
         email_content_limits(stream_page),
     ));
     let metadata = complete_graph::email_thread_metadata_loader(
-        macro_user_id.clone(),
+        rox_user_id.clone(),
         viewer_id,
         email_content_reader.clone(),
     );
     let projections = complete_graph::email_thread_mail_projection_loader(
-        macro_user_id.clone(),
+        rox_user_id.clone(),
         viewer_id,
         email_content_reader,
     );
     let permissions = complete_graph::entity_permission_loader(
-        macro_user_id.clone(),
+        rox_user_id.clone(),
         organization_id,
         read_access,
     );
@@ -413,7 +413,7 @@ fn insert_graphql_context_data(
     // A request gets its loader from `graphql_query_context_data`; each
     // WebSocket operation builds its own (`ShareProvenancePerOperation`).
     data.insert(graphql_soup::ShareProvenanceSource::new(
-        macro_user_id.clone(),
+        rox_user_id.clone(),
         state.entity_access_service.clone(),
     ));
     data.insert(properties);
@@ -421,16 +421,16 @@ fn insert_graphql_context_data(
         state.email_focus_reader.clone(),
     ));
     data.insert(complete_graph::email_thread_focus_loader(
-        macro_user_id.clone(),
+        rox_user_id.clone(),
         state.email_focus_reader.clone(),
     ));
     data.insert(complete_graph::entity_favorite_loader(
-        macro_user_id.clone(),
+        rox_user_id.clone(),
         state.favorites_service.clone(),
     ));
     data.insert(property_writer);
     data.insert(complete_graph::entity_notifications_loader(
-        macro_user_id.clone(),
+        rox_user_id.clone(),
         state.graphql_notification_reader.clone(),
     ));
     // The feed resolver reads the reader directly; the edge goes through
@@ -441,7 +441,7 @@ fn insert_graphql_context_data(
     > = state.properties_service.clone();
     data.insert(activity_properties);
     data.insert(complete_graph::entity_activity_loader(
-        macro_user_id,
+        rox_user_id,
         state.activity_reader.clone(),
     ));
 }

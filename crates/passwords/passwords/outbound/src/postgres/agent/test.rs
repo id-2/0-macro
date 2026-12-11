@@ -14,7 +14,7 @@ async fn account(pool: &PgPool, id: &str, agent: bool) -> RoxUserIdStr<'static> 
     let email = id.strip_prefix("macro|").expect("fixture prefix");
     let account = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user(id,username,email,stripe_customer_id) VALUES($1,$2,$2,$3)",
+        "INSERT INTO rox_user(id,username,email,stripe_customer_id) VALUES($1,$2,$2,$3)",
         account,
         email,
         format!("fixture-{account}")
@@ -23,7 +23,7 @@ async fn account(pool: &PgPool, id: &str, agent: bool) -> RoxUserIdStr<'static> 
     .await
     .expect("account");
     sqlx::query!(
-        r#"INSERT INTO "User"(id,email,macro_user_id,"isAgent") VALUES($1,$2,$3,$4)"#,
+        r#"INSERT INTO "User"(id,email,rox_user_id,"isAgent") VALUES($1,$2,$3,$4)"#,
         id,
         email,
         account,

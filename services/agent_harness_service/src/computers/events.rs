@@ -138,7 +138,7 @@ pub async fn list_teammate_events_handler<
     caller: RoxAuthorizationExtractor<Auth, UserOnly>,
     Query(query): Query<ListTeammateEventsQuery>,
 ) -> Response {
-    let agent = caller.authorization.macro_user_id.clone();
+    let agent = caller.authorization.rox_user_id.clone();
     let wait = Duration::from_secs(query.wait.unwrap_or(0));
     match state.events.list(&agent, query.after, wait).await {
         Ok(events) => Json(TeammateEventPage { events }).into_response(),
@@ -168,7 +168,7 @@ pub async fn ack_teammate_events_handler<
     caller: RoxAuthorizationExtractor<Auth, UserOnly>,
     Json(request): Json<AckTeammateEventsRequest>,
 ) -> Response {
-    let agent = caller.authorization.macro_user_id.clone();
+    let agent = caller.authorization.rox_user_id.clone();
     match state.events.ack(&agent, request.seq).await {
         Ok(acked_seq) => Json(TeammateEventsAcked { acked_seq }).into_response(),
         Err(error) => failure(error),

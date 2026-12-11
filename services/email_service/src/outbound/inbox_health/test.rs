@@ -9,7 +9,7 @@ async fn an_inbox_health_wake_preserves_imap_provider_pacing(db: sqlx::PgPool) {
     sqlx::query!(
         r#"
         INSERT INTO email_links (
-            id, macro_id, fusionauth_user_id, email_address, provider, grant_generation
+            id, rox_id, fusionauth_user_id, email_address, provider, grant_generation
         )
         VALUES ($1, 'macro|health@example.com', 'health-owner', 'health@example.com', 'IMAP', 1)
         "#,

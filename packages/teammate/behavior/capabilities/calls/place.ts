@@ -44,7 +44,7 @@ const userTarget = (who: string): RoxUserId | null => {
 };
 
 /** Macro's message and channel ids are UUIDs; anything else, e.g. a `{id}` copied from a template, would only come back as a 400. */
-const macroUuid =
+const roxUuid =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const no = (rule: string, why: string): PlaceVerdict => ({
@@ -193,7 +193,7 @@ export const placeCall = async (
 ): Promise<PlaceOutcome> => {
   const now = ports.clock.now();
   const base = { reason: input.reason, target: input.target };
-  if (userTarget(input.target) === null && !macroUuid.test(input.target)) {
+  if (userTarget(input.target) === null && !roxUuid.test(input.target)) {
     await ports.rows.add({
       ...base,
       at: now,
@@ -209,7 +209,7 @@ export const placeCall = async (
   }
   if (
     input.message !== undefined &&
-    !(macroUuid.test(input.message.channel) && macroUuid.test(input.message.id))
+    !(roxUuid.test(input.message.channel) && roxUuid.test(input.message.id))
   ) {
     await ports.rows.add({
       ...base,

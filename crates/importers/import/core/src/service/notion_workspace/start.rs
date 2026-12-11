@@ -71,7 +71,7 @@ where
             .filter(|fact| {
                 fact.kind == crate::models::WrittenKind::DependencyIncluded
                     && fact.object == scope
-                    && fact.macro_id == review_id
+                    && fact.rox_id == review_id
             })
             .map(|fact| fact.import_id)
             .collect();

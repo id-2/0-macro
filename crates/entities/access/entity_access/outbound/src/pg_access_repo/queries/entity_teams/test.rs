@@ -6,7 +6,7 @@ const OWNER: &str = "macro|owner@corp.test";
 async fn insert_user(pool: &PgPool, user_id: &str) {
     let rox_uuid = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
         rox_uuid,
         user_id,
     )
@@ -14,7 +14,7 @@ async fn insert_user(pool: &PgPool, user_id: &str) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
         user_id,
         rox_uuid,
     )

@@ -901,7 +901,7 @@ the blocking session or resource load before retrying. The limits do not promise
 zero interruption, and validation/index scans still consume CPU and disk I/O.
 
 The seven indexes on shared message, link, draft-attachment, event-source, and
-reminder tables, and the follow-up `User` indexes on `macro_user_id` and
+reminder tables, and the follow-up `User` indexes on `rox_user_id` and
 `lower(email)` that Outlook connection looks users up by, are built with
 `CONCURRENTLY`, each in a single-statement
 `-- no-transaction` migration. Column additions commit before those builds. The

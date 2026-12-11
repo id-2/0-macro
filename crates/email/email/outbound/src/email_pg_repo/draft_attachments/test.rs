@@ -8,7 +8,7 @@ async fn fixture(db: &PgPool) -> (EmailPgRepo, Uuid, Uuid) {
     let link = Uuid::now_v7();
     let thread = Uuid::now_v7();
     let draft = Uuid::now_v7();
-    sqlx::query!("INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider) VALUES ($1,$2,'owner','attachment-owner@example.com','OUTLOOK')",link,ACTOR).execute(db).await.unwrap();
+    sqlx::query!("INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider) VALUES ($1,$2,'owner','attachment-owner@example.com','OUTLOOK')",link,ACTOR).execute(db).await.unwrap();
     sqlx::query!(
         "INSERT INTO email_threads (id,link_id) VALUES ($1,$2)",
         thread,

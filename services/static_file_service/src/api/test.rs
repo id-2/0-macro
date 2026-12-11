@@ -70,7 +70,7 @@ fn service_with(
 fn credential(scope: Option<&str>) -> String {
     encode_macro_api_token(EncodeMacroApiTokenArgs {
         fusionauth_id: "fixture".into(),
-        macro_user_id: "macro|owner@example.com".into(),
+        rox_user_id: "macro|owner@example.com".into(),
         organization_id: None,
         issuer: "fixture".into(),
         private_key: PRIVATE.into(),
@@ -138,7 +138,7 @@ async fn a_scoped_credential_is_refused_outside_its_scope() {
 async fn an_artifact_page_deletes_no_file() {
     let page = encode_macro_api_token(EncodeMacroApiTokenArgs {
         fusionauth_id: "fixture".into(),
-        macro_user_id: "macro|viewer@example.com".into(),
+        rox_user_id: "macro|viewer@example.com".into(),
         organization_id: None,
         issuer: "fixture".into(),
         private_key: PRIVATE.into(),
@@ -173,20 +173,20 @@ const AGENT_KEY: &str = "mak_static_files_agent_key";
 
 /// A user with an API key, as an agent teammate has.
 async fn user_with_key(pool: &sqlx::PgPool) {
-    let macro_user_id = uuid::Uuid::new_v4();
+    let rox_user_id = uuid::Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
     )
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .bind("agent@example.com")
-    .bind(format!("stripe_{macro_user_id}"))
+    .bind(format!("stripe_{rox_user_id}"))
     .execute(pool)
     .await
     .unwrap();
-    sqlx::query(r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#)
+    sqlx::query(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#)
         .bind("macro|agent@example.com")
         .bind("agent@example.com")
-        .bind(macro_user_id)
+        .bind(rox_user_id)
         .execute(pool)
         .await
         .unwrap();

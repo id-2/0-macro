@@ -19,7 +19,7 @@ const THREAD: &str = "query($threadId: ID!) { user { id emailThread(input: { thr
     id isRead inboxVisible linkId hasReceivedMail reminderReturnedAt \
     latestInboundMessageTs latestOutboundMessageTs latestNonSpamMessageTs \
     mailAllPreview { id subject isDraft } mailDraftPreview { id isDraft } mailSentPreview { id } \
-    mailDraftState { drafts { id macroDraft } } \
+    mailDraftState { drafts { id roxDraft } } \
     messages(offset: 0, limit: 50) { id threadId isRead isDraft isSent draftGeneration subject \
       bodyText bodyHtmlSanitized from { email } to { email } cc { email } bcc { email } } } } }";
 
@@ -241,7 +241,7 @@ async fn reply_from_the_composer_round_trip(provider: Provider) -> Result<(), Re
         .unwrap_or_default();
     assert_eq!(draft_entries.len(), 1, "{with_draft}");
     assert_eq!(draft_entries[0]["id"], drafts[0]["id"], "{with_draft}");
-    assert_eq!(draft_entries[0]["macroDraft"], true, "{with_draft}");
+    assert_eq!(draft_entries[0]["roxDraft"], true, "{with_draft}");
     if provider == Provider::Outlook {
         // Outlook keeps Macro's drafts in its Drafts folder.
         inbox

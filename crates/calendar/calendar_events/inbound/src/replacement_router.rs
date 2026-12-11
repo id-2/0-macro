@@ -168,7 +168,7 @@ pub async fn prepare_calendar_replacement<
         state
             .service
             .prepare_replacement(
-                user.authorization.user.macro_user_id.as_ref(),
+                user.authorization.user.rox_user_id.as_ref(),
                 event_id,
                 request.calendar_id,
                 request.recurrence_id,
@@ -192,7 +192,7 @@ pub async fn confirm_calendar_replacement<
     Ok(Json(
         state
             .service
-            .confirm_replacement(user.authorization.user.macro_user_id.as_ref(), id)
+            .confirm_replacement(user.authorization.user.rox_user_id.as_ref(), id)
             .await?,
     ))
 }
@@ -210,7 +210,7 @@ pub async fn calendar_replacement_status<
     Ok(Json(
         state
             .service
-            .replacement_status(user.authorization.user.macro_user_id.as_ref(), id)
+            .replacement_status(user.authorization.user.rox_user_id.as_ref(), id)
             .await?,
     ))
 }
@@ -227,7 +227,7 @@ pub async fn discard_calendar_replacement<
 ) -> Result<StatusCode, CalendarMutationApiError> {
     state
         .service
-        .discard_replacement(user.authorization.user.macro_user_id.as_ref(), id)
+        .discard_replacement(user.authorization.user.rox_user_id.as_ref(), id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -248,7 +248,7 @@ pub async fn calendar_event_provider_url<
         url: state
             .service
             .event_provider_url(
-                user.authorization.user.macro_user_id.as_ref(),
+                user.authorization.user.rox_user_id.as_ref(),
                 event_id,
                 request.calendar_id,
                 request.recurrence_id,

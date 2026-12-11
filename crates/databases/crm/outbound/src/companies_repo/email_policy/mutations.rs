@@ -17,7 +17,7 @@ impl EmailPolicyAuthoringTransaction for PgEmailPolicyTransaction {
 
     async fn authoring_mailbox(&mut self) -> Result<Option<String>, CrmError> {
         sqlx::query_scalar!(
-            r#"SELECT email_address FROM email_links WHERE id=$1 AND macro_id=$2 AND is_primary
+            r#"SELECT email_address FROM email_links WHERE id=$1 AND rox_id=$2 AND is_primary
                AND deleting_at IS NULL AND disconnect_requested_at IS NULL AND NOT needs_reauth"#,
             self.state.link_id,
             self.user

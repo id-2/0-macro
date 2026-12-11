@@ -16,19 +16,19 @@ const TEAMMATE: &str = "macro|teammate@acme.example.com";
 async fn seed_team(pool: &PgPool, crm_enabled: bool) -> Uuid {
     let team_id = Uuid::now_v7();
     for user_id in [MEMBER, TEAMMATE] {
-        let macro_user_id = Uuid::now_v7();
+        let rox_user_id = Uuid::now_v7();
         sqlx::query(
-            "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
+            "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
         )
-        .bind(macro_user_id)
+        .bind(rox_user_id)
         .bind(user_id)
-        .bind(format!("stripe_{macro_user_id}"))
+        .bind(format!("stripe_{rox_user_id}"))
         .execute(pool)
         .await
         .unwrap();
-        sqlx::query(r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#)
+        sqlx::query(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#)
             .bind(user_id)
-            .bind(macro_user_id)
+            .bind(rox_user_id)
             .execute(pool)
             .await
             .unwrap();

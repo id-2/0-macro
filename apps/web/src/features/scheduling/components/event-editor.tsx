@@ -468,10 +468,10 @@ export function EventEditor(props: EventEditorProps) {
                       {(option) => {
                         const selected = () =>
                           option.kind === 'macro'
-                            ? props.draft.macroCall
+                            ? props.draft.roxCall
                             : option.kind === 'google'
                               ? props.draft.googleMeet
-                              : !props.draft.macroCall &&
+                              : !props.draft.roxCall &&
                                 !props.draft.googleMeet;
                         return (
                           <Button
@@ -487,7 +487,7 @@ export function EventEditor(props: EventEditorProps) {
                             onClick={() =>
                               batch(() => {
                                 props.onUpdate(
-                                  'macroCall',
+                                  'roxCall',
                                   option.kind === 'macro'
                                 );
                                 props.onUpdate(
@@ -507,7 +507,7 @@ export function EventEditor(props: EventEditorProps) {
                     </For>
                   </div>
                   <Show
-                    when={!props.draft.macroCall && !props.draft.googleMeet}
+                    when={!props.draft.roxCall && !props.draft.googleMeet}
                   >
                     <TextInput
                       size="lg"
@@ -520,7 +520,7 @@ export function EventEditor(props: EventEditorProps) {
                       }
                     />
                   </Show>
-                  <Show when={props.draft.macroCall || props.draft.googleMeet}>
+                  <Show when={props.draft.roxCall || props.draft.googleMeet}>
                     <TextInput
                       size="lg"
                       class="w-full text-base sm:text-sm"

@@ -1330,7 +1330,7 @@ async function createThroughQueue(
               ),
             }
           : {}),
-        ...(args.macroCall ? { macroCall: true } : {}),
+        ...(args.roxCall ? { roxCall: true } : {}),
         ...(args.guestPolicy ? { guestPolicy: args.guestPolicy } : {}),
         ...(args.outOfOffice
           ? {

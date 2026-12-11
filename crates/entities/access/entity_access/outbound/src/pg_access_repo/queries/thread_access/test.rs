@@ -43,11 +43,11 @@ async fn access_as_requester_on_team(
 // Fixture helpers
 // ---------------------------------------------------------------------------
 
-/// macro_user + "User" rows so team / team_user FKs resolve.
+/// rox_user + "User" rows so team / team_user FKs resolve.
 async fn insert_user(pool: &PgPool, user_id: &str, email: &str) {
     let rox_uuid = Uuid::new_v4();
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id)
            VALUES ($1, $2, $3, $4)"#,
         rox_uuid,
         user_id,
@@ -59,7 +59,7 @@ async fn insert_user(pool: &PgPool, user_id: &str, email: &str) {
     .unwrap();
 
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
         user_id,
         email,
         rox_uuid,
@@ -178,10 +178,10 @@ async fn insert_email_contact(pool: &PgPool, link_id: Uuid, email: &str) -> Uuid
     .unwrap()
 }
 
-async fn create_primary_link(pool: &PgPool, owner_macro_id: &str) -> Uuid {
+async fn create_primary_link(pool: &PgPool, owner_rox_id: &str) -> Uuid {
     let existing = sqlx::query_scalar!(
-        "SELECT id FROM email_links WHERE macro_id = $1 AND is_primary LIMIT 1",
-        owner_macro_id
+        "SELECT id FROM email_links WHERE rox_id = $1 AND is_primary LIMIT 1",
+        owner_rox_id
     )
     .fetch_optional(pool)
     .await
@@ -190,11 +190,11 @@ async fn create_primary_link(pool: &PgPool, owner_macro_id: &str) -> Uuid {
 
     if existing.is_none() {
         sqlx::query!(
-            r#"INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+            r#"INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
            VALUES ($1, $2, $2, $3, 'GMAIL')"#,
             link_id,
-            owner_macro_id,
-            owner_macro_id.strip_prefix("macro|").unwrap(),
+            owner_rox_id,
+            owner_rox_id.strip_prefix("macro|").unwrap(),
         )
         .execute(pool)
         .await
@@ -203,12 +203,12 @@ async fn create_primary_link(pool: &PgPool, owner_macro_id: &str) -> Uuid {
     link_id
 }
 
-async fn consent_to_email(pool: &PgPool, team_id: Uuid, owner_macro_id: &str) {
-    let link_id = create_primary_link(pool, owner_macro_id).await;
+async fn consent_to_email(pool: &PgPool, team_id: Uuid, owner_rox_id: &str) {
+    let link_id = create_primary_link(pool, owner_rox_id).await;
     sqlx::query!(
         "INSERT INTO crm_email_consent (team_id, user_id, link_id, enabled) VALUES ($1, $2, $3, TRUE)",
         team_id,
-        owner_macro_id,
+        owner_rox_id,
         link_id,
     )
     .execute(pool)
@@ -216,10 +216,10 @@ async fn consent_to_email(pool: &PgPool, team_id: Uuid, owner_macro_id: &str) {
     .unwrap();
 }
 
-/// An empty link + thread owned by `owner_macro_id`. Returns `(link_id, thread_id)`.
+/// An empty link + thread owned by `owner_rox_id`. Returns `(link_id, thread_id)`.
 /// Creating a mailbox or thread never supplies CRM consent.
-async fn create_link_and_thread(pool: &PgPool, owner_macro_id: &str) -> (Uuid, Uuid) {
-    let link_id = create_primary_link(pool, owner_macro_id).await;
+async fn create_link_and_thread(pool: &PgPool, owner_rox_id: &str) -> (Uuid, Uuid) {
+    let link_id = create_primary_link(pool, owner_rox_id).await;
     let thread_id = Uuid::new_v4();
 
     sqlx::query!(
@@ -276,11 +276,11 @@ async fn add_message(
 /// Convenience: link + thread + a single message. Returns thread id.
 async fn create_thread(
     pool: &PgPool,
-    owner_macro_id: &str,
+    owner_rox_id: &str,
     from_email: &str,
     recipients: &[(&str, &str)],
 ) -> Uuid {
-    let (link_id, thread_id) = create_link_and_thread(pool, owner_macro_id).await;
+    let (link_id, thread_id) = create_link_and_thread(pool, owner_rox_id).await;
     add_message(pool, link_id, thread_id, from_email, recipients).await;
     thread_id
 }
@@ -461,7 +461,7 @@ async fn admin_cannot_bypass_team_or_contributor_blocks_for_untracked_participan
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn owner_gets_owner_access(pool: PgPool) -> anyhow::Result<()> {
-    // Requester owns the thread (link.macro_id == requester) — short-circuits to
+    // Requester owns the thread (link.rox_id == requester) — short-circuits to
     // Owner before any team/CRM logic.
     insert_user(&pool, REQUESTER, "requester@corp.test").await;
     let thread_id = create_thread(
@@ -519,22 +519,22 @@ async fn batch_owner_lookup_returns_only_owned_threads(pool: PgPool) -> anyhow::
 }
 
 // ---------------------------------------------------------------------------
-// Delegated / shared inboxes (macro_user_links)
+// Delegated / shared inboxes (rox_user_links)
 // ---------------------------------------------------------------------------
 
-/// `primary_macro_id` is delegated `child_macro_id`'s `link_id` inbox. Both users
+/// `primary_rox_id` is delegated `child_rox_id`'s `link_id` inbox. Both users
 /// must exist in "User".
 async fn insert_delegation(
     pool: &PgPool,
-    primary_macro_id: &str,
-    child_macro_id: &str,
+    primary_rox_id: &str,
+    child_rox_id: &str,
     link_id: Uuid,
 ) {
     sqlx::query!(
-        r#"INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
+        r#"INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
            VALUES ($1, $2, $3)"#,
-        primary_macro_id,
-        child_macro_id,
+        primary_rox_id,
+        child_rox_id,
         link_id,
     )
     .execute(pool)
@@ -544,7 +544,7 @@ async fn insert_delegation(
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn delegated_inbox_grants_access(pool: PgPool) -> anyhow::Result<()> {
-    // OWNER's inbox is delegated to REQUESTER via macro_user_links; the thread is
+    // OWNER's inbox is delegated to REQUESTER via rox_user_links; the thread is
     // owned by OWNER's inbox, so the delegate gets owner-equivalent access.
     insert_user(&pool, OWNER, "owner@corp.test").await;
     insert_user(&pool, REQUESTER, "requester@corp.test").await;
@@ -583,7 +583,7 @@ async fn delegation_scoped_to_another_link_denies_access(pool: PgPool) -> anyhow
     let other_link_id = Uuid::new_v4();
     let other_thread_id = Uuid::new_v4();
     sqlx::query!(
-        r#"INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        r#"INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
            VALUES ($1, $2, $2, 'owner-second@mail.test', 'GMAIL')"#,
         other_link_id,
         OWNER,

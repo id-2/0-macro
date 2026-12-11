@@ -186,7 +186,7 @@ where
                 return Handled::retry("lookup_failed", backoff::wait(FAILED, receive_count), None);
             }
         };
-        let team = match self.crm.get_team_id_for_user(link.macro_id.as_ref()).await {
+        let team = match self.crm.get_team_id_for_user(link.rox_id.as_ref()).await {
             Ok(Some(team)) => team,
             Ok(None) => return self.discard(message, "no_team").await,
             Err(error) => {

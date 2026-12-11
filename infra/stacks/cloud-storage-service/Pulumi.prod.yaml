@@ -10,7 +10,7 @@ config:
   cloud-storage-service:waf_log_group_name: aws-waf-logs-macro-cloud-storage-prod
   cloud-storage-service:waf_datadog_forwarder_arn: arn:aws:lambda:us-east-1:569036502058:function:DatadogIntegration-ForwarderStack-BS3QDP-Forwarder-O0hyWQ9Yq4uQ
   cloud-storage-service:rox_db_secret_key: macro-db-prod
-  cloud-storage-service:rox_db_proxy_secret_key: macrodb-rds-proxy-prod
+  cloud-storage-service:rox_db_proxy_secret_key: roxdb-rds-proxy-prod
   cloud-storage-service:rox_db_readonly_secret_key: macro-db-readonly-prod
   cloud-storage-service:document_storage_service_auth_key: document-storage-service-auth-key-prod
   cloud-storage-service:jwt_secret_key: fusionauth-jwt-secret-prod

@@ -8,7 +8,7 @@
 SET LOCAL lock_timeout = '5s';
 
 DROP TABLE "WebsocketConnectionPermissions";
-DROP TABLE "MacroPromptAttachment";
+DROP TABLE "RoxPromptAttachment";
 DROP TABLE "Artifact";
 
 -- Drop the backfill child before its parent.

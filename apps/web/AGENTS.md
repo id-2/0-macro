@@ -60,7 +60,7 @@ Run from `apps/web` unless noted (`bun` is the package manager and runner):
   an ancestor class outside `:where()` for `… *` rules (`[&_*]:`, never `**:`).
 - **Identity, URLs & entities:** Display/copy user emails via
   `getShownEmail`/`getShownEmailFor` (`@core/user`), never
-  `macroIdToEmail`/`idToEmail` (agent teammates use `.invalid`). Open external
+  `roxIdToEmail`/`idToEmail` (agent teammates use `.invalid`). Open external
   links only via `openExternalUrl`/`isAllowedLinkUrl`. Task projects are
   `initiative`/`INITIATIVE`; `project`/`PROJECT` is legacy Drive folders.
 - **Imperative dialogs & verification:** Wrap imperative dialogs in their own

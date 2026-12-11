@@ -83,7 +83,7 @@ fn reply_input(replying_to_id: Uuid) -> CreateDraftInput {
         bcc: vec![],
         body_text: Some("Thanks".to_owned()),
         body_html: None,
-        body_macro: None,
+        body_rox: None,
         body_markdown: None,
         headers_json: None,
         send_time: None,

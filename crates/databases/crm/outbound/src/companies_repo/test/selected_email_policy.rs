@@ -421,7 +421,7 @@ async fn mailbox_changes_revoke_selected_without_reactivation(pool: PgPool) -> a
     seed_selected(&pool, team).await?;
     for owner in ["macro|other@example.com", OWNER] {
         sqlx::query!(
-            "UPDATE email_links SET macro_id = $2 WHERE id = $1",
+            "UPDATE email_links SET rox_id = $2 WHERE id = $1",
             link,
             owner
         )

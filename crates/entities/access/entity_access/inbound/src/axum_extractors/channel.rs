@@ -89,14 +89,14 @@ where
             .authorization
             .as_ref()
             .is_some_and(RoxAuthorization::is_internal);
-        let (macro_user_id, user_context) = authorization
+        let (rox_user_id, user_context) = authorization
             .authorization
             .as_ref()
             .and_then(RoxAuthorization::acting_user)
-            .map(|user| (Some(user.macro_user_id.clone()), user.user_context.clone()))
+            .map(|user| (Some(user.rox_user_id.clone()), user.user_context.clone()))
             .unwrap_or_default();
 
-        if macro_user_id.is_none() && is_internal_access {
+        if rox_user_id.is_none() && is_internal_access {
             return Ok(Self {
                 entity_access_receipt: EntityAccessReceipt::dangerously_from_authenticated_internal(
                     InternalAccessTarget::Channel { channel_id },
@@ -105,13 +105,13 @@ where
             });
         }
 
-        let Some(macro_user_id) = macro_user_id else {
+        let Some(rox_user_id) = rox_user_id else {
             return Err(ExtractorError::Unauthorized);
         };
 
         let permission = service
             .get_entity_permission(
-                Some(&macro_user_id),
+                Some(&rox_user_id),
                 &channel_id,
                 EntityType::Channel,
                 user_context.organization_id.map(i64::from),
@@ -121,7 +121,7 @@ where
 
         Ok(Self {
             entity_access_receipt: EntityAccessReceipt::try_new(
-                EntityAccessAuth::Authenticated(macro_user_id),
+                EntityAccessAuth::Authenticated(rox_user_id),
                 Entity {
                     entity_id: channel_id,
                     entity_type: EntityType::Channel,

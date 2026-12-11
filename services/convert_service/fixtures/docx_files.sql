@@ -2,10 +2,10 @@
 -- files that get named (one with two bills of materials), one that does not,
 -- and named documents that are not live, uploaded DOCX files or have no bill
 -- of materials.
-INSERT INTO public."macro_user" ("id", "username", "email", "stripe_customer_id")
+INSERT INTO public."rox_user" ("id", "username", "email", "stripe_customer_id")
 VALUES ('b1111111-1111-1111-1111-111111111111', 'owner', 'owner@example.com', 'stripe_owner');
 
-INSERT INTO public."User" ("id", "email", "stripeCustomerId", "macro_user_id")
+INSERT INTO public."User" ("id", "email", "stripeCustomerId", "rox_user_id")
 VALUES ('macro|owner@example.com', 'owner@example.com', 'stripe_owner', 'b1111111-1111-1111-1111-111111111111');
 
 INSERT INTO public."Document" ("id", "name", "fileType", "owner", "uploaded", "deletedAt", "createdAt", "updatedAt")

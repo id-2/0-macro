@@ -51,7 +51,7 @@ pub struct PatchThreadRequestV2 {
             (status = 500, body=GenericErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, user, project, thread_access), fields(user_id=?user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(ctx, user, project, thread_access), fields(user_id=?user.authorization.user.rox_user_id))]
 pub async fn edit_thread_handler(
     thread_access: ThreadAccessLevelExtractor<
         OwnerAccessLevel,
@@ -115,7 +115,7 @@ pub async fn edit_thread_handler(
             &thread_id,
             &thread_context.share_permission_id,
             &share_permission,
-            &user.authorization.user.macro_user_id,
+            &user.authorization.user.rox_user_id,
         )
         .await?;
     }

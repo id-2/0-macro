@@ -5779,7 +5779,7 @@ export const editCallTranscriptBody = zod
               ),
           })
           .describe(
-            'One per-diarized-speaker override, used in [`EditCallTranscriptRequest`].\n\n`custom_speaker = None` clears any existing override for this\n`diarized_speaker_id`; `Some(macro_user_id)` sets it. The string is\nexpected to parse as a `RoxUserId` (e.g. `macro|alice@example.com`);\nthe service layer rejects malformed values with `400 Bad Request`.'
+            'One per-diarized-speaker override, used in [`EditCallTranscriptRequest`].\n\n`custom_speaker = None` clears any existing override for this\n`diarized_speaker_id`; `Some(rox_user_id)` sets it. The string is\nexpected to parse as a `RoxUserId` (e.g. `macro|alice@example.com`);\nthe service layer rejects malformed values with `400 Bad Request`.'
           )
       )
       .describe('The set of per-diarized-speaker overrides to apply.'),
@@ -28529,7 +28529,7 @@ export const getUserDocumentsHandlerResponse = zod.object({
                 zod
                   .enum(['task', 'snippet', 'skill', 'initiative_description'])
                   .describe(
-                    'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in macrodb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
+                    'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in roxdb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
                   ),
               ])
               .optional(),
@@ -28765,7 +28765,7 @@ export const createDocumentResponse = zod.object({
               zod
                 .enum(['task', 'snippet', 'skill', 'initiative_description'])
                 .describe(
-                  'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in macrodb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
+                  'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in roxdb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
                 ),
             ])
             .optional(),
@@ -29007,7 +29007,7 @@ export const createCanvasHandlerResponse = zod
           zod
             .enum(['task', 'snippet', 'skill', 'initiative_description'])
             .describe(
-              'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in macrodb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
+              'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in roxdb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
             ),
         ])
         .optional(),
@@ -29186,7 +29186,7 @@ export const createMarkdownHandlerResponse = zod
           zod
             .enum(['task', 'snippet', 'skill', 'initiative_description'])
             .describe(
-              'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in macrodb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
+              'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in roxdb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
             ),
         ])
         .optional(),
@@ -29647,7 +29647,7 @@ export const createTaskHandlerResponse = zod
           zod
             .enum(['task', 'snippet', 'skill', 'initiative_description'])
             .describe(
-              'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in macrodb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
+              'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in roxdb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
             ),
         ])
         .optional(),
@@ -30441,7 +30441,7 @@ export const getDocumentResponse = zod.object({
               zod
                 .enum(['task', 'snippet', 'skill', 'initiative_description'])
                 .describe(
-                  'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in macrodb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
+                  'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in roxdb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
                 ),
             ])
             .optional(),
@@ -30694,7 +30694,7 @@ export const saveDocumentHandlerResponse = zod.object({
           zod
             .enum(['task', 'snippet', 'skill', 'initiative_description'])
             .describe(
-              'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in macrodb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
+              'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in roxdb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
             ),
         ])
         .optional(),
@@ -32090,7 +32090,7 @@ export const copyDocumentResponse = zod
                 zod
                   .enum(['task', 'snippet', 'skill', 'initiative_description'])
                   .describe(
-                    'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in macrodb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
+                    'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in roxdb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
                   ),
               ])
               .optional(),
@@ -32621,7 +32621,7 @@ export const getDocumentLocationV3Response = zod
                 zod
                   .enum(['task', 'snippet', 'skill', 'initiative_description'])
                   .describe(
-                    'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in macrodb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
+                    'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in roxdb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
                   ),
               ])
               .optional(),
@@ -32687,7 +32687,7 @@ export const getDocumentLocationV3Response = zod
                 zod
                   .enum(['task', 'snippet', 'skill', 'initiative_description'])
                   .describe(
-                    'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in macrodb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
+                    'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in roxdb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
                   ),
               ])
               .optional(),
@@ -32764,7 +32764,7 @@ export const getDocumentLocationV3Response = zod
                 zod
                   .enum(['task', 'snippet', 'skill', 'initiative_description'])
                   .describe(
-                    'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in macrodb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
+                    'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in roxdb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
                   ),
               ])
               .optional(),
@@ -41536,7 +41536,7 @@ export const simpleSaveResponse = zod.object({
           zod
             .enum(['task', 'snippet', 'skill', 'initiative_description'])
             .describe(
-              'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in macrodb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
+              'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in roxdb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
             ),
         ])
         .optional(),
@@ -45060,7 +45060,7 @@ export const getDocumentVersionResponse = zod.object({
           zod
             .enum(['task', 'snippet', 'skill', 'initiative_description'])
             .describe(
-              'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in macrodb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
+              'The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in roxdb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.'
             ),
         ])
         .optional(),
@@ -53276,7 +53276,7 @@ export const getGithubPullRequestResponse = zod
           .describe('A label on a GitHub pull request.')
       )
       .describe("The pull request's labels."),
-    linkedMacroUsers: zod
+    linkedRoxUsers: zod
       .record(zod.string(), zod.string())
       .optional()
       .describe(

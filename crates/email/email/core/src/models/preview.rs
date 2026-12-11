@@ -167,9 +167,9 @@ pub struct GetEmailsRequest {
     pub view: PreviewView,
     /// Every inbox the caller can read for this request. Multi-element when
     /// the caller has linked secondary inboxes or has been delegated access
-    /// via macro_user_links.
+    /// via rox_user_links.
     pub link_ids: Vec<Uuid>,
-    pub macro_id: RoxUserIdStr<'static>,
+    pub rox_id: RoxUserIdStr<'static>,
     pub limit: Option<u32>,
     pub query: Query<Uuid, SimpleSortMethod, LiteralTree<EmailLiteral>>,
     /// Whether aggregate frecency should be loaded for the returned threads.

@@ -305,7 +305,7 @@ pub async fn join_handler<
 > {
     let outcome = state
         .service
-        .join_team_by_invite_link(&token, &authorization.authorization.user.macro_user_id)
+        .join_team_by_invite_link(&token, &authorization.authorization.user.rox_user_id)
         .await?;
     Ok(Json(JoinTeamByInviteLinkResponse {
         team_id: outcome.team_id(),

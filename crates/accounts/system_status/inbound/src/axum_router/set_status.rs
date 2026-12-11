@@ -45,6 +45,6 @@ pub async fn handler<T: SystemStatusService, Auth: RoxAuthorizationService>(
     authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Json(status): Json<SystemStatus>,
 ) -> Result<Json<StatusUpdate>, SystemStatusApiError> {
-    let caller = &authorization.authorization.user.macro_user_id;
+    let caller = &authorization.authorization.user.rox_user_id;
     Ok(Json(state.service.set_status(caller, status).await?))
 }

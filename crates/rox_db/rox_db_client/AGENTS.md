@@ -3,12 +3,12 @@
 RoxDB migrations and compile-time checked queries for `src/lib.rs` tables.
 Many tables migrate here but their domain owns queries; check the owner first.
 Rules: [database guide](../../../docs/development/database.md), `migration-review`
-and `query-writing`. Operations: [RoxDB runbook](../../../docs/runbooks/macrodb.md).
+and `query-writing`. Operations: [RoxDB runbook](../../../docs/runbooks/roxdb.md).
 
 ## Checks
 
 - `cargo test -p rox_db_client` (`SQLX_OFFLINE` unset; local RoxDB from
-  `just setup_macrodb`).
+  `just setup_roxdb`).
 - `sqlx migrate add --source crates/rox_db/rox_db_client/migrations <name>`; after
   schema or query changes, `nix develop --command just prepare_db` and commit
   the root `.sqlx/`.

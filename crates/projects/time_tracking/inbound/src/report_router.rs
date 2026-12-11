@@ -167,7 +167,7 @@ async fn scope<Eas: EntityAccessService, Auth: RoxAuthorizationService>(
         (TimeScopeName::Project, Some(project_id)) => Ok(TimeScope::Project(
             access
                 .generate_entity_access_receipt::<ViewAccessLevel>(
-                    &user.authorization.macro_user_id,
+                    &user.authorization.rox_user_id,
                     None,
                     &project_id.to_string(),
                     EntityType::Initiative,
@@ -230,7 +230,7 @@ where
     .await?;
     let summary = state
         .reports
-        .summary(&user.authorization.macro_user_id, scope, period, breakdown)
+        .summary(&user.authorization.rox_user_id, scope, period, breakdown)
         .await?;
     Ok(Json(summary))
 }
@@ -276,7 +276,7 @@ where
     .await?;
     let export = state
         .reports
-        .export(&user.authorization.macro_user_id, scope, period)
+        .export(&user.authorization.rox_user_id, scope, period)
         .await?;
     Ok(Json(export))
 }

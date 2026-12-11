@@ -214,7 +214,7 @@ impl RoxAuthorizationService for FakeAuth {
             acting_user: acting_user
                 .and_then(|claims| claims.user_id)
                 .map(|user_id| {
-                    let macro_user_id = RoxUserIdStr::try_from(user_id).expect("acting user id");
+                    let rox_user_id = RoxUserIdStr::try_from(user_id).expect("acting user id");
                     RoxUserAuthentication {
                         agent_id: None,
                         agent_via: None,
@@ -222,10 +222,10 @@ impl RoxAuthorizationService for FakeAuth {
                         artifact_id: None,
                         origin: rox_authorization_core::models::CredentialOrigin::Bot,
                         user_context: UserContext {
-                            user_id: macro_user_id.to_string(),
+                            user_id: rox_user_id.to_string(),
                             ..Default::default()
                         },
-                        macro_user_id,
+                        rox_user_id,
                     }
                 }),
         })

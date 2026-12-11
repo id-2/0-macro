@@ -512,7 +512,7 @@ function renderModelCalls(turn) {
 // Prompt parts by group, as turn_context.PROMPT_GROUPS stacks them.
 const PROMPT_GROUPS = [
   ['system', 'var(--p-system)', ['preamble', 'identity', 'session_instructions', 'session_note', 'opener_note', 'memory', 'model_id', 'connected_integrations', 'unsectioned']],
-  ['macro prompt + area guides', 'var(--p-guides)', ['macro_prompt']],
+  ['macro prompt + area guides', 'var(--p-guides)', ['rox_prompt']],
   ['<rox_sdk>', 'var(--p-sdk)', ['sdk_docs']],
   ['tools', 'var(--p-tools)', ['tools.eager', 'tools.loaded']],
   ['history', 'var(--p-history)', ['history']],

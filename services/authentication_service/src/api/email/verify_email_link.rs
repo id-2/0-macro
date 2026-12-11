@@ -92,9 +92,9 @@ pub async fn handler(
     }
 
     // set email link to validated
-    rox_db_client::rox_user_email_verification::upsert_macro_user_email_verification(
+    rox_db_client::rox_user_email_verification::upsert_rox_user_email_verification(
         &ctx.db,
-        &link.macro_user_id.to_string(),
+        &link.rox_user_id.to_string(),
         &link.email,
         true,
     )
@@ -109,7 +109,7 @@ pub async fn handler(
     })?;
 
     // create new user profile
-    create_user_profile(&link.macro_user_id.to_string(), &link.email, &ctx.db)
+    create_user_profile(&link.rox_user_id.to_string(), &link.email, &ctx.db)
         .await
         .map_err(|e| {
             tracing::error!(error=?e, "failed to insert macro user email verification");

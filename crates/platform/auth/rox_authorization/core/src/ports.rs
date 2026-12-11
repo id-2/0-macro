@@ -130,7 +130,7 @@ pub trait HarnessAuthorizationRepo: Clone + Send + Sync + 'static {
     /// Resolve a Macro user id to user-store facts.
     fn find_user(
         &self,
-        macro_user_id: &str,
+        rox_user_id: &str,
     ) -> impl Future<Output = Result<Option<ResolvedBotActingUser>, Self::Err>> + Send;
 
     /// Check whether a user may run agents on a harness: its owner, or a user
@@ -138,7 +138,7 @@ pub trait HarnessAuthorizationRepo: Clone + Send + Sync + 'static {
     fn user_may_use_harness(
         &self,
         harness_id: HarnessId,
-        macro_user_id: &str,
+        rox_user_id: &str,
     ) -> impl Future<Output = Result<bool, Self::Err>> + Send;
 }
 

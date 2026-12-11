@@ -116,7 +116,7 @@ export function emailLinksQueryOptions(
         ?.links.some(
           (link) =>
             link.removing &&
-            link.macro_id === account.userId &&
+            link.rox_id === account.userId &&
             !listed.has(link.id)
         );
       // A recovery read also settles Mail's separate account list. Refresh
@@ -137,7 +137,7 @@ export function emailLinksQueryOptions(
       account &&
       isCurrentQueryAccount(account) &&
       query.state.data?.links.some(
-        (link) => link.removing && link.macro_id === account.userId
+        (link) => link.removing && link.rox_id === account.userId
       )
         ? REMOVAL_REFETCH_INTERVAL
         : false,
@@ -206,15 +206,15 @@ export function useInboxSuggestion(enabled: Accessor<boolean>) {
 
 /**
  * The link id of the user's primary inbox — their own `is_primary` link.
- * Delegated inboxes are primary for their own account, hence the macro_id
+ * Delegated inboxes are primary for their own account, hence the rox_id
  * guard. `undefined` until links load or if none match.
  */
 export function findPrimaryEmailLinkId(
-  links: readonly { id: string; is_primary: boolean; macro_id: string }[],
+  links: readonly { id: string; is_primary: boolean; rox_id: string }[],
   userId: string | undefined
 ): string | undefined {
   if (!userId) return undefined;
-  return links.find((link) => link.is_primary && link.macro_id === userId)?.id;
+  return links.find((link) => link.is_primary && link.rox_id === userId)?.id;
 }
 
 export function usePrimaryEmailLinkId() {
@@ -436,7 +436,7 @@ export function useRemoveInboxMutation(callbacks?: RemoveInboxCallbacks) {
           if (!isCurrentQueryAccount(owner)) return;
           const removed = result?.removal?.link;
           if (removed) {
-            if (removed.macro_id === owner.userId) {
+            if (removed.rox_id === owner.userId) {
               rememberInboxRemoval(queryClient, owner, removed);
             } else {
               toast.success('Inbox removed');
@@ -454,7 +454,7 @@ export function useRemoveInboxMutation(callbacks?: RemoveInboxCallbacks) {
           invalidateAllSoup();
           // The same holds for the Spam and Trash server pages: read them now only
           // for an inbox that is not known to be the viewer's own.
-          if (removed?.macro_id !== owner.userId) {
+          if (removed?.rox_id !== owner.userId) {
             fireAndForget(revalidateMailFolderLists(), 'email-link-remove');
           }
           await invalidateUserInfo();

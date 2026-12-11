@@ -4,7 +4,7 @@ import { UserIcon, type UserIconProps } from '@core/component/UserIcon';
 import { ScrollIndicators } from '@core/component/VerticalScrollIndicators';
 import { isMobile } from '@core/mobile/isMobile';
 import {
-  emailToMacroId,
+  emailToRoxId,
   getDisplayName,
   getInitialsFromName,
 } from '@core/user';
@@ -108,12 +108,12 @@ const compareAttendeeNames = new Intl.Collator(undefined, {
 function resolveCalendarAttendee(
   attendee: CalendarAttendee
 ): ResolvedCalendarAttendee {
-  const macroId = emailToMacroId(attendee.email);
-  const iconProps: UserIconProps = macroId
-    ? { id: macroId }
+  const roxId = emailToRoxId(attendee.email);
+  const iconProps: UserIconProps = roxId
+    ? { id: roxId }
     : { email: attendee.email };
   const displayName = () => {
-    const macroName = getDisplayName(macroId).trim();
+    const macroName = getDisplayName(roxId).trim();
     return isUsableDisplayName(macroName, attendee.email)
       ? macroName
       : attendee.email;
@@ -388,8 +388,8 @@ function EventRemindersItem(props: {
 
 function calendarPersonDisplayName(person: CalendarPerson) {
   const email = person.email ?? '';
-  const macroId = person.email ? emailToMacroId(person.email) : undefined;
-  const macroName = getDisplayName(macroId).trim();
+  const roxId = person.email ? emailToRoxId(person.email) : undefined;
+  const macroName = getDisplayName(roxId).trim();
   if (isUsableDisplayName(macroName, email)) return macroName;
 
   const providerName = person.displayName?.trim() ?? '';
@@ -427,14 +427,14 @@ function CalendarSourceItem(props: {
 }
 
 function CalendarOrganizerItem(props: { organizer: CalendarPerson }) {
-  const macroId = props.organizer.email
-    ? emailToMacroId(props.organizer.email)
+  const roxId = props.organizer.email
+    ? emailToRoxId(props.organizer.email)
     : undefined;
   const displayName = () => calendarPersonDisplayName(props.organizer);
 
   const iconProps: UserIconProps | undefined = props.organizer.email
-    ? macroId
-      ? { id: macroId }
+    ? roxId
+      ? { id: roxId }
       : { email: props.organizer.email }
     : undefined;
 

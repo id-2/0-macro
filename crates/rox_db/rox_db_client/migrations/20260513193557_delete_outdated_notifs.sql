@@ -2,7 +2,7 @@
 -- cleanup below from scanning the entire notification table and is useful for
 -- future notification-type maintenance.
 --
--- Note: macro_db_client migrations run inside a transaction, so this cannot use
+-- Note: rox_db_client migrations run inside a transaction, so this cannot use
 -- CREATE INDEX CONCURRENTLY.
 CREATE INDEX IF NOT EXISTS idx_notification_event_type
   ON notification (notification_event_type);

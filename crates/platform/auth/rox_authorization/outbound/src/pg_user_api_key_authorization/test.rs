@@ -10,27 +10,27 @@ const USER_EMAIL: &str = "user-api-key-authorization@example.com";
 const USER_ID: &str = "macro|user-api-key-authorization@example.com";
 
 async fn insert_user_and_key(pool: &PgPool, user_id: &str, email: &str, key: &str) -> Uuid {
-    let macro_user_id = Uuid::new_v4();
+    let rox_user_id = Uuid::new_v4();
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, $2, $2, $3)
         "#,
-        macro_user_id,
+        rox_user_id,
         email,
-        format!("stripe_{macro_user_id}"),
+        format!("stripe_{rox_user_id}"),
     )
     .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         VALUES ($1, $2, $3)
         "#,
         user_id,
         email,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await
@@ -48,11 +48,11 @@ async fn insert_user_and_key(pool: &PgPool, user_id: &str, email: &str, key: &st
     .execute(pool)
     .await
     .unwrap();
-    macro_user_id
+    rox_user_id
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
-async fn finds_owner_from_user_id_and_macro_user_id(pool: PgPool) {
+async fn finds_owner_from_user_id_and_rox_user_id(pool: PgPool) {
     let fusion_user_id = insert_user_and_key(&pool, USER_ID, USER_EMAIL, API_KEY).await;
     let repo = PgUserApiKeyAuthorizationRepo::new(pool);
 
@@ -62,7 +62,7 @@ async fn finds_owner_from_user_id_and_macro_user_id(pool: PgPool) {
         .unwrap()
         .expect("valid key");
 
-    assert_eq!(owner.macro_user_id.as_ref(), USER_ID);
+    assert_eq!(owner.rox_user_id.as_ref(), USER_ID);
     assert_eq!(owner.fusion_user_id, fusion_user_id.to_string());
     assert_eq!(owner.organization_id, None);
 }
@@ -107,12 +107,12 @@ async fn a_manager_credential_resolves_to_the_managed_account_until_revoked(pool
 
     let owner = repo.find_key_owner(MANAGER_KEY).await.unwrap().unwrap();
     let credential = owner.account_manager.unwrap();
-    assert_eq!(owner.macro_user_id.as_ref(), USER_ID);
+    assert_eq!(owner.rox_user_id.as_ref(), USER_ID);
     assert_eq!(credential.grant_id, grant_id);
     assert_eq!(credential.manager_user_id.as_ref(), MANAGER_ID);
 
     let own_key = repo.find_key_owner("mak_own").await.unwrap().unwrap();
-    assert_eq!(own_key.macro_user_id.as_ref(), MANAGER_ID);
+    assert_eq!(own_key.rox_user_id.as_ref(), MANAGER_ID);
     assert_eq!(own_key.account_manager, None);
 
     sqlx::query!(

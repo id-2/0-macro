@@ -163,7 +163,7 @@ async function standInForMicrosoft(
       await bind(email, start.linkId);
       await stack.sql(
         `INSERT INTO in_progress_user_link
-           (id, macro_user_id, linked_email, email_provider, requested_google_scopes, granted_google_scopes)
+           (id, rox_user_id, linked_email, email_provider, requested_google_scopes, granted_google_scopes)
          VALUES ('${start.linkId}', '${user.fusionUserId}', '${email}',
                  'OUTLOOK'::email_user_provider_enum, ARRAY[]::text[], ARRAY[]::text[])
          RETURNING id`

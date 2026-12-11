@@ -75,10 +75,10 @@ impl<R: EmailRepo> EmailSuggestionDrafts<R> {
     async fn own_inboxes(&self, user: &RoxUserIdStr<'_>) -> Result<Vec<Uuid>, R::Err> {
         Ok(self
             .0
-            .inboxes_for_macro_id(user.clone())
+            .inboxes_for_rox_id(user.clone())
             .await?
             .into_iter()
-            .filter(|link| is_own_inbox(&link.macro_id, user.as_ref()))
+            .filter(|link| is_own_inbox(&link.rox_id, user.as_ref()))
             .map(|link| link.id)
             .collect())
     }

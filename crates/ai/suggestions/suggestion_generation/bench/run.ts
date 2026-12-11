@@ -162,7 +162,7 @@ const WORK_TABLES = `SELECT DISTINCT c.conrelid::regclass::text AS name
  ORDER BY name`;
 
 /** The email drafts of a person's mailboxes: personas seed none, so any is a session's. */
-const DRAFTS = `FROM email_messages WHERE is_draft AND link_id IN (SELECT id FROM email_links WHERE macro_id = $1)`;
+const DRAFTS = `FROM email_messages WHERE is_draft AND link_id IN (SELECT id FROM email_links WHERE rox_id = $1)`;
 
 async function workTables(db: SQL): Promise<string[]> {
   const tables = (await db.unsafe(WORK_TABLES)).map((row: { name: string }) => row.name);

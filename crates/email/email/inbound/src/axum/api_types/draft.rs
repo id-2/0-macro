@@ -83,10 +83,10 @@ pub struct ApiDraftInput {
     /// HTML body (base64 URL_SAFE_NO_PAD encoded). Sanitized before storage.
     pub body_html: Option<String>,
     /// Macro body format.
-    pub body_macro: Option<String>,
+    pub body_rox: Option<String>,
     /// The body written as Markdown, rendered into the HTML and plain-text
     /// parts before it is stored, the way a confirmed send renders its body.
-    /// Leave `body_text`, `body_html` and `body_macro` out with it.
+    /// Leave `body_text`, `body_html` and `body_rox` out with it.
     #[serde(default)]
     pub body_markdown: Option<String>,
     /// Headers JSON.
@@ -137,7 +137,7 @@ pub struct ApiDraftOutput {
     /// HTML body (decoded).
     pub body_html: Option<String>,
     /// Macro body.
-    pub body_macro: Option<String>,
+    pub body_rox: Option<String>,
     /// Headers JSON.
     pub headers_json: Option<JsonValue>,
     /// Send time.
@@ -206,7 +206,7 @@ impl CreateDraftRequest {
                 .collect(),
             body_text: draft.body_text,
             body_html: draft.body_html,
-            body_macro: draft.body_macro,
+            body_rox: draft.body_rox,
             body_markdown: draft.body_markdown,
             headers_json: draft.headers_json,
             send_time: self.send_time,
@@ -243,7 +243,7 @@ impl From<CreatedDraft> for ApiDraftOutput {
             bcc: if bcc.is_empty() { None } else { Some(bcc) },
             body_text: d.body_text,
             body_html: d.body_html,
-            body_macro: d.body_macro,
+            body_rox: d.body_rox,
             headers_json: d.headers_json,
             send_time: d.send_time,
         }

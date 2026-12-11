@@ -71,11 +71,11 @@ async fn accessor_matches_listing(
 }
 
 async fn insert_user(pool: &PgPool, user_id: &str) {
-    let macro_user_id = Uuid::now_v7();
+    let rox_user_id = Uuid::now_v7();
     let email = user_id.trim_start_matches("macro|");
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $2)"#,
-        macro_user_id,
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $2)"#,
+        rox_user_id,
         user_id,
         email,
     )
@@ -83,10 +83,10 @@ async fn insert_user(pool: &PgPool, user_id: &str) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
         user_id,
         email,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await
@@ -261,7 +261,7 @@ async fn insert_thread(pool: &PgPool, owner: &str) -> Uuid {
     let link_id = Uuid::new_v4();
     let thread_id = Uuid::new_v4();
     sqlx::query!(
-        r#"INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        r#"INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
            VALUES ($1, $2, $2, 'inbox@corp.test', 'GMAIL')"#,
         link_id,
         owner,

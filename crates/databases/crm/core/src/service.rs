@@ -211,13 +211,13 @@ pub trait CrmService: super::email_privacy::EmailPrivacyService {
         link_id: &uuid::Uuid,
     ) -> impl Future<Output = Result<(), CrmError>> + Send;
 
-    /// Returns the team id `macro_id` belongs to, or `None` when the user
+    /// Returns the team id `rox_id` belongs to, or `None` when the user
     /// has no team membership. See
     /// [`crate::companies_repo::CompaniesRepository::get_team_id_for_user`]
     /// for tie-breaking when the user is on multiple teams.
     fn get_team_id_for_user(
         &self,
-        macro_id: &str,
+        rox_id: &str,
     ) -> impl Future<Output = Result<Option<uuid::Uuid>, CrmError>> + Send;
 
     /// Manually creates a company by name with an optional domain. Any team
@@ -1272,9 +1272,9 @@ where
     }
 
     #[tracing::instrument(skip_all, err)]
-    async fn get_team_id_for_user(&self, macro_id: &str) -> Result<Option<uuid::Uuid>, CrmError> {
+    async fn get_team_id_for_user(&self, rox_id: &str) -> Result<Option<uuid::Uuid>, CrmError> {
         self.companies_repository
-            .get_team_id_for_user(macro_id)
+            .get_team_id_for_user(rox_id)
             .await
     }
 
@@ -2227,7 +2227,7 @@ impl CrmService for NoOpCrmService {
         unimplemented!("NoOpCrmService.depopulate_link_in_team")
     }
 
-    async fn get_team_id_for_user(&self, _macro_id: &str) -> Result<Option<uuid::Uuid>, CrmError> {
+    async fn get_team_id_for_user(&self, _rox_id: &str) -> Result<Option<uuid::Uuid>, CrmError> {
         unimplemented!("NoOpCrmService.get_team_id_for_user")
     }
 

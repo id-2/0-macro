@@ -61,7 +61,7 @@ impl HarnessAuthorizer for FixtureAuthorizer {
                 agent_via: None,
                 routine_id: None,
                 artifact_id: None,
-                macro_user_id: RoxUserIdStr::try_from_email("fixture@example.com").unwrap(),
+                rox_user_id: RoxUserIdStr::try_from_email("fixture@example.com").unwrap(),
                 user_context: Default::default(),
             },
         })

@@ -150,7 +150,7 @@ pub(crate) async fn list_project_templates(
     Ok(Json(
         service(ctx.db.clone())
             .list(
-                user.authorization.user.macro_user_id.as_ref(),
+                user.authorization.user.rox_user_id.as_ref(),
                 query.team_id,
                 query.after,
             )
@@ -167,7 +167,7 @@ pub(crate) async fn get_project_template(
 ) -> Result<Json<ProjectTemplate>, ApiError> {
     Ok(Json(
         service(ctx.db.clone())
-            .get(user.authorization.user.macro_user_id.as_ref(), id)
+            .get(user.authorization.user.rox_user_id.as_ref(), id)
             .await?,
     ))
 }
@@ -183,7 +183,7 @@ pub(crate) async fn create_project_template(
         StatusCode::CREATED,
         Json(
             service(ctx.db.clone())
-                .create(user.authorization.user.macro_user_id.as_ref(), input)
+                .create(user.authorization.user.rox_user_id.as_ref(), input)
                 .await?,
         ),
     ))
@@ -199,7 +199,7 @@ pub(crate) async fn update_project_template(
 ) -> Result<Json<ProjectTemplate>, ApiError> {
     Ok(Json(
         service(ctx.db.clone())
-            .update(user.authorization.user.macro_user_id.as_ref(), id, input)
+            .update(user.authorization.user.rox_user_id.as_ref(), id, input)
             .await?,
     ))
 }
@@ -214,7 +214,7 @@ pub(crate) async fn delete_project_template(
 ) -> Result<StatusCode, ApiError> {
     service(ctx.db.clone())
         .delete(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             id,
             query.revision,
         )
@@ -245,7 +245,7 @@ pub(crate) async fn capture_project_template(
     let receipt = ctx
         .entity_access_service
         .generate_entity_access_receipt::<ViewAccessLevel>(
-            &user.authorization.user.macro_user_id,
+            &user.authorization.user.rox_user_id,
             None,
             &initiative_id.to_string(),
             EntityType::Initiative,

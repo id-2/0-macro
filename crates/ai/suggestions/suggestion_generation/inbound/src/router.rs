@@ -177,7 +177,7 @@ where
 {
     let started = state
         .service
-        .start_onboarding(&user.authorization.macro_user_id, query.timezone)
+        .start_onboarding(&user.authorization.rox_user_id, query.timezone)
         .await
         .map_err(GenerationApiError)?;
     Ok(Json(GenerationStarted { started }))
@@ -264,7 +264,7 @@ where
 {
     state
         .service
-        .seen(&user.authorization.macro_user_id, query.timezone)
+        .seen(&user.authorization.rox_user_id, query.timezone)
         .await
         .map_err(GenerationApiError)?;
     Ok(StatusCode::NO_CONTENT)
@@ -293,7 +293,7 @@ where
 {
     let overview = state
         .service
-        .overview(&user.authorization.macro_user_id)
+        .overview(&user.authorization.rox_user_id)
         .await
         .map_err(GenerationApiError)?;
     Ok(Json(overview))
@@ -327,7 +327,7 @@ where
 {
     state
         .service
-        .regenerate(&user.authorization.macro_user_id, query.timezone)
+        .regenerate(&user.authorization.rox_user_id, query.timezone)
         .await
         .map_err(GenerationApiError)?;
     Ok((
@@ -348,7 +348,7 @@ where
     S: StartGeneration,
     Auth: RoxAuthorizationService,
 {
-    let user = &user.authorization.macro_user_id;
+    let user = &user.authorization.rox_user_id;
     state
         .service
         .start_onboarding(user, query.timezone)

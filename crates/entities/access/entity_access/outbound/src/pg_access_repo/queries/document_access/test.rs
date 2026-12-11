@@ -9,13 +9,13 @@ const OWNER_WITH_TEAM: &str = "macro|document-owner@team.test";
 const OWNER_WITHOUT_TEAM: &str = "macro|document-owner@personal.test";
 
 async fn insert_user(pool: &PgPool, user_id: &str) -> anyhow::Result<()> {
-    let macro_user_id = Uuid::new_v4();
+    let rox_user_id = Uuid::new_v4();
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, $2, $2, $2)
         "#,
-        macro_user_id,
+        rox_user_id,
         user_id,
     )
     .execute(pool)
@@ -23,11 +23,11 @@ async fn insert_user(pool: &PgPool, user_id: &str) -> anyhow::Result<()> {
 
     sqlx::query!(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         VALUES ($1, $1, $2)
         "#,
         user_id,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await?;
@@ -303,7 +303,7 @@ async fn another_sources_owner_grant_is_ignored(pool: PgPool) -> anyhow::Result<
 
 // ---------------------------------------------------------------------------
 // Email-attachment documents: access inherited from the linked thread
-// (inbox owner, macro_user_links delegation, or a thread-level grant)
+// (inbox owner, rox_user_links delegation, or a thread-level grant)
 // ---------------------------------------------------------------------------
 
 const INBOX_OWNER: &str = "macro|inbox-owner@corp.test";
@@ -340,17 +340,17 @@ async fn insert_document(pool: &PgPool, owner: &str) -> Uuid {
     document_id
 }
 
-/// An inbox link for `owner_macro_id` holding one thread with one message.
+/// An inbox link for `owner_rox_id` holding one thread with one message.
 /// Returns `(link_id, thread_id)`.
-async fn insert_link_and_thread(pool: &PgPool, owner_macro_id: &str) -> (Uuid, Uuid) {
+async fn insert_link_and_thread(pool: &PgPool, owner_rox_id: &str) -> (Uuid, Uuid) {
     let link_id = Uuid::new_v4();
     let thread_id = Uuid::new_v4();
 
     sqlx::query!(
-        r#"INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        r#"INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
            VALUES ($1, $2, $2, $3, 'GMAIL')"#,
         link_id,
-        owner_macro_id,
+        owner_rox_id,
         format!("{link_id}@mail.test"),
     )
     .execute(pool)
@@ -412,26 +412,26 @@ async fn attach_document_to_thread(
 }
 
 /// Inbox + thread + message + attachment linked to a fresh document owned by
-/// `owner_macro_id`. Returns `(link_id, thread_id, document_id)`.
-async fn insert_attachment_document(pool: &PgPool, owner_macro_id: &str) -> (Uuid, Uuid, Uuid) {
-    let document_id = insert_document(pool, owner_macro_id).await;
-    let (link_id, thread_id) = insert_link_and_thread(pool, owner_macro_id).await;
+/// `owner_rox_id`. Returns `(link_id, thread_id, document_id)`.
+async fn insert_attachment_document(pool: &PgPool, owner_rox_id: &str) -> (Uuid, Uuid, Uuid) {
+    let document_id = insert_document(pool, owner_rox_id).await;
+    let (link_id, thread_id) = insert_link_and_thread(pool, owner_rox_id).await;
     attach_document_to_thread(pool, link_id, thread_id, document_id).await;
     (link_id, thread_id, document_id)
 }
 
-/// `primary_macro_id` is delegated `child_macro_id`'s `link_id` inbox.
+/// `primary_rox_id` is delegated `child_rox_id`'s `link_id` inbox.
 async fn insert_delegation(
     pool: &PgPool,
-    primary_macro_id: &str,
-    child_macro_id: &str,
+    primary_rox_id: &str,
+    child_rox_id: &str,
     link_id: Uuid,
 ) {
     sqlx::query!(
-        r#"INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
+        r#"INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
            VALUES ($1, $2, $3)"#,
-        primary_macro_id,
-        child_macro_id,
+        primary_rox_id,
+        child_rox_id,
         link_id,
     )
     .execute(pool)

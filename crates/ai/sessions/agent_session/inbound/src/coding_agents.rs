@@ -196,7 +196,7 @@ pub async fn list_coding_agents_handler<
     user: RoxAuthorizationExtractor<Auth, UserOnly>,
 ) -> Result<Json<CodingAgentsResponse>, ApiError> {
     Ok(Json(CodingAgentsResponse {
-        agents: state.service.list(user.authorization.macro_user_id).await?,
+        agents: state.service.list(user.authorization.rox_user_id).await?,
     }))
 }
 
@@ -208,7 +208,7 @@ async fn updates<Service: CodingAgentService, Auth: RoxAuthorizationService>(
     Ok(Json(
         state
             .service
-            .list_updates(user.authorization.user.macro_user_id)
+            .list_updates(user.authorization.user.rox_user_id)
             .await?,
     ))
 }

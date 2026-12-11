@@ -39,7 +39,8 @@ from rules import (  # noqa: E402
 )
 
 TEXT_EXTENSIONS: frozenset[str] = frozenset({
-    ".rs", ".ts", ".tsx", ".js", ".mjs", ".cjs", ".jsx",
+    ".rs", ".sql", ".graphql", ".gql",
+    ".ts", ".tsx", ".js", ".mjs", ".cjs", ".jsx",
     ".toml", ".json", ".jsonc", ".yml", ".yaml",
     ".sh", ".just", ".nix", ".py", ".go",
     ".html", ".css", ".md", ".mdx", ".xml", ".plist", ".kt", ".swift",
@@ -69,6 +70,12 @@ BASENAME_SUBS: tuple[tuple[str, str], ...] = (
     ("MacroVsNotion", "RoxVsNotion"),
     ("ic_macro_notification", "ic_rox_notification"),
     ("Macro.icns", "Rox.icns"),
+    ("macrodb", "roxdb"),
+    ("MacroMcpSetupModal", "RoxMcpSetupModal"),
+    ("macroId", "roxId"),
+    ("macroUserIdStr", "roxUserIdStr"),
+    ("migrate_macro_db", "migrate_rox_db"),
+    ("check_macro_db_migrations", "check_rox_db_migrations"),
 )
 
 # Relative import/path reference updates paired with BASENAME_SUBS and file moves.
@@ -102,6 +109,8 @@ IMPORT_STRING_SUBS: tuple[tuple[str, str], ...] = (
     ("macro-email-icon.png", "rox-mark.png"),
     ('https://macro.com/app/rox-mark.png', 'https://rox.one/app/rox-mark.png'),
     ('alt="Macro"', 'alt="Rox"'),
+    ("colleague_joined_macro.html", "colleague_joined_rox.html"),
+    ("colleague_joined_macro", "colleague_joined_rox"),
 )
 
 ICON_DIR_REL = "apps/web/src/components/icon"
@@ -125,7 +134,7 @@ RUST_SUBMOD_USE_INFIX_RE = re.compile(
     r"\b(use\s+(?:super|crate|self)(?:::[a-z0-9_]+)*::)([a-z0-9_]*_macro_[a-z0-9_]*)(?=::|;)"
 )
 RUST_NONMIGRATION_SQL_PATH_RE = re.compile(
-    r'(")((?!\.\./migrations/)(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_]*_macro_[A-Za-z0-9_]*\.sql)(")'
+    r'(")((?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_]*(?:_macro_|_macro\.|_macrotation_|_macrod_)[A-Za-z0-9_.]*\.sql)(")'
 )
 CLI_PKG_FLAG_RE = re.compile(
     r"((?:-p|--package)\s+[\"']?)("
@@ -134,7 +143,7 @@ CLI_PKG_FLAG_RE = re.compile(
 )
 QUOTED_CRATE_NAME_RE = re.compile(
     r'(")('
-    + "|".join(re.escape(c) for c in sorted((RENAMED_CRATE_BASES - {"macro_user_id"}) | {"macro-desktop-cef"}, key=len, reverse=True))
+    + "|".join(re.escape(c) for c in sorted(RENAMED_CRATE_BASES | {"macro-desktop-cef"}, key=len, reverse=True))
     + r')(")'
 )
 CRATE_DIR_PATH_RE = re.compile(
@@ -155,7 +164,7 @@ def is_sql_migration_rel(rel: str) -> bool:
 
 
 def is_protected_rel(rel: str) -> bool:
-    if rel.startswith(".sqlx/") or is_sql_migration_rel(rel):
+    if rel.startswith(".sqlx/"):
         return True
     return any(rel == p or rel.startswith(p) for p in PROTECTED_PATH_PREFIXES)
 
@@ -188,15 +197,32 @@ def merge_move_dir(src: Path, dst: Path) -> None:
 
 
 def compute_new_filename(rel: str, name: str) -> str:
-    if is_sql_migration_rel(rel) or is_protected_rel(rel) or is_fixture_or_snapshot(rel):
+    if is_protected_rel(rel) or is_fixture_or_snapshot(rel):
         return name
+    if is_sql_migration_rel(rel) and name.endswith(".sql"):
+        new_name = name
+        while "_macro_" in new_name:
+            new_name = new_name.replace("_macro_", "_rox_")
+        new_name = (
+            new_name.replace("_macro.", "_rox.")
+            .replace("_macrotation_", "_roxtation_")
+            .replace("_macrod_", "_roxd_")
+        )
+        return new_name
     for old_sub, new_sub in BASENAME_SUBS:
         if old_sub in name:
             return name.replace(old_sub, new_sub)
     if rel.startswith(ICON_DIR_REL + "/") and name.startswith("macro") and name.endswith(".svg"):
         return "rox" + name[5:]
-    # Enforce check-old-brand.sh scan_names: no `macro_*` or `*_macro_*` in crates, services, apps/web/src, packages
-    if rel.startswith(("crates/", "services/", "apps/web/src/", "packages/")):
+    # Enforce check-old-brand.sh scan_names & module path consistency
+    if rel.startswith((
+        "crates/",
+        "services/",
+        "apps/web/src/",
+        "apps/web/tauri/",
+        "packages/",
+        "infra/packages/",
+    )):
         if name == "macrod.rs":
             return "roxd.rs"
         if name.startswith("macro_"):
@@ -220,6 +246,10 @@ def rename_paths(root: Path, check_only: bool) -> list[tuple[str, str]]:
         ),
         ("groma/systems/macro/containers/macro-web", "groma/systems/macro/containers/rox-web"),
         ("groma/systems/macro", "groma/systems/rox"),
+        (
+            "tooling/xtask/crates/xtask_workflows/src/workflows/composite/check_macro_db_migrations",
+            "tooling/xtask/crates/xtask_workflows/src/workflows/composite/check_rox_db_migrations",
+        ),
     ]
     for old_rel, new_rel in explicit_dirs:
         src = root / old_rel
@@ -239,8 +269,8 @@ def rename_paths(root: Path, check_only: bool) -> list[tuple[str, str]]:
                     dst.unlink()
                 src.rename(dst)
 
-    # 2. Directory renames under crates/ and services/ (bottom-up so nested macro_db/macro_db_client works cleanly)
-    for tree_name, allow_macro_prefix in (("crates", True), ("services", False)):
+    # 2. Directory renames under crates/ and services/ (bottom-up so nested paths work cleanly)
+    for tree_name, allow_macro_prefix in (("crates", True), ("services", True)):
         tree_root = root / tree_name
         if not tree_root.is_dir():
             continue
@@ -263,6 +293,8 @@ def rename_paths(root: Path, check_only: bool) -> list[tuple[str, str]]:
                 new_bname = "roxd"
             elif allow_macro_prefix and bname.startswith("macro_"):
                 new_bname = "rox_" + bname[6:]
+            elif allow_macro_prefix and "_macro_" in bname:
+                new_bname = bname.replace("_macro_", "_rox_")
             if new_bname and new_bname != bname:
                 target = dpath.parent / new_bname
                 moves.append((rel, target.relative_to(root).as_posix()))
@@ -410,7 +442,9 @@ def rewrite_text_content(rel: str, text: str) -> str:
             text,
         )
         text = RUST_MOD_DECL_RE.sub(
-            lambda m: m.group(1)
+            lambda m: m.group(0)
+            if m.group(2) in PRESERVED_IDENTIFIERS
+            else m.group(1)
             + (
                 "roxd"
                 if m.group(2) == "macrod"
@@ -419,11 +453,21 @@ def rewrite_text_content(rel: str, text: str) -> str:
             text,
         )
         text = RUST_SUBMOD_USE_INFIX_RE.sub(
-            lambda m: m.group(1) + m.group(2).replace("_macro_", "_rox_"),
+            lambda m: m.group(0)
+            if m.group(2) in PRESERVED_IDENTIFIERS
+            else m.group(1) + m.group(2).replace("_macro_", "_rox_"),
             text,
         )
         text = RUST_NONMIGRATION_SQL_PATH_RE.sub(
-            lambda m: m.group(1) + m.group(2).replace("_macro_", "_rox_") + m.group(3),
+            lambda m: m.group(1)
+            + (
+                m.group(2)
+                .replace("_macro_", "_rox_")
+                .replace("_macro.", "_rox.")
+                .replace("_macrotation_", "_roxtation_")
+                .replace("_macrod_", "_roxd_")
+            )
+            + m.group(3),
             text,
         )
 
@@ -581,15 +625,16 @@ def rewrite_files(root: Path, check_only: bool) -> list[str]:
 
 
 def rehash_sqlx_cache(root: Path, check_only: bool) -> list[str]:
-    """Deterministically update identifiers & Rust type overrides in .sqlx/query-*.json and recompute SHA-256."""
+    """Deterministically update identifiers & column descriptors in .sqlx/query-*.json and recompute SHA-256."""
     sqlx_dir = root / ".sqlx"
     if not sqlx_dir.is_dir():
         return []
     modified: list[str] = []
+    pending_writes: list[tuple[Path, Path, str]] = []
     repl = lambda m: transform_identifier_token(m.group(0))
     for qfile in sorted(sqlx_dir.glob("query-*.json")):
         raw = qfile.read_text(encoding="utf-8")
-        if "Macro" not in raw and "macro_" not in raw and "MACRO_" not in raw:
+        if "macro" not in raw.lower():
             continue
         data = json.loads(raw)
         query = data.get("query", "")
@@ -610,9 +655,14 @@ def rehash_sqlx_cache(root: Path, check_only: bool) -> list[str]:
         if not check_only:
             out_path = sqlx_dir / f"query-{new_hash}.json"
             rendered = json.dumps(data, indent=2) + "\n"
-            out_path.write_text(rendered, encoding="utf-8")
-            if out_path != qfile and qfile.exists():
-                qfile.unlink()
+            pending_writes.append((qfile, out_path, rendered))
+    if not check_only and pending_writes:
+        target_paths = {out_p for _, out_p, _ in pending_writes}
+        for old_p, out_p, _ in pending_writes:
+            if old_p != out_p and old_p not in target_paths and old_p.exists():
+                old_p.unlink()
+        for _, out_p, rendered in pending_writes:
+            out_p.write_text(rendered, encoding="utf-8")
     return modified
 
 
@@ -638,6 +688,11 @@ def apply_downstream_patches(root: Path, check_only: bool) -> list[str]:
             new_txt = new_txt.replace(
                 "tag(ROX_PREFIX).and(char('|'))",
                 "alt((tag(ROX_PREFIX), tag(LEGACY_PREFIX))).and(char('|'))",
+            )
+        if "const LEGACY_PREFIX: &str" in new_txt and 'format!("{}|{}", ROX_PREFIX, email)' in new_txt:
+            new_txt = new_txt.replace(
+                'format!("{}|{}", ROX_PREFIX, email)',
+                'format!("{}|{}", LEGACY_PREFIX, email)',
             )
         if new_txt != txt:
             patched.append(uid_file.relative_to(root).as_posix())
@@ -676,6 +731,46 @@ def apply_downstream_patches(root: Path, check_only: bool) -> list[str]:
             patched.append("apps/marketing/src/assets/icons/icon-home.svg")
             if not check_only:
                 home_svg.write_text(new_home, encoding="utf-8")
+
+    # 3. Dual-prefix parser compatibility in frontend roxId.ts (accepts both `macro|` and `rox|`)
+    rox_id_ts = root / "apps/web/src/lib/core/user/roxId.ts"
+    if rox_id_ts.is_file():
+        rt_txt = rox_id_ts.read_text(encoding="utf-8")
+        new_rt = rt_txt.replace(
+            "return str.startsWith('macro|') && str.slice(6).includes('@');",
+            "return (str.startsWith('macro|') && str.slice(6).includes('@')) || (str.startsWith('rox|') && str.slice(4).includes('@'));",
+        ).replace(
+            "return id.slice(6);",
+            "return id.startsWith('rox|') ? id.slice(4) : id.slice(6);",
+        )
+        if new_rt != rt_txt:
+            patched.append("apps/web/src/lib/core/user/roxId.ts")
+            if not check_only:
+                rox_id_ts.write_text(new_rt, encoding="utf-8")
+
+    # 4. Keep exported GraphQL SDL contract byte-for-byte synced with Rust async_graphql schema
+    schema_gql = root / "static_assets/schema.graphql"
+    if schema_gql.is_file():
+        sg_txt = schema_gql.read_text(encoding="utf-8")
+        new_sg = sg_txt.replace(
+            "\t\"\"\"\n\tMacro user that owns the inbox.\n\t\"\"\"\n\troxId: String!",
+            "\t\"\"\"\n\tRox user that owns the inbox.\n\t\"\"\"\n\troxId: String!",
+        )
+        rox_enum_block = (
+            "\t\"\"\"\n\tMicrosoft Outlook and Microsoft 365.\n\t\"\"\"\n\tOUTLOOK\n"
+            "\t\"\"\"\n\tThe account's first-party Rox mailbox.\n\t\"\"\"\n\tROX\n"
+            "\t\"\"\"\n\tA mailbox connected over IMAP and SMTP.\n\t\"\"\"\n\tIMAP"
+        )
+        old_enum_block = (
+            "\t\"\"\"\n\tMicrosoft Outlook and Microsoft 365.\n\t\"\"\"\n\tOUTLOOK\n"
+            "\t\"\"\"\n\tA mailbox connected over IMAP and SMTP.\n\t\"\"\"\n\tIMAP"
+        )
+        if "\n\tROX\n" not in new_sg and old_enum_block in new_sg:
+            new_sg = new_sg.replace(old_enum_block, rox_enum_block, 1)
+        if new_sg != sg_txt:
+            patched.append("static_assets/schema.graphql")
+            if not check_only:
+                schema_gql.write_text(new_sg, encoding="utf-8")
 
     return patched
 

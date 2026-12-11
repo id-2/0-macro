@@ -7,19 +7,19 @@ use std::sync::Arc;
 
 async fn user(pool: &PgPool, email: &str) -> RoxUserIdStr<'static> {
     let id = RoxUserIdStr::try_from_email(email).unwrap();
-    let macro_user_id = rox_uuid::generate_uuid_v7();
+    let rox_user_id = rox_uuid::generate_uuid_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
-        macro_user_id,
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
+        rox_user_id,
         id.as_ref(),
     )
     .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
         id.as_ref(),
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await
@@ -30,7 +30,7 @@ async fn user(pool: &PgPool, email: &str) -> RoxUserIdStr<'static> {
 async fn inbox(pool: &PgPool, owner: &RoxUserIdStr<'static>, address: &str) -> Uuid {
     let link_id = rox_uuid::generate_uuid_v7();
     sqlx::query!(
-        "INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
          VALUES ($1, $2, $2, $3, 'GMAIL')",
         link_id,
         owner.as_ref(),
@@ -50,7 +50,7 @@ async fn an_owner_receives_mail_in_their_inboxes_and_those_delegated_to_them(poo
     let shared = inbox(&pool, &team, "team@example.com").await;
     let unshared = inbox(&pool, &team, "team-private@example.com").await;
     sqlx::query!(
-        "INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id) VALUES ($1, $2, $3)",
+        "INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id) VALUES ($1, $2, $3)",
         owner.as_ref(),
         team.as_ref(),
         shared,

@@ -33,7 +33,7 @@ pub async fn handler<C: CrmService, St, Eas, Auth: RoxAuthorizationService>(
 ) -> Result<Json<CrmMemberAccessResponse>, CrmHttpError> {
     let access = state
         .service
-        .current_member_access(auth.authorization.user.macro_user_id.as_ref())
+        .current_member_access(auth.authorization.user.rox_user_id.as_ref())
         .await?;
     Ok(Json(CrmMemberAccessResponse {
         team_id: access.map(|(team, _)| team),

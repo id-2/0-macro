@@ -32,14 +32,14 @@ async fn seed_team(stack: &Stack, members: &[(&User, &Inbox)]) -> Result<(), Rep
     let db = stack.db();
     sqlx::query("INSERT INTO team (id, name, owner_id) VALUES ($1, 'Sellers', $2)")
         .bind(team)
-        .bind(members[0].0.macro_id())
+        .bind(members[0].0.rox_id())
         .execute(db)
         .await?;
     for (index, (user, _)) in members.iter().enumerate() {
         sqlx::query(
             "INSERT INTO team_user (user_id, team_id, team_role) VALUES ($1, $2, $3::team_role)",
         )
-        .bind(user.macro_id())
+        .bind(user.rox_id())
         .bind(team)
         .bind(if index == 0 { "owner" } else { "member" })
         .execute(db)
@@ -65,7 +65,7 @@ async fn seed_team(stack: &Stack, members: &[(&User, &Inbox)]) -> Result<(), Rep
              VALUES ($1, $2, $3, TRUE)",
         )
         .bind(team)
-        .bind(user.macro_id())
+        .bind(user.rox_id())
         .bind(primary.link_id())
         .execute(db)
         .await?;
@@ -223,8 +223,8 @@ async fn company_page_lists_each_team_conversation_once(provider: Provider) -> R
     assert_eq!(
         threads,
         [
-            ("Invoice".to_owned(), bob.macro_id().to_owned()),
-            ("Renewal".to_owned(), ada.macro_id().to_owned()),
+            ("Invoice".to_owned(), bob.rox_id().to_owned()),
+            ("Renewal".to_owned(), ada.rox_id().to_owned()),
         ],
         "one row per conversation, the viewer's own copy first, primaries only"
     );
@@ -428,7 +428,7 @@ async fn a_member_lists_no_teammate_thread_with_a_hidden_contact(
     )
     .await?;
     sqlx::query("UPDATE team_user SET team_role = 'admin' WHERE user_id = $1")
-        .bind(cy.macro_id())
+        .bind(cy.rox_id())
         .execute(stack.db())
         .await?;
     let team = team_of(&stack, &ada).await?;
@@ -497,7 +497,7 @@ async fn a_member_lists_no_teammate_thread_with_a_hidden_contact(
         .execute(stack.db())
         .await?;
 
-    let held = |subject: &str, owner: &User| (subject.to_owned(), owner.macro_id().to_owned());
+    let held = |subject: &str, owner: &User| (subject.to_owned(), owner.rox_id().to_owned());
     let everything = vec![
         held("Follow-up", &bob),
         held("Introduction", &ada),
@@ -751,7 +751,7 @@ async fn outlook_a_correspondent_leaves_the_crm_with_their_mail() -> Result<(), 
 async fn team_of(stack: &Stack, user: &User) -> Result<Uuid, Report> {
     Ok(
         sqlx::query_scalar("SELECT team_id FROM team_user WHERE user_id = $1")
-            .bind(user.macro_id())
+            .bind(user.rox_id())
             .fetch_one(stack.db())
             .await?,
     )
@@ -789,7 +789,7 @@ async fn gmail_a_new_member_brings_their_correspondents_into_the_crm() -> Result
         .send_to_queue(
             "backfill",
             &json!({ "backfillOperation": {
-                "populate_crm_for_user": { "macro_id": ada.macro_id() },
+                "populate_crm_for_user": { "rox_id": ada.rox_id() },
             } }),
         )
         .await?;
@@ -919,7 +919,7 @@ async fn gmail_a_member_who_leaves_takes_their_correspondents_out_of_the_crm() -
     // Bob is taken off the team.
     let team = team_of(&stack, &bob).await?;
     sqlx::query("DELETE FROM team_user WHERE user_id = $1 AND team_id = $2")
-        .bind(bob.macro_id())
+        .bind(bob.rox_id())
         .bind(team)
         .execute(stack.db())
         .await?;
@@ -927,7 +927,7 @@ async fn gmail_a_member_who_leaves_takes_their_correspondents_out_of_the_crm() -
         .send_to_queue(
             "backfill",
             &json!({ "backfillOperation": {
-                "depopulate_crm_for_user": { "macro_id": bob.macro_id(), "team_id": team },
+                "depopulate_crm_for_user": { "rox_id": bob.rox_id(), "team_id": team },
             } }),
         )
         .await?;

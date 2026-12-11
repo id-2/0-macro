@@ -16,7 +16,7 @@ vi.mock('@core/context/user', () => ({
   useUserId: () => () => 'macro|me@example.com',
 }));
 vi.mock('@core/user', async () => ({
-  ...(await import('@core/user/macroId')),
+  ...(await import('@core/user/roxId')),
   getDisplayName: (id: string | undefined) =>
     (id && mocks.displayNames.get(id)) ?? '',
   getDisplayNameParts: () => ({ firstName: '', lastName: '' }),

@@ -57,7 +57,7 @@ pub(super) struct ThreadAccessLoader<A> {
 
 /// Build the access loader for one request's readers.
 ///
-/// `viewer_id` is the viewer's opaque account id (`macro_user.id`), recorded
+/// `viewer_id` is the viewer's opaque account id (`rox_user.id`), recorded
 /// on the batch's span instead of the email-bearing user id.
 pub(super) fn thread_access_loader<A>(
     access: Arc<A>,

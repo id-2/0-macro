@@ -1,4 +1,4 @@
--- the baseline migration from when we migrated to using sqlx from prisma for macrodb. should never be run in
+-- the baseline migration from when we migrated to using sqlx from prisma for roxdb. should never be run in
 -- dev/prod as they already have the things declared in this file.
 DO
 $$
@@ -29,28 +29,28 @@ $$
 
             CREATE TYPE "team_role" AS ENUM ('member', 'admin', 'owner');
 
-            CREATE TABLE "macro_user"
+            CREATE TABLE "rox_user"
             (
                 "id"                 UUID NOT NULL,
                 "username"           TEXT NOT NULL,
                 "email"              TEXT NOT NULL,
                 "stripe_customer_id" TEXT NOT NULL,
 
-                CONSTRAINT "macro_user_pkey" PRIMARY KEY ("id")
+                CONSTRAINT "rox_user_pkey" PRIMARY KEY ("id")
             );
 
-            CREATE TABLE "macro_user_email_verification"
+            CREATE TABLE "rox_user_email_verification"
             (
-                "macro_user_id" UUID    NOT NULL,
+                "rox_user_id" UUID    NOT NULL,
                 "email"         TEXT    NOT NULL,
                 "is_verified"   BOOLEAN NOT NULL DEFAULT false,
 
-                CONSTRAINT "macro_user_email_verification_pkey" PRIMARY KEY ("macro_user_id", "email")
+                CONSTRAINT "rox_user_email_verification_pkey" PRIMARY KEY ("rox_user_id", "email")
             );
 
-            CREATE TABLE "macro_user_info"
+            CREATE TABLE "rox_user_info"
             (
-                "macro_user_id"        UUID NOT NULL,
+                "rox_user_id"        UUID NOT NULL,
                 "industry"             TEXT,
                 "title"                TEXT,
                 "first_name"           TEXT,
@@ -58,14 +58,14 @@ $$
                 "profile_picture"      TEXT,
                 "profile_picture_hash" VARCHAR(40),
 
-                CONSTRAINT "macro_user_info_pkey" PRIMARY KEY ("macro_user_id")
+                CONSTRAINT "rox_user_info_pkey" PRIMARY KEY ("rox_user_id")
             );
 
             CREATE TABLE "in_progress_email_link"
             (
                 "id"            UUID         NOT NULL,
                 "email"         TEXT         NOT NULL,
-                "macro_user_id" UUID         NOT NULL,
+                "rox_user_id" UUID         NOT NULL,
                 "created_at"    TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
                 CONSTRAINT "in_progress_email_link_pkey" PRIMARY KEY ("id")
@@ -74,7 +74,7 @@ $$
             CREATE TABLE "in_progress_user_link"
             (
                 "id"            UUID         NOT NULL,
-                "macro_user_id" UUID         NOT NULL,
+                "rox_user_id" UUID         NOT NULL,
                 "created_at"    TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
                 CONSTRAINT "in_progress_user_link_pkey" PRIMARY KEY ("id")
@@ -84,9 +84,9 @@ $$
             (
                 "id"                     UUID         NOT NULL,
                 "code"                   TEXT         NOT NULL,
-                "macro_user_id"          UUID         NOT NULL,
+                "rox_user_id"          UUID         NOT NULL,
                 "created_at"             TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                "to_merge_macro_user_id" UUID         NOT NULL,
+                "to_merge_rox_user_id" UUID         NOT NULL,
 
                 CONSTRAINT "account_merge_request_pkey" PRIMARY KEY ("id")
             );
@@ -108,7 +108,7 @@ $$
                 "lastName"               VARCHAR(100),
                 "profilePicture"         TEXT,
                 "profilePictureHash"     VARCHAR(40),
-                "macro_user_id"          UUID,
+                "rox_user_id"          UUID,
 
                 CONSTRAINT "User_pkey" PRIMARY KEY ("id")
             );
@@ -394,12 +394,12 @@ $$
                 CONSTRAINT "ProjectPermission_pkey" PRIMARY KEY ("projectId")
             );
 
-            CREATE TABLE "MacroPromptPermission"
+            CREATE TABLE "RoxPromptPermission"
             (
-                "macro_prompt_id"     TEXT NOT NULL,
+                "rox_prompt_id"     TEXT NOT NULL,
                 "share_permission_id" TEXT NOT NULL,
 
-                CONSTRAINT "MacroPromptPermission_pkey" PRIMARY KEY ("macro_prompt_id")
+                CONSTRAINT "RoxPromptPermission_pkey" PRIMARY KEY ("rox_prompt_id")
             );
 
             CREATE TABLE "EmailThreadPermission"
@@ -590,7 +590,7 @@ $$
                 CONSTRAINT "InstructionsDocuments_pkey" PRIMARY KEY ("documentId")
             );
 
-            CREATE TABLE "Macrotation"
+            CREATE TABLE "Roxtation"
             (
                 "id"                TEXT         NOT NULL,
                 "parentId"          TEXT,
@@ -608,7 +608,7 @@ $$
                 "updatedAt"         TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 "deleted"           BOOLEAN      NOT NULL DEFAULT false,
 
-                CONSTRAINT "Macrotation_pkey" PRIMARY KEY ("id")
+                CONSTRAINT "Roxtation_pkey" PRIMARY KEY ("id")
             );
 
             CREATE TABLE "WebsocketConnectionPermissions"
@@ -621,7 +621,7 @@ $$
                 CONSTRAINT "WebsocketConnectionPermissions_pkey" PRIMARY KEY ("connectionId")
             );
 
-            CREATE TABLE "MacroPrompt"
+            CREATE TABLE "RoxPrompt"
             (
                 "id"            TEXT         NOT NULL DEFAULT gen_random_uuid(),
                 "title"         TEXT         NOT NULL,
@@ -633,17 +633,17 @@ $$
                 "created_at"    TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 "updated_at"    TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-                CONSTRAINT "MacroPrompt_pkey" PRIMARY KEY ("id")
+                CONSTRAINT "RoxPrompt_pkey" PRIMARY KEY ("id")
             );
 
-            CREATE TABLE "MacroPromptAttachment"
+            CREATE TABLE "RoxPromptAttachment"
             (
                 "id"              TEXT NOT NULL DEFAULT gen_random_uuid(),
                 "attachment_type" TEXT NOT NULL,
                 "attachment_id"   TEXT NOT NULL,
-                "macro_prompt_id" TEXT NOT NULL,
+                "rox_prompt_id" TEXT NOT NULL,
 
-                CONSTRAINT "MacroPromptAttachment_pkey" PRIMARY KEY ("id")
+                CONSTRAINT "RoxPromptAttachment_pkey" PRIMARY KEY ("id")
             );
 
             CREATE TABLE "DocumentTextParts"
@@ -933,25 +933,25 @@ $$
                 CONSTRAINT "excluded_default_view_pkey" PRIMARY KEY ("id")
             );
 
-            CREATE UNIQUE INDEX "macro_user_username_key" ON "macro_user" ("username");
+            CREATE UNIQUE INDEX "rox_user_username_key" ON "rox_user" ("username");
 
-            CREATE UNIQUE INDEX "macro_user_email_key" ON "macro_user" ("email");
+            CREATE UNIQUE INDEX "rox_user_email_key" ON "rox_user" ("email");
 
-            CREATE UNIQUE INDEX "macro_user_stripe_customer_id_key" ON "macro_user" ("stripe_customer_id");
+            CREATE UNIQUE INDEX "rox_user_stripe_customer_id_key" ON "rox_user" ("stripe_customer_id");
 
-            CREATE UNIQUE INDEX "macro_user_email_verification_email_key" ON "macro_user_email_verification" ("email");
+            CREATE UNIQUE INDEX "rox_user_email_verification_email_key" ON "rox_user_email_verification" ("email");
 
-            CREATE INDEX "macro_user_email_verification_macro_user_id_idx" ON "macro_user_email_verification" ("macro_user_id");
+            CREATE INDEX "rox_user_email_verification_rox_user_id_idx" ON "rox_user_email_verification" ("rox_user_id");
 
             CREATE UNIQUE INDEX "in_progress_email_link_email_key" ON "in_progress_email_link" ("email");
 
-            CREATE INDEX "in_progress_user_link_macro_user_id_idx" ON "in_progress_user_link" ("macro_user_id");
+            CREATE INDEX "in_progress_user_link_rox_user_id_idx" ON "in_progress_user_link" ("rox_user_id");
 
-            CREATE UNIQUE INDEX "account_merge_request_to_merge_macro_user_id_key" ON "account_merge_request" ("to_merge_macro_user_id");
+            CREATE UNIQUE INDEX "account_merge_request_to_merge_rox_user_id_key" ON "account_merge_request" ("to_merge_rox_user_id");
 
-            CREATE INDEX "account_merge_request_macro_user_id_idx" ON "account_merge_request" ("macro_user_id");
+            CREATE INDEX "account_merge_request_rox_user_id_idx" ON "account_merge_request" ("rox_user_id");
 
-            CREATE INDEX "account_merge_request_to_merge_macro_user_id_idx" ON "account_merge_request" ("to_merge_macro_user_id");
+            CREATE INDEX "account_merge_request_to_merge_rox_user_id_idx" ON "account_merge_request" ("to_merge_rox_user_id");
 
             CREATE INDEX "account_merge_request_code_idx" ON "account_merge_request" ("code");
 
@@ -1045,9 +1045,9 @@ $$
 
             CREATE UNIQUE INDEX "ProjectPermission_sharePermissionId_key" ON "ProjectPermission" ("sharePermissionId");
 
-            CREATE UNIQUE INDEX "MacroPromptPermission_macro_prompt_id_key" ON "MacroPromptPermission" ("macro_prompt_id");
+            CREATE UNIQUE INDEX "RoxPromptPermission_rox_prompt_id_key" ON "RoxPromptPermission" ("rox_prompt_id");
 
-            CREATE UNIQUE INDEX "MacroPromptPermission_share_permission_id_key" ON "MacroPromptPermission" ("share_permission_id");
+            CREATE UNIQUE INDEX "RoxPromptPermission_share_permission_id_key" ON "RoxPromptPermission" ("share_permission_id");
 
             CREATE UNIQUE INDEX "EmailThreadPermission_threadId_key" ON "EmailThreadPermission" ("threadId");
 
@@ -1117,19 +1117,19 @@ $$
 
             CREATE UNIQUE INDEX "InstructionsDocuments_userId_key" ON "InstructionsDocuments" ("userId");
 
-            CREATE INDEX "Macrotation_documentId_idx" ON "Macrotation" ("documentId");
+            CREATE INDEX "Roxtation_documentId_idx" ON "Roxtation" ("documentId");
 
-            CREATE INDEX "Macrotation_parentId_idx" ON "Macrotation" ("parentId");
+            CREATE INDEX "Roxtation_parentId_idx" ON "Roxtation" ("parentId");
 
-            CREATE INDEX "Macrotation_userId_idx" ON "Macrotation" ("userId");
+            CREATE INDEX "Roxtation_userId_idx" ON "Roxtation" ("userId");
 
             CREATE UNIQUE INDEX "WebsocketConnectionPermissions_connectionId_key" ON "WebsocketConnectionPermissions" ("connectionId");
 
-            CREATE INDEX "MacroPrompt_user_id_idx" ON "MacroPrompt" ("user_id");
+            CREATE INDEX "RoxPrompt_user_id_idx" ON "RoxPrompt" ("user_id");
 
-            CREATE INDEX "MacroPromptAttachment_macro_prompt_id_idx" ON "MacroPromptAttachment" ("macro_prompt_id");
+            CREATE INDEX "RoxPromptAttachment_rox_prompt_id_idx" ON "RoxPromptAttachment" ("rox_prompt_id");
 
-            CREATE INDEX "MacroPromptAttachment_attachment_type_attachment_id_idx" ON "MacroPromptAttachment" ("attachment_type", "attachment_id");
+            CREATE INDEX "RoxPromptAttachment_attachment_type_attachment_id_idx" ON "RoxPromptAttachment" ("attachment_type", "attachment_id");
 
             CREATE INDEX "DocumentTextParts_documentId_idx" ON "DocumentTextParts" ("documentId");
 
@@ -1205,26 +1205,26 @@ $$
 
             CREATE INDEX "idx_views_user_id" ON "saved_view" ("user_id");
 
-            ALTER TABLE "macro_user_email_verification"
-                ADD CONSTRAINT "macro_user_email_verification_macro_user_id_fkey" FOREIGN KEY ("macro_user_id") REFERENCES "macro_user" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
+            ALTER TABLE "rox_user_email_verification"
+                ADD CONSTRAINT "rox_user_email_verification_rox_user_id_fkey" FOREIGN KEY ("rox_user_id") REFERENCES "rox_user" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-            ALTER TABLE "macro_user_info"
-                ADD CONSTRAINT "macro_user_info_macro_user_id_fkey" FOREIGN KEY ("macro_user_id") REFERENCES "macro_user" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
+            ALTER TABLE "rox_user_info"
+                ADD CONSTRAINT "rox_user_info_rox_user_id_fkey" FOREIGN KEY ("rox_user_id") REFERENCES "rox_user" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
             ALTER TABLE "in_progress_email_link"
-                ADD CONSTRAINT "in_progress_email_link_macro_user_id_fkey" FOREIGN KEY ("macro_user_id") REFERENCES "macro_user" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
+                ADD CONSTRAINT "in_progress_email_link_rox_user_id_fkey" FOREIGN KEY ("rox_user_id") REFERENCES "rox_user" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
             ALTER TABLE "in_progress_user_link"
-                ADD CONSTRAINT "in_progress_user_link_macro_user_id_fkey" FOREIGN KEY ("macro_user_id") REFERENCES "macro_user" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
+                ADD CONSTRAINT "in_progress_user_link_rox_user_id_fkey" FOREIGN KEY ("rox_user_id") REFERENCES "rox_user" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
             ALTER TABLE "account_merge_request"
-                ADD CONSTRAINT "account_merge_request_macro_user_id_fkey" FOREIGN KEY ("macro_user_id") REFERENCES "macro_user" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
+                ADD CONSTRAINT "account_merge_request_rox_user_id_fkey" FOREIGN KEY ("rox_user_id") REFERENCES "rox_user" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
             ALTER TABLE "User"
                 ADD CONSTRAINT "User_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization" ("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
             ALTER TABLE "User"
-                ADD CONSTRAINT "User_macro_user_id_fkey" FOREIGN KEY ("macro_user_id") REFERENCES "macro_user" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
+                ADD CONSTRAINT "User_rox_user_id_fkey" FOREIGN KEY ("rox_user_id") REFERENCES "rox_user" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
             ALTER TABLE "ExperimentLog"
                 ADD CONSTRAINT "ExperimentLog_experiment_id_fkey" FOREIGN KEY ("experiment_id") REFERENCES "Experiment" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -1325,11 +1325,11 @@ $$
             ALTER TABLE "ProjectPermission"
                 ADD CONSTRAINT "ProjectPermission_sharePermissionId_fkey" FOREIGN KEY ("sharePermissionId") REFERENCES "SharePermission" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-            ALTER TABLE "MacroPromptPermission"
-                ADD CONSTRAINT "MacroPromptPermission_macro_prompt_id_fkey" FOREIGN KEY ("macro_prompt_id") REFERENCES "MacroPrompt" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
+            ALTER TABLE "RoxPromptPermission"
+                ADD CONSTRAINT "RoxPromptPermission_rox_prompt_id_fkey" FOREIGN KEY ("rox_prompt_id") REFERENCES "RoxPrompt" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-            ALTER TABLE "MacroPromptPermission"
-                ADD CONSTRAINT "MacroPromptPermission_share_permission_id_fkey" FOREIGN KEY ("share_permission_id") REFERENCES "SharePermission" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
+            ALTER TABLE "RoxPromptPermission"
+                ADD CONSTRAINT "RoxPromptPermission_share_permission_id_fkey" FOREIGN KEY ("share_permission_id") REFERENCES "SharePermission" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
             ALTER TABLE "EmailThreadPermission"
                 ADD CONSTRAINT "EmailThreadPermission_sharePermissionId_fkey" FOREIGN KEY ("sharePermissionId") REFERENCES "SharePermission" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -1391,23 +1391,23 @@ $$
             ALTER TABLE "InstructionsDocuments"
                 ADD CONSTRAINT "InstructionsDocuments_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-            ALTER TABLE "Macrotation"
-                ADD CONSTRAINT "Macrotation_parentId_fkey" FOREIGN KEY ("parentId") REFERENCES "Macrotation" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
+            ALTER TABLE "Roxtation"
+                ADD CONSTRAINT "Roxtation_parentId_fkey" FOREIGN KEY ("parentId") REFERENCES "Roxtation" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-            ALTER TABLE "Macrotation"
-                ADD CONSTRAINT "Macrotation_documentId_fkey" FOREIGN KEY ("documentId") REFERENCES "Document" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
+            ALTER TABLE "Roxtation"
+                ADD CONSTRAINT "Roxtation_documentId_fkey" FOREIGN KEY ("documentId") REFERENCES "Document" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-            ALTER TABLE "Macrotation"
-                ADD CONSTRAINT "Macrotation_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+            ALTER TABLE "Roxtation"
+                ADD CONSTRAINT "Roxtation_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
             ALTER TABLE "WebsocketConnectionPermissions"
                 ADD CONSTRAINT "WebsocketConnectionPermissions_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE SET NULL ON UPDATE CASCADE;
 
-            ALTER TABLE "MacroPrompt"
-                ADD CONSTRAINT "MacroPrompt_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
+            ALTER TABLE "RoxPrompt"
+                ADD CONSTRAINT "RoxPrompt_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "User" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
-            ALTER TABLE "MacroPromptAttachment"
-                ADD CONSTRAINT "MacroPromptAttachment_macro_prompt_id_fkey" FOREIGN KEY ("macro_prompt_id") REFERENCES "MacroPrompt" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
+            ALTER TABLE "RoxPromptAttachment"
+                ADD CONSTRAINT "RoxPromptAttachment_rox_prompt_id_fkey" FOREIGN KEY ("rox_prompt_id") REFERENCES "RoxPrompt" ("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
             ALTER TABLE "DocumentTextParts"
                 ADD CONSTRAINT "DocumentTextParts_documentId_fkey" FOREIGN KEY ("documentId") REFERENCES "Document" ("id") ON DELETE CASCADE ON UPDATE CASCADE;

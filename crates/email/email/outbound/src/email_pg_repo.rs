@@ -186,9 +186,9 @@ impl EmailUserRepo for EmailPgRepo {
     }
     async fn user_accessible_inboxes(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
     ) -> Result<Vec<Link>, EmailErr> {
-        link::inboxes_for_macro_id(&self.pool, macro_id)
+        link::inboxes_for_rox_id(&self.pool, rox_id)
             .await
             .map_err(|error| EmailErr::RepoErr(error.into()))
     }
@@ -201,9 +201,9 @@ impl EmailUserRepo for EmailPgRepo {
 
     async fn user_inbox_details(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
     ) -> Result<Vec<EmailInboxDetails>, EmailErr> {
-        link::inbox_details_for_macro_id(&self.pool, &macro_id)
+        link::inbox_details_for_rox_id(&self.pool, &rox_id)
             .await
             .map_err(EmailErr::RepoErr)
     }
@@ -341,37 +341,37 @@ impl EmailRepo for EmailPgRepo {
         preview::labels_by_thread_ids(&self.pool, thread_ids, reader).await
     }
 
-    async fn link_by_fusionauth_and_macro_id(
+    async fn link_by_fusionauth_and_rox_id(
         &self,
         fusionauth_user_id: &str,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
         provider: UserProvider,
     ) -> Result<Option<Link>, Self::Err> {
-        link::link_by_fusionauth_and_macro_id(&self.pool, fusionauth_user_id, macro_id, provider)
+        link::link_by_fusionauth_and_rox_id(&self.pool, fusionauth_user_id, rox_id, provider)
             .await
     }
 
     async fn owned_link_for_thread(
         &self,
         thread_id: Uuid,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
     ) -> Result<Option<Link>, Self::Err> {
-        link::owned_link_for_thread(&self.pool, thread_id, macro_id).await
+        link::owned_link_for_thread(&self.pool, thread_id, rox_id).await
     }
 
-    async fn inboxes_for_macro_id(
+    async fn inboxes_for_rox_id(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
     ) -> Result<Vec<Link>, Self::Err> {
-        link::inboxes_for_macro_id(&self.pool, macro_id).await
+        link::inboxes_for_rox_id(&self.pool, rox_id).await
     }
 
     async fn inbox_ids_among(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
         ids: &[Uuid],
     ) -> Result<Vec<Uuid>, Self::Err> {
-        link::inbox_ids_among(&self.pool, macro_id, ids).await
+        link::inbox_ids_among(&self.pool, rox_id, ids).await
     }
 
     async fn thread_by_id(&self, thread_id: Uuid) -> Result<Option<ThreadRow>, Self::Err> {

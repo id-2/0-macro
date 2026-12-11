@@ -138,7 +138,7 @@ impl RoxAuthorizationService for FakeAuthorizationService {
                     agent_via: None,
                     routine_id: None,
                     artifact_id: None,
-                    macro_user_id: RoxUserIdStr::try_from(user_id).unwrap(),
+                    rox_user_id: RoxUserIdStr::try_from(user_id).unwrap(),
                     user_context: UserContext::default(),
                 },
             );

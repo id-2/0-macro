@@ -51,7 +51,7 @@ export interface UpdateEventOptions {
    * join link into the description and location, and remove any Google Meet or
    * other conference. An event already holding a Macro call keeps it. Cannot be
    * combined with `conference`. */
-  macroCall?: boolean;
+  roxCall?: boolean;
   /** Replacement out-of-office properties, applied only to an event that is
    * already out-of-office. */
   outOfOffice?: OutOfOfficeProperties;
@@ -222,7 +222,7 @@ export class CalendarEvent extends RoxEntity<CalendarEventRecord> {
    * copy and say which inbox you used. Without `inbox` the call is refused
    * with `copy_choice_required`, listing each copy and the question to ask.
    *
-   * To change a meeting's link to a Macro call pass `macroCall: true`; never
+   * To change a meeting's link to a Macro call pass `roxCall: true`; never
    * delete and recreate the event for it. The Teams meeting of an Outlook event
    * cannot be removed this way: use {@link CalendarEvent.prepareReplacement}.
    *
@@ -470,7 +470,7 @@ function toUpdateBody(options: UpdateEventOptions): UpdateCalendarEventRequest {
     transparency: options.transparency,
     reminders: options.reminders,
     conference: options.conference,
-    macroCall: options.macroCall,
+    roxCall: options.roxCall,
     outOfOffice: options.outOfOffice,
     guestPolicy: options.guestPolicy,
     scope: options.scope,

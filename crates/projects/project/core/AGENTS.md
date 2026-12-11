@@ -18,5 +18,5 @@ The domain: models, ports and services. No I/O. Family guide: [`project`](../AGE
 ## Boundaries
 
 - Domain dependencies use the owning access, activity, and broker core types.
-- `schema` activates `macro_user_id/schema` with the model schema derives;
+- `schema` activates `rox_user_id/schema` with the model schema derives;
   `toolset` enables the model JsonSchema derives without a tool runtime.

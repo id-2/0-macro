@@ -260,7 +260,7 @@ pub async fn get_own_mailbox<Service: AgentMailboxUseCases, Auth: RoxAuthorizati
     authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     State(state): State<AgentMailboxRouterState<Service, Auth>>,
 ) -> Result<Json<AgentMailboxResponse>, AgentMailboxHttpError> {
-    let agent = &authorization.authorization.user.macro_user_id;
+    let agent = &authorization.authorization.user.rox_user_id;
     Ok(Json(state.service.address(agent).await?.into()))
 }
 
@@ -286,7 +286,7 @@ pub async fn list_messages<Service: AgentMailboxUseCases, Auth: RoxAuthorization
     State(state): State<AgentMailboxRouterState<Service, Auth>>,
     Query(query): Query<ListMessagesQuery>,
 ) -> Result<Json<MessageList>, AgentMailboxHttpError> {
-    let agent = &authorization.authorization.user.macro_user_id;
+    let agent = &authorization.authorization.user.rox_user_id;
     let page = MessagePage {
         cursor: query.cursor,
         limit: query.limit,
@@ -324,7 +324,7 @@ pub async fn list_arrivals<Service: AgentMailboxUseCases, Auth: RoxAuthorization
     State(state): State<AgentMailboxRouterState<Service, Auth>>,
     Query(query): Query<ListArrivalsQuery>,
 ) -> Result<Json<WakeArrivals>, AgentMailboxHttpError> {
-    let agent = &authorization.authorization.user.macro_user_id;
+    let agent = &authorization.authorization.user.rox_user_id;
     Ok(Json(state.service.wake_arrivals(agent, query.after).await?))
 }
 
@@ -350,7 +350,7 @@ pub async fn read_message<Service: AgentMailboxUseCases, Auth: RoxAuthorizationS
     Path(message_id): Path<String>,
 ) -> Result<Json<MailMessage>, AgentMailboxHttpError> {
     let message_id = message_path(&message_id)?;
-    let agent = &authorization.authorization.user.macro_user_id;
+    let agent = &authorization.authorization.user.rox_user_id;
     let message = state.service.read_message(agent, &message_id).await?;
     Ok(Json(message))
 }
@@ -380,7 +380,7 @@ pub async fn send_message<Service: AgentMailboxUseCases, Auth: RoxAuthorizationS
     State(state): State<AgentMailboxRouterState<Service, Auth>>,
     Json(body): Json<SendAgentMessageRequest>,
 ) -> Result<(StatusCode, Json<SendOutcome>), AgentMailboxHttpError> {
-    let agent = &authorization.authorization.user.macro_user_id;
+    let agent = &authorization.authorization.user.rox_user_id;
     let message = OutgoingMessage {
         to: body.to,
         cc: body.cc,
@@ -422,7 +422,7 @@ pub async fn reply_to_message<Service: AgentMailboxUseCases, Auth: RoxAuthorizat
     Json(body): Json<ReplyAgentMessageRequest>,
 ) -> Result<(StatusCode, Json<SendOutcome>), AgentMailboxHttpError> {
     let message = message_path(&message_id)?;
-    let agent = &authorization.authorization.user.macro_user_id;
+    let agent = &authorization.authorization.user.rox_user_id;
     let reply = ReplyMessage {
         text_body: body.text_body,
     };
@@ -458,7 +458,7 @@ pub async fn cancel_queued<Service: AgentMailboxUseCases, Auth: RoxAuthorization
 ) -> Result<StatusCode, AgentMailboxHttpError> {
     let queued = ProviderMessageId::parse(&queued_id)
         .map_err(|_| AgentMailboxHttpError::BadPath("queued send id"))?;
-    let agent = &authorization.authorization.user.macro_user_id;
+    let agent = &authorization.authorization.user.rox_user_id;
     state.service.cancel_queued(agent, &queued).await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -488,7 +488,7 @@ pub async fn expect_mail<Service: AgentMailboxUseCases, Auth: RoxAuthorizationSe
     State(state): State<AgentMailboxRouterState<Service, Auth>>,
     Json(body): Json<ExpectMailRequest>,
 ) -> Result<Json<MailExpectation>, AgentMailboxHttpError> {
-    let agent = &authorization.authorization.user.macro_user_id;
+    let agent = &authorization.authorization.user.rox_user_id;
     let expectation = state
         .service
         .expect(agent, &body.from_domain, body.until)
@@ -515,7 +515,7 @@ pub async fn send_caps<Service: AgentMailboxUseCases, Auth: RoxAuthorizationServ
     authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     State(state): State<AgentMailboxRouterState<Service, Auth>>,
 ) -> Result<Json<SendCaps>, AgentMailboxHttpError> {
-    let agent = &authorization.authorization.user.macro_user_id;
+    let agent = &authorization.authorization.user.rox_user_id;
     Ok(Json(state.service.send_caps(agent).await?))
 }
 
@@ -730,7 +730,7 @@ pub async fn take_snapshot<Snapshots: MailSnapshotUseCases, Auth: RoxAuthorizati
 ) -> Result<(StatusCode, Json<MailSnapshotCreated>), AgentMailboxHttpError> {
     let message = ProviderMessageId::parse(&body.message_id)
         .map_err(|error| AgentMailboxError::Invalid(error.to_string()))?;
-    let agent = &authorization.authorization.user.macro_user_id;
+    let agent = &authorization.authorization.user.rox_user_id;
     let stored = state
         .snapshots
         .take(agent, &message, body.channel_id)
@@ -767,7 +767,7 @@ pub async fn read_snapshot<Snapshots: MailSnapshotUseCases, Auth: RoxAuthorizati
     State(state): State<MailSnapshotRouterState<Snapshots, Auth>>,
     Path(snapshot_id): Path<uuid::Uuid>,
 ) -> Result<Json<MailSnapshot>, AgentMailboxHttpError> {
-    let viewer = &authorization.authorization.user.macro_user_id;
+    let viewer = &authorization.authorization.user.rox_user_id;
     let snapshot = state
         .snapshots
         .read(viewer, MailSnapshotId(snapshot_id))

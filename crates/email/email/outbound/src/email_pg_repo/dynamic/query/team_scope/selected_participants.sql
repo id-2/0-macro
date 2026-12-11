@@ -14,4 +14,4 @@
                       )
                       SELECT 1 FROM contributing cb
                       WHERE cb.link_id = t.link_id
-                        AND NOT crm_email_thread_excluded(cb.team_id, cb.macro_id, cb.link_id, t.id)
+                        AND NOT crm_email_thread_excluded(cb.team_id, cb.rox_id, cb.link_id, t.id)

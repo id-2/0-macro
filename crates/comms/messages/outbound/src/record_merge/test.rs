@@ -7,19 +7,19 @@ use super::{MergedParent, merge_discussions_in};
 const USER: &str = "macro|merge-test@example.com";
 
 async fn setup(pool: &PgPool) -> Uuid {
-    let macro_user = Uuid::now_v7();
+    let rox_user = Uuid::now_v7();
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id)
            VALUES ($1, 'merge-test', 'merge-test@example.com', 'merge-test')"#,
-        macro_user
+        rox_user
     )
     .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, 'merge-test@example.com', $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'merge-test@example.com', $2)"#,
         USER,
-        macro_user
+        rox_user
     )
     .execute(pool)
     .await

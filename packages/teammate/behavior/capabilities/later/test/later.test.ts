@@ -1325,8 +1325,8 @@ test("a job someone asked for is a Macro task of the teammate's own, which follo
   });
   // Nobody asked: no task.
   await context.work.start({ task: 'tidy', label: 'tidy' });
-  expect((await digestOf(context, 'j1')).macroTaskId).toBe('t1');
-  expect((await digestOf(context, 'j2')).macroTaskId).toBeUndefined();
+  expect((await digestOf(context, 'j1')).roxTaskId).toBe('t1');
+  expect((await digestOf(context, 'j2')).roxTaskId).toBeUndefined();
   await syncTasks(context, (await context.jobs.list()).digests);
   await runAll(context);
   await syncTasks(context, (await context.jobs.list()).digests);

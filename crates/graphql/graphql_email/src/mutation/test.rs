@@ -280,7 +280,7 @@ impl EmailMutationService for CapturingEmailMutationService {
                 bcc: input.bcc,
                 body_text: input.body_text,
                 body_html: input.body_html,
-                body_macro: input.body_macro,
+                body_rox: input.body_rox,
                 headers_json: input.headers_json,
                 send_time: input.send_time,
             },
@@ -347,7 +347,7 @@ impl EmailMutationService for CapturingEmailMutationService {
 fn test_sending_link(id: Uuid) -> email_core::models::Link {
     email_core::models::Link {
         id,
-        macro_id: RoxUserIdStr::try_from_email("viewer@example.com").unwrap(),
+        rox_id: RoxUserIdStr::try_from_email("viewer@example.com").unwrap(),
         fusionauth_user_id: "fa-user".to_string(),
         email_address: rox_user_id::email::EmailStr::try_from("viewer@example.com".to_string())
             .unwrap(),

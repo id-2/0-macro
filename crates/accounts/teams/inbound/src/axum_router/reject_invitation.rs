@@ -46,7 +46,7 @@ pub async fn handler<
     state
         .service
         .reject_invitation(
-            &authorization.authorization.user.macro_user_id,
+            &authorization.authorization.user.rox_user_id,
             &team_invite_id,
         )
         .await?;

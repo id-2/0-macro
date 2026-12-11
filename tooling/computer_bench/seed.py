@@ -79,9 +79,9 @@ def main():
     for value in state.values():
         assert "'" not in value
     sql = f"""
-INSERT INTO macro_user (id, username, email, stripe_customer_id)
+INSERT INTO rox_user (id, username, email, stripe_customer_id)
   VALUES ('{USER_UUID}', '{EMAIL}', '{EMAIL}', '{state["customer"]}') ON CONFLICT (id) DO NOTHING;
-INSERT INTO "User" (id, email, macro_user_id, "stripeCustomerId")
+INSERT INTO "User" (id, email, rox_user_id, "stripeCustomerId")
   VALUES ('{user}', '{EMAIL}', '{USER_UUID}', '{state["customer"]}') ON CONFLICT (id) DO NOTHING;
 INSERT INTO team (id, name, owner_id, subscription_id, seat_count, paying)
   VALUES ('{TEAM}', 'Computer bench', '{user}', '{state["subscription"]}', 1, true)
@@ -100,14 +100,14 @@ INSERT INTO team_user (user_id, team_id, team_role) VALUES ('{user}', '{TEAM}', 
             "-U",
             "user",
             "-d",
-            "macrodb",
+            "roxdb",
         ],
         input=sql,
         text=True,
         check=True,
         capture_output=True,
     )
-    print(json.dumps({"email": EMAIL, "macro_user_id": user, "team": TEAM}))
+    print(json.dumps({"email": EMAIL, "rox_user_id": user, "team": TEAM}))
 
 
 if __name__ == "__main__":

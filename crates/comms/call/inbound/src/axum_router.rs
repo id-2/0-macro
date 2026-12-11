@@ -479,7 +479,7 @@ pub async fn get_or_create_call_handler<
         .service
         .start_call(
             &channel_id,
-            user.authorization.user.macro_user_id.clone(),
+            user.authorization.user.rox_user_id.clone(),
             JoinCallRequest {
                 on_other_call: call_core::models::OnOtherCall::Switch,
                 replace: true,
@@ -586,7 +586,7 @@ pub async fn start_call_handler<
     refuse_program_token(user.authorization.user.attribution(), &headers)?;
     if !state
         .service
-        .programmatic_calls_enabled(user.authorization.user.macro_user_id.clone())
+        .programmatic_calls_enabled(user.authorization.user.rox_user_id.clone())
         .await
     {
         return Err(CallError::NotFound("call".to_string()).into());
@@ -598,7 +598,7 @@ pub async fn start_call_handler<
             .service
             .start_call(
                 &channel_id,
-                user.authorization.user.macro_user_id.clone(),
+                user.authorization.user.rox_user_id.clone(),
                 request.map_or_else(JoinCallRequest::default, |body| body.0),
                 credential_is_program(&user.authorization.user.origin),
             )
@@ -626,7 +626,7 @@ pub async fn join_call_handler<
     if !user.authorization.user.is_human_session()
         && !state
             .service
-            .programmatic_calls_enabled(user.authorization.user.macro_user_id.clone())
+            .programmatic_calls_enabled(user.authorization.user.rox_user_id.clone())
             .await
     {
         return Err(CallError::NotFound("call".to_string()).into());
@@ -636,7 +636,7 @@ pub async fn join_call_handler<
             .service
             .join_call(
                 &call_id,
-                user.authorization.user.macro_user_id.clone(),
+                user.authorization.user.rox_user_id.clone(),
                 request.map_or_else(JoinCallRequest::default, |body| body.0),
                 credential_is_program(&user.authorization.user.origin),
             )
@@ -660,7 +660,7 @@ pub async fn leave_call_handler<
 ) -> Result<Json<LeaveCallResponse>, CallHttpError> {
     if !state
         .service
-        .programmatic_calls_enabled(user.authorization.user.macro_user_id.clone())
+        .programmatic_calls_enabled(user.authorization.user.rox_user_id.clone())
         .await
     {
         return Err(CallError::NotFound("call".to_string()).into());
@@ -668,7 +668,7 @@ pub async fn leave_call_handler<
     Ok(Json(
         state
             .service
-            .leave_call(&call_id, user.authorization.user.macro_user_id.clone())
+            .leave_call(&call_id, user.authorization.user.rox_user_id.clone())
             .await?,
     ))
 }
@@ -689,7 +689,7 @@ pub async fn get_call_ring_state_handler<
     Ok(Json(
         state
             .service
-            .get_call_ring_state(&call_id, user.authorization.user.macro_user_id.clone())
+            .get_call_ring_state(&call_id, user.authorization.user.rox_user_id.clone())
             .await?,
     ))
 }
@@ -709,7 +709,7 @@ pub async fn get_live_calls_handler<
     Ok(Json(
         state
             .service
-            .get_live_calls(user.authorization.user.macro_user_id.clone())
+            .get_live_calls(user.authorization.user.rox_user_id.clone())
             .await?,
     ))
 }
@@ -730,7 +730,7 @@ pub async fn get_call_participants_handler<
     Ok(Json(
         state
             .service
-            .get_call_participants(&call_id, user.authorization.user.macro_user_id.clone())
+            .get_call_participants(&call_id, user.authorization.user.rox_user_id.clone())
             .await?,
     ))
 }
@@ -796,7 +796,7 @@ pub async fn get_active_calls_handler<
 ) -> Result<Json<ActiveCallsResponse>, CallHttpError> {
     let response = state
         .service
-        .get_active_calls(user.authorization.user.macro_user_id.clone())
+        .get_active_calls(user.authorization.user.rox_user_id.clone())
         .await?;
     Ok(Json(response))
 }
@@ -1117,7 +1117,7 @@ pub async fn get_batch_call_record_preview_handler<
 
     let response = state
         .service
-        .get_batch_call_record_previews(request, user.authorization.user.macro_user_id.clone())
+        .get_batch_call_record_previews(request, user.authorization.user.rox_user_id.clone())
         .await?;
     Ok(Json(response))
 }
@@ -1151,7 +1151,7 @@ pub async fn leave_or_end_call_handler<
 
     let response = state
         .service
-        .leave_or_end_call(&channel_id, user.authorization.user.macro_user_id.clone())
+        .leave_or_end_call(&channel_id, user.authorization.user.rox_user_id.clone())
         .await?;
 
     Ok(Json(response))
@@ -1198,7 +1198,7 @@ pub async fn decline_call_handler<
 
     state
         .service
-        .decline_call(&call_id, user.authorization.user.macro_user_id.clone())
+        .decline_call(&call_id, user.authorization.user.rox_user_id.clone())
         .await?;
 
     Ok(StatusCode::NO_CONTENT)

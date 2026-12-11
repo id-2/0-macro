@@ -48,7 +48,7 @@ pub async fn handler(
     let receipt = ctx
         .draft_transfers
         .transfer(
-            authorization.authorization.user.macro_user_id,
+            authorization.authorization.user.rox_user_id,
             email_core::draft_transfer::DraftTransferRequest {
                 draft_generation: request.draft_generation,
                 id: request.operation_id,
@@ -81,7 +81,7 @@ pub async fn recover(
 ) -> Result<Json<TransferRecoveryResponse>, UpdateThreadLabelError> {
     let result = ctx
         .draft_transfers
-        .recover(authorization.authorization.user.macro_user_id, id)
+        .recover(authorization.authorization.user.rox_user_id, id)
         .await?;
     Ok(Json(TransferRecoveryResponse {
         committed: result.map(|r| TransferDraftResponse {

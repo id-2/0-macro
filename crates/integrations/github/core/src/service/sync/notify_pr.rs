@@ -74,7 +74,7 @@ impl<
         }
 
         let participant_user_ids = self
-            .pull_request_participant_macro_user_ids(pull_request, upserts)
+            .pull_request_participant_rox_user_ids(pull_request, upserts)
             .await;
         if participant_user_ids.is_empty() {
             return;
@@ -179,7 +179,7 @@ impl<
         })
     }
 
-    pub(super) async fn pull_request_participant_macro_user_ids(
+    pub(super) async fn pull_request_participant_rox_user_ids(
         &self,
         pull_request: &EnrichedGithubPullRequest,
         upserts: &[PullRequestForeignEntityUpsert],
@@ -235,7 +235,7 @@ impl<
         let github_user_ids: Vec<String> = github_user_ids.iter().cloned().collect();
         let links = match self
             .repo
-            .get_macro_ids_by_github_user_ids(&github_user_ids)
+            .get_rox_ids_by_github_user_ids(&github_user_ids)
             .await
         {
             Ok(links) => links,
@@ -249,8 +249,8 @@ impl<
         };
 
         let mut user_ids = HashSet::new();
-        for (github_user_id, macro_ids) in links {
-            if macro_ids.is_empty() {
+        for (github_user_id, rox_ids) in links {
+            if rox_ids.is_empty() {
                 tracing::trace!(
                     participant_github_user_id=%github_user_id,
                     "GitHub PR participant has no Macro user mapping"
@@ -258,15 +258,15 @@ impl<
                 continue;
             }
 
-            for macro_id in macro_ids {
-                match RoxUserIdStr::try_from(macro_id.clone()) {
+            for rox_id in rox_ids {
+                match RoxUserIdStr::try_from(rox_id.clone()) {
                     Ok(user_id) => {
                         user_ids.insert(user_id);
                     }
                     Err(error) => {
                         tracing::warn!(
                             error=?error,
-                            macro_id=%macro_id,
+                            rox_id=%rox_id,
                             participant_github_user_id=%github_user_id,
                             "GitHub PR participant mapping is not a valid Macro user ID"
                         );
@@ -310,7 +310,7 @@ impl<
         };
         let links = match self
             .repo
-            .get_macro_ids_by_github_user_ids(std::slice::from_ref(&github_user_id))
+            .get_rox_ids_by_github_user_ids(std::slice::from_ref(&github_user_id))
             .await
         {
             Ok(links) => links,
@@ -325,8 +325,8 @@ impl<
         };
 
         let mut sender = NotificationSender::default();
-        for macro_id in links.get(&github_user_id).into_iter().flatten() {
-            match RoxUserIdStr::try_from(macro_id.clone()) {
+        for rox_id in links.get(&github_user_id).into_iter().flatten() {
+            match RoxUserIdStr::try_from(rox_id.clone()) {
                 Ok(user_id) => {
                     // A notification has a single sender; many Macro users may
                     // share one GitHub account, so attribute to the first
@@ -339,7 +339,7 @@ impl<
                 Err(error) => {
                     tracing::warn!(
                         error=?error,
-                        macro_id=%macro_id,
+                        rox_id=%rox_id,
                         sender_github_user_id=%github_user_id,
                         "GitHub PR notification sender mapping is not a valid Macro user ID"
                     );

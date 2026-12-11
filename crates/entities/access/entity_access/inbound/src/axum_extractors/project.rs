@@ -91,16 +91,16 @@ where
             });
         }
 
-        let macro_user_id = match authorization.authorization.as_ref() {
+        let rox_user_id = match authorization.authorization.as_ref() {
             Some(RoxAuthorization::User(user))
-            | Some(RoxAuthorization::Internal(Some(user))) => Some(user.macro_user_id.clone()),
+            | Some(RoxAuthorization::Internal(Some(user))) => Some(user.rox_user_id.clone()),
             Some(RoxAuthorization::Bot(_))
             | Some(RoxAuthorization::Harness(_))
             | Some(RoxAuthorization::Internal(None))
             | None => None,
         };
 
-        if let Some(ref user_id) = macro_user_id
+        if let Some(ref user_id) = rox_user_id
             && let Some(entity_access_receipt) = EntityAccessReceipt::for_recorded_owner(
                 user_id.clone(),
                 &project_context.user_id,
@@ -152,7 +152,7 @@ where
         }
 
         let entity_access_receipt =
-            get_project_access_receipt(service.as_ref(), macro_user_id, &project_context.id)
+            get_project_access_receipt(service.as_ref(), rox_user_id, &project_context.id)
                 .await?;
 
         Ok(Self {
@@ -350,7 +350,7 @@ where
             .await?
         }
         Some(RoxAuthorization::User(user)) | Some(RoxAuthorization::Internal(Some(user))) => {
-            get_project_access_receipt(service.as_ref(), Some(user.macro_user_id), project.id())
+            get_project_access_receipt(service.as_ref(), Some(user.rox_user_id), project.id())
                 .await?
         }
         Some(RoxAuthorization::Harness(_)) => return Err(ExtractorError::Unauthorized),
@@ -366,16 +366,16 @@ where
 
 async fn get_project_access_receipt<T: RequiredPermission>(
     service: &impl EntityAccessService,
-    macro_user_id: Option<RoxUserIdStr<'static>>,
+    rox_user_id: Option<RoxUserIdStr<'static>>,
     project_id: &str,
 ) -> Result<EntityAccessReceipt<T>, ExtractorError> {
     let access_level = service
-        .get_access_level(macro_user_id.as_deref(), project_id, EntityType::Project)
+        .get_access_level(rox_user_id.as_deref(), project_id, EntityType::Project)
         .await
         .map_err(ExtractorError::from)?
         .ok_or(ExtractorError::Unauthorized)?;
     let permission = EntityPermission::AccessLevel { access_level };
-    let auth = macro_user_id
+    let auth = rox_user_id
         .map(EntityAccessAuth::Authenticated)
         .unwrap_or(EntityAccessAuth::Unauthenticated);
 

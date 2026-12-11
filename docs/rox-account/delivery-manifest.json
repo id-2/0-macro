@@ -130,7 +130,7 @@
         "services/authentication_service/src/server.rs"
       ],
       "checks": [
-        "macro_user_id 28/28, generic_email_domains 6/6, agent_egress 149/149, gtm_invite 44/44, system_status 10/10, onboarding 6/6, rox_db_client::user::account 2/2, signup_policy 16/16",
+        "rox_user_id 28/28, generic_email_domains 6/6, agent_egress 149/149, gtm_invite 44/44, system_status 10/10, onboarding 6/6, rox_db_client::user::account 2/2, signup_policy 16/16",
         "T23 migrations 2x idempotency on PG 18.7"
       ],
       "evidence": ["T01/T02 verified: immutable account_id, managed StaffRegistry, @rox.one domain trust & auto-join closed."],
@@ -178,7 +178,7 @@
         "services/authentication_service/src/api/registration/handles.rs",
         "apps/web/src/lib/core/constant/mailbox-handle.ts"
       ],
-      "checks": ["macro_user_id 31/31, handles_t05 6/6 on PG 18.7, mailbox-handle.test.ts 3/3"],
+      "checks": ["rox_user_id 31/31, handles_t05 6/6 on PG 18.7, mailbox-handle.test.ts 3/3"],
       "evidence": ["T05 verified: unified handles registry, 15m TTL reservations, 144 rox-one-web reserved routes."],
       "unverified": [],
       "rollback": "Additive schema/endpoint.",

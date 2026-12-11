@@ -132,7 +132,7 @@ let
 
   promptParts = [
     "preamble"
-    "macro_prompt"
+    "rox_prompt"
     "identity"
     "session_instructions"
     "session_note"

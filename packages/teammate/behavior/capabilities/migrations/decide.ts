@@ -20,8 +20,8 @@
  * `main.ts` that ran; then main is pulled and pushed.
  */
 
-import type { Clock } from '@macro-inc/muppet/utilities/time';
-import { isoText } from '@macro-inc/muppet/utilities/time';
+import type { Clock } from '@rox-one/muppet/utilities/time';
+import { isoText } from '@rox-one/muppet/utilities/time';
 import type { Disk } from '../../context/disk.ts';
 import type { Ran } from '../../context/shell.ts';
 import {

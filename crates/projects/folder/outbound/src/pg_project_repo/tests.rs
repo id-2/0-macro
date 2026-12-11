@@ -1424,7 +1424,7 @@ async fn soft_delete_detaches_nested_project_backing_folder_and_rename_syncs_ini
     let owner_email = owner_id.trim_start_matches("macro|");
     let owner_mu_id = uuid::Uuid::now_v7();
     sqlx::query(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $2) ON CONFLICT DO NOTHING"#,
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $2) ON CONFLICT DO NOTHING"#,
     )
     .bind(owner_mu_id)
     .bind(&owner_id)
@@ -1432,7 +1432,7 @@ async fn soft_delete_detaches_nested_project_backing_folder_and_rename_syncs_ini
     .execute(&pool)
     .await?;
     sqlx::query(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING"#,
     )
     .bind(&owner_id)
     .bind(owner_email)

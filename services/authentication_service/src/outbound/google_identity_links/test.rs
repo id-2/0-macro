@@ -59,7 +59,7 @@ async fn a_link_is_still_needed_by_the_addresss_account_or_the_requesters_inbox(
         (account, "own@example.com"),
     ] {
         sqlx::query!(
-            "INSERT INTO macro_user (id,username,email,stripe_customer_id) VALUES ($1,$2,$2,$3)",
+            "INSERT INTO rox_user (id,username,email,stripe_customer_id) VALUES ($1,$2,$2,$3)",
             id,
             email,
             format!("cus_{id}")
@@ -69,14 +69,14 @@ async fn a_link_is_still_needed_by_the_addresss_account_or_the_requesters_inbox(
         .unwrap();
     }
     sqlx::query!(
-        r#"INSERT INTO "User" (id,email,macro_user_id) VALUES ('macro|own@example.com','own@example.com',$1)"#,
+        r#"INSERT INTO "User" (id,email,rox_user_id) VALUES ('macro|own@example.com','own@example.com',$1)"#,
         account
     )
     .execute(&pool)
     .await
     .unwrap();
     sqlx::query!(
-        "INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider) VALUES ($1,'macro|requester@example.com',$2,'Held@example.com','GMAIL')",
+        "INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider) VALUES ($1,'macro|requester@example.com',$2,'Held@example.com','GMAIL')",
         Uuid::from_u128(0xb1),
         requester.to_string()
     )
@@ -123,7 +123,7 @@ async fn a_retry_of_the_same_address_defers_the_release_until_it_ends(pool: sqlx
         (other, "other@example.com"),
     ] {
         sqlx::query!(
-            "INSERT INTO macro_user (id,username,email,stripe_customer_id) VALUES ($1,$2,$2,$3)",
+            "INSERT INTO rox_user (id,username,email,stripe_customer_id) VALUES ($1,$2,$2,$3)",
             id,
             email,
             format!("cus_{id}")

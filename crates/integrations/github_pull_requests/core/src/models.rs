@@ -478,7 +478,7 @@ pub struct StoredGithubPullRequest {
     pub default_branch: Option<String>,
     /// GitHub user ids linked to Macro users within the record's source, resolved at read time.
     #[serde(default)]
-    pub linked_macro_users: std::collections::BTreeMap<String, String>,
+    pub linked_rox_users: std::collections::BTreeMap<String, String>,
     /// The branch and commit the pull request merges into, when known.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub base: Option<GitRefDto>,
@@ -544,7 +544,7 @@ impl StoredGithubPullRequest {
             github_created_at: row.github_created_at,
             requested_reviewers: row.requested_reviewers,
             default_branch: row.default_branch,
-            linked_macro_users: std::collections::BTreeMap::new(),
+            linked_rox_users: std::collections::BTreeMap::new(),
             base: row.base.map(Into::into),
             head: row.head.map(Into::into),
             merged_by: pull_request.merged_by,

@@ -5,15 +5,15 @@ use email_core::{models::EmailBackfillStatus, ports::EmailUserRepo};
     migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../../fixtures", scripts("email_message"))
 )]
-async fn test_link_by_fusionauth_and_macro_id_found(pool: Pool<Postgres>) -> anyhow::Result<()> {
+async fn test_link_by_fusionauth_and_rox_id_found(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let repo = EmailPgRepo::new(
         pool.clone(),
         std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(pool)),
     );
 
-    let macro_id = RoxUserIdStr::parse_from_str("macro|user1@test.com")?;
+    let rox_id = RoxUserIdStr::parse_from_str("macro|user1@test.com")?;
     let link = repo
-        .link_by_fusionauth_and_macro_id("fa-user-1", macro_id, UserProvider::Gmail)
+        .link_by_fusionauth_and_rox_id("fa-user-1", rox_id, UserProvider::Gmail)
         .await?;
 
     assert!(link.is_some(), "Link should exist");
@@ -33,7 +33,7 @@ async fn test_link_by_fusionauth_and_macro_id_found(pool: Pool<Postgres>) -> any
     migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../../fixtures", scripts("email_message"))
 )]
-async fn test_link_by_fusionauth_and_macro_id_wrong_fusionauth(
+async fn test_link_by_fusionauth_and_rox_id_wrong_fusionauth(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
     let repo = EmailPgRepo::new(
@@ -41,9 +41,9 @@ async fn test_link_by_fusionauth_and_macro_id_wrong_fusionauth(
         std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(pool)),
     );
 
-    let macro_id = RoxUserIdStr::parse_from_str("macro|user1@test.com")?;
+    let rox_id = RoxUserIdStr::parse_from_str("macro|user1@test.com")?;
     let link = repo
-        .link_by_fusionauth_and_macro_id("nonexistent-fa-user", macro_id, UserProvider::Gmail)
+        .link_by_fusionauth_and_rox_id("nonexistent-fa-user", rox_id, UserProvider::Gmail)
         .await?;
 
     assert!(
@@ -58,7 +58,7 @@ async fn test_link_by_fusionauth_and_macro_id_wrong_fusionauth(
     migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../../fixtures", scripts("email_message"))
 )]
-async fn test_link_by_fusionauth_and_macro_id_wrong_macro_id(
+async fn test_link_by_fusionauth_and_rox_id_wrong_rox_id(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
     let repo = EmailPgRepo::new(
@@ -66,25 +66,25 @@ async fn test_link_by_fusionauth_and_macro_id_wrong_macro_id(
         std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(pool)),
     );
 
-    let macro_id = RoxUserIdStr::parse_from_str("macro|other@test.com")?;
+    let rox_id = RoxUserIdStr::parse_from_str("macro|other@test.com")?;
     let link = repo
-        .link_by_fusionauth_and_macro_id("fa-user-1", macro_id, UserProvider::Gmail)
+        .link_by_fusionauth_and_rox_id("fa-user-1", rox_id, UserProvider::Gmail)
         .await?;
 
-    assert!(link.is_none(), "Wrong macro_id should return None");
+    assert!(link.is_none(), "Wrong rox_id should return None");
 
     Ok(())
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
-async fn test_inboxes_for_macro_id_includes_own_and_delegated(
+async fn test_inboxes_for_rox_id_includes_own_and_delegated(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
-    // macro_user_links FK-references "User" (which FK-references macro_user), so
+    // rox_user_links FK-references "User" (which FK-references rox_user), so
     // the delegating and delegated accounts must exist as real users.
     sqlx::query(
         r#"
-        INSERT INTO "macro_user" (id, username, email, stripe_customer_id) VALUES
+        INSERT INTO "rox_user" (id, username, email, stripe_customer_id) VALUES
             ('c1000000-0000-0000-0000-000000000001', 'alice', 'alice@test.com', 'stripe_alice'),
             ('c2000000-0000-0000-0000-000000000002', 'shared', 'shared@test.com', 'stripe_shared')
         "#,
@@ -94,7 +94,7 @@ async fn test_inboxes_for_macro_id_includes_own_and_delegated(
 
     sqlx::query(
         r#"
-        INSERT INTO "User" (id, email, name, macro_user_id) VALUES
+        INSERT INTO "User" (id, email, name, rox_user_id) VALUES
             ('macro|alice@test.com', 'alice@test.com', 'Alice', 'c1000000-0000-0000-0000-000000000001'),
             ('macro|shared@test.com', 'shared@test.com', 'Shared Inbox', 'c2000000-0000-0000-0000-000000000002')
         "#,
@@ -104,7 +104,7 @@ async fn test_inboxes_for_macro_id_includes_own_and_delegated(
 
     sqlx::query(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at) VALUES
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at) VALUES
             ('a1000000-0000-0000-0000-000000000001'::uuid, 'macro|alice@test.com', 'fa-alice', 'alice@test.com', 'GMAIL', true, NOW() - INTERVAL '2 hours', NOW()),
             ('a2000000-0000-0000-0000-000000000002'::uuid, 'macro|alice@test.com', 'fa-alice', 'alice.work@test.com', 'GMAIL', true, NOW() - INTERVAL '1 hour', NOW()),
             ('5e000000-0000-0000-0000-000000000003'::uuid, 'macro|shared@test.com', 'fa-shared', 'shared@test.com', 'GMAIL', true, NOW(), NOW()),
@@ -119,7 +119,7 @@ async fn test_inboxes_for_macro_id_includes_own_and_delegated(
     // bob is unrelated.
     sqlx::query(
         r#"
-        INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id) VALUES
+        INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id) VALUES
             ('macro|alice@test.com', 'macro|shared@test.com', '5e000000-0000-0000-0000-000000000003'::uuid)
         "#,
     )
@@ -130,8 +130,8 @@ async fn test_inboxes_for_macro_id_includes_own_and_delegated(
         pool.clone(),
         std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(pool)),
     );
-    let macro_id = RoxUserIdStr::parse_from_str("macro|alice@test.com")?;
-    let links = repo.inboxes_for_macro_id(macro_id.clone()).await?;
+    let rox_id = RoxUserIdStr::parse_from_str("macro|alice@test.com")?;
+    let links = repo.inboxes_for_rox_id(rox_id.clone()).await?;
 
     let emails: std::collections::HashSet<&str> =
         links.iter().map(|l| l.email_address.0.as_ref()).collect();
@@ -157,7 +157,7 @@ async fn test_inboxes_for_macro_id_includes_own_and_delegated(
     );
 
     let detailed_emails = repo
-        .user_inbox_details(macro_id.clone())
+        .user_inbox_details(rox_id.clone())
         .await?
         .into_iter()
         .map(|inbox| inbox.email_address.0.as_ref().to_owned())
@@ -179,12 +179,12 @@ async fn test_inboxes_for_macro_id_includes_own_and_delegated(
         Uuid::parse_str("d0000000-0000-0000-0000-00000000000d")?, // no such inbox
     ];
     let among: std::collections::HashSet<Uuid> = repo
-        .inbox_ids_among(macro_id.clone(), &asked)
+        .inbox_ids_among(rox_id.clone(), &asked)
         .await?
         .into_iter()
         .collect();
     assert_eq!(among, [own, delegated].into_iter().collect());
-    assert!(repo.inbox_ids_among(macro_id, &[]).await?.is_empty());
+    assert!(repo.inbox_ids_among(rox_id, &[]).await?.is_empty());
 
     Ok(())
 }
@@ -276,7 +276,7 @@ async fn user_inbox_details_reports_removal_from_disconnect_until_deletion(
     use email_core::models::{EmailSyncStatus, UserEmailLink};
 
     let link_id = Uuid::parse_str("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")?;
-    let owner = sqlx::query_scalar!("SELECT macro_id FROM email_links WHERE id = $1", link_id)
+    let owner = sqlx::query_scalar!("SELECT rox_id FROM email_links WHERE id = $1", link_id)
         .fetch_one(&pool)
         .await?;
     let owner = RoxUserIdStr::parse_from_str(&owner)?.into_owned();
@@ -430,10 +430,10 @@ async fn test_link_by_fusionauth_email_provider_wrong_fusionauth(
 async fn test_owned_link_for_thread_resolves_own_and_delegated(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
-    // macro_user_links FK-references "User" (which FK-references macro_user).
+    // rox_user_links FK-references "User" (which FK-references rox_user).
     sqlx::query(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+        INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
             ('d1000000-0000-0000-0000-000000000001'::uuid, 'child', 'child@test.com', 'stripe_child'),
             ('d2000000-0000-0000-0000-000000000002'::uuid, 'primary', 'primary@test.com', 'stripe_primary'),
             ('d3000000-0000-0000-0000-000000000003'::uuid, 'stranger', 'stranger@test.com', 'stripe_stranger')
@@ -444,7 +444,7 @@ async fn test_owned_link_for_thread_resolves_own_and_delegated(
 
     sqlx::query(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id) VALUES
+        INSERT INTO "User" (id, email, rox_user_id) VALUES
             ('macro|child@test.com', 'child@test.com', 'd1000000-0000-0000-0000-000000000001'::uuid),
             ('macro|primary@test.com', 'primary@test.com', 'd2000000-0000-0000-0000-000000000002'::uuid),
             ('macro|stranger@test.com', 'stranger@test.com', 'd3000000-0000-0000-0000-000000000003'::uuid)
@@ -455,7 +455,7 @@ async fn test_owned_link_for_thread_resolves_own_and_delegated(
 
     sqlx::query(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at) VALUES
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at) VALUES
             ('c0000000-0000-0000-0000-000000000001'::uuid, 'macro|child@test.com', 'fa-child', 'child@test.com', 'GMAIL', true, NOW(), NOW())
         "#,
     )
@@ -470,7 +470,7 @@ async fn test_owned_link_for_thread_resolves_own_and_delegated(
     .await?;
 
     sqlx::query(
-        r#"INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
+        r#"INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
            VALUES ('macro|primary@test.com', 'macro|child@test.com', 'c0000000-0000-0000-0000-000000000001'::uuid)"#,
     )
     .execute(&pool)

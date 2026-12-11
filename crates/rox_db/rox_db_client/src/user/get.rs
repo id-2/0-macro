@@ -35,23 +35,23 @@ pub async fn get_stripe_customer_id_by_user_id(
 
 /// Gets the user macro id for a given email
 #[tracing::instrument(skip(db))]
-pub async fn get_user_macro_id_by_email(
+pub async fn get_user_rox_id_by_email(
     db: &sqlx::Pool<sqlx::Postgres>,
     email: &str,
 ) -> Result<String, sqlx::Error> {
-    let macro_user_id: String = sqlx::query!(
+    let rox_user_id: String = sqlx::query!(
         r#"
-        SELECT "macro_user_id" as "macro_user_id!"
+        SELECT "rox_user_id" as "rox_user_id!"
         FROM "User"
         WHERE "email" = $1
         "#,
         email
     )
-    .map(|row| row.macro_user_id.to_string())
+    .map(|row| row.rox_user_id.to_string())
     .fetch_one(db)
     .await?;
 
-    Ok(macro_user_id)
+    Ok(rox_user_id)
 }
 
 /// Gets the user id for a given email
@@ -75,17 +75,17 @@ pub async fn get_user_id_by_email(
     Ok(user_id)
 }
 
-/// Returns the `macro_user_id` (FusionAuth uuid) tied to a User row by email, if any.
+/// Returns the `rox_user_id` (FusionAuth uuid) tied to a User row by email, if any.
 /// Used to distinguish "this email belongs to the same macro user" from a true cross-user
 /// account merge.
 #[tracing::instrument(skip(db))]
-pub async fn get_macro_user_id_by_email(
+pub async fn get_rox_user_id_by_email(
     db: &sqlx::Pool<sqlx::Postgres>,
     email: &str,
 ) -> Result<Option<uuid::Uuid>, sqlx::Error> {
     sqlx::query_scalar!(
         r#"
-        SELECT "macro_user_id"
+        SELECT "rox_user_id"
         FROM "User"
         WHERE "email" = $1
         "#,
@@ -127,7 +127,7 @@ pub async fn get_user_profile_by_fusionauth_user_id_and_email(
         r#"
         SELECT id, "organizationId" as "organization_id?"
         FROM "User"
-        WHERE "macro_user_id" = $1
+        WHERE "rox_user_id" = $1
         AND LOWER(email) = LOWER($2)
         "#,
         &fusionauth_user_id,
@@ -150,7 +150,7 @@ pub async fn get_user_profiles_by_fusionauth_user_id(
         r#"
         SELECT id
         FROM "User"
-        WHERE "macro_user_id" = $1
+        WHERE "rox_user_id" = $1
         "#,
         &fusionauth_user_id
     )
@@ -174,7 +174,7 @@ pub async fn get_user_info_by_email(
             id,
             email,
             "organizationId" as "organization_id?",
-            macro_user_id as "macro_user_id?"
+            rox_user_id as "rox_user_id?"
         FROM "User"
         WHERE "email" = $1
         "#,
@@ -192,11 +192,11 @@ pub struct JwtUserInfo {
     pub id: String,
     pub email: String,
     pub organization_id: Option<i32>,
-    pub macro_user_id: uuid::Uuid,
+    pub rox_user_id: uuid::Uuid,
     pub signup_confirmed: bool,
 }
 
-/// Loads the user profile and its `macro_user.signup_confirmed` flag for JWT
+/// Loads the user profile and its `rox_user.signup_confirmed` flag for JWT
 /// population, avoiding a write on logins whose signup is already confirmed.
 #[tracing::instrument(skip_all, err)]
 pub async fn get_jwt_user_info_by_email(
@@ -210,10 +210,10 @@ pub async fn get_jwt_user_info_by_email(
             u.id,
             u.email,
             u."organizationId" AS "organization_id?",
-            u.macro_user_id,
+            u.rox_user_id,
             m.signup_confirmed
         FROM "User" u
-        INNER JOIN macro_user m ON m.id = u.macro_user_id
+        INNER JOIN rox_user m ON m.id = u.rox_user_id
         WHERE u."email" = $1
         "#,
         email
@@ -246,21 +246,21 @@ pub async fn get_user_profile(
     Ok(user_info)
 }
 
-/// Gets the user's macro_user_id (UUID) and id (RoxUserIdStr) by email
+/// Gets the user's rox_user_id (UUID) and id (RoxUserIdStr) by email
 #[tracing::instrument(skip(db), err)]
-pub async fn get_user_macro_user_id_and_id_by_email(
+pub async fn get_user_rox_user_id_and_id_by_email(
     db: &sqlx::Pool<sqlx::Postgres>,
     email: &str,
 ) -> Result<(uuid::Uuid, String), sqlx::Error> {
     sqlx::query!(
         r#"
-        SELECT "macro_user_id" as "macro_user_id!", "id"
+        SELECT "rox_user_id" as "rox_user_id!", "id"
         FROM "User"
         WHERE "email" = $1
         "#,
         email
     )
-    .map(|row| (row.macro_user_id, row.id))
+    .map(|row| (row.rox_user_id, row.id))
     .fetch_one(db)
     .await
 }

@@ -250,7 +250,7 @@ where
     };
     match state
         .service
-        .load(authorization.authorization.macro_user_id.clone(), request)
+        .load(authorization.authorization.rox_user_id.clone(), request)
         .await
     {
         Ok(capabilities) => (

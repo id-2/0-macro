@@ -1,5 +1,5 @@
 import { UserCardTrigger } from '@core/component/UserCardTrigger';
-import { emailToMacroId } from '@core/user/macroId';
+import { emailToRoxId } from '@core/user/roxId';
 import type { JSX } from 'solid-js';
 
 interface Recipient {
@@ -29,7 +29,7 @@ export function EmailUserTooltip(props: EmailUserTooltipProps) {
         displayName: props.recipient?.name ?? props.recipient?.email ?? '',
         email: props.recipient?.email ?? undefined,
         id: props.recipient?.email
-          ? emailToMacroId(props.recipient.email)
+          ? emailToRoxId(props.recipient.email)
           : undefined,
         photoUrl: props.photoUrl,
       }}

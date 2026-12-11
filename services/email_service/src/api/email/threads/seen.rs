@@ -68,7 +68,7 @@ pub async fn seen_handler(
     ctx.email_service
         .service()
         .mark_thread_seen(
-            authorization.authorization.user.macro_user_id.clone(),
+            authorization.authorization.user.rox_user_id.clone(),
             EmailThreadId::from_uuid(thread_id),
         )
         .await

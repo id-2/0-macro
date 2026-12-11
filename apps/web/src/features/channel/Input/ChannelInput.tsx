@@ -508,7 +508,7 @@ export function ChannelInput(props: ChannelInputProps) {
   };
   // Whichever Macro the `@macro` typeahead offers: the classic chat reply or
   // the agent-session bot, depending on rollout.
-  const macroUser = () =>
+  const roxUser = () =>
     (transformUsers
       ? transformUsers([])
       : mentionPeopleMembers(mentionUsers())
@@ -550,7 +550,7 @@ export function ChannelInput(props: ChannelInputProps) {
         },
       ];
     };
-    const macro = features().mentions === true ? macroUser() : undefined;
+    const macro = features().mentions === true ? roxUser() : undefined;
     const startCall = props.onStartCall;
     const callInProgress = !!props.callInProgress;
     return [

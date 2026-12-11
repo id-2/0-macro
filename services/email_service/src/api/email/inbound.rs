@@ -256,13 +256,13 @@ pub trait InboundMailboxLookup: Send + Sync {
 
     /// Resolves an authenticated caller's immutable `account_id` from
     /// `account_user_links` via `user_profile_id` (`macro|<email>`) and/or
-    /// `macro_user_id` (UUID). Fails closed (`Ok(None)`) when unlinked.
+    /// `rox_user_id` (UUID). Fails closed (`Ok(None)`) when unlinked.
     fn resolve_account_id<'a>(
         &'a self,
         user_profile_id: &'a str,
-        macro_user_id: Option<Uuid>,
+        rox_user_id: Option<Uuid>,
     ) -> BoxFuture<'a, Result<Option<Uuid>, InboundEmailError>> {
-        let _ = (user_profile_id, macro_user_id);
+        let _ = (user_profile_id, rox_user_id);
         Box::pin(async { Ok(None) })
     }
 }
@@ -305,7 +305,7 @@ struct InMemoryInboundState {
     mailboxes_by_handle: HashMap<String, InboundMailboxRecord>,
     mailboxes_by_account: HashMap<Uuid, InboundMailboxRecord>,
     account_by_profile: HashMap<String, Uuid>,
-    account_by_macro_user: HashMap<Uuid, Uuid>,
+    account_by_rox_user: HashMap<Uuid, Uuid>,
     messages_by_account: HashMap<Uuid, Vec<StoredInboundMessage>>,
     dedup_index: HashMap<(Uuid, String), StoredInboundMessage>,
     thread_index: HashMap<(Uuid, String), Uuid>,
@@ -333,22 +333,22 @@ impl InMemoryInboundStore {
         state.mailboxes_by_account.insert(record.account_id, record);
     }
 
-    /// Registers an identity link from `user_profile_id` / optional `macro_user_id`
+    /// Registers an identity link from `user_profile_id` / optional `rox_user_id`
     /// to an immutable `account_id` for caller sender verification tests.
     pub fn register_account_link(
         &self,
         account_id: Uuid,
         user_profile_id: impl Into<String>,
-        macro_user_id: Option<Uuid>,
+        rox_user_id: Option<Uuid>,
     ) {
         let mut guard = self.state.lock().expect("in-memory inbound store poisoned");
         guard
             .account_by_profile
             .insert(user_profile_id.into(), account_id);
-        if let Some(macro_user_id) = macro_user_id {
+        if let Some(rox_user_id) = rox_user_id {
             guard
-                .account_by_macro_user
-                .insert(macro_user_id, account_id);
+                .account_by_rox_user
+                .insert(rox_user_id, account_id);
         }
     }
 
@@ -402,7 +402,7 @@ impl InboundMailboxLookup for InMemoryInboundStore {
     fn resolve_account_id<'a>(
         &'a self,
         user_profile_id: &'a str,
-        macro_user_id: Option<Uuid>,
+        rox_user_id: Option<Uuid>,
     ) -> BoxFuture<'a, Result<Option<Uuid>, InboundEmailError>> {
         let result = self
             .state
@@ -413,7 +413,7 @@ impl InboundMailboxLookup for InMemoryInboundStore {
                     .get(user_profile_id)
                     .copied()
                     .or_else(|| {
-                        macro_user_id.and_then(|id| guard.account_by_macro_user.get(&id).copied())
+                        rox_user_id.and_then(|id| guard.account_by_rox_user.get(&id).copied())
                     })
             })
             .map_err(|_| InboundEmailError::StorageUnavailable);
@@ -744,13 +744,13 @@ impl InboundEmailProcessor {
     pub async fn verify_outbound_sender_if_rox(
         &self,
         user_profile_id: &str,
-        macro_user_id: Option<Uuid>,
+        rox_user_id: Option<Uuid>,
         from_address: &str,
     ) -> Result<Option<InboundMailboxRecord>, InboundEmailError> {
         verify_outbound_sender_if_rox(
             self.directory.as_ref(),
             user_profile_id,
-            macro_user_id,
+            rox_user_id,
             from_address,
         )
         .await
@@ -779,14 +779,14 @@ pub fn is_rox_email_address(address: &str) -> bool {
 pub async fn verify_outbound_sender_if_rox(
     directory: &dyn InboundMailboxLookup,
     user_profile_id: &str,
-    macro_user_id: Option<Uuid>,
+    rox_user_id: Option<Uuid>,
     from_address: &str,
 ) -> Result<Option<InboundMailboxRecord>, InboundEmailError> {
     if !is_rox_email_address(from_address) {
         return Ok(None);
     }
     let sender_account_id = directory
-        .resolve_account_id(user_profile_id, macro_user_id)
+        .resolve_account_id(user_profile_id, rox_user_id)
         .await?
         .ok_or(InboundEmailError::UnauthorizedSender)?;
     verify_outbound_sender(directory, sender_account_id, from_address)

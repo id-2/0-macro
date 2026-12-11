@@ -128,7 +128,7 @@ impl PgGithubPullRequestRepo {
                             resolved.insert(cache_key.clone(), ids);
                         }
                         let ids = &resolved[&cache_key];
-                        snapshot.set_macro_ids(&keys, ids);
+                        snapshot.set_rox_ids(&keys, ids);
                         ids.contains_key(&entity.foreign_entity_id.to_ascii_lowercase())
                     } else {
                         false

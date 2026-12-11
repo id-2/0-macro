@@ -17,6 +17,6 @@ impl InboxAccessRepository for super::inbox_catalog::PgInboxCatalog {
     }
 
     async fn accessible_inboxes(&self, caller: &str) -> Result<Vec<Link>, Self::Err> {
-        Ok(email_db_client::links::get::fetch_inboxes_for_macro_id(&self.0, caller).await?)
+        Ok(email_db_client::links::get::fetch_inboxes_for_rox_id(&self.0, caller).await?)
     }
 }

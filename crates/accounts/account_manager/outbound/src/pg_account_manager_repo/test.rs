@@ -20,21 +20,21 @@ async fn seed_users(pool: &PgPool) {
 async fn seed(pool: &PgPool, users: &[(&str, bool)]) {
     for &(id, is_agent) in users {
         let email = id.trim_start_matches("macro|");
-        let macro_user_id = Uuid::now_v7();
+        let rox_user_id = Uuid::now_v7();
         sqlx::query!(
-            "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
-            macro_user_id,
+            "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
+            rox_user_id,
             email,
-            format!("stripe_{macro_user_id}"),
+            format!("stripe_{rox_user_id}"),
         )
         .execute(pool)
         .await
         .unwrap();
         sqlx::query!(
-            r#"INSERT INTO "User" (id, email, macro_user_id, "isAgent") VALUES ($1, $2, $3, $4)"#,
+            r#"INSERT INTO "User" (id, email, rox_user_id, "isAgent") VALUES ($1, $2, $3, $4)"#,
             id,
             email,
-            macro_user_id,
+            rox_user_id,
             is_agent,
         )
         .execute(pool)

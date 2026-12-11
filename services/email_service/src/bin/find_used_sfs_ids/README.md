@@ -39,7 +39,7 @@ cargo run --bin find_used_sfs_ids
 
 ### With Custom Configuration
 ```bash
-export DATABASE_URL="postgresql://user:pass@localhost/macrodb"
+export DATABASE_URL="postgresql://user:pass@localhost/roxdb"
 export SFS_DOMAIN="static-file-service-dev.macro.com"
 export USED_UUIDS_FILE="custom_used_uuids.txt"
 cargo run --bin find_used_sfs_ids

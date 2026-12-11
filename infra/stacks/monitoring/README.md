@@ -5,7 +5,7 @@ Datadog monitors and synthetic tests as code.
 35 resources here (34 monitors and one synthetic test) already exist in
 Datadog. This stack **adopts** them — it does not recreate them. `import.json`
 lists every one by id. Everything else is declared here first and is created
-on deploy: the prod threshold and anomaly monitors (`monitors/macrodb.ts`,
+on deploy: the prod threshold and anomaly monitors (`monitors/roxdb.ts`,
 `redis.ts`, `queues.ts`, `regressions.ts`, `outlook-sync.ts`,
 `routine-suggestions.ts`, `harness-runtimes.ts`, `computer-capacity.ts`, `storage-pool.ts`) and their dashboards, the rollout monitors, the GoAlert webhooks and health check, the Outlook sync, routine suggestions and agent runtime metrics, the Outlook and dev teammate retention filters, one other log-based metric, and one downtime.
 
@@ -43,17 +43,17 @@ and has two services, each with its pair of webhooks declared in `goalert.ts`:
 Paging monitors: the app-down synthetic, ALB non-200 responses and low healthy
 hosts, Lambda error count, web-app source errors, macro-cache memory, RDS high
 CPU, RDS storage, RDS proxy connections, the three SES reputation monitors, the
-GraphQL soup DSS 5xx and DB connections monitors, macrodb blocked
+GraphQL soup DSS 5xx and DB connections monitors, roxdb blocked
 connections, the AI provider account monitor, and the Stripe inbox's
 dead-lettered and late-apply monitors. `error-logs-overall` notifies without paging because it crosses
 its thresholds many times a day.
 
 ## Prod threshold monitors
 
-`monitors/macrodb.ts`, `redis.ts`, `queues.ts`, `regressions.ts`,
+`monitors/roxdb.ts`, `redis.ts`, `queues.ts`, `regressions.ts`,
 `outlook-sync.ts`, `routine-suggestions.ts`, `harness-runtimes.ts`, `computer-capacity.ts`, `storage-pool.ts` and `search-freshness.ts` declare the prod threshold, forecast and anomaly monitors with `prodMonitor()`. The ones
 on CloudWatch metrics, except those whose comment says they have no
-hand-written Grafana copy (in `macrodb.ts`, `redis.ts` and `queues.ts`), have
+hand-written Grafana copy (in `roxdb.ts`, `redis.ts` and `queues.ts`), have
 hand-written copies in Grafana
 (`infra/stacks/observability/nixos/grafana-provisioning/prod-alerts.nix`), and Grafana pages on-call for
 the critical ones marked `pages` there, through GoAlert. Their Datadog copies only notify (GoAlert's
@@ -118,7 +118,7 @@ The gate is that preview:
   (critical 4.5%, warning 2.5%), and `ses-high-email-sends` drops its warning
   and changes `message` to notify instead of page. Its recovery then closes
   only the Notify alert: if it is alerting at deploy, close its Paging alert
-  in GoAlert by hand. `macrodb-free-storage-forecast` changes `name`,
+  in GoAlert by hand. `roxdb-free-storage-forecast` changes `name`,
   `query`, threshold and `message` (used bytes against the autoscaling cap),
   and the RoxDB dashboard its graph.
 - **Already-deployed monitors update their `message`** (GoAlert handles instead
@@ -384,13 +384,13 @@ onward. There is no baseline yet; the 10% threshold is a starting point.
 
 ## Database saturation coverage
 
-`monitors/macrodb.ts` adds a monitor on instance I/O credits
+`monitors/roxdb.ts` adds a monitor on instance I/O credits
 (`EBSIOBalance%`) for the prod instances that report a balance (the read
 replica today; the primary has reported none since its resize on 2026-10-28), with graphs of read plus write IOPS
 against the provisioned storage IOPS, disk queue depth and throughput credits beside
 it, and a Grafana copy. `monitors/storage-pool.ts` adds **one monitor and one
 dashboard** for cloud-storage-service pool waits, per pool. Neither pages.
-[The runbook](../../../docs/runbooks/macrodb.md#io-credits) covers both.
+[The runbook](../../../docs/runbooks/roxdb.md#io-credits) covers both.
 
 The pool monitor and the pool graphs read `db.client.connection.*` metrics and
 have no prod data until the cloud-storage-service release that records them.

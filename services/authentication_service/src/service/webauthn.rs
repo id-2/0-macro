@@ -1060,7 +1060,7 @@ pub async fn resolve_account_id_for_email(
     .map_err(|e| WebAuthnError::Database(e.to_string()))
 }
 
-/// Resolves an account ID for `email`, lazily linking a legacy `macro_user` row into
+/// Resolves an account ID for `email`, lazily linking a legacy `rox_user` row into
 /// `accounts` + `account_user_links` when needed so existing accounts can enroll passkeys.
 pub async fn resolve_or_ensure_account_id_for_email(
     db: &PgPool,
@@ -1071,10 +1071,10 @@ pub async fn resolve_or_ensure_account_id_for_email(
     }
 
     let normalized_email = email.trim().to_ascii_lowercase();
-    let Some(macro_user_id) = sqlx::query_scalar::<_, Uuid>(
+    let Some(rox_user_id) = sqlx::query_scalar::<_, Uuid>(
         r#"
         SELECT id
-        FROM macro_user
+        FROM rox_user
         WHERE LOWER(email) = LOWER($1)
         LIMIT 1
         "#,
@@ -1094,7 +1094,7 @@ pub async fn resolve_or_ensure_account_id_for_email(
         .map_err(|e| WebAuthnError::Database(e.to_string()))?;
     let account_id = ensure_account_link_in_tx(
         &mut *tx,
-        macro_user_id,
+        rox_user_id,
         &profile_id,
         AccountStatus::Pending,
         true,

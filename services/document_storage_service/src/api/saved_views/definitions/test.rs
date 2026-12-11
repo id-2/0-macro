@@ -233,9 +233,9 @@ fn user_access_token() -> String {
         iss: String::new(),
         email: "member@example.com".into(),
         fusion_user_id: "test-fusion-user".into(),
-        macro_user_id: VIEWER.into(),
+        rox_user_id: VIEWER.into(),
         rox_organization_id: None,
-        root_macro_id: None,
+        root_rox_id: None,
     };
     let mut header = Header::new(Algorithm::HS256);
     header.kid = Some("test-access-token".into());

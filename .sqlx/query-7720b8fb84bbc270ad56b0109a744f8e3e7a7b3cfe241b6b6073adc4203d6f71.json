@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO rox_user (id, username, email, stripe_customer_id)\n               VALUES ($1, $2, $2, $3)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7720b8fb84bbc270ad56b0109a744f8e3e7a7b3cfe241b6b6073adc4203d6f71"
+}

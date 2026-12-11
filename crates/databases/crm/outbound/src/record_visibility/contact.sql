@@ -5,12 +5,12 @@ SELECT
     EXISTS (
         SELECT 1 FROM crm_contact_sources source
         JOIN email_links link ON link.id = source.link_id
-        WHERE source.contact_id = ct.id AND link.macro_id = $2
+        WHERE source.contact_id = ct.id AND link.rox_id = $2
     ) AS "own_mail!",
     EXISTS (
         SELECT 1 FROM crm_contact_sources source
         JOIN email_links link ON link.id = source.link_id
-        WHERE source.contact_id = ct.id AND link.macro_id <> $2
+        WHERE source.contact_id = ct.id AND link.rox_id <> $2
     ) AS "other_mail!",
     (c.visibility = 'private') IS TRUE AS "inherited_private!",
     false AS "other_private_child!"

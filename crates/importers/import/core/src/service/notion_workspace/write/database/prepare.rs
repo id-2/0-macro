@@ -213,7 +213,7 @@ pub(in super::super::super) async fn prepare_database<
             import_id: item.import_id,
             kind: WrittenKind::DateRangeProperty,
             object: property.clone(),
-            macro_id: created.database_id,
+            rox_id: created.database_id,
         }))
         .collect();
         facts.push(WrittenObject::own(
@@ -336,7 +336,7 @@ async fn reserve_view_name<Store: WrittenObjects>(
                     import_id: progress.import_id,
                     kind: WrittenKind::ViewName,
                     object: serde_json::to_string(&(notion, &name))?,
-                    macro_id: id.into_uuid(),
+                    rox_id: id.into_uuid(),
                 }])
                 .await?;
             return Ok(name);

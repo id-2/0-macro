@@ -64,13 +64,13 @@ export function createSearchOperatorValues(
  * shared with them, as the search service reads `from:me`.
  */
 export function ownInboxAddresses(
-  links: readonly { email_address: string; macro_id: string }[],
+  links: readonly { email_address: string; rox_id: string }[],
   viewer: string | undefined
 ): string[] {
   if (!viewer) return [];
   const owner = viewer.toLowerCase();
   return links
-    .filter((link) => link.macro_id.toLowerCase() === owner)
+    .filter((link) => link.rox_id.toLowerCase() === owner)
     .map((link) => link.email_address);
 }
 

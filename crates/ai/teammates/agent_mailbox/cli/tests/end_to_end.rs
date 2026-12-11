@@ -88,11 +88,11 @@ impl RoxAuthorizationService for BearerIsTheAgent {
 }
 
 async fn insert_agent(pool: &PgPool, id: &str, name: &str) {
-    let macro_user_id = Uuid::now_v7();
+    let rox_user_id = Uuid::now_v7();
     let email = id.trim_start_matches("macro|");
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
-        macro_user_id,
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
+        rox_user_id,
         email,
         format!("cus_{email}"),
     )
@@ -100,11 +100,11 @@ async fn insert_agent(pool: &PgPool, id: &str, name: &str) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, name, macro_user_id, "isAgent") VALUES ($1, $2, $3, $4, TRUE)"#,
+        r#"INSERT INTO "User" (id, email, name, rox_user_id, "isAgent") VALUES ($1, $2, $3, $4, TRUE)"#,
         id,
         email,
         name,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await

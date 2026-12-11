@@ -1,9 +1,9 @@
-INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
     ('70000000-0000-0000-0000-000000000001', 'alice@example.com', 'alice@example.com', 'cus_alice'),
     ('70000000-0000-0000-0000-000000000002', 'bob@example.com', 'bob@example.com', 'cus_bob'),
     ('70000000-0000-0000-0000-000000000003', 'carol@example.com', 'carol@example.com', 'cus_carol'),
     ('70000000-0000-0000-0000-000000000004', 'dave@example.com', 'dave@example.com', 'cus_dave');
-INSERT INTO "User" (id, email, macro_user_id) VALUES
+INSERT INTO "User" (id, email, rox_user_id) VALUES
     ('macro|alice@example.com', 'alice@example.com', '70000000-0000-0000-0000-000000000001'),
     ('macro|bob@example.com', 'bob@example.com', '70000000-0000-0000-0000-000000000002'),
     ('macro|carol@example.com', 'carol@example.com', '70000000-0000-0000-0000-000000000003'),

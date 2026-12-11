@@ -131,7 +131,7 @@ pub async fn notion_report_handler<T: NotionWorkspaceImporter, Auth: RoxAuthoriz
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Response {
     match service
-        .notion_import_report(&user.authorization.user.macro_user_id)
+        .notion_import_report(&user.authorization.user.rox_user_id)
         .await
     {
         Ok(report) => Json(report).into_response(),
@@ -155,7 +155,7 @@ pub async fn cancel_notion_handler<T: NotionWorkspaceImporter, Auth: RoxAuthoriz
     State(service): State<Arc<T>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Response {
-    let user = user.authorization.user.macro_user_id;
+    let user = user.authorization.user.rox_user_id;
     if let Err(e) = service.cancel_notion_import(&user).await {
         return cancel_error_response(e);
     }
@@ -177,7 +177,7 @@ pub async fn workspace_report_handler<T: WorkspaceImporter, Auth: RoxAuthorizati
         return unknown_source_response(&source);
     };
     match service
-        .workspace_import_report(&user.authorization.user.macro_user_id, source)
+        .workspace_import_report(&user.authorization.user.rox_user_id, source)
         .await
     {
         Ok(report) => Json(report).into_response(),
@@ -196,7 +196,7 @@ pub async fn cancel_workspace_handler<T: WorkspaceImporter, Auth: RoxAuthorizati
     let Ok(source) = ImportSource::from_str(&source) else {
         return unknown_source_response(&source);
     };
-    let user = user.authorization.user.macro_user_id;
+    let user = user.authorization.user.rox_user_id;
     if let Err(error) = service.cancel_workspace_import(&user, source).await {
         return cancel_error_response(error);
     }
@@ -251,7 +251,7 @@ pub async fn get_state_handler<T: ImportService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<T>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Response {
-    match service.state(user.authorization.user.macro_user_id).await {
+    match service.state(user.authorization.user.rox_user_id).await {
         Ok(state) => Json(state).into_response(),
         Err(e) => error_response(e),
     }
@@ -276,7 +276,7 @@ pub async fn run_import_handler<T: ImportService, Auth: RoxAuthorizationService>
 ) -> Response {
     match service
         .run_import(
-            user.authorization.user.macro_user_id,
+            user.authorization.user.rox_user_id,
             body.import_ids,
             body.discard_ids,
         )
@@ -309,7 +309,7 @@ pub async fn discover_handler<T: ImportService, Auth: RoxAuthorizationService>(
         return unknown_source_response(&source);
     };
     match service
-        .start_discovery(user.authorization.user.macro_user_id, source)
+        .start_discovery(user.authorization.user.rox_user_id, source)
         .await
     {
         Ok(_) => StatusCode::NO_CONTENT.into_response(),

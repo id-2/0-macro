@@ -135,7 +135,7 @@ pub(super) fn setup() -> (BackfillService<Fake, Fake, Fake, Fake, Fake>, Fake) {
 pub(super) fn link() -> Link {
     Link {
         id: LINK,
-        macro_id: RoxUserIdStr::try_from("macro|owner@example.com".to_string()).unwrap(),
+        rox_id: RoxUserIdStr::try_from("macro|owner@example.com".to_string()).unwrap(),
         fusionauth_user_id: "owner".into(),
         email_address: EmailStr::try_from("owner@example.com".to_string()).unwrap(),
         provider: UserProvider::Gmail,
@@ -211,14 +211,14 @@ pub(super) fn seed() -> BackfillPubsubMessage {
 pub(super) fn population() -> BackfillPubsubMessage {
     input(BackfillOperation::PopulateCrmForUser(
         PopulateCrmForUserPayload {
-            macro_id: link().macro_id,
+            rox_id: link().rox_id,
         },
     ))
 }
 pub(super) fn depopulation() -> BackfillPubsubMessage {
     input(BackfillOperation::DepopulateCrmForUser(
         DepopulateCrmForUserPayload {
-            macro_id: link().macro_id,
+            rox_id: link().rox_id,
             team_id: TEAM,
         },
     ))
@@ -686,7 +686,7 @@ pub(super) fn provider_message(
         labels: vec![],
         body_text: Some("body".to_string()),
         body_html_sanitized: None,
-        body_macro: None,
+        body_rox: None,
         attachments: vec![],
         attachments_draft: vec![],
         attachments_forwarded: vec![],

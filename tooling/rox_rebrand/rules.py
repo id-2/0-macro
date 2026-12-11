@@ -50,73 +50,95 @@ NPM_EXACT_RENAMES: tuple[tuple[str, str], ...] = (
 NPM_SCOPE_FROM = "@macro-inc/"
 NPM_SCOPE_TO = "@rox-one/"
 
-# Rust language keywords, third-party crate names, encoding/spreadsheet terms,
-# and physical PostgreSQL schema column/table identifiers that must NEVER be
-# rewritten so Rust macros, Excel macro support, and SQLx/live DB queries compile.
+# Rust language keywords, third-party crate names, character encodings, spreadsheet
+# macro domain terms, and historical rollout enum/trigger string literals that must NEVER
+# be rewritten so Rust macros, Excel/VBA macro support, and forward SQL migrations work.
 PRESERVED_IDENTIFIERS: frozenset[str] = frozenset({
-    # Rust language & ecosystem macro identifiers
+    # Rust language & ecosystem macro identifiers + all external Cargo.lock *macro* crates
     "macro",
     "macros",
     "macro2",
     "macro_rules",
+    "MACRO_RULES",
     "macro_export",
     "macro_use",
     "decl_macro",
     "macro_metavar_expr",
     "proc_macro",
     "proc_macro2",
+    "proc_macro2_diagnostics",
     "proc_macro_derive",
     "proc_macro_attribute",
     "proc_macro_error",
     "proc_macro_error2",
+    "proc_macro_error_attr2",
     "proc_macro_crate",
     "proc_macro_hack",
-    "strum_macros",
-    "phf_macros",
-    "unused_macros",
-    "tokio_macros",
+    "arg_enum_proc_macro",
+    "aristo_macros",
+    "async_openai_macros",
+    "aws_smithy_runtime_api_macros",
     "axum_macros",
-    "sqlx_macros",
+    "cached_proc_macro",
+    "cached_proc_macro_types",
+    "cssparser_macros",
     "darling_macro",
+    "derive_builder_macro",
+    "doppleganger_macros",
+    "doppleganger_macros_parse",
+    "equator_macro",
+    "futures_macro",
+    "include_dir_macros",
+    "jni_macros",
+    "jni_sys_macros",
+    "kinded_macros",
+    "lazy_regex_proc_macros",
+    "maud_macros",
+    "noop_proc_macro",
+    "nutype_macros",
+    "openssl_macros",
     "paste_macro",
+    "phf_macros",
+    "profiling_procmacros",
+    "rmcp_macros",
+    "rusticata_macros",
+    "serde_with_macros",
+    "specta_macros",
+    "sqlx_macros",
+    "sqlx_macros_core",
+    "strum_macros",
+    "time_macros",
+    "tinyvec_macros",
+    "tokio_macros",
     "tracing_macros",
+    "turso_macros",
+    "unused_macros",
+    "wasm_bindgen_macro",
+    "wasm_bindgen_macro_support",
+    "wasm_bindgen_test_macro",
+    "wit_bindgen_rust_macro",
+    "worker_macros",
     # Character encodings & Excel/VBA spreadsheet macro domain terms
     "MacRoman",
+    "Macrossa",
     "allowMacros",
     "macrosheets",
     "macro_sheet",
     "macro_sheets",
+    "MACRO_SHEET",
     "MACRO_SHEET_WARNING",
     "CH_MACRO",
     "has_macros",
     "vba_macro",
     "vba_macros",
-    # Physical PostgreSQL schema table & column identifiers (SQLx & live DB compatibility)
-    "macrodb",
-    "setup_macrodb",
-    "macro_user",
-    "macro_user_email_verification",
-    "macro_user_info",
-    "macro_user_links",
-    "macro_user_voice",
-    "team_joined_macro_email",
-    "macro_user_id",
-    "to_merge_macro_user_id",
-    "root_macro_id",
-    "macro_id",
-    "macro_ids",
-    "primary_macro_id",
-    "child_macro_id",
-    "body_macro",
-    "restore_body_macro",
-    "macro_absorbed",
-    "macro_value",
-    "macro_prompt",
-    "MacroPrompt",
-    "MacroPromptPermission",
-    "MacroPromptAttachment",
-    "MACRO_AI",
-    "MACRO_CODER",
+    "macro_quote",
+    "TAG_MACRO_QUOTE",
+    # Historical rollout enum/JSON string literals & MicroVM module name
+    "macrod_missing",
+    "macrod_connected",
+    "macrod_misses",
+    "restart_macrod",
+    "test_macro_box_vm",
 })
 
 # Workspace crate base-names whose package name and directory rename from macro_* -> rox_*
@@ -169,6 +191,8 @@ EXPLICIT_FILE_RENAMES: dict[str, str] = {
         "apps/web/tauri/android_push_plugin/android/src/main/res/drawable/ic_rox_notification.xml",
     "checks/checks/python/macro_email_domain.py": "checks/checks/python/rox_email_domain.py",
     "checks/tests/test_macro_email_domain.py": "checks/tests/test_rox_email_domain.py",
+    "crates/email/invite_email/templates/colleague_joined_macro.html":
+        "crates/email/invite_email/templates/colleague_joined_rox.html",
 }
 
 # Third-party Macro Inc. analytics / advertising tracker IDs that must never ship in Rox builds.
@@ -230,27 +254,59 @@ def map_crate_name(name: str) -> str:
 
 
 IDENTIFIER_TOKEN_RE = re.compile(
-    r"\b(?:macro_[A-Za-z0-9_]+|Macro[A-Z][A-Za-z0-9_]*|MACRO_[A-Z0-9_]+|tryMacro[A-Z][A-Za-z0-9_]*|hideIncompleteMacro[A-Za-z0-9_]*)\b"
+    r"\b(?:"
+    r"macro_[A-Za-z0-9_]+"
+    r"|Macro[A-Z][A-Za-z0-9_]*"
+    r"|Macrotation[A-Za-z0-9_]*"
+    r"|MACRO_[A-Z0-9_]+"
+    r"|tryMacro[A-Z][A-Za-z0-9_]*"
+    r"|hideIncompleteMacro[A-Za-z0-9_]*"
+    r"|[A-Za-z0-9_]*_macro_(?:user|users|id|ids|prompt|prompts|db|email|items|message|share)[A-Za-z0-9_]*"
+    r"|(?:[A-Za-z0-9_]*_)?(?:body_macro|email_attachments_macro|attachments_macro|shared_macro2?|macrodb)(?:_[A-Za-z0-9_]+)?"
+    r"|macro(?:Id|Ids|IdToEmail|UserId|UserIds|UserIdStr|User|Users|Absorbed|Uuid|TaskId|Prompt|Prompts|PromptId|Call|Draft)"
+    r"|(?:primary|child|shared|root|emailTo|is)MacroId"
+    r"|toMergeMacroUserId|linkedMacroUsers|bodyMacro|restoreBodyMacro"
+    r")\b"
 )
 
 
 def transform_identifier_token(token: str) -> str:
-    """Deterministically transform a matched code identifier token if not preserved."""
+    """Deterministically transform a matched code or SQL schema identifier token if not preserved."""
     if token in PRESERVED_IDENTIFIERS:
         return token
-    if token in RENAMED_CRATE_BASES:
-        # Note: `macro_user_id` is both a crate name AND a SQL/struct field name;
-        # `macro_user_id` is in PRESERVED_IDENTIFIERS so generic token scan leaves struct fields
-        # untouched, while dedicated Rust import & Cargo manifest rules rewrite the crate reference!
+    if token.endswith(("_proc_macro", "_proc_macros", "_procmacros")):
+        return token
+    if token in RENAMED_CRATE_BASES and "_" not in token[6:]:
         return map_crate_name(token)
-    if token.startswith("macro_"):
-        return "rox_" + token[6:]
-    if token.startswith("Macro"):
-        return "Rox" + token[5:]
-    if token.startswith("MACRO_"):
-        return "ROX_" + token[6:]
-    if token.startswith("tryMacro"):
-        return "tryRox" + token[8:]
-    if token.startswith("hideIncompleteMacro"):
-        return "hideIncompleteRox" + token[19:]
-    return token
+    out = token
+    if out == "macrodb":
+        return "roxdb"
+    if out.startswith("macro_"):
+        out = "rox_" + out[6:]
+    elif out.startswith("Macrotation"):
+        out = "Roxtation" + out[11:]
+    elif out.startswith("Macro"):
+        out = "Rox" + out[5:]
+    elif out.startswith("MACRO_"):
+        out = "ROX_" + out[6:]
+    elif out.startswith("tryMacro"):
+        out = "tryRox" + out[8:]
+    elif out.startswith("hideIncompleteMacro"):
+        out = "hideIncompleteRox" + out[19:]
+    elif out.startswith("macro") and len(out) > 5 and out[5].isupper():
+        out = "rox" + out[5:]
+
+    out = out.replace("_macrodb", "_roxdb")
+    while "_macro_" in out:
+        out = out.replace("_macro_", "_rox_")
+    if out.endswith("_macro"):
+        out = out[:-6] + "_rox"
+    elif out.endswith("_macro2"):
+        out = out[:-7] + "_rox2"
+    out = (
+        out.replace("MacroId", "RoxId")
+        .replace("MacroUser", "RoxUser")
+        .replace("BodyMacro", "BodyRox")
+        .replace("bodyMacro", "bodyRox")
+    )
+    return out

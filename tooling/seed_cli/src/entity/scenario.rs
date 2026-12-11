@@ -34,7 +34,7 @@ struct LocalE2eUserAlias {
 
 #[derive(Debug, Deserialize)]
 struct LocalE2eUser {
-    macro_user_id: String,
+    rox_user_id: String,
     user_id: String,
     username: String,
     email: String,
@@ -88,7 +88,7 @@ fn reset_users_sql(users: &[LocalE2eUser]) -> String {
         .join(", ");
     let rox_user_ids = users
         .iter()
-        .map(|user| sql_string(&user.macro_user_id))
+        .map(|user| sql_string(&user.rox_user_id))
         .collect::<Vec<_>>()
         .join(", ");
     let emails = users
@@ -99,14 +99,14 @@ fn reset_users_sql(users: &[LocalE2eUser]) -> String {
 
     format!(
         r#"DELETE FROM "User" WHERE id IN ({user_ids}) OR email IN ({emails});
-DELETE FROM macro_user WHERE id IN ({rox_user_ids}) OR email IN ({emails});"#,
+DELETE FROM rox_user WHERE id IN ({rox_user_ids}) OR email IN ({emails});"#,
     )
 }
 
 fn seed_users_sql(users: &[LocalE2eUser]) -> String {
     let rox_user_values = values_sql(users.iter().map(|user| {
         vec![
-            sql_string(&user.macro_user_id),
+            sql_string(&user.rox_user_id),
             sql_string(&user.username),
             sql_string(&user.email),
             sql_string(&user.stripe_customer_id),
@@ -119,7 +119,7 @@ fn seed_users_sql(users: &[LocalE2eUser]) -> String {
             sql_string(&user.user_id),
             sql_string(&user.email),
             sql_string(&user.stripe_customer_id),
-            sql_string(&user.macro_user_id),
+            sql_string(&user.rox_user_id),
             sql_bool(user.tutorial_complete).to_string(),
             sql_bool(user.has_onboarding_documents).to_string(),
         ]
@@ -127,7 +127,7 @@ fn seed_users_sql(users: &[LocalE2eUser]) -> String {
 
     let verification_values = values_sql(users.iter().map(|user| {
         vec![
-            sql_string(&user.macro_user_id),
+            sql_string(&user.rox_user_id),
             sql_string(&user.email),
             sql_bool(user.is_verified).to_string(),
         ]
@@ -135,7 +135,7 @@ fn seed_users_sql(users: &[LocalE2eUser]) -> String {
 
     let info_values = values_sql(users.iter().map(|user| {
         vec![
-            sql_string(&user.macro_user_id),
+            sql_string(&user.rox_user_id),
             sql_string(&user.first_name),
             sql_string(&user.last_name),
         ]
@@ -159,7 +159,7 @@ ON CONFLICT DO NOTHING;"#
     };
 
     format!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id, has_trialed) VALUES
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id, has_trialed) VALUES
   {rox_user_values}
 ON CONFLICT (id) DO UPDATE SET
   username = EXCLUDED.username,
@@ -167,24 +167,24 @@ ON CONFLICT (id) DO UPDATE SET
   stripe_customer_id = EXCLUDED.stripe_customer_id,
   has_trialed = EXCLUDED.has_trialed;
 
-INSERT INTO "User" (id, email, "stripeCustomerId", macro_user_id, "tutorialComplete", "hasOnboardingDocuments") VALUES
+INSERT INTO "User" (id, email, "stripeCustomerId", rox_user_id, "tutorialComplete", "hasOnboardingDocuments") VALUES
   {user_values}
 ON CONFLICT (id) DO UPDATE SET
   email = EXCLUDED.email,
   "stripeCustomerId" = EXCLUDED."stripeCustomerId",
-  macro_user_id = EXCLUDED.macro_user_id,
+  rox_user_id = EXCLUDED.rox_user_id,
   "tutorialComplete" = EXCLUDED."tutorialComplete",
   "hasOnboardingDocuments" = EXCLUDED."hasOnboardingDocuments";
 
-INSERT INTO macro_user_email_verification (macro_user_id, email, is_verified) VALUES
+INSERT INTO rox_user_email_verification (rox_user_id, email, is_verified) VALUES
   {verification_values}
 ON CONFLICT (email) DO UPDATE SET
-  macro_user_id = EXCLUDED.macro_user_id,
+  rox_user_id = EXCLUDED.rox_user_id,
   is_verified = EXCLUDED.is_verified;
 
-INSERT INTO macro_user_info (macro_user_id, first_name, last_name) VALUES
+INSERT INTO rox_user_info (rox_user_id, first_name, last_name) VALUES
   {info_values}
-ON CONFLICT (macro_user_id) DO UPDATE SET
+ON CONFLICT (rox_user_id) DO UPDATE SET
   first_name = EXCLUDED.first_name,
   last_name = EXCLUDED.last_name;
 {role_insert}"#,
@@ -423,11 +423,11 @@ fn validate_scenario_database_url(database_url: &str) -> anyhow::Result<()> {
     let database = parsed.path().trim_start_matches('/');
 
     let is_local_host = matches!(host, "localhost" | "127.0.0.1" | "::1" | "postgres");
-    let is_local_db = username == "user" && database == "macrodb";
+    let is_local_db = username == "user" && database == "roxdb";
 
     ensure!(
         is_local_host && is_local_db,
-        "refusing to run scenario seeding against DATABASE_URL host={host:?} user={username:?} database={database:?}; expected the local docker database postgres://user:...@(localhost|127.0.0.1|postgres):<port>/macrodb"
+        "refusing to run scenario seeding against DATABASE_URL host={host:?} user={username:?} database={database:?}; expected the local docker database postgres://user:...@(localhost|127.0.0.1|postgres):<port>/roxdb"
     );
 
     Ok(())
@@ -449,11 +449,11 @@ fn validate_local_e2e_database_url(database_url: &str) -> anyhow::Result<()> {
     let username = parsed.username();
     let database = parsed.path().trim_start_matches('/');
     let is_local_host = matches!(host, "localhost" | "127.0.0.1" | "::1" | "postgres");
-    let is_local_compose_db = username == "user" && database == "macrodb";
+    let is_local_compose_db = username == "user" && database == "roxdb";
 
     ensure!(
         is_local_host && is_local_compose_db,
-        "refusing to run local-e2e-smoke seed against DATABASE_URL host={host:?} user={username:?} database={database:?}; expected a local database postgres://user:...@(localhost|127.0.0.1|postgres):<port>/macrodb"
+        "refusing to run local-e2e-smoke seed against DATABASE_URL host={host:?} user={username:?} database={database:?}; expected a local database postgres://user:...@(localhost|127.0.0.1|postgres):<port>/roxdb"
     );
 
     Ok(())
@@ -465,18 +465,18 @@ mod tests {
 
     #[test]
     fn local_e2e_database_url_accepts_localhost_compose_db() {
-        validate_local_e2e_database_url("postgres://user:password@localhost:5432/macrodb").unwrap();
-        validate_local_e2e_database_url("postgres://user:password@localhost:31000/macrodb")
+        validate_local_e2e_database_url("postgres://user:password@localhost:5432/roxdb").unwrap();
+        validate_local_e2e_database_url("postgres://user:password@localhost:31000/roxdb")
             .unwrap();
-        validate_local_e2e_database_url("postgres://user:password@127.0.0.1:5432/macrodb").unwrap();
-        validate_local_e2e_database_url("postgres://user:password@postgres:5432/macrodb").unwrap();
+        validate_local_e2e_database_url("postgres://user:password@127.0.0.1:5432/roxdb").unwrap();
+        validate_local_e2e_database_url("postgres://user:password@postgres:5432/roxdb").unwrap();
     }
 
     #[test]
     fn local_e2e_database_url_rejects_dev_like_db() {
         assert!(
             validate_local_e2e_database_url(
-                "postgres://macrouser:secret@macro-db-dev.example.com:5432/macrodb"
+                "postgres://macrouser:secret@macro-db-dev.example.com:5432/roxdb"
             )
             .is_err()
         );
@@ -485,7 +485,7 @@ mod tests {
     #[test]
     fn local_e2e_database_url_rejects_wrong_local_user() {
         assert!(
-            validate_local_e2e_database_url("postgres://macrouser:secret@localhost:5432/macrodb")
+            validate_local_e2e_database_url("postgres://macrouser:secret@localhost:5432/roxdb")
                 .is_err()
         );
     }

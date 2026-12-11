@@ -154,7 +154,7 @@ pub async fn list_entities_handler<T: ImportStager, Auth: RoxAuthorizationServic
 ) -> Result<Json<ImportEntitiesResponse>, LedgerError> {
     let entities = service
         .list_entities(
-            &user.authorization.user.macro_user_id,
+            &user.authorization.user.rox_user_id,
             query.source,
             query.status,
         )
@@ -184,7 +184,7 @@ pub async fn track_entity_handler<T: ImportStager, Auth: RoxAuthorizationService
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Json(body): Json<TrackImportEntityRequest>,
 ) -> Result<Json<TrackImportEntityResponse>, LedgerError> {
-    let user = user.authorization.user.macro_user_id;
+    let user = user.authorization.user.rox_user_id;
     let response = match body.status {
         TrackImportStatus::Staged => {
             let outcome = service
@@ -279,7 +279,7 @@ pub async fn decline_entity_handler<T: ImportStager, Auth: RoxAuthorizationServi
     Path(id): Path<Uuid>,
 ) -> Result<StatusCode, LedgerError> {
     match service
-        .discard_entity(&user.authorization.user.macro_user_id, id)
+        .discard_entity(&user.authorization.user.rox_user_id, id)
         .await?
     {
         DiscardOutcome::Discarded => Ok(StatusCode::NO_CONTENT),
@@ -315,7 +315,7 @@ pub async fn import_notion_page_handler<T: NotionPageImporter, Auth: RoxAuthoriz
         return Err(LedgerError::Invalid("a Notion page URL or id is required"));
     }
     let response = match service
-        .import_notion_page(&user.authorization.user.macro_user_id, page)
+        .import_notion_page(&user.authorization.user.rox_user_id, page)
         .await?
     {
         ImportNotionPageOutcome::Imported {

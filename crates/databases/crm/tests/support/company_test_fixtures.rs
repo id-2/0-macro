@@ -9,23 +9,23 @@ const OWNER: &str = "macro|owner@example.com";
 
 /// Insert the team and its owner records.
 pub async fn seed_team(pool: &PgPool, team_id: Uuid, owner_id: &str) -> sqlx::Result<()> {
-    let macro_user_id = Uuid::now_v7();
+    let rox_user_id = Uuid::now_v7();
 
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)"#,
-        macro_user_id,
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)"#,
+        rox_user_id,
         owner_id,
         owner_id,
-        format!("stripe_{macro_user_id}"),
+        format!("stripe_{rox_user_id}"),
     )
     .execute(pool)
     .await?;
 
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
         owner_id,
         owner_id,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await?;
@@ -79,7 +79,7 @@ pub async fn insert_company(
 pub async fn insert_email_link(pool: &PgPool, owner_id: &str, email: &str) -> sqlx::Result<Uuid> {
     let link_id = Uuid::now_v7();
     sqlx::query!(
-        r#"INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        r#"INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
            VALUES ($1, $2, $3, $4, 'GMAIL')"#,
         link_id,
         owner_id,
@@ -94,7 +94,7 @@ pub async fn insert_email_link(pool: &PgPool, owner_id: &str, email: &str) -> sq
 /// Record a team sharing grant for a mailbox.
 pub async fn consent_to_mailbox(pool: &PgPool, team: Uuid, link: Uuid) -> anyhow::Result<()> {
     use crm_core::email_privacy::{EmailPrivacyChange, EmailPrivacyRepository};
-    let user = sqlx::query_scalar!("SELECT macro_id FROM email_links WHERE id = $1", link)
+    let user = sqlx::query_scalar!("SELECT rox_id FROM email_links WHERE id = $1", link)
         .fetch_one(pool)
         .await?;
     sqlx::query!(

@@ -193,7 +193,7 @@ async fn a_paced_import_round_does_not_take_another_mailboxs_turn(db: PgPool) {
     .unwrap();
     let polled = rox_uuid::generate_uuid_v7();
     sqlx::query!(r#"
-        INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider,grant_generation)
+        INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,grant_generation)
         VALUES ($1,'macro|polled@example.com','outlook-owner','polled@example.com','OUTLOOK',1)
     "#,polled).execute(&db).await.unwrap();
     sqlx::query!(
@@ -255,7 +255,7 @@ async fn an_import_first_turn_whose_rounds_all_wait_for_room_reads_a_poll(db: Pg
     .unwrap();
     let polled = rox_uuid::generate_uuid_v7();
     sqlx::query!(r#"
-        INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider,grant_generation)
+        INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,grant_generation)
         VALUES ($1,'macro|polled@example.com','outlook-owner','polled@example.com','OUTLOOK',1)
     "#,polled).execute(&db).await.unwrap();
     sqlx::query!(
@@ -343,7 +343,7 @@ async fn an_import_round_the_gate_refuses_waits_like_a_paced_one(db: PgPool) {
     .unwrap();
     let polled = rox_uuid::generate_uuid_v7();
     sqlx::query!(r#"
-        INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider,grant_generation)
+        INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,grant_generation)
         VALUES ($1,'macro|polled@example.com','outlook-owner','polled@example.com','OUTLOOK',1)
     "#,polled).execute(&db).await.unwrap();
     sqlx::query!(

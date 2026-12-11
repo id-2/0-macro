@@ -121,7 +121,7 @@ function spanP95(
 const dashboard = new datadog.Dashboard('storage-pool-saturation', {
   title: 'Search and database saturation',
   description:
-    'Pool waits in cloud-storage-service beside search stage timings, the service tasks and the database instance, to tell a saturated database from a starved service. Declared in infra/stacks/monitoring/monitors/storage-pool.ts; see docs/runbooks/macrodb.md#pool-waits.',
+    'Pool waits in cloud-storage-service beside search stage timings, the service tasks and the database instance, to tell a saturated database from a starved service. Declared in infra/stacks/monitoring/monitors/storage-pool.ts; see docs/runbooks/roxdb.md#pool-waits.',
   layoutType: 'ordered',
   templateVariables: [
     { name: 'env', prefix: 'env', default: 'prod' },
@@ -267,5 +267,5 @@ prodMonitor('storage-pool-wait', {
   pages: false,
   description: `The prod cloud-storage-service \`{{[${POOL}].name}}\` pool's longest wait for a database connection averaged {{value}} s a minute over 10 minutes. Normal is 0. A wait is recorded only while every connection in the pool is in use, and it is time queued inside the service before any SQL runs, not query time. Two causes look the same here. The database is slow, so connections come back late: active sessions per vCPU or I/O credits on the dashboard are off and task CPU is normal or low. Or the service is starved, so its tasks hold connections they are not using: the busiest task's CPU is near 100% and the database is idle.`,
   dashboard: dashboard.url,
-  runbook: 'docs/runbooks/macrodb.md#pool-waits',
+  runbook: 'docs/runbooks/roxdb.md#pool-waits',
 });

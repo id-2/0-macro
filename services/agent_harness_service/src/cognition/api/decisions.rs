@@ -122,7 +122,7 @@ pub async fn decide(
     let Json(request) = request.map_err(|error| invalid_body(&error))?;
     state
         .decisions
-        .decide(user.authorization.user.macro_user_id.clone(), request)
+        .decide(user.authorization.user.rox_user_id.clone(), request)
         .await
         .map(Json)
         .map_err(DecisionErrorBody::from)
@@ -156,7 +156,7 @@ pub(crate) async fn decide_in_batches(
     let Json(request) = request.map_err(|error| invalid_body(&error))?;
     decide_batch(
         state.decisions.as_ref(),
-        user.authorization.user.macro_user_id.clone(),
+        user.authorization.user.rox_user_id.clone(),
         request,
         BATCH_DEADLINE,
     )

@@ -11,7 +11,7 @@ pub struct Config {
     /// Comma-separated macro IDs to backfill, for a canary: each of their
     /// mailboxes is flagged in one statement. When unset, the whole
     /// `email_attachments` table is walked in batches.
-    pub macro_ids: Option<String>,
+    pub rox_ids: Option<String>,
     pub database_url: String,
     /// Number of users processed concurrently when `ROX_IDS` is set.
     /// Defaults to 1, capped at 50 to bound DB connection usage.
@@ -67,9 +67,9 @@ impl Config {
                 "END_BLOCK must be after START_BLOCK"
             );
         }
-        let macro_ids = RoxIds::new().map(|v| v.to_string());
+        let rox_ids = RoxIds::new().map(|v| v.to_string());
         anyhow::ensure!(
-            macro_ids.is_none() || end_block.is_none(),
+            rox_ids.is_none() || end_block.is_none(),
             "END_BLOCK bounds the block pass; unset ROX_IDS to use it"
         );
         let blocks_per_batch = match BlocksPerBatch::new() {
@@ -85,7 +85,7 @@ impl Config {
         };
 
         Ok(Self {
-            macro_ids,
+            rox_ids,
             database_url: DatabaseUrl::new()
                 .context("DATABASE_URL not set")?
                 .to_string(),

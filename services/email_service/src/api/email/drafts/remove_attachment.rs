@@ -50,7 +50,7 @@ pub async fn handler(
         attachment_id,
     }): Path<PathParams>,
 ) -> Result<impl IntoResponse, AttachmentApiError> {
-    let actor = &authorization.authorization.user.macro_user_id;
+    let actor = &authorization.authorization.user.rox_user_id;
     ctx.draft_attachments
         .remove(
             actor,

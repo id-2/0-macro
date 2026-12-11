@@ -94,7 +94,7 @@ pub async fn link_agent_session_task<
         .service
         .link_task(
             AgentSessionId::new_from_uuid(session_id),
-            &caller.authorization.user.macro_user_id,
+            &caller.authorization.user.rox_user_id,
             &request.task_id.to_string(),
         )
         .await?;

@@ -325,7 +325,7 @@ async fn run_coordinator(
                 job_id: calendar_job_id,
                 email_link_id: link.id,
             },
-            link.macro_id.as_ref(),
+            link.rox_id.as_ref(),
             access_token,
             OccurrenceRange::maintenance_horizon(Utc::now()),
             &mut report,
@@ -338,7 +338,7 @@ async fn run_coordinator(
     if report.changed() {
         ctx.calendar_refresh
             .refresh_inbox_viewers(
-                link.macro_id.as_ref(),
+                link.rox_id.as_ref(),
                 link.id,
                 report.team_ooo_changed || run_result.is_err(),
             )

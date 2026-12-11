@@ -31,10 +31,10 @@ function UserLine(props: { authorId: string; editedAt: Date }) {
   const name = useAuthorName(
     () => props.authorId,
     (userId) => {
-      const macroId = tryRoxId(userId);
+      const roxId = tryRoxId(userId);
       return (
-        getDisplayNameParts(macroId).firstName ||
-        (macroId ? (getShownEmail(macroId) ?? getDisplayName(macroId)) : userId)
+        getDisplayNameParts(roxId).firstName ||
+        (roxId ? (getShownEmail(roxId) ?? getDisplayName(roxId)) : userId)
       );
     }
   );

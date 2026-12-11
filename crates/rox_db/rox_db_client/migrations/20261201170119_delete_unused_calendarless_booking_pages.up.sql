@@ -31,9 +31,9 @@ WITH removed AS (
       AND p.configuration -> 'eventTypes' -> 0 -> 'durationMinutes' = '30'::jsonb
       AND p.configuration -> 'eventTypes' -> 0 ->> 'location' = ''
       AND (
-            (coalesce(p.configuration -> 'eventTypes' -> 0 -> 'macroCall', 'false'::jsonb) = 'true'::jsonb
+            (coalesce(p.configuration -> 'eventTypes' -> 0 -> 'roxCall', 'false'::jsonb) = 'true'::jsonb
              AND coalesce(p.configuration -> 'eventTypes' -> 0 -> 'googleMeet', 'false'::jsonb) = 'false'::jsonb)
-         OR (coalesce(p.configuration -> 'eventTypes' -> 0 -> 'macroCall', 'false'::jsonb) = 'false'::jsonb
+         OR (coalesce(p.configuration -> 'eventTypes' -> 0 -> 'roxCall', 'false'::jsonb) = 'false'::jsonb
              AND coalesce(p.configuration -> 'eventTypes' -> 0 -> 'googleMeet', 'false'::jsonb) = 'true'::jsonb)
           )
       AND NOT EXISTS (SELECT 1 FROM scheduling_booking b WHERE b.profile_id = p.id)
@@ -42,18 +42,18 @@ WITH removed AS (
             FROM email_links l
             JOIN calendar_accounts a ON a.email_link_id = l.id
             JOIN calendars c ON c.account_id = a.id
-            WHERE l.macro_id = p.user_id
+            WHERE l.rox_id = p.user_id
               AND a.sync_status <> 'disabled'
               AND NOT c.is_deleted
               AND c.is_primary
               AND c.access_role IN ('owner', 'writer'))
       AND NOT EXISTS (
             SELECT 1
-            FROM macro_user_links d
+            FROM rox_user_links d
             JOIN email_links l ON l.id = d.link_id
             JOIN calendar_accounts a ON a.email_link_id = l.id
             JOIN calendars c ON c.account_id = a.id
-            WHERE d.primary_macro_id = p.user_id
+            WHERE d.primary_rox_id = p.user_id
               AND a.sync_status <> 'disabled'
               AND NOT c.is_deleted
               AND c.is_primary

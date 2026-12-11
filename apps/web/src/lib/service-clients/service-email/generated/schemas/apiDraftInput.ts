@@ -29,10 +29,10 @@ export interface ApiDraftInput {
   /** HTML body (base64 URL_SAFE_NO_PAD encoded). Sanitized before storage. */
   body_html?: ApiDraftInputBodyHtml;
   /** Macro body format. */
-  body_macro?: ApiDraftInputBodyMacro;
+  body_rox?: ApiDraftInputBodyMacro;
   /** The body written as Markdown, rendered into the HTML and plain-text
 parts before it is stored, the way a confirmed send renders its body.
-Leave `body_text`, `body_html` and `body_macro` out with it. */
+Leave `body_text`, `body_html` and `body_rox` out with it. */
   body_markdown?: ApiDraftInputBodyMarkdown;
   /** Plain text body, stored and sent verbatim: Markdown in it goes out as
 typed. */

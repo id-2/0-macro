@@ -74,7 +74,7 @@ fn confirmation_requires_a_complete_affirmative_line() {
                 &mut diagnostics,
                 Environment::Production,
                 "db.example.invalid",
-                "macrodb",
+                "roxdb",
                 NonZeroUsize::new(7).expect("positive limit"),
             ),
             approved,
@@ -83,7 +83,7 @@ fn confirmation_requires_a_complete_affirmative_line() {
         let prompt = String::from_utf8(diagnostics).expect("UTF-8 prompt");
         assert!(prompt.contains("Initialize missing turn projections for up to 7 sessions"));
         assert!(prompt.contains(&Environment::Production.to_string()));
-        assert!(prompt.contains("db.example.invalid/macrodb"));
+        assert!(prompt.contains("db.example.invalid/roxdb"));
     }
 }
 

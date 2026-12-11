@@ -1,11 +1,11 @@
 import { getDisplayName } from './displayName';
-import { tryRoxId } from './macroId';
+import { tryRoxId } from './roxId';
 import type { IUser } from './types';
 
 // TODO: consolidate idToEmail, see idToEmail in email.ts
 /**
  * Converts a user id to an email address.
- * @deprecated Use `macroIdToEmail` with a validated `RoxId` instead.
+ * @deprecated Use `roxIdToEmail` with a validated `RoxId` instead.
  */
 export function idToEmail(id: string): string {
   return id.replace('macro|', '');
@@ -13,7 +13,7 @@ export function idToEmail(id: string): string {
 
 /**
  * Converts an email address to a user id.
- * @deprecated Use `emailToMacroId` instead for type-safe RoxId creation.
+ * @deprecated Use `emailToRoxId` instead for type-safe RoxId creation.
  */
 export function emailToId(email: string): string {
   return `macro|${email}`;

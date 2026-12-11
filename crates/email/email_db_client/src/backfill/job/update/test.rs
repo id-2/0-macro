@@ -15,7 +15,7 @@ async fn initialization_lease_is_fenced_reclaimable_and_publishes_once(
     let email_job_id = Uuid::new_v4();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         VALUES ($1, $2, $2, $3, 'GMAIL')
         "#,
         link_id,
@@ -86,7 +86,7 @@ async fn failing_an_active_scan_marks_it_terminal(pool: PgPool) -> anyhow::Resul
     let email_job_id = Uuid::new_v4();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         VALUES ($1, $2, $2, $3, 'GMAIL')
         "#,
         link_id,
@@ -132,7 +132,7 @@ async fn completing_an_active_scan_runs_completion_effects_once(
     let email_job_id = Uuid::new_v4();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         VALUES ($1, $2, $2, $3, 'GMAIL')
         "#,
         link_id,
@@ -201,7 +201,7 @@ async fn zero_thread_completion_is_fenced_by_init_lease(pool: PgPool) -> anyhow:
     let current_lease = Uuid::new_v4();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         VALUES ($1, $2, $2, $3, 'GMAIL')
         "#,
         link_id,
@@ -287,7 +287,7 @@ async fn failing_a_terminal_scan_is_an_idempotent_noop(pool: PgPool) -> anyhow::
     let email_job_id = Uuid::new_v4();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         VALUES ($1, $2, $2, $3, 'GMAIL')
         "#,
         link_id,

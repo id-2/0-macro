@@ -445,7 +445,7 @@ async fn compares_with_every_supported_operator() {
 }
 
 #[tokio::test]
-async fn buckets_by_the_macro_user_id() {
+async fn buckets_by_the_rox_user_id() {
     let server = serving(json!([flag(json!([{"rollout_percentage": 50}]))])).await;
     let flags = loader(&server, Environment::Production);
     let mut inside = 0;

@@ -224,7 +224,7 @@ async fn invitation_delegation_is_scoped_to_the_granted_inbox(pool: PgPool) {
     event(&pool, &repo, owner, private_link).await;
     sqlx::query!(
         r#"
-        INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
+        INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
         VALUES ($1, $2, $3)
         "#,
         viewer,
@@ -263,7 +263,7 @@ async fn invitation_delegation_is_scoped_to_the_granted_inbox(pool: PgPool) {
     ));
 
     sqlx::query!(
-        "DELETE FROM macro_user_links WHERE primary_macro_id = $1 AND link_id = $2",
+        "DELETE FROM rox_user_links WHERE primary_rox_id = $1 AND link_id = $2",
         viewer,
         delegated_link,
     )
@@ -302,7 +302,7 @@ async fn invitation_delegation_preserves_connection_and_sync_states(pool: PgPool
     provider_ids(&repo, link).await;
     sqlx::query!(
         r#"
-        INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
+        INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
         VALUES ($1, $2, $3)
         "#,
         viewer,

@@ -1,4 +1,4 @@
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider) VALUES
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider) VALUES
 ('00000000-0000-4000-a000-000000000004', 'macro|v@example.com', 'fa-v', 'v-imap@example.com', 'IMAP'),
 ('00000000-0000-4000-a000-000000000005', 'macro|v@example.com', 'fa-v', 'v-imap-two@example.com', 'IMAP'),
 ('00000000-0000-4000-a000-000000000006', 'macro|g@example.com', 'fa-g', 'g-imap@example.com', 'IMAP');

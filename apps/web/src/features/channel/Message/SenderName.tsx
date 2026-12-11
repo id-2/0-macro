@@ -27,8 +27,8 @@ export function MessageSenderName(props: SenderNameProps) {
 }
 
 export function SenderName(props: { message: MessageData }) {
-  const macroId = () => tryRoxId(props.message.sender_id);
-  const displayName = () => getDisplayName(macroId());
+  const roxId = () => tryRoxId(props.message.sender_id);
+  const displayName = () => getDisplayName(roxId());
   const sender = useLiveBotSender(
     () => props.message.sender ?? senderFromStorageId(props.message.sender_id)
   );

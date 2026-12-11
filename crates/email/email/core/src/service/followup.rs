@@ -48,7 +48,7 @@ where
         }
         let links = self
             .email_repo
-            .inboxes_for_macro_id(user.clone())
+            .inboxes_for_rox_id(user.clone())
             .await
             .map_err(|e| EmailErr::RepoErr(anyhow::Error::from(e)))?;
         let mut expression = thread_ids

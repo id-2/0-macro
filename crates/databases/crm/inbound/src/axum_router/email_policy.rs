@@ -57,7 +57,7 @@ where
         let user = authentication.authorization;
         let service = Arc::<Eas>::from_ref(state);
         let receipt =
-            user_team_receipt::<MemberTeamRole, Eas>(service.as_ref(), user.macro_user_id.clone())
+            user_team_receipt::<MemberTeamRole, Eas>(service.as_ref(), user.rox_user_id.clone())
                 .await
                 .map_err(IntoResponse::into_response)?
                 .ok_or_else(|| CrmHttpError::from(CrmError::AccessDenied).into_response())?;

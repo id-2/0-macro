@@ -66,7 +66,7 @@ async fn begin_sign_in(
     };
     sqlx::query(
         "INSERT INTO in_progress_user_link \
-             (id, macro_user_id, linked_email, email_provider, requested_google_scopes, \
+             (id, rox_user_id, linked_email, email_provider, requested_google_scopes, \
               granted_google_scopes, created_at) \
          VALUES ($1, $2, $3, $4::email_user_provider_enum, $5, $5, \
                  (now() AT TIME ZONE 'utc') - make_interval(hours => $6))",
@@ -91,7 +91,7 @@ async fn finish_sign_in(user: &User, attempt: Uuid) -> Result<ApiResponse, Repor
 /// The unfinished sign-ins a user has.
 async fn open_sign_ins(stack: &Stack, user: &User) -> Result<Vec<Uuid>, Report> {
     let attempts: Vec<Uuid> = sqlx::query_scalar(
-        "SELECT id FROM in_progress_user_link WHERE macro_user_id = $1 ORDER BY id",
+        "SELECT id FROM in_progress_user_link WHERE rox_user_id = $1 ORDER BY id",
     )
     .bind(user.fusion_id())
     .fetch_all(stack.db())

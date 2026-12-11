@@ -1,7 +1,7 @@
 -- Extends entity_filter_tests.sql with one representative document for every
 -- Documents-view membership class used by the server projection contract.
 
-INSERT INTO public.macro_user (id, username, email, stripe_customer_id)
+INSERT INTO public.rox_user (id, username, email, stripe_customer_id)
 VALUES (
     '00000000-0000-0000-0000-000000000002',
     'phase0other',
@@ -10,7 +10,7 @@ VALUES (
 )
 ON CONFLICT DO NOTHING;
 
-INSERT INTO public."User" ("id", "email", "stripeCustomerId", "organizationId", "macro_user_id")
+INSERT INTO public."User" ("id", "email", "stripeCustomerId", "organizationId", "rox_user_id")
 VALUES (
     'macro|phase0-other@example.com',
     'phase0-other@example.com',

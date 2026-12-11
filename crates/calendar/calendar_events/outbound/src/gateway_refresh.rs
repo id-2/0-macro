@@ -88,7 +88,7 @@ impl GatewayCalendarRefresh {
         let mut viewers = vec![owner_id.to_owned()];
         let mut resolved = true;
         match sqlx::query_scalar!(
-            "SELECT primary_macro_id FROM macro_user_links WHERE link_id = $1",
+            "SELECT primary_rox_id FROM rox_user_links WHERE link_id = $1",
             link_id,
         )
         .fetch_all(&self.db)

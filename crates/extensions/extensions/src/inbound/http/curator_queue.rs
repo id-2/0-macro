@@ -115,7 +115,7 @@ fn require_person<A: RoxAuthorizationService>(
         return Err(ApiError::from(ErrorCode::Forbidden));
     }
     Ok(Actor {
-        user: user.authorization.macro_user_id,
+        user: user.authorization.rox_user_id,
         kind: ActorKind::PersonInSession,
         session: None,
         operation: None,

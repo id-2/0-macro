@@ -106,7 +106,7 @@ fn seed() -> Seed {
 pub(super) async fn connected(db: &PgPool) -> Uuid {
     let link = rox_uuid::generate_uuid_v7();
     sqlx::query!(r#"
-        INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider,grant_generation)
+        INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,grant_generation)
         VALUES ($1,'macro|ada@example.com','outlook-owner','ada@example.com','OUTLOOK',1)
     "#,link).execute(db).await.unwrap();
     sqlx::query!(

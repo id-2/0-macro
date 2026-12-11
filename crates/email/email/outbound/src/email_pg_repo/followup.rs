@@ -23,9 +23,9 @@ impl EmailFollowupRepo for EmailPgRepo {
                 EXISTS (
                     SELECT 1 FROM email_links l
                     WHERE lower(l.email_address) = lower(c.email_address)
-                      AND (l.macro_id = $3 OR EXISTS (
-                          SELECT 1 FROM macro_user_links mul
-                          WHERE mul.link_id = l.id AND mul.primary_macro_id = $3
+                      AND (l.rox_id = $3 OR EXISTS (
+                          SELECT 1 FROM rox_user_links mul
+                          WHERE mul.link_id = l.id AND mul.primary_rox_id = $3
                       ))
                 ) AS "from_self!"
             FROM email_messages m

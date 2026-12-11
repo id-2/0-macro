@@ -8,7 +8,7 @@
 import type { BotId } from './botId';
 import type { BotKind } from './botKind';
 import type { BotOwner } from './botOwner';
-import type { RoxUserIdStr } from './macroUserIdStr';
+import type { RoxUserIdStr } from './roxUserIdStr';
 
 /**
  * Public body of `bot.created`.

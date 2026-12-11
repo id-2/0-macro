@@ -15,7 +15,7 @@ pub struct DeletedUserInfo {
 /// `user_id` is the canonical lowercase profile id. Some older profiles were
 /// stored with capitals (`macro|Name@Example.com`), so the account's profiles
 /// are matched case-insensitively. An account has only a few profiles, so
-/// `User_macro_user_id_idx` bounds the rows compared.
+/// `User_rox_user_id_idx` bounds the rows compared.
 ///
 /// The delete cascades widely and can cross another delete's cascade; a
 /// deadlock Postgres resolves against it is tried again.
@@ -24,13 +24,13 @@ pub struct DeletedUserInfo {
 pub async fn delete_user(
     db: &sqlx::Pool<sqlx::Postgres>,
     user_id: &str,
-    macro_user_id: &uuid::Uuid,
+    rox_user_id: &uuid::Uuid,
 ) -> Result<DeletedUserInfo, sqlx::Error> {
     pg_conflict_retry::retry_conflicts(pg_conflict_retry::is_conflict, || async {
         sqlx::query!(
-            r#"DELETE FROM "User" WHERE macro_user_id = $2 AND lower(id) = lower($1) RETURNING id, email, "organizationId" as organization_id"#,
+            r#"DELETE FROM "User" WHERE rox_user_id = $2 AND lower(id) = lower($1) RETURNING id, email, "organizationId" as organization_id"#,
             user_id,
-            macro_user_id,
+            rox_user_id,
         )
         .map(|r| DeletedUserInfo {
             email: r.email,

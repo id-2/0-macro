@@ -99,9 +99,9 @@ pub async fn handler(
         return Err((StatusCode::TOO_MANY_REQUESTS, "daily rate limit exceeded").into_response());
     }
 
-    // get the user's macro_user_id through their email
-    let to_merge_macro_user_id =
-        rox_db_client::user::get::get_user_macro_id_by_email(&ctx.db, &req.email)
+    // get the user's rox_user_id through their email
+    let to_merge_rox_user_id =
+        rox_db_client::user::get::get_user_rox_id_by_email(&ctx.db, &req.email)
             .await
             .map_err(|e| {
                 tracing::error!(error=?e, "failed to get user macro id");
@@ -118,7 +118,7 @@ pub async fn handler(
     let code = rox_db_client::account_merge_request::create_account_merge_request(
         &ctx.db,
         &user_context.fusion_user_id,
-        &to_merge_macro_user_id,
+        &to_merge_rox_user_id,
     )
     .await
     .map_err(|e| {

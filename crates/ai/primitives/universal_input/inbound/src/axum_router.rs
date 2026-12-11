@@ -115,7 +115,7 @@ where
     Ok(Json(
         state
             .service
-            .classify(user.authorization.user.macro_user_id, input)
+            .classify(user.authorization.user.rox_user_id, input)
             .await?,
     ))
 }
@@ -136,7 +136,7 @@ where
     Ok(Json(
         state
             .service
-            .extract(user.authorization.user.macro_user_id, input)
+            .extract(user.authorization.user.rox_user_id, input)
             .await?,
     ))
 }
@@ -203,7 +203,7 @@ where
     };
     let response = state
         .service
-        .due_date(owner.macro_user_id, input)
+        .due_date(owner.rox_user_id, input)
         .await
         .map_err(|error| InputApiError::from(error).into_response())?;
     Ok(Json(response))

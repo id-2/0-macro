@@ -85,7 +85,7 @@ where
     ) -> Result<(), EmailErr> {
         let link = self
             .email_repo
-            .inboxes_for_macro_id(actor.clone())
+            .inboxes_for_rox_id(actor.clone())
             .await
             .map_err(anyhow::Error::from)?
             .into_iter()
@@ -121,7 +121,7 @@ where
             ScheduleChange::Set(send_time) => {
                 EmailMacroEvent::message_send_queued(MessageSendQueuedMetadata {
                     link_id,
-                    owner: link.macro_id,
+                    owner: link.rox_id,
                     actor: Some(actor),
                     message_id,
                     thread_id,
@@ -132,7 +132,7 @@ where
             ScheduleChange::Cancel => {
                 EmailMacroEvent::message_send_cancelled(MessageSendCancelledMetadata {
                     link_id,
-                    owner: link.macro_id,
+                    owner: link.rox_id,
                     actor: Some(actor),
                     message_id,
                     thread_id,

@@ -5,7 +5,7 @@
 // monitors (DSS CPU and task count, macro-db-prod connections, gateway bytes
 // and active connections) were removed on 2026-12-05: they fired on ordinary
 // traffic. Two capacity monitors replace them: CPU at the task cap and gateway
-// connection rejections. macrodb.ts watches database connections.
+// connection rejections. roxdb.ts watches database connections.
 //
 // Thresholds sit above the 7 days before the 2026-10-11 ramp: none of these
 // would have fired in that week except where noted. Request volume and

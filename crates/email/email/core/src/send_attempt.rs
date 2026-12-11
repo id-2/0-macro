@@ -46,7 +46,7 @@ pub struct SendSnapshot {
     /// Original editor text; omitted values use the approved body.
     pub restore_body_text: Option<String>,
     /// Original editor document; omitted values use the approved body.
-    pub restore_body_macro: Option<String>,
+    pub restore_body_rox: Option<String>,
 }
 
 /// Authoritative state of an admitted or cancelled send attempt.

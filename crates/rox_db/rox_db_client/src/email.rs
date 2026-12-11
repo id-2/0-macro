@@ -4,14 +4,14 @@ use rox_user_id::user_id::RoxUserIdStr;
 #[tracing::instrument(skip(db))]
 pub async fn check_user_email_link(
     db: &sqlx::Pool<sqlx::Postgres>,
-    macro_user_id: &RoxUserIdStr<'static>,
+    rox_user_id: &RoxUserIdStr<'static>,
 ) -> anyhow::Result<bool> {
     let link_id = sqlx::query!(
         r#"
     SELECT id FROM email_links
-    WHERE macro_id = $1
+    WHERE rox_id = $1
     "#,
-        macro_user_id.as_ref()
+        rox_user_id.as_ref()
     )
     .map(|row| row.id)
     .fetch_optional(db)

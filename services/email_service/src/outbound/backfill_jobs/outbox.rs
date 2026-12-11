@@ -133,7 +133,7 @@ impl CrmOutboxTransaction for PgOutboxTransaction {
             return Ok(sqlx::query_scalar!(
                 r#"SELECT EXISTS (
                     SELECT 1 FROM crm_email_consent c
-                    JOIN email_links l ON l.id = c.link_id AND l.macro_id = c.user_id AND l.is_primary AND l.deleting_at IS NULL
+                    JOIN email_links l ON l.id = c.link_id AND l.rox_id = c.user_id AND l.is_primary AND l.deleting_at IS NULL
                     JOIN team_user member ON member.team_id = c.team_id AND member.user_id = c.user_id
                     JOIN crm_email_policy_work w ON w.team_id = c.team_id AND w.link_id = c.link_id AND w.user_id = c.user_id
                     WHERE c.team_id = $1 AND c.link_id = $3 AND c.user_id = $2
@@ -148,7 +148,7 @@ impl CrmOutboxTransaction for PgOutboxTransaction {
                    SELECT user_id,link_id,enabled,mode,consent_incarnation
                    FROM crm_email_consent WHERE team_id=$1 AND link_id=$3 AND user_id=$2 OFFSET 0
                ) c
-               JOIN email_links l ON l.id = c.link_id AND l.macro_id = c.user_id AND l.is_primary AND l.deleting_at IS NULL
+               JOIN email_links l ON l.id = c.link_id AND l.rox_id = c.user_id AND l.is_primary AND l.deleting_at IS NULL
                WHERE c.enabled AND c.mode = 'all' AND c.consent_incarnation IS NULL) AS "enabled!""#,
             row.team_id,
             row.user_id,

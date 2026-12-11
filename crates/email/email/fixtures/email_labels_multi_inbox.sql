@@ -2,29 +2,29 @@
 -- labels_by_thread_ids reader visibility across owned, linked, and other
 -- inboxes.
 
-INSERT INTO "macro_user" (id, username, email, stripe_customer_id)
+INSERT INTO "rox_user" (id, username, email, stripe_customer_id)
 SELECT '10000000-0000-0000-0000-000000000001', email_address, email_address, 'cus_1'
 FROM email_links
 WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
-INSERT INTO "macro_user" (id, username, email, stripe_customer_id)
+INSERT INTO "rox_user" (id, username, email, stripe_customer_id)
 VALUES ('10000000-0000-0000-0000-000000000002', 'linked@example.com', 'linked@example.com', 'cus_2');
 
-INSERT INTO "User" (id, email, name, macro_user_id)
-SELECT macro_id, email_address, 'User 1', '10000000-0000-0000-0000-000000000001'
+INSERT INTO "User" (id, email, name, rox_user_id)
+SELECT rox_id, email_address, 'User 1', '10000000-0000-0000-0000-000000000001'
 FROM email_links
 WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 
-INSERT INTO "User" (id, email, name, macro_user_id)
+INSERT INTO "User" (id, email, name, rox_user_id)
 VALUES ('macro|linked@example.com', 'linked@example.com', 'Linked', '10000000-0000-0000-0000-000000000002');
 
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
 VALUES
     ('aaaaaaaa-aaaa-aaaa-aaaa-bbbbbbbbbbbb', 'macro|linked@example.com', 'linked', 'linked@example.com', 'OUTLOOK', true, NOW(), NOW()),
     ('aaaaaaaa-aaaa-aaaa-aaaa-cccccccccccc', 'macro|other@example.com', 'other', 'other@example.com', 'GMAIL', true, NOW(), NOW());
 
-INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
-SELECT macro_id, 'macro|linked@example.com', 'aaaaaaaa-aaaa-aaaa-aaaa-bbbbbbbbbbbb'
+INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
+SELECT rox_id, 'macro|linked@example.com', 'aaaaaaaa-aaaa-aaaa-aaaa-bbbbbbbbbbbb'
 FROM email_links
 WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 

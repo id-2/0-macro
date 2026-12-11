@@ -1012,7 +1012,7 @@ fragment SoupNotificationNavigationMetadataFields on GraphqlNotifEvent {
 
 fragment MailAccountFields on GraphqlEmailLink {
   id
-  macroId
+  roxId
   provider
   emailAddress
   photoUrl

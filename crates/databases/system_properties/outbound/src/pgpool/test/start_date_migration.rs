@@ -19,10 +19,10 @@ const TAKEN_NAME: Uuid = Uuid::from_u128(0x5d04);
 /// Rows the test seeds, as they stood before the migration: the custom
 /// definitions it reached, and their values on tasks, a project and a page.
 const SEED: &str = r#"
-INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
     ('b1111111-1111-1111-1111-111111111111', 'planner@start-date.test', 'planner@start-date.test', 'cus_planner'),
     ('b2222222-2222-2222-2222-222222222222', 'writer@start-date.test', 'writer@start-date.test', 'cus_writer');
-INSERT INTO "User" (id, email, name, "stripeCustomerId", macro_user_id) VALUES
+INSERT INTO "User" (id, email, name, "stripeCustomerId", rox_user_id) VALUES
     ('macro|planner@start-date.test', 'planner@start-date.test', 'Planner', 'cus_planner', 'b1111111-1111-1111-1111-111111111111'),
     ('macro|writer@start-date.test', 'writer@start-date.test', 'Writer', 'cus_writer', 'b2222222-2222-2222-2222-222222222222');
 INSERT INTO team (id, name, owner_id) VALUES

@@ -5,14 +5,14 @@ const ACCOUNT: uuid::Uuid = uuid::uuid!("00000000-0000-4000-8000-00000000000e");
 #[sqlx::test]
 async fn deletes_a_profile_whose_stored_id_has_capitals(pool: sqlx::PgPool) {
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, 'e', 'E@example.com', 'cus_fixture_e')",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, 'e', 'E@example.com', 'cus_fixture_e')",
         ACCOUNT,
     )
     .execute(&pool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ('macro|E@example.com', 'E@example.com', $1)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ('macro|E@example.com', 'E@example.com', $1)"#,
         ACCOUNT,
     )
     .execute(&pool)
@@ -35,7 +35,7 @@ async fn deletes_a_profile_whose_stored_id_has_capitals(pool: sqlx::PgPool) {
 async fn keeps_a_profile_of_another_account(pool: sqlx::PgPool) {
     let other_account = uuid::uuid!("00000000-0000-4000-8000-00000000000f");
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, 'e', 'e@example.com', 'cus_fixture_e'), ($2, 'f', 'f@example.com', 'cus_fixture_f')",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, 'e', 'e@example.com', 'cus_fixture_e'), ($2, 'f', 'f@example.com', 'cus_fixture_f')",
         ACCOUNT,
         other_account,
     )
@@ -43,7 +43,7 @@ async fn keeps_a_profile_of_another_account(pool: sqlx::PgPool) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ('macro|e@example.com', 'e@example.com', $1)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ('macro|e@example.com', 'e@example.com', $1)"#,
         other_account,
     )
     .execute(&pool)
@@ -58,14 +58,14 @@ async fn keeps_a_profile_of_another_account(pool: sqlx::PgPool) {
 #[sqlx::test]
 async fn a_profile_delete_chosen_as_a_deadlock_victim_is_retried(pool: sqlx::PgPool) {
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, 'e', 'e@example.com', 'cus_fixture_e')",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, 'e', 'e@example.com', 'cus_fixture_e')",
         ACCOUNT,
     )
     .execute(&pool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ('macro|e@example.com', 'e@example.com', $1)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ('macro|e@example.com', 'e@example.com', $1)"#,
         ACCOUNT,
     )
     .execute(&pool)

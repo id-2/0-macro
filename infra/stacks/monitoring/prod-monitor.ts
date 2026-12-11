@@ -23,7 +23,7 @@ export function prodMonitor(
     /** Defaults to `prod`; a dev monitor stays in Datadog and notifies no one. */
     environment?: 'prod' | 'dev';
     description: string;
-    /** Repository path with a heading anchor, e.g. `docs/runbooks/macrodb.md#memory`. */
+    /** Repository path with a heading anchor, e.g. `docs/runbooks/roxdb.md#memory`. */
     runbook: string;
     /** `url` of the dashboard graphing this monitor, under a `thresholdGraph` titled `title`. */
     dashboard?: pulumi.Input<string>;

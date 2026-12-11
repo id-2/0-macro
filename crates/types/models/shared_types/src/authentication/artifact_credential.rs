@@ -16,7 +16,7 @@ pub const MAX_LIFETIME: Duration = Duration::from_secs(15 * 60);
 #[derive(serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq, Eq)]
 pub struct ArtifactCredentialRequest {
     /// The person using the page, as a Macro user id (`macro|…`).
-    pub macro_user_id: String,
+    pub rox_user_id: String,
     /// The artifact's document id.
     pub artifact_id: uuid::Uuid,
     /// The scope the person's level on the artifact gives.

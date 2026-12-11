@@ -17,7 +17,7 @@ as `jev_classifier`, need not compile billing, teams and Stripe.
 
 ## Boundaries
 
-- Depends on: `ai_usage_core` (for `AiFeature`), `macro_user_id`.
+- Depends on: `ai_usage_core` (for `AiFeature`), `rox_user_id`.
 - Used by: `ai_billing` (re-exports everything at its old paths), `jev_classifier`.
 - Pure cores use `default-features = false`; they must not enable or forward
   `http`. HTTP adapters explicitly enable `http` because

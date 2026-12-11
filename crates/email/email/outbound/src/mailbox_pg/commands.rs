@@ -328,7 +328,7 @@ impl MailboxCommandRepository for PgMailboxSync {
 
     async fn command_context(&self, lease: &CommandLease) -> Result<CommandContext, MailboxError> {
         let row = sqlx::query!(r#"
-            SELECT (l.macro_id = c.actor_id OR EXISTS (SELECT 1 FROM macro_user_links u WHERE u.link_id = l.id AND u.primary_macro_id = c.actor_id)) AS "authorized!",
+            SELECT (l.rox_id = c.actor_id OR EXISTS (SELECT 1 FROM rox_user_links u WHERE u.link_id = l.id AND u.primary_rox_id = c.actor_id)) AS "authorized!",
                 EXISTS (SELECT 1 FROM email_mailbox_command_targets t WHERE t.command_id = c.id AND t.status IN ('failed','conflict')) AS "has_errors!"
             FROM email_mailbox_commands c JOIN email_links l ON l.id = c.link_id
             WHERE c.id = $1 AND c.lease_id = $2 AND c.lease_until > now() AND c.status = 'running'

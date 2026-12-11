@@ -93,7 +93,7 @@ where
             .authorization
             .as_ref()
             .and_then(RoxAuthorization::acting_user)
-            .map(|user| user.macro_user_id.clone())
+            .map(|user| user.rox_user_id.clone())
         else {
             return Err(ExtractorError::Unauthorized);
         };

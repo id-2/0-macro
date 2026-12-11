@@ -137,7 +137,7 @@ pub fn map_service_message_to_db(
             mem::take(&mut service_msg.body_html_sanitized),
             "email_messages.body_html_sanitized",
         ),
-        body_macro: mem::take(&mut service_msg.body_macro),
+        body_rox: mem::take(&mut service_msg.body_rox),
         headers_jsonb: service_msg.headers_json.clone(),
         created_at: service_msg.created_at,
         updated_at: service_msg.updated_at,

@@ -39,11 +39,11 @@ impl InitiativeLifecycleReads for UnrelatedFacts {
 async fn host_lifecycle_reads_ignore_permissions_and_follow_trash_restore_and_hard_delete(
     pool: PgPool,
 ) {
-    let macro_user = Uuid::now_v7();
+    let rox_user = Uuid::now_v7();
     let document = Uuid::now_v7();
     let folder = Uuid::now_v7();
-    sqlx::query!("INSERT INTO macro_user (id,username,email,stripe_customer_id) VALUES ($1,'adapter-lifecycle','adapter-lifecycle@example.com','adapter-lifecycle')", macro_user).execute(&pool).await.unwrap();
-    sqlx::query!(r#"INSERT INTO "User" (id,email,macro_user_id) VALUES ('macro|adapter-lifecycle@example.com','adapter-lifecycle@example.com',$1)"#, macro_user).execute(&pool).await.unwrap();
+    sqlx::query!("INSERT INTO rox_user (id,username,email,stripe_customer_id) VALUES ($1,'adapter-lifecycle','adapter-lifecycle@example.com','adapter-lifecycle')", rox_user).execute(&pool).await.unwrap();
+    sqlx::query!(r#"INSERT INTO "User" (id,email,rox_user_id) VALUES ('macro|adapter-lifecycle@example.com','adapter-lifecycle@example.com',$1)"#, rox_user).execute(&pool).await.unwrap();
     sqlx::query!(r#"INSERT INTO "Document" (id,name,owner,"fileType") VALUES ($1,'Live copy','macro|adapter-lifecycle@example.com','md')"#, document.to_string()).execute(&pool).await.unwrap();
     sqlx::query!(r#"INSERT INTO "Project" (id,name,"userId") VALUES ($1,'Live folder','macro|adapter-lifecycle@example.com')"#, folder.to_string()).execute(&pool).await.unwrap();
     assert!(!sqlx::query_scalar!(r#"SELECT EXISTS(SELECT 1 FROM entity_access WHERE entity_id = ANY($1::uuid[])) AS "granted!""#, &[document, folder]).fetch_one(&pool).await.unwrap());

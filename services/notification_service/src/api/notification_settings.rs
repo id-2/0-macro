@@ -156,7 +156,7 @@ pub async fn list_channel_settings(
 ) -> Result<Response, Response> {
     let settings = ctx
         .channel_settings
-        .list(user.authorization.user.macro_user_id)
+        .list(user.authorization.user.rox_user_id)
         .await
         .map_err(|error| {
             tracing::error!(?error, "unable to list channel notification settings");
@@ -214,7 +214,7 @@ pub async fn update_channel_settings(
     };
     let settings = ctx
         .channel_settings
-        .update(user.authorization.user.macro_user_id, channel_id, change)
+        .update(user.authorization.user.rox_user_id, channel_id, change)
         .await
         .map_err(update_error)?;
 
@@ -244,7 +244,7 @@ pub async fn reset_channel_settings(
     Path(ChannelPathParams { channel_id }): Path<ChannelPathParams>,
 ) -> Result<Response, Response> {
     ctx.channel_settings
-        .reset(user.authorization.user.macro_user_id, channel_id)
+        .reset(user.authorization.user.rox_user_id, channel_id)
         .await
         .map_err(|error| {
             tracing::error!(?error, "unable to reset channel notification settings");

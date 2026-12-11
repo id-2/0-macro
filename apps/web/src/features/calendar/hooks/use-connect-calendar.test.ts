@@ -10,7 +10,7 @@ const VIEWER = 'macro|viewer@example.com';
 function link(overrides: Partial<Link>): Link {
   return {
     id: 'link-1',
-    macro_id: VIEWER,
+    rox_id: VIEWER,
     email_address: 'viewer@example.com',
     provider: 'GMAIL',
     is_primary: true,
@@ -117,7 +117,7 @@ it('connects a new account rather than one delegated by someone else', () => {
   expect(
     optionsFor([
       link({
-        macro_id: 'macro|owner@example.com',
+        rox_id: 'macro|owner@example.com',
         needs_calendar_permission: true,
       }),
     ])

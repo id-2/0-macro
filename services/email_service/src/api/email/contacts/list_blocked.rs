@@ -41,7 +41,7 @@ pub async fn handler(
 ) -> Result<Json<ListBlockedResponse>, Response> {
     let blocked_emails = ctx
         .mailbox_settings
-        .blocked_senders(&authorization.authorization.user.macro_user_id, link.id)
+        .blocked_senders(&authorization.authorization.user.rox_user_id, link.id)
         .await
         .map_err(super::super::labels::settings_error)?;
 

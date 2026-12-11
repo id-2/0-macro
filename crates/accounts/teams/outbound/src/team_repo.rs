@@ -55,10 +55,10 @@ mod join_notification;
 #[cfg(test)]
 mod test;
 
-/// The TeamRepositoryImpl struct is a wrapper around sqlx::PgPool connected to macrodb.
+/// The TeamRepositoryImpl struct is a wrapper around sqlx::PgPool connected to roxdb.
 #[derive(Clone)]
 pub struct TeamRepositoryImpl {
-    /// The underlying sqlx::PgPool connected to macrodb.
+    /// The underlying sqlx::PgPool connected to roxdb.
     pool: PgPool,
     /// Key material for v2 team invite link HMAC indexing and AES-256-GCM encryption.
     /// `None` when `TEAM_INVITE_V2_HMAC_KEY` / `TEAM_INVITE_V2_ENC_KEY` are not configured
@@ -677,7 +677,7 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
             r#"
             SELECT mu.has_trialed
             FROM "User" u
-            INNER JOIN macro_user mu ON mu.id = u.macro_user_id
+            INNER JOIN rox_user mu ON mu.id = u.rox_user_id
             WHERE u.id = $1
             "#,
         )
@@ -2000,8 +2000,8 @@ impl TeamRepository<stripe_sdk_types::StripeSdk> for TeamRepositoryImpl {
             SELECT
                 NULLIF(mui.first_name,  'N/A') AS first_name,
                 NULLIF(mui.last_name,   'N/A') AS last_name
-            FROM macro_user_info mui
-            JOIN "User" u ON mui.macro_user_id = u.macro_user_id
+            FROM rox_user_info mui
+            JOIN "User" u ON mui.rox_user_id = u.rox_user_id
             WHERE u.id = $1
             LIMIT 1
             "#,

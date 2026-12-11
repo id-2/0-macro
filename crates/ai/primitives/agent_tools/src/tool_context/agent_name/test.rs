@@ -10,17 +10,17 @@ use {
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn agents_are_named_by_their_own_bot_rows(pool: PgPool) -> anyhow::Result<()> {
-    let macro_user_id = uuid::Uuid::now_v7();
+    let rox_user_id = uuid::Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, 'owner@example.com', 'owner@example.com', 'stripe_owner')",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, 'owner@example.com', 'owner@example.com', 'stripe_owner')",
     )
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .execute(&pool)
     .await?;
     sqlx::query(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ('macro|owner@example.com', 'owner@example.com', $1)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ('macro|owner@example.com', 'owner@example.com', $1)"#,
     )
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .execute(&pool)
     .await?;
     let owner = RoxUserIdStr::try_from("macro|owner@example.com".to_owned())?;

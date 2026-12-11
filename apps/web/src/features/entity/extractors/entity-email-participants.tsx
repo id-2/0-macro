@@ -4,7 +4,7 @@ import { StaticMarkdown } from '@core/component/LexicalMarkdown/component/core/S
 import { unifiedListMarkdownTheme } from '@core/component/LexicalMarkdown/theme';
 import { toast } from '@core/component/Toast/Toast';
 import { UserTooltip } from '@core/component/UserTooltip';
-import { emailToMacroId, getDisplayName } from '@core/user';
+import { emailToRoxId, getDisplayName } from '@core/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   highlightTermsInText,
@@ -62,8 +62,8 @@ function ParticipantWithTooltip(props: {
   displayName: string;
   highlighted?: string;
 }) {
-  const macroId = () => emailToMacroId(props.participant.email);
-  const macroDisplayName = () => getDisplayName(macroId());
+  const roxId = () => emailToRoxId(props.participant.email);
+  const macroDisplayName = () => getDisplayName(roxId());
   const tooltipName = () =>
     resolveParticipantName(props.participant, macroDisplayName());
   const [open, setOpen] = createSignal(false);
@@ -92,7 +92,7 @@ function ParticipantWithTooltip(props: {
         <UserTooltip
           displayName={tooltipName()}
           email={props.participant.email}
-          id={macroId()}
+          id={roxId()}
           onClose={() => setOpen(false)}
         />
       }
@@ -213,7 +213,7 @@ function HiddenParticipantsTooltip(props: { hidden: ResolvedParticipant[] }) {
 export function EntityEmailParticipants(props: { entity: EmailEntity }) {
   const viewerEmail = useInboxEmail(() => props.entity.linkId);
   const fetchDisplayName = (email: string) =>
-    getDisplayName(emailToMacroId(email));
+    getDisplayName(emailToRoxId(email));
 
   const participants = () =>
     abbreviateParticipants(

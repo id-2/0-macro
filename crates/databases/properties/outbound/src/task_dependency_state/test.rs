@@ -6,8 +6,8 @@ use system_properties_core::model::{StatusOption, SystemPropertyKey};
 async fn seed(pool: &PgPool) -> anyhow::Result<(Uuid, Uuid, Uuid)> {
     let team = Uuid::now_v7();
     let user = Uuid::now_v7();
-    sqlx::query!("INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, 'owner@example.com', 'owner@example.com', 'cus_placeholder')", user).execute(pool).await?;
-    sqlx::query!("INSERT INTO \"User\" (id, email, macro_user_id) VALUES ('macro|owner@example.com', 'owner@example.com', $1)", user).execute(pool).await?;
+    sqlx::query!("INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, 'owner@example.com', 'owner@example.com', 'cus_placeholder')", user).execute(pool).await?;
+    sqlx::query!("INSERT INTO \"User\" (id, email, rox_user_id) VALUES ('macro|owner@example.com', 'owner@example.com', $1)", user).execute(pool).await?;
     sqlx::query!(
         "INSERT INTO team (id, name, owner_id) VALUES ($1, 'Test team', 'macro|owner@example.com')",
         team
@@ -606,9 +606,9 @@ async fn pinned_team_policy_ignores_sharing_and_recipient_teams(
     let recipient = Uuid::now_v7();
     let recipient_owner = "macro|recipient@example.com";
     let recipient_user = Uuid::now_v7();
-    sqlx::query!("INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, 'recipient@example.com', 'recipient@example.com', 'cus_recipient')", recipient_user).execute(&pool).await?;
+    sqlx::query!("INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, 'recipient@example.com', 'recipient@example.com', 'cus_recipient')", recipient_user).execute(&pool).await?;
     sqlx::query!(
-        "INSERT INTO \"User\" (id, email, macro_user_id) VALUES ($1, 'recipient@example.com', $2)",
+        "INSERT INTO \"User\" (id, email, rox_user_id) VALUES ($1, 'recipient@example.com', $2)",
         recipient_owner,
         recipient_user
     )
@@ -666,9 +666,9 @@ async fn task_settings_guard_member_writes_and_scope_changes(pool: PgPool) -> an
     let member_id = Uuid::now_v7();
     let team = Uuid::now_v7();
     for (user, id) in [(owner, owner_id), (member, member_id)] {
-        sqlx::query!("INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)", id, user, id.to_string()).execute(&pool).await?;
+        sqlx::query!("INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)", id, user, id.to_string()).execute(&pool).await?;
         sqlx::query!(
-            "INSERT INTO \"User\" (id, email, macro_user_id) VALUES ($1, $1, $2)",
+            "INSERT INTO \"User\" (id, email, rox_user_id) VALUES ($1, $1, $2)",
             user,
             id
         )

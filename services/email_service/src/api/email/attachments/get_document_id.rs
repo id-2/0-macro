@@ -45,7 +45,7 @@ pub async fn handler(
     let document_id = ctx
         .attachment_reads
         .document(
-            &authorization.authorization.user.macro_user_id,
+            &authorization.authorization.user.rox_user_id,
             attachment_id,
         )
         .await?;

@@ -227,7 +227,7 @@ export type CalendarEventSearchResponseItem = {
 };
 
 /**
- * CalendarEventSearchResponseItem with metadata fetched from macrodb.
+ * CalendarEventSearchResponseItem with metadata fetched from roxdb.
  */
 export type CalendarEventSearchResponseItemWithMetadata = CalendarEventSearchResponseItem & {
     metadata?: null | CalendarEventMetadata;
@@ -601,7 +601,7 @@ export type ChannelSearchResponseItem = {
 };
 
 /**
- * ChannelSearchResponseItem object with channel metadata we fetch from macrodb. we don't store these
+ * ChannelSearchResponseItem object with channel metadata we fetch from roxdb. we don't store these
  * timestamps in opensearch as they would require us to update each chat message record for the chat
  * every time the chat updates (specifically for updated_at and viewed_at and interacted_at)
  */
@@ -810,7 +810,7 @@ export type ChatSearchResponseItem = {
 };
 
 /**
- * ChatSearchResponse object with channel metadata we fetch from macrodb. we don't store these
+ * ChatSearchResponse object with channel metadata we fetch from roxdb. we don't store these
  * timestamps in opensearch as they would require us to update each chat message record for the chat
  * every time the chat updates (specifically for updated_at and viewed_at)
  */
@@ -1051,7 +1051,7 @@ export type DocumentSearchResponseItem = {
 };
 
 /**
- * DocumentSearchResponseItem object with document metadata we fetch from macrodb. we don't store these
+ * DocumentSearchResponseItem object with document metadata we fetch from roxdb. we don't store these
  * timestamps in opensearch as they would require us to update document page record
  * every time the document updates (specifically for updated_at and viewed_at)
  */
@@ -1090,7 +1090,7 @@ export type DocumentSearchResult = {
 
 /**
  * The document sub type enum represents all values of document sub types.
- * These values should match the `document_sub_type_value` table in macrodb.
+ * These values should match the `document_sub_type_value` table in roxdb.
  *
  * Wire, database, and `Display` spellings are all `snake_case` so a
  * multi-word variant serializes identically in every system.
@@ -1772,7 +1772,7 @@ export type ProjectSearchResponseItem = {
 };
 
 /**
- * ProjectSearchResponseItem object with project metadata we fetch from macrodb.
+ * ProjectSearchResponseItem object with project metadata we fetch from roxdb.
  * The index carries created_at/updated_at for ranking, but viewed_at is
  * per-user and deleted_at changes without a reindex, so metadata stays
  * database-sourced.

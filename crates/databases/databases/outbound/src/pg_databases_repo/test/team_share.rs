@@ -33,19 +33,19 @@ use databases_core::sharing::DatabaseSharingService;
 use properties_outbound::properties_pg_repo::PropertiesPgRepo;
 
 async fn insert_user(pool: &PgPool, user_id: &str) -> Viewer {
-    let macro_user_id = rox_uuid::generate_uuid_v7();
+    let rox_user_id = rox_uuid::generate_uuid_v7();
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)"#,
-        macro_user_id,
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)"#,
+        rox_user_id,
         user_id,
     )
     .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
         user_id,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await

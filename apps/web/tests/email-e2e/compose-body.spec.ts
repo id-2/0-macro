@@ -348,7 +348,7 @@ for (const provider of PROVIDERS) {
         if (path !== '/auth/user/legacy_user_permissions') return undefined;
         return {
           json: {
-            userId: mailbox.user.macroUserId,
+            userId: mailbox.user.roxUserId,
             email: mailbox.user.email,
             name: mailbox.user.email.split('@')[0],
             permissions: [],

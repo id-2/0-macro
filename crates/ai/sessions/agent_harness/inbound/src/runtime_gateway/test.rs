@@ -67,9 +67,9 @@ impl HarnessAuthorizer for SelfHarnessAuthorizer {
         if harness_token != HARNESS_TOKEN {
             return Err(Report::new(RoxAuthorizationError::InvalidCredentials));
         }
-        let macro_user_id =
+        let rox_user_id =
             RoxUserIdStr::try_from_email("owner@example.com").expect("a valid email");
-        let user_id = macro_user_id.as_ref().to_owned();
+        let user_id = rox_user_id.as_ref().to_owned();
         Ok(HarnessAuthentication {
             harness_id: HarnessId::TEST_A,
             token_id: rox_uuid::generate_uuid_v7(),
@@ -82,7 +82,7 @@ impl HarnessAuthorizer for SelfHarnessAuthorizer {
                 agent_via: None,
                 routine_id: None,
                 artifact_id: None,
-                macro_user_id,
+                rox_user_id,
                 user_context: model_user::UserContext {
                     user_id,
                     fusion_user_id: "fusion-owner".to_owned(),

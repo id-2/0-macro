@@ -10,7 +10,7 @@ export type EmailInboxQuery = Pick<
 type SendingInbox = EmailInbox &
   Pick<
     NonNullable<EmailInboxQuery['data']>['links'][number],
-    'macro_id' | 'draft_is_signal' | 'is_primary'
+    'rox_id' | 'draft_is_signal' | 'is_primary'
   >;
 
 /** Expose available inbox metadata, including cached data after a failed refresh. */
@@ -33,7 +33,7 @@ export function createEmailInboxSource(
       };
     const inboxes = (query.data?.links ?? []).map((inbox) => ({
       id: inbox.id,
-      macro_id: inbox.macro_id,
+      rox_id: inbox.rox_id,
       draft_is_signal: inbox.draft_is_signal,
       is_primary: inbox.is_primary,
       provider: inbox.provider,

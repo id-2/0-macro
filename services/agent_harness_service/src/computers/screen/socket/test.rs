@@ -682,7 +682,7 @@ mod over_the_wire {
         let team = uuid::Uuid::from_u128(0x33);
         sqlx::query!(
             r#"
-            INSERT INTO macro_user (id, username, email, stripe_customer_id)
+            INSERT INTO rox_user (id, username, email, stripe_customer_id)
             VALUES ($1, 'owner@example.com', 'owner@example.com', 'cus_owner'),
                    ($2, 'scout@example.com', 'scout@example.com', 'cus_scout')
             "#,
@@ -694,7 +694,7 @@ mod over_the_wire {
         .unwrap();
         sqlx::query!(
             r#"
-            INSERT INTO "User" (id, email, macro_user_id)
+            INSERT INTO "User" (id, email, rox_user_id)
             VALUES ('macro|owner@example.com', 'owner@example.com', $1),
                    ('macro|scout@example.com', 'scout@example.com', $2)
             "#,

@@ -44,11 +44,11 @@ pub struct User {
 impl User {
     pub(crate) async fn create(stack: &Stack, email: &str) -> Result<Self, Report> {
         let fusion_user_id = Uuid::now_v7();
-        let macro_user_id = format!("macro|{email}");
+        let rox_user_id = format!("macro|{email}");
         let db = stack.db().clone();
 
         sqlx::query(
-            "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
+            "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
         )
         .bind(fusion_user_id)
         .bind(email)
@@ -56,8 +56,8 @@ impl User {
         .execute(&db)
         .await
         .context("could not create the Macro user")?;
-        sqlx::query(r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#)
-            .bind(&macro_user_id)
+        sqlx::query(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#)
+            .bind(&rox_user_id)
             .bind(email)
             .bind(fusion_user_id)
             .execute(&db)
@@ -71,7 +71,7 @@ impl User {
                 api_url: stack.api_url().to_owned(),
                 graphql_url: stack.graphql_url(),
                 internal_api_key: stack.internal_api_key().to_owned(),
-                macro_user_id,
+                rox_user_id,
                 fusion_user_id,
             },
             db,
@@ -99,8 +99,8 @@ impl User {
     }
 
     /// The user's Macro id, `macro|<email>`.
-    pub fn macro_id(&self) -> &str {
-        &self.api.macro_user_id
+    pub fn rox_id(&self) -> &str {
+        &self.api.rox_user_id
     }
 
     /// The user's id at the identity provider.
@@ -127,7 +127,7 @@ impl User {
     /// time the gateway records, which recording itself only moves forward.
     pub async fn away_for(&self, ago: chrono::Duration) -> Result<(), Report> {
         let updated = sqlx::query("UPDATE user_last_seen SET seen_at = $2 WHERE user_id = $1")
-            .bind(&self.api.macro_user_id)
+            .bind(&self.api.rox_user_id)
             .bind(Utc::now() - ago)
             .execute(&self.db)
             .await
@@ -282,7 +282,7 @@ impl User {
 
         sqlx::query(
             "INSERT INTO in_progress_user_link \
-                 (id, macro_user_id, linked_email, email_provider, requested_google_scopes, granted_google_scopes) \
+                 (id, rox_user_id, linked_email, email_provider, requested_google_scopes, granted_google_scopes) \
              VALUES ($1, $2, $3, $4::email_user_provider_enum, $5, $5)",
         )
         .bind(attempt)

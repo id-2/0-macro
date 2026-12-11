@@ -256,7 +256,7 @@ export type BookingEventType = {
      * Mutually exclusive with Google Meet. Omitted on links saved before
      * Macro calls were a booking option, which keep their previous conference.
      */
-    macroCall?: boolean;
+    roxCall?: boolean;
     /**
      * Host assignment policy.
      */
@@ -386,7 +386,7 @@ export type BookingLinkEvent = {
      */
     enabled: boolean;
     /**
-     * Generate a Google Meet conference. Mutually exclusive with `macroCall`.
+     * Generate a Google Meet conference. Mutually exclusive with `roxCall`.
      */
     googleMeet: boolean;
     /**
@@ -412,7 +412,7 @@ export type BookingLinkEvent = {
      * the link should use Google Meet or no video. False is omitted so drafts
      * saved before this field still round-trip unchanged.
      */
-    macroCall?: boolean;
+    roxCall?: boolean;
     /**
      * Host assignment policy.
      */
@@ -1190,7 +1190,7 @@ export type CreateCalendarEventRequest = {
      * location before creating the event, so the invitation carries it.
      * Cannot be combined with `conference`.
      */
-    macroCall?: boolean;
+    roxCall?: boolean;
     outOfOffice?: null | OutOfOfficeProperties;
     /**
      * Raw RFC 5545 recurrence properties (`RRULE`, `RDATE`, `EXDATE`).
@@ -1725,7 +1725,7 @@ export type UpdateCalendarEventRequest = {
      * conference. An event already holding a Macro call keeps it. Cannot be
      * combined with `conference`.
      */
-    macroCall?: boolean;
+    roxCall?: boolean;
     outOfOffice?: null | OutOfOfficeProperties;
     /**
      * Original-start key of the occurrence the update targets.

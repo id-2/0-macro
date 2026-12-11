@@ -62,14 +62,14 @@ impl<T: RequiredPermission> TeamAccessOutcome<T> {
 
 async fn user_team_access_outcome<T, Svc>(
     service: &Svc,
-    macro_user_id: RoxUserIdStr<'static>,
+    rox_user_id: RoxUserIdStr<'static>,
 ) -> Result<TeamAccessOutcome<T>, ExtractorError>
 where
     T: RequiredPermission,
     Svc: EntityAccessService,
 {
     let Some(team_info) = service
-        .get_user_team(&macro_user_id)
+        .get_user_team(&rox_user_id)
         .await
         .map_err(ExtractorError::from)?
     else {
@@ -80,7 +80,7 @@ where
         role: team_info.role,
     };
     match EntityAccessReceipt::try_new(
-        EntityAccessAuth::Authenticated(macro_user_id),
+        EntityAccessAuth::Authenticated(rox_user_id),
         Entity {
             entity_id: team_info.team_id.to_string(),
             entity_type: EntityType::Team,
@@ -98,13 +98,13 @@ where
 /// whose user was authenticated when the connection was established.
 pub async fn user_team_receipt<T, Svc>(
     service: &Svc,
-    macro_user_id: RoxUserIdStr<'static>,
+    rox_user_id: RoxUserIdStr<'static>,
 ) -> Result<Option<EntityAccessReceipt<T>>, ExtractorError>
 where
     T: RequiredPermission,
     Svc: EntityAccessService,
 {
-    Ok(user_team_access_outcome::<T, Svc>(service, macro_user_id)
+    Ok(user_team_access_outcome::<T, Svc>(service, rox_user_id)
         .await?
         .into_optional_receipt())
 }
@@ -157,7 +157,7 @@ where
 {
     match authorization {
         RoxAuthorization::User(user) | RoxAuthorization::Internal(Some(user)) => {
-            user_team_access_outcome::<T, Svc>(service, user.macro_user_id).await
+            user_team_access_outcome::<T, Svc>(service, user.rox_user_id).await
         }
         RoxAuthorization::Bot(authentication) => {
             bot_team_access_outcome::<T, Svc>(service, &authentication).await

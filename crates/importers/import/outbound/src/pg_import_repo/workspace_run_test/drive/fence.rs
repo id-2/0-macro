@@ -86,7 +86,7 @@ async fn ledger_row(
 /// The document id generation `object` of `row` was recorded under.
 async fn generation(pool: &PgPool, row: Uuid, object: &str) -> Uuid {
     sqlx::query_scalar!(
-        "SELECT macro_id FROM import_entity_written WHERE import_id = $1 AND kind = 'document' AND object = $2",
+        "SELECT rox_id FROM import_entity_written WHERE import_id = $1 AND kind = 'document' AND object = $2",
         row,
         object
     )
@@ -942,7 +942,7 @@ async fn a_copy_the_owner_renamed_or_moved_is_never_removed(pool: PgPool) {
         "the owner's copy stays"
     );
     let kept = sqlx::query_scalar!(
-        "SELECT COUNT(*) AS \"count!\" FROM import_entity_written WHERE import_id = $1 AND kind = 'stale_copy_kept' AND macro_id = $2",
+        "SELECT COUNT(*) AS \"count!\" FROM import_entity_written WHERE import_id = $1 AND kind = 'stale_copy_kept' AND rox_id = $2",
         row,
         late
     )
@@ -1023,7 +1023,7 @@ async fn a_file_the_owner_saved_again_is_never_removed(pool: PgPool) {
         "the owner's edit stays"
     );
     let kept = sqlx::query_scalar!(
-        "SELECT COUNT(*) AS \"count!\" FROM import_entity_written WHERE import_id = $1 AND kind = 'stale_copy_kept' AND macro_id = $2",
+        "SELECT COUNT(*) AS \"count!\" FROM import_entity_written WHERE import_id = $1 AND kind = 'stale_copy_kept' AND rox_id = $2",
         row,
         late
     )
@@ -1043,7 +1043,7 @@ async fn a_reaper_round_reaches_a_stale_copy_behind_a_batch_of_copies_that_must_
     let (waiting_row, _, _) = ledger_row(&pool, &waiting_owner, BRIEF).await;
     sqlx::query!(
         r#"
-        INSERT INTO import_entity_written (import_id, kind, object, macro_id, fingerprint, created_at)
+        INSERT INTO import_entity_written (import_id, kind, object, rox_id, fingerprint, created_at)
         SELECT $1, 'document', 'generation:' || (100 + n), gen_random_uuid(),
                '{"name": "Brief.pdf", "folder": null, "content": "0"}'::jsonb,
                NOW() - interval '30 minutes'
@@ -1719,7 +1719,7 @@ async fn a_renewal_carrying_a_stale_copy_holds_the_run_before_staging_can_reach_
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO import_entity_written (import_id, kind, object, macro_id, fingerprint)
+        r#"INSERT INTO import_entity_written (import_id, kind, object, rox_id, fingerprint)
            VALUES ($1, 'document', 'generation:1', $2, '{"name": "Raced"}'::jsonb)"#,
         row,
         earlier
@@ -1810,7 +1810,7 @@ async fn a_renewal_carrying_a_stale_copy_holds_the_run_before_staging_can_reach_
     let renewed_row = sqlx::query!(
         r#"SELECT entity.status, entity.id AS "id!",
                   (SELECT COUNT(*) FROM import_entity_written AS written
-                   WHERE written.import_id = entity.id AND written.kind = 'stale_copy' AND written.macro_id = $2) AS "carried!",
+                   WHERE written.import_id = entity.id AND written.kind = 'stale_copy' AND written.rox_id = $2) AS "carried!",
                   (SELECT stale_sweep FROM import_run WHERE user_id = $1 AND source = 'google_drive') AS "sweep!"
            FROM import_entity AS entity
            WHERE entity.user_id = $1 AND entity.source = 'google_drive' AND entity.foreign_id = '1DocRaced00000001'"#,

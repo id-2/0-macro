@@ -204,7 +204,7 @@ where
         // tell FE to refresh user's inbox
         ctx.effects
             .refresh(
-                link.macro_id.as_ref(),
+                link.rox_id.as_ref(),
                 InboxSyncRefresh::UpdateLabels(link.id),
             )
             .await;
@@ -334,7 +334,7 @@ async fn publish_label_diff_events<L, R, G, Q, E>(
     {
         events.push(EmailMacroEvent::thread_archived(ThreadArchivedMetadata {
             link_id: link.id,
-            owner: link.macro_id.clone(),
+            owner: link.rox_id.clone(),
             actor: None,
             thread_id: thread_db_id,
             archived: thread_row
@@ -349,7 +349,7 @@ async fn publish_label_diff_events<L, R, G, Q, E>(
     {
         events.push(EmailMacroEvent::thread_trashed(ThreadTrashedMetadata {
             link_id: link.id,
-            owner: link.macro_id.clone(),
+            owner: link.rox_id.clone(),
             actor: None,
             thread_id: thread_db_id,
             trashed: added(service::label::system_labels::TRASH),
@@ -359,7 +359,7 @@ async fn publish_label_diff_events<L, R, G, Q, E>(
 
     if let Some(metadata) = build_provider_spam_changed_metadata(
         link.id,
-        &link.macro_id,
+        &link.rox_id,
         thread_db_id,
         labels_to_add,
         labels_to_delete,
@@ -372,7 +372,7 @@ async fn publish_label_diff_events<L, R, G, Q, E>(
     {
         events.push(EmailMacroEvent::thread_read(ThreadReadMetadata {
             link_id: link.id,
-            owner: link.macro_id.clone(),
+            owner: link.rox_id.clone(),
             actor: None,
             thread_id: thread_db_id,
             is_read: thread_row
@@ -388,7 +388,7 @@ async fn publish_label_diff_events<L, R, G, Q, E>(
     {
         events.push(EmailMacroEvent::thread_starred(ThreadStarredMetadata {
             link_id: link.id,
-            owner: link.macro_id.clone(),
+            owner: link.rox_id.clone(),
             actor: None,
             thread_id: thread_db_id,
             starred: added(service::label::system_labels::STARRED),
@@ -422,7 +422,7 @@ async fn publish_label_diff_events<L, R, G, Q, E>(
         events.push(EmailMacroEvent::thread_labels_updated(
             ThreadLabelsUpdatedMetadata {
                 link_id: link.id,
-                owner: link.macro_id.clone(),
+                owner: link.rox_id.clone(),
                 actor: None,
                 thread_id: thread_db_id,
                 added: added_user,
@@ -439,7 +439,7 @@ async fn publish_label_diff_events<L, R, G, Q, E>(
     if events.is_empty() {
         events.push(EmailMacroEvent::thread_reindex_requested(
             link.id,
-            link.macro_id.clone(),
+            link.rox_id.clone(),
             thread_db_id,
         ));
     }

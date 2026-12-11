@@ -69,7 +69,7 @@ fn received_message(link_id: Uuid, thread_db_id: Uuid) -> Message {
         labels: vec![],
         body_text: Some("body".to_string()),
         body_html_sanitized: None,
-        body_macro: None,
+        body_rox: None,
         attachments: vec![],
         attachments_draft: vec![],
         attachments_forwarded: vec![],
@@ -84,7 +84,7 @@ async fn inserting_into_a_concurrently_deleted_thread_is_retryable(pool: PgPool)
     let link_id = Uuid::now_v7();
     let thread_db_id = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
          VALUES ($1, 'macro|deleted-thread@example.com', 'fa-user', 'deleted-thread@example.com', 'GMAIL')",
     )
     .bind(link_id)
@@ -262,7 +262,7 @@ async fn insert_email_link(pool: &PgPool) -> (Uuid, String) {
     sqlx::query!(
         r#"
         INSERT INTO email_links (
-            id, macro_id, fusionauth_user_id, email_address, provider
+            id, rox_id, fusionauth_user_id, email_address, provider
         )
         VALUES ($1, $2, $2, $3, 'GMAIL')
         "#,

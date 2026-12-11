@@ -47,7 +47,7 @@ async fn share_in_channel(
          VALUES ($1, 'private'::comms_channel_type, $2)",
     )
     .bind(channel)
-    .bind(owner.macro_id())
+    .bind(owner.rox_id())
     .execute(stack.db())
     .await?;
     for (user, role) in [(owner, "owner"), (member, "member")] {
@@ -56,7 +56,7 @@ async fn share_in_channel(
              VALUES ($1, $2, $3::comms_participant_role)",
         )
         .bind(channel)
-        .bind(user.macro_id())
+        .bind(user.rox_id())
         .bind(role)
         .execute(stack.db())
         .await?;
@@ -204,7 +204,7 @@ async fn a_booking_link_ignores_calendars_that_do_not_count_toward_availability(
                     "event": {
                         "title": "Intro", "slug": "intro", "description": "",
                         "durationMinutes": 30, "location": "", "googleMeet": false,
-                        "enabled": true, "mode": "individual", "hosts": [ada.macro_id()],
+                        "enabled": true, "mode": "individual", "hosts": [ada.rox_id()],
                         "beforeMinutes": 0, "afterMinutes": 0, "noticeMinutes": 0,
                         "horizonDays": 30, "intervalMinutes": 30, "dailyLimit": null,
                         "requiresConfirmation": false, "questions": [],
@@ -399,7 +399,7 @@ async fn a_request_to_join_and_its_answer_are_announced() -> Result<(), Report> 
     assert!(
         signals.iter().any(|signal| matches!(
             signal,
-            CalendarSignal::CalendarChanged { owner_id, .. } if owner_id == ada.macro_id()
+            CalendarSignal::CalendarChanged { owner_id, .. } if owner_id == ada.rox_id()
         )),
         "{signals:?}"
     );
@@ -407,8 +407,8 @@ async fn a_request_to_join_and_its_answer_are_announced() -> Result<(), Report> 
         signals.iter().any(|signal| matches!(
             signal,
             CalendarSignal::JoinRequestNotification { sharer_id, requester_id, event_title, .. }
-                if sharer_id == ada.macro_id()
-                    && requester_id == ben.macro_id()
+                if sharer_id == ada.rox_id()
+                    && requester_id == ben.rox_id()
                     && event_title == "Offsite"
         )),
         "{signals:?}"
@@ -481,7 +481,7 @@ async fn answering_a_request_to_join_removes_its_notification() -> Result<(), Re
                                         notification_event_type) \
          VALUES ($1, $2, 'calendar_event', $3, 'calendar_event_join_request')",
     )
-    .bind(ada.macro_id())
+    .bind(ada.rox_id())
     .bind(notification)
     .bind(&event_id)
     .execute(stack.db())

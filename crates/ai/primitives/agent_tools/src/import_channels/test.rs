@@ -136,7 +136,7 @@ async fn settled(repo: &PgImportRepo, id: Uuid) -> ImportEntity {
 async fn channel_count(repo: &PgChannelsRepo) -> usize {
     repo.get_user_channels_with_participants(
         GetChannelsRequest {
-            macro_id: user(),
+            rox_id: user(),
             limit: Some(100),
             include_frecency: false,
             query: Query::Sort(SimpleSortMethod::UpdatedAt, None),

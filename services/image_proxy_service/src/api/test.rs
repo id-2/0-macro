@@ -54,9 +54,9 @@ fn access_token(expiration: usize) -> String {
         iss: String::new(),
         email: "image-proxy-test@example.com".to_string(),
         fusion_user_id: "test-fusion-user".to_string(),
-        macro_user_id: TEST_USER_ID.to_string(),
+        rox_user_id: TEST_USER_ID.to_string(),
         rox_organization_id: None,
-        root_macro_id: None,
+        root_rox_id: None,
     };
     let mut header = Header::new(Algorithm::HS256);
     header.kid = Some("test-access-token".to_string());
@@ -466,7 +466,7 @@ fn agent_credential(scope: Option<&str>) -> String {
     rox_auth::rox_api_token::encode_macro_api_token(
         rox_auth::rox_api_token::EncodeMacroApiTokenArgs {
             fusionauth_id: "fixture".into(),
-            macro_user_id: TEST_USER_ID.into(),
+            rox_user_id: TEST_USER_ID.into(),
             organization_id: None,
             issuer: "fixture".into(),
             private_key: ROX_API_PRIVATE_KEY.into(),

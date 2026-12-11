@@ -614,14 +614,14 @@ impl email_core::senders::EmailSenderProvider for StubSenderProvider {
 }
 
 fn make_test_link(
-    macro_id: &str,
+    rox_id: &str,
     fusion_user_id: Uuid,
     email_address: &str,
     provider: email_core::models::UserProvider,
 ) -> email_core::models::Link {
     email_core::models::Link {
         id: Uuid::now_v7(),
-        macro_id: rox_user_id::user_id::RoxUserIdStr::try_from(macro_id.to_owned()).unwrap(),
+        rox_id: rox_user_id::user_id::RoxUserIdStr::try_from(rox_id.to_owned()).unwrap(),
         fusionauth_user_id: fusion_user_id.to_string(),
         email_address: rox_user_id::email::EmailStr::try_from(email_address.to_owned()).unwrap(),
         provider,
@@ -830,7 +830,7 @@ async fn insert_pg_account_and_mailbox(
     inbound_ready: bool,
     outbound_ready: bool,
     profile_id: Option<&str>,
-    macro_user_id: Option<Uuid>,
+    rox_user_id: Option<Uuid>,
 ) {
     sqlx::query("INSERT INTO accounts (id, status, plan_tier) VALUES ($1, $2, 'rox_pilot')")
         .bind(account_id)
@@ -857,12 +857,12 @@ async fn insert_pg_account_and_mailbox(
     if let Some(profile_id) = profile_id {
         sqlx::query(
             r#"
-            INSERT INTO account_user_links (account_id, macro_user_id, user_profile_id, is_primary)
+            INSERT INTO account_user_links (account_id, rox_user_id, user_profile_id, is_primary)
             VALUES ($1, $2, $3, TRUE)
             "#,
         )
         .bind(account_id)
-        .bind(macro_user_id)
+        .bind(rox_user_id)
         .bind(profile_id)
         .execute(pool)
         .await

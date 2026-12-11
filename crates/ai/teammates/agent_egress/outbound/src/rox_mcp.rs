@@ -370,8 +370,8 @@ impl RoxApiTokenSigner {
         // carries the second, so the rest is read off their `User` row. An
         // owner with no row is a session created wrong, which is ours to fix,
         // not something the sandbox can retry its way out of.
-        let (fusion_root_id, macro_user_id) =
-            rox_db_client::user::get::get_user_macro_user_id_and_id_by_email(
+        let (fusion_root_id, rox_user_id) =
+            rox_db_client::user::get::get_user_rox_user_id_and_id_by_email(
                 &self.pool,
                 owner.email_str(),
             )
@@ -383,7 +383,7 @@ impl RoxApiTokenSigner {
             })?;
         let organization_id = rox_db_client::user::get_user_organization::get_user_organization(
             self.pool.clone(),
-            &macro_user_id,
+            &rox_user_id,
         )
         .await
         .map_err(|error| {
@@ -394,7 +394,7 @@ impl RoxApiTokenSigner {
 
         encode_macro_api_token(claims.token_args(
             fusion_root_id.to_string(),
-            macro_user_id,
+            rox_user_id,
             organization_id,
             self.issuer.clone(),
             self.private_key.clone(),
@@ -455,7 +455,7 @@ impl SignedClaims {
     fn token_args(
         self,
         fusionauth_id: String,
-        macro_user_id: String,
+        rox_user_id: String,
         organization_id: Option<i32>,
         issuer: String,
         private_key: String,
@@ -463,7 +463,7 @@ impl SignedClaims {
     ) -> EncodeMacroApiTokenArgs {
         EncodeMacroApiTokenArgs {
             fusionauth_id,
-            macro_user_id,
+            rox_user_id,
             organization_id,
             issuer,
             private_key,

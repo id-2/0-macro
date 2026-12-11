@@ -133,7 +133,7 @@ impl EmailPolicyHistoryTransaction for PgEmailPolicyTransaction {
         sqlx::query_as!(
             EmailContributionMailbox,
             r#"SELECT id AS link_id, email_address FROM email_links
-               WHERE id = $1 AND macro_id = $2 AND is_primary AND deleting_at IS NULL
+               WHERE id = $1 AND rox_id = $2 AND is_primary AND deleting_at IS NULL
                  AND disconnect_requested_at IS NULL AND NOT needs_reauth"#,
             self.state.link_id,
             self.user

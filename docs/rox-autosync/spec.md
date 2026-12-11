@@ -14,9 +14,9 @@
 
 Движок `tooling/rox_rebrand/apply.py` идемпотентно выполняет глубокий ребренд и очистку:
 
-1. **Переименование путей, пакетов и сборок:** `crates/**/macro_*` → `rox_*`, `macrod` → `roxd`, `@macro-inc/*` → `@rox-one/*`, все 7 конфигов `tauri*.conf.json`, `Info.plist`, `installer-hooks.nsh` (`roxd.exe`), `crash_reporter.cfg` → `Rox` / `com.rox.one` / `rox://`.
-2. **Очистка чужих артефактов, логотипов и сторонних трекеров:** автоматическое удаление архивов инцидентов `postmortems/<YYYY>/`, старых логотипов (`macro-favicon.svg`, `macro-email-logo.png`, `macro-email-icon.png`, `macro-logo-orange.png`), замена зелёного SVG-глифа `M` на знак `Rox` и нейтрализация сторонних рекламных/аналитических идентификаторов (`G-52HPEL3FTV`, `AW-11035820781`, `GTM-M58X7PJ8`, `639142540393286`).
-3. **Универсальный проверочный контур (`scripts/verify-rox-integrity.sh` / `tooling/rox_verify/test_rox_integrity.py`):**
+1. **Переименование путей, пакетов, физической схемы PostgreSQL и сборок:** `crates/**/rox_*`, `roxd`, `@rox-one/*`, полная миграция физической схемы PostgreSQL и всех 1 408 SQL-миграций (`rox_user`, `rox_user_id`, `rox_id`, `body_rox`, `RoxPrompt` и др. с автоматическим пересчётом `.sqlx`-кешей), а также все 7 конфигов `tauri*.conf.json`, `Info.plist`, `installer-hooks.nsh` (`roxd.exe`), `crash_reporter.cfg` → `Rox` / `com.rox.one` / `rox://`.
+2. **Очистка чужих артефактов, логотипов и сторонних трекеров:** автоматическое удаление архивов инцидентов `postmortems/<YYYY>/`, прежних публичных фавиконок и почтовых логотипов в `apps/web/public` и `apps/marketing/public`, замена зелёного SVG-глифа `M` на знак `Rox` (`rox-mark.png`) и нейтрализация сторонних рекламных/аналитических идентификаторов (`G-52HPEL3FTV`, `AW-11035820781`, `GTM-M58X7PJ8`, `639142540393286`).
+3. **Универсальный проверочный контур (`scripts/verify-rox-integrity.sh` / `tooling/rox_verify/test_rox_integrity.py` + `tooling/rox_verify/verify_pg_migrations.py`):**
    - `TestBrandAndIdentifierHygiene` — идемпотентность `apply.py --check`, `check-old-brand.sh`, метаданные десктопных и мобильных сборок;
    - `TestThirdPartyAndLegacyUrlHygiene` — отсутствие чужих трекеров, пикселей и старых доменов в HTML и шаблонах писем;
    - `TestMediaAssetsAndLogoIntegrity` — валидность бинарных заголовков PNG/ICNS/ICO, XML-структуры SVG, существование всех иконок манифестов и отсутствие старого логотипа;

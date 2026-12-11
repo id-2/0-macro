@@ -162,7 +162,7 @@ async fn team_edit_args(repo: &TestRepo, level: Option<AccessLevel>) -> EditDocu
 )]
 async fn get_user_name_reads_the_name_a_user_set(pool: Pool<Postgres>) {
     sqlx::query!(
-        "INSERT INTO macro_user_info (macro_user_id, first_name, last_name) VALUES ($1, 'Jacob', 'Beckerman')",
+        "INSERT INTO rox_user_info (rox_user_id, first_name, last_name) VALUES ($1, 'Jacob', 'Beckerman')",
         uuid::Uuid::parse_str("a2222222-2222-2222-2222-222222222222").unwrap(),
     )
     .execute(&pool)
@@ -852,7 +852,7 @@ async fn direct_user_access_sources(pool: &Pool<Postgres>) -> Vec<String> {
 async fn insert_second_team(pool: &Pool<Postgres>) {
     sqlx::query(
         r#"
-        INSERT INTO public."macro_user" ("id", "username", "email", "stripe_customer_id")
+        INSERT INTO public."rox_user" ("id", "username", "email", "stripe_customer_id")
         VALUES ($1, 'other', 'other@user.com', 'stripe_id_other')
         ON CONFLICT DO NOTHING
         "#,
@@ -864,7 +864,7 @@ async fn insert_second_team(pool: &Pool<Postgres>) {
 
     sqlx::query(
         r#"
-        INSERT INTO public."User" ("id", "email", "stripeCustomerId", "organizationId", "macro_user_id")
+        INSERT INTO public."User" ("id", "email", "stripeCustomerId", "organizationId", "rox_user_id")
         VALUES ('macro|other@user.com', 'other@user.com', 'stripe_id_other', 1, $1)
         ON CONFLICT DO NOTHING
         "#,
@@ -959,7 +959,7 @@ async fn get_document_metadata_and_basic_document_decode_bot_and_team_owners(poo
 
     sqlx::query(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         VALUES ($1, $2, $3), ($4, $5, $6)
         ON CONFLICT (id) DO NOTHING
         "#,
@@ -2503,7 +2503,7 @@ async fn test_get_branch_name_context_prefers_github_and_team_task(pool: Pool<Po
 
     sqlx::query!(
         r#"
-        INSERT INTO github_links (id, macro_id, fusionauth_user_id, github_username, github_user_id)
+        INSERT INTO github_links (id, rox_id, fusionauth_user_id, github_username, github_user_id)
         VALUES ($1, 'macro|user@user.com', $2, 'octocat', '12345')
         "#,
         uuid::uuid!("b0000000-0000-0000-0000-000000000001"),
@@ -2930,7 +2930,7 @@ async fn insert_email_attachments(pool: &Pool<Postgres>, count: usize) -> Vec<uu
 
     sqlx::query(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active)
         VALUES ($1, $2, $3, $4, 'GMAIL', true)
         "#,
     )

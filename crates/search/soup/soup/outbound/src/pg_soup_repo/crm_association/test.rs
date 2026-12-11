@@ -134,20 +134,20 @@ async fn unchecked_cell(pool: &PgPool, entity_id: &str, definition: Uuid, value:
 
 /// A person who can own a team or a custom property.
 async fn person(pool: &PgPool) -> String {
-    let macro_user_id = Uuid::now_v7();
-    let user_id = format!("macro|{macro_user_id}@example.com");
+    let rox_user_id = Uuid::now_v7();
+    let user_id = format!("macro|{rox_user_id}@example.com");
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
-        macro_user_id,
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
+        rox_user_id,
         user_id,
     )
     .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
         user_id,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await

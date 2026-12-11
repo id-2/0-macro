@@ -22,7 +22,7 @@ import { prLinksTarget, usePrLinksQuery } from './pr-links-query';
 /** Live reads supplement the Soup record without creating a second record cache. */
 type PrPageLiveData = Pick<
   PrPageReadModel,
-  'mergeState' | 'mergeWhenReady' | 'linkedMacroUsers'
+  'mergeState' | 'mergeWhenReady' | 'linkedRoxUsers'
 > & {
   mergeOptions?: GithubPullRequestMergeOptions;
 };
@@ -37,10 +37,10 @@ export function adaptPrPage(
 ): PrPageReadModel {
   const comments = data.pullRequest.comments ?? [];
   const checks = data.pullRequest.checks ?? [];
-  const linkedMacroUsers = live.linkedMacroUsers ?? data.linkedMacroUsers;
+  const linkedRoxUsers = live.linkedRoxUsers ?? data.linkedRoxUsers;
   const linkedIdentities = viewerMacroUserId
-    ? Object.entries(linkedMacroUsers ?? {}).filter(
-        ([, macroUserId]) => macroUserId === viewerMacroUserId
+    ? Object.entries(linkedRoxUsers ?? {}).filter(
+        ([, roxUserId]) => roxUserId === viewerMacroUserId
       )
     : [];
   const viewerGithubUserId =
@@ -58,7 +58,7 @@ export function adaptPrPage(
     reviewers: data.reviewers,
     requestedReviewers: data.requestedReviewers,
     assignees: data.assignees,
-    linkedMacroUsers,
+    linkedRoxUsers,
     mergeState: live.mergeState,
     mergeWhenReady: live.mergeWhenReady,
     mergeOptions: live.mergeOptions,
@@ -139,7 +139,7 @@ export function usePrPageContext(
       {
         mergeState: model.mergeability(),
         mergeOptions: options,
-        linkedMacroUsers: model.sourceContext()?.linkedMacroUsers ?? undefined,
+        linkedRoxUsers: model.sourceContext()?.linkedRoxUsers ?? undefined,
         mergeWhenReady: options
           ? !!(options.autoMerge || options.mergeQueue.entry)
           : undefined,

@@ -14,7 +14,7 @@ mod test;
 /// PostgreSQL-backed [`CrmSearchRepository`].
 #[derive(Clone)]
 pub struct CrmSearchRepositoryImpl {
-    /// Pool connected to macrodb.
+    /// Pool connected to roxdb.
     pool: PgPool,
     access_pool: PgPool,
 }

@@ -114,7 +114,7 @@ where
 {
     let suggestions = state
         .service
-        .suggestions(&user.authorization.macro_user_id, query.surface)
+        .suggestions(&user.authorization.rox_user_id, query.surface)
         .await?;
     Ok(Json(suggestions))
 }
@@ -143,7 +143,7 @@ where
 {
     state
         .service
-        .dismiss(&user.authorization.macro_user_id, id)
+        .dismiss(&user.authorization.rox_user_id, id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }

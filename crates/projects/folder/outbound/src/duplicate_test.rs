@@ -391,7 +391,7 @@ async fn leaves_email_threads_filed_in_the_source(pool: PgPool) {
     let thread_id = Uuid::now_v7();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         VALUES ($1, $2, 'fusionauth-owner', 'owner@test.com', 'GMAIL')
         "#,
         link_id,

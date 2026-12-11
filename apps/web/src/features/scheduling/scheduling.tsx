@@ -10,7 +10,7 @@ import { SplitPanel } from '@components/app/split-panel';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useUserContext } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
-import { getDisplayName, macroIdToEmail, tryRoxId } from '@core/user';
+import { getDisplayName, roxIdToEmail, tryRoxId } from '@core/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { useCurrentTeamQuery } from '@queries/team/teams';
 import { useNavigate } from '@solidjs/router';
@@ -45,7 +45,7 @@ export function SchedulingHost(props: ParentProps) {
       return {
         id: member.user_id,
         name: id ? getDisplayName(id) : member.user_id,
-        email: id ? macroIdToEmail(id) : member.user_id,
+        email: id ? roxIdToEmail(id) : member.user_id,
       };
     });
     const userId = user.userId();
@@ -54,7 +54,7 @@ export function SchedulingHost(props: ParentProps) {
       result.push({
         id: userId,
         name: id ? getDisplayName(id) : userId,
-        email: id ? macroIdToEmail(id) : userId,
+        email: id ? roxIdToEmail(id) : userId,
       });
     }
     return result;

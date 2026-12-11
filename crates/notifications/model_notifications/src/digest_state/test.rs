@@ -27,7 +27,7 @@ fn row_of<T: Notification>() -> UserNotificationRow<Arc<()>> {
 }
 
 #[test]
-fn colleague_joined_macro_never_lands_in_a_digest() {
+fn colleague_joined_rox_never_lands_in_a_digest() {
     let block_list = digest_email_block_list();
     assert!(
         block_list

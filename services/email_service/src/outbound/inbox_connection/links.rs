@@ -15,7 +15,7 @@ impl<R: ConnectionLinkLookup> ConnectionLinks for PgConnectionLinks<R> {
                 .await?;
         Ok(GoogleConnectionAttempt {
             provider: attempt.email_provider,
-            owner: attempt.macro_user_id,
+            owner: attempt.rox_user_id,
             email: attempt.linked_email,
             requested_scopes: attempt.requested_google_scopes,
             granted_scopes: attempt.granted_google_scopes,
@@ -60,7 +60,7 @@ impl<R: ConnectionLinkLookup> ConnectionLinks for PgConnectionLinks<R> {
     }
 
     async fn account_fusion_id(&self, email: &str) -> Result<Option<Uuid>, Self::Err> {
-        rox_db_client::user::get::get_macro_user_id_by_email(&self.db, email)
+        rox_db_client::user::get::get_rox_user_id_by_email(&self.db, email)
             .await
             .map_err(|error| anyhow::Error::from(error).into())
     }
@@ -68,7 +68,7 @@ impl<R: ConnectionLinkLookup> ConnectionLinks for PgConnectionLinks<R> {
     async fn link_departing(&self, link: Uuid) -> Result<bool, Self::Err> {
         let departing = sqlx::query_scalar!(
             r#"SELECT (l.disconnect_requested_at IS NOT NULL OR l.deleting_at IS NOT NULL
-                OR NOT EXISTS(SELECT 1 FROM "User" u WHERE u.id = l.macro_id)) AS "departing!"
+                OR NOT EXISTS(SELECT 1 FROM "User" u WHERE u.id = l.rox_id)) AS "departing!"
             FROM email_links l WHERE l.id = $1"#,
             link
         )

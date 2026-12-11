@@ -563,7 +563,7 @@ async fn allowed_restates_the_privacy_function(pool: sqlx::PgPool) -> anyhow::Re
     let excluded = sqlx::query_scalar!(
         r#"
         INSERT INTO crm_email_thread_exclusions (team_id, user_id, link_id, thread_id)
-        SELECT $1, l.macro_id, l.id, t.id
+        SELECT $1, l.rox_id, l.id, t.id
         FROM email_threads t JOIN email_links l ON l.id = t.link_id
         WHERE t.provider_id = 'ph:blocked-draft'
         RETURNING thread_id

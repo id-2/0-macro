@@ -44,7 +44,7 @@ export type PrForeignEntityData = {
   /** Native stack shares the Soup record's sync-owned lifetime, without another read. */
   stack?: GithubPullRequestEntity['metadata']['stack'];
   /** Source-only identity links are not part of the Soup record. */
-  linkedMacroUsers?: Record<string, string>;
+  linkedRoxUsers?: Record<string, string>;
 };
 
 function prReviewersFromMetadata(

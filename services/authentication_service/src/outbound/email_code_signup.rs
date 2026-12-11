@@ -1,5 +1,5 @@
 //! What an email-code signup's first proof writes: the proof itself in
-//! `macro_user_email_verification`, the domain team join, and the referral.
+//! `rox_user_email_verification`, the domain team join, and the referral.
 
 #[cfg(test)]
 mod test;
@@ -26,15 +26,15 @@ pub(crate) async fn claim_first_proof(
     fusionauth_user_id: &str,
     email: &str,
 ) -> anyhow::Result<bool> {
-    let macro_user_id = rox_uuid::string_to_uuid(fusionauth_user_id)?;
+    let rox_user_id = rox_uuid::string_to_uuid(fusionauth_user_id)?;
     let claimed = sqlx::query!(
         r#"
-        UPDATE "macro_user_email_verification"
+        UPDATE "rox_user_email_verification"
         SET "is_verified" = true
-        WHERE "email" = $1 AND "macro_user_id" = $2 AND NOT "is_verified"
+        WHERE "email" = $1 AND "rox_user_id" = $2 AND NOT "is_verified"
         "#,
         email,
-        &macro_user_id,
+        &rox_user_id,
     )
     .execute(pool)
     .await?

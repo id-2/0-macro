@@ -39,15 +39,15 @@ fn token_identity(
 ) -> Result<(Option<String>, Option<String>), ()> {
     match authorization {
         None => Ok((None, None)),
-        Some(RoxAuthorization::User(user)) => Ok((Some(user.macro_user_id.to_string()), None)),
+        Some(RoxAuthorization::User(user)) => Ok((Some(user.rox_user_id.to_string()), None)),
         Some(RoxAuthorization::Bot(bot)) => Ok((
             bot.acting_user
                 .as_ref()
-                .map(|user| user.macro_user_id.to_string()),
+                .map(|user| user.rox_user_id.to_string()),
             Some(bot.bot_id.into_storage_id().to_string()),
         )),
         Some(RoxAuthorization::Internal(user)) => Ok((
-            user.as_ref().map(|user| user.macro_user_id.to_string()),
+            user.as_ref().map(|user| user.rox_user_id.to_string()),
             None,
         )),
         Some(RoxAuthorization::Harness(_)) => Err(()),

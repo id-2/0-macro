@@ -377,7 +377,7 @@ impl Faker {
             Some(ExtendedType::Object(_) | ExtendedType::Interface(_) | ExtendedType::Union(_))
         );
         let p = match name {
-            "bodyMacro"
+            "bodyRox"
             | "calendarInvitations"
             | "scheduledSendTime"
             | "scheduledSendStatus"

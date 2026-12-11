@@ -485,7 +485,7 @@ async fn create_with_a_macro_call_mints_the_meeting_before_the_calendar_write() 
         Arc::clone(&committed),
         &format!(
             r#"mutation {{ createCalendarEvent(input: {{
-                calendarId: "{calendar}", title: "Lunch", macroCall: true,
+                calendarId: "{calendar}", title: "Lunch", roxCall: true,
                 time: {{ allDay: {{ startDate: "2026-10-06", endDate: "2026-10-07" }} }}
             }}) {{ {PAYLOAD} }} }}"#
         ),
@@ -529,7 +529,7 @@ async fn a_macro_call_that_cannot_be_minted_fails_the_create_as_retryable() {
         Arc::clone(&committed),
         &format!(
             r#"mutation {{ createCalendarEvent(input: {{
-                title: "Lunch", macroCall: true,
+                title: "Lunch", roxCall: true,
                 time: {{ allDay: {{ startDate: "2026-10-06", endDate: "2026-10-07" }} }}
             }}) {{ {PAYLOAD} }} }}"#
         ),
@@ -558,7 +558,7 @@ async fn a_calendar_failure_behind_a_macro_call_keeps_its_own_code() {
         Arc::clone(&committed),
         &format!(
             r#"mutation {{ createCalendarEvent(input: {{
-                title: "Lunch", macroCall: true,
+                title: "Lunch", roxCall: true,
                 time: {{ allDay: {{ startDate: "2026-10-06", endDate: "2026-10-07" }} }}
             }}) {{ {PAYLOAD} }} }}"#
         ),

@@ -10,7 +10,7 @@ import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import {
   getDisplayName,
   isAgentAccount,
-  macroIdToEmail,
+  roxIdToEmail,
   tryRoxId,
 } from '@core/user';
 import { debouncedDependent } from '@core/util/debounce';
@@ -394,9 +394,9 @@ export function TeamMembers(props: { team: TeamSummary }) {
   // name lookup per member (not recreated on every keystroke / re-render), and
   // disposes it when the member leaves the list.
   const memberSearchIndex = mapArray(members, (member) => {
-    const macroId = tryRoxId(member.user_id);
-    const displayName = () => getDisplayName(macroId);
-    const email = macroId ? macroIdToEmail(macroId) : '';
+    const roxId = tryRoxId(member.user_id);
+    const displayName = () => getDisplayName(roxId);
+    const email = roxId ? roxIdToEmail(roxId) : '';
     // Memoized so the lowercased search string is built once (and only rebuilt
     // when the name resolves), not re-allocated for every member on each scan.
     const haystack = createMemo(() =>

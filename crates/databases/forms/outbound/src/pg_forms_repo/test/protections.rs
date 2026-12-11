@@ -1,7 +1,7 @@
 use super::*;
 use forms_core::models::FormCreation;
 
-/// CI clones every test database from a `template1` that already holds the macrodb
+/// CI clones every test database from a `template1` that already holds the roxdb
 /// schema (`just setup_test_template`). This test replays migrations itself, so it
 /// starts from an empty `public` schema.
 const EMPTY_PUBLIC_SCHEMA: &str = "DROP SCHEMA public CASCADE; CREATE SCHEMA public;";

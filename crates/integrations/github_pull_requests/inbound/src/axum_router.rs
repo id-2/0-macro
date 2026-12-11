@@ -183,7 +183,7 @@ where
     let facets = state
         .service
         .github_pull_request_facets(
-            authorization.authorization.user.macro_user_id,
+            authorization.authorization.user.rox_user_id,
             team.entity_access_receipt,
         )
         .await?;

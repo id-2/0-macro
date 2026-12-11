@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use uuid::Uuid;
 
-const DEFAULT_LOCAL_DATABASE_URL: &str = "postgres://user:password@localhost:5432/macrodb";
+const DEFAULT_LOCAL_DATABASE_URL: &str = "postgres://user:password@localhost:5432/roxdb";
 const REDIRECT_URI: &str = "https://localhost/app";
 
 #[tokio::test]
@@ -167,7 +167,7 @@ impl Observed {
             SELECT EXISTS (
                 SELECT 1
                 FROM referral_tracking r
-                JOIN "User" u ON u.macro_user_id = r.referred_id
+                JOIN "User" u ON u.rox_user_id = r.referred_id
                 WHERE u.id = $1
             )
             "#,

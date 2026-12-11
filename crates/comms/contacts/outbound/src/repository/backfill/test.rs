@@ -325,7 +325,7 @@ async fn an_imap_owner_does_not_stop_a_later_gmail_owner_from_being_backfilled(p
         SET
             provider = 'IMAP'
         WHERE
-            macro_id = $1
+            rox_id = $1
         "#,
         "macro|a@example.com",
     )
@@ -339,7 +339,7 @@ async fn an_imap_owner_does_not_stop_a_later_gmail_owner_from_being_backfilled(p
         SET
             provider = 'GMAIL'
         WHERE
-            macro_id = $1
+            rox_id = $1
         "#,
         "macro|f@example.com",
     )

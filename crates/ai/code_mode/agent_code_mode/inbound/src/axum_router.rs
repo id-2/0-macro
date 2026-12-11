@@ -220,7 +220,7 @@ pub async fn create_review<Access: EntityAccessService, Auth: RoxAuthorizationSe
         .reviews
         .create(
             &access.entity_access_receipt,
-            &caller.authorization.user.macro_user_id,
+            &caller.authorization.user.rox_user_id,
             input,
         )
         .await
@@ -239,7 +239,7 @@ pub async fn present_view<Access: EntityAccessService, Auth: RoxAuthorizationSer
         .reviews
         .present_view(
             &access.entity_access_receipt,
-            &caller.authorization.user.macro_user_id,
+            &caller.authorization.user.rox_user_id,
             input,
         )
         .await
@@ -261,7 +261,7 @@ pub async fn open_in_app<Access: EntityAccessService, Auth: RoxAuthorizationServ
         .ui_commands
         .open(
             &access.entity_access_receipt,
-            &caller.authorization.user.macro_user_id,
+            &caller.authorization.user.rox_user_id,
             input,
         )
         .await
@@ -325,7 +325,7 @@ pub async fn decide_review<Access: EntityAccessService, Auth: RoxAuthorizationSe
         .reviews
         .decide(
             &access.entity_access_receipt,
-            &caller.authorization.macro_user_id,
+            &caller.authorization.rox_user_id,
             ReviewId(id),
             decision,
         )
@@ -348,7 +348,7 @@ pub async fn list_connected_apps<Access: EntityAccessService, Auth: RoxAuthoriza
         .connected_apps
         .apps(
             &access.entity_access_receipt,
-            &caller.authorization.user.macro_user_id,
+            &caller.authorization.user.rox_user_id,
             ExecutionId::from_uuid(execution),
         )
         .await
@@ -373,7 +373,7 @@ pub async fn list_connected_app_tools<
         .connected_apps
         .tools(
             &access.entity_access_receipt,
-            &caller.authorization.user.macro_user_id,
+            &caller.authorization.user.rox_user_id,
             ExecutionId::from_uuid(execution),
             ConnectedAppRef { kind, key },
         )
@@ -402,7 +402,7 @@ pub async fn call_connected_app_tool<
         .connected_apps
         .call(
             &access.entity_access_receipt,
-            &caller.authorization.user.macro_user_id,
+            &caller.authorization.user.rox_user_id,
             ExecutionId::from_uuid(execution),
             ConnectedAppRef { kind, key },
             call,
@@ -432,7 +432,7 @@ pub async fn discover_connected_apps<
         .connected_apps
         .discover(
             &access.entity_access_receipt,
-            &caller.authorization.user.macro_user_id,
+            &caller.authorization.user.rox_user_id,
             ExecutionId::from_uuid(execution),
             request,
         )
@@ -461,7 +461,7 @@ pub async fn add_connected_mcp_server<
         .connected_apps
         .add_server(
             &access.entity_access_receipt,
-            &caller.authorization.user.macro_user_id,
+            &caller.authorization.user.rox_user_id,
             ExecutionId::from_uuid(execution),
             server,
         )
@@ -495,7 +495,7 @@ pub async fn search_connected_app_tools<
         .connected_apps
         .search_tools(
             &access.entity_access_receipt,
-            &caller.authorization.user.macro_user_id,
+            &caller.authorization.user.rox_user_id,
             ExecutionId::from_uuid(execution),
             &query.query,
         )

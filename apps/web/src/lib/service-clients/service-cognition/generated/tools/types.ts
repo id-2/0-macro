@@ -313,7 +313,7 @@ export type TaggedSessionAwareSearchResult1 =
     });
 /**
  * The document sub type enum represents all values of document sub types.
- * These values should match the `document_sub_type_value` table in macrodb.
+ * These values should match the `document_sub_type_value` table in roxdb.
  *
  * Wire, database, and `Display` spellings are all `snake_case` so a
  * multi-word variant serializes identically in every system.
@@ -6716,7 +6716,7 @@ export interface AppliedTag {
   scope: TagScope;
 }
 /**
- * DocumentSearchResponseItem object with document metadata we fetch from macrodb. we don't store these
+ * DocumentSearchResponseItem object with document metadata we fetch from roxdb. we don't store these
  * timestamps in opensearch as they would require us to update document page record
  * every time the document updates (specifically for updated_at and viewed_at)
  */
@@ -7028,7 +7028,7 @@ export interface ChannelMetadata {
   interacted_at?: string | null;
 }
 /**
- * ProjectSearchResponseItem object with project metadata we fetch from macrodb.
+ * ProjectSearchResponseItem object with project metadata we fetch from roxdb.
  * The index carries created_at/updated_at for ranking, but viewed_at is
  * per-user and deleted_at changes without a reindex, so metadata stays
  * database-sourced.
@@ -7171,7 +7171,7 @@ export interface CrmCompanySearchDomain {
   createdAt: string;
 }
 /**
- * CalendarEventSearchResponseItem with metadata fetched from macrodb.
+ * CalendarEventSearchResponseItem with metadata fetched from roxdb.
  */
 export interface CalendarEventSearchResponseItemWithMetadata {
   /**
@@ -7383,7 +7383,7 @@ export interface DispatchedCodingAgent {
   agent_name: string;
 }
 /**
- * Create a reusable booking page, not a calendar meeting. First use ListBookingLinks to discover a suitable existing link or reuse availability. Supply a full draft with all seven weekdays (Sunday=0), IANA time zone, and real host IDs; personal links use the authenticated user and individual mode. For a team use a real team ID and collective or roundRobin mode. Set enabled only when the user wants to accept bookings. No invitations are sent by creating a link. Repeating an identical draft with the same slug reuses the saved link; a different draft at that slug conflicts. Create or edit booking links only after conversational confirmation, with no review card or interactive form. First explain all proposed details clearly in your reply: personal or team ownership, named hosts and who attends, meeting name, description, duration, location, Macro call, or Google Meet, the calendar account bookings land on (when not the primary one), time zone, weekly hours and date exceptions, link name, buffers, minimum notice, booking window, slot interval, daily limit, guest questions and whether bookings are enabled. Ask whether to proceed and stop. Only in a later turn after the user approves that specific proposal, call this tool with their approving reply quoted verbatim in userConfirmation. The original request is not confirmation; never invent or paraphrase approval. Never ask the user for teamId, host IDs, schedule IDs, revisions or JSON: discover IDs with ListBookingLinks and ListTeamMembers. Default to personal ownership unless a team is requested, and clarify ambiguous choices by name. After execution, share the saved URL with an <m-booking-link-mention> chip (profileId/slug/url from the result), not a bare URL. Returns actual saved IDs, revision, full draft and shareable URL. Manual approval must be false; guest booking requires a connected, synced writable calendar. For video, set macroCall (preferred) or googleMeet, never both. Booking a macroCall link creates the call and attaches its join link to the invitation.
+ * Create a reusable booking page, not a calendar meeting. First use ListBookingLinks to discover a suitable existing link or reuse availability. Supply a full draft with all seven weekdays (Sunday=0), IANA time zone, and real host IDs; personal links use the authenticated user and individual mode. For a team use a real team ID and collective or roundRobin mode. Set enabled only when the user wants to accept bookings. No invitations are sent by creating a link. Repeating an identical draft with the same slug reuses the saved link; a different draft at that slug conflicts. Create or edit booking links only after conversational confirmation, with no review card or interactive form. First explain all proposed details clearly in your reply: personal or team ownership, named hosts and who attends, meeting name, description, duration, location, Macro call, or Google Meet, the calendar account bookings land on (when not the primary one), time zone, weekly hours and date exceptions, link name, buffers, minimum notice, booking window, slot interval, daily limit, guest questions and whether bookings are enabled. Ask whether to proceed and stop. Only in a later turn after the user approves that specific proposal, call this tool with their approving reply quoted verbatim in userConfirmation. The original request is not confirmation; never invent or paraphrase approval. Never ask the user for teamId, host IDs, schedule IDs, revisions or JSON: discover IDs with ListBookingLinks and ListTeamMembers. Default to personal ownership unless a team is requested, and clarify ambiguous choices by name. After execution, share the saved URL with an <m-booking-link-mention> chip (profileId/slug/url from the result), not a bare URL. Returns actual saved IDs, revision, full draft and shareable URL. Manual approval must be false; guest booking requires a connected, synced writable calendar. For video, set roxCall (preferred) or googleMeet, never both. Booking a roxCall link creates the call and attaches its join link to the invitation.
  */
 export interface CreateBookingLink {
   /**
@@ -7435,9 +7435,9 @@ export interface BookingLinkEvent {
    * the link should use Google Meet or no video. False is omitted so drafts
    * saved before this field still round-trip unchanged.
    */
-  macroCall?: boolean;
+  roxCall?: boolean;
   /**
-   * Generate a Google Meet conference. Mutually exclusive with `macroCall`.
+   * Generate a Google Meet conference. Mutually exclusive with `roxCall`.
    */
   googleMeet: boolean;
   /**
@@ -8092,7 +8092,7 @@ export interface BookingTarget {
   eventTypeId: BookingEventTypeId;
 }
 /**
- * ChatSearchResponse object with channel metadata we fetch from macrodb. we don't store these
+ * ChatSearchResponse object with channel metadata we fetch from roxdb. we don't store these
  * timestamps in opensearch as they would require us to update each chat message record for the chat
  * every time the chat updates (specifically for updated_at and viewed_at)
  */
@@ -9535,7 +9535,7 @@ export interface DuplicateItemResponse {
   message: string;
 }
 /**
- * Edit exactly one existing booking link. First read it with ListBookingLinks, preserve all settings the user did not request changing, and pass its revision and full edited draft. Changed availability applies only to this link; other links and personal default hours remain unchanged. A stale revision fails: read again and confirm the updated proposal in conversation instead of overwriting concurrent edits. Create or edit booking links only after conversational confirmation, with no review card or interactive form. First explain all proposed details clearly in your reply: personal or team ownership, named hosts and who attends, meeting name, description, duration, location, Macro call, or Google Meet, the calendar account bookings land on (when not the primary one), time zone, weekly hours and date exceptions, link name, buffers, minimum notice, booking window, slot interval, daily limit, guest questions and whether bookings are enabled. Ask whether to proceed and stop. Only in a later turn after the user approves that specific proposal, call this tool with their approving reply quoted verbatim in userConfirmation. The original request is not confirmation; never invent or paraphrase approval. Never ask the user for teamId, host IDs, schedule IDs, revisions or JSON: discover IDs with ListBookingLinks and ListTeamMembers. Default to personal ownership unless a team is requested, and clarify ambiguous choices by name. After execution, share the saved URL with an <m-booking-link-mention> chip (profileId/slug/url from the result), not a bare URL. Returns actual saved IDs, revision, full draft and shareable URL. Manual approval must be false; guest booking requires a connected, synced writable calendar. For video, set macroCall (preferred) or googleMeet, never both. Booking a macroCall link creates the call and attaches its join link to the invitation.
+ * Edit exactly one existing booking link. First read it with ListBookingLinks, preserve all settings the user did not request changing, and pass its revision and full edited draft. Changed availability applies only to this link; other links and personal default hours remain unchanged. A stale revision fails: read again and confirm the updated proposal in conversation instead of overwriting concurrent edits. Create or edit booking links only after conversational confirmation, with no review card or interactive form. First explain all proposed details clearly in your reply: personal or team ownership, named hosts and who attends, meeting name, description, duration, location, Macro call, or Google Meet, the calendar account bookings land on (when not the primary one), time zone, weekly hours and date exceptions, link name, buffers, minimum notice, booking window, slot interval, daily limit, guest questions and whether bookings are enabled. Ask whether to proceed and stop. Only in a later turn after the user approves that specific proposal, call this tool with their approving reply quoted verbatim in userConfirmation. The original request is not confirmation; never invent or paraphrase approval. Never ask the user for teamId, host IDs, schedule IDs, revisions or JSON: discover IDs with ListBookingLinks and ListTeamMembers. Default to personal ownership unless a team is requested, and clarify ambiguous choices by name. After execution, share the saved URL with an <m-booking-link-mention> chip (profileId/slug/url from the result), not a bare URL. Returns actual saved IDs, revision, full draft and shareable URL. Manual approval must be false; guest booking requires a connected, synced writable calendar. For video, set roxCall (preferred) or googleMeet, never both. Booking a roxCall link creates the call and attaches its join link to the invitation.
  */
 export interface EditBookingLink {
   /**
@@ -14697,7 +14697,7 @@ export interface EventType {
    * Mutually exclusive with Google Meet. Omitted on links saved before
    * Macro calls were a booking option, which keep their previous conference.
    */
-  macroCall?: boolean;
+  roxCall?: boolean;
   /**
    * Generate a Google Meet conference. Mutually exclusive with a Macro call.
    */

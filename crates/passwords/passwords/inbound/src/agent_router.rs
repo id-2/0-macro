@@ -303,7 +303,7 @@ fn call<A: RoxAuthorizationService>(
         return Err(Unauthorized);
     }
     Ok(AgentCall {
-        key_user: user.authorization.macro_user_id,
+        key_user: user.authorization.rox_user_id,
         team: TeamId(team),
         wake: headers
             .get(WAKE_HEADER)
@@ -324,7 +324,7 @@ fn human<A: RoxAuthorizationService>(
         return Err(AgentApiError(AgentError::Forbidden));
     }
     Ok(Actor {
-        user_id: user.authorization.macro_user_id,
+        user_id: user.authorization.rox_user_id,
     })
 }
 

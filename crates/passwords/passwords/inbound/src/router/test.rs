@@ -377,21 +377,21 @@ async fn live_metadata_routes_and_share_reject_cross_team_access(pool: sqlx::PgP
         ),
         ("macro|other@example.test", "other@example.test", second),
     ] {
-        let macro_user_id = Uuid::now_v7();
+        let rox_user_id = Uuid::now_v7();
         sqlx::query!(
-            "INSERT INTO macro_user(id,username,email,stripe_customer_id) VALUES ($1,$2,$2,$3)",
-            macro_user_id,
+            "INSERT INTO rox_user(id,username,email,stripe_customer_id) VALUES ($1,$2,$2,$3)",
+            rox_user_id,
             email,
-            format!("fixture-{macro_user_id}")
+            format!("fixture-{rox_user_id}")
         )
         .execute(&pool)
         .await
         .expect("account");
         sqlx::query!(
-            r#"INSERT INTO "User"(id,email,macro_user_id) VALUES ($1,$2,$3)"#,
+            r#"INSERT INTO "User"(id,email,rox_user_id) VALUES ($1,$2,$3)"#,
             user,
             email,
-            macro_user_id
+            rox_user_id
         )
         .execute(&pool)
         .await

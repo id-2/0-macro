@@ -422,7 +422,7 @@ async fn seed(args: SeedArgs, ctx: SeedCliContext) -> anyhow::Result<()> {
         println!("Using existing email link {id} ({:?})", link.email_address);
         id
     } else {
-        let macro_id =
+        let rox_id =
             rox_user_id::user_id::RoxUserIdStr::try_from_email(&seed_data.email_address)
                 .context("failed to create macro user id from email")?;
         let email_str = rox_user_id::email::EmailStr::try_from(seed_data.email_address.clone())
@@ -432,7 +432,7 @@ async fn seed(args: SeedArgs, ctx: SeedCliContext) -> anyhow::Result<()> {
             email_types::email::service::link::Link::derive_is_primary(seed_data.provider);
         let link = email_types::email::service::link::Link {
             id: Uuid::now_v7(),
-            macro_id,
+            rox_id,
             fusionauth_user_id: seed_data.user_id.clone(),
             email_address: email_str,
             provider: seed_data.provider,
@@ -591,7 +591,7 @@ fn build_thread(
                 labels: msg_labels,
                 body_text,
                 body_html_sanitized: body_html,
-                body_macro: None,
+                body_rox: None,
                 attachments: vec![],
                 attachments_draft: vec![],
                 attachments_forwarded: vec![],

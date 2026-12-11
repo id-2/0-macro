@@ -31,7 +31,7 @@ impl ConnectionTransactions for PgConnectionTransactions {
             .map_err(ConnectionError::MailboxInitialization)?;
         rox_db_client::rox_user_links::insert_edge(&mut *tx, actor, child, link)
             .await
-            .map_err(database("Failed to insert macro_user_links edge"))?;
+            .map_err(database("Failed to insert rox_user_links edge"))?;
         tx.commit()
             .await
             .map_err(database("Failed to commit graph delegation transaction"))?;
@@ -55,7 +55,7 @@ impl ConnectionTransactions for PgConnectionTransactions {
         let link = enable_gmail_sync_for(tx.as_mut(), provisional, cursor).await?;
         rox_db_client::rox_user_links::insert_edge(&mut *tx, actor, child, link.id)
             .await
-            .map_err(database("Failed to insert macro_user_links edge"))?;
+            .map_err(database("Failed to insert rox_user_links edge"))?;
         tx.commit()
             .await
             .map_err(database("Failed to commit self-link bootstrap transaction"))?;
@@ -115,7 +115,7 @@ impl ConnectionTransactions for PgConnectionTransactions {
         .unwrap_or(true);
         let organization = sqlx::query_scalar!(
             r#"SELECT "organizationId" FROM "User" WHERE id = $1 FOR KEY SHARE"#,
-            existing.macro_id.as_ref()
+            existing.rox_id.as_ref()
         )
         .fetch_optional(&mut *tx)
         .await
@@ -130,7 +130,7 @@ impl ConnectionTransactions for PgConnectionTransactions {
         let promoted = rox_db_client::shared_inbox::promote_link_to_shared(
             &mut tx,
             existing.id,
-            existing.macro_id.as_ref(),
+            existing.rox_id.as_ref(),
             actor,
             email,
             organization,

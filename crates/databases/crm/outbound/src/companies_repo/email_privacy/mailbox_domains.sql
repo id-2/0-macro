@@ -4,7 +4,7 @@ FROM team_user member
 JOIN LATERAL (
     SELECT lower(split_part(email_address, '@', 2)) AS domain
     FROM email_links
-    WHERE macro_id = member.user_id AND is_primary
+    WHERE rox_id = member.user_id AND is_primary
       AND deleting_at IS NULL AND disconnect_requested_at IS NULL
       AND NOT needs_reauth
     OFFSET 0

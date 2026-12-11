@@ -16,11 +16,11 @@ type FromPillProps = {
 export function FromPill(props: FromPillProps) {
   const message = useMessage();
   const triggeredBy = () => message().sender?.triggered_by ?? undefined;
-  const macroId = () => {
+  const roxId = () => {
     const id = triggeredBy();
     return id ? tryRoxId(id) : undefined;
   };
-  const displayName = () => getDisplayName(macroId());
+  const displayName = () => getDisplayName(roxId());
   const email = () => getShownEmailFor(triggeredBy());
   const label = () => displayName() || email() || (triggeredBy() ?? '');
 

@@ -36,7 +36,7 @@ pub(super) fn contact(email: &str) -> PopulateCrmContactPayload {
 pub(super) fn link() -> Link {
     Link {
         id: LINK,
-        macro_id: RoxUserIdStr::try_from("macro|owner@example.com".to_string()).unwrap(),
+        rox_id: RoxUserIdStr::try_from("macro|owner@example.com".to_string()).unwrap(),
         fusionauth_user_id: "owner".into(),
         email_address: EmailStr::try_from("owner@example.com".to_string()).unwrap(),
         provider: UserProvider::Gmail,
@@ -52,7 +52,7 @@ pub(super) fn link() -> Link {
 pub(super) fn page() -> PopulateCrmPolicyPayload {
     PopulateCrmPolicyPayload {
         team_id: TEAM,
-        macro_id: RoxUserIdStr::try_from("macro|owner@example.com").unwrap(),
+        rox_id: RoxUserIdStr::try_from("macro|owner@example.com").unwrap(),
         link_id: LINK,
         work_id: Uuid::from_u128(50),
         consent_incarnation: Uuid::from_u128(60),

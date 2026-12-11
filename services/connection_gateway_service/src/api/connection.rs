@@ -54,7 +54,7 @@ pub async fn ws_handler(
     State(ctx): State<ApiContext>,
     State(config): State<Arc<Config>>,
 ) -> impl IntoResponse {
-    let macro_user_id = authorization.authorization.user.macro_user_id.clone();
+    let rox_user_id = authorization.authorization.user.rox_user_id.clone();
     let user_context = authorization.authorization.user.user_context.clone();
     // Only the person's own client counts as them being around, not an API
     // token, an agent or an internal service connecting for them.
@@ -62,7 +62,7 @@ pub async fn ws_handler(
 
     let guard = ctx.connection_manager.socket_guard();
     ws.on_upgrade(move |socket| async move {
-        handle_websocket_connection(socket, ctx, config, macro_user_id, user_context, seen).await;
+        handle_websocket_connection(socket, ctx, config, rox_user_id, user_context, seen).await;
         drop(guard);
     })
 }
@@ -71,12 +71,12 @@ pub async fn ws_handler(
 /// Should create a new connection in the connection manager,
 /// and spawn tasks for both forwarding of messages, and reading incoming messages from the client.
 /// If any part of forwarding or reading fails, then the connection should be removed from the connection manager.
-#[tracing::instrument(skip(socket, ctx, config, macro_user_id, user_context), fields(user_id=?macro_user_id))]
+#[tracing::instrument(skip(socket, ctx, config, rox_user_id, user_context), fields(user_id=?rox_user_id))]
 async fn handle_websocket_connection(
     socket: WebSocket,
     ctx: ApiContext,
     config: Arc<Config>,
-    macro_user_id: RoxUserIdStr<'static>,
+    rox_user_id: RoxUserIdStr<'static>,
     user_context: UserContext,
     seen: bool,
 ) {
@@ -85,7 +85,7 @@ async fn handle_websocket_connection(
     let connection_id = uuid::Uuid::new_v4().to_string();
 
     // Create guard that records last online time when websocket connection closes
-    let last_online_guard = ctx.last_online_worker.new_guard(macro_user_id.clone());
+    let last_online_guard = ctx.last_online_worker.new_guard(rox_user_id.clone());
 
     let sender_connection_id = connection_id.clone();
     let sender_task = tokio::spawn(forwarder(sink, receiver, sender_connection_id));
@@ -94,9 +94,9 @@ async fn handle_websocket_connection(
         .connection_manager
         .add_connection(
             EntityType::User
-                .with_entity_str(macro_user_id.as_ref())
+                .with_entity_str(rox_user_id.as_ref())
                 .with_connection_str(&connection_id)
-                .with_user_str(macro_user_id.as_ref()),
+                .with_user_str(rox_user_id.as_ref()),
             sender.clone(),
             sender_task.abort_handle(),
         )
@@ -113,17 +113,17 @@ async fn handle_websocket_connection(
         connection_id: &connection_id,
     };
 
-    crate::service::fanout::connected(&connection_context, &macro_user_id).await;
+    crate::service::fanout::connected(&connection_context, &rox_user_id).await;
 
     let grants = EntityGrants::new(
-        macro_user_id.clone(),
+        rox_user_id.clone(),
         user_context.organization_id.map(i64::from),
     );
     let receiver_task =
         handle_websocket_stream(connection_context, stream, sender.clone(), grants).fuse();
     // Marked here, before the `select!` below can end on a socket that is
     // already closed; the future marks again every hour while it stays open.
-    let marking = seen.then(|| ctx.seen_recorder.mark_while_open(macro_user_id.clone()));
+    let marking = seen.then(|| ctx.seen_recorder.mark_while_open(rox_user_id.clone()));
     let mark_seen = async {
         match marking {
             Some(marking) => marking.await,

@@ -23,7 +23,7 @@ fn mail_accounts(links: &[u128]) -> Value {
         .map(|&n| {
             json!({
                 "id": id(n),
-                "macroId": VIEWER,
+                "roxId": VIEWER,
                 "provider": "GMAIL",
                 "emailAddress": format!("inbox{n}@example.com"),
                 "photoUrl": null,

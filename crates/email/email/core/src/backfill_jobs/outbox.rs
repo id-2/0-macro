@@ -213,7 +213,7 @@ pub async fn drain_crm<R: BackfillOutboxRepository, Q: BackfillOutboxPublisher>(
         async {
             let enabled = tx.enabled(&row).await?;
             if enabled {
-                let macro_id = RoxUserIdStr::try_from(row.user_id.clone())?;
+                let rox_id = RoxUserIdStr::try_from(row.user_id.clone())?;
                 // Modern history pages run on the population queue; the legacy
                 // fan-out only lists contacts and stays on the backfill queue.
                 match (
@@ -230,7 +230,7 @@ pub async fn drain_crm<R: BackfillOutboxRepository, Q: BackfillOutboxPublisher>(
                     ) => {
                         sqs.publish_crm_policy_page(PopulateCrmPolicyPayload {
                             team_id: row.team_id,
-                            macro_id,
+                            rox_id,
                             link_id,
                             work_id,
                             consent_incarnation,
@@ -241,7 +241,7 @@ pub async fn drain_crm<R: BackfillOutboxRepository, Q: BackfillOutboxPublisher>(
                     (None, None, None, None) => {
                         sqs.publish(BackfillPubsubMessage {
                             backfill_operation: BackfillOperation::PopulateCrmForUser(
-                                PopulateCrmForUserPayload { macro_id },
+                                PopulateCrmForUserPayload { rox_id },
                             ),
                         })
                         .await?

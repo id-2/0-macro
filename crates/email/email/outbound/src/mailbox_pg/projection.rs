@@ -67,9 +67,9 @@ impl MailboxProjectionRepository for PgMailboxSync {
         if !active {
             return Err(MailboxError::Stale);
         }
-        let delegates = sqlx::query_scalar!("SELECT primary_macro_id FROM macro_user_links WHERE link_id = $1 AND child_macro_id = $2",link.id,link.macro_id.as_ref())
+        let delegates = sqlx::query_scalar!("SELECT primary_rox_id FROM rox_user_links WHERE link_id = $1 AND child_rox_id = $2",link.id,link.rox_id.as_ref())
             .fetch_all(&self.db).await.map_err(db_error)?;
-        let mut viewers = HashSet::from([link.macro_id.clone()]);
+        let mut viewers = HashSet::from([link.rox_id.clone()]);
         for delegate in delegates {
             viewers
                 .insert(RoxUserIdStr::try_from(delegate).map_err(|_| MailboxError::Persistence)?);
@@ -449,7 +449,7 @@ impl PgMailboxSync {
                 m.provider_history_id,m.internal_date_ts,m.snippet,m.size_estimate,m.subject,m.from_name,
                 m.from_contact_id,m.sent_at,m.has_attachments,m.is_read,m.is_starred,m.is_sent,m.is_draft,
                 m.headers_jsonb,m.created_at,m.updated_at,
-                NULL::text AS body_text,NULL::text AS body_html_sanitized,NULL::text AS body_macro
+                NULL::text AS body_text,NULL::text AS body_html_sanitized,NULL::text AS body_rox
             FROM email_messages m WHERE m.id = $1 AND m.link_id = $2
         "#,message_id,link_id).fetch_optional(&self.db).await.map_err(db_error)?;
         let Some(db_message) = db_message else {

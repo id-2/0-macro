@@ -9,7 +9,7 @@ fn user_id() -> RoxUserIdStr<'static> {
 
 fn state(team_id: Option<Uuid>, exp: i64) -> InstallationState {
     InstallationState {
-        macro_user_id: user_id(),
+        rox_user_id: user_id(),
         team_id,
         exp,
     }
@@ -98,10 +98,10 @@ fn malformed_tokens_are_rejected() {
 #[test]
 fn malformed_ids_are_rejected() {
     let malformed_team_id = sign_raw_payload(
-        br#"{"macro_user_id":"macro|installer@example.com","team_id":"not-a-uuid","exp":1730003600}"#,
+        br#"{"rox_user_id":"macro|installer@example.com","team_id":"not-a-uuid","exp":1730003600}"#,
     );
     let malformed_user_id = sign_raw_payload(
-        br#"{"macro_user_id":"not-a-macro-user","team_id":"8c06ab3e-693c-45a7-8f92-1b5a5bf876ac","exp":1730003600}"#,
+        br#"{"rox_user_id":"not-a-macro-user","team_id":"8c06ab3e-693c-45a7-8f92-1b5a5bf876ac","exp":1730003600}"#,
     );
 
     assert_eq!(

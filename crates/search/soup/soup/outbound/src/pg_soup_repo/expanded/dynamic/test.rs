@@ -104,7 +104,7 @@ fn grouped_access_shape() {
     assert!(candidates.contains("cp.left_at IS NULL"));
     assert!(candidates.contains("event.owner_id = $1"));
     assert!(candidates.contains("link.link_id = event.source_link_id"));
-    assert!(candidates.contains("link.primary_macro_id = $1"));
+    assert!(candidates.contains("link.primary_rox_id = $1"));
     assert!(candidates.contains("THEN 'TASK'::property_entity_type"));
 }
 
@@ -604,7 +604,7 @@ fn rows_read(node: &serde_json::Value, table: &str) -> f64 {
 /// grant: most of production's table belongs to someone else.
 async fn seed_background_initiatives(pool: &PgPool, count: i32) -> anyhow::Result<()> {
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id)
         SELECT ('a2000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, 'background-' || n,
             'background-' || n || '@paths.test', 'background-stripe-' || n
         FROM generate_series(1, $1::int) n"#,
@@ -613,7 +613,7 @@ async fn seed_background_initiatives(pool: &PgPool, count: i32) -> anyhow::Resul
     .execute(pool)
     .await?;
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id)
+        r#"INSERT INTO "User" (id, email, rox_user_id)
         SELECT 'macro|background-' || n || '@paths.test', 'background-' || n || '@paths.test',
             ('a2000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid
         FROM generate_series(1, $1::int) n"#,

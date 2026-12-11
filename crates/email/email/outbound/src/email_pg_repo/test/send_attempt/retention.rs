@@ -2,7 +2,7 @@ use super::*;
 
 async fn assert_compacted(pool: &Pool<Postgres>, attempt: SendAttemptId) -> anyhow::Result<()> {
     let row = sqlx::query!(
-        "SELECT request, prepared_content, restore_body_html, restore_body_text, restore_body_macro FROM email_send_attempts WHERE attempt_id = $1",
+        "SELECT request, prepared_content, restore_body_html, restore_body_text, restore_body_rox FROM email_send_attempts WHERE attempt_id = $1",
         attempt.0,
     ).fetch_one(pool).await?;
     let request = row
@@ -13,7 +13,7 @@ async fn assert_compacted(pool: &Pool<Postgres>, attempt: SendAttemptId) -> anyh
     assert!(row.prepared_content.is_none());
     assert!(row.restore_body_html.is_none());
     assert!(row.restore_body_text.is_none());
-    assert!(row.restore_body_macro.is_none());
+    assert!(row.restore_body_rox.is_none());
     Ok(())
 }
 

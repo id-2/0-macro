@@ -182,7 +182,7 @@ impl DraftMaterializer for Content {
                     bcc: None,
                     body_text: lease.input.body_text.clone(),
                     body_html: None,
-                    body_macro: None,
+                    body_rox: None,
                     attachments: None,
                     headers_json: None,
                     send_time: None,

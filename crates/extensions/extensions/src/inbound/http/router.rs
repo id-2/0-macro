@@ -255,7 +255,7 @@ fn caller<A: RoxAuthorizationService>(
         return Err(ApiError::credential(refusal));
     }
     Ok(Caller {
-        user_id: user.authorization.macro_user_id,
+        user_id: user.authorization.rox_user_id,
     })
 }
 

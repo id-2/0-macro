@@ -307,7 +307,7 @@ where
     C: ConnectorCatalogService,
     Auth: RoxAuthorizationService,
 {
-    list_for(&state, &authorization.authorization.user.macro_user_id).await
+    list_for(&state, &authorization.authorization.user.rox_user_id).await
 }
 
 /// Refuse a change to `user`'s own connections when someone else manages
@@ -380,7 +380,7 @@ where
     C: ConnectorCatalogService,
     Auth: RoxAuthorizationService,
 {
-    let user = &authorization.authorization.user.macro_user_id;
+    let user = &authorization.authorization.user.rox_user_id;
     refuse_managed(&state, user).await?;
     add_server_for(&state, user, body, AddedBy::User).await
 }
@@ -435,7 +435,7 @@ where
     C: ConnectorCatalogService,
     Auth: RoxAuthorizationService,
 {
-    let user = &authorization.authorization.user.macro_user_id;
+    let user = &authorization.authorization.user.rox_user_id;
     let page = state
         .catalog
         .search(
@@ -480,7 +480,7 @@ where
     C: ConnectorCatalogService,
     Auth: RoxAuthorizationService,
 {
-    let user = &authorization.authorization.user.macro_user_id;
+    let user = &authorization.authorization.user.rox_user_id;
     refuse_managed(&state, user).await?;
     start_connect_for(&state, user, &path, ConnectingFor::Themselves).await
 }
@@ -534,7 +534,7 @@ where
     C: ConnectorCatalogService,
     Auth: RoxAuthorizationService,
 {
-    let user = &authorization.authorization.user.macro_user_id;
+    let user = &authorization.authorization.user.rox_user_id;
     refuse_managed(&state, user).await?;
     complete_connect_for(&state, user, &path).await
 }
@@ -604,7 +604,7 @@ where
     C: ConnectorCatalogService,
     Auth: RoxAuthorizationService,
 {
-    let caller = &authorization.authorization.user.macro_user_id;
+    let caller = &authorization.authorization.user.rox_user_id;
     let account = state.connectors.redirect_account(&body.state).await?;
     if account == *caller {
         refuse_managed(&state, caller).await?;
@@ -667,7 +667,7 @@ where
     C: ConnectorCatalogService,
     Auth: RoxAuthorizationService,
 {
-    let user = &authorization.authorization.user.macro_user_id;
+    let user = &authorization.authorization.user.rox_user_id;
     refuse_managed(&state, user).await?;
     update_for(&state, user, &path, body).await
 }
@@ -727,7 +727,7 @@ where
     C: ConnectorCatalogService,
     Auth: RoxAuthorizationService,
 {
-    let user = &authorization.authorization.user.macro_user_id;
+    let user = &authorization.authorization.user.rox_user_id;
     refuse_managed(&state, user).await?;
     remove_for(&state, user, &path).await
 }

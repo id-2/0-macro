@@ -25,7 +25,7 @@ const FROM_CONTACT: &str = "c0000001-0000-0000-0000-000000000001";
 /// Give the fixture's inbox to the owner these tests act as.
 async fn own_fixture_inbox(pool: &Pool<Postgres>) {
     sqlx::query!(
-        "UPDATE email_links SET macro_id = $1, email_address = $2 WHERE id = $3",
+        "UPDATE email_links SET rox_id = $1, email_address = $2 WHERE id = $3",
         OWNER,
         OWNER_EMAIL,
         id(LINK),
@@ -58,7 +58,7 @@ fn reply_to(replying_to: &str, thread: &str) -> ResolvedDraftInput {
         bcc: vec![],
         body_text: Some("Sounds good.".to_owned()),
         body_html: Some("<p>Sounds good.</p>".to_owned()),
-        body_macro: None,
+        body_rox: None,
         headers_json: Some(serde_json::json!([{ "Macro-In-Reply-To": replying_to }])),
         send_time: None,
         actor_id: Some(OWNER.to_owned()),
@@ -83,14 +83,14 @@ fn origin_by(replying_to: &str, trigger: DraftReplyTrigger) -> RoxDraftOrigin {
 /// The owner as a Macro user, whom writes and settings belong to.
 async fn create_owner(pool: &Pool<Postgres>) {
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id)
          VALUES ('00000000-0000-4000-8000-000000006884', 'owner@example.com', 'owner@example.com', 'draft-reply-owner')"
     )
     .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id)
+        r#"INSERT INTO "User" (id, email, rox_user_id)
            VALUES ($1, 'owner@example.com', '00000000-0000-4000-8000-000000006884')"#,
         OWNER
     )

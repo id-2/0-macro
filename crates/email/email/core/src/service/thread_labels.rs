@@ -295,15 +295,15 @@ where
         })
     }
     test_visible! {
-    #[tracing::instrument(err, skip(self, macro_id), fields(%thread_id))]
+    #[tracing::instrument(err, skip(self, rox_id), fields(%thread_id))]
     pub(crate) async fn mark_thread_seen_impl(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'static>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'static>,
         thread_id: Uuid,
     ) -> Result<usize, EmailErr> {
         let link = self
             .email_repo
-            .owned_link_for_thread(thread_id, macro_id.clone())
+            .owned_link_for_thread(thread_id, rox_id.clone())
             .await
             .map_err(|e| EmailErr::RepoErr(anyhow::Error::from(e)))?
             .ok_or(EmailErr::ThreadNotFound)?;
@@ -324,7 +324,7 @@ where
 
         if link.provider.uses_mailbox_framework() {
             return Ok(self
-                .queue_mailbox_action(&link, thread_id, macro_id, MailboxAction::Read(true))
+                .queue_mailbox_action(&link, thread_id, rox_id, MailboxAction::Read(true))
                 .await?
                 .successful_ids
                 .len());
@@ -333,7 +333,7 @@ where
         let message_ids: Vec<Uuid> = messages.iter().map(|message| message.db_id).collect();
         let labels_by_message = self
             .email_repo
-            .labels_by_message_ids(&message_ids, Some(&macro_id))
+            .labels_by_message_ids(&message_ids, Some(&rox_id))
             .await
             .map_err(|e| EmailErr::RepoErr(anyhow::Error::from(e)))?;
         let unread_label_id = labels_by_message
@@ -361,15 +361,15 @@ where
     }
 
     test_visible! {
-    #[tracing::instrument(err, skip(self, macro_id), fields(%thread_id))]
+    #[tracing::instrument(err, skip(self, rox_id), fields(%thread_id))]
     pub(crate) async fn mark_thread_unread_impl(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'static>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'static>,
         thread_id: Uuid,
     ) -> Result<usize, EmailErr> {
         let link = self
             .email_repo
-            .owned_link_for_thread(thread_id, macro_id.clone())
+            .owned_link_for_thread(thread_id, rox_id.clone())
             .await
             .map_err(|e| EmailErr::RepoErr(anyhow::Error::from(e)))?
             .ok_or(EmailErr::ThreadNotFound)?;
@@ -378,7 +378,7 @@ where
         // inbox: multi-inbox users have a distinct UNREAD label for each link.
         if link.provider.uses_mailbox_framework() {
             return Ok(self
-                .queue_mailbox_action(&link, thread_id, macro_id, MailboxAction::Read(false))
+                .queue_mailbox_action(&link, thread_id, rox_id, MailboxAction::Read(false))
                 .await?
                 .successful_ids
                 .len());
@@ -397,16 +397,16 @@ where
 
     test_visible! {
     /// Resolve the owning inbox server-side, including delegated inboxes.
-    #[tracing::instrument(err, skip(self, macro_id), fields(%thread_id, archived))]
+    #[tracing::instrument(err, skip(self, rox_id), fields(%thread_id, archived))]
     pub(crate) async fn set_thread_archived_impl(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'static>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'static>,
         thread_id: Uuid,
         archived: bool,
     ) -> Result<usize, EmailErr> {
         let link = self
             .email_repo
-            .owned_link_for_thread(thread_id, macro_id.clone())
+            .owned_link_for_thread(thread_id, rox_id.clone())
             .await
             .map_err(|e| EmailErr::RepoErr(anyhow::Error::from(e)))?
             .ok_or(EmailErr::ThreadNotFound)?;
@@ -414,7 +414,7 @@ where
             self.ensure_thread_has_received_messages(thread_id, link.id)
                 .await?;
         }
-        self.set_thread_inbox(&link, thread_id, macro_id, !archived)
+        self.set_thread_inbox(&link, thread_id, rox_id, !archived)
             .await
     }
     }
@@ -516,22 +516,22 @@ where
         Err(EmailErr::ThreadHasNoInboundMessages)
     }
 
-    #[tracing::instrument(err, skip(self, macro_id), fields(%thread_id, %label_id, add))]
+    #[tracing::instrument(err, skip(self, rox_id), fields(%thread_id, %label_id, add))]
     pub(crate) async fn update_thread_labels_for_user_impl(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'static>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'static>,
         thread_id: Uuid,
         label_id: Uuid,
         add: bool,
     ) -> Result<UpdateThreadLabelsResult, EmailErr> {
         let link = self
             .email_repo
-            .owned_link_for_thread(thread_id, macro_id.clone())
+            .owned_link_for_thread(thread_id, rox_id.clone())
             .await
             .map_err(|e| EmailErr::RepoErr(anyhow::Error::from(e)))?
             .ok_or(EmailErr::ThreadNotFound)?;
 
-        self.update_thread_labels_with_actor(&link, thread_id, label_id, add, Some(macro_id))
+        self.update_thread_labels_with_actor(&link, thread_id, label_id, add, Some(rox_id))
             .await
     }
 
@@ -568,7 +568,7 @@ where
                 .queue_mailbox_action(
                     link,
                     thread_id,
-                    actor.unwrap_or_else(|| link.macro_id.clone()),
+                    actor.unwrap_or_else(|| link.rox_id.clone()),
                     MailboxAction::Category {
                         name: label.provider_label_id,
                         present: add,
@@ -607,12 +607,12 @@ where
     /// without failing the others.
     #[tracing::instrument(
         err,
-        skip(self, macro_id, thread_ids),
+        skip(self, rox_id, thread_ids),
         fields(thread_count = thread_ids.len(), archived)
     )]
     pub(crate) async fn set_threads_archived_impl(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'static>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'static>,
         thread_ids: Vec<Uuid>,
         archived: bool,
     ) -> Result<SetThreadsArchivedResult, EmailErr> {
@@ -633,7 +633,7 @@ where
             let staged: Result<Option<(usize, StagedThreadLabels)>, EmailErr> = async {
                 let link = self
                     .email_repo
-                    .owned_link_for_thread(thread_id, macro_id.clone())
+                    .owned_link_for_thread(thread_id, rox_id.clone())
                     .await
                     .map_err(|e| EmailErr::RepoErr(anyhow::Error::from(e)))?
                     .ok_or(EmailErr::ThreadNotFound)?;
@@ -645,7 +645,7 @@ where
                     self.queue_mailbox_action(
                         &link,
                         thread_id,
-                        macro_id.clone(),
+                        rox_id.clone(),
                         MailboxAction::Archived(archived),
                     )
                     .await?;
@@ -695,7 +695,7 @@ where
         for write in writes {
             let thread_ids: Vec<Uuid> = write.threads.iter().map(|t| t.thread_id).collect();
             match self
-                .commit_thread_label_write(write, Some(macro_id.clone()))
+                .commit_thread_label_write(write, Some(rox_id.clone()))
                 .await
             {
                 Ok(()) => result.updated_thread_ids.extend(thread_ids),
@@ -911,7 +911,7 @@ where
     ) {
         let event = EmailMacroEvent::thread_label_change(
             link.id,
-            link.macro_id.clone(),
+            link.rox_id.clone(),
             actor.clone(),
             thread_id,
             LabelRef {
@@ -932,7 +932,7 @@ where
             self.publish_email_event(&EmailMacroEvent::message_send_cancelled(
                 MessageSendCancelledMetadata {
                     link_id: link.id,
-                    owner: link.macro_id.clone(),
+                    owner: link.rox_id.clone(),
                     actor: actor.clone(),
                     message_id: *message_id,
                     thread_id,

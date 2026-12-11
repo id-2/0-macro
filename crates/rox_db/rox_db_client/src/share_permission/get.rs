@@ -255,15 +255,15 @@ pub async fn get_email_thread_permission(
 /// THIS IS COPIED FROM EMAIL_DB_CLIENT and is needed in the `insert_thread_share_permission`
 /// in rox_middleware crate
 #[tracing::instrument(skip(pool))]
-pub async fn get_macro_id_from_thread_id(
+pub async fn get_rox_id_from_thread_id(
     pool: &sqlx::Pool<sqlx::Postgres>,
     thread_id: &str,
 ) -> anyhow::Result<Option<String>> {
     let thread_id = rox_uuid::string_to_uuid(thread_id).context("invalid uuid")?;
 
-    let macro_id = sqlx::query_scalar!(
+    let rox_id = sqlx::query_scalar!(
         r#"
-        SELECT l.macro_id
+        SELECT l.rox_id
         FROM email_threads t
         JOIN email_links l ON t.link_id = l.id
         WHERE t.id = $1
@@ -272,9 +272,9 @@ pub async fn get_macro_id_from_thread_id(
     )
     .fetch_optional(pool)
     .await
-    .with_context(|| format!("Failed to fetch macro_id for thread ID {}", thread_id))?;
+    .with_context(|| format!("Failed to fetch rox_id for thread ID {}", thread_id))?;
 
-    Ok(macro_id)
+    Ok(rox_id)
 }
 
 /// COPIED FROM COMMS_DB_CLIENT

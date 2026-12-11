@@ -220,7 +220,7 @@ where
         state
             .service
             .routines_usage(
-                &user.authorization.user.macro_user_id,
+                &user.authorization.user.rox_user_id,
                 request.routines,
                 request.since,
             )

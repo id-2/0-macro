@@ -113,7 +113,7 @@ pub async fn get_memory_handler<T: MemoryService, Auth: RoxAuthorizationService>
 ) -> Response {
     let user = user.authorization.user;
 
-    match service.get_memory(user.macro_user_id).await {
+    match service.get_memory(user.rox_user_id).await {
         Ok(Some(memory)) => Json(MemoryResponse { memory }).into_response(),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(e) => {
@@ -170,7 +170,7 @@ pub async fn get_explicit_memory_handler<T: MemoryService, Auth: RoxAuthorizatio
 ) -> Response {
     let user = user.authorization.user;
 
-    match service.explicit(&user.macro_user_id).await {
+    match service.explicit(&user.rox_user_id).await {
         Ok(memory) => Json(memory).into_response(),
         Err(error) => memory_error_response(error),
     }
@@ -204,7 +204,7 @@ pub async fn update_explicit_memory_handler<T: MemoryService, Auth: RoxAuthoriza
     let user = user.authorization.user;
 
     match service
-        .update_memory(user.macro_user_id, request.revision, &request.edit)
+        .update_memory(user.rox_user_id, request.revision, &request.edit)
         .await
     {
         Ok(memory) => Json(memory).into_response(),
@@ -235,7 +235,7 @@ pub async fn get_user_activity_handler<T: MemoryService, Auth: RoxAuthorizationS
     user: RoxAuthorizationExtractor<Auth, ActingUser>,
     Query(params): Query<UserActivityParams>,
 ) -> Response {
-    let caller = user.authorization.user.macro_user_id;
+    let caller = user.authorization.user.rox_user_id;
 
     let subject = match params.user {
         Some(id) => match RoxUserIdStr::try_from(id) {

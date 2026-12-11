@@ -120,7 +120,7 @@ impl HarnessAuthorizer for FixtureHarness {
         }
         let harness_id = HarnessId::parse_uuid_str("00000000-0000-0000-0000-0000000000aa")
             .map_err(|_| Report::new(RoxAuthorizationError::InvalidCredentials))?;
-        let macro_user_id = RoxUserIdStr::try_from(OWNER.to_owned())
+        let rox_user_id = RoxUserIdStr::try_from(OWNER.to_owned())
             .map_err(|_| Report::new(RoxAuthorizationError::ActingUserNotAuthorized))?;
         Ok(HarnessAuthentication {
             harness_id,
@@ -134,7 +134,7 @@ impl HarnessAuthorizer for FixtureHarness {
                 agent_via: None,
                 routine_id: None,
                 artifact_id: None,
-                macro_user_id,
+                rox_user_id,
                 user_context: user_context(OWNER),
             },
         })

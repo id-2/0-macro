@@ -64,7 +64,7 @@ async fn threads_are_queued_in_batches_that_wait_for_the_callers_change() {
         let message: serde_json::Value =
             serde_json::from_str(body["MessageBody"].as_str().unwrap()).unwrap();
         let batch = &message["ExtractEmailThreadBatch"];
-        assert_eq!(batch["macro_user_id"], "macro|owner@example.com");
+        assert_eq!(batch["rox_user_id"], "macro|owner@example.com");
         assert!(batch.get("index_override").is_none());
         let ids = batch["thread_ids"].as_array().unwrap();
         sizes.push(ids.len());

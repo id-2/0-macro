@@ -306,7 +306,7 @@ impl<S, A: EntityAccessService> EmailServiceEmailContentReader<S, A> {
     /// application composition root. Its readers share one access check per
     /// batch of threads.
     ///
-    /// `viewer_id` is the viewer's opaque account id (`macro_user.id`), recorded
+    /// `viewer_id` is the viewer's opaque account id (`rox_user.id`), recorded
     /// on the access check's span instead of the email-bearing user id.
     pub fn new(
         email_service: Arc<S>,
@@ -691,7 +691,7 @@ pub struct EmailThreadMetadataLoader<R> {
 impl<R> EmailThreadMetadataLoader<R> {
     /// Create a metadata DataLoader scoped to the requesting user.
     ///
-    /// `viewer_id` is the viewer's opaque account id (`macro_user.id`), logged
+    /// `viewer_id` is the viewer's opaque account id (`rox_user.id`), logged
     /// instead of the email-bearing `user_id` when a thread is unavailable.
     pub fn new(user_id: RoxUserIdStr<'static>, viewer_id: Option<Uuid>, reader: R) -> Self {
         Self {
@@ -771,7 +771,7 @@ pub struct EmailThreadMailProjectionLoader<R> {
 impl<R> EmailThreadMailProjectionLoader<R> {
     /// Create a Mail projection DataLoader scoped to the requesting user.
     ///
-    /// `viewer_id` is the viewer's opaque account id (`macro_user.id`), logged
+    /// `viewer_id` is the viewer's opaque account id (`rox_user.id`), logged
     /// instead of the email-bearing `user_id` when a thread is unavailable.
     pub fn new(user_id: RoxUserIdStr<'static>, viewer_id: Option<Uuid>, reader: R) -> Self {
         Self {

@@ -10,12 +10,12 @@ const FIXTURE: &str = r#"
     INSERT INTO public."Organization" ("id", "name", "status")
     VALUES (1, 'Provenance Org', 'PILOT');
 
-    INSERT INTO public.macro_user ("id", "username", "email", "stripe_customer_id")
+    INSERT INTO public.rox_user ("id", "username", "email", "stripe_customer_id")
     VALUES ('a1111111-1111-1111-1111-111111111111', 'alice@example.com', 'alice@example.com', 's1'),
            ('a2222222-2222-2222-2222-222222222222', 'bob@example.com', 'bob@example.com', 's2'),
            ('a3333333-3333-3333-3333-333333333333', 'carol@example.com', 'carol@example.com', 's3');
 
-    INSERT INTO public."User" ("id", "email", "stripeCustomerId", "organizationId", "macro_user_id")
+    INSERT INTO public."User" ("id", "email", "stripeCustomerId", "organizationId", "rox_user_id")
     VALUES ('macro|alice@example.com', 'alice@example.com', 's1', 1, 'a1111111-1111-1111-1111-111111111111'),
            ('macro|bob@example.com', 'bob@example.com', 's2', 1, 'a2222222-2222-2222-2222-222222222222'),
            ('macro|carol@example.com', 'carol@example.com', 's3', 1, 'a3333333-3333-3333-3333-333333333333');

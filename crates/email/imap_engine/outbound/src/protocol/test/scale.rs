@@ -409,7 +409,7 @@ async fn scale(pool: PgPool, count: usize) {
     );
     let link = uuid::Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO email_links(id,macro_id,provider)VALUES($1,'owner','IMAP')",
+        "INSERT INTO email_links(id,rox_id,provider)VALUES($1,'owner','IMAP')",
         link
     )
     .execute(&pool)

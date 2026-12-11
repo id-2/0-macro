@@ -44,10 +44,10 @@ pub async fn get_legacy_user_info(
             u."aiDataConsent" as ai_data_consent,
             mu.has_trialed as has_trialed,
             CASE WHEN mu.mailbox_handle_claimed_at IS NOT NULL THEN mu.username END as handle,
-            u.macro_user_id as "macro_user_id",
+            u.rox_user_id as "rox_user_id",
             u."createdAt" as "created_at?"
         FROM "User" u
-        JOIN "macro_user" mu ON u.macro_user_id = mu.id
+        JOIN "rox_user" mu ON u.rox_user_id = mu.id
         WHERE u."id" = $1
         "#,
         user_id.as_ref()
@@ -63,7 +63,7 @@ pub async fn get_legacy_user_info(
         has_chrome_ext: row.has_chrome_ext,
         ai_data_consent: row.ai_data_consent,
         has_trialed: row.has_trialed,
-        referral_code: converter.from_uuid(&row.macro_user_id),
+        referral_code: converter.from_uuid(&row.rox_user_id),
         handle: row.handle,
         created_at: row.created_at,
     })

@@ -207,16 +207,16 @@ impl World {
 
     /// A teammate who shares only the mail their rules select.
     async fn sharer(&self, rules: &EmailRuleSet) {
-        let macro_user = Uuid::now_v7();
-        sqlx::query("INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)")
-            .bind(macro_user)
+        let rox_user = Uuid::now_v7();
+        sqlx::query("INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)")
+            .bind(rox_user)
             .bind(SHARER)
             .execute(&self.pool)
             .await
             .unwrap();
-        sqlx::query(r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#)
+        sqlx::query(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#)
             .bind(SHARER)
-            .bind(macro_user)
+            .bind(rox_user)
             .execute(&self.pool)
             .await
             .unwrap();
@@ -1462,18 +1462,18 @@ async fn another_teams_pipeline_naming_a_merged_company_names_the_one_that_stays
     let pipeline = company_pipeline(&world, "Partners", &[merged]).await;
     // A company cell may name another team's company.
     let other_owner = "macro|merge-other@example.com";
-    let macro_user = Uuid::now_v7();
+    let rox_user = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
     )
-    .bind(macro_user)
+    .bind(rox_user)
     .bind("merge-other@example.com")
     .execute(&pool)
     .await
     .unwrap();
-    sqlx::query(r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, 'merge-other@example.com', $2)"#)
+    sqlx::query(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'merge-other@example.com', $2)"#)
         .bind(other_owner)
-        .bind(macro_user)
+        .bind(rox_user)
         .execute(&pool)
         .await
         .unwrap();

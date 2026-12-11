@@ -88,7 +88,7 @@ impl TryFrom<ApiKeyUserRow> for ResolvedApiKeyUser {
     type Error = PgUserApiKeyAuthorizationRepoError;
 
     fn try_from(row: ApiKeyUserRow) -> Result<Self, Self::Error> {
-        let macro_user_id = RoxUserIdStr::try_from(row.id)
+        let rox_user_id = RoxUserIdStr::try_from(row.id)
             .map_err(|_| PgUserApiKeyAuthorizationRepoError::InvalidUserIdentity)?;
         let fusion_user_id = row
             .fusion_user_id
@@ -104,7 +104,7 @@ impl TryFrom<ApiKeyUserRow> for ResolvedApiKeyUser {
         };
 
         Ok(Self {
-            macro_user_id,
+            rox_user_id,
             fusion_user_id,
             organization_id: row.organization_id,
             account_manager,
@@ -127,7 +127,7 @@ impl UserApiKeyAuthorizationRepo for PgUserApiKeyAuthorizationRepo {
             r#"
             SELECT
                 u.id AS "id!",
-                u.macro_user_id AS "fusion_user_id?",
+                u.rox_user_id AS "fusion_user_id?",
                 u."organizationId" AS "organization_id?",
                 NULL::uuid AS "account_manager_grant_id?",
                 NULL::text AS "manager_user_id?"
@@ -137,7 +137,7 @@ impl UserApiKeyAuthorizationRepo for PgUserApiKeyAuthorizationRepo {
             UNION ALL
             SELECT
                 u.id,
-                u.macro_user_id,
+                u.rox_user_id,
                 u."organizationId",
                 g.id,
                 g.manager_user_id

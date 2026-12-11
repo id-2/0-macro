@@ -18,7 +18,7 @@ pub trait EnterpriseRepository: Clone + Send + Sync + 'static {
     /// Insert or repeat the same verified binding.
     fn bind_verified(
         &self,
-        macro_user_id: &RoxUserIdStr<'_>,
+        rox_user_id: &RoxUserIdStr<'_>,
         identity: VerifiedRoxIdentity,
     ) -> impl Future<Output = Result<()>> + Send;
 

@@ -79,7 +79,7 @@ pub(crate) async fn list_agent_session_settings(
 ) -> Result<Response, Response> {
     let settings = ctx
         .agent_session_settings
-        .list(user.authorization.user.macro_user_id)
+        .list(user.authorization.user.rox_user_id)
         .await
         .map_err(|error| {
             tracing::error!(?error, "unable to list agent session notification settings");
@@ -122,7 +122,7 @@ pub(crate) async fn update_agent_session_settings(
     let settings = ctx
         .agent_session_settings
         .set(
-            user.authorization.user.macro_user_id,
+            user.authorization.user.rox_user_id,
             session_id,
             AgentSessionNotificationSettings {
                 enabled: request.enabled,

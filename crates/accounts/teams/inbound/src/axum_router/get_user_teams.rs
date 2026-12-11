@@ -37,7 +37,7 @@ pub async fn handler<
 ) -> Result<Json<Vec<Team>>, crate::axum_router::TeamHttpError<TeamError>> {
     let teams = state
         .service
-        .get_user_teams(&authorization.authorization.user.macro_user_id)
+        .get_user_teams(&authorization.authorization.user.rox_user_id)
         .await?;
     Ok(Json(teams))
 }

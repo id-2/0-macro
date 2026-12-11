@@ -13,11 +13,11 @@ SELECT
     COALESCE(c.created_by = $2, false) AS "is_creator!",
     EXISTS (
         SELECT 1 FROM parent_links p JOIN email_links link ON link.id = p.link_id
-        WHERE link.macro_id = $2
+        WHERE link.rox_id = $2
     ) AS "own_mail!",
     EXISTS (
         SELECT 1 FROM parent_links p JOIN email_links link ON link.id = p.link_id
-        WHERE link.macro_id <> $2
+        WHERE link.rox_id <> $2
     ) AS "other_mail!",
     false AS "inherited_private!",
     EXISTS (

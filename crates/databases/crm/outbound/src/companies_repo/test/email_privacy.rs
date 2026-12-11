@@ -488,14 +488,14 @@ async fn personal_blocks_only_affect_the_contributors_mailbox(pool: PgPool) -> a
     let other = "macro|colleague@example.com";
     let user = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
         user,
         other
     )
     .execute(&pool)
     .await?;
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
         other,
         user
     )
@@ -924,7 +924,7 @@ async fn replacing_primary_link_clears_superseded_slot_rows_before_pk_swap(
     .await?;
     let l2 = Uuid::now_v7();
     sqlx::query!(
-        r#"INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        r#"INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
            VALUES ($1, $2, 'fa-owner', 'owner@example.com', 'OUTLOOK')"#,
         l2,
         OWNER
@@ -1171,14 +1171,14 @@ async fn rehomed_mailbox_consent_claims_link_for_new_owner_without_reenabling_pr
     let (repo, team, link) = setup(&pool).await?;
     let new_owner = "macro|rehomed@example.com";
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id)
            VALUES (gen_random_uuid(), 'rehomed@example.com', 'rehomed@example.com', 'cus-rehomed')"#
     )
     .execute(&pool)
     .await?;
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id)
-           SELECT $1, 'rehomed@example.com', id FROM macro_user WHERE email = 'rehomed@example.com'"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id)
+           SELECT $1, 'rehomed@example.com', id FROM rox_user WHERE email = 'rehomed@example.com'"#,
         new_owner
     )
     .execute(&pool)
@@ -1197,7 +1197,7 @@ async fn rehomed_mailbox_consent_claims_link_for_new_owner_without_reenabling_pr
     // Re-home the mailbox to the new owner on the same team; the trigger
     // revokes the previous owner's consent row while leaving it in place.
     sqlx::query!(
-        "UPDATE email_links SET macro_id = $2, email_address = 'rehomed@example.com' WHERE id = $1",
+        "UPDATE email_links SET rox_id = $2, email_address = 'rehomed@example.com' WHERE id = $1",
         link,
         new_owner
     )

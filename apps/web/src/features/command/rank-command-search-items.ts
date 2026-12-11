@@ -1,5 +1,5 @@
 import { quickAccessMemberAddresses } from '@core/context/quickAccess/entity-search';
-import { emailToMacroId } from '@core/user/macroId';
+import { emailToRoxId } from '@core/user/roxId';
 import { deepEqual } from '@core/util/compareUtils';
 import {
   createFreshSearch,
@@ -180,7 +180,7 @@ function rowPersonId(item: CommandMenuItem, viewerId: string | undefined) {
   if (item.kind === 'user') return item.id;
   if (item.kind === 'entity' && item.data.type === 'crm_contact') {
     const email = item.data.email;
-    return email ? emailToMacroId(crmContactEmailKey(email)) : undefined;
+    return email ? emailToRoxId(crmContactEmailKey(email)) : undefined;
   }
   return directMessageRecipient(item, viewerId);
 }

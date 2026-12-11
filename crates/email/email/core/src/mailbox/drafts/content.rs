@@ -202,7 +202,7 @@ where
                 bcc: Some(input.bcc.iter().map(contact).collect()),
                 body_text: input.body_text.clone(),
                 body_html: input.body_html.clone(),
-                body_macro: input.body_macro.clone(),
+                body_rox: input.body_rox.clone(),
                 attachments: None,
                 headers_json: input.headers_json.clone(),
                 send_time: input.send_time,

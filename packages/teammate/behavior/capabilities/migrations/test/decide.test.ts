@@ -5,7 +5,7 @@
 import { afterEach, expect, test } from 'bun:test';
 import { readFile } from 'node:fs/promises';
 import { join as joinPath } from 'node:path';
-import { instant } from '@macro-inc/muppet/utilities/time';
+import { instant } from '@rox-one/muppet/utilities/time';
 import { passthrough } from '../../../agent/trace.ts';
 import { disk, shell } from '../../../context/index.ts';
 import { join } from '../../../context/test/fakes.ts';

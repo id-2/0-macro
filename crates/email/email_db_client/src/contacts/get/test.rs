@@ -326,7 +326,7 @@ async fn link_has_any_message_with_skips_mail_deleted_at_the_provider(
 ) -> Result<()> {
     let link = Uuid::now_v7();
     sqlx::query!(
-        r#"INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        r#"INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
            VALUES ($1, 'macro|owner@example.com', 'owner', 'owner@example.com', 'OUTLOOK')"#,
         link
     )

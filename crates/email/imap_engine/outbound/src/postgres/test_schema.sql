@@ -3,7 +3,7 @@ DROP SCHEMA public CASCADE;
 CREATE SCHEMA public;
 CREATE TABLE email_links (
     id UUID PRIMARY KEY,
-    macro_id TEXT NOT NULL,
+    rox_id TEXT NOT NULL,
     provider TEXT NOT NULL,
     sync_generation BIGINT NOT NULL DEFAULT 1,
     grant_generation BIGINT NOT NULL DEFAULT 1,

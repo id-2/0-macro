@@ -12,8 +12,8 @@ DECLARE
     u5 CONSTANT TEXT := 'macro|user-0005@example.com';
     u2_owner CONSTANT TEXT := 'macro|user-1050@example.com';
     outsider CONSTANT TEXT := 'macro|outsider@other.example.com';
-    shared_macro CONSTANT TEXT := 'macro|sales@team1.example.com';
-    shared_macro2 CONSTANT TEXT := 'macro|support@team2.example.com';
+    shared_rox CONSTANT TEXT := 'macro|sales@team1.example.com';
+    shared_rox2 CONSTANT TEXT := 'macro|support@team2.example.com';
     l1_pri CONSTANT UUID := '00000000-0000-0000-0001-000000000001';
     l1_sec CONSTANT UUID := '00000000-0000-0000-0002-000000000001';
     l2_pri CONSTANT UUID := '00000000-0000-0000-0001-000000000002';
@@ -36,29 +36,29 @@ DECLARE
     req1 CONSTANT UUID := '00000000-0000-0000-0008-000000000001';
 BEGIN
     -- Users 1..1103
-    INSERT INTO macro_user (id, username, email, stripe_customer_id)
+    INSERT INTO rox_user (id, username, email, stripe_customer_id)
     SELECT ('00000000-0000-0000-aaaa-' || lpad(to_hex(n), 12, '0'))::uuid,
            'macro|user-' || lpad(n::text, 4, '0') || '@example.com',
            'user-' || lpad(n::text, 4, '0') || '@example.com',
            'stripe_user_' || n
     FROM generate_series(1, 1103) n;
 
-    INSERT INTO "User" (id, email, macro_user_id)
+    INSERT INTO "User" (id, email, rox_user_id)
     SELECT 'macro|user-' || lpad(n::text, 4, '0') || '@example.com',
            'user-' || lpad(n::text, 4, '0') || '@example.com',
            ('00000000-0000-0000-aaaa-' || lpad(to_hex(n), 12, '0'))::uuid
     FROM generate_series(1, 1103) n;
 
     -- Non-member human + two promoted shared mailbox stubs
-    INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+    INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
         ('00000000-0000-0000-bbbb-000000000001', outsider, 'outsider@other.example.com', 'stripe_outsider'),
-        ('00000000-0000-0000-bbbb-000000000002', shared_macro, 'sales@team1.example.com', 'stripe_shared1'),
-        ('00000000-0000-0000-bbbb-000000000003', shared_macro2, 'support@team2.example.com', 'stripe_shared2');
-    INSERT INTO "User" (id, email, macro_user_id) VALUES
+        ('00000000-0000-0000-bbbb-000000000002', shared_rox, 'sales@team1.example.com', 'stripe_shared1'),
+        ('00000000-0000-0000-bbbb-000000000003', shared_rox2, 'support@team2.example.com', 'stripe_shared2');
+    INSERT INTO "User" (id, email, rox_user_id) VALUES
         (outsider, 'outsider@other.example.com', '00000000-0000-0000-bbbb-000000000001'),
-        (shared_macro, 'sales@team1.example.com', '00000000-0000-0000-bbbb-000000000002'),
-        (shared_macro2, 'support@team2.example.com', '00000000-0000-0000-bbbb-000000000003');
-    INSERT INTO promoted_shared_mailboxes (macro_id) VALUES (shared_macro), (shared_macro2);
+        (shared_rox, 'sales@team1.example.com', '00000000-0000-0000-bbbb-000000000002'),
+        (shared_rox2, 'support@team2.example.com', '00000000-0000-0000-bbbb-000000000003');
+    INSERT INTO promoted_shared_mailboxes (rox_id) VALUES (shared_rox), (shared_rox2);
 
     -- Two teams + memberships
     INSERT INTO team (id, name, owner_id) VALUES
@@ -72,7 +72,7 @@ BEGIN
     FROM generate_series(1, 1103) n;
 
     -- Primary links for all users except user-0004 (used for dead legacy orphan test)
-    INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+    INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
     SELECT ('00000000-0000-0000-0001-' || lpad(to_hex(n), 12, '0'))::uuid,
            'macro|user-' || lpad(n::text, 4, '0') || '@example.com',
            'fa_pri_' || n,
@@ -82,11 +82,11 @@ BEGIN
     WHERE n <> 4;
 
     -- Secondary links for user-0001 and user-0002 + promoted shared links + outsider link
-    INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider) VALUES
+    INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider) VALUES
         (l1_sec, u1, 'fa_sec_1', 'alt-1@other.example.com', 'GMAIL'),
         (l2_sec, u2, 'fa_sec_2', 'alt-2@other.example.com', 'GMAIL'),
-        (l_shared1, shared_macro, 'fa_shared_1', 'sales@team1.example.com', 'GMAIL'),
-        (l_shared2, shared_macro2, 'fa_shared_2', 'support@team2.example.com', 'GMAIL'),
+        (l_shared1, shared_rox, 'fa_shared_1', 'sales@team1.example.com', 'GMAIL'),
+        (l_shared2, shared_rox2, 'fa_shared_2', 'support@team2.example.com', 'GMAIL'),
         (l_outsider, outsider, 'fa_outsider', 'outsider@other.example.com', 'GMAIL');
 
     -- Threads + non-draft messages for thread-access and exclusion verification

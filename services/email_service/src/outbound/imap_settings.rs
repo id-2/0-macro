@@ -16,7 +16,7 @@ impl ImapSettingsAccessRepository for PgImapConnections {
         let row = sqlx::query!(
             r#"
             SELECT
-                l.macro_id,
+                l.rox_id,
                 l.provider = 'IMAP' AS "uses_imap!",
                 l.is_sync_active
                 AND l.disconnect_requested_at IS NULL
@@ -37,7 +37,7 @@ impl ImapSettingsAccessRepository for PgImapConnections {
         .map_err(super::imap_connection::failure)?;
         row.map(|row| {
             Ok(ImapSettingsAccess {
-                owner: RoxUserIdStr::try_from(row.macro_id)
+                owner: RoxUserIdStr::try_from(row.rox_id)
                     .map_err(|_| ImapConnectionError::Unavailable)?,
                 // Only a validated name is ever written; anything else is corrupt.
                 sender_name: row

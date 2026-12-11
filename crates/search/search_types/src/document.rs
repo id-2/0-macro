@@ -57,7 +57,7 @@ pub struct DocumentMetadata {
     pub deleted_at: Option<DateTime<Utc>>,
 }
 
-/// DocumentSearchResponseItem object with document metadata we fetch from macrodb. we don't store these
+/// DocumentSearchResponseItem object with document metadata we fetch from roxdb. we don't store these
 /// timestamps in opensearch as they would require us to update document page record
 /// every time the document updates (specifically for updated_at and viewed_at)
 #[derive(Debug, Serialize, Deserialize, ToSchema, JsonSchema)]

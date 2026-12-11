@@ -66,7 +66,7 @@ export function stack(instance: string, tempo: string): Stack {
   return {
     instance,
     // Postgres takes the first port of the instance's block.
-    postgres: `postgres://user:password@localhost:${portBase(instance)}/macrodb`,
+    postgres: `postgres://user:password@localhost:${portBase(instance)}/roxdb`,
     owner: resolve(dirname(path), '../../../..'),
     auth: portmap.hosts.auth,
     harness: portmap.hosts.cognition.replace(/\/cognition$/, ''),

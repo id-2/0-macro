@@ -15,7 +15,7 @@ import { UserIcon } from '@core/component/UserIcon';
 import { useQuickAccess } from '@core/context/quickAccess';
 import { useUserId } from '@core/context/user';
 import { getDisplayName, getShownEmail } from '@core/user/displayName';
-import { tryRoxId } from '@core/user/macroId';
+import { tryRoxId } from '@core/user/roxId';
 import { useContactFilterOptions } from '@core/user/use-contact-filter-options';
 import { EntityIcon as EntityIconWithAvatar } from '@entity/extractors/entity-icon';
 import { PropertyValueIcon } from '@property/component/propertyValue/PropertyValueIcon';
@@ -197,10 +197,10 @@ function usePersonPicker(
     );
     return selected().map((id) => {
       const user = known.get(id.toLowerCase());
-      const macroId = tryRoxId(id);
+      const roxId = tryRoxId(id);
       const name =
         user?.name ||
-        (macroId ? (getShownEmail(macroId) ?? getDisplayName(macroId)) : id);
+        (roxId ? (getShownEmail(roxId) ?? getDisplayName(roxId)) : id);
       return {
         id,
         label: id === currentUserId() ? `${name} (me)` : name,

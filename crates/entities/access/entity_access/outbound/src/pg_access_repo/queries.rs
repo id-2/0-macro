@@ -284,19 +284,19 @@ pub(in crate::pg_access_repo) async fn get_entity_users_uncached(
     }
     // because we don't store entity_access per email we need to also grab the owner
     // of the email to append to the list, plus any primary that delegates the inbox
-    // via macro_user_links (shared inbox)
+    // via rox_user_links (shared inbox)
     let mut email_owner: Vec<RoxUserIdStr> = if let EntityType::EmailThread = entity_type {
-        let macro_ids = sqlx::query_scalar!(
+        let rox_ids = sqlx::query_scalar!(
             r#"
-        SELECT l.macro_id AS "macro_id!"
+        SELECT l.rox_id AS "rox_id!"
         FROM email_threads et
         JOIN email_links l ON et.link_id = l.id
         WHERE et.id = $1
         UNION
-        SELECT mul.primary_macro_id
+        SELECT mul.primary_rox_id
         FROM email_threads et
         JOIN email_links l ON et.link_id = l.id
-        JOIN macro_user_links mul ON mul.link_id = l.id
+        JOIN rox_user_links mul ON mul.link_id = l.id
         WHERE et.id = $1
         "#,
             entity_id
@@ -304,10 +304,10 @@ pub(in crate::pg_access_repo) async fn get_entity_users_uncached(
         .fetch_all(pool)
         .await?;
 
-        macro_ids
+        rox_ids
             .into_iter()
-            .map(|macro_id| {
-                RoxUserIdStr::parse_from_str(macro_id.as_str())
+            .map(|rox_id| {
+                RoxUserIdStr::parse_from_str(rox_id.as_str())
                     .map(|u| u.into_owned())
                     .context("macro user id should be valid")
             })

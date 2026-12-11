@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO rox_user_voice (rox_user_id, voice_id)\n            VALUES ($1, $2)\n            ON CONFLICT (rox_user_id, voice_id) DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "090f8eb578b3fb443154c27418095773186f588ec69657682cb4604426c02471"
+}

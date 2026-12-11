@@ -1,5 +1,5 @@
 import { t } from '@app/lib/i18n';
-import { tryRoxId } from '@core/user/macroId';
+import { tryRoxId } from '@core/user/roxId';
 import { shownEmail } from '@core/user/shown-email';
 import { match } from 'ts-pattern';
 import type { UnifiedNotification } from './types';

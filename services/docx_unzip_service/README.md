@@ -38,7 +38,7 @@ cargo lambda invoke --data-ascii "{\"Records\":[{\"eventTime\":\"2019-10-16T00:0
 
 ## Testing
 
-You must have the macrodb up and running locally to perform testing.
+You must have the roxdb up and running locally to perform testing.
 
 `cargo test` to run tests
 

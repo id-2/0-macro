@@ -426,7 +426,7 @@ export type AppEvents = {
     eventId: string;
     attendees: number;
     recurring: boolean;
-    macroCall: boolean;
+    roxCall: boolean;
     conference: boolean;
   };
   calendar_event_rsvp: {

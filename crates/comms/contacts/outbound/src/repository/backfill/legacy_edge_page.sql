@@ -46,7 +46,7 @@ SELECT
         JOIN email_contacts ec
           ON ec.link_id = l.id
          AND lower(ec.email_address::text) = lower(substr(e.user2, 7))
-        WHERE l.macro_id = e.user1
+        WHERE l.rox_id = e.user1
           AND l.deleting_at IS NULL
           AND l.disconnect_requested_at IS NULL
           AND e.user2 COLLATE "C" LIKE 'macro|%'
@@ -58,7 +58,7 @@ SELECT
         JOIN email_contacts ec
           ON ec.link_id = l.id
          AND lower(ec.email_address::text) = lower(substr(e.user1, 7))
-        WHERE l.macro_id = e.user2
+        WHERE l.rox_id = e.user2
           AND l.deleting_at IS NULL
           AND l.disconnect_requested_at IS NULL
           AND e.user1 COLLATE "C" LIKE 'macro|%'
@@ -67,36 +67,36 @@ SELECT
     COALESCE((
         SELECT true
         FROM email_links_history h
-        WHERE h.fusionauth_user_id = account1.macro_user_id::text
+        WHERE h.fusionauth_user_id = account1.rox_user_id::text
           AND h.deleted_at IS NOT NULL
         LIMIT 1
     ), false) AS "user1_disconnected_inbox!",
     COALESCE((
         SELECT true
         FROM email_links_history h
-        WHERE h.fusionauth_user_id = account2.macro_user_id::text
+        WHERE h.fusionauth_user_id = account2.rox_user_id::text
           AND h.deleted_at IS NOT NULL
         LIMIT 1
     ), false) AS "user2_disconnected_inbox!",
     COALESCE((
         SELECT true
         FROM referral_tracking r
-        WHERE (r.referrer_id = account1.macro_user_id AND r.referred_id = account2.macro_user_id)
-           OR (r.referrer_id = account2.macro_user_id AND r.referred_id = account1.macro_user_id)
+        WHERE (r.referrer_id = account1.rox_user_id AND r.referred_id = account2.rox_user_id)
+           OR (r.referrer_id = account2.rox_user_id AND r.referred_id = account1.rox_user_id)
         LIMIT 1
     ), false) AS "referral!"
 FROM edges e
 -- Each end's account, by id or, for an id stored in another case, by
 -- address (User_id_key, User_lower_email_idx).
 LEFT JOIN LATERAL (
-    SELECT u.id, u.macro_user_id
+    SELECT u.id, u.rox_user_id
     FROM "User" u
     WHERE u.id = e.user1 OR lower(u.email) = lower(substr(e.user1, 7))
     ORDER BY u.id = e.user1 DESC
     LIMIT 1
 ) AS account1 ON true
 LEFT JOIN LATERAL (
-    SELECT u.id, u.macro_user_id
+    SELECT u.id, u.rox_user_id
     FROM "User" u
     WHERE u.id = e.user2 OR lower(u.email) = lower(substr(e.user2, 7))
     ORDER BY u.id = e.user2 DESC

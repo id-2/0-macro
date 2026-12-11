@@ -1024,7 +1024,7 @@ pub fn fallback_user_name(user_id: &RoxUserIdStr<'_>) -> String {
 #[derive(Debug)]
 pub struct GetChannelsRequest {
     /// Requesting user id.
-    pub macro_id: RoxUserIdStr<'static>,
+    pub rox_id: RoxUserIdStr<'static>,
     /// Optional result limit.
     pub limit: Option<u32>,
     /// Whether aggregate frecency should be loaded for the returned channels.
@@ -1038,7 +1038,7 @@ impl GetChannelsRequest {
     /// Convert into repository params.
     pub fn into_params(self) -> GetChannelsParams {
         GetChannelsParams {
-            macro_id: self.macro_id,
+            rox_id: self.rox_id,
             limit: self.limit,
             query: self.query,
         }
@@ -1049,7 +1049,7 @@ impl GetChannelsRequest {
 #[cfg(feature = "list")]
 #[derive(Debug)]
 pub struct GetChannelsParams {
-    macro_id: RoxUserIdStr<'static>,
+    rox_id: RoxUserIdStr<'static>,
     limit: Option<u32>,
     query: Query<Uuid, SimpleSortMethod, LiteralTree<ChannelLiteral>>,
 }
@@ -1136,7 +1136,7 @@ impl MessageParent {
 #[derive(Debug)]
 pub struct GetThreadReplyRowsRequest {
     /// Requesting user id.
-    pub macro_id: RoxUserIdStr<'static>,
+    pub rox_id: RoxUserIdStr<'static>,
     /// Optional result limit.
     pub limit: Option<u32>,
     /// Cursor, sort, and channel-thread-level filter.
@@ -1148,7 +1148,7 @@ impl GetThreadReplyRowsRequest {
     /// Convert into repository params.
     pub fn into_params(self) -> GetThreadReplyRowsParams {
         GetThreadReplyRowsParams {
-            macro_id: self.macro_id,
+            rox_id: self.rox_id,
             limit: self.limit,
             query: self.query,
         }
@@ -1159,7 +1159,7 @@ impl GetThreadReplyRowsRequest {
 #[cfg(feature = "list")]
 #[derive(Debug)]
 pub struct GetThreadReplyRowsParams {
-    macro_id: RoxUserIdStr<'static>,
+    rox_id: RoxUserIdStr<'static>,
     limit: Option<u32>,
     query: Query<Uuid, SimpleSortMethod, LiteralTree<ChannelThreadLiteral>>,
 }
@@ -1168,7 +1168,7 @@ pub struct GetThreadReplyRowsParams {
 impl GetThreadReplyRowsParams {
     /// Requesting user id.
     pub fn user(&self) -> &RoxUserIdStr<'static> {
-        &self.macro_id
+        &self.rox_id
     }
 
     /// Optional result limit.
@@ -1186,7 +1186,7 @@ impl GetThreadReplyRowsParams {
 impl GetChannelsParams {
     /// Requesting user id.
     pub fn user(&self) -> &RoxUserIdStr<'static> {
-        &self.macro_id
+        &self.rox_id
     }
 
     /// Optional result limit.

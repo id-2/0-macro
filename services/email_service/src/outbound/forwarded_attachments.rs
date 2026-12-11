@@ -22,7 +22,7 @@ impl ForwardedAttachmentRepo for PgForwardedAttachmentRepo {
     #[tracing::instrument(skip(self, actor), err)]
     async fn accessible_inboxes(&self, actor: &RoxUserIdStr<'_>) -> Result<Vec<Uuid>, Self::Err> {
         Ok(
-            email_db_client::links::get::fetch_inboxes_for_macro_id(&self.0, actor.as_ref())
+            email_db_client::links::get::fetch_inboxes_for_rox_id(&self.0, actor.as_ref())
                 .await?
                 .into_iter()
                 .map(|link| link.id)

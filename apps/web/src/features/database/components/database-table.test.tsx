@@ -26,7 +26,7 @@ vi.mock('@property/utils/focus', () => ({
 }));
 vi.mock('../../../lib/core/user/index', () => ({
   tryRoxId: (id: string) => (id.startsWith('macro|') ? id : undefined),
-  macroIdToEmail: (id: string) => id.slice(6),
+  roxIdToEmail: (id: string) => id.slice(6),
   getDisplayNameParts: (id: string | undefined) =>
     id === 'macro|alex@example.com'
       ? { firstName: 'Alex', lastName: 'Rivera', fullName: 'Alex Rivera' }

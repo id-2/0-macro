@@ -3,13 +3,13 @@ SELECT EXISTS (
     -- Resolve the mailbox first; stale plans must not walk its whole team.
     JOIN LATERAL (
         SELECT user_id FROM team_user
-        WHERE user_id = l.macro_id AND team_id = $1
+        WHERE user_id = l.rox_id AND team_id = $1
         OFFSET 0
     ) member ON TRUE
     JOIN LATERAL (
         SELECT user_id, enabled, selected_enabled, consent_incarnation, mode, policy_version
         FROM crm_email_consent
-        WHERE team_id = $1 AND user_id = l.macro_id AND link_id = l.id
+        WHERE team_id = $1 AND user_id = l.rox_id AND link_id = l.id
         OFFSET 0
     ) c ON TRUE
     WHERE l.id = $2 AND l.is_primary AND l.deleting_at IS NULL

@@ -101,7 +101,7 @@ async fn detail_people_lookup_collects_every_author_once_and_guards_personal_sou
         .get_pull_request(view_receipt(&record))
         .await
         .unwrap();
-    assert!(result.linked_macro_users.is_empty());
+    assert!(result.linked_rox_users.is_empty());
     assert_eq!(
         rows.people_requests.lock().unwrap().as_slice(),
         &[(
@@ -122,7 +122,7 @@ async fn detail_people_lookup_collects_every_author_once_and_guards_personal_sou
             .get_pull_request(view_receipt(&outsider_record))
             .await
             .unwrap()
-            .linked_macro_users
+            .linked_rox_users
             .is_empty()
     );
     assert_eq!(rows.people_requests.lock().unwrap().len(), 1);
@@ -145,7 +145,7 @@ async fn detail_people_lookup_collects_every_author_once_and_guards_personal_sou
 }
 
 #[tokio::test]
-async fn detail_stack_keeps_stored_order_and_never_trusts_stored_macro_ids() {
+async fn detail_stack_keeps_stored_order_and_never_trusts_stored_rox_ids() {
     use crate::models::{
         CodeReviewStack, CodeReviewStackItem, CodeReviewStackSource, CodeReviewStackStatus,
     };

@@ -67,7 +67,7 @@ async fn control<
                 None,
                 None,
                 agent_session_core::control::ControlPrincipal::Runtime(Some(
-                    user.authorization.user.macro_user_id,
+                    user.authorization.user.rox_user_id,
                 )),
                 access.entity_access_receipt,
             )?,

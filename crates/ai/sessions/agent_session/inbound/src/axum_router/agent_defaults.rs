@@ -98,7 +98,7 @@ pub async fn get_agent_defaults<
 ) -> Result<Json<AgentDefaultsBody>, AgentSessionApiError> {
     let defaults = state
         .service
-        .user_agent_defaults(&caller.authorization.user.macro_user_id)
+        .user_agent_defaults(&caller.authorization.user.rox_user_id)
         .await?;
     Ok(Json(defaults.into()))
 }
@@ -137,7 +137,7 @@ pub async fn put_agent_defaults<
 ) -> Result<Json<AgentDefaultsBody>, AgentSessionApiError> {
     state
         .service
-        .set_user_agent_defaults(&caller.authorization.user.macro_user_id, req.clone().into())
+        .set_user_agent_defaults(&caller.authorization.user.rox_user_id, req.clone().into())
         .await?;
     Ok(Json(req))
 }

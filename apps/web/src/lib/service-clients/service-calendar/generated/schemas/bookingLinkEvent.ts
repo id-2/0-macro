@@ -43,7 +43,7 @@ account. `googleMeet` needs an account whose `videoMeetings` is true. */
   emailLinkId?: BookingLinkEventEmailLinkId;
   /** Whether new bookings are accepted. */
   enabled: boolean;
-  /** Generate a Google Meet conference. Mutually exclusive with `macroCall`. */
+  /** Generate a Google Meet conference. Mutually exclusive with `roxCall`. */
   googleMeet: boolean;
   /**
    * Maximum days ahead.
@@ -64,7 +64,7 @@ booking and written onto the calendar invitation. Mutually exclusive
 with `googleMeet`. Set it when the user wants a Macro call; omit or false when
 the link should use Google Meet or no video. False is omitted so drafts
 saved before this field still round-trip unchanged. */
-  macroCall?: boolean;
+  roxCall?: boolean;
   /** Host assignment policy. */
   mode: SchedulingMode;
   /**

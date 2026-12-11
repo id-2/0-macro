@@ -14,7 +14,7 @@ async fn entries_list_referencing_rows_from_visible_live_pipelines(pool: PgPool)
     let teammate = format!("macro|entries-{}@macro.com", Uuid::now_v7());
     let teammate_id = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1,$2,$2,$2)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1,$2,$2,$2)",
         teammate_id,
         teammate
     )
@@ -22,7 +22,7 @@ async fn entries_list_referencing_rows_from_visible_live_pipelines(pool: PgPool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1,$1,$2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1,$1,$2)"#,
         teammate,
         teammate_id
     )

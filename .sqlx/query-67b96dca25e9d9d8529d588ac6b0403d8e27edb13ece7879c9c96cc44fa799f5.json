@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                EXISTS (\n                    SELECT\n                        1\n                    FROM\n                        email_links l\n                    WHERE\n                        lower(email_address) = lower($2)\n                        AND (l.rox_id = $1\n                            OR EXISTS (\n                                SELECT\n                                    1\n                                FROM\n                                    rox_user_links u\n                                WHERE\n                                    u.link_id = l.id\n                                    AND u.primary_rox_id = $1))) AS \"connected!\"\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "connected!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "67b96dca25e9d9d8529d588ac6b0403d8e27edb13ece7879c9c96cc44fa799f5"
+}

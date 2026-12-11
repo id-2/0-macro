@@ -560,7 +560,7 @@ export default {
   composerTimeZone: 'Time zone',
   composerUntitledTask: 'Untitled task',
   composerAvailability: 'Availability',
-  macroCall: 'Macro call',
+  roxCall: 'Macro call',
   googleMeet: 'Google Meet',
   microsoftTeams: 'Microsoft Teams',
   enterStartDate: 'Enter a start date.',

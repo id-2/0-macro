@@ -7,7 +7,7 @@
 
 import type { EmailThreadProjectChangedPreviousProjectId } from './emailThreadProjectChangedPreviousProjectId';
 import type { EmailThreadProjectChangedProjectId } from './emailThreadProjectChangedProjectId';
-import type { RoxUserIdStr } from './macroUserIdStr';
+import type { RoxUserIdStr } from './roxUserIdStr';
 
 /**
  * Public body of `email.thread_project_changed`.

@@ -133,7 +133,7 @@ pub(super) fn parse(
             labels: Vec::new(),
             body_text: text,
             body_html_sanitized: html,
-            body_macro: None,
+            body_rox: None,
             attachments,
             attachments_draft: Vec::new(),
             attachments_forwarded: Vec::new(),

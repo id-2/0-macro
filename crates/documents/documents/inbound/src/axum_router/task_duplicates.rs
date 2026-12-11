@@ -112,7 +112,7 @@ pub async fn get_task_duplicates_handler<
         (status = 500, body = model_error_response::ErrorResponse),
     )
 )]
-#[tracing::instrument(skip(state, user, optional_team, request), fields(user_id=?user.authorization.user.macro_user_id), err)]
+#[tracing::instrument(skip(state, user, optional_team, request), fields(user_id=?user.authorization.user.rox_user_id), err)]
 pub async fn task_similarity_search_handler<
     T: DocumentService,
     Svc: EntityAccessService,
@@ -139,7 +139,7 @@ pub async fn task_similarity_search_handler<
         let results = state
             .task_dedup_service
             .similarity_search(
-                user.authorization.user.macro_user_id.as_ref(),
+                user.authorization.user.rox_user_id.as_ref(),
                 team_id,
                 &request.task_name,
                 &markdown,
@@ -173,7 +173,7 @@ pub async fn dismiss_task_duplicates_handler<
             .dismiss_matches(
                 &document_id,
                 &request.match_ids,
-                user.authorization.user.macro_user_id.as_ref(),
+                user.authorization.user.rox_user_id.as_ref(),
             )
             .await
             .map_err(task_dedup_error)?;

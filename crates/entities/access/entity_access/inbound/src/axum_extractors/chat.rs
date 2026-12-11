@@ -106,12 +106,12 @@ where
         let is_internal_access = authorization
             .as_ref()
             .is_some_and(RoxAuthorization::is_internal);
-        let macro_user_id = authorization
+        let rox_user_id = authorization
             .as_ref()
             .and_then(RoxAuthorization::acting_user)
-            .map(|user| user.macro_user_id.clone());
+            .map(|user| user.rox_user_id.clone());
 
-        if macro_user_id.is_none() && is_internal_access {
+        if rox_user_id.is_none() && is_internal_access {
             return Ok(Self {
                 entity_access_receipt: EntityAccessReceipt::dangerously_from_authenticated_internal(
                     InternalAccessTarget::Item(Entity {
@@ -124,7 +124,7 @@ where
         }
 
         // Bots always resolve ownership through the scoped domain policy.
-        if let Some(ref user_id) = macro_user_id
+        if let Some(ref user_id) = rox_user_id
             && let Some(entity_access_receipt) = EntityAccessReceipt::for_recorded_owner(
                 user_id.clone(),
                 &chat_context.user_id,
@@ -148,7 +148,7 @@ where
         }
 
         let access_level = match service
-            .get_access_level(macro_user_id.as_deref(), &chat_context.id, EntityType::Chat)
+            .get_access_level(rox_user_id.as_deref(), &chat_context.id, EntityType::Chat)
             .await
             .map_err(ExtractorError::from)?
         {
@@ -159,7 +159,7 @@ where
         let permission = EntityPermission::AccessLevel { access_level };
         Ok(Self {
             entity_access_receipt: EntityAccessReceipt::try_new(
-                macro_user_id
+                rox_user_id
                     .map(EntityAccessAuth::Authenticated)
                     .unwrap_or(EntityAccessAuth::Unauthenticated),
                 Entity {

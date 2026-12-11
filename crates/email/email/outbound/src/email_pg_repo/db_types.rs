@@ -126,7 +126,7 @@ impl ThreadPreviewCursorDbRow {
             id,
             provider_id,
             owner_id: RoxUserIdStr::parse_from_str(&owner_id)
-                .expect("invalid macro_id in email_links")
+                .expect("invalid rox_id in email_links")
                 .into_owned(),
             inbox_visible,
             is_read,
@@ -164,7 +164,7 @@ pub enum DbUserProvider {
 #[derive(Debug, Clone)]
 pub(crate) struct DbLink {
     pub id: Uuid,
-    pub macro_id: String,
+    pub rox_id: String,
     pub fusionauth_user_id: String,
     pub email_address: String,
     pub provider: DbUserProvider,
@@ -234,7 +234,7 @@ pub struct DbMessageRow {
     pub is_draft: bool,
     pub body_text: Option<String>,
     pub body_html_sanitized: Option<String>,
-    pub body_macro: Option<String>,
+    pub body_rox: Option<String>,
     pub headers_jsonb: Option<serde_json::Value>,
     pub created_at: chrono::DateTime<Utc>,
     pub updated_at: chrono::DateTime<Utc>,
@@ -264,7 +264,7 @@ impl From<DbMessageRow> for MessageRow {
             has_attachments: row.has_attachments,
             body_text: row.body_text,
             body_html_sanitized: row.body_html_sanitized,
-            body_macro: row.body_macro,
+            body_rox: row.body_rox,
             headers_json: row.headers_jsonb,
             created_at: row.created_at,
             updated_at: row.updated_at,
@@ -498,7 +498,7 @@ impl DbLink {
     pub(crate) fn try_into_model(self) -> Result<Link, rox_user_id::error::ParseErr> {
         let DbLink {
             id,
-            macro_id,
+            rox_id,
             fusionauth_user_id,
             email_address,
             provider,
@@ -510,7 +510,7 @@ impl DbLink {
 
         Ok(Link {
             id,
-            macro_id: RoxUserIdStr::parse_from_str(&macro_id)?.into_owned(),
+            rox_id: RoxUserIdStr::parse_from_str(&rox_id)?.into_owned(),
             fusionauth_user_id,
             email_address: EmailStr::try_from(email_address)?,
             provider: DbUserProvider::mirror(provider),

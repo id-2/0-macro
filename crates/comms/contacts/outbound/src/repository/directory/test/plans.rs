@@ -17,7 +17,7 @@ async fn seed(pool: &PgPool) {
     // Keep autovacuum off every table the seed writes, so no autoanalyze
     // changes the planner's statistics while the plans are checked.
     sqlx::raw_sql(
-        "ALTER TABLE macro_user SET (autovacuum_enabled = false);
+        "ALTER TABLE rox_user SET (autovacuum_enabled = false);
          ALTER TABLE \"User\" SET (autovacuum_enabled = false);
          ALTER TABLE team SET (autovacuum_enabled = false);
          ALTER TABLE team_user SET (autovacuum_enabled = false);
@@ -33,7 +33,7 @@ async fn seed(pool: &PgPool) {
     // The rest fill background teams of ten, so the roster is a small part of
     // team_user as it is in production.
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id)
          SELECT ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid,
                 'u' || n, 'u' || n || '@example.com', 'cus_plan_' || n
          FROM generate_series(0, $1::int + $2::int - 1) n",
@@ -44,7 +44,7 @@ async fn seed(pool: &PgPool) {
     .await
     .unwrap();
     sqlx::query!(
-        "INSERT INTO \"User\" (id, email, macro_user_id)
+        "INSERT INTO \"User\" (id, email, rox_user_id)
          SELECT CASE
                     WHEN n = 0 THEN $1
                     WHEN n < $2::int THEN 'macro|c' || lpad((n * 50)::text, 6, '0') || '@example.com'
@@ -79,7 +79,7 @@ async fn seed(pool: &PgPool) {
                     CASE WHEN n < $1::int THEN 0 ELSE 1 + (n - $1::int) / 10 END::text, 12, '0'))::uuid,
                 'member'
          FROM \"User\" AS u
-         JOIN macro_user AS mu ON mu.id = u.macro_user_id
+         JOIN rox_user AS mu ON mu.id = u.rox_user_id
          CROSS JOIN LATERAL (SELECT substr(mu.username, 2)::int AS n) AS number",
         TEAM_SIZE
     )
@@ -87,7 +87,7 @@ async fn seed(pool: &PgPool) {
     .await
     .unwrap();
     sqlx::query!(
-        "INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider) VALUES
+        "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider) VALUES
          ('00000000-0000-4000-a000-000000000001', $1, 'fa-m', 'm@example.com', 'GMAIL'),
          ('00000000-0000-4000-a000-000000000002', 'macro|o@example.com', 'fa-o', 'o@example.com', 'GMAIL')",
         SUBJECT

@@ -31,7 +31,7 @@ pub struct Params {
         (status = 500, body=GenericErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, user, _document), fields(user_id=?user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(ctx, user, _document), fields(user_id=?user.authorization.user.rox_user_id))]
 pub async fn handler(
     _document: DocumentAccessExtractor<ViewAccessLevel, EntityAccessService, AuthorizationService>,
     State(ctx): State<ApiContext>,
@@ -40,7 +40,7 @@ pub async fn handler(
 ) -> impl IntoResponse {
     match rox_db_client::user_document_view_location::delete::delete_user_document_view_location(
         &ctx.db,
-        user.authorization.user.macro_user_id.as_ref(),
+        user.authorization.user.rox_user_id.as_ref(),
         &document_id,
     )
     .await

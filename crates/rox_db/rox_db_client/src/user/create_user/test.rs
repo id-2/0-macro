@@ -56,11 +56,11 @@ async fn a_real_stripe_customer_remains_available_for_billing(pool: sqlx::PgPool
 
 #[sqlx::test]
 async fn a_second_profile_inherits_agent_status(pool: sqlx::PgPool) {
-    let macro_user_id = uuid::Uuid::new_v4().to_string();
+    let rox_user_id = uuid::Uuid::new_v4().to_string();
     let email = "agent@signup.test";
     create_user(
         &pool,
-        &macro_user_id,
+        &rox_user_id,
         email,
         email,
         true,
@@ -74,7 +74,7 @@ async fn a_second_profile_inherits_agent_status(pool: sqlx::PgPool) {
     .unwrap();
 
     let second_email = "agent2@signup.test";
-    create_user_profile(&pool, &macro_user_id, second_email, None, HashSet::new())
+    create_user_profile(&pool, &rox_user_id, second_email, None, HashSet::new())
         .await
         .unwrap();
 
@@ -87,7 +87,7 @@ async fn a_second_profile_inherits_agent_status(pool: sqlx::PgPool) {
     .unwrap();
     assert!(is_agent);
 
-    let name = crate::user::get_user_name::get_user_name(&pool, &macro_user_id)
+    let name = crate::user::get_user_name::get_user_name(&pool, &rox_user_id)
         .await
         .unwrap();
     assert!(name.is_agent);

@@ -70,7 +70,7 @@ pub async fn get_property_options<
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     team: PropertyTeamExtractor<A, Auth>,
 ) -> Result<Json<Vec<PropertyOption>>, GetPropertyOptionsErr> {
-    let user = user.authorization.user.macro_user_id;
+    let user = user.authorization.user.rox_user_id;
     tracing::info!("retrieving property options");
 
     let options = state
@@ -139,7 +139,7 @@ pub async fn add_property_option<
     team: PropertyTeamExtractor<A, Auth>,
     Json(request): Json<AddPropertyOptionRequest>,
 ) -> Result<(StatusCode, Json<PropertyOption>), AddPropertyOptionErr> {
-    let user = user.authorization.user.macro_user_id;
+    let user = user.authorization.user.rox_user_id;
     tracing::info!("adding property option");
     let team = team.entity_access_receipt.as_ref();
     state
@@ -211,7 +211,7 @@ pub async fn update_property_option<
     team: PropertyTeamExtractor<A, Auth>,
     Json(request): Json<UpdatePropertyOptionRequest>,
 ) -> Result<(StatusCode, Json<PropertyOption>), UpdatePropertyOptionErr> {
-    let user = user.authorization.user.macro_user_id;
+    let user = user.authorization.user.rox_user_id;
     let team = team.entity_access_receipt.as_ref();
     state
         .reject_managed_definition(def_uuid, &user, team)
@@ -276,7 +276,7 @@ pub async fn delete_property_option<
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     team: PropertyTeamExtractor<A, Auth>,
 ) -> Result<StatusCode, DeletePropertyOptionErr> {
-    let user = user.authorization.user.macro_user_id;
+    let user = user.authorization.user.rox_user_id;
     tracing::info!("deleting property option");
     let team = team.entity_access_receipt.as_ref();
     state

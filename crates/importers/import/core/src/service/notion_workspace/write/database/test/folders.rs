@@ -367,7 +367,7 @@ async fn a_shared_retry_reapplies_only_the_assignee_to_a_marked_notion_task() {
         person.clone(),
         Person {
             email: Some("assignee@example.com".into()),
-            macro_user: None,
+            rox_user: None,
         },
     )]
     .into();
@@ -447,7 +447,7 @@ async fn an_assignee_replay_failure_is_reported_even_when_other_rows_succeed() {
         person.clone(),
         Person {
             email: Some("assignee@example.com".into()),
-            macro_user: None,
+            rox_user: None,
         },
     )]
     .into();
@@ -530,7 +530,7 @@ async fn a_shared_retry_preserves_assignments_without_an_omission_notice() {
         person.clone(),
         Person {
             email: Some("assignee@example.com".into()),
-            macro_user: None,
+            rox_user: None,
         },
     )]
     .into();
@@ -606,6 +606,6 @@ fn omitted_assignee_notice(import_id: Uuid, task: Uuid) -> WrittenObject {
             reason: crate::models::TaskImportNoticeReason::PersonalAssigneeOmitted,
         })
         .unwrap(),
-        macro_id: task,
+        rox_id: task,
     }
 }

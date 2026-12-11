@@ -80,7 +80,7 @@ where
                             import_id: item.import_id,
                             kind: WrittenKind::Folder,
                             object: PERSONAL_MIRROR.into(),
-                            macro_id: folder,
+                            rox_id: folder,
                         }])
                         .await?;
                     folder

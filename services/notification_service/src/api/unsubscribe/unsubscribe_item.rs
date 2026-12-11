@@ -65,7 +65,7 @@ pub async fn handler(
     Path(UnsubscribeItemPathParams { item_type, item_id }): Path<UnsubscribeItemPathParams>,
     Query(params): Query<SnoozeParams>,
 ) -> Result<Response, Response> {
-    let user_id = user.authorization.user.macro_user_id;
+    let user_id = user.authorization.user.rox_user_id;
     let entity = item_type.with_entity_string(item_id);
 
     let saved = match (params.mentions_only, params.snoozed_until) {

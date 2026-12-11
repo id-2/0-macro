@@ -1,32 +1,32 @@
-/// Merges to_merge_macro_user_id into macro_user_id
+/// Merges to_merge_rox_user_id into rox_user_id
 /// This transaction is not committed and will need to be manually committed by the caller
 #[tracing::instrument(skip(transaction))]
 pub async fn merge_accounts(
     transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
-    macro_user_id: &str,
-    to_merge_macro_user_id: &str,
+    rox_user_id: &str,
+    to_merge_rox_user_id: &str,
 ) -> anyhow::Result<()> {
-    let macro_user_id = rox_uuid::string_to_uuid(macro_user_id)?;
-    let to_merge_macro_user_id = rox_uuid::string_to_uuid(to_merge_macro_user_id)?;
+    let rox_user_id = rox_uuid::string_to_uuid(rox_user_id)?;
+    let to_merge_rox_user_id = rox_uuid::string_to_uuid(to_merge_rox_user_id)?;
 
     // Update the user profiles to point to the new macro user id
     sqlx::query!(
         r#"
-        UPDATE "User" SET "macro_user_id" = $1 WHERE "macro_user_id" = $2
+        UPDATE "User" SET "rox_user_id" = $1 WHERE "rox_user_id" = $2
         "#,
-        &macro_user_id,
-        &to_merge_macro_user_id
+        &rox_user_id,
+        &to_merge_rox_user_id
     )
     .execute(transaction.as_mut())
     .await?;
 
-    // Update macro_user_email_verification
+    // Update rox_user_email_verification
     sqlx::query!(
         r#"
-        UPDATE "macro_user_email_verification" SET "macro_user_id" = $1 WHERE "macro_user_id" = $2
+        UPDATE "rox_user_email_verification" SET "rox_user_id" = $1 WHERE "rox_user_id" = $2
         "#,
-        &macro_user_id,
-        &to_merge_macro_user_id
+        &rox_user_id,
+        &to_merge_rox_user_id
     )
     .execute(transaction.as_mut())
     .await?;
@@ -34,9 +34,9 @@ pub async fn merge_accounts(
     // Delete the old macro user
     sqlx::query!(
         r#"
-        DELETE FROM "macro_user" WHERE "id" = $1
+        DELETE FROM "rox_user" WHERE "id" = $1
         "#,
-        &to_merge_macro_user_id
+        &to_merge_rox_user_id
     )
     .execute(transaction.as_mut())
     .await?;
@@ -65,12 +65,12 @@ mod tests {
         // User should be moved
         let result = sqlx::query!(
             r#"
-            SELECT "macro_user_id" as "macro_user_id!" FROM "User" WHERE "macro_user_id" = $1 AND "id" = $2
+            SELECT "rox_user_id" as "rox_user_id!" FROM "User" WHERE "rox_user_id" = $1 AND "id" = $2
             "#,
             rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?,
             "macro|test2@macro.com",
         )
-        .map(|row| row.macro_user_id)
+        .map(|row| row.rox_user_id)
         .fetch_one(&pool)
         .await?;
 

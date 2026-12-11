@@ -172,7 +172,7 @@ pub(crate) async fn handler(
     Json(request): Json<ForwardCalendarEventRequest>,
 ) -> Result<(StatusCode, Json<ForwardCalendarEventResponse>), ForwardCalendarEventError> {
     refuse_program_forward(authorization.authorization.user.attribution(), &headers)?;
-    let actor = authorization.authorization.user.macro_user_id.clone();
+    let actor = authorization.authorization.user.rox_user_id.clone();
     let email = state.email_service.service();
     let sent = forward_event(
         state.calendar_service.as_ref(),

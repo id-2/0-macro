@@ -153,25 +153,25 @@ impl<K> CursorApiKeyCipher<K> {
 }
 
 impl<K: Kms> CursorApiKeyCipher<K> {
-    /// Encrypt `key` so that only `macro_user_id` can decrypt it.
+    /// Encrypt `key` so that only `rox_user_id` can decrypt it.
     pub async fn encrypt(
         &self,
-        macro_user_id: &str,
+        rox_user_id: &str,
         key: CursorApiKey,
     ) -> Result<SealedDirect, CursorApiKeyCipherError> {
-        let context = context(macro_user_id)?;
+        let context = context(rox_user_id)?;
         let plaintext = Plaintext::new(key.expose().as_bytes().to_vec());
         Ok(self.cipher.seal(&context, &plaintext).await?)
     }
 
-    /// Decrypt a key belonging to `macro_user_id`. A row from an unknown
+    /// Decrypt a key belonging to `rox_user_id`. A row from an unknown
     /// scheme is refused without a KMS call.
     pub async fn decrypt(
         &self,
-        macro_user_id: &str,
+        rox_user_id: &str,
         sealed: &SealedDirect,
     ) -> Result<CursorApiKey, CursorApiKeyCipherError> {
-        let context = context(macro_user_id)?;
+        let context = context(rox_user_id)?;
         let plaintext = self
             .cipher
             .open(&context, sealed)
@@ -190,7 +190,7 @@ impl<K: Kms> CursorApiKeyCipher<K> {
 /// Bound to the Macro user only. Deliberately not to any Cursor-side identity:
 /// that changes when a user swaps Cursor accounts, and a row bound to it would
 /// become permanently unreadable.
-fn context(macro_user_id: &str) -> Result<EncryptionContext, CursorApiKeyCipherError> {
-    EncryptionContext::new(CURSOR_API_KEY, VERSION, &[(USER_ID, macro_user_id.trim())])
+fn context(rox_user_id: &str) -> Result<EncryptionContext, CursorApiKeyCipherError> {
+    EncryptionContext::new(CURSOR_API_KEY, VERSION, &[(USER_ID, rox_user_id.trim())])
         .map_err(|_| CursorApiKeyCipherError::MalformedOwner)
 }

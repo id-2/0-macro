@@ -60,10 +60,10 @@ impl<'a> From<Option<&'a RoxAuthorization>> for Caller<'a> {
             Some(RoxAuthorization::Internal(None)) => Self::InternalService,
             Some(RoxAuthorization::User(user))
             | Some(RoxAuthorization::Internal(Some(user))) => {
-                Self::Person(Some(user.macro_user_id.clone()))
+                Self::Person(Some(user.rox_user_id.clone()))
             }
             Some(RoxAuthorization::Harness(harness)) => {
-                Self::Person(Some(harness.acting_user.macro_user_id.clone()))
+                Self::Person(Some(harness.acting_user.rox_user_id.clone()))
             }
             None => Self::Person(None),
         }

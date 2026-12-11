@@ -36,14 +36,14 @@ async fn installed_by(pool: &Pool<Postgres>, installation_id: &str, github_user_
 
 /// Disconnects `user`'s GitHub, then optionally links another account.
 async fn relink(pool: &Pool<Postgres>, user: &str, github_user_id: Option<&str>) {
-    sqlx::query!("DELETE FROM github_links WHERE macro_id = $1", user)
+    sqlx::query!("DELETE FROM github_links WHERE rox_id = $1", user)
         .execute(pool)
         .await
         .unwrap();
     if let Some(github_user_id) = github_user_id {
         sqlx::query!(
             r#"
-            INSERT INTO github_links (id, macro_id, fusionauth_user_id, github_username, github_user_id)
+            INSERT INTO github_links (id, rox_id, fusionauth_user_id, github_username, github_user_id)
             VALUES (gen_random_uuid(), $1, gen_random_uuid(), 'other', $2)
             "#,
             user,

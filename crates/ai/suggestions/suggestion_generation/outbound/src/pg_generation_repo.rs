@@ -491,7 +491,7 @@ impl GenerationRepo for PgGenerationRepo {
 
     async fn account(&self, user: &RoxUserIdStr<'_>) -> Result<Option<Uuid>, Self::Err> {
         let account = sqlx::query_scalar!(
-            r#"SELECT macro_user_id AS "macro_user_id?" FROM "User" WHERE id = $1"#,
+            r#"SELECT rox_user_id AS "rox_user_id?" FROM "User" WHERE id = $1"#,
             user.as_ref(),
         )
         .fetch_optional(&self.pool)

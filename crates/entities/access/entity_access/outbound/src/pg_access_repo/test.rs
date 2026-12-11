@@ -473,13 +473,13 @@ const PG_BOT_OWNER: &str = "macro|pg-bot-owner@example.com";
 const PG_OTHER_DOCUMENT_OWNER: &str = "macro|other-document-owner@example.com";
 
 async fn insert_pg_user(pool: &PgPool, user_id: &str, email: &str) -> anyhow::Result<()> {
-    let macro_user_id = Uuid::new_v4();
+    let rox_user_id = Uuid::new_v4();
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, $2, $3, $2)
         "#,
-        macro_user_id,
+        rox_user_id,
         user_id,
         email,
     )
@@ -488,12 +488,12 @@ async fn insert_pg_user(pool: &PgPool, user_id: &str, email: &str) -> anyhow::Re
 
     sqlx::query!(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         VALUES ($1, $2, $3)
         "#,
         user_id,
         email,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await?;
@@ -899,7 +899,7 @@ async fn team_thread_access_does_not_inherit_inbox_ownership(pool: PgPool) -> an
     insert_pg_bot(&pool, bot_id, None, Some(team_id)).await?;
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         VALUES ($1, $2, $2, 'pg-bot-owner@example.com', 'GMAIL')
         "#,
         link_id,
@@ -1204,19 +1204,19 @@ const REMINDER_OWNER: &str = "macro|reminder-owner@example.com";
 const REMINDER_STRANGER: &str = "macro|reminder-stranger@example.com";
 
 async fn insert_reminder_user(pool: &PgPool, id: &str) -> anyhow::Result<()> {
-    let macro_user_id = Uuid::new_v4();
+    let rox_user_id = Uuid::new_v4();
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id)
            VALUES ($1, $2, $2, $2)"#,
-        macro_user_id,
+        rox_user_id,
         id,
     )
     .execute(pool)
     .await?;
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
         id,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await?;
@@ -1282,7 +1282,7 @@ async fn insert_calendar_event(pool: &PgPool, owner_id: &str, visibility: &str) 
     let link_id = Uuid::now_v7();
     sqlx::query(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         VALUES ($1, $2, $2, $1::text || '@example.com', 'GMAIL')
         "#,
     )

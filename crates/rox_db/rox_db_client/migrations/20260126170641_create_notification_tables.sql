@@ -1,4 +1,4 @@
--- Consolidated notification schema for macrodb
+-- Consolidated notification schema for roxdb
 -- This is a single migration combining all notification tables
 
 -- ============================================================================

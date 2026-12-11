@@ -102,7 +102,7 @@ fn person<'a>(
     if is_program_run(authorization.user.attribution(), headers) {
         return Err(ConnectorsHttpError::NotAPerson);
     }
-    Ok(&authorization.user.macro_user_id)
+    Ok(&authorization.user.rox_user_id)
 }
 
 /// The account a path names, when the caller manages it. Anyone else's, or

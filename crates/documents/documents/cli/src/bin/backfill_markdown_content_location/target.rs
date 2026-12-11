@@ -68,7 +68,7 @@ impl Target {
             matches_rds_instance
                 && matches!(url.scheme(), "postgres" | "postgresql")
                 && url.port().unwrap_or(5432) == 5432
-                && url.path() == "/macrodb"
+                && url.path() == "/roxdb"
                 && !url.username().is_empty()
                 && url.password().is_some_and(|password| !password.is_empty())
                 && matches!(url.query(), None | Some("sslmode=require"))
@@ -198,7 +198,7 @@ mod tests {
     fn refuses_cross_environment_database_and_url_redirects() {
         let target = Target::new(Deployment::Dev);
         let host = "macro-db-dev.example.us-east-1.rds.amazonaws.com";
-        let url = format!("postgres://user:placeholder@{host}:5432/macrodb");
+        let url = format!("postgres://user:placeholder@{host}:5432/roxdb");
         let options = target
             .database_options(&url)
             .expect("dev RDS connection options");
@@ -214,7 +214,7 @@ mod tests {
             url.replace("amazonaws.com", "amazonaws.com.example.org"),
             "invalid:placeholder".to_owned(),
             url.replace(":5432", ":6432"),
-            url.replace("/macrodb", "/another-db"),
+            url.replace("/roxdb", "/another-db"),
             url.replace(":placeholder", ""),
             format!("{url}?host=other"),
             format!("{url}?sslmode=disable"),

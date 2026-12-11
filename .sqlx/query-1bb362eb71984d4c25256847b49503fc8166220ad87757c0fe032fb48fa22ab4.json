@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    INSERT INTO in_progress_user_link (id, rox_user_id, email_provider)\n                    VALUES ($1, $2, 'OUTLOOK')\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1bb362eb71984d4c25256847b49503fc8166220ad87757c0fe032fb48fa22ab4"
+}

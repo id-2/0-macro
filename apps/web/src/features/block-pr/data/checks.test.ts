@@ -1077,7 +1077,7 @@ describe('M2 merge policy', () => {
         ...user,
         login: user.login ?? undefined,
       })),
-      linkedMacroUsers: { '100': 'example-author', '101': 'example-reviewer' },
+      linkedRoxUsers: { '100': 'example-author', '101': 'example-reviewer' },
     };
     const author = adaptPrPage(data, page.changes, undefined, 'example-author');
     expect(author.viewerIsAuthor).toBe(true);
@@ -1491,7 +1491,7 @@ describe('normalized PR page projection', () => {
     };
     const projected = adaptPrPage(data, page.changes, undefined, 'viewer', {
       mergeState: 'conflicting',
-      linkedMacroUsers: { '101': 'viewer' },
+      linkedRoxUsers: { '101': 'viewer' },
     });
     expect(projected.pullRequest).toBe(data.pullRequest);
     expect(projected.pullRequest.name).toBe('Normalized title');

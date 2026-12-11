@@ -168,7 +168,7 @@ pub async fn init_gmail_link_handler(
     if !ctx
         .inbox_connections
         .permits_connection(
-            authorization.authorization.user.macro_user_id.clone(),
+            authorization.authorization.user.rox_user_id.clone(),
             db_permissions
                 .permissions
                 .contains(&PermissionId::ReadProfessionalFeatures.to_string()),
@@ -321,7 +321,7 @@ impl IntoResponse for GmailLinkStatusError {
             (status = 500, body=ErrorResponse),
         )
     )]
-#[tracing::instrument(skip(ctx, ip_context, authorization), fields(client_ip=%ip_context, user_id=%authorization.authorization.user.macro_user_id), err)]
+#[tracing::instrument(skip(ctx, ip_context, authorization), fields(client_ip=%ip_context, user_id=%authorization.authorization.user.rox_user_id), err)]
 pub async fn check_gmail_link_status_handler(
     State(ctx): State<ApiContext>,
     ip_context: ClientIp,
@@ -330,7 +330,7 @@ pub async fn check_gmail_link_status_handler(
     // Check if the user has an email link in db
     if rox_db_client::email::check_user_email_link(
         &ctx.db,
-        &authorization.authorization.user.macro_user_id,
+        &authorization.authorization.user.rox_user_id,
     )
     .await
     .map_err(GmailLinkStatusError::Internal)?

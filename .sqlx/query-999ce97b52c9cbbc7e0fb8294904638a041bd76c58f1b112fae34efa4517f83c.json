@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT\n                NULLIF(mui.first_name,  'N/A') AS first_name,\n                NULLIF(mui.last_name,   'N/A') AS last_name\n            FROM rox_user_info mui\n            JOIN \"User\" u ON mui.rox_user_id = u.rox_user_id\n            WHERE u.id = $1\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "first_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "last_name",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "999ce97b52c9cbbc7e0fb8294904638a041bd76c58f1b112fae34efa4517f83c"
+}

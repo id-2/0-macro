@@ -218,17 +218,17 @@ pub async fn validate_bearer(
                 None => (None, None),
             };
             (
-                access.macro_user_id,
+                access.rox_user_id,
                 McpAuthMethod::OAuth,
                 ToolCaller::McpClient { name },
                 McpCallerIds {
-                    fusionauth_user_id: Some(access.root_macro_id.unwrap_or(access.fusion_user_id)),
+                    fusionauth_user_id: Some(access.root_rox_id.unwrap_or(access.fusion_user_id)),
                     oauth_client_id,
                 },
             )
         }
         JwtToken::RoxApiToken(api) => (
-            api.macro_user_id,
+            api.rox_user_id,
             McpAuthMethod::ApiKey,
             match api.agent_id {
                 Some(agent) => ToolCaller::Agent(BotId::new_from_uuid(agent)),

@@ -141,7 +141,7 @@ pub async fn my_access_request_handler<
     Ok(Json(
         state
             .service
-            .my_access_request(user.authorization.macro_user_id, path.channel_id)
+            .my_access_request(user.authorization.rox_user_id, path.channel_id)
             .await?,
     ))
 }
@@ -175,7 +175,7 @@ pub async fn request_access_handler<
     Ok(Json(
         state
             .service
-            .request_access(user.authorization.macro_user_id, path.channel_id)
+            .request_access(user.authorization.rox_user_id, path.channel_id)
             .await?,
     ))
 }
@@ -205,7 +205,7 @@ pub async fn cancel_access_request_handler<
 ) -> Result<StatusCode, AccessRequestError> {
     state
         .service
-        .cancel_access_request(user.authorization.macro_user_id, path.channel_id)
+        .cancel_access_request(user.authorization.rox_user_id, path.channel_id)
         .await?;
     Ok(StatusCode::OK)
 }

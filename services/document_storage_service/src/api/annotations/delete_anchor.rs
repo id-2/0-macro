@@ -41,10 +41,10 @@ pub async fn delete_anchor_handler(
     user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Json(req): Json<DeleteUnthreadedAnchorRequest>,
 ) -> Result<Response, Response> {
-    let user_id = user.authorization.user.macro_user_id.as_ref();
+    let user_id = user.authorization.user.rox_user_id.as_ref();
     match service
         .delete(
-            &user.authorization.user.macro_user_id,
+            &user.authorization.user.rox_user_id,
             user.authorization
                 .user
                 .user_context

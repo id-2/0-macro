@@ -739,7 +739,7 @@ mod tests {
 
         let request_properties = &schemas["EnrichGithubPullRequestsProxyRequest"]["properties"];
         assert!(request_properties.get("pullRequests").is_some());
-        assert!(request_properties.get("macroUserId").is_none());
+        assert!(request_properties.get("roxUserId").is_none());
 
         let response_properties = &schemas["EnrichedGithubPullRequest"]["properties"];
         assert!(response_properties.get("comments").is_some());

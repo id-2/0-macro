@@ -179,7 +179,7 @@ async fn mail_the_model_wants_is_in_focus_and_other_mail_is_not(
     )
     .await?;
     assert!(
-        push["entities"].to_string().contains(ada.macro_id()),
+        push["entities"].to_string().contains(ada.rox_id()),
         "the push is not for the inbox's owner: {push}"
     );
 
@@ -340,7 +340,7 @@ async fn owner_of(user: &User, inbox: &Inbox) -> Result<Value, Report> {
         .flatten()
         .find(|link| link["id"] == inbox.link_id().to_string().as_str())
         .ok_or_else(|| rootcause::report!("the inbox is not listed: {links}"))?;
-    Ok(link["macro_id"].clone())
+    Ok(link["rox_id"].clone())
 }
 
 /// A linked inbox follows the Focus flag of the person whose tab lists it.
@@ -366,8 +366,8 @@ async fn gmail_a_linked_inbox_follows_the_flag_of_the_user_who_linked_it() -> Re
     }
     let bobs = ada.link(Provider::Gmail, bob.email()).await?;
     let dans = carol.link(Provider::Gmail, dan.email()).await?;
-    assert_eq!(owner_of(&ada, &bobs).await?, bob.macro_id());
-    assert_eq!(owner_of(&carol, &dans).await?, dan.macro_id());
+    assert_eq!(owner_of(&ada, &bobs).await?, bob.rox_id());
+    assert_eq!(owner_of(&carol, &dans).await?, dan.rox_id());
 
     let left_out = arrives(&dans, MALLORY, "Contract renewal for Dan").await?;
     eventually(
@@ -387,7 +387,7 @@ async fn gmail_a_linked_inbox_follows_the_flag_of_the_user_who_linked_it() -> Re
     )
     .await?;
     assert!(
-        push["entities"].to_string().contains(ada.macro_id()),
+        push["entities"].to_string().contains(ada.rox_id()),
         "{push}"
     );
 

@@ -2297,7 +2297,7 @@ export * from './logTimeRequestEndedAt';
 export * from './logTimeRequestId';
 export * from './logTimeRequestNote';
 export * from './logTimeRequestStartedAt';
-export * from './macroUserIdStr';
+export * from './roxUserIdStr';
 export * from './mailboxDomainConflict';
 export * from './mailReceivedMetadata';
 export * from './mailReceivedMetadataExpectedFromDomain';

@@ -174,8 +174,8 @@ spec:
             - mountPath: /etc/grafana/dashboards/macro-dd-firecracker-computers
               name: grafana-dashboards-macro-dd-firecracker-computers
               readOnly: true
-            - mountPath: /etc/grafana/dashboards/macro-dd-macrodb-alerts
-              name: grafana-dashboards-macro-dd-macrodb-alerts
+            - mountPath: /etc/grafana/dashboards/macro-dd-roxdb-alerts
+              name: grafana-dashboards-macro-dd-roxdb-alerts
               readOnly: true
             - mountPath: /etc/grafana/dashboards/macro-dd-notification-retention
               name: grafana-dashboards-macro-dd-notification-retention
@@ -318,8 +318,8 @@ spec:
             name: grafana-dashboards-macro-dd-firecracker-computers
           name: grafana-dashboards-macro-dd-firecracker-computers
         - configMap:
-            name: grafana-dashboards-macro-dd-macrodb-alerts
-          name: grafana-dashboards-macro-dd-macrodb-alerts
+            name: grafana-dashboards-macro-dd-roxdb-alerts
+          name: grafana-dashboards-macro-dd-roxdb-alerts
         - configMap:
             name: grafana-dashboards-macro-dd-notification-retention
           name: grafana-dashboards-macro-dd-notification-retention

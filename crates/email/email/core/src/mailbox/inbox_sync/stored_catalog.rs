@@ -151,7 +151,7 @@ where
         &ctx.repository,
         &ctx.queue,
         link.id,
-        &link.macro_id,
+        &link.rox_id,
         &labels,
     )
     .await
@@ -199,7 +199,7 @@ where
         &ctx.repository,
         &ctx.queue,
         link.id,
-        &link.macro_id,
+        &link.rox_id,
         &labels,
     )
     .await

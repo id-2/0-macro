@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO rox_user (id, username, stripe_customer_id, email)\n        VALUES ($1, $2, $3, $4)\n        ON CONFLICT (\"id\") DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e09ee7874720edf7395cf8a5d07ad51c9291ee78d7b6f2551e556dbf40d50fe2"
+}

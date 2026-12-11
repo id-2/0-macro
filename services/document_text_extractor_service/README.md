@@ -18,7 +18,7 @@ just services/document_text_extractor_service/build
 ```
 
 ## Local Development
-1. Start local macrodb postgres instance
+1. Start local roxdb postgres instance
 ```bash
 # from the root of the project
 just run_dbs -d
@@ -55,6 +55,6 @@ cargo lambda invoke document-text-extractor --data-file sample_input.json
 
 ## Testing
 
-You must have the macrodb up and running locally to perform testing.
+You must have the roxdb up and running locally to perform testing.
 
 `just test` or `cargo test` to run tests

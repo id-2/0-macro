@@ -58,7 +58,7 @@ in
     }
   ];
   links = [
-    (l.dashboard "RoxDB alerts" "macrodb-alerts")
+    (l.dashboard "RoxDB alerts" "roxdb-alerts")
     (l.traces "Slow searches" ''${searchSpans} && name="perform_unified_search" && duration > 2s}'')
   ];
   rows = [

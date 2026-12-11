@@ -9,7 +9,7 @@ use std::{marker::PhantomData, pin::Pin, sync::Arc};
 
 use async_graphql::{Context, Enum, ErrorExtensions, ID, InputObject, Object};
 use chrono::{DateTime, Utc};
-use graphql_common::{parse_id, parse_macro_user_id, require_authenticated_user};
+use graphql_common::{parse_id, parse_rox_user_id, require_authenticated_user};
 use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 use {
@@ -330,7 +330,7 @@ impl GraphqlChannelUserQuery {
         ctx: &Context<'_>,
         user_id: ID,
     ) -> async_graphql::Result<Option<ID>> {
-        let recipient_id = parse_macro_user_id(user_id.to_string(), "userId")?;
+        let recipient_id = parse_rox_user_id(user_id.to_string(), "userId")?;
         let context = ctx.data::<ChannelQueryContext>()?;
         let channel_id = context
             .reads

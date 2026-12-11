@@ -63,7 +63,7 @@ pub async fn list_agent_session_updates<
     Ok(Json(
         list_updates(
             state.service.as_ref(),
-            caller.authorization.user.macro_user_id,
+            caller.authorization.user.rox_user_id,
         )
         .await?,
     ))

@@ -37,7 +37,7 @@ pub async fn handler(
 ) -> Result<Response, Response> {
     ctx.mailbox_settings
         .delete_label(
-            &authorization.authorization.user.macro_user_id,
+            &authorization.authorization.user.rox_user_id,
             link.id,
             label_id,
         )

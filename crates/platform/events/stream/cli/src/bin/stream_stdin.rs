@@ -14,7 +14,7 @@ fn main() -> anyhow::Result<()> {
         .or_else(|_| std::env::var("REDIS_URL"))
         .unwrap_or_else(|_| "redis://127.0.0.1:6379".to_string());
     let database_url = std::env::var("DATABASE_URL")
-        .unwrap_or_else(|_| "postgres://localhost/macrodb".to_string());
+        .unwrap_or_else(|_| "postgres://localhost/roxdb".to_string());
 
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()

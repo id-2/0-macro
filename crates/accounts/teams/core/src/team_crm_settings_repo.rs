@@ -2,7 +2,7 @@
 //! teardown of a team's CRM data.
 //!
 //! CRM data (`crm_companies` and the cascading `crm_domains` /
-//! `crm_contacts` / `crm_contact_sources` rows) is owned by macrodb,
+//! `crm_contacts` / `crm_contact_sources` rows) is owned by roxdb,
 //! same as `team_crm_settings`. We expose both behind a single port so
 //! the disable flow can flip the flag and drop the data atomically in
 //! one transaction.

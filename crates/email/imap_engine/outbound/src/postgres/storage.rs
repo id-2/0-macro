@@ -1081,7 +1081,7 @@ impl PgRepository {
                         imap_current_links l
                     WHERE
                         l.id = imap_accounts.link_id
-                        AND l.macro_id = imap_accounts.user_id
+                        AND l.rox_id = imap_accounts.user_id
                         AND NOT l.needs_reauth
                         AND l.sync_generation = imap_accounts.sync_generation
                         AND l.grant_generation = imap_accounts.grant_generation)

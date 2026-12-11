@@ -160,7 +160,7 @@ where
     }
     let created = state
         .service
-        .create_key(&user.authorization.user.macro_user_id, &body.name)
+        .create_key(&user.authorization.user.rox_user_id, &body.name)
         .await?;
     Ok((StatusCode::CREATED, Json(created)))
 }
@@ -188,7 +188,7 @@ where
 {
     let keys = state
         .service
-        .list_keys(&user.authorization.user.macro_user_id)
+        .list_keys(&user.authorization.user.rox_user_id)
         .await?;
     Ok(Json(UserApiKeysList { keys }))
 }
@@ -219,7 +219,7 @@ where
 {
     state
         .service
-        .delete_key(&user.authorization.user.macro_user_id, params.id)
+        .delete_key(&user.authorization.user.rox_user_id, params.id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }

@@ -1,6 +1,6 @@
 /// Creates a new macro user in the database
 #[tracing::instrument(skip(transaction))]
-pub async fn create_macro_user(
+pub async fn create_rox_user(
     transaction: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     fusionauth_user_id: &str,
     username: &str,
@@ -11,7 +11,7 @@ pub async fn create_macro_user(
 
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, stripe_customer_id, email)
+        INSERT INTO rox_user (id, username, stripe_customer_id, email)
         VALUES ($1, $2, $3, $4)
         ON CONFLICT ("id") DO NOTHING
         "#,
@@ -34,7 +34,7 @@ pub struct RoxUser {
 }
 
 /// Gets the macro user
-pub async fn get_macro_user(
+pub async fn get_rox_user(
     db: &sqlx::Pool<sqlx::Postgres>,
     id: &str,
 ) -> anyhow::Result<RoxUser> {
@@ -44,7 +44,7 @@ pub async fn get_macro_user(
         RoxUser,
         r#"
         SELECT id, username, stripe_customer_id
-        FROM macro_user
+        FROM rox_user
         WHERE id = $1
         "#,
         &id
@@ -55,13 +55,13 @@ pub async fn get_macro_user(
     Ok(result)
 }
 
-pub async fn delete_macro_user(
+pub async fn delete_rox_user(
     db: &sqlx::Pool<sqlx::Postgres>,
     id: &uuid::Uuid,
 ) -> anyhow::Result<()> {
     sqlx::query!(
         r#"
-        DELETE FROM macro_user
+        DELETE FROM rox_user
         WHERE id = $1
         "#,
         id
@@ -72,18 +72,18 @@ pub async fn delete_macro_user(
     Ok(())
 }
 
-/// Marks a `macro_user` as confirmed in FusionAuth once `user.create.complete`
+/// Marks a `rox_user` as confirmed in FusionAuth once `user.create.complete`
 /// or a JWT populate confirms FusionAuth committed the account. Returns `true`
 /// if this call transitioned the row from unconfirmed to confirmed.
 #[tracing::instrument(skip_all, fields(fusionauth_user_id = %id), err)]
-pub async fn confirm_macro_user_signup(
+pub async fn confirm_rox_user_signup(
     db: &sqlx::Pool<sqlx::Postgres>,
     id: &str,
 ) -> anyhow::Result<bool> {
     let id = rox_uuid::string_to_uuid(id)?;
     let result = sqlx::query!(
         r#"
-        UPDATE macro_user
+        UPDATE rox_user
         SET signup_confirmed = TRUE
         WHERE id = $1
           AND NOT signup_confirmed
@@ -123,7 +123,7 @@ pub async fn check_username_exists(
     let result = sqlx::query!(
         r#"
         SELECT id
-        FROM macro_user
+        FROM rox_user
         WHERE lower(username) = lower($1)
           AND mailbox_handle_claimed_at IS NOT NULL
         "#,

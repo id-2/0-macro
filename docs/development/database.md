@@ -154,7 +154,7 @@ compatible with the service code currently deployed, not just the code in its PR
    `SQLX_OFFLINE` unset. Test between batches of query changes, not just at the end.
    For an owned test container, set `TASK_DATABASE_URL` to its URL (the host
    port from `docker ps`, for example
-   `postgres://user:password@127.0.0.1:<port>/macrodb`), then pin it after
+   `postgres://user:password@127.0.0.1:<port>/roxdb`), then pin it after
    entering the dev shell:
 
    ```bash
@@ -225,12 +225,12 @@ cache entries for test queries.
 ### Checking query plans
 
 Local Postgres runs with default planner costs. Hosted RoxDB uses the
-parameter group in `infra/stacks/macrodb/index.ts` (`random_page_cost = 1.1`,
+parameter group in `infra/stacks/roxdb/index.ts` (`random_page_cost = 1.1`,
 `work_mem = 16MB`, `jit = off`). Plans can differ between the two, so `SET`
 those values in your session before reading `EXPLAIN (ANALYZE, BUFFERS)`
 output. Seed data at realistic volume: an empty table hides missing indexes.
 Local and dev run Postgres 18, but production runs the `engine_version` in
-`infra/stacks/macrodb/Pulumi.prod.yaml`, which is older and lacks skip scans.
+`infra/stacks/roxdb/Pulumi.prod.yaml`, which is older and lacks skip scans.
 Check that the plans you rely on also hold on that version.
 [Measuring a query plan](../../.agents/skills/query-review/measuring-plans.md)
 has the steps: the seed, the runs, and what to look for in the plan.

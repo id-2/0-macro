@@ -58,7 +58,7 @@ pub async fn handler(
 ) -> Result<Response, AttachmentApiError> {
     let source = ctx
         .message_sources
-        .download(&authorization.authorization.user.macro_user_id, id)
+        .download(&authorization.authorization.user.rox_user_id, id)
         .await?;
     tracing::Span::current().record("eml_bytes", source.bytes.len());
     // The raw message carries the code itself; a program reads Macro's

@@ -575,7 +575,7 @@ async fn exec_server(expect_uid: u32) -> (String, tokio::task::JoinHandle<ExecRe
 }
 
 #[tokio::test]
-async fn exec_streams_stdin_to_stdout_as_the_macro_user_and_reports_the_exit_code() {
+async fn exec_streams_stdin_to_stdout_as_the_rox_user_and_reports_the_exit_code() {
     let (url, served) = exec_server(GUEST_USER.uid).await;
     let fleet = FirecrackerFleet::over_plain_http(&url, config()).unwrap();
 

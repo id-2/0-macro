@@ -20,7 +20,7 @@ fn missing_live_marker_is_legacy_history_and_modern_history_requires_its_generat
     };
     assert!(payload.payload.live_mail);
     let modern = serde_json::json!({"populate_crm_policy": {
-        "team_id": Uuid::from_u128(1), "macro_id": "macro|owner@example.com",
+        "team_id": Uuid::from_u128(1), "rox_id": "macro|owner@example.com",
         "link_id": Uuid::from_u128(2), "work_id": Uuid::from_u128(3),
         "consent_incarnation": Uuid::from_u128(4), "policy_version": 7
     }});

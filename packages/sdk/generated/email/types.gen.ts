@@ -230,11 +230,11 @@ export type ApiDraftInput = {
     /**
      * Macro body format.
      */
-    body_macro?: string | null;
+    body_rox?: string | null;
     /**
      * The body written as Markdown, rendered into the HTML and plain-text
      * parts before it is stored, the way a confirmed send renders its body.
-     * Leave `body_text`, `body_html` and `body_macro` out with it.
+     * Leave `body_text`, `body_html` and `body_rox` out with it.
      */
     body_markdown?: string | null;
     /**
@@ -308,7 +308,7 @@ export type ApiDraftOutput = {
     /**
      * Macro body.
      */
-    body_macro?: string | null;
+    body_rox?: string | null;
     /**
      * Plain text body.
      */
@@ -395,7 +395,7 @@ export type ApiMessage = {
     attachments_forwarded: Array<ApiAttachmentForwarded>;
     bcc: Array<ApiContactInfo>;
     body_html_sanitized?: string | null;
-    body_macro?: string | null;
+    body_rox?: string | null;
     body_replyless?: string | null;
     body_text?: string | null;
     calendar_invitations?: Array<CalendarInvitation>;
@@ -1753,7 +1753,7 @@ export type InitErrorCodeResponse = {
 export type InitResponse = {
     /**
      * Present when init enqueued a backfill job. Absent for cross-user delegation,
-     * where the child link's backfill already ran under its own macro_id; present for
+     * where the child link's backfill already ran under its own rox_id; present for
      * the self-link bootstrap, where a fresh link is provisioned and backfilled.
      */
     backfill_job_id?: string | null;
@@ -1916,7 +1916,7 @@ export type Link = {
     is_own: boolean;
     is_primary: boolean;
     is_sync_active: boolean;
-    macro_id: string;
+    rox_id: string;
     mailbox_issue?: null | MailboxIssue;
     /**
      * Whether the link's Google grant is missing the calendar scope. True for
@@ -2235,7 +2235,7 @@ export type Message = {
     attachments_forwarded: Array<AttachmentForwarded>;
     bcc: Array<ContactInfo>;
     body_html_sanitized?: string | null;
-    body_macro?: string | null;
+    body_rox?: string | null;
     body_text?: string | null;
     cc: Array<ContactInfo>;
     created_at: string;

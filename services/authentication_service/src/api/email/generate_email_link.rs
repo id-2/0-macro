@@ -125,7 +125,7 @@ pub async fn handler(
     }
 
     // Check if that email is already an in progress email link
-    let link_id = if let Some((macro_user_id, link_id)) =
+    let link_id = if let Some((rox_user_id, link_id)) =
         rox_db_client::in_progress_email_link::check_existing_in_progress_email_link(
             &ctx.db, &req.email,
         )
@@ -138,8 +138,8 @@ pub async fn handler(
             )
                 .into_response()
         })? {
-        // if the macro_user_id matches the user_id, we count this as "regenerating" the link
-        if !macro_user_id.to_string().eq(&user_context.fusion_user_id) {
+        // if the rox_user_id matches the user_id, we count this as "regenerating" the link
+        if !rox_user_id.to_string().eq(&user_context.fusion_user_id) {
             return Err((
                 StatusCode::BAD_REQUEST,
                 Json(ErrorResponse {
@@ -151,7 +151,7 @@ pub async fn handler(
 
         link_id
     } else {
-        rox_db_client::rox_user_email_verification::upsert_macro_user_email_verification(
+        rox_db_client::rox_user_email_verification::upsert_rox_user_email_verification(
             &ctx.db,
             &user_context.fusion_user_id,
             &req.email,

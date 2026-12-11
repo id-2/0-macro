@@ -31,7 +31,7 @@ pub async fn handler<T: GtmInviteService, R, Auth: RoxAuthorizationService>(
     staff: GtmMacroStaffExtractor<Auth>,
     Json(request): Json<CreateGtmInviteLinkRequest>,
 ) -> Result<Json<GtmInviteLink>, GtmInviteApiError> {
-    let creator = &staff.macro_user_id;
+    let creator = &staff.rox_user_id;
     let link = state.service.create_link(creator, request.into()).await?;
     let free_months = state.service.config().free_months;
 

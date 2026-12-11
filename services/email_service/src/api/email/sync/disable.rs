@@ -18,7 +18,7 @@ use {
 /// which may be an inbox the caller only reaches through delegation. Removal
 /// therefore follows the same policy as `DELETE /email/links/{link_id}`: an
 /// owner's inbox is torn down, while a delegate only loses their
-/// `macro_user_links` edge and the owner's data stays intact.
+/// `rox_user_links` edge and the owner's data stays intact.
 #[utoipa::path(
     delete,
     tag = "Sync",
@@ -44,7 +44,7 @@ pub async fn disable_handler(
     Extension(link): Extension<Link>,
 ) -> Result<Response, InboxActionError> {
     let actor = InboxActor {
-        macro_id: authorization.authorization.user.macro_user_id.clone(),
+        rox_id: authorization.authorization.user.rox_user_id.clone(),
         credential_owner: authorization
             .authorization
             .user

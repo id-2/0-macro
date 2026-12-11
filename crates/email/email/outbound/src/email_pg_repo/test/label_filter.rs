@@ -79,7 +79,7 @@ async fn a_label_matches_only_in_inboxes_the_viewer_owns_or_manages(
     let user1 = inbox_owner(&pool).await;
     let user1 = user1.as_ref();
     let delegate = sqlx::query_scalar!(
-        "SELECT primary_macro_id FROM macro_user_links WHERE link_id = $1",
+        "SELECT primary_rox_id FROM rox_user_links WHERE link_id = $1",
         Uuid::parse_str(OTHER_INBOX)?
     )
     .fetch_one(&pool)
@@ -342,7 +342,7 @@ async fn an_older_inbox_lists_its_labeled_thread_once(pool: Pool<Postgres>) -> a
     // The viewer also manages the other inbox, whose threads are older than
     // every thread of their own.
     sqlx::query!(
-        "INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id) SELECT $1, macro_id, id FROM email_links WHERE id = $2",
+        "INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id) SELECT $1, rox_id, id FROM email_links WHERE id = $2",
         owner,
         Uuid::parse_str(OTHER_INBOX)?,
     )

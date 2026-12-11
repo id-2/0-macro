@@ -106,7 +106,7 @@ where
     ) -> Result<(), MailboxError> {
         let request = SendNotificationRequestBuilder {
             notification_entity: EntityType::User
-                .with_entity_string(context.link.macro_id.to_string()),
+                .with_entity_string(context.link.rox_id.to_string()),
             secondary_notification_entity: None,
             notification: model_notifications::InboxReauthRequiredMetadata {
                 email_address: context.link.email_address.0.as_ref().into(),

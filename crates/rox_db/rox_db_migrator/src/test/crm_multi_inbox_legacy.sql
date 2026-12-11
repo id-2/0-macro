@@ -1,6 +1,6 @@
 -- Simulate currently deployed writers running AFTER 20261208123033 (foundation)
 -- and BEFORE backfill / FK swap: none of these statements name owner_kind,
--- member_user_id, shared_macro_id, or mailbox_link_id.
+-- member_user_id, shared_rox_id, or mailbox_link_id.
 DO $$
 DECLARE
     team1 CONSTANT UUID := '11111111-1111-1111-1111-111111111111';
@@ -62,14 +62,14 @@ BEGIN
     IF NOT EXISTS (
         SELECT 1 FROM crm_email_consent
         WHERE team_id = team1 AND user_id = u3
-          AND owner_kind = 'member' AND member_user_id = u3 AND shared_macro_id IS NULL
+          AND owner_kind = 'member' AND member_user_id = u3 AND shared_rox_id IS NULL
     ) THEN
         RAISE EXCEPTION 'legacy consent insert did not sync owner scope';
     END IF;
     IF NOT EXISTS (
         SELECT 1 FROM crm_email_backfill_outbox
         WHERE team_id = team1 AND user_id = u3
-          AND owner_kind = 'member' AND member_user_id = u3 AND shared_macro_id IS NULL
+          AND owner_kind = 'member' AND member_user_id = u3 AND shared_rox_id IS NULL
           AND link_id IS NULL AND mailbox_link_id = l3_pri
     ) THEN
         RAISE EXCEPTION 'legacy outbox upsert did not sync owner scope and mailbox_link_id';
@@ -87,7 +87,7 @@ BEGIN
     -- while u6's consent still points at live primary l6_pri: the trigger must
     -- refresh mailbox_link_id to l6_pri so purging l6_old right before 123957
     -- leaves u6's legacy outbox work alive.
-    INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+    INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
     VALUES (l6_old, u6, 'fa_old_6', 'old-6@other.example.com', 'GMAIL');
     INSERT INTO crm_email_backfill_outbox
         (team_id, user_id, link_id, consent_incarnation, policy_version, work_id)

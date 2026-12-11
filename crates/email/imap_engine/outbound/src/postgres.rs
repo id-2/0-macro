@@ -441,7 +441,7 @@ impl Repository for PgRepository {
                         email_links
                     WHERE
                         id = $1
-                        AND macro_id = $2
+                        AND rox_id = $2
                         AND provider = 'IMAP')
             ON CONFLICT (link_id)
                 DO UPDATE SET
@@ -504,7 +504,7 @@ impl Repository for PgRepository {
                 a.link_id = $1
                 AND a.sync_generation = $2
                 AND a.grant_generation = $3
-                AND l.macro_id = a.user_id
+                AND l.rox_id = a.user_id
                 AND NOT l.needs_reauth
                 AND l.sync_generation = a.sync_generation
                 AND l.grant_generation = a.grant_generation
@@ -626,7 +626,7 @@ impl Repository for PgRepository {
                 AND a.revision = $5
                 AND a.lease_until > clock_timestamp()
                 AND l.id = a.link_id
-                AND l.macro_id = a.user_id
+                AND l.rox_id = a.user_id
                 AND NOT l.needs_reauth
                 AND l.sync_generation = a.sync_generation
                 AND l.grant_generation = a.grant_generation
@@ -702,7 +702,7 @@ impl Repository for PgRepository {
                     a.link_id = ANY (
                         $2
             )
-                    AND l.macro_id = a.user_id
+                    AND l.rox_id = a.user_id
                     AND NOT l.needs_reauth
                     AND (
                         (a.state ->> 'needs_reauth') IS DISTINCT FROM 'true'
@@ -726,7 +726,7 @@ impl Repository for PgRepository {
                     JOIN imap_current_links l ON l.id = a.link_id
                 WHERE
                     NOT (a.link_id = ANY ($2))
-                    AND l.macro_id = a.user_id
+                    AND l.rox_id = a.user_id
                     AND NOT l.needs_reauth
                     AND (
                         (a.state ->> 'needs_reauth') IS DISTINCT FROM 'true'

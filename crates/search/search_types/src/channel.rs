@@ -72,7 +72,7 @@ pub struct ChannelMetadata {
     pub interacted_at: Option<DateTime<Utc>>,
 }
 
-/// ChannelSearchResponseItem object with channel metadata we fetch from macrodb. we don't store these
+/// ChannelSearchResponseItem object with channel metadata we fetch from roxdb. we don't store these
 /// timestamps in opensearch as they would require us to update each chat message record for the chat
 /// every time the chat updates (specifically for updated_at and viewed_at and interacted_at)
 #[derive(Debug, Serialize, Deserialize, ToSchema, JsonSchema)]

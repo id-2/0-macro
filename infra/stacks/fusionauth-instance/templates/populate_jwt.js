@@ -16,10 +16,10 @@ function populate(jwt, user, _registration) {
 
     if (response.status === 200) {
     var jsonResponse = JSON.parse(response.body);
-    jwt.macro_user_id = jsonResponse.user_id;
+    jwt.rox_user_id = jsonResponse.user_id;
 
-    if (jsonResponse.root_macro_id) {
-      jwt.root_macro_id = jsonResponse.root_macro_id;
+    if (jsonResponse.root_rox_id) {
+      jwt.root_rox_id = jsonResponse.root_rox_id;
     }
 
     if(jsonResponse.organization_id){

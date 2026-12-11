@@ -103,12 +103,12 @@ pub async fn create_checkout_session<Eas: EntityAccessService>(
 
         metadata.insert(
             "owner_id".to_string(),
-            user.authorization.user.macro_user_id.to_string(),
+            user.authorization.user.rox_user_id.to_string(),
         );
     } else {
         refuse_team_member_purchase(
             ctx.entity_access_service
-                .get_user_team(&user.authorization.user.macro_user_id)
+                .get_user_team(&user.authorization.user.rox_user_id)
                 .await
                 .map_err(|e| StripeOperationError::TeamsErr(e.into()))?
                 .as_ref(),
@@ -128,7 +128,7 @@ pub async fn create_checkout_session<Eas: EntityAccessService>(
     let checkout = ctx
         .subscription_checkout
         .create(CheckoutRequest {
-            user_id: user.authorization.user.macro_user_id.clone(),
+            user_id: user.authorization.user.rox_user_id.clone(),
             plan: req.plan.unwrap_or(PaidPlan::Premium),
             interval: match req.interval.unwrap_or(BillingInterval::Month) {
                 BillingInterval::Month => BillingCadence::Month,

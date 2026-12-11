@@ -140,11 +140,11 @@ pub(crate) async fn handler(
             .and_then(RoxAuthorization::acting_user)?;
         Some(
             cache
-                .get(user.macro_user_id.as_ref(), async {
+                .get(user.rox_user_id.as_ref(), async {
                     state
                         .crm_state
                         .service
-                        .current_member_access(user.macro_user_id.as_ref())
+                        .current_member_access(user.rox_user_id.as_ref())
                         .await
                         .map(|access| {
                             match access {

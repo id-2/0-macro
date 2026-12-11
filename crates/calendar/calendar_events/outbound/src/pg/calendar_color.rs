@@ -24,12 +24,12 @@ impl PgCalendarRepository {
               AND NOT calendar.is_deleted
               AND account.sync_status <> 'disabled'
               AND (
-                    link.macro_id = $1
+                    link.rox_id = $1
                     OR EXISTS (
                         SELECT 1
-                        FROM macro_user_links delegation
+                        FROM rox_user_links delegation
                         WHERE delegation.link_id = link.id
-                          AND delegation.primary_macro_id = $1
+                          AND delegation.primary_rox_id = $1
                     )
               )
             "#,

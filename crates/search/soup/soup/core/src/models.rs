@@ -386,7 +386,7 @@ pub struct SoupRequest<T> {
     pub user: RoxUserIdStr<'static>,
     /// Email preview view used when hydrating email soup items.
     pub email_preview_view: PreviewView,
-    /// Every inbox the caller can read (own + delegated via macro_user_links).
+    /// Every inbox the caller can read (own + delegated via rox_user_links).
     /// Empty when the caller has no inboxes — `build_email_request` returns
     /// `None` so the email branch is skipped, unless the request is CRM-scoped.
     pub link_ids: Vec<Uuid>,
@@ -545,7 +545,7 @@ impl SoupRequest<Option<EntityFilterAst>> {
         Some(GetEmailsRequest {
             view: self.email_preview_view.clone(),
             link_ids: self.link_ids.clone(),
-            macro_id: self.user.clone(),
+            rox_id: self.user.clone(),
             limit: Some(self.limit as u32),
             query: match &self.cursor {
                 SoupQuery::Property(_) => return None,
@@ -824,7 +824,7 @@ impl SoupRequest<Option<EntityFilterAst>> {
             return None;
         }
         Some(GetChannelsRequest {
-            macro_id: self.user.clone(),
+            rox_id: self.user.clone(),
             limit: Some(self.limit as u32),
             include_frecency: false,
             query: match &self.cursor {
@@ -904,7 +904,7 @@ impl SoupRequest<Option<EntityFilterAst>> {
         }?;
 
         Some(GetThreadReplyRowsRequest {
-            macro_id: self.user.clone(),
+            rox_id: self.user.clone(),
             limit: Some(self.limit as u32),
             query,
         })

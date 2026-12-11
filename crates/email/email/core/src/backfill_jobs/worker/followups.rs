@@ -78,7 +78,7 @@ where
     tracing::info!(link_id = %link.id, contacts = length, "populating contacts");
 
     let connections = build_contact_connections(
-        &link.macro_id,
+        &link.rox_id,
         link.id,
         email_addresses.iter().map(String::as_str),
     );

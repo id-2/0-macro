@@ -216,7 +216,7 @@ async fn a_claimed_colleague_gets_one_email_from_the_joiner() {
     assert_eq!(
         request["req"]["notification"],
         json!({
-            "tag": "colleague_joined_macro",
+            "tag": "colleague_joined_rox",
             "content": {
                 "team_name": "Acme",
                 "joined_by": "macro|alice@acme.com",

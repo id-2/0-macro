@@ -42,7 +42,7 @@ export function CalendarPermissionPrompt() {
     items: () =>
       (linksQuery.isSuccess ? linksQuery.data.links : []).filter(
         (link) =>
-          link.macro_id === userId() &&
+          link.rox_id === userId() &&
           link.provider !== 'IMAP' &&
           link.needs_calendar_permission &&
           !link.needs_reauth &&

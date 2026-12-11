@@ -198,7 +198,7 @@ where
     let request = state
         .service
         .request_to_join(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             CalendarEventId::from_uuid(event_id),
         )
         .await?;
@@ -231,7 +231,7 @@ where
     let requests = state
         .service
         .list_join_requests(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             CalendarEventId::from_uuid(event_id),
         )
         .await?;

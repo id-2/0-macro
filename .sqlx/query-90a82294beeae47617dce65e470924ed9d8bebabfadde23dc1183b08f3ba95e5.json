@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO import_entity_written (import_id, kind, object, rox_id)\n               SELECT $1, 'database_reservation_failure', fact.object, fact.rox_id\n               FROM UNNEST($2::text[], $3::uuid[]) AS fact(object, rox_id)\n               ON CONFLICT (import_id, kind, object) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "90a82294beeae47617dce65e470924ed9d8bebabfadde23dc1183b08f3ba95e5"
+}

@@ -376,7 +376,7 @@ pub async fn handler(
                     account_id,
                     handle: handle.into_string(),
                     reservation_id: req.reservation_id,
-                    macro_user_id: None,
+                    rox_user_id: None,
                 },
             )
             .await
@@ -470,7 +470,7 @@ pub async fn handler(
                     account_id,
                     handle: handle.into_string(),
                     reservation_id: req.reservation_id,
-                    macro_user_id: None,
+                    rox_user_id: None,
                 },
             )
             .await

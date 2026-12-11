@@ -3,7 +3,7 @@ config:
   aws:region: us-east-1
   cloud-storage-service:deploy_slack_import_worker: true
   cloud-storage-service:rox_db_secret_key: macro-db-dev
-  cloud-storage-service:rox_db_proxy_secret_key: macrodb-rds-proxy-dev
+  cloud-storage-service:rox_db_proxy_secret_key: roxdb-rds-proxy-dev
   cloud-storage-service:rox_db_readonly_secret_key: macro-db-readonly-dev
   cloud-storage-service:document_storage_service_auth_key: document-storage-service-auth-key-dev
   cloud-storage-service:jwt_secret_key: fusionauth-jwt-secret-dev

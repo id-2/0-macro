@@ -63,7 +63,7 @@ links book on each host's primary inbox. */
   /** Generate a Macro call and attach its join link when someone books.
 Mutually exclusive with Google Meet. Omitted on links saved before
 Macro calls were a booking option, which keep their previous conference. */
-  macroCall?: boolean;
+  roxCall?: boolean;
   /** Host assignment policy. */
   mode: SchedulingMode;
   /**

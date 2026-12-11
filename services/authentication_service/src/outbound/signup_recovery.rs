@@ -36,7 +36,7 @@ use crate::service::user::{
 /// at least 6 s of FusionAuth's 15 s read timeout for fresh onboarding.
 const SIGNUP_RECOVERY_DEADLINE: Duration = Duration::from_secs(9);
 
-/// Per-call ceiling for verifying whether an existing `macro_user.id` still
+/// Per-call ceiling for verifying whether an existing `rox_user.id` still
 /// exists in FusionAuth (also bounded by the remaining request-wide budget).
 const FUSIONAUTH_USER_CHECK_MAX_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -196,7 +196,7 @@ where
         name = "auth.signup_recovery.check_fusionauth",
         skip_all,
         fields(
-            existing_macro_user_id = %fusionauth_user_id,
+            existing_rox_user_id = %fusionauth_user_id,
             presence = tracing::field::Empty,
         ),
         err
@@ -299,7 +299,7 @@ where
     #[tracing::instrument(
         name = "auth.signup_recovery.cleanup_orphan",
         skip_all,
-        fields(existing_macro_user_id = %account_id, profile_count = tracing::field::Empty),
+        fields(existing_rox_user_id = %account_id, profile_count = tracing::field::Empty),
         err
     )]
     async fn cleanup_orphaned_account(&self, account_id: &Uuid) -> anyhow::Result<()> {

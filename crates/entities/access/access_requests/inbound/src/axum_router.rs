@@ -176,7 +176,7 @@ where
     Ok(Json(
         state
             .service
-            .state(user.authorization.macro_user_id, path.entity(), page.offset)
+            .state(user.authorization.rox_user_id, path.entity(), page.offset)
             .await?,
     ))
 }
@@ -203,7 +203,7 @@ where
         state
             .service
             .submit(
-                user.authorization.macro_user_id,
+                user.authorization.rox_user_id,
                 path.entity(),
                 body,
                 user.authorization.agent_id.map(|agent| agent.as_uuid()),
@@ -233,7 +233,7 @@ where
         state
             .service
             .cancel(
-                user.authorization.macro_user_id,
+                user.authorization.rox_user_id,
                 path.entity(),
                 revision.revision,
             )
@@ -264,7 +264,7 @@ where
         state
             .service
             .resolve(
-                user.authorization.macro_user_id,
+                user.authorization.rox_user_id,
                 path.entity(),
                 path.request_id.ok_or(RequestError::NotFound)?,
                 body,
@@ -292,7 +292,7 @@ where
     Ok(Json(
         state
             .service
-            .direct_access(user.authorization.macro_user_id, path.entity())
+            .direct_access(user.authorization.rox_user_id, path.entity())
             .await?,
     ))
 }
@@ -320,7 +320,7 @@ where
         state
             .service
             .set_direct_access(
-                user.authorization.macro_user_id,
+                user.authorization.rox_user_id,
                 path.entity(),
                 path.recipient()?,
                 body.access_level,
@@ -350,7 +350,7 @@ where
         state
             .service
             .set_direct_access(
-                user.authorization.macro_user_id,
+                user.authorization.rox_user_id,
                 path.entity(),
                 path.recipient()?,
                 None,

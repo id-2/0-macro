@@ -52,7 +52,7 @@ pub struct ChatMetadata {
     pub deleted_at: Option<DateTime<Utc>>,
 }
 
-/// ChatSearchResponse object with channel metadata we fetch from macrodb. we don't store these
+/// ChatSearchResponse object with channel metadata we fetch from roxdb. we don't store these
 /// timestamps in opensearch as they would require us to update each chat message record for the chat
 /// every time the chat updates (specifically for updated_at and viewed_at)
 #[derive(Debug, Serialize, Deserialize, ToSchema, JsonSchema)]

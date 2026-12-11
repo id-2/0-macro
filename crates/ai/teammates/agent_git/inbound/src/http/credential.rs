@@ -84,7 +84,7 @@ where
                 .ok_or(GitCredentialRejection::Missing)?;
 
         Ok(Self {
-            credential: GitCredential::User(user.macro_user_id),
+            credential: GitCredential::User(user.rox_user_id),
             _authorization: std::marker::PhantomData,
         })
     }

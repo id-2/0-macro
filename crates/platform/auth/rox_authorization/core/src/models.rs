@@ -25,7 +25,7 @@ pub struct RoxUserAuthentication {
     /// Signed artifact whose page this credential's calls come from.
     pub artifact_id: Option<Uuid>,
     /// The user's parsed Macro identifier.
-    pub macro_user_id: RoxUserIdStr<'static>,
+    pub rox_user_id: RoxUserIdStr<'static>,
     /// The authenticated user context.
     pub user_context: UserContext,
 }
@@ -280,7 +280,7 @@ pub struct BotTokenAuthorization {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ResolvedBotActingUser {
     /// The user's parsed Macro identifier.
-    pub macro_user_id: RoxUserIdStr<'static>,
+    pub rox_user_id: RoxUserIdStr<'static>,
     /// The user's FusionAuth identifier.
     pub fusion_user_id: String,
     /// The user's organization, when present.
@@ -291,7 +291,7 @@ pub struct ResolvedBotActingUser {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ResolvedApiKeyUser {
     /// The user's parsed Macro identifier.
-    pub macro_user_id: RoxUserIdStr<'static>,
+    pub rox_user_id: RoxUserIdStr<'static>,
     /// The user's FusionAuth identifier.
     pub fusion_user_id: String,
     /// The user's organization, when present.

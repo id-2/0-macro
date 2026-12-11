@@ -180,10 +180,10 @@ async fn filters_keep_kinds_folders_favorites_and_managed_items(pool: PgPool) {
             .into_owned(),
     };
     let account = Uuid::now_v7();
-    sqlx::query!("INSERT INTO macro_user(id,username,email,stripe_customer_id) VALUES($1,'member@example.test','member@example.test',$2)",account,format!("fixture-{account}"))
+    sqlx::query!("INSERT INTO rox_user(id,username,email,stripe_customer_id) VALUES($1,'member@example.test','member@example.test',$2)",account,format!("fixture-{account}"))
         .execute(&pool).await.expect("account");
     sqlx::query!(
-        r#"INSERT INTO "User"(id,email,macro_user_id) VALUES($1,'member@example.test',$2)"#,
+        r#"INSERT INTO "User"(id,email,rox_user_id) VALUES($1,'member@example.test',$2)"#,
         member.user_id.as_ref(),
         account
     )

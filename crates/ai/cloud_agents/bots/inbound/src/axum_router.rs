@@ -225,7 +225,7 @@ pub async fn create_agent_handler<
 ) -> Result<(StatusCode, Json<Agent>), BotsHandlerErr> {
     let agent = state
         .service
-        .create_agent(authorization.authorization.user.macro_user_id, req)
+        .create_agent(authorization.authorization.user.rox_user_id, req)
         .await?;
     Ok((StatusCode::CREATED, Json(agent)))
 }
@@ -253,7 +253,7 @@ pub async fn list_agents_handler<
     Ok(Json(
         state
             .service
-            .list_agents(authorization.authorization.user.macro_user_id)
+            .list_agents(authorization.authorization.user.rox_user_id)
             .await?,
     ))
 }
@@ -290,7 +290,7 @@ pub async fn update_agent_handler<
         state
             .service
             .update_agent(
-                authorization.authorization.user.macro_user_id,
+                authorization.authorization.user.rox_user_id,
                 path.agent_id,
                 req,
             )
@@ -331,7 +331,7 @@ pub async fn patch_agent_handler<
         state
             .service
             .patch_agent(
-                authorization.authorization.user.macro_user_id,
+                authorization.authorization.user.rox_user_id,
                 path.agent_id,
                 req,
             )
@@ -373,7 +373,7 @@ pub async fn create_bot_handler<
 ) -> Result<(StatusCode, Json<Bot>), BotsHandlerErr> {
     let bot = state
         .service
-        .create_bot(authorization.authorization.user.macro_user_id, req)
+        .create_bot(authorization.authorization.user.rox_user_id, req)
         .await?;
     Ok((StatusCode::CREATED, Json(bot)))
 }
@@ -401,7 +401,7 @@ pub async fn list_bots_handler<
     Ok(Json(
         state
             .service
-            .list_bots(authorization.authorization.user.macro_user_id)
+            .list_bots(authorization.authorization.user.rox_user_id)
             .await?,
     ))
 }
@@ -494,7 +494,7 @@ pub async fn get_bot_handler<
     Ok(Json(
         state
             .service
-            .get_bot(authorization.authorization.user.macro_user_id, path.bot_id)
+            .get_bot(authorization.authorization.user.rox_user_id, path.bot_id)
             .await?,
     ))
 }
@@ -531,7 +531,7 @@ pub async fn patch_bot_handler<
         state
             .service
             .patch_bot(
-                authorization.authorization.user.macro_user_id,
+                authorization.authorization.user.rox_user_id,
                 path.bot_id,
                 req,
             )
@@ -566,7 +566,7 @@ pub async fn delete_bot_handler<
 ) -> Result<StatusCode, BotsHandlerErr> {
     state
         .service
-        .delete_bot(authorization.authorization.user.macro_user_id, path.bot_id)
+        .delete_bot(authorization.authorization.user.rox_user_id, path.bot_id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -606,7 +606,7 @@ pub async fn create_token_handler<
     let token = state
         .service
         .create_token(
-            authorization.authorization.user.macro_user_id,
+            authorization.authorization.user.rox_user_id,
             path.bot_id,
             req,
         )
@@ -661,7 +661,7 @@ pub async fn list_tokens_handler<
     Ok(Json(
         state
             .service
-            .list_tokens(authorization.authorization.user.macro_user_id, path.bot_id)
+            .list_tokens(authorization.authorization.user.rox_user_id, path.bot_id)
             .await?,
     ))
 }
@@ -695,7 +695,7 @@ pub async fn revoke_token_handler<
     state
         .service
         .revoke_token(
-            authorization.authorization.user.macro_user_id,
+            authorization.authorization.user.rox_user_id,
             path.bot_id,
             path.token_id,
         )
@@ -729,7 +729,7 @@ pub async fn list_bot_channels_handler<
     Path(path): Path<BotPath>,
 ) -> Result<Json<Vec<BotChannel>>, BotsHandlerErr> {
     let caller = match authorization.authorization {
-        RoxAuthorization::User(user) => BotChannelListCaller::User(user.macro_user_id),
+        RoxAuthorization::User(user) => BotChannelListCaller::User(user.rox_user_id),
         RoxAuthorization::Bot(bot) => BotChannelListCaller::Bot(bot.bot_id),
         RoxAuthorization::Harness(_) => {
             return Err(BotsHandlerErr::Bot(BotError::Unauthorized));
@@ -770,7 +770,7 @@ pub async fn remove_bot_channel_handler<
     state
         .service
         .remove_bot_from_channel(
-            authorization.authorization.user.macro_user_id,
+            authorization.authorization.user.rox_user_id,
             path.channel_id,
             path.bot_id,
         )

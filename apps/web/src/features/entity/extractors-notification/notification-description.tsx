@@ -131,10 +131,10 @@ export function NotificationDescription(props: NotificationDescriptionProps) {
       if (isGithubNotificationType(props.stack.type)) {
         return getUniqueGithubLogins(props.stack.notifications);
       }
-      const macroIds = getUniqueSenderIds(props.stack.notifications);
+      const roxIds = getUniqueSenderIds(props.stack.notifications);
       const agents = getUniqueAgentSenders(props.stack.notifications);
       return [
-        ...macroIds.map(macroFirstName),
+        ...roxIds.map(macroFirstName),
         ...agents.map((agent) => agent.name),
       ];
     }

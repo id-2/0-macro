@@ -17,7 +17,7 @@ collab surfaces, with their unchanged serialization and OpenAPI schema.
 
 ## Boundaries
 
-- Depends on: `macro_user_id`, `permissions_types`, serde and utoipa.
+- Depends on: `rox_user_id`, `permissions_types`, serde and utoipa.
 - `shared_types::document` reexports this same nominal type at its old path.
 - Do not add storage derives or token runtime dependencies here.
 

@@ -18,8 +18,8 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("Could not connect to db")?;
 
-    let macro_ids: Vec<String> = config
-        .macro_ids
+    let rox_ids: Vec<String> = config
+        .rox_ids
         .split(',')
         .map(|id| id.trim().to_string())
         .collect();
@@ -37,22 +37,22 @@ async fn main() -> anyhow::Result<()> {
         )?,
     );
 
-    println!("Processing {} macro IDs: {:?}", macro_ids.len(), macro_ids);
+    println!("Processing {} macro IDs: {:?}", rox_ids.len(), rox_ids);
 
-    for (index, macro_id) in macro_ids.iter().enumerate() {
+    for (index, rox_id) in rox_ids.iter().enumerate() {
         println!(
             "\n=== Processing macro ID {} ({}/{}) ===",
-            macro_id,
+            rox_id,
             index + 1,
-            macro_ids.len()
+            rox_ids.len()
         );
 
-        match process::process_macro_id(&db_pool, &contacts_ingress, macro_id).await {
+        match process::process_rox_id(&db_pool, &contacts_ingress, rox_id).await {
             Ok(()) => {
-                println!("Completed processing for {}.", macro_id);
+                println!("Completed processing for {}.", rox_id);
             }
             Err(e) => {
-                panic!("Failed to process macro ID {}: {:?}", macro_id, e);
+                panic!("Failed to process macro ID {}: {:?}", rox_id, e);
             }
         }
     }

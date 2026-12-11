@@ -39,9 +39,9 @@ impl EmailUserRepo for FakeUserRepo {
     }
     async fn user_accessible_inboxes(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
     ) -> Result<Vec<Link>, crate::models::EmailErr> {
-        self.requested_users.lock().unwrap().push(macro_id);
+        self.requested_users.lock().unwrap().push(rox_id);
         Ok(self.inboxes.clone())
     }
 
@@ -55,9 +55,9 @@ impl EmailUserRepo for FakeUserRepo {
 
     async fn user_inbox_details(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
     ) -> Result<Vec<EmailInboxDetails>, crate::models::EmailErr> {
-        self.requested_users.lock().unwrap().push(macro_id);
+        self.requested_users.lock().unwrap().push(rox_id);
         Ok(self.details.clone())
     }
 }
@@ -86,7 +86,7 @@ fn user_id() -> RoxUserIdStr<'static> {
 fn link(id: Uuid, owner: &str) -> Link {
     Link {
         id,
-        macro_id: RoxUserIdStr::try_from_email(owner).unwrap(),
+        rox_id: RoxUserIdStr::try_from_email(owner).unwrap(),
         fusionauth_user_id: "internal-auth-id".to_owned(),
         email_address: EmailStr::try_from(owner.to_owned()).unwrap(),
         provider: UserProvider::Gmail,
@@ -153,7 +153,7 @@ async fn links_are_scoped_to_the_user_and_enriched_by_domain_policy() {
     let repo = FakeUserRepo {
         details: vec![EmailInboxDetails {
             id: link_id,
-            macro_id: RoxUserIdStr::try_from_email("delegate@example.com").unwrap(),
+            rox_id: RoxUserIdStr::try_from_email("delegate@example.com").unwrap(),
             email_address: EmailStr::try_from("delegate@example.com".to_owned()).unwrap(),
             photo_url: Some("https://example.com/photo.png".to_owned()),
             provider: UserProvider::Gmail,

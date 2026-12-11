@@ -12,7 +12,7 @@
 | `<private-site-repo>` | `main` (`ef857e5`) | `<worktrees>/public-site-feat-rox-account-profiles` | `feat/rox-account-profiles` | Статический сайт `rox.one` (предсобранные страницы + `404.html`). |
 
 ### Ключевые расхождения `origin/rox/production-deploy` vs `origin/deploy/rox-node` (`2a9080e87b`) / `origin/rox/work` (`097d1178f7`)
-- Имена крейтов в `production-deploy` — `macro_*` (`rox_db_client`, `macro_user_id`, `rox_auth`, `rox_cache_client`), а не `rox_*`.
+- Имена крейтов в `production-deploy` — `macro_*` (`rox_db_client`, `rox_user_id`, `rox_auth`, `rox_cache_client`), а не `rox_*`.
 - `new_personal_account_roles` (выдача ролей Premium новым личным аккаунтам) присутствует только в `deploy/rox-node`/`rox/work`; в `production-deploy` новые личные аккаунты получают только `self_serve` (`services/authentication_service/src/service/user/create_user.rs:68-73`).
 - `ROX_SESSION_COOKIE_SCOPE=host-only` (`__Host-*`) присутствует в `deploy/rox-node`/`rox/work`, но отсутствует в `production-deploy` (`crates/rox_auth/src/constant.rs`).
 
@@ -20,7 +20,7 @@
 
 | Ресурс | Владелец | Плательщик | Фактическое значение | Единица | Период | При превышении | Источник | Где проверено |
 |---|---|---|---|---|---|---|---|---|
-| Учётная запись (`macro_user`, `User`) | Человек (`macro_user.id` UUID, `User.id = macro\|<email>`) | — | 1 `macro_user`, ≥1 `User` | шт. | бессрочно | `User.id` завязан на email; нет неизменяемого `account_id` | `crates/rox_db_client/src/user/create_user.rs` | Код `bf175bf8f0` |
+| Учётная запись (`rox_user`, `User`) | Человек (`rox_user.id` UUID, `User.id = macro\|<email>`) | — | 1 `rox_user`, ≥1 `User` | шт. | бессрочно | `User.id` завязан на email; нет неизменяемого `account_id` | `crates/rox_db_client/src/user/create_user.rs` | Код `bf175bf8f0` |
 | Роли нового личного аккаунта | Профиль (`RolesOnUsers`) | — | Только `self_serve` | роли | бессрочно | Без `read:professional_features` применяются лимиты Free | `services/authentication_service/src/service/user/create_user.rs:68-73` | Код `bf175bf8f0` |
 | Встроенный ИИ — enforcement / billing | Пользователь / место Team | Пользователь / владелец Team | `ENABLE_AI_USAGE_ENFORCEMENT` не задан (`false`); `ENABLE_AI_USAGE_BILLING` не задан (`false`) | флаг | — | Лимиты не блокируют запросы | `crates/ai_usage/src/config.rs`, live `macro-authentication-service-1` | Код + live env |
 | Встроенный ИИ — нормы в env | Пользователь / место Team | Пользователь / владелец Team | Free: 500 ¢ ($5), Premium: 1500 ¢ ($15), Max: 15000 ¢ ($150), overage markup: 25% | центы USD | Free: мес. UTC; платные: период подписки | Не применяется при `enforcement=false` | Live `macro-authentication-service-1` env | Live env (без секретов) |
@@ -45,7 +45,7 @@
 
 ## 4. Критические проблемы до исправлений
 
-1. **Служебное доверие к домену `@rox.one` (RX-01):** 19 вхождений `is_macro_staff` (`crates/macro_user_id/src/user_id.rs`, `crates/agent_egress/src/domain/model.rs`, `crates/email`, `crates/gtm_invite`, `crates/system_status`) + `signup_policy`.
+1. **Служебное доверие к домену `@rox.one` (RX-01):** 19 вхождений `is_macro_staff` (`crates/rox_user_id/src/user_id.rs`, `crates/agent_egress/src/domain/model.rs`, `crates/email`, `crates/gtm_invite`, `crates/system_status`) + `signup_policy`.
 2. **Обход Passkey и незащищённый assertion (RX-02):** `passwordless_callback.rs:136-139` выдаёт полноценные access/refresh cookies сразу после кода; `passkey.rs` не проверяет криптографическую подпись WebAuthn и хранит passkey только в Redis; `FRONTEND_ORIGIN=https://localhost:8090` на живом стенде; отсутствует `ROX_SESSION_COOKIE_SCOPE=host-only`.
 3. **Разрозненные имена (RX-03):** нет единого реестра `handles` для пользователей, Team, броней с TTL и маршрутов `rox-one-web`.
 4. **Нет transactional outbox активации и идемпотентной выдачи ресурсов (RX-04).**

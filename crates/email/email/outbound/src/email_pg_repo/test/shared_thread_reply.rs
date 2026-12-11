@@ -64,7 +64,7 @@ fn service(
 async fn insert_recipient_inbox(pool: &Pool<Postgres>) -> anyhow::Result<Uuid> {
     let inbox = Uuid::parse_str("dddddddd-dddd-dddd-dddd-dddddddddddd")?;
     sqlx::query!(
-        "INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
+        "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
          VALUES ($1, 'macro|user2@example.com', 'fa-user-2', 'user2@example.com', 'GMAIL', true, NOW(), NOW())",
         inbox
     )
@@ -93,7 +93,7 @@ fn reply_to(message: Uuid) -> CreateDraftInput {
         bcc: vec![],
         body_text: Some("Replying from my own inbox".to_string()),
         body_html: None,
-        body_macro: None,
+        body_rox: None,
         body_markdown: None,
         headers_json: None,
         send_time: None,
@@ -164,7 +164,7 @@ async fn shared_thread_reads_only_the_viewers_reply_drafts(
     let owner_moved_draft = uuid::uuid!("ee000005-0000-0000-0000-000000000005");
     let reader_inbox = insert_recipient_inbox(&pool).await?;
     let owner = sqlx::query_scalar!(
-        "SELECT macro_id FROM email_links WHERE id = $1",
+        "SELECT rox_id FROM email_links WHERE id = $1",
         owner_inbox
     )
     .fetch_one(&pool)
@@ -285,7 +285,7 @@ async fn revoked_share_keeps_the_reply_draft_when_switching_inboxes(
     let recipient_inbox = insert_recipient_inbox(&pool).await?;
     let other_inbox = Uuid::parse_str("dddddddd-0000-0000-0000-00000000000e")?;
     sqlx::query!(
-        "INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
+        "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
          VALUES ($1, 'macro|user2@example.com', 'fa-user-2', 'user2-alt@example.com', 'GMAIL', true, NOW(), NOW())",
         other_inbox
     )

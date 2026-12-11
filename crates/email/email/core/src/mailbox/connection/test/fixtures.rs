@@ -90,7 +90,7 @@ impl Fake {
 
 pub(super) fn request(attempt: bool) -> ConnectionRequest {
     ConnectionRequest {
-        actor_macro_id: RoxUserIdStr::try_from("macro|actor@example.com".to_string()).unwrap(),
+        actor_rox_id: RoxUserIdStr::try_from("macro|actor@example.com".to_string()).unwrap(),
         actor_id: "macro|actor@example.com".into(),
         actor_fusion_id: OWNER.to_string(),
         attempt: attempt.then_some(ATTEMPT),
@@ -101,7 +101,7 @@ pub(super) fn request(attempt: bool) -> ConnectionRequest {
 pub(super) fn link(owner: &str) -> Link {
     Link {
         id: LINK,
-        macro_id: RoxUserIdStr::try_from(owner.to_string()).unwrap(),
+        rox_id: RoxUserIdStr::try_from(owner.to_string()).unwrap(),
         fusionauth_user_id: OWNER.to_string(),
         email_address: EmailStr::try_from("inbox@example.com".to_string()).unwrap(),
         provider: UserProvider::Gmail,
@@ -200,7 +200,7 @@ impl ConnectionTransactions for Fake {
         mut link: Link,
         cursor: &str,
     ) -> Result<Link, ConnectionError> {
-        assert_eq!(link.macro_id.as_ref(), child);
+        assert_eq!(link.rox_id.as_ref(), child);
         assert_eq!(cursor, "cursor");
         assert_eq!(link.fusionauth_user_id, Uuid::from_u128(5).to_string());
         self.connection_call("bootstrap")?;

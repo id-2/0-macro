@@ -4,7 +4,7 @@
 -- with no account whose address-book label is "Sammy Book"; a Gmail contact
 -- whose profile name is empty and whose label is "Eve Label". r ("Sam Reverse")
 -- has v but v does not have r; x ("Sam Stranger") is in nobody's lists.
-INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
 ('00000000-0000-4000-8000-000000000001', 'v', 'v@example.com', 'cus_listed_people_v'),
 ('00000000-0000-4000-8000-000000000002', 't', 't@example.com', 'cus_listed_people_t'),
 ('00000000-0000-4000-8000-000000000003', 'a', 'a@example.com', 'cus_listed_people_a'),
@@ -15,7 +15,7 @@ INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
 ('00000000-0000-4000-8000-000000000008', 'x', 'x@example.com', 'cus_listed_people_x'),
 ('00000000-0000-4000-8000-000000000009', 'e', 'samuel.e@example.org', 'cus_listed_people_e');
 
-INSERT INTO "User" (id, email, macro_user_id) VALUES
+INSERT INTO "User" (id, email, rox_user_id) VALUES
 ('macro|v@example.com', 'v@example.com', '00000000-0000-4000-8000-000000000001'),
 ('macro|t@example.com', 't@example.com', '00000000-0000-4000-8000-000000000002'),
 ('macro|a@example.com', 'a@example.com', '00000000-0000-4000-8000-000000000003'),
@@ -26,7 +26,7 @@ INSERT INTO "User" (id, email, macro_user_id) VALUES
 ('macro|x@example.com', 'x@example.com', '00000000-0000-4000-8000-000000000008'),
 ('macro|samuel.e@example.org', 'samuel.e@example.org', '00000000-0000-4000-8000-000000000009');
 
-INSERT INTO macro_user_info (macro_user_id, first_name, last_name) VALUES
+INSERT INTO rox_user_info (rox_user_id, first_name, last_name) VALUES
 ('00000000-0000-4000-8000-000000000001', 'Viewer', 'Person'),
 ('00000000-0000-4000-8000-000000000002', 'Zed', 'Samuels'),
 ('00000000-0000-4000-8000-000000000003', 'Sam', 'Able'),
@@ -45,7 +45,7 @@ INSERT INTO team_user (user_id, team_id, team_role) VALUES
 ('macro|v@example.com', '00000000-0000-4000-9000-000000000001', 'owner'),
 ('macro|t@example.com', '00000000-0000-4000-9000-000000000001', 'member');
 
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider) VALUES
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider) VALUES
 ('00000000-0000-4000-a000-000000000001', 'macro|v@example.com', 'fa-v', 'v@example.com', 'GMAIL'),
 ('00000000-0000-4000-a000-000000000002', 'macro|v@example.com', 'fa-v', 'v@example.org', 'OUTLOOK');
 

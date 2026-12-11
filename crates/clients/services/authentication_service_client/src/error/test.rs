@@ -50,7 +50,7 @@ async fn lifetime_bounds_are_checked_before_sending_whole_seconds() {
         Mock::given(method("POST"))
             .and(path("/internal/artifact_credential"))
             .and(body_json(ArtifactCredentialRequest {
-                macro_user_id: "macro|viewer@example.com".to_owned(),
+                rox_user_id: "macro|viewer@example.com".to_owned(),
                 artifact_id: uuid::Uuid::nil(),
                 scope: ArtifactScope::View,
                 lifetime_seconds: seconds,

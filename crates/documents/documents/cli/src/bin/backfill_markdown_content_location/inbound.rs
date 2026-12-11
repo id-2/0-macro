@@ -139,7 +139,7 @@ pub(super) fn confirm(
     let prompt = (|| -> io::Result<()> {
         writeln!(
             progress,
-            "Apply markdown backfill to {}: update Document.contentState/contentLocation in Postgres {database_host}/macrodb using sync service {}.",
+            "Apply markdown backfill to {}: update Document.contentState/contentLocation in Postgres {database_host}/roxdb using sync service {}.",
             target.environment, target.sync,
         )?;
         if initialize_missing {
@@ -328,7 +328,7 @@ mod tests {
 
         let diagnostics = String::from_utf8(stderr).expect("UTF-8 prompt");
         assert!(diagnostics.contains("Apply markdown backfill to dev"));
-        assert!(diagnostics.contains("db/macrodb"));
+        assert!(diagnostics.contains("db/roxdb"));
         assert!(diagnostics.contains(&target.sync.to_string()));
         assert!(diagnostics.contains(&target.lexical.to_string()));
         assert!(diagnostics.contains(target.bucket));

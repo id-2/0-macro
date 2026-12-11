@@ -175,7 +175,7 @@ impl<Store: WrittenObjects> Progress<'_, Store> {
                 import_id: self.import_id,
                 kind: WrittenKind::DatabaseReservationFailure,
                 object: serde_json::to_string(&Receipt::NotionFailure { window })?,
-                macro_id: review_id,
+                rox_id: review_id,
             }];
             if eligible {
                 facts.push(self.degraded_fact(SourceStopReason::NotionPersistentFailure)?);
@@ -198,7 +198,7 @@ impl<Store: WrittenObjects> Progress<'_, Store> {
                     || !object.starts_with(NOTION_OUTAGE_PREFIX)
             });
             for fact in facts {
-                known.insert((fact.kind, fact.object), fact.macro_id);
+                known.insert((fact.kind, fact.object), fact.rox_id);
             }
         }
         Ok(eligible)
@@ -209,7 +209,7 @@ impl<Store: WrittenObjects> Progress<'_, Store> {
             import_id: self.import_id,
             kind: WrittenKind::DatabaseReservationFailure,
             object: serde_json::to_string(&Receipt::Degraded { reason })?,
-            macro_id: self.import_id,
+            rox_id: self.import_id,
         })
     }
 

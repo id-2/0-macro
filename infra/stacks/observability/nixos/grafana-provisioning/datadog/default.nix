@@ -383,7 +383,7 @@ let
         ./routine-suggestions.nix
         ./search-freshness.nix
         ./storage-pool.nix
-        ./macrodb.nix
+        ./roxdb.nix
         ./dynamodb.nix
         ./opensearch.nix
         ./redis.nix

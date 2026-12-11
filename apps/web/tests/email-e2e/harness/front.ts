@@ -30,7 +30,7 @@ export const DIST =
 
 export type SignedInUser = {
   email: string;
-  macroUserId: string;
+  roxUserId: string;
   fusionUserId: string;
   /**
    * The session cookies of a user signed in at the local stack's
@@ -281,7 +281,7 @@ export function bundleFile(dist: string, path: string): BundleFile | undefined {
 function internalHeaders(options: FrontOptions): Record<string, string> {
   return {
     'x-internal-auth-key': options.internalApiKey,
-    'x-internal-macro-user-id': options.user.macroUserId,
+    'x-internal-macro-user-id': options.user.roxUserId,
     'x-internal-fusionauth-user-id': options.user.fusionUserId,
   };
 }
@@ -430,7 +430,7 @@ function builtInStubs(options: FrontOptions): Stub {
     if (path === '/auth/user/legacy_user_permissions') {
       return {
         json: {
-          userId: user.macroUserId,
+          userId: user.roxUserId,
           email: user.email,
           name: user.email.split('@')[0],
           permissions: [],
@@ -448,7 +448,7 @@ function builtInStubs(options: FrontOptions): Stub {
     if (path === '/auth/user/me') {
       return {
         json: {
-          user_id: user.macroUserId,
+          user_id: user.roxUserId,
           permissions: [],
           organization_id: null,
         },

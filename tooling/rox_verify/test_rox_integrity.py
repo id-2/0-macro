@@ -66,7 +66,7 @@ PRODUCT_HTML_AND_TEMPLATES: tuple[str, ...] = (
     "apps/marketing/index.html",
     "apps/marketing/start.html",
     "crates/aws/ses_client/templates/invite_user.html",
-    f"crates/email/invite_email/templates/colleague_joined_{_M}.html",
+    "crates/email/invite_email/templates/colleague_joined_rox.html",
     "crates/email/invite_email/templates/invite.html",
     "crates/email/invite_email/templates/invite_to_channel.html",
     "crates/email/invite_email/templates/invite_to_team.html",
@@ -423,15 +423,71 @@ class TestRoxPatchesAndSubsystems(unittest.TestCase):
         if not sqlx_dir.is_dir():
             self.skipTest(".sqlx directory not present")
         mismatches: list[str] = []
+        legacy_schema_tokens = (
+            f"{_M}_user",
+            f"{_M}_user_id",
+            f"{_M}_id",
+            f"body_{_M}",
+            f"restore_body_{_M}",
+            f"to_merge_{_M}_user_id",
+            f"primary_{_M}_id",
+            f"child_{_M}_id",
+            f"shared_{_M}_id",
+            f"{_M}_absorbed",
+            f"{_MC}Prompt",
+            f"{_MC}UserIdStr",
+        )
+        schema_leaks: list[str] = []
         for qfile in sorted(sqlx_dir.glob("query-*.json")):
             expected_hash = qfile.stem.removeprefix("query-")
-            data = json.loads(qfile.read_text(encoding="utf-8"))
-            actual_hash = hashlib.sha256(data.get("query", "").encode("utf-8")).hexdigest()
+            raw = qfile.read_text(encoding="utf-8")
+            data = json.loads(raw)
+            query = data.get("query", "")
+            actual_hash = hashlib.sha256(query.encode("utf-8")).hexdigest()
             if actual_hash != expected_hash:
                 mismatches.append(f"{qfile.name} != {actual_hash}")
                 if len(mismatches) >= 10:
                     break
+            if _M in raw.lower():
+                col_names = " ".join(c.get("name", "") for c in data.get("describe", {}).get("columns", []))
+                hay = f"{query}\n{col_names}"
+                for tok in legacy_schema_tokens:
+                    if re.search(rf"\b{re.escape(tok)}\b", hay):
+                        schema_leaks.append(f"{qfile.name}:{tok}")
+                        break
         self.assertEqual(mismatches, [], f".sqlx query SHA-256 hash mismatch: {mismatches}")
+        self.assertEqual(schema_leaks, [], f"Legacy PostgreSQL schema identifiers leaked into .sqlx: {schema_leaks[:15]}")
+
+    def test_sql_migrations_free_of_legacy_filenames_and_schema_identifiers(self) -> None:
+        mig_dirs = (
+            "crates/rox_db/rox_db_client/migrations",
+            "services/ai_editing_service/migrations",
+            "services/cla_service/migrations",
+            "services/delete_chat_service/migrations",
+            "services/document_text_extractor_service/migrations",
+            "services/sync_service/database/user-peer-mapping/migrations",
+        )
+        bad_filenames: list[str] = []
+        bad_ddl: list[str] = []
+        forbidden_sql_ident_re = re.compile(
+            rf"\b(?:{_M}_user(?:_[a-z0-9_]+)?|{_M}_id|{_M}_ids|{_M}_prompt(?:_[a-z0-9_]+)?|"
+            rf"body_{_M}|restore_body_{_M}|to_merge_{_M}_user_id|primary_{_M}_id|child_{_M}_id|"
+            rf"shared_{_M}_id|email_attachments_{_M}|attachments_{_M}|"
+            rf"{_MC}Prompt(?:Permission|Attachment)?|{_MC}tation)\b"
+        )
+        for rel_dir in mig_dirs:
+            mdir = self.root / rel_dir
+            if not mdir.is_dir():
+                continue
+            for sf in sorted(mdir.glob("*.sql")):
+                if _M in sf.name.lower():
+                    bad_filenames.append(f"{rel_dir}/{sf.name}")
+                no_comments = re.sub(r"--[^\n]*", "", sf.read_text(encoding="utf-8"))
+                m = forbidden_sql_ident_re.search(no_comments)
+                if m:
+                    bad_ddl.append(f"{rel_dir}/{sf.name} -> {m.group(0)}")
+        self.assertEqual(bad_filenames, [], f"Legacy brand in SQL migration filenames: {bad_filenames}")
+        self.assertEqual(bad_ddl, [], f"Legacy PostgreSQL schema identifiers in SQL migrations: {bad_ddl[:20]}")
 
 
 class TestRussianLocalizationIntegrity(unittest.TestCase):

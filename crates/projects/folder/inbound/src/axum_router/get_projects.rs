@@ -28,7 +28,7 @@ pub type PendingProjectsResponse = TypedSuccessResponse<Vec<shared_types::projec
 )]
 #[tracing::instrument(
     skip(state, user),
-    fields(user_id = ?user.authorization.user.macro_user_id),
+    fields(user_id = ?user.authorization.user.rox_user_id),
     err
 )]
 pub async fn get_projects_handler<T, Svc, Auth>(
@@ -42,7 +42,7 @@ where
 {
     let projects = state
         .service
-        .list_projects(user.authorization.user.macro_user_id.clone())
+        .list_projects(user.authorization.user.rox_user_id.clone())
         .await?;
     Ok(Json(GetProjectsResponse {
         error: false,
@@ -63,7 +63,7 @@ where
 )]
 #[tracing::instrument(
     skip(state, user),
-    fields(user_id = ?user.authorization.user.macro_user_id),
+    fields(user_id = ?user.authorization.user.rox_user_id),
     err
 )]
 pub async fn get_pending_projects_handler<T, Svc, Auth>(
@@ -77,7 +77,7 @@ where
 {
     let projects = state
         .service
-        .list_pending_projects(user.authorization.user.macro_user_id.clone())
+        .list_pending_projects(user.authorization.user.rox_user_id.clone())
         .await?;
     Ok(Json(PendingProjectsResponse {
         error: false,

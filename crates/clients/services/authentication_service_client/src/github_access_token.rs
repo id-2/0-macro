@@ -24,9 +24,9 @@ impl AuthServiceClient {
     #[tracing::instrument(skip_all, err)]
     pub async fn get_github_access_token(
         &self,
-        macro_user_id: &str,
+        rox_user_id: &str,
     ) -> Result<Option<GithubAccessToken>, AuthServiceClientError> {
-        Ok(match self.get_github_link(macro_user_id).await? {
+        Ok(match self.get_github_link(rox_user_id).await? {
             GithubLink::Linked(token) => Some(token),
             GithubLink::ReauthenticationRequired | GithubLink::NotLinked => None,
         })
@@ -37,12 +37,12 @@ impl AuthServiceClient {
     #[tracing::instrument(skip_all, err)]
     pub async fn get_github_link(
         &self,
-        macro_user_id: &str,
+        rox_user_id: &str,
     ) -> Result<GithubLink, AuthServiceClientError> {
         let res = self
             .client
             .get(format!("{}/internal/github_access_token", self.url))
-            .query(&[("macro_user_id", macro_user_id)])
+            .query(&[("rox_user_id", rox_user_id)])
             .send()
             .await
             .map_err(send_failure)?;
@@ -75,12 +75,12 @@ impl AuthServiceClient {
     #[tracing::instrument(skip(self), err)]
     pub async fn delete_github_link(
         &self,
-        macro_user_id: &str,
+        rox_user_id: &str,
     ) -> Result<(), AuthServiceClientError> {
         let res = self
             .client
             .delete(format!("{}/link/github", self.url))
-            .header(INTERNAL_MACRO_USER_ID_HEADER, macro_user_id)
+            .header(INTERNAL_MACRO_USER_ID_HEADER, rox_user_id)
             .send()
             .await
             .map_err(send_failure)?;

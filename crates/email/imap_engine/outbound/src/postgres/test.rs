@@ -62,7 +62,7 @@ async fn two_replicas_serialize_commands_and_reject_stale_or_other_provider_bind
     let second_link = Uuid::now_v7();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, provider)
+        INSERT INTO email_links (id, rox_id, provider)
         VALUES
             ($1, 'macro|owner@example.net', 'IMAP'),
             ($2, 'macro|other@example.net', 'GMAIL')
@@ -230,7 +230,7 @@ async fn connection_owner_takeover_is_fenced_and_old_owner_cannot_release_succes
     let verification = Uuid::now_v7();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, provider)
+        INSERT INTO email_links (id, rox_id, provider)
             VALUES ($1, 'owner', 'IMAP')
         "#,
         link,
@@ -406,7 +406,7 @@ async fn consumed_verification_is_scrubbed_and_same_binding_can_replay_after_exp
     let verification = Uuid::now_v7();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, provider)
+        INSERT INTO email_links (id, rox_id, provider)
             VALUES ($1, 'owner', 'IMAP')
         "#,
         link,
@@ -477,7 +477,7 @@ async fn large_mailbox_point_reads_and_writes_preserve_unloaded_rows(pool: PgPoo
     let link = Uuid::now_v7();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, provider)
+        INSERT INTO email_links (id, rox_id, provider)
             VALUES ($1, 'macro|owner@example.net', 'IMAP')
         "#,
         link,
@@ -745,7 +745,7 @@ async fn large_mailbox_point_reads_and_writes_preserve_unloaded_rows(pool: PgPoo
 async fn sync_loads_draft_metadata_and_retires_only_the_confirmed_frozen_submission(pool: PgPool) {
     schema(&pool).await;
     let link = Uuid::now_v7();
-    sqlx::query!("INSERT INTO email_links (id,macro_id,provider) VALUES ($1,'macro|owner@example.net','IMAP')",link)
+    sqlx::query!("INSERT INTO email_links (id,rox_id,provider) VALUES ($1,'macro|owner@example.net','IMAP')",link)
         .execute(&pool).await.unwrap();
     let health = serde_json::to_value(AccountState::default()).unwrap();
     sqlx::query!(
@@ -971,7 +971,7 @@ async fn owner_settings_survive_refusal_and_reconnect_fences_stale_edit(pool: Pg
     };
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, provider)
+        INSERT INTO email_links (id, rox_id, provider)
             VALUES ($1, 'settings-owner', 'IMAP')
         "#,
         link,
@@ -1121,7 +1121,7 @@ async fn a_health_write_checks_its_lease_when_it_writes_not_when_its_transaction
     };
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, provider)
+        INSERT INTO email_links (id, rox_id, provider)
             VALUES ($1, 'lease-owner', 'IMAP')
         "#,
         link,
@@ -1173,7 +1173,7 @@ async fn replicas_preserve_full_owned_capacity_and_only_fill_unowned_slots(pool:
     schema(&pool).await;
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, provider)
+        INSERT INTO email_links (id, rox_id, provider)
         SELECT
             md5('capacity-' || n)::uuid,
             'macro|owner@example.net',
@@ -1191,7 +1191,7 @@ async fn replicas_preserve_full_owned_capacity_and_only_fill_unowned_slots(pool:
         INSERT INTO imap_accounts (link_id, user_id, sync_generation, grant_generation, credential_ciphertext, state)
         SELECT
             id,
-            macro_id,
+            rox_id,
             1,
             1,
             decode('01', 'hex'),

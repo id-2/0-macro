@@ -194,7 +194,7 @@ stay under the attempt that built them. Only a "not found" answer moves to an
 older attempt; any other download error fails the job.
 
 - Only stacks listed in `services-config.json` deploy automatically. `gateway`,
-  `macrodb`, `doppler-projects`, `monitoring`, `observability`, `openbao`,
+  `roxdb`, `doppler-projects`, `monitoring`, `observability`, `openbao`,
   `openbao-ci` and a few others are manual.
 - `openbao` (dev and prod) is a deliberate exception to the gateway pattern:
   the vault API must never be gateway-reachable. Its account vault runs in the
@@ -202,7 +202,7 @@ older attempt; any other download error fails the job.
   PrivateLink; dev's legacy vault still has its own internal ALB. Don't copy
   either for ordinary services.
 - Dev RoxDB's primary and replica are both configured as `db.t4g.large`
-  (8 GiB). Replica resizing requires a separate `macrodb` deployment; dev's
+  (8 GiB). Replica resizing requires a separate `roxdb` deployment; dev's
   `applyImmediately` setting makes that resize interrupt replica connections.
   Resize the replica before deploying the DSS pool change through the service
   stack, and verify that old DSS tasks have drained before relying on the new

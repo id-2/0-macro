@@ -12,7 +12,7 @@ export default {
   findATime: 'Find a time to connect',
   chooseMeeting: 'Choose a meeting',
   noEvents: 'There are no bookable events right now.',
-  macroCall: 'Macro call',
+  roxCall: 'Macro call',
   videoMeeting: 'Video meeting',
   meeting: 'Meeting',
   selectedTime: 'Your selected time',

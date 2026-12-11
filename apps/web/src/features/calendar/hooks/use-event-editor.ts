@@ -495,7 +495,7 @@ export function useEventEditor(props: UseEventEditorProps) {
       try {
         const patch =
           values.conferenceChoice === 'macro'
-            ? { macroCall: true }
+            ? { roxCall: true }
             : { conference: values.conferenceChoice };
         await operation.run(() => saveCalendarCall({ ...target, patch }));
         operation.span.setAttr('calendar.call.outcome', 'created');
@@ -582,7 +582,7 @@ export function useEventEditor(props: UseEventEditorProps) {
     };
     const createWithoutCall = async (request: CreateCalendarEventArgs) => {
       const {
-        macroCall: _macroCall,
+        roxCall: _macroCall,
         conference: _conference,
         ...withoutCall
       } = request;
@@ -635,7 +635,7 @@ export function useEventEditor(props: UseEventEditorProps) {
           description: cleanContent.description || undefined,
           attendees: values.guestEmails.map((email) => ({ email })),
           ...(conference ? { conference } : {}),
-          ...(needsCall() ? { macroCall: true } : {}),
+          ...(needsCall() ? { roxCall: true } : {}),
           ...(values.reminders ? { reminders: values.reminders } : {}),
           ...(values.outOfOffice ? { outOfOffice: values.outOfOffice } : {}),
           ...(values.guestPolicy ? { guestPolicy: values.guestPolicy } : {}),
@@ -684,7 +684,7 @@ export function useEventEditor(props: UseEventEditorProps) {
           update.mutateAsync({
             ...updateArgs,
             ...(addsCall
-              ? { patch: { ...updateArgs.patch, macroCall: true } }
+              ? { patch: { ...updateArgs.patch, roxCall: true } }
               : {}),
           })
         );

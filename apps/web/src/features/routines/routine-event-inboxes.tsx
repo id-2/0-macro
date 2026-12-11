@@ -24,7 +24,7 @@ function useInboxChoices(): Accessor<InboxChoices> {
         inboxes: links.data.links.map((link) => ({
           id: link.id,
           address: link.email_address,
-          shared: link.macro_id !== userId(),
+          shared: link.rox_id !== userId(),
         })),
       };
     return links.isPending ? { state: 'pending' } : { state: 'failed' };

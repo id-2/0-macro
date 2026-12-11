@@ -206,7 +206,7 @@ async fn a_slow_recovery_probe_keeps_prior_commits_and_skips_only_that_link(db: 
         let link = Uuid::now_v7();
         let address = format!("{link}@example.com");
         sqlx::query!(
-            "INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider,grant_generation) VALUES ($1,'macro|probe@example.com',$2::text,$2::text,'OUTLOOK',1)",
+            "INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,grant_generation) VALUES ($1,'macro|probe@example.com',$2::text,$2::text,'OUTLOOK',1)",
             link, address
         ).execute(&db).await.unwrap();
         links.push(link);
@@ -773,7 +773,7 @@ async fn a_backed_off_projection_head_cannot_poison_another_links_claim_window(d
     let ready = Uuid::now_v7();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, grant_generation)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, grant_generation)
         VALUES ($1, 'macro|other@example.com', 'other-owner', 'other@example.com', 'OUTLOOK', 1)
         "#,
         ready,

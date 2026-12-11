@@ -5,10 +5,10 @@ use chrono::Utc;
 use email_core::models::UserProvider;
 use rox_user_id::email::EmailStr;
 
-fn make_link(macro_id: &'static str, email: &'static str, is_primary: bool) -> Link {
+fn make_link(rox_id: &'static str, email: &'static str, is_primary: bool) -> Link {
     Link {
         id: uuid::Uuid::new_v4(),
-        macro_id: RoxUserIdStr::parse_from_str(macro_id).unwrap(),
+        rox_id: RoxUserIdStr::parse_from_str(rox_id).unwrap(),
         fusionauth_user_id: "fa-user".to_string(),
         email_address: EmailStr::parse_from_str(email).unwrap(),
         provider: UserProvider::Gmail,

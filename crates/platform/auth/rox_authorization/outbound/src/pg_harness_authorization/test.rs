@@ -49,27 +49,27 @@ async fn insert_harness_token(
 }
 
 async fn insert_user(pool: &PgPool) {
-    let macro_user_id = Uuid::new_v4();
+    let rox_user_id = Uuid::new_v4();
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, $2, $2, $3)
         "#,
-        macro_user_id,
+        rox_user_id,
         USER_EMAIL,
-        format!("stripe_{macro_user_id}"),
+        format!("stripe_{rox_user_id}"),
     )
     .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         VALUES ($1, $2, $3)
         "#,
         FUSION_USER_ID,
         USER_EMAIL,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await
@@ -253,12 +253,12 @@ async fn rejects_unknown_revoked_and_deleted_harness_tokens(pool: PgPool) {
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
-async fn resolves_users_by_macro_identifier(pool: PgPool) {
+async fn resolves_users_by_rox_identifier(pool: PgPool) {
     insert_user(&pool).await;
     let repo = PgHarnessAuthorizationRepo::new(pool);
 
     let user = repo.find_user(USER_ID).await.unwrap().expect("user");
-    assert_eq!(user.macro_user_id.as_ref(), USER_ID);
+    assert_eq!(user.rox_user_id.as_ref(), USER_ID);
     assert_eq!(user.fusion_user_id, FUSION_USER_ID);
 
     assert!(repo.find_user("not-a-macro-id").await.unwrap().is_none());

@@ -33,7 +33,7 @@ impl EmailUserRepo for Probe {
         Ok(if self.accessible {
             vec![crate::models::Link {
                 id: link.id,
-                macro_id: link.macro_id.clone(),
+                rox_id: link.rox_id.clone(),
                 fusionauth_user_id: link.fusionauth_user_id.clone(),
                 email_address: link.email_address.clone(),
                 provider: crate::models::UserProvider::Gmail,
@@ -72,7 +72,7 @@ fn probe(accessible: bool) -> Probe {
             subject: Some("Re: Q3 plan".into()),
             link: Link {
                 id: link,
-                macro_id: RoxUserIdStr::try_from_email("owner@example.com").unwrap(),
+                rox_id: RoxUserIdStr::try_from_email("owner@example.com").unwrap(),
                 fusionauth_user_id: "owner".into(),
                 email_address: rox_user_id::email::EmailStr::try_from(
                     "owner@example.com".to_owned(),

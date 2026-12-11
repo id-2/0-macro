@@ -3,7 +3,7 @@
     FROM contributing cb
     CROSS JOIN LATERAL (
         SELECT thread_id FROM crm_email_rule_threads
-        WHERE team_id = cb.team_id AND user_id = cb.macro_id
+        WHERE team_id = cb.team_id AND user_id = cb.rox_id
           AND revision = cb.active_rule_revision OFFSET 0
     ) r
     WHERE cb.mode = 'selected'
@@ -12,7 +12,7 @@
     FROM contributing cb
     CROSS JOIN LATERAL (
         SELECT address FROM crm_email_rule_addresses
-        WHERE team_id = cb.team_id AND user_id = cb.macro_id
+        WHERE team_id = cb.team_id AND user_id = cb.rox_id
           AND revision = cb.active_rule_revision OFFSET 0
     ) r
     WHERE cb.mode = 'selected'
@@ -23,7 +23,7 @@
     FROM contributing cb
     CROSS JOIN LATERAL (
         SELECT contact_id FROM crm_email_rule_contacts
-        WHERE team_id = cb.team_id AND user_id = cb.macro_id
+        WHERE team_id = cb.team_id AND user_id = cb.rox_id
           AND revision = cb.active_rule_revision OFFSET 0
     ) r
     CROSS JOIN LATERAL (
@@ -42,7 +42,7 @@
     FROM contributing cb
     CROSS JOIN LATERAL (
         SELECT domain FROM crm_email_rule_domains
-        WHERE team_id = cb.team_id AND user_id = cb.macro_id
+        WHERE team_id = cb.team_id AND user_id = cb.rox_id
           AND revision = cb.active_rule_revision OFFSET 0
     ) r
     WHERE cb.mode = 'selected'
@@ -51,7 +51,7 @@
     FROM contributing cb
     CROSS JOIN LATERAL (
         SELECT company_id FROM crm_email_rule_companies
-        WHERE team_id = cb.team_id AND user_id = cb.macro_id
+        WHERE team_id = cb.team_id AND user_id = cb.rox_id
           AND revision = cb.active_rule_revision OFFSET 0
     ) r
     CROSS JOIN LATERAL (

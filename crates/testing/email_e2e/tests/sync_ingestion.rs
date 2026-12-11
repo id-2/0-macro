@@ -813,7 +813,7 @@ async fn gmail_odd_recipient_does_not_cost_the_other_contacts() -> Result<(), Re
                 .as_array()
                 .is_some_and(|connections| {
                     connections.iter().any(|connection| {
-                        connection["first"] == ada.macro_id()
+                        connection["first"] == ada.rox_id()
                             && connection["second"] == format!("macro|{address}").as_str()
                     })
                 })
@@ -953,14 +953,14 @@ async fn outlook_odd_addresses_do_not_cost_the_message_or_other_contacts() -> Re
         DEFAULT_TIMEOUT,
         async || {
             queued.extend(stack.take_queue_messages("contacts").await?);
-            let both = connects(&queued, ada.macro_id(), "alan@example.com")
-                && connects(&queued, ada.macro_id(), "edsger@example.com");
+            let both = connects(&queued, ada.rox_id(), "alan@example.com")
+                && connects(&queued, ada.rox_id(), "edsger@example.com");
             Ok(both.then_some(()))
         },
     )
     .await?;
     assert!(
-        !connects(&queued, ada.macro_id(), ODD_ADDRESS),
+        !connects(&queued, ada.rox_id(), ODD_ADDRESS),
         "queued: {queued:?}"
     );
 
@@ -1639,7 +1639,7 @@ async fn thread_without_a_sender_still_reads(provider: Provider) -> Result<(), R
 
     let (histories, senders) = search_reads(
         &inbox,
-        ada.macro_id(),
+        ada.rox_id(),
         &[vanishing_thread, staying_thread],
         &[vanishing_message, staying_message],
     )
@@ -1704,7 +1704,7 @@ async fn newest_mail_is_read_from_the_provider(provider: Provider) -> Result<(),
     let recent = inbox
         .get(&format!(
             "/internal/recent_messages/{}?limit=5&snippet_chars=200",
-            urlencoding::encode(ada.macro_id())
+            urlencoding::encode(ada.rox_id())
         ))
         .await?
         .ok()?;
@@ -1730,7 +1730,7 @@ async fn newest_mail_is_read_from_the_provider(provider: Provider) -> Result<(),
     let month = |texts: u16| {
         format!(
             "/internal/recent_messages/{}?days=30&limit=500&texts={texts}",
-            urlencoding::encode(ada.macro_id())
+            urlencoding::encode(ada.rox_id())
         )
     };
     let read = inbox.get(&month(1)).await?.ok()?;
@@ -1870,7 +1870,7 @@ async fn outlook_draft_without_a_sender_gets_its_attachment_stored() -> Result<(
 
     let message_id = message["db_id"].as_str().unwrap_or_default();
     let (histories, senders) =
-        search_reads(&inbox, ada.macro_id(), &[&thread_id], &[message_id]).await?;
+        search_reads(&inbox, ada.rox_id(), &[&thread_id], &[message_id]).await?;
     assert_eq!(histories[thread_id.as_str()]["sender"], "");
     assert_eq!(histories[thread_id.as_str()]["is_draft"], true);
     assert!(

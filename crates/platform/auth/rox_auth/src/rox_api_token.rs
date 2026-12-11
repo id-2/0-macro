@@ -15,10 +15,10 @@ pub struct RoxApiToken {
     /// This is the fuisionauth domain
     pub iss: String,
     /// The root fusionauth id of the user. This is provided from the macro-access-token
-    /// root_macro_id which is put into the UserContext
+    /// root_rox_id which is put into the UserContext
     pub fusion_user_id: String,
     /// The macro user id of the user
-    pub macro_user_id: String,
+    pub rox_user_id: String,
     /// The organization id for the user if they belong to one
     pub rox_organization_id: Option<i32>,
     /// Agent responsible for this user-authorized execution, signed by the harness.
@@ -93,7 +93,7 @@ pub struct EncodeMacroApiTokenArgs {
     /// The fusionauth id
     pub fusionauth_id: String,
     /// The macro user id
-    pub macro_user_id: String,
+    pub rox_user_id: String,
     /// The organization id
     pub organization_id: Option<i32>,
     /// The issuer of the token
@@ -148,7 +148,7 @@ pub fn encode_macro_api_token(args: EncodeMacroApiTokenArgs) -> anyhow::Result<S
         artifact_id: args.artifact_id,
         iss: args.issuer.clone(),
         fusion_user_id: args.fusionauth_id.clone(),
-        macro_user_id: args.macro_user_id.clone(),
+        rox_user_id: args.rox_user_id.clone(),
         rox_organization_id: args.organization_id,
     };
 

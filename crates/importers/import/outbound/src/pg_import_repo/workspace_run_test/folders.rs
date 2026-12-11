@@ -142,7 +142,7 @@ async fn reverse_leak_case(pool: &PgPool, mirrored: bool) {
             .into_iter()
             .find(|marker| marker.kind == WrittenKind::Folder && marker.object.is_empty())
             .unwrap()
-            .macro_id;
+            .rox_id;
         assert!(
             service
                 .creator()
@@ -415,7 +415,7 @@ async fn an_unshared_marked_folder_is_preserved_and_its_replacement_is_reused(po
         .into_iter()
         .find(|marker| marker.kind == WrittenKind::Folder && marker.object == "shared")
         .unwrap()
-        .macro_id;
+        .rox_id;
     service
         .creator()
         .shares
@@ -607,6 +607,6 @@ async fn shared_notion_re_review_clears_only_its_own_task_notices(pool: PgPool) 
             .await
             .unwrap()
             .iter()
-            .any(|marker| marker.kind == WrittenKind::Task && marker.macro_id == task)
+            .any(|marker| marker.kind == WrittenKind::Task && marker.rox_id == task)
     );
 }

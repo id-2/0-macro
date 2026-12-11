@@ -28,7 +28,7 @@ use websocket::connect_async;
 const WEBSOCKET_TIMEOUT: Duration = Duration::from_secs(10);
 const NOTIFICATION_TIMEOUT: Duration = Duration::from_secs(30);
 const CONTACTS_TIMEOUT: Duration = Duration::from_secs(30);
-const DEFAULT_LOCAL_DATABASE_URL: &str = "postgres://user:password@localhost:5432/macrodb";
+const DEFAULT_LOCAL_DATABASE_URL: &str = "postgres://user:password@localhost:5432/roxdb";
 
 #[derive(Clone, Debug)]
 struct ChannelApiClient {

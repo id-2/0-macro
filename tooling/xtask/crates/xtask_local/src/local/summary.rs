@@ -39,7 +39,7 @@ pub fn endpoint_rows(instance: &Instance) -> Vec<(&'static str, String, u16)> {
         (
             "postgres",
             format!(
-                "postgres://user:password@localhost:{}/macrodb",
+                "postgres://user:password@localhost:{}/roxdb",
                 instance.port(Port::Postgres)
             ),
             instance.port(Port::Postgres),

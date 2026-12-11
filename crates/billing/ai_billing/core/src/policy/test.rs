@@ -88,7 +88,7 @@ fn pricing_table_and_enabled_does_not_mean_consumed() {
         assert_eq!(allocation.extra_public, public_cents(1_000));
         assert_eq!(allocation.prepaid, money(prepaid));
         assert_eq!(allocation.postpaid, money(postpaid));
-        assert_eq!(allocation.macro_absorbed, ZERO_MONEY);
+        assert_eq!(allocation.rox_absorbed, ZERO_MONEY);
     }
 }
 
@@ -218,7 +218,7 @@ fn overshoot_is_macro_absorbed_not_unauthorized_debt() {
     let allocation = reservation
         .allocate(position(0, ZERO_PUBLIC), public_cents(3_000))
         .unwrap();
-    assert_eq!(allocation.macro_absorbed, money(1_050));
+    assert_eq!(allocation.rox_absorbed, money(1_050));
     assert_eq!(allocation.customer_liability(), ZERO_MONEY);
     assert_eq!(allocation.extra_money().unwrap(), money(1_050));
 }
@@ -248,7 +248,7 @@ fn holds_and_incurred_liability_reduce_only_postpaid_cap_not_prepaid() {
         .unwrap();
     assert_eq!(allocation.prepaid, money(105));
     assert_eq!(allocation.postpaid, ZERO_MONEY);
-    assert_eq!(allocation.macro_absorbed, money(105));
+    assert_eq!(allocation.rox_absorbed, money(105));
 }
 
 #[test]
@@ -307,7 +307,7 @@ fn released_earlier_credits_replace_provisional_postpaid_not_finalized_liability
     assert_eq!(allocation.reclaimed_prepaid, money(105));
     assert_eq!(allocation.postpaid, ZERO_MONEY);
     // Reclaimed credits substitute the captured budget, never expand it for overshoot.
-    assert_eq!(allocation.macro_absorbed, money(105));
+    assert_eq!(allocation.rox_absorbed, money(105));
     assert_eq!(later.released_holds().unwrap().postpaid, money(105));
     assert_eq!(later.released_holds().unwrap().prepaid, ZERO_MONEY);
     assert_eq!(later.state(), ReservationState::Consumed);

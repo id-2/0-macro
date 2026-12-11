@@ -17,7 +17,7 @@ async fn fixture(db: &PgPool) -> (EmailPgRepo, DraftTransferRequest) {
         (source, "source@example.com", "OUTLOOK"),
         (target, "target@example.com", "GMAIL"),
     ] {
-        sqlx::query!("INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider,is_sync_active) VALUES($1,$2,'transfer-owner',$3,$4::text::email_user_provider_enum,true)",id,ACTOR,address,provider).execute(db).await.unwrap();
+        sqlx::query!("INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider,is_sync_active) VALUES($1,$2,'transfer-owner',$3,$4::text::email_user_provider_enum,true)",id,ACTOR,address,provider).execute(db).await.unwrap();
     }
     sqlx::query!(
         "INSERT INTO email_threads(id,link_id) VALUES($1,$2)",
@@ -163,7 +163,7 @@ async fn transfer_rechecks_both_inboxes_and_refuses_a_scheduled_source(db: PgPoo
     ));
     let plan = prepare(&repo, &request).await;
     sqlx::query!(
-        "UPDATE email_links SET macro_id='macro|another@example.com' WHERE id=$1",
+        "UPDATE email_links SET rox_id='macro|another@example.com' WHERE id=$1",
         request.destination_link_id
     )
     .execute(&db)
@@ -174,7 +174,7 @@ async fn transfer_rechecks_both_inboxes_and_refuses_a_scheduled_source(db: PgPoo
         Err(EmailErr::Unauthorized)
     ));
     sqlx::query!(
-        "UPDATE email_links SET macro_id=$2 WHERE id=$1",
+        "UPDATE email_links SET rox_id=$2 WHERE id=$1",
         request.destination_link_id,
         ACTOR
     )
@@ -263,7 +263,7 @@ async fn paused_outlook_writes_still_finish_gmail_moves_and_keep_outlook_origina
         (gmail_target, "gmail-target@example.com", "GMAIL"),
         (outlook, "outlook@example.com", "OUTLOOK"),
     ] {
-        sqlx::query!("INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider,is_sync_active) VALUES($1,$2,'transfer-owner',$3,$4::text::email_user_provider_enum,true)",id,ACTOR,address,provider).execute(&db).await.unwrap();
+        sqlx::query!("INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider,is_sync_active) VALUES($1,$2,'transfer-owner',$3,$4::text::email_user_provider_enum,true)",id,ACTOR,address,provider).execute(&db).await.unwrap();
     }
     let gmail_thread = Uuid::now_v7();
     let outlook_thread = Uuid::now_v7();
@@ -496,7 +496,7 @@ async fn a_lost_commit_response_is_recoverable_after_the_source_disconnects(db: 
             .is_err()
     );
     sqlx::query!(
-        "UPDATE email_links SET macro_id='macro|stranger@example.com' WHERE id=$1",
+        "UPDATE email_links SET rox_id='macro|stranger@example.com' WHERE id=$1",
         request.destination_link_id
     )
     .execute(&db)

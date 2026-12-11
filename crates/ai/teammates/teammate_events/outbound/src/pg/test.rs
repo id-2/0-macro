@@ -41,7 +41,7 @@ impl AgentWakeRequests<PgConnection> for RecordingWakes {
 async fn insert_agent(pool: &PgPool) -> RoxUserIdStr<'static> {
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ('b1111111-1111-1111-1111-111111111111', 'ada', 'ada@agents.macro.invalid', 'cus_ada')
         "#,
     )
@@ -50,7 +50,7 @@ async fn insert_agent(pool: &PgPool) -> RoxUserIdStr<'static> {
     .unwrap();
     sqlx::query!(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id, "isAgent")
+        INSERT INTO "User" (id, email, rox_user_id, "isAgent")
         VALUES ('macro|ada@agents.macro.invalid', 'ada@agents.macro.invalid',
                 'b1111111-1111-1111-1111-111111111111', TRUE)
         "#,

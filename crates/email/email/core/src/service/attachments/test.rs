@@ -43,7 +43,7 @@ fn created(fake: &Fake, input: &CreateDraftInput) -> CreatedDraft {
         bcc: input.bcc.clone(),
         body_text: None,
         body_html: None,
-        body_macro: None,
+        body_rox: None,
         headers_json: Some(serde_json::json!({"Macro-In-Reply-To": "x"})),
         send_time: input.send_time,
     }
@@ -156,7 +156,7 @@ impl DraftAttachmentRepo for Fake {
 fn link() -> Link {
     Link {
         id: Uuid::from_u128(0xd01),
-        macro_id: RoxUserIdStr::parse_from_str("macro|sender@example.com").unwrap(),
+        rox_id: RoxUserIdStr::parse_from_str("macro|sender@example.com").unwrap(),
         fusionauth_user_id: String::new(),
         email_address: EmailStr::try_from("sender@example.com".to_owned()).unwrap(),
         provider: UserProvider::Gmail,
@@ -183,7 +183,7 @@ fn input() -> CreateDraftInput {
         bcc: vec![],
         body_text: None,
         body_html: None,
-        body_macro: None,
+        body_rox: None,
         body_markdown: None,
         headers_json: None,
         send_time: None,

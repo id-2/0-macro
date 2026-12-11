@@ -27,7 +27,7 @@ use super::TeamRouterState;
 /// (has an active or trialing Stripe subscription).
 pub struct PremiumUserExtractor<Auth> {
     /// The authenticated premium user's id.
-    pub macro_user_id: RoxUserIdStr<'static>,
+    pub rox_user_id: RoxUserIdStr<'static>,
     /// The authenticated premium user's active or trialing Stripe subscription id.
     pub subscription_id:
         <stripe_sdk_types::StripeSdk as stripe_provider::StripeTypes>::SubscriptionId,
@@ -93,13 +93,13 @@ where
             RoxAuthorizationExtractor::<Auth, UserOrInternal>::from_request_parts(parts, state)
                 .await?;
         let user = &authorization.authorization.user;
-        let Some(subscription_id) = state.service.is_user_premium(&user.macro_user_id).await?
+        let Some(subscription_id) = state.service.is_user_premium(&user.rox_user_id).await?
         else {
             return Err(PremiumUserRejection::NotPremium);
         };
 
         Ok(Self {
-            macro_user_id: user.macro_user_id.clone(),
+            rox_user_id: user.rox_user_id.clone(),
             subscription_id,
             _authorization: PhantomData,
         })

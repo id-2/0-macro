@@ -121,7 +121,7 @@ impl DraftReplyStore for DraftReplyPg {
                 ) AS "has_unsent_draft!"
             FROM email_threads t
             JOIN email_links l ON l.id = t.link_id
-            WHERE t.id = $1 AND l.macro_id = $2
+            WHERE t.id = $1 AND l.rox_id = $2
             "#,
             thread_id,
             user.as_ref(),

@@ -7,7 +7,7 @@ before treating a helper as a statement-only port.
 
 ## Checks
 
-- `cargo test -p email_db_client` (local RoxDB: `just setup_macrodb`;
+- `cargo test -p email_db_client` (local RoxDB: `just setup_roxdb`;
   [README](README.md)).
 
 ## Gotchas

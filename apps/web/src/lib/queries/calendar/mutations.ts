@@ -981,8 +981,8 @@ async function updateCalendarEvent(
 ): Promise<CalendarEventEntity | undefined> {
   return Telemetry.span('calendar.update_event', async (span) => {
     // The REST update can create and attach a Macro call atomically; the queued
-    // GraphQL update has no macroCall field and must not silently drop that intent.
-    const host = args.patch.macroCall
+    // GraphQL update has no roxCall field and must not silently drop that intent.
+    const host = args.patch.roxCall
       ? undefined
       : answeringGraphqlCalendarHost();
     span.setAttr('calendar.event_id', args.eventId);
@@ -1234,7 +1234,7 @@ export function useCreateCalendarEventMutation(callbacks?: CreateCallbacks) {
             eventId: event.id,
             attendees: args.attendees?.length ?? 0,
             recurring: (args.recurrenceLines?.length ?? 0) > 0,
-            macroCall: args.macroCall === true,
+            roxCall: args.roxCall === true,
             conference: args.conference != null,
           });
         },

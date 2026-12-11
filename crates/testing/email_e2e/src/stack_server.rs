@@ -242,7 +242,7 @@ async fn create_user(
     let user = running.stack.user_at(text(&body, "email")?).await?;
     let answer = json!({
         "email": user.email(),
-        "macroUserId": user.macro_id(),
+        "roxUserId": user.rox_id(),
         "fusionUserId": user.fusion_id(),
     });
     running.users.insert(user.email().to_owned(), user);

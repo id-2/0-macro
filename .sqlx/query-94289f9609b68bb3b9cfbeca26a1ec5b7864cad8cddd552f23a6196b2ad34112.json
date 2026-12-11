@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE email_links SET is_primary = false WHERE rox_id = $1 AND provider <> 'ROX'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "94289f9609b68bb3b9cfbeca26a1ec5b7864cad8cddd552f23a6196b2ad34112"
+}

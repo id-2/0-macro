@@ -190,7 +190,7 @@ pub struct CalendarEventMetadata {
     pub description: Option<String>,
 }
 
-/// CalendarEventSearchResponseItem with metadata fetched from macrodb.
+/// CalendarEventSearchResponseItem with metadata fetched from roxdb.
 #[derive(Debug, Serialize, Deserialize, ToSchema, JsonSchema)]
 pub struct CalendarEventSearchResponseItemWithMetadata {
     /// Metadata from the database. None if the event no longer exists.

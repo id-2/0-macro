@@ -422,7 +422,7 @@ impl CrmService for FakeCrmService {
         panic!("unexpected depopulate_link_in_team call")
     }
 
-    async fn get_team_id_for_user(&self, _macro_id: &str) -> Result<Option<Uuid>, CrmError> {
+    async fn get_team_id_for_user(&self, _rox_id: &str) -> Result<Option<Uuid>, CrmError> {
         panic!("unexpected get_team_id_for_user call")
     }
 
@@ -990,7 +990,7 @@ async fn contact_mutation_http_contract_covers_addresses_and_company_links(
     let team = uuid(TEAM_ID);
     let user = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
         user,
         USER_ID,
         format!("stripe_{user}")
@@ -998,7 +998,7 @@ async fn contact_mutation_http_contract_covers_addresses_and_company_links(
     .execute(&pool)
     .await?;
     sqlx::query!(
-        "INSERT INTO \"User\" (id, email, macro_user_id) VALUES ($1, $1, $2)",
+        "INSERT INTO \"User\" (id, email, rox_user_id) VALUES ($1, $1, $2)",
         USER_ID,
         user
     )
@@ -1250,7 +1250,7 @@ async fn contact_detail_http_contract_carries_the_company_summary(
     let team = uuid(TEAM_ID);
     let user = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
         user,
         USER_ID,
         format!("stripe_{user}")
@@ -1258,7 +1258,7 @@ async fn contact_detail_http_contract_carries_the_company_summary(
     .execute(&pool)
     .await?;
     sqlx::query!(
-        "INSERT INTO \"User\" (id, email, macro_user_id) VALUES ($1, $1, $2)",
+        "INSERT INTO \"User\" (id, email, rox_user_id) VALUES ($1, $1, $2)",
         USER_ID,
         user
     )

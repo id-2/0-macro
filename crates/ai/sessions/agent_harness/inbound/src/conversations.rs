@@ -198,7 +198,7 @@ pub async fn start_fresh_agent_conversation<S: AgentConversations, A: RoxAuthori
     match state
         .service
         .start_fresh(
-            authorization.authorization.macro_user_id.clone(),
+            authorization.authorization.rox_user_id.clone(),
             AgentConversation {
                 channel_id,
                 bot_id: BotId::new_from_uuid(bot_id),
@@ -246,7 +246,7 @@ pub async fn retry_agent_conversation_turn<S: AgentConversations, A: RoxAuthoriz
     match state
         .service
         .retry(
-            authorization.authorization.macro_user_id.clone(),
+            authorization.authorization.rox_user_id.clone(),
             AgentConversation {
                 channel_id,
                 bot_id: BotId::new_from_uuid(bot_id),
@@ -287,7 +287,7 @@ pub async fn list_agent_conversations<S: AgentConversations, A: RoxAuthorization
     match state
         .service
         .list(
-            authorization.authorization.macro_user_id.clone(),
+            authorization.authorization.rox_user_id.clone(),
             channel_id,
         )
         .await

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO rox_identity_binding (rox_user_id, rox_account_id, handle)\n            VALUES ($1, $2, $3)\n            ON CONFLICT (rox_user_id) DO UPDATE SET bound_at = NOW()\n            WHERE rox_identity_binding.rox_account_id = EXCLUDED.rox_account_id\n              AND rox_identity_binding.handle = EXCLUDED.handle\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "aa4ce3cafedb5db9b35d8a24748789ffcf140465b455fc3608bcc2f6ba3c8c6d"
+}

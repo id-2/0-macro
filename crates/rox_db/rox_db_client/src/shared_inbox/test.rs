@@ -5,23 +5,23 @@ const OWNER: &str = "macro|alice@company.test";
 const CONNECTOR: &str = "macro|bob@company.test";
 const MAILBOX_EMAIL: &str = "support@external.test";
 
-async fn insert_user(pool: &Pool<Postgres>, macro_id: &str, email: &str) {
+async fn insert_user(pool: &Pool<Postgres>, rox_id: &str, email: &str) {
     let rox_uuid = Uuid::new_v4();
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id)
            VALUES ($1, $2, $3, $4)"#,
         rox_uuid,
-        macro_id,
+        rox_id,
         email,
-        macro_id,
+        rox_id,
     )
     .execute(pool)
     .await
     .unwrap();
 
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#,
-        macro_id,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
+        rox_id,
         email,
         rox_uuid,
     )
@@ -30,14 +30,14 @@ async fn insert_user(pool: &Pool<Postgres>, macro_id: &str, email: &str) {
     .unwrap();
 }
 
-/// A data-source link for `email` owned by `macro_id` (the first connector's own macro_id).
-async fn insert_data_source_link(pool: &Pool<Postgres>, macro_id: &str, email: &str) -> Uuid {
+/// A data-source link for `email` owned by `rox_id` (the first connector's own rox_id).
+async fn insert_data_source_link(pool: &Pool<Postgres>, rox_id: &str, email: &str) -> Uuid {
     let link_id = Uuid::new_v4();
     sqlx::query!(
-        r#"INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        r#"INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
            VALUES ($1, $2, $2, $3, 'GMAIL')"#,
         link_id,
-        macro_id,
+        rox_id,
         email,
     )
     .execute(pool)
@@ -56,46 +56,46 @@ async fn promote_dedups_to_single_link_with_two_edges(pool: Pool<Postgres>) -> a
     let result =
         promote_link_to_shared(&mut conn, link_id, OWNER, CONNECTOR, MAILBOX_EMAIL, None).await?;
 
-    let mailbox_macro_id = format!("macro|{MAILBOX_EMAIL}");
-    assert_eq!(result.mailbox_macro_id, mailbox_macro_id);
+    let mailbox_rox_id = format!("macro|{MAILBOX_EMAIL}");
+    assert_eq!(result.mailbox_rox_id, mailbox_rox_id);
     // The link survives in place — single synced copy, id unchanged.
     assert_eq!(result.link_id, link_id);
 
-    // Exactly one link for the mailbox email, re-homed onto the mailbox macro_id.
+    // Exactly one link for the mailbox email, re-homed onto the mailbox rox_id.
     let links = sqlx::query!(
-        r#"SELECT id, macro_id FROM email_links WHERE email_address = $1"#,
+        r#"SELECT id, rox_id FROM email_links WHERE email_address = $1"#,
         MAILBOX_EMAIL
     )
     .fetch_all(&pool)
     .await?;
     assert_eq!(links.len(), 1, "must remain a single link");
     assert_eq!(links[0].id, link_id);
-    assert_eq!(links[0].macro_id, mailbox_macro_id);
+    assert_eq!(links[0].rox_id, mailbox_rox_id);
 
-    // is_primary is generated as `link.email == macro_id's email`. The minted macro_id
+    // is_primary is generated as `link.email == rox_id's email`. The minted rox_id
     // embeds the mailbox email, so the promoted mailbox is a real shared user, not inbox-only.
-    // The returned fusion id is the minted macro_user.id, which grant relocation reuses as
+    // The returned fusion id is the minted rox_user.id, which grant relocation reuses as
     // the FusionAuth stub's id.
     let mailbox_user = sqlx::query!(
-        r#"SELECT email, macro_user_id FROM "User" WHERE id = $1"#,
-        mailbox_macro_id
+        r#"SELECT email, rox_user_id FROM "User" WHERE id = $1"#,
+        mailbox_rox_id
     )
     .fetch_one(&pool)
     .await?;
     assert_eq!(mailbox_user.email, MAILBOX_EMAIL);
-    assert_eq!(mailbox_user.macro_user_id, result.mailbox_fusion_id);
+    assert_eq!(mailbox_user.rox_user_id, result.mailbox_fusion_id);
 
     // Both the original owner and the new connector hold an edge to the mailbox.
     let mut primaries =
-        crate::rox_user_links::get_primaries_for_child(&pool, &mailbox_macro_id).await?;
+        crate::rox_user_links::get_primaries_for_child(&pool, &mailbox_rox_id).await?;
     primaries.sort();
     assert_eq!(primaries, vec![OWNER.to_string(), CONNECTOR.to_string()]);
 
     // The minted edges are scoped to the re-homed link, not account-wide.
     let scoped_count = sqlx::query_scalar!(
-        r#"SELECT COUNT(*) AS "count!" FROM macro_user_links
-           WHERE child_macro_id = $1 AND link_id = $2"#,
-        mailbox_macro_id,
+        r#"SELECT COUNT(*) AS "count!" FROM rox_user_links
+           WHERE child_rox_id = $1 AND link_id = $2"#,
+        mailbox_rox_id,
         link_id,
     )
     .fetch_one(&pool)
@@ -125,16 +125,16 @@ async fn promote_normalizes_mailbox_email_for_fusionauth_webhook(
     )
     .await?;
 
-    assert_eq!(result.mailbox_macro_id, "macro|support@external.test");
+    assert_eq!(result.mailbox_rox_id, "macro|support@external.test");
 
     let mailbox_user = sqlx::query!(
-        r#"SELECT email, macro_user_id FROM "User" WHERE id = $1"#,
-        result.mailbox_macro_id
+        r#"SELECT email, rox_user_id FROM "User" WHERE id = $1"#,
+        result.mailbox_rox_id
     )
     .fetch_one(&pool)
     .await?;
     assert_eq!(mailbox_user.email, "support@external.test");
-    assert_eq!(mailbox_user.macro_user_id, result.mailbox_fusion_id);
+    assert_eq!(mailbox_user.rox_user_id, result.mailbox_fusion_id);
 
     let link = sqlx::query!(
         r#"SELECT email_address FROM email_links WHERE id = $1"#,
@@ -159,13 +159,13 @@ async fn promote_is_atomic_on_rollback(pool: Pool<Postgres>) -> anyhow::Result<(
     drop(tx);
 
     // Nothing leaked: the link is still owned by the original connector and no mailbox user exists.
-    let link = sqlx::query!(r#"SELECT macro_id FROM email_links WHERE id = $1"#, link_id)
+    let link = sqlx::query!(r#"SELECT rox_id FROM email_links WHERE id = $1"#, link_id)
         .fetch_one(&pool)
         .await?;
-    assert_eq!(link.macro_id, OWNER);
+    assert_eq!(link.rox_id, OWNER);
 
-    let mailbox_macro_id = format!("macro|{MAILBOX_EMAIL}");
-    let mailbox_user = sqlx::query!(r#"SELECT id FROM "User" WHERE id = $1"#, mailbox_macro_id)
+    let mailbox_rox_id = format!("macro|{MAILBOX_EMAIL}");
+    let mailbox_user = sqlx::query!(r#"SELECT id FROM "User" WHERE id = $1"#, mailbox_rox_id)
         .fetch_optional(&pool)
         .await?;
     assert!(mailbox_user.is_none(), "rolled-back mint must not persist");
@@ -197,8 +197,8 @@ async fn promote_errors_when_link_missing(pool: Pool<Postgres>) -> anyhow::Resul
     );
 
     // The aborted transaction left no phantom mailbox user behind.
-    let mailbox_macro_id = format!("macro|{MAILBOX_EMAIL}");
-    let mailbox_user = sqlx::query!(r#"SELECT id FROM "User" WHERE id = $1"#, mailbox_macro_id)
+    let mailbox_rox_id = format!("macro|{MAILBOX_EMAIL}");
+    let mailbox_user = sqlx::query!(r#"SELECT id FROM "User" WHERE id = $1"#, mailbox_rox_id)
         .fetch_optional(&pool)
         .await?;
     assert!(
@@ -220,10 +220,10 @@ async fn promote_marks_mailbox_and_teardown_removes_everything(
     let mut conn = pool.acquire().await?;
     let promoted =
         promote_link_to_shared(&mut conn, link_id, OWNER, CONNECTOR, MAILBOX_EMAIL, None).await?;
-    let mailbox_macro_id = format!("macro|{MAILBOX_EMAIL}");
+    let mailbox_rox_id = format!("macro|{MAILBOX_EMAIL}");
 
-    // Promotion marks the mailbox; a regular macro_id is not marked.
-    assert!(is_promoted_shared_mailbox(&mut conn, &mailbox_macro_id).await?);
+    // Promotion marks the mailbox; a regular rox_id is not marked.
+    assert!(is_promoted_shared_mailbox(&mut conn, &mailbox_rox_id).await?);
     assert!(!is_promoted_shared_mailbox(&mut conn, OWNER).await?);
 
     // Simulate the cascading link delete that precedes minted-user teardown, then tear down.
@@ -232,17 +232,17 @@ async fn promote_marks_mailbox_and_teardown_removes_everything(
         .await?;
     // Teardown reports the minted id so callers can recognize (and remove) the mailbox's
     // FusionAuth stub, which relocation created under the same id.
-    let deleted = delete_promoted_mailbox_user(&mut conn, &mailbox_macro_id).await?;
+    let deleted = delete_promoted_mailbox_user(&mut conn, &mailbox_rox_id).await?;
     assert_eq!(deleted, Some(promoted.mailbox_fusion_id));
 
-    // The minted User, its macro_user, the marker, and both edges are gone.
-    let user = sqlx::query!(r#"SELECT id FROM "User" WHERE id = $1"#, mailbox_macro_id)
+    // The minted User, its rox_user, the marker, and both edges are gone.
+    let user = sqlx::query!(r#"SELECT id FROM "User" WHERE id = $1"#, mailbox_rox_id)
         .fetch_optional(&pool)
         .await?;
     assert!(user.is_none(), "minted mailbox User must be removed");
-    assert!(!is_promoted_shared_mailbox(&mut conn, &mailbox_macro_id).await?);
+    assert!(!is_promoted_shared_mailbox(&mut conn, &mailbox_rox_id).await?);
     assert!(
-        crate::rox_user_links::get_primaries_for_child(&pool, &mailbox_macro_id)
+        crate::rox_user_links::get_primaries_for_child(&pool, &mailbox_rox_id)
             .await?
             .is_empty(),
         "delegation edges must be cascaded away"

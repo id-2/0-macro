@@ -101,16 +101,16 @@ impl AsyncTool<SearchToolContext> for NameSearch {
         {
             let inboxes = search_context
                 .email_service
-                .get_inboxes_for_macro_id(RoxUserIdStr((*request_context.user_id).clone()))
+                .get_inboxes_for_rox_id(RoxUserIdStr((*request_context.user_id).clone()))
                 .await
                 .map_err(|e| ToolCallError {
                     description: format!("Failed to resolve inboxes: {e}"),
                     internal_error: e.into(),
                 })?;
-            let caller_macro_id = request_context.user_id.to_string();
+            let caller_rox_id = request_context.user_id.to_string();
             let link = email_inbound::toolset::resolve_inbox_selector(
                 &inboxes,
-                &caller_macro_id,
+                &caller_rox_id,
                 Some(inbox),
             )?;
             email_filters.link_ids = vec![link.id.to_string()];

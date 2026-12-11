@@ -151,7 +151,7 @@ fn viewer<Authorization>(
     auth: &RoxAuthorizationExtractor<Authorization, UserOrInternal>,
 ) -> Viewer {
     Viewer {
-        user_id: auth.authorization.user.macro_user_id.clone(),
+        user_id: auth.authorization.user.rox_user_id.clone(),
         acting_bot: auth.authorization.user.agent_id,
     }
 }

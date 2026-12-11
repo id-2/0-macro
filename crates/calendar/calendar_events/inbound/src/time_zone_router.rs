@@ -115,7 +115,7 @@ pub async fn get_time_zone<S: CalendarTimeZoneService, A: RoxAuthorizationServic
 ) -> Result<Json<TimeZoneSettings>, TimeZoneApiError> {
     let settings = state
         .service
-        .time_zone_settings(user.authorization.user.macro_user_id.as_ref())
+        .time_zone_settings(user.authorization.user.rox_user_id.as_ref())
         .await?;
     Ok(Json(settings))
 }
@@ -147,7 +147,7 @@ pub async fn set_time_zone<S: CalendarTimeZoneService, A: RoxAuthorizationServic
     let settings = state
         .service
         .set_time_zone_settings(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             TimeZoneSettingsChange {
                 time_zone,
                 ask_to_update: body.ask_to_update,

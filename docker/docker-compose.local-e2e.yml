@@ -6,8 +6,8 @@
 #   COMPOSE_FILE=docker/docker-compose.yml:docker/docker-compose.local-e2e.yml
 
 x-local-e2e-env: &local-e2e-env
-  DATABASE_URL: postgres://user:password@postgres:5432/macrodb
-  DATABASE_URL_READONLY: postgres://user:password@postgres:5432/macrodb
+  DATABASE_URL: postgres://user:password@postgres:5432/roxdb
+  DATABASE_URL_READONLY: postgres://user:password@postgres:5432/roxdb
   LOCAL_AWS_URL: http://localstack:4566
   AWS_ACCESS_KEY_ID: test
   AWS_SECRET_ACCESS_KEY: test

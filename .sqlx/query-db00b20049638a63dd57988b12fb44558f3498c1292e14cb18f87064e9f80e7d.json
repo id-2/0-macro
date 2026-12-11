@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT\n            (rox_id = $2\n                OR EXISTS (\n                    SELECT\n                        1\n                    FROM\n                        rox_user_links u\n                    WHERE\n                        u.link_id = email_links.id\n                        AND u.primary_rox_id = $2)) AS \"authorized!\"\n        FROM\n            email_links\n        WHERE\n            id = $1\n            AND provider IN ('OUTLOOK', 'IMAP')\n            FOR SHARE\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "authorized!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "db00b20049638a63dd57988b12fb44558f3498c1292e14cb18f87064e9f80e7d"
+}

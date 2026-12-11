@@ -86,7 +86,7 @@ Of 157 monitors, 116 are ported, 16 were Grafana rules already and 25 are not po
 | `rds-proxy-connections` | [1076524](https://us5.datadoghq.com/monitors/1076524) | page | ported, 1 rule |
 | `rds-high-cpu` | [1062630](https://us5.datadoghq.com/monitors/1062630) | page | ported, 2 rules |
 | `rds-connection-anomaly` | [6120237](https://us5.datadoghq.com/monitors/6120237) | notify | ported, 1 rule |
-| `macrodb-low-burst-balance` | [1062636](https://us5.datadoghq.com/monitors/1062636) | notify | not ported |
+| `roxdb-low-burst-balance` | [1062636](https://us5.datadoghq.com/monitors/1062636) | notify | not ported |
 | `rds-low-freeable-memory` | [16918778](https://us5.datadoghq.com/monitors/16918778) | notify | ported, 4 rules |
 | `rds-high-iops` | [16918920](https://us5.datadoghq.com/monitors/16918920) | notify | ported, 4 rules |
 | `rds-storage-utilization` | [6120132](https://us5.datadoghq.com/monitors/6120132) | page | ported, 10 rules |
@@ -167,21 +167,21 @@ Of 157 monitors, 116 are ported, 16 were Grafana rules already and 25 are not po
 | `search-probe-prefix-unseen` | not deployed | notify | ported, 1 rule |
 | `search-probe-failing` | not deployed | notify | ported, 1 rule |
 | `storage-pool-wait` | not deployed | notify | ported, 2 rules |
-| `macrodb-free-storage-forecast` | [23404619](https://us5.datadoghq.com/monitors/23404619) | notify | not ported |
-| `macrodb-primary-freeable-memory` | [23404625](https://us5.datadoghq.com/monitors/23404625) | notify | already a Grafana rule |
-| `macrodb-replica-freeable-memory` | [23404615](https://us5.datadoghq.com/monitors/23404615) | notify | already a Grafana rule |
-| `macrodb-swap` | [23404624](https://us5.datadoghq.com/monitors/23404624) | notify | already a Grafana rule |
-| `macrodb-load` | [23404613](https://us5.datadoghq.com/monitors/23404613) | notify | already a Grafana rule |
-| `macrodb-cpu` | [23404614](https://us5.datadoghq.com/monitors/23404614) | notify | already a Grafana rule |
-| `macrodb-primary-cpu-saturated` | not deployed | notify | already a Grafana rule |
-| `macrodb-primary-connections` | [23404617](https://us5.datadoghq.com/monitors/23404617) | notify | already a Grafana rule |
-| `macrodb-replica-connections` | [23404622](https://us5.datadoghq.com/monitors/23404622) | notify | already a Grafana rule |
-| `macrodb-replica-lag` | [23404620](https://us5.datadoghq.com/monitors/23404620) | notify | already a Grafana rule |
-| `macrodb-read-latency` | [23404618](https://us5.datadoghq.com/monitors/23404618) | notify | already a Grafana rule |
-| `macrodb-io-credits` | not deployed | notify | already a Grafana rule |
-| `macrodb-free-storage` | [23404616](https://us5.datadoghq.com/monitors/23404616) | notify | already a Grafana rule |
-| `macrodb-blocked-connections` | [23404623](https://us5.datadoghq.com/monitors/23404623) | page | not ported |
-| `macrodb-long-transactions` | [23404621](https://us5.datadoghq.com/monitors/23404621) | notify | ported, 2 rules |
+| `roxdb-free-storage-forecast` | [23404619](https://us5.datadoghq.com/monitors/23404619) | notify | not ported |
+| `roxdb-primary-freeable-memory` | [23404625](https://us5.datadoghq.com/monitors/23404625) | notify | already a Grafana rule |
+| `roxdb-replica-freeable-memory` | [23404615](https://us5.datadoghq.com/monitors/23404615) | notify | already a Grafana rule |
+| `roxdb-swap` | [23404624](https://us5.datadoghq.com/monitors/23404624) | notify | already a Grafana rule |
+| `roxdb-load` | [23404613](https://us5.datadoghq.com/monitors/23404613) | notify | already a Grafana rule |
+| `roxdb-cpu` | [23404614](https://us5.datadoghq.com/monitors/23404614) | notify | already a Grafana rule |
+| `roxdb-primary-cpu-saturated` | not deployed | notify | already a Grafana rule |
+| `roxdb-primary-connections` | [23404617](https://us5.datadoghq.com/monitors/23404617) | notify | already a Grafana rule |
+| `roxdb-replica-connections` | [23404622](https://us5.datadoghq.com/monitors/23404622) | notify | already a Grafana rule |
+| `roxdb-replica-lag` | [23404620](https://us5.datadoghq.com/monitors/23404620) | notify | already a Grafana rule |
+| `roxdb-read-latency` | [23404618](https://us5.datadoghq.com/monitors/23404618) | notify | already a Grafana rule |
+| `roxdb-io-credits` | not deployed | notify | already a Grafana rule |
+| `roxdb-free-storage` | [23404616](https://us5.datadoghq.com/monitors/23404616) | notify | already a Grafana rule |
+| `roxdb-blocked-connections` | [23404623](https://us5.datadoghq.com/monitors/23404623) | page | not ported |
+| `roxdb-long-transactions` | [23404621](https://us5.datadoghq.com/monitors/23404621) | notify | ported, 2 rules |
 | `dynamodb-write-capacity` | [16917541](https://us5.datadoghq.com/monitors/16917541) | notify | ported, 4 rules |
 | `dynamodb-read-capacity` | [16917574](https://us5.datadoghq.com/monitors/16917574) | notify | ported, 4 rules |
 | `opensearch-storage-low` | [21836655](https://us5.datadoghq.com/monitors/21836655) | notify | ported, 2 rules |
@@ -713,7 +713,7 @@ Rule groups `Datadog rds` (every 1m), `Datadog rds every 5m` (every 5m).
 Comparison: Replay, 2026-11-13 05:00 to 11-28 00:00 UTC: fired in neither. Live, 2026-11-27 23:43 to 11-28 00:48 UTC: Grafana's rule errored on every evaluation until its metric math query got a statistic (Grafana refuses a CloudWatch query without one). Since that reached Grafana at 2026-11-28 00:04, state history records no Error or NoData state for it, and neither system has fired.
 
 - Rules: `dd-808d1b622224-crit` (critical, > 500)
-- `connections`: mean over 1h, 15m late. CloudWatch us-east-1: `SUM(SEARCH('Namespace="AWS/RDS" MetricName="DatabaseConnections" ProxyName="macrodb-proxy-prod" TargetGroup="default"', 'Sum', 60)) / DATAPOINT_COUNT(SEARCH('Namespace="AWS/RDS" MetricName="DatabaseConnections" ProxyName="macrodb-proxy-prod" TargetGroup="default"', 'Sum', 60))`
+- `connections`: mean over 1h, 15m late. CloudWatch us-east-1: `SUM(SEARCH('Namespace="AWS/RDS" MetricName="DatabaseConnections" ProxyName="roxdb-proxy-prod" TargetGroup="default"', 'Sum', 60)) / DATAPOINT_COUNT(SEARCH('Namespace="AWS/RDS" MetricName="DatabaseConnections" ProxyName="roxdb-proxy-prod" TargetGroup="default"', 'Sum', 60))`
 - Value: `$connections`.
 - Translation: Datadog's `aws.rds.proxy.database_connections` is CloudWatch's per-minute Sum (not Average) of each of the proxy's target series (read-write role, read-only role, target), averaged across the ones that reported each minute (CloudWatch's `AVG` would count a gap as 0): about 54 when Datadog showed 54.08.
 
@@ -742,11 +742,11 @@ Comparison: Not compared yet.
 - Value: `($recent - $mean) / (($square - $mean * $mean + 1) ** 0.5)`; no data keeps the last state, and a missing series keeps its state for a day; it fires only while `($peak - $mean) / (($square - $mean * $mean + 1) ** 0.5)` is past the threshold too (no value there keeps the state), and once firing it resolves only when both are back.
 - Translation: Datadog's `anomalies(…, 'basic', 2)` with 99% of its one-hour alert window above the band, as a band of 2 standard deviations around the mean of the day before the hour, which every five-minute point of the hour that has data must clear (Datadog's `requireFullWindow` is off too). Once firing, it resolves when no point of the last 15 minutes is outside the band, Datadog's 15-minute recovery window. `name:*-prod,!name:macro-db-prod` is fusionauthdb-prod; an instance added later needs adding here. Datadog's basic model follows a rolling window rather than a fixed day, so the two disagree near the band's edge.
 
-### `macrodb-low-burst-balance`
+### `roxdb-low-burst-balance`
 
 [PROD] RoxDB Low Burst Balance · Datadog [1062636](https://us5.datadoghq.com/monitors/1062636) · notifies in Datadog
 
-Not ported. macro-db-prod has no `BurstBalance` in CloudWatch (its storage type has no burst credits), so Datadog's monitor is in No Data and a rule would never have a value. `macrodb-io-credits` (`EBSIOBalance%`) covers the instance's I/O credits.
+Not ported. macro-db-prod has no `BurstBalance` in CloudWatch (its storage type has no burst credits), so Datadog's monitor is in No Data and a rule would never have a value. `roxdb-io-credits` (`EBSIOBalance%`) covers the instance's I/O credits.
 
 ### `rds-low-freeable-memory`
 
@@ -1706,95 +1706,95 @@ Comparison: Nothing to compare with: the monitor is in `infra/stacks/monitoring`
 - Value: `$seconds`.
 - Translation: Each minute's longest wait for a database connection per pool, in seconds, averaged over 10 minutes with a minute without a wait as 0. The histogram has buckets, not Datadog's exact maximum, so a minute's longest wait reads as the top of its bucket (0.6 s reads as 1 s): both thresholds are bucket bounds, so a minute is above one exactly when Datadog's is, but the average comes out higher and can fire sooner. No data until cloud-storage-service sends its metrics to the cluster: ECS services export their OpenTelemetry metrics only to the task's Datadog agent today (`init_otel_metrics` in `crates/platform/rox_entrypoint`), so no dev or prod series reach the cluster until they send them to the task's telemetry sidecar too; Mimir has them from local stacks only.
 
-## `monitors/macrodb.ts`
+## `monitors/roxdb.ts`
 
-Rule group `Datadog macrodb` (every 1m).
+Rule group `Datadog roxdb` (every 1m).
 
-### `macrodb-free-storage-forecast`
+### `roxdb-free-storage-forecast`
 
 [PROD] macro-db-prod storage forecast to reach 90% of its autoscaling cap within two weeks · Datadog [23404619](https://us5.datadoghq.com/monitors/23404619) · notifies in Datadog
 
 Not ported. Datadog forecasts used bytes, `aws.rds.total_storage_space` less free, against the 10,000 GiB autoscaling cap. Grafana has no allocated-storage series (CloudWatch has only free space), and a forecast of free space alone resets at every autoscale step, so its shadow was removed (alerting.nix's deleteRules).
 
-### `macrodb-primary-freeable-memory`
+### `roxdb-primary-freeable-memory`
 
 [PROD] macro-db-prod freeable memory low · Datadog [23404625](https://us5.datadoghq.com/monitors/23404625) · notifies in Datadog
 
-Already a Grafana rule: `macrodb-primary-freeable-memory-crit`, `macrodb-primary-freeable-memory-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: macro-db-prod's `FreeableMemory` Average, averaged over 15 minutes, warning below 2 GB and critical below 1 GB. Grafana pages on critical; Datadog's copy only notifies.
+Already a Grafana rule: `roxdb-primary-freeable-memory-crit`, `roxdb-primary-freeable-memory-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: macro-db-prod's `FreeableMemory` Average, averaged over 15 minutes, warning below 2 GB and critical below 1 GB. Grafana pages on critical; Datadog's copy only notifies.
 
-### `macrodb-replica-freeable-memory`
+### `roxdb-replica-freeable-memory`
 
 [PROD] macro-db-prod-read-replica freeable memory low · Datadog [23404615](https://us5.datadoghq.com/monitors/23404615) · notifies in Datadog
 
-Already a Grafana rule: `macrodb-replica-freeable-memory-crit`, `macrodb-replica-freeable-memory-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: The replica's `FreeableMemory` Average, averaged over 15 minutes, warning below 1.5 GB and critical below 750 MB. Grafana pages on critical; Datadog's copy only notifies.
+Already a Grafana rule: `roxdb-replica-freeable-memory-crit`, `roxdb-replica-freeable-memory-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: The replica's `FreeableMemory` Average, averaged over 15 minutes, warning below 1.5 GB and critical below 750 MB. Grafana pages on critical; Datadog's copy only notifies.
 
-### `macrodb-swap`
+### `roxdb-swap`
 
 [PROD] macro-db-prod swapping · Datadog [23404624](https://us5.datadoghq.com/monitors/23404624) · notifies in Datadog
 
-Already a Grafana rule: `macrodb-swap-crit`, `macrodb-swap-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: Each instance's `SwapUsage` Maximum, averaged over 15 minutes, warning above 2 GB and critical above 5 GB. Grafana pages on critical; Datadog's copy only notifies.
+Already a Grafana rule: `roxdb-swap-crit`, `roxdb-swap-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: Each instance's `SwapUsage` Maximum, averaged over 15 minutes, warning above 2 GB and critical above 5 GB. Grafana pages on critical; Datadog's copy only notifies.
 
-### `macrodb-load`
+### `roxdb-load`
 
 [PROD] macro-db-prod database load above vCPU count · Datadog [23404613](https://us5.datadoghq.com/monitors/23404613) · notifies in Datadog
 
-Already a Grafana rule: `macrodb-load-crit`, `macrodb-load-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: Each instance's `DBLoadRelativeToNumVCPUs` Average, averaged over 15 minutes, warning above 2 and critical above 4. Grafana pages on critical; Datadog's copy only notifies.
+Already a Grafana rule: `roxdb-load-crit`, `roxdb-load-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: Each instance's `DBLoadRelativeToNumVCPUs` Average, averaged over 15 minutes, warning above 2 and critical above 4. Grafana pages on critical; Datadog's copy only notifies.
 
-### `macrodb-cpu`
+### `roxdb-cpu`
 
 [PROD] macro-db-prod CPU high · Datadog [23404614](https://us5.datadoghq.com/monitors/23404614) · notifies in Datadog
 
-Already a Grafana rule: `macrodb-cpu-crit`, `macrodb-cpu-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: Each instance's `CPUUtilization` Average, averaged over 15 minutes, warning above 70 and critical above 85%. Grafana pages on critical; Datadog's copy only notifies.
+Already a Grafana rule: `roxdb-cpu-crit`, `roxdb-cpu-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: Each instance's `CPUUtilization` Average, averaged over 15 minutes, warning above 70 and critical above 85%. Grafana pages on critical; Datadog's copy only notifies.
 
-### `macrodb-primary-cpu-saturated`
+### `roxdb-primary-cpu-saturated`
 
 [PROD] macro-db-prod CPU saturated · Datadog not deployed · notifies in Datadog
 
-Already a Grafana rule: `macrodb-primary-cpu-saturated-crit`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: macro-db-prod's `CPUUtilization` Average, firing when every minute of five is at least 90% and resolving once every minute of five is under 80%. Datadog's copy reads the same minimum 15 minutes late and recovers once that minimum is under 80. It notifies, as Datadog's copy will once the monitoring stack deploys it.
+Already a Grafana rule: `roxdb-primary-cpu-saturated-crit`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: macro-db-prod's `CPUUtilization` Average, firing when every minute of five is at least 90% and resolving once every minute of five is under 80%. Datadog's copy reads the same minimum 15 minutes late and recovers once that minimum is under 80. It notifies, as Datadog's copy will once the monitoring stack deploys it.
 
-### `macrodb-primary-connections`
+### `roxdb-primary-connections`
 
 [PROD] macro-db-prod connections high · Datadog [23404617](https://us5.datadoghq.com/monitors/23404617) · notifies in Datadog
 
-Already a Grafana rule: `macrodb-primary-connections-crit`, `macrodb-primary-connections-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: macro-db-prod's `DatabaseConnections` Maximum, averaged over 10 minutes, warning above 1700 and critical above 2200. Grafana pages on critical; Datadog's copy only notifies.
+Already a Grafana rule: `roxdb-primary-connections-crit`, `roxdb-primary-connections-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: macro-db-prod's `DatabaseConnections` Maximum, averaged over 10 minutes, warning above 1700 and critical above 2200. Grafana pages on critical; Datadog's copy only notifies.
 
-### `macrodb-replica-connections`
+### `roxdb-replica-connections`
 
 [PROD] macro-db-prod-read-replica connections high · Datadog [23404622](https://us5.datadoghq.com/monitors/23404622) · notifies in Datadog
 
-Already a Grafana rule: `macrodb-replica-connections-crit`, `macrodb-replica-connections-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: The replica's `DatabaseConnections` Maximum, averaged over 10 minutes, warning above 550 and critical above 700. It notifies, as Datadog's does.
+Already a Grafana rule: `roxdb-replica-connections-crit`, `roxdb-replica-connections-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: The replica's `DatabaseConnections` Maximum, averaged over 10 minutes, warning above 550 and critical above 700. It notifies, as Datadog's does.
 
-### `macrodb-replica-lag`
+### `roxdb-replica-lag`
 
 [PROD] macro-db-prod-read-replica lagging · Datadog [23404620](https://us5.datadoghq.com/monitors/23404620) · notifies in Datadog
 
-Already a Grafana rule: `macrodb-replica-lag-crit`, `macrodb-replica-lag-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: The replica's `ReplicaLag` Maximum, averaged over 10 minutes, warning above 60 and critical above 300 seconds. Grafana pages on critical; Datadog's copy only notifies.
+Already a Grafana rule: `roxdb-replica-lag-crit`, `roxdb-replica-lag-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: The replica's `ReplicaLag` Maximum, averaged over 10 minutes, warning above 60 and critical above 300 seconds. Grafana pages on critical; Datadog's copy only notifies.
 
-### `macrodb-read-latency`
+### `roxdb-read-latency`
 
 [PROD] macro-db-prod disk read latency high · Datadog [23404618](https://us5.datadoghq.com/monitors/23404618) · notifies in Datadog
 
-Already a Grafana rule: `macrodb-read-latency-crit`, `macrodb-read-latency-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: Each instance's `ReadLatency` Average, averaged over 15 minutes, warning above 5 ms and critical above 10 ms. It notifies, as Datadog's does.
+Already a Grafana rule: `roxdb-read-latency-crit`, `roxdb-read-latency-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: Each instance's `ReadLatency` Average, averaged over 15 minutes, warning above 5 ms and critical above 10 ms. It notifies, as Datadog's does.
 
-### `macrodb-io-credits`
+### `roxdb-io-credits`
 
 [PROD] macro-db-prod instance I/O credits draining · Datadog not deployed · notifies in Datadog
 
-Already a Grafana rule: `macrodb-io-credits-crit`, `macrodb-io-credits-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: Each instance's `EBSIOBalance%` Minimum, averaged over 15 minutes, warning below 70 and critical below 40%. Datadog has no monitor deployed for it yet. It notifies, as Datadog's does.
+Already a Grafana rule: `roxdb-io-credits-crit`, `roxdb-io-credits-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: Each instance's `EBSIOBalance%` Minimum, averaged over 15 minutes, warning below 70 and critical below 40%. Datadog has no monitor deployed for it yet. It notifies, as Datadog's does.
 
-### `macrodb-free-storage`
+### `roxdb-free-storage`
 
 [PROD] macro-db-prod free storage low · Datadog [23404616](https://us5.datadoghq.com/monitors/23404616) · notifies in Datadog
 
-Already a Grafana rule: `macrodb-free-storage-crit`, `macrodb-free-storage-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: Each instance's `FreeStorageSpace` Minimum over the hour, warning below 1.5 TB and critical below 1 TB. Grafana takes the hour's lowest minute where Datadog averages the minute minima, so Grafana fires a little sooner. Grafana pages on critical; Datadog's copy only notifies.
+Already a Grafana rule: `roxdb-free-storage-crit`, `roxdb-free-storage-warn`. The rule is in `prod-alerts.nix` (with its panel on the Prod alerts dashboard), with the same query: Each instance's `FreeStorageSpace` Minimum over the hour, warning below 1.5 TB and critical below 1 TB. Grafana takes the hour's lowest minute where Datadog averages the minute minima, so Grafana fires a little sooner. Grafana pages on critical; Datadog's copy only notifies.
 
-### `macrodb-blocked-connections`
+### `roxdb-blocked-connections`
 
 [PROD] macro-db-prod connections blocked on locks · Datadog [23404623](https://us5.datadoghq.com/monitors/23404623) · pages in Datadog
 
 Not ported. Datadog Database Monitoring's blocked connections have no Grafana source yet. The Postgres collector (`nixos/database-collector/`) reads only the dev databases, and its exporter has no series for backends waiting on a lock (`pg_stat_activity_count` has no wait event). Porting needs a collector on macro-db-prod and its replica with a query counting `wait_event_type = 'Lock'` per instance.
 
-### `macrodb-long-transactions`
+### `roxdb-long-transactions`
 
 [PROD] macro-db-prod long-running transaction · Datadog [23404621](https://us5.datadoghq.com/monitors/23404621) · notifies in Datadog
 

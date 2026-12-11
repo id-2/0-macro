@@ -1,4 +1,4 @@
-//! Queries for recognising and recovering a stranded `macro_user` left behind
+//! Queries for recognising and recovering a stranded `rox_user` left behind
 //! by a timed-out `user.create` webhook or a half-finished account deletion.
 
 #[cfg(test)]
@@ -10,25 +10,25 @@ use uuid::Uuid;
 /// Existing account facts for an email address during `user.create`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExistingSignupAccount {
-    /// Existing `macro_user.id` (FusionAuth user id).
-    pub macro_user_id: Uuid,
-    /// Primary email stored on `macro_user`.
+    /// Existing `rox_user.id` (FusionAuth user id).
+    pub rox_user_id: Uuid,
+    /// Primary email stored on `rox_user`.
     pub account_email: String,
-    /// Legacy account billing key stored on `macro_user`.
+    /// Legacy account billing key stored on `rox_user`.
     pub account_stripe_customer_id: String,
     /// Whether FusionAuth ever confirmed creating this account.
     pub signup_confirmed: bool,
-    /// Number of `"User"` profile rows attached to `macro_user_id`.
+    /// Number of `"User"` profile rows attached to `rox_user_id`.
     pub profile_count: i64,
-    /// Whether `macro_user_id` is part of an active `account_merge_request`.
+    /// Whether `rox_user_id` is part of an active `account_merge_request`.
     pub has_merge_request: bool,
-    /// Whether any table keyed on `macro_user.id` / `fusionauth_user_id`
-    /// without `ON UPDATE CASCADE` holds a row for `macro_user_id`. Always
+    /// Whether any table keyed on `rox_user.id` / `fusionauth_user_id`
+    /// without `ON UPDATE CASCADE` holds a row for `rox_user_id`. Always
     /// false for an aborted signup that never authenticated; populated when
     /// `!signup_confirmed` so re-keying can never orphan non-FK references.
     pub has_non_cascading_fusionauth_refs: bool,
     /// The `"User"` profile matching the email, when one exists. `None` means
-    /// only a `macro_user` row remains (for example after a partial deletion).
+    /// only a `rox_user` row remains (for example after a partial deletion).
     pub profile: Option<ExistingSignupProfile>,
 }
 
@@ -44,9 +44,9 @@ pub struct ExistingSignupProfile {
     pub is_email_verified: bool,
 }
 
-/// Checks every indexed table that stores `macro_user.id` / `fusionauth_user_id`
+/// Checks every indexed table that stores `rox_user.id` / `fusionauth_user_id`
 /// without `ON UPDATE CASCADE`:
-/// - `macro_user_voice.macro_user_id` (FK `ON DELETE CASCADE`, `ON UPDATE NO ACTION`)
+/// - `rox_user_voice.rox_user_id` (FK `ON DELETE CASCADE`, `ON UPDATE NO ACTION`)
 /// - `email_links.fusionauth_user_id` (no FK)
 /// - `email_links_history.fusionauth_user_id` (no FK; also covers `email_backfill_jobs`)
 /// - `email_mailbox_custodians.fusionauth_user_id` (no FK)
@@ -55,14 +55,14 @@ pub struct ExistingSignupProfile {
 /// - `microsoft_oauth_grant_versions.fusionauth_user_id` (no FK)
 async fn has_non_cascading_fusionauth_refs(
     conn: &mut PgConnection,
-    macro_user_id: &Uuid,
+    rox_user_id: &Uuid,
 ) -> Result<bool, sqlx::Error> {
-    let rox_user_id_text = macro_user_id.to_string();
+    let rox_user_id_text = rox_user_id.to_string();
 
     sqlx::query_scalar!(
         r#"
         SELECT (
-            EXISTS(SELECT 1 FROM macro_user_voice v WHERE v.macro_user_id = $1)
+            EXISTS(SELECT 1 FROM rox_user_voice v WHERE v.rox_user_id = $1)
             OR EXISTS(SELECT 1 FROM email_links el WHERE el.fusionauth_user_id = $2)
             OR EXISTS(SELECT 1 FROM email_links_history elh WHERE elh.fusionauth_user_id = $2)
             OR EXISTS(SELECT 1 FROM email_mailbox_custodians emc WHERE emc.fusionauth_user_id = $2)
@@ -71,7 +71,7 @@ async fn has_non_cascading_fusionauth_refs(
             OR EXISTS(SELECT 1 FROM microsoft_oauth_grant_versions mgv WHERE mgv.fusionauth_user_id = $2)
         ) AS "has_refs!"
         "#,
-        macro_user_id,
+        rox_user_id,
         &rox_user_id_text,
     )
     .fetch_one(conn)
@@ -79,7 +79,7 @@ async fn has_non_cascading_fusionauth_refs(
 }
 
 /// Finds any existing account occupying `email` in `"User"` (case-insensitive)
-/// or, when no profile remains, in `macro_user` (exact lowercase email).
+/// or, when no profile remains, in `rox_user` (exact lowercase email).
 #[tracing::instrument(skip_all, err)]
 pub async fn find_existing_signup_account(
     db: &PgPool,
@@ -90,7 +90,7 @@ pub async fn find_existing_signup_account(
     let profile_row = sqlx::query!(
         r#"
         SELECT
-            m.id AS macro_user_id,
+            m.id AS rox_user_id,
             m.email AS account_email,
             m.stripe_customer_id AS account_stripe_customer_id,
             m.signup_confirmed,
@@ -99,29 +99,29 @@ pub async fn find_existing_signup_account(
             u."isAgent" AS is_agent,
             u."deactivatedAt" IS NOT NULL AS "is_deactivated!",
             EXISTS(
-                SELECT 1 FROM promoted_shared_mailboxes p WHERE p.macro_id = u.id
+                SELECT 1 FROM promoted_shared_mailboxes p WHERE p.rox_id = u.id
             ) AS "is_promoted_shared_mailbox!",
             EXISTS(
                 SELECT 1 FROM team_agents ta WHERE ta.user_id = u.id
             ) AS "is_team_agent!",
             (
-                EXISTS(SELECT 1 FROM account_merge_request amr WHERE amr.macro_user_id = m.id)
-                OR EXISTS(SELECT 1 FROM account_merge_request amr WHERE amr.to_merge_macro_user_id = m.id)
+                EXISTS(SELECT 1 FROM account_merge_request amr WHERE amr.rox_user_id = m.id)
+                OR EXISTS(SELECT 1 FROM account_merge_request amr WHERE amr.to_merge_rox_user_id = m.id)
             ) AS "has_merge_request!",
             (
-                SELECT COUNT(*) FROM "User" sibling WHERE sibling.macro_user_id = m.id
+                SELECT COUNT(*) FROM "User" sibling WHERE sibling.rox_user_id = m.id
             ) AS "profile_count!",
             COALESCE(
                 (
                     SELECT mv.is_verified
-                    FROM macro_user_email_verification mv
-                    WHERE mv.macro_user_id = m.id AND lower(mv.email) = $1
+                    FROM rox_user_email_verification mv
+                    WHERE mv.rox_user_id = m.id AND lower(mv.email) = $1
                     LIMIT 1
                 ),
                 FALSE
             ) AS "is_email_verified!"
         FROM "User" u
-        INNER JOIN macro_user m ON m.id = u.macro_user_id
+        INNER JOIN rox_user m ON m.id = u.rox_user_id
         WHERE lower(u.email) = $1
         LIMIT 1
         "#,
@@ -135,11 +135,11 @@ pub async fn find_existing_signup_account(
             false
         } else {
             let mut conn = db.acquire().await?;
-            has_non_cascading_fusionauth_refs(&mut conn, &row.macro_user_id).await?
+            has_non_cascading_fusionauth_refs(&mut conn, &row.rox_user_id).await?
         };
 
         return Ok(Some(ExistingSignupAccount {
-            macro_user_id: row.macro_user_id,
+            rox_user_id: row.rox_user_id,
             account_email: row.account_email,
             account_stripe_customer_id: row.account_stripe_customer_id,
             signup_confirmed: row.signup_confirmed,
@@ -161,18 +161,18 @@ pub async fn find_existing_signup_account(
     let orphan_row = sqlx::query!(
         r#"
         SELECT
-            m.id AS macro_user_id,
+            m.id AS rox_user_id,
             m.email AS account_email,
             m.stripe_customer_id AS account_stripe_customer_id,
             m.signup_confirmed,
             (
-                EXISTS(SELECT 1 FROM account_merge_request amr WHERE amr.macro_user_id = m.id)
-                OR EXISTS(SELECT 1 FROM account_merge_request amr WHERE amr.to_merge_macro_user_id = m.id)
+                EXISTS(SELECT 1 FROM account_merge_request amr WHERE amr.rox_user_id = m.id)
+                OR EXISTS(SELECT 1 FROM account_merge_request amr WHERE amr.to_merge_rox_user_id = m.id)
             ) AS "has_merge_request!",
             (
-                SELECT COUNT(*) FROM "User" sibling WHERE sibling.macro_user_id = m.id
+                SELECT COUNT(*) FROM "User" sibling WHERE sibling.rox_user_id = m.id
             ) AS "profile_count!"
-        FROM macro_user m
+        FROM rox_user m
         WHERE m.email = $1
         LIMIT 1
         "#,
@@ -182,7 +182,7 @@ pub async fn find_existing_signup_account(
     .await?;
 
     Ok(orphan_row.map(|row| ExistingSignupAccount {
-        macro_user_id: row.macro_user_id,
+        rox_user_id: row.rox_user_id,
         account_email: row.account_email,
         account_stripe_customer_id: row.account_stripe_customer_id,
         signup_confirmed: row.signup_confirmed,
@@ -193,13 +193,13 @@ pub async fn find_existing_signup_account(
     }))
 }
 
-/// Re-keys an unconfirmed `macro_user` from `old_macro_user_id` to
-/// `new_macro_user_id` and reconciles its verification and agent flags.
+/// Re-keys an unconfirmed `rox_user` from `old_rox_user_id` to
+/// `new_rox_user_id` and reconciles its verification and agent flags.
 ///
-/// Acquires a row-level lock on the single `macro_user` row (`NOT signup_confirmed`),
+/// Acquires a row-level lock on the single `rox_user` row (`NOT signup_confirmed`),
 /// confirms no non-cascading FusionAuth-id references exist, then updates
-/// `macro_user.id` so every `ON UPDATE CASCADE` foreign key (`"User"`,
-/// `macro_user_email_verification`, `macro_user_info`, `in_progress_email_link`,
+/// `rox_user.id` so every `ON UPDATE CASCADE` foreign key (`"User"`,
+/// `rox_user_email_verification`, `rox_user_info`, `in_progress_email_link`,
 /// `in_progress_user_link`, `account_merge_request`) cascades atomically.
 ///
 /// Returns `Ok(true)` when this call adopted the row, or `Ok(false)` if another
@@ -210,13 +210,13 @@ pub async fn find_existing_signup_account(
 )]
 #[tracing::instrument(
     skip_all,
-    fields(old_macro_user_id = %old_macro_user_id, new_macro_user_id = %new_macro_user_id),
+    fields(old_rox_user_id = %old_rox_user_id, new_rox_user_id = %new_rox_user_id),
     err
 )]
 pub async fn rekey_unconfirmed_signup(
     db: &PgPool,
-    old_macro_user_id: &Uuid,
-    new_macro_user_id: &Uuid,
+    old_rox_user_id: &Uuid,
+    new_rox_user_id: &Uuid,
     username: &str,
     email: &str,
     user_id: &str,
@@ -229,12 +229,12 @@ pub async fn rekey_unconfirmed_signup(
     let locked = sqlx::query_scalar!(
         r#"
         SELECT id
-        FROM macro_user
+        FROM rox_user
         WHERE id = $1
           AND NOT signup_confirmed
         FOR UPDATE
         "#,
-        old_macro_user_id,
+        old_rox_user_id,
     )
     .fetch_optional(&mut *transaction)
     .await?;
@@ -244,21 +244,21 @@ pub async fn rekey_unconfirmed_signup(
         return Ok(false);
     }
 
-    if has_non_cascading_fusionauth_refs(&mut transaction, old_macro_user_id).await? {
+    if has_non_cascading_fusionauth_refs(&mut transaction, old_rox_user_id).await? {
         transaction.rollback().await?;
         return Ok(false);
     }
 
     sqlx::query!(
         r#"
-        UPDATE macro_user
+        UPDATE rox_user
         SET id = $2,
             username = $3
         WHERE id = $1
           AND NOT signup_confirmed
         "#,
-        old_macro_user_id,
-        new_macro_user_id,
+        old_rox_user_id,
+        new_rox_user_id,
         username,
     )
     .execute(&mut *transaction)
@@ -266,12 +266,12 @@ pub async fn rekey_unconfirmed_signup(
 
     sqlx::query!(
         r#"
-        UPDATE macro_user_email_verification
+        UPDATE rox_user_email_verification
         SET is_verified = $3
-        WHERE macro_user_id = $1
+        WHERE rox_user_id = $1
           AND lower(email) = $2
         "#,
-        new_macro_user_id,
+        new_rox_user_id,
         &lower_email,
         is_verified,
     )
@@ -283,10 +283,10 @@ pub async fn rekey_unconfirmed_signup(
         UPDATE "User"
         SET "isAgent" = $3
         WHERE id = $1
-          AND macro_user_id = $2
+          AND rox_user_id = $2
         "#,
         user_id,
-        new_macro_user_id,
+        new_rox_user_id,
         is_agent,
     )
     .execute(&mut *transaction)
@@ -298,7 +298,7 @@ pub async fn rekey_unconfirmed_signup(
 }
 
 /// Session-level Postgres advisory lock serializing fail-closed orphan cleanup
-/// for a single dead `macro_user.id` across concurrent retries and replicas.
+/// for a single dead `rox_user.id` across concurrent retries and replicas.
 ///
 /// If dropped without calling [`Self::release`] (for example on future
 /// cancellation), the underlying connection is detached from the pool and
@@ -316,7 +316,7 @@ impl OrphanCleanupLock {
     /// Wraps the pooled connection in `Self` before sending the lock query so
     /// cancelling the future mid-await detaches and closes the connection rather
     /// than returning a session that may already hold the advisory lock to `PgPool`.
-    #[tracing::instrument(skip_all, fields(existing_macro_user_id = %account_id), err)]
+    #[tracing::instrument(skip_all, fields(existing_rox_user_id = %account_id), err)]
     pub async fn try_acquire(db: &PgPool, account_id: Uuid) -> Result<Option<Self>, sqlx::Error> {
         let conn = db.acquire().await?;
         let mut guard = Self {
@@ -369,14 +369,14 @@ impl OrphanCleanupLock {
             }
             Ok(false) => {
                 tracing::warn!(
-                    existing_macro_user_id = %self.account_id,
+                    existing_rox_user_id = %self.account_id,
                     "orphan signup cleanup advisory lock was not held on release"
                 );
                 let _ = self.conn.take();
             }
             Err(error) => {
                 tracing::warn!(
-                    existing_macro_user_id = %self.account_id,
+                    existing_rox_user_id = %self.account_id,
                     error = ?error,
                     "failed to unlock orphan signup cleanup advisory lock; closing connection"
                 );

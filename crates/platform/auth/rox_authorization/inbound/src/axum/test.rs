@@ -231,7 +231,7 @@ fn bot_authentication(bot_scope: BotScope, acting_user_id: Option<&str>) -> BotA
             agent_via: None,
             routine_id: None,
             artifact_id: None,
-            macro_user_id: RoxUserIdStr::try_from(user_id.to_owned())
+            rox_user_id: RoxUserIdStr::try_from(user_id.to_owned())
                 .expect("valid bot acting user id"),
             user_context: user_context(user_id, Some(42)),
         }),
@@ -264,11 +264,11 @@ async fn required_handler(
     Json(json!({
         "authorization": {
             "variant": variant,
-            "macro_user_id": authorization.user.macro_user_id.to_string(),
+            "rox_user_id": authorization.user.rox_user_id.to_string(),
             "user_context": authorization.user.user_context,
         },
         "acting_entity": acting_entity,
-        "macro_user_id": authorization.user.macro_user_id.to_string(),
+        "rox_user_id": authorization.user.rox_user_id.to_string(),
         "user_context": authorization.user.user_context,
         "is_internal_access": authorization.caller == UserOrInternalCaller::Internal,
     }))
@@ -293,7 +293,7 @@ async fn optional_handler(
     Json(json!({
         "authorization": authorization,
         "acting_entity": acting_entity,
-        "macro_user_id": acting_user.map(|user| user.macro_user_id.to_string()),
+        "rox_user_id": acting_user.map(|user| user.rox_user_id.to_string()),
         "user_context": acting_user.map(|user| user.user_context.clone()).unwrap_or_default(),
         "is_internal_access": extractor
             .authorization
@@ -312,7 +312,7 @@ fn user_or_internal_service_json(authorization: &UserOrInternalServiceAuthorizat
 
     json!({
         "variant": variant,
-        "macro_user_id": acting_user.map(|user| user.macro_user_id.to_string()),
+        "rox_user_id": acting_user.map(|user| user.rox_user_id.to_string()),
         "user_context": acting_user.map(|user| &user.user_context),
     })
 }
@@ -325,7 +325,7 @@ async fn user_handler(
 
     Json(json!({
         "acting_entity": acting_entity,
-        "macro_user_id": extractor.authorization.macro_user_id.to_string(),
+        "rox_user_id": extractor.authorization.rox_user_id.to_string(),
         "user_context": extractor.authorization.user_context,
         "origin": format!("{:?}", extractor.authorization.origin),
     }))
@@ -392,7 +392,7 @@ fn bot_json(bot: &BotAuthentication, acting_entity: &str) -> Value {
         "acting_user_id": bot
             .acting_user
             .as_ref()
-            .map(|user| user.macro_user_id.to_string()),
+            .map(|user| user.rox_user_id.to_string()),
     })
 }
 
@@ -732,7 +732,7 @@ async fn user_accepts_query_bearer_and_cookie_credentials() {
         let (status, body) = send(&router, request).await;
 
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(body["macro_user_id"], expected_user_id);
+        assert_eq!(body["rox_user_id"], expected_user_id);
         assert_eq!(body["user_context"]["user_id"], expected_user_id);
     }
 
@@ -843,11 +843,11 @@ async fn required_extracts_valid_bearer_and_preserves_organization() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["authorization"]["variant"], "user");
     assert_eq!(
-        body["authorization"]["macro_user_id"],
-        body["macro_user_id"]
+        body["authorization"]["rox_user_id"],
+        body["rox_user_id"]
     );
     assert_eq!(body["authorization"]["user_context"], body["user_context"]);
-    assert_eq!(body["macro_user_id"], VALID_USER_ID);
+    assert_eq!(body["rox_user_id"], VALID_USER_ID);
     assert_eq!(body["user_context"]["organization_id"], 42);
     assert_eq!(body["is_internal_access"], false);
     assert_eq!(
@@ -865,7 +865,7 @@ async fn required_extracts_valid_cookie() {
     let (status, body) = send(&router, request).await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["macro_user_id"], COOKIE_USER_ID);
+    assert_eq!(body["rox_user_id"], COOKIE_USER_ID);
     assert_eq!(body["is_internal_access"], false);
     assert_eq!(
         service.calls(),
@@ -892,7 +892,7 @@ async fn optional_returns_default_context_for_missing_credentials() {
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["authorization"], Value::Null);
-    assert_eq!(body["macro_user_id"], Value::Null);
+    assert_eq!(body["rox_user_id"], Value::Null);
     assert_eq!(body["user_context"]["user_id"], "");
     assert_eq!(body["user_context"]["fusion_user_id"], "");
     assert_eq!(body["user_context"]["organization_id"], Value::Null);
@@ -992,11 +992,11 @@ async fn optional_returns_authenticated_output() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["authorization"]["variant"], "user");
     assert_eq!(
-        body["authorization"]["macro_user_id"],
-        body["macro_user_id"]
+        body["authorization"]["rox_user_id"],
+        body["rox_user_id"]
     );
     assert_eq!(body["authorization"]["user_context"], body["user_context"]);
-    assert_eq!(body["macro_user_id"], OPTIONAL_USER_ID);
+    assert_eq!(body["rox_user_id"], OPTIONAL_USER_ID);
     assert_eq!(body["user_context"]["user_id"], OPTIONAL_USER_ID);
     assert_eq!(body["user_context"]["fusion_user_id"], "fusion-user-id");
     assert_eq!(body["is_internal_access"], false);
@@ -1022,11 +1022,11 @@ async fn standard_internal_headers_authorize_matching_claims() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["authorization"]["variant"], "internal");
     assert_eq!(
-        body["authorization"]["macro_user_id"],
-        body["macro_user_id"]
+        body["authorization"]["rox_user_id"],
+        body["rox_user_id"]
     );
     assert_eq!(body["authorization"]["user_context"], body["user_context"]);
-    assert_eq!(body["macro_user_id"], STANDARD_INTERNAL_USER_ID);
+    assert_eq!(body["rox_user_id"], STANDARD_INTERNAL_USER_ID);
     assert_eq!(body["user_context"]["fusion_user_id"], "standard-fusion-id");
     assert_eq!(body["user_context"]["organization_id"], 42);
     assert_eq!(body["is_internal_access"], true);
@@ -1059,7 +1059,7 @@ async fn legacy_dss_headers_authorize_matching_claims() {
     let (status, body) = send(&router, request).await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["macro_user_id"], LEGACY_INTERNAL_USER_ID);
+    assert_eq!(body["rox_user_id"], LEGACY_INTERNAL_USER_ID);
     assert_eq!(body["user_context"]["fusion_user_id"], "");
     assert_eq!(body["user_context"]["organization_id"], Value::Null);
     assert_eq!(body["is_internal_access"], true);
@@ -1090,7 +1090,7 @@ async fn internal_identity_headers_are_not_mixed_between_conventions() {
     );
     let (status, body) = send(&router, standard_request).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["macro_user_id"], Value::Null);
+    assert_eq!(body["rox_user_id"], Value::Null);
     assert_eq!(body["is_internal_access"], true);
 
     let legacy_request = empty_body(
@@ -1102,7 +1102,7 @@ async fn internal_identity_headers_are_not_mixed_between_conventions() {
     );
     let (status, body) = send(&router, legacy_request).await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["macro_user_id"], Value::Null);
+    assert_eq!(body["rox_user_id"], Value::Null);
     assert_eq!(body["is_internal_access"], true);
 
     assert_eq!(
@@ -1149,9 +1149,9 @@ async fn identityless_internal_request_is_preserved_by_optional_extractor() {
 
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["authorization"]["variant"], "internal");
-    assert_eq!(body["authorization"]["macro_user_id"], Value::Null);
+    assert_eq!(body["authorization"]["rox_user_id"], Value::Null);
     assert_eq!(body["authorization"]["user_context"], Value::Null);
-    assert_eq!(body["macro_user_id"], Value::Null);
+    assert_eq!(body["rox_user_id"], Value::Null);
     assert_eq!(body["user_context"]["user_id"], "");
     assert_eq!(body["user_context"]["fusion_user_id"], "");
     assert_eq!(body["user_context"]["organization_id"], Value::Null);
@@ -1179,7 +1179,7 @@ async fn malformed_internal_organization_is_ignored() {
     let (status, body) = send(&router, request).await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["macro_user_id"], STANDARD_INTERNAL_USER_ID);
+    assert_eq!(body["rox_user_id"], STANDARD_INTERNAL_USER_ID);
     assert_eq!(body["user_context"]["organization_id"], Value::Null);
     assert_eq!(body["is_internal_access"], true);
     assert_eq!(
@@ -1233,7 +1233,7 @@ async fn user_api_key_authenticates_as_the_user() {
             assert_eq!(body["origin"], "UserApiKey");
         }
         if path != "/required/user-only" {
-            assert_eq!(body["macro_user_id"], API_KEY_USER_ID);
+            assert_eq!(body["rox_user_id"], API_KEY_USER_ID);
         }
     }
 
@@ -1429,7 +1429,7 @@ async fn optional_extractor_accepts_a_valid_user_api_key() {
     .await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["macro_user_id"], API_KEY_USER_ID);
+    assert_eq!(body["rox_user_id"], API_KEY_USER_ID);
     assert_eq!(
         service.calls(),
         [AuthorizationCall::UserApiKey(
@@ -2035,7 +2035,7 @@ fn policies_report_typed_acting_entity_variants_with_display_parity() {
     assert_eq!(
         internal_service
             .acting_user()
-            .map(|user| user.macro_user_id.as_ref()),
+            .map(|user| user.rox_user_id.as_ref()),
         Some(STANDARD_INTERNAL_USER_ID)
     );
     assert_eq!(
@@ -2047,7 +2047,7 @@ fn policies_report_typed_acting_entity_variants_with_display_parity() {
     let bot_principal = RoxAuthorization::Bot(bot.clone());
     let acting_user = ActingUser::narrow(bot_principal.clone()).unwrap();
     assert!(matches!(acting_user.principal, RoxAuthorization::Bot(_)));
-    assert_eq!(acting_user.user.macro_user_id.as_ref(), BOT_ACTING_USER_ID);
+    assert_eq!(acting_user.user.rox_user_id.as_ref(), BOT_ACTING_USER_ID);
     assert_eq!(
         ActingUser::acting_entity(&acting_user),
         ActingEntity::Bot(BOT_ID)
@@ -2067,7 +2067,7 @@ fn policies_report_typed_acting_entity_variants_with_display_parity() {
         internal_only
             .acting_user
             .as_ref()
-            .map(|user| user.macro_user_id.as_ref()),
+            .map(|user| user.rox_user_id.as_ref()),
         Some(STANDARD_INTERNAL_USER_ID)
     );
     assert_eq!(InternalOnly::acting_entity(&internal_only), InternalEntity);
@@ -2088,7 +2088,7 @@ fn rox_user_authentication(user_id: &str) -> RoxUserAuthentication {
         agent_via: None,
         routine_id: None,
         artifact_id: None,
-        macro_user_id: RoxUserIdStr::try_from(user_id.to_owned()).expect("valid Macro user ID"),
+        rox_user_id: RoxUserIdStr::try_from(user_id.to_owned()).expect("valid Macro user ID"),
         user_context: user_context(user_id, None),
     }
 }
@@ -2112,7 +2112,7 @@ async fn bearer_token_takes_precedence_over_cookie() {
     let (status, body) = send(&router, request).await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["macro_user_id"], BEARER_USER_ID);
+    assert_eq!(body["rox_user_id"], BEARER_USER_ID);
     assert_eq!(
         service.calls(),
         [AuthorizationCall::Jwt("bearer".to_string())]
@@ -2235,7 +2235,7 @@ async fn repeated_query_tokens_authenticate_with_the_first() {
     ] {
         let (status, body) = send(&router, empty_body(request)).await;
         assert_eq!(status, StatusCode::OK);
-        assert_eq!(body["macro_user_id"], QUERY_USER_ID);
+        assert_eq!(body["rox_user_id"], QUERY_USER_ID);
     }
     assert_eq!(
         service.calls(),
@@ -2259,7 +2259,7 @@ async fn query_token_takes_precedence_over_bearer_and_cookie() {
     let (status, body) = send(&router, request).await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["macro_user_id"], QUERY_USER_ID);
+    assert_eq!(body["rox_user_id"], QUERY_USER_ID);
     assert_eq!(
         service.calls(),
         [AuthorizationCall::Jwt("query".to_string())]
@@ -2296,7 +2296,7 @@ async fn user_api_key_wins_over_ambient_cookies() {
     .await;
 
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["macro_user_id"], API_KEY_USER_ID);
+    assert_eq!(body["rox_user_id"], API_KEY_USER_ID);
     assert_eq!(
         service.calls(),
         [AuthorizationCall::UserApiKey(
@@ -2469,7 +2469,7 @@ async fn an_artifact_credential_is_a_program_that_never_issues_a_credential() {
         ::rox_auth::rox_api_token::encode_macro_api_token(
             ::rox_auth::rox_api_token::EncodeMacroApiTokenArgs {
                 fusionauth_id: "fusion-user-id".into(),
-                macro_user_id: VALID_USER_ID.into(),
+                rox_user_id: VALID_USER_ID.into(),
                 organization_id: None,
                 issuer: "fixture".into(),
                 private_key: PRIVATE.into(),

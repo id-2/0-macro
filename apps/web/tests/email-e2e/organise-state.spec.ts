@@ -333,7 +333,7 @@ for (const provider of PROVIDERS) {
               type: 'email',
               thread_id: id,
               name: `Meeting result: ${name}`,
-              owner_id: mailbox.user.macroUserId,
+              owner_id: mailbox.user.roxUserId,
               link_id: mailbox.inbox.linkId,
               created_at: now,
               updated_at: now,

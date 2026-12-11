@@ -104,8 +104,8 @@ impl GithubSyncRepo for FakeRepo {
         Ok(self.sources.clone())
     }
 
-    async fn get_user_team_ids(&self, macro_id: &str) -> Result<Vec<uuid::Uuid>, Self::Err> {
-        assert_eq!(macro_id, owner().as_ref());
+    async fn get_user_team_ids(&self, rox_id: &str) -> Result<Vec<uuid::Uuid>, Self::Err> {
+        assert_eq!(rox_id, owner().as_ref());
         Ok(self.owner_teams.clone())
     }
 
@@ -137,14 +137,14 @@ impl GithubSyncRepo for FakeRepo {
         unimplemented!("linking does not resolve task references")
     }
 
-    async fn get_macro_ids_by_github_user_ids(
+    async fn get_rox_ids_by_github_user_ids(
         &self,
         _github_user_ids: &[String],
     ) -> Result<HashMap<String, Vec<String>>, Self::Err> {
         unimplemented!("linking does not map github users")
     }
 
-    async fn get_macro_ids_by_github_logins(
+    async fn get_rox_ids_by_github_logins(
         &self,
         _github_logins: &[String],
     ) -> Result<HashMap<String, Vec<String>>, Self::Err> {
@@ -153,7 +153,7 @@ impl GithubSyncRepo for FakeRepo {
 
     async fn get_installation_ids_for_sources(
         &self,
-        _macro_id: &str,
+        _rox_id: &str,
         _team_ids: &[uuid::Uuid],
     ) -> Result<Vec<String>, Self::Err> {
         unimplemented!("linking starts from a repository, not from a user")

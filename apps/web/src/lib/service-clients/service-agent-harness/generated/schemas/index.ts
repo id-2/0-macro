@@ -347,7 +347,7 @@ export * from './logFrameDtoContent';
 export * from './loggedEvent';
 export * from './loggedEventAllOf';
 export * from './loggedEventAllOfTraceparent';
-export * from './macroUserIdStr';
+export * from './roxUserIdStr';
 export * from './mailReceived';
 export * from './messageParent';
 export * from './messageParentOneOf';

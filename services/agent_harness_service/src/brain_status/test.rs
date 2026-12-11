@@ -378,7 +378,7 @@ async fn a_report_is_not_held_while_a_person_drives(pool: PgPool) {
     let bot = Uuid::from_u128(0x22);
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, 'admin@example.com', 'admin@example.com', 'cus_admin'),
                ($2, 'bot@agents.macro.invalid', 'bot@agents.macro.invalid', 'cus_bot')
         "#,
@@ -390,7 +390,7 @@ async fn a_report_is_not_held_while_a_person_drives(pool: PgPool) {
     .unwrap();
     sqlx::query!(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         VALUES ('macro|admin@example.com', 'admin@example.com', $1),
                ('macro|bot@agents.macro.invalid', 'bot@agents.macro.invalid', $2)
         "#,

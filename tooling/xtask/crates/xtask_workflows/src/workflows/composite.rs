@@ -30,8 +30,8 @@ pub struct ActionFile {
 pub const ACTIONS: &[ActionFile] = &[
     ActionFile {
         directory: "check-macro-db-migrations",
-        module: "check_macro_db_migrations",
-        build: check_macro_db_migrations::check_macro_db_migrations,
+        module: "check_rox_db_migrations",
+        build: check_rox_db_migrations::check_rox_db_migrations,
     },
     ActionFile {
         directory: "deploy-cloud-storage-pulumi",

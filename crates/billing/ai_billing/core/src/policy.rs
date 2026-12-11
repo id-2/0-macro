@@ -310,7 +310,7 @@ pub struct UsageAllocation {
     /// Authorized incurred liability, irrespective of whether it has been collected.
     pub postpaid: CustomerMoney,
     /// Extra-price valuation of unfunded overshoot, not provider expense or customer debt.
-    pub macro_absorbed: CustomerMoney,
+    pub rox_absorbed: CustomerMoney,
 }
 
 impl UsageAllocation {
@@ -319,7 +319,7 @@ impl UsageAllocation {
         Ok(self
             .prepaid
             .checked_add(self.postpaid)?
-            .checked_add(self.macro_absorbed)?)
+            .checked_add(self.rox_absorbed)?)
     }
 
     /// Only postpaid creates new customer liability; credit purchases were paid separately.
@@ -344,7 +344,7 @@ impl UsageAllocation {
             },
             FundingPortion {
                 source: FundingSource::RoxAbsorbed,
-                amount: self.macro_absorbed,
+                amount: self.rox_absorbed,
             },
         ]
     }
@@ -537,7 +537,7 @@ impl Reservation {
             prepaid: prepaid.checked_add(reclaimed_prepaid)?,
             reclaimed_prepaid,
             postpaid: postpaid_budget.checked_sub(reclaimed_prepaid)?,
-            macro_absorbed: remainder.checked_sub(postpaid_budget)?,
+            rox_absorbed: remainder.checked_sub(postpaid_budget)?,
         };
         self.allocation = AllocationState::Allocated(allocation.clone());
         Ok(allocation)

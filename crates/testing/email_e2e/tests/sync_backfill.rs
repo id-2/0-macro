@@ -729,7 +729,7 @@ async fn finished_gmail_sign_in(stack: &Stack, user: &User, address: &str) -> Re
     let attempt = Uuid::now_v7();
     sqlx::query(
         "INSERT INTO in_progress_user_link \
-             (id, macro_user_id, linked_email, email_provider, requested_google_scopes, granted_google_scopes) \
+             (id, rox_user_id, linked_email, email_provider, requested_google_scopes, granted_google_scopes) \
          VALUES ($1, $2, $3, 'GMAIL'::email_user_provider_enum, $4, $4)",
     )
     .bind(attempt)
@@ -837,7 +837,7 @@ async fn reconnecting_and_a_fourth_inbox_are_not_refused() -> Result<(), Report>
     sqlx::query(
         r#"INSERT INTO "RolesOnUsers" ("userId", "roleId") VALUES ($1, 'professional_subscriber')"#,
     )
-    .bind(ada.macro_id())
+    .bind(ada.rox_id())
     .execute(stack.db())
     .await
     .context("could not grant the professional role")?;

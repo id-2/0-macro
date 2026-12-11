@@ -150,7 +150,7 @@ where
         .map_err(|error| GithubError::Internal(error.into()))?;
     let url = ctx
         .service
-        .begin_installation_setup(&authorization.authorization.macro_user_id, team_id)
+        .begin_installation_setup(&authorization.authorization.rox_user_id, team_id)
         .await?;
 
     Ok(Redirect::temporary(&url))

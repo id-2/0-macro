@@ -13,7 +13,7 @@ impl EmailHistoryPopulationRepository for CompaniesRepositoryImpl {
                    SELECT team_id,user_id,link_id,enabled,mode,consent_incarnation
                    FROM crm_email_consent WHERE team_id=$1 AND user_id=$2 OFFSET 0
                ) c
-               JOIN email_links l ON l.id = c.link_id AND l.macro_id = c.user_id AND l.is_primary AND l.deleting_at IS NULL
+               JOIN email_links l ON l.id = c.link_id AND l.rox_id = c.user_id AND l.is_primary AND l.deleting_at IS NULL
                JOIN team_user tu ON tu.team_id = c.team_id AND tu.user_id = c.user_id
                WHERE c.enabled AND c.mode = 'all' AND c.consent_incarnation IS NULL"#,
             team, user

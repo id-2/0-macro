@@ -349,7 +349,7 @@ it('does not roll an old inbox snapshot into a replacement account', async () =>
 
 it('reads server removal state after a failed disconnect rolls back an older snapshot', async () => {
   const options = emailLinksQueryOptions(currentQueryAccount(), true);
-  const inbox = { id: 'inbox', macro_id: viewer(), removing: false };
+  const inbox = { id: 'inbox', rox_id: viewer(), removing: false };
   api.links.mockResolvedValue(ok({ links: [inbox] }));
   await client.fetchQuery(options);
 
@@ -379,10 +379,10 @@ it('recovers a missed removal event only while an owned inbox is removing', asyn
   vi.useFakeTimers();
   const account = currentQueryAccount();
   const options = emailLinksQueryOptions(account, true);
-  const own = { id: 'own', macro_id: viewer(), removing: false };
+  const own = { id: 'own', rox_id: viewer(), removing: false };
   const shared = {
     id: 'shared',
-    macro_id: 'macro|other@example.com',
+    rox_id: 'macro|other@example.com',
     removing: true,
   };
   client.setQueryData(options.queryKey, { links: [own, shared] });

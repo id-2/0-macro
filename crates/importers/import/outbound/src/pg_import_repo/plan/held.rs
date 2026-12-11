@@ -141,7 +141,7 @@ impl PgImportRepo {
                 FOR SHARE OF entity
             ),
             inserted AS (
-                INSERT INTO import_entity_written (import_id, kind, object, macro_id)
+                INSERT INTO import_entity_written (import_id, kind, object, rox_id)
                 SELECT held.id, $3, $4, $5 FROM held
                 ON CONFLICT (import_id, kind, object) DO NOTHING
             )
@@ -151,7 +151,7 @@ impl PgImportRepo {
             object.import_id,
             object.kind.as_ref(),
             object.object,
-            object.macro_id,
+            object.rox_id,
             held.team,
         )
         .fetch_one(&mut *transaction)

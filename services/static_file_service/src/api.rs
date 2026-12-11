@@ -61,7 +61,7 @@ pub async fn setup_and_serve(
         .max_connections(5)
         .connect(&config.database_url)
         .await
-        .context("could not connect to macrodb")?;
+        .context("could not connect to roxdb")?;
 
     let authorization_state = RoxAuthorizationState::new(Arc::new(AuthorizationService::new(
         RoxAuthJwtValidator::new(jwt_validation_args.clone()),

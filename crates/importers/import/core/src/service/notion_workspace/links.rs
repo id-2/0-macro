@@ -53,7 +53,7 @@ where
         let documents: HashSet<_> = written
             .iter()
             .filter(|marker| matches!(marker.kind, WrittenKind::Document | WrittenKind::Body))
-            .map(|marker| (marker.import_id, marker.macro_id))
+            .map(|marker| (marker.import_id, marker.rox_id))
             .collect();
         let generation = set.review_id.to_string();
         let bodies: Vec<_> = written
@@ -65,7 +65,7 @@ where
                 let (review, document) = marker.object.split_once('/')?;
                 let document = document.parse::<Uuid>().ok()?;
                 (review == generation && documents.contains(&(marker.import_id, document)))
-                    .then_some((marker.import_id, document, marker.macro_id))
+                    .then_some((marker.import_id, document, marker.rox_id))
             })
             .collect();
         tracing::Span::current().record("bodies", bodies.len());

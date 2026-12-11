@@ -182,7 +182,7 @@ pub async fn delete_user_entity_access_rows(
         return Ok(());
     }
 
-    let macro_ids: Vec<String> = user_ids.iter().map(|id| id.to_string()).collect();
+    let rox_ids: Vec<String> = user_ids.iter().map(|id| id.to_string()).collect();
 
     let removed = sqlx::query!(
         r#"
@@ -197,7 +197,7 @@ pub async fn delete_user_entity_access_rows(
         entity_id,
         entity_type.as_ref(),
         EntityAccessSourceType::User as _,
-        macro_ids.as_slice(),
+        rox_ids.as_slice(),
     )
     .execute(transaction.as_mut())
     .await?;
@@ -350,7 +350,7 @@ pub async fn upsert_user_entity_access_bulk(
         .collect();
     refuse_added_access(&mut *connection, entity_id, entity_type, &grants).await?;
 
-    let macro_ids: Vec<String> = user_ids.iter().map(|s| s.to_string()).collect();
+    let rox_ids: Vec<String> = user_ids.iter().map(|s| s.to_string()).collect();
 
     sqlx::query!(
         r#"
@@ -365,7 +365,7 @@ pub async fn upsert_user_entity_access_bulk(
         entity_id,
         entity_type.as_ref(),
         sql_types::AccessLevel::from(access_level) as _,
-        macro_ids.as_slice(),
+        rox_ids.as_slice(),
     )
     .execute(&mut *connection)
     .await?;

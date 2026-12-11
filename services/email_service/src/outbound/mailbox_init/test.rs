@@ -18,11 +18,11 @@ impl CompletedMailboxGrantSource for Grants {
 
 async fn actor(db: &PgPool, email: &str) -> (Uuid, RoxUserIdStr<'static>) {
     let id = rox_uuid::generate_uuid_v7();
-    let macro_id = RoxUserIdStr::try_from(format!("macro|{email}")).unwrap();
+    let rox_id = RoxUserIdStr::try_from(format!("macro|{email}")).unwrap();
     sqlx::query!(
-        "INSERT INTO macro_user (id,username,email,stripe_customer_id) VALUES ($1,$2,$3,$4)",
+        "INSERT INTO rox_user (id,username,email,stripe_customer_id) VALUES ($1,$2,$3,$4)",
         id,
-        macro_id.as_ref(),
+        rox_id.as_ref(),
         email,
         format!("cus_{id}")
     )
@@ -30,20 +30,20 @@ async fn actor(db: &PgPool, email: &str) -> (Uuid, RoxUserIdStr<'static>) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id,email,macro_user_id) VALUES ($1,$2,$3)"#,
-        macro_id.as_ref(),
+        r#"INSERT INTO "User" (id,email,rox_user_id) VALUES ($1,$2,$3)"#,
+        rox_id.as_ref(),
         email,
         id
     )
     .execute(db)
     .await
     .unwrap();
-    (id, macro_id)
+    (id, rox_id)
 }
 
 async fn attempt(db: &PgPool, actor: (Uuid, RoxUserIdStr<'static>)) -> InitializeMailbox {
     let id = rox_uuid::generate_uuid_v7();
-    sqlx::query!("INSERT INTO in_progress_user_link (id,macro_user_id,email_provider,linked_email) VALUES ($1,$2,'OUTLOOK','mailbox@example.com')",id,actor.0)
+    sqlx::query!("INSERT INTO in_progress_user_link (id,rox_user_id,email_provider,linked_email) VALUES ($1,$2,'OUTLOOK','mailbox@example.com')",id,actor.0)
         .execute(db).await.unwrap();
     InitializeMailbox {
         attempt: id,
@@ -145,13 +145,13 @@ async fn shared_promotion_keeps_one_inbox_and_both_scoped_access_edges(db: PgPoo
     request.force_share = true;
     assert_eq!(service.initialize(request).await.unwrap(), link);
     let row = sqlx::query!(
-        "SELECT macro_id,fusionauth_user_id,sync_generation FROM email_links WHERE id = $1",
+        "SELECT rox_id,fusionauth_user_id,sync_generation FROM email_links WHERE id = $1",
         link
     )
     .fetch_one(&db)
     .await
     .unwrap();
-    assert_eq!(row.macro_id, "macro|mailbox@example.com");
+    assert_eq!(row.rox_id, "macro|mailbox@example.com");
     assert_eq!(row.fusionauth_user_id, second.0.to_string());
     assert_eq!(row.sync_generation, 2);
     assert_eq!(
@@ -163,7 +163,7 @@ async fn shared_promotion_keeps_one_inbox_and_both_scoped_access_edges(db: PgPoo
     );
     assert_eq!(
         sqlx::query_scalar!(
-            "SELECT count(*) FROM macro_user_links WHERE link_id = $1",
+            "SELECT count(*) FROM rox_user_links WHERE link_id = $1",
             link
         )
         .fetch_one(&db)
@@ -224,7 +224,7 @@ async fn mixed_provider_connection_limit_is_rechecked_without_blocking_reconnect
     );
     let outlook = service.initialize(req.clone()).await.unwrap();
     let gmail = Uuid::now_v7();
-    sqlx::query!("INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider) VALUES($1,$2,$3,'other@example.com','GMAIL')",gmail,owner.1.as_ref(),owner.0.to_string()).execute(&db).await.unwrap();
+    sqlx::query!("INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider) VALUES($1,$2,$3,'other@example.com','GMAIL')",gmail,owner.1.as_ref(),owner.0.to_string()).execute(&db).await.unwrap();
     let reconnect = attempt(&db, owner.clone()).await;
     assert_eq!(service.initialize(reconnect).await.unwrap(), outlook);
     let req = attempt(&db, owner.clone()).await;
@@ -246,7 +246,7 @@ async fn gmail_reservation_counts_outlook_and_allows_only_verified_reconnect(db:
         ("gmail@example.com", "GMAIL"),
         ("outlook@example.com", "OUTLOOK"),
     ] {
-        sqlx::query!("INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider) VALUES($1,$2,$3,$4,$5::text::email_user_provider_enum)",Uuid::now_v7(),owner.1.as_ref(),owner.0.to_string(),address,provider).execute(&db).await.unwrap();
+        sqlx::query!("INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider) VALUES($1,$2,$3,$4,$5::text::email_user_provider_enum)",Uuid::now_v7(),owner.1.as_ref(),owner.0.to_string(),address,provider).execute(&db).await.unwrap();
     }
     let admission =
         email_core::inbox_entitlement::InboxConnectionService(email_outbound::EmailPgRepo::new(
@@ -585,7 +585,7 @@ async fn reconnect_deletes_the_superseded_generations_sync_work(db: PgPool) {
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn concurrent_gmail_and_outlook_connections_share_one_remaining_free_slot(db: PgPool) {
     let owner = actor(&db, "concurrent-limit@example.com").await;
-    sqlx::query!("INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider) VALUES($1,$2,$3,'first@gmail.example','GMAIL')",Uuid::new_v4(),owner.1.as_ref(),owner.0.to_string()).execute(&db).await.unwrap();
+    sqlx::query!("INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider) VALUES($1,$2,$3,'first@gmail.example','GMAIL')",Uuid::new_v4(),owner.1.as_ref(),owner.0.to_string()).execute(&db).await.unwrap();
     let request = attempt(&db, owner.clone()).await;
     let service = MailboxInitializationService::new(
         PgMailboxInitialization(db.clone()),
@@ -595,7 +595,7 @@ async fn concurrent_gmail_and_outlook_connections_share_one_remaining_free_slot(
         let mut tx = db.begin().await.map_err(unavailable)?;
         lock_gmail_connection(&mut tx, owner.1.as_ref(), "second@gmail.example").await?;
         let id = Uuid::new_v4();
-        sqlx::query!("INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider) VALUES($1,$2,$3,'second@gmail.example','GMAIL')",id,owner.1.as_ref(),owner.0.to_string()).execute(&mut *tx).await.map_err(unavailable)?;
+        sqlx::query!("INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider) VALUES($1,$2,$3,'second@gmail.example','GMAIL')",id,owner.1.as_ref(),owner.0.to_string()).execute(&mut *tx).await.map_err(unavailable)?;
         tx.commit().await.map_err(unavailable)?;
         Ok::<_, InitializationError>(id)
     };
@@ -603,7 +603,7 @@ async fn concurrent_gmail_and_outlook_connections_share_one_remaining_free_slot(
     assert_ne!(gmail.is_ok(), outlook.is_ok());
     let failure = gmail.err().or(outlook.err()).unwrap();
     assert!(matches!(failure, InitializationError::PaymentRequired));
-    let count=sqlx::query_scalar!("SELECT count(*) FROM email_links l WHERE l.macro_id=$1 OR EXISTS(SELECT 1 FROM macro_user_links a WHERE a.link_id=l.id AND a.primary_macro_id=$1)",owner.1.as_ref()).fetch_one(&db).await.unwrap();
+    let count=sqlx::query_scalar!("SELECT count(*) FROM email_links l WHERE l.rox_id=$1 OR EXISTS(SELECT 1 FROM rox_user_links a WHERE a.link_id=l.id AND a.primary_rox_id=$1)",owner.1.as_ref()).fetch_one(&db).await.unwrap();
     assert_eq!(count, Some(2));
 }
 
@@ -611,7 +611,7 @@ async fn concurrent_gmail_and_outlook_connections_share_one_remaining_free_slot(
 async fn rox_init_uses_the_claimed_handle_without_a_gmail_client(db: PgPool) {
     let owner = actor(&db, "legacy@example.com").await;
     assert_eq!(
-        rox_db_client::rox_user::get_macro_user(&db, &owner.0.to_string())
+        rox_db_client::rox_user::get_rox_user(&db, &owner.0.to_string())
             .await
             .unwrap()
             .username,
@@ -633,7 +633,7 @@ async fn rox_init_uses_the_claimed_handle_without_a_gmail_client(db: PgPool) {
 
     let gmail = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider,is_primary) VALUES($1,$2,$3,'legacy@example.com','GMAIL',true)",
+        "INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider,is_primary) VALUES($1,$2,$3,'legacy@example.com','GMAIL',true)",
         gmail,
         owner.1.as_ref(),
         owner.0.to_string()
@@ -642,7 +642,7 @@ async fn rox_init_uses_the_claimed_handle_without_a_gmail_client(db: PgPool) {
     .await
     .unwrap();
     sqlx::query!(
-        "UPDATE macro_user SET username = 'ada', mailbox_handle_claimed_at = now() WHERE id = $1",
+        "UPDATE rox_user SET username = 'ada', mailbox_handle_claimed_at = now() WHERE id = $1",
         owner.0
     )
     .execute(&db)
@@ -720,7 +720,7 @@ async fn rox_init_uses_the_claimed_handle_without_a_gmail_client(db: PgPool) {
 async fn rox_writer_gate_enforces_reader_only_rollout(db: PgPool) {
     let owner = actor(&db, "reader-rollout@example.com").await;
     sqlx::query!(
-        "UPDATE macro_user SET username = 'ada', mailbox_handle_claimed_at = now() WHERE id = $1",
+        "UPDATE rox_user SET username = 'ada', mailbox_handle_claimed_at = now() WHERE id = $1",
         owner.0
     )
     .execute(&db)
@@ -776,7 +776,7 @@ async fn rox_writer_gate_enforces_reader_only_rollout(db: PgPool) {
 async fn gmail_connected_after_rox_stays_non_primary(db: PgPool) {
     let owner = actor(&db, "owner@example.com").await;
     sqlx::query!(
-        "UPDATE macro_user SET username = 'ada', mailbox_handle_claimed_at = now() WHERE id = $1",
+        "UPDATE rox_user SET username = 'ada', mailbox_handle_claimed_at = now() WHERE id = $1",
         owner.0
     )
     .execute(&db)
@@ -790,7 +790,7 @@ async fn gmail_connected_after_rox_stays_non_primary(db: PgPool) {
         rox_user_id::email::EmailStr::try_from("owner@gmail.example".to_owned()).unwrap();
     let gmail = email_types::email::service::link::Link {
         id: Uuid::now_v7(),
-        macro_id: owner.1.clone(),
+        rox_id: owner.1.clone(),
         fusionauth_user_id: owner.0.to_string(),
         email_address,
         provider: email_types::email::service::link::UserProvider::Gmail,
@@ -812,7 +812,7 @@ async fn gmail_connected_after_rox_stays_non_primary(db: PgPool) {
     assert!(!gmail.is_primary);
     assert!(
         sqlx::query_scalar!(
-            "SELECT is_primary FROM email_links WHERE macro_id = $1 AND provider = 'ROX'",
+            "SELECT is_primary FROM email_links WHERE rox_id = $1 AND provider = 'ROX'",
             owner.1.as_ref()
         )
         .fetch_one(&db)
@@ -845,18 +845,18 @@ async fn the_addresss_own_account_takes_over_the_inbox_another_account_added(db:
         link
     );
     let row = sqlx::query!(
-        "SELECT macro_id,fusionauth_user_id,is_primary,sync_generation FROM email_links WHERE id = $1",
+        "SELECT rox_id,fusionauth_user_id,is_primary,sync_generation FROM email_links WHERE id = $1",
         link
     )
     .fetch_one(&db)
     .await
     .unwrap();
-    assert_eq!(row.macro_id, mailbox.1.as_ref());
+    assert_eq!(row.rox_id, mailbox.1.as_ref());
     assert_eq!(row.fusionauth_user_id, mailbox.0.to_string());
     assert!(row.is_primary);
     assert_eq!(row.sync_generation, 2);
     let edges = sqlx::query!(
-        "SELECT primary_macro_id,child_macro_id FROM macro_user_links WHERE link_id = $1",
+        "SELECT primary_rox_id,child_rox_id FROM rox_user_links WHERE link_id = $1",
         link
     )
     .fetch_all(&db)
@@ -865,7 +865,7 @@ async fn the_addresss_own_account_takes_over_the_inbox_another_account_added(db:
     assert_eq!(
         edges
             .iter()
-            .map(|edge| (edge.primary_macro_id.as_str(), edge.child_macro_id.as_str()))
+            .map(|edge| (edge.primary_rox_id.as_str(), edge.child_rox_id.as_str()))
             .collect::<Vec<_>>(),
         vec![(first.1.as_ref(), mailbox.1.as_ref())],
         "the account that added the inbox keeps it"
@@ -907,7 +907,7 @@ async fn an_inbox_left_by_a_deleted_account_connects_without_sharing(db: PgPool)
         link
     );
     assert_eq!(
-        sqlx::query_scalar!("SELECT macro_id FROM email_links WHERE id = $1", link)
+        sqlx::query_scalar!("SELECT rox_id FROM email_links WHERE id = $1", link)
             .fetch_one(&db)
             .await
             .unwrap(),
@@ -1082,7 +1082,7 @@ async fn a_reconnect_behind_a_population_is_busy_and_keeps_its_attempt(db: PgPoo
 async fn imap_link(db: &PgPool, owner: &RoxUserIdStr<'_>, email: &str) -> Uuid {
     let id = rox_uuid::generate_uuid_v7();
     sqlx::query!(
-        "INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider) VALUES ($1,$2,'fusion',$3,'IMAP')",
+        "INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider) VALUES ($1,$2,'fusion',$3,'IMAP')",
         id,
         owner.as_ref(),
         email
@@ -1147,7 +1147,7 @@ async fn gmail_and_outlook_still_refuse_every_other_cross_provider_address(db: P
     // Another user's IMAP link the actor can read through an edge.
     let shared = imap_link(&db, &delegator.1, "shared@example.com").await;
     sqlx::query!(
-        "INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id) VALUES ($1,$2,$3)",
+        "INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id) VALUES ($1,$2,$3)",
         connecting.1.as_ref(),
         delegator.1.as_ref(),
         shared
@@ -1160,7 +1160,7 @@ async fn gmail_and_outlook_still_refuse_every_other_cross_provider_address(db: P
     imap_link(&db, &own.1, "own@example.com").await;
     // Another user's Outlook and Gmail links.
     sqlx::query!(
-        "INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider) VALUES ($1,$2,'fusion','outlook@example.com','OUTLOOK'), ($3,$2,'fusion','gmail@example.com','GMAIL')",
+        "INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider) VALUES ($1,$2,'fusion','outlook@example.com','OUTLOOK'), ($3,$2,'fusion','gmail@example.com','GMAIL')",
         rox_uuid::generate_uuid_v7(),
         delegator.1.as_ref(),
         rox_uuid::generate_uuid_v7(),

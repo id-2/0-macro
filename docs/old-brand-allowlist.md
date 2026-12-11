@@ -17,11 +17,9 @@
 | `macro-app` | `README.md`, `docs/*` | имя страницы приложения в App Store и имена проектов Firebase `macro-app-prod` и `macro-app-dev`; адреса магазина и проектов менять нельзя |
 | `macro-cla` | `CONTRIBUTING.md`, `services/*` | команда `/macro-cla` в комментариях, которую читает обработчик соглашения, и её описание |
 | `macro.ai` | `agent-teammates/starter-agent/*`, `apps/web/*`, `crates/*`, `docs/*`, `infra/*`, `packages/*`, `services/*` | имя семейства инструментов агента в описаниях, инфраструктуре и подсказках; меняется только вместе с протоколом |
-| `MacroUserIdStr` | `.sqlx/*` | тип Rust в сохранённом кэше запросов sqlx: кэш помнит имя до переименования и обновляется пересборкой запросов |
 | `macro-inmem` | `.sqlx/*`, `docs/*` | прежнее значение поля harness у сессий агента и его описание в проектном документе; старые сессии читаются по этому значению |
 | `macro-fusionauth` | `.agents/*` | имя контейнера FusionAuth на локальном стенде в навыке запуска |
-| `macro_user` | `apps/docs/*`, `crates/*`, `infra/stacks/*`, `packages/sdk/*`, `services/agent_harness_service/*`, `tooling/ai_billing_cli/*`, `tooling/seed_cli/*` | имя крейта `macro_user_id` и его полей в документации и в данных стенда; переименование требует миграции |
-| `MacroUserExtractor`, `macro-1614`, `macro_db`, `macro_device`, `macro_em`, `macro_env`, `macro_id`, `macro_middleware`, `macro_service` | `apps/docs/*` | записи журнала изменений о прошлых выпусках: имена крейтов и заявок тогда были такими |
+| `MacroUserExtractor`, `macro-1614`, `macro_db`, `macro_device`, `macro_em`, `macro_env`, `macro_id`, `macro_middleware`, `macro_service`, `macro_user` | `apps/docs/*` | записи журнала изменений о прошлых выпусках: имена крейтов и заявок тогда были такими |
 | `macro-user` | `crates/universal_input/*`, `services/bots/*` | имена заголовков `x-internal-macro-user-id` и `x-rox-bot-for-macro-user-id`, которые уже отправляют клиенты |
 | `macro-chat`, `macro-company`, `macro-composer`, `macro-control`, `macro-feature`, `macro-hero`, `macro-home`, `macro-homepage`, `macro-is`, `macro-letter`, `macro-motion`, `macro-preview`, `macro-product`, `macro-result`, `macro-selection`, `macro-standalone`, `macro-task`, `macro-text`, `macro-tile`, `macro-workflow`, `MacroDPA` | `apps/marketing/*` | имена CSS-классов разметки маркетинга; пользователь их не видит, разметка переименовывается отдельно |
 | `macro-document`, `macro-email`, `macro-icon`, `macro-mark` | `apps/marketing/*`, `apps/web/*` | имена CSS-классов и значков в разметке маркетинга и приложения |
@@ -32,8 +30,7 @@
 | `macro_rules`, `MACRO_RULES` | `apps/web/*`, `crates/*`, `rules/*`, `services/*`, `tooling/*`, `vendor/*` | служебное слово Rust для объявления макроса и его упоминания в правилах ast-grep; не имя продукта |
 | `macro_export` | `apps/web/*`, `crates/*`, `services/*`, `tooling/*`, `vendor/*` | атрибут Rust, открывающий макрос наружу; не имя продукта |
 | `macro_use` | `crates/*`, `vendor/*` | стандартный атрибут Rust `#[macro_use]` для области видимости макросов; не имя продукта |
-| `macro_task`, `macro_kms` | `crates/rox_db/rox_db_client/migrations/*` | идентификаторы в исторических зафиксированных SQL-миграциях: изменение байтов миграции нарушит контрольные суммы sqlx |
-| `macro_event` | `tooling/scripts/crate_moves/*` | исторические TOML-манифесты разделения крейтов upstream |
+| `macro_db`, `macro_event`, `macro_user` | `tooling/scripts/crate_moves/*` | исторические TOML-манифесты и скрипт разделения крейтов upstream |
 | `macro-connect` | `apps/web/*`, `crates/*`, `infra/*`, `packages/sdk/*` | имя службы подключений в описании API, инфраструктуре и в документации |
 | `macro-computers` | `apps/web/*`, `crates/*`, `docs/*`, `infra/*`, `nix/hosts/*`, `services/*`, `tooling/*` | имя подсистемы удалённых компьютеров и её флага `enable-macro-computers` |
 | `macro-local` | `apps/web/*`, `crates/*`, `docs/*`, `infra/local/*`, `tooling/xtask/*` | имена локального стенда: кэш пакетов, профиль compose и путь OpenBao |
@@ -68,7 +65,6 @@
 | `macro-new`, `macro-token` | `services/agent_harness_service/*` | имя бота `@macro-new` и переменная нагрузки `macro-token` в описании службы агента |
 | `macro-logging` | `services/*` | имя корзины журналов в образце события |
 | `macro-permissions` | `services/unfurl_service/*` | заголовок старой заявки в примере разбора ссылок |
-| `MACRO_AI`, `MACRO_CODER`, `MacroPrompt`, `MacroPromptPermission`, `MacroPromptAttachment`, `macro_absorbed`, `macro_db`, `macro_draft`, `macro_em`, `macro_email`, `macro_id`, `macro_ids`, `macro_prompt`, `macro_user`, `macro_users`, `macro_uuid`, `macro_value`, `macro_workspace` | `.agents/*`, `.github/*`, `.sqlx/*`, `apps/docs/*`, `apps/marketing/*`, `apps/web/*`, `checks/*`, `crates/*`, `docs/*`, `infra/*`, `packages/*`, `services/*`, `tooling/*` | физические имена таблиц и столбцов PostgreSQL (и одноимённых полей JSON API) в действующей базе данных, кэше `.sqlx`, проверочных скриптах, клиентах и исторических SQL-миграциях: переименование без отдельной миграции сломает рабочую схему и контрольные суммы миграций |
 | `macro-access`, `macro-api`, `macro-bot`, `macro-channel`, `macro-code`, `macro-connect`, `macro-crm`, `macro-email`, `macro-internal`, `macro-mail`, `macro-new`, `macro-pii`, `macro-refresh`, `macro-runtime`, `macro-sdk`, `macro-user` | `apps/web/*`, `crates/*`, `docs/*`, `infra/*`, `packages/*`, `services/*`, `tooling/*` | имена HTTP-заголовков, cookie, ключей OpenAPI и внутренних меток протокола, которые уже отправляют клиенты и сервисы для обратной совместимости |
 | `macro-agent`, `macro-authentication`, `macro-feat`, `macro-minio`, `macro-progress`, `macro-proxy` | `docs/*` | фактические имена контейнеров текущего рабочего стенда и исторических веток в эксплуатационной документации |
 | `macro-col`, `macro-logo` | `apps/marketing/*` | внутренние CSS-классы маркетинговой вёрстки |

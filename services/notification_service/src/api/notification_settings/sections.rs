@@ -114,7 +114,7 @@ pub async fn list_section_settings(
 ) -> Result<Response, Response> {
     let settings = ctx
         .section_settings
-        .list(user.authorization.user.macro_user_id, chrono::Utc::now())
+        .list(user.authorization.user.rox_user_id, chrono::Utc::now())
         .await
         .map_err(|error| {
             tracing::error!(?error, "unable to list section notification settings");
@@ -156,7 +156,7 @@ pub async fn update_section_settings(
     let settings = ctx
         .section_settings
         .update(
-            user.authorization.user.macro_user_id,
+            user.authorization.user.rox_user_id,
             request.section,
             change,
             chrono::Utc::now(),

@@ -77,7 +77,7 @@ async fn an_empty_imap_catalog_is_success_without_graph_mailbox_classification(d
     let link = Uuid::now_v7();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, grant_generation)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, grant_generation)
             VALUES ($1, 'macro|imap@example.com', 'imap-owner', 'imap@example.com', 'IMAP', 1)
         "#,
         link,
@@ -208,7 +208,7 @@ async fn imap_link_with_tags(db: &PgPool) -> (Uuid, Uuid) {
     let link = Uuid::now_v7();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, grant_generation)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, grant_generation)
             VALUES ($1, 'macro|imap@example.com', 'imap-owner', 'imap@example.com', 'IMAP', 1)
         "#,
         link,

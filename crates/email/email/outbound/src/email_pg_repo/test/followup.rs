@@ -415,17 +415,17 @@ async fn followup_uses_delegated_inbox_and_rechecks_revocation(
 ) -> anyhow::Result<()> {
     let thread = uuid::uuid!("11111111-1111-1111-1111-111111111111");
     let link = uuid::uuid!("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
-    sqlx::query!(r#"INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+    sqlx::query!(r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
         ('d1000000-0000-0000-0000-000000000001', 'owner', 'user1@test.com', 'followup_owner'),
         ('d1000000-0000-0000-0000-000000000002', 'delegate', 'delegate@test.com', 'followup_delegate')"#).execute(&pool).await?;
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES
         ('macro|user1@test.com', 'user1@test.com', 'd1000000-0000-0000-0000-000000000001'),
         ('macro|delegate@test.com', 'delegate@test.com', 'd1000000-0000-0000-0000-000000000002')"#
     )
     .execute(&pool)
     .await?;
-    sqlx::query!("INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id) VALUES ('macro|delegate@test.com', 'macro|user1@test.com', $1)", link).execute(&pool).await?;
+    sqlx::query!("INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id) VALUES ('macro|delegate@test.com', 'macro|user1@test.com', $1)", link).execute(&pool).await?;
     let mailbox = service(pool.clone());
     let delegate = RoxUserIdStr::try_from_email("delegate@test.com")?;
     assert_eq!(
@@ -443,7 +443,7 @@ async fn followup_uses_delegated_inbox_and_rechecks_revocation(
         .set_followup_inbox(delegate.clone(), thread, link, true, Some(Utc::now()))
         .await?;
     sqlx::query!(
-        "DELETE FROM macro_user_links WHERE primary_macro_id = $1",
+        "DELETE FROM rox_user_links WHERE primary_rox_id = $1",
         delegate.as_ref()
     )
     .execute(&pool)

@@ -66,7 +66,7 @@ const rewritten = {
   ...original,
   body_text: 'Rewritten reply',
   body_html_sanitized: null,
-  body_macro: null,
+  body_rox: null,
   updated_at: '2026-12-04T04:35:32Z',
 };
 

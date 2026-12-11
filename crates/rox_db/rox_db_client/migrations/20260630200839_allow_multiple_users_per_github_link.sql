@@ -10,5 +10,5 @@ CREATE INDEX idx_github_links_github_user_id
     ON public.github_links (github_user_id);
 
 -- Composite guard: a single user still cannot link the same GitHub account twice.
-CREATE UNIQUE INDEX uq_github_links_macro_id_github_user_id
-    ON public.github_links (macro_id, github_user_id);
+CREATE UNIQUE INDEX uq_github_links_rox_id_github_user_id
+    ON public.github_links (rox_id, github_user_id);

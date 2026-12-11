@@ -89,7 +89,7 @@ fn email_indexer(pool: &sqlx::PgPool, opensearch: &Arc<OpensearchClient>) -> Ema
 async fn seed_thread(pool: &sqlx::PgPool, size: i32) {
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active)
         VALUES ($1, $2, $3, 'owner@example.com', 'GMAIL', true)
         "#,
         LINK,

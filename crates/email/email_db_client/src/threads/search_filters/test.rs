@@ -8,7 +8,7 @@ const OTHER: &str = "macro|other@corp.test";
 async fn insert_link(pool: &PgPool) -> Uuid {
     let id = Uuid::now_v7();
     sqlx::query!(
-        r#"INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        r#"INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
            VALUES ($1, $2, $2, $3, 'GMAIL')"#,
         id,
         VIEWER,

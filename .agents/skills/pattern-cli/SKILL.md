@@ -29,7 +29,7 @@ reuses the operator CLI's explicit `--env` selection and typed exit codes.
 use std::path::PathBuf;
 use agent_git_core::migrations::MigrationNumber;
 use clap::Subcommand;
-use macro_user_id::user_id::RoxUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 
 #[derive(Subcommand)]
 enum BrainMigrationCommand {

@@ -64,7 +64,7 @@ pub async fn handler(
     ctx.email_service
         .service()
         .delete_draft_for_user(
-            authorization.authorization.user.macro_user_id,
+            authorization.authorization.user.rox_user_id,
             draft_id,
             precondition.draft_generation,
         )

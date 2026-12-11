@@ -215,7 +215,7 @@ pub async fn get_usage_handler<T: UsageService, Auth: RoxAuthorizationService>(
     };
 
     match service
-        .get_usage(user.authorization.user.macro_user_id, params)
+        .get_usage(user.authorization.user.rox_user_id, params)
         .await
     {
         Ok(summary) => Json(UsageSummary::from(summary)).into_response(),
@@ -258,7 +258,7 @@ pub async fn set_pricing_handler<T: UsageService, Auth: RoxAuthorizationService>
         }
     };
     match service
-        .set_pricing(user.authorization.user.macro_user_id, req.model, pricing)
+        .set_pricing(user.authorization.user.rox_user_id, req.model, pricing)
         .await
     {
         Ok(()) => StatusCode::OK.into_response(),

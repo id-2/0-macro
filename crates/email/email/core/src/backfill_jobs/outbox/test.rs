@@ -368,7 +368,7 @@ async fn crm_restores_trace_checks_consent_then_sends_deletes_and_commits() {
     let BackfillOperation::PopulateCrmForUser(p) = &s.messages[0].backfill_operation else {
         panic!("crm")
     };
-    assert_eq!(p.macro_id.as_ref(), "macro|owner@example.com");
+    assert_eq!(p.rox_id.as_ref(), "macro|owner@example.com");
 }
 #[tokio::test]
 async fn withdrawn_crm_request_is_deleted_without_sending() {

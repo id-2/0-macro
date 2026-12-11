@@ -5,10 +5,10 @@
 INSERT INTO public."Organization" ("id", "name")
 VALUES (1, 'organization-one');
 
-INSERT INTO public."macro_user" ("id", "username", "email", "stripe_customer_id")
+INSERT INTO public."rox_user" ("id", "username", "email", "stripe_customer_id")
 VALUES ('a1111111-1111-1111-1111-111111111111', 'owner', 'owner@user.com', 'stripe_owner');
 
-INSERT INTO public."User" ("id", "email", "stripeCustomerId", "organizationId", "macro_user_id")
+INSERT INTO public."User" ("id", "email", "stripeCustomerId", "organizationId", "rox_user_id")
 VALUES (
     'macro|owner@user.com',
     'owner@user.com',

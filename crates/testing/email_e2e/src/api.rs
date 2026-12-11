@@ -41,7 +41,7 @@ pub(crate) struct ApiClient {
     /// Where the GraphQL API answers, in a stack that serves it.
     pub(crate) graphql_url: Option<String>,
     pub(crate) internal_api_key: String,
-    pub(crate) macro_user_id: String,
+    pub(crate) rox_user_id: String,
     pub(crate) fusion_user_id: Uuid,
 }
 
@@ -62,9 +62,9 @@ impl ApiClient {
                 iss: SESSION_FIXTURE.into(),
                 email: email.into(),
                 fusion_user_id: self.fusion_user_id.to_string(),
-                macro_user_id: self.macro_user_id.clone(),
+                rox_user_id: self.rox_user_id.clone(),
                 rox_organization_id: None,
-                root_macro_id: None,
+                root_rox_id: None,
             },
             SESSION_FIXTURE,
         )
@@ -90,7 +90,7 @@ impl ApiClient {
             .http
             .post(url)
             .header("x-internal-auth-key", &self.internal_api_key)
-            .header("x-internal-macro-user-id", &self.macro_user_id)
+            .header("x-internal-macro-user-id", &self.rox_user_id)
             .header(
                 "x-internal-fusionauth-user-id",
                 self.fusion_user_id.to_string(),
@@ -164,7 +164,7 @@ impl ApiClient {
             .http
             .request(method.clone(), format!("{base}{path}"))
             .header("x-internal-auth-key", &self.internal_api_key)
-            .header("x-internal-macro-user-id", &self.macro_user_id)
+            .header("x-internal-macro-user-id", &self.rox_user_id)
             .header(
                 "x-internal-fusionauth-user-id",
                 self.fusion_user_id.to_string(),

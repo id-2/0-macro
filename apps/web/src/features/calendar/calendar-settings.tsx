@@ -50,7 +50,7 @@ function CalendarSettingsContent() {
     createSignal<TurnOffCalendarTarget | null>(null);
   const ownedLinks = () =>
     (links.isSuccess ? (links.data?.links ?? []) : []).filter(
-      (l) => l.macro_id === userId()
+      (l) => l.rox_id === userId()
     );
   const accounts = (): ConnectedCalendarAccount[] => {
     const groups = groupCalendarSourcesByAccount(

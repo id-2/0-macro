@@ -1,7 +1,7 @@
 -- One viewer's channels, covering every way a channel gets its viewer-facing
 -- name: stored names, DMs and unnamed private channels named after people with
 -- and without profiles, owned, deleted, unknown and first-party bots.
-INSERT INTO macro_user (id, username, email, stripe_customer_id)
+INSERT INTO rox_user (id, username, email, stripe_customer_id)
 VALUES
     ('c0000000-0000-0000-0000-000000000000', 'viewer', 'viewer@example.com', 'cus_viewer'),
     ('c0000000-0000-0000-0000-000000000001', 'ada', 'ada@example.com', 'cus_ada'),
@@ -11,7 +11,7 @@ VALUES
     ('c0000000-0000-0000-0000-000000000005', 'noinfo', 'noinfo@example.com', 'cus_noinfo'),
     ('c0000000-0000-0000-0000-000000000006', 'former', 'former@example.com', 'cus_former');
 
-INSERT INTO "User" (id, email, macro_user_id)
+INSERT INTO "User" (id, email, rox_user_id)
 VALUES
     ('macro|viewer@example.com', 'viewer@example.com', 'c0000000-0000-0000-0000-000000000000'),
     ('macro|ada@example.com', 'ada@example.com', 'c0000000-0000-0000-0000-000000000001'),
@@ -23,7 +23,7 @@ VALUES
 
 -- noinfo has no profile row and ghost@example.com has no user row: both are
 -- known by the local part of their email.
-INSERT INTO macro_user_info (macro_user_id, first_name, last_name)
+INSERT INTO rox_user_info (rox_user_id, first_name, last_name)
 VALUES
     ('c0000000-0000-0000-0000-000000000000', 'Vera', 'Viewer'),
     ('c0000000-0000-0000-0000-000000000001', 'Ada', 'Lovelace'),

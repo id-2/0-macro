@@ -211,7 +211,7 @@ async fn connect_google_inbox(db: &PgPool) -> Uuid {
     let owner_id = format!("macro|outbox-{link_id}@example.com");
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         VALUES ($1, $2, $2, $3, 'GMAIL')
         "#,
         link_id,

@@ -671,7 +671,7 @@ mod test {
         let owner_mu_id = Uuid::now_v7();
         let owner_email = OWNER.trim_start_matches("macro|");
         sqlx::query!(
-            r#"INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $2) ON CONFLICT DO NOTHING"#,
+            r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $2) ON CONFLICT DO NOTHING"#,
             owner_mu_id,
             OWNER,
             owner_email,
@@ -680,7 +680,7 @@ mod test {
         .await
         .unwrap();
         sqlx::query!(
-            r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING"#,
+            r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING"#,
             OWNER,
             owner_email,
             owner_mu_id,

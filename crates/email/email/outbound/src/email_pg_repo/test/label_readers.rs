@@ -57,7 +57,7 @@ fn user(id: &str) -> RoxUserIdStr<'static> {
 
 /// The person who owns `inbox`.
 async fn owner_of(pool: &Pool<Postgres>, inbox: Uuid) -> RoxUserIdStr<'static> {
-    let owner = sqlx::query_scalar!("SELECT macro_id FROM email_links WHERE id = $1", inbox)
+    let owner = sqlx::query_scalar!("SELECT rox_id FROM email_links WHERE id = $1", inbox)
         .fetch_one(pool)
         .await
         .unwrap();
@@ -219,7 +219,7 @@ async fn labels_in_list(
         .get_email_thread_previews_impl(GetEmailsRequest {
             view: PreviewView::StandardLabel(PreviewViewStandardLabel::All),
             link_ids,
-            macro_id: reader,
+            rox_id: reader,
             limit: Some(50),
             query: Query::Sort(
                 SimpleSortMethod::UpdatedAt,

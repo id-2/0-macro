@@ -31,7 +31,7 @@ pub async fn handler(
 ) -> Result<Response, Response> {
     let unsubscribe_items = ctx
         .item_preferences
-        .list(user.authorization.user.macro_user_id)
+        .list(user.authorization.user.rox_user_id)
         .await
         .map_err(|e| {
             tracing::error!(error=?e, "unable to unsubscribe item");

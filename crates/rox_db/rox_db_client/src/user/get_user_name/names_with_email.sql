@@ -10,7 +10,7 @@
 WITH viewer_mailboxes AS MATERIALIZED (
     SELECT COALESCE(array_agg(id), '{}'::uuid[]) AS ids
     FROM email_links
-    WHERE macro_id = $1
+    WHERE rox_id = $1
 ),
 requested_ids AS (
     SELECT DISTINCT id
@@ -38,7 +38,7 @@ SELECT
     COALESCE(u."deactivatedAt" IS NOT NULL, FALSE) as "deactivated!"
 FROM requested_ids req
 LEFT JOIN "User" u ON u.id = req.id
-LEFT JOIN macro_user_info mui ON mui.macro_user_id = u.macro_user_id
+LEFT JOIN rox_user_info mui ON mui.rox_user_id = u.rox_user_id
 LEFT JOIN LATERAL (
     SELECT ec.name
     FROM email_contacts ec

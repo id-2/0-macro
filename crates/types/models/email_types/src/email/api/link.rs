@@ -71,7 +71,7 @@ impl From<crate::email::service::link::UserProvider> for UserProvider {
 pub struct Link {
     pub id: Uuid,
     #[schema(value_type = String)]
-    pub macro_id: RoxUserIdStr<'static>,
+    pub rox_id: RoxUserIdStr<'static>,
     pub fusionauth_user_id: String,
     #[schema(value_type = String)]
     pub email_address: EmailStr<'static>,

@@ -10,9 +10,9 @@ const IN_PROGRESS_USER_LINK_MAX_AGE: chrono::Duration = chrono::Duration::hours(
 
 pub async fn count_existing_in_progress_user_links_for_user(
     db: &sqlx::Pool<sqlx::Postgres>,
-    macro_user_id: &str,
+    rox_user_id: &str,
 ) -> anyhow::Result<i64> {
-    let macro_user_id = rox_uuid::string_to_uuid(macro_user_id)?;
+    let rox_user_id = rox_uuid::string_to_uuid(rox_user_id)?;
     let cutoff = (chrono::Utc::now() - IN_PROGRESS_USER_LINK_MAX_AGE).naive_utc();
     let count = sqlx::query!(
         r#"
@@ -21,11 +21,11 @@ pub async fn count_existing_in_progress_user_links_for_user(
             FROM
                 in_progress_user_link
             WHERE
-                macro_user_id = $1
+                rox_user_id = $1
                 AND created_at > $2
                 AND refused_at IS NULL
         "#,
-        &macro_user_id,
+        &rox_user_id,
         cutoff
     )
     .map(|row| row.count)
@@ -37,18 +37,18 @@ pub async fn count_existing_in_progress_user_links_for_user(
 
 pub async fn create_in_progress_user_link(
     db: &sqlx::Pool<sqlx::Postgres>,
-    macro_user_id: &str,
+    rox_user_id: &str,
 ) -> anyhow::Result<Uuid> {
-    let macro_user_id = rox_uuid::string_to_uuid(macro_user_id)?;
+    let rox_user_id = rox_uuid::string_to_uuid(rox_user_id)?;
     let link_id = rox_uuid::generate_uuid_v7();
 
     sqlx::query!(
         r#"
-            INSERT INTO in_progress_user_link (id, macro_user_id)
+            INSERT INTO in_progress_user_link (id, rox_user_id)
             VALUES ($1, $2)
         "#,
         &link_id,
-        &macro_user_id
+        &rox_user_id
     )
     .execute(db)
     .await?;
@@ -116,7 +116,7 @@ pub async fn begin_inbox_link(
                 r#"
                     DELETE FROM in_progress_user_link WHERE id IN (
                         SELECT id FROM in_progress_user_link
-                        WHERE macro_user_id = $1
+                        WHERE rox_user_id = $1
                             AND email_provider = 'GMAIL'
                             AND cardinality(requested_google_scopes) > 0
                             AND linked_email IS NULL
@@ -137,7 +137,7 @@ pub async fn begin_inbox_link(
                     DELETE FROM in_progress_user_link WHERE id IN (
                         SELECT a.id FROM microsoft_link_attempts a
                         JOIN in_progress_user_link p ON p.id = a.id
-                        WHERE p.macro_user_id = $1
+                        WHERE p.rox_user_id = $1
                             AND p.email_provider = 'OUTLOOK'
                             AND a.claimed_at IS NULL
                         FOR UPDATE OF a, p SKIP LOCKED
@@ -163,7 +163,7 @@ pub async fn begin_inbox_link(
     let filling = sqlx::query_scalar!(
         r#"
             SELECT created_at FROM in_progress_user_link
-            WHERE macro_user_id = $1 AND created_at > $2 AND refused_at IS NULL
+            WHERE rox_user_id = $1 AND created_at > $2 AND refused_at IS NULL
             ORDER BY created_at DESC
             OFFSET $3 LIMIT 1
         "#,
@@ -183,7 +183,7 @@ pub async fn begin_inbox_link(
         InboxLinkAttempt::Google { requested_scopes } => {
             sqlx::query!(
                 r#"
-                    INSERT INTO in_progress_user_link (id, macro_user_id, requested_google_scopes)
+                    INSERT INTO in_progress_user_link (id, rox_user_id, requested_google_scopes)
                     VALUES ($1, $2, $3)
                 "#,
                 link_id,
@@ -196,7 +196,7 @@ pub async fn begin_inbox_link(
         InboxLinkAttempt::Outlook => {
             sqlx::query!(
                 r#"
-                    INSERT INTO in_progress_user_link (id, macro_user_id, email_provider)
+                    INSERT INTO in_progress_user_link (id, rox_user_id, email_provider)
                     VALUES ($1, $2, 'OUTLOOK')
                 "#,
                 link_id,
@@ -275,7 +275,7 @@ pub async fn delete_day_old_in_progress_user_links(
     Ok(())
 }
 
-pub async fn get_macro_user_id_by_link_id(
+pub async fn get_rox_user_id_by_link_id(
     db: &sqlx::Pool<sqlx::Postgres>,
     link_id: &uuid::Uuid,
 ) -> anyhow::Result<Uuid> {
@@ -283,7 +283,7 @@ pub async fn get_macro_user_id_by_link_id(
         r#"
             SELECT
                 id,
-                macro_user_id
+                rox_user_id
             FROM
                 in_progress_user_link
             WHERE
@@ -291,7 +291,7 @@ pub async fn get_macro_user_id_by_link_id(
         "#,
         link_id
     )
-    .map(|row| row.macro_user_id)
+    .map(|row| row.rox_user_id)
     .fetch_one(db)
     .await?;
 
@@ -300,7 +300,7 @@ pub async fn get_macro_user_id_by_link_id(
 
 pub struct InProgressUserLink {
     pub email_provider: String,
-    pub macro_user_id: Uuid,
+    pub rox_user_id: Uuid,
     pub linked_email: Option<String>,
     /// Scopes Macro placed on the authorization request.
     pub requested_google_scopes: Vec<String>,
@@ -316,7 +316,7 @@ pub async fn get_in_progress_user_link(
         r#"
             SELECT
                 email_provider::text AS "email_provider!",
-                macro_user_id,
+                rox_user_id,
                 linked_email,
                 requested_google_scopes,
                 granted_google_scopes
@@ -332,7 +332,7 @@ pub async fn get_in_progress_user_link(
 
     Ok(InProgressUserLink {
         email_provider: row.email_provider,
-        macro_user_id: row.macro_user_id,
+        rox_user_id: row.rox_user_id,
         linked_email: row.linked_email,
         requested_google_scopes: row.requested_google_scopes,
         granted_google_scopes: row.granted_google_scopes,
@@ -351,10 +351,10 @@ pub async fn discard_owned_in_progress_user_link(
         r#"
             WITH refused AS (
                 UPDATE in_progress_user_link SET refused_at = now()
-                WHERE id = $1 AND macro_user_id::text = $2 AND identity_link_created
+                WHERE id = $1 AND rox_user_id::text = $2 AND identity_link_created
             )
             DELETE FROM in_progress_user_link
-            WHERE id = $1 AND macro_user_id::text = $2 AND NOT identity_link_created
+            WHERE id = $1 AND rox_user_id::text = $2 AND NOT identity_link_created
         "#,
         link_id,
         owner
@@ -382,7 +382,7 @@ pub async fn identity_link_attempts_to_release(
     Ok(sqlx::query_as!(
         IdentityLinkAttempt,
         r#"
-            SELECT id, macro_user_id AS fusionauth_user_id, linked_email AS "linked_email!"
+            SELECT id, rox_user_id AS fusionauth_user_id, linked_email AS "linked_email!"
             FROM in_progress_user_link
             WHERE identity_link_created
                 AND linked_email IS NOT NULL
@@ -411,7 +411,7 @@ pub async fn has_live_attempt_for_address(
         r#"
             SELECT EXISTS(
                 SELECT 1 FROM in_progress_user_link
-                WHERE macro_user_id = $1
+                WHERE rox_user_id = $1
                     AND id <> $2
                     AND lower(linked_email) = lower($3)
                     AND refused_at IS NULL

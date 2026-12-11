@@ -130,7 +130,7 @@ export function CallChoiceLines(props: {
 
 function callName(kind: CalendarCallKind): string {
   return match(kind)
-    .with('macro', () => t('calendar.macroCall'))
+    .with('macro', () => t('calendar.roxCall'))
     .with('google_meet', () => t('calendar.googleMeet'))
     .with('microsoft_teams', () => t('calendar.microsoftTeams'))
     .exhaustive();

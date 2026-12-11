@@ -2,7 +2,7 @@
 
 ## What it is
 
-Leaf value types shared across the backend and the web client: ids (`macro_user_id`, `bot_id`, `harness_id`), tokens, entity kinds, owners and error responses, and the `shared_types`/`<area>_types` wire models. No I/O; `sqlx`, `utoipa` and similar derives sit behind optional features. New ids get their own `ids/<thing>_id` crate.
+Leaf value types shared across the backend and the web client: ids (`rox_user_id`, `bot_id`, `harness_id`), tokens, entity kinds, owners and error responses, and the `shared_types`/`<area>_types` wire models. No I/O; `sqlx`, `utoipa` and similar derives sit behind optional features. New ids get their own `ids/<thing>_id` crate.
 
 Layer: `types` in [`.config/layers.toml`](../../.config/layers.toml), which
 lists what this group may depend on. `cargo x deps` reports edges that break it.
@@ -23,7 +23,7 @@ lists what this group may depend on. `cargo x deps` reports edges that break it.
 | [`ids/form_id`](ids/form_id/AGENTS.md) | Shared types for Forms: the ids of a form and its parts (`FormId`, `FormSectionId`, `FormQuestionId`, `FormResponseId`, `BookingProfileId`, `BookingEventTypeId`), each a … |
 | [`ids/harness_id`](ids/harness_id/AGENTS.md) |  |
 | [`ids/id_newtype`](ids/id_newtype/AGENTS.md) | Shared infrastructure: `uuid_id!`, the one way to declare a UUID-backed id newtype (CS-10). |
-| [`ids/macro_user_id`](ids/macro_user_id/AGENTS.md) | Shared infrastructure: the identity type used across the whole backend. |
+| [`ids/rox_user_id`](ids/rox_user_id/AGENTS.md) | Shared infrastructure: the identity type used across the whole backend. |
 | [`ids/rox_uuid`](ids/rox_uuid/AGENTS.md) |  |
 | [`ids/message_id`](ids/message_id/AGENTS.md) | Shared type for messaging: `MessageId`, the id of a message in a channel, document discussion or other message parent, a `uuid_id!` newtype (CS-10) that serializes as … |
 | [`ids/pairing_id`](ids/pairing_id/) | Shared pairing UUID identity, independent of the runtime and harness domains. |

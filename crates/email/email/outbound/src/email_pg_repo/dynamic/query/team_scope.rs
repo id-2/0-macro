@@ -221,7 +221,7 @@ const ALLOWED_HEAD: &str = r#"
                   AND EXISTS (
                       SELECT 1 FROM contributing cb
                       WHERE cb.link_id = t.link_id
-                        AND NOT crm_email_thread_excluded(cb.team_id, cb.macro_id, cb.link_id, t.id)
+                        AND NOT crm_email_thread_excluded(cb.team_id, cb.rox_id, cb.link_id, t.id)
 "#;
 const ALLOWED: &str = include_str!("team_scope/allowed.sql");
 
@@ -710,7 +710,7 @@ impl<'a> TeamRead<'a> {
         builder.push(
             r#"
         WITH contributing AS MATERIALIZED (
-            SELECT consent.team_id, l.id AS link_id, l.macro_id"#,
+            SELECT consent.team_id, l.id AS link_id, l.rox_id"#,
         );
         if !self.selected_inboxes.is_empty() {
             builder.push(",\n                   consent.mode, consent.active_rule_revision, member.team_role");
@@ -723,7 +723,7 @@ impl<'a> TeamRead<'a> {
         );
         builder.push_bind(self.team_id);
         builder.push(
-            r#" AND consent.user_id = l.macro_id
+            r#" AND consent.user_id = l.rox_id
              AND consent.link_id = l.id AND "#,
         );
         builder.push(if self.selected_inboxes.is_empty() {
@@ -737,7 +737,7 @@ impl<'a> TeamRead<'a> {
         );
         builder.push_bind(self.team_id);
         builder.push(
-            r#" AND member.user_id = l.macro_id
+            r#" AND member.user_id = l.rox_id
             WHERE l.id = ANY("#,
         );
         builder.push_bind(self.inboxes.clone());
@@ -765,13 +765,13 @@ impl<'a> TeamRead<'a> {
             r#" AND NOT c.email_sync
         ),
         personal_blocked AS MATERIALIZED (
-            SELECT b.user_id AS macro_id, lower(b.domain) AS suffix
+            SELECT b.user_id AS rox_id, lower(b.domain) AS suffix
             FROM crm_personal_email_blocklist b
             WHERE b.team_id = "#,
         );
         builder.push_bind(self.team_id);
         builder.push(
-            r#" AND b.user_id IN (SELECT macro_id FROM contributing)
+            r#" AND b.user_id IN (SELECT rox_id FROM contributing)
         )"#,
         );
         builder.push(",\n        ");

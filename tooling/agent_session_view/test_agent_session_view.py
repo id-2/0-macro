@@ -459,8 +459,8 @@ class Reconstruct(unittest.TestCase):
         commit = lookup(None, "2026-11-18T19:30:00Z", runs, releases)
         self.assertEqual(commit["sha"], "dce2afa890f")
 
-    def test_an_unseen_turn_checks_neither_the_session_preamble_nor_a_macro_prompt(self):
-        output = {"preamble": "P", "macro_prompt": "inline", "routed_macro_prompt": "routed",
+    def test_an_unseen_turn_checks_neither_the_session_preamble_nor_a_rox_prompt(self):
+        output = {"preamble": "P", "rox_prompt": "inline", "routed_rox_prompt": "routed",
                   "identities": [], "integrations": [], "docs": []}
         call_row = {"start_ms": seconds(1) * 1000, "eager_tools": 4,
                     "prompt_bytes": {"preamble": 40}, "prompt_hashes": {"preamble": "0123456789abcdef"}}
@@ -476,18 +476,18 @@ class Reconstruct(unittest.TestCase):
 
     def test_parts_pick_the_routed_prompt_by_guidance_and_flag_a_docs_byte_mismatch(self):
         docs = "\n<rox_sdk>\ncatalog</rox_sdk>\n"
-        output = {"preamble": "P", "macro_prompt": "inline guides", "routed_macro_prompt": "routed",
+        output = {"preamble": "P", "rox_prompt": "inline guides", "routed_rox_prompt": "routed",
                   "identities": [], "integrations": [], "docs": [docs]}
         call_row = {"start_ms": seconds(1) * 1000, "eager_tools": 4,
-                    "prompt_bytes": {"preamble": 1, "macro_prompt": 6, "memory": 900, "sdk_docs": len(docs)},
+                    "prompt_bytes": {"preamble": 1, "rox_prompt": 6, "memory": 900, "sdk_docs": len(docs)},
                     "prompt_hashes": {"preamble": reconstruct.short_hash("P"),
-                                      "macro_prompt": reconstruct.short_hash("routed"),
+                                      "rox_prompt": reconstruct.short_hash("routed"),
                                       "sdk_docs": reconstruct.short_hash(docs)}}
         turn = markdown_export.parse([prompt(0), end(5)])[0]
         context = {"documentation": {"entities": [], "guidance": "Selected", "bytes": 999}}
         found = {part["name"]: part for part in reconstruct.parts(context, turn, [call_row], output, iter(output["docs"]))}
         self.assertEqual(found["preamble"]["status"], "verified")
-        self.assertEqual(found["macro_prompt"]["text"], "routed")
+        self.assertEqual(found["rox_prompt"]["text"], "routed")
         self.assertEqual(found["memory"]["status"], "not reconstructed")
         self.assertIsNone(found["memory"]["text"])
         self.assertEqual(found["sdk_docs"]["status"], "mismatch")

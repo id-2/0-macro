@@ -63,7 +63,7 @@ pub(crate) trait EmailCodeSignupPort {
 
 /// A completed email-code login.
 pub(crate) struct EmailCodeLogin<'a> {
-    /// The FusionAuth user id, which is `macro_user.id`.
+    /// The FusionAuth user id, which is `rox_user.id`.
     pub fusionauth_user_id: &'a str,
     /// The address the code was sent to, lowercased.
     pub email: &'a str,

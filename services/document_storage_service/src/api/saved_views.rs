@@ -119,10 +119,10 @@ async fn get_views_handler(
 
     let views = ctx
         .saved_views
-        .legacy_list(user.authorization.user.macro_user_id.as_ref())
+        .legacy_list(user.authorization.user.rox_user_id.as_ref())
         .await?;
     let excluded_default_views = pg_view_storage
-        .get_excluded_default_views_for_user(user.authorization.user.macro_user_id.as_ref())
+        .get_excluded_default_views_for_user(user.authorization.user.rox_user_id.as_ref())
         .await?;
 
     Ok((
@@ -152,7 +152,7 @@ async fn create_view_handler(
     let new_view = ctx
         .saved_views
         .legacy_create(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             create_view_request.name,
             create_view_request.config,
         )
@@ -186,7 +186,7 @@ async fn delete_view_handler(
     Path(SavedViewParams { saved_view_id: id }): Path<SavedViewParams>,
 ) -> Result<StatusCode, SavedViewErr> {
     ctx.saved_views
-        .legacy_delete(user.authorization.user.macro_user_id.as_ref(), id)
+        .legacy_delete(user.authorization.user.rox_user_id.as_ref(), id)
         .await?;
 
     Ok(StatusCode::OK)
@@ -214,7 +214,7 @@ async fn patch_view_handler(
 ) -> Result<StatusCode, SavedViewErr> {
     ctx.saved_views
         .legacy_patch(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             id,
             patch.name.as_deref(),
             patch.config.as_ref(),
@@ -246,7 +246,7 @@ pub async fn exclude_default_view_handler(
 
     pg_view_storage
         .create_excluded_default_view(ExcludedDefaultView::new(
-            user.authorization.user.macro_user_id.to_string(),
+            user.authorization.user.rox_user_id.to_string(),
             id.to_string(),
         ))
         .await?;

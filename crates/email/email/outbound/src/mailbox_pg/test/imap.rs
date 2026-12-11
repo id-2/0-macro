@@ -8,7 +8,7 @@ async fn imap_and_outlook_workers_claim_their_own_provider_without_rollout_evalu
     let imap_link = Uuid::from_u128(42);
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, grant_generation)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, grant_generation)
             VALUES ($1, 'macro|imap@example.com', 'imap-owner', 'imap@example.com', 'IMAP', 1)
         "#,
         imap_link,
@@ -1050,7 +1050,7 @@ async fn imap_discovery_skips_a_mailbox_that_needs_reauth_while_outlook_probes_i
     let outlook_link = Uuid::from_u128(300);
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, grant_generation)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, grant_generation)
             VALUES ($1, 'macro|outlook-reauth@example.com', 'outlook-owner', 'outlook-reauth@example.com', 'OUTLOOK', 1)
         "#,
         outlook_link,

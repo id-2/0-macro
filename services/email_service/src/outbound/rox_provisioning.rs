@@ -535,20 +535,20 @@ pub async fn get_mailbox_by_handle(
 /// `email_links` so `@rox.one` setup never resets it.
 pub async fn get_primary_external_mailbox(
     db: &PgPool,
-    macro_id: &str,
+    rox_id: &str,
 ) -> Result<Option<PrimaryMailboxSelection>, RoxProvisioningError> {
     let row = sqlx::query(
         r#"
         SELECT provider::text AS provider, email_address::text AS email_address
         FROM email_links
-        WHERE macro_id = $1
+        WHERE rox_id = $1
           AND provider IN ('GMAIL', 'OUTLOOK')
           AND is_primary = true
           AND deleting_at IS NULL
         LIMIT 1
         "#,
     )
-    .bind(macro_id)
+    .bind(rox_id)
     .fetch_optional(db)
     .await
     .map_err(|_| RoxProvisioningError::StorageUnavailable)?;
@@ -718,24 +718,24 @@ pub async fn get_directory_entry_by_account(
 }
 
 /// Resolves an authenticated caller's immutable `account_id` from `account_user_links`
-/// using `user_profile_id` (`macro|<email>`) and/or `macro_user_id` (`Uuid`).
+/// using `user_profile_id` (`macro|<email>`) and/or `rox_user_id` (`Uuid`).
 pub async fn resolve_account_id_for_profile(
     db: &PgPool,
     user_profile_id: &str,
-    macro_user_id: Option<Uuid>,
+    rox_user_id: Option<Uuid>,
 ) -> Result<Option<Uuid>, RoxProvisioningError> {
     sqlx::query_scalar::<_, Uuid>(
         r#"
         SELECT account_id
         FROM account_user_links
         WHERE user_profile_id = $1
-           OR ($2::uuid IS NOT NULL AND macro_user_id = $2)
+           OR ($2::uuid IS NOT NULL AND rox_user_id = $2)
         ORDER BY (user_profile_id = $1) DESC
         LIMIT 1
         "#,
     )
     .bind(user_profile_id)
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .fetch_optional(db)
     .await
     .map_err(|_| RoxProvisioningError::StorageUnavailable)
@@ -746,7 +746,7 @@ pub async fn resolve_account_id_for_profile(
 pub async fn verify_pg_outbound_sender_if_rox(
     db: &PgPool,
     user_profile_id: &str,
-    macro_user_id: Option<Uuid>,
+    rox_user_id: Option<Uuid>,
     from_address: &str,
 ) -> Result<Option<RoxDirectoryEntry>, RoxOutboundSenderError> {
     if !is_rox_email_address(from_address) {
@@ -754,7 +754,7 @@ pub async fn verify_pg_outbound_sender_if_rox(
     }
     let handle = parse_rox_sender_handle_strict(from_address)
         .ok_or(RoxOutboundSenderError::UnauthorizedSender)?;
-    let sender_account_id = resolve_account_id_for_profile(db, user_profile_id, macro_user_id)
+    let sender_account_id = resolve_account_id_for_profile(db, user_profile_id, rox_user_id)
         .await
         .map_err(|_| RoxOutboundSenderError::StorageUnavailable)?
         .ok_or(RoxOutboundSenderError::UnauthorizedSender)?;

@@ -98,7 +98,7 @@ fn verified_mailbox_account_uses_existing_scoped_delegation() {
 }
 
 #[test]
-fn new_mailbox_uses_existing_macro_identity_without_moving_the_oauth_owner() {
+fn new_mailbox_uses_existing_rox_identity_without_moving_the_oauth_owner() {
     let (request, grant, mut snapshot) = fixtures();
     snapshot.existing = None;
     let owner = RoxUserIdStr::try_from("macro|mailbox@example.com".to_owned()).unwrap();

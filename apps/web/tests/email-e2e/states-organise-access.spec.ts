@@ -90,7 +90,7 @@ async function takeBackAccess(
   await mailbox.stack.sql(
     `DELETE FROM entity_access
      WHERE entity_id = '${threadId}'::uuid AND entity_type = 'email_thread'
-       AND source_id = '${mailbox.user.macroUserId}' AND source_type = 'user'
+       AND source_id = '${mailbox.user.roxUserId}' AND source_type = 'user'
      RETURNING entity_id`
   );
   await expect
@@ -134,7 +134,7 @@ async function expectRequestAtOwner(
   expect(state.pendingCount).toBe(1);
   expect(state.requests).toEqual([
     expect.objectContaining({
-      requesterId: mailbox.user.macroUserId,
+      requesterId: mailbox.user.roxUserId,
       requestedLevel: 'view',
       status: 'pending',
     }),

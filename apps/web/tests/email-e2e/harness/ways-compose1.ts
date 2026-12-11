@@ -69,7 +69,7 @@ export async function addContacts(
   mailbox: Mailbox,
   addresses: string[]
 ): Promise<void> {
-  const me = mailbox.user.macroUserId;
+  const me = mailbox.user.roxUserId;
   const values = addresses
     .map(
       (address) =>

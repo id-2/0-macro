@@ -52,16 +52,16 @@ pub fn publish_email_event<B: RoxEventBroker>(broker: &B, event: &EmailMacroEven
 }
 
 /// Send message to connection gateway to trigger email refresh if user is active on FE
-#[tracing::instrument(skip(client, macro_id), level = "debug")]
+#[tracing::instrument(skip(client, rox_id), level = "debug")]
 pub async fn cg_refresh_email(
     client: &ConnectionGatewayClient,
-    macro_id: &str,
+    rox_id: &str,
     event: RefreshEmailEvent,
 ) {
     if cfg!(feature = "connection_gateway") {
         let payload = serde_json::to_value(&event).unwrap_or_default();
         let _ = client
-            .refresh_email(macro_id, payload)
+            .refresh_email(rox_id, payload)
             .await
             .inspect_err(|e| tracing::error!(error = %e, "Failed to refresh email"));
     }

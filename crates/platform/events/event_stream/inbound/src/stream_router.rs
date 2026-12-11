@@ -177,7 +177,7 @@ async fn principal<B: BotOwners>(
     headers: &HeaderMap,
     bot_owners: &B,
 ) -> Result<StreamPrincipal, StreamHandlerError> {
-    let user = acting_user.macro_user_id.clone();
+    let user = acting_user.rox_user_id.clone();
     match authorization {
         RoxAuthorization::Bot(bot) => {
             let bot_id = bot.bot_id.as_uuid();
@@ -261,7 +261,7 @@ impl<Auth: RoxAuthorizationService> CredentialCheck for RequestCredential<Auth> 
             )
             .await;
             Ok(authorized.is_ok_and(|authorized| {
-                authorized.authorization.user.macro_user_id.as_ref() == self.user
+                authorized.authorization.user.rox_user_id.as_ref() == self.user
             }))
         })
     }
@@ -361,7 +361,7 @@ where
     let credential = Arc::new(RequestCredential {
         headers,
         uri,
-        user: acting_user.macro_user_id.as_ref().to_owned(),
+        user: acting_user.rox_user_id.as_ref().to_owned(),
         authorization_state: state.authorization_state.clone(),
     });
 

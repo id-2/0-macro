@@ -22,7 +22,7 @@ SERVICE = "service:agent-harness-service"
 PAGE_LIMIT = 1000
 TRACES_PER_QUERY = 40
 PROMPT_SECTIONS = [
-    "preamble", "macro_prompt", "identity", "session_instructions", "session_note",
+    "preamble", "rox_prompt", "identity", "session_instructions", "session_note",
     "opener_note", "memory", "model_id", "connected_integrations", "sdk_docs",
     "unsectioned", "tools.eager", "tools.loaded", "history", "tool_results",
 ]

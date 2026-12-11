@@ -1,4 +1,4 @@
-import { type RoxId, tryRoxId } from '@core/user/macroId';
+import { type RoxId, tryRoxId } from '@core/user/roxId';
 
 /**
  * Who performed an activity event, parsed once from the wire `actorId`.

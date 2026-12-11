@@ -34,7 +34,7 @@ pub const PURPOSE_AI_OVERAGE: &str = "ai_overage";
 /// [`PURPOSE_METADATA_KEY`] value for an automatic credit-reload invoice.
 pub const PURPOSE_AI_CREDIT_RELOAD: &str = "ai_credit_reload";
 /// Metadata key carrying the payer's Macro user id.
-pub const PAYER_METADATA_KEY: &str = "macro_user_id";
+pub const PAYER_METADATA_KEY: &str = "rox_user_id";
 /// Metadata key carrying the `ai_overage_charge` id on overage invoices.
 pub const CHARGE_METADATA_KEY: &str = "rox_charge_id";
 /// Metadata key carrying the `ai_credit_reload` id on reload invoices.

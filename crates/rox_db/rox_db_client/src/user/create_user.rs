@@ -30,9 +30,9 @@ pub async fn create_user(
     // Create macro user (unconfirmed until FusionAuth fires user.create.complete
     // or mints a JWT, so a retry after a timed-out user.create can adopt it).
     let claim_handle_now = rox_user_id::handle::MailboxHandle::parse(username).is_ok();
-    let macro_user_id: uuid::Uuid = sqlx::query_scalar(
+    let rox_user_id: uuid::Uuid = sqlx::query_scalar(
         r#"
-        INSERT INTO "macro_user" (
+        INSERT INTO "rox_user" (
             "id", "username", "stripe_customer_id", "email", "has_trialed",
             "signup_confirmed", "mailbox_handle_claimed_at"
         )
@@ -52,7 +52,7 @@ pub async fn create_user(
 
     sqlx::query!(
         r#"
-        INSERT INTO "macro_user_email_verification" ("macro_user_id", "email", "is_verified")
+        INSERT INTO "rox_user_email_verification" ("rox_user_id", "email", "is_verified")
         VALUES ($1, $2, $3)
         "#,
         &id,
@@ -67,7 +67,7 @@ pub async fn create_user(
 
     let user_id = sqlx::query!(
         r#"
-        INSERT INTO "User" ("id", "email", "stripeCustomerId", "organizationId", "macro_user_id", "isAgent")
+        INSERT INTO "User" ("id", "email", "stripeCustomerId", "organizationId", "rox_user_id", "isAgent")
         VALUES ($1, $2, $3, $4, $5, $6)
         RETURNING id
         "#,
@@ -75,7 +75,7 @@ pub async fn create_user(
         email,
         stripe_customer_id,
         organization_id,
-        &macro_user_id,
+        &rox_user_id,
         is_agent
     )
     .map(|row| row.id)
@@ -99,7 +99,7 @@ pub async fn create_user(
     if !is_agent {
         crate::user::account::ensure_account_link_in_tx(
             &mut *transaction,
-            macro_user_id,
+            rox_user_id,
             &id,
             crate::user::account::AccountStatus::Pending,
             true,
@@ -121,24 +121,24 @@ pub async fn create_user_profile(
     organization_id: Option<i32>,
     roles: HashSet<String>,
 ) -> anyhow::Result<()> {
-    let macro_user_id = rox_uuid::string_to_uuid(id)?;
+    let rox_user_id = rox_uuid::string_to_uuid(id)?;
     let user_profile_id = format!("macro|{}", email);
 
     let mut transaction = db.begin().await?;
 
     let user_id = sqlx::query!(
         r#"
-        INSERT INTO "User" ("id", "email", "organizationId", "macro_user_id", "isAgent")
+        INSERT INTO "User" ("id", "email", "organizationId", "rox_user_id", "isAgent")
         VALUES (
             $1, $2, $3, $4,
-            COALESCE((SELECT BOOL_OR(u."isAgent") FROM "User" u WHERE u.macro_user_id = $4), FALSE)
+            COALESCE((SELECT BOOL_OR(u."isAgent") FROM "User" u WHERE u.rox_user_id = $4), FALSE)
         )
         RETURNING id
         "#,
         &user_profile_id,
         email,
         organization_id,
-        &macro_user_id
+        &rox_user_id
     )
     .map(|row| row.id)
     .fetch_one(&mut *transaction)
@@ -159,7 +159,7 @@ pub async fn create_user_profile(
 
     crate::user::account::ensure_account_link_in_tx(
         &mut *transaction,
-        macro_user_id,
+        rox_user_id,
         &user_profile_id,
         crate::user::account::AccountStatus::Pending,
         false,

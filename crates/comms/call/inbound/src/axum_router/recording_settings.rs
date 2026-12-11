@@ -29,7 +29,7 @@ pub async fn get_recording_settings_handler<
 ) -> Result<Json<CallRecordingSettings>, CallHttpError> {
     let settings = state
         .service
-        .get_recording_settings(user.authorization.user.macro_user_id.clone())
+        .get_recording_settings(user.authorization.user.rox_user_id.clone())
         .await?;
     Ok(Json(settings))
 }
@@ -64,7 +64,7 @@ pub async fn set_recording_settings_handler<
     }
     let settings = state
         .service
-        .set_recording_settings(user.authorization.user.macro_user_id.clone(), settings)
+        .set_recording_settings(user.authorization.user.rox_user_id.clone(), settings)
         .await?;
     Ok(Json(settings))
 }

@@ -84,7 +84,7 @@ where
     )
 )]
 #[tracing::instrument(
-    skip(links, macro_user, service, preview_view),
+    skip(links, rox_user, service, preview_view),
     fields(
         view = preview_view.span_value(),
         fusionauth_user_id = tracing::field::Empty,
@@ -92,13 +92,13 @@ where
 )]
 async fn cursor_handler<T: EmailService, Auth: RoxAuthorizationService>(
     State(service): State<EmailRouterState<T>>,
-    Cached(macro_user): Cached<RoxAuthorizationExtractor<Auth, UserOrInternal>>,
+    Cached(rox_user): Cached<RoxAuthorizationExtractor<Auth, UserOrInternal>>,
     Cached(MultiEmailLinkExtractor(links, _)): Cached<MultiEmailLinkExtractor<T, Auth>>,
     PreviewViewPathExtractor(preview_view): PreviewViewPathExtractor,
     extract::Query(params): extract::Query<GetPreviewsCursorParams>,
     cursor: Option<CursorWithValAndFilter<Uuid, SimpleSortMethod, ()>>,
 ) -> Result<Json<ApiPaginatedThreadCursor>, GetPreviewsCursorError> {
-    let user = &macro_user.authorization.user;
+    let user = &rox_user.authorization.user;
     let span = tracing::Span::current();
     span.record(
         "fusionauth_user_id",
@@ -111,7 +111,7 @@ async fn cursor_handler<T: EmailService, Auth: RoxAuthorizationService>(
             .get_email_thread_previews(GetEmailsRequest {
                 view: preview_view,
                 link_ids: links.iter().map(|link| link.id).collect(),
-                macro_id: user.macro_user_id.clone(),
+                rox_id: user.rox_user_id.clone(),
                 limit: params.limit,
                 query: cursor
                     .into_query(

@@ -3,7 +3,7 @@ import type { CustomFileOperation } from '@components/app/split-layout/component
 import type { SplitFileMenuAction } from '@components/app/split-layout/context';
 import { editorStateAsMarkdown } from '@core/component/LexicalMarkdown/utils';
 import { toast } from '@core/component/Toast/Toast';
-import { macroIdToEmail, tryRoxId } from '@core/user';
+import { roxIdToEmail, tryRoxId } from '@core/user';
 import { copyBranchNameToClipboard } from '@core/util/branchName';
 import { fireAndForget } from '@core/util/fireAndForget';
 import CaretDown from '@icon/system/regular/caret-down.svg';
@@ -65,8 +65,8 @@ function promptThreadLines(threads: PromptThread[]): string[] {
   for (const thread of threads) {
     lines.push(`<comment-thread thread-id="${thread.threadId}">`);
     for (const comment of thread.comments) {
-      const macroId = tryRoxId(comment.author);
-      const author = macroId ? macroIdToEmail(macroId) : comment.author;
+      const roxId = tryRoxId(comment.author);
+      const author = roxId ? roxIdToEmail(roxId) : comment.author;
       const createdAt = comment.createdAt
         ? ` created-at="${comment.createdAt}"`
         : '';

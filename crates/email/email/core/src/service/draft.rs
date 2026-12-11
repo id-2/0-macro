@@ -34,7 +34,7 @@ where
     ) -> Result<Option<crate::models::mailbox_operation::MessageOperationStatus>, EmailErr> {
         let ids = self
             .email_repo
-            .inboxes_for_macro_id(actor)
+            .inboxes_for_rox_id(actor)
             .await
             .map_err(anyhow::Error::from)?
             .into_iter()
@@ -61,7 +61,7 @@ where
     ) -> Result<Uuid, EmailErr> {
         let ids: Vec<Uuid> = self
             .email_repo
-            .inboxes_for_macro_id(actor.clone())
+            .inboxes_for_rox_id(actor.clone())
             .await
             .map_err(anyhow::Error::from)?
             .into_iter()
@@ -102,20 +102,20 @@ where
     }
 
     test_visible! {
-    #[tracing::instrument(err, skip(self, macro_id, input))]
+    #[tracing::instrument(err, skip(self, rox_id, input))]
     pub(crate) async fn save_draft_for_user_impl(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         link_id: Option<Uuid>,
         mut input: CreateDraftInput,
     ) -> Result<SavedUserDraft, EmailErr> {
-        input.actor = Some(macro_id.clone().into_owned());
+        input.actor = Some(rox_id.clone().into_owned());
         let accessible_inboxes = self
             .email_repo
-            .inboxes_for_macro_id(macro_id.clone())
+            .inboxes_for_rox_id(rox_id.clone())
             .await
             .map_err(anyhow::Error::from)?;
-        let link = resolve_target_link(&accessible_inboxes, link_id, &macro_id)?.clone();
+        let link = resolve_target_link(&accessible_inboxes, link_id, &rox_id)?.clone();
         let accessible_link_ids: Vec<Uuid> = accessible_inboxes.iter().map(|l| l.id).collect();
         self.resolve_client_handles(&mut input, &accessible_link_ids)
             .await?;
@@ -142,7 +142,7 @@ where
             self.email_repo
                 .message_timestamps(draft.db_id, draft.link_id),
             self.email_repo
-                .labels_by_message_ids(&message_ids, Some(&macro_id)),
+                .labels_by_message_ids(&message_ids, Some(&rox_id)),
             self.email_repo.message_operation_facts(&message_ids),
             self.email_repo.senders_by_message_ids(&message_ids),
         )
@@ -259,17 +259,17 @@ where
     }
 
     test_visible! {
-    #[tracing::instrument(err, skip(self, macro_id))]
+    #[tracing::instrument(err, skip(self, rox_id))]
     pub(crate) async fn delete_draft_for_user_impl(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         draft_id: Uuid,
 
         expected_generation: i32,
     ) -> Result<DeletedUserDraft, EmailErr> {
         let accessible_link_ids: Vec<Uuid> = self
             .email_repo
-            .inboxes_for_macro_id(macro_id.clone())
+            .inboxes_for_rox_id(rox_id.clone())
             .await
             .map_err(anyhow::Error::from)?
             .iter()
@@ -328,7 +328,7 @@ where
                 msg.db_id,
                 msg.thread_db_id,
                 &accessible_link_ids,
-                Some(macro_id.as_ref()),
+                Some(rox_id.as_ref()),
                 expected_generation,
             )
             .await?;
@@ -456,7 +456,7 @@ where
             bcc: resolved.bcc,
             body_text: resolved.body_text,
             body_html: resolved.body_html,
-            body_macro: resolved.body_macro,
+            body_rox: resolved.body_rox,
             headers_json: resolved.headers_json,
             send_time: resolved.send_time,
         })
@@ -586,7 +586,7 @@ where
             bcc: input.bcc,
             body_text: input.body_text,
             body_html: input.body_html,
-            body_macro: input.body_macro,
+            body_rox: input.body_rox,
             headers_json: input.headers_json,
             send_time: input.send_time,
             actor_id: input.actor.as_ref().map(|actor| actor.as_ref().to_owned()),
@@ -994,7 +994,7 @@ fn resolve_thread_hint(existing: Option<&ThreadRow>, link_id: Uuid) -> ThreadHin
 
 /// Resolve the single inbox a draft save targets from the caller's accessible
 /// `links`. With an explicit `link_id`, the matching accessible link is used;
-/// without one, the caller's own `is_primary` link. The `macro_id` guard
+/// without one, the caller's own `is_primary` link. The `rox_id` guard
 /// matters: the links list includes delegated inboxes, which are primary for
 /// *their* account. Mirrors the `X-Email-Link-Id` axum extractor's semantics
 /// for transports that carry the inbox by value instead of a header.
@@ -1007,7 +1007,7 @@ pub(super) fn resolve_target_link<'a>(
         Some(id) => links.iter().find(|link| link.id == id),
         None => links
             .iter()
-            .find(|link| link.is_primary && &link.macro_id == caller),
+            .find(|link| link.is_primary && &link.rox_id == caller),
     }
     .ok_or(EmailErr::InboxNotFound)
 }
@@ -1023,7 +1023,7 @@ async fn render_markdown_body(
     };
 
     let has_other_body =
-        input.body_text.is_some() || input.body_html.is_some() || input.body_macro.is_some();
+        input.body_text.is_some() || input.body_html.is_some() || input.body_rox.is_some();
     if has_other_body {
         return Err(EmailErr::InvalidDraft(
             "A Markdown body cannot be combined with a text, HTML or Macro body".into(),

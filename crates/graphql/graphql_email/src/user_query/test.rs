@@ -26,10 +26,10 @@ struct FakeEmailUserService {
 impl EmailUserService for FakeEmailUserService {
     async fn get_user_email_senders(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
         link_id: Uuid,
     ) -> Result<Vec<email_core::senders::SendAsAddress>, EmailErr> {
-        self.requested_users.lock().unwrap().push(macro_id);
+        self.requested_users.lock().unwrap().push(rox_id);
         if link_id == Uuid::from_u128(3) {
             return Err(EmailErr::SendAsPermissionRequired);
         }
@@ -43,9 +43,9 @@ impl EmailUserService for FakeEmailUserService {
 
     async fn get_user_email_labels(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
     ) -> Result<Vec<LinkLabel>, EmailErr> {
-        self.requested_users.lock().unwrap().push(macro_id);
+        self.requested_users.lock().unwrap().push(rox_id);
         if self.fail {
             return Err(EmailErr::InvalidEmailFilter(
                 "sensitive label database detail".to_owned(),
@@ -56,9 +56,9 @@ impl EmailUserService for FakeEmailUserService {
 
     async fn get_user_email_links(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
     ) -> Result<Vec<UserEmailLink>, EmailErr> {
-        self.requested_users.lock().unwrap().push(macro_id);
+        self.requested_users.lock().unwrap().push(rox_id);
         if self.fail {
             return Err(EmailErr::InvalidEmailFilter(
                 "sensitive link database detail".to_owned(),
@@ -95,7 +95,7 @@ fn link() -> UserEmailLink {
     UserEmailLink {
         draft_is_signal: true,
         id: Uuid::from_u128(2),
-        macro_id: RoxUserIdStr::try_from_email("owner@example.com").unwrap(),
+        rox_id: RoxUserIdStr::try_from_email("owner@example.com").unwrap(),
         email_address: EmailStr::try_from("inbox@example.com".to_owned()).unwrap(),
         photo_url: Some("https://example.com/photo.png".to_owned()),
         provider: UserProvider::Gmail,
@@ -134,7 +134,7 @@ async fn resolves_labels_and_links_for_the_bound_authenticated_user() {
                     messageListVisibility labelListVisibility type
                 }
                 emailLinks {
-                    id macroId emailAddress photoUrl provider isSyncActive syncStatus
+                    id roxId emailAddress photoUrl provider isSyncActive syncStatus
                     needsReauth settings { signatureOnRepliesForwards signature }
                     isPrimary needsCalendarPermission calendarDisabled hasCalendarData
                     createdAt updatedAt
@@ -154,7 +154,7 @@ async fn resolves_labels_and_links_for_the_bound_authenticated_user() {
     assert_eq!(label["type"], "user");
 
     let link = &data["emailLinks"][0];
-    assert_eq!(link["macroId"], "macro|owner@example.com");
+    assert_eq!(link["roxId"], "macro|owner@example.com");
     assert_eq!(link["emailAddress"], "inbox@example.com");
     assert_eq!(link["provider"], "GMAIL");
     assert_eq!(link["syncStatus"], "NEEDS_REAUTH");

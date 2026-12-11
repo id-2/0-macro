@@ -112,7 +112,7 @@ async fn ids_search(
 /// Searches chats by owner or IDs
 async fn owner_search<'a>(
     db: &Pool<Postgres>,
-    macro_user_id: &RoxUserId<Lowercase<'a>>,
+    rox_user_id: &RoxUserId<Lowercase<'a>>,
     chat_ids: &[Uuid],
     search_pattern: String,
     excluded_patterns: &[String],
@@ -169,7 +169,7 @@ async fn owner_search<'a>(
             ORDER BY c."updatedAt" DESC, c.id DESC
             LIMIT $4
         "#,
-        macro_user_id.as_ref(),
+        rox_user_id.as_ref(),
         &chat_ids
             .iter()
             .map(|id| id.to_string())
@@ -204,7 +204,7 @@ async fn owner_search<'a>(
 /// `excluded_terms` is left out, and a chat must meet every group of
 /// `tag_groups` by holding any one of its property option ids.
 #[tracing::instrument(
-    skip(db, macro_user_id, term, excluded_terms),
+    skip(db, rox_user_id, term, excluded_terms),
     fields(term_len = term.len(), excluded_terms = excluded_terms.len()),
     err
 )]
@@ -214,12 +214,12 @@ async fn owner_search<'a>(
         time = 30,
         result = true,
         key = "String",
-        convert = r#"{ format!("{}-{:?}-{}-{:?}-{}-{:?}-{}-{}", macro_user_id.as_ref(), chat_ids, term, excluded_terms, ids_only, tag_groups, limit, cursor.as_ref().and_then(|c| c.as_updated_at()).map(|(id, ts)| format!("{}-{}", id, ts)).unwrap_or_default()) }"#
+        convert = r#"{ format!("{}-{:?}-{}-{:?}-{}-{:?}-{}-{}", rox_user_id.as_ref(), chat_ids, term, excluded_terms, ids_only, tag_groups, limit, cursor.as_ref().and_then(|c| c.as_updated_at()).map(|(id, ts)| format!("{}-{}", id, ts)).unwrap_or_default()) }"#
     )
 )]
 pub async fn search_chat_names<'a>(
     db: &Pool<Postgres>,
-    macro_user_id: &RoxUserId<Lowercase<'a>>,
+    rox_user_id: &RoxUserId<Lowercase<'a>>,
     chat_ids: &[Uuid],
     term: String,
     excluded_terms: &[String],
@@ -266,7 +266,7 @@ pub async fn search_chat_names<'a>(
     } else {
         owner_search(
             db,
-            macro_user_id,
+            rox_user_id,
             chat_ids,
             search_pattern,
             &excluded_patterns,

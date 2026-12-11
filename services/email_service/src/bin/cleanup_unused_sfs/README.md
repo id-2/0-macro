@@ -59,7 +59,7 @@ cargo run --bin cleanup_unused_sfs
 
 ### With Custom Configuration
 ```bash
-export DATABASE_URL="postgresql://user:pass@localhost/macrodb"
+export DATABASE_URL="postgresql://user:pass@localhost/roxdb"
 export SFS_URL="https://static-file-service-dev.macro.com"
 export INTERNAL_AUTH_KEY="your-auth-key-here"
 export DESTINATION_URL_PREFIX="https://static-file-service-dev.macro.com/file/"

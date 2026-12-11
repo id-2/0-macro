@@ -4,7 +4,7 @@ use rox_env_var::{env_vars, maybe_env_vars};
 
 /// Holds all configuration loaded from environment variables.
 pub struct Config {
-    pub macro_ids: String,
+    pub rox_ids: String,
     pub database_url: String,
     pub environment: Environment,
     /// PostHog project key the `contacts-list-writes` flag is read with;
@@ -28,7 +28,7 @@ impl Config {
     /// Returns an error if any required variable is not set.
     pub fn from_env() -> anyhow::Result<Self> {
         Ok(Self {
-            macro_ids: RoxIds::new().context("ROX_IDS not set")?.to_string(),
+            rox_ids: RoxIds::new().context("ROX_IDS not set")?.to_string(),
             database_url: DatabaseUrl::new()
                 .context("DATABASE_URL not set")?
                 .to_string(),

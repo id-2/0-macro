@@ -91,7 +91,7 @@ where
         // (the `crm_contact_sources` FK to `email_links` cascades when the
         // upcoming `purge_link` deletes the link row, so the link-scoped source rows go
         // away regardless), so we log and continue rather than bailing.
-        let rox_id_str = link.macro_id.to_string();
+        let rox_id_str = link.rox_id.to_string();
         match self.crm.get_team_id_for_user(&rox_id_str).await {
             Ok(Some(team_id)) => {
                 if let Err(e) = self.crm.depopulate_link_in_team(&team_id, &link.id).await {
@@ -116,17 +116,17 @@ where
         // The teardown is async relative to the delete request, so signal completion
         // now that the rows are gone — a client showing this inbox can drop its data.
         self.refresh
-            .link_removed(link.macro_id.as_ref(), link.id)
+            .link_removed(link.rox_id.as_ref(), link.id)
             .await;
         // The purge removed the inbox's Gmail or Outlook contacts with its row.
-        self.refresh.directory_changed(&link.macro_id).await;
+        self.refresh.directory_changed(&link.rox_id).await;
 
         let _ = self
             .broker
             .send_event(&EmailMacroEvent::link_disconnected(
                 LinkDisconnectedMetadata {
                     link_id: link.id,
-                    owner: link.macro_id.clone(),
+                    owner: link.rox_id.clone(),
                     email_address: link.email_address.0.as_ref().to_string(),
                     reason: match deletion_reason {
                         DeletionReason::Unused => LinkDisconnectReason::Unused,
@@ -157,7 +157,7 @@ where
         match self.repository.acquire().await {
             Ok(mut conn) => {
                 match conn
-                    .delete_promoted_mailbox_user(link.macro_id.as_ref())
+                    .delete_promoted_mailbox_user(link.rox_id.as_ref())
                     .await
                 {
                     Ok(Some(minted_id)) => {

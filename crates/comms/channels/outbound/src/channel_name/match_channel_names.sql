@@ -72,7 +72,7 @@ CROSS JOIN LATERAL (
                         ''
                     )
                     FROM "User" u
-                    JOIN macro_user_info mui ON mui.macro_user_id = u.macro_user_id
+                    JOIN rox_user_info mui ON mui.rox_user_id = u.rox_user_id
                     WHERE u.id = other.user_id
                 ),
                 split_part(split_part(other.user_id, '|', 2), '@', 1)

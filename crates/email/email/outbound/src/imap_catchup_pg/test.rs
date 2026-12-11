@@ -8,7 +8,7 @@ async fn seed(db: &PgPool, count: u128) -> (Uuid, Vec<Uuid>, PgImapCatchup) {
     let link = Uuid::from_u128(1000);
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, grant_generation)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, grant_generation)
         VALUES ($1, 'macro|catchup-owner@example.com', 'catchup-owner', 'catchup-owner@example.com', 'IMAP', 1)
         "#,
         link,

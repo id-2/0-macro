@@ -166,7 +166,7 @@ impl TeamAgentRepository for PgTeamAgentsRepo {
 
     #[tracing::instrument(skip_all, err)]
     async fn delete_account(&self, user_id: &RoxUserIdStr<'_>) -> Result<(), Self::Err> {
-        // Deleting macro_user cascades to "User" and everything keyed on it,
+        // Deleting rox_user cascades to "User" and everything keyed on it,
         // including the team membership, the team_agents row and agent_repos.
         // Under the proxy pool's lock: the cascade ends the agent's lease, and
         // the pool's writers take a proxy's row before its teammate's.
@@ -176,8 +176,8 @@ impl TeamAgentRepository for PgTeamAgentsRepo {
             .await?;
         sqlx::query!(
             r#"
-            DELETE FROM macro_user
-            WHERE id = (SELECT macro_user_id FROM "User" WHERE id = $1)
+            DELETE FROM rox_user
+            WHERE id = (SELECT rox_user_id FROM "User" WHERE id = $1)
             "#,
             user_id.as_ref(),
         )
@@ -317,11 +317,11 @@ impl TeamAgentRepository for PgTeamAgentsRepo {
                 WITH account AS (
                     UPDATE "User" SET name = $2::text, "firstName" = $2::text
                     WHERE id = $1
-                    RETURNING macro_user_id
+                    RETURNING rox_user_id
                 )
-                UPDATE macro_user_info info SET first_name = $2::text
+                UPDATE rox_user_info info SET first_name = $2::text
                 FROM account
-                WHERE info.macro_user_id = account.macro_user_id
+                WHERE info.rox_user_id = account.rox_user_id
                 "#,
                 user_id.as_ref(),
                 name,
@@ -333,8 +333,8 @@ impl TeamAgentRepository for PgTeamAgentsRepo {
         if let Some(picture) = &change.picture {
             sqlx::query!(
                 r#"
-                UPDATE macro_user_info SET profile_picture = $2
-                WHERE macro_user_id = (SELECT macro_user_id FROM "User" WHERE id = $1)
+                UPDATE rox_user_info SET profile_picture = $2
+                WHERE rox_user_id = (SELECT rox_user_id FROM "User" WHERE id = $1)
                 "#,
                 user_id.as_ref(),
                 picture.url.as_deref(),
@@ -427,17 +427,17 @@ impl PgTeamAgentsRepo {
         &self,
         account: &NewAgentAccount,
     ) -> Result<CreatedAccount, PgTeamAgentsError> {
-        let macro_user_id = Uuid::now_v7();
+        let rox_user_id = Uuid::now_v7();
         // Agents never pay or sign in; the placeholder keeps the column unique.
-        let stripe_customer_id = format!("cus_agent_{macro_user_id}");
+        let stripe_customer_id = format!("cus_agent_{rox_user_id}");
         let mut transaction = self.pool.begin().await?;
 
         sqlx::query!(
             r#"
-            INSERT INTO macro_user (id, username, email, stripe_customer_id)
+            INSERT INTO rox_user (id, username, email, stripe_customer_id)
             VALUES ($1, $2, $3, $4)
             "#,
-            macro_user_id,
+            rox_user_id,
             account.user_id.as_ref(),
             account.email,
             stripe_customer_id,
@@ -447,10 +447,10 @@ impl PgTeamAgentsRepo {
 
         sqlx::query!(
             r#"
-            INSERT INTO macro_user_email_verification (macro_user_id, email, is_verified)
+            INSERT INTO rox_user_email_verification (rox_user_id, email, is_verified)
             VALUES ($1, $2, true)
             "#,
-            macro_user_id,
+            rox_user_id,
             account.email,
         )
         .execute(&mut *transaction)
@@ -458,10 +458,10 @@ impl PgTeamAgentsRepo {
 
         sqlx::query!(
             r#"
-            INSERT INTO macro_user_info (macro_user_id, first_name, profile_picture)
+            INSERT INTO rox_user_info (rox_user_id, first_name, profile_picture)
             VALUES ($1, $2, $3)
             "#,
-            macro_user_id,
+            rox_user_id,
             account.name.as_str(),
             account.avatar_url,
         )
@@ -470,14 +470,14 @@ impl PgTeamAgentsRepo {
 
         sqlx::query!(
             r#"
-            INSERT INTO "User" (id, email, name, "firstName", macro_user_id, "isAgent")
+            INSERT INTO "User" (id, email, name, "firstName", rox_user_id, "isAgent")
             VALUES ($1, $2, $3, $4, $5, TRUE)
             "#,
             account.user_id.as_ref(),
             account.email,
             account.name.as_str(),
             account.name.as_str(),
-            macro_user_id,
+            rox_user_id,
         )
         .execute(&mut *transaction)
         .await?;

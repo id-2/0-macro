@@ -1,7 +1,7 @@
-INSERT INTO "macro_user" ("id", "username", "email", "stripe_customer_id") VALUES
+INSERT INTO "rox_user" ("id", "username", "email", "stripe_customer_id") VALUES
 ('a1111111-1111-1111-1111-111111111111', 'user', 'user@user.com', 'cus_1234'),
 ('a2222222-2222-2222-2222-222222222222', 'user2', 'user2@user.com', 'cus_12345');
-INSERT INTO "User" ("id", "email", "name", "stripeCustomerId", "macro_user_id") VALUES
+INSERT INTO "User" ("id", "email", "name", "stripeCustomerId", "rox_user_id") VALUES
 ('legacy|user@user.com', 'user@user.com', 'User', 'cus_1234', 'a1111111-1111-1111-1111-111111111111'),
 ('legacy|user2@user.com', 'user2@user.com', 'User2', 'cus_12345', 'a2222222-2222-2222-2222-222222222222');
 

@@ -130,7 +130,7 @@ async fn new_mail_is_announced_to_the_notification_service(
     assert_eq!(request["notification_entity"]["entity_id"], preview["id"]);
     assert_eq!(
         request["recipient_ids"],
-        serde_json::json!([ada.macro_id()])
+        serde_json::json!([ada.rox_id()])
     );
     let content = &request["notification"]["content"];
     assert_eq!(content["threadId"], preview["id"]);

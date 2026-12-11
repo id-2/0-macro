@@ -16,14 +16,14 @@ pub(crate) const OTHER_AGENT: &str = "macro|kai-lopez-def456@agents.macro.invali
 pub(crate) async fn insert_agent(pool: &PgPool, agent: &str) -> anyhow::Result<()> {
     let id = rox_uuid::generate_uuid_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
         id,
         agent
     )
     .execute(pool)
     .await?;
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
         agent,
         id
     )

@@ -1,7 +1,7 @@
 -- One team (author, editor, viewer, quiet), an outsider on another team, and a
 -- former member with no team. Three live tasks and one in the Trash. Entries in
 -- November 2026, one in October, one on the trashed task.
-INSERT INTO macro_user (id, username, email, stripe_customer_id)
+INSERT INTO rox_user (id, username, email, stripe_customer_id)
 VALUES
     ('a1111111-1111-1111-1111-111111111111', 'author', 'author@example.com', 'cus_report_author'),
     ('a2222222-2222-2222-2222-222222222222', 'editor', 'editor@example.com', 'cus_report_editor'),
@@ -10,7 +10,7 @@ VALUES
     ('a5555555-5555-5555-5555-555555555555', 'outsider', 'outsider@example.com', 'cus_report_outsider'),
     ('a6666666-6666-6666-6666-666666666666', 'former', 'former@example.com', 'cus_report_former');
 
-INSERT INTO "User" (id, email, macro_user_id)
+INSERT INTO "User" (id, email, rox_user_id)
 VALUES
     ('macro|author@example.com', 'author@example.com', 'a1111111-1111-1111-1111-111111111111'),
     ('macro|editor@example.com', 'editor@example.com', 'a2222222-2222-2222-2222-222222222222'),

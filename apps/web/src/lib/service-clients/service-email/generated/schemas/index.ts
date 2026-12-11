@@ -380,7 +380,7 @@ export * from './listEmailFiltersResponse';
 export * from './listLabelsResponse';
 export * from './listLinksResponse';
 export * from './login';
-export * from './macroUserIdStr';
+export * from './roxUserIdStr';
 export * from './mailboxAction';
 export * from './mailboxActionOneOf';
 export * from './mailboxActionOneOfFive';

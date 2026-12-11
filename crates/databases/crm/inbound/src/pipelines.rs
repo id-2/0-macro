@@ -142,7 +142,7 @@ async fn receipt<T: RequiredPermission, E: EntityAccessService, A: RoxAuthorizat
 ) -> Result<EntityAccessReceipt<T>, PipelineError> {
     Ok(access
         .generate_entity_access_receipt::<T>(
-            &auth.authorization.user.macro_user_id,
+            &auth.authorization.user.rox_user_id,
             None,
             &id.to_string(),
             EntityType::CrmPipeline,

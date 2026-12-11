@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider) VALUES ($1,'macro|outlook-test@example.com',$2,'outlook-test@example.com','OUTLOOK')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ac916ef3bacefd383c9af29d6853ea416ded5c3d0f46a66d35180d57fbd97c72"
+}

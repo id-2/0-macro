@@ -1331,8 +1331,8 @@ event is written, so the single invitation already carries the link. The MCP ser
 and channel bot accept `addMacroCall` directly. `addMacroCall` and `addGoogleMeet`
 are mutually exclusive, and out-of-office entries accept neither.
 An existing event switches to a Macro call without being recreated:
-`UpdateCalendarEvent`'s `addMacroCall` and the SDK's `event.update({ macroCall: true })`
-send `macroCall` on the update route, which writes the join link and removes the
+`UpdateCalendarEvent`'s `addMacroCall` and the SDK's `event.update({ roxCall: true })`
+send `roxCall` on the update route, which writes the join link and removes the
 Google Meet in one update. An event already holding a Macro call keeps it, and an
 Outlook event's Teams meeting cannot be removed this way.
 

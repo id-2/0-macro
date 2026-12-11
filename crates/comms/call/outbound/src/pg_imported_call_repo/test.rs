@@ -234,6 +234,6 @@ async fn source_records_list_one_providers_calls_for_their_owner_latest_first(po
         .list_source_records(&user("import-a"), CallProvider::Macro)
         .await
         .unwrap();
-    let macro_ids: Vec<Uuid> = rox_records.iter().map(|r| r.id).collect();
-    assert_eq!(macro_ids, vec![rox_provider_id]);
+    let rox_ids: Vec<Uuid> = rox_records.iter().map(|r| r.id).collect();
+    assert_eq!(rox_ids, vec![rox_provider_id]);
 }

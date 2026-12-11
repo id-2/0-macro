@@ -4,12 +4,12 @@ use rox_user_id::{email::EmailStr, user_id::RoxUserIdStr};
 use uuid::Uuid;
 
 fn link(provider: UserProvider) -> Link {
-    let macro_id = RoxUserIdStr::try_from("macro|owner@example.com".to_string()).unwrap();
+    let rox_id = RoxUserIdStr::try_from("macro|owner@example.com".to_string()).unwrap();
     let email_address = EmailStr::try_from("owner@example.com".to_string()).unwrap();
     Link {
         id: Uuid::from_u128(7),
         is_primary: Link::derive_is_primary(provider),
-        macro_id,
+        rox_id,
         fusionauth_user_id: "fa".to_string(),
         email_address,
         provider,
@@ -30,7 +30,7 @@ fn an_inbox_records_its_contacts_in_its_owners_list_for_its_provider() {
     ] {
         let link = link(provider);
         let source = inbox_source(&link).expect("connected provider has an inbox contact list");
-        assert_eq!(source.owner, link.macro_id);
+        assert_eq!(source.owner, link.rox_id);
         assert_eq!(source.link_id, link.id);
         assert_eq!(ContactList::from(source.provider), list);
     }

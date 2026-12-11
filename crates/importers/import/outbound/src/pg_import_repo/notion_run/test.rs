@@ -657,7 +657,7 @@ async fn folder_report_updates_validate_the_target_items_owner(pool: PgPool) {
         .await
         .unwrap();
     assert_eq!(
-        repo.written(&owner, &[row.id]).await.unwrap()[0].macro_id,
+        repo.written(&owner, &[row.id]).await.unwrap()[0].rox_id,
         folder
     );
     repo.record_personal_relocation(&owner, row.id, folder)
@@ -766,7 +766,7 @@ async fn task_notices_are_deduplicated_owned_and_do_not_rewrite_source_metadata(
     .unwrap();
     let reordered =
         format!("{{ \"reason\": \"personal_assignee_omitted\", \"task_id\": \"{task}\" }}");
-    sqlx::query!("INSERT INTO import_entity_written (import_id,kind,object,macro_id) VALUES ($1,'task_notice',$2,$3)",first.id,reordered,task).execute(&pool).await.unwrap();
+    sqlx::query!("INSERT INTO import_entity_written (import_id,kind,object,rox_id) VALUES ($1,'task_notice',$2,$3)",first.id,reordered,task).execute(&pool).await.unwrap();
     assert_eq!(
         repo.get(&owner, first.id).await.unwrap().unwrap().metadata,
         metadata
@@ -824,7 +824,7 @@ async fn malformed_task_notice_payloads_fail_loudly(pool: PgPool) {
             .to_string(),
         "not json".to_string(),
     ] {
-        sqlx::query!("INSERT INTO import_entity_written (import_id,kind,object,macro_id) VALUES ($1,'task_notice',$2,$3)",row.id,payload,task).execute(&pool).await.unwrap();
+        sqlx::query!("INSERT INTO import_entity_written (import_id,kind,object,rox_id) VALUES ($1,'task_notice',$2,$3)",row.id,payload,task).execute(&pool).await.unwrap();
         assert!(repo.task_notice_counts(&owner, &[row.id]).await.is_err());
         repo.clear_task_notices(&owner, row.id).await.unwrap();
     }
@@ -1022,7 +1022,7 @@ fn audit_unknown_written_marker_preserves_a_typed_source_stop() {
         import_id: Uuid::from_u128(1),
         kind: "future_prerequisite".into(),
         object: String::new(),
-        macro_id: Uuid::from_u128(2),
+        rox_id: Uuid::from_u128(2),
     })
     .expect("an unknown marker must remain readable so the source can stop safely");
     assert_eq!(object.kind, WrittenKind::Unsupported);

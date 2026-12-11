@@ -15,7 +15,7 @@ impl ConnectionLinkLookup for EmailPgRepo {
         owner: &str,
         actor: RoxUserIdStr<'static>,
     ) -> Result<Option<Uuid>, Self::Err> {
-        self.link_by_fusionauth_and_macro_id(owner, actor, UserProvider::Gmail)
+        self.link_by_fusionauth_and_rox_id(owner, actor, UserProvider::Gmail)
             .await
             .map(|link| link.map(|link| link.id))
     }

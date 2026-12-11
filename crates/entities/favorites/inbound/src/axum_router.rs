@@ -183,7 +183,7 @@ where
 {
     let favorites = state
         .service
-        .list_favorites(&user.authorization.user.macro_user_id, &filter)
+        .list_favorites(&user.authorization.user.rox_user_id, &filter)
         .await?;
     Ok(Json(FavoritesList { favorites }))
 }
@@ -248,7 +248,7 @@ where
     let entity = params.entity_type.with_entity_str(&params.entity_id);
     state
         .service
-        .remove_favorite_by_entity(&user.authorization.user.macro_user_id, &entity)
+        .remove_favorite_by_entity(&user.authorization.user.rox_user_id, &entity)
         .await?;
     Ok(Json(()))
 }
@@ -285,7 +285,7 @@ where
         .collect();
     state
         .service
-        .reorder_favorites(&user.authorization.user.macro_user_id, &ordered)
+        .reorder_favorites(&user.authorization.user.rox_user_id, &ordered)
         .await?;
     Ok(Json(()))
 }

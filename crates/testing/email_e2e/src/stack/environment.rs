@@ -59,7 +59,7 @@ impl Servers {
         Ok(Self {
             postgres: required(
                 &DATABASE_URL,
-                "a Postgres server, such as postgres://user:password@localhost:5432/macrodb",
+                "a Postgres server, such as postgres://user:password@localhost:5432/roxdb",
             )?,
             redis: required(&REDIS_URL, "a Redis server, such as redis://localhost:6379")?,
             sqs: required(

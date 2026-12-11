@@ -27,12 +27,12 @@ where
     test_visible! {
     pub(crate) async fn resolve_sending_inbox_impl(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
         request: SendingInboxRequest<'_>,
     ) -> Result<ResolvedSendingInbox, EmailErr> {
         let accessible_inboxes = self
             .email_repo
-            .inboxes_for_macro_id(macro_id.clone())
+            .inboxes_for_rox_id(rox_id.clone())
             .await
             .map_err(anyhow::Error::from)?;
 
@@ -40,11 +40,11 @@ where
             // An explicit choice is honoured or refused, never quietly
             // replaced: silently sending from a different address than the
             // one the caller named is the bug this whole module exists for.
-            Some(address) => match inbox_by_address(&accessible_inboxes, &macro_id, address) {
+            Some(address) => match inbox_by_address(&accessible_inboxes, &rox_id, address) {
                 Some(inbox) => (inbox, None),
                 None => {
                     let (inbox, alias) = self
-                        .inbox_with_alias(&accessible_inboxes, &macro_id, address)
+                        .inbox_with_alias(&accessible_inboxes, &rox_id, address)
                         .await?;
                     (inbox, Some(alias))
                 }
@@ -58,7 +58,7 @@ where
                     None => None,
                 };
                 let inbox = from_reply_target
-                    .or_else(|| default_inbox(&accessible_inboxes, &macro_id))
+                    .or_else(|| default_inbox(&accessible_inboxes, &rox_id))
                     .ok_or(EmailErr::InboxNotFound)?;
                 (inbox, None)
             }
@@ -99,7 +99,7 @@ where
             .enumerate()
             .filter(|(_, inbox)| inbox.provider == UserProvider::Gmail)
             .collect();
-        owned_first.sort_by_key(|(_, inbox)| inbox.macro_id.as_ref() != caller.as_ref());
+        owned_first.sort_by_key(|(_, inbox)| inbox.rox_id.as_ref() != caller.as_ref());
 
         let mut unverified_in = None;
         let mut lookup_failures = 0_u32;
@@ -185,7 +185,7 @@ fn inbox_by_address(inboxes: &[Link], caller: &RoxUserIdStr<'_>, address: &str) 
     let at_address = |inbox: &&Link| inbox.email_address.0.as_ref().eq_ignore_ascii_case(address);
     inboxes
         .iter()
-        .position(|inbox| at_address(&inbox) && inbox.macro_id.as_ref() == caller.as_ref())
+        .position(|inbox| at_address(&inbox) && inbox.rox_id.as_ref() == caller.as_ref())
         .or_else(|| inboxes.iter().position(|inbox| at_address(&inbox)))
 }
 
@@ -195,7 +195,7 @@ fn inbox_by_address(inboxes: &[Link], caller: &RoxUserIdStr<'_>, address: &str) 
 /// guard is what keeps a teammate's mailbox from becoming the caller's
 /// default sender.
 fn default_inbox(inboxes: &[Link], caller: &RoxUserIdStr<'_>) -> Option<usize> {
-    let owned = |inbox: &Link| inbox.macro_id.as_ref() == caller.as_ref();
+    let owned = |inbox: &Link| inbox.rox_id.as_ref() == caller.as_ref();
     inboxes
         .iter()
         .position(|inbox| inbox.is_primary && owned(inbox))

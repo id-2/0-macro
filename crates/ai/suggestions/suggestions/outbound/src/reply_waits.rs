@@ -101,7 +101,7 @@ impl<R: EmailRepo> ItemReplyWaits<R> {
                       i.first_name AS "first_name?", i.last_name AS "last_name?"
                FROM comms_messages m
                LEFT JOIN "User" u ON u.id = m.sender_id
-               LEFT JOIN macro_user_info i ON i.macro_user_id = u.macro_user_id
+               LEFT JOIN rox_user_info i ON i.rox_user_id = u.rox_user_id
                WHERE m.id = $1 AND m.parent_entity_type = 'channel'
                  AND m.parent_entity_id = $2 AND m.deleted_at IS NULL"#,
             message,

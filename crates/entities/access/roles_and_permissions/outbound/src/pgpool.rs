@@ -13,10 +13,10 @@ use roles_and_permissions_core::{
     port::UserRolesAndPermissionsRepository,
 };
 
-/// The RoxDB struct is a wrapper around sqlx::PgPool connected to macrodb.
+/// The RoxDB struct is a wrapper around sqlx::PgPool connected to roxdb.
 #[derive(Debug, Clone)]
 pub struct RoxDB {
-    /// The underlying sqlx::PgPool connected to macrodb.
+    /// The underlying sqlx::PgPool connected to roxdb.
     pool: PgPool,
 }
 

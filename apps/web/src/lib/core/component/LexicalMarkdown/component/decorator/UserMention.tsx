@@ -27,7 +27,7 @@ export function UserMention(props: UserMentionDecoratorProps) {
   const propEmail = () => String(props.email);
   const propDisplayName = () => props.displayName?.trim() ?? '';
 
-  const macroId = createMemo(() =>
+  const roxId = createMemo(() =>
     props.userId ? tryRoxId(userId()) : undefined
   );
 
@@ -42,7 +42,7 @@ export function UserMention(props: UserMentionDecoratorProps) {
   const email = createMemo(() => getShownEmailFor(userId(), propEmail()));
 
   const displayNameParts = createMemo(() => {
-    const id = macroId();
+    const id = roxId();
     if (!id) return undefined;
     return getDisplayNameParts(id, { emailFallback: 'local-part' });
   });

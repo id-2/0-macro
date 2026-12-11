@@ -50,43 +50,43 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("Could not connect to db")?;
 
-    match &config.macro_ids {
+    match &config.rox_ids {
         None => process::run_pass(&db_pool, &config).await,
-        Some(macro_ids) => flag_mailboxes(&db_pool, macro_ids, config.concurrency).await,
+        Some(rox_ids) => flag_mailboxes(&db_pool, rox_ids, config.concurrency).await,
     }
 }
 
 async fn flag_mailboxes(
     db_pool: &sqlx::PgPool,
-    macro_ids: &str,
+    rox_ids: &str,
     concurrency: usize,
 ) -> anyhow::Result<()> {
-    let macro_ids: Vec<String> = macro_ids
+    let rox_ids: Vec<String> = rox_ids
         .split(',')
         .map(|id| id.trim().to_string())
         .collect();
-    let total_users = macro_ids.len();
+    let total_users = rox_ids.len();
     println!("Processing {total_users} macro IDs with concurrency {concurrency}");
 
-    let results: Vec<(String, anyhow::Result<u64>)> = stream::iter(macro_ids)
-        .map(|macro_id| async move {
-            let result = process::process_macro_id(db_pool, &macro_id).await;
-            (macro_id, result)
+    let results: Vec<(String, anyhow::Result<u64>)> = stream::iter(rox_ids)
+        .map(|rox_id| async move {
+            let result = process::process_rox_id(db_pool, &rox_id).await;
+            (rox_id, result)
         })
         .buffer_unordered(concurrency)
         .enumerate()
-        .map(|(index, (macro_id, result))| {
+        .map(|(index, (rox_id, result))| {
             match &result {
                 Ok(flagged) => println!(
-                    "=== Completed {macro_id} ({}/{total_users}): flagged {flagged} threads ===",
+                    "=== Completed {rox_id} ({}/{total_users}): flagged {flagged} threads ===",
                     index + 1
                 ),
                 Err(e) => println!(
-                    "=== Failed {macro_id} ({}/{total_users}): {e:?} ===",
+                    "=== Failed {rox_id} ({}/{total_users}): {e:?} ===",
                     index + 1
                 ),
             }
-            (macro_id, result)
+            (rox_id, result)
         })
         .collect()
         .await;

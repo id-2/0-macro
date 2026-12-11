@@ -201,7 +201,7 @@ where
         if let Some(acting_user) = &bot.acting_user {
             span.record(
                 "acting_user_id",
-                tracing::field::display(&acting_user.macro_user_id),
+                tracing::field::display(&acting_user.rox_user_id),
             );
         }
 
@@ -253,7 +253,7 @@ where
         span.record("token_id", tracing::field::display(harness.token_id));
         span.record(
             "acting_user_id",
-            tracing::field::display(&harness.acting_user.macro_user_id),
+            tracing::field::display(&harness.acting_user.rox_user_id),
         );
 
         Ok(harness)

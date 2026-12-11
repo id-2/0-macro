@@ -126,11 +126,11 @@ export const tickPrompt = ({
     diff,
   ].join('\n');
 
-const macroId = /macro\|[\w.+-]+@[\w.-]+/g;
+const roxId = /macro\|[\w.+-]+@[\w.-]+/g;
 
 /** Every Macro id a snapshot names, the owner first. */
 export const mentionedIds = (text: string, owner: string): readonly string[] =>
-  [...new Set(text.match(macroId) ?? [])].sort((a, b) =>
+  [...new Set(text.match(roxId) ?? [])].sort((a, b) =>
     a === owner ? -1 : b === owner ? 1 : 0
   );
 

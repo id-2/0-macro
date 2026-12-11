@@ -8,20 +8,20 @@ use uuid::Uuid;
 use super::*;
 
 async fn insert_agent(pool: &PgPool) -> RoxUserIdStr<'static> {
-    let macro_user_id = Uuid::from_u128(0x0193_a1b2_0000_7000_8000_0000_0000_0022);
+    let rox_user_id = Uuid::from_u128(0x0193_a1b2_0000_7000_8000_0000_0000_0022);
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, 'ada-1@agents.macro.invalid', 'ada-1@agents.macro.invalid', 'cus_ada')
         "#,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id, "isAgent") VALUES ('macro|ada-1@agents.macro.invalid', 'ada-1@agents.macro.invalid', $1, TRUE)"#,
-        macro_user_id,
+        r#"INSERT INTO "User" (id, email, rox_user_id, "isAgent") VALUES ('macro|ada-1@agents.macro.invalid', 'ada-1@agents.macro.invalid', $1, TRUE)"#,
+        rox_user_id,
     )
     .execute(pool)
     .await

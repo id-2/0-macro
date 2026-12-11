@@ -176,7 +176,7 @@ where
 
         let inbox = service_context
             .service
-            .get_inboxes_for_macro_id(RoxUserIdStr((*request_context.user_id).clone()))
+            .get_inboxes_for_rox_id(RoxUserIdStr((*request_context.user_id).clone()))
             .await
             .map_err(|e| ToolCallError {
                 description: format!("Failed to resolve the thread's inbox: {e}"),

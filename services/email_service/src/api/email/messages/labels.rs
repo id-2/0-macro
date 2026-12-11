@@ -56,7 +56,7 @@ pub async fn handler(
     let outcome = ctx
         .message_labels
         .change(MessageLabelChange {
-            caller: authorization.authorization.user.macro_user_id,
+            caller: authorization.authorization.user.rox_user_id,
             caller_fusionauth_user_id: authorization.authorization.user.user_context.fusion_user_id,
             message_ids: body.message_ids,
             label_id: body.label_id,

@@ -43,19 +43,19 @@ impl MemoryJudge for Passing {
 }
 
 async fn insert_user(pool: &PgPool, id: &str) {
-    let macro_user = Uuid::now_v7();
+    let rox_user = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
-        macro_user,
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
+        rox_user,
         id,
     )
     .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
         id,
-        macro_user,
+        rox_user,
     )
     .execute(pool)
     .await

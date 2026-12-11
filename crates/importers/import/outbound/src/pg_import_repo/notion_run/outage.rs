@@ -28,9 +28,9 @@ impl PgImportRepo {
                     || fact.kind != WrittenKind::DatabaseReservationFailure
                     || fact.object.len() > 1024
                     || if fact.object.starts_with(NOTION_OUTAGE_PREFIX) {
-                        fact.macro_id != review_id
+                        fact.rox_id != review_id
                     } else {
-                        fact.macro_id != import_id
+                        fact.rox_id != import_id
                             || !fact.object.starts_with("{\"state\":\"degraded\",")
                     }
             })
@@ -81,11 +81,11 @@ impl PgImportRepo {
             owned, NOTION_OUTAGE_PREFIX,
         ).execute(&mut *tx).await.map_err(map_sqlx_error)?;
         let objects: Vec<_> = facts.iter().map(|fact| fact.object.clone()).collect();
-        let ids: Vec<_> = facts.iter().map(|fact| fact.macro_id).collect();
+        let ids: Vec<_> = facts.iter().map(|fact| fact.rox_id).collect();
         sqlx::query!(
-            r#"INSERT INTO import_entity_written (import_id, kind, object, macro_id)
-               SELECT $1, 'database_reservation_failure', fact.object, fact.macro_id
-               FROM UNNEST($2::text[], $3::uuid[]) AS fact(object, macro_id)
+            r#"INSERT INTO import_entity_written (import_id, kind, object, rox_id)
+               SELECT $1, 'database_reservation_failure', fact.object, fact.rox_id
+               FROM UNNEST($2::text[], $3::uuid[]) AS fact(object, rox_id)
                ON CONFLICT (import_id, kind, object) DO NOTHING"#,
             owned,
             &objects,

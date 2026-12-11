@@ -177,7 +177,7 @@ pub struct GraphqlEmailLink<S: EmailUserService> {
     /// Stable email link identifier.
     id: ID,
     /// Rox user that owns the inbox.
-    macro_id: String,
+    rox_id: String,
     /// Provider email address for the inbox.
     email_address: String,
     /// SFS URL of the inbox's self-contact photo, when available.
@@ -218,7 +218,7 @@ impl<S: EmailUserService> GraphqlEmailLink<S> {
             link_id: link.id,
             draft_is_signal: link.draft_is_signal,
             id: ID(link.id.to_string()),
-            macro_id: link.macro_id.to_string(),
+            rox_id: link.rox_id.to_string(),
             email_address: link.email_address.0.as_ref().to_owned(),
             photo_url: link.photo_url,
             provider: link.provider.into(),

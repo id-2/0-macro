@@ -264,7 +264,7 @@ impl FocusStore for FocusPgRepository {
     async fn thread_inbox(&self, thread_id: Uuid) -> Result<Option<FocusInbox>, Report> {
         let Some(row) = sqlx::query!(
             r#"
-            SELECT t.id, t.link_id, t.is_signal, t.inbox_visible, el.macro_id, el.email_address,
+            SELECT t.id, t.link_id, t.is_signal, t.inbox_visible, el.rox_id, el.email_address,
                    GREATEST(t.latest_inbound_message_ts, t.latest_outbound_message_ts)
                        AS latest_at,
                    clock_timestamp() AS "read_at!",
@@ -275,9 +275,9 @@ impl FocusStore for FocusPgRepository {
                    -- inbox_progress and syncing_inboxes restate it;
                    -- change all three.
                    ARRAY(
-                       SELECT mul.primary_macro_id
-                       FROM macro_user_links mul
-                       WHERE mul.link_id = t.link_id AND mul.primary_macro_id <> el.macro_id
+                       SELECT mul.primary_rox_id
+                       FROM rox_user_links mul
+                       WHERE mul.link_id = t.link_id AND mul.primary_rox_id <> el.rox_id
                    ) AS "delegates!",
                    f.classified_message_id AS "classified_message_id?",
                    f.rule_version AS "rule_version?",
@@ -333,7 +333,7 @@ impl FocusStore for FocusPgRepository {
         Ok(Some(FocusInbox {
             thread_id: row.id,
             link_id: row.link_id,
-            owner: RoxUserIdStr::try_from(row.macro_id)?,
+            owner: RoxUserIdStr::try_from(row.rox_id)?,
             delegates: delegates(row.link_id, row.delegates),
             owner_email: row.email_address.to_lowercase(),
             is_signal: row.is_signal,
@@ -1182,11 +1182,11 @@ impl FocusStore for FocusPgRepository {
         // index probe each for its link and the users it is linked to.
         let rows = sqlx::query!(
             r#"
-            SELECT p.link_id, el.macro_id,
+            SELECT p.link_id, el.rox_id,
                    ARRAY(
-                       SELECT mul.primary_macro_id
-                       FROM macro_user_links mul
-                       WHERE mul.link_id = el.id AND mul.primary_macro_id <> el.macro_id
+                       SELECT mul.primary_rox_id
+                       FROM rox_user_links mul
+                       WHERE mul.link_id = el.id AND mul.primary_rox_id <> el.rox_id
                    ) AS "delegates!",
                    p.top_filled_at, p.filled_at, p.full_read_at, p.read_at
             FROM email_focus_inboxes p
@@ -1201,7 +1201,7 @@ impl FocusStore for FocusPgRepository {
                 Ok(FocusInboxProgress {
                     inbox: FocusInboxOwner {
                         link_id: row.link_id,
-                        owner: RoxUserIdStr::try_from(row.macro_id)?,
+                        owner: RoxUserIdStr::try_from(row.rox_id)?,
                         delegates: delegates(row.link_id, row.delegates),
                     },
                     top_filled_at: row.top_filled_at,
@@ -1298,11 +1298,11 @@ impl FocusStore for FocusPgRepository {
         // index probe each for the users it is linked to.
         let rows = sqlx::query!(
             r#"
-            SELECT el.id, el.macro_id,
+            SELECT el.id, el.rox_id,
                    ARRAY(
-                       SELECT mul.primary_macro_id
-                       FROM macro_user_links mul
-                       WHERE mul.link_id = el.id AND mul.primary_macro_id <> el.macro_id
+                       SELECT mul.primary_rox_id
+                       FROM rox_user_links mul
+                       WHERE mul.link_id = el.id AND mul.primary_rox_id <> el.rox_id
                    ) AS "delegates!"
             FROM email_links el
             WHERE el.is_sync_active
@@ -1315,7 +1315,7 @@ impl FocusStore for FocusPgRepository {
             .map(|row| {
                 Ok(FocusInboxOwner {
                     link_id: row.id,
-                    owner: RoxUserIdStr::try_from(row.macro_id)?,
+                    owner: RoxUserIdStr::try_from(row.rox_id)?,
                     delegates: delegates(row.id, row.delegates),
                 })
             })
@@ -1366,9 +1366,9 @@ impl FocusStore for FocusPgRepository {
             ) seen
             WHERE f.link_id IN (
                     -- The owner's inboxes, as Soup lists them: their own and linked ones.
-                    SELECT el.id FROM email_links el WHERE el.macro_id = $1
+                    SELECT el.id FROM email_links el WHERE el.rox_id = $1
                     UNION
-                    SELECT mul.link_id FROM macro_user_links mul WHERE mul.primary_macro_id = $1
+                    SELECT mul.link_id FROM rox_user_links mul WHERE mul.primary_rox_id = $1
                 )
               -- Every way in, indexed by email_thread_focus_list_idx and
               -- email_thread_focus_read_time_idx.
@@ -1509,9 +1509,9 @@ impl FocusStore for FocusPgRepository {
             ) now_state
             WHERE f.thread_id = ANY($1)
               AND f.link_id IN (
-                  SELECT el.id FROM email_links el WHERE el.macro_id = $2
+                  SELECT el.id FROM email_links el WHERE el.rox_id = $2
                   UNION
-                  SELECT mul.link_id FROM macro_user_links mul WHERE mul.primary_macro_id = $2
+                  SELECT mul.link_id FROM rox_user_links mul WHERE mul.primary_rox_id = $2
               )
             "#,
             thread_ids,

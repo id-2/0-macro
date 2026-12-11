@@ -75,7 +75,7 @@ where
             .filter(|fact| {
                 fact.kind == WrittenKind::DependencyReviewed
                     && fact.object == scope
-                    && fact.macro_id == review
+                    && fact.rox_id == review
             })
             .map(|fact| fact.import_id)
             .collect();
@@ -86,7 +86,7 @@ where
                 import_id: *id,
                 kind: WrittenKind::DependencyReviewed,
                 object: scope.clone(),
-                macro_id: review,
+                rox_id: review,
             })
             .collect();
         let needs_receipt = !offered.is_empty();

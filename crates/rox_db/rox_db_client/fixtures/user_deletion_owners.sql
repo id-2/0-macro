@@ -1,8 +1,8 @@
-INSERT INTO macro_user (id, username, email, stripe_customer_id)
+INSERT INTO rox_user (id, username, email, stripe_customer_id)
 VALUES ('01900000-0000-7000-8000-000000000001', 'cleanup', 'cleanup@example.com', 'cleanup-stripe-id');
 
 -- Non-user principals still need compatibility rows for the legacy owner FKs.
-INSERT INTO "User" (id, email, macro_user_id)
+INSERT INTO "User" (id, email, rox_user_id)
 VALUES
     ('macro|cleanup@example.com', 'cleanup@example.com', '01900000-0000-7000-8000-000000000001'),
     ('macro|other@example.com', 'other@example.com', '01900000-0000-7000-8000-000000000001'),

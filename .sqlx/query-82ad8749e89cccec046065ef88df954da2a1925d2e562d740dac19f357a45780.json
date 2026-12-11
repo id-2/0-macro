@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, sync_generation, grant_generation)\n                    VALUES ($1, $2, $3, $4, 'IMAP', false, $5, $6)\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Varchar",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "82ad8749e89cccec046065ef88df954da2a1925d2e562d740dac19f357a45780"
+}

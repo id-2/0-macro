@@ -84,14 +84,14 @@ pub async fn handler<
     // owner's existing subscription when present for paid billing/entitlements.
     let subscription_id = state
         .service
-        .is_user_premium(&user.macro_user_id)
+        .is_user_premium(&user.rox_user_id)
         .await
         .map_err(|e| CreateTeamError::StorageLayerError(e.into()))?;
 
     let team = state
         .service
         .create_team_with_options(
-            &user.macro_user_id,
+            &user.rox_user_id,
             &req.name,
             subscription_id.as_ref(),
             req.allow_domain_join,

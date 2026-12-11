@@ -184,7 +184,7 @@ fn bot_authentication() -> BotAuthentication {
             agent_via: None,
             routine_id: None,
             artifact_id: None,
-            macro_user_id: RoxUserIdStr::try_from("macro|acting@example.com".to_string())
+            rox_user_id: RoxUserIdStr::try_from("macro|acting@example.com".to_string())
                 .expect("valid Macro user id"),
             user_context: UserContext {
                 user_id: "macro|acting@example.com".to_string(),
@@ -207,7 +207,7 @@ fn assert_bot_authentication(bot: &BotAuthentication) {
         .as_ref()
         .expect("expected a verified acting user");
     assert_eq!(
-        acting_user.macro_user_id.as_ref(),
+        acting_user.rox_user_id.as_ref(),
         "macro|acting@example.com"
     );
     assert_eq!(acting_user.user_context.user_id, "macro|acting@example.com");

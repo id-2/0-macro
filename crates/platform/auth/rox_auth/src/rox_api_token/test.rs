@@ -5,7 +5,7 @@ fn claims(extra: serde_json::Value) -> RoxApiToken {
         "exp": 1,
         "iss": "macro",
         "fusion_user_id": "fusion",
-        "macro_user_id": "macro|someone@example.com",
+        "rox_user_id": "macro|someone@example.com",
         "rox_organization_id": null,
     });
     claims

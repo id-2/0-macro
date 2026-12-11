@@ -3254,7 +3254,7 @@ impl From<TjActionsChangedFiles> for Step<Use> {
     }
 }
 
-/// `./.github/actions/check-macro-db-migrations`, defined in `workflows/composite/check_macro_db_migrations.rs`: Fail unless every migration in the checked-out commit is applied to the environment's database. Applies nothing.
+/// `./.github/actions/check-macro-db-migrations`, defined in `workflows/composite/check_rox_db_migrations.rs`: Fail unless every migration in the checked-out commit is applied to the environment's database. Applies nothing.
 #[must_use]
 pub struct LocalCheckMacroDbMigrations(Step<Use>);
 

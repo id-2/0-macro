@@ -22,7 +22,7 @@
 --   notification emails are never signal, so update_thread_metadata must
 --   clear it, and marking the sender important must not promote it.
 
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
 VALUES ('00000000-0000-0000-0000-000000000e01', 'macro|sigflag_email@example.com', '00000000-0000-0000-0000-000000000e01',
         'sigflag_email@example.com', 'GMAIL', true, NOW(), NOW());
 

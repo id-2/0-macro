@@ -5,10 +5,10 @@ use super::*;
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_trashed_root_is_recreated_once_by_the_host_writer(pool: PgPool) {
     let owner = user("root-trash");
-    let macro_user = Uuid::now_v7();
+    let rox_user = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $2)",
-        macro_user,
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $2)",
+        rox_user,
         "root-trash",
         "root-trash@example.com",
     )
@@ -16,8 +16,8 @@ async fn a_trashed_root_is_recreated_once_by_the_host_writer(pool: PgPool) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, 'root-trash@example.com', $2)"#,
-        owner.as_ref(), macro_user,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'root-trash@example.com', $2)"#,
+        owner.as_ref(), rox_user,
     )
     .execute(&pool)
     .await
@@ -65,10 +65,10 @@ async fn a_trashed_root_is_recreated_once_by_the_host_writer(pool: PgPool) {
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_purged_root_is_recreated_once_by_the_host_writer(pool: PgPool) {
     let owner = user("root-purge");
-    let macro_user = Uuid::now_v7();
+    let rox_user = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $2)",
-        macro_user,
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $2)",
+        rox_user,
         "root-purge",
         "root-purge@example.com",
     )
@@ -76,8 +76,8 @@ async fn a_purged_root_is_recreated_once_by_the_host_writer(pool: PgPool) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, 'root-purge@example.com', $2)"#,
-        owner.as_ref(), macro_user,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'root-purge@example.com', $2)"#,
+        owner.as_ref(), rox_user,
     )
     .execute(&pool)
     .await

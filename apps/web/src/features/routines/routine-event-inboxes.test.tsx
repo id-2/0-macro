@@ -15,7 +15,7 @@ const ME = 'macro|me@example.com';
 type LinksQuery = {
   isPending: boolean;
   isError: boolean;
-  data?: { links: { id: string; email_address: string; macro_id: string }[] };
+  data?: { links: { id: string; email_address: string; rox_id: string }[] };
 };
 
 const links = vi.hoisted(() => ({ query: {} as LinksQuery }));
@@ -27,11 +27,11 @@ vi.mock('@core/context/user', () => ({ useUserId: () => () => ME }));
 
 const LISTED: LinksQuery['data'] = {
   links: [
-    { id: MINE, email_address: 'me@example.com', macro_id: ME },
+    { id: MINE, email_address: 'me@example.com', rox_id: ME },
     {
       id: TEAM,
       email_address: 'team@example.com',
-      macro_id: 'macro|team@example.com',
+      rox_id: 'macro|team@example.com',
     },
   ],
 };

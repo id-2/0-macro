@@ -208,7 +208,7 @@ fn job(name: &str) -> Job {
         .add_env(("SCCACHE_IDLE_TIMEOUT", "0"))
         .add_env((
             "EMAIL_E2E_DATABASE_URL",
-            "postgres://user:password@127.0.0.1:5432/macrodb",
+            "postgres://user:password@127.0.0.1:5432/roxdb",
         ))
         .add_env(("EMAIL_E2E_REDIS_URL", "redis://127.0.0.1:6379"))
         .add_env(("EMAIL_E2E_SQS_URL", "http://127.0.0.1:9324"))

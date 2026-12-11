@@ -382,7 +382,7 @@ where
                 ));
             }
         };
-        let reader = &caller.authorization.user.macro_user_id;
+        let reader = &caller.authorization.user.rox_user_id;
         match state
             .work_log
             .read(reader, &agent, before, query.limit.unwrap_or(DEFAULT_PAGE))
@@ -455,7 +455,7 @@ where
             );
         };
         let agent = agent.into_owned();
-        let reader = &caller.authorization.user.macro_user_id;
+        let reader = &caller.authorization.user.rox_user_id;
         match state.work_log.request_revert(reader, &agent, log_id).await {
             Ok(_) => {
                 span.record("http.response.status_code", 202);

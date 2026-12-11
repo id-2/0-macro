@@ -7,7 +7,7 @@ let
   # (prod, dev and their replicas) autoscales, so a size written here went
   # stale on its first resize (5,000 GiB here while prod reached 6,050) and the
   # percentage drifted both ways. Datadog's monitor, which reads the size, and
-  # prod-alerts.nix's free-bytes rules (and the forecast in macrodb.nix) cover
+  # prod-alerts.nix's free-bytes rules (and the forecast in roxdb.nix) cover
   # RoxDB; their uids are in alerting.nix's deleteRules.
   allocated = {
     us-east-1 = {
@@ -130,14 +130,14 @@ in
       route = "page";
       name = "[PROD] Excessive concurrent connections in rds proxy";
       environment = "prod";
-      service = "macrodb-proxy-prod";
+      service = "roxdb-proxy-prod";
       inputs = [
         {
           id = "connections";
           reducer = "mean";
           query = q.cloudwatchMath {
             # Over the series that reported: AVG counts a gap as 0.
-            expression = "SUM(SEARCH('Namespace=\"AWS/RDS\" MetricName=\"DatabaseConnections\" ProxyName=\"macrodb-proxy-prod\" TargetGroup=\"default\"', 'Sum', 60)) / DATAPOINT_COUNT(SEARCH('Namespace=\"AWS/RDS\" MetricName=\"DatabaseConnections\" ProxyName=\"macrodb-proxy-prod\" TargetGroup=\"default\"', 'Sum', 60))";
+            expression = "SUM(SEARCH('Namespace=\"AWS/RDS\" MetricName=\"DatabaseConnections\" ProxyName=\"roxdb-proxy-prod\" TargetGroup=\"default\"', 'Sum', 60)) / DATAPOINT_COUNT(SEARCH('Namespace=\"AWS/RDS\" MetricName=\"DatabaseConnections\" ProxyName=\"roxdb-proxy-prod\" TargetGroup=\"default\"', 'Sum', 60))";
           };
         }
       ];
@@ -229,12 +229,12 @@ in
       translation = "Datadog's `anomalies(…, 'basic', 2)` with 99% of its one-hour alert window above the band, as a band of 2 standard deviations around the mean of the day before the hour, which every five-minute point of the hour that has data must clear (Datadog's `requireFullWindow` is off too). Once firing, it resolves when no point of the last 15 minutes is outside the band, Datadog's 15-minute recovery window. `name:*-prod,!name:macro-db-prod` is fusionauthdb-prod; an instance added later needs adding here. Datadog's basic model follows a rolling window rather than a fixed day, so the two disagree near the band's edge.";
     }
     {
-      monitor = "macrodb-low-burst-balance";
+      monitor = "roxdb-low-burst-balance";
       datadogId = 1062636;
       route = "notify";
       name = "[PROD] RoxDB Low Burst Balance";
       status = "not-ported";
-      reason = "macro-db-prod has no `BurstBalance` in CloudWatch (its storage type has no burst credits), so Datadog's monitor is in No Data and a rule would never have a value. `macrodb-io-credits` (`EBSIOBalance%`) covers the instance's I/O credits.";
+      reason = "macro-db-prod has no `BurstBalance` in CloudWatch (its storage type has no burst credits), so Datadog's monitor is in No Data and a rule would never have a value. `roxdb-io-credits` (`EBSIOBalance%`) covers the instance's I/O credits.";
     }
   ]
   ++ map freeable [

@@ -82,25 +82,25 @@ const TEAM_OWNER: &str = "00000000-0000-0000-0000-00000000a2a2";
 
 /// Registers a non-user principal in `"User"` so the `Chat."userId"` foreign
 /// key accepts it as an owner.
-async fn insert_owner_principal(pool: &Pool<Postgres>, principal: &str, macro_user_id: &str) {
-    let macro_user_id = uuid::Uuid::parse_str(macro_user_id).unwrap();
+async fn insert_owner_principal(pool: &Pool<Postgres>, principal: &str, rox_user_id: &str) {
+    let rox_user_id = uuid::Uuid::parse_str(rox_user_id).unwrap();
     sqlx::query(
         r#"
-        INSERT INTO "macro_user" ("id", "username", "email", "stripe_customer_id")
+        INSERT INTO "rox_user" ("id", "username", "email", "stripe_customer_id")
         VALUES ($1, $2, $3, $4)
         "#,
     )
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .bind(principal)
-    .bind(format!("{macro_user_id}@example.com"))
-    .bind(format!("stripe_{macro_user_id}"))
+    .bind(format!("{rox_user_id}@example.com"))
+    .bind(format!("stripe_{rox_user_id}"))
     .execute(pool)
     .await
     .unwrap();
-    sqlx::query(r#"INSERT INTO "User" ("id", "email", "macro_user_id") VALUES ($1, $2, $3)"#)
+    sqlx::query(r#"INSERT INTO "User" ("id", "email", "rox_user_id") VALUES ($1, $2, $3)"#)
         .bind(principal)
-        .bind(format!("{macro_user_id}@example.com"))
-        .bind(macro_user_id)
+        .bind(format!("{rox_user_id}@example.com"))
+        .bind(rox_user_id)
         .execute(pool)
         .await
         .unwrap();

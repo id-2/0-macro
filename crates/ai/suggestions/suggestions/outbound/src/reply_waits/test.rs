@@ -40,7 +40,7 @@ fn target(entity_type: EntityType, entity_id: Uuid, part: Option<Uuid>) -> Targe
 async fn thread(pool: &PgPool) -> (Uuid, Uuid) {
     let (inbox, thread) = (Uuid::now_v7(), Uuid::now_v7());
     sqlx::query!(
-        r#"INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        r#"INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
            VALUES ($1, $2, $2, $3, 'GMAIL')"#,
         inbox,
         OWNER,
@@ -151,8 +151,8 @@ async fn a_channel_message_waits_unless_the_person_sent_it(pool: PgPool) {
         insert_user(&pool, id).await;
     }
     sqlx::query!(
-        r#"INSERT INTO macro_user_info (macro_user_id, first_name, last_name)
-           SELECT macro_user_id, 'Grace', 'Hopper' FROM "User" WHERE id = $1"#,
+        r#"INSERT INTO rox_user_info (rox_user_id, first_name, last_name)
+           SELECT rox_user_id, 'Grace', 'Hopper' FROM "User" WHERE id = $1"#,
         SENDER,
     )
     .execute(&pool)

@@ -240,7 +240,7 @@ impl InboxSyncNotificationFacts for Fake {
             vec![EmailThreadPreview {
                 id: THREAD,
                 provider_id: None,
-                owner_id: super::fakes::link().macro_id,
+                owner_id: super::fakes::link().rox_id,
                 inbox_visible: true,
                 is_read: false,
                 is_draft: false,
@@ -492,7 +492,7 @@ pub(super) fn received_message(link_id: Uuid, thread_db_id: Uuid) -> Message {
         labels: vec![],
         body_text: Some("body".to_string()),
         body_html_sanitized: None,
-        body_macro: None,
+        body_rox: None,
         attachments: vec![],
         attachments_draft: vec![],
         attachments_forwarded: vec![],

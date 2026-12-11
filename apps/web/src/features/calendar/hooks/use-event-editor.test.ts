@@ -196,7 +196,7 @@ describe('editing event times', () => {
       await editor.save(form.submitValues()!);
       expect(mocks.updateEvent.mock.lastCall?.[0].patch).toMatchObject({
         conference: 'none',
-        macroCall: true,
+        roxCall: true,
       });
     } finally {
       dispose();
@@ -516,7 +516,7 @@ describe('scheduling a Macro call', () => {
         await editor.save(values);
         expect(mocks.createEvent).toHaveBeenCalledOnce();
         expect(mocks.createEvent.mock.calls[0]?.[0]).not.toHaveProperty(
-          'macroCall'
+          'roxCall'
         );
         expect(mocks.createMeeting).not.toHaveBeenCalled();
         expect(mocks.updateMeeting).not.toHaveBeenCalled();
@@ -549,7 +549,7 @@ describe('scheduling a Macro call', () => {
           title: 'Planning',
           location: 'Meeting room',
           description: '<p>Roadmap discussion</p>',
-          macroCall: true,
+          roxCall: true,
         })
       );
       expect(mocks.createMeeting).not.toHaveBeenCalled();
@@ -848,7 +848,7 @@ describe('scheduling a Macro call', () => {
       expect(mocks.createMeeting).not.toHaveBeenCalled();
       expect(mocks.updateEvent).toHaveBeenCalledTimes(2);
       expect(mocks.updateEvent.mock.lastCall?.[0].patch).toMatchObject({
-        macroCall: true,
+        roxCall: true,
         description: values.description,
       });
       expect(mocks.updateEvent.mock.lastCall?.[0].patch).not.toHaveProperty(
@@ -883,7 +883,7 @@ describe('scheduling a Macro call', () => {
       });
       expect(mocks.createEvent).toHaveBeenCalledWith(
         expect.objectContaining({
-          macroCall: true,
+          roxCall: true,
           time: {
             kind: 'allDay',
             startDate: '2026-09-22',
@@ -1087,7 +1087,7 @@ describe('scheduling a Macro call', () => {
     try {
       await setup.editor.save(values);
       expect(mocks.createEvent).toHaveBeenCalledOnce();
-      expect(mocks.createEvent.mock.lastCall?.[0].macroCall).toBe(true);
+      expect(mocks.createEvent.mock.lastCall?.[0].roxCall).toBe(true);
       expect(saved).not.toHaveBeenCalled();
       expect(mocks.failure).toHaveBeenCalledOnce();
     } finally {
@@ -1115,7 +1115,7 @@ describe('scheduling a Macro call', () => {
       expect(closed).toBe(true);
       expect(mocks.createEvent.mock.calls).toHaveLength(2);
       expect(mocks.createEvent.mock.lastCall?.[0]).not.toHaveProperty(
-        'macroCall'
+        'roxCall'
       );
       expect(mocks.createEvent.mock.lastCall?.[0]).not.toHaveProperty(
         'conference'
@@ -1154,7 +1154,7 @@ describe('scheduling a Macro call', () => {
       await editor.save(values);
       expect(mocks.createEvent).toHaveBeenCalledTimes(2);
       expect(mocks.createEvent.mock.lastCall?.[0]).toMatchObject({
-        macroCall: true,
+        roxCall: true,
       });
       expect(mocks.updateEvent).not.toHaveBeenCalled();
       expect(saved).toHaveBeenCalledOnce();
