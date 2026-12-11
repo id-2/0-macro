@@ -556,3 +556,40 @@ async fn t07_hmac_signature_verification_rejects_forged_or_replayed_inbound() {
     assert!(internal_parsed.deduplicated);
     assert_eq!(store.messages_for_account(bob_id).len(), 1);
 }
+
+#[test]
+fn t07_sanitize_html_strips_entity_encoded_schemes_and_style_and_form_tags() {
+    let dirty = concat!(
+        "<style>body { background: url(https://tracker.example/x); }</style>",
+        "<p>Hello <b>Rox</b></p>",
+        "<form action=\"https://phish.example/steal\"><input name=\"password\" /></form>",
+        "<a href=\"&#106;avascript:alert(1)\">dec</a>",
+        "<a href=\"&#x6A;avascript:alert(2)\">hex</a>",
+        "<a href=\"&#0000106avascript&#58;alert(3)\">nosemi</a>",
+        "<a href=\"java&#x09;script&colon;alert(4)\">tab</a>",
+        "<a href=\"&#x76;bscript:msgbox(1)\">vbs</a>",
+        "<a href=\"&#100;ata:text/html,&lt;script&gt;alert(5)&lt;/script&gt;\">data</a>",
+        "<a href=\"https://rox.one/docs\">safe</a>",
+    );
+
+    let clean = sanitize_html(dirty);
+
+    assert!(clean.contains("<p>Hello <b>Rox</b></p>"));
+    assert!(clean.contains("<a href=\"https://rox.one/docs\">safe</a>"));
+    assert!(!clean.contains("<style"));
+    assert!(!clean.contains("tracker.example"));
+    assert!(!clean.contains("<form"));
+    assert!(!clean.contains("phish.example"));
+    assert!(!clean.contains("&#106;"));
+    assert!(!clean.contains("&#x6A;"));
+    assert!(!clean.contains("&#0000106"));
+    assert!(!clean.contains("java&#x09;script"));
+    assert!(!clean.contains("&#x76;bscript"));
+    assert!(!clean.contains("&#100;ata:"));
+    assert!(clean.contains("<a>dec</a>"));
+    assert!(clean.contains("<a>hex</a>"));
+    assert!(clean.contains("<a>nosemi</a>"));
+    assert!(clean.contains("<a>tab</a>"));
+    assert!(clean.contains("<a>vbs</a>"));
+    assert!(clean.contains("<a>data</a>"));
+}

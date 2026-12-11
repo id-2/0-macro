@@ -96,6 +96,16 @@ impl<Auth> InferenceUsageRouterState<OmniRouteUsageClient, Auth> {
             account_resolver: Arc::new(PgAccountIdResolver::new(db)),
         })
     }
+
+    /// Construct a fail-closed router state (`service = None`) so all routes remain mounted
+    /// and return `503 Service Unavailable` instead of `404 Not Found`.
+    pub fn unavailable(db: PgPool, authorization_state: MacroAuthorizationState<Auth>) -> Self {
+        Self {
+            service: None,
+            authorization_state,
+            account_resolver: Arc::new(PgAccountIdResolver::new(db)),
+        }
+    }
 }
 
 impl<B, Auth> FromRef<InferenceUsageRouterState<B, Auth>> for MacroAuthorizationState<Auth> {
@@ -503,12 +513,14 @@ where
             ));
         }
     };
-    if let Err(err) = authorize_personal_caller(&state, &auth.authorization, &headers).await {
-        return usage_error_response(err);
-    }
+    let caller = match authorize_personal_caller(&state, &auth.authorization, &headers).await {
+        Ok(c) => c,
+        Err(err) => return usage_error_response(err),
+    };
 
     let req = ReserveInferenceRequest {
         request_id: body.request_id,
+        account_id: Some(caller.account_id),
         external_key_id: body.external_key_id,
         presented_key: body.presented_key,
         model: body.model,
@@ -519,7 +531,7 @@ where
         ttl_seconds: body.ttl_seconds,
     };
 
-    match service.reserve_inference(req).await {
+    match service.check_admission(&caller, req).await {
         Ok(admitted) => (StatusCode::OK, Json(admitted)).into_response(),
         Err(err) => admission_error_response(err),
     }
@@ -945,6 +957,7 @@ mod tests {
         service
             .reserve_inference(ReserveInferenceRequest {
                 request_id: "http-usage-rev-1".to_owned(),
+                account_id: None,
                 external_key_id: Some("ext-rev".to_owned()),
                 presented_key: None,
                 model: "gpt-4.1-mini".to_owned(),
@@ -1024,5 +1037,85 @@ mod tests {
         assert!(csv_text.contains("key-rev,Old Laptop,ROX_old9,true,gpt-4.1-mini"));
         assert!(!csv_text.contains("prompt"));
         assert!(!csv_text.contains("ROX_secret_"));
+    }
+
+    #[tokio::test]
+    async fn t20_admission_check_rejects_foreign_account_key_idor_403() {
+        let alice_id = Uuid::now_v7();
+        let victim_id = Uuid::now_v7();
+        let (app, _service, mock, _auth, _server) = build_test_app(alice_id, victim_id).await;
+
+        mock.register_account(alice_id, true, 50_000);
+        mock.register_account(victim_id, true, 50_000);
+        mock.register_key(alice_id, "key-alice", "ext-alice", "Alice Key", "ROX_ali1");
+        mock.register_key(
+            victim_id,
+            "key-victim",
+            "ext-victim",
+            "Victim Key",
+            "ROX_vic1",
+        );
+
+        // Alice tries to run admission-check against Victim's `externalKeyId` (IDOR).
+        let idor_resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::post("/account/inference/admission-check")
+                    .header("authorization", "Bearer session-alice")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "requestId": "http-idor-foreign-key",
+                            "externalKeyId": "ext-victim",
+                            "model": "gpt-4.1-mini",
+                            "route": "/v1/chat/completions",
+                            "estimatedInputTokens": 600,
+                            "maxOutputTokens": 400,
+                            "streaming": false,
+                        })
+                        .to_string(),
+                    ))
+                    .expect("idor request"),
+            )
+            .await
+            .expect("idor response");
+
+        assert_eq!(idor_resp.status(), StatusCode::FORBIDDEN);
+        let bytes = axum::body::to_bytes(idor_resp.into_body(), usize::MAX)
+            .await
+            .expect("idor body bytes");
+        let err: InferenceAdmissionErrorResponse =
+            serde_json::from_slice(&bytes).expect("decode 403 body");
+        assert_eq!(err.code, "key_owner_mismatch");
+        assert!(!err.retryable);
+
+        // Victim's budget must remain completely untouched (zero reservation DoS).
+        let victim_snap = mock.account_snapshot(victim_id);
+        assert_eq!(victim_snap.reserved_micro_usd, 0);
+        assert_eq!(victim_snap.spent_micro_usd, 0);
+
+        // Alice's own key still succeeds with 200 OK.
+        let own_resp = app
+            .oneshot(
+                HttpRequest::post("/account/inference/admission-check")
+                    .header("authorization", "Bearer session-alice")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "requestId": "http-own-key-ok",
+                            "externalKeyId": "ext-alice",
+                            "model": "gpt-4.1-mini",
+                            "route": "/v1/chat/completions",
+                            "estimatedInputTokens": 600,
+                            "maxOutputTokens": 400,
+                            "streaming": false,
+                        })
+                        .to_string(),
+                    ))
+                    .expect("own key request"),
+            )
+            .await
+            .expect("own key response");
+        assert_eq!(own_resp.status(), StatusCode::OK);
     }
 }

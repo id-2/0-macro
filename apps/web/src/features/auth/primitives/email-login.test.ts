@@ -1,6 +1,10 @@
 import { createRoot } from 'solid-js';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { AuthSession, VerifyCodeResult } from '../context/auth-context';
+import type {
+  AuthSession,
+  PasskeyLookup,
+  VerifyCodeResult,
+} from '../context/auth-context';
 import { createEmailLogin } from './email-login';
 
 const pending = vi.hoisted(() => [] as Promise<void>[]);
@@ -29,7 +33,9 @@ function setup() {
     completeLogin,
     identify: vi.fn(),
     track: vi.fn(),
-    passkeyMode: vi.fn(async () => 'none' as const),
+    passkeyMode: vi.fn<(email: string) => Promise<PasskeyLookup>>(
+      async () => 'none'
+    ),
     registerPasskey: vi.fn(async () => ({ t: 'registered' as const })),
     assertPasskey: vi.fn(async () => ({ t: 'asserted' as const })),
   };

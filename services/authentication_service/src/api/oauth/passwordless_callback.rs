@@ -50,6 +50,8 @@ pub struct PendingPasskeyResponse {
 /// Decision made immediately after email OTP verification.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PostOtpSessionAction {
+    /// Account is suspended or closed; reject login with `403 Forbidden`.
+    RejectAccountInactive,
     /// Hold working tokens server-side and issue only `__Host-rox-reg-session`.
     PendingPasskey { ceremony: ChallengeCeremony },
     /// Account has no pending passkey gate; issue working session cookies/tokens.
@@ -64,13 +66,20 @@ fn passkey_required_by_env() -> bool {
         .is_some_and(|v| v.trim().eq_ignore_ascii_case("true") || v.trim() == "1")
 }
 
-/// Pure policy decision for whether OTP completion must stop at a short-lived
-/// registration session instead of issuing working access/refresh credentials.
+/// Pure policy decision for whether OTP completion must reject an inactive account,
+/// stop at a short-lived registration session, or issue working credentials.
 pub fn determine_post_otp_action(
     state: &AccountPasskeyState,
     is_email_code_signup: bool,
     require_passkey_flag: bool,
 ) -> PostOtpSessionAction {
+    if matches!(
+        state.status,
+        Some(AccountStatus::Suspended | AccountStatus::Closed)
+    ) {
+        return PostOtpSessionAction::RejectAccountInactive;
+    }
+
     if state.active_passkey_count > 0 {
         return PostOtpSessionAction::PendingPasskey {
             ceremony: ChallengeCeremony::Assert,
@@ -87,6 +96,15 @@ pub fn determine_post_otp_action(
     }
 
     PostOtpSessionAction::IssueWorkingSession
+}
+
+/// Whether post-OTP signup side effects (`finish_email_code_signup`: domain team
+/// auto-join and referral rewards) may run immediately.
+///
+/// Only runs when issuing a working session — never when holding a registration
+/// session before passkey completion or rejecting an inactive account.
+pub fn should_finish_email_code_signup(action: PostOtpSessionAction) -> bool {
+    matches!(action, PostOtpSessionAction::IssueWorkingSession)
 }
 
 /// Issues a 15-minute registration session in `store`, holding working tokens strictly
@@ -139,6 +157,7 @@ pub fn build_pending_passkey_stage(
             (status = 200, body = UserTokensResponse),
             (status = 400, body=String),
             (status = 401, body=String),
+            (status = 403, body=String),
             (status = 500, body=String),
         )
     )]
@@ -223,59 +242,6 @@ pub async fn handler(
         }
     }
 
-    // The code proves the address. An account an email-code request created
-    // joins its domain team and is referred now, before the session that
-    // would show them starts.
-    finish_email_code_signup(
-        &EmailCodeSignupEffects {
-            pool: &ctx.db,
-            teams: &*ctx.teams_service,
-            referrals: &*ctx.referral_service,
-        },
-        EmailCodeLogin {
-            fusionauth_user_id: &passwordless_response.user.id,
-            email: &normalized_email,
-            user_data: passwordless_response.user.data.as_ref(),
-            referral_code: passwordless_response.state.referral_code.as_deref(),
-        },
-    )
-    .await;
-
-    // remove the users passwordless login rate limits
-    tokio::spawn({
-        let macro_cache_client = ctx.macro_cache_client.clone();
-        let email = passwordless_response.user.email.clone();
-        async move {
-            let _ = macro_cache_client
-                .delete_passwordless_rate_limit(&email)
-                .await
-                .inspect_err(|e| {
-                    tracing::error!(error=?e, "unable to delete passwordless rate limit");
-                });
-
-            let _ = macro_cache_client
-                .delete_passwordless_daily_rate_limit(&email)
-                .await
-                .inspect_err(|e| {
-                    tracing::error!(error=?e, "unable to delete passwordless daily rate limit");
-                });
-
-            let _ = macro_cache_client
-                .delete_code_rate_limit(&email)
-                .await
-                .inspect_err(|e| {
-                    tracing::error!(error=?e, "unable to delete login code rate limit");
-                });
-
-            let _ = macro_cache_client
-                .delete_daily_code_rate_limit(&email)
-                .await
-                .inspect_err(|e| {
-                    tracing::error!(error=?e, "unable to delete login code daily rate limit");
-                });
-        }
-    });
-
     // Fail closed if passkey/account state cannot be queried.
     let passkey_state = webauthn::get_account_passkey_state_for_email(&ctx.db, &normalized_email)
         .await
@@ -292,33 +258,136 @@ pub async fn handler(
     let action = determine_post_otp_action(&passkey_state, is_email_signup, passkey_required_by_env());
     let scope = SessionCookieScope::from_env();
 
-    if let PostOtpSessionAction::PendingPasskey { ceremony } = action {
-        let (stage_cookies, body) = build_pending_passkey_stage(
-            RegistrationSessionStore::global(),
-            passkey_state.account_id,
-            &normalized_email,
-            ceremony,
-            passwordless_response.token,
-            passwordless_response.refresh_token,
-            ctx.environment,
-            scope,
-        );
-        for cookie in stage_cookies {
-            cookies.add(cookie);
+    match action {
+        PostOtpSessionAction::RejectAccountInactive => {
+            return Err((
+                StatusCode::FORBIDDEN,
+                Json(ErrorResponse {
+                    message: "account is inactive".into(),
+                }),
+            )
+                .into_response());
         }
+        PostOtpSessionAction::PendingPasskey { ceremony } => {
+            // Remove passwordless rate limits once OTP succeeded, without running
+            // post-signup business effects (`finish_email_code_signup`) before passkey
+            // completion / transactional activation.
+            tokio::spawn({
+                let macro_cache_client = ctx.macro_cache_client.clone();
+                let email = passwordless_response.user.email.clone();
+                async move {
+                    let _ = macro_cache_client
+                        .delete_passwordless_rate_limit(&email)
+                        .await
+                        .inspect_err(|e| {
+                            tracing::error!(error=?e, "unable to delete passwordless rate limit");
+                        });
 
-        if disable_redirect {
-            return Ok((StatusCode::OK, Json(body)).into_response());
-        }
+                    let _ = macro_cache_client
+                        .delete_passwordless_daily_rate_limit(&email)
+                        .await
+                        .inspect_err(|e| {
+                            tracing::error!(error=?e, "unable to delete passwordless daily rate limit");
+                        });
 
-        let mut redirect_uri = passwordless_response.state.redirect_uri.clone();
-        if let Ok(mut url) = url::Url::parse(&redirect_uri) {
-            url.query_pairs_mut()
-                .append_pair("pending_passkey", "true")
-                .append_pair("passkey_mode", &body.passkey_mode);
-            redirect_uri = url.to_string();
+                    let _ = macro_cache_client
+                        .delete_code_rate_limit(&email)
+                        .await
+                        .inspect_err(|e| {
+                            tracing::error!(error=?e, "unable to delete login code rate limit");
+                        });
+
+                    let _ = macro_cache_client
+                        .delete_daily_code_rate_limit(&email)
+                        .await
+                        .inspect_err(|e| {
+                            tracing::error!(error=?e, "unable to delete login code daily rate limit");
+                        });
+                }
+            });
+
+            let (stage_cookies, body) = build_pending_passkey_stage(
+                RegistrationSessionStore::global(),
+                passkey_state.account_id,
+                &normalized_email,
+                ceremony,
+                passwordless_response.token,
+                passwordless_response.refresh_token,
+                ctx.environment,
+                scope,
+            );
+            for cookie in stage_cookies {
+                cookies.add(cookie);
+            }
+
+            if disable_redirect {
+                return Ok((StatusCode::OK, Json(body)).into_response());
+            }
+
+            let mut redirect_uri = passwordless_response.state.redirect_uri.clone();
+            if let Ok(mut url) = url::Url::parse(&redirect_uri) {
+                url.query_pairs_mut()
+                    .append_pair("pending_passkey", "true")
+                    .append_pair("passkey_mode", &body.passkey_mode);
+                redirect_uri = url.to_string();
+            }
+            return Ok(Redirect::to(&redirect_uri).into_response());
         }
-        return Ok(Redirect::to(&redirect_uri).into_response());
+        PostOtpSessionAction::IssueWorkingSession => {
+            // Only issue post-OTP signup business effects (domain team auto-join,
+            // referrals) when we are actually issuing a working session.
+            if should_finish_email_code_signup(action) {
+                finish_email_code_signup(
+                    &EmailCodeSignupEffects {
+                        pool: &ctx.db,
+                        teams: &*ctx.teams_service,
+                        referrals: &*ctx.referral_service,
+                    },
+                    EmailCodeLogin {
+                        fusionauth_user_id: &passwordless_response.user.id,
+                        email: &normalized_email,
+                        user_data: passwordless_response.user.data.as_ref(),
+                        referral_code: passwordless_response.state.referral_code.as_deref(),
+                    },
+                )
+                .await;
+            }
+
+            // remove the users passwordless login rate limits
+            tokio::spawn({
+                let macro_cache_client = ctx.macro_cache_client.clone();
+                let email = passwordless_response.user.email.clone();
+                async move {
+                    let _ = macro_cache_client
+                        .delete_passwordless_rate_limit(&email)
+                        .await
+                        .inspect_err(|e| {
+                            tracing::error!(error=?e, "unable to delete passwordless rate limit");
+                        });
+
+                    let _ = macro_cache_client
+                        .delete_passwordless_daily_rate_limit(&email)
+                        .await
+                        .inspect_err(|e| {
+                            tracing::error!(error=?e, "unable to delete passwordless daily rate limit");
+                        });
+
+                    let _ = macro_cache_client
+                        .delete_code_rate_limit(&email)
+                        .await
+                        .inspect_err(|e| {
+                            tracing::error!(error=?e, "unable to delete login code rate limit");
+                        });
+
+                    let _ = macro_cache_client
+                        .delete_daily_code_rate_limit(&email)
+                        .await
+                        .inspect_err(|e| {
+                            tracing::error!(error=?e, "unable to delete login code daily rate limit");
+                        });
+                }
+            });
+        }
     }
 
     cookies.add(create_access_token_cookie(&passwordless_response.token));
@@ -474,5 +543,52 @@ mod tests {
                 ceremony: ChallengeCeremony::Register,
             }
         );
+    }
+
+    #[test]
+    fn suspended_and_closed_accounts_reject_inactive_before_passkey_checks() {
+        for status in [AccountStatus::Suspended, AccountStatus::Closed] {
+            for active_passkey_count in [0, 1, 3] {
+                for is_email_code_signup in [false, true] {
+                    for require_passkey_flag in [false, true] {
+                        let state = AccountPasskeyState {
+                            account_id: Some(Uuid::now_v7()),
+                            status: Some(status),
+                            active_passkey_count,
+                        };
+                        let action = determine_post_otp_action(
+                            &state,
+                            is_email_code_signup,
+                            require_passkey_flag,
+                        );
+                        assert_eq!(
+                            action,
+                            PostOtpSessionAction::RejectAccountInactive,
+                            "status={status:?} passkeys={active_passkey_count} must reject inactive"
+                        );
+                        assert!(!should_finish_email_code_signup(action));
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn finish_email_code_signup_is_skipped_when_holding_registration_session() {
+        let pending_register = PostOtpSessionAction::PendingPasskey {
+            ceremony: ChallengeCeremony::Register,
+        };
+        let pending_assert = PostOtpSessionAction::PendingPasskey {
+            ceremony: ChallengeCeremony::Assert,
+        };
+
+        assert!(!should_finish_email_code_signup(pending_register));
+        assert!(!should_finish_email_code_signup(pending_assert));
+        assert!(!should_finish_email_code_signup(
+            PostOtpSessionAction::RejectAccountInactive
+        ));
+        assert!(should_finish_email_code_signup(
+            PostOtpSessionAction::IssueWorkingSession
+        ));
     }
 }

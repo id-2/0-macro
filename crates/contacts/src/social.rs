@@ -508,7 +508,8 @@ pub struct SocialAccountSummary {
     pub display_name: Option<String>,
     /// Public avatar URL, if set.
     pub avatar_url: Option<String>,
-    /// First-party `<handle>@rox.one` address, populated only when `show_rox_email` is true.
+    /// First-party `<handle>@rox.one` address, populated only when the profile is
+    /// public and `show_rox_email` is true.
     pub rox_email: Option<String>,
 }
 
@@ -516,14 +517,15 @@ impl SocialAccountSummary {
     /// Builds an allowlisted [`SocialAccountSummary`] from a directory record,
     /// intentionally discarding `external_login_email` and `team_memberships`.
     pub fn from_directory(record: &AccountDirectoryRecord) -> Self {
-        let rox_email = if record.show_rox_email {
-            record
-                .handle
-                .as_deref()
-                .map(|handle| format!("{handle}@{ROX_MAIL_DOMAIN}"))
-        } else {
-            None
-        };
+        let rox_email =
+            if record.visibility == SocialProfileVisibility::Public && record.show_rox_email {
+                record
+                    .handle
+                    .as_deref()
+                    .map(|handle| format!("{handle}@{ROX_MAIL_DOMAIN}"))
+            } else {
+                None
+            };
 
         Self {
             account_id: record.account_id,
@@ -1851,20 +1853,29 @@ impl<S: SocialStore> SocialService<S> {
         let existing_thread = self.store.get_dm_thread(low, high).await?;
 
         let decision = match existing_thread.as_ref().map(|t| t.state) {
-            Some(DmThreadState::Active) => DmAccessDecision::AllowActive,
-            Some(DmThreadState::PendingRequest) => {
-                if is_friend
+            Some(DmThreadState::Active) => match policy {
+                DmPolicy::Nobody => DmAccessDecision::Deny(DmDenyReason::Nobody),
+                DmPolicy::Friends if !is_friend => {
+                    DmAccessDecision::Deny(DmDenyReason::FriendsOnly)
+                }
+                _ => DmAccessDecision::AllowActive,
+            },
+            Some(DmThreadState::PendingRequest) => match policy {
+                DmPolicy::Nobody => DmAccessDecision::Deny(DmDenyReason::Nobody),
+                DmPolicy::Friends if !is_friend => {
+                    DmAccessDecision::Deny(DmDenyReason::FriendsOnly)
+                }
+                _ if is_friend
                     || policy == DmPolicy::Everyone
                     || existing_thread
                         .as_ref()
                         .map(|t| t.initiator_account_id != sender)
-                        .unwrap_or(false)
+                        .unwrap_or(false) =>
                 {
                     DmAccessDecision::AllowActive
-                } else {
-                    DmAccessDecision::RequireMessageRequest
                 }
-            }
+                _ => DmAccessDecision::RequireMessageRequest,
+            },
             Some(DmThreadState::Declined) | None => match policy {
                 DmPolicy::Nobody => DmAccessDecision::Deny(DmDenyReason::Nobody),
                 DmPolicy::Friends => {
@@ -1921,8 +1932,25 @@ impl<S: SocialStore> SocialService<S> {
 
         let thread = if let Some(existing) = self.store.get_dm_thread(low, high).await? {
             match existing.state {
-                DmThreadState::Active => existing,
+                DmThreadState::Active => match policy {
+                    DmPolicy::Nobody => {
+                        return Err(SocialError::DmNotAllowed(DmDenyReason::Nobody));
+                    }
+                    DmPolicy::Friends if !is_friend => {
+                        return Err(SocialError::DmNotAllowed(DmDenyReason::FriendsOnly));
+                    }
+                    _ => existing,
+                },
                 DmThreadState::PendingRequest => {
+                    match policy {
+                        DmPolicy::Nobody => {
+                            return Err(SocialError::DmNotAllowed(DmDenyReason::Nobody));
+                        }
+                        DmPolicy::Friends if !is_friend => {
+                            return Err(SocialError::DmNotAllowed(DmDenyReason::FriendsOnly));
+                        }
+                        _ => {}
+                    }
                     // Promote to Active if they became friends, recipient opened policy to Everyone,
                     // or the recipient explicitly initiated messaging back.
                     if is_friend
@@ -2099,8 +2127,10 @@ impl<S: SocialStore> SocialService<S> {
     /// Sends a direct message from `sender` to `recipient`.
     ///
     /// Enforces bidirectional block check first (even on previously existing active DM
-    /// threads), then DM policy, then the single-message cap while a message request is
-    /// still [`DmThreadState::PendingRequest`].
+    /// threads), re-checks the recipient's current [`DmPolicy`] (rejecting `Nobody` or
+    /// `Friends` without active friendship even on previously active/unblocked threads),
+    /// and enforces the single-message cap while a message request is still
+    /// [`DmThreadState::PendingRequest`].
     pub async fn send_dm_message(
         &self,
         sender: Uuid,
@@ -2486,6 +2516,7 @@ impl<S: SocialStore> SocialService<S> {
 #[derive(Default)]
 struct InMemorySocialState {
     accounts: HashMap<Uuid, AccountDirectoryRecord>,
+    team_visibilities: HashMap<Uuid, SocialProfileVisibility>,
     contact_book: HashMap<(Uuid, Uuid), ContactBookEntry>,
     friendships: HashMap<(Uuid, Uuid), FriendshipRecord>,
     blocks: HashMap<(Uuid, Uuid), AccountBlockRecord>,
@@ -2522,6 +2553,22 @@ impl InMemorySocialStore {
         }
     }
 
+    /// Updates an account profile's public visibility (for tests and local harnesses).
+    pub fn set_account_visibility(&self, account_id: Uuid, visibility: SocialProfileVisibility) {
+        if let Ok(mut guard) = self.state.write()
+            && let Some(account) = guard.accounts.get_mut(&account_id)
+        {
+            account.visibility = visibility;
+        }
+    }
+
+    /// Sets a team profile's public visibility (for tests and local harnesses).
+    pub fn set_team_profile_visibility(&self, team_id: Uuid, visibility: SocialProfileVisibility) {
+        if let Ok(mut guard) = self.state.write() {
+            guard.team_visibilities.insert(team_id, visibility);
+        }
+    }
+
     /// Returns the total number of canonical friendship rows currently stored.
     pub fn friendship_row_count(&self) -> usize {
         self.state
@@ -2536,6 +2583,19 @@ impl InMemorySocialStore {
             .read()
             .map(|guard| guard.dm_threads.len())
             .unwrap_or(0)
+    }
+}
+
+fn is_channel_owner_public(state: &InMemorySocialState, channel: &PublishedChannelInfo) -> bool {
+    match channel.owner_kind {
+        ChannelOwnerKind::Account => state
+            .accounts
+            .get(&channel.owner_id)
+            .is_some_and(|acc| acc.visibility == SocialProfileVisibility::Public),
+        ChannelOwnerKind::Team => state
+            .team_visibilities
+            .get(&channel.owner_id)
+            .is_some_and(|vis| *vis == SocialProfileVisibility::Public),
     }
 }
 
@@ -2844,7 +2904,11 @@ impl SocialStore for InMemorySocialStore {
                 .state
                 .read()
                 .map_err(|_| SocialError::Storage("store lock poisoned".to_owned()))?;
-            Ok(guard.published_channels.get(&published_channel_id).cloned())
+            Ok(guard
+                .published_channels
+                .get(&published_channel_id)
+                .filter(|channel| is_channel_owner_public(&guard, channel))
+                .cloned())
         })
     }
 
@@ -2895,6 +2959,12 @@ impl SocialStore for InMemorySocialStore {
                 .subscriptions
                 .values()
                 .filter(|sub| sub.account_id == account_id)
+                .filter(|sub| {
+                    guard
+                        .published_channels
+                        .get(&sub.published_channel_id)
+                        .is_some_and(|ch| ch.is_published && is_channel_owner_public(&guard, ch))
+                })
                 .cloned()
                 .collect())
         })
@@ -3496,7 +3566,7 @@ mod pg {
                             h.normalized AS handle, \
                             pp.display_name, \
                             pp.avatar_public_url, \
-                            COALESCE(pp.show_rox_email, FALSE) AS show_rox_email \
+                            COALESCE(pp.visibility = 'public' AND pp.show_rox_email, FALSE) AS show_rox_email \
                      FROM (SELECT 1) AS _one \
                      LEFT JOIN handles h \
                        ON h.account_id = $1 AND h.owner_kind = 'account' AND h.state = 'active' \
@@ -3608,6 +3678,10 @@ mod pg {
                             (pc.published_at IS NOT NULL AND pc.unpublished_at IS NULL) AS is_published, \
                             h.normalized AS owner_handle \
                      FROM published_channels pc \
+                     INNER JOIN public_profiles pp \
+                       ON pp.owner_kind = pc.owner_kind \
+                      AND pp.owner_id = pc.owner_id \
+                      AND pp.visibility = 'public' \
                      LEFT JOIN handles h \
                        ON h.state = 'active' \
                       AND h.owner_kind = pc.owner_kind \
@@ -3698,11 +3772,19 @@ mod pg {
         ) -> SocialFuture<'a, Vec<ChannelSubscriptionRecord>> {
             Box::pin(async move {
                 let rows = sqlx::query(
-                    "SELECT account_id, published_channel_id, notifications_enabled, \
-                            read_cursor, created_at \
-                     FROM channel_subscriptions \
-                     WHERE account_id = $1 \
-                     ORDER BY created_at DESC",
+                    "SELECT cs.account_id, cs.published_channel_id, cs.notifications_enabled, \
+                            cs.read_cursor, cs.created_at \
+                     FROM channel_subscriptions cs \
+                     INNER JOIN published_channels pc \
+                       ON pc.id = cs.published_channel_id \
+                     INNER JOIN public_profiles pp \
+                       ON pp.owner_kind = pc.owner_kind \
+                      AND pp.owner_id = pc.owner_id \
+                      AND pp.visibility = 'public' \
+                     WHERE cs.account_id = $1 \
+                       AND pc.published_at IS NOT NULL \
+                       AND pc.unpublished_at IS NULL \
+                     ORDER BY cs.created_at DESC",
                 )
                 .bind(account_id)
                 .fetch_all(&self.pool)
@@ -5331,6 +5413,135 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[tokio::test]
+    async fn t12_hidden_profile_hides_channels_and_rox_email_and_unblocked_dm_rechecks_policy() {
+        let store = Arc::new(InMemorySocialStore::new());
+        let service = SocialService::new(Arc::clone(&store));
+
+        let alice = seed_account(
+            &store,
+            "alice",
+            "Alice",
+            SocialProfileVisibility::Public,
+            true,
+            DmPolicy::Everyone,
+            "alice.login@example.net",
+        );
+        let bob = seed_account(
+            &store,
+            "bob",
+            "Bob",
+            SocialProfileVisibility::Public,
+            false,
+            DmPolicy::Friends,
+            "bob.login@example.net",
+        );
+        let carol = seed_account(
+            &store,
+            "carol",
+            "Carol",
+            SocialProfileVisibility::Public,
+            false,
+            DmPolicy::Requests,
+            "carol.login@example.net",
+        );
+
+        // 1. While Alice's profile is public with show_rox_email = true, her rox_email
+        //    is exposed in social summaries and her published channel can be subscribed.
+        let public_summary = store.get_account_summary(alice).await.unwrap();
+        assert_eq!(public_summary.rox_email.as_deref(), Some("alice@rox.one"));
+
+        let alice_channel_id = Uuid::now_v7();
+        store.register_published_channel(PublishedChannelInfo {
+            id: alice_channel_id,
+            owner_kind: ChannelOwnerKind::Account,
+            owner_id: alice,
+            owner_handle: Some("alice".to_owned()),
+            slug: "updates".to_owned(),
+            title: "Alice Updates".to_owned(),
+            subscription_policy: ChannelSubscriptionPolicy::Open,
+            is_published: true,
+        });
+
+        service
+            .subscribe_to_channel(bob, alice_channel_id)
+            .await
+            .expect("bob subscribes while alice profile is public");
+        assert_eq!(service.list_subscriptions(bob).await.unwrap().len(), 1);
+
+        // 2. When Alice hides her profile (visibility = private), her rox_email is
+        //    immediately hidden even with show_rox_email = true, existing subscriptions
+        //    disappear from list_subscriptions, and new subscriptions are rejected.
+        store.set_account_visibility(alice, SocialProfileVisibility::Private);
+
+        let hidden_summary = store.get_account_summary(alice).await.unwrap();
+        assert_eq!(hidden_summary.rox_email, None);
+        assert!(service.list_subscriptions(bob).await.unwrap().is_empty());
+        assert_eq!(
+            service.subscribe_to_channel(carol, alice_channel_id).await,
+            Err(SocialError::NotFound)
+        );
+
+        // 3. Previously active DM thread between Alice & Bob:
+        //    Establish friendship and an active DM thread while friends.
+        service.send_friend_request(alice, bob).await.unwrap();
+        service.accept_friend_request(bob, alice).await.unwrap();
+        let active_msg = service
+            .send_dm_message(alice, bob, "Hey Bob while we are friends")
+            .await
+            .expect("friends can DM under DmPolicy::Friends");
+        assert_eq!(active_msg.body, "Hey Bob while we are friends");
+
+        // Bob blocks Alice (severing friendship) and later unblocks Alice.
+        service.block_account(bob, alice, None).await.unwrap();
+        assert!(service.unblock_account(bob, alice).await.unwrap());
+
+        // Because Bob's policy is DmPolicy::Friends and friendship was severed,
+        // sending to the old/unblocked DM thread MUST be rejected!
+        assert_eq!(
+            service
+                .check_dm_access(alice, bob)
+                .await
+                .unwrap()
+                .decision,
+            DmAccessDecision::Deny(DmDenyReason::FriendsOnly)
+        );
+        assert_eq!(
+            service
+                .send_dm_message(alice, bob, "Trying to bypass Friends policy after unblock")
+                .await,
+            Err(SocialError::DmNotAllowed(DmDenyReason::FriendsOnly))
+        );
+
+        // Re-befriending restores access under DmPolicy::Friends, then switching to
+        // DmPolicy::Nobody rejects sends on the existing active thread immediately.
+        service.send_friend_request(alice, bob).await.unwrap();
+        service.accept_friend_request(bob, alice).await.unwrap();
+        service
+            .send_dm_message(alice, bob, "Friends again")
+            .await
+            .expect("re-friended DM succeeds");
+
+        service
+            .set_dm_policy(bob, DmPolicy::Nobody)
+            .await
+            .unwrap();
+        assert_eq!(
+            service
+                .check_dm_access(alice, bob)
+                .await
+                .unwrap()
+                .decision,
+            DmAccessDecision::Deny(DmDenyReason::Nobody)
+        );
+        assert_eq!(
+            service
+                .send_dm_message(alice, bob, "Trying to bypass Nobody policy on old thread")
+                .await,
+            Err(SocialError::DmNotAllowed(DmDenyReason::Nobody))
+        );
     }
 
     #[cfg(feature = "axum")]

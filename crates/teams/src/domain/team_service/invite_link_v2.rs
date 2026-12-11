@@ -202,7 +202,7 @@ impl InviteLinkV2Keyring {
             .map_err(|_| InviteLinkV2CryptoError::EncryptionFailed)?;
 
         let mut blob = Vec::with_capacity(AES_GCM_NONCE_BYTES + ciphertext.len());
-        blob.extend_from_slice(nonce.as_slice());
+        blob.extend_from_slice(nonce.as_ref());
         blob.extend_from_slice(&ciphertext);
         Ok(blob)
     }
@@ -1719,12 +1719,13 @@ impl PgInviteLinkV2Store {
             {
                 return Err(InviteRedeemError::LinkExpiredOrExhausted);
             }
-            sqlx::query(
+            let update_result = sqlx::query(
                 r#"
                 UPDATE team_invite_links_v2
                 SET uses_count = uses_count + 1
                 WHERE id = $1
                   AND revoked_at IS NULL
+                  AND (expires_at IS NULL OR expires_at > NOW())
                   AND (max_uses IS NULL OR uses_count < max_uses)
                 "#,
             )
@@ -1732,6 +1733,9 @@ impl PgInviteLinkV2Store {
             .execute(&mut *conn)
             .await
             .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
+            if update_result.rows_affected() != 1 {
+                return Err(InviteRedeemError::LinkExpiredOrExhausted);
+            }
             return Ok(team_id);
         }
 

@@ -318,15 +318,26 @@ export function createHttpRoxAccountClient(): RoxAccountClient {
         body: JSON.stringify({ name }),
         signal: ctx.signal,
       }),
-    claimInferenceKey: (ctx, keyId) =>
-      fetchJson<{ secret: string; key: InferenceKeyMetadata }>(
+    claimInferenceKey: async (ctx, keyId) => {
+      const payload = await fetchJson<{
+        apiBaseUrl?: string;
+        plaintextKeyOnce?: string;
+        secret?: string;
+        key: InferenceKeyMetadata;
+      }>(
         authUrl(`/account/inference/keys/${encodeURIComponent(keyId)}/claim`),
         {
           method: 'POST',
           headers: { 'Cache-Control': 'no-store' },
           signal: ctx.signal,
         }
-      ),
+      );
+      const secret = payload.plaintextKeyOnce ?? payload.secret;
+      if (typeof secret !== 'string' || secret.length === 0) {
+        throw new Error('Claim response did not include a one-time key secret');
+      }
+      return { secret, key: payload.key };
+    },
     rotateInferenceKey: (ctx, keyId) =>
       fetchJson<InferenceKeyMetadata>(
         authUrl(`/account/inference/keys/${encodeURIComponent(keyId)}/rotate`),

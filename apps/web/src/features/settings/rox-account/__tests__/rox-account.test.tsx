@@ -18,7 +18,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiKeys } from '../../ApiKeys';
 import { createMobileSettingsState } from '../../context/mobile-settings';
 import { MobileSettingsSheet } from '../../MobileSettingsSheet';
-import type { RoxAccountClient } from '../api';
+import {
+  createHttpRoxAccountClient,
+  type RoxAccountClient,
+  type ScopeRequestContext,
+} from '../api';
 import {
   AccountScopeProvider,
   ContactsDirectory,
@@ -47,6 +51,35 @@ import type {
   StoragePersonalSnapshot,
   TeamWorkspaceSnapshot,
 } from '../types';
+
+const mockBridge = vi.hoisted(() => ({
+  platformFetch: vi.fn<typeof fetch>(),
+  userId: 'user-member-1' as string | undefined,
+  email: 'member@example.com' as string | undefined,
+  userTeams: [] as Array<Record<string, unknown>>,
+  currentTeam: null as Record<string, unknown> | null,
+}));
+
+vi.mock('@core/util/platformFetch', () => ({
+  platformFetch: (...args: Parameters<typeof fetch>) =>
+    mockBridge.platformFetch(...args),
+}));
+
+vi.mock('@core/context/user', () => ({
+  useUserId: () => () => mockBridge.userId,
+  useEmail: () => () => mockBridge.email,
+}));
+
+vi.mock('@queries/team/teams', () => ({
+  useUserTeamsQuery: () => ({
+    isSuccess: true,
+    data: mockBridge.userTeams,
+  }),
+  useCurrentTeamQuery: () => ({
+    isSuccess: mockBridge.currentTeam !== null,
+    data: mockBridge.currentTeam,
+  }),
+}));
 
 vi.mock('@core/mobile/virtualKeyboard', () => ({
   virtualKeyboardVisible: () => false,
@@ -1266,5 +1299,159 @@ describe('T22: RU/EN localization, keyboard navigation, Contacts directory, Over
     expect(await screen.findByText('Пересылка')).toBeTruthy();
     expect(screen.getByText('Приём писем')).toBeTruthy();
     expect(screen.getByText('Отправка писем')).toBeTruthy();
+  });
+});
+
+describe('RX-14 audit regressions: HTTP claim contract & least-privilege derived team role', () => {
+  it('parses plaintextKeyOnce from POST /account/inference/keys/{id}/claim and keeps secret fallback', async () => {
+    const claimedKey: InferenceKeyMetadata = {
+      id: 'key-http-1',
+      name: 'HTTP Key',
+      prefix: 'rox_inf_h1',
+      lastFour: '7777',
+      status: 'active',
+      limitLabel: '$25 / mo',
+      lastUsedAt: null,
+      createdAt: '2026-04-12',
+    };
+    const ctx: ScopeRequestContext = {
+      accountId: 'acct-alice',
+      scopeKind: 'personal',
+      signal: new AbortController().signal,
+    };
+
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          apiBaseUrl: 'https://api.rox.one/v1',
+          key: claimedKey,
+          plaintextKeyOnce: 'rox_inf_BACKEND_PLAINTEXT_ONCE_1234',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    const httpClient = createHttpRoxAccountClient();
+    const backendClaim = await httpClient.claimInferenceKey(ctx, 'key-http-1');
+    expect(backendClaim).toEqual({
+      secret: 'rox_inf_BACKEND_PLAINTEXT_ONCE_1234',
+      key: claimedKey,
+    });
+
+    // Backwards compatibility with test adapters returning `{ secret, key }`.
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          key: claimedKey,
+          secret: 'rox_inf_LEGACY_TEST_SECRET_5678',
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+
+    const legacyClaim = await httpClient.claimInferenceKey(ctx, 'key-http-1');
+    expect(legacyClaim).toEqual({
+      secret: 'rox_inf_LEGACY_TEST_SECRET_5678',
+      key: claimedKey,
+    });
+  });
+
+  it('defaults derived team role to member and grants admin/owner only when explicitly assigned', () => {
+    mockBridge.userId = 'user-regular';
+    mockBridge.email = 'regular@example.com';
+    mockBridge.userTeams = [
+      {
+        id: 'team-plain',
+        name: 'Plain Team',
+        slug: 'plain',
+        owner_id: 'user-someone-else',
+        allow_non_admin_invites: true,
+        crm_enabled: true,
+        enterprise: false,
+      },
+      {
+        id: 'team-current-member',
+        name: 'Current Member Team',
+        slug: 'current-member',
+        owner_id: 'user-someone-else',
+        allow_non_admin_invites: true,
+        crm_enabled: true,
+        enterprise: false,
+      },
+      {
+        id: 'team-explicit-admin',
+        name: 'Admin Team',
+        slug: 'admin-team',
+        owner_id: 'user-someone-else',
+        role: 'admin',
+        allow_non_admin_invites: true,
+        crm_enabled: true,
+        enterprise: false,
+      },
+      {
+        id: 'team-owned',
+        name: 'Owned Team',
+        slug: 'owned-team',
+        owner_id: 'user-regular',
+        allow_non_admin_invites: true,
+        crm_enabled: true,
+        enterprise: false,
+      },
+    ];
+    mockBridge.currentTeam = {
+      team: {
+        id: 'team-current-member',
+        name: 'Current Member Team',
+        slug: 'current-member',
+        owner_id: 'user-someone-else',
+        allow_non_admin_invites: true,
+        crm_enabled: true,
+        enterprise: false,
+      },
+      members: [
+        {
+          team_id: 'team-current-member',
+          user_id: 'user-regular',
+          role: 'member',
+          plan: 'free',
+        },
+      ],
+      crm_member_access: {},
+    };
+
+    let derivedTeams: AccountIdentity['teams'] = [];
+    function Inspector() {
+      const scope = useAccountScope();
+      derivedTeams = scope.account().teams;
+      return null;
+    }
+
+    render(() => (
+      <AccountScopeProvider client={makeClient()}>
+        <Inspector />
+      </AccountScopeProvider>
+    ));
+
+    expect(derivedTeams).toEqual([
+      { id: 'team-plain', name: 'Plain Team', handle: 'plain', role: 'member' },
+      {
+        id: 'team-current-member',
+        name: 'Current Member Team',
+        handle: 'current-member',
+        role: 'member',
+      },
+      {
+        id: 'team-explicit-admin',
+        name: 'Admin Team',
+        handle: 'admin-team',
+        role: 'admin',
+      },
+      {
+        id: 'team-owned',
+        name: 'Owned Team',
+        handle: 'owned-team',
+        role: 'owner',
+      },
+    ]);
   });
 });

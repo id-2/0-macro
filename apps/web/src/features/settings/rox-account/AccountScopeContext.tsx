@@ -1,7 +1,9 @@
 import { t } from '@app/lib/i18n';
 import { useEmail, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { useUserTeamsQuery } from '@queries/team/teams';
+import { useCurrentTeamQuery, useUserTeamsQuery } from '@queries/team/teams';
+import type { Team } from '@service-auth/generated/schemas/team';
+import type { TeamWithMembers } from '@service-auth/generated/schemas/teamWithMembers';
 import { Button, cn } from '@ui';
 import {
   type Accessor,
@@ -51,6 +53,50 @@ export type AccountScopeContextValue = {
 
 const AccountScopeContext = createContext<AccountScopeContextValue>();
 
+type TeamWithOptionalRole = Team & {
+  role?: unknown;
+  viewerRole?: unknown;
+  viewer_role?: unknown;
+  membership?: { role?: unknown } | null;
+};
+
+function normalizeTeamRole(raw: unknown): TeamSummary['role'] | undefined {
+  if (raw === 'owner' || raw === 'admin' || raw === 'member') {
+    return raw;
+  }
+  return undefined;
+}
+
+/**
+ * Resolves the signed-in user's team role using least privilege:
+ * prefers explicit membership/team role, grants `'owner'` when `owner_id`
+ * matches the signed-in user, and defaults to `'member'`.
+ */
+function resolveTeamRole(
+  team: TeamWithOptionalRole,
+  userId: string | undefined,
+  currentTeam: TeamWithMembers | null | undefined
+): TeamSummary['role'] {
+  if (userId && currentTeam && currentTeam.team.id === team.id) {
+    const member = currentTeam.members.find((m) => m.user_id === userId);
+    const memberRole = normalizeTeamRole(member?.role);
+    if (memberRole) return memberRole;
+  }
+
+  const explicitRole =
+    normalizeTeamRole(team.role) ??
+    normalizeTeamRole(team.viewerRole) ??
+    normalizeTeamRole(team.viewer_role) ??
+    normalizeTeamRole(team.membership?.role);
+  if (explicitRole) return explicitRole;
+
+  if (userId && team.owner_id === userId) {
+    return 'owner';
+  }
+
+  return 'member';
+}
+
 /**
  * Default fallback identity bridged from Rox's existing auth/team contexts
  * when `AccountScopeProvider` is mounted inside the main app shell.
@@ -59,13 +105,18 @@ function useAppDerivedIdentity(): Accessor<AccountIdentity> {
   const userId = useUserId();
   const email = useEmail();
   const teamsQuery = useUserTeamsQuery();
+  const currentTeamQuery = useCurrentTeamQuery();
 
   return createMemo<AccountIdentity>(() => {
-    const id = userId() ?? 'anonymous';
+    const rawUserId = userId();
+    const id = rawUserId ?? 'anonymous';
     const mail = email() ?? '';
     const handleBase = (mail.split('@')[0] || 'member')
       .toLowerCase()
       .replace(/[^a-z0-9._-]/g, '');
+    const currentTeam = currentTeamQuery.isSuccess
+      ? currentTeamQuery.data
+      : undefined;
     const teams: TeamSummary[] =
       teamsQuery.isSuccess && Array.isArray(teamsQuery.data)
         ? teamsQuery.data.map((team) => ({
@@ -73,7 +124,7 @@ function useAppDerivedIdentity(): Accessor<AccountIdentity> {
             name: team.name,
             handle:
               team.slug ?? team.name.toLowerCase().replace(/[^a-z0-9-]/g, ''),
-            role: 'admin',
+            role: resolveTeamRole(team, rawUserId, currentTeam),
           }))
         : [];
     return {

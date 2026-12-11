@@ -20,7 +20,7 @@
 use chrono::{DateTime, Utc};
 use macro_user_id::handle::{MailboxHandle, ROX_MAIL_DOMAIN};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::net::{Ipv4Addr, Ipv6Addr};
 use std::pin::Pin;
@@ -801,6 +801,13 @@ pub trait PublicProfileStore: Send + Sync {
 
     /// Records a structured audit event for profile/publication mutations.
     fn record_audit_event<'a>(&'a self, event: ProfileAuditEvent) -> StoreFuture<'a, ()>;
+
+    /// Returns `true` if either account has blocked the other in `account_blocks`.
+    fn is_account_blocked_either_way<'a>(
+        &'a self,
+        account_a: Uuid,
+        account_b: Uuid,
+    ) -> StoreFuture<'a, bool>;
 }
 
 /// Validates and normalizes a public channel slug (`[a-z0-9][a-z0-9_-]{0,63}`, not `"join"`).
@@ -1740,6 +1747,16 @@ impl<S: PublicProfileStore> PublicProfileService<S> {
             return Err(PublicProfileError::NotFound);
         }
 
+        if binding.owner.kind == ProfileOwnerKind::Account
+            && actor.account_id != binding.owner.id
+            && self
+                .store
+                .is_account_blocked_either_way(actor.account_id, binding.owner.id)
+                .await?
+        {
+            return Err(PublicProfileError::Forbidden);
+        }
+
         match channel.subscription_policy {
             ChannelSubscriptionPolicy::Open => {}
             ChannelSubscriptionPolicy::Approval => {
@@ -1885,6 +1902,7 @@ struct InMemoryState {
     channels: HashMap<Uuid, PublishedChannelRecord>,
     posts: HashMap<Uuid, Vec<PublishedChannelPostRecord>>,
     subscriptions: HashMap<(Uuid, Uuid), ChannelSubscriptionRecord>,
+    blocks: HashSet<(Uuid, Uuid)>,
     audit_events: Vec<ProfileAuditEvent>,
 }
 
@@ -1924,6 +1942,13 @@ impl InMemoryPublicProfileStore {
             .read()
             .map(|guard| guard.audit_events.clone())
             .unwrap_or_default()
+    }
+
+    /// Records a directional block (`blocker -> blocked`) in the in-memory `account_blocks` table.
+    pub fn block_account_pair(&self, blocker: Uuid, blocked: Uuid) {
+        if let Ok(mut guard) = self.state.write() {
+            guard.blocks.insert((blocker, blocked));
+        }
     }
 }
 
@@ -2311,6 +2336,21 @@ impl PublicProfileStore for InMemoryPublicProfileStore {
                 .map_err(|_| PublicProfileError::Storage("in-memory lock poisoned".to_owned()))?;
             guard.audit_events.push(event);
             Ok(())
+        })
+    }
+
+    fn is_account_blocked_either_way<'a>(
+        &'a self,
+        account_a: Uuid,
+        account_b: Uuid,
+    ) -> StoreFuture<'a, bool> {
+        Box::pin(async move {
+            let guard = self
+                .state
+                .read()
+                .map_err(|_| PublicProfileError::Storage("in-memory lock poisoned".to_owned()))?;
+            Ok(guard.blocks.contains(&(account_a, account_b))
+                || guard.blocks.contains(&(account_b, account_a)))
         })
     }
 }
@@ -3000,6 +3040,32 @@ mod pg {
                 Ok(())
             })
         }
+
+        #[allow(
+            clippy::disallowed_methods,
+            reason = "runtime query for additive account_blocks table"
+        )]
+        fn is_account_blocked_either_way<'a>(
+            &'a self,
+            account_a: Uuid,
+            account_b: Uuid,
+        ) -> StoreFuture<'a, bool> {
+            Box::pin(async move {
+                let blocked: bool = sqlx::query_scalar(
+                    "SELECT EXISTS( \
+                         SELECT 1 FROM account_blocks \
+                         WHERE (blocker_account_id = $1 AND blocked_account_id = $2) \
+                            OR (blocker_account_id = $2 AND blocked_account_id = $1) \
+                     )",
+                )
+                .bind(account_a)
+                .bind(account_b)
+                .fetch_one(&self.pool)
+                .await
+                .map_err(map_sqlx_err)?;
+                Ok(blocked)
+            })
+        }
     }
 }
 
@@ -3012,7 +3078,7 @@ mod http {
     use axum::extract::{Path, State};
     use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
     use axum::response::{IntoResponse, Response};
-    use axum::routing::{delete, get, patch, post};
+    use axum::routing::{get, patch, post};
     use axum::{Json, Router};
 
     /// Cache-Control header applied to public profile and published channel responses.
@@ -4186,6 +4252,95 @@ mod tests {
                 .unwrap_err(),
             PublicProfileError::NotFound
         );
+    }
+
+    #[tokio::test]
+    async fn t11_blocked_user_cannot_subscribe_via_public_profiles() {
+        let store = Arc::new(InMemoryPublicProfileStore::new());
+        let service = Arc::new(PublicProfileService::new(Arc::clone(&store)));
+
+        let alice_id = Uuid::now_v7();
+        let bob_id = Uuid::now_v7();
+        let carol_id = Uuid::now_v7();
+        let dave_id = Uuid::now_v7();
+
+        let alice_owner = ProfileOwner::account(alice_id);
+        let alice_actor = ProfileActor::account(alice_id);
+        let bob_actor = ProfileActor::account(bob_id);
+        let carol_actor = ProfileActor::account(carol_id);
+        let dave_actor = ProfileActor::account(dave_id);
+
+        store.bind_active_handle("alice", alice_owner).unwrap();
+        service
+            .update_public_profile(
+                &alice_actor,
+                alice_owner,
+                UpdatePublicProfileInput {
+                    expected_version: 0,
+                    visibility: Some(ProfileVisibility::Public),
+                    display_name: Some("Alice".to_owned()),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+
+        let published = service
+            .publish_channel(
+                &alice_actor,
+                alice_owner,
+                PublishChannelInput {
+                    channel_id: Uuid::now_v7(),
+                    slug: "notes".to_owned(),
+                    title: "Alice Notes".to_owned(),
+                    description: None,
+                    subscription_policy: ChannelSubscriptionPolicy::Open,
+                },
+            )
+            .await
+            .unwrap();
+
+        // Owner blocks subscriber (Alice blocks Bob) -> Forbidden.
+        store.block_account_pair(alice_id, bob_id);
+        assert_eq!(
+            service
+                .subscribe_channel(&bob_actor, "alice", "notes")
+                .await
+                .unwrap_err(),
+            PublicProfileError::Forbidden
+        );
+        assert!(
+            store
+                .get_subscription(bob_id, published.channel.id)
+                .await
+                .unwrap()
+                .is_none()
+        );
+
+        // Subscriber blocks owner (Carol blocks Alice) -> Forbidden either way.
+        store.block_account_pair(carol_id, alice_id);
+        assert_eq!(
+            service
+                .subscribe_channel(&carol_actor, "alice", "notes")
+                .await
+                .unwrap_err(),
+            PublicProfileError::Forbidden
+        );
+        assert!(
+            store
+                .get_subscription(carol_id, published.channel.id)
+                .await
+                .unwrap()
+                .is_none()
+        );
+
+        // Non-blocked account (Dave) can still subscribe normally.
+        let sub = service
+            .subscribe_channel(&dave_actor, "alice", "notes")
+            .await
+            .expect("unblocked account can subscribe");
+        assert_eq!(sub.account_id, dave_id);
+        assert_eq!(sub.published_channel_id, published.channel.id);
     }
 
     #[cfg(feature = "inbound")]

@@ -183,6 +183,18 @@ async fn run_server() -> anyhow::Result<()> {
         "initialized db connection"
     );
 
+    match macro_db_client::user::account::sync_staff_registry_from_db(&db).await {
+        Ok(staff_count) => {
+            tracing::info!(staff_count, "synced staff registry from database");
+        }
+        Err(error) => {
+            tracing::warn!(
+                error = ?error,
+                "failed to sync staff registry from database at startup"
+            );
+        }
+    }
+
     // Rox API token
     let macro_api_token_private_key = secretsmanager_client
         .get_maybe_secret_value(config.environment, MacroApiTokenPrivateSecretKey::new()?)

@@ -222,6 +222,17 @@ impl<Auth> InferenceKeysRouterState<OmniRouteCoreClient, Auth> {
             reauth_verifier: Arc::new(PgReauthVerifier::new(db)),
         })
     }
+
+    /// Construct a fail-closed router state (`service = None`) so all routes remain mounted
+    /// and return `503 Service Unavailable` instead of `404 Not Found`.
+    pub fn unavailable(db: PgPool, authorization_state: MacroAuthorizationState<Auth>) -> Self {
+        Self {
+            service: None,
+            authorization_state,
+            account_resolver: Arc::new(PgAccountIdResolver::new(db.clone())),
+            reauth_verifier: Arc::new(PgReauthVerifier::new(db)),
+        }
+    }
 }
 
 impl<B, Auth> FromRef<InferenceKeysRouterState<B, Auth>> for MacroAuthorizationState<Auth> {

@@ -1029,6 +1029,9 @@ pub struct InferenceReservation {
 #[serde(rename_all = "camelCase")]
 pub struct ReserveInferenceRequest {
     pub request_id: String,
+    /// Server-verified Rox `account_id` owning the caller session (enforced by `check_admission`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub account_id: Option<Uuid>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub external_key_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -1047,6 +1050,7 @@ impl fmt::Debug for ReserveInferenceRequest {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ReserveInferenceRequest")
             .field("request_id", &self.request_id)
+            .field("account_id", &self.account_id)
             .field("external_key_id", &self.external_key_id)
             .field(
                 "presented_key",
@@ -1307,6 +1311,16 @@ impl InferenceAdmissionError {
 // Outbound port & reqwest HTTP client
 // ---------------------------------------------------------------------------
 
+/// Key identifier record returned by `GET /rox/accounts/:accountId/keys` for
+/// pre-admission ownership checks.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountKeyIdentifier {
+    pub id: String,
+    #[serde(default)]
+    pub external_key_id: Option<String>,
+}
+
 /// Outbound port for OmniRoute Core usage reporting and pre-call reservation/settlement.
 #[async_trait]
 pub trait InferenceUsageBackend: Send + Sync {
@@ -1315,6 +1329,11 @@ pub trait InferenceUsageBackend: Send + Sync {
         account_id: Uuid,
         filter: &UsageFilter,
     ) -> Result<CoreAccountUsageReport, InferenceUsageError>;
+
+    async fn list_account_key_identifiers(
+        &self,
+        account_id: Uuid,
+    ) -> Result<Vec<AccountKeyIdentifier>, InferenceAdmissionError>;
 
     async fn reserve_inference(
         &self,
@@ -1384,6 +1403,13 @@ impl OmniRouteUsageClient {
 #[derive(Deserialize)]
 struct CoreErrorEnvelope {
     error: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CoreAccountKeysEnvelope {
+    #[serde(default)]
+    keys: Vec<AccountKeyIdentifier>,
 }
 
 #[derive(Deserialize)]
@@ -1601,6 +1627,46 @@ impl InferenceUsageBackend for OmniRouteUsageClient {
         Err(map_usage_http_error(status, message))
     }
 
+    async fn list_account_key_identifiers(
+        &self,
+        account_id: Uuid,
+    ) -> Result<Vec<AccountKeyIdentifier>, InferenceAdmissionError> {
+        let response = self
+            .with_auth(
+                self.http
+                    .get(self.endpoint(&format!("/rox/accounts/{account_id}/keys")))
+                    .query(&[("issuer", self.config.core.issuer.as_str())]),
+            )
+            .send()
+            .await
+            .map_err(|err| InferenceAdmissionError::CoreUnavailable(err.to_string()))?;
+
+        let status = response.status();
+        let body = response
+            .text()
+            .await
+            .map_err(|err| InferenceAdmissionError::CoreUnavailable(err.to_string()))?;
+
+        if status.is_success() {
+            let envelope =
+                serde_json::from_str::<CoreAccountKeysEnvelope>(&body).map_err(|err| {
+                    InferenceAdmissionError::CoreUnavailable(format!(
+                        "malformed OmniRoute Core account keys JSON: {err}"
+                    ))
+                })?;
+            return Ok(envelope.keys);
+        }
+
+        if status == reqwest::StatusCode::NOT_FOUND {
+            return Ok(Vec::new());
+        }
+
+        let message = serde_json::from_str::<CoreErrorEnvelope>(&body)
+            .map(|env| env.error)
+            .unwrap_or_else(|_| format!("HTTP {}", status.as_u16()));
+        Err(InferenceAdmissionError::CoreUnavailable(message))
+    }
+
     async fn reserve_inference(
         &self,
         req: &ReserveInferenceRequest,
@@ -1734,6 +1800,51 @@ where
     ) -> Result<SafeUsageExport, InferenceUsageError> {
         let report = self.get_account_usage(caller, filter).await?;
         export_safe_usage_report(&report, format)
+    }
+
+    /// Perform caller-scoped fail-closed pre-call admission check via OmniRoute Core.
+    ///
+    /// Enforces personal ownership (`caller.authorize_self_management()`), binds the
+    /// server-verified `account_id` onto the Core reservation request, and rejects any
+    /// `external_key_id` that does not belong to `caller.account_id` with `403 Forbidden`.
+    pub async fn check_admission(
+        &self,
+        caller: &InferenceKeyCaller,
+        mut req: ReserveInferenceRequest,
+    ) -> Result<InferenceReserveAdmission, InferenceAdmissionError> {
+        let account_id = caller.authorize_self_management().map_err(|err| {
+            InferenceAdmissionError::ModelOrRouteForbidden {
+                code: "delegated_access_forbidden".to_owned(),
+                message: err.to_string(),
+            }
+        })?;
+
+        validate_reserve_request(&req)?;
+        req.account_id = Some(account_id);
+
+        if let Some(ext_key_id) = req
+            .external_key_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            let owned_keys = self
+                .backend
+                .list_account_key_identifiers(account_id)
+                .await?;
+            let is_owned = owned_keys.iter().any(|key| {
+                key.id == ext_key_id || key.external_key_id.as_deref() == Some(ext_key_id)
+            });
+            if !is_owned {
+                return Err(InferenceAdmissionError::ModelOrRouteForbidden {
+                    code: "key_owner_mismatch".to_owned(),
+                    message: "inference key does not belong to the authenticated account"
+                        .to_owned(),
+                });
+            }
+        }
+
+        self.backend.reserve_inference(&req).await
     }
 
     /// Perform fail-closed pre-call admission & atomic micro-USD reservation via OmniRoute Core.
@@ -2151,6 +2262,16 @@ pub(crate) mod test_support {
                             "message": "Unknown inference API key",
                         }));
                     };
+                    if let Some(expected_account_id) = body["accountId"].as_str()
+                        && key.account_id != expected_account_id
+                    {
+                        return ResponseTemplate::new(403).set_body_json(json!({
+                            "admitted": false,
+                            "httpStatus": 403,
+                            "reason": "key_owner_mismatch",
+                            "message": "Inference key does not belong to the authenticated account",
+                        }));
+                    }
                     if key.revoked_at.is_some() {
                         return ResponseTemplate::new(401).set_body_json(json!({
                             "admitted": false,
@@ -2406,6 +2527,20 @@ pub(crate) mod test_support {
                         "reservation": res_json,
                     }))
                 }
+                ("GET", ["rox", "accounts", account_id, "keys"]) => {
+                    let keys: Vec<Value> = state
+                        .keys_by_external
+                        .iter()
+                        .filter(|(_, key)| key.account_id == *account_id)
+                        .map(|(ext_key_id, key)| {
+                            json!({
+                                "id": key.key_id,
+                                "externalKeyId": ext_key_id,
+                            })
+                        })
+                        .collect();
+                    ResponseTemplate::new(200).set_body_json(json!({ "keys": keys }))
+                }
                 ("GET", ["rox", "accounts", account_id, "usage"]) => {
                     state.last_usage_query = request.url.query().map(ToOwned::to_owned);
                     let query_map: HashMap<String, String> = request
@@ -2621,6 +2756,7 @@ mod tests {
 
         let req_1 = ReserveInferenceRequest {
             request_id: "req-t20-race-1".to_owned(),
+            account_id: None,
             external_key_id: Some("ext-key-1".to_owned()),
             presented_key: None,
             model: "gpt-4.1-mini".to_owned(),
@@ -2632,6 +2768,7 @@ mod tests {
         };
         let req_2 = ReserveInferenceRequest {
             request_id: "req-t20-race-2".to_owned(),
+            account_id: None,
             external_key_id: Some("ext-key-2".to_owned()),
             presented_key: None,
             model: "gpt-4.1-mini".to_owned(),
@@ -2691,6 +2828,7 @@ mod tests {
         let reserved = service
             .reserve_inference(ReserveInferenceRequest {
                 request_id: "req-t21-stream-1".to_owned(),
+                account_id: None,
                 external_key_id: Some("ext-key-a".to_owned()),
                 presented_key: None,
                 model: "gpt-4.1-mini".to_owned(),
@@ -2745,6 +2883,7 @@ mod tests {
         service
             .reserve_inference(ReserveInferenceRequest {
                 request_id: "req-t21-key-b".to_owned(),
+                account_id: None,
                 external_key_id: Some("ext-key-b".to_owned()),
                 presented_key: None,
                 model: "claude-sonnet-4-5".to_owned(),
@@ -2777,6 +2916,7 @@ mod tests {
         service
             .reserve_inference(ReserveInferenceRequest {
                 request_id: "req-t21-release".to_owned(),
+                account_id: None,
                 external_key_id: Some("ext-key-a".to_owned()),
                 presented_key: None,
                 model: "gpt-4.1-mini".to_owned(),
@@ -2846,6 +2986,7 @@ mod tests {
 
         let base_req = |request_id: &str| ReserveInferenceRequest {
             request_id: request_id.to_owned(),
+            account_id: None,
             external_key_id: Some("ext-key-1".to_owned()),
             presented_key: None,
             model: "gpt-4.1-mini".to_owned(),
@@ -3025,6 +3166,7 @@ mod tests {
         service
             .reserve_inference(ReserveInferenceRequest {
                 request_id: "req-revoked-history-1".to_owned(),
+                account_id: None,
                 external_key_id: Some("ext-old".to_owned()),
                 presented_key: None,
                 model: "gpt-4.1-mini".to_owned(),

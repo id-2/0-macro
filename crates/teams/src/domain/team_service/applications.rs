@@ -756,48 +756,53 @@ impl PgTeamApplicationsRepo {
         .await
         .map_err(|e| TeamJoinApplicationError::Storage(e.into()))?;
 
-        if let Some(profile_id) = applicant_profile_id.as_deref() {
-            let existing_team: Option<Uuid> = sqlx::query_scalar(
-                "SELECT team_id FROM team_user WHERE user_id = $1 LIMIT 1 FOR UPDATE",
-            )
-            .bind(profile_id)
-            .fetch_optional(&mut *tx)
-            .await
-            .map_err(|e| TeamJoinApplicationError::Storage(e.into()))?;
-            if let Some(current_team) = existing_team {
-                if current_team == app.team_id {
-                    return Err(TeamJoinApplicationError::AlreadyMember);
-                }
+        let Some(profile_id) = applicant_profile_id.as_deref() else {
+            let _ = tx.rollback().await;
+            return Err(TeamJoinApplicationError::Storage(anyhow::anyhow!(
+                "applicant account has no linked user profile; cannot create team membership"
+            )));
+        };
+
+        let existing_team: Option<Uuid> = sqlx::query_scalar(
+            "SELECT team_id FROM team_user WHERE user_id = $1 LIMIT 1 FOR UPDATE",
+        )
+        .bind(profile_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|e| TeamJoinApplicationError::Storage(e.into()))?;
+        if let Some(current_team) = existing_team {
+            if current_team == app.team_id {
+                return Err(TeamJoinApplicationError::AlreadyMember);
+            }
+            return Err(TeamJoinApplicationError::AlreadyInAnotherTeam);
+        }
+
+        let insert_member = sqlx::query(
+            r#"
+            INSERT INTO team_user (team_id, user_id, team_role)
+            VALUES ($1, $2, 'member')
+            "#,
+        )
+        .bind(app.team_id)
+        .bind(profile_id)
+        .execute(&mut *tx)
+        .await;
+
+        match insert_member {
+            Ok(_) => {
+                sqlx::query("UPDATE team SET seat_count = seat_count + 1 WHERE id = $1")
+                    .bind(app.team_id)
+                    .execute(&mut *tx)
+                    .await
+                    .map_err(|e| TeamJoinApplicationError::Storage(e.into()))?;
+            }
+            Err(sqlx::Error::Database(db_err))
+                if db_err.constraint() == Some("team_user_user_id_unique")
+                    || db_err.is_unique_violation() =>
+            {
                 return Err(TeamJoinApplicationError::AlreadyInAnotherTeam);
             }
-
-            let insert_member = sqlx::query(
-                r#"
-                INSERT INTO team_user (team_id, user_id, team_role)
-                VALUES ($1, $2, 'member')
-                "#,
-            )
-            .bind(app.team_id)
-            .bind(profile_id)
-            .execute(&mut *tx)
-            .await;
-
-            match insert_member {
-                Ok(_) => {
-                    sqlx::query("UPDATE team SET seat_count = seat_count + 1 WHERE id = $1")
-                        .bind(app.team_id)
-                        .execute(&mut *tx)
-                        .await
-                        .map_err(|e| TeamJoinApplicationError::Storage(e.into()))?;
-                }
-                Err(sqlx::Error::Database(db_err))
-                    if db_err.constraint() == Some("team_user_user_id_unique")
-                        || db_err.is_unique_violation() =>
-                {
-                    return Err(TeamJoinApplicationError::AlreadyInAnotherTeam);
-                }
-                Err(err) => return Err(TeamJoinApplicationError::Storage(err.into())),
-            }
+            Err(err) => return Err(TeamJoinApplicationError::Storage(err.into())),
         }
 
         let updated_row = sqlx::query(

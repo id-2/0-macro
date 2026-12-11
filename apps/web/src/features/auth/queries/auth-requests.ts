@@ -149,14 +149,14 @@ const PASSKEY_BROWSER = 'Этот браузер не поддерживает �
 const PASSKEY_MISSING = 'Ключ доступа не создан.';
 const PASSKEY_UNREACHABLE = 'Не удалось связаться с Rox.';
 
-function bytesFromBase64Url(value: string): Uint8Array {
+function bytesFromBase64Url(value: string): Uint8Array<ArrayBuffer> {
   const padded = value.replace(/-/g, '+').replace(/_/g, '/');
   const pad =
     padded.length % 4 === 0
       ? padded
       : padded + '='.repeat(4 - (padded.length % 4));
   const binary = atob(pad);
-  const bytes = new Uint8Array(binary.length);
+  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
   for (let index = 0; index < binary.length; index += 1)
     bytes[index] = binary.charCodeAt(index);
   return bytes;
@@ -165,7 +165,10 @@ function bytesFromBase64Url(value: string): Uint8Array {
 function base64UrlFromBytes(bytes: Uint8Array): string {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  return btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
 }
 
 async function postPasskey(
@@ -195,10 +198,10 @@ async function issuedChallenge(
   attemptId?: string
 ): Promise<
   | {
-      challenge: Uint8Array;
+      challenge: Uint8Array<ArrayBuffer>;
       attemptId?: string;
       rpId?: string;
-      allowCredentials: Uint8Array[];
+      allowCredentials: Uint8Array<ArrayBuffer>[];
     }
   | { message: string }
 > {

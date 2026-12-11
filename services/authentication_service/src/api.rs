@@ -6,6 +6,7 @@ use macro_auth::constant::MACRO_REFRESH_TOKEN_HEADER;
 use macro_tower_layers::MacroRequestIdAndTracingLayer;
 use native_app_service::inbound::RouterState;
 use std::net::SocketAddr;
+use std::sync::Arc;
 use std::time::Duration;
 use tower_http::compression::CompressionLayer;
 use utoipa::OpenApi;
@@ -142,25 +143,57 @@ fn api_router(state: ApiContext) -> Router {
             authorization_state: state.authorization_state.clone(),
         });
 
-    let inference_keys_router = inference_keys::InferenceKeysRouterState::from_env(
-        state.db.clone(),
-        state.authorization_state.clone(),
-    )
-    .map(inference_keys::router)
-    .unwrap_or_else(|err| {
-        tracing::error!(error = ?err, "failed to initialize inference_keys router from env");
-        Router::new()
-    });
+    let public_invites_router: Router =
+        teams::inbound::axum_router::invite_link_v2::public_invites_full_router(
+            teams::inbound::axum_router::invite_link_v2::PublicInvitesRouterState {
+                service: Arc::new(
+                    teams::domain::team_service::invite_link_v2::PgInviteLinkV2Store::new(
+                        state.db.clone(),
+                        teams::domain::team_service::invite_link_v2::InviteLinkV2Keyring::from_env_or_ephemeral(),
+                    ),
+                ),
+            },
+        );
 
-    let inference_usage_router = inference_usage::InferenceUsageRouterState::from_env(
+    let public_profiles_router: Router = channels::public_profiles::public_profiles_router(
+        Arc::new(channels::public_profiles::PublicProfileService::new(
+            Arc::new(channels::public_profiles::PgPublicProfileStore::new(
+                state.db.clone(),
+            )),
+        )),
+    );
+
+    let inference_keys_state = inference_keys::InferenceKeysRouterState::from_env(
         state.db.clone(),
         state.authorization_state.clone(),
     )
-    .map(inference_usage::router)
     .unwrap_or_else(|err| {
-        tracing::error!(error = ?err, "failed to initialize inference_usage router from env");
-        Router::new()
+        tracing::error!(
+            error = ?err,
+            "failed to initialize inference_keys router from env; mounting fail-closed (503)"
+        );
+        inference_keys::InferenceKeysRouterState::unavailable(
+            state.db.clone(),
+            state.authorization_state.clone(),
+        )
     });
+    let inference_keys_router = inference_keys::router(inference_keys_state);
+
+    let inference_usage_state = inference_usage::InferenceUsageRouterState::from_env(
+        state.db.clone(),
+        state.authorization_state.clone(),
+    )
+    .unwrap_or_else(|err| {
+        tracing::error!(
+            error = ?err,
+            "failed to initialize inference_usage router from env; mounting fail-closed (503)"
+        );
+        inference_usage::InferenceUsageRouterState::unavailable(
+            state.db.clone(),
+            state.authorization_state.clone(),
+        )
+    });
+    let inference_usage_router = inference_usage::router(inference_usage_state);
 
     let app = Router::new()
         .merge(native_app_service::inbound::native_app_router(
@@ -280,6 +313,8 @@ fn api_router(state: ApiContext) -> Router {
         .with_state(state);
 
     app.merge(enterprise_router)
+        .merge(public_invites_router)
+        .merge(public_profiles_router)
         .merge(inference_keys_router)
         .merge(inference_usage_router)
 }

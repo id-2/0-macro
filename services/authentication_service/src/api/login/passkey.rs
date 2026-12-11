@@ -6,12 +6,16 @@ use axum::{
 };
 use chrono::Duration;
 use macro_auth::constant::{ROX_REGISTRATION_SESSION_COOKIE, SessionCookieScope};
+use macro_authorization::{
+    MacroUserAuthentication, OptionalMacroAuthorizationExtractor, UserOnly,
+};
+use macro_db_client::user::account::AccountStatus;
 use tower_cookies::Cookies;
 use uuid::Uuid;
 
 use crate::{
     api::{
-        context::ApiContext,
+        context::{ApiContext, AuthorizationService},
         utils::{
             clear_legacy_domain_session_cookies, clear_registration_session_cookie,
             create_access_token_cookie, create_refresh_token_cookie,
@@ -139,6 +143,101 @@ fn registration_session_token(cookies: &Cookies) -> Option<String> {
         .filter(|v| !v.trim().is_empty())
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum PasskeyRegistrationAuth {
+    /// Valid `__Host-rox-reg-session` cookie bound to `(email, Register, attempt_id)`.
+    RegistrationSession { attempt_id: Uuid },
+    /// Active authenticated human session owned by the same `email` (adding 2nd+ passkey).
+    AuthenticatedHumanSession { attempt_id: Option<Uuid> },
+}
+
+fn authenticated_human_email(user: &MacroUserAuthentication) -> Option<String> {
+    if !user.is_human_session() || user.routine_id.is_some() {
+        return None;
+    }
+    let email = user
+        .user_context
+        .user_id
+        .strip_prefix("macro|")
+        .unwrap_or(&user.user_context.user_id)
+        .trim()
+        .to_ascii_lowercase();
+    (!email.is_empty()).then_some(email)
+}
+
+/// Strictly authorizes passkey registration (`challenge` with `register` ceremony and
+/// `register_passkey`).
+///
+/// Requires either:
+/// 1. A valid `__Host-rox-reg-session` cookie bound to the same `email`, `Register` ceremony,
+///    and matching `attempt_id` (if provided); OR
+/// 2. An active authenticated human session owned by `email` (for enrolling a 2nd+ passkey).
+///
+/// Never falls back to a client-supplied `attempt_id` without one of these proofs.
+fn authorize_passkey_registration(
+    store: &RegistrationSessionStore,
+    reg_token: Option<&str>,
+    authenticated_user: Option<&MacroUserAuthentication>,
+    email: &str,
+    requested_attempt_id: Option<Uuid>,
+) -> Result<PasskeyRegistrationAuth, Response> {
+    if let Some(tok) = reg_token {
+        let Some(session) = store.peek(tok) else {
+            return Err(text(
+                StatusCode::UNAUTHORIZED,
+                "registration session expired",
+            ));
+        };
+        if session.email != email || session.required_ceremony != ChallengeCeremony::Register {
+            return Err(text(
+                StatusCode::BAD_REQUEST,
+                "registration session mismatch",
+            ));
+        }
+        if let Some(requested_attempt) = requested_attempt_id
+            && requested_attempt != session.attempt_id
+        {
+            return Err(text(
+                StatusCode::BAD_REQUEST,
+                "registration session mismatch",
+            ));
+        }
+        return Ok(PasskeyRegistrationAuth::RegistrationSession {
+            attempt_id: session.attempt_id,
+        });
+    }
+
+    if let Some(user) = authenticated_user
+        && authenticated_human_email(user).as_deref() == Some(email)
+    {
+        return Ok(PasskeyRegistrationAuth::AuthenticatedHumanSession {
+            attempt_id: requested_attempt_id,
+        });
+    }
+
+    Err(text(
+        StatusCode::UNAUTHORIZED,
+        "registration session or authenticated session required",
+    ))
+}
+
+/// Forbids bypassing transactional `POST /registration/complete` (`complete_registration_in_tx`)
+/// for `pending` accounts and blocks `suspended`/`closed` accounts from registering passkeys.
+fn ensure_account_status_allows_direct_passkey_register(
+    status: Option<AccountStatus>,
+) -> Result<(), Response> {
+    match status {
+        Some(AccountStatus::Pending) => Err(text(
+            StatusCode::FORBIDDEN,
+            "pending accounts must complete registration via /registration/complete",
+        )),
+        Some(AccountStatus::Suspended | AccountStatus::Closed) => {
+            Err(text(StatusCode::FORBIDDEN, "account is inactive"))
+        }
+        Some(AccountStatus::Active) | None => Ok(()),
+    }
+}
+
 fn upgrade_registration_session(
     cookies: &Cookies,
     email: &str,
@@ -200,12 +299,14 @@ pub(in crate::api) async fn lookup(
     responses(
         (status = 200, body = String),
         (status = 400, body = String),
+        (status = 401, body = String),
         (status = 500, body = String),
     )
 )]
-#[tracing::instrument(skip(ctx, cookies, req), err(Debug))]
+#[tracing::instrument(skip(ctx, auth, cookies, req), err(Debug))]
 pub(in crate::api) async fn challenge(
     State(ctx): State<ApiContext>,
+    auth: OptionalMacroAuthorizationExtractor<AuthorizationService, UserOnly>,
     cookies: Cookies,
     extract::Json(req): extract::Json<ChallengeRequest>,
 ) -> Result<Response, Response> {
@@ -214,8 +315,10 @@ pub(in crate::api) async fn challenge(
         return Err(text(StatusCode::BAD_REQUEST, "email is required"));
     }
 
-    let held_session = registration_session_token(&cookies)
-        .and_then(|tok| RegistrationSessionStore::global().peek(&tok))
+    let reg_token = registration_session_token(&cookies);
+    let held_session = reg_token
+        .as_deref()
+        .and_then(|tok| RegistrationSessionStore::global().peek(tok))
         .filter(|session| session.email == email);
 
     let ceremony = if let Some(raw_ceremony) = req.ceremony.as_deref() {
@@ -232,7 +335,20 @@ pub(in crate::api) async fn challenge(
         ChallengeCeremony::Register
     };
 
-    let attempt_id = if let Some(session) = &held_session {
+    let attempt_id = if ceremony == ChallengeCeremony::Register {
+        match authorize_passkey_registration(
+            RegistrationSessionStore::global(),
+            reg_token.as_deref(),
+            auth.authorization.as_ref(),
+            &email,
+            req.attempt_id,
+        )? {
+            PasskeyRegistrationAuth::RegistrationSession { attempt_id } => attempt_id,
+            PasskeyRegistrationAuth::AuthenticatedHumanSession { attempt_id } => {
+                attempt_id.unwrap_or_else(Uuid::now_v7)
+            }
+        }
+    } else if let Some(session) = &held_session {
         if let Some(requested_attempt) = req.attempt_id
             && requested_attempt != session.attempt_id
         {
@@ -284,8 +400,12 @@ pub(in crate::api) async fn challenge(
 }
 
 /// Verifies a WebAuthn registration ceremony per W3C §7.1, stores the verified
-/// COSE public key in PostgreSQL, activates a pending account, and upgrades any
-/// held registration session into real session cookies.
+/// COSE public key in PostgreSQL for an active account (or adds a 2nd+ passkey for
+/// an authenticated human session), and upgrades any held registration session into
+/// real session cookies.
+///
+/// Pending accounts MUST activate exclusively through transactional
+/// `POST /registration/complete` (`complete_registration_in_tx`).
 #[utoipa::path(
     post,
     operation_id = "passkey_register",
@@ -293,13 +413,16 @@ pub(in crate::api) async fn challenge(
     responses(
         (status = 200, body = String),
         (status = 400, body = String),
+        (status = 401, body = String),
+        (status = 403, body = String),
         (status = 404, body = String),
         (status = 500, body = String),
     )
 )]
-#[tracing::instrument(skip(ctx, cookies, req), err(Debug))]
+#[tracing::instrument(skip(ctx, auth, cookies, req), err(Debug))]
 pub(in crate::api) async fn register_passkey(
     State(ctx): State<ApiContext>,
+    auth: OptionalMacroAuthorizationExtractor<AuthorizationService, UserOnly>,
     cookies: Cookies,
     extract::Json(req): extract::Json<RegisterPasskeyRequest>,
 ) -> Result<Response, Response> {
@@ -308,28 +431,26 @@ pub(in crate::api) async fn register_passkey(
         return Err(text(StatusCode::BAD_REQUEST, "email is required"));
     }
 
-    let effective_attempt_id = if let Some(tok) = registration_session_token(&cookies) {
-        let session = RegistrationSessionStore::global()
-            .peek(&tok)
-            .ok_or_else(|| text(StatusCode::UNAUTHORIZED, "registration session expired"))?;
-        if session.email != email || session.required_ceremony != ChallengeCeremony::Register {
-            return Err(text(
-                StatusCode::BAD_REQUEST,
-                "registration session mismatch",
-            ));
-        }
-        if let Some(requested_attempt) = req.attempt_id
-            && requested_attempt != session.attempt_id
-        {
-            return Err(text(
-                StatusCode::BAD_REQUEST,
-                "registration session mismatch",
-            ));
-        }
-        Some(session.attempt_id)
-    } else {
-        req.attempt_id
+    let reg_token = registration_session_token(&cookies);
+    let registration_auth = authorize_passkey_registration(
+        RegistrationSessionStore::global(),
+        reg_token.as_deref(),
+        auth.authorization.as_ref(),
+        &email,
+        req.attempt_id,
+    )?;
+
+    let effective_attempt_id = match registration_auth {
+        PasskeyRegistrationAuth::RegistrationSession { attempt_id } => Some(attempt_id),
+        PasskeyRegistrationAuth::AuthenticatedHumanSession { attempt_id } => attempt_id,
     };
+
+    // Pending accounts must activate strictly through transactional `POST /registration/complete`
+    // (`complete_registration_in_tx`), never through this endpoint.
+    let passkey_state = webauthn::get_account_passkey_state_for_email(&ctx.db, &email)
+        .await
+        .map_err(map_webauthn_error)?;
+    ensure_account_status_allows_direct_passkey_register(passkey_state.status)?;
 
     let challenge = webauthn::consume_challenge(
         &ctx.db,
@@ -357,6 +478,13 @@ pub(in crate::api) async fn register_passkey(
         .map_err(map_webauthn_error)?
         .ok_or_else(|| text(StatusCode::NOT_FOUND, "account not found"))?;
 
+    // Re-verify persisted status after resolve/ensure so a newly created pending account
+    // cannot bypass `POST /registration/complete`.
+    let refreshed_state = webauthn::get_account_passkey_state_for_email(&ctx.db, &email)
+        .await
+        .map_err(map_webauthn_error)?;
+    ensure_account_status_allows_direct_passkey_register(refreshed_state.status)?;
+
     let transports = req.transports.unwrap_or_default();
     webauthn::store_verified_credential(
         &ctx.db,
@@ -367,10 +495,6 @@ pub(in crate::api) async fn register_passkey(
     )
     .await
     .map_err(map_webauthn_error)?;
-
-    webauthn::activate_account_if_pending(&ctx.db, account_id)
-        .await
-        .map_err(map_webauthn_error)?;
 
     let session_upgraded = upgrade_registration_session(
         &cookies,
@@ -471,10 +595,6 @@ pub(in crate::api) async fn assert_passkey(
         .await
         .map_err(map_webauthn_error)?;
 
-    webauthn::activate_account_if_pending(&ctx.db, stored.account_id)
-        .await
-        .map_err(map_webauthn_error)?;
-
     let session_upgraded = upgrade_registration_session(
         &cookies,
         &email,
@@ -539,6 +659,168 @@ mod tests {
         assert_eq!(
             map_webauthn_error(WebAuthnError::CannotRevokeLastCredential).status(),
             StatusCode::CONFLICT
+        );
+    }
+
+    fn make_user_auth(
+        email: &str,
+        origin: macro_authorization::CredentialOrigin,
+        agent_id: Option<bot_id::BotId>,
+    ) -> MacroUserAuthentication {
+        let user_id = format!("macro|{email}");
+        MacroUserAuthentication {
+            origin,
+            agent_id,
+            agent_via: None,
+            routine_id: None,
+            macro_user_id: macro_user_id::user_id::MacroUserIdStr::try_from(user_id.clone())
+                .expect("valid user id"),
+            user_context: model::user::UserContext {
+                user_id,
+                fusion_user_id: format!("fa-{email}"),
+                permissions: None,
+                organization_id: None,
+            },
+        }
+    }
+
+    #[test]
+    fn t03_unauthenticated_passkey_register_without_reg_session_is_rejected_401() {
+        let store = RegistrationSessionStore::new();
+        let forged_attempt = Uuid::now_v7();
+
+        // 1. Neither `__Host-rox-reg-session` nor authenticated human session -> 401
+        //    even when the client supplies an arbitrary `attempt_id`.
+        let err = authorize_passkey_registration(
+            &store,
+            None,
+            None,
+            "victim@example.com",
+            Some(forged_attempt),
+        )
+        .expect_err("unauthenticated passkey registration must be rejected");
+        assert_eq!(err.status(), StatusCode::UNAUTHORIZED);
+
+        // 2. Authenticated human session for a DIFFERENT email -> 401.
+        let other_human = make_user_auth(
+            "attacker@example.com",
+            macro_authorization::CredentialOrigin::Session,
+            None,
+        );
+        let err_wrong_owner = authorize_passkey_registration(
+            &store,
+            None,
+            Some(&other_human),
+            "victim@example.com",
+            Some(forged_attempt),
+        )
+        .expect_err("foreign human session must be rejected");
+        assert_eq!(err_wrong_owner.status(), StatusCode::UNAUTHORIZED);
+
+        // 3. Non-human credential (API key or agent-attributed JWT) for the SAME email -> 401.
+        let api_key_user = make_user_auth(
+            "victim@example.com",
+            macro_authorization::CredentialOrigin::UserApiKey,
+            None,
+        );
+        let err_api_key = authorize_passkey_registration(
+            &store,
+            None,
+            Some(&api_key_user),
+            "victim@example.com",
+            None,
+        )
+        .expect_err("API key must not register passkeys");
+        assert_eq!(err_api_key.status(), StatusCode::UNAUTHORIZED);
+
+        let agent_user = make_user_auth(
+            "victim@example.com",
+            macro_authorization::CredentialOrigin::Session,
+            Some(bot_id::BotId::new_from_uuid(Uuid::now_v7())),
+        );
+        let err_agent = authorize_passkey_registration(
+            &store,
+            None,
+            Some(&agent_user),
+            "victim@example.com",
+            None,
+        )
+        .expect_err("agent session must not register passkeys");
+        assert_eq!(err_agent.status(), StatusCode::UNAUTHORIZED);
+
+        // 4. Valid `__Host-rox-reg-session` cookie bound to same email & Register ceremony -> Ok.
+        let (reg_token, attempt_id) = store.issue(
+            Some(Uuid::now_v7()),
+            "victim@example.com",
+            ChallengeCeremony::Register,
+            "held-access".to_owned(),
+            "held-refresh".to_owned(),
+        );
+        let reg_ok = authorize_passkey_registration(
+            &store,
+            Some(&reg_token),
+            None,
+            "victim@example.com",
+            Some(attempt_id),
+        )
+        .expect("valid registration session must be authorized");
+        assert_eq!(
+            reg_ok,
+            PasskeyRegistrationAuth::RegistrationSession { attempt_id }
+        );
+
+        // Mismatched `attempt_id` with valid cookie -> 400.
+        let err_mismatch = authorize_passkey_registration(
+            &store,
+            Some(&reg_token),
+            None,
+            "victim@example.com",
+            Some(Uuid::now_v7()),
+        )
+        .expect_err("mismatched attempt_id must be rejected");
+        assert_eq!(err_mismatch.status(), StatusCode::BAD_REQUEST);
+
+        // 5. Authenticated human session for the SAME email (enrolling 2nd+ passkey) -> Ok.
+        let owner_human = make_user_auth(
+            "victim@example.com",
+            macro_authorization::CredentialOrigin::Session,
+            None,
+        );
+        let human_ok = authorize_passkey_registration(
+            &store,
+            None,
+            Some(&owner_human),
+            "victim@example.com",
+            None,
+        )
+        .expect("authenticated owner human session must be allowed to add a 2nd+ passkey");
+        assert_eq!(
+            human_ok,
+            PasskeyRegistrationAuth::AuthenticatedHumanSession { attempt_id: None }
+        );
+
+        // 6. Pending/Suspended/Closed accounts cannot bypass `/registration/complete` via `register_passkey`.
+        assert_eq!(
+            ensure_account_status_allows_direct_passkey_register(Some(AccountStatus::Pending))
+                .expect_err("pending account must be rejected")
+                .status(),
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            ensure_account_status_allows_direct_passkey_register(Some(AccountStatus::Suspended))
+                .expect_err("suspended account must be rejected")
+                .status(),
+            StatusCode::FORBIDDEN
+        );
+        assert_eq!(
+            ensure_account_status_allows_direct_passkey_register(Some(AccountStatus::Closed))
+                .expect_err("closed account must be rejected")
+                .status(),
+            StatusCode::FORBIDDEN
+        );
+        assert!(
+            ensure_account_status_allows_direct_passkey_register(Some(AccountStatus::Active))
+                .is_ok()
         );
     }
 }

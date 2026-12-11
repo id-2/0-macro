@@ -5,18 +5,27 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::{DateTime, Utc};
+use macro_auth::constant::ROX_REGISTRATION_SESSION_COOKIE;
 use macro_db_client::user::handles::{HandleError, default_reservation_ttl, reserve_handle};
 use macro_user_id::handle::MailboxHandle;
 use rate_limit::domain::{
     models::{RateLimitConfig, RateLimitKey},
     ports::RateLimitService,
 };
+use tower_cookies::Cookies;
 use uuid::Uuid;
 
-use crate::api::{context::ApiContext, middleware::rate_limit::RATE_LIMIT_ENABLED};
+use crate::{
+    api::{context::ApiContext, middleware::rate_limit::RATE_LIMIT_ENABLED},
+    service::webauthn::RegistrationSessionStore,
+};
 
 /// Maximum handle reservation attempts per key per minute.
 const HANDLE_RESERVATIONS_PER_MINUTE: u64 = 20;
+
+/// Fallback rate-limit subject used when neither proxy IP headers nor a valid
+/// server-issued `__Host-rox-reg-session` cookie is present.
+const ANONYMOUS_RATE_LIMIT_SUBJECT: &str = "anonymous";
 
 /// Request payload for `POST /auth/registration/handles`.
 #[derive(Debug, serde::Deserialize, utoipa::ToSchema)]
@@ -70,13 +79,32 @@ pub(in crate::api) fn handle_error_response(
         .into_response()
 }
 
-fn rate_limit_subject(headers: &HeaderMap, reservation_id: Uuid) -> String {
+fn verified_reg_session_attempt_id(
+    store: &RegistrationSessionStore,
+    cookies: &Cookies,
+) -> Option<Uuid> {
+    let token = cookies
+        .get(ROX_REGISTRATION_SESSION_COOKIE)
+        .map(|c| c.value().to_owned())
+        .filter(|v| !v.trim().is_empty())?;
+    store.peek(&token).map(|session| session.attempt_id)
+}
+
+/// Derives a tamper-resistant rate-limit subject for handle reservations.
+///
+/// Uses the rightmost (ALB/proxy-appended) IP from `X-Forwarded-For` rather than the
+/// client-spoofable leftmost entry, falling back to `X-Real-IP`, then a verified
+/// server-side `__Host-rox-reg-session` attempt ID, and finally a stable constant
+/// bucket (never a client-supplied or freshly generated `attempt_id`).
+fn rate_limit_subject(headers: &HeaderMap, verified_reg_attempt_id: Option<Uuid>) -> String {
     if let Some(forwarded) = headers
-        .get("x-forwarded-for")
-        .and_then(|value| value.to_str().ok())
-        .and_then(|value| value.split(',').next())
+        .get_all("x-forwarded-for")
+        .iter()
+        .rev()
+        .filter_map(|value| value.to_str().ok())
+        .flat_map(|value| value.rsplit(','))
         .map(str::trim)
-        .filter(|value| !value.is_empty())
+        .find(|value| !value.is_empty())
     {
         return forwarded.to_owned();
     }
@@ -90,19 +118,25 @@ fn rate_limit_subject(headers: &HeaderMap, reservation_id: Uuid) -> String {
         return real_ip.to_owned();
     }
 
-    reservation_id.to_string()
+    if let Some(attempt_id) = verified_reg_attempt_id {
+        return format!("reg-session:{attempt_id}");
+    }
+
+    ANONYMOUS_RATE_LIMIT_SUBJECT.to_owned()
 }
 
 async fn throttle_reservation(
     ctx: &ApiContext,
     headers: &HeaderMap,
-    reservation_id: Uuid,
+    cookies: &Cookies,
 ) -> Result<(), Response> {
     if !RATE_LIMIT_ENABLED {
         return Ok(());
     }
 
-    let subject = rate_limit_subject(headers, reservation_id);
+    let verified_attempt_id =
+        verified_reg_session_attempt_id(RegistrationSessionStore::global(), cookies);
+    let subject = rate_limit_subject(headers, verified_attempt_id);
     let key = RateLimitKey::builder(&"registration-handle-reserve")
         .append(&subject)
         .finish();
@@ -152,15 +186,16 @@ async fn throttle_reservation(
         (status = 500, body = HandleErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, headers, request))]
+#[tracing::instrument(skip(ctx, headers, cookies, request))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
     headers: HeaderMap,
+    cookies: Cookies,
     Json(request): Json<ReserveHandleRequest>,
 ) -> Result<Response, Response> {
     let reservation_id = request.attempt_id.unwrap_or_else(Uuid::now_v7);
 
-    throttle_reservation(&ctx, &headers, reservation_id).await?;
+    throttle_reservation(&ctx, &headers, &cookies).await?;
 
     let handle = MailboxHandle::parse_normalized(&request.handle).map_err(|_| {
         handle_error_response(
@@ -226,4 +261,47 @@ pub async fn handler(
         expires_at: reservation.expires_at,
     })
     .into_response())
+}
+
+#[cfg(test)]
+mod tests {
+    use axum::http::HeaderValue;
+
+    use super::*;
+
+    #[test]
+    fn rate_limit_subject_uses_rightmost_trusted_forwarded_ip() {
+        let mut spoofed_1 = HeaderMap::new();
+        spoofed_1.insert(
+            "x-forwarded-for",
+            HeaderValue::from_static("10.0.0.1, 172.16.0.5, 198.51.100.77"),
+        );
+
+        let mut spoofed_2 = HeaderMap::new();
+        spoofed_2.insert(
+            "x-forwarded-for",
+            HeaderValue::from_static("203.0.113.9, 198.51.100.77"),
+        );
+
+        assert_eq!(rate_limit_subject(&spoofed_1, None), "198.51.100.77");
+        assert_eq!(rate_limit_subject(&spoofed_2, None), "198.51.100.77");
+    }
+
+    #[test]
+    fn rate_limit_subject_without_ip_headers_uses_verified_reg_session_or_stable_bucket() {
+        let empty = HeaderMap::new();
+
+        // Without a verified `__Host-rox-reg-session`, always falls back to a stable constant key.
+        assert_eq!(
+            rate_limit_subject(&empty, None),
+            ANONYMOUS_RATE_LIMIT_SUBJECT
+        );
+
+        // With a verified `__Host-rox-reg-session`, binds to that server-issued attempt_id.
+        let session_attempt = Uuid::now_v7();
+        assert_eq!(
+            rate_limit_subject(&empty, Some(session_attempt)),
+            format!("reg-session:{session_attempt}")
+        );
+    }
 }

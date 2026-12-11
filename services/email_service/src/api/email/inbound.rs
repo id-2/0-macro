@@ -1193,8 +1193,8 @@ fn extract_header_param(header_value: &str, param_name: &str) -> Option<String> 
 }
 
 /// Strips active/dangerous HTML elements (`script`, `iframe`, `object`, `applet`,
-/// `embed`, `meta`, `base`, `link`), inline `on*=` event handlers, and
-/// `javascript:` / `vbscript:` / `data:text/html` URIs.
+/// `style`, `form`, `embed`, `meta`, `base`, `link`), inline `on*=` event handlers,
+/// and `javascript:` / `vbscript:` / `data:` URIs (including entity-encoded variants).
 pub fn sanitize_html(raw_html: &str) -> String {
     let lower = raw_html.to_ascii_lowercase();
     let mut out = String::with_capacity(raw_html.len());
@@ -1234,7 +1234,7 @@ pub fn sanitize_html(raw_html: &str) -> String {
 }
 
 fn skip_paired_dangerous_tag(lower: &str, tag_start: usize) -> Option<usize> {
-    const PAIRED_TAGS: &[&str] = &["script", "iframe", "object", "applet"];
+    const PAIRED_TAGS: &[&str] = &["script", "iframe", "object", "applet", "style", "form"];
     let rest = &lower[tag_start..];
     for &tag in PAIRED_TAGS {
         let open_prefix = format!("<{tag}");
@@ -1355,14 +1355,15 @@ fn sanitize_tag_attributes(tag: &str) -> String {
             continue;
         }
         if has_value {
-            let normalized_val: String = attr_value_unquoted
+            let decoded_val = decode_html_entities_for_uri_check(attr_value_unquoted);
+            let normalized_val: String = decoded_val
                 .chars()
                 .filter(|c| !c.is_whitespace() && !c.is_control())
                 .collect::<String>()
                 .to_ascii_lowercase();
             if normalized_val.starts_with("javascript:")
                 || normalized_val.starts_with("vbscript:")
-                || normalized_val.starts_with("data:text/html")
+                || normalized_val.starts_with("data:")
             {
                 continue;
             }
@@ -1384,4 +1385,63 @@ fn sanitize_tag_attributes(tag: &str) -> String {
     }
     rebuilt.push('>');
     rebuilt
+}
+
+fn decode_numeric_html_entities(input: &str) -> String {
+    let bytes = input.as_bytes();
+    let mut out = String::with_capacity(input.len());
+    let mut i = 0;
+
+    while i < bytes.len() {
+        if bytes[i] == b'&' && i + 2 < bytes.len() && bytes[i + 1] == b'#' {
+            let (is_hex, digits_start) = if matches!(bytes[i + 2], b'x' | b'X') {
+                (true, i + 3)
+            } else {
+                (false, i + 2)
+            };
+            let mut j = digits_start;
+            while j < bytes.len()
+                && if is_hex {
+                    bytes[j].is_ascii_hexdigit()
+                } else {
+                    bytes[j].is_ascii_digit()
+                }
+            {
+                j += 1;
+            }
+            if j > digits_start {
+                let digits = &input[digits_start..j];
+                let trimmed_digits = digits.trim_start_matches('0');
+                let parsed = if trimmed_digits.is_empty() {
+                    Some(0u32)
+                } else if trimmed_digits.len() <= 8 {
+                    u32::from_str_radix(trimmed_digits, if is_hex { 16 } else { 10 }).ok()
+                } else {
+                    None
+                };
+                if let Some(code_point) = parsed
+                    && let Some(ch) = char::from_u32(code_point)
+                {
+                    out.push(ch);
+                    i = if j < bytes.len() && bytes[j] == b';' {
+                        j + 1
+                    } else {
+                        j
+                    };
+                    continue;
+                }
+            }
+        }
+
+        let ch = input[i..].chars().next().expect("non-empty UTF-8 slice");
+        out.push(ch);
+        i += ch.len_utf8();
+    }
+
+    out
+}
+
+fn decode_html_entities_for_uri_check(raw: &str) -> String {
+    let decoded_named = html_escape::decode_html_entities(raw);
+    decode_numeric_html_entities(&decoded_named)
 }
