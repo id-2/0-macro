@@ -38,3 +38,6 @@ post from the TypeScript SDK).
 Agent session activity: [correlation and visibility](architecture/agent-activity-correlation.md).
 
 CRM: [selective email contribution design](design/crm-selective-email-contribution.md).
+
+Passwords: [vault design](design/passwords.md) and
+[admission after the rollout](design/vault-access-rollout.md).

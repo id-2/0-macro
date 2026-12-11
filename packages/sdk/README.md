@@ -530,10 +530,10 @@ Routines run as their owner, so share one as a template instead:
 `routine.template()` reads it (undefined when not shared), and
 `routine.activateTemplate(options)` creates the caller's own routine from it.
 `routine.sourceTemplate()` returns the routine a template came from.
-Publishing, reading, and activating templates require the caller's
-`enable-routine-sharing` PostHog flag. Disabled or unavailable evaluations return
-404 (`template()` returns `undefined`). `stopSharingTemplate()` stays available
-to owners, and previously activated routines continue working.
+Publishing, reading, and activating templates are enabled by default and gated
+by the caller's `enable-routine-sharing-v2` PostHog flag. An explicit `false`
+returns 404 (`template()` returns `undefined`). `stopSharingTemplate()` stays
+available to owners, and previously activated routines continue working.
 
 A GitHub trigger takes a filter of its own, with optional exact payload tests in
 `match`. It needs the owner to have connected GitHub:

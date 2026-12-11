@@ -87,11 +87,12 @@ Any local stack works: `--instance` names it (default `drafting`), and
 else. The stack's database must have every migration of the builds it runs: a
 harness newer than its schema answers 500 on routine save and list, so the run
 checks and the `bare` arm fail. It must save event routines, which follow
-the owner's `enable-event-routines` PostHog flag: the harness needs the real
-PostHog key from Doppler (`POSTHOG_API_KEY`; `--no-doppler`'s placeholder
-fails every flag load) and the seeded owner needs the flag, which a release
-condition on `environment = local` would give every local stack. With them
-off every event-triggered draft's check fails, so `run` stops before drafting.
+the owner's `enable-event-routines` PostHog flag. It is a product capability:
+no PostHog key, a failed load (`--no-doppler`'s placeholder fails every flag
+load) and a missing key all read on, so only an explicit `false` on
+`enable-event-routines-v2` for the
+seeded owner turns them off. With them off every event-triggered draft's
+check fails, so `run` stops before drafting.
 Builds from before that flag (b23b613b5d among them) read
 `EVENT_ROUTINES_ENABLED` instead. A debug-build document storage service
 needs `RUST_MIN_STACK=8388608` or it dies on database queries. The seed CLI

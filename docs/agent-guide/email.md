@@ -90,7 +90,7 @@ use provider consent. Most functionality needs a connected account. Search is `C
 
 ### Wide search (flagged)
 
-With `enable-email-wide-search` on (on in dev), opening search on desktop
+With `enable-email-wide-search-v2` on (on by default), opening search on desktop
 widens the field across the list header; Filters, the view actions and New are
 hidden until the search is closed (the X, `Escape` on an empty field, or
 `Escape` in the list). Results still update as you type. While a new query
@@ -138,7 +138,7 @@ opens every message including the collapsed middle run, and `N`/`P` step
 messages like the arrows. `B` in an open thread, or `Create event` in its
 title menu, opens the event composer with the subject as the title and every
 From, To and Cc address except the viewer's as guests (Bcc and drafts are left
-out); both are hidden while the calendar is off. With `enable-universal-input`
+out); both are hidden while the calendar is off. With `enable-universal-input-v2`
 on, the composer also sends the subject and latest message to
 `/universal_input/extract` (`intent: 'calendar'`, the Cmd+K event extractor)
 and, while a small spinner shows left of Cancel (left of Create event on phones),

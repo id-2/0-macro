@@ -8,7 +8,8 @@ PostHog flag. Served at `/team_agents` in authentication_service.
 
 ## How it works
 
-`POST /team_agents` (team admin, own credential) → flag check (fails closed) →
+`POST /team_agents` (team admin, own credential) → flag check (refuses only on
+the provider's explicit `false` for `enable-agent-teammates-v2`; no provider, a failed load and a missing key admit) →
 account rows + `team_agents` row in one transaction (`"User"."isAgent"`, a
 placeholder `@agents.macro.invalid` address, no sign-in) →
 `TeamService::add_team_agent` (included seat, no Stripe change) → workspace

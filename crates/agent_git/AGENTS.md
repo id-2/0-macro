@@ -81,9 +81,11 @@ standalone `bun.lock` (`tooling/scripts/starter-agent-lock.sh`).
   fsck checks are enabled through process config. Missing repos and bad tokens
   share the same 401 response.
 - git runs with a cleared environment so `APP_SECRETS_JSON` never reaches it.
-- `enable-agent-teammates` off for the repo agent's creator (the
+- An explicit `false` for `enable-agent-teammates-v2` on the repo agent's creator (the
   `creators` adapter, `agent_credentials::rollout`) makes the repo look absent
-  to every credential. Never evaluate it for the agent's own account: PostHog
+  to every credential, and so does an agent with no creator or team owner. No
+  provider, a failed load and a missing key read on. Never evaluate it for the
+  agent's own account: PostHog
   targeting never matches it.
 
 - `POST /internal/repos/ensure` is internal-only recovery: supply the original

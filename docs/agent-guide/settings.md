@@ -246,7 +246,7 @@ limit; re-inviting the address from **Invite** follows the same rule.
 
 #### Agent teammates
 
-Behind `enable-agent-teammates` (on in dev), owners and admins see a
+Behind `enable-agent-teammates-v2` (on by default), owners and admins see a
 **People | Agent** switch at the top of the invite dialog; members, and
 everyone while the flag is off or still loading, see the people form unchanged.
 **Agent** asks for a name, job description, personality, an optional picture
@@ -286,7 +286,7 @@ and, for owners and admins (who own the computer's runtime), **Connect
 Claude plan**. A failed first setup notifies "<name> couldn't be set up" with the
 reason and **Retry**. Clicking the notification opens the DM (ready) or
 **Team → Members** (failed). The agent flow has no **Try it**; that stays in
-the computer purchase flow. With `enable-macro-computers` on, **Connect
+the computer purchase flow. With `enable-macro-computers-v2` on, **Connect
 <name> to your Claude plan** is the Claude sign-in for the agent's computer,
 opened from the notification or the row, never as a step of the invite. One
 screen, two steps: **Open claude.ai** (a button with "Preparing the sign-in
@@ -462,7 +462,7 @@ was built (from `get_native_build_time`), not when it was installed or when the
 running JavaScript was built, so OTA updates don't change it. Bundle date is when the active
 OTA bundle was built (from `get_bundle_debug_info`), or **No OTA update** while
 the app's embedded bundle runs. In the browser it links to the latest desktop release
-on GitHub, and only appears when the `desktop-app` PostHog flag is enabled. Native desktop always shows this section regardless of the flag;
+on GitHub, and only appears when the `desktop-app-v2` PostHog flag is enabled. Native desktop always shows this section regardless of the flag;
 native mobile never shows it.
 
 The **Mobile App** page is titled **Mobile app**. In a desktop browser an
@@ -919,7 +919,7 @@ session were not exercised by that UI check.
 
 Rox computers are hosted machines a team buys for its agents, billed on the
 team subscription. They never sleep. They sit in `Machines`, behind the
-`enable-macro-computers` flag for purchases and Claude account controls, and
+`enable-macro-computers-v2` flag for purchases and Claude account controls, and
 need a team: without one the page shows nothing about them. The flag follows
 PostHog in every environment unless explicitly overridden locally. With the
 flag off, the computer UI is hidden (the Rox computers section, Billing,

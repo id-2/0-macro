@@ -3,8 +3,9 @@
 Passwords is a Rox-managed **team vault**. Rox servers decrypt values to
 serve authorized humans. This is not a zero-knowledge personal password manager:
 the service, its operators, and its infrastructure are inside the trust boundary.
-The `enable-passwords-v1` PostHog flag controls discovery and backend admission; authorization remains
-mandatory regardless of the flag.
+Passwords is a permanent surface for every signed-in human; no feature flag
+controls discovery or human backend admission, and authorization remains
+mandatory (see [admission after the rollout](vault-access-rollout.md)).
 
 ## Model and boundaries
 
@@ -41,7 +42,7 @@ during explicitly authorized mutations or disclosure;
 ordinary metadata reads never fetch payloads. Deletes retain a provider metadata
 fence so a delayed write cannot recreate values after deletion.
 Nonblocking team vault locks serialize changes across replicas and protect folder
-assignments and grant revocation. Rollout and membership are checked before
+assignments and grant revocation. Provider availability and membership are checked before
 lease admission and access is rechecked under the lease. Contention returns
 typed `vault_busy`, distinct from `version_conflict`; the client uses at most
 three attempts with jittered exponential backoff and traces the retry count. Journal
@@ -90,15 +91,16 @@ RPC or provider work. The caller rechecks emptiness under the existing vault lea
 and retains its opaque guard in `ClearedTeam` through ordinary team deletion, so a
 first create cannot race the proof. If data appears under that lease, release it
 before DSS takes the same lease for namespace purge. Any retained item or tombstone requires
-the trusted internal team purge, independent of user rollout. Absent provider
+the trusted internal team purge. Absent provider
 configuration or failed purge blocks ordinary team cleanup. Namespace erasure precedes metadata purge; incomplete
 erasure retains retry identities and the closed-team fence.
 
-Human admission evaluates `enable-passwords-v1` for the authenticated user through
-the shared strict feature_flags transport, matching frontend discovery. Disabled,
-missing or failed evaluations deny the request; provider configuration is still
-required. Local composition explicitly enables the user flag. No service identity
-is evaluated.
+Human admission does not evaluate any feature flag; every signed-in human account
+is admitted when provider configuration is present, and current team membership
+and grants still govern access. `GET /passwords/teams` checks only the
+authenticated human account and its memberships without requiring provider
+configuration. No service identity is evaluated; the agent surface keeps its own
+fail-closed `enable-agent-vault` switch.
 
 The bounded explicit-item and TOTP cleanup jobs, reconciliation and trusted internal
 team purge run independently of flags. Empty maintenance passes do no provider work
@@ -189,7 +191,9 @@ Hosted dev and production require explicit configuration and provisioning:
 TLS, KMS auto-unseal, persistent replicated storage, backups with restore drills,
 restricted networking, least-privilege runtime identities, durable audit storage,
 rotation, and monitored availability. This change does not deploy OpenBao or
-alter production. Disable discovery until the backing environment is ready.
+alter production. Leave provider configuration unset until the backing
+environment is ready (routes that name a team return `503 vault_unavailable`
+while unconfigured).
 Provision team namespaces explicitly before use. Namespace erasure uses a separate
 parent JWT role, `auth/macro-lifecycle/role/team-<team-id>`, bound to the lifecycle
 subject/audience and exact team claim. Its token may read/delete only that team's
@@ -218,7 +222,7 @@ items to `POST /passwords/teams/{team}/imports/{import_id}/items`. The UUIDv7
 `bitwarden_zip`), a
 `target` (`new` with a name, `existing` with `folderId`, or `root`), `private`,
 source `folders`, and `items`. The server requires the same human session,
-per-user rollout, current team membership, CSRF header and private no-store
+provider configuration, current team membership, CSRF header and private no-store
 responses as manual vault creation. The request limit is 4 MiB, with at most
 25 items and 200 folders. The browser parser/client limits the full import to
 20,000 items; there is no server import quota journal.

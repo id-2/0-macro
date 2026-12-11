@@ -190,8 +190,8 @@ menu, chips and earlier messages follow, on desktop and at phone width.
 
 ## Private conversations with an agent
 
-Agent DM discovery is on in development builds (dev.rox.one and `bun run dev`)
-and off in production; there is no PostHog flag. Override it with
+Agent DM discovery is on by default in every build;
+there is no PostHog flag. Override it with
 `VITE_ENABLE_AGENT_DMS=true` or `false` before starting Vite or building the
 frontend. Disabling discovery does not delete existing conversations or cancel
 their work.
@@ -749,8 +749,8 @@ show no Merge button. Merged and closed PRs show no Merge button. Expanded sessi
 collapse control. The card never expands in place.
 
 Built-in provider agents are offered before account setup, each within its own
-rollout: `@cursor` requires the `enable-cursor-agents` flag (local override:
-`VITE_ENABLE_CURSOR_AGENTS`), and `@codex` requires `enable-codex-agents` (local override:
+rollout: `@cursor` requires the `enable-cursor-agents-v2` flag (local override:
+`VITE_ENABLE_CURSOR_AGENTS`), and `@codex` requires `enable-codex-agents-v2` (local override:
 `VITE_ENABLE_CODEX_AGENTS`). Outside a rollout the entry is absent from
 the mention menu and from task agent assignees, even when that bot is already a
 channel participant. Custom agents keep their channel visibility rules
@@ -1157,14 +1157,14 @@ Re-selecting the open conversation refreshes its read state and jumps to latest.
 
 ### Sidebar redesign rollout
 
-`enable-chat-sidebar-sections` gates the desktop sidebar and touch section tabs,
-not channel or direct-message creation. It defaults on in development; deployed
-builds defer to PostHog. Set `VITE_ENABLE_CHAT_SIDEBAR_SECTIONS=true` or `false`
+`enable-chat-sidebar-sections-v2` gates the desktop sidebar and touch section tabs,
+not channel or direct-message creation. It defaults on in every build; an explicit
+PostHog off turns it off. Set `VITE_ENABLE_CHAT_SIDEBAR_SECTIONS=true` or `false`
 locally. Both layouts wait for the flag result. When off, desktop restores
 **All**, **Recent**, and **Threads** (the latter still requires
 `enable-channel-threads-preview`); phone restores its original Recent feed and
 wrapping pins. Saved desktop tabs survive switching the flag on and off.
-`enable-channel-tags` separately controls section management and reads.
+`enable-channel-tags-v2` separately controls section management and reads.
 
 ### Original sidebar (flag off)
 
@@ -1173,7 +1173,7 @@ New. All contains optional Favorites and independently paginated Team channels,
 Channels, and DMs. Channels lists joined public and private channels. Each group
 collapses and sorts independently; open groups split the available height.
 
-`enable-channel-threads-preview` adds a **Threads** tab. It is on in development;
+`enable-channel-threads-preview` adds a **Threads** tab. It is off by default;
 `VITE_ENABLE_CHANNEL_THREADS_PREVIEW` overrides it locally. **All threads** clears
 the channel filter, while the Conversations section lists channels and DMs with
 threads the user participates in. Scrolling loads more. Selecting a conversation
@@ -1299,7 +1299,7 @@ Failed saves roll back and show an error toast.
 
 ### Sections
 
-Sections reuse channel labels. The existing `enable-channel-tags` flag controls
+Sections reuse channel labels. The existing `enable-channel-tags-v2` flag controls
 section management; `VITE_ENABLE_CHANNEL_TAGS=true` enables it locally.
 Turning the flag off hides section controls and stops label reads without
 deleting saved labels. Channel and direct-message creation remain independent of
@@ -1924,7 +1924,7 @@ the current selection and confirm it does not create a new interaction.
 
 ## Work in a DM with an agent account
 
-Behind `enable-agent-work`, a 1:1 DM shows the other account's registered work
+Behind `enable-agent-work-v2`, a 1:1 DM shows the other account's registered work
 when that account is an agent (`isAgentAccount`) and has work you can open. The
 rule lives in `features/agent-work/core/work-visibility.ts`. DMs with people,
 group DMs, and channels show nothing.

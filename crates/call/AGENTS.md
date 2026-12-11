@@ -84,7 +84,9 @@ in-call chat.
   candidate rooms have no `calls` row yet and must be left alone.
 - Bot RTC identities use `bot|<uuid>`. Webhooks never write bot attendance or
   participant events; an archived call's recreated room evicts the bot.
-- `enable-programmatic-calls` fails closed for explicit start and leave. For
+- `enable-programmatic-calls` fails closed for explicit start and leave: it is a
+  switch, not a product capability, because it opens live calls to API keys and
+  agents. For
   `POST /call/record/{call_id}/join`, only `MacroUserAuthentication::is_human_session()`
   bypasses the flag; API credentials remain gated. Programs are refused before
   the flag (see below), and the domain service still

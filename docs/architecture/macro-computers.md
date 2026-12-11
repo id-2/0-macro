@@ -40,9 +40,10 @@ mounted by authentication_service.
 
 ## Rollout
 
-`domain::rollout::ComputerRollout` reads `enable-macro-computers` for the
-authenticated Rox user through `feature_flags`. Missing providers, missing
-flags and load errors refuse team purchase and offers with 403.
+`domain::rollout::ComputerRollout` reads `enable-macro-computers-v2` for the
+authenticated Rox user through `feature_flags`. As a product capability, it is
+on by default; only an explicit `false` from the flag provider refuses team
+purchase and offers with 403.
 Composition roots inject it with `with_rollout`; `offers` takes the caller
 user id. Existing reads and management, Stripe reconciliation and workers remain
 available when rollout is off. The web hides the computer UI with the flag off
