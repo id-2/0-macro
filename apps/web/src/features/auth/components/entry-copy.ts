@@ -1,9 +1,10 @@
 import { interfaceLanguage } from '@app/lib/i18n';
 
 /**
- * Single source of truth for sign-in screen copy (R-03, R-04, R-06, R-07, R-11).
- * Russian by default; English when the interface language is English.
- * The canonical tagline stays exact English in every locale (R-04).
+ * Single source of truth for sign-in screen copy.
+ * The start screen ("Welcome to Rox" + canonical manifesto) is ALWAYS English
+ * and untranslated (`translate="no"`), while all subsequent onboarding/app
+ * screens remain Russian by default.
  */
 export type EntryCopy = {
   readonly welcome: (name: string) => string;
@@ -21,16 +22,16 @@ export const CANONICAL_TAGLINE =
   'One workspace - for you, agents and teams. AI-native and 2027-ready. Engineered for speed and security in Rust. Open source & free.' as const;
 
 const ru: EntryCopy = {
-  welcome: (name) => `Добро пожаловать в ${name}`,
+  welcome: (name) => `Welcome to ${name}`,
   tagline: CANONICAL_TAGLINE,
   agentTitle: 'Регистрация агента',
   agentSubtitle:
     'Используйте свою электронную почту. Далее вы получите токен SDK.',
-  continueEmail: 'Продолжить с почтой',
-  continueApple: 'Продолжить с Apple',
-  passwordPlaceholder: 'Пароль',
-  continue: 'Продолжить',
-  back: 'Назад ко входу',
+  continueEmail: 'Continue with email',
+  continueApple: 'Continue with Apple',
+  passwordPlaceholder: 'Password',
+  continue: 'Continue',
+  back: 'Back to sign in',
 };
 
 const en: EntryCopy = {

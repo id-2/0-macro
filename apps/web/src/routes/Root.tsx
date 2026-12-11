@@ -1,3 +1,4 @@
+import { DEFAULT_ROUTE } from '@app/constants/defaultRoute';
 import { ROUTER_BASE } from '@app/constants/routerBase';
 import { usePendingInviteRedemption } from '@app/features/gtm-invite/usePendingInviteRedemption';
 import { GlobalShareInboxConflictDialog } from '@app/features/inbox/ShareInboxConflictDialog';
@@ -19,7 +20,7 @@ import { FullScreenCallPrompt } from '@channel/Call/FullScreenCallPrompt';
 import { CallKitSync } from '@channel/Call/use-callkit';
 import { RecordingConsentHost } from '@channel/Call/views/RecordingConsentHost';
 import { dismissBootShell } from '@components/app/boot-shell';
-import { RootFrame } from '@components/app/Layout';
+import { PageContent, RootFrame } from '@components/app/Layout';
 import { useSessionWebsockets } from '@core/auth/session-websockets';
 import { ToastRegion } from '@core/component/Toast/ToastRegion';
 import { ChannelDirectoryProvider } from '@core/context/channels';
@@ -40,11 +41,16 @@ import { MaybeTauriProvider } from '@macro/tauri';
 import { useNotificationCoverTimeout } from '@macro/tauri/notification-launch';
 import { TauriRouteListener } from '@macro/tauri/TauriProvider';
 import { Telemetry } from '@rox-one/observability';
-import { invalidateUserInfo, prefetchUserInfo } from '@queries/auth/user-info';
+import {
+  invalidateUserInfo,
+  prefetchUserInfo,
+  useUserInfoQuery,
+} from '@queries/auth/user-info';
 import { createAppChannelDirectory } from '@queries/channel/directory';
 import { MetaProvider, Title } from '@solidjs/meta';
 import {
   HashRouter,
+  Navigate,
   type RouteDefinition,
   type RoutePreloadFunc,
   Router,
@@ -57,10 +63,21 @@ import {
   resolveActiveThemeId,
   systemThemeEffect,
 } from '@theme/utils/themeUtils';
+import { ImperativeDialogHost } from '@ui';
 import { detect } from 'detect-browser';
-import { createEffect, type JSX, on, onCleanup, onMount } from 'solid-js';
+import {
+  createEffect,
+  type JSX,
+  Match,
+  on,
+  onCleanup,
+  onMount,
+  Show,
+  Switch,
+} from 'solid-js';
 import { perfMark } from '../observability/perf-marks';
 import { AppRouterView } from './app-router-view';
+import { WelcomePage } from './pages';
 
 import { useSyncLoginCookie } from './use-sync-login-cookie';
 
@@ -186,6 +203,36 @@ const clearBodyInlineStyleColor = () => {
 const BOOT_SHELL_MAX_WAIT_MS = 8000;
 
 /**
+ * Unified root entry (`https://app.rox.one/`): signed-out visitors see the
+ * start screen directly at `/` with zero URL redirects; signed-in visitors
+ * transition seamlessly into the workspace.
+ */
+function RootSiteEntry() {
+  const userInfoQuery = useUserInfoQuery();
+  createEffect(() => {
+    if (!userInfoQuery.isLoading && !userInfoQuery.data?.authenticated) {
+      dismissBootShell();
+    }
+  });
+  return (
+    <Switch>
+      <Match when={userInfoQuery.isLoading}>{null}</Match>
+      <Match when={userInfoQuery.data?.authenticated}>
+        <Navigate href={`${DEFAULT_ROUTE}${window.location.search}`} />
+      </Match>
+      <Match
+        when={!userInfoQuery.isLoading && !userInfoQuery.data?.authenticated}
+      >
+        <PageContent>
+          <ImperativeDialogHost />
+          <WelcomePage />
+        </PageContent>
+      </Match>
+    </Switch>
+  );
+}
+
+/**
  * The router's root: the frame every page shares. Each route's shell decides
  * its own chrome and hands off from index.html's boot shell when it mounts;
  * the cap keeps an outage from hiding the app's own error states.
@@ -201,7 +248,14 @@ function AppRouteFrame(props: RouteSectionProps) {
     }, BOOT_SHELL_MAX_WAIT_MS);
     onCleanup(() => clearTimeout(cap));
   });
-  return <RootFrame>{props.children}</RootFrame>;
+  const isUnifiedSiteRoot = () => !isTauri() && props.location.pathname === '/';
+  return (
+    <RootFrame>
+      <Show when={!isUnifiedSiteRoot()} fallback={<RootSiteEntry />}>
+        {props.children}
+      </Show>
+    </RootFrame>
+  );
 }
 
 export function Root() {
