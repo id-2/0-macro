@@ -22,6 +22,7 @@ describe('modelsForPlan / defaultModelForPlan', () => {
     const paid = modelsForPlan(true);
     expect(paid).toEqual(PAID_MODELS);
     expect(paid).toEqual(Object.values(Model));
+    expect(Model.roxR1Max).toBe('rox/rox-r1-max');
     expect(DEFAULT_MODEL).toBe(Model.roxR1Max);
     expect(defaultModelForPlan(true)).toBe(DEFAULT_MODEL);
   });
@@ -133,10 +134,10 @@ describe('alternateProviderModel', () => {
       failedProviders,
     });
     expect(first).toBeDefined();
-    expect(PROVIDER_OF(first!)).toBe('groq');
+    expect(PROVIDER_OF(first!)).toBe('rox');
     current = first!;
 
-    // Groq then also fails → OpenAI is next.
+    // Rox's gateway then also fails → OpenAI is next.
     failedProviders.add(PROVIDER_OF(current));
     const second = alternateProviderModel(current, {
       candidates,
@@ -169,6 +170,6 @@ describe('alternateProviderModel', () => {
       candidates: [...Object.values(Model)] as TModel[],
       failedProviders: new Set(),
     });
-    expect(PROVIDER_OF(alt!)).toBe('groq');
+    expect(PROVIDER_OF(alt!)).toBe('rox');
   });
 });

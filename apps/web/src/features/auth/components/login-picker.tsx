@@ -11,7 +11,7 @@ export function LoginPicker(props: {
   return (
     <div class="flex flex-col gap-3">
       <AuthButton autofocus onClick={props.onEmail}>
-        Continue with email
+        Продолжить с почтой
       </AuthButton>
       <Show when={props.showApple}>
         <AuthButton variant="secondary" onClick={props.onApple}>
@@ -20,7 +20,7 @@ export function LoginPicker(props: {
             class="size-5 shrink-0"
             aria-hidden="true"
           />
-          Continue with Apple
+          Продолжить с Apple
         </AuthButton>
       </Show>
     </div>

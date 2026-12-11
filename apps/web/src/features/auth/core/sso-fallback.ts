@@ -11,13 +11,10 @@ export function ssoFallbackNotice(error: string | undefined) {
     .with(
       'admin_consent_required',
       () =>
-        'Your organization needs an admin to approve Rox. Continue with your email instead.'
+        'Вашей организации нужен администратор для подтверждения Rox. Продолжите с электронной почтой.'
     )
-    .with(
-      'cancelled',
-      () => 'Sign-in was cancelled. Continue with your email instead.'
-    )
+    .with('cancelled', () => 'Вход отменён. Продолжите с электронной почтой.')
     .otherwise(
-      () => "That sign-in didn't go through. Continue with your email instead."
+      () => 'Не удалось войти. Продолжите с электронной почтой.'
     );
 }

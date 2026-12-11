@@ -123,7 +123,7 @@ it.each(['address', 'back', 'resend', 'send', 'choose'] as const)(
       login.verify();
       await pending.at(-1);
       expect(context.verifyEmailCode).toHaveBeenCalledTimes(2);
-      expect(login.verifyError()).toBe('Invalid code.');
+      expect(login.verifyError()).toBe('Неверный код.');
       expect(login.verifying()).toBe(false);
       expect(completeLogin).toHaveBeenCalledOnce();
       expect(verified).not.toHaveBeenCalled();
@@ -154,7 +154,7 @@ it('does not carry late verification into a replacement attempt', async () => {
     login.verify();
     await pending.at(-1);
     expect(context.verifyEmailCode).toHaveBeenCalledTimes(2);
-    expect(login.verifyError()).toBe('Invalid code.');
+    expect(login.verifyError()).toBe('Неверный код.');
     expect(completeLogin).not.toHaveBeenCalled();
   } finally {
     dispose();

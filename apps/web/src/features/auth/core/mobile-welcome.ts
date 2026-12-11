@@ -13,10 +13,10 @@ export function mobileWelcomeFailure(
     case 'sent':
       return undefined;
     case 'invalid-email':
-      return 'Invalid email address.';
+      return 'Неверный адрес электронной почты.';
     case 'rate-limited':
-      return 'Too many attempts. Please try again later.';
+      return 'Слишком много попыток. Попробуйте позже.';
     case 'failed':
-      return 'Something went wrong. Please try again.';
+      return 'Что-то пошло не так. Попробуйте ещё раз.';
   }
 }

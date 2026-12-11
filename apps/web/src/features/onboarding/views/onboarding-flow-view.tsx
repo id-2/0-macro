@@ -2,7 +2,6 @@ import { LOCAL_ONLY } from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
 import {
   createEffect,
-  createSignal,
   Match,
   onCleanup,
   Show,
@@ -29,25 +28,25 @@ import { createFlowFinish } from '../primitives/flow-finish';
 import { createOnboardingFlow } from '../primitives/onboarding-flow';
 import { EmailStep } from './email-step';
 import { HandleStep } from './handle-step';
-import { PlanComparisonView } from './plan-comparison-view';
-import { type InviteOfferSlot, PlanStep } from './plan-step';
+import type { InviteOfferSlot } from './plan-step';
 import { RoutinesStep } from './routines-step';
 import { StoryStageView } from './story-stage-view';
 import { TeamStep } from './team-step';
 import { ToolsStep } from './tools-step';
 
-/** The signed-in onboarding steps, from the workspace slides to the trial offer. */
+/** The signed-in onboarding steps, from the workspace slides to routines. */
 export function OnboardingFlowView(props: {
   /** A deep link to land on after onboarding. */
   next: string | undefined;
   /** Raw `?step` from the entry link. Unknown values are ignored. */
   step?: string;
+  /** Legacy checkout return; onboarding no longer sells plans. */
   checkoutReturn: CheckoutReturn | undefined;
   onNavigate: (target: string) => void;
-  /** Leaves the app for hosted checkout. */
+  /** Legacy checkout redirect hook; onboarding never calls it. */
   onRedirect: (url: string) => void;
   onSignedOut: () => void;
-  /** Shown instead of the trial to an account holding an invite promotion. */
+  /** Legacy invite-offer slot; no longer rendered. */
   renderInviteOffer: InviteOfferSlot;
 }) {
   const context = useOnboardingContext();
@@ -65,7 +64,6 @@ export function OnboardingFlowView(props: {
   const finish = createFlowFinish(context, {
     next: () => props.next,
     onNavigate: props.onNavigate,
-    onRedirect: props.onRedirect,
     completionRollup: () => {
       const accounts = emailAccounts.accounts();
       return {
@@ -75,7 +73,6 @@ export function OnboardingFlowView(props: {
     },
   });
   const flow = createOnboardingFlow(context, {
-    checkoutReturn: () => props.checkoutReturn,
     requestedStep: () => props.step,
     record,
     signupMethod: () => {
@@ -84,6 +81,10 @@ export function OnboardingFlowView(props: {
       return accounts.value.length > 0 ? 'google' : 'email_code';
     },
     finishing: finish.finishing,
+    teamSkipped: () => {
+      const teams = teamDirectory.teams();
+      return teams.t === 'ready' && teams.value.length > 0;
+    },
   });
 
   // The person's first generation starts as soon as an inbox is connected,
@@ -118,6 +119,22 @@ export function OnboardingFlowView(props: {
     return current && isStoryStep(current) ? current : undefined;
   };
 
+  // A legacy save can point at routines after the routines step was turned
+  // off server-side; such a session finishes free instead of waiting. One
+  // attempt only, so a failed save stays retryable instead of looping.
+  let finishedDisabledRoutines = false;
+  createEffect(() => {
+    if (
+      finishedDisabledRoutines ||
+      step() !== 'routines' ||
+      context.routineSuggestionsEnabled() ||
+      finish.finishing()
+    )
+      return;
+    finishedDisabledRoutines = true;
+    fireAndForget(finish.finishFree(), 'onboarding');
+  });
+
   const goTo = (next: OnboardingStep | undefined) => {
     const current = step();
     if (!next || !current || next === current) return;
@@ -133,63 +150,28 @@ export function OnboardingFlowView(props: {
     const teams = teamDirectory.teams();
     return target === 'team' && teams.t === 'ready' && teams.value.length > 0;
   };
-  const licensed = () => {
-    const viewer = context.viewer();
-    return viewer.t === 'signed-in' && viewer.viewer.licensed;
-  };
-  // The plan is settled before the routines step, but onboarding completes
-  // after it; a reload there falls back to what the license says.
-  const [finishPlan, setFinishPlan] = createSignal<() => Promise<void>>();
-  // With suggestions off there is no routines step: the plan finishes.
-  const choosePlan = (finishWith: () => Promise<void>) => {
-    if (finish.finishing()) return;
-    if (!context.routineSuggestionsEnabled()) {
-      fireAndForget(finishWith(), 'onboarding');
-      return;
-    }
-    setFinishPlan(() => finishWith);
-    flow.leave('completed');
-    goTo('routines');
-  };
-  const finishOnboarding = () => {
-    const finishWith =
-      finishPlan() ??
-      (licensed() ? () => finish.finishPremium() : () => finish.finishFree());
-    return finishWith();
-  };
   const advance = (outcome: StepOutcome = 'completed') => {
     if (finish.finishing()) return;
     const next = flow.leave(outcome);
     const skipsTeam = passesTeam(next);
     if (skipsTeam)
       context.track('onboarding_v4_team', { action: 'already_on_team' });
-    const viewer = context.viewer();
-    if (
-      (step() === 'team' || skipsTeam) &&
-      viewer.t === 'signed-in' &&
-      viewer.viewer.licensed
-    ) {
-      choosePlan(() => finish.finishPremium());
+    const target = skipsTeam ? 'routines' : next;
+    // After the team (or a skipped team), routines is the last screen. With
+    // suggestions off there is no routines step, so finish Free right away.
+    if (target === 'routines' && !context.routineSuggestionsEnabled()) {
+      fireAndForget(finish.finishFree(), 'onboarding');
       return;
     }
-    goTo(skipsTeam ? 'plan' : next);
+    goTo(target);
   };
   const viewerEmail = () => {
     const viewer = context.viewer();
     return viewer.t === 'signed-in' ? viewer.viewer.email : undefined;
   };
-  const showPlanOffer = () => {
-    const viewer = context.viewer();
-    return (
-      step() === 'plan' &&
-      props.checkoutReturn?.t !== 'success' &&
-      viewer.t === 'signed-in' &&
-      !viewer.viewer.licensed
-    );
-  };
   const back = () => {
     const current = step();
-    // The plan is settled (and maybe paid for) once routines show.
+    // Routines is the final screen; onboarding completes from it.
     if (current === 'routines') return undefined;
     const previous = current && previousOnboardingStep(current);
     const target = passesTeam(previous) ? 'tools' : previous;
@@ -214,23 +196,10 @@ export function OnboardingFlowView(props: {
           )}
         </Show>
       }
-      explainerLabel={showPlanOffer() ? 'See more' : undefined}
       explainer={
-        showPlanOffer() ? (
-          <PlanComparisonView
-            disabled={finish.finishing()}
-            onContinueFree={() => choosePlan(() => finish.finishFree())}
-            onBackToPro={() => focusStepHeading(content, true)}
-            onStartMax={() =>
-              fireAndForget(
-                finish.startPremiumCheckout('max', 'standard'),
-                'onboarding'
-              )
-            }
-          />
-        ) : step() === 'security' ||
-          step() === 'work' ||
-          step() === 'personal' ? (
+        step() === 'security' ||
+        step() === 'work' ||
+        step() === 'personal' ? (
           <OnboardingTrustDetails
             topic={step() === 'security' ? 'security' : 'google'}
             microsoft={step() === 'work' && outlookAvailable()}
@@ -276,27 +245,10 @@ export function OnboardingFlowView(props: {
               onSkip={() => advance('skipped')}
             />
           </Match>
-          <Match when={step() === 'plan'}>
-            <PlanStep
-              checkoutReturn={props.checkoutReturn}
-              finishing={finish.finishing()}
-              onStartCheckout={(tier, terms) =>
-                fireAndForget(
-                  finish.startPremiumCheckout(tier, terms),
-                  'onboarding'
-                )
-              }
-              onContinueFree={() => choosePlan(() => finish.finishFree())}
-              renderInviteOffer={props.renderInviteOffer}
-              onPremiumPaid={async (tier) =>
-                choosePlan(() => finish.finishPremium(tier))
-              }
-            />
-          </Match>
           <Match when={step() === 'routines'}>
             <RoutinesStep
               finishing={finish.finishing()}
-              onFinish={() => fireAndForget(finishOnboarding(), 'onboarding')}
+              onFinish={() => fireAndForget(finish.finishFree(), 'onboarding')}
             />
           </Match>
         </Switch>

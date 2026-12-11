@@ -16,10 +16,10 @@ function setup(world: Partial<FakeAuthWorld> = {}) {
 }
 
 const submit = (email: string) => {
-  fireEvent.input(screen.getByLabelText('Email address'), {
+  fireEvent.input(screen.getByLabelText('Адрес электронной почты'), {
     target: { value: email },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Sign Up' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Зарегистрироваться' }));
 };
 
 describe('mobile-web sign-up', () => {
@@ -31,7 +31,7 @@ describe('mobile-web sign-up', () => {
     );
     const { fake } = setup();
     submit(' Visitor@Example.com ');
-    await screen.findByText('Rox is better on desktop.');
+    await screen.findByText('Rox лучше на компьютере.');
     const calls = fake.calls();
     expect(calls).toEqual(
       expect.arrayContaining([
@@ -67,14 +67,18 @@ describe('mobile-web sign-up', () => {
     expect(fake.calls()).not.toContain('mobileWelcome:');
     submit('typo@acme.con');
     await waitFor(() =>
-      expect(fake.notifications()).toEqual(['Invalid email address.'])
+      expect(fake.notifications()).toEqual([
+        'Неверный адрес электронной почты.',
+      ])
     );
-    expect(screen.getByRole('button', { name: 'Sign Up' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Зарегистрироваться' })
+    ).toBeTruthy();
   });
 
   it('sends existing users to sign in', () => {
     const { fake, login } = setup();
-    fireEvent.click(screen.getByRole('link', { name: 'Login' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Войти' }));
     expect(login).toHaveBeenCalledOnce();
     expect(fake.events()).toContainEqual({
       event: 'login_from_onboarding',

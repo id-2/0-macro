@@ -49,14 +49,16 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
   const googleConnecting = () =>
     !!props.connecting && !props.microsoftConnecting;
   const googleLabel = () => {
-    if (props.loading) return 'Checking connection…';
-    if (googleConnecting()) return 'Opening Google…';
+    if (props.loading) return 'Проверяем подключение…';
+    if (googleConnecting()) return 'Открываем Google…';
     if (props.importMode)
-      return personal() ? 'Import personal email' : 'Import work email';
-    if (withMicrosoft()) return 'Continue with Google';
-    if (personal()) return 'Connect personal email';
-    if (props.workNeedsReconnect) return 'Reconnect work email';
-    return 'Connect work email';
+      return personal()
+        ? 'Импортировать личную почту'
+        : 'Импортировать рабочую почту';
+    if (withMicrosoft()) return 'Продолжить с Google';
+    if (personal()) return 'Подключить личную почту';
+    if (props.workNeedsReconnect) return 'Переподключить рабочую почту';
+    return 'Подключить рабочую почту';
   };
   return (
     <div
@@ -70,13 +72,13 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
         >
           {withMicrosoft() ? (
             <>
-              Continue with your work <br />
-              email and calendar.
+              Продолжите с рабочей <br />
+              почтой и календарём.
             </>
           ) : (
             <>
-              {personal() ? 'Add your personal' : 'Connect your work'} <br />
-              Google email and calendar.
+              {personal() ? 'Добавьте личную' : 'Подключите рабочую'} <br />
+              почту и календарь Google.
             </>
           )}
         </h1>
@@ -84,8 +86,8 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
           <Switch
             fallback={
               props.importMode
-                ? 'Optional: import an external inbox to read, send, and organize email and manage its calendars. Your Rox address and native Drive remain yours without it. Your password stays with Google, and you can disconnect anytime.'
-                : 'Connect through Google to read, send, and organize email and manage your calendars in Rox. Agents ask for your approval before sending email. Your password stays with Google, and you can disconnect anytime.'
+                ? 'Необязательно: импортируйте внешний ящик, чтобы читать, отправлять и упорядочивать письма и управлять его календарями. Ваш адрес Rox и встроенный Drive остаются при вас. Пароль хранится в Google, а подключение можно отключить в любой момент.'
+                : 'Подключите Google, чтобы читать, отправлять и упорядочивать почту и управлять календарями в Rox. Агенты спрашивают разрешение перед отправкой письма. Пароль хранится в Google, а подключение можно отключить в любой момент.'
             }
           >
             <Match when={withMicrosoft()}>
@@ -93,18 +95,19 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
                   wider than the heading's last line. Phones only fit the
                   short version. */}
               <span class="sm:hidden">
-                Sync your inbox and calendar.
-                <br /> Disconnect anytime.
+                Синхронизируйте почту и календарь.
+                <br /> Отключить можно в любой момент.
               </span>
               <span class="hidden sm:inline">
-                Sync your inbox and calendar securely.
-                <br /> You can disconnect anytime.
+                Безопасно синхронизируйте почту и календарь.
+                <br /> Подключение можно отключить в любой момент.
               </span>
             </Match>
             <Match when={personal()}>
-              Add a personal account for email and calendar in Rox. This is
-              optional; your Rox sign-in stays the same. Agents ask for
-              approval before sending email, and you can disconnect anytime.
+              Добавьте личный аккаунт для почты и календаря в Rox. Это
+              необязательно: вход в Rox не изменится. Агенты спрашивают
+              разрешение перед отправкой письма, а подключение можно отключить в
+              любой момент.
             </Match>
           </Switch>
         </p>
@@ -119,7 +122,7 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
               onClick={props.onRetry}
               class="rounded-sm text-ink underline underline-offset-4"
             >
-              Try again
+              Попробовать снова
             </button>
           </Show>
         </p>
@@ -160,11 +163,11 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
             class="flex max-w-full items-center gap-2 text-sm leading-6 text-ink-muted [overflow-wrap:anywhere]"
           >
             <CheckIcon class="size-4 shrink-0 text-ink" />
-            {personal() ? props.personalEmail : 'Work email connected'}
+            {personal() ? props.personalEmail : 'Рабочая почта подключена'}
           </p>
           <Show when={props.onContinue}>
             <ContinueButton
-              label={personal() ? 'Choose integrations' : 'Continue'}
+              label={personal() ? 'Выбрать интеграции' : 'Продолжить'}
               disabled={blocked()}
               onClick={() => props.onContinue?.()}
             />
@@ -189,10 +192,10 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
               <SpinnerIcon class="size-5 animate-spin" />
             </Show>
             {props.microsoftConnecting
-              ? 'Opening Microsoft…'
+              ? 'Открываем Microsoft…'
               : props.importMode
-                ? 'Import from Microsoft'
-                : 'Continue with Microsoft'}
+                ? 'Импортировать из Microsoft'
+                : 'Продолжить с Microsoft'}
           </button>
         </Show>
         <Show when={!connected() && props.onSkip}>
@@ -202,7 +205,7 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
             onClick={props.onSkip}
             class="rounded-lg px-4 py-2 text-sm text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-ink disabled:opacity-40"
           >
-            Skip for now
+            Пропустить пока
           </button>
         </Show>
       </div>
@@ -214,24 +217,24 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
       </Show>
 
       <section
-        aria-label="Privacy assurances"
+        aria-label="Гарантии конфиденциальности"
         class="mt-9 grid w-full grid-cols-1 gap-6 border-t border-edge-muted pt-6 min-[360px]:grid-cols-3 min-[360px]:gap-3 sm:gap-6"
       >
         <div data-privacy-item class="flex min-w-0 flex-col items-center">
           <LockIcon class="size-5 text-ink-muted" aria-hidden="true" />
           <h2 class="mt-3 text-xs font-medium leading-5 text-ink">
-            Zero retention
+            Без хранения данных
           </h2>
           <p class="mt-1 text-[11px] leading-[1.6] text-ink-extra-muted sm:text-xs">
-            Agreements with
+            Соглашения с
             <br />
-            OpenAI &amp; Anthropic
+            OpenAI и Anthropic
           </p>
         </div>
         <div data-privacy-item class="flex min-w-0 flex-col items-center">
           <ShieldIcon class="size-5 text-ink-muted" aria-hidden="true" />
           <h2 class="mt-3 text-xs font-medium leading-5 text-ink">
-            Audited security
+            Проверенная безопасность
           </h2>
           <p class="mt-1 text-[11px] leading-[1.6] text-ink-extra-muted sm:text-xs">
             SOC 2 · ISO 27001
@@ -242,12 +245,12 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
         <div data-privacy-item class="flex min-w-0 flex-col items-center">
           <HandIcon class="size-5 text-ink-muted" aria-hidden="true" />
           <h2 class="mt-3 text-xs font-medium leading-5 text-ink">
-            Never sold
+            Данные не продаём
           </h2>
           <p class="mt-1 text-[11px] leading-[1.6] text-ink-extra-muted sm:text-xs">
-            No generalized
+            Без обучения
             <br />
-            AI model training.
+            общих моделей ИИ.
           </p>
         </div>
       </section>

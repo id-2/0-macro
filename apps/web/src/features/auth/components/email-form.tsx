@@ -23,12 +23,12 @@ export function EmailForm(props: {
       }}
     >
       <p class="text-xs text-ink-muted leading-snug">
-        We’ll send a one-time code to verify.
+        Мы отправим одноразовый код для подтверждения.
       </p>
       <FormInput
         id="email"
         type="email"
-        placeholder="you@company.com"
+        placeholder="name@company.com"
         value={props.email}
         onInput={props.onEmailInput}
       />
@@ -36,19 +36,19 @@ export function EmailForm(props: {
         <FormInput
           id="password"
           type="password"
-          placeholder="Password"
+          placeholder="Пароль"
           value={props.password}
           onInput={props.onPasswordInput}
         />
       </Show>
       <FormError message={props.error} />
       <AuthButton type="submit" disabled={props.sending}>
-        Continue
+        Продолжить
         <ArrowRight class="size-5 shrink-0" />
       </AuthButton>
       <AuthButton variant="secondary" onClick={props.onBack}>
         <ArrowLeft class="size-5 shrink-0" />
-        Back to sign in
+        Назад ко входу
       </AuthButton>
     </form>
   );

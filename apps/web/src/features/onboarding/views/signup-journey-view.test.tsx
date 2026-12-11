@@ -43,31 +43,27 @@ function setup() {
 }
 
 describe('sign-up starts before authentication', () => {
-  it('walks through color, interests, and security before starting Google signup', () => {
+  it('walks through color and security before starting Google signup', () => {
     const { google } = setup();
     expect(
-      screen.getByRole('heading', { name: 'Create your workspace' })
+      screen.getByRole('heading', { name: 'Создайте рабочее пространство' })
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('radio', { name: 'Coral' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Get started' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Коралловый' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Начать' }));
     expect(
-      screen.getByRole('heading', {
-        name: 'Which features do you want to try first?',
-      })
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(
-      screen.getByRole('heading', {
-        name: 'A workspace built to earn your trust.',
-      })
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('link', { name: /12\.3k GitHub stars/ })
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      screen.queryByRole('heading', { name: /Какие функции/ })
+    ).toBeNull();
+    expect(readSignupDraft()).toEqual({
+      step: 'security',
+      accent: '#f77d67',
+      authenticating: false,
+    });
+    const security = document.querySelector('[data-security-scene]');
+    expect(security).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Продолжить' }));
     expect(google).not.toHaveBeenCalled();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Continue with Google' })
+      screen.getByRole('button', { name: 'Продолжить с Google' })
     );
     expect(google).toHaveBeenCalledOnce();
     expect(readSignupDraft()).toEqual({
@@ -80,11 +76,11 @@ describe('sign-up starts before authentication', () => {
 
   it('skips the local opening slides without bypassing authentication', () => {
     const { google } = setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Bypass' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Пропустить' }));
     expect(readSignupDraft()?.step).toBe('work');
     expect(google).not.toHaveBeenCalled();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Continue with Google' })
+      screen.getByRole('button', { name: 'Продолжить с Google' })
     );
     expect(google).toHaveBeenCalledOnce();
     expect(readSignupDraft()?.authenticating).toBe(true);
@@ -94,11 +90,11 @@ describe('sign-up starts before authentication', () => {
     saveSignupDraft({ step: 'work', accent: '#65d8ac', authenticating: true });
     const { google } = setup();
     expect(
-      screen.queryByRole('heading', { name: 'Create your workspace' })
+      screen.queryByRole('heading', { name: 'Создайте рабочее пространство' })
     ).toBeNull();
     expect(google).not.toHaveBeenCalled();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Continue with Google' })
+      screen.getByRole('button', { name: 'Продолжить с Google' })
     );
     expect(google).toHaveBeenCalledOnce();
     expect(readSignupDraft()?.accent).toBe('#65d8ac');
@@ -108,7 +104,7 @@ describe('sign-up starts before authentication', () => {
     saveSignupDraft({ step: 'work', accent: '#65d8ac', authenticating: false });
     const { google, microsoft } = setup();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Continue with Microsoft' })
+      screen.getByRole('button', { name: 'Продолжить с Microsoft' })
     );
     expect(microsoft).toHaveBeenCalledOnce();
     expect(google).not.toHaveBeenCalled();
@@ -124,7 +120,7 @@ describe('sign-up starts before authentication', () => {
     saveSignupDraft({ step: 'work', accent: '#65d8ac', authenticating: true });
     setup();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Back to previous step' })
+      screen.getByRole('button', { name: 'Вернуться на предыдущий шаг' })
     );
     expect(readSignupDraft()).toEqual({
       step: 'security',
@@ -135,11 +131,9 @@ describe('sign-up starts before authentication', () => {
 
   it('offers returning users a way to sign in from the first slide only', () => {
     const { signIn } = setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in instead' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Войти' }));
     expect(signIn).toHaveBeenCalledOnce();
-    fireEvent.click(screen.getByRole('button', { name: 'Get started' }));
-    expect(
-      screen.queryByRole('button', { name: 'Sign in instead' })
-    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Начать' }));
+    expect(screen.queryByRole('button', { name: 'Войти' })).toBeNull();
   });
 });

@@ -7,6 +7,8 @@ export const ROX_MARK_SRC = `${import.meta.env.BASE_URL}rox-mark.png`;
 export function RoxMark(props: {
   class?: string;
   style?: JSX.CSSProperties;
+  /** `cover` fills a rounded surface edge-to-edge; the default letterboxes. */
+  fit?: 'contain' | 'cover';
 }) {
   return (
     <img
@@ -15,7 +17,7 @@ export function RoxMark(props: {
       width={1024}
       height={1024}
       class={props.class}
-      style={{ 'object-fit': 'contain', ...props.style }}
+      style={{ 'object-fit': props.fit ?? 'contain', ...props.style }}
     />
   );
 }

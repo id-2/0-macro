@@ -84,14 +84,14 @@ export function SignupJourneyView(props: {
             legal={
               journey.step() === 'work' ? (
                 <>
-                  Your work email becomes your Rox sign-in. By continuing, you
-                  agree to our{' '}
+                  Рабочая почта станет вашим логином в Rox. Продолжая, вы
+                  принимаете наши{' '}
                   <a href="/terms" class="underline underline-offset-2">
-                    terms
+                    условия
                   </a>{' '}
-                  and{' '}
+                  и{' '}
                   <a href="/privacy" class="underline underline-offset-2">
-                    privacy policy
+                    политику конфиденциальности
                   </a>
                   .
                 </>
@@ -110,7 +110,7 @@ export function SignupJourneyView(props: {
               onNext={() => goTo(nextSignupStep(journey.step()))}
               onWorkspaceContinue={(color) => {
                 journey.setAccent(color);
-                goTo('vision');
+                goTo('security');
               }}
             />
           }
@@ -150,7 +150,7 @@ export function SignupJourneyView(props: {
                 tabindex="-1"
                 class="text-center font-[Roboto_Slab_Variable] text-[clamp(24px,7.6vw,30px)] font-[315] leading-tight tracking-tight"
               >
-                Sign up with your email.
+                Зарегистрируйтесь по электронной почте.
               </h1>
               {props.emailForm}
             </div>

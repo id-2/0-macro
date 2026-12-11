@@ -59,9 +59,9 @@ test('the last step streams AI’s suggestions in, fills empty surfaces after th
     routineSuggestionsEnabled: true,
     routineSuggestions: { status: 'generating', suggestions: TEMPLATES },
   });
-  await expect(heading(page, 'Put your busywork on autopilot.')).toBeVisible();
+  await expect(heading(page, 'Поставьте рутину на автопилот.')).toBeVisible();
   await expect(
-    page.getByText(/Studying your workspace to suggest routines/)
+    page.getByText(/Изучаем ваше рабочее пространство/)
   ).toBeVisible();
   // Templates wait while AI is suggesting.
   await expect(page.getByText('Share updates', { exact: true })).toHaveCount(0);
@@ -80,7 +80,7 @@ test('the last step streams AI’s suggestions in, fills empty surfaces after th
   await expect(
     page.getByRole('switch', { name: 'Turn on Sort my inbox' })
   ).toBeChecked();
-  await expect(page.getByText('Finding more routines for you…')).toBeVisible();
+  await expect(page.getByText('Ищем ещё рутины для вас…')).toBeVisible();
   await expect(page.getByText('Share updates', { exact: true })).toHaveCount(0);
   await snap(page, 'routines-2-arriving');
 
@@ -90,7 +90,7 @@ test('the last step streams AI’s suggestions in, fills empty surfaces after th
     page.getByText('Triage new tasks', { exact: true })
   ).toBeVisible();
   await expect(page.getByText('Share updates', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Finding more routines for you…')).toBeVisible();
+  await expect(page.getByText('Ищем ещё рутины для вас…')).toBeVisible();
   await snap(page, 'routines-3-filled');
 
   // AI keeps landing, then finishes: every surface tops up.
@@ -110,14 +110,14 @@ test('the last step streams AI’s suggestions in, fills empty surfaces after th
     },
   });
   await expect(page.getByText('Share updates', { exact: true })).toBeVisible();
-  await expect(page.getByText('Finding more routines for you…')).toHaveCount(0);
+  await expect(page.getByText('Ищем ещё рутины для вас…')).toHaveCount(0);
   await snap(page, 'routines-4-topped-up');
 
   // Switch inputs are visually hidden behind their track: use the keyboard.
   const stuck = page.getByRole('switch', { name: 'Turn on Chase stuck tasks' });
   await stuck.focus();
   await stuck.press('Space');
-  await page.getByRole('button', { name: 'Turn on 2 routines' }).click();
+  await page.getByRole('button', { name: 'Включить 2 рутины' }).click();
   await expectLanded(page, 'Entered Rox at /home');
   expect((await fakeWorld(page)).routinesCreated).toEqual(['sort', 'stuck']);
   const events = await fakeEvents(page);

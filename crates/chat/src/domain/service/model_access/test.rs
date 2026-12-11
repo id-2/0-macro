@@ -1,7 +1,7 @@
 use super::*;
 use crate::domain::models::CHAT_MODELS;
 
-const ROX_R1_MAX: &str = "groq/gpt-oss-120b";
+const ROX_R1_MAX: &str = "rox/rox-r1-max";
 const SONNET_5_5: &str = "anthropic/claude-sonnet-5-5";
 const OPUS_5_5: &str = "anthropic/claude-opus-5-5";
 const GEMINI_FLASH: &str = "google/gemini-3.8-flash";

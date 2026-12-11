@@ -17,11 +17,11 @@ export function TeamSetup(props: {
           tabindex="-1"
           class="whitespace-nowrap font-[Roboto_Slab_Variable] text-[clamp(1.75rem,8vw,3rem)] font-[315] leading-[1.12] tracking-tight outline-none"
         >
-          {props.title ?? 'Built for teams.'}
+          {props.title ?? 'Соберите команду.'}
         </h1>
         <h2 class="mt-6 max-w-[440px] text-sm font-normal leading-6 text-ink-muted text-balance sm:text-[15px]">
           {props.subtitle ??
-            'Bring your team into one workspace. Choose Free or upgrade for more AI and storage.'}
+            'Соберите команду в одном рабочем пространстве. Выберите бесплатный план — без оплаты.'}
         </h2>
       </header>
       <div class="mt-9 w-full">{props.children}</div>
@@ -48,10 +48,10 @@ export function TeamSetupFields(props: {
       class="flex min-w-0 flex-col gap-6 text-left"
     >
       <label class="flex flex-col gap-2.5 text-sm text-ink-muted">
-        Workspace name
+        Название рабочего пространства
         <FormInput
           id={`${props.id}-name`}
-          placeholder="Acme Inc."
+          placeholder="Компания"
           value={props.name}
           onInput={props.onNameChange}
         />
@@ -61,8 +61,8 @@ export function TeamSetupFields(props: {
           id={props.id}
           emails={props.emails}
           hint={props.hint}
-          person="Teammate"
-          placeholder="teammate@company.com"
+          person="Коллегу"
+          placeholder="colleague@company.com"
           onEmailChange={props.onEmailChange}
           onRemoveEmail={props.onRemoveEmail}
           onAddEmail={props.onAddEmail}
@@ -141,7 +141,7 @@ export function InviteEmailList(props: {
         }}
       >
         <PlusIcon class="size-4" aria-hidden="true" />
-        Add another {props.person.toLowerCase()}
+        Добавить ещё
       </button>
     </div>
   );

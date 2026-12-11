@@ -25,7 +25,7 @@ export function ToolTile(props: {
             ? 'Checking connection…'
             : props.state === 'error'
               ? 'Status unavailable'
-              : 'Integration';
+              : 'Интеграция';
   return (
     <button
       type="button"

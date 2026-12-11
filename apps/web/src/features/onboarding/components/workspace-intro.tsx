@@ -17,6 +17,16 @@ import { ContinueButton } from './controls';
 import { MacroMarkIcon } from './macro-mark-icon';
 import './workspace-intro.css';
 
+const ACCENT_NAMES: Record<string, string> = {
+  Pearl: 'Жемчужный',
+  Lilac: 'Лиловый',
+  Coral: 'Коралловый',
+  Amber: 'Янтарный',
+  Mint: 'Мятный',
+  Sky: 'Небесный',
+};
+const accentName = (name: string) => ACCENT_NAMES[name] ?? name;
+
 /** An onboarding-only introduction; the public homepage keeps its own hero. */
 export function WorkspaceIntro(props: {
   accent: WorkspaceAccent;
@@ -72,15 +82,15 @@ export function WorkspaceIntro(props: {
         tabindex="-1"
         class="font-[Roboto_Slab_Variable] text-[30px] font-[315] leading-[1.2] tracking-[-.025em] outline-none [text-wrap:balance] sm:text-[36px]"
       >
-        Create your workspace
+        Создайте рабочее пространство
       </h1>
       <p class="mt-6 max-w-[460px] font-[Inter_Variable] text-sm leading-6 text-ink-muted sm:text-[15px] [text-wrap:balance]">
-        Choose your workspace color. You’ll connect accounts and invite
-        teammates next.
+        Выберите цвет рабочего пространства. Дальше вы подключите аккаунты и
+        пригласите коллег.
       </p>
       <div
         class="relative mt-8 flex h-40 w-full max-w-[400px] items-center justify-center sm:h-44"
-        aria-label={`${accent().name} workspace preview`}
+        aria-label={`Предпросмотр рабочего пространства: ${accentName(accent().name)}`}
       >
         <div
           aria-hidden="true"
@@ -124,9 +134,9 @@ export function WorkspaceIntro(props: {
         </div>
         <button
           type="button"
-          aria-label="Play accent burst"
+          aria-label="Показать вспышку акцента"
           onClick={celebrateAccent}
-          class="workspace-intro-icon base-header-logo relative flex size-20 items-center justify-center rounded-[22px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
+          class="workspace-intro-icon base-header-logo relative flex size-20 items-center justify-center overflow-hidden rounded-[22px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
           style={{
             color: 'var(--intro-accent)',
             background:
@@ -135,13 +145,13 @@ export function WorkspaceIntro(props: {
               'var(--onboarding-intro-shadow, inset .5px .5px 1px #ffffff1c, inset -.5px -.5px 1px #0008, 0 1px 1px #131313, 0 4px 10px #0005)',
           }}
         >
-          <MacroMarkIcon class="size-12 overflow-visible" />
+          <MacroMarkIcon fit="cover" class="size-full object-cover" />
         </button>
       </div>
       <fieldset class="mt-6 w-full max-w-[270px]">
         <legend class="mb-3 w-full text-xs text-ink-muted">
-          Your accent{' '}
-          <span class="text-ink-extra-muted">· {accent().name}</span>
+          Ваш акцент{' '}
+          <span class="text-ink-extra-muted">· {accentName(accent().name)}</span>
         </legend>
         <div class="flex justify-center gap-2">
           <For each={WORKSPACE_ACCENTS}>
@@ -153,7 +163,7 @@ export function WorkspaceIntro(props: {
                 <input
                   type="radio"
                   name="workspace-accent"
-                  aria-label={item.name}
+                  aria-label={accentName(item.name)}
                   class="sr-only"
                   checked={accent().name === item.name}
                   onChange={() => changeAccent(item.name)}
@@ -185,7 +195,7 @@ export function WorkspaceIntro(props: {
       <div class="mt-5">
         {props.action ?? (
           <ContinueButton
-            label="Get started"
+            label="Начать"
             onClick={() => props.onContinue(accent().color)}
           />
         )}

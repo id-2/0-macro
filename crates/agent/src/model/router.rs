@@ -64,7 +64,18 @@ env_var! {
 
 maybe_env_var! {
     struct GroqApiKey;
+}
+
+maybe_env_var! {
     struct GroqApiBase;
+}
+
+maybe_env_var! {
+    struct RoxApiKey;
+}
+
+maybe_env_var! {
+    struct RoxApiBase;
 }
 
 /// Provider segment for native Anthropic.
@@ -87,6 +98,11 @@ const GOOGLE_PROVIDER: &str = "google";
 const GROQ_PROVIDER: &str = "groq";
 /// Public Groq OpenAI-compatible endpoint, used when `GROQ_API_BASE` is unset.
 const GROQ_DEFAULT_BASE_URL: &str = "https://api.groq.com/openai/v1";
+/// Provider segment Rox's own AI gateway is registered under (OpenAI-compatible
+/// Chat Completions).
+const ROX_PROVIDER: &str = "rox";
+/// Rox gateway OpenAI-compatible endpoint, used when `ROX_API_BASE` is unset.
+const ROX_DEFAULT_BASE_URL: &str = "https://api.rox.one/v1";
 /// Output cap for OpenAI-compatible Chat Completions hosts, whose limits
 /// differ per host and model.
 const COMPATIBLE_MAX_TOKENS: u64 = 16_000;
@@ -421,8 +437,9 @@ impl ModelRouter {
     /// Requires `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `CEREBRAS_API_KEY`,
     /// `FIREWORK_API_KEY`, and `GOOGLE_GENERATIVE_AI_API_KEY`. Groq is
     /// registered when `GROQ_API_KEY` is set, using `GROQ_API_BASE` or the
-    /// public Groq endpoint. Chain `with_openai_provider` on the returned
-    /// router to add more.
+    /// public Groq endpoint. Rox's gateway is registered when `ROX_API_KEY` is
+    /// set, using `ROX_API_BASE` or `https://api.rox.one/v1`. Chain
+    /// `with_openai_provider` on the returned router to add more.
     pub fn try_from_env() -> Result<ModelRouter<MeteredHttpClient>, AgentError> {
         let env = ApiKeys::new()?;
         // No executions may hide below the financial HTTP boundary.
@@ -472,7 +489,8 @@ impl ModelRouter {
                 FIREWORKS_BASE_URL,
                 &env.firework_api_key,
             )?;
-        register_groq(router)
+        let router = register_groq(router)?;
+        register_rox(router)
     }
 
     /// The process-wide full router, built from the environment on first use.
@@ -505,6 +523,22 @@ fn register_groq(
         .filter(|base| !base.is_empty())
         .unwrap_or_else(|| GROQ_DEFAULT_BASE_URL.to_string());
     router.with_openai_provider(GROQ_PROVIDER, &base, key.as_ref())
+}
+
+/// Register Rox's own gateway when its key is present. A missing key leaves
+/// other providers usable and logs that `rox/` ids will not route.
+fn register_rox(
+    router: ModelRouter<MeteredHttpClient>,
+) -> Result<ModelRouter<MeteredHttpClient>, AgentError> {
+    let Some(key) = RoxApiKey::new().filter(|key| !key.trim().is_empty()) else {
+        tracing::warn!("ROX_API_KEY is unset; rox model ids will not route");
+        return Ok(router);
+    };
+    let base = RoxApiBase::new()
+        .map(|base| base.trim().to_string())
+        .filter(|base| !base.is_empty())
+        .unwrap_or_else(|| ROX_DEFAULT_BASE_URL.to_string());
+    router.with_openai_provider(ROX_PROVIDER, &base, key.as_ref())
 }
 
 impl<H: HttpClientExt + Clone + 'static> ModelRouter<H> {

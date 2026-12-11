@@ -11,13 +11,13 @@ import { isCompleteCode, RESEND_AFTER_SECONDS } from '../core/email-code';
 export type LoginStep = 'choose' | 'email' | 'address' | 'verify' | 'passkey';
 
 const VERIFY_ERRORS = {
-  'invalid-code': 'Invalid code.',
-  'rate-limited': 'Too many attempts. Wait a minute, then try again.',
-  failed: 'Unable to perform verification.',
+  'invalid-code': 'Неверный код.',
+  'rate-limited': 'Слишком много попыток. Подождите минуту и попробуйте снова.',
+  failed: 'Не удалось выполнить проверку.',
 } satisfies Record<Exclude<VerifyCodeResult['t'], 'verified'>, string>;
 
 const HANDLE_ERROR =
-  'Choose 3–32 lowercase letters, numbers, dots, underscores, or hyphens. Reserved names and consecutive dots are not allowed.';
+  'Выберите от 3 до 32 строчных букв, цифр, точек, подчёркиваний или дефисов. Зарезервированные имена и подряд идущие точки не допускаются.';
 
 type EmailLoginCapabilities = Pick<
   AuthContext,

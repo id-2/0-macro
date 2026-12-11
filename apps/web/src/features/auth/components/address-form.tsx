@@ -24,30 +24,30 @@ export function AddressForm(props: {
         props.onSubmit();
       }}
     >
-      <h2 class="text-base font-medium text-ink">Choose your Rox address</h2>
+      <h2 class="text-base font-medium text-ink">Выберите адрес Rox</h2>
       <p class="text-xs text-ink-muted leading-snug">
-        The name before @rox.one. Letters, numbers, dots, underscores, or
-        hyphens.
+        Имя перед @rox.one. Можно использовать буквы, цифры, точки,
+        подчёркивания и дефисы.
       </p>
       <FormInput
         id="rox-handle"
         type="text"
-        placeholder="Your name"
+        placeholder="Ваше имя"
         autocomplete="off"
         value={props.local}
         onInput={props.onLocalInput}
       />
       <Show when={preview()}>
-        <p class="text-xs text-ink-muted">Your address</p>
+        <p class="text-xs text-ink-muted">Ваш адрес</p>
         <p class="text-sm text-ink">{preview()}</p>
       </Show>
       <FormError message={props.error} />
       <AuthButton type="submit" disabled={props.sending}>
-        Use this address
+        Использовать этот адрес
       </AuthButton>
       <AuthButton variant="secondary" onClick={props.onBack}>
         <ArrowLeft class="size-5 shrink-0" />
-        Back
+        Назад
       </AuthButton>
     </form>
   );

@@ -50,7 +50,7 @@ export function EmailStep(props: {
       loading={inboxes.accounts().t === 'loading'}
       error={
         inboxes.accounts().t === 'error'
-          ? "Couldn't load your connected accounts."
+          ? 'Не удалось загрузить подключённые аккаунты.'
           : undefined
       }
       onRetry={inboxes.retry}

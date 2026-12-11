@@ -8,7 +8,7 @@ use crate::domain::{
     ai_projection_queue::AiProjectionQueue,
     ai_projection_repo::AiProjectionRepository,
     ai_projection_service::{
-        AiProjectionService, AiProjectionServiceImpl, hash_projection_version,
+        AiProjectionService, AiProjectionServiceImpl, FREE_TIER_MODELS, hash_projection_version,
         requires_professional_features,
     },
     model::{
@@ -792,7 +792,8 @@ async fn upsert_projection_rejects_empty_id_and_prompt() {
 
 #[test]
 fn only_the_free_model_is_available_without_professional_features() {
-    assert!(!requires_professional_features(Some("groq/gpt-oss-120b")));
+    assert_eq!(FREE_TIER_MODELS, ["rox/rox-r1-max"]);
+    assert!(!requires_professional_features(Some(FREE_TIER_MODELS[0])));
     assert!(requires_professional_features(Some(
         "google/gemini-3.8-flash"
     )));

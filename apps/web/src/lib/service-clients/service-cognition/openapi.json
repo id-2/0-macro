@@ -5217,7 +5217,7 @@
       "FreeTierModel": {
         "type": "string",
         "description": "A `provider/model` id every user may request without professional features.",
-        "enum": ["groq/gpt-oss-120b"]
+        "enum": ["rox/rox-r1-max"]
       },
       "GenerateImageAspectRatio": {
         "type": "string",

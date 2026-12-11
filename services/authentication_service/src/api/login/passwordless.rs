@@ -5,6 +5,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use macro_middleware::tracking::ClientIp;
+use maud::html;
 
 use std::borrow::Cow;
 
@@ -196,12 +197,24 @@ pub async fn handler(
                 .into_response()
         })?;
 
-    // Send passwordless login
-    ctx.auth_client
-        .send_passwordless_login(&code)
+    // Send the login code through the configured email transport (SES in
+    // dev/prod, SMTP when configured) instead of FusionAuth's mailer.
+    let html = html! {
+        p { "Ваш код для входа в Rox:" }
+        p { strong { (code.as_str()) } }
+    }
+    .into_string();
+
+    ctx.ses_client
+        .send_email(
+            "no-reply@rox.one",
+            &lowercase_email,
+            "Код для входа в Rox",
+            &html,
+        )
         .await
         .map_err(|e| {
-            tracing::error!(error=?e, "unable to send passwordless login");
+            tracing::error!(error=?e, email=%lowercase_email, "unable to send passwordless login");
             (
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "unable to perform passwordless login",
