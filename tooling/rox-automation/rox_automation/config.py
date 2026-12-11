@@ -60,6 +60,8 @@ class Config:
     slack_sessions_channel: str = "C0CPR0035GS"
     slack_failures_channel: str = "C0CPR00HQ7L"
     slack_socket_enabled: bool = True
+    slack_poll_enabled: bool = True
+    slack_poll_interval_seconds: int = 10
 
     # DeepWiki & LLM enrichment / worker
     deepwiki_mcp_url: str = "https://mcp.deepwiki.com/mcp"
@@ -112,6 +114,8 @@ class Config:
             slack_sessions_channel=e.get("SLACK_SESSIONS_CHANNEL", "C0CPR0035GS"),
             slack_failures_channel=e.get("SLACK_FAILURES_CHANNEL", "C0CPR00HQ7L"),
             slack_socket_enabled=_parse_bool(e.get("SLACK_SOCKET_ENABLED"), default=True),
+            slack_poll_enabled=_parse_bool(e.get("SLACK_POLL_ENABLED"), default=True),
+            slack_poll_interval_seconds=max(5, int(e.get("SLACK_POLL_INTERVAL_SECONDS", "10"))),
             deepwiki_mcp_url=e.get("DEEPWIKI_MCP_URL", "https://mcp.deepwiki.com/mcp"),
             llm_api_base=e.get("ROX_API_BASE", "").rstrip("/"),
             llm_api_key=e.get("ROX_API_KEY", ""),

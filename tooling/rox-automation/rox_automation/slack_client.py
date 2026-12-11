@@ -86,6 +86,41 @@ class SlackClient:
             raise RuntimeError(f"Slack apps.connections.open failed: {res.get('error')}")
         return str(res["url"])
 
+    def get_channel_history(
+        self,
+        channel: str,
+        *,
+        oldest: str | None = None,
+        limit: int = 100,
+        max_pages: int = 10,
+    ) -> list[dict[str, Any]]:
+        if not channel or not self.bot_token:
+            return []
+        collected: list[dict[str, Any]] = []
+        cursor: str | None = None
+        for _ in range(max(1, max_pages)):
+            params: dict[str, Any] = {"channel": channel, "limit": limit, "inclusive": "false"}
+            if oldest:
+                params["oldest"] = oldest
+            if cursor:
+                params["cursor"] = cursor
+            qs = urllib.parse.urlencode(params)
+            req = urllib.request.Request(
+                f"{self.API_BASE}/conversations.history?{qs}",
+                headers={"Authorization": f"Bearer {self.bot_token}", "User-Agent": "rox-automation/1.0"},
+                method="GET",
+            )
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            if not data.get("ok"):
+                raise RuntimeError(f"Slack conversations.history({channel}) failed: {data.get('error')}")
+            collected.extend(data.get("messages") or [])
+            next_cursor = ((data.get("response_metadata") or {}).get("next_cursor") or "").strip()
+            if not oldest or not next_cursor:
+                break
+            cursor = next_cursor
+        return collected
+
 
 class _MinimalTLSWebSocket:
     """RFC 6455 client-masked WebSocket over TLS using Python stdlib only."""
