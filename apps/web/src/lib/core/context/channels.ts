@@ -174,6 +174,8 @@ export const [
   (props: ChannelDirectoryProviderProps): ChannelDirectory => props.directory
 );
 
+export const useChannelsContext = useChannelDirectory;
+
 /** One channel as the directory answers for it now: `pending` while a cold
  * directory cannot tell yet, `missing` when it is not one the viewer joined. */
 function useDirectoryLookup(
