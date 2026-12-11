@@ -7,9 +7,9 @@
 
 | Репозиторий | Базовая ветка / SHA | Созданный worktree | Ветка реализации | Назначение |
 |---|---|---|---|---|
-| `id-2/0-macro` | `origin/rox/production-deploy` (`bf175bf8f0`) | `/Users/t/Git/_worktrees/0-macro-feat-rox-account-system` | `feat/rox-account-system` | **Актуальная база, развёрнутая на `app.rox.one`.** Построена поверх `origin/main` (`6d6de5ef92`, на 330 коммитов новее `deploy/rox-node`). Содержит Resend SMTP (`no-reply@rox.one`), провайдер ИИ `rox` (`https://api.rox.one/v1`, `rox/rox-r1-max`), русский UI входа/онбординга, убранный Stripe Pro/trial из онбординга, `docs/guides/production-rox-one.md`. |
-| `agisota/omniroute-ops` | `main` (`7b799aaa`) | `/Users/t/Git/_worktrees/omniroute-ops-feat-rox-account-inference` | `feat/rox-account-inference` | Core управления пользователями, ключами, биллингом и observability шлюза (`packages/core/src/*`). |
-| `rox-one/rox-one-web` | `main` (`ef857e5`) | `/Users/t/Git/_worktrees/rox-one-web-feat-rox-account-profiles` | `feat/rox-account-profiles` | Статический сайт `rox.one` (предсобранные страницы + `404.html`). |
+| `id-2/0-macro` | `origin/rox/production-deploy` (`bf175bf8f0`) | `<worktrees>/0-macro-feat-rox-account-system` | `feat/rox-account-system` | **Актуальная база, развёрнутая на `app.rox.one`.** Построена поверх `origin/main` (`6d6de5ef92`, на 330 коммитов новее `deploy/rox-node`). Содержит Resend SMTP (`no-reply@rox.one`), провайдер ИИ `rox` (`https://api.rox.one/v1`, `rox/rox-r1-max`), русский UI входа/онбординга, убранный Stripe Pro/trial из онбординга, `docs/guides/production-rox-one.md`. |
+| `<private-inference-repo>` | `main` (`7b799aaa`) | `<worktrees>/inference-gateway-feat-rox-account-inference` | `feat/rox-account-inference` | Core управления пользователями, ключами, биллингом и observability шлюза (`packages/core/src/*`). |
+| `<private-site-repo>` | `main` (`ef857e5`) | `<worktrees>/public-site-feat-rox-account-profiles` | `feat/rox-account-profiles` | Статический сайт `rox.one` (предсобранные страницы + `404.html`). |
 
 ### Ключевые расхождения `origin/rox/production-deploy` vs `origin/deploy/rox-node` (`2a9080e87b`) / `origin/rox/work` (`097d1178f7`)
 - Имена крейтов в `production-deploy` — `macro_*` (`macro_db_client`, `macro_user_id`, `macro_auth`, `macro_cache_client`), а не `rox_*`.

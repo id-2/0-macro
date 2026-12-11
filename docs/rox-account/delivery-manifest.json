@@ -11,13 +11,13 @@
       "m4_commit": "056f46d4d9",
       "drive_s3_gateway_commit": "58a8d9ed6a"
     },
-    "agisota/omniroute-ops": {
+    "<private-inference-repo>": {
       "branch": "feat/rox-account-inference",
       "head_sha": "89aab69e",
       "scope": ["RX-11", "RX-12"],
       "tests_passed": "150/150"
     },
-    "rox-one/rox-one-web": {
+    "<private-site-repo>": {
       "branch": "feat/rox-account-profiles",
       "head_sha": "4331a58",
       "scope": ["RX-07"],
@@ -269,7 +269,7 @@
         "id-2/0-macro:070e6b9ba3",
         "id-2/0-macro:04984cedde",
         "id-2/0-macro:aae78f9ecc",
-        "rox-one/rox-one-web:4331a58"
+        "<private-site-repo>:4331a58"
       ],
       "changed_paths": [
         "crates/channels/src/public_profiles.rs",
@@ -349,7 +349,7 @@
       "repository_commits": [
         "id-2/0-macro:676a3764ef",
         "id-2/0-macro:aae78f9ecc",
-        "agisota/omniroute-ops:89aab69e"
+        "<private-inference-repo>:89aab69e"
       ],
       "changed_paths": [
         "crates/user_api_key/src/lib.rs",
@@ -371,7 +371,7 @@
       "repository_commits": [
         "id-2/0-macro:7930335718",
         "id-2/0-macro:aae78f9ecc",
-        "agisota/omniroute-ops:89aab69e"
+        "<private-inference-repo>:89aab69e"
       ],
       "changed_paths": [
         "services/authentication_service/src/service/inference_usage.rs",

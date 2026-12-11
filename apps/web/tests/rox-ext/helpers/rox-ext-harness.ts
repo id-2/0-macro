@@ -847,7 +847,7 @@ export interface CatalogEntrySpec {
 /**
  * Canonical 50-package acceptance catalog (20 BB + 30 DSH), aligned 1:1 with
  * `briefs/CONTRACT-v0.1.md` §22, `proposals/A24/acceptance-matrix.md` and
- * `/Users/t/Downloads/rox-fable-inputs.json`.
+ * `<path-to-rox-fable-inputs.json>`.
  */
 export const CATALOG_50: readonly CatalogEntrySpec[] = [
   // 20 BB adaptations (B01..B20)

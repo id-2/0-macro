@@ -6,14 +6,14 @@ local development guide. Every rule below is required for a production rollout.
 ## 1. Topology
 
 - Host: Scaleway `GP1-XS` (4 vCPU / 16 GB RAM, 150 GB block volume), public IP
-  `78.232.35.182`, hostname `rox-5users`.
+  `<scaleway-public-ip>`, hostname `rox-5users`.
 - Public entrypoint: Cloudflare Tunnel `rox-one-app` (account `T`), not an
   inbound public port. The tunnel ingress is:
   - `app.rox.one` → `https://localhost:8090` (origin Caddy in the stack)
   - fallback `http_status:404`
 - The Docker Compose stack listens on `127.0.0.1:8090`; ports 80/443 and 8090 are
   **not** opened in the Scaleway security group. Only SSH (22) is public.
-- Tailscale node `rox-one-node` (`100.76.213.78`) is joined to the tailnet with
+- Tailscale node `rox-one-node` (`<tailscale-ip>`) is joined to the tailnet with
   SSH and exit-node advertisement. IP forwarding is enabled in
   `/etc/sysctl.d/99-tailscale.conf`.
 - `cloudflared` runs as the systemd unit `cloudflared.service` with the named

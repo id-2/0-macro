@@ -18,7 +18,7 @@
  * - Missing EN/RU i18n keys referenced by any manifest
  *
  * Usage:
- *   node scripts/verify-50-catalog.mjs --repo . --inputs /Users/t/Downloads/rox-fable-inputs.json
+ *   node scripts/verify-50-catalog.mjs --repo . --inputs <path-to-rox-fable-inputs.json>
  *   node scripts/verify-50-catalog.mjs --self-test
  */
 
