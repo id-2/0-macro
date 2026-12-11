@@ -183,6 +183,10 @@ async fn run_server() -> anyhow::Result<()> {
         "initialized db connection"
     );
 
+    crate::service::webauthn::RegistrationSessionStore::install_global(
+        crate::service::webauthn::RegistrationSessionStore::with_pg_pool(db.clone()),
+    );
+
     match macro_db_client::user::account::sync_staff_registry_from_db(&db).await {
         Ok(staff_count) => {
             tracing::info!(staff_count, "synced staff registry from database");
@@ -953,6 +957,15 @@ async fn run_server() -> anyhow::Result<()> {
         ),
     ));
 
+    // Background resource provisioning worker: polls `domain_outbox` and
+    // `provisioning_operations` across replicas with `FOR UPDATE SKIP LOCKED`,
+    // respecting `ROX_FLAG_RESOURCE_PROVISIONING` and `ROX_FLAG_DIAGNOSTIC_DRY_RUN`.
+    let provisioning_worker_stop = CancellationToken::new();
+    let provisioning_worker = crate::service::provisioning::spawn_provisioning_worker(
+        db.clone(),
+        provisioning_worker_stop.clone(),
+    );
+
     let server_result = api::setup_and_serve(
         ApiContext {
             inbox_connections: Arc::new(email::domain::inbox_entitlement::InboxConnectionService(
@@ -1042,6 +1055,17 @@ async fn run_server() -> anyhow::Result<()> {
 
     grant_cleanup.abort();
     let _ = grant_cleanup.await;
+
+    provisioning_worker_stop.cancel();
+    if tokio::time::timeout(PROVISIONING_WORKER_DRAIN_TIMEOUT, provisioning_worker)
+        .await
+        .is_err()
+    {
+        tracing::warn!(
+            timeout_seconds = PROVISIONING_WORKER_DRAIN_TIMEOUT.as_secs(),
+            "timed out waiting for the provisioning worker to finish"
+        );
+    }
     // A sweep interrupted here leaves nothing half done: each settlement
     // step commits on its own and the next sweep, on any replica, resumes.
     if let Some(sweep) = settlement_sweep {
@@ -1106,6 +1130,7 @@ const EVENT_BROKER_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
 const INVITE_REMINDER_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
 const COMPUTER_BILLING_DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
 const STRIPE_INBOX_DRAIN_TIMEOUT: Duration = Duration::from_secs(30);
+const PROVISIONING_WORKER_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
 /// Stripe reads per replica for the inbox: its 20 req/s share of the live
 /// limit, over up to ten replicas.
 const STRIPE_INBOX_READS_PER_SECOND: u32 = 2;

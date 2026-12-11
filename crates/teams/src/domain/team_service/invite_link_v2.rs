@@ -1344,35 +1344,20 @@ fn validate_raw_code(code: &str) -> Result<(), InviteExchangeError> {
     Ok(())
 }
 
-/// PostgreSQL-backed store for v2 invite links and `POST /public/invites/exchange`.
+/// PostgreSQL-backed multi-replica store for v2 invite links and
+/// `POST /public/invites/exchange` intents (`team_invite_intents`).
 #[cfg(feature = "outbound")]
 #[derive(Clone)]
 pub struct PgInviteLinkV2Store {
     pool: PgPool,
     keyring: InviteLinkV2Keyring,
-    intents: Arc<Mutex<HashMap<[u8; 32], PgStoredIntent>>>,
-}
-
-#[cfg(feature = "outbound")]
-#[derive(Clone)]
-struct PgStoredIntent {
-    team_id: Uuid,
-    link_id: Option<Uuid>,
-    expected_handle: Option<String>,
-    legacy_token: Option<Uuid>,
-    expires_at: DateTime<Utc>,
-    consumed: bool,
 }
 
 #[cfg(feature = "outbound")]
 impl PgInviteLinkV2Store {
     /// Creates a new PostgreSQL v2 invite link store.
     pub fn new(pool: PgPool, keyring: InviteLinkV2Keyring) -> Self {
-        Self {
-            pool,
-            keyring,
-            intents: Arc::new(Mutex::new(HashMap::new())),
-        }
+        Self { pool, keyring }
     }
 
     /// Mints or rotates a team's v2 invite link inside an existing PostgreSQL
@@ -1538,6 +1523,17 @@ impl PgInviteLinkV2Store {
             .execute(&mut *conn)
             .await?;
 
+        sqlx::query(
+            r#"
+            UPDATE team_invite_intents
+            SET status = 'revoked'
+            WHERE team_id = $1 AND status = 'pending'
+            "#,
+        )
+        .bind(team_id)
+        .execute(&mut *conn)
+        .await?;
+
         Ok(())
     }
 
@@ -1636,123 +1632,167 @@ impl PgInviteLinkV2Store {
         Ok((team_id, updated_uses))
     }
 
-    /// Consumes a previously minted single-use intent token in PostgreSQL.
+    /// Consumes a previously minted single-use intent token in PostgreSQL across replicas.
     #[allow(
         clippy::disallowed_methods,
-        reason = "runtime query for additive team_invite_links_v2 table"
+        reason = "runtime query for additive team_invite_intents and team_invite_links_v2 tables"
     )]
     pub async fn redeem_intent_in_tx(
         &self,
         conn: &mut PgConnection,
         intent_token: &str,
     ) -> Result<Uuid, InviteRedeemError> {
-        let intent_hmac = self.keyring.compute_intent_hmac(intent_token);
+        self.redeem_intent_for_account_in_tx(conn, intent_token, None)
+            .await
+    }
+
+    /// Atomically consumes a previously minted single-use intent token in PostgreSQL
+    /// (`team_invite_intents`) recording `consumed_by_account_id` and incrementing
+    /// `team_invite_links_v2.uses_count` inside the caller's transaction.
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime query for additive team_invite_intents and team_invite_links_v2 tables"
+    )]
+    pub async fn redeem_intent_for_account_in_tx(
+        &self,
+        conn: &mut PgConnection,
+        intent_token: &str,
+        consumed_by_account_id: Option<Uuid>,
+    ) -> Result<Uuid, InviteRedeemError> {
+        let token_hash = self.keyring.compute_intent_hmac(intent_token).to_vec();
         let now = Utc::now();
-        let intent = {
-            let mut guard = self.intents.lock().expect("pg intent store poisoned");
-            guard.retain(|_, v| v.expires_at > now && !v.consumed);
-            let Some(entry) = guard.get_mut(&intent_hmac) else {
-                return Err(InviteRedeemError::IntentNotFound);
-            };
-            if entry.consumed {
-                return Err(InviteRedeemError::IntentAlreadyConsumed);
+
+        let intent_row = sqlx::query(
+            r#"
+            SELECT intent_id, invite_id, team_id, status, expires_at
+            FROM team_invite_intents
+            WHERE token_hash = $1
+            LIMIT 1
+            "#,
+        )
+        .bind(&token_hash)
+        .fetch_optional(&mut *conn)
+        .await
+        .map_err(|e| InviteRedeemError::Internal(e.to_string()))?
+        .ok_or(InviteRedeemError::IntentNotFound)?;
+
+        let intent_id: Uuid = intent_row
+            .try_get("intent_id")
+            .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
+        let invite_id: Uuid = intent_row
+            .try_get("invite_id")
+            .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
+        let team_id: Uuid = intent_row
+            .try_get("team_id")
+            .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
+        let status: String = intent_row
+            .try_get("status")
+            .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
+        let intent_expires_at: DateTime<Utc> = intent_row
+            .try_get("expires_at")
+            .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
+
+        match status.as_str() {
+            "consumed" => return Err(InviteRedeemError::IntentAlreadyConsumed),
+            "revoked" => return Err(InviteRedeemError::LinkRevoked),
+            "expired" => return Err(InviteRedeemError::IntentExpired),
+            "pending" => {}
+            _ => {
+                return Err(InviteRedeemError::Internal(format!(
+                    "unexpected intent status: {status}"
+                )));
             }
-            if entry.expires_at <= now {
+        }
+        if intent_expires_at <= now {
+            return Err(InviteRedeemError::IntentExpired);
+        }
+
+        // Atomic single-use transition guarded by status='pending' AND expires_at > NOW().
+        let consume_result = sqlx::query(
+            r#"
+            UPDATE team_invite_intents
+            SET status = 'consumed',
+                consumed_by_account_id = $2,
+                consumed_at = NOW()
+            WHERE intent_id = $1
+              AND status = 'pending'
+              AND expires_at > NOW()
+            "#,
+        )
+        .bind(intent_id)
+        .bind(consumed_by_account_id)
+        .execute(&mut *conn)
+        .await
+        .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
+
+        if consume_result.rows_affected() != 1 {
+            if intent_expires_at <= Utc::now() {
                 return Err(InviteRedeemError::IntentExpired);
             }
-            entry.consumed = true;
-            entry.clone()
-        };
-
-        if let Some(link_id) = intent.link_id {
-            let row = sqlx::query(
-                r#"
-                SELECT team_id, max_uses, uses_count, expires_at, revoked_at
-                FROM team_invite_links_v2
-                WHERE id = $1
-                FOR UPDATE
-                "#,
-            )
-            .bind(link_id)
-            .fetch_optional(&mut *conn)
-            .await
-            .map_err(|e| InviteRedeemError::Internal(e.to_string()))?
-            .ok_or(InviteRedeemError::LinkRevoked)?;
-
-            let team_id: Uuid = row
-                .try_get("team_id")
-                .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
-            let max_uses: Option<i32> = row
-                .try_get("max_uses")
-                .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
-            let uses_count: i32 = row
-                .try_get("uses_count")
-                .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
-            let expires_at: Option<DateTime<Utc>> = row
-                .try_get("expires_at")
-                .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
-            let revoked_at: Option<DateTime<Utc>> = row
-                .try_get("revoked_at")
-                .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
-
-            if let Some(expected_handle) = intent.expected_handle.as_deref() {
-                let active_handle: Option<String> = sqlx::query_scalar(
-                    r#"
-                    SELECT normalized FROM handles
-                    WHERE owner_kind = 'team' AND team_id = $1 AND state = 'active'
-                    LIMIT 1
-                    "#,
-                )
-                .bind(team_id)
-                .fetch_optional(&mut *conn)
-                .await
-                .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
-                if active_handle.as_deref() != Some(expected_handle) {
-                    return Err(InviteRedeemError::HandleMismatch);
-                }
-            }
-            if revoked_at.is_some() {
-                return Err(InviteRedeemError::LinkRevoked);
-            }
-            if expires_at.is_some_and(|exp| exp <= now)
-                || max_uses.is_some_and(|max| uses_count >= max)
-            {
-                return Err(InviteRedeemError::LinkExpiredOrExhausted);
-            }
-            let update_result = sqlx::query(
-                r#"
-                UPDATE team_invite_links_v2
-                SET uses_count = uses_count + 1
-                WHERE id = $1
-                  AND revoked_at IS NULL
-                  AND (expires_at IS NULL OR expires_at > NOW())
-                  AND (max_uses IS NULL OR uses_count < max_uses)
-                "#,
-            )
-            .bind(link_id)
-            .execute(&mut *conn)
-            .await
-            .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
-            if update_result.rows_affected() != 1 {
-                return Err(InviteRedeemError::LinkExpiredOrExhausted);
-            }
-            return Ok(team_id);
+            return Err(InviteRedeemError::IntentAlreadyConsumed);
         }
 
-        if let Some(legacy_token) = intent.legacy_token {
-            let exists: bool = sqlx::query_scalar(
-                "SELECT EXISTS(SELECT 1 FROM team_invite_link WHERE token = $1)",
-            )
-            .bind(legacy_token)
-            .fetch_one(&mut *conn)
-            .await
+        let row = sqlx::query(
+            r#"
+            SELECT team_id, max_uses, uses_count, expires_at, revoked_at
+            FROM team_invite_links_v2
+            WHERE id = $1
+            FOR UPDATE
+            "#,
+        )
+        .bind(invite_id)
+        .fetch_optional(&mut *conn)
+        .await
+        .map_err(|e| InviteRedeemError::Internal(e.to_string()))?
+        .ok_or(InviteRedeemError::LinkRevoked)?;
+
+        let link_team_id: Uuid = row
+            .try_get("team_id")
             .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
-            if !exists {
-                return Err(InviteRedeemError::LinkRevoked);
-            }
+        let max_uses: Option<i32> = row
+            .try_get("max_uses")
+            .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
+        let uses_count: i32 = row
+            .try_get("uses_count")
+            .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
+        let expires_at: Option<DateTime<Utc>> = row
+            .try_get("expires_at")
+            .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
+        let revoked_at: Option<DateTime<Utc>> = row
+            .try_get("revoked_at")
+            .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
+
+        if link_team_id != team_id {
+            return Err(InviteRedeemError::LinkRevoked);
+        }
+        if revoked_at.is_some() {
+            return Err(InviteRedeemError::LinkRevoked);
+        }
+        if expires_at.is_some_and(|exp| exp <= now)
+            || max_uses.is_some_and(|max| uses_count >= max)
+        {
+            return Err(InviteRedeemError::LinkExpiredOrExhausted);
         }
 
-        Ok(intent.team_id)
+        let update_result = sqlx::query(
+            r#"
+            UPDATE team_invite_links_v2
+            SET uses_count = uses_count + 1
+            WHERE id = $1
+              AND revoked_at IS NULL
+              AND (expires_at IS NULL OR expires_at > NOW())
+              AND (max_uses IS NULL OR uses_count < max_uses)
+            "#,
+        )
+        .bind(invite_id)
+        .execute(&mut *conn)
+        .await
+        .map_err(|e| InviteRedeemError::Internal(e.to_string()))?;
+        if update_result.rows_affected() != 1 {
+            return Err(InviteRedeemError::LinkExpiredOrExhausted);
+        }
+
+        Ok(team_id)
     }
 }
 
@@ -1760,7 +1800,7 @@ impl PgInviteLinkV2Store {
 impl InviteExchangeService for PgInviteLinkV2Store {
     #[allow(
         clippy::disallowed_methods,
-        reason = "runtime query for additive team_invite_links_v2 and handles tables"
+        reason = "runtime query for additive team_invite_links_v2, team_invite_intents, and handles tables"
     )]
     async fn exchange_invite_to_intent(
         &self,
@@ -1770,7 +1810,7 @@ impl InviteExchangeService for PgInviteLinkV2Store {
         validate_raw_code(&req.code)?;
         let now = Utc::now();
 
-        let stored_intent = match parsed_format {
+        let (invite_id, team_id) = match parsed_format {
             InviteFormat::V2 => {
                 let raw_handle = req.handle.as_deref().ok_or_else(|| {
                     InviteExchangeError::Invalid("handle is required for v2 invites".to_owned())
@@ -1830,14 +1870,7 @@ impl InviteExchangeService for PgInviteLinkV2Store {
                     return Err(InviteExchangeError::Expired);
                 }
 
-                PgStoredIntent {
-                    team_id,
-                    link_id: Some(link_id),
-                    expected_handle: Some(parsed_handle.into_string()),
-                    legacy_token: None,
-                    expires_at: now + Duration::seconds(INVITE_INTENT_TTL_SECS),
-                    consumed: false,
-                }
+                (link_id, team_id)
             }
             InviteFormat::Legacy => {
                 let legacy_uuid = Uuid::parse_str(req.code.trim())
@@ -1873,25 +1906,46 @@ impl InviteExchangeService for PgInviteLinkV2Store {
                     }
                 }
 
-                PgStoredIntent {
-                    team_id,
-                    link_id: None,
-                    expected_handle: active_handle,
-                    legacy_token: Some(legacy_uuid),
-                    expires_at: now + Duration::seconds(INVITE_INTENT_TTL_SECS),
-                    consumed: false,
-                }
+                let backing_link_id: Uuid = sqlx::query_scalar(
+                    r#"
+                    SELECT id
+                    FROM team_invite_links_v2
+                    WHERE team_id = $1 AND revoked_at IS NULL
+                    ORDER BY generation DESC
+                    LIMIT 1
+                    "#,
+                )
+                .bind(team_id)
+                .fetch_optional(&self.pool)
+                .await
+                .map_err(|e| InviteExchangeError::Internal(e.to_string()))?
+                .ok_or(InviteExchangeError::Revoked)?;
+
+                (backing_link_id, team_id)
             }
         };
 
+        let intent_id = Uuid::now_v7();
         let intent_token = InviteLinkV2Keyring::generate_intent_token();
-        let intent_hmac = self.keyring.compute_intent_hmac(&intent_token);
-        let expires_at = stored_intent.expires_at;
-        {
-            let mut guard = self.intents.lock().expect("pg intent store poisoned");
-            guard.retain(|_, v| v.expires_at > now && !v.consumed);
-            guard.insert(intent_hmac, stored_intent);
-        }
+        let token_hash = self.keyring.compute_intent_hmac(&intent_token).to_vec();
+        let expires_at = now + Duration::seconds(INVITE_INTENT_TTL_SECS);
+
+        sqlx::query(
+            r#"
+            INSERT INTO team_invite_intents (
+                intent_id, invite_id, team_id, token_hash, status, expires_at
+            )
+            VALUES ($1, $2, $3, $4, 'pending', $5)
+            "#,
+        )
+        .bind(intent_id)
+        .bind(invite_id)
+        .bind(team_id)
+        .bind(&token_hash)
+        .bind(expires_at)
+        .execute(&self.pool)
+        .await
+        .map_err(|e| InviteExchangeError::Internal(e.to_string()))?;
 
         Ok(ExchangeInviteResponse {
             intent_token,

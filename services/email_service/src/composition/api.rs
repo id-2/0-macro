@@ -103,6 +103,7 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
         crm::outbound::companies_repo::CompaniesRepositoryImpl::new(db.clone()),
         crm::outbound::no_op_resolver::NoOpCompanyMetadataResolver,
     );
+    let rox_inbound_store = Arc::new(PgInboundStore::new(db.clone()));
     let email_service = EmailRouterState::new(
         EmailServiceImpl::new(
             EmailPgRepo::new(db.clone()),
@@ -114,13 +115,17 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
             ),
             config.sent_undo_delay_secs,
         )
-        // Lets `from` name a verified send-as alias of the selected inbox.
-        .with_sender_provider(email::outbound::GmailSenderProvider::new(
-            gmail_client.as_ref().clone(),
-            email::outbound::GmailTokenProviderImpl::lazy(
-                redis_client.inner.clone(),
-                Arc::new(auth_service_client.clone()),
+        // Lets `from` name a verified send-as alias of the selected inbox,
+        // while enforcing fail-closed `@rox.one` sender ownership verification.
+        .with_sender_provider(RoxVerifiedSenderProvider::new(
+            email::outbound::GmailSenderProvider::new(
+                gmail_client.as_ref().clone(),
+                email::outbound::GmailTokenProviderImpl::lazy(
+                    redis_client.inner.clone(),
+                    Arc::new(auth_service_client.clone()),
+                ),
             ),
+            rox_inbound_store.clone(),
         ))
         .with_macro_event_broker(macro_event_broker.clone()),
     );
@@ -444,8 +449,8 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
             enterprise::outbound::PgEnterpriseRepository::new(db.clone()),
         )),
         rox_inbound: Arc::new(crate::api::email::inbound::InboundEmailProcessor::new(
-            Arc::new(PgRoxInboundDirectory(db.clone())),
-            Arc::new(crate::api::email::inbound::InMemoryInboundStore::new()),
+            rox_inbound_store.clone(),
+            rox_inbound_store,
             std::env::var("ROX_INBOUND_HMAC_SECRET").ok(),
             Some(config.internal_api_key.to_string()),
         )),
@@ -461,9 +466,22 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
     })
 }
 
-struct PgRoxInboundDirectory(sqlx::PgPool);
+/// Multi-replica PostgreSQL adapter for `@rox.one` mailbox directory lookups
+/// (`rox_mailboxes` + `accounts` + `account_user_links`) and idempotent inbound
+/// delivery persistence (`rox_inbound_deliveries`).
+#[derive(Clone)]
+pub struct PgInboundStore {
+    pool: sqlx::PgPool,
+}
 
-impl crate::api::email::inbound::InboundMailboxLookup for PgRoxInboundDirectory {
+impl PgInboundStore {
+    /// Creates a PostgreSQL-backed inbound directory and delivery store.
+    pub fn new(pool: sqlx::PgPool) -> Self {
+        Self { pool }
+    }
+}
+
+impl crate::api::email::inbound::InboundMailboxLookup for PgInboundStore {
     fn lookup_by_handle<'a>(
         &'a self,
         handle: &'a str,
@@ -475,20 +493,21 @@ impl crate::api::email::inbound::InboundMailboxLookup for PgRoxInboundDirectory 
         >,
     > {
         Box::pin(async move {
-            let status =
-                crate::outbound::rox_provisioning::get_mailbox_by_handle(&self.0, handle)
-                    .await
-                    .map_err(|_| {
-                        crate::api::email::inbound::InboundEmailError::StorageUnavailable
-                    })?;
-            Ok(status.map(|row| crate::api::email::inbound::InboundMailboxRecord {
-                account_id: row.account_id,
-                handle: row.handle,
-                address: row.address,
-                inbound_ready: row.inbound_ready,
-                outbound_ready: row.outbound_ready,
-                blocked: row.state.is_blocked(),
-            }))
+            let entry = crate::outbound::rox_provisioning::get_directory_entry_by_handle(
+                &self.pool, handle,
+            )
+            .await
+            .map_err(|_| crate::api::email::inbound::InboundEmailError::StorageUnavailable)?;
+            Ok(
+                entry.map(|row| crate::api::email::inbound::InboundMailboxRecord {
+                    account_id: row.account_id,
+                    handle: row.handle,
+                    address: row.address,
+                    inbound_ready: row.inbound_ready,
+                    outbound_ready: row.outbound_ready,
+                    blocked: row.blocked,
+                }),
+            )
         })
     }
 
@@ -503,20 +522,272 @@ impl crate::api::email::inbound::InboundMailboxLookup for PgRoxInboundDirectory 
         >,
     > {
         Box::pin(async move {
-            let status =
-                crate::outbound::rox_provisioning::get_mailbox_by_account(&self.0, account_id)
+            let entry = crate::outbound::rox_provisioning::get_directory_entry_by_account(
+                &self.pool, account_id,
+            )
+            .await
+            .map_err(|_| crate::api::email::inbound::InboundEmailError::StorageUnavailable)?;
+            Ok(
+                entry.map(|row| crate::api::email::inbound::InboundMailboxRecord {
+                    account_id: row.account_id,
+                    handle: row.handle,
+                    address: row.address,
+                    inbound_ready: row.inbound_ready,
+                    outbound_ready: row.outbound_ready,
+                    blocked: row.blocked,
+                }),
+            )
+        })
+    }
+
+    fn resolve_account_id<'a>(
+        &'a self,
+        user_profile_id: &'a str,
+        macro_user_id: Option<uuid::Uuid>,
+    ) -> crate::api::email::inbound::BoxFuture<
+        'a,
+        Result<Option<uuid::Uuid>, crate::api::email::inbound::InboundEmailError>,
+    > {
+        Box::pin(async move {
+            crate::outbound::rox_provisioning::resolve_account_id_for_profile(
+                &self.pool,
+                user_profile_id,
+                macro_user_id,
+            )
+            .await
+            .map_err(|_| crate::api::email::inbound::InboundEmailError::StorageUnavailable)
+        })
+    }
+}
+
+impl crate::api::email::inbound::InboundMessageStore for PgInboundStore {
+    fn deliver_idempotent<'a>(
+        &'a self,
+        draft: crate::api::email::inbound::InboundMessageDraft,
+    ) -> crate::api::email::inbound::BoxFuture<
+        'a,
+        Result<
+            crate::api::email::inbound::DeliveryRecord,
+            crate::api::email::inbound::InboundEmailError,
+        >,
+    > {
+        Box::pin(async move {
+            use crate::api::email::inbound::{
+                DeliveryRecord, InboundEmailError, StoredInboundMessage, parse_rox_recipient_handle,
+            };
+            use sqlx::Row as _;
+
+            let recipient_handle = parse_rox_recipient_handle(&draft.recipient_address)?
+                .as_str()
+                .to_owned();
+            let received_at =
+                chrono::DateTime::<chrono::Utc>::from_timestamp(draft.received_at_unix, 0)
+                    .unwrap_or_else(chrono::Utc::now);
+
+            // Resolve thread root strictly within this recipient's own deliveries.
+            let mut thread_candidates = Vec::new();
+            if let Some(parent) = &draft.in_reply_to {
+                thread_candidates.push(parent.clone());
+            }
+            for reference in &draft.references {
+                if !thread_candidates.contains(reference) {
+                    thread_candidates.push(reference.clone());
+                }
+            }
+            let parent_thread_id: Option<uuid::Uuid> = if thread_candidates.is_empty() {
+                None
+            } else {
+                sqlx::query_scalar::<_, uuid::Uuid>(
+                    r#"
+                    SELECT id
+                    FROM rox_inbound_deliveries
+                    WHERE recipient_handle = $1
+                      AND message_id = ANY($2)
+                    ORDER BY received_at ASC, id ASC
+                    LIMIT 1
+                    "#,
+                )
+                .bind(&recipient_handle)
+                .bind(&thread_candidates)
+                .fetch_optional(&self.pool)
+                .await
+                .map_err(|_| InboundEmailError::StorageUnavailable)?
+            };
+
+            let candidate_id = uuid::Uuid::now_v7();
+            let inserted = sqlx::query(
+                r#"
+                INSERT INTO rox_inbound_deliveries (
+                    id,
+                    recipient_handle,
+                    mailbox_account_id,
+                    message_id,
+                    from_address,
+                    subject,
+                    text_body,
+                    sanitized_html_body,
+                    spam_score,
+                    received_at
+                )
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NULL, $9)
+                ON CONFLICT (recipient_handle, message_id) DO NOTHING
+                RETURNING id, mailbox_account_id, from_address, subject, text_body, sanitized_html_body, received_at
+                "#,
+            )
+            .bind(candidate_id)
+            .bind(&recipient_handle)
+            .bind(draft.recipient_account_id)
+            .bind(&draft.message_id)
+            .bind(&draft.envelope_from)
+            .bind(&draft.subject)
+            .bind(&draft.text_body)
+            .bind(&draft.html_body)
+            .bind(received_at)
+            .fetch_optional(&self.pool)
+            .await
+            .map_err(|_| InboundEmailError::StorageUnavailable)?;
+
+            let (row, deduplicated) = match inserted {
+                Some(row) => (row, false),
+                None => {
+                    let existing = sqlx::query(
+                        r#"
+                        SELECT id, mailbox_account_id, from_address, subject, text_body, sanitized_html_body, received_at
+                        FROM rox_inbound_deliveries
+                        WHERE recipient_handle = $1
+                          AND message_id = $2
+                        "#,
+                    )
+                    .bind(&recipient_handle)
+                    .bind(&draft.message_id)
+                    .fetch_optional(&self.pool)
                     .await
-                    .map_err(|_| {
-                        crate::api::email::inbound::InboundEmailError::StorageUnavailable
-                    })?;
-            Ok(status.map(|row| crate::api::email::inbound::InboundMailboxRecord {
-                account_id: row.account_id,
-                handle: row.handle,
-                address: row.address,
-                inbound_ready: row.inbound_ready,
-                outbound_ready: row.outbound_ready,
-                blocked: row.state.is_blocked(),
-            }))
+                    .map_err(|_| InboundEmailError::StorageUnavailable)?
+                    .ok_or(InboundEmailError::StorageUnavailable)?;
+                    (existing, true)
+                }
+            };
+
+            let stored_id: uuid::Uuid = row
+                .try_get("id")
+                .map_err(|_| InboundEmailError::StorageUnavailable)?;
+            let stored_account_id: uuid::Uuid = row
+                .try_get::<Option<uuid::Uuid>, _>("mailbox_account_id")
+                .map_err(|_| InboundEmailError::StorageUnavailable)?
+                .unwrap_or(draft.recipient_account_id);
+            let stored_from: String = row
+                .try_get("from_address")
+                .map_err(|_| InboundEmailError::StorageUnavailable)?;
+            let stored_subject: String = row
+                .try_get("subject")
+                .map_err(|_| InboundEmailError::StorageUnavailable)?;
+            let stored_text_body: Option<String> = row
+                .try_get("text_body")
+                .map_err(|_| InboundEmailError::StorageUnavailable)?;
+            let stored_html_body: Option<String> = row
+                .try_get("sanitized_html_body")
+                .map_err(|_| InboundEmailError::StorageUnavailable)?;
+            let stored_received_at: chrono::DateTime<chrono::Utc> = row
+                .try_get("received_at")
+                .map_err(|_| InboundEmailError::StorageUnavailable)?;
+
+            let thread_id = parent_thread_id.unwrap_or(stored_id);
+            Ok(DeliveryRecord {
+                message: StoredInboundMessage {
+                    id: stored_id,
+                    recipient_account_id: stored_account_id,
+                    recipient_address: draft.recipient_address,
+                    envelope_from: stored_from,
+                    message_id: draft.message_id,
+                    in_reply_to: draft.in_reply_to,
+                    references: draft.references,
+                    thread_id,
+                    subject: stored_subject,
+                    text_body: stored_text_body,
+                    html_body: stored_html_body,
+                    attachments: draft.attachments,
+                    received_at_unix: stored_received_at.timestamp(),
+                },
+                deduplicated,
+            })
+        })
+    }
+}
+
+/// Decorates an [`email::domain::senders::EmailSenderProvider`] with fail-closed
+/// `@rox.one` ownership verification so neither Gmail/Outlook aliases nor `ROX`
+/// links can send from a suspended, blocked, or foreign `@rox.one` address.
+pub struct RoxVerifiedSenderProvider<P> {
+    inner: P,
+    directory: Arc<dyn crate::api::email::inbound::InboundMailboxLookup>,
+}
+
+impl<P> RoxVerifiedSenderProvider<P> {
+    /// Wraps `inner` with fail-closed `@rox.one` sender verification.
+    pub fn new(
+        inner: P,
+        directory: Arc<dyn crate::api::email::inbound::InboundMailboxLookup>,
+    ) -> Self {
+        Self { inner, directory }
+    }
+}
+
+impl<P: email::domain::senders::EmailSenderProvider> email::domain::senders::EmailSenderProvider
+    for RoxVerifiedSenderProvider<P>
+{
+    fn send_as<'a>(
+        &'a self,
+        link: &'a email::domain::models::Link,
+        refresh: bool,
+    ) -> email::domain::senders::SendAsFuture<'a> {
+        Box::pin(async move {
+            use crate::api::email::inbound::{is_rox_email_address, verify_outbound_sender_if_rox};
+
+            let macro_user_uuid = uuid::Uuid::parse_str(&link.fusionauth_user_id).ok();
+
+            if link.provider == email::domain::models::UserProvider::Rox {
+                let verified = verify_outbound_sender_if_rox(
+                    self.directory.as_ref(),
+                    link.macro_id.as_ref(),
+                    macro_user_uuid,
+                    link.email_address.0.as_ref(),
+                )
+                .await
+                .ok()
+                .flatten();
+
+                return Ok(match verified {
+                    Some(_) => vec![email::domain::senders::SendAsAddress {
+                        email_address: link.email_address.clone(),
+                        display_name: None,
+                        verified: true,
+                    }],
+                    None => Vec::new(),
+                });
+            }
+
+            let senders = self.inner.send_as(link, refresh).await?;
+            let mut filtered = Vec::with_capacity(senders.len());
+            for sender in senders {
+                if !is_rox_email_address(sender.email_address.0.as_ref()) {
+                    filtered.push(sender);
+                    continue;
+                }
+                if verify_outbound_sender_if_rox(
+                    self.directory.as_ref(),
+                    link.macro_id.as_ref(),
+                    macro_user_uuid,
+                    sender.email_address.0.as_ref(),
+                )
+                .await
+                .ok()
+                .flatten()
+                .is_some()
+                {
+                    filtered.push(sender);
+                }
+            }
+            Ok(filtered)
         })
     }
 }

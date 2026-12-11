@@ -112,7 +112,10 @@ async fn t07_two_mailboxes_deliver_and_reply_without_mixing_or_duplicates() {
     assert!(sanitized_html.contains("<b>Bob</b>"));
     assert_eq!(bob_messages[0].attachments.len(), 1);
     assert_eq!(bob_messages[0].attachments[0].filename, "brief.pdf");
-    assert_eq!(bob_messages[0].attachments[0].content_type, "application/pdf");
+    assert_eq!(
+        bob_messages[0].attachments[0].content_type,
+        "application/pdf"
+    );
 
     // 2. Redelivering the exact same Message-ID to Bob is idempotent and deduplicated.
     let duplicate_delivery = processor
@@ -263,7 +266,10 @@ async fn t07_forbids_catch_all_and_unknown_or_blocked_recipients() {
 
     // Reserved system address (`nobody`) -> CatchAllForbidden (403).
     let reserved_err = processor
-        .process_inbound(make_payload("nobody@rox.one", "<u1b@external.example>"), now)
+        .process_inbound(
+            make_payload("nobody@rox.one", "<u1b@external.example>"),
+            now,
+        )
         .await
         .unwrap_err();
     assert_eq!(reserved_err, InboundEmailError::CatchAllForbidden);
@@ -303,10 +309,7 @@ async fn t07_forbids_catch_all_and_unknown_or_blocked_recipients() {
         "alice@rox.one, bob@rox.one",
     ] {
         let err = processor
-            .process_inbound(
-                make_payload(forbidden_target, "<u4@external.example>"),
-                now,
-            )
+            .process_inbound(make_payload(forbidden_target, "<u4@external.example>"), now)
             .await
             .unwrap_err();
         assert_eq!(
@@ -592,4 +595,717 @@ fn t07_sanitize_html_strips_entity_encoded_schemes_and_style_and_form_tags() {
     assert!(clean.contains("<a>tab</a>"));
     assert!(clean.contains("<a>vbs</a>"));
     assert!(clean.contains("<a>data</a>"));
+}
+
+#[derive(Clone)]
+struct StubSenderProvider {
+    addresses: Vec<email::domain::senders::SendAsAddress>,
+}
+
+impl email::domain::senders::EmailSenderProvider for StubSenderProvider {
+    fn send_as<'a>(
+        &'a self,
+        _link: &'a email::domain::models::Link,
+        _refresh: bool,
+    ) -> email::domain::senders::SendAsFuture<'a> {
+        let addresses = self.addresses.clone();
+        Box::pin(async move { Ok(addresses) })
+    }
+}
+
+fn make_test_link(
+    macro_id: &str,
+    fusion_user_id: Uuid,
+    email_address: &str,
+    provider: email::domain::models::UserProvider,
+) -> email::domain::models::Link {
+    email::domain::models::Link {
+        id: Uuid::now_v7(),
+        macro_id: macro_user_id::user_id::MacroUserIdStr::try_from(macro_id.to_owned()).unwrap(),
+        fusionauth_user_id: fusion_user_id.to_string(),
+        email_address: macro_user_id::email::EmailStr::try_from(email_address.to_owned()).unwrap(),
+        provider,
+        is_sync_active: true,
+        is_primary: true,
+        created_at: Utc::now(),
+        updated_at: Utc::now(),
+    }
+}
+
+#[tokio::test]
+async fn outbound_sender_if_rox_and_provider_wrapper_allow_owner_and_reject_blocked_or_foreign() {
+    use crate::composition::api::RoxVerifiedSenderProvider;
+    use email::domain::{
+        models::UserProvider,
+        senders::{EmailSenderProvider, SendAsAddress},
+    };
+
+    assert!(is_rox_email_address("alice@rox.one"));
+    assert!(is_rox_email_address("ALICE@ROX.ONE"));
+    assert!(is_rox_email_address("Alice <alice@rox.one>"));
+    assert!(is_rox_email_address("*@rox.one"));
+    assert!(is_rox_email_address("ok@gmail.com, spoof@rox.one"));
+    assert!(!is_rox_email_address("alice@gmail.com"));
+    assert!(!is_rox_email_address("alice@rox.one.evil.example"));
+
+    let (store, processor, alice_id, bob_id) = setup_two_mailboxes();
+    let blocked_id = Uuid::now_v7();
+    store.register_mailbox(InboundMailboxRecord::new(
+        blocked_id,
+        &MailboxHandle::parse("suspended-carol").unwrap(),
+        true,
+        true,
+        true,
+    ));
+
+    let alice_fusion = Uuid::now_v7();
+    let bob_fusion = Uuid::now_v7();
+    let blocked_fusion = Uuid::now_v7();
+    store.register_account_link(alice_id, "macro|alice@example.com", Some(alice_fusion));
+    store.register_account_link(bob_id, "macro|bob@example.com", Some(bob_fusion));
+    store.register_account_link(blocked_id, "macro|carol@example.com", Some(blocked_fusion));
+
+    // Owner sending from active @rox.one succeeds.
+    let ok_rox = processor
+        .verify_outbound_sender_if_rox(
+            "macro|alice@example.com",
+            Some(alice_fusion),
+            "alice@rox.one",
+        )
+        .await
+        .unwrap();
+    assert_eq!(ok_rox.unwrap().account_id, alice_id);
+
+    // Non-@rox.one addresses pass through unconstrained.
+    let ok_external = processor
+        .verify_outbound_sender_if_rox(
+            "macro|alice@example.com",
+            Some(alice_fusion),
+            "alice@gmail.com",
+        )
+        .await
+        .unwrap();
+    assert!(ok_external.is_none());
+
+    // Foreign @rox.one handle is rejected (403).
+    let foreign_err = processor
+        .verify_outbound_sender_if_rox("macro|alice@example.com", Some(alice_fusion), "bob@rox.one")
+        .await
+        .unwrap_err();
+    assert_eq!(foreign_err, InboundEmailError::SenderSpoofingDenied);
+    assert_eq!(foreign_err.status_code(), StatusCode::FORBIDDEN);
+
+    // Blocked/suspended @rox.one handle is rejected (403).
+    let blocked_err = processor
+        .verify_outbound_sender_if_rox(
+            "macro|carol@example.com",
+            Some(blocked_fusion),
+            "suspended-carol@rox.one",
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(blocked_err, InboundEmailError::SenderNotReady);
+    assert_eq!(blocked_err.status_code(), StatusCode::FORBIDDEN);
+
+    // Unlinked caller attempting @rox.one fails closed (403).
+    let unlinked_err = processor
+        .verify_outbound_sender_if_rox("macro|unlinked@example.com", None, "alice@rox.one")
+        .await
+        .unwrap_err();
+    assert_eq!(unlinked_err, InboundEmailError::UnauthorizedSender);
+    assert_eq!(unlinked_err.status_code(), StatusCode::FORBIDDEN);
+
+    // RoxVerifiedSenderProvider filters foreign/blocked/unknown @rox.one aliases from Gmail send-as.
+    let stub = StubSenderProvider {
+        addresses: vec![
+            SendAsAddress {
+                email_address: macro_user_id::email::EmailStr::try_from(
+                    "alice@gmail.com".to_owned(),
+                )
+                .unwrap(),
+                display_name: Some("Alice".to_owned()),
+                verified: true,
+            },
+            SendAsAddress {
+                email_address: macro_user_id::email::EmailStr::try_from("alice@rox.one".to_owned())
+                    .unwrap(),
+                display_name: Some("Alice Rox".to_owned()),
+                verified: true,
+            },
+            SendAsAddress {
+                email_address: macro_user_id::email::EmailStr::try_from("bob@rox.one".to_owned())
+                    .unwrap(),
+                display_name: Some("Bob Spoof".to_owned()),
+                verified: true,
+            },
+            SendAsAddress {
+                email_address: macro_user_id::email::EmailStr::try_from(
+                    "suspended-carol@rox.one".to_owned(),
+                )
+                .unwrap(),
+                display_name: Some("Carol".to_owned()),
+                verified: true,
+            },
+            SendAsAddress {
+                email_address: macro_user_id::email::EmailStr::try_from("ghost@rox.one".to_owned())
+                    .unwrap(),
+                display_name: None,
+                verified: true,
+            },
+        ],
+    };
+    let wrapped = RoxVerifiedSenderProvider::new(stub, store.clone());
+
+    let gmail_link = make_test_link(
+        "macro|alice@example.com",
+        alice_fusion,
+        "alice@gmail.com",
+        UserProvider::Gmail,
+    );
+    let filtered = wrapped.send_as(&gmail_link, true).await.unwrap();
+    let allowed_emails: Vec<&str> = filtered
+        .iter()
+        .map(|addr| addr.email_address.0.as_ref())
+        .collect();
+    assert_eq!(allowed_emails, vec!["alice@gmail.com", "alice@rox.one"]);
+
+    // Rox link owned by active Alice is verified; Rox link for suspended Carol or foreign handle fails closed.
+    let alice_rox_link = make_test_link(
+        "macro|alice@example.com",
+        alice_fusion,
+        "alice@rox.one",
+        UserProvider::Rox,
+    );
+    let alice_rox_senders = wrapped.send_as(&alice_rox_link, true).await.unwrap();
+    assert_eq!(alice_rox_senders.len(), 1);
+    assert_eq!(
+        alice_rox_senders[0].email_address.0.as_ref(),
+        "alice@rox.one"
+    );
+
+    let carol_rox_link = make_test_link(
+        "macro|carol@example.com",
+        blocked_fusion,
+        "suspended-carol@rox.one",
+        UserProvider::Rox,
+    );
+    assert!(
+        wrapped
+            .send_as(&carol_rox_link, true)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    let spoofed_rox_link = make_test_link(
+        "macro|alice@example.com",
+        alice_fusion,
+        "bob@rox.one",
+        UserProvider::Rox,
+    );
+    assert!(
+        wrapped
+            .send_as(&spoofed_rox_link, true)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+}
+
+async fn connect_test_db() -> Option<sqlx::PgPool> {
+    let database_url = std::env::var("DATABASE_URL").ok()?;
+    Some(
+        sqlx::PgPool::connect(&database_url)
+            .await
+            .expect("connect to DATABASE_URL"),
+    )
+}
+
+async fn insert_pg_account_and_mailbox(
+    pool: &sqlx::PgPool,
+    account_id: Uuid,
+    account_status: &str,
+    handle: &str,
+    mailbox_state: &str,
+    inbound_ready: bool,
+    outbound_ready: bool,
+    profile_id: Option<&str>,
+    macro_user_id: Option<Uuid>,
+) {
+    sqlx::query("INSERT INTO accounts (id, status, plan_tier) VALUES ($1, $2, 'rox_pilot')")
+        .bind(account_id)
+        .bind(account_status)
+        .execute(pool)
+        .await
+        .expect("insert test account");
+
+    sqlx::query(
+        r#"
+        INSERT INTO rox_mailboxes (account_id, handle, state, inbound_ready, outbound_ready)
+        VALUES ($1, $2, $3, $4, $5)
+        "#,
+    )
+    .bind(account_id)
+    .bind(handle)
+    .bind(mailbox_state)
+    .bind(inbound_ready)
+    .bind(outbound_ready)
+    .execute(pool)
+    .await
+    .expect("insert test rox_mailbox");
+
+    if let Some(profile_id) = profile_id {
+        sqlx::query(
+            r#"
+            INSERT INTO account_user_links (account_id, macro_user_id, user_profile_id, is_primary)
+            VALUES ($1, $2, $3, TRUE)
+            "#,
+        )
+        .bind(account_id)
+        .bind(macro_user_id)
+        .bind(profile_id)
+        .execute(pool)
+        .await
+        .expect("insert test account_user_link");
+    }
+}
+
+async fn cleanup_pg_fixtures(pool: &sqlx::PgPool, account_ids: &[Uuid], handles: &[&str]) {
+    for &handle in handles {
+        let _ = sqlx::query("DELETE FROM rox_inbound_deliveries WHERE recipient_handle = $1")
+            .bind(handle)
+            .execute(pool)
+            .await;
+    }
+    for &account_id in account_ids {
+        let _ = sqlx::query("DELETE FROM rox_mailboxes WHERE account_id = $1")
+            .bind(account_id)
+            .execute(pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM account_user_links WHERE account_id = $1")
+            .bind(account_id)
+            .execute(pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM accounts WHERE id = $1")
+            .bind(account_id)
+            .execute(pool)
+            .await;
+    }
+}
+
+#[tokio::test]
+async fn pg_inbound_store_persists_and_deduplicates_across_two_replicas() {
+    let Some(pool_a) = connect_test_db().await else {
+        return;
+    };
+    let pool_b = connect_test_db()
+        .await
+        .expect("second replica pool must connect");
+
+    let suffix = Uuid::new_v4().simple().to_string();
+    let short = &suffix[..10];
+    let bob_handle = format!("inbbob{short}");
+    let suspended_handle = format!("inbsusp{short}");
+    let bob_address = format!("{bob_handle}@rox.one");
+    let suspended_address = format!("{suspended_handle}@rox.one");
+
+    let bob_id = Uuid::now_v7();
+    let suspended_id = Uuid::now_v7();
+
+    insert_pg_account_and_mailbox(
+        &pool_a,
+        bob_id,
+        "active",
+        &bob_handle,
+        "outbound_ready",
+        true,
+        true,
+        None,
+        None,
+    )
+    .await;
+    insert_pg_account_and_mailbox(
+        &pool_a,
+        suspended_id,
+        "suspended",
+        &suspended_handle,
+        "outbound_ready",
+        true,
+        true,
+        None,
+        None,
+    )
+    .await;
+
+    let store_replica_a = Arc::new(PgInboundStore::new(pool_a.clone()));
+    let store_replica_b = Arc::new(PgInboundStore::new(pool_b.clone()));
+    let processor_a = InboundEmailProcessor::new(
+        store_replica_a.clone(),
+        store_replica_a,
+        Some("replica-hmac-secret".to_owned()),
+        Some("replica-internal-key".to_owned()),
+    );
+    let processor_b = InboundEmailProcessor::new(
+        store_replica_b.clone(),
+        store_replica_b,
+        Some("replica-hmac-secret".to_owned()),
+        Some("replica-internal-key".to_owned()),
+    );
+
+    let now = 1_760_000_500i64;
+    let msg_id_1 = format!("<pg-m4-1-{short}@external.example>");
+    let msg_id_2 = format!("<pg-m4-2-{short}@external.example>");
+
+    // 1. Replica A persists the first delivery with sanitized HTML.
+    let first = processor_a
+        .process_inbound(
+            InboundEmailPayload {
+                envelope_from: "sender@external.example".to_owned(),
+                envelope_to: bob_address.clone(),
+                message_id: msg_id_1.clone(),
+                in_reply_to: None,
+                references: vec![],
+                subject: Some("Multi-replica hello".to_owned()),
+                from_header: None,
+                to_headers: vec![bob_address.clone()],
+                text_body: Some("Hello across replicas".to_owned()),
+                html_body: Some(
+                    "<p onclick=\"evil()\">Safe<script>alert(1)</script></p>".to_owned(),
+                ),
+                raw_mime: None,
+                attachments: vec![],
+                received_at_unix: Some(now),
+            },
+            now,
+        )
+        .await
+        .unwrap();
+
+    assert!(first.accepted);
+    assert!(!first.deduplicated);
+    assert_eq!(first.recipient_account_id, bob_id);
+    assert_eq!(first.recipient_address, bob_address);
+
+    // 2. Replica B receives a duplicate webhook for the exact same (recipient_handle, message_id)
+    //    and deduplicates idempotently via PostgreSQL ON CONFLICT DO NOTHING.
+    let duplicate = processor_b
+        .process_inbound(
+            InboundEmailPayload {
+                envelope_from: "sender@external.example".to_owned(),
+                envelope_to: bob_address.to_ascii_uppercase(),
+                message_id: msg_id_1.trim_matches(['<', '>']).to_owned(),
+                in_reply_to: None,
+                references: vec![],
+                subject: Some("Duplicate webhook payload".to_owned()),
+                from_header: None,
+                to_headers: vec![],
+                text_body: Some("Should not overwrite".to_owned()),
+                html_body: None,
+                raw_mime: None,
+                attachments: vec![],
+                received_at_unix: Some(now + 15),
+            },
+            now + 15,
+        )
+        .await
+        .unwrap();
+
+    assert!(duplicate.accepted);
+    assert!(duplicate.deduplicated);
+    assert_eq!(duplicate.stored_message_id, first.stored_message_id);
+    assert_eq!(duplicate.thread_id, first.thread_id);
+
+    let persisted_count: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM rox_inbound_deliveries WHERE recipient_handle = $1",
+    )
+    .bind(&bob_handle)
+    .fetch_one(&pool_a)
+    .await
+    .unwrap();
+    assert_eq!(persisted_count, 1);
+
+    let (stored_subject, stored_html): (String, Option<String>) = sqlx::query_as(
+        "SELECT subject, sanitized_html_body FROM rox_inbound_deliveries WHERE id = $1",
+    )
+    .bind(first.stored_message_id)
+    .fetch_one(&pool_b)
+    .await
+    .unwrap();
+    assert_eq!(stored_subject, "Multi-replica hello");
+    let clean_html = stored_html.expect("sanitized_html_body persisted");
+    assert!(clean_html.contains("<p>Safe</p>"));
+    assert!(!clean_html.contains("<script"));
+    assert!(!clean_html.contains("onclick"));
+
+    // 3. Reply delivered to Replica B threads onto the original root message persisted by Replica A.
+    let reply = processor_b
+        .process_inbound(
+            InboundEmailPayload {
+                envelope_from: "sender@external.example".to_owned(),
+                envelope_to: bob_address.clone(),
+                message_id: msg_id_2,
+                in_reply_to: Some(msg_id_1),
+                references: vec![],
+                subject: Some("Re: Multi-replica hello".to_owned()),
+                from_header: None,
+                to_headers: vec![],
+                text_body: Some("Follow-up".to_owned()),
+                html_body: None,
+                raw_mime: None,
+                attachments: vec![],
+                received_at_unix: Some(now + 30),
+            },
+            now + 30,
+        )
+        .await
+        .unwrap();
+    assert!(!reply.deduplicated);
+    assert_eq!(reply.thread_id, first.thread_id);
+
+    // 4. Suspended account is rejected fail-closed even if rox_mailboxes.state is outbound_ready.
+    let suspended_err = processor_a
+        .process_inbound(
+            InboundEmailPayload {
+                envelope_from: "sender@external.example".to_owned(),
+                envelope_to: suspended_address,
+                message_id: format!("<pg-m4-susp-{short}@external.example>"),
+                in_reply_to: None,
+                references: vec![],
+                subject: Some("Should be blocked".to_owned()),
+                from_header: None,
+                to_headers: vec![],
+                text_body: Some("Nope".to_owned()),
+                html_body: None,
+                raw_mime: None,
+                attachments: vec![],
+                received_at_unix: Some(now + 40),
+            },
+            now + 40,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(suspended_err, InboundEmailError::RecipientBlocked);
+    assert_eq!(suspended_err.status_code(), StatusCode::FORBIDDEN);
+
+    cleanup_pg_fixtures(
+        &pool_a,
+        &[bob_id, suspended_id],
+        &[&bob_handle, &suspended_handle],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn pg_outbound_sender_verification_allows_active_owner_and_rejects_suspended_or_foreign() {
+    use crate::composition::api::RoxVerifiedSenderProvider;
+    use crate::outbound::rox_provisioning::{
+        RoxOutboundSenderError, verify_pg_outbound_sender_if_rox,
+    };
+    use email::domain::{
+        models::UserProvider,
+        senders::{EmailSenderProvider, SendAsAddress},
+    };
+
+    let Some(pool) = connect_test_db().await else {
+        return;
+    };
+
+    let suffix = Uuid::new_v4().simple().to_string();
+    let short = &suffix[..10];
+    let alice_handle = format!("outalice{short}");
+    let bob_handle = format!("outbob{short}");
+    let carol_handle = format!("outcarol{short}");
+    let dave_handle = format!("outdave{short}");
+
+    let alice_addr = format!("{alice_handle}@rox.one");
+    let bob_addr = format!("{bob_handle}@rox.one");
+    let carol_addr = format!("{carol_handle}@rox.one");
+    let dave_addr = format!("{dave_handle}@rox.one");
+
+    let alice_profile = format!("macro|pg-alice-{short}@example.com");
+    let bob_profile = format!("macro|pg-bob-{short}@example.com");
+    let carol_profile = format!("macro|pg-carol-{short}@example.com");
+    let dave_profile = format!("macro|pg-dave-{short}@example.com");
+    let unlinked_profile = format!("macro|pg-unlinked-{short}@example.com");
+
+    let alice_id = Uuid::now_v7();
+    let bob_id = Uuid::now_v7();
+    let carol_id = Uuid::now_v7();
+    let dave_id = Uuid::now_v7();
+
+    let alice_fusion = Uuid::now_v7();
+    let bob_fusion = Uuid::now_v7();
+    let carol_fusion = Uuid::now_v7();
+    let dave_fusion = Uuid::now_v7();
+
+    insert_pg_account_and_mailbox(
+        &pool,
+        alice_id,
+        "active",
+        &alice_handle,
+        "outbound_ready",
+        true,
+        true,
+        Some(&alice_profile),
+        Some(alice_fusion),
+    )
+    .await;
+    insert_pg_account_and_mailbox(
+        &pool,
+        bob_id,
+        "active",
+        &bob_handle,
+        "outbound_ready",
+        true,
+        true,
+        Some(&bob_profile),
+        Some(bob_fusion),
+    )
+    .await;
+    // Suspended account whose mailbox row still reads outbound_ready -> must be rejected!
+    insert_pg_account_and_mailbox(
+        &pool,
+        carol_id,
+        "suspended",
+        &carol_handle,
+        "outbound_ready",
+        true,
+        true,
+        Some(&carol_profile),
+        Some(carol_fusion),
+    )
+    .await;
+    // Active account whose mailbox row is blocked -> must be rejected!
+    insert_pg_account_and_mailbox(
+        &pool,
+        dave_id,
+        "active",
+        &dave_handle,
+        "blocked",
+        false,
+        false,
+        Some(&dave_profile),
+        Some(dave_fusion),
+    )
+    .await;
+
+    let pg_store = Arc::new(PgInboundStore::new(pool.clone()));
+    let processor = InboundEmailProcessor::new(pg_store.clone(), pg_store.clone(), None, None);
+
+    // 1. Active owner allowed on HTTP/domain processor and worker PG verifier.
+    let alice_ok = processor
+        .verify_outbound_sender_if_rox(&alice_profile, Some(alice_fusion), &alice_addr)
+        .await
+        .unwrap()
+        .expect("active owner @rox.one must be verified");
+    assert_eq!(alice_ok.account_id, alice_id);
+    assert!(
+        verify_pg_outbound_sender_if_rox(&pool, &alice_profile, Some(alice_fusion), &alice_addr)
+            .await
+            .unwrap()
+            .is_some()
+    );
+
+    // 2. Non-@rox.one address passes through unconstrained.
+    assert!(
+        processor
+            .verify_outbound_sender_if_rox(
+                &alice_profile,
+                Some(alice_fusion),
+                "alice@external.example",
+            )
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    // 3. Foreign @rox.one handle rejected (Alice spoofing Bob).
+    let foreign_err = processor
+        .verify_outbound_sender_if_rox(&alice_profile, Some(alice_fusion), &bob_addr)
+        .await
+        .unwrap_err();
+    assert_eq!(foreign_err, InboundEmailError::SenderSpoofingDenied);
+    assert_eq!(
+        verify_pg_outbound_sender_if_rox(&pool, &alice_profile, Some(alice_fusion), &bob_addr)
+            .await
+            .unwrap_err(),
+        RoxOutboundSenderError::SenderSpoofingDenied
+    );
+
+    // 4. Suspended account rejected fail-closed.
+    let suspended_err = processor
+        .verify_outbound_sender_if_rox(&carol_profile, Some(carol_fusion), &carol_addr)
+        .await
+        .unwrap_err();
+    assert_eq!(suspended_err, InboundEmailError::SenderNotReady);
+    assert_eq!(
+        verify_pg_outbound_sender_if_rox(&pool, &carol_profile, Some(carol_fusion), &carol_addr)
+            .await
+            .unwrap_err(),
+        RoxOutboundSenderError::SenderNotReady
+    );
+
+    // 5. Blocked mailbox rejected fail-closed.
+    let blocked_err = processor
+        .verify_outbound_sender_if_rox(&dave_profile, Some(dave_fusion), &dave_addr)
+        .await
+        .unwrap_err();
+    assert_eq!(blocked_err, InboundEmailError::SenderNotReady);
+
+    // 6. Unlinked caller attempting @rox.one fails closed.
+    let unlinked_err = processor
+        .verify_outbound_sender_if_rox(&unlinked_profile, None, &alice_addr)
+        .await
+        .unwrap_err();
+    assert_eq!(unlinked_err, InboundEmailError::UnauthorizedSender);
+
+    // 7. RoxVerifiedSenderProvider backed by PgInboundStore allows only active owner's @rox.one.
+    let stub = StubSenderProvider {
+        addresses: vec![
+            SendAsAddress {
+                email_address: macro_user_id::email::EmailStr::try_from(alice_addr.clone())
+                    .unwrap(),
+                display_name: None,
+                verified: true,
+            },
+            SendAsAddress {
+                email_address: macro_user_id::email::EmailStr::try_from(bob_addr.clone()).unwrap(),
+                display_name: None,
+                verified: true,
+            },
+            SendAsAddress {
+                email_address: macro_user_id::email::EmailStr::try_from(carol_addr.clone())
+                    .unwrap(),
+                display_name: None,
+                verified: true,
+            },
+        ],
+    };
+    let wrapped = RoxVerifiedSenderProvider::new(stub, pg_store);
+    let alice_gmail_link = make_test_link(
+        &alice_profile,
+        alice_fusion,
+        "alice@gmail.com",
+        UserProvider::Gmail,
+    );
+    let allowed = wrapped.send_as(&alice_gmail_link, true).await.unwrap();
+    assert_eq!(allowed.len(), 1);
+    assert_eq!(allowed[0].email_address.0.as_ref(), alice_addr);
+
+    let carol_rox_link =
+        make_test_link(&carol_profile, carol_fusion, &carol_addr, UserProvider::Rox);
+    assert!(
+        wrapped
+            .send_as(&carol_rox_link, true)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    cleanup_pg_fixtures(
+        &pool,
+        &[alice_id, bob_id, carol_id, dave_id],
+        &[&alice_handle, &bob_handle, &carol_handle, &dave_handle],
+    )
+    .await;
 }

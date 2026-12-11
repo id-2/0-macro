@@ -24,9 +24,9 @@ use teams::{
             },
             invite_link_v2::{
                 ExchangeInviteRequest, INVITE_INTENT_TTL_SECS, InMemoryInviteLinkV2Engine,
-                InviteExchangeError, InviteLinkV2CryptoError, InviteLinkV2Keyring,
-                InviteRedeemError, InviteRedeemOutcome, TEAM_BASE_QUOTA_BYTES,
-                format_v2_invite_url,
+                InviteExchangeError, InviteExchangeService, InviteLinkV2CryptoError,
+                InviteLinkV2Keyring, InviteRedeemError, InviteRedeemOutcome, PgInviteLinkV2Store,
+                TEAM_BASE_QUOTA_BYTES, format_v2_invite_url,
             },
         },
     },
@@ -639,4 +639,212 @@ fn t09_aes_256_gcm_and_hmac_index_support_recopy_without_plaintext_in_storage() 
         engine.exchange_invite_to_intent_at(&req, now),
         Err(InviteExchangeError::Revoked)
     );
+}
+
+#[cfg(feature = "outbound")]
+#[tokio::test]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "integration test reads DATABASE_URL and uses runtime sqlx queries for additive M-4 tables"
+)]
+async fn m4_pg_invite_intent_created_on_replica_a_redeems_exactly_once_on_replica_b() {
+    let Ok(database_url) = std::env::var("DATABASE_URL") else {
+        return;
+    };
+    let pool = sqlx::PgPool::connect(&database_url)
+        .await
+        .expect("connect to test PostgreSQL");
+
+    let keyring = test_keyring();
+    let replica_a = PgInviteLinkV2Store::new(pool.clone(), keyring.clone());
+    let replica_b = PgInviteLinkV2Store::new(pool.clone(), keyring.clone());
+
+    let team_id = Uuid::now_v7();
+    let owner_id = Uuid::now_v7();
+    let joiner_account_id = Uuid::now_v7();
+    let handle = format!("m4-team-{}", &team_id.simple().to_string()[..12]);
+
+    sqlx::query("INSERT INTO accounts (id, status, plan_tier) VALUES ($1, 'active', 'rox_pilot')")
+        .bind(joiner_account_id)
+        .execute(&pool)
+        .await
+        .expect("insert joiner account");
+
+    sqlx::query(
+        r#"
+        INSERT INTO handles (normalized, owner_kind, team_id, state)
+        VALUES ($1, 'team', $2, 'active')
+        "#,
+    )
+    .bind(&handle)
+    .bind(team_id)
+    .execute(&pool)
+    .await
+    .expect("insert active team handle");
+
+    let mut mint_tx = pool.begin().await.expect("begin mint tx");
+    let (link_record, raw_code) = PgInviteLinkV2Store::mint_or_rotate_in_tx(
+        &mut mint_tx,
+        &keyring,
+        team_id,
+        owner_id,
+        Some(5),
+        None,
+    )
+    .await
+    .expect("mint v2 link in PostgreSQL");
+    mint_tx.commit().await.expect("commit minted v2 link");
+
+    // 1. Replica A exchanges the invite code into a single-use intent persisted in PostgreSQL.
+    let exchanged = replica_a
+        .exchange_invite_to_intent(ExchangeInviteRequest {
+            format: "v2".to_owned(),
+            handle: Some(handle.clone()),
+            code: raw_code.clone(),
+        })
+        .await
+        .expect("replica A exchanges invite into PG intent");
+
+    let (pending_status, stored_hash): (String, Vec<u8>) = sqlx::query_as(
+        "SELECT status, token_hash FROM team_invite_intents WHERE invite_id = $1 LIMIT 1",
+    )
+    .bind(link_record.id)
+    .fetch_one(&pool)
+    .await
+    .expect("intent row exists in team_invite_intents");
+    assert_eq!(pending_status, "pending");
+    assert_eq!(
+        stored_hash.as_slice(),
+        keyring.compute_intent_hmac(&exchanged.intent_token).as_slice()
+    );
+    assert_ne!(stored_hash.as_slice(), exchanged.intent_token.as_bytes());
+
+    let uses_before: i32 =
+        sqlx::query_scalar("SELECT uses_count FROM team_invite_links_v2 WHERE id = $1")
+            .bind(link_record.id)
+            .fetch_one(&pool)
+            .await
+            .expect("read uses_count before redeem");
+    assert_eq!(uses_before, 0);
+
+    // 2. Replica B (a completely separate PgInviteLinkV2Store instance) redeems the intent once.
+    let mut redeem_tx = pool.begin().await.expect("begin redeem tx on replica B");
+    let redeemed_team = replica_b
+        .redeem_intent_for_account_in_tx(
+            &mut redeem_tx,
+            &exchanged.intent_token,
+            Some(joiner_account_id),
+        )
+        .await
+        .expect("replica B redeems intent created on replica A");
+    redeem_tx.commit().await.expect("commit redeem tx");
+    assert_eq!(redeemed_team, team_id);
+
+    let (consumed_status, consumed_by, has_consumed_at): (String, Option<Uuid>, bool) =
+        sqlx::query_as(
+            r#"
+            SELECT status, consumed_by_account_id, consumed_at IS NOT NULL
+            FROM team_invite_intents
+            WHERE token_hash = $1
+            "#,
+        )
+        .bind(keyring.compute_intent_hmac(&exchanged.intent_token).as_slice())
+        .fetch_one(&pool)
+        .await
+        .expect("fetch consumed intent row");
+    assert_eq!(consumed_status, "consumed");
+    assert_eq!(consumed_by, Some(joiner_account_id));
+    assert!(has_consumed_at);
+
+    let uses_after: i32 =
+        sqlx::query_scalar("SELECT uses_count FROM team_invite_links_v2 WHERE id = $1")
+            .bind(link_record.id)
+            .fetch_one(&pool)
+            .await
+            .expect("read uses_count after redeem");
+    assert_eq!(uses_after, 1);
+
+    // 3. Second redemption fails on BOTH Replica B and Replica A, and uses_count stays 1.
+    let mut replay_tx = pool.begin().await.expect("begin replay tx");
+    let replay_err = replica_b
+        .redeem_intent_for_account_in_tx(
+            &mut replay_tx,
+            &exchanged.intent_token,
+            Some(joiner_account_id),
+        )
+        .await
+        .expect_err("second redemption on replica B must fail");
+    assert_eq!(replay_err, InviteRedeemError::IntentAlreadyConsumed);
+    replay_tx.rollback().await.expect("rollback replay tx");
+
+    let mut replay_tx_a = pool.begin().await.expect("begin replay tx on replica A");
+    let replay_err_a = replica_a
+        .redeem_intent_for_account_in_tx(
+            &mut replay_tx_a,
+            &exchanged.intent_token,
+            Some(joiner_account_id),
+        )
+        .await
+        .expect_err("second redemption on replica A must fail");
+    assert_eq!(replay_err_a, InviteRedeemError::IntentAlreadyConsumed);
+    replay_tx_a.rollback().await.expect("rollback replay tx A");
+
+    let uses_after_replay: i32 =
+        sqlx::query_scalar("SELECT uses_count FROM team_invite_links_v2 WHERE id = $1")
+            .bind(link_record.id)
+            .fetch_one(&pool)
+            .await
+            .expect("read uses_count after replay");
+    assert_eq!(uses_after_replay, 1);
+
+    // 4. Expired intent cannot be redeemed on Replica B.
+    let expiring = replica_a
+        .exchange_invite_to_intent(ExchangeInviteRequest {
+            format: "v2".to_owned(),
+            handle: Some(handle.clone()),
+            code: raw_code,
+        })
+        .await
+        .expect("replica A exchanges second intent");
+    sqlx::query(
+        "UPDATE team_invite_intents SET expires_at = NOW() - INTERVAL '1 minute' WHERE token_hash = $1",
+    )
+    .bind(keyring.compute_intent_hmac(&expiring.intent_token).as_slice())
+    .execute(&pool)
+    .await
+    .expect("expire intent in PG");
+
+    let mut expired_tx = pool.begin().await.expect("begin expired redeem tx");
+    let expired_err = replica_b
+        .redeem_intent_for_account_in_tx(
+            &mut expired_tx,
+            &expiring.intent_token,
+            Some(joiner_account_id),
+        )
+        .await
+        .expect_err("expired intent must fail redemption");
+    assert_eq!(expired_err, InviteRedeemError::IntentExpired);
+    expired_tx.rollback().await.expect("rollback expired tx");
+
+    // Cleanup test fixtures.
+    sqlx::query("DELETE FROM team_invite_intents WHERE team_id = $1")
+        .bind(team_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM team_invite_links_v2 WHERE team_id = $1")
+        .bind(team_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM handles WHERE normalized = $1")
+        .bind(&handle)
+        .execute(&pool)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM accounts WHERE id = $1")
+        .bind(joiner_account_id)
+        .execute(&pool)
+        .await
+        .unwrap();
 }

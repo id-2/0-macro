@@ -123,8 +123,45 @@ pub fn build_pending_passkey_stage(
     let (reg_token, attempt_id) =
         store.issue(account_id, email, ceremony, access_token, refresh_token);
 
+    build_pending_passkey_stage_parts(&reg_token, attempt_id, ceremony, env, scope)
+}
+
+async fn build_pending_passkey_stage_async(
+    store: &RegistrationSessionStore,
+    account_id: Option<Uuid>,
+    email: &str,
+    ceremony: ChallengeCeremony,
+    access_token: String,
+    refresh_token: String,
+    env: Environment,
+    scope: SessionCookieScope,
+) -> Result<(Vec<Cookie<'static>>, PendingPasskeyResponse), Response> {
+    let (reg_token, attempt_id) = store
+        .issue_async(account_id, email, ceremony, access_token, refresh_token)
+        .await
+        .map_err(|e| {
+            tracing::error!(error = ?e, "unable to persist registration session");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "unable to create registration session",
+            )
+                .into_response()
+        })?;
+
+    Ok(build_pending_passkey_stage_parts(
+        &reg_token, attempt_id, ceremony, env, scope,
+    ))
+}
+
+fn build_pending_passkey_stage_parts(
+    reg_token: &str,
+    attempt_id: Uuid,
+    ceremony: ChallengeCeremony,
+    env: Environment,
+    scope: SessionCookieScope,
+) -> (Vec<Cookie<'static>>, PendingPasskeyResponse) {
     let mut cookies_to_set = Vec::new();
-    cookies_to_set.push(create_registration_session_cookie_for(&reg_token, env));
+    cookies_to_set.push(create_registration_session_cookie_for(reg_token, env));
     if scope.is_host_only() {
         cookies_to_set.extend(clear_legacy_domain_session_cookies_for(env));
     }
@@ -306,7 +343,7 @@ pub async fn handler(
                 }
             });
 
-            let (stage_cookies, body) = build_pending_passkey_stage(
+            let (stage_cookies, body) = build_pending_passkey_stage_async(
                 RegistrationSessionStore::global(),
                 passkey_state.account_id,
                 &normalized_email,
@@ -315,7 +352,8 @@ pub async fn handler(
                 passwordless_response.refresh_token,
                 ctx.environment,
                 scope,
-            );
+            )
+            .await?;
             for cookie in stage_cookies {
                 cookies.add(cookie);
             }

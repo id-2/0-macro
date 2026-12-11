@@ -572,6 +572,223 @@ pub async fn get_primary_external_mailbox(
     Ok(Some(PrimaryMailboxSelection { provider, address }))
 }
 
+/// Directory view of a `@rox.one` mailbox combined with its owning `accounts.status`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RoxDirectoryEntry {
+    pub account_id: Uuid,
+    pub handle: String,
+    pub address: String,
+    pub inbound_ready: bool,
+    pub outbound_ready: bool,
+    pub blocked: bool,
+}
+
+/// Errors produced by PostgreSQL outbound `@rox.one` sender verification.
+#[derive(Debug, thiserror::Error, PartialEq, Eq)]
+pub enum RoxOutboundSenderError {
+    #[error("sender address is not authorized")]
+    UnauthorizedSender,
+    #[error("account cannot send from another user's Rox address")]
+    SenderSpoofingDenied,
+    #[error("mailbox is not ready for outbound sending")]
+    SenderNotReady,
+    #[error("Rox mailbox storage is unavailable")]
+    StorageUnavailable,
+}
+
+/// Returns true when `address` (or any comma/semicolon-separated address part)
+/// targets the first-party `@rox.one` domain (case-insensitive).
+pub fn is_rox_email_address(address: &str) -> bool {
+    address.split([',', ';']).any(|part| {
+        let trimmed = part.trim();
+        let candidate = trimmed
+            .rsplit_once('<')
+            .and_then(|(_, rest)| rest.strip_suffix('>'))
+            .unwrap_or(trimmed)
+            .trim();
+        candidate
+            .rsplit_once('@')
+            .is_some_and(|(_, domain)| domain.trim().eq_ignore_ascii_case(ROX_MAIL_DOMAIN))
+    })
+}
+
+fn parse_rox_sender_handle_strict(address: &str) -> Option<MailboxHandle> {
+    let trimmed = address.trim();
+    if trimmed.is_empty()
+        || trimmed
+            .bytes()
+            .any(|b| b.is_ascii_control() || b == b',' || b == b';')
+    {
+        return None;
+    }
+    let inner = if let Some(rest) = trimmed.strip_prefix('<') {
+        rest.strip_suffix('>')?
+    } else {
+        trimmed
+    };
+    if inner.is_empty() || inner.contains('<') || inner.contains('>') || inner.contains(' ') {
+        return None;
+    }
+    let (local, domain) = inner.split_once('@')?;
+    if domain.contains('@') || !domain.eq_ignore_ascii_case(ROX_MAIL_DOMAIN) {
+        return None;
+    }
+    let local_lower = local.to_ascii_lowercase();
+    if local_lower.contains('*')
+        || local_lower.contains('+')
+        || local_lower == "catchall"
+        || local_lower == "catch-all"
+    {
+        return None;
+    }
+    MailboxHandle::parse(&local_lower).ok()
+}
+
+fn decode_directory_row(
+    row: &sqlx::postgres::PgRow,
+) -> Result<RoxDirectoryEntry, RoxProvisioningError> {
+    let status = decode_mailbox_row(row)?;
+    let account_status: String = row
+        .try_get("account_status")
+        .map_err(|_| RoxProvisioningError::StorageUnavailable)?;
+    let account_blocked = matches!(account_status.as_str(), "suspended" | "closed");
+    let account_active = account_status == "active";
+    let blocked = status.state.is_blocked() || account_blocked;
+    let inbound_ready = !blocked && account_active && status.inbound_ready;
+    let outbound_ready = !blocked && account_active && status.outbound_ready;
+
+    Ok(RoxDirectoryEntry {
+        account_id: status.account_id,
+        handle: status.handle,
+        address: status.address,
+        inbound_ready,
+        outbound_ready,
+        blocked,
+    })
+}
+
+/// Strictly looks up a `rox_mailboxes` + `accounts` directory entry by exact
+/// normalized handle. Suspended or closed accounts are reported as `blocked`
+/// with `inbound_ready = false` and `outbound_ready = false`.
+pub async fn get_directory_entry_by_handle(
+    db: &PgPool,
+    handle: &str,
+) -> Result<Option<RoxDirectoryEntry>, RoxProvisioningError> {
+    let Ok(parsed) = MailboxHandle::parse_normalized(handle) else {
+        return Ok(None);
+    };
+
+    let row = sqlx::query(
+        r#"
+        SELECT m.account_id, m.handle, m.state, m.inbound_ready, m.outbound_ready,
+               a.status AS account_status
+        FROM rox_mailboxes m
+        INNER JOIN accounts a ON a.id = m.account_id
+        WHERE m.handle = $1
+        "#,
+    )
+    .bind(parsed.as_str())
+    .fetch_optional(db)
+    .await
+    .map_err(|_| RoxProvisioningError::StorageUnavailable)?;
+
+    row.as_ref().map(decode_directory_row).transpose()
+}
+
+/// Looks up a `rox_mailboxes` + `accounts` directory entry by immutable `account_id`.
+pub async fn get_directory_entry_by_account(
+    db: &PgPool,
+    account_id: Uuid,
+) -> Result<Option<RoxDirectoryEntry>, RoxProvisioningError> {
+    let row = sqlx::query(
+        r#"
+        SELECT m.account_id, m.handle, m.state, m.inbound_ready, m.outbound_ready,
+               a.status AS account_status
+        FROM rox_mailboxes m
+        INNER JOIN accounts a ON a.id = m.account_id
+        WHERE m.account_id = $1
+        "#,
+    )
+    .bind(account_id)
+    .fetch_optional(db)
+    .await
+    .map_err(|_| RoxProvisioningError::StorageUnavailable)?;
+
+    row.as_ref().map(decode_directory_row).transpose()
+}
+
+/// Resolves an authenticated caller's immutable `account_id` from `account_user_links`
+/// using `user_profile_id` (`macro|<email>`) and/or `macro_user_id` (`Uuid`).
+pub async fn resolve_account_id_for_profile(
+    db: &PgPool,
+    user_profile_id: &str,
+    macro_user_id: Option<Uuid>,
+) -> Result<Option<Uuid>, RoxProvisioningError> {
+    sqlx::query_scalar::<_, Uuid>(
+        r#"
+        SELECT account_id
+        FROM account_user_links
+        WHERE user_profile_id = $1
+           OR ($2::uuid IS NOT NULL AND macro_user_id = $2)
+        ORDER BY (user_profile_id = $1) DESC
+        LIMIT 1
+        "#,
+    )
+    .bind(user_profile_id)
+    .bind(macro_user_id)
+    .fetch_optional(db)
+    .await
+    .map_err(|_| RoxProvisioningError::StorageUnavailable)
+}
+
+/// Fail-closed PostgreSQL verification for outbound sends whose `from_address`
+/// targets `@rox.one`. Non-`@rox.one` addresses return `Ok(None)`.
+pub async fn verify_pg_outbound_sender_if_rox(
+    db: &PgPool,
+    user_profile_id: &str,
+    macro_user_id: Option<Uuid>,
+    from_address: &str,
+) -> Result<Option<RoxDirectoryEntry>, RoxOutboundSenderError> {
+    if !is_rox_email_address(from_address) {
+        return Ok(None);
+    }
+    let handle = parse_rox_sender_handle_strict(from_address)
+        .ok_or(RoxOutboundSenderError::UnauthorizedSender)?;
+    let sender_account_id = resolve_account_id_for_profile(db, user_profile_id, macro_user_id)
+        .await
+        .map_err(|_| RoxOutboundSenderError::StorageUnavailable)?
+        .ok_or(RoxOutboundSenderError::UnauthorizedSender)?;
+
+    let handle_owner = get_directory_entry_by_handle(db, handle.as_str())
+        .await
+        .map_err(|_| RoxOutboundSenderError::StorageUnavailable)?
+        .ok_or(RoxOutboundSenderError::UnauthorizedSender)?;
+
+    if handle_owner.account_id != sender_account_id {
+        return Err(RoxOutboundSenderError::SenderSpoofingDenied);
+    }
+    if handle_owner.blocked || !handle_owner.outbound_ready {
+        return Err(RoxOutboundSenderError::SenderNotReady);
+    }
+
+    let account_mailbox = get_directory_entry_by_account(db, sender_account_id)
+        .await
+        .map_err(|_| RoxOutboundSenderError::StorageUnavailable)?
+        .ok_or(RoxOutboundSenderError::UnauthorizedSender)?;
+
+    if account_mailbox.blocked
+        || !account_mailbox.outbound_ready
+        || account_mailbox.handle != handle.as_str()
+        || !account_mailbox
+            .address
+            .eq_ignore_ascii_case(&handle.email_address())
+    {
+        return Err(RoxOutboundSenderError::SenderSpoofingDenied);
+    }
+
+    Ok(Some(account_mailbox))
+}
+
 fn decode_mailbox_row(row: &sqlx::postgres::PgRow) -> Result<RoxMailboxStatus, RoxProvisioningError> {
     let account_id: Uuid = row
         .try_get("account_id")

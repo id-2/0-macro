@@ -16,6 +16,7 @@ use utoipa_swagger_ui::SwaggerUi;
 pub(crate) mod context;
 
 // Routes
+mod account_cabinet;
 mod agent_api_keys;
 mod codex;
 mod cursor_api_key;
@@ -304,6 +305,7 @@ fn api_router(state: ApiContext) -> Router {
             },
         ))
         .merge(mobile_welcome_email::router(state.clone()))
+        .merge(account_cabinet::router(state.clone()))
         .nest(
             "/webhooks",
             webhooks::router().layer(axum::middleware::from_fn(

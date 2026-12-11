@@ -39,6 +39,7 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use crate::api::context::ApiContext;
+pub use crate::composition::api::PgInboundStore;
 
 #[cfg(test)]
 mod test;
@@ -252,6 +253,18 @@ pub trait InboundMailboxLookup: Send + Sync {
         &self,
         account_id: Uuid,
     ) -> BoxFuture<'_, Result<Option<InboundMailboxRecord>, InboundEmailError>>;
+
+    /// Resolves an authenticated caller's immutable `account_id` from
+    /// `account_user_links` via `user_profile_id` (`macro|<email>`) and/or
+    /// `macro_user_id` (UUID). Fails closed (`Ok(None)`) when unlinked.
+    fn resolve_account_id<'a>(
+        &'a self,
+        user_profile_id: &'a str,
+        macro_user_id: Option<Uuid>,
+    ) -> BoxFuture<'a, Result<Option<Uuid>, InboundEmailError>> {
+        let _ = (user_profile_id, macro_user_id);
+        Box::pin(async { Ok(None) })
+    }
 }
 
 /// Persistence port for idempotent per-account inbound message storage & threading.
@@ -291,6 +304,8 @@ pub struct InMemoryInboundStore {
 struct InMemoryInboundState {
     mailboxes_by_handle: HashMap<String, InboundMailboxRecord>,
     mailboxes_by_account: HashMap<Uuid, InboundMailboxRecord>,
+    account_by_profile: HashMap<String, Uuid>,
+    account_by_macro_user: HashMap<Uuid, Uuid>,
     messages_by_account: HashMap<Uuid, Vec<StoredInboundMessage>>,
     dedup_index: HashMap<(Uuid, String), StoredInboundMessage>,
     thread_index: HashMap<(Uuid, String), Uuid>,
@@ -318,6 +333,25 @@ impl InMemoryInboundStore {
         state
             .mailboxes_by_account
             .insert(record.account_id, record);
+    }
+
+    /// Registers an identity link from `user_profile_id` / optional `macro_user_id`
+    /// to an immutable `account_id` for caller sender verification tests.
+    pub fn register_account_link(
+        &self,
+        account_id: Uuid,
+        user_profile_id: impl Into<String>,
+        macro_user_id: Option<Uuid>,
+    ) {
+        let mut guard = self.state.lock().expect("in-memory inbound store poisoned");
+        guard
+            .account_by_profile
+            .insert(user_profile_id.into(), account_id);
+        if let Some(macro_user_id) = macro_user_id {
+            guard
+                .account_by_macro_user
+                .insert(macro_user_id, account_id);
+        }
     }
 
     /// Returns all messages stored for `account_id` in delivery order.
@@ -363,6 +397,27 @@ impl InboundMailboxLookup for InMemoryInboundStore {
             .state
             .lock()
             .map(|guard| guard.mailboxes_by_account.get(&account_id).cloned())
+            .map_err(|_| InboundEmailError::StorageUnavailable);
+        Box::pin(async move { result })
+    }
+
+    fn resolve_account_id<'a>(
+        &'a self,
+        user_profile_id: &'a str,
+        macro_user_id: Option<Uuid>,
+    ) -> BoxFuture<'a, Result<Option<Uuid>, InboundEmailError>> {
+        let result = self
+            .state
+            .lock()
+            .map(|guard| {
+                guard
+                    .account_by_profile
+                    .get(user_profile_id)
+                    .copied()
+                    .or_else(|| {
+                        macro_user_id.and_then(|id| guard.account_by_macro_user.get(&id).copied())
+                    })
+            })
             .map_err(|_| InboundEmailError::StorageUnavailable);
         Box::pin(async move { result })
     }
@@ -679,6 +734,62 @@ impl InboundEmailProcessor {
     ) -> Result<InboundMailboxRecord, InboundEmailError> {
         verify_outbound_sender(self.directory.as_ref(), sender_account_id, from_address).await
     }
+
+    /// Fail-closed outbound check for authenticated HTTP/worker callers.
+    ///
+    /// Non-`@rox.one` addresses return `Ok(None)`. Any `@rox.one` address must
+    /// resolve to an active, unblocked, outbound-ready mailbox owned by the caller.
+    pub async fn verify_outbound_sender_if_rox(
+        &self,
+        user_profile_id: &str,
+        macro_user_id: Option<Uuid>,
+        from_address: &str,
+    ) -> Result<Option<InboundMailboxRecord>, InboundEmailError> {
+        verify_outbound_sender_if_rox(
+            self.directory.as_ref(),
+            user_profile_id,
+            macro_user_id,
+            from_address,
+        )
+        .await
+    }
+}
+
+/// Returns true when `address` (or any comma/semicolon-separated address part)
+/// targets the first-party `@rox.one` domain (case-insensitive).
+pub fn is_rox_email_address(address: &str) -> bool {
+    address.split([',', ';']).any(|part| {
+        let trimmed = part.trim();
+        let candidate = trimmed
+            .rsplit_once('<')
+            .and_then(|(_, rest)| rest.strip_suffix('>'))
+            .unwrap_or(trimmed)
+            .trim();
+        candidate
+            .rsplit_once('@')
+            .is_some_and(|(_, domain)| domain.trim().eq_ignore_ascii_case(ROX_MAIL_DOMAIN))
+    })
+}
+
+/// Verifies an outbound `from_address` when it targets `@rox.one`, failing closed
+/// unless the authenticated caller resolves to an active, unblocked, outbound-ready
+/// mailbox owning that exact handle. Non-`@rox.one` addresses return `Ok(None)`.
+pub async fn verify_outbound_sender_if_rox(
+    directory: &dyn InboundMailboxLookup,
+    user_profile_id: &str,
+    macro_user_id: Option<Uuid>,
+    from_address: &str,
+) -> Result<Option<InboundMailboxRecord>, InboundEmailError> {
+    if !is_rox_email_address(from_address) {
+        return Ok(None);
+    }
+    let sender_account_id = directory
+        .resolve_account_id(user_profile_id, macro_user_id)
+        .await?
+        .ok_or(InboundEmailError::UnauthorizedSender)?;
+    verify_outbound_sender(directory, sender_account_id, from_address)
+        .await
+        .map(Some)
 }
 
 /// Standalone sender-ownership check verifying that `sender_account_id` owns
@@ -885,7 +996,9 @@ fn strip_single_angle_brackets(raw: &str) -> Option<&str> {
     Some(inner)
 }
 
-fn parse_rox_recipient_handle(envelope_to: &str) -> Result<MailboxHandle, InboundEmailError> {
+pub(crate) fn parse_rox_recipient_handle(
+    envelope_to: &str,
+) -> Result<MailboxHandle, InboundEmailError> {
     let inner = strip_single_angle_brackets(envelope_to)
         .ok_or(InboundEmailError::CatchAllForbidden)?;
 

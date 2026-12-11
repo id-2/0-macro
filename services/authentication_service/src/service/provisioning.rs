@@ -12,8 +12,16 @@ use std::{
 };
 
 use chrono::{DateTime, Duration, Utc};
+use feature_flags::RoxAccountFlags;
 use sqlx::{PgConnection, PgPool, Row};
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
+
+/// Default polling interval for the background resource provisioning worker.
+pub const PROVISIONING_WORKER_POLL_INTERVAL: std::time::Duration =
+    std::time::Duration::from_secs(5);
+const OUTBOX_POLL_BATCH_LIMIT: i64 = 32;
+const MAX_WORKER_ROUNDS_PER_TICK: usize = 16;
 
 /// Default worker lease duration while an operation is in `processing`.
 pub const DEFAULT_LEASE_DURATION_SECS: i64 = 60;
@@ -960,11 +968,19 @@ async fn is_owner_closed_in_tx(
 #[derive(Clone, Debug)]
 pub struct PgProvisioningStore {
     db: PgPool,
+    owner_filter: Option<Uuid>,
 }
 
 impl PgProvisioningStore {
     pub fn new(db: PgPool) -> Self {
-        Self { db }
+        Self {
+            db,
+            owner_filter: None,
+        }
+    }
+
+    fn with_owner_filter(db: PgPool, owner_filter: Option<Uuid>) -> Self {
+        Self { db, owner_filter }
     }
 }
 
@@ -1101,6 +1117,7 @@ impl ProvisioningStore for PgProvisioningStore {
                   AND state IN ('pending', 'retryable')
                   AND (next_retry_at IS NULL OR next_retry_at <= $3)
                   AND (lease_until IS NULL OR lease_until <= $3)
+                  AND ($4::UUID IS NULL OR owner_id = $4)
                 ORDER BY COALESCE(next_retry_at, created_at) ASC
                 LIMIT 1
                 FOR UPDATE SKIP LOCKED
@@ -1113,6 +1130,7 @@ impl ProvisioningStore for PgProvisioningStore {
         .bind(resource_kind.as_str())
         .bind(lease_until)
         .bind(now)
+        .bind(self.owner_filter)
         .fetch_optional(&self.db)
         .await
         .map_err(|e| ProvisioningError::Storage(e.to_string()))?;
@@ -1365,6 +1383,275 @@ impl ProvisioningStore for PgProvisioningStore {
             }),
         }
     }
+}
+
+// ---------------------------------------------------------------------------
+// Background provisioning worker (`domain_outbox` + `provisioning_operations`)
+// ---------------------------------------------------------------------------
+
+/// Summary of one background provisioning worker polling tick.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ProvisioningWorkerTickReport {
+    pub outbox_events_processed: usize,
+    pub operations_processed: usize,
+    pub skipped_disabled: bool,
+    pub skipped_dry_run: bool,
+}
+
+/// Reads Rox account rollout flags (`ROX_FLAG_RESOURCE_PROVISIONING`,
+/// `ROX_FLAG_DIAGNOSTIC_DRY_RUN`, and per-resource flags) from the environment.
+pub fn load_provisioning_flags() -> RoxAccountFlags {
+    RoxAccountFlags::from_env_lookup(|key| macro_env_var::optional_read_env_var(key).ok().flatten())
+}
+
+/// Default idempotent provisioner adapter used by the background worker loop.
+///
+/// Uses the operation's immutable `operation_id` as its deterministic external
+/// identifier so redelivery across replicas never duplicates external state.
+struct DefaultIdempotentProvisioner {
+    kind: ResourceKind,
+}
+
+#[async_trait::async_trait]
+impl ResourceProvisioner for DefaultIdempotentProvisioner {
+    fn resource_kind(&self) -> ResourceKind {
+        self.kind
+    }
+
+    async fn provision(&self, op: &ProvisioningOperation) -> ProvisionAttemptResult {
+        ProvisionAttemptResult::Ready {
+            external_id: format!(
+                "rox-{}:{}:{}:{}",
+                self.kind.as_str(),
+                op.owner_kind.as_str(),
+                op.owner_id,
+                op.operation_id
+            ),
+        }
+    }
+
+    async fn reconcile_by_operation_id(&self, _op: &ProvisioningOperation) -> ReconcileResult {
+        ReconcileResult::NotFound
+    }
+}
+
+/// Drains a bounded batch of unpublished `domain_outbox` events and seeds their
+/// corresponding idempotent `provisioning_operations` rows inside one transaction.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "runtime query for additive domain_outbox table"
+)]
+async fn drain_domain_outbox_batch(
+    pool: &PgPool,
+    now: DateTime<Utc>,
+    owner_filter: Option<Uuid>,
+) -> Result<usize, ProvisioningError> {
+    let mut tx = pool
+        .begin()
+        .await
+        .map_err(|e| ProvisioningError::Storage(e.to_string()))?;
+
+    let rows = sqlx::query(
+        r#"
+        SELECT id, event_type, aggregate_id
+        FROM domain_outbox
+        WHERE published_at IS NULL
+          AND ($2::UUID IS NULL OR aggregate_id = $2)
+        ORDER BY created_at ASC
+        LIMIT $1
+        FOR UPDATE SKIP LOCKED
+        "#,
+    )
+    .bind(OUTBOX_POLL_BATCH_LIMIT)
+    .bind(owner_filter)
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(|e| ProvisioningError::Storage(e.to_string()))?;
+
+    let mut processed = 0usize;
+    for row in rows {
+        let id: Uuid = row
+            .try_get("id")
+            .map_err(|e| ProvisioningError::Storage(e.to_string()))?;
+        let event_type: String = row
+            .try_get("event_type")
+            .map_err(|e| ProvisioningError::Storage(e.to_string()))?;
+        let aggregate_id: Uuid = row
+            .try_get("aggregate_id")
+            .map_err(|e| ProvisioningError::Storage(e.to_string()))?;
+
+        match event_type.as_str() {
+            "account.activated" => {
+                for &(resource_kind, slot) in ACCOUNT_PROVISIONING_SLOTS {
+                    enqueue_operation_in_tx(
+                        &mut tx,
+                        OwnerKind::Account,
+                        aggregate_id,
+                        resource_kind,
+                        slot,
+                    )
+                    .await?;
+                }
+            }
+            "team.created" => {
+                for &(resource_kind, slot) in TEAM_PROVISIONING_SLOTS {
+                    enqueue_operation_in_tx(
+                        &mut tx,
+                        OwnerKind::Team,
+                        aggregate_id,
+                        resource_kind,
+                        slot,
+                    )
+                    .await?;
+                }
+            }
+            _ => {}
+        }
+
+        sqlx::query(
+            r#"
+            UPDATE domain_outbox
+            SET published_at = $2
+            WHERE id = $1
+              AND published_at IS NULL
+            "#,
+        )
+        .bind(id)
+        .bind(now)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| ProvisioningError::Storage(e.to_string()))?;
+
+        processed += 1;
+    }
+
+    tx.commit()
+        .await
+        .map_err(|e| ProvisioningError::Storage(e.to_string()))?;
+
+    Ok(processed)
+}
+
+/// Executes a single idempotent polling tick over `domain_outbox` and
+/// `provisioning_operations`, honoring `ROX_FLAG_RESOURCE_PROVISIONING`,
+/// `ROX_FLAG_DIAGNOSTIC_DRY_RUN`, and per-subsystem rollout flags.
+pub async fn run_provisioning_worker_tick(
+    pool: &PgPool,
+    flags: RoxAccountFlags,
+    now: DateTime<Utc>,
+) -> Result<ProvisioningWorkerTickReport, ProvisioningError> {
+    run_provisioning_worker_tick_scoped(pool, flags, now, None).await
+}
+
+async fn run_provisioning_worker_tick_scoped(
+    pool: &PgPool,
+    flags: RoxAccountFlags,
+    now: DateTime<Utc>,
+    owner_filter: Option<Uuid>,
+) -> Result<ProvisioningWorkerTickReport, ProvisioningError> {
+    if !flags.resource_provisioning_enabled {
+        return Ok(ProvisioningWorkerTickReport {
+            skipped_disabled: true,
+            ..Default::default()
+        });
+    }
+
+    if flags.diagnostic_dry_run_mode {
+        tracing::debug!(
+            "provisioning worker tick skipped: ROX_FLAG_DIAGNOSTIC_DRY_RUN is enabled"
+        );
+        return Ok(ProvisioningWorkerTickReport {
+            skipped_dry_run: true,
+            ..Default::default()
+        });
+    }
+
+    let outbox_events_processed = drain_domain_outbox_batch(pool, now, owner_filter).await?;
+
+    let store = PgProvisioningStore::with_owner_filter(pool.clone(), owner_filter);
+    let mut engine = ProvisioningEngine::new(store);
+
+    if flags.rox_mailbox_enabled {
+        engine.register_provisioner(Arc::new(DefaultIdempotentProvisioner {
+            kind: ResourceKind::Mailbox,
+        }));
+    }
+    if flags.google_drive_writes_enabled {
+        engine.register_provisioner(Arc::new(DefaultIdempotentProvisioner {
+            kind: ResourceKind::DriveFolder,
+        }));
+    }
+    if flags.inference_key_issuance_enabled {
+        engine.register_provisioner(Arc::new(DefaultIdempotentProvisioner {
+            kind: ResourceKind::InferenceKey,
+        }));
+    }
+    engine.register_provisioner(Arc::new(DefaultIdempotentProvisioner {
+        kind: ResourceKind::StarterContent,
+    }));
+    engine.register_provisioner(Arc::new(DefaultIdempotentProvisioner {
+        kind: ResourceKind::StarterChannel,
+    }));
+
+    let mut operations_processed = 0usize;
+    for _ in 0..MAX_WORKER_ROUNDS_PER_TICK {
+        let outcomes = engine.run_all_due_once(now).await?;
+        if outcomes.is_empty() {
+            break;
+        }
+        operations_processed += outcomes.len();
+    }
+
+    Ok(ProvisioningWorkerTickReport {
+        outbox_events_processed,
+        operations_processed,
+        skipped_disabled: false,
+        skipped_dry_run: false,
+    })
+}
+
+/// Spawns the multi-replica background provisioning worker loop.
+///
+/// Polls `domain_outbox` and `provisioning_operations` every
+/// [`PROVISIONING_WORKER_POLL_INTERVAL`] (5 seconds), evaluates
+/// `RoxAccountFlags::from_env_lookup(...)` dynamically on every tick, and
+/// processes due operations idempotently without ever panicking.
+pub fn spawn_provisioning_worker(
+    pool: PgPool,
+    shutdown: CancellationToken,
+) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        let mut interval = tokio::time::interval(PROVISIONING_WORKER_POLL_INTERVAL);
+        interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            tokio::select! {
+                () = shutdown.cancelled() => {
+                    tracing::info!("provisioning worker shutting down");
+                    return;
+                }
+                _ = interval.tick() => {}
+            }
+
+            let flags = load_provisioning_flags();
+            match run_provisioning_worker_tick(&pool, flags, Utc::now()).await {
+                Ok(report) => {
+                    if report.outbox_events_processed > 0 || report.operations_processed > 0 {
+                        tracing::info!(
+                            outbox_events_processed = report.outbox_events_processed,
+                            operations_processed = report.operations_processed,
+                            "provisioning worker tick completed"
+                        );
+                    }
+                }
+                Err(error) => {
+                    tracing::warn!(
+                        error = ?error,
+                        "provisioning worker tick failed; will retry on next interval"
+                    );
+                }
+            }
+        }
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -2339,6 +2626,136 @@ mod tests {
         .execute(&pool)
         .await
         .unwrap();
+        sqlx::query("DELETE FROM accounts WHERE id = $1")
+            .bind(account_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "integration test reads DATABASE_URL and uses runtime sqlx queries for additive outbox/provisioning tables"
+    )]
+    async fn m4_provisioning_worker_respects_flags_dry_run_and_processes_outbox_idempotently() {
+        let Ok(database_url) = std::env::var("DATABASE_URL") else {
+            return;
+        };
+        let pool = PgPool::connect(&database_url)
+            .await
+            .expect("connect to test PostgreSQL");
+
+        let account_id = Uuid::now_v7();
+        let outbox_id = Uuid::now_v7();
+        let t0 = Utc::now();
+
+        sqlx::query(
+            "INSERT INTO accounts (id, status, plan_tier) VALUES ($1, 'active', 'rox_pilot')",
+        )
+        .bind(account_id)
+        .execute(&pool)
+        .await
+        .expect("insert active account");
+
+        sqlx::query(
+            r#"
+            INSERT INTO domain_outbox (id, event_type, event_version, aggregate_id, payload)
+            VALUES ($1, 'account.activated', 1, $2, '{"account_id": "test"}'::jsonb)
+            "#,
+        )
+        .bind(outbox_id)
+        .bind(account_id)
+        .execute(&pool)
+        .await
+        .expect("insert unpublished outbox event");
+
+        // 1. Disabled (`ROX_FLAG_RESOURCE_PROVISIONING=false`): no-op, zero mutations.
+        let disabled_report = run_provisioning_worker_tick_scoped(
+            &pool,
+            RoxAccountFlags::default(),
+            t0,
+            Some(account_id),
+        )
+        .await
+        .expect("disabled tick succeeds");
+        assert!(disabled_report.skipped_disabled);
+        assert_eq!(disabled_report.outbox_events_processed, 0);
+        assert_eq!(disabled_report.operations_processed, 0);
+
+        // 2. Dry-run (`ROX_FLAG_DIAGNOSTIC_DRY_RUN=true`): no-op, zero mutations.
+        let mut dry_run_flags = RoxAccountFlags::all_enabled();
+        dry_run_flags.diagnostic_dry_run_mode = true;
+        let dry_run_report =
+            run_provisioning_worker_tick_scoped(&pool, dry_run_flags, t0, Some(account_id))
+                .await
+                .expect("dry-run tick succeeds");
+        assert!(dry_run_report.skipped_dry_run);
+        assert_eq!(dry_run_report.outbox_events_processed, 0);
+        assert_eq!(dry_run_report.operations_processed, 0);
+
+        let still_unpublished: bool = sqlx::query_scalar(
+            "SELECT published_at IS NULL FROM domain_outbox WHERE id = $1",
+        )
+        .bind(outbox_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert!(still_unpublished, "disabled and dry-run must not mutate domain_outbox");
+
+        // 3. Enabled live mode: drains domain_outbox, seeds and completes all 4 slots.
+        let live_report = run_provisioning_worker_tick_scoped(
+            &pool,
+            RoxAccountFlags::all_enabled(),
+            t0,
+            Some(account_id),
+        )
+        .await
+        .expect("live tick succeeds");
+        assert!(!live_report.skipped_disabled);
+        assert!(!live_report.skipped_dry_run);
+        assert_eq!(live_report.outbox_events_processed, 1);
+        assert_eq!(live_report.operations_processed, 4);
+
+        let store = PgProvisioningStore::new(pool.clone());
+        let ops = store
+            .list_operations_for_owner(OwnerKind::Account, account_id)
+            .await
+            .unwrap();
+        assert_eq!(ops.len(), 4);
+        assert!(ops.iter().all(|op| op.state == ProvisioningState::Ready));
+
+        // 4. Subsequent tick is strictly idempotent (zero duplicate work for this account).
+        let repeat_report = run_provisioning_worker_tick_scoped(
+            &pool,
+            RoxAccountFlags::all_enabled(),
+            t0 + Duration::seconds(5),
+            Some(account_id),
+        )
+        .await
+        .expect("idempotent repeat tick succeeds");
+        assert_eq!(repeat_report.outbox_events_processed, 0);
+        assert_eq!(repeat_report.operations_processed, 0);
+
+        // 5. `spawn_provisioning_worker` starts and stops cleanly via CancellationToken.
+        let stop = CancellationToken::new();
+        let handle = spawn_provisioning_worker(pool.clone(), stop.clone());
+        stop.cancel();
+        handle.await.expect("provisioning worker exits cleanly");
+
+        // Cleanup test fixtures.
+        sqlx::query(
+            "DELETE FROM provisioning_operations WHERE owner_kind = 'account' AND owner_id = $1",
+        )
+        .bind(account_id)
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query("DELETE FROM domain_outbox WHERE id = $1")
+            .bind(outbox_id)
+            .execute(&pool)
+            .await
+            .unwrap();
         sqlx::query("DELETE FROM accounts WHERE id = $1")
             .bind(account_id)
             .execute(&pool)

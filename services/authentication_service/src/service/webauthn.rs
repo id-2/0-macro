@@ -1618,21 +1618,56 @@ impl std::fmt::Debug for HeldRegistrationSession {
 /// Server-side custody store for short-lived (`__Host-rox-reg-session`) sessions.
 ///
 /// Keys entries by `SHA256(session_token)` so raw cookie values are never stored
-/// in memory tables, enforces a 15-minute TTL, and consumes each session at most once.
+/// in memory or PostgreSQL, enforces a 15-minute TTL, and consumes each session at most once.
+///
+/// Supports both PostgreSQL-backed multi-replica custody ([`Self::with_pg_pool`])
+/// and pure in-memory storage ([`Self::new`]) for unit tests.
 #[derive(Default)]
 pub struct RegistrationSessionStore {
     entries: Mutex<HashMap<[u8; 32], HeldRegistrationSession>>,
+    pg_pool: OnceLock<PgPool>,
 }
+
+static GLOBAL_REGISTRATION_SESSION_STORE: OnceLock<RegistrationSessionStore> = OnceLock::new();
 
 impl RegistrationSessionStore {
     /// Process-wide store used by HTTP handlers.
     pub fn global() -> &'static Self {
-        static STORE: OnceLock<RegistrationSessionStore> = OnceLock::new();
-        STORE.get_or_init(RegistrationSessionStore::default)
+        GLOBAL_REGISTRATION_SESSION_STORE.get_or_init(RegistrationSessionStore::default)
     }
 
+    /// Creates a pure in-memory store (used by unit tests).
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Creates a PostgreSQL-backed multi-replica registration session store
+    /// persisting SHA-256 token digests in `rox_registration_sessions`.
+    pub fn with_pg_pool(pool: PgPool) -> Self {
+        let pg_pool = OnceLock::new();
+        let _ = pg_pool.set(pool);
+        Self {
+            entries: Mutex::new(HashMap::new()),
+            pg_pool,
+        }
+    }
+
+    /// Installs `store` as the process-wide global store (or attaches its
+    /// PostgreSQL pool if `global()` was initialized earlier).
+    pub fn install_global(store: RegistrationSessionStore) -> &'static Self {
+        if let Some(existing) = GLOBAL_REGISTRATION_SESSION_STORE.get() {
+            if let Some(pool) = store.pg_pool.get() {
+                let _ = existing.pg_pool.set(pool.clone());
+            }
+            existing
+        } else {
+            GLOBAL_REGISTRATION_SESSION_STORE.get_or_init(|| store)
+        }
+    }
+
+    /// Returns whether this store is backed by PostgreSQL.
+    pub fn has_pg_pool(&self) -> bool {
+        self.pg_pool.get().is_some()
     }
 
     fn hash_token(token: &str) -> [u8; 32] {
@@ -1685,15 +1720,179 @@ impl RegistrationSessionStore {
         (token, attempt_id)
     }
 
+    /// Issues a 15-minute registration session, persisting `SHA256(token)` into
+    /// PostgreSQL (`rox_registration_sessions`) when PG-backed so any replica can
+    /// validate and single-use consume the session.
+    pub async fn issue_async(
+        &self,
+        account_id: Option<Uuid>,
+        email: &str,
+        required_ceremony: ChallengeCeremony,
+        access_token: String,
+        refresh_token: String,
+    ) -> Result<(String, Uuid), WebAuthnError> {
+        self.issue_async_at(
+            account_id,
+            email,
+            required_ceremony,
+            access_token,
+            refresh_token,
+            Utc::now(),
+        )
+        .await
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime query for additive rox_registration_sessions table"
+    )]
+    pub async fn issue_async_at(
+        &self,
+        account_id: Option<Uuid>,
+        email: &str,
+        required_ceremony: ChallengeCeremony,
+        access_token: String,
+        refresh_token: String,
+        now: DateTime<Utc>,
+    ) -> Result<(String, Uuid), WebAuthnError> {
+        let normalized_email = email.trim().to_ascii_lowercase();
+        let resolved_account_id = match (account_id, self.pg_pool.get()) {
+            (Some(id), _) => Some(id),
+            (None, Some(pool)) => {
+                resolve_or_ensure_account_id_for_email(pool, &normalized_email).await?
+            }
+            (None, None) => None,
+        };
+
+        let token = generate_challenge_b64();
+        let attempt_id = Uuid::now_v7();
+        let expires_at = now + Duration::seconds(REGISTRATION_SESSION_TTL_SECONDS);
+        let token_hash = Self::hash_token(&token);
+
+        if let (Some(pool), Some(acct_id)) = (self.pg_pool.get(), resolved_account_id) {
+            sqlx::query(
+                r#"
+                INSERT INTO rox_registration_sessions (
+                    token_hash, account_id, email, expires_at
+                )
+                VALUES ($1, $2, $3, $4)
+                "#,
+            )
+            .bind(token_hash.as_slice())
+            .bind(acct_id)
+            .bind(&normalized_email)
+            .bind(expires_at)
+            .execute(pool)
+            .await
+            .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+        }
+
+        let entry = HeldRegistrationSession {
+            attempt_id,
+            account_id: resolved_account_id,
+            email: normalized_email,
+            required_ceremony,
+            access_token,
+            refresh_token,
+            expires_at,
+        };
+        let mut guard = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+        guard.retain(|_, existing| existing.expires_at > now);
+        guard.insert(token_hash, entry);
+        Ok((token, attempt_id))
+    }
+
     /// Looks up a non-expired registration session without consuming it.
     pub fn peek(&self, token: &str) -> Option<HeldRegistrationSession> {
         self.peek_at(token, Utc::now())
+    }
+
+    /// Alias for [`Self::peek`] that validates a registration session token.
+    pub fn validate(&self, token: &str) -> Option<HeldRegistrationSession> {
+        self.peek(token)
     }
 
     pub fn peek_at(&self, token: &str, now: DateTime<Utc>) -> Option<HeldRegistrationSession> {
         let guard = self.entries.lock().unwrap_or_else(|e| e.into_inner());
         let entry = guard.get(&Self::hash_token(token))?;
         (entry.expires_at > now).then(|| entry.clone())
+    }
+
+    /// Validates a registration session without consuming it, checking PostgreSQL
+    /// (`rox_registration_sessions`) when PG-backed so sessions issued on another
+    /// replica are recognized and consumed/expired sessions are rejected.
+    pub async fn validate_async(
+        &self,
+        token: &str,
+    ) -> Result<Option<HeldRegistrationSession>, WebAuthnError> {
+        self.validate_async_at(token, Utc::now()).await
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime query for additive rox_registration_sessions table"
+    )]
+    pub async fn validate_async_at(
+        &self,
+        token: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Option<HeldRegistrationSession>, WebAuthnError> {
+        let key = Self::hash_token(token);
+
+        let Some(pool) = self.pg_pool.get() else {
+            return Ok(self.peek_at(token, now));
+        };
+
+        let row = sqlx::query(
+            r#"
+            SELECT account_id, email, expires_at, consumed_at
+            FROM rox_registration_sessions
+            WHERE token_hash = $1
+            "#,
+        )
+        .bind(key.as_slice())
+        .fetch_optional(pool)
+        .await
+        .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+
+        let Some(row) = row else {
+            // Allow pre-account in-memory-only fallback if account_id was None.
+            let local = self.peek_at(token, now);
+            return Ok(local.filter(|entry| entry.account_id.is_none()));
+        };
+
+        let account_id: Uuid = row
+            .try_get("account_id")
+            .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+        let email: String = row
+            .try_get("email")
+            .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+        let expires_at: DateTime<Utc> = row
+            .try_get("expires_at")
+            .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+        let consumed_at: Option<DateTime<Utc>> = row
+            .try_get("consumed_at")
+            .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+
+        if consumed_at.is_some() || expires_at <= now {
+            let mut guard = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+            guard.remove(&key);
+            return Ok(None);
+        }
+
+        if let Some(local) = self.peek_at(token, now) {
+            return Ok(Some(local));
+        }
+
+        Ok(Some(HeldRegistrationSession {
+            attempt_id: Uuid::nil(),
+            account_id: Some(account_id),
+            email,
+            required_ceremony: ChallengeCeremony::Register,
+            access_token: String::new(),
+            refresh_token: String::new(),
+            expires_at,
+        }))
     }
 
     /// Atomically consumes a registration session after passkey verification succeeds.
@@ -1739,6 +1938,137 @@ impl RegistrationSessionStore {
             .remove(&key)
             .ok_or(WebAuthnError::RegistrationSessionNotFoundOrExpired)?;
         Ok(consumed)
+    }
+
+    /// Atomically consumes a registration session across replicas using PostgreSQL
+    /// (`rox_registration_sessions`) when PG-backed, or in-memory when standalone.
+    pub async fn consume_async(
+        &self,
+        token: &str,
+        email: &str,
+        attempt_id: Option<Uuid>,
+        ceremony: ChallengeCeremony,
+    ) -> Result<HeldRegistrationSession, WebAuthnError> {
+        self.consume_async_at(token, email, attempt_id, ceremony, Utc::now())
+            .await
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime query for additive rox_registration_sessions table"
+    )]
+    pub async fn consume_async_at(
+        &self,
+        token: &str,
+        email: &str,
+        attempt_id: Option<Uuid>,
+        ceremony: ChallengeCeremony,
+        now: DateTime<Utc>,
+    ) -> Result<HeldRegistrationSession, WebAuthnError> {
+        let Some(pool) = self.pg_pool.get() else {
+            return self.consume_at(token, email, attempt_id, ceremony, now);
+        };
+
+        let key = Self::hash_token(token);
+        let normalized_email = email.trim().to_ascii_lowercase();
+
+        let row = sqlx::query(
+            r#"
+            SELECT account_id, email, expires_at, consumed_at
+            FROM rox_registration_sessions
+            WHERE token_hash = $1
+            "#,
+        )
+        .bind(key.as_slice())
+        .fetch_optional(pool)
+        .await
+        .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+
+        let Some(row) = row else {
+            // Only fall back to local memory if this entry had no account_id (not PG-persisted).
+            let has_unlinked_local = {
+                let guard = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+                guard.get(&key).is_some_and(|e| e.account_id.is_none())
+            };
+            if has_unlinked_local {
+                return self.consume_at(token, email, attempt_id, ceremony, now);
+            }
+            return Err(WebAuthnError::RegistrationSessionNotFoundOrExpired);
+        };
+
+        let pg_account_id: Uuid = row
+            .try_get("account_id")
+            .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+        let pg_email: String = row
+            .try_get("email")
+            .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+        let pg_expires_at: DateTime<Utc> = row
+            .try_get("expires_at")
+            .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+        let pg_consumed_at: Option<DateTime<Utc>> = row
+            .try_get("consumed_at")
+            .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+
+        if pg_consumed_at.is_some() || pg_expires_at <= now {
+            let mut guard = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+            guard.remove(&key);
+            return Err(WebAuthnError::RegistrationSessionNotFoundOrExpired);
+        }
+
+        if pg_email.trim().to_ascii_lowercase() != normalized_email {
+            return Err(WebAuthnError::RegistrationSessionMismatch);
+        }
+
+        // Validate local ceremony / attempt_id if present on the issuing replica before consuming.
+        {
+            let guard = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(local) = guard.get(&key) {
+                if local.required_ceremony != ceremony {
+                    return Err(WebAuthnError::RegistrationSessionMismatch);
+                }
+                if let Some(expected_attempt) = attempt_id
+                    && local.attempt_id != expected_attempt
+                {
+                    return Err(WebAuthnError::RegistrationSessionMismatch);
+                }
+            }
+        }
+
+        let update = sqlx::query(
+            r#"
+            UPDATE rox_registration_sessions
+            SET consumed_at = $2
+            WHERE token_hash = $1
+              AND consumed_at IS NULL
+              AND expires_at > $2
+            "#,
+        )
+        .bind(key.as_slice())
+        .bind(now)
+        .execute(pool)
+        .await
+        .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+
+        if update.rows_affected() != 1 {
+            let mut guard = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+            guard.remove(&key);
+            return Err(WebAuthnError::RegistrationSessionNotFoundOrExpired);
+        }
+
+        let local = {
+            let mut guard = self.entries.lock().unwrap_or_else(|e| e.into_inner());
+            guard.remove(&key)
+        };
+
+        Ok(local.unwrap_or(HeldRegistrationSession {
+            attempt_id: attempt_id.unwrap_or_else(Uuid::nil),
+            account_id: Some(pg_account_id),
+            email: pg_email,
+            required_ceremony: ceremony,
+            access_token: String::new(),
+            refresh_token: String::new(),
+            expires_at: pg_expires_at,
+        }))
     }
 }
 
@@ -2588,5 +2918,137 @@ mod tests {
                 .unwrap_err(),
             WebAuthnError::RegistrationSessionNotFoundOrExpired
         );
+    }
+
+    #[tokio::test]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "integration test reads DATABASE_URL and uses runtime sqlx queries for additive rox_registration_sessions table"
+    )]
+    async fn m4_pg_registration_session_store_persists_sha256_and_consumes_once_across_replicas() {
+        let Ok(database_url) = std::env::var("DATABASE_URL") else {
+            return;
+        };
+        let pool = PgPool::connect(&database_url)
+            .await
+            .expect("connect to test PostgreSQL");
+
+        let account_id = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO accounts (id, status, plan_tier) VALUES ($1, 'pending', 'rox_pilot')",
+        )
+        .bind(account_id)
+        .execute(&pool)
+        .await
+        .expect("insert pending test account");
+
+        let replica_a = RegistrationSessionStore::with_pg_pool(pool.clone());
+        let replica_b = RegistrationSessionStore::with_pg_pool(pool.clone());
+        let t0 = Utc::now();
+
+        let (token, attempt_id) = replica_a
+            .issue_async_at(
+                Some(account_id),
+                "MultiReplica@Example.com",
+                ChallengeCeremony::Register,
+                "held-access-jwt".to_owned(),
+                "held-refresh-jwt".to_owned(),
+                t0,
+            )
+            .await
+            .expect("replica A issues PG-backed registration session");
+
+        // Verify PostgreSQL stores SHA-256(token), never the raw token.
+        let expected_hash: [u8; 32] = Sha256::digest(token.as_bytes()).into();
+        let stored_hash: Vec<u8> = sqlx::query_scalar(
+            "SELECT token_hash FROM rox_registration_sessions WHERE account_id = $1",
+        )
+        .bind(account_id)
+        .fetch_one(&pool)
+        .await
+        .expect("session row persisted in PostgreSQL");
+        assert_eq!(stored_hash.as_slice(), expected_hash.as_slice());
+        assert_ne!(stored_hash.as_slice(), token.as_bytes());
+
+        // Replica B (completely separate instance) validates the session before expiry.
+        let validated = replica_b
+            .validate_async_at(&token, t0 + Duration::minutes(1))
+            .await
+            .expect("replica B validates")
+            .expect("session active on replica B");
+        assert_eq!(validated.account_id, Some(account_id));
+        assert_eq!(validated.email, "multireplica@example.com");
+
+        // Replica B rejects validation after expiry.
+        assert!(
+            replica_b
+                .validate_async_at(&token, t0 + Duration::minutes(16))
+                .await
+                .expect("expired check succeeds")
+                .is_none()
+        );
+
+        // Wrong email does not consume the session.
+        assert_eq!(
+            replica_b
+                .consume_async_at(
+                    &token,
+                    "wrong@example.com",
+                    Some(attempt_id),
+                    ChallengeCeremony::Register,
+                    t0 + Duration::minutes(2),
+                )
+                .await
+                .unwrap_err(),
+            WebAuthnError::RegistrationSessionMismatch
+        );
+
+        // Replica B consumes the session atomically once.
+        let consumed = replica_b
+            .consume_async_at(
+                &token,
+                "multireplica@example.com",
+                Some(attempt_id),
+                ChallengeCeremony::Register,
+                t0 + Duration::minutes(2),
+            )
+            .await
+            .expect("replica B consumes once");
+        assert_eq!(consumed.account_id, Some(account_id));
+        assert_eq!(consumed.email, "multireplica@example.com");
+
+        // Replay on either Replica A or Replica B fails.
+        assert_eq!(
+            replica_a
+                .consume_async_at(
+                    &token,
+                    "multireplica@example.com",
+                    Some(attempt_id),
+                    ChallengeCeremony::Register,
+                    t0 + Duration::minutes(3),
+                )
+                .await
+                .unwrap_err(),
+            WebAuthnError::RegistrationSessionNotFoundOrExpired
+        );
+        assert!(
+            replica_a
+                .validate_async_at(&token, t0 + Duration::minutes(3))
+                .await
+                .expect("post-consume validate")
+                .is_none()
+        );
+
+        // Cleanup test fixtures.
+        sqlx::query("DELETE FROM rox_registration_sessions WHERE account_id = $1")
+            .bind(account_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("DELETE FROM accounts WHERE id = $1")
+            .bind(account_id)
+            .execute(&pool)
+            .await
+            .unwrap();
     }
 }

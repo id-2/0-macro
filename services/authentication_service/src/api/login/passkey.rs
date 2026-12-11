@@ -174,6 +174,7 @@ fn authenticated_human_email(user: &MacroUserAuthentication) -> Option<String> {
 /// 2. An active authenticated human session owned by `email` (for enrolling a 2nd+ passkey).
 ///
 /// Never falls back to a client-supplied `attempt_id` without one of these proofs.
+#[cfg_attr(not(test), allow(dead_code))]
 fn authorize_passkey_registration(
     store: &RegistrationSessionStore,
     reg_token: Option<&str>,
@@ -221,6 +222,57 @@ fn authorize_passkey_registration(
     ))
 }
 
+async fn authorize_passkey_registration_async(
+    store: &RegistrationSessionStore,
+    reg_token: Option<&str>,
+    authenticated_user: Option<&MacroUserAuthentication>,
+    email: &str,
+    requested_attempt_id: Option<Uuid>,
+) -> Result<PasskeyRegistrationAuth, Response> {
+    if let Some(tok) = reg_token {
+        let Some(session) = store.validate_async(tok).await.map_err(map_webauthn_error)? else {
+            return Err(text(
+                StatusCode::UNAUTHORIZED,
+                "registration session expired",
+            ));
+        };
+        if session.email != email || session.required_ceremony != ChallengeCeremony::Register {
+            return Err(text(
+                StatusCode::BAD_REQUEST,
+                "registration session mismatch",
+            ));
+        }
+        if let Some(requested_attempt) = requested_attempt_id
+            && !session.attempt_id.is_nil()
+            && requested_attempt != session.attempt_id
+        {
+            return Err(text(
+                StatusCode::BAD_REQUEST,
+                "registration session mismatch",
+            ));
+        }
+        let attempt_id = if session.attempt_id.is_nil() {
+            requested_attempt_id.unwrap_or_else(Uuid::now_v7)
+        } else {
+            session.attempt_id
+        };
+        return Ok(PasskeyRegistrationAuth::RegistrationSession { attempt_id });
+    }
+
+    if let Some(user) = authenticated_user
+        && authenticated_human_email(user).as_deref() == Some(email)
+    {
+        return Ok(PasskeyRegistrationAuth::AuthenticatedHumanSession {
+            attempt_id: requested_attempt_id,
+        });
+    }
+
+    Err(text(
+        StatusCode::UNAUTHORIZED,
+        "registration session or authenticated session required",
+    ))
+}
+
 /// Forbids bypassing transactional `POST /registration/complete` (`complete_registration_in_tx`)
 /// for `pending` accounts and blocks `suspended`/`closed` accounts from registering passkeys.
 fn ensure_account_status_allows_direct_passkey_register(
@@ -238,7 +290,7 @@ fn ensure_account_status_allows_direct_passkey_register(
     }
 }
 
-fn upgrade_registration_session(
+async fn upgrade_registration_session(
     cookies: &Cookies,
     email: &str,
     attempt_id: Uuid,
@@ -248,7 +300,8 @@ fn upgrade_registration_session(
         return Ok(false);
     };
     let held = RegistrationSessionStore::global()
-        .consume(&reg_token, email, Some(attempt_id), ceremony)
+        .consume_async(&reg_token, email, Some(attempt_id), ceremony)
+        .await
         .map_err(map_webauthn_error)?;
 
     cookies.add(create_access_token_cookie(&held.access_token));
@@ -316,10 +369,14 @@ pub(in crate::api) async fn challenge(
     }
 
     let reg_token = registration_session_token(&cookies);
-    let held_session = reg_token
-        .as_deref()
-        .and_then(|tok| RegistrationSessionStore::global().peek(tok))
-        .filter(|session| session.email == email);
+    let held_session = match reg_token.as_deref() {
+        Some(tok) => RegistrationSessionStore::global()
+            .validate_async(tok)
+            .await
+            .map_err(map_webauthn_error)?
+            .filter(|session| session.email == email),
+        None => None,
+    };
 
     let ceremony = if let Some(raw_ceremony) = req.ceremony.as_deref() {
         ChallengeCeremony::parse(raw_ceremony)
@@ -336,13 +393,15 @@ pub(in crate::api) async fn challenge(
     };
 
     let attempt_id = if ceremony == ChallengeCeremony::Register {
-        match authorize_passkey_registration(
+        match authorize_passkey_registration_async(
             RegistrationSessionStore::global(),
             reg_token.as_deref(),
             auth.authorization.as_ref(),
             &email,
             req.attempt_id,
-        )? {
+        )
+        .await?
+        {
             PasskeyRegistrationAuth::RegistrationSession { attempt_id } => attempt_id,
             PasskeyRegistrationAuth::AuthenticatedHumanSession { attempt_id } => {
                 attempt_id.unwrap_or_else(Uuid::now_v7)
@@ -350,6 +409,7 @@ pub(in crate::api) async fn challenge(
         }
     } else if let Some(session) = &held_session {
         if let Some(requested_attempt) = req.attempt_id
+            && !session.attempt_id.is_nil()
             && requested_attempt != session.attempt_id
         {
             return Err(text(
@@ -357,7 +417,11 @@ pub(in crate::api) async fn challenge(
                 "registration session mismatch",
             ));
         }
-        session.attempt_id
+        if session.attempt_id.is_nil() {
+            req.attempt_id.unwrap_or_else(Uuid::now_v7)
+        } else {
+            session.attempt_id
+        }
     } else {
         req.attempt_id.unwrap_or_else(Uuid::now_v7)
     };
@@ -432,13 +496,14 @@ pub(in crate::api) async fn register_passkey(
     }
 
     let reg_token = registration_session_token(&cookies);
-    let registration_auth = authorize_passkey_registration(
+    let registration_auth = authorize_passkey_registration_async(
         RegistrationSessionStore::global(),
         reg_token.as_deref(),
         auth.authorization.as_ref(),
         &email,
         req.attempt_id,
-    )?;
+    )
+    .await?;
 
     let effective_attempt_id = match registration_auth {
         PasskeyRegistrationAuth::RegistrationSession { attempt_id } => Some(attempt_id),
@@ -501,7 +566,8 @@ pub(in crate::api) async fn register_passkey(
         &email,
         challenge.attempt_id,
         ChallengeCeremony::Register,
-    )?;
+    )
+    .await?;
 
     Ok((
         StatusCode::OK,
@@ -541,7 +607,9 @@ pub(in crate::api) async fn assert_passkey(
 
     let effective_attempt_id = if let Some(tok) = registration_session_token(&cookies) {
         let session = RegistrationSessionStore::global()
-            .peek(&tok)
+            .validate_async(&tok)
+            .await
+            .map_err(map_webauthn_error)?
             .ok_or_else(|| text(StatusCode::UNAUTHORIZED, "registration session expired"))?;
         if session.email != email || session.required_ceremony != ChallengeCeremony::Assert {
             return Err(text(
@@ -550,6 +618,7 @@ pub(in crate::api) async fn assert_passkey(
             ));
         }
         if let Some(requested_attempt) = req.attempt_id
+            && !session.attempt_id.is_nil()
             && requested_attempt != session.attempt_id
         {
             return Err(text(
@@ -557,7 +626,11 @@ pub(in crate::api) async fn assert_passkey(
                 "registration session mismatch",
             ));
         }
-        Some(session.attempt_id)
+        if session.attempt_id.is_nil() {
+            req.attempt_id
+        } else {
+            Some(session.attempt_id)
+        }
     } else {
         req.attempt_id
     };
@@ -600,7 +673,8 @@ pub(in crate::api) async fn assert_passkey(
         &email,
         challenge.attempt_id,
         ChallengeCeremony::Assert,
-    )?;
+    )
+    .await?;
 
     Ok((
         StatusCode::OK,
