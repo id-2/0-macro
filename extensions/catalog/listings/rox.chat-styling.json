@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.chat-styling",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/diip3sh/bb-plugin-beautiful-chat",
+      "commit": "5921e7c3c655af132ffcd99761bc8a048ee7ef77",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Conversation Styling",
+        "summary": "Reversible message, composer, and activity styling using Rox design tokens on light and dark themes."
+      },
+      "ru": {
+        "name": "Оформление диалогов",
+        "summary": "Обратимое оформление сообщений, поля ввода и индикаторов через токены дизайна Rox в светлой и тёмной темах."
+      }
+    },
+    "icon": "sparkles",
+    "categories": [
+      "appearance",
+      "chat"
+    ]
+  }
+}

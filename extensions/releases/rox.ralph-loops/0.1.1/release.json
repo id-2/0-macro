@@ -1,0 +1,81 @@
+{
+  "archive": {
+    "fileCount": 8,
+    "format": "tar.gz",
+    "sha256": "7260dba8d2e09c1d0f431d229354e4f18288542d589fe2873943638717636bf8",
+    "size": 8440,
+    "unpackedSize": 27297
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:d6c10450d4c079a4ecedc993c4cd59453c0ccf8193e67b50ae414b89c3d30d0a",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extRalphLoops.ts",
+      "sha256": "101a8738cec00ee8e4d1c4fe4692284227010773e6ece74339dbfdfd067a6d08",
+      "size": 3526
+    },
+    {
+      "path": "locale/ru/ext-ralph-loops.json",
+      "sha256": "a2829cfaf2203ab7e85d454138bdcd73eb6f02708a78ac70034442adf79ff225",
+      "size": 5398
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "1482311459365fcd5dbca03169227e31995821cf8a29f668bfe1bc6f24442c6d",
+      "size": 2446
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "f9f0183c7ead83ed645383f81b5190488f02bdd57b88174a6dccb037b15a7f25",
+      "size": 1304
+    },
+    {
+      "path": "web/ralph-loops.test.tsx",
+      "sha256": "294eb975eded1e8fde354392ca28bfb24fe0775887ea758c8611a4324e4e27ec",
+      "size": 5089
+    },
+    {
+      "path": "web/refresh.ts",
+      "sha256": "5dbf5de490dd2a9e29e82598bb0a0957705a4ea539ce60321681e2c11b62371d",
+      "size": 968
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "326e3757bc09158d2ef221f95dc9c1b80567f7d065e282f55a4831d1f3636ff7",
+      "size": 5983
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "c67dbc5c13502a5882ee53b4ac5a5df2392b07c59423adae5b0d80120ca409ca",
+      "size": 2583
+    }
+  ],
+  "id": "rox.ralph-loops",
+  "permissions": [
+    "agents.delegate",
+    "sessions.read",
+    "sessions.start",
+    "sessions.write"
+  ],
+  "permissionsSha256": "7e16134798c8308444685b9e12dfe0cdc31fe7549deafaa29eb8bd4e9b3c035c",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.1"
+}

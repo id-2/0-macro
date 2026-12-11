@@ -1,0 +1,5101 @@
+{
+  "catalogId": "rox",
+  "expiresAt": "2027-01-10T03:22:17Z",
+  "generatedAt": "2026-12-11T03:22:17Z",
+  "packages": [
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "monitoring"
+        ],
+        "icon": "activity",
+        "locales": {
+          "en": {
+            "name": "Activity board",
+            "summary": "Work in progress across projects, with executor state, completion and data freshness."
+          },
+          "ru": {
+            "name": "Доска активности",
+            "summary": "Ход работ по проектам: состояние исполнителя, завершение и актуальность данных."
+          }
+        }
+      },
+      "id": "rox.activity-board",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:8c88468e6219ddde7b3e529456d39fd23ff3bdb077ebd7854d69cf9e7a747229",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read",
+            "tasks.read"
+          ],
+          "permissionsSha256": "435a6a73a6dd943badf8a26353d77d796071f3028139981f075ec7d00b0b9cc3",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:615327df0d79bf91f4436e945a31ca93389eb5725e9b03cf7055ec890d5d81f7",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read",
+            "tasks.read"
+          ],
+          "permissionsSha256": "435a6a73a6dd943badf8a26353d77d796071f3028139981f075ec7d00b0b9cc3",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "af8e548726f825010debee4f7c55af12bdb1faee",
+          "license": "MIT",
+          "repository": "https://github.com/aaronphifer/bb-plugin-agent-board"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "browser"
+        ],
+        "icon": "globe",
+        "locales": {
+          "en": {
+            "name": "Agent Browser",
+            "summary": "Let an agent drive an isolated browser and show a live preview in the conversation."
+          },
+          "ru": {
+            "name": "Браузер агента",
+            "summary": "Агент управляет изолированным браузером и показывает живой предпросмотр в диалоге."
+          }
+        }
+      },
+      "id": "rox.agent-browser",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:7b08049cc254410f6c88c35756e517956efa2003a04c3ae422fb6c9f5f5268bb",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "computer.control",
+            "files.write",
+            "network.connect",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "bbe050927722f8854b3689cf1540b300e6d479276da10ae374b4aa3e6cbc81bf",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:741c4261d1275e49b525e8c5ff862ed3deab78dac22b0b2045aa69305463fb93",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "computer.control",
+            "files.write",
+            "network.connect",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "bbe050927722f8854b3689cf1540b300e6d479276da10ae374b4aa3e6cbc81bf",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "de268865a1507a54a0e82d00fd9f7da97aa0f4ae",
+          "license": "MIT",
+          "path": "plugins/browser-automation",
+          "repository": "https://github.com/get-bb/bb"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "observability"
+        ],
+        "icon": "git-fork",
+        "locales": {
+          "en": {
+            "name": "Agent graph",
+            "summary": "Live map of tasks, sessions, tool calls and subagents."
+          },
+          "ru": {
+            "name": "Граф агентов",
+            "summary": "Живая карта задач, сессий, вызовов и подагентов."
+          }
+        }
+      },
+      "id": "rox.agent-graph",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:b389c8df867caa0e1783cfe06353506256e5444e9535f4bd548c89ba17280fd9",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "tasks.read"
+          ],
+          "permissionsSha256": "b876e26390f3cadb2752f13c56788fc4047c62f98b339e713f65943dc414200f",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:6166e9f305f207be097d1f48b209f9238c8ca4f589daab2e9d204507a6f4f8cf",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "tasks.read"
+          ],
+          "permissionsSha256": "b876e26390f3cadb2752f13c56788fc4047c62f98b339e713f65943dc414200f",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da50e63e063a147aa57041aa9e4664cc4e2f6406",
+          "license": "MIT",
+          "repository": "https://github.com/nathancolgate/bb-plugin-agent-graph"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "observability"
+        ],
+        "icon": "bug",
+        "locales": {
+          "en": {
+            "name": "Inspector",
+            "summary": "Session statistics and diagnostics with strict secret redaction."
+          },
+          "ru": {
+            "name": "Инспектор",
+            "summary": "Статистика и диагностика сессии со строгим скрытием секретов."
+          }
+        }
+      },
+      "id": "rox.agent-session-inspector",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:b815782d1d548b65d665487a709bcc93759f3580bedb8becb3b180a6bd511558",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read"
+          ],
+          "permissionsSha256": "304d97a743e68379549ba6edd70fc998bbfb71241d9783ab16fd99770a5f983c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:dfa5f08b475c9ef81247664a961f52c5cb500789159e059e934d9b27ab572a6f",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read"
+          ],
+          "permissionsSha256": "304d97a743e68379549ba6edd70fc998bbfb71241d9783ab16fd99770a5f983c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/inspector-profile",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "development"
+        ],
+        "icon": "terminal",
+        "locales": {
+          "en": {
+            "name": "Agent terminals",
+            "summary": "Watch the agent's terminals and take control."
+          },
+          "ru": {
+            "name": "Терминалы агентов",
+            "summary": "Наблюдение за терминалами агента и перехват управления."
+          }
+        }
+      },
+      "id": "rox.agent-terminals",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:22773ee88f8c45dba85d72137e115d8ae986064708dd5474ffd02d415ee80c8f",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:d385a1de533510e8accc6892bcd40e736ba2d27db5a2cb4fdea3b93c49177456",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/terminal-bundle",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "observability"
+        ],
+        "icon": "activity",
+        "locales": {
+          "en": {
+            "name": "Agent traces",
+            "summary": "Timeline of tool calls, waits, errors and subagents with secret scrubbing."
+          },
+          "ru": {
+            "name": "Трассировка агента",
+            "summary": "Временная диаграмма вызовов, ожиданий, ошибок и подагентов со скрытием секретов."
+          }
+        }
+      },
+      "id": "rox.agent-traces",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:a1f5daee23bb5c69b69bd97e1067374650c756e589f706a84f12b9f92303eb37",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d8bc783fcf4d4b22d35853ea0f24e4749ac416af623df5e35fe4273c3fbadd56",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:f51e8c7f2a424ff39086545579b704595e5aaf036966f49c0510538009c5c04e",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d8bc783fcf4d4b22d35853ea0f24e4749ac416af623df5e35fe4273c3fbadd56",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "3857b64acb859ac7d4d3273a753af83d731ba1ce",
+          "license": "MIT",
+          "path": "plugins/agent-traces",
+          "repository": "https://github.com/charpeni/bb-plugins"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "security"
+        ],
+        "icon": "shield-check",
+        "locales": {
+          "en": {
+            "name": "Action review",
+            "summary": "Model risk recommendation before a tool call."
+          },
+          "ru": {
+            "name": "Проверка действий",
+            "summary": "Рекомендация модели по риску перед вызовом инструмента."
+          }
+        }
+      },
+      "id": "rox.agent.action-review",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:7cf0b737e73f7d7bba83923465cefc3098c80f07d69da18822aa4cd44e96d71d",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "model.call",
+            "sessions.read"
+          ],
+          "permissionsSha256": "6f0a85517e58c09223bed8330c9f1cf1919b2f8c4697201f81dc4eca810b86e5",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:0577c0e16cf0e6e1be1ea595339e9e55ebac9351ea3a95288acca660cc0559ce",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "model.call",
+            "sessions.read"
+          ],
+          "permissionsSha256": "6f0a85517e58c09223bed8330c9f1cf1919b2f8c4697201f81dc4eca810b86e5",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/auto-review",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "collaboration"
+        ],
+        "icon": "users",
+        "locales": {
+          "en": {
+            "name": "Shared sessions",
+            "summary": "View-only, limited write, and fork sharing for agent sessions."
+          },
+          "ru": {
+            "name": "Совместные сессии",
+            "summary": "Просмотр, ограниченная запись и ответвление для сессий агентов."
+          }
+        }
+      },
+      "id": "rox.agent.session-collab",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:6672a5c4352eada092abb18fed6e4de856e507c2cf76f4a4e1b0ada6ba7ad4e0",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "3a9fca4b4c587fe432817de678cd013f802b4ff9d1e9e4ab2d613652181ce40e",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:17b2f7c28eeab2dfa1b9e455c3e3099b63f805c8ecb917696c8429314d32f744",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "3a9fca4b4c587fe432817de678cd013f802b4ff9d1e9e4ab2d613652181ce40e",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/liveshare",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "reliability"
+        ],
+        "icon": "rotate-ccw",
+        "locales": {
+          "en": {
+            "name": "Session resume",
+            "summary": "Continues a turn that a restart interrupted."
+          },
+          "ru": {
+            "name": "Продолжение сессий",
+            "summary": "Продолжает ход, прерванный перезапуском."
+          }
+        }
+      },
+      "id": "rox.agent.session-resume",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:28d646c335c53580fcb3844ac99e81c606280b569230f77eb8e50c8803d3d802",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "0eec7ea8ae34c0fee55028bf437c2daad05dbccab2462bd9861b2d5f214a9a04",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:28e86ca7328f04389581885a0e9d812bae2f7b2ec2d6450ae0b10b910708f65c",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "0eec7ea8ae34c0fee55028bf437c2daad05dbccab2462bd9861b2d5f214a9a04",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/session-auto-resume",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "appearance",
+          "chat"
+        ],
+        "icon": "sparkles",
+        "locales": {
+          "en": {
+            "name": "Conversation Styling",
+            "summary": "Reversible message, composer, and activity styling using Rox design tokens on light and dark themes."
+          },
+          "ru": {
+            "name": "Оформление диалогов",
+            "summary": "Обратимое оформление сообщений, поля ввода и индикаторов через токены дизайна Rox в светлой и тёмной темах."
+          }
+        }
+      },
+      "id": "rox.chat-styling",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:993beed3489a21f8a2a9714ca58e0c0bb46b59947bc2c501ef1c92ce810938e9",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:743fffcc424498257ed5e4901a7d4f34e55ca5aa50b28e018c3abb50983e966c",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "5921e7c3c655af132ffcd99761bc8a048ee7ef77",
+          "license": "MIT",
+          "repository": "https://github.com/diip3sh/bb-plugin-beautiful-chat"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "desktop"
+        ],
+        "icon": "monitor",
+        "locales": {
+          "en": {
+            "name": "Computer control",
+            "summary": "Let an agent work in one window you choose on macOS or Windows."
+          },
+          "ru": {
+            "name": "Управление компьютером",
+            "summary": "Разрешите агенту работать в одном выбранном вами окне на macOS или Windows."
+          }
+        }
+      },
+      "id": "rox.computer-control",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:51d98f89844af95a9132190611d21314693a78c9f0c594ae2cef83c7e5523beb",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "computer.control",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "8e91d5a2aa3eee508dd038587b7e559127d2bc01cd14e865f2872b93b102a633",
+          "platforms": [
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:392aa3454816800ce8b9e0f930a03379a867144a288e97d8059241b97ba7082e",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "computer.control",
+            "sessions.read"
+          ],
+          "permissionsSha256": "f393a65330308796ae1e05c89cd326c3eb64a181ea693319cda246140bd66065",
+          "platforms": [
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/cua-bundle",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "connections",
+          "agents"
+        ],
+        "icon": "plug",
+        "locales": {
+          "en": {
+            "name": "Connections",
+            "summary": "Manage connectors and external MCP servers."
+          },
+          "ru": {
+            "name": "Подключения",
+            "summary": "Управление коннекторами и внешними MCP-серверами."
+          }
+        }
+      },
+      "id": "rox.connections.manager",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:eabdaa0054ef9c9e45282a4f7883480784a1ec830a26b287023fee8b42aebd68",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.manage",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "610ebc1ffb42a543f85d3d9fa235b94d815f2c879adb23651963f8db6ac820e6",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:85c388fc280f760dd69b2e7e45a3b7002cf324fcf0687b198a5802dbdf1537c6",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.manage",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "610ebc1ffb42a543f85d3d9fa235b94d815f2c879adb23651963f8db6ac820e6",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/client-ui-connectors",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "connectors",
+          "schedule"
+        ],
+        "icon": "calendar",
+        "locales": {
+          "en": {
+            "name": "DingTalk work data",
+            "summary": "Read your DingTalk schedule from Rox through dws."
+          },
+          "ru": {
+            "name": "Рабочие данные DingTalk",
+            "summary": "Чтение расписания DingTalk из Rox через dws."
+          }
+        }
+      },
+      "id": "rox.connector.dingtalk",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:88e5348272e8f73d73fc02d208f76552e8f6e473e8949da2a34afe02e0ab9960",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "86fd4d44382c5a70a03e89aa73ca330ff5cc294eee5861f99538d89a10aff737",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:1d16896da56ace16191582d76cb89922f10096c1bd2a3713c1e78687caf3de22",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/connector/dingtalk",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "connectors",
+          "documents"
+        ],
+        "icon": "file-text",
+        "locales": {
+          "en": {
+            "name": "Feishu / Lark documents",
+            "summary": "Read and edit Feishu documents from Rox through lark-cli."
+          },
+          "ru": {
+            "name": "Документы Feishu / Lark",
+            "summary": "Чтение и правка документов Feishu из Rox через lark-cli."
+          }
+        }
+      },
+      "id": "rox.connector.feishu",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:24fe782b7998fbdc12d3bdf9c41642085f4d7bcac3ec0a26fd6eebdec635b066",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "86fd4d44382c5a70a03e89aa73ca330ff5cc294eee5861f99538d89a10aff737",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:ec90961556aa12eb4fdf4f355638627309314e791c5bd4734a9011ac7019f5f5",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/connector/feishu",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "connections",
+          "documents"
+        ],
+        "icon": "table",
+        "locales": {
+          "en": {
+            "name": "Tencent Docs",
+            "summary": "Read Tencent Docs documents and tables in Rox through the official MCP server."
+          },
+          "ru": {
+            "name": "Tencent Docs",
+            "summary": "Чтение документов и таблиц Tencent Docs в Rox через официальный MCP-сервер."
+          }
+        }
+      },
+      "id": "rox.connector.tencent-docs",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:72a68475de461f834ca7bb8fb8f923a44de2ac78c89a5f8c2d84b81a6dc0230c",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "684a3281b777deba6f7e730c9203032cece8c02fe1f3f57f3d40c8a311cdf87b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:f9e1b635bb547fa40c52051f6be84c0bfb6f75b4e6fb6b6583c212a1999c9dc7",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "684a3281b777deba6f7e730c9203032cece8c02fe1f3f57f3d40c8a311cdf87b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/connector/tencent-docs",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "connectors",
+          "meetings"
+        ],
+        "icon": "video",
+        "locales": {
+          "en": {
+            "name": "Tencent Meeting",
+            "summary": "See your Tencent Meeting schedule in Rox through tmeet."
+          },
+          "ru": {
+            "name": "Tencent Meeting",
+            "summary": "Расписание Tencent Meeting в Rox через tmeet."
+          }
+        }
+      },
+      "id": "rox.connector.tencent-meeting",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:c1b06555fb636ecf1facf7ed251b7b045befc28194c787a5505ee0b9119862f6",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "86fd4d44382c5a70a03e89aa73ca330ff5cc294eee5861f99538d89a10aff737",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:570bc680917368196b986e3ed8c6968f144c7a3878e294254a27fcac15261661",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/connector/tencent-meeting",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "connectors",
+          "directory"
+        ],
+        "icon": "users",
+        "locales": {
+          "en": {
+            "name": "WeCom directory",
+            "summary": "Find colleagues in the WeCom directory from Rox through wecom-cli."
+          },
+          "ru": {
+            "name": "Справочник WeCom",
+            "summary": "Поиск коллег в справочнике WeCom из Rox через wecom-cli."
+          }
+        }
+      },
+      "id": "rox.connector.wecom",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:7ec0d30cc4d314fe814b69f6df7417da5c051f2d810f489c5c2486e814703ece",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "86fd4d44382c5a70a03e89aa73ca330ff5cc294eee5861f99538d89a10aff737",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:587cb84156c556a170729eaa6a874b850fb3ae678d6a0d2347ed893e3b44ef84",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/connector/wecom",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "navigation",
+          "agents"
+        ],
+        "icon": "layers",
+        "locales": {
+          "en": {
+            "name": "Conversation Groups",
+            "summary": "Sort and group conversations into collapsible sections with permitted bulk actions."
+          },
+          "ru": {
+            "name": "Группы диалогов",
+            "summary": "Сортировка и группировка диалогов в сворачиваемые секции с разрешёнными групповыми действиями."
+          }
+        }
+      },
+      "id": "rox.conversation-groups",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:5e8534c236f45b02f7314ea05c2f421a328ea359a4c133802843632201438175",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "de0996a8e5916ada45fb825cb7c98d88cb24efc48606162ba82d230efb30a368",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:14df50449146066fa8cd870a498018ae971024d075f3a537e173a89806410f00",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "de0996a8e5916ada45fb825cb7c98d88cb24efc48606162ba82d230efb30a368",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "d4c2ce223a195a09336f41cfdd501d14696bf806",
+          "license": "MIT",
+          "repository": "https://github.com/yusuf8834/bb-sidebar"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "extensions",
+          "governance"
+        ],
+        "icon": "package-search",
+        "locales": {
+          "en": {
+            "name": "Catalog sources",
+            "summary": "Import signed external extension indexes into the curator drafts queue."
+          },
+          "ru": {
+            "name": "Источники каталога",
+            "summary": "Импорт подписанных внешних индексов расширений в очередь черновиков куратора."
+          }
+        }
+      },
+      "id": "rox.ext-catalog-sources",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:2945e50b99cd932f1bde76b6e2365108bac05595e5d8eec9f1878cc180b854ae",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "profile.read",
+            "profile.write"
+          ],
+          "permissionsSha256": "df873e114fed53d811ae08f502d4bef734e9ce652ad55935169aaa5801ffadf0",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:ef6ec2e0a000a669760c73b50b5992b5020edb8a711a853a2939b68c8add4d3b",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "profile.read",
+            "profile.write"
+          ],
+          "permissionsSha256": "df873e114fed53d811ae08f502d4bef734e9ce652ad55935169aaa5801ffadf0",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/plugin-market-bundle",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "conversations"
+        ],
+        "icon": "sparkles",
+        "locales": {
+          "en": {
+            "name": "Conversation-following titles",
+            "summary": "Refresh automatic titles on topic change while preserving manual titles."
+          },
+          "ru": {
+            "name": "Автозаголовки",
+            "summary": "Обновление автозаголовка при смене темы с сохранением ручных названий."
+          }
+        }
+      },
+      "id": "rox.ext.conversation-titles",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:a053fbf5ae1bed2d47153a0ef4c0dd25e2116d17c597bba0ae0a24066fbe4459",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "model.call",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "14ed3f6fac16202121fefe40df81160034453b83488edd13c95b75280e1c0e76",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:7ac8cb83253f6d7139952e8862f4854ce738f82fd71417483c9abd9a4acc3639",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "model.call",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "14ed3f6fac16202121fefe40df81160034453b83488edd13c95b75280e1c0e76",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/session-titles-bundle",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "import",
+          "documents"
+        ],
+        "icon": "upload",
+        "locales": {
+          "en": {
+            "name": "DeepSeek chat import",
+            "summary": "Upload a DeepSeek export ZIP into a workspace you choose."
+          },
+          "ru": {
+            "name": "Импорт диалогов DeepSeek",
+            "summary": "Загрузка ZIP-архива экспорта DeepSeek в выбранную рабочую область."
+          }
+        }
+      },
+      "id": "rox.ext.deepseek-chat-import",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:7a534098c382e2c0a45330f8aa71cc0e767553933d0b4dde2ec7d04804b63d09",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.write",
+            "files.read"
+          ],
+          "permissionsSha256": "98240e7866195bdc67c013cb196f6ad27318fa7c09fe4183cf7ed0d32579dbc5",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:9cb05341a6831d419ff8b4395d6c6db3cb9b26ed8357429e27725ca801b51251",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.write",
+            "files.read"
+          ],
+          "permissionsSha256": "98240e7866195bdc67c013cb196f6ad27318fa7c09fe4183cf7ed0d32579dbc5",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/deepseek-chat-import",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "connections",
+          "tasks"
+        ],
+        "icon": "check-square",
+        "locales": {
+          "en": {
+            "name": "Linear",
+            "summary": "Find Linear issues by key and open them as cards."
+          },
+          "ru": {
+            "name": "Linear",
+            "summary": "Поиск задач Linear по ключу и открытие в виде карточек."
+          }
+        }
+      },
+      "id": "rox.ext.linear",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:4395440312032df0e6d7eecd4cfa820d2f994050c905afcb2dd0a7accf1fa50d",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "684a3281b777deba6f7e730c9203032cece8c02fe1f3f57f3d40c8a311cdf87b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:ab28f143d22c61e3aaab6377f6851a7516b3fd1898f472bb57526cb80466c47b",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "684a3281b777deba6f7e730c9203032cece8c02fe1f3f57f3d40c8a311cdf87b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/connector/linear",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "connections",
+          "documents"
+        ],
+        "icon": "file-text",
+        "locales": {
+          "en": {
+            "name": "Notion",
+            "summary": "Attach Notion pages and read their blocks in chat."
+          },
+          "ru": {
+            "name": "Notion",
+            "summary": "Подключение страниц Notion и чтение их блоков в чате."
+          }
+        }
+      },
+      "id": "rox.ext.notion",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:8448d3c82f2d088d5a25fe2e6030f684e6e54c769928ebad65416de67fdf090c",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "684a3281b777deba6f7e730c9203032cece8c02fe1f3f57f3d40c8a311cdf87b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:1fa76f6d23dbfb1eb8b5877ec8f80e4aa72553e550dc0298e9fe31e81911e11d",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read"
+          ],
+          "permissionsSha256": "684a3281b777deba6f7e730c9203032cece8c02fe1f3f57f3d40c8a311cdf87b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/connector/notion",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "tasks",
+          "integrations"
+        ],
+        "icon": "kanban",
+        "locales": {
+          "en": {
+            "name": "External task board",
+            "summary": "GitHub, GitLab, Gitea, Linear and Jira issues of a project as a list and a kanban board."
+          },
+          "ru": {
+            "name": "Внешняя доска задач",
+            "summary": "Задачи проекта из GitHub, GitLab, Gitea, Linear и Jira списком и канбан-доской."
+          }
+        }
+      },
+      "id": "rox.external-taskboard",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:fa8cc55f19b6dbc564aec83f23ac283659bfd399cecb5ff7bbe4c34bf552b586",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read",
+            "tasks.read"
+          ],
+          "permissionsSha256": "b49d2d79e9979a098b77540782050a528374a2333cc87903631d0d9c7f3857c4",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:bbba95eafdc527539a908fb7dc237fcde0215dc969edb3e867c41942b6483cff",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read",
+            "tasks.read"
+          ],
+          "permissionsSha256": "b49d2d79e9979a098b77540782050a528374a2333cc87903631d0d9c7f3857c4",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "8a64e1361f77eaf172f6f24376d714f428451d96",
+          "license": "MIT",
+          "path": "plugins/taskboard",
+          "repository": "https://github.com/MateoCerquetella/bb-plugins"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "git",
+          "agents"
+        ],
+        "icon": "git-branch",
+        "locales": {
+          "en": {
+            "name": "Git worktrees",
+            "summary": "Create and switch Git worktrees from a session."
+          },
+          "ru": {
+            "name": "Рабочие копии Git",
+            "summary": "Создание и переключение worktree из сессии."
+          }
+        }
+      },
+      "id": "rox.git-worktrees",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:b1dd7a7feda7dba25ed2113b436e7d4e982f2f2acb503547816a227ae164938e",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.write",
+            "process.launch",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "3196b2af1f2c6413bebb8c1995e1ddf4cd133d01880d21cf81d2239f596d0d44",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:14d314ef7c1843c8c7f62f8326c5a0cb700b27bbe10c21a4062cfc80b8b6f9af",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.write",
+            "process.launch",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "3196b2af1f2c6413bebb8c1995e1ddf4cd133d01880d21cf81d2239f596d0d44",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/tool-worktree",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "development"
+        ],
+        "icon": "git-pull-request",
+        "locales": {
+          "en": {
+            "name": "GitHub for Agents",
+            "summary": "Connect allowed repositories, pick an issue or pull request and hand its context to an agent."
+          },
+          "ru": {
+            "name": "GitHub для агента",
+            "summary": "Подключите разрешённые репозитории, выберите issue или PR и передайте его контекст агенту."
+          }
+        }
+      },
+      "id": "rox.github-agent",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:13cf1c272192ffa391f13f747431f5c59a9f051eb7800d86cdd6d095ee0fc802",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read",
+            "sessions.start"
+          ],
+          "permissionsSha256": "afa527613c2e9abf79046ca38670f74c698dd3edf0a353f57ad13bdb497cc6cd",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:c6add027b114e9ea96133a57a67be3916c74fa59a2c9de559ab850b919a350ad",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "sessions.read",
+            "sessions.start"
+          ],
+          "permissionsSha256": "afa527613c2e9abf79046ca38670f74c698dd3edf0a353f57ad13bdb497cc6cd",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "de268865a1507a54a0e82d00fd9f7da97aa0f4ae",
+          "license": "MIT",
+          "path": "plugins/github",
+          "repository": "https://github.com/get-bb/bb"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "git",
+          "code"
+        ],
+        "icon": "git-merge",
+        "locales": {
+          "en": {
+            "name": "GitLab panel",
+            "summary": "Merge request changes and checks beside the session."
+          },
+          "ru": {
+            "name": "Панель GitLab",
+            "summary": "Изменения и проверки merge request рядом с сессией."
+          }
+        }
+      },
+      "id": "rox.gitlab-merge-requests",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:2ee8140dc8e26d2ac09c97a3b8f77a7aa93eb593127989b30fd2dd9c1da31878",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [
+            {
+              "contentHash": "sha256:b1dd7a7feda7dba25ed2113b436e7d4e982f2f2acb503547816a227ae164938e",
+              "id": "rox.git-worktrees",
+              "resolved": "0.1.1",
+              "version": {
+                "below": "0.2.0",
+                "min": "0.1.0"
+              }
+            }
+          ],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "secrets.use",
+            "sessions.read"
+          ],
+          "permissionsSha256": "c861301cc464946fba2caeebecea04c40462eabd0f13cb42349d9f17ba37ffde",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:dbe6a8008fc3891f1d3112c1adc2f3bbd1b9442670317bfc797436d103f44691",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [
+            {
+              "contentHash": "sha256:b1dd7a7feda7dba25ed2113b436e7d4e982f2f2acb503547816a227ae164938e",
+              "id": "rox.git-worktrees",
+              "resolved": "0.1.1",
+              "version": {
+                "below": "0.2.0",
+                "min": "0.1.0"
+              }
+            }
+          ],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "secrets.use",
+            "sessions.read"
+          ],
+          "permissionsSha256": "c861301cc464946fba2caeebecea04c40462eabd0f13cb42349d9f17ba37ffde",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/forge-bundle",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "messaging"
+        ],
+        "icon": "message-square",
+        "locales": {
+          "en": {
+            "name": "Feishu/Lark and QQ bots",
+            "summary": "Connect messaging bots to Rox agents. Each chat gets its own session."
+          },
+          "ru": {
+            "name": "Боты Feishu/Lark и QQ",
+            "summary": "Подключайте ботов мессенджеров к агентам Rox. У каждой переписки своя сессия."
+          }
+        }
+      },
+      "id": "rox.im-bots",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:bba6a8930521568a09fd77eb0f36b68e99c32a8fbeecb2f7c265631171342c59",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "network.connect",
+            "secrets.use",
+            "sessions.read",
+            "sessions.start"
+          ],
+          "permissionsSha256": "5ae8547ea74ed2c4db448978ced0142f4a5d8f4fb4961362f964b4e4a0d94e44",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:c0dacdcc8ba63e7f6bccbd117423ec0df335b32f57eb2f6e689bdcc1946e9072",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "secrets.use",
+            "sessions.read",
+            "sessions.start"
+          ],
+          "permissionsSha256": "7fbe9a28ebfb95d800349ce5fe1f338b3ea3e397f906180e4c6dd25ce2f094c3",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/im-bundle",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "chat"
+        ],
+        "icon": "message-square",
+        "locales": {
+          "en": {
+            "name": "Interactive answers",
+            "summary": "Charts and questions with options inside agent replies."
+          },
+          "ru": {
+            "name": "Интерактивные ответы",
+            "summary": "Графики и вопросы с вариантами ответа в сообщениях агентов."
+          }
+        }
+      },
+      "id": "rox.interactive-answers",
+      "license": "AGPL-3.0-only",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:23d4157b0ef38ae198ef41f01f07cb9470ed2c46368b4a2c0413c2f9e63abc3c",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "0eec7ea8ae34c0fee55028bf437c2daad05dbccab2462bd9861b2d5f214a9a04",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:2d5cfbee44d5bd19022e800217b13af17f9b4551fd14fb6039ee5fde9c41593e",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "0eec7ea8ae34c0fee55028bf437c2daad05dbccab2462bd9861b2d5f214a9a04",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "clean-room",
+        "upstream": {
+          "commit": "d8cac8d1781bac336214cc38981aba4a58d9c1c0",
+          "license": "Apache-2.0",
+          "repository": "https://github.com/ComicBit/bb-plugin-genui"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "files",
+          "agents"
+        ],
+        "icon": "folder",
+        "locales": {
+          "en": {
+            "name": "Machine files",
+            "summary": "Browse, upload and rename files in a directory you grant on a machine."
+          },
+          "ru": {
+            "name": "Файлы машины",
+            "summary": "Просмотр, загрузка и переименование файлов в каталоге машины, к которому вы дали доступ."
+          }
+        }
+      },
+      "id": "rox.machine-files",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:ba90332855ee3946352e870d3b6837d6b4b85a8e283f5b7c9e2ccc951de3ae71",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "files.write",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "eeea13b67a40f2ce2b100357b2ab4270e9f9c9b678547ba367c5665a22636b87",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:3db369a76f8ff7370fd8f17ab2cd64582639432a256f77c9775ef9dbc8fb76ec",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "files.write",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "eeea13b67a40f2ce2b100357b2ab4270e9f9c9b678547ba367c5665a22636b87",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "4944f5f9737f20aeccd8e2bb1e6742ca046a3775",
+          "license": "MIT",
+          "path": "plugins/file-manager",
+          "repository": "https://github.com/xMinor-1/bb-plugins"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "documents",
+          "preview"
+        ],
+        "icon": "file-text",
+        "locales": {
+          "en": {
+            "name": "Office documents (read-only)",
+            "summary": "Preview DOCX, XLSX, and PPTX files without modifying the source file."
+          },
+          "ru": {
+            "name": "Документы Office",
+            "summary": "Просмотр файлов DOCX, XLSX и PPTX только для чтения без изменения исходника."
+          }
+        }
+      },
+      "id": "rox.office-readonly",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:d4cd80586215292c205698322152beca95b7fc2817ef273c7eb0090a61dfe474",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.read",
+            "files.read"
+          ],
+          "permissionsSha256": "884e24cd81b37ac806469198d7be84afc757a3f51d15f920d1c0cfe816b5beca",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:f42480500ea23e9864eac2b516148cc9babf0bad3f95920f1e8c0a12435c9cc3",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.read",
+            "files.read"
+          ],
+          "permissionsSha256": "884e24cd81b37ac806469198d7be84afc757a3f51d15f920d1c0cfe816b5beca",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/office-frame-forwarding-bundle",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "knowledge"
+        ],
+        "icon": "brain",
+        "locales": {
+          "en": {
+            "name": "Project Memory",
+            "summary": "Keep long-term project knowledge with its source, shared by every agent of the project."
+          },
+          "ru": {
+            "name": "Память проекта",
+            "summary": "Долговременные знания проекта с источником, общие для всех агентов проекта."
+          }
+        }
+      },
+      "id": "rox.project-memory",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:ae4929d2c66732afc655a20cae97dadf46b14fbbf2099c52f9ba2a98c1b0fbcb",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.read",
+            "messages.read",
+            "sessions.read"
+          ],
+          "permissionsSha256": "2f2571b131d12254e925984e930b3d213449c97dca00441ba3e19740c4ecba64",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:5ed9152731344776af71ff0ca37ba7ab582f01422f7e1505a4defe20923cd3e6",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.read",
+            "messages.read",
+            "sessions.read"
+          ],
+          "permissionsSha256": "2f2571b131d12254e925984e930b3d213449c97dca00441ba3e19740c4ecba64",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "de268865a1507a54a0e82d00fd9f7da97aa0f4ae",
+          "license": "MIT",
+          "path": "plugins/memory",
+          "repository": "https://github.com/get-bb/bb"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "monitoring"
+        ],
+        "icon": "gauge",
+        "locales": {
+          "en": {
+            "name": "Provider limits",
+            "summary": "Remaining quota, source, and reset time per provider."
+          },
+          "ru": {
+            "name": "Лимиты провайдеров",
+            "summary": "Остаток квот, источник и время сброса по провайдерам."
+          }
+        }
+      },
+      "id": "rox.provider-limits",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:1a22db93215b7e86510b64ae4f1dc55a9280e211668ad904001fe3e2dfbf6c3f",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "secrets.use"
+          ],
+          "permissionsSha256": "005c99f31b11079aa2473b798500946111be44ebdc2bc5d4237d49678e7b8e6b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:26fa5289ac066ca9b8c347d3c2bc477fa1065dabe3937051eef63a8034584766",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "network.connect",
+            "secrets.use"
+          ],
+          "permissionsSha256": "005c99f31b11079aa2473b798500946111be44ebdc2bc5d4237d49678e7b8e6b",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "8a64e1361f77eaf172f6f24376d714f428451d96",
+          "license": "MIT",
+          "path": "plugins/usage-tracker",
+          "repository": "https://github.com/MateoCerquetella/bb-plugins"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "automation"
+        ],
+        "icon": "repeat",
+        "locales": {
+          "en": {
+            "name": "Ralph loops",
+            "summary": "A new subagent for every iteration."
+          },
+          "ru": {
+            "name": "Циклы Ralph",
+            "summary": "Новый подагент на каждой итерации."
+          }
+        }
+      },
+      "id": "rox.ralph-loops",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:d6c10450d4c079a4ecedc993c4cd59453c0ccf8193e67b50ae414b89c3d30d0a",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "agents.delegate",
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "7e16134798c8308444685b9e12dfe0cdc31fe7549deafaa29eb8bd4e9b3c035c",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:cdefbe58563f391326b27a9b034a3e1e7bcd3714e5573a6322f0957802a122b3",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "agents.delegate",
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "7e16134798c8308444685b9e12dfe0cdc31fe7549deafaa29eb8bd4e9b3c035c",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/ralph-bundle",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "audio",
+          "accessibility"
+        ],
+        "icon": "volume-2",
+        "locales": {
+          "en": {
+            "name": "Read aloud",
+            "summary": "Listen to a single assistant reply and stop playback at any moment."
+          },
+          "ru": {
+            "name": "Озвучивание ответов",
+            "summary": "Слушайте один выбранный ответ ассистента и останавливайте чтение в любой момент."
+          }
+        }
+      },
+      "id": "rox.read-aloud",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:fa09e0e5d94d2b289b1c1dafc491c8e9dc2f1c1e2c39753a10faaf13cb09f42a",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "messages.read"
+          ],
+          "permissionsSha256": "f567826f79cc9bdbfedb1590cba5aabe48e79b3cfaceef23d2b1677a0f435c6d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:b8604255652f295f23498ff0c6d51f0914f74e6bd0f0153241e0de6f987bedef",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "messages.read"
+          ],
+          "permissionsSha256": "f567826f79cc9bdbfedb1590cba5aabe48e79b3cfaceef23d2b1677a0f435c6d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/read-aloud-bundle",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "localization",
+          "reference"
+        ],
+        "icon": "languages",
+        "locales": {
+          "en": {
+            "name": "Russian Explanations",
+            "summary": "Local Russian glossary for third-party extension commands and hints with original vs Russian comparison."
+          },
+          "ru": {
+            "name": "Русские пояснения",
+            "summary": "Локальный русский глоссарий команд и подсказок сторонних пакетов со сравнением оригинала и перевода."
+          }
+        }
+      },
+      "id": "rox.russian-glossary",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:1b171c81a6c8365b5b567992a7e156c23aa1e876f46c4cc712030ec97556ceb9",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:9a430582790c41e9a426c38c023d503db34b67ae2ab1c96f77925429fe4f60c7",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [],
+          "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "ca7f08af5457563211f6957dab65e36d0bf519c0",
+          "license": "MIT",
+          "repository": "https://github.com/g94590/bb-plugin-russian"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "development"
+        ],
+        "icon": "server",
+        "locales": {
+          "en": {
+            "name": "Session environment",
+            "summary": "Run a session's tool calls on an allowlisted SSH host in a chosen directory."
+          },
+          "ru": {
+            "name": "Среда сессии",
+            "summary": "Вызовы инструментов сессии выполняются на разрешённом SSH-хосте в выбранном каталоге."
+          }
+        }
+      },
+      "id": "rox.session-environment",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:ff924d9be12a46a6e576657d267ba3a039aa4c881fb989f562bbe127ca8832ea",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "network.connect",
+            "process.launch",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "36275e80686d4b785123ebe4930ab8d7080fced8f82097cf20438d4583824701",
+          "platforms": [
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:1999f396cfbc9e8c792deeffd53a3f85311270d6db7dc1bc54e72fb1ac5b18b0",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "network.connect",
+            "process.launch",
+            "sessions.read",
+            "sessions.write"
+          ],
+          "permissionsSha256": "36275e80686d4b785123ebe4930ab8d7080fced8f82097cf20438d4583824701",
+          "platforms": [
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/client-ui-environment",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "collaboration"
+        ],
+        "icon": "arrow-right-left",
+        "locales": {
+          "en": {
+            "name": "Session handoff",
+            "summary": "Pass a selected part of a session to another agent or machine, with a link to the original."
+          },
+          "ru": {
+            "name": "Передача сессии",
+            "summary": "Передайте выбранную часть сессии другому агенту или на другую машину со ссылкой на оригинал."
+          }
+        }
+      },
+      "id": "rox.session-handoff",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:4b5d4b5c03c8f29c484e55c6e239d1aa3cc989e666822fa3bc454130b68d0fc6",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "sessions.read",
+            "sessions.start"
+          ],
+          "permissionsSha256": "69475f7d0cc0dc9e5d39590e1dbc9c944542b255388a573a91be029f74b19bc2",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:a5f9567da928a58cba213b5c63f44704fcf05994ff062372b2259cb35b4e11a0",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "sessions.read",
+            "sessions.start"
+          ],
+          "permissionsSha256": "69475f7d0cc0dc9e5d39590e1dbc9c944542b255388a573a91be029f74b19bc2",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "0b4c9db43a5e93f42d45ffe6e5c20d07ed4235b3",
+          "license": "MIT",
+          "repository": "https://github.com/vburojevic/bb-plugin-handoff"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "search"
+        ],
+        "icon": "search",
+        "locales": {
+          "en": {
+            "name": "Session search",
+            "summary": "Find earlier agent sessions by phrase, within your access."
+          },
+          "ru": {
+            "name": "Поиск прошлых сессий",
+            "summary": "Поиск прошлых сессий агента по фразе в доступной области."
+          }
+        }
+      },
+      "id": "rox.session-search",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:dde9cbf6b40a597790e8c69e6b176f728bdb34567d28208c360f083a748ee4c6",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read"
+          ],
+          "permissionsSha256": "304d97a743e68379549ba6edd70fc998bbfb71241d9783ab16fd99770a5f983c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:fabf1763bd44e08942e5f391fb3f4c8f4954d44fdf5ba8e8549492bcbcd51388",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read"
+          ],
+          "permissionsSha256": "304d97a743e68379549ba6edd70fc998bbfb71241d9783ab16fd99770a5f983c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/session-search",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "notes",
+          "collaboration"
+        ],
+        "icon": "file-text",
+        "locales": {
+          "en": {
+            "name": "Shared Notes",
+            "summary": "Edit Markdown notes in conversations and review agent edits before they apply."
+          },
+          "ru": {
+            "name": "Совместные заметки",
+            "summary": "Редактируйте заметки Markdown в беседе и проверяйте правки агента до применения."
+          }
+        }
+      },
+      "id": "rox.shared-notes",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:9ab7b15f9369a40bf5d575760d6c223004f86e08bbedff1fc31df7a020b7ee29",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.read",
+            "documents.write",
+            "messages.write",
+            "sessions.read"
+          ],
+          "permissionsSha256": "c48fdb4cde65abad3c2c58caabb163e4854a4952802b900d2dbdc2c090588ea0",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:bb489f5d05b996942ad2a15830ce3c9e5fc13f6a2343e3b50cd71bdeae4924f1",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "documents.read",
+            "documents.write",
+            "messages.write",
+            "sessions.read"
+          ],
+          "permissionsSha256": "c48fdb4cde65abad3c2c58caabb163e4854a4952802b900d2dbdc2c090588ea0",
+          "platforms": [
+            "web",
+            "desktop",
+            "ios",
+            "android"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "de268865a1507a54a0e82d00fd9f7da97aa0f4ae",
+          "license": "MIT",
+          "path": "plugins/docs",
+          "repository": "https://github.com/get-bb/bb"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "conversations"
+        ],
+        "icon": "git-branch",
+        "locales": {
+          "en": {
+            "name": "Side conversation",
+            "summary": "Branch the conversation at the current message and continue beside it."
+          },
+          "ru": {
+            "name": "Боковая беседа",
+            "summary": "Ответвление беседы с текущего сообщения рядом с основной."
+          }
+        }
+      },
+      "id": "rox.side-chat",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:686d460d89cf23ea3d5ef64177ba00db8cab9547d9884564d24fc67f4573218f",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "3a9fca4b4c587fe432817de678cd013f802b4ff9d1e9e4ab2d613652181ce40e",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:dd4027793a9995c80f44ef0a9037b6f581eb405cd9a565c73d3d431fdde4f2c2",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "3a9fca4b4c587fe432817de678cd013f802b4ff9d1e9e4ab2d613652181ce40e",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/client-ui-sidechat",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "productivity"
+        ],
+        "icon": "users",
+        "locales": {
+          "en": {
+            "name": "Specialists",
+            "summary": "Independent catalog of specialist assistants with isolated conversations, project roles, and personal memory."
+          },
+          "ru": {
+            "name": "Специалисты",
+            "summary": "Независимый каталог специалистов с изолированными диалогами, ролями в проектах и личной памятью."
+          }
+        }
+      },
+      "id": "rox.specialists",
+      "license": "AGPL-3.0-only",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:9c148cd7dcc0d7ac891bbe9aab7c8d17df4a35043ea11d3efe3576b4da68c49f",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "afd15279e3ecf0c5c79779419698027a5362b4bd3ef899ddc7c1cac33f4bd302",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:dd41b9948a1998394ec9aa899d24ccdf7da090925269254cb23ab84f2ab3c575",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read",
+            "sessions.start",
+            "sessions.write"
+          ],
+          "permissionsSha256": "afd15279e3ecf0c5c79779419698027a5362b4bd3ef899ddc7c1cac33f4bd302",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "clean-room"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "developer-tools"
+        ],
+        "icon": "terminal",
+        "locales": {
+          "en": {
+            "name": "Claude Code subagent",
+            "summary": "Delegate one task to Claude Code."
+          },
+          "ru": {
+            "name": "Подагент Claude Code",
+            "summary": "Разовая задача для Claude Code."
+          }
+        }
+      },
+      "id": "rox.subagent-claude-code",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:5a8ca7c0d61e2c00e27b29061f5f0e67ae06f6d56169cc3af7df1724c8dc9a57",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "agents.delegate",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "bee4f6fb5654ed400acd41e4c4ec853c08cd911687045349c41c0df3392acf6d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:2d94e1ddb0c33beb1e5f6fe87f40693088be3e5dfa72b31658e5dcc20b0fe900",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "agents.delegate",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "bee4f6fb5654ed400acd41e4c4ec853c08cd911687045349c41c0df3392acf6d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/subagent/subagent-claude-code",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "developer-tools"
+        ],
+        "icon": "terminal",
+        "locales": {
+          "en": {
+            "name": "Codex subagent",
+            "summary": "Delegate one task to Codex through its app-server."
+          },
+          "ru": {
+            "name": "Подагент Codex",
+            "summary": "Разовая задача для Codex через app-server."
+          }
+        }
+      },
+      "id": "rox.subagent-codex",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:8991800ec7feb6c73ae5371cfc11fb4415ed6bbd46982b69c8e29dccf7e29568",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "agents.delegate",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "bee4f6fb5654ed400acd41e4c4ec853c08cd911687045349c41c0df3392acf6d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:1833ed2d5e11d2045f40ac7e37ade463aafe3af0d25a5a98a52bc59a2658d7c0",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "agents.delegate",
+            "process.launch",
+            "sessions.read"
+          ],
+          "permissionsSha256": "bee4f6fb5654ed400acd41e4c4ec853c08cd911687045349c41c0df3392acf6d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/subagent/subagent-codex",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "tasks",
+          "agents"
+        ],
+        "icon": "check-square",
+        "locales": {
+          "en": {
+            "name": "Team Tasks",
+            "summary": "Delegate a task to an agent from a preset and follow the run on the task."
+          },
+          "ru": {
+            "name": "Задачи команды",
+            "summary": "Поручайте задачу агенту по пресету и следите за работой прямо в задаче."
+          }
+        }
+      },
+      "id": "rox.team-tasks",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:9817365e659c25fd16740d758685484b7a9876ad1522591cb036b61f29bd8ba0",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.start",
+            "tasks.read",
+            "tasks.write"
+          ],
+          "permissionsSha256": "1b545410737ed0e817fa57ffbd4f61a5946b19b64bea63e91756747b92a1df0d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:15b3031d1b3f7f215cda9781a39aa506cd0e8a5c119212f1c983979458982f0e",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "sessions.read",
+            "sessions.start",
+            "tasks.read",
+            "tasks.write"
+          ],
+          "permissionsSha256": "1b545410737ed0e817fa57ffbd4f61a5946b19b64bea63e91756747b92a1df0d",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "original"
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "appearance",
+          "accessibility"
+        ],
+        "icon": "palette",
+        "locales": {
+          "en": {
+            "name": "Theme Check",
+            "summary": "Preview Rox design tokens, surfaces, states, and WCAG contrast without changing your main theme."
+          },
+          "ru": {
+            "name": "Проверка тем",
+            "summary": "Предпросмотр токенов дизайна Rox, поверхностей, состояний и контраста WCAG без смены основной темы."
+          }
+        }
+      },
+      "id": "rox.theme-check",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:0527cb6d55e961fba0b9a190826bf1e3de58696d4d588ba0a8ff84aa3d2aa056",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read"
+          ],
+          "permissionsSha256": "95fb9d8575ccef112fbf46e0b046cbd311a70ddf0b931445c779a2690bb6bd1c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:8a46b89e9bf3af4ae7b526dc84c1598617aff0246a69b5af7300cde3caa23589",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read"
+          ],
+          "permissionsSha256": "95fb9d8575ccef112fbf46e0b046cbd311a70ddf0b931445c779a2690bb6bd1c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "de268865a1507a54a0e82d00fd9f7da97aa0f4ae",
+          "license": "MIT",
+          "path": "plugins/theme-preview",
+          "repository": "https://github.com/get-bb/bb"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "input",
+          "audio"
+        ],
+        "icon": "mic",
+        "locales": {
+          "en": {
+            "name": "Voice input",
+            "summary": "Dictate into any draft using local recognition or consented Rox cloud transcription."
+          },
+          "ru": {
+            "name": "Голосовой ввод",
+            "summary": "Диктуйте в черновик с локальным распознаванием или облачной расшифровкой с вашего согласия."
+          }
+        }
+      },
+      "id": "rox.voice-input",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:435596343b3ebd87b079a3dbb61c46e0508779e2552956820015738db954ea6d",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "files.read",
+            "network.connect",
+            "profile.read"
+          ],
+          "permissionsSha256": "6a59782e78497f8bc32e93d264bb52244102a28d0efc681d9b97caef42491660",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:b452598af9ab28eff5188e6559ded22cdcf6141b6556e7e44496f1e3770bee8c",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "connections.use",
+            "files.read",
+            "network.connect",
+            "profile.read"
+          ],
+          "permissionsSha256": "6a59782e78497f8bc32e93d264bb52244102a28d0efc681d9b97caef42491660",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/voice-input-bundle",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "reporting"
+        ],
+        "icon": "coins",
+        "locales": {
+          "en": {
+            "name": "Work cost",
+            "summary": "Cost of a step, a whole session and its child tasks."
+          },
+          "ru": {
+            "name": "Стоимость работы",
+            "summary": "Стоимость шага, всей сессии и дочерних задач."
+          }
+        }
+      },
+      "id": "rox.work-cost",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:eb93849c24fa76e76adbf2920d22f0c1be6845f9a5303b47d303e75cf70f50ec",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read"
+          ],
+          "permissionsSha256": "a432f7fa18610486582d807063b073cbf923c91ec6baadc30d6d5fba8a08fc1e",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:bf1cd5de03a933fb8c1a04600c442de1d9208cfe33080887dcad604c72037826",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "profile.read",
+            "sessions.read"
+          ],
+          "permissionsSha256": "a432f7fa18610486582d807063b073cbf923c91ec6baadc30d6d5fba8a08fc1e",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "1c74805995a8ab758642a57c65b4392f0158be07",
+          "license": "MIT",
+          "repository": "https://github.com/kalindudc/burn"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "agents",
+          "reporting"
+        ],
+        "icon": "list-tree",
+        "locales": {
+          "en": {
+            "name": "Work progress",
+            "summary": "Task tree and timed reports for agent work."
+          },
+          "ru": {
+            "name": "Ход работы",
+            "summary": "Дерево задач и отчёты по таймеру для работы агента."
+          }
+        }
+      },
+      "id": "rox.work-progress",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:ef8c8bfc650e0289461a85cab8ebb99bfe95c1d209b18c6706108401ae216b41",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "model.call",
+            "sessions.read"
+          ],
+          "permissionsSha256": "6f0a85517e58c09223bed8330c9f1cf1919b2f8c4697201f81dc4eca810b86e5",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:adf02d9469b9b4b6b196239debad88e44a8f7887992ee13abb233316abca3f3b",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "model.call",
+            "sessions.read"
+          ],
+          "permissionsSha256": "6f0a85517e58c09223bed8330c9f1cf1919b2f8c4697201f81dc4eca810b86e5",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+          "license": "MIT",
+          "path": "packages/experimental/timeline",
+          "repository": "https://github.com/deepseek-ai/deepseek-harness"
+        }
+      }
+    },
+    {
+      "card": {
+        "categories": [
+          "code",
+          "files"
+        ],
+        "icon": "file-code",
+        "locales": {
+          "en": {
+            "name": "Workspace editor",
+            "summary": "File tree, search, tabs and safe saving for the working copy of a session."
+          },
+          "ru": {
+            "name": "Редактор рабочей копии",
+            "summary": "Дерево файлов, поиск, вкладки и безопасное сохранение для рабочей копии сессии."
+          }
+        }
+      },
+      "id": "rox.workspace-editor",
+      "license": "MIT",
+      "publisher": {
+        "id": "rox",
+        "name": "Rox"
+      },
+      "releases": [
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:b935e6af863b2dbee607e4bbbca126e8e145381c38fa8bfff7ca95a6c9e284f8",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "files.write",
+            "sessions.read"
+          ],
+          "permissionsSha256": "721acabc2c345a0accb7e88d09024f8810ed3a8a6bc3e541c14e4bb7074bb30c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.1"
+        },
+        {
+          "compatibility": {
+            "rox": {
+              "below": "2027.1.0.0",
+              "min": "2026.4.28.0"
+            },
+            "sdk": {
+              "below": "0.2.0",
+              "min": "0.1.0"
+            }
+          },
+          "contentHash": "sha256:f8f0cef49d95b504f394f9906392c26387f58cfdd552a6cabdc159b09776d711",
+          "decision": {
+            "curator": "rox-curator-bot",
+            "decidedAt": "2026-12-11T03:22:17Z",
+            "evidenceSha256": "6eb834300c72b7c019585c4dad25492b7d6a95a44304648bf78b4321c8405f23"
+          },
+          "dependencies": [],
+          "execution": "bundled",
+          "permissions": [
+            "files.read",
+            "files.write",
+            "sessions.read"
+          ],
+          "permissionsSha256": "721acabc2c345a0accb7e88d09024f8810ed3a8a6bc3e541c14e4bb7074bb30c",
+          "platforms": [
+            "web",
+            "desktop"
+          ],
+          "publishedAt": "2026-12-11T03:22:17Z",
+          "state": "published",
+          "version": "0.1.0"
+        }
+      ],
+      "source": {
+        "kind": "adaptation",
+        "upstream": {
+          "commit": "aa5b5f8fe26ac6ed373ca1e8e3651d7ace210e39",
+          "license": "MIT",
+          "repository": "https://github.com/abdoutelb/bb-plugin-files-editor"
+        }
+      }
+    }
+  ],
+  "previousSha256": null,
+  "schemaVersion": 1,
+  "sequence": 1,
+  "trustDomain": "test"
+}

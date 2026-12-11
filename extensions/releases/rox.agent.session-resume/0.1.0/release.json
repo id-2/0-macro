@@ -1,0 +1,57 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "a06db80eea206918cd2d95568e945eec823af44046531416889073210007ce08",
+    "size": 4571,
+    "unpackedSize": 14902
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:28e86ca7328f04389581885a0e9d812bae2f7b2ec2d6450ae0b10b910708f65c",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extSessionResume.ts",
+      "sha256": "9bda61ef22b136dbd502198d868fb9f6f35275d7110f2e99a21a2f572a3dc7cc",
+      "size": 3664
+    },
+    {
+      "path": "locale/ru/ext-session-resume.json",
+      "sha256": "742d835d09f30d802e10d8f72263dab54c74b61c1a3d96e6bd27997acde6c680",
+      "size": 5538
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "37556d864c7ffac91b06a810cf7833ba9f7ce8825fef3fe79a5922a25d20d7fc",
+      "size": 1262
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "0dcf545d973c425700fa66e89e7879f5e037cb26316fc146b306edf964499a6b",
+      "size": 4438
+    }
+  ],
+  "id": "rox.agent.session-resume",
+  "permissions": [
+    "sessions.read",
+    "sessions.write"
+  ],
+  "permissionsSha256": "0eec7ea8ae34c0fee55028bf437c2daad05dbccab2462bd9861b2d5f214a9a04",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

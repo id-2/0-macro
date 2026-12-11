@@ -1,0 +1,58 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "a2427bced7a105bf23e7d504ec8d6a694270ebf4bb1f37af597ba510613a9b25",
+    "size": 3724,
+    "unpackedSize": 9884
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:c0dacdcc8ba63e7f6bccbd117423ec0df335b32f57eb2f6e689bdcc1946e9072",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extImBots.ts",
+      "sha256": "9e3445f9cff5a0b4a9bfe16ff9a1ec6e9a4a85f27a276df623be0f5808e5994b",
+      "size": 2104
+    },
+    {
+      "path": "locale/ru/ext-im-bots.json",
+      "sha256": "babc2a0243848e0d51c3685963feb3ccb2baa99db34bb6fe20ff3d91e2bc7543",
+      "size": 3194
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "26b25cb87b308a693aa2e14acab9384d9a9eee357d2b476df6fb52a83de79e98",
+      "size": 862
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "2116d36895cadbefb9f573921685e5229ba59637e520158d1db4e6464761ffe4",
+      "size": 3724
+    }
+  ],
+  "id": "rox.im-bots",
+  "permissions": [
+    "secrets.use",
+    "sessions.read",
+    "sessions.start"
+  ],
+  "permissionsSha256": "7fbe9a28ebfb95d800349ce5fe1f338b3ea3e397f906180e4c6dd25ce2f094c3",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

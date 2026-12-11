@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.activity-board",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/aaronphifer/bb-plugin-agent-board",
+      "commit": "af8e548726f825010debee4f7c55af12bdb1faee",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Activity board",
+        "summary": "Work in progress across projects, with executor state, completion and data freshness."
+      },
+      "ru": {
+        "name": "Доска активности",
+        "summary": "Ход работ по проектам: состояние исполнителя, завершение и актуальность данных."
+      }
+    },
+    "icon": "activity",
+    "categories": [
+      "agents",
+      "monitoring"
+    ]
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "c4a91a975dca500fcd96d0329e468c427bfd024d947c9b77419856c17a8053c5",
+    "size": 4557,
+    "unpackedSize": 14403
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:c6add027b114e9ea96133a57a67be3916c74fa59a2c9de559ab850b919a350ad",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extGithubAgent.ts",
+      "sha256": "992648a5ef876e5ed7982fc239534d93c1e68f32d031be39cf725a053b55410a",
+      "size": 2811
+    },
+    {
+      "path": "locale/ru/ext-github-agent.json",
+      "sha256": "8f8b4a847e09194a7ea536b68df5f23e0c10ce1ef3a4df04335b821d785a4aac",
+      "size": 4065
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "579c53c6f0c37b613e12343cfe9eb6b7b8ffa60835feafe127a4ce3a41a3f82d",
+      "size": 1363
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "e5a1ad26624c9413faa83e749e0e776e506468d5188b05baf5302775b5ace359",
+      "size": 6164
+    }
+  ],
+  "id": "rox.github-agent",
+  "permissions": [
+    "connections.use",
+    "network.connect",
+    "sessions.read",
+    "sessions.start"
+  ],
+  "permissionsSha256": "afa527613c2e9abf79046ca38670f74c698dd3edf0a353f57ad13bdb497cc6cd",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

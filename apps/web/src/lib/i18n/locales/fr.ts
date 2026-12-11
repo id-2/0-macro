@@ -1,4 +1,5 @@
 import type { PartialDictionary } from '../dictionary';
+import { extensionNamespaces, settingsNavAdditions } from './extensions/fr';
 
 export default {
   channelLabels: {
@@ -764,6 +765,7 @@ export default {
     updateFailed: 'Impossible de mettre à jour la langue',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: 'Équipe',
     groupBlocks: 'Blocs',
     groupPersonal: 'Personnel',
@@ -956,4 +958,5 @@ export default {
     startedFrom: 'Démarré depuis {{origin}}',
     personal: 'Personnel',
   },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

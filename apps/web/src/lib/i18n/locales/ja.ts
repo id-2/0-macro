@@ -1,4 +1,5 @@
 import type { PartialDictionary } from '../dictionary';
+import { extensionNamespaces, settingsNavAdditions } from './extensions/ja';
 
 export default {
   channelLabels: {
@@ -704,6 +705,7 @@ export default {
     updateFailed: '言語を更新できませんでした',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: 'チーム',
     groupBlocks: 'アプリ',
     groupPersonal: '個人',
@@ -892,4 +894,5 @@ export default {
     startedFrom: '{{origin}}から開始',
     personal: '個人',
   },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

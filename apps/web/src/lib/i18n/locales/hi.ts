@@ -1,4 +1,5 @@
 import type { PartialDictionary } from '../dictionary';
+import { extensionNamespaces, settingsNavAdditions } from './extensions/hi';
 
 export default {
   channelLabels: {
@@ -722,6 +723,7 @@ export default {
     updateFailed: 'भाषा अपडेट नहीं की जा सकी',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: 'टीम',
     groupBlocks: 'ब्लॉक',
     groupPersonal: 'निजी',
@@ -911,4 +913,5 @@ export default {
     startedFrom: '{{origin}} से शुरू किया गया',
     personal: 'निजी',
   },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

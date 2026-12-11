@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.conversation-groups",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/yusuf8834/bb-sidebar",
+      "commit": "d4c2ce223a195a09336f41cfdd501d14696bf806",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Conversation Groups",
+        "summary": "Sort and group conversations into collapsible sections with permitted bulk actions."
+      },
+      "ru": {
+        "name": "Группы диалогов",
+        "summary": "Сортировка и группировка диалогов в сворачиваемые секции с разрешёнными групповыми действиями."
+      }
+    },
+    "icon": "layers",
+    "categories": [
+      "navigation",
+      "agents"
+    ]
+  }
+}

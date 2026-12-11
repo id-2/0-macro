@@ -1,4 +1,5 @@
 import type { PartialDictionary } from '../dictionary';
+import { extensionNamespaces, settingsNavAdditions } from './extensions/fi';
 
 export default {
   channelLabels: {
@@ -733,6 +734,7 @@ export default {
     updateFailed: 'Kielen päivitys epäonnistui',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: 'Tiimi',
     groupBlocks: 'Lohkot',
     groupPersonal: 'Henkilökohtaiset',
@@ -923,4 +925,5 @@ export default {
     startedFrom: 'Aloitettu palvelusta {{origin}}',
     personal: 'Henkilökohtainen',
   },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

@@ -1,0 +1,75 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "d22fecb52d5cd87e212cfdbfd0b1a31f49e2c349dd194f9c51939ded70415be7",
+    "size": 8603,
+    "unpackedSize": 29720
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:7b08049cc254410f6c88c35756e517956efa2003a04c3ae422fb6c9f5f5268bb",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extAgentBrowser.ts",
+      "sha256": "0d023c7c329da81a4ed8a3f13b89dd66943eb86312869bb6c3e526638cdf2ad2",
+      "size": 2656
+    },
+    {
+      "path": "locale/ru/ext-agent-browser.json",
+      "sha256": "76af4834a47053d6d00966e3c98975a3c2368b3d1ee4d84986fa891b0f3cdb18",
+      "size": 4212
+    },
+    {
+      "path": "web/agent-browser.test.tsx",
+      "sha256": "fcdd610c518760342ac5697e4e3f787e9aaac334c64d78a5cc399406e6077841",
+      "size": 5718
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "8934dd58cc1e5236caf9562bce1e1e1ca90ca02d8a8ecbe68057ba18c58089a7",
+      "size": 3030
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "42c6475b3ec72e5486543279788542382bdec5bdf5c9120f8638bd3bc6e67f35",
+      "size": 2850
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "bd5dd339d370cbef6ad62ca57e6c69bfac6c4ea736a9f8a66768523afa96ecc1",
+      "size": 7303
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "80b5a914a743f68729bf68a6bb0847dc44d0128ebe76723ef49cc568020abc72",
+      "size": 3951
+    }
+  ],
+  "id": "rox.agent-browser",
+  "permissions": [
+    "computer.control",
+    "files.write",
+    "network.connect",
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "bbe050927722f8854b3689cf1540b300e6d479276da10ae374b4aa3e6cbc81bf",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.1"
+}

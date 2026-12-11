@@ -1,0 +1,59 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "4029fe84e31273cea6b91279d2ff261eaeb66d4502474afaf70ae2b1429db8d4",
+    "size": 3393,
+    "unpackedSize": 9678
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:b452598af9ab28eff5188e6559ded22cdcf6141b6556e7e44496f1e3770bee8c",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extVoiceInput.ts",
+      "sha256": "bffdd91fba0dd62c08d3bc9ecda87cbb56f31e01ebc11e5aacb41663b682b8a9",
+      "size": 2224
+    },
+    {
+      "path": "locale/ru/ext-voice-input.json",
+      "sha256": "960b5a30a074f800050edfdf84f932b194c63589d74f6838b18bcf417d9c5bf5",
+      "size": 3359
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "c970b6f3a7a262c8ddd9a12103825c5acd7a0549268be598490fbe5c4f3dd8eb",
+      "size": 515
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "f4ef234dd2008fc4da470859556e66788b5db87e5d4bddfbf8f09c32b5dfd44a",
+      "size": 3580
+    }
+  ],
+  "id": "rox.voice-input",
+  "permissions": [
+    "connections.use",
+    "files.read",
+    "network.connect",
+    "profile.read"
+  ],
+  "permissionsSha256": "6a59782e78497f8bc32e93d264bb52244102a28d0efc681d9b97caef42491660",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

@@ -1,0 +1,74 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "af14b5d78af5b23821cbab4475ceaacaf8266b75bf4103814fbc76462ec8ae6d",
+    "size": 6911,
+    "unpackedSize": 21587
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:ff924d9be12a46a6e576657d267ba3a039aa4c881fb989f562bbe127ca8832ea",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extSessionEnvironment.ts",
+      "sha256": "097a96c6537b652acb739ff2acfe783062bfb64d83d4b9d0c802033d855af40c",
+      "size": 2467
+    },
+    {
+      "path": "locale/ru/ext-session-environment.json",
+      "sha256": "9558a3992968514e1c59f9792f1d108c99e44488b41d706ca7e5469deeae9155",
+      "size": 3557
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "e98079d925ab34c0d53f4c7bc4be9b5c24775161bc1ee484b8ea0248d6d7ebd1",
+      "size": 2058
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "29d8ccc1e027b79d7b6ca911c834776920770a17aae51efd37266a95e88f8bf6",
+      "size": 2029
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "be7b463fa46a4720e5f3be2e2cf347e0b775b2c0f5b525db2c323392ed010e03",
+      "size": 3482
+    },
+    {
+      "path": "web/session-environment.test.tsx",
+      "sha256": "2c75d7f5785a744cb612e4f2578f67e5b85279ec9b5fa5eb29581e0ae2285be5",
+      "size": 5620
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "c970e773bb0fab4b5e01c1ac074c89ce6efcb2b0632858599ae86fa5ba578fa5",
+      "size": 2374
+    }
+  ],
+  "id": "rox.session-environment",
+  "permissions": [
+    "files.read",
+    "network.connect",
+    "process.launch",
+    "sessions.read",
+    "sessions.write"
+  ],
+  "permissionsSha256": "36275e80686d4b785123ebe4930ab8d7080fced8f82097cf20438d4583824701",
+  "platforms": [
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.1"
+}

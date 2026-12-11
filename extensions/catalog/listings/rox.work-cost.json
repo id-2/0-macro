@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.work-cost",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/kalindudc/burn",
+      "commit": "1c74805995a8ab758642a57c65b4392f0158be07",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Work cost",
+        "summary": "Cost of a step, a whole session and its child tasks."
+      },
+      "ru": {
+        "name": "Стоимость работы",
+        "summary": "Стоимость шага, всей сессии и дочерних задач."
+      }
+    },
+    "icon": "coins",
+    "categories": [
+      "agents",
+      "reporting"
+    ]
+  }
+}

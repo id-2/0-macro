@@ -1,4 +1,5 @@
 import type { PartialDictionary } from '../dictionary';
+import { ruExtensionNamespaces, ruSettingsNavAdditions } from './extensions/ru';
 
 export default {
   channelLabels: {
@@ -811,6 +812,7 @@ export default {
     tabMobileApp: 'Мобильное приложение',
     tabTags: 'Теги',
     tabIntegrations: 'Интеграции',
+    ...ruSettingsNavAdditions,
     tabRuntimes: 'Компьютеры',
     tabMcpServer: 'Сервер MCP',
     tabApiKeys: 'Ключи API',
@@ -1443,4 +1445,5 @@ export default {
   teamAgents: {
     retrySetup: 'Повторить',
   },
+  ...ruExtensionNamespaces,
 } satisfies PartialDictionary;

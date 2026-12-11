@@ -1,4 +1,5 @@
 import type { PartialDictionary } from '../dictionary';
+import { extensionNamespaces, settingsNavAdditions } from './extensions/vi';
 
 export default {
   channelLabels: {
@@ -706,6 +707,7 @@ export default {
     updateFailed: 'Không thể cập nhật ngôn ngữ',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: 'Nhóm',
     groupBlocks: 'Khối',
     groupPersonal: 'Cá nhân',
@@ -894,4 +896,5 @@ export default {
     startedFrom: 'Bắt đầu từ {{origin}}',
     personal: 'Cá nhân',
   },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

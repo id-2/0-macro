@@ -1,4 +1,5 @@
 import type { PartialDictionary } from '../dictionary';
+import { extensionNamespaces, settingsNavAdditions } from './extensions/ko';
 
 export default {
   channelLabels: {
@@ -701,6 +702,7 @@ export default {
     updateFailed: '언어를 업데이트하지 못했습니다',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: '팀',
     groupBlocks: '앱',
     groupPersonal: '개인',
@@ -889,4 +891,5 @@ export default {
     startedFrom: '{{origin}}에서 시작함',
     personal: '개인',
   },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

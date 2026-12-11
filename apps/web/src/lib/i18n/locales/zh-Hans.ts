@@ -1,4 +1,8 @@
 import type { PartialDictionary } from '../dictionary';
+import {
+  extensionNamespaces,
+  settingsNavAdditions,
+} from './extensions/zh-Hans';
 
 export default {
   channelLabels: {
@@ -656,8 +660,7 @@ export default {
       '由于新版本已发布，Rox 的部分内容无法加载。重新加载页面即可使用。',
     updateReload: '重新加载',
     updateReadyTitle: '更新已就绪',
-    updateBundleDescription:
-      'Rox 桌面应用的新版本已下载完成。更新后即可使用。',
+    updateBundleDescription: 'Rox 桌面应用的新版本已下载完成。更新后即可使用。',
     updateAction: '更新',
     updateDesktopReadyTitle: '桌面应用更新已就绪',
     updateNativeDescription:
@@ -684,6 +687,7 @@ export default {
     updateFailed: '无法更新语言',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: '团队',
     groupBlocks: '应用',
     groupPersonal: '个人',
@@ -871,4 +875,5 @@ export default {
     startedFrom: '从 {{origin}} 启动',
     personal: '个人',
   },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

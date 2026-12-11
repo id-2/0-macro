@@ -1,4 +1,8 @@
 import type { PartialDictionary } from '../dictionary';
+import {
+  extensionNamespaces,
+  settingsNavAdditions,
+} from './extensions/zh-Hant';
 
 export default {
   channelLabels: {
@@ -691,6 +695,7 @@ export default {
     updateFailed: '無法更新語言',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: '團隊',
     groupBlocks: '應用程式',
     groupPersonal: '個人',
@@ -878,4 +883,5 @@ export default {
     startedFrom: '從 {{origin}} 啟動',
     personal: '個人',
   },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

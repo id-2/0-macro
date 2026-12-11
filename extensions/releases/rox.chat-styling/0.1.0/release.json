@@ -1,0 +1,56 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "8c8a01f4f1b25d3cfb36277bb8d9278bef53a3d852eabdc733042245d908a17d",
+    "size": 3094,
+    "unpackedSize": 8744
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:743fffcc424498257ed5e4901a7d4f34e55ca5aa50b28e018c3abb50983e966c",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extChatStyling.ts",
+      "sha256": "e0744b3694d8c2327f9688f24732658f282c0b022b34800334565c7259dba6f3",
+      "size": 1931
+    },
+    {
+      "path": "locale/ru/ext-chat-styling.json",
+      "sha256": "7442adde91f720ce34bc110ebf3ed0b8532d7ce1336cf5326c5bf058f437f816",
+      "size": 2940
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "6ba9ccb84320fdc3a30c124a6508b8252f56b23e0262a1defdf7450de6a1e019",
+      "size": 805
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "a813580fefda5c9222b882bd5a7eb503e79a9928b128517c036bea69e5435ffa",
+      "size": 3068
+    }
+  ],
+  "id": "rox.chat-styling",
+  "permissions": [],
+  "permissionsSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

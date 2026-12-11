@@ -1,0 +1,74 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "2916aeac47455700e73d615075bb9d6ef4b9355f6a065b0404d42522083ffdd8",
+    "size": 8416,
+    "unpackedSize": 27853
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:13cf1c272192ffa391f13f747431f5c59a9f051eb7800d86cdd6d095ee0fc802",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extGithubAgent.ts",
+      "sha256": "992648a5ef876e5ed7982fc239534d93c1e68f32d031be39cf725a053b55410a",
+      "size": 2811
+    },
+    {
+      "path": "locale/ru/ext-github-agent.json",
+      "sha256": "8f8b4a847e09194a7ea536b68df5f23e0c10ce1ef3a4df04335b821d785a4aac",
+      "size": 4065
+    },
+    {
+      "path": "web/github-agent.test.tsx",
+      "sha256": "83dd509324500b9e454631c718e7f4117da5e2e7168b3d35231c85b64bde96a6",
+      "size": 5962
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "7964fe8838713960398610df1d67429c652007844ec09dbda91cac1080475fb6",
+      "size": 1942
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "939a700193ec0ff2cc02b2b0999d2c6a92fc11bd43e851a4983f823097c71995",
+      "size": 3442
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "14c27d45b4ecd38645c458445544b6430540334c3b196391bb02b64b4d8375b4",
+      "size": 6393
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "2e963b2e2683ac76d68d54b11e73cd52c8527e2c42f7d91d25066eb7758a36c6",
+      "size": 3238
+    }
+  ],
+  "id": "rox.github-agent",
+  "permissions": [
+    "connections.use",
+    "network.connect",
+    "sessions.read",
+    "sessions.start"
+  ],
+  "permissionsSha256": "afa527613c2e9abf79046ca38670f74c698dd3edf0a353f57ad13bdb497cc6cd",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.1"
+}

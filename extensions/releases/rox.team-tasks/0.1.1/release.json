@@ -1,0 +1,94 @@
+{
+  "archive": {
+    "fileCount": 11,
+    "format": "tar.gz",
+    "sha256": "41733bdecd00d674f89550628383a535f9466ecebc66de19a5d65aa62a7b3898",
+    "size": 8487,
+    "unpackedSize": 27889
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:9817365e659c25fd16740d758685484b7a9876ad1522591cb036b61f29bd8ba0",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/ext-team-tasks.ts",
+      "sha256": "dc7289c906fc1d41423e19c0209ad0db7958707eff6e921909fce8bb9d70ff2e",
+      "size": 1853
+    },
+    {
+      "path": "locale/ru/ext-team-tasks.json",
+      "sha256": "ba79da60e5d51277d1c258644470638529a51c8114d5f147b5b68c58f207e44e",
+      "size": 2880
+    },
+    {
+      "path": "web/core/delegate.ts",
+      "sha256": "f58776b1839da4a0ab8851153522a4120b29e50f43a3a72c53c9d2011e4fe970",
+      "size": 3056
+    },
+    {
+      "path": "web/core/host-ports.ts",
+      "sha256": "16df8d9edeca775faa8f6f70a71089bd3a8b84d110c844552db7b68862e06de6",
+      "size": 1425
+    },
+    {
+      "path": "web/core/lifecycle.ts",
+      "sha256": "1885055ba5654f923405693ee308375d5a8d6a3e677cf1e02e1420bcf4eb27d3",
+      "size": 1455
+    },
+    {
+      "path": "web/core/run-store.ts",
+      "sha256": "d54b178033e6d49e60907fcb931264c582d36c9ff04f73fd2419272db444a937",
+      "size": 976
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "c981f8d5e0ba2bcda9bf631c1ee2648b4eff32168bde1039915bc85c5670f472",
+      "size": 3329
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "ea304b86042017a7a27c3a82e66843e54a588fbd09c1ecfbf676956f4cb00efc",
+      "size": 3878
+    },
+    {
+      "path": "web/team-tasks.test.ts",
+      "sha256": "d26531d215588f355df52b21d46e3f6763d88e96cbacaaeab044869f7675ca20",
+      "size": 6341
+    },
+    {
+      "path": "web/views/presets-page.tsx",
+      "sha256": "f2a01fdb5aafe88ed9e03328e9aca0f1be04c4ee1bc4f4eed5ce077f86e0b1f3",
+      "size": 720
+    },
+    {
+      "path": "web/views/task-runs-panel.tsx",
+      "sha256": "8529911f2b90d10825b43003eecb8acc2750213b7feea9c75752e257c74d8187",
+      "size": 1976
+    }
+  ],
+  "id": "rox.team-tasks",
+  "permissions": [
+    "sessions.read",
+    "sessions.start",
+    "tasks.read",
+    "tasks.write"
+  ],
+  "permissionsSha256": "1b545410737ed0e817fa57ffbd4f61a5946b19b64bea63e91756747b92a1df0d",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.1"
+}

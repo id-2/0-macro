@@ -1,4 +1,5 @@
 import type { PartialDictionary } from '../dictionary';
+import { extensionNamespaces, settingsNavAdditions } from './extensions/th';
 
 export default {
   channelLabels: {
@@ -697,6 +698,7 @@ export default {
     updateFailed: 'อัปเดตภาษาไม่ได้',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: 'ทีม',
     groupBlocks: 'บล็อก',
     groupPersonal: 'ส่วนตัว',
@@ -884,4 +886,5 @@ export default {
     startedFrom: 'เริ่มจาก {{origin}}',
     personal: 'ส่วนตัว',
   },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

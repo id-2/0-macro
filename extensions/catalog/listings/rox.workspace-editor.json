@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.workspace-editor",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/abdoutelb/bb-plugin-files-editor",
+      "commit": "aa5b5f8fe26ac6ed373ca1e8e3651d7ace210e39",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Workspace editor",
+        "summary": "File tree, search, tabs and safe saving for the working copy of a session."
+      },
+      "ru": {
+        "name": "Редактор рабочей копии",
+        "summary": "Дерево файлов, поиск, вкладки и безопасное сохранение для рабочей копии сессии."
+      }
+    },
+    "icon": "file-code",
+    "categories": [
+      "code",
+      "files"
+    ]
+  }
+}

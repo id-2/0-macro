@@ -1,0 +1,68 @@
+{
+  "archive": {
+    "fileCount": 6,
+    "format": "tar.gz",
+    "sha256": "787a5599dc8f5e9742211fb2201d56b94ae732f6b062b98d693f47e64d9be239",
+    "size": 6327,
+    "unpackedSize": 18137
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:88e5348272e8f73d73fc02d208f76552e8f6e473e8949da2a34afe02e0ab9960",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extConnectorDingtalk.ts",
+      "sha256": "8a95e5eb720f1ad2f7ac313d08f009fa8aaca02172e2bd3ffcc766a048f124a3",
+      "size": 2726
+    },
+    {
+      "path": "locale/ru/ext-connector-dingtalk.json",
+      "sha256": "dc1dc24f0b9ecfd60cafd86305d478dc59829bc871784cd3c13e2377dd39ad1b",
+      "size": 4144
+    },
+    {
+      "path": "web/dingtalk.test.tsx",
+      "sha256": "9e8a2676e3d0f41685ebd13f59d7fbce54c802b6ffc60f8c21c6f5b5bfaeb279",
+      "size": 3440
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "ebf3365a6d3c3d6a7c227da2a3cf625ebb179b1cd7cefb20f21b2f5ec5b929d3",
+      "size": 1801
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "e26373dedab4f08f4c16e2fe11e1e6449d054ab7f60b6f2b70790db51d2537da",
+      "size": 3518
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "b117c0ac87f7af0c77eb7602f965552a6707846447f942e8fed7bf831015f986",
+      "size": 2508
+    }
+  ],
+  "id": "rox.connector.dingtalk",
+  "permissions": [
+    "network.connect",
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "86fd4d44382c5a70a03e89aa73ca330ff5cc294eee5861f99538d89a10aff737",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.1"
+}

@@ -25,6 +25,7 @@ export default {
   tabMobileApp: 'Mobile App',
   tabTags: 'Tags',
   tabIntegrations: 'Integrations',
+  tabExtensions: 'Extensions',
   tabRuntimes: 'Machines',
   tabMcpServer: 'MCP server',
   tabApiKeys: 'API Keys',

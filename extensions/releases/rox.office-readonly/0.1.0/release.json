@@ -1,0 +1,59 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "fc69b595ccd14d196c902b52c9e5ce87dd2c024216f2fbf4db2ea03769c49a1e",
+    "size": 3357,
+    "unpackedSize": 9442
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:f42480500ea23e9864eac2b516148cc9babf0bad3f95920f1e8c0a12435c9cc3",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extOfficeReadonly.ts",
+      "sha256": "c0528a4fbf61d312d7f0b6a8056d4ca0436083001bdb1907782170840f2fd700",
+      "size": 2064
+    },
+    {
+      "path": "locale/ru/ext-office-readonly.json",
+      "sha256": "b039a8da147fe6250a441600133a954e494fc5d40d9fcfdcfc52b883727c27b2",
+      "size": 3219
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "db22d4896f7498ea07dd57f28e596995e5af4a0ea4c1f8b781a1e823a28f5541",
+      "size": 519
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "51a181dc0858b47f1ba4c80b90a4fa2f48bb9c4ba1cd13e1f695ab6b058159dd",
+      "size": 3640
+    }
+  ],
+  "id": "rox.office-readonly",
+  "permissions": [
+    "documents.read",
+    "files.read"
+  ],
+  "permissionsSha256": "884e24cd81b37ac806469198d7be84afc757a3f51d15f920d1c0cfe816b5beca",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}
