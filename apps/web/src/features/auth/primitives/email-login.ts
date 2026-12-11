@@ -27,6 +27,8 @@ const HANDLE_ERROR =
 
 export const SEND_ERROR_SIGNUP_DISABLED =
   'Регистрация сейчас недоступна. Войдите или запросите доступ.';
+export const SEND_ERROR_ROX_DOMAIN_SIGNUP =
+  'Аккаунт с этим адресом @rox.one не найден. Для регистрации укажите внешнюю почту — адрес @rox.one вы выберете на следующем шаге.';
 export const SEND_ERROR_RATE_LIMIT =
   'Слишком много попыток. Подождите минуту и попробуйте снова.';
 export const SEND_ERROR_CREATE_USER =
@@ -39,6 +41,7 @@ const KNOWN_CLIENT_MESSAGES = new Set([
   'Не удалось войти. Проверьте почту и пароль, затем попробуйте снова.',
   'Не удалось начать вход через SSO для этой почты.',
   SEND_ERROR_SIGNUP_DISABLED,
+  SEND_ERROR_ROX_DOMAIN_SIGNUP,
   SEND_ERROR_RATE_LIMIT,
   SEND_ERROR_CREATE_USER,
   SEND_ERROR_FALLBACK,
@@ -71,7 +74,8 @@ function extractServerErrorDetail(raw: string): string {
  */
 export function formatSendError(
   message: string | undefined,
-  status?: number
+  status?: number,
+  email?: string
 ): string {
   const raw = (message ?? '').trim();
   if (raw && KNOWN_CLIENT_MESSAGES.has(raw)) return raw;
@@ -87,6 +91,9 @@ export function formatSendError(
     /signup\s+is\s+not\s+allowed/i.test(normalized) ||
     /registration\s+(is\s+)?(disabled|not\s+allowed)/i.test(normalized)
   ) {
+    if (email && /@rox\.one$/i.test(email.trim())) {
+      return SEND_ERROR_ROX_DOMAIN_SIGNUP;
+    }
     return SEND_ERROR_SIGNUP_DISABLED;
   }
   if (status === 429 || /rate[\s_-]?limit|too\s+many/i.test(normalized)) {
@@ -304,7 +311,7 @@ export function createEmailLogin(
         case 'redirected':
           return false;
         case 'failed':
-          setSendError(formatSendError(result.message, result.status));
+          setSendError(formatSendError(result.message, result.status, address));
           return false;
       }
     } finally {

@@ -57,10 +57,10 @@ export function FormError(props: { message?: string }) {
   );
 }
 
-/** Onboarding's pill buttons: filled for the main action, outlined otherwise. */
+/** Onboarding's pill buttons: filled for the main action, outlined for secondary, borderless ghost for muted back arrows. */
 export function AuthButton(
   props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
-    variant?: 'primary' | 'secondary';
+    variant?: 'primary' | 'secondary' | 'ghost';
   }
 ) {
   const [local, rest] = splitProps(props, ['variant', 'class', 'type']);
@@ -68,10 +68,12 @@ export function AuthButton(
     <button
       type={local.type ?? 'button'}
       class={cn(
-        "flex h-14 min-h-14 w-full items-center justify-center gap-3 rounded-full px-6 py-3.5 font-['Inter',sans-serif] text-base font-light not-italic transition-[opacity,background-color] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink disabled:opacity-40",
-        local.variant === 'secondary'
-          ? 'border border-edge bg-transparent text-ink hover:bg-ink/5'
-          : 'bg-ink text-surface hover:opacity-90',
+        "flex h-14 min-h-14 w-full items-center justify-center gap-3 rounded-full px-6 py-3.5 font-['Inter',sans-serif] text-base font-light not-italic transition-[opacity,background-color,color] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink disabled:opacity-40",
+        local.variant === 'ghost'
+          ? 'border-0 bg-transparent text-ink/45 shadow-none hover:bg-transparent hover:text-ink/70'
+          : local.variant === 'secondary'
+            ? 'border border-edge bg-transparent text-ink hover:bg-ink/5'
+            : 'bg-ink text-surface hover:opacity-90',
         local.class
       )}
       {...rest}

@@ -51,7 +51,7 @@ export function EmailForm(props: {
       </AuthButton>
       <Show when={props.onBack}>
         <AuthButton
-          variant="secondary"
+          variant="ghost"
           onClick={props.onBack}
           aria-label={copy().back}
           title={copy().back}

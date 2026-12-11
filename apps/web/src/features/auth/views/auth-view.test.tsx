@@ -416,6 +416,9 @@ describe('canonical sign-in screen contract (R-00..R-11)', () => {
     expect(backBtn.getAttribute('aria-label')).toBe('Назад ко входу');
     expect(backBtn.getAttribute('title')).toBe('Назад ко входу');
     expect(backBtn.querySelectorAll('svg')).toHaveLength(1);
+    expect(backBtn.className).toContain('bg-transparent');
+    expect(backBtn.className).toContain('border-0');
+    expect(backBtn.className).toContain('text-ink/45');
 
     // R-05 & R-08: Zero forbidden legal/hint/translated/old-tagline strings in card DOM
     const bodyText = document.body.textContent ?? '';

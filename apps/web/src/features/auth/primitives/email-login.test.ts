@@ -11,6 +11,7 @@ import {
   SEND_ERROR_CREATE_USER,
   SEND_ERROR_FALLBACK,
   SEND_ERROR_RATE_LIMIT,
+  SEND_ERROR_ROX_DOMAIN_SIGNUP,
   SEND_ERROR_SIGNUP_DISABLED,
 } from './email-login';
 
@@ -228,6 +229,9 @@ it('maps auth error payloads to human-readable Russian without leaking raw JSON 
     expect(formatSendError('{"message":"signup is not allowed"}', 403)).toBe(
       SEND_ERROR_SIGNUP_DISABLED
     );
+    expect(
+      formatSendError('{"message":"signup is not allowed"}', 403, 'gg@rox.one')
+    ).toBe(SEND_ERROR_ROX_DOMAIN_SIGNUP);
     expect(formatSendError('signup is not allowed')).toBe(
       SEND_ERROR_SIGNUP_DISABLED
     );
