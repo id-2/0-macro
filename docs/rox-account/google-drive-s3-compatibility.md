@@ -71,3 +71,36 @@
      2. Выполнить контрольный `about.get` и зафиксировать `ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID` в секретах окружения и `physical_pool_state.expected_owner_permission_id`.
      3. Подтвердить фактические `storageQuota.limit`, `usage`, `usageInDrive`, `usageInDriveTrash` и установить `safety_margin_bytes` в `physical_pool_state`.
      4. Прогнать smoke-загрузку с `ROX_DRIVE_EXPECTED_OWNER` в тестовом окружении `Rox/<env>/` перед включением `drive_writes_enabled=true`.
+
+---
+
+## 5. Закалённый S3-шлюз Rox поверх Google Drive (`rox-drive-s3-gateway`)
+
+Чтобы Rox мог выдавать пользователям S3-совместимую дисковую ёмкость поверх Google Drive **без** трёх блокирующих уязвимостей экспериментального `nexryai/google-drive-s3`, в `crates/documents` реализован собственный серверный шлюз:
+
+- Модуль HTTP-роутера и SigV4: `crates/documents/src/outbound/storage_provider/s3_gateway.rs`
+- Исполняемый бинарный сервер: `crates/documents/src/bin/rox_drive_s3_gateway.rs` (target `rox-drive-s3-gateway`)
+- Интеграционные и smoke-тесты: `crates/documents/tests/rox_drive_s3_gateway_test.rs`
+- HTTP-клиент Drive API v3 с автообновлением OAuth2 `refresh_token`: `HttpDriveTransport` (`ReqwestDriveClient`) в `crates/documents/src/outbound/storage_provider/drive.rs`
+
+### Как `rox-drive-s3-gateway` устраняет все 3 блокирующие проблемы `nexryai/google-drive-s3`
+
+| Блокирующий дефект `google-drive-s3` (`77c2a06486`) | Решение в `rox-drive-s3-gateway` |
+|---|---|
+| **1. Отсутствие проверки TTL подписанных URL и опция `PUBLIC_READ_BUCKETS`** | Полная проверка AWS SigV4 (как `Authorization: AWS4-HMAC-SHA256`, так и presigned query `X-Amz-Algorithm` / `X-Amz-Credential` / `X-Amz-Date` / `X-Amz-Expires` / `X-Amz-SignedHeaders` / `X-Amz-Signature`). Строгий контроль срока действия `X-Amz-Date + X-Amz-Expires`: просроченные ссылки отклоняются с HTTP **`403`** и S3 XML **`RequestExpired`** (сдвиг часов — **`RequestTimeTooSkewed`**). Неавторизованные запросы всегда получают **`403 AccessDenied`**; концепция `PUBLIC_READ_BUCKETS` отсутствует и запрещена. |
+| **2. Игнорирование `x-amz-checksum-sha256` и `x-amz-content-sha256` на `PUT`** | На каждый `PUT` проверяются заголовок и/или query-параметр `x-amz-checksum-sha256` (base64 SHA-256 -> при расхождении HTTP **`400 BadDigest`**) и `x-amz-content-sha256` (hex SHA-256, если не `UNSIGNED-PAYLOAD` -> при расхождении HTTP **`400 XAmzContentSHA256Mismatch`**). Дополнительно `GoogleDriveAdapter` шифрует объект `EnvelopeCipher` (AES-256-GCM) и выполняет обязательную readback-проверку `ciphertext_sha256` + `plaintext_sha256` до фиксации указателя. |
+| **3. Коллизии имён в Google Drive (`files[0]` по `name`)** | Каждый `PUT /{bucket}/{*key}` создаёт новый неизменяемый зашифрованный файл `obj_<upload_id>.roxe` с уникальным `fileId` в изолированной папке владельца `Rox/<env>/users/<uuid>`, проверяет `ROX_DRIVE_EXPECTED_OWNER` + `permissionId`, записывает `StorageObjectRecord` и атомарно переключает детерминированный указатель `(bucket, key) -> fileId` в `S3PointerIndex` (очищая устаревший `fileId` при перезаписи). `HEAD`, `GET`, `GET Range`, `DELETE` и `ListObjectsV2` работают строго через этот индекс и никогда не ищут файлы по имени в Drive. |
+
+### Поддерживаемые эндпоинты
+
+- `PUT /{bucket}/{*key}` — SigV4 + SHA-256 проверка + AES-256-GCM через `GoogleDriveAdapter` + детерминированный `fileId` pointer (`200 OK`, `ETag`, `x-amz-checksum-sha256`).
+- `HEAD /{bucket}/{*key}` — SigV4 + проверка метаданных `fileId` на Drive (`200 OK`, `Content-Length`, `ETag`, `Content-Type`, `Accept-Ranges: bytes` или `404 NoSuchKey`).
+- `GET /{bucket}/{*key}` — SigV4 + расшифровка и сверка SHA-256; полная выдача (`200 OK`) и `Range: bytes=...` (`206 Partial Content`, `Content-Range`, `416 InvalidRange`).
+- `DELETE /{bucket}/{*key}` — SigV4 + удаление активного указателя и точного `fileId` в Google Drive (`204 No Content`).
+- `GET /{bucket}?list-type=2&prefix=...` — SigV4 + стандартный S3 XML `ListBucketResult` из детерминированного индекса указателей.
+- `GET /_rox/capacity` — аутентификация по SigV4 или административному `Bearer`-токену (`ROX_S3_GATEWAY_CAPACITY_BEARER_TOKEN`); выполняет `about.get` (`storageQuota`) с обязательной проверкой `ROX_DRIVE_EXPECTED_OWNER` + `ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID` и возвращает JSON `{ total_bytes, used_bytes, free_bytes, drive_usage_bytes, trash_bytes, verified_owner_permission_id, storage_capacity_verified: true }` (без утечки email владельца или OAuth-токенов), обеспечивая точный расчёт физической ёмкости пула квот Rox.
+- `GET /healthz` — `{ "status": "ok", "provider": "rox-drive-s3-gateway" }`.
+
+### Живая smoke-проверка
+
+Для проверки с реальным OAuth-токеном предусмотрен `#[ignore]`-тест `live_google_drive_s3_gateway_smoke` в `crates/documents/tests/rox_drive_s3_gateway_test.rs`, читающий `ROX_DRIVE_LIVE_ACCESS_TOKEN`, `ROX_DRIVE_EXPECTED_OWNER`, `ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID` из переменных окружения, проверяющий `GET /_rox/capacity`, загрузку/чтение/Range-запрос изолированного объекта в `Rox/smoke-test/` и его полную очистку после прогона.

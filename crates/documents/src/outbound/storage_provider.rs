@@ -6,6 +6,8 @@ pub mod crypto;
 pub mod drive;
 pub mod registry;
 pub mod s3;
+#[cfg(feature = "axum")]
+pub mod s3_gateway;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -29,14 +31,15 @@ pub use crypto::{
     OwnerKeyRing, WRAPPED_DEK_LEN, sha256_hex, verify_sha256_hex,
 };
 pub use drive::{
-    DEFAULT_DRIVE_API_BASE_URL, DEFAULT_DRIVE_UPLOAD_BASE_URL, DEFAULT_MAX_UPLOAD_RETRIES,
-    DEFAULT_RESUMABLE_CHUNK_SIZE_BYTES, DriveAboutInfo, DriveAboutStorageQuota, DriveAboutUser,
-    DriveApiError, DriveErrorKind, DriveFileMetadata, DriveFolderInfo, DriveOwnerPolicy,
-    DriveTransport, DriveUploadReceipt, GOOGLE_DRIVE_FOLDER_MIME, GoogleDriveAdapter,
-    HttpDriveTransport, InMemoryDriveTransport, InjectedDriveFault, InitiateResumableUploadRequest,
-    ROX_DRIVE_EXPECTED_OWNER_ENV, ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID_ENV,
-    ResumableChunkOutcome, ResumableUploadSession, owner_folder_segments,
-    validate_external_file_id_syntax, verify_drive_owner,
+    DEFAULT_DRIVE_API_BASE_URL, DEFAULT_DRIVE_UPLOAD_BASE_URL, DEFAULT_GOOGLE_OAUTH_TOKEN_URL,
+    DEFAULT_MAX_UPLOAD_RETRIES, DEFAULT_RESUMABLE_CHUNK_SIZE_BYTES, DriveAboutInfo,
+    DriveAboutStorageQuota, DriveAboutUser, DriveApiError, DriveErrorKind, DriveFileMetadata,
+    DriveFolderInfo, DriveOAuthRefreshConfig, DriveOwnerPolicy, DriveTransport, DriveUploadReceipt,
+    GOOGLE_DRIVE_FOLDER_MIME, GoogleDriveAdapter, HttpDriveTransport, InMemoryDriveTransport,
+    InjectedDriveFault, InitiateResumableUploadRequest, ROX_DRIVE_EXPECTED_OWNER_ENV,
+    ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID_ENV, ReqwestDriveClient, ResumableChunkOutcome,
+    ResumableUploadSession, owner_folder_segments, validate_external_file_id_syntax,
+    verify_drive_owner,
 };
 pub use registry::{
     InMemoryStorageObjectRegistry, PgStorageObjectRegistry, StorageObjectRecord,
@@ -45,6 +48,14 @@ pub use registry::{
 pub use s3::{
     AwsS3ObjectBackend, InMemoryS3Backend, S3ObjectBackend, S3ObjectHead, S3StoredObject,
     STAGING_OBJECT_PREFIX, is_staging_key, staging_object_key,
+};
+#[cfg(feature = "axum")]
+pub use s3_gateway::{
+    AWS4_ALGORITHM, DEFAULT_MAX_CLOCK_SKEW_SECS, DEFAULT_MAX_OBJECT_BYTES,
+    DEFAULT_MAX_PRESIGN_EXPIRES_SECS, DriveCapacityReport, GatewayHealthResponse,
+    InMemoryS3PointerIndex, S3GatewayAuthConfig, S3GatewayConfig, S3GatewayState, S3ObjectPointer,
+    S3PointerIndex, UNSIGNED_PAYLOAD, aws_uri_encode, presign_sigv4_url, s3_gateway_router,
+    sha256_base64, sign_sigv4_headers,
 };
 
 /// Default reservation TTL applied to storage uploads when callers do not specify one.

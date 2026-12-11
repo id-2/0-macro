@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, RwLock};
 
-use chrono::Utc;
+use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use user_quota::storage_quota::{
@@ -34,6 +34,9 @@ pub const DEFAULT_DRIVE_API_BASE_URL: &str = "https://www.googleapis.com/drive/v
 
 /// Default Google Drive resumable upload base URL.
 pub const DEFAULT_DRIVE_UPLOAD_BASE_URL: &str = "https://www.googleapis.com/upload/drive/v3";
+
+/// Default Google OAuth2 token endpoint used for automatic refresh-token renewal.
+pub const DEFAULT_GOOGLE_OAUTH_TOKEN_URL: &str = "https://oauth2.googleapis.com/token";
 
 /// Default resumable chunk size (256 KiB, Google Drive's required upload granularity).
 pub const DEFAULT_RESUMABLE_CHUNK_SIZE_BYTES: usize = 256 * 1024;
@@ -493,14 +496,79 @@ pub trait DriveTransport: Send + Sync {
     async fn delete_file(&self, file_id: &str) -> Result<(), DriveApiError>;
 }
 
+/// Server-side OAuth2 refresh-token configuration for automatic access-token renewal.
+///
+/// Secret fields are stored in [`Zeroizing`] memory and never emitted in `Debug` or logs.
+#[derive(Clone)]
+pub struct DriveOAuthRefreshConfig {
+    /// OAuth2 client ID.
+    pub client_id: String,
+    /// OAuth2 client secret (zeroized on drop).
+    pub client_secret: Zeroizing<String>,
+    /// OAuth2 refresh token (zeroized on drop).
+    pub refresh_token: Zeroizing<String>,
+    /// OAuth2 token endpoint URL (defaults to [`DEFAULT_GOOGLE_OAUTH_TOKEN_URL`]).
+    pub token_url: String,
+}
+
+impl std::fmt::Debug for DriveOAuthRefreshConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DriveOAuthRefreshConfig")
+            .field("client_id", &self.client_id)
+            .field("client_secret", &"<redacted>")
+            .field("refresh_token", &"<redacted>")
+            .field("token_url", &self.token_url)
+            .finish()
+    }
+}
+
+impl DriveOAuthRefreshConfig {
+    /// Creates an OAuth2 refresh configuration targeting Google's production token endpoint.
+    pub fn new(
+        client_id: impl Into<String>,
+        client_secret: impl Into<String>,
+        refresh_token: impl Into<String>,
+    ) -> Self {
+        Self {
+            client_id: client_id.into(),
+            client_secret: Zeroizing::new(client_secret.into()),
+            refresh_token: Zeroizing::new(refresh_token.into()),
+            token_url: DEFAULT_GOOGLE_OAUTH_TOKEN_URL.to_owned(),
+        }
+    }
+
+    /// Overrides the OAuth2 token endpoint URL (e.g. for `wiremock` tests).
+    pub fn with_token_url(mut self, token_url: impl Into<String>) -> Self {
+        self.token_url = token_url.into();
+        self
+    }
+}
+
+struct HttpTokenState {
+    access_token: Zeroizing<String>,
+    expires_at: Option<DateTime<Utc>>,
+}
+
+#[derive(Deserialize)]
+struct OAuthRefreshResponse {
+    access_token: String,
+    #[serde(default)]
+    expires_in: Option<i64>,
+}
+
+/// Alias for [`HttpDriveTransport`] representing the live `reqwest`-backed Google Drive API v3 client.
+pub type ReqwestDriveClient = HttpDriveTransport;
+
 /// Server-side HTTP [`DriveTransport`] talking directly to Google Drive API v3 via `reqwest`.
 ///
-/// Holds the server-side OAuth access token in [`Zeroizing`] memory and never exposes it to callers.
+/// Holds the server-side OAuth access token in [`Zeroizing`] memory, supports optional
+/// OAuth2 refresh-token auto-refresh, and never exposes tokens or owner emails to callers or logs.
 pub struct HttpDriveTransport {
     client: reqwest::Client,
     api_base_url: String,
     upload_base_url: String,
-    access_token: Zeroizing<String>,
+    token_state: tokio::sync::RwLock<HttpTokenState>,
+    refresh_config: Option<DriveOAuthRefreshConfig>,
 }
 
 impl std::fmt::Debug for HttpDriveTransport {
@@ -509,6 +577,7 @@ impl std::fmt::Debug for HttpDriveTransport {
             .field("api_base_url", &self.api_base_url)
             .field("upload_base_url", &self.upload_base_url)
             .field("access_token", &"<redacted>")
+            .field("has_oauth_refresh", &self.refresh_config.is_some())
             .finish()
     }
 }
@@ -535,8 +604,121 @@ impl HttpDriveTransport {
             client,
             api_base_url: api_base_url.into().trim_end_matches('/').to_owned(),
             upload_base_url: upload_base_url.into().trim_end_matches('/').to_owned(),
-            access_token: Zeroizing::new(access_token.into()),
+            token_state: tokio::sync::RwLock::new(HttpTokenState {
+                access_token: Zeroizing::new(access_token.into()),
+                expires_at: None,
+            }),
+            refresh_config: None,
         }
+    }
+
+    /// Constructs a transport that lazily mints and refreshes access tokens using an OAuth2 refresh token.
+    pub fn from_oauth_refresh(refresh_config: DriveOAuthRefreshConfig) -> Self {
+        Self::new("").with_oauth_refresh(refresh_config)
+    }
+
+    /// Enables automatic OAuth2 access-token refresh when expired or on HTTP `401 Unauthorized`.
+    pub fn with_oauth_refresh(mut self, refresh_config: DriveOAuthRefreshConfig) -> Self {
+        self.refresh_config = Some(refresh_config);
+        self
+    }
+
+    async fn current_access_token(&self) -> Result<Zeroizing<String>, DriveApiError> {
+        {
+            let guard = self.token_state.read().await;
+            let token_fresh = !guard.access_token.is_empty()
+                && guard
+                    .expires_at
+                    .is_none_or(|exp| exp > Utc::now() + ChronoDuration::seconds(60));
+            if token_fresh {
+                return Ok(guard.access_token.clone());
+            }
+        }
+
+        if self.refresh_config.is_some() {
+            return self.refresh_access_token().await;
+        }
+
+        let guard = self.token_state.read().await;
+        if guard.access_token.is_empty() {
+            return Err(DriveApiError::new(
+                DriveErrorKind::AuthRevoked,
+                "missing google drive oauth access token",
+            ));
+        }
+        Ok(guard.access_token.clone())
+    }
+
+    async fn refresh_access_token(&self) -> Result<Zeroizing<String>, DriveApiError> {
+        let Some(cfg) = self.refresh_config.as_ref() else {
+            return Err(DriveApiError::new(
+                DriveErrorKind::AuthRevoked,
+                "google drive oauth refresh is not configured",
+            ));
+        };
+
+        let mut guard = self.token_state.write().await;
+        let form = [
+            ("grant_type", "refresh_token"),
+            ("client_id", cfg.client_id.as_str()),
+            ("client_secret", cfg.client_secret.as_str()),
+            ("refresh_token", cfg.refresh_token.as_str()),
+        ];
+
+        let resp = self
+            .client
+            .post(&cfg.token_url)
+            .form(&form)
+            .send()
+            .await
+            .map_err(|err| DriveApiError::new(DriveErrorKind::Disconnected, err.to_string()))?;
+
+        if !resp.status().is_success() {
+            let status = resp.status().as_u16();
+            return Err(DriveApiError::new(
+                DriveErrorKind::AuthRevoked,
+                format!("oauth token refresh failed with http {status}"),
+            ));
+        }
+
+        let parsed = resp.json::<OAuthRefreshResponse>().await.map_err(|_| {
+            DriveApiError::new(
+                DriveErrorKind::AuthRevoked,
+                "malformed oauth token refresh response",
+            )
+        })?;
+        if parsed.access_token.is_empty() {
+            return Err(DriveApiError::new(
+                DriveErrorKind::AuthRevoked,
+                "oauth token refresh returned empty access token",
+            ));
+        }
+
+        let ttl_secs = parsed.expires_in.unwrap_or(3600).max(60);
+        guard.access_token = Zeroizing::new(parsed.access_token);
+        guard.expires_at = Some(Utc::now() + ChronoDuration::seconds(ttl_secs));
+        Ok(guard.access_token.clone())
+    }
+
+    async fn send_authed<F>(&self, build: F) -> Result<reqwest::Response, DriveApiError>
+    where
+        F: Fn(&reqwest::Client, &str) -> reqwest::RequestBuilder,
+    {
+        let token = self.current_access_token().await?;
+        let resp = build(&self.client, token.as_str())
+            .send()
+            .await
+            .map_err(|err| DriveApiError::new(DriveErrorKind::Disconnected, err.to_string()))?;
+
+        if resp.status().as_u16() == 401 && self.refresh_config.is_some() {
+            let refreshed = self.refresh_access_token().await?;
+            return build(&self.client, refreshed.as_str())
+                .send()
+                .await
+                .map_err(|err| DriveApiError::new(DriveErrorKind::Disconnected, err.to_string()));
+        }
+
+        Ok(resp)
     }
 }
 
@@ -554,12 +736,8 @@ impl DriveTransport for HttpDriveTransport {
             self.api_base_url
         );
         let resp = self
-            .client
-            .get(&url)
-            .bearer_auth(self.access_token.as_str())
-            .send()
-            .await
-            .map_err(|err| DriveApiError::new(DriveErrorKind::Disconnected, err.to_string()))?;
+            .send_authed(|client, token| client.get(&url).bearer_auth(token))
+            .await?;
 
         if !resp.status().is_success() {
             return Err(response_to_drive_error(resp).await);
@@ -589,12 +767,8 @@ impl DriveTransport for HttpDriveTransport {
             percent_encode_query_value(&query)
         );
         let resp = self
-            .client
-            .get(&url)
-            .bearer_auth(self.access_token.as_str())
-            .send()
-            .await
-            .map_err(|err| DriveApiError::new(DriveErrorKind::Disconnected, err.to_string()))?;
+            .send_authed(|client, token| client.get(&url).bearer_auth(token))
+            .await?;
 
         if !resp.status().is_success() {
             return Err(response_to_drive_error(resp).await);
@@ -627,13 +801,8 @@ impl DriveTransport for HttpDriveTransport {
         }
 
         let resp = self
-            .client
-            .post(&url)
-            .bearer_auth(self.access_token.as_str())
-            .json(&payload)
-            .send()
-            .await
-            .map_err(|err| DriveApiError::new(DriveErrorKind::Disconnected, err.to_string()))?;
+            .send_authed(|client, token| client.post(&url).bearer_auth(token).json(&payload))
+            .await?;
 
         if !resp.status().is_success() {
             return Err(response_to_drive_error(resp).await);
@@ -657,17 +826,19 @@ impl DriveTransport for HttpDriveTransport {
             "parents": [request.parent_folder_id],
             "appProperties": request.app_properties,
         });
+        let content_type = request.content_type;
+        let total_size = request.total_size.to_string();
 
         let resp = self
-            .client
-            .post(&url)
-            .bearer_auth(self.access_token.as_str())
-            .header("X-Upload-Content-Type", &request.content_type)
-            .header("X-Upload-Content-Length", request.total_size.to_string())
-            .json(&metadata)
-            .send()
-            .await
-            .map_err(|err| DriveApiError::new(DriveErrorKind::Disconnected, err.to_string()))?;
+            .send_authed(|client, token| {
+                client
+                    .post(&url)
+                    .bearer_auth(token)
+                    .header("X-Upload-Content-Type", &content_type)
+                    .header("X-Upload-Content-Length", &total_size)
+                    .json(&metadata)
+            })
+            .await?;
 
         if !resp.status().is_success() {
             return Err(response_to_drive_error(resp).await);
@@ -692,25 +863,25 @@ impl DriveTransport for HttpDriveTransport {
         total_size: u64,
         chunk: &[u8],
     ) -> Result<ResumableChunkOutcome, DriveApiError> {
-        let mut req = self
-            .client
-            .put(upload_uri)
-            .bearer_auth(self.access_token.as_str())
-            .header("Content-Type", "application/octet-stream");
-
-        if !chunk.is_empty() {
+        let content_range = if !chunk.is_empty() {
             let end_inclusive = start_offset + (chunk.len() as u64) - 1;
-            req = req.header(
-                "Content-Range",
-                format!("bytes {start_offset}-{end_inclusive}/{total_size}"),
-            );
-        }
+            Some(format!("bytes {start_offset}-{end_inclusive}/{total_size}"))
+        } else {
+            None
+        };
 
-        let resp = req
-            .body(chunk.to_vec())
-            .send()
-            .await
-            .map_err(|err| DriveApiError::new(DriveErrorKind::Disconnected, err.to_string()))?;
+        let resp = self
+            .send_authed(|client, token| {
+                let mut req = client
+                    .put(upload_uri)
+                    .bearer_auth(token)
+                    .header("Content-Type", "application/octet-stream");
+                if let Some(ref cr) = content_range {
+                    req = req.header("Content-Range", cr);
+                }
+                req.body(chunk.to_vec())
+            })
+            .await?;
 
         let status = resp.status().as_u16();
         if status == 308 {
@@ -740,15 +911,16 @@ impl DriveTransport for HttpDriveTransport {
         upload_uri: &str,
         total_size: u64,
     ) -> Result<u64, DriveApiError> {
+        let range_hdr = format!("bytes */{total_size}");
         let resp = self
-            .client
-            .put(upload_uri)
-            .bearer_auth(self.access_token.as_str())
-            .header("Content-Range", format!("bytes */{total_size}"))
-            .body(Vec::new())
-            .send()
-            .await
-            .map_err(|err| DriveApiError::new(DriveErrorKind::Disconnected, err.to_string()))?;
+            .send_authed(|client, token| {
+                client
+                    .put(upload_uri)
+                    .bearer_auth(token)
+                    .header("Content-Range", &range_hdr)
+                    .body(Vec::new())
+            })
+            .await?;
 
         let status = resp.status().as_u16();
         if status == 308 {
@@ -774,12 +946,8 @@ impl DriveTransport for HttpDriveTransport {
             percent_encode_query_value(file_id)
         );
         let resp = self
-            .client
-            .get(&url)
-            .bearer_auth(self.access_token.as_str())
-            .send()
-            .await
-            .map_err(|err| DriveApiError::new(DriveErrorKind::Disconnected, err.to_string()))?;
+            .send_authed(|client, token| client.get(&url).bearer_auth(token))
+            .await?;
 
         if !resp.status().is_success() {
             return Err(response_to_drive_error(resp).await);
@@ -799,12 +967,8 @@ impl DriveTransport for HttpDriveTransport {
             percent_encode_query_value(file_id)
         );
         let resp = self
-            .client
-            .get(&url)
-            .bearer_auth(self.access_token.as_str())
-            .send()
-            .await
-            .map_err(|err| DriveApiError::new(DriveErrorKind::Disconnected, err.to_string()))?;
+            .send_authed(|client, token| client.get(&url).bearer_auth(token))
+            .await?;
 
         if !resp.status().is_success() {
             return Err(response_to_drive_error(resp).await);
@@ -825,14 +989,10 @@ impl DriveTransport for HttpDriveTransport {
             self.api_base_url,
             percent_encode_query_value(file_id)
         );
+        let body = serde_json::json!({ "trashed": trashed });
         let resp = self
-            .client
-            .patch(&url)
-            .bearer_auth(self.access_token.as_str())
-            .json(&serde_json::json!({ "trashed": trashed }))
-            .send()
-            .await
-            .map_err(|err| DriveApiError::new(DriveErrorKind::Disconnected, err.to_string()))?;
+            .send_authed(|client, token| client.patch(&url).bearer_auth(token).json(&body))
+            .await?;
 
         if !resp.status().is_success() {
             return Err(response_to_drive_error(resp).await);
@@ -850,12 +1010,8 @@ impl DriveTransport for HttpDriveTransport {
             percent_encode_query_value(file_id)
         );
         let resp = self
-            .client
-            .delete(&url)
-            .bearer_auth(self.access_token.as_str())
-            .send()
-            .await
-            .map_err(|err| DriveApiError::new(DriveErrorKind::Disconnected, err.to_string()))?;
+            .send_authed(|client, token| client.delete(&url).bearer_auth(token))
+            .await?;
 
         if resp.status().as_u16() == 404 || resp.status().is_success() {
             return Ok(());
@@ -1393,9 +1549,17 @@ impl GoogleDriveAdapter {
         &self.cipher
     }
 
-    /// Verifies Drive owner (`emailAddress` + pinned `permissionId`) via `about.get` and returns
-    /// an updated [`PhysicalPoolState`] snapshot without writing any folders or objects.
-    pub async fn verify_owner_and_observe_pool(&self) -> Result<PhysicalPoolState, StorageError> {
+    /// Returns a reference to the underlying [`DriveTransport`].
+    pub fn transport(&self) -> &Arc<dyn DriveTransport> {
+        &self.transport
+    }
+
+    /// Verifies Drive owner (`emailAddress` + pinned `permissionId`) via `about.get`, persists
+    /// the observed [`PhysicalPoolState`] snapshot, and returns both raw `about.get` telemetry
+    /// and the persisted pool snapshot without writing any folders or objects.
+    pub async fn verify_owner_and_about(
+        &self,
+    ) -> Result<(DriveAboutInfo, PhysicalPoolState), StorageError> {
         let about = self.transport.about().await.map_err(StorageError::Drive)?;
         verify_drive_owner(&self.policy, &about)?;
 
@@ -1411,6 +1575,13 @@ impl GoogleDriveAdapter {
             strict_mode: true,
         };
         self.registry.upsert_physical_pool_state(&observed).await?;
+        Ok((about, observed))
+    }
+
+    /// Verifies Drive owner (`emailAddress` + pinned `permissionId`) via `about.get` and returns
+    /// an updated [`PhysicalPoolState`] snapshot without writing any folders or objects.
+    pub async fn verify_owner_and_observe_pool(&self) -> Result<PhysicalPoolState, StorageError> {
+        let (_, observed) = self.verify_owner_and_about().await?;
         Ok(observed)
     }
 
