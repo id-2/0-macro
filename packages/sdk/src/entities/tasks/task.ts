@@ -1,4 +1,7 @@
-import type { PropertyInput } from '../../../generated/storage/types.gen';
+import type {
+  DocumentPreviewData,
+  PropertyInput,
+} from '../../../generated/storage/types.gen';
 import { documentCard, type MentionPart, wrapXml } from '../../mentions';
 import { RoxError, unwrap } from '../../utils';
 import type { RoxClient } from '../../utils/client';
@@ -28,6 +31,9 @@ import {
 } from '../time/task-time';
 import type { TimeEntry } from '../time/time-entry';
 import { User } from '../users/user';
+
+/** The most ids one document preview request may name; the server refuses more. */
+const PREVIEW_BATCH_SIZE = 100;
 
 /**
  * System task property definitions and Status options. Values mirror
@@ -187,24 +193,25 @@ export class Task extends Document {
   }
 
   /**
-   * Names and state of many tasks in one request, in the order given. Tasks
-   * that no longer exist are left out.
+   * Names and state of many tasks, one request per 100 tasks (the most one
+   * preview request may name), in the order given. Tasks that no longer exist
+   * or that the caller may not read are left out.
    */
   static async summaries(
     client: RoxClient,
     tasks: Task[],
   ): Promise<TaskSummary[]> {
-    if (tasks.length === 0) return [];
-    const { previews } = unwrap(
-      await client.storage.getBatchPreviewHandler({
-        body: { document_ids: tasks.map((task) => task.id) },
-      }),
-    );
-    const found = new Map(
-      previews.flatMap((preview) =>
-        preview.type === 'access' ? [[preview.document_id, preview]] : [],
-      ),
-    );
+    const found = new Map<string, DocumentPreviewData>();
+    for (let start = 0; start < tasks.length; start += PREVIEW_BATCH_SIZE) {
+      const batch = tasks.slice(start, start + PREVIEW_BATCH_SIZE);
+      const { previews } = unwrap(
+        await client.storage.getBatchPreviewHandler({
+          body: { document_ids: batch.map((task) => task.id) },
+        }),
+      );
+      for (const preview of previews)
+        if (preview.type === 'access') found.set(preview.document_id, preview);
+    }
     return tasks.flatMap((task) => {
       const preview = found.get(task.id);
       if (!preview) return [];
