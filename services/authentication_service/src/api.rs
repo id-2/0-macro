@@ -36,6 +36,7 @@ mod oauth;
 mod oauth2;
 mod permissions;
 mod permissions_extractor;
+mod registration;
 mod session;
 pub(crate) mod signup_policy;
 mod user;
@@ -155,6 +156,7 @@ fn api_router(state: ApiContext) -> Router {
             )),
         )
         .nest("/permissions", permissions::router())
+        .nest("/registration", registration::router())
         .nest("/login", login::router(state.clone()))
         .nest("/logout", logout::router())
         .nest("/oauth", oauth::router(state.clone()))

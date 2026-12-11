@@ -1,0 +1,9 @@
+use axum::{Router, routing::post};
+
+use crate::api::context::ApiContext;
+
+pub(in crate::api) mod handles;
+
+pub fn router() -> Router<ApiContext> {
+    Router::new().route("/handles", post(handles::handler))
+}

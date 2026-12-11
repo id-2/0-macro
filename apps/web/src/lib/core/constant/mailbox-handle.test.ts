@@ -13,6 +13,47 @@ describe('mailbox handles', () => {
     }
   });
 
+  it('rejects rox-one-web routes and service paths', () => {
+    for (const route of [
+      'app',
+      'login',
+      'account',
+      'docs',
+      'api',
+      'download',
+      'privacy',
+      'terms',
+      'pricing',
+      'support',
+      'status',
+      'posts',
+      'calls',
+      'tasks',
+      'calendar',
+      'forms',
+      'crm',
+      'spreadsheets',
+      'agents',
+      'canvas',
+      'routines',
+      'github',
+      'partners',
+      'skills',
+      'documents',
+      'jobs',
+      'drive',
+      'email',
+      'channels',
+      'snippets',
+      'databases',
+      'booking-links',
+      'delete-account',
+      'replace-apps',
+    ]) {
+      expect(isAllowedHandle(route)).toBe(false);
+    }
+  });
+
   it('uses the first-party domain', () => {
     expect(ROX_MAIL_DOMAIN).toBe('rox.one');
     expect(mailboxAddress('ada')).toBe(`ada@${ROX_MAIL_DOMAIN}`);
