@@ -1,5 +1,7 @@
 #![deny(missing_docs)]
-//! This crate contains model information for the user quota
+//! This crate contains model information for the user quota and the Rox storage quota engine.
+
+pub mod storage_quota;
 
 /// The UserQuota represents the user's current quota
 #[derive(serde::Serialize, serde::Deserialize, Eq, PartialEq, Debug, Clone, utoipa::ToSchema)]

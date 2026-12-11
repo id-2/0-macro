@@ -69,6 +69,14 @@ impl MacroAuthorizationService for FakeAuthorizationService {
 }
 
 fn test_user_context(user_id: &str) -> UserContext {
+    if user_id == STAFF_USER_ID {
+        static INIT: std::sync::Once = std::sync::Once::new();
+        INIT.call_once(|| {
+            if let Ok(mut guard) = macro_user_id::staff::global_staff_registry().write() {
+                guard.grant_user_id(STAFF_USER_ID);
+            }
+        });
+    }
     UserContext {
         user_id: user_id.to_string(),
         fusion_user_id: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb".to_string(),

@@ -26,8 +26,15 @@ fn is_case_insensitive() {
 
 #[test]
 fn allows_company_domains() {
-    assert!(!is_generic_email_domain("rox.one"));
     assert!(!is_generic_email_domain("acme.dev"));
+}
+
+#[test]
+fn excludes_issued_rox_mailbox_domain_from_auto_join() {
+    // @rox.one addresses are issued to every personal Rox account and must never
+    // be claimed as a company auto-join domain for any Team or legacy Organization.
+    assert!(is_generic_email_domain("rox.one"));
+    assert!(is_generic_email_domain("ROX.ONE"));
 }
 
 #[test]

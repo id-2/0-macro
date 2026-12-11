@@ -22,6 +22,7 @@ import {
   SettingsRow,
   SettingsSection,
 } from './primitives';
+import { RoxMail } from './rox-account';
 import { SignatureSection } from './SignatureSection';
 
 /**
@@ -50,6 +51,7 @@ export function EmailSettings(props: { displayOptions: boolean }) {
           >
             <EmailCard />
           </Suspense>
+          <RoxMail />
           <RoxMailboxSettings />
         </div>
       </SettingsSection>

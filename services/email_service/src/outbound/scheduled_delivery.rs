@@ -344,6 +344,33 @@ impl ScheduledDeliveryAdapter {
             content::load_delivery_content(&self.db, &claim.delivery)
                 .await
                 .context("failed to load scheduled message")?;
+        if crate::outbound::rox_provisioning::is_rox_email_address(&sender_contact.email) {
+            let sender_profile = data
+                .actor_id
+                .as_deref()
+                .unwrap_or_else(|| claim.link.macro_id.as_ref());
+            let fusion_uuid = if sender_profile == claim.link.macro_id.as_ref() {
+                Uuid::parse_str(&claim.link.fusionauth_user_id).ok()
+            } else {
+                None
+            };
+            crate::outbound::rox_provisioning::verify_pg_outbound_sender_if_rox(
+                &self.db,
+                sender_profile,
+                fusion_uuid,
+                &sender_contact.email,
+            )
+            .await
+            .map_err(|error| {
+                tracing::warn!(
+                    link_id = %claim.link.id,
+                    message_id = %data.message_id,
+                    %error,
+                    "blocked scheduled send from unauthorized or suspended @rox.one sender"
+                );
+                anyhow::Error::new(EmailApiError::Forbidden)
+            })?;
+        }
         let (parent_message_id, references) =
             generate_email_threading_headers(&self.db, message.replying_to_id).await;
         let approved = claim

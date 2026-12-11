@@ -5,15 +5,21 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use axum::Router;
+use axum::extract::FromRequestParts;
+use axum::http::HeaderMap;
 use config::{Config, Environment};
 use contacts::domain::service::{ContactsDomainService, ContactsOutboxServiceImpl};
-use contacts::inbound::http::{ApiDoc, ContactsRouterState, contacts_router};
+use contacts::inbound::http::{
+    ApiDoc, ContactsRouterState, SocialAuthResolver, contacts_router, social_router,
+};
 use contacts::inbound::worker::{ContactsWorker, OutboxWorker};
 use contacts::outbound::gateway::ConnectionGatewayNotifier;
 use contacts::outbound::repository::DbContactsRepository;
+use contacts::social::{PgSocialStore, SocialError, SocialFuture, SocialService};
 use macro_authorization::{
-    InternalAuthConfig, MacroAuthJwtValidator, MacroAuthorizationServiceImpl,
-    MacroAuthorizationState, PgUserApiKeyAuthorizationRepo, PgUserApiKeyAuthorizer,
+    InternalAuthConfig, MacroAuthJwtValidator, MacroAuthorizationExtractor,
+    MacroAuthorizationService, MacroAuthorizationServiceImpl, MacroAuthorizationState,
+    PgUserApiKeyAuthorizationRepo, PgUserApiKeyAuthorizer, UserOrInternal,
 };
 use macro_entrypoint::MacroEntrypoint;
 use macro_service_urls::ConnectionGatewayUrl;
@@ -22,6 +28,55 @@ use sqlx::postgres::PgPoolOptions;
 use sqs_worker::SQSWorker;
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
+use uuid::Uuid;
+
+struct ContactsSocialAuthResolver<Auth> {
+    authorization_state: MacroAuthorizationState<Auth>,
+    db: sqlx::PgPool,
+}
+
+impl<Auth> SocialAuthResolver for ContactsSocialAuthResolver<Auth>
+where
+    Auth: MacroAuthorizationService,
+{
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "runtime query for additive account_user_links table"
+    )]
+    fn resolve_account_id<'a>(&'a self, headers: &'a HeaderMap) -> SocialFuture<'a, Uuid> {
+        let headers = headers.clone();
+        Box::pin(async move {
+            let mut request = axum::http::Request::builder()
+                .uri("/")
+                .body(())
+                .map_err(|_| SocialError::Unauthorized)?;
+            *request.headers_mut() = headers;
+            let (mut parts, ()) = request.into_parts();
+
+            let extractor =
+                MacroAuthorizationExtractor::<Auth, UserOrInternal>::from_request_parts(
+                    &mut parts,
+                    &self.authorization_state,
+                )
+                .await
+                .map_err(|_| SocialError::Unauthorized)?;
+
+            let user_profile_id: &str = extractor.authorization.user.macro_user_id.as_ref();
+            let account_id: Option<Uuid> = sqlx::query_scalar(
+                "SELECT account_id \
+                 FROM account_user_links \
+                 WHERE user_profile_id = $1 \
+                 LIMIT 1",
+            )
+            .bind(user_profile_id)
+            .fetch_optional(&self.db)
+            .await
+            .map_err(|err| SocialError::Storage(err.to_string()))?;
+
+            account_id.ok_or(SocialError::Unauthorized)
+        })
+    }
+}
 
 async fn connect_to_database(config: &Config) -> anyhow::Result<sqlx::PgPool> {
     let (min_connections, max_connections): (u32, u32) = match config.environment {
@@ -133,6 +188,13 @@ async fn main() -> anyhow::Result<()> {
     let cors = macro_cors::cors_layer();
     let port = config.port;
 
+    let social_store = Arc::new(PgSocialStore::new(db.clone()));
+    let social_service = Arc::new(SocialService::new(social_store));
+    let social_auth = Arc::new(ContactsSocialAuthResolver {
+        authorization_state: authorization_state.clone(),
+        db: db.clone(),
+    });
+
     let correlation = agent_correlation::inbound::CorrelationState::new(db.clone(), jwt_args);
     let app = mount_at_root_and_prefix(
         contacts_router(ContactsRouterState {
@@ -140,6 +202,7 @@ async fn main() -> anyhow::Result<()> {
             rate_limit_service,
             authorization_state,
         })
+        .merge(social_router(social_service, social_auth))
         .layer(cors.clone())
         .merge(health::router().layer(cors)),
     )

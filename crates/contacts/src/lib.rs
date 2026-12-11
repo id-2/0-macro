@@ -11,3 +11,5 @@ pub mod domain;
 pub mod inbound;
 /// Outbound adapters (database, connection gateway).
 pub mod outbound;
+/// Social relationships: personal contact book, friendships, blocks, DM policies, subscriptions, and abuse reports (RX-08).
+pub mod social;

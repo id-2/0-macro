@@ -14,3 +14,5 @@ pub mod inbound;
 /// Outbound layer: postgres repository.
 #[cfg(feature = "outbound")]
 pub mod outbound;
+/// Public profile allowlist projections, explicitly published channels, and subscriptions (RX-07).
+pub mod public_profiles;

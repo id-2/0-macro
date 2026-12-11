@@ -56,6 +56,7 @@ pub const GENERIC_EMAIL_DOMAINS: &[&str] = &[
     "qq.com",
     "rediffmail.com",
     "rocketmail.com",
+    "rox.one",
     "sbcglobal.net",
     "seznam.cz",
     "sina.com",

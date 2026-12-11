@@ -15,6 +15,12 @@
 
 pub mod domain;
 
+pub use domain::models::{
+    APP_API_KEY_PREFIXES, INFERENCE_KEY_PREFIXES, KeyDomainKind, KeyDomainViolation,
+    classify_key_domain, validate_app_api_key_not_inference_key,
+    validate_inference_bearer_not_app_api_key,
+};
+
 #[cfg(feature = "inbound")]
 pub mod inbound;
 

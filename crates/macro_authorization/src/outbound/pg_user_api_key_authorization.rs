@@ -13,6 +13,31 @@ use crate::domain::{
     ports::UserApiKeyAuthorizationRepo,
 };
 
+/// Prefixes belonging exclusively to OmniRoute / Rox model inference Bearer keys.
+///
+/// Keys matching these prefixes must never authenticate against Rox application APIs
+/// (`x-macro-user-api-key`) and are rejected before any database query.
+const INFERENCE_KEY_PREFIXES: &[&str] =
+    &["sk-rox-", "sk-or-", "rox_", "or-", "or_", "omni-", "omni_"];
+
+/// Returns `true` when `raw_key` matches an OmniRoute inference API key prefix
+/// (case-insensitive), excluding explicit Rox application key prefixes (`rox_app_`).
+pub fn is_inference_api_key_format(raw_key: &str) -> bool {
+    let trimmed = raw_key.trim();
+    if trimmed
+        .get(.."rox_app_".len())
+        .is_some_and(|head| head.eq_ignore_ascii_case("rox_app_"))
+    {
+        return false;
+    }
+
+    INFERENCE_KEY_PREFIXES.iter().any(|prefix| {
+        trimmed
+            .get(..prefix.len())
+            .is_some_and(|head| head.eq_ignore_ascii_case(prefix))
+    })
+}
+
 /// SHA-256 of a raw user API key's UTF-8 bytes.
 ///
 /// Must stay identical to `user_api_key::hash_key` and `bot_token::hash_token`.
@@ -91,6 +116,11 @@ impl UserApiKeyAuthorizationRepo for PgUserApiKeyAuthorizationRepo {
     type Err = PgUserApiKeyAuthorizationRepoError;
 
     async fn find_key_owner(&self, api_key: &str) -> Result<Option<ResolvedApiKeyUser>, Self::Err> {
+        if is_inference_api_key_format(api_key) {
+            tracing::warn!("rejected inference key presented in x-macro-user-api-key");
+            return Ok(None);
+        }
+
         let key_hash = hash_user_api_key(api_key);
         let row = sqlx::query_as!(
             ApiKeyUserRow,
@@ -144,5 +174,74 @@ impl UserApiKeyAuthorizationRepo for PgUserApiKeyAuthorizationRepo {
         .await?;
 
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod inference_key_guard_tests {
+    use super::*;
+
+    #[test]
+    fn detects_all_inference_key_prefixes_case_insensitively() {
+        for key in [
+            "sk-rox-abc123",
+            "SK-ROX-ABC123",
+            "sk-or-abc123",
+            "SK-OR-abc123",
+            "rox_secret_123",
+            "ROX_secret_123",
+            "or-secret-123",
+            "OR-secret-123",
+            "or_secret_123",
+            "OR_secret_123",
+            "omni-secret-123",
+            "OMNI-secret-123",
+            "omni_secret_123",
+            "OMNI_secret_123",
+        ] {
+            assert!(
+                is_inference_api_key_format(key),
+                "expected {key} to be classified as an inference key"
+            );
+        }
+
+        for app_key in [
+            "mak_authorization_test_secret",
+            "rox_app_valid_app_key",
+            "ROX_APP_valid_app_key",
+            "macro_app_key",
+            "app_key_123",
+            "legacy_unprefixed_key",
+        ] {
+            assert!(
+                !is_inference_api_key_format(app_key),
+                "expected {app_key} NOT to be classified as an inference key"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn rejects_inference_keys_before_touching_database() {
+        // Lazy pool pointed at an unreachable port: any SQL query would fail with a DB error.
+        let pool = PgPool::connect_lazy("postgres://nobody@127.0.0.1:1/none")
+            .expect("lazy pool creation must succeed");
+        let repo = PgUserApiKeyAuthorizationRepo::new(pool);
+
+        for inference_key in [
+            "sk-rox-live-token",
+            "sk-or-v1-token",
+            "rox_personal_token",
+            "ROX_personal_token",
+            "or-token-123",
+            "or_token_123",
+            "omni-token-123",
+            "omni_token_123",
+        ] {
+            let result = repo.find_key_owner(inference_key).await;
+            assert!(
+                matches!(result, Ok(None)),
+                "inference key {inference_key} must return Ok(None) without querying Postgres, got {result:?}"
+            );
+        }
     }
 }

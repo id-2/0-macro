@@ -38,3 +38,42 @@ async fn unprefixed_unknown_path_is_not_rewritten_onto_the_prefix() {
 
     assert_eq!(response.status(), StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn social_router_is_mounted_at_root_and_gateway_prefix_and_fails_closed() {
+    use std::sync::Arc;
+
+    use axum::http::HeaderMap;
+    use contacts::inbound::http::{SocialAuthResolver, social_router};
+    use contacts::social::{InMemorySocialStore, SocialError, SocialFuture, SocialService};
+    use uuid::Uuid;
+
+    struct DenyAllSocialAuth;
+
+    impl SocialAuthResolver for DenyAllSocialAuth {
+        fn resolve_account_id<'a>(&'a self, _headers: &'a HeaderMap) -> SocialFuture<'a, Uuid> {
+            Box::pin(async { Err(SocialError::Unauthorized) })
+        }
+    }
+
+    let store = Arc::new(InMemorySocialStore::new());
+    let service = Arc::new(SocialService::new(store));
+    let auth = Arc::new(DenyAllSocialAuth);
+    let router = mount_at_root_and_prefix(social_router(service, auth).merge(health::router()));
+
+    for path in ["/social/contacts", "/contacts/social/contacts"] {
+        let response = router
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .uri(path)
+                    .method("GET")
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+
+        assert_eq!(response.status(), StatusCode::UNAUTHORIZED, "{path}");
+    }
+}

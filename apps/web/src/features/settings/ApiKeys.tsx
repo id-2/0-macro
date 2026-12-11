@@ -1,6 +1,8 @@
+import { t } from '@app/lib/i18n';
 import { CredentialField } from '@channel/Bots/CredentialField';
 import { LoadingSpinner } from '@core/component/LoadingSpinner';
 import { toast } from '@core/component/Toast/Toast';
+import { useSettingsState } from '@core/constant/SettingsState';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { formatRelativeTimestamp } from '@entity';
 import KeyIcon from '@icon/system/regular/key.svg';
@@ -25,7 +27,8 @@ import { SettingsCard, SettingsPage, SettingsSection } from './primitives';
 
 const USER_API_KEY_HEADER = 'x-macro-user-api-key';
 
-export function ApiKeys() {
+export function ApiKeys(props: { onOpenModelKeys?: () => void } = {}) {
+  const { selectTab } = useSettingsState();
   const keysQuery = useUserApiKeysQuery();
   const createKey = useCreateUserApiKeyMutation();
   const deleteKey = useDeleteUserApiKeyMutation();
@@ -48,10 +51,31 @@ export function ApiKeys() {
       title="API Keys"
       description={
         <>
+          <span class="mr-2 inline-block rounded bg-edge-muted px-2 py-0.5 text-xs font-medium text-ink">
+            {t('roxAccount.appApiKeysBadge')}
+          </span>
           Authenticate as yourself from scripts and integrations. Send the key
           in the <code class="font-mono text-xs">{USER_API_KEY_HEADER}</code>{' '}
           header. The secret is shown only once when you create a key.
         </>
+      }
+      signpost={
+        <div class="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-edge-muted bg-ink/3 px-3 py-2 text-xs text-ink-muted">
+          <span>{t('roxAccount.appApiKeysSignpost')}</span>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              if (props.onOpenModelKeys) {
+                props.onOpenModelKeys();
+              } else {
+                selectTab('Inference Keys');
+              }
+            }}
+          >
+            {t('roxAccount.appApiKeysOpenModelKeys')}
+          </Button>
+        </div>
       }
       actions={
         <Tooltip

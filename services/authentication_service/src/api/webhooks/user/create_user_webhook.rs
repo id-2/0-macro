@@ -107,6 +107,46 @@ fn signup_requested_agent(user: &FusionAuthWebhookUser) -> bool {
         .unwrap_or(false)
 }
 
+/// Whether post-signup business effects (domain team auto-join, starter documents,
+/// support channel, Loops marketing sequence, experiments, and referral rewards)
+/// may run inside the FusionAuth `user.create` webhook.
+///
+/// Unactivated (`pending`) accounts must wait for transactional activation
+/// (`account.activated.v1`) so abandoning registration never triggers external
+/// side effects; agent accounts and unverified email-code signups are also excluded.
+pub(crate) fn should_run_post_signup_effects(
+    account_is_active: bool,
+    is_agent: bool,
+    email_code_signup: bool,
+) -> bool {
+    account_is_active && !is_agent && !email_code_signup
+}
+
+/// Checks whether the profile is linked to an `accounts` row with `status = 'active'`.
+///
+/// Returns `false` (fail-closed) for `pending`, `suspended`, `closed`, or unlinked rows.
+pub(crate) async fn is_account_active_for_profile(
+    db: &sqlx::Pool<sqlx::Postgres>,
+    user_profile_id: &str,
+) -> anyhow::Result<bool> {
+    let active = sqlx::query_scalar::<_, bool>(
+        r#"
+        SELECT EXISTS (
+            SELECT 1
+            FROM account_user_links l
+            INNER JOIN accounts a ON a.id = l.account_id
+            WHERE LOWER(l.user_profile_id) = LOWER($1)
+              AND a.status = 'active'
+        )
+        "#,
+    )
+    .bind(user_profile_id)
+    .fetch_one(db)
+    .await?;
+
+    Ok(active)
+}
+
 async fn has_pending_agent_invite(
     teams_service: &TeamsServiceType,
     email: &str,
@@ -381,30 +421,14 @@ async fn create_user_webhook(ctx: &ApiContext, req: FusionAuthUserWebhook) -> an
         .await
         .inspect_err(|e| tracing::error!(error=?e, "unable to mark user as just signed up"));
 
-    // Authoritative signup analytics: fired here so every creation path
-    // (SSO, passwordless, iOS) counts exactly once, even if the user never
-    // returns to the app. Meta's CompleteRegistration fires here too
-    // (Conversions API) — only a minority of new accounts ever load the web
-    // app with the `signed_up=true` marker, so the browser pixel alone
-    // misses most signups. The browser still fires the same event with the
-    // shared `signup:{user_id}` event id purely to contribute click-id
-    // cookies for attribution; Meta dedupes the pair on that id (see the
-    // web app's signupCompletion.ts). Uses the same distinct id
-    // ("macro|{email}") the app identifies with. Fire-and-forget.
-    tokio::spawn({
-        let analytics_client = ctx.analytics_client.clone();
-        let db = ctx.db.clone();
-        let fusionauth_user_id = fusionauth_user_id.clone();
-        let user_id = user_id.clone();
-        let email = email.clone();
-        let ip_address = ip_address.clone();
-        let verified = req.event.user.verified;
-        let has_organization = organization_id.is_some();
-        async move {
-            // Seed the profile with the name the identity provider gave us (Google
-            // SSO). Keyed on the FusionAuth id, which is macro_user.id — `user_id`
-            // here is the "macro|{email}" User profile id.
-            if first_name.is_some() || last_name.is_some() {
+    // Seed the profile with the name the identity provider gave us (Google
+    // SSO). Keyed on the FusionAuth id, which is macro_user.id — `user_id`
+    // here is the "macro|{email}" User profile id.
+    if first_name.is_some() || last_name.is_some() {
+        tokio::spawn({
+            let db = ctx.db.clone();
+            let fusionauth_user_id = fusionauth_user_id.clone();
+            async move {
                 let _ = macro_db_client::user::update_user_name::update_user_name(
                     &db,
                     &fusionauth_user_id,
@@ -417,89 +441,120 @@ async fn create_user_webhook(ctx: &ApiContext, req: FusionAuthUserWebhook) -> an
                     |e| tracing::error!(error=?e, "unable to set user name from identity provider"),
                 );
             }
-
-            let _ = analytics_client
-                .track_posthog(
-                    &user_id,
-                    "sign_up",
-                    serde_json::json!({
-                        "verified": verified,
-                        "hasOrganization": has_organization,
-                        "isAgent": is_agent,
-                    }),
-                )
-                .await
-                .inspect(|_| tracing::info!("tracked PostHog sign_up event"))
-                .inspect_err(|e| tracing::warn!(error=?e, "failed to track PostHog sign_up event"));
-
-            // Ad platforms optimize toward people who sign up.
-            if is_agent {
-                return;
-            }
-
-            let user_data = MetaUserData {
-                email: Some(email),
-                client_ip_address: Some(ip_address),
-                ..Default::default()
-            };
-            let _ = analytics_client
-                .track_meta(
-                    "CompleteRegistration",
-                    &user_data,
-                    MetaActionSource::Website,
-                    Some(&format!("signup:{user_id}")),
-                    serde_json::json!({
-                        // Must mirror the browser payload in the web app's
-                        // signupCompletion.ts: Meta keeps whichever of the
-                        // deduped pair lands first, so diverging payloads
-                        // would report a value that depends on race timing.
-                        // Accounts are always free at creation (value =
-                        // SIGNUP_LEAD_VALUE_DEFAULT in leadValues.ts); paid
-                        // value is tracked separately via the Stripe events.
-                        "content_name": "account_created",
-                        "content_category": "free",
-                        "value": 20,
-                        "currency": "USD",
-                    }),
-                )
-                .await
-                .inspect(|_| tracing::info!("tracked Meta CompleteRegistration event"))
-                .inspect_err(|e| {
-                    tracing::warn!(error=?e, "failed to track Meta CompleteRegistration");
-                });
-        }
-        .in_current_span()
-    });
-
-    // add user to all active experiments
-    tokio::spawn({
-        let db = ctx.db.clone();
-        let user_id = user_id.clone();
-        async move {
-            match initialize_user_experiments(&db, &user_id).await {
-                Ok(experiment_count) => {
-                    tracing::info!(experiment_count, "initialized user experiments");
-                }
-                Err(e) => {
-                    tracing::error!(error=?e, "failed to initialize user experiments");
-                }
-            }
-        }
-        .in_current_span()
-    });
-
-    // Automatically add the new user to a team whose auto-join domain
-    // matches their email domain. Fire-and-forget: a failed auto-join must
-    // never block user creation. An email-code signup joins once its first
-    // code proves the address.
-    if !email_code_signup {
-        spawn_domain_team_join(ctx, &user_id);
+            .in_current_span()
+        });
     }
 
-    // Agents get an SDK token instead: no marketing sequence, sample content,
-    // or support channel.
-    if !is_agent {
+    // Gate all post-signup business effects (conversion analytics, experiments,
+    // domain team auto-join, starter documents, support channel, Loops marketing,
+    // and referral rewards) until the account has completed transactional
+    // activation (`account.activated.v1`).
+    let account_is_active = is_account_active_for_profile(&ctx.db, &user_id)
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!(
+                error = ?e,
+                user_id = %user_id,
+                "unable to check account activation status; deferring post-signup effects"
+            );
+            false
+        });
+
+    if should_run_post_signup_effects(account_is_active, is_agent, email_code_signup) {
+        // Authoritative signup analytics: fired only for active non-agent accounts
+        // so abandoned `pending` registrations never trigger external conversions.
+        // Uses the same distinct id ("macro|{email}") the app identifies with.
+        tokio::spawn({
+            let analytics_client = ctx.analytics_client.clone();
+            let user_id = user_id.clone();
+            let email = email.clone();
+            let ip_address = ip_address.clone();
+            let verified = req.event.user.verified;
+            let has_organization = organization_id.is_some();
+            async move {
+                let _ = analytics_client
+                    .track_posthog(
+                        &user_id,
+                        "sign_up",
+                        serde_json::json!({
+                            "verified": verified,
+                            "hasOrganization": has_organization,
+                            "isAgent": is_agent,
+                        }),
+                    )
+                    .await
+                    .inspect(|_| tracing::info!("tracked PostHog sign_up event"))
+                    .inspect_err(
+                        |e| tracing::warn!(error=?e, "failed to track PostHog sign_up event"),
+                    );
+
+                let user_data = MetaUserData {
+                    email: Some(email),
+                    client_ip_address: Some(ip_address),
+                    ..Default::default()
+                };
+                let _ = analytics_client
+                    .track_meta(
+                        "CompleteRegistration",
+                        &user_data,
+                        MetaActionSource::Website,
+                        Some(&format!("signup:{user_id}")),
+                        serde_json::json!({
+                            // Must mirror the browser payload in the web app's
+                            // signupCompletion.ts: Meta keeps whichever of the
+                            // deduped pair lands first, so diverging payloads
+                            // would report a value that depends on race timing.
+                            // Accounts are always free at creation (value =
+                            // SIGNUP_LEAD_VALUE_DEFAULT in leadValues.ts); paid
+                            // value is tracked separately via the Stripe events.
+                            "content_name": "account_created",
+                            "content_category": "free",
+                            "value": 20,
+                            "currency": "USD",
+                        }),
+                    )
+                    .await
+                    .inspect(|_| tracing::info!("tracked Meta CompleteRegistration event"))
+                    .inspect_err(|e| {
+                        tracing::warn!(error=?e, "failed to track Meta CompleteRegistration");
+                    });
+            }
+            .in_current_span()
+        });
+
+        // add user to all active experiments
+        tokio::spawn({
+            let db = ctx.db.clone();
+            let user_id = user_id.clone();
+            async move {
+                match initialize_user_experiments(&db, &user_id).await {
+                    Ok(experiment_count) => {
+                        tracing::info!(experiment_count, "initialized user experiments");
+                    }
+                    Err(e) => {
+                        tracing::error!(error=?e, "failed to initialize user experiments");
+                    }
+                }
+            }
+            .in_current_span()
+        });
+
+        // Automatically add the new user to a team whose auto-join domain
+        // matches their email domain. Fire-and-forget: a failed auto-join must
+        // never block user creation. An email-code signup joins once its first
+        // code proves the address.
+        spawn_domain_team_join(ctx, &user_id);
+
+        // Agents get an SDK token instead: no marketing sequence, sample content,
+        // or support channel.
         spawn_human_signup_content(ctx, &user_id, &email);
+    } else {
+        tracing::info!(
+            account_is_active,
+            is_agent,
+            email_code_signup,
+            "skipping webhook post-signup business effects and conversion analytics until account activation"
+        );
     }
 
     // Allow to fail silently
@@ -677,7 +732,12 @@ pub(in crate::api) async fn revert_unconfirmed_agent(ctx: &ApiContext, user_id: 
     {
         Ok(true) => {
             tracing::warn!(user_id, "reverted unconfirmed agent account to a person");
-            spawn_human_signup_content(ctx, user_id, email);
+            if is_account_active_for_profile(&ctx.db, user_id)
+                .await
+                .unwrap_or(false)
+            {
+                spawn_human_signup_content(ctx, user_id, email);
+            }
         }
         Ok(false) => {}
         Err(e) => tracing::error!(error=?e, user_id, "unable to revert unconfirmed agent account"),

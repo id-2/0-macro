@@ -1,7 +1,10 @@
-import type { SettingsTab } from '@core/constant/SettingsState';
+import {
+  type SettingsTab,
+  useSettingsState,
+} from '@core/constant/SettingsState';
 import { useSettingsTabAvailable } from '@core/constant/settingsTabsConfig';
 import { lazyNamed } from '@core/util/lazyNamed';
-import { Show, Suspense } from 'solid-js';
+import { type JSX, Show, Suspense } from 'solid-js';
 import { CalendarSettings } from '../calendar/calendar-settings';
 import { CrmSettings as Crm } from '../crm/crm-settings';
 import { Usage } from '../usage/usage';
@@ -19,6 +22,18 @@ import { EmailSettings } from './email-settings';
 import { IntegrationsPage } from './IntegrationsPage';
 import { MobileApp } from './MobileApp';
 import { Notifications } from './Notifications';
+import {
+  AccountScopeProvider,
+  ContactsDirectory,
+  InferenceKeys,
+  InferenceUsage,
+  Overview,
+  ProfilePrivacy,
+  SecurityDevices,
+  StorageDrive,
+  TeamWorkspace,
+  useOptionalAccountScope,
+} from './rox-account';
 import { Shortcuts } from './Shortcuts';
 import { Tags } from './Tags';
 import { TeamPage } from './Team';
@@ -30,6 +45,18 @@ const RoutineSettings = lazyNamed(
   'RoutineSettings'
 );
 
+function WithAccountScope(props: { children: JSX.Element }) {
+  const existing = useOptionalAccountScope();
+  return (
+    <Show
+      when={existing}
+      fallback={<AccountScopeProvider>{props.children}</AccountScopeProvider>}
+    >
+      {props.children}
+    </Show>
+  );
+}
+
 /**
  * Shared forms for desktop panels and mobile sheet detail pages. `phone` is
  * set by the phone settings sheet, for settings phones leave out.
@@ -39,6 +66,7 @@ export function SettingsTabContent(props: {
   phone?: boolean;
 }) {
   const isAvailable = useSettingsTabAvailable();
+  const { selectTab } = useSettingsState();
   const isCurrentTab = (tab: SettingsTab) =>
     props.tab === tab && isAvailable(tab);
   return (
@@ -49,6 +77,46 @@ export function SettingsTabContent(props: {
         </div>
       }
     >
+      <Show when={isCurrentTab('Rox Overview')}>
+        <WithAccountScope>
+          <Overview onNavigateTab={(tab) => selectTab(tab)} />
+        </WithAccountScope>
+      </Show>
+      <Show when={isCurrentTab('Profile & Privacy')}>
+        <WithAccountScope>
+          <ProfilePrivacy />
+        </WithAccountScope>
+      </Show>
+      <Show when={isCurrentTab('Security & Devices')}>
+        <WithAccountScope>
+          <SecurityDevices />
+        </WithAccountScope>
+      </Show>
+      <Show when={isCurrentTab('Drive Storage')}>
+        <WithAccountScope>
+          <StorageDrive />
+        </WithAccountScope>
+      </Show>
+      <Show when={isCurrentTab('Inference Keys')}>
+        <WithAccountScope>
+          <InferenceKeys />
+        </WithAccountScope>
+      </Show>
+      <Show when={isCurrentTab('Inference Usage')}>
+        <WithAccountScope>
+          <InferenceUsage />
+        </WithAccountScope>
+      </Show>
+      <Show when={isCurrentTab('Team Workspace')}>
+        <WithAccountScope>
+          <TeamWorkspace />
+        </WithAccountScope>
+      </Show>
+      <Show when={isCurrentTab('Contacts')}>
+        <WithAccountScope>
+          <ContactsDirectory />
+        </WithAccountScope>
+      </Show>
       <Show when={isCurrentTab('Account')}>
         <Account />
       </Show>

@@ -43,6 +43,18 @@ pub enum CreateTeamError {
     /// The team name is invalid
     #[error("The team name is invalid: {0}")]
     InvalidTeamName(String),
+    /// The requested team handle is invalid or reserved.
+    #[error("The team handle is invalid or reserved: {0}")]
+    InvalidHandle(String),
+    /// The requested team handle is already claimed, reserved, or retired.
+    #[error("the requested team handle is already taken")]
+    HandleTaken,
+    /// The requested team visibility is invalid.
+    #[error("The team visibility is invalid: {0}")]
+    InvalidVisibility(String),
+    /// The requested storage contribution cap is negative or invalid.
+    #[error("The storage contribution cap is invalid: {0}")]
+    InvalidStorageContribution(i64),
     /// The user is already on a team; a user can be on at most one.
     #[error("the user is already on a team")]
     AlreadyOnTeam,

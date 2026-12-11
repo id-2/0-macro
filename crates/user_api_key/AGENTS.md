@@ -33,6 +33,11 @@ whose hash lives in `account_manager_grants` rather than `"UserApiKey"`.
 - `POST /user-api-keys` refuses an agent's program
   (`macro_authorization::is_program_run`, 403): the key would reach the
   model, and is a credential without the program's agent claims.
+- Cross-domain key guard: `validate_app_api_key_not_inference_key` rejects
+  OmniRoute model inference keys (`ROX_`, `sk-rox-`, `sk-or-`, `or-`, `or_`,
+  `omni-`, `omni_`) before DB/cache lookup, and
+  `validate_inference_bearer_not_app_api_key` rejects Rox app keys (`mak_`,
+  `rox_app_`, `macro_app_`, `app_`) on the inference API boundary.
 
 ## Checks
 

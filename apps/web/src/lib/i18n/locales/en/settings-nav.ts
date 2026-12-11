@@ -8,6 +8,14 @@ export default {
   groupAdmin: 'Admin',
 
   // Settings nav tabs
+  tabRoxOverview: 'Overview',
+  tabProfilePrivacy: 'Profile & Privacy',
+  tabSecurityDevices: 'Sign-in & Devices',
+  tabDriveStorage: 'Drive Storage',
+  tabInferenceKeys: 'Model Keys',
+  tabInferenceUsage: 'Model Usage',
+  tabTeamWorkspace: 'Organization',
+  tabContacts: 'Contacts',
   tabTeamGeneral: 'General',
   tabTeamMembers: 'Members',
   tabEmail: 'Email',

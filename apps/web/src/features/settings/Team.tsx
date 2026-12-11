@@ -2,6 +2,7 @@ import { ListSkeleton } from '@app/components/view-shell/ListSkeleton';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import { enableAgentTeammates } from '@core/constant/featureFlags';
+import { isAllowedHandle } from '@core/constant/mailbox-handle';
 import { useUserId } from '@core/context/user';
 import { getDisplayName, tryMacroId } from '@core/user';
 import EnvelopeIcon from '@icon/system/regular/envelope.svg';
@@ -16,6 +17,10 @@ import {
 } from '@queries/team/invitations';
 import { useInviteToTeamMutation } from '@queries/team/invites';
 import {
+  formatTeamProfileUrl,
+  normalizeTeamHandleInput,
+  TEAM_STORAGE_CONTRIBUTION_OPTIONS,
+  type TeamVisibility,
   useCreateTeamWithInvitesMutation,
   useTeamQuery,
   useUserTeamsQuery,
@@ -323,12 +328,20 @@ export function CreateTeamDialog(props: {
   const [teamNameError, setTeamNameError] = createSignal<string | undefined>(
     undefined
   );
+  const [teamHandle, setTeamHandle] = createSignal('');
+  const [teamHandleError, setTeamHandleError] = createSignal<
+    string | undefined
+  >(undefined);
+  const [visibility, setVisibility] = createSignal<TeamVisibility>('private');
+  const [storageContributionCapBytes, setStorageContributionCapBytes] =
+    createSignal<number>(0);
   const [invites, setInvites] = createSignal<InviteEntry[]>([EMPTY_INVITE]);
   const [inviteErrors, setInviteErrors] = createSignal<(string | undefined)[]>(
     []
   );
 
   const createTeamMutation = useCreateTeamWithInvitesMutation();
+  const normalizedHandle = () => normalizeTeamHandleInput(teamHandle());
 
   const charCountColor = () => {
     const len = teamName().trim().length;
@@ -344,6 +357,22 @@ export function CreateTeamDialog(props: {
     return result.success;
   };
 
+  const validateTeamHandle = () => {
+    const normalized = normalizedHandle();
+    if (!normalized) {
+      setTeamHandleError(undefined);
+      return true;
+    }
+    if (!isAllowedHandle(normalized)) {
+      setTeamHandleError(
+        '3–32 символа: латиница a–z, цифры, точка, дефис или подчёркивание; без системных имён'
+      );
+      return false;
+    }
+    setTeamHandleError(undefined);
+    return true;
+  };
+
   const validateInvites = () => {
     const { errors, hasError } = validateInviteEmails(invites());
     setInviteErrors(errors);
@@ -357,11 +386,19 @@ export function CreateTeamDialog(props: {
     }
   };
 
+  const handleTeamHandleChange = (value: string) => {
+    setTeamHandle(value);
+    if (teamHandleError()) {
+      setTeamHandleError(undefined);
+    }
+  };
+
   const handleCreate = () => {
     const isTeamNameValid = validateTeamName();
+    const isHandleValid = validateTeamHandle();
     const areInvitesValid = validateInvites();
 
-    if (!isTeamNameValid || !areInvitesValid) {
+    if (!isTeamNameValid || !isHandleValid || !areInvitesValid) {
       return;
     }
 
@@ -372,10 +409,15 @@ export function CreateTeamDialog(props: {
       .filter((i) => i.email.trim() !== '')
       .map((i) => ({ email: i.email.trim() }));
 
+    const handle = normalizedHandle();
+
     createTeamMutation.mutate(
       {
         name: result.data,
         invites: inviteEntries.length > 0 ? inviteEntries : undefined,
+        handle: handle || undefined,
+        visibility: visibility(),
+        storageContributionCapBytes: storageContributionCapBytes(),
       },
       { onSuccess: props.onClose }
     );
@@ -422,6 +464,77 @@ export function CreateTeamDialog(props: {
             </Show>
           </div>
           <div class="flex flex-col gap-1">
+            <label class="text-sm text-ink-muted">Публичный @handle</label>
+            <div class="flex items-center gap-1.5">
+              <span class="text-sm text-ink-muted">@</span>
+              <input
+                type="text"
+                value={teamHandle()}
+                onInput={(e) => handleTeamHandleChange(e.currentTarget.value)}
+                onBlur={() => validateTeamHandle()}
+                placeholder="acme"
+                class="settings-input flex-1 min-w-0"
+                aria-invalid={!!teamHandleError()}
+              />
+            </div>
+            <Show when={normalizedHandle() && !teamHandleError()}>
+              <p class="font-mono text-xs text-ink-muted">
+                {formatTeamProfileUrl(normalizedHandle())}
+              </p>
+            </Show>
+            <Show when={teamHandleError()}>
+              <p class="text-xs text-failure-ink">{teamHandleError()}</p>
+            </Show>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-sm text-ink-muted">Приватность команды</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <Button
+                type="button"
+                variant={visibility() === 'private' ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => setVisibility('private')}
+              >
+                Закрытая
+              </Button>
+              <Button
+                type="button"
+                variant={visibility() === 'public' ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => setVisibility('public')}
+              >
+                Публичная
+              </Button>
+            </div>
+            <p class="text-xs text-ink-muted">
+              {visibility() === 'private'
+                ? 'По умолчанию страница команды скрыта; вход только по приглашению.'
+                : 'Страница команды видна на rox.one/@handle; просмотр никогда не добавляет в команду.'}
+            </p>
+          </div>
+          <div class="flex flex-col gap-1">
+            <label class="text-sm text-ink-muted">
+              Вклад в общий диск команды
+            </label>
+            <select
+              class="settings-input w-full"
+              value={String(storageContributionCapBytes())}
+              onChange={(e) =>
+                setStorageContributionCapBytes(Number(e.currentTarget.value))
+              }
+            >
+              <For each={TEAM_STORAGE_CONTRIBUTION_OPTIONS}>
+                {(option) => (
+                  <option value={String(option.bytes)}>{option.label}</option>
+                )}
+              </For>
+            </select>
+            <p class="text-xs text-ink-muted">
+              Команда получает 10 ГБ базового диска. Личная квота не
+              используется без явного согласия.
+            </p>
+          </div>
+          <div class="flex flex-col gap-1">
             <label class="text-sm text-ink-muted">
               Invite members (optional)
             </label>
@@ -445,6 +558,7 @@ export function CreateTeamDialog(props: {
               disabled={
                 createTeamMutation.isPending ||
                 !!teamNameError() ||
+                !!teamHandleError() ||
                 inviteErrors().some((e) => e !== undefined)
               }
               onClick={handleCreate}
@@ -467,6 +581,8 @@ export function CreateTeamDialog(props: {
  */
 export function InviteToTeamDialog(props: {
   teamId: string;
+  /** Optional public `@handle` of the team for v2 invite URLs. */
+  teamHandle?: string | null;
   /** Team admins and owners may reset or turn off the invite link. */
   canManageLink: boolean;
   /** Team admins and owners may invite agent teammates, behind its flag. */
@@ -475,6 +591,7 @@ export function InviteToTeamDialog(props: {
   onClose: () => void;
 }) {
   const inviteToTeamMutation = useInviteToTeamMutation();
+  const resolvedTeamHandle = () => props.teamHandle ?? null;
   const agentFlag = useFeatureFlag(enableAgentTeammates);
   const canInviteAgents = () =>
     !!props.canInviteAgents && !agentFlag().loading && agentFlag().enabled;
@@ -571,6 +688,7 @@ export function InviteToTeamDialog(props: {
           {(emails) => (
             <InviteHeadsUpStep
               teamId={props.teamId}
+              teamHandle={resolvedTeamHandle()}
               emails={emails()}
               onDone={close}
             />
@@ -590,6 +708,7 @@ export function InviteToTeamDialog(props: {
               {kindTabs()}
               <TeamInviteLinkSection
                 teamId={props.teamId}
+                teamHandle={resolvedTeamHandle()}
                 canManage={props.canManageLink}
               />
               <div class="h-px shrink-0 bg-edge-muted" />
@@ -642,6 +761,7 @@ export function InviteToTeamDialog(props: {
  */
 function InviteHeadsUpStep(props: {
   teamId: string;
+  teamHandle?: string | null;
   emails: string[];
   onDone: () => void;
 }) {
@@ -674,7 +794,10 @@ function InviteHeadsUpStep(props: {
         </div>
       </Panel.Body>
       <Panel.Footer class="justify-end gap-2 px-4 py-3">
-        <CopyTeamInviteLinkButton teamId={props.teamId} />
+        <CopyTeamInviteLinkButton
+          teamId={props.teamId}
+          teamHandle={props.teamHandle}
+        />
         <Button variant="primary" onClick={() => props.onDone()}>
           Done
         </Button>

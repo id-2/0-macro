@@ -1,12 +1,21 @@
+import { isAllowedHandle } from '@core/constant/mailbox-handle';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import InfoIcon from '@icon/system/regular/info.svg';
 import LinkIcon from '@icon/system/regular/link.svg';
 import { Popover } from '@kobalte/core/popover';
+import {
+  formatTeamProfileUrl,
+  normalizeTeamHandleInput,
+  setPendingTeamCreationOptions,
+  TEAM_STORAGE_CONTRIBUTION_OPTIONS,
+  type TeamVisibility,
+} from '@queries/team/teams';
 import { Button, ToggleSwitch } from '@ui';
 import {
   createMemo,
   createSignal,
+  For,
   type JSX,
   Match,
   Show,
@@ -268,6 +277,28 @@ function TeamForm(props: {
     ownEmail: props.ownEmail,
     onCreated: (sent) => props.onInvited(sent.length),
   });
+  const [handleInput, setHandleInput] = createSignal('');
+  const [visibility, setVisibility] = createSignal<TeamVisibility>('private');
+  const [storageContributionCapBytes, setStorageContributionCapBytes] =
+    createSignal<number>(0);
+
+  const normalizedHandle = () => normalizeTeamHandleInput(handleInput());
+  const handleInvalid = () =>
+    normalizedHandle().length > 0 && !isAllowedHandle(normalizedHandle());
+  const corporateDomain = () =>
+    form.domain && form.domain.toLowerCase() !== 'rox.one'
+      ? form.domain
+      : undefined;
+
+  const handleCreate = () => {
+    setPendingTeamCreationOptions({
+      handle: normalizedHandle() || undefined,
+      visibility: visibility(),
+      storageContributionCapBytes: storageContributionCapBytes(),
+    });
+    fireAndForget(form.create(), 'onboarding');
+  };
+
   return (
     <div class="flex flex-col gap-3">
       <TeamSetupFields
@@ -281,7 +312,79 @@ function TeamForm(props: {
         onRemoveEmail={form.removeSlot}
         onAddEmail={form.addSlot}
       >
-        <Show when={form.domain}>
+        <div class="flex w-full flex-col gap-4 border-t border-edge-muted pt-6">
+          <label class="flex flex-col gap-2 text-sm text-ink-muted">
+            Публичный @handle команды
+            <div class="flex items-center gap-1.5">
+              <span class="text-sm text-ink-muted">@</span>
+              <input
+                id="team-handle"
+                type="text"
+                value={handleInput()}
+                disabled={form.pending() || props.finishing}
+                placeholder="acme"
+                aria-invalid={handleInvalid()}
+                onInput={(e) => setHandleInput(e.currentTarget.value)}
+                class="obf-input flex-1 min-w-0 rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-ink"
+              />
+            </div>
+            <Show when={normalizedHandle() && !handleInvalid()}>
+              <span class="font-mono text-xs text-ink-muted">
+                {formatTeamProfileUrl(normalizedHandle())}
+              </span>
+            </Show>
+            <Show when={handleInvalid()}>
+              <span class="text-xs text-failure-ink">
+                Используйте 3–32 символа (a–z, 0–9, ., _, -) без системных имён
+              </span>
+            </Show>
+          </label>
+
+          <div class="flex flex-col gap-2">
+            <span class="text-sm text-ink-muted">Приватность команды</span>
+            <div class="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={visibility() === 'private' ? 'primary' : 'secondary'}
+                disabled={form.pending() || props.finishing}
+                onClick={() => setVisibility('private')}
+              >
+                Закрытая (по умолчанию)
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={visibility() === 'public' ? 'primary' : 'secondary'}
+                disabled={form.pending() || props.finishing}
+                onClick={() => setVisibility('public')}
+              >
+                Публичная
+              </Button>
+            </div>
+          </div>
+
+          <label class="flex flex-col gap-2 text-sm text-ink-muted">
+            Вклад в общий диск команды
+            <select
+              id="team-storage-contribution"
+              disabled={form.pending() || props.finishing}
+              value={String(storageContributionCapBytes())}
+              onChange={(e) =>
+                setStorageContributionCapBytes(Number(e.currentTarget.value))
+              }
+              class="rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-ink"
+            >
+              <For each={TEAM_STORAGE_CONTRIBUTION_OPTIONS}>
+                {(option) => (
+                  <option value={String(option.bytes)}>{option.label}</option>
+                )}
+              </For>
+            </select>
+          </label>
+        </div>
+
+        <Show when={corporateDomain()}>
           {(domain) => (
             <div class="flex w-full flex-col gap-4 border-t border-edge-muted pt-6">
               <RecommendedSwitch
@@ -317,8 +420,8 @@ function TeamForm(props: {
                 ? `Создать команду и пригласить ${form.invites().length}`
                 : 'Создать команду'
         }
-        disabled={!form.canCreate() || props.finishing}
-        onClick={() => fireAndForget(form.create(), 'onboarding')}
+        disabled={!form.canCreate() || handleInvalid() || props.finishing}
+        onClick={handleCreate}
       />
     </div>
   );

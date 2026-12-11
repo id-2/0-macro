@@ -1,15 +1,28 @@
 use std::collections::HashSet;
 
+/// Builds the lookup candidates for `OrganizationEmailMatches`.
+///
+/// Exact email matches are preserved for existing verified bindings, while the
+/// issued `@rox.one` mailbox domain is never eligible for domain-wide auto-join.
+pub fn organization_match_candidates(email: &str) -> Vec<String> {
+    let normalized = email.trim().to_ascii_lowercase();
+    let mut options = vec![normalized.clone()];
+    if let Some((_, domain)) = normalized.rsplit_once('@')
+        && !domain.is_empty()
+        && !domain.eq_ignore_ascii_case(macro_user_id::handle::ROX_MAIL_DOMAIN)
+    {
+        options.push(domain.to_owned());
+    }
+    options
+}
+
 /// Matches a user to an organization based on their email
 #[tracing::instrument(skip(db))]
 pub async fn match_user_to_organization(
     db: &sqlx::Pool<sqlx::Postgres>,
     email: &str,
 ) -> anyhow::Result<Option<i32>> {
-    let email_options = [
-        email.to_string(),
-        email.split('@').collect::<Vec<&str>>()[1].to_string(),
-    ];
+    let email_options = organization_match_candidates(email);
 
     let organization_id = sqlx::query!(
         r#"

@@ -104,15 +104,20 @@ fn debug_output_is_simple_string() {
 }
 
 #[test]
-fn macro_com_users_are_staff() {
-    let id = MacroUserIdStr::parse_from_str("macro|teo@rox.one").unwrap();
-    assert!(id.is_macro_staff());
+fn rox_domain_without_registry_grant_is_not_staff() {
+    let id = MacroUserIdStr::parse_from_str("macro|newuser@rox.one").unwrap();
+    assert!(!id.is_macro_staff());
 }
 
 #[test]
-fn macro_com_plus_aliases_are_staff() {
-    let id = MacroUserIdStr::parse_from_str("macro|teo+notify@rox.one").unwrap();
-    assert!(id.is_macro_staff());
+fn registered_staff_is_admitted_but_plus_alias_is_rejected() {
+    let _grant = crate::staff::ScopedStaffGrant::grant("macro|verified-staff@rox.one");
+
+    let staff = MacroUserIdStr::parse_from_str("macro|verified-staff@rox.one").unwrap();
+    assert!(staff.is_macro_staff());
+
+    let plus_alias = MacroUserIdStr::parse_from_str("macro|verified-staff+notify@rox.one").unwrap();
+    assert!(!plus_alias.is_macro_staff());
 }
 
 #[test]

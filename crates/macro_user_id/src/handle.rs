@@ -6,7 +6,7 @@ mod test;
 /// The domain used for first-party Rox mailbox addresses.
 pub const ROX_MAIL_DOMAIN: &str = "rox.one";
 
-/// Service and operations names that cannot be claimed as mailbox handles.
+/// Service, operations, and `rox-one-web` route names that cannot be claimed as handles.
 pub const RESERVED_HANDLES: &[&str] = &[
     "postmaster",
     "abuse",
@@ -50,6 +50,38 @@ pub const RESERVED_HANDLES: &[&str] = &[
     "official",
     "staff",
     "owner",
+    // rox-one-web site routes and service paths
+    "app",
+    "login",
+    "account",
+    "docs",
+    "download",
+    "terms",
+    "pricing",
+    "status",
+    "posts",
+    "calls",
+    "tasks",
+    "calendar",
+    "forms",
+    "crm",
+    "spreadsheets",
+    "agents",
+    "canvas",
+    "routines",
+    "github",
+    "partners",
+    "skills",
+    "documents",
+    "jobs",
+    "drive",
+    "email",
+    "channels",
+    "snippets",
+    "databases",
+    "booking-links",
+    "delete-account",
+    "replace-apps",
 ];
 
 /// A validated, lowercase local part of a first-party mailbox address.
@@ -81,6 +113,13 @@ impl MailboxHandle {
         }
     }
 
+    /// Trims surrounding whitespace and normalizes ASCII case to lowercase before
+    /// applying the exact same grammar and reserved-name checks as [`Self::parse`].
+    pub fn parse_normalized(value: &str) -> Result<Self, InvalidMailboxHandle> {
+        let normalized = value.trim().to_ascii_lowercase();
+        Self::parse(&normalized)
+    }
+
     /// Returns the handle as its canonical lowercase string.
     pub fn as_str(&self) -> &str {
         &self.0
@@ -94,6 +133,11 @@ impl MailboxHandle {
     /// Returns the first-party address owned by this handle.
     pub fn email_address(&self) -> String {
         format!("{}@{ROX_MAIL_DOMAIN}", self.0)
+    }
+
+    /// Returns the canonical public profile URL for this handle.
+    pub fn profile_url(&self) -> String {
+        format!("https://{ROX_MAIL_DOMAIN}/{}", self.0)
     }
 }
 

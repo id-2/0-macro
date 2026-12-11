@@ -115,26 +115,48 @@ export async function verifyEmailCode(input: {
   email: string;
   code: string;
 }): Promise<VerifyCodeResult> {
-  const result = await authServiceClient.passwordlessCallback(input);
-  if (result.isOk()) return { t: 'verified' };
-  const code = result.error[0]?.code;
-  if (code === 'UNAUTHORIZED') return { t: 'invalid-code' };
-  if (code === 'RATE_LIMITED') return { t: 'rate-limited' };
-  return { t: 'failed' };
+  const response = await platformFetch(
+    `${SERVER_HOSTS['auth-service']}/oauth/passwordless/${encodeURIComponent(input.code)}?email=${encodeURIComponent(input.email)}&disable_redirect=true`,
+    { cache: 'no-store', credentials: 'include' }
+  ).catch(() => undefined);
+  if (!response) return { t: 'failed' };
+  if (response.status === 401) return { t: 'invalid-code' };
+  if (response.status === 429) return { t: 'rate-limited' };
+  if (!response.ok) return { t: 'failed' };
+
+  const body = (await response.json().catch(() => undefined)) as
+    | {
+        pending_passkey?: boolean;
+        registration_session?: boolean;
+        passkey_mode?: string;
+        attempt_id?: string;
+      }
+    | undefined;
+
+  if (body?.pending_passkey || body?.registration_session) {
+    return {
+      t: 'pending-passkey',
+      mode: body.passkey_mode === 'assert' ? 'assert' : 'enroll',
+      attemptId:
+        typeof body.attempt_id === 'string' ? body.attempt_id : undefined,
+    };
+  }
+
+  return { t: 'verified' };
 }
 
 const PASSKEY_BROWSER = 'Этот браузер не поддерживает ключи доступа.';
 const PASSKEY_MISSING = 'Ключ доступа не создан.';
 const PASSKEY_UNREACHABLE = 'Не удалось связаться с Rox.';
 
-function bytesFromBase64Url(value: string): Uint8Array {
+function bytesFromBase64Url(value: string): Uint8Array<ArrayBuffer> {
   const padded = value.replace(/-/g, '+').replace(/_/g, '/');
   const pad =
     padded.length % 4 === 0
       ? padded
       : padded + '='.repeat(4 - (padded.length % 4));
   const binary = atob(pad);
-  const bytes = new Uint8Array(binary.length);
+  const bytes = new Uint8Array(new ArrayBuffer(binary.length));
   for (let index = 0; index < binary.length; index += 1)
     bytes[index] = binary.charCodeAt(index);
   return bytes;
@@ -143,7 +165,10 @@ function bytesFromBase64Url(value: string): Uint8Array {
 function base64UrlFromBytes(bytes: Uint8Array): string {
   let binary = '';
   for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  return btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '');
 }
 
 async function postPasskey(
@@ -154,6 +179,7 @@ async function postPasskey(
     `${SERVER_HOSTS['auth-service']}${path}`,
     {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     }
@@ -167,14 +193,29 @@ async function postPasskey(
 }
 
 async function issuedChallenge(
-  email: string
-): Promise<{ challenge: Uint8Array } | { message: string }> {
+  email: string,
+  ceremony: 'register' | 'assert',
+  attemptId?: string
+): Promise<
+  | {
+      challenge: Uint8Array<ArrayBuffer>;
+      attemptId?: string;
+      rpId?: string;
+      allowCredentials: Uint8Array<ArrayBuffer>[];
+    }
+  | { message: string }
+> {
   const response = await platformFetch(
     `${SERVER_HOSTS['auth-service']}/login/passwordless/passkey/challenge`,
     {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({
+        email,
+        ceremony,
+        ...(attemptId && { attempt_id: attemptId }),
+      }),
     }
   ).catch(() => undefined);
   if (!response) return { message: PASSKEY_UNREACHABLE };
@@ -183,36 +224,59 @@ async function issuedChallenge(
     return { message: message || PASSKEY_UNREACHABLE };
   }
   const body = (await response.json().catch(() => undefined)) as
-    | { challenge?: string }
+    | {
+        challenge?: string;
+        attempt_id?: string;
+        rp_id?: string;
+        allow_credentials?: string[];
+      }
     | undefined;
   if (!body?.challenge) return { message: PASSKEY_UNREACHABLE };
-  return { challenge: bytesFromBase64Url(body.challenge) };
+  const allowCredentials = Array.isArray(body.allow_credentials)
+    ? body.allow_credentials
+        .filter((id): id is string => typeof id === 'string' && id.length > 0)
+        .map(bytesFromBase64Url)
+    : [];
+  return {
+    challenge: bytesFromBase64Url(body.challenge),
+    attemptId:
+      typeof body.attempt_id === 'string' ? body.attempt_id : attemptId,
+    rpId: typeof body.rp_id === 'string' ? body.rp_id : undefined,
+    allowCredentials,
+  };
 }
 
-/** Looks up a stored passkey. A missing route means this email has none. */
+/** Looks up a stored passkey. Fails closed with `'error'` on network or server errors. */
 export async function passkeyMode(email: string): Promise<PasskeyLookup> {
   const response = await platformFetch(
     `${SERVER_HOSTS['auth-service']}/login/passwordless/passkey/lookup`,
     {
       method: 'POST',
+      credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email }),
     }
   ).catch(() => undefined);
-  if (!response?.ok) return 'none';
+  if (!response?.ok) return 'error';
   const body = (await response.json().catch(() => undefined)) as
     | { stored?: boolean }
     | undefined;
-  return body?.stored ? 'assert' : 'none';
+  if (typeof body?.stored !== 'boolean') return 'error';
+  return body.stored ? 'assert' : 'none';
 }
 
-/** Creates a passkey with a server challenge and stores the attestation bytes. */
+/** Creates a passkey with a server challenge and stores the verified attestation. */
 export async function registerPasskey(input: {
   email: string;
+  attemptId?: string;
 }): Promise<PasskeyResult> {
   if (!navigator.credentials?.create)
     return { t: 'failed', message: PASSKEY_BROWSER };
-  const issued = await issuedChallenge(input.email);
+  const issued = await issuedChallenge(
+    input.email,
+    'register',
+    input.attemptId
+  );
   if ('message' in issued) return { t: 'failed', message: issued.message };
   let credential: Credential | null;
   try {
@@ -225,13 +289,16 @@ export async function registerPasskey(input: {
     credential = await navigator.credentials.create({
       publicKey: {
         challenge: issued.challenge,
-        rp: { name: 'Rox', id: window.location.hostname },
+        rp: { name: 'Rox', id: issued.rpId ?? window.location.hostname },
         user: {
           id: userId,
           name: input.email,
           displayName: input.email,
         },
-        pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+        pubKeyCredParams: [
+          { type: 'public-key', alg: -7 },
+          { type: 'public-key', alg: -257 },
+        ],
         authenticatorSelection: {
           residentKey: 'preferred',
           userVerification: 'preferred',
@@ -257,25 +324,34 @@ export async function registerPasskey(input: {
     attestation_object: base64UrlFromBytes(
       new Uint8Array(attestation.attestationObject)
     ),
+    ...(issued.attemptId && { attempt_id: issued.attemptId }),
   });
   return stored.ok
     ? { t: 'registered' }
     : { t: 'failed', message: stored.message };
 }
 
-/** Uses the passkey already stored for this email. */
+/** Uses the passkey already stored for this email and sends cryptographic assertion proofs. */
 export async function assertPasskey(input: {
   email: string;
+  attemptId?: string;
 }): Promise<PasskeyResult> {
   if (!navigator.credentials?.get)
     return { t: 'failed', message: PASSKEY_BROWSER };
-  const issued = await issuedChallenge(input.email);
+  const issued = await issuedChallenge(input.email, 'assert', input.attemptId);
   if ('message' in issued) return { t: 'failed', message: issued.message };
   let credential: Credential | null;
   try {
     credential = await navigator.credentials.get({
       publicKey: {
         challenge: issued.challenge,
+        ...(issued.rpId && { rpId: issued.rpId }),
+        ...(issued.allowCredentials.length > 0 && {
+          allowCredentials: issued.allowCredentials.map((id) => ({
+            type: 'public-key' as const,
+            id,
+          })),
+        }),
         userVerification: 'preferred',
         timeout: 60_000,
       },
@@ -287,12 +363,19 @@ export async function assertPasskey(input: {
     return { t: 'failed', message: PASSKEY_MISSING };
   const asserted = credential as PublicKeyCredential;
   const assertion = asserted.response as AuthenticatorAssertionResponse;
+  if (!assertion.authenticatorData || !assertion.signature)
+    return { t: 'failed', message: PASSKEY_MISSING };
   const stored = await postPasskey('/login/passwordless/passkey/assert', {
     email: input.email,
     credential_id: asserted.id,
     client_data_json: base64UrlFromBytes(
       new Uint8Array(assertion.clientDataJSON)
     ),
+    authenticator_data: base64UrlFromBytes(
+      new Uint8Array(assertion.authenticatorData)
+    ),
+    signature: base64UrlFromBytes(new Uint8Array(assertion.signature)),
+    ...(issued.attemptId && { attempt_id: issued.attemptId }),
   });
   return stored.ok
     ? { t: 'asserted' }

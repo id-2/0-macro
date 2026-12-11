@@ -3,29 +3,27 @@ mod test;
 
 use std::{collections::HashSet, fmt};
 
-use macro_user_id::email::Email;
+use macro_user_id::{email::Email, handle::ROX_MAIL_DOMAIN};
 use serde_json::Value;
-
-const MACRO_EMAIL_DOMAIN: &str = "rox.one";
 
 /// The configured signup admission policy.
 #[derive(Clone, Eq, PartialEq)]
 pub enum SignupPolicy {
-    /// Admit every signup origin.
+    /// Admit every external signup origin (still rejecting issued `@rox.one` addresses).
     AllowAll,
-    /// Admit public signups when their normalized email is a Rox address or present.
+    /// Admit public signups only when their normalized email is explicitly listed.
     EmailAllowlist { allowed_emails: HashSet<String> },
 }
 
 impl SignupPolicy {
-    /// Create a policy that admits every signup origin.
+    /// Create a policy that admits every external signup origin.
     pub fn allow_all() -> Self {
         Self::AllowAll
     }
 
     /// Create an exact-address allowlist from a JSON array of email strings.
     ///
-    /// The resulting policy also admits every `@rox.one` address.
+    /// Does not grant implicit domain trust to `@rox.one` or `+` aliases.
     pub fn from_allowlist_json(raw_json: &str) -> Result<Self, SignupPolicyConfigError> {
         let value = serde_json::from_str::<Value>(raw_json)
             .map_err(|_| SignupPolicyConfigError::MalformedJson)?;
@@ -47,12 +45,22 @@ impl SignupPolicy {
     }
 
     /// Authorize a public signup email address.
+    ///
+    /// Issued `@rox.one` mailbox addresses (and their `+` aliases) never bypass
+    /// closed signup policies and cannot register a second account unless the
+    /// exact address is explicitly present in an allowlist.
     pub fn authorize_public_email(&self, email: &str) -> Result<(), SignupPolicyDenial> {
+        let normalized_email = normalize_public_email(email)?;
         match self {
-            Self::AllowAll => Ok(()),
+            Self::AllowAll => {
+                if is_issued_rox_mailbox_domain(&normalized_email) {
+                    Err(SignupPolicyDenial::IssuedDomainNotAllowed)
+                } else {
+                    Ok(())
+                }
+            }
             Self::EmailAllowlist { allowed_emails } => {
-                let normalized_email = normalize_public_email(email)?;
-                if is_macro_email(&normalized_email) || allowed_emails.contains(&normalized_email) {
+                if allowed_emails.contains(&normalized_email) {
                     Ok(())
                 } else {
                     Err(SignupPolicyDenial::PublicEmailNotAllowed)
@@ -120,6 +128,9 @@ pub enum SignupPolicyDenial {
     /// The public signup email was not admitted by the configured policy.
     #[error("signup is not allowed for this email address")]
     PublicEmailNotAllowed,
+    /// Issued `@rox.one` mailbox addresses cannot be used to register a new account.
+    #[error("issued rox mailbox addresses cannot be used for new account signup")]
+    IssuedDomainNotAllowed,
     /// The public signup email could not be parsed.
     #[error("signup email address is invalid")]
     InvalidPublicEmail,
@@ -161,8 +172,8 @@ fn normalize_email(email: &str) -> Result<String, ()> {
     Ok(lowercased_email)
 }
 
-fn is_macro_email(normalized_email: &str) -> bool {
+fn is_issued_rox_mailbox_domain(normalized_email: &str) -> bool {
     normalized_email
         .rsplit_once('@')
-        .is_some_and(|(_, domain)| domain == MACRO_EMAIL_DOMAIN)
+        .is_some_and(|(_, domain)| domain.eq_ignore_ascii_case(ROX_MAIL_DOMAIN))
 }

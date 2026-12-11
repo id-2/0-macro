@@ -1,7 +1,7 @@
 //! Module defines the [MacroUserId] and the methods to read the email
 use crate::{
     cowlike::{ArcCowStr, CowLike},
-    email::{Email, ReadEmailParts, email},
+    email::{Email, email},
     error::ParseErr,
     lowercased::Lowercase,
 };
@@ -269,13 +269,17 @@ where
         &id_str[self.email_part_offset..]
     }
 
-    /// True when this user belongs to the `rox.one` staff domain.
+    /// True when this user holds an active role in the managed staff registry.
     ///
-    /// Plus-aliases such as `name+tag@rox.one` still match.
+    /// Domain membership (such as `@rox.one`) and `+` aliases never grant staff
+    /// privileges on their own.
     pub fn is_macro_staff(&self) -> bool {
-        self.email_part()
-            .domain_part()
-            .eq_ignore_ascii_case("rox.one")
+        crate::staff::is_registered_staff(self.as_ref())
+    }
+
+    /// True when this user holds an active role in the provided staff registry.
+    pub fn is_staff_in(&self, registry: &crate::staff::StaffRegistry) -> bool {
+        registry.is_staff_user(self.as_ref())
     }
 }
 

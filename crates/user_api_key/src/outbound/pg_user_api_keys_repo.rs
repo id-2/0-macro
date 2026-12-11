@@ -8,7 +8,9 @@ use macro_user_id::user_id::MacroUserIdStr;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::domain::models::{UserApiKey, UserApiKeyId, UserApiKeyInfo};
+use crate::domain::models::{
+    UserApiKey, UserApiKeyId, UserApiKeyInfo, validate_app_api_key_not_inference_key,
+};
 use crate::domain::ports::UserApiKeysRepo;
 
 /// Postgres-backed user API key repository.
@@ -184,6 +186,10 @@ impl UserApiKeysRepo for PgUserApiKeysRepo {
         &self,
         key: &UserApiKey,
     ) -> Result<Option<MacroUserIdStr<'static>>, Self::Err> {
+        // Cross-domain guard (T18): reject model inference keys before touching PostgreSQL.
+        if validate_app_api_key_not_inference_key(key.expose()).is_err() {
+            return Ok(None);
+        }
         let hash = key.hash();
         let row = sqlx::query!(
             r#"

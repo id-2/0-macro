@@ -8,7 +8,7 @@ use entity_access::domain::models::{
 use macro_user_id::{email::Email, lowercased::Lowercase, user_id::MacroUserIdStr};
 
 use crate::domain::model::{
-    AcceptedTeamInvite, CreateTeamError, DeleteTeamError, DueInviteReminder,
+    AcceptedTeamInvite, CreateTeamError, CreateTeamOptions, DeleteTeamError, DueInviteReminder,
     InviteUsersToTeamError, JoinTeamByInviteLinkError, JoinTeamByInviteLinkOutcome,
     JoinTeamDirectlyError, JoinTeamError, ManageTeamInviteLinkError, PatchTeamCrmSettingsResponse,
     PatchTeamRequest, RemoveTeamInviteError, RemoveUserFromAllTeamsError, RemoveUserFromTeamError,
@@ -18,6 +18,13 @@ use crate::domain::model::{
     TeamWithMembers, ToggleAutoJoinDomainError,
 };
 use crate::domain::owned_entity_cleanup::ClearedTeam;
+use crate::domain::team_service::{
+    applications::{
+        ApproveApplicationResult, TeamJoinApplication, TeamJoinApplicationError,
+        TeamJoinApplicationStatus,
+    },
+    invite_link_v2::MintedInviteLinkV2,
+};
 
 /// The TeamRepository defines a set of actions to perform on teams data
 pub trait TeamRepository: Clone + Send + Sync + 'static {
@@ -79,6 +86,33 @@ pub trait TeamRepository: Clone + Send + Sync + 'static {
         owner_plan: SeatPlan,
         auto_join_domain: Option<&str>,
     ) -> impl Future<Output = Result<Team, CreateTeamError>> + Send;
+
+    /// Creates a new team with optional Rox account-system metadata (`@handle`,
+    /// `public_profiles` visibility, base 10 GB storage + explicit contribution
+    /// cap, generation-1 `team_invite_links_v2`, and `team.created.v1` outbox event).
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "extends create_team with backwards-compatible CreateTeamOptions"
+    )]
+    fn create_team_with_options(
+        &self,
+        user_id: &MacroUserIdStr<'_>,
+        team_name: &str,
+        team_slug: &str,
+        subscription_id: Option<&stripe::SubscriptionId>,
+        owner_plan: SeatPlan,
+        auto_join_domain: Option<&str>,
+        _options: &CreateTeamOptions,
+    ) -> impl Future<Output = Result<Team, CreateTeamError>> + Send {
+        self.create_team(
+            user_id,
+            team_name,
+            team_slug,
+            subscription_id,
+            owner_plan,
+            auto_join_domain,
+        )
+    }
 
     /// Moves any user-owned GitHub App installation rows to the given team.
     fn move_github_app_installation_to_team_if_exists(
@@ -406,6 +440,81 @@ pub trait TeamRepository: Clone + Send + Sync + 'static {
         &self,
         token: &TeamInviteLinkToken,
     ) -> impl Future<Output = Result<Option<TeamInviteLinkTeam>, TeamError>> + Send;
+
+    /// Returns the team's active decrypted v2 invite link (`https://rox.one/@{handle}/join/{code}`),
+    /// if the team has both an active v2 link and a bound `@handle`.
+    fn get_team_invite_link_v2(
+        &self,
+        _team_id: &uuid::Uuid,
+    ) -> impl Future<Output = Result<Option<MintedInviteLinkV2>, TeamError>> + Send {
+        async { Ok(None) }
+    }
+
+    /// Submits a pending Team join application (`team_join_applications`).
+    fn submit_team_join_application(
+        &self,
+        _applicant_user_id: &MacroUserIdStr<'_>,
+        _team_id: uuid::Uuid,
+        _note: Option<String>,
+    ) -> impl Future<Output = Result<TeamJoinApplication, TeamJoinApplicationError>> + Send {
+        async {
+            Err(TeamJoinApplicationError::Storage(anyhow::anyhow!(
+                "team join applications repository is not configured"
+            )))
+        }
+    }
+
+    /// Lists Team join applications for `team_id`, optionally filtered by status.
+    fn list_team_join_applications(
+        &self,
+        _team_id: uuid::Uuid,
+        _status: Option<TeamJoinApplicationStatus>,
+    ) -> impl Future<Output = Result<Vec<TeamJoinApplication>, TeamJoinApplicationError>> + Send
+    {
+        async { Ok(Vec::new()) }
+    }
+
+    /// Transactionally approves a pending Team join application.
+    fn approve_team_join_application(
+        &self,
+        _expected_team_id: uuid::Uuid,
+        _reviewer_user_id: &MacroUserIdStr<'_>,
+        _application_id: uuid::Uuid,
+    ) -> impl Future<Output = Result<ApproveApplicationResult, TeamJoinApplicationError>> + Send
+    {
+        async {
+            Err(TeamJoinApplicationError::Storage(anyhow::anyhow!(
+                "team join applications repository is not configured"
+            )))
+        }
+    }
+
+    /// Transactionally rejects a pending Team join application.
+    fn reject_team_join_application(
+        &self,
+        _expected_team_id: uuid::Uuid,
+        _reviewer_user_id: &MacroUserIdStr<'_>,
+        _application_id: uuid::Uuid,
+    ) -> impl Future<Output = Result<TeamJoinApplication, TeamJoinApplicationError>> + Send {
+        async {
+            Err(TeamJoinApplicationError::Storage(anyhow::anyhow!(
+                "team join applications repository is not configured"
+            )))
+        }
+    }
+
+    /// Transactionally withdraws a pending Team join application.
+    fn withdraw_team_join_application(
+        &self,
+        _applicant_user_id: &MacroUserIdStr<'_>,
+        _application_id: uuid::Uuid,
+    ) -> impl Future<Output = Result<TeamJoinApplication, TeamJoinApplicationError>> + Send {
+        async {
+            Err(TeamJoinApplicationError::Storage(anyhow::anyhow!(
+                "team join applications repository is not configured"
+            )))
+        }
+    }
 }
 
 /// The TeamMembersService defines read-only team membership queries.
@@ -430,6 +539,19 @@ pub trait TeamService: Clone + Send + Sync + 'static {
         subscription_id: Option<&stripe::SubscriptionId>,
         allow_domain_join: bool,
     ) -> impl Future<Output = Result<Team, CreateTeamError>> + Send;
+
+    /// Creates a new team with optional Rox account-system metadata (`@handle`,
+    /// visibility, and explicit storage contribution cap).
+    fn create_team_with_options(
+        &self,
+        user_id: &MacroUserIdStr<'_>,
+        team_name: &str,
+        subscription_id: Option<&stripe::SubscriptionId>,
+        allow_domain_join: bool,
+        _options: CreateTeamOptions,
+    ) -> impl Future<Output = Result<Team, CreateTeamError>> + Send {
+        self.create_team(user_id, team_name, subscription_id, allow_domain_join)
+    }
 
     /// Returns the user's active or trialing Stripe subscription id, if any.
     fn is_user_premium(
@@ -686,6 +808,16 @@ pub trait TeamInviteLinkService: Clone + Send + Sync + 'static {
         &self,
         entity_access_receipt: EntityAccessReceipt<MemberTeamRole>,
     ) -> impl Future<Output = Result<Option<TeamInviteLinkToken>, ManageTeamInviteLinkError>> + Send;
+
+    /// Returns the caller's team active v2 invite link (`https://rox.one/@{handle}/join/{code}`),
+    /// decrypted from `token_ciphertext` without rotating the secret.
+    fn get_team_invite_link_v2(
+        &self,
+        _entity_access_receipt: EntityAccessReceipt<MemberTeamRole>,
+    ) -> impl Future<Output = Result<Option<MintedInviteLinkV2>, ManageTeamInviteLinkError>> + Send
+    {
+        async { Ok(None) }
+    }
 
     /// Creates the team's invite link, or replaces it with a new token when
     /// one already exists. Returns the new token.

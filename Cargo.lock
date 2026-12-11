@@ -2374,6 +2374,7 @@ dependencies = [
  "non_empty",
  "notification",
  "onboarding",
+ "p256 0.13.2",
  "passwords",
  "rand 0.9.4",
  "rate_limit",
@@ -5304,6 +5305,7 @@ dependencies = [
  "aws-sdk-sqs",
  "axum",
  "axum-extra",
+ "chrono",
  "connection_gateway_client",
  "futures",
  "http-body-util",
@@ -5324,6 +5326,7 @@ dependencies = [
  "sqlx",
  "sqs_worker",
  "subsequence_match",
+ "thiserror 2.0.18",
  "tokio",
  "tower 0.5.3",
  "tracing",
@@ -5369,6 +5372,7 @@ dependencies = [
  "tracing",
  "utoipa",
  "utoipa-swagger-ui",
+ "uuid",
  "workspace-hack",
 ]
 
@@ -7039,6 +7043,7 @@ name = "documents"
 version = "0.1.0"
 dependencies = [
  "activity",
+ "aes-gcm 0.10.3",
  "agent_correlation",
  "ai_billing",
  "ai_engine",
@@ -7073,6 +7078,7 @@ dependencies = [
  "futures",
  "github_pull_requests",
  "hex",
+ "hmac 0.12.1",
  "http-body-util",
  "jsonwebtoken 10.3.0",
  "kafka_util",
@@ -7105,6 +7111,7 @@ dependencies = [
  "non_empty",
  "pptx_engine",
  "psd_engine",
+ "rand 0.9.4",
  "rdkafka",
  "redis",
  "reqwest 0.13.4",
@@ -7128,10 +7135,12 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "unicode-segmentation",
+ "user_quota",
  "utoipa",
  "uuid",
  "wiremock",
  "workspace-hack",
+ "zeroize",
 ]
 
 [[package]]
@@ -17864,6 +17873,7 @@ dependencies = [
  "pkcs8 0.10.2",
  "rand_core 0.6.4",
  "sha1 0.10.6",
+ "sha2 0.10.9",
  "signature 2.2.0",
  "spki 0.7.3",
  "subtle",
@@ -20999,12 +21009,14 @@ dependencies = [
 name = "teams"
 version = "0.1.0"
 dependencies = [
+ "aes-gcm 0.10.3",
  "ai_toolset",
  "analytics_client",
  "anyhow",
  "async-stripe",
  "async-trait",
  "axum",
+ "base64 0.22.1",
  "bot_id",
  "channels",
  "chrono",
@@ -21014,6 +21026,7 @@ dependencies = [
  "entity_access",
  "entity_access_db_utils",
  "generic_email_domains",
+ "hmac 0.12.1",
  "macro_authorization",
  "macro_db_migrator",
  "macro_entrypoint",
@@ -21031,14 +21044,17 @@ dependencies = [
  "models_permissions",
  "non_empty",
  "notification",
+ "rand 0.9.4",
  "roles_and_permissions",
  "rootcause",
  "schemars 1.2.1",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "shared_entity_registry",
  "sqlx",
  "sqs_client",
+ "subtle",
  "thiserror 2.0.18",
  "tokio",
  "tower 0.5.3",
@@ -21048,6 +21064,7 @@ dependencies = [
  "uuid",
  "wiremock",
  "workspace-hack",
+ "zeroize",
 ]
 
 [[package]]
@@ -22375,8 +22392,12 @@ dependencies = [
 name = "user_quota"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "serde",
+ "sqlx",
+ "thiserror 2.0.18",
  "utoipa",
+ "uuid",
  "workspace-hack",
 ]
 

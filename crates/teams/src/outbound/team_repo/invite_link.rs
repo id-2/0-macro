@@ -1,9 +1,16 @@
-//! Queries for a team's shareable invite link.
+//! Queries for a team's shareable invite link (legacy + unified v2).
 
 use macro_user_id::{cowlike::CowLike, user_id::MacroUserIdStr};
 use sqlx::PgPool;
+use uuid::Uuid;
 
-use crate::domain::model::{TeamError, TeamInviteLinkTeam, TeamInviteLinkToken};
+use crate::{
+    domain::{
+        model::{TeamError, TeamInviteLinkTeam, TeamInviteLinkToken},
+        team_service::invite_link_v2::{InviteLinkV2Keyring, MintedInviteLinkV2},
+    },
+    outbound::pg_invite_link_v2::PgInviteLinkV2Store,
+};
 
 pub(super) async fn get_team_invite_link(
     pool: &PgPool,
@@ -23,12 +30,19 @@ pub(super) async fn get_team_invite_link(
     Ok(token.map(TeamInviteLinkToken::from_uuid))
 }
 
+#[allow(
+    clippy::disallowed_methods,
+    reason = "runtime query for additive team_invite_links_v2 and account_user_links tables"
+)]
 pub(super) async fn set_team_invite_link(
     pool: &PgPool,
+    keyring: &InviteLinkV2Keyring,
     team_id: &uuid::Uuid,
     token: &TeamInviteLinkToken,
     created_by: &MacroUserIdStr<'_>,
 ) -> Result<(), TeamError> {
+    let mut tx = pool.begin().await?;
+
     sqlx::query!(
         r#"
         INSERT INTO team_invite_link (team_id, token, created_by)
@@ -42,16 +56,47 @@ pub(super) async fn set_team_invite_link(
         token.as_uuid(),
         created_by.as_ref(),
     )
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
+    let creator_account_id: Option<Uuid> = sqlx::query_scalar(
+        "SELECT account_id FROM account_user_links WHERE user_profile_id = $1 LIMIT 1",
+    )
+    .bind(created_by.as_ref())
+    .fetch_optional(&mut *tx)
+    .await?;
+    let creator_uuid = creator_account_id
+        .unwrap_or_else(|| Uuid::new_v5(&Uuid::NAMESPACE_OID, created_by.as_ref().as_bytes()));
+
+    PgInviteLinkV2Store::mint_or_rotate_in_tx(&mut tx, keyring, *team_id, creator_uuid, None, None)
+        .await?;
+
+    tx.commit().await?;
     Ok(())
 }
 
+#[allow(
+    clippy::disallowed_methods,
+    reason = "unified revocation across additive team_invite_links_v2 and legacy team_invite_link"
+)]
 pub(super) async fn delete_team_invite_link(
     pool: &PgPool,
     team_id: &uuid::Uuid,
 ) -> Result<(), TeamError> {
+    let mut tx = pool.begin().await?;
+
+    // Unified revocation: invalidate active v2 links and delete the legacy row atomically.
+    sqlx::query(
+        r#"
+        UPDATE team_invite_links_v2
+        SET revoked_at = NOW()
+        WHERE team_id = $1 AND revoked_at IS NULL
+        "#,
+    )
+    .bind(team_id)
+    .execute(&mut *tx)
+    .await?;
+
     sqlx::query!(
         r#"
         DELETE FROM team_invite_link
@@ -59,10 +104,21 @@ pub(super) async fn delete_team_invite_link(
         "#,
         team_id,
     )
-    .execute(pool)
+    .execute(&mut *tx)
     .await?;
 
+    tx.commit().await?;
     Ok(())
+}
+
+pub(super) async fn get_team_invite_link_v2(
+    pool: &PgPool,
+    keyring: &InviteLinkV2Keyring,
+    team_id: &uuid::Uuid,
+) -> Result<Option<MintedInviteLinkV2>, TeamError> {
+    PgInviteLinkV2Store::get_active_link(pool, keyring, *team_id)
+        .await
+        .map_err(TeamError::StorageLayerError)
 }
 
 pub(super) async fn get_team_by_invite_link(

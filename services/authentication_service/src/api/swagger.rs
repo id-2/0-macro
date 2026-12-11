@@ -62,7 +62,7 @@ use crate::api::user::stripe::create_portal_session::CreatePortalSessionRequest;
 use crate::api::user::stripe::{PaidPlan, StripeSessionResponse};
 use crate::api::{
     email, github_pull_requests, health, jwt, link, login, logout, merge, mobile_welcome_email,
-    oauth, oauth2, permissions, session, user,
+    oauth, oauth2, permissions, registration, session, user,
 };
 use model::authentication::login::response::SsoRequiredResponse;
 use model::authentication::{
@@ -86,6 +86,10 @@ use model::user::{
                 /// /permissions
                 permissions::get_permissions::handler,
                 permissions::get_user_permissions::handler,
+
+                /// /registration
+                registration::handles::handler,
+                registration::complete::handler,
 
                 /// /login
                 login::passwordless::handler,
@@ -279,6 +283,11 @@ use model::user::{
                         crate::api::user::agent_setup::AgentSetupResponse,
                         crate::api::user::claim_handle::ClaimHandleRequest,
                         crate::api::user::claim_handle::ClaimHandleResponse,
+                        crate::api::registration::handles::ReserveHandleRequest,
+                        crate::api::registration::handles::ReserveHandleResponse,
+                        crate::api::registration::handles::HandleErrorResponse,
+                        crate::api::registration::complete::CompleteRegistrationRequest,
+                        crate::api::registration::complete::CompleteRegistrationResponse,
                         PutUserNameQueryParams,
                         UserName,
                         UserLanguage,
