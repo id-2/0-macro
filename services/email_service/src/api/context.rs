@@ -240,6 +240,7 @@ pub(crate) struct ApiContext {
     /// Rejects new mailbox initialization after a team-admin disable.
     pub member_access:
         Arc<enterprise::domain::MemberAccessService<enterprise::outbound::PgEnterpriseRepository>>,
+    pub rox_inbound: Arc<crate::api::email::inbound::InboundEmailProcessor>,
     pub read_receipts: crate::composition::ReadReceipts,
     pub invitations: Arc<InvitationSvc>,
     pub correlation: agent_correlation::inbound::CorrelationState,

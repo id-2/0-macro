@@ -443,6 +443,12 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
         member_access: Arc::new(enterprise::domain::MemberAccessService::new(
             enterprise::outbound::PgEnterpriseRepository::new(db.clone()),
         )),
+        rox_inbound: Arc::new(crate::api::email::inbound::InboundEmailProcessor::new(
+            Arc::new(PgRoxInboundDirectory(db.clone())),
+            Arc::new(crate::api::email::inbound::InMemoryInboundStore::new()),
+            std::env::var("ROX_INBOUND_HMAC_SECRET").ok(),
+            Some(config.internal_api_key.to_string()),
+        )),
         correlation: agent_correlation::inbound::CorrelationState::new(db, jwt_args),
         internal_api_key: config.internal_api_key.clone(),
         config: Arc::new(config),
@@ -453,4 +459,64 @@ pub(crate) async fn api_context(deps: ApiDependencies) -> anyhow::Result<ApiCont
         gmail_token_state,
         calendar_service,
     })
+}
+
+struct PgRoxInboundDirectory(sqlx::PgPool);
+
+impl crate::api::email::inbound::InboundMailboxLookup for PgRoxInboundDirectory {
+    fn lookup_by_handle<'a>(
+        &'a self,
+        handle: &'a str,
+    ) -> crate::api::email::inbound::BoxFuture<
+        'a,
+        Result<
+            Option<crate::api::email::inbound::InboundMailboxRecord>,
+            crate::api::email::inbound::InboundEmailError,
+        >,
+    > {
+        Box::pin(async move {
+            let status =
+                crate::outbound::rox_provisioning::get_mailbox_by_handle(&self.0, handle)
+                    .await
+                    .map_err(|_| {
+                        crate::api::email::inbound::InboundEmailError::StorageUnavailable
+                    })?;
+            Ok(status.map(|row| crate::api::email::inbound::InboundMailboxRecord {
+                account_id: row.account_id,
+                handle: row.handle,
+                address: row.address,
+                inbound_ready: row.inbound_ready,
+                outbound_ready: row.outbound_ready,
+                blocked: row.state.is_blocked(),
+            }))
+        })
+    }
+
+    fn lookup_by_account(
+        &self,
+        account_id: uuid::Uuid,
+    ) -> crate::api::email::inbound::BoxFuture<
+        '_,
+        Result<
+            Option<crate::api::email::inbound::InboundMailboxRecord>,
+            crate::api::email::inbound::InboundEmailError,
+        >,
+    > {
+        Box::pin(async move {
+            let status =
+                crate::outbound::rox_provisioning::get_mailbox_by_account(&self.0, account_id)
+                    .await
+                    .map_err(|_| {
+                        crate::api::email::inbound::InboundEmailError::StorageUnavailable
+                    })?;
+            Ok(status.map(|row| crate::api::email::inbound::InboundMailboxRecord {
+                account_id: row.account_id,
+                handle: row.handle,
+                address: row.address,
+                inbound_ready: row.inbound_ready,
+                outbound_ready: row.outbound_ready,
+                blocked: row.state.is_blocked(),
+            }))
+        })
+    }
 }
