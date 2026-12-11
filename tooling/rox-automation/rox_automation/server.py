@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import logging
 import re
@@ -64,6 +65,8 @@ class Orchestrator:
         self._spawn_worker_fn = spawn_worker_fn
         self.stop_event = threading.Event()
         self.socket_listener: Optional[SlackSocketListener] = None
+        self._slack_poll_last_ok_at: Optional[float] = None
+        self._slack_poll_last_error: Optional[str] = None
 
     def _dispatch_worker(self, task: TaskRecord, title: str, spec_md: str, linear_issue: Optional[LinearIssue]) -> bool:
         if self.config.pause_autonomous_dispatch:
@@ -121,47 +124,61 @@ class Orchestrator:
         if not self.store.record_event_once(dedup_key, "slack"):
             return {"status": "duplicate"}
 
+        try:
+            rx = self.slack.add_reaction(channel, ts, "eyes")
+            if not rx.get("ok") and rx.get("error") not in ("already_reacted", "unconfigured"):
+                LOG.warning("Slack add_reaction failed on %s/%s: %s", channel, ts, rx.get("error"))
+        except Exception as exc:
+            LOG.warning("Slack add_reaction raised on %s/%s: %s", channel, ts, exc)
+
+        clean_text = html.unescape(text)
         authorized = is_authorized_slack_user(user_id, self.config.slack_allowed_users)
-        injection_hits = detect_prompt_injection(text)
+        injection_hits = detect_prompt_injection(clean_text)
         permalink = self.slack.get_permalink(channel, ts)
 
-        spec = synthesize_task_spec(
-            raw_text=text,
-            repo_dir=self.config.repo_dir,
-            github_repo=self.config.github_repo,
-            slack_permalink=permalink,
-            deepwiki=self.deepwiki,
-            extra_privacy_literals=self.config.extra_privacy_patterns,
-        )
+        linear_issue: Optional[LinearIssue] = None
+        try:
+            spec = synthesize_task_spec(
+                raw_text=clean_text,
+                repo_dir=self.config.repo_dir,
+                github_repo=self.config.github_repo,
+                slack_permalink=permalink,
+                deepwiki=self.deepwiki,
+                extra_privacy_literals=self.config.extra_privacy_patterns,
+            )
 
-        team_uuid = self.linear.resolve_team_uuid(self.config.linear_team_key)
-        blocked_trust = (not authorized) or bool(injection_hits)
-        initial_state = self.linear.resolve_state_id(
-            team_uuid,
-            preferred_type="backlog" if blocked_trust else "unstarted",
-            preferred_name="Backlog" if blocked_trust else "Todo",
-        )
+            team_uuid = self.linear.resolve_team_uuid(self.config.linear_team_key)
+            blocked_trust = (not authorized) or bool(injection_hits)
+            initial_state = self.linear.resolve_state_id(
+                team_uuid,
+                preferred_type="backlog" if blocked_trust else "unstarted",
+                preferred_name="Backlog" if blocked_trust else "Todo",
+            )
 
-        desired_labels = list(spec.detected_areas)
-        if blocked_trust:
-            desired_labels.append(self.config.linear_needs_human_label)
-        else:
-            desired_labels.append(self.config.linear_ready_label)
+            desired_labels = list(spec.detected_areas)
+            if blocked_trust:
+                desired_labels.append(self.config.linear_needs_human_label)
+            else:
+                desired_labels.append(self.config.linear_ready_label)
 
-        label_ids = self.linear.resolve_valid_label_ids(
-            team_uuid,
-            desired_labels,
-            group_children={self.config.linear_source_group_name: "source:slack"},
-        )
+            label_ids = self.linear.resolve_valid_label_ids(
+                team_uuid,
+                desired_labels,
+                group_children={self.config.linear_source_group_name: "source:slack"},
+            )
 
-        linear_issue = self.linear.create_issue(
-            team_uuid=team_uuid,
-            title=spec.title,
-            description=spec.markdown_body,
-            project_id=self.config.linear_project_id,
-            state_id=initial_state,
-            label_ids=label_ids,
-        )
+            linear_issue = self.linear.create_issue(
+                team_uuid=team_uuid,
+                title=spec.title,
+                description=spec.markdown_body,
+                project_id=self.config.linear_project_id,
+                state_id=initial_state,
+                label_ids=label_ids,
+            )
+        except Exception:
+            if linear_issue is None:
+                self.store.delete_event(dedup_key)
+            raise
 
         gh_labels = ["origin:slack-intake", "linear-synced"]
         gh_labels.append("needs-human" if blocked_trust else "ready-for-agent")
@@ -430,6 +447,74 @@ class Orchestrator:
             except Exception:
                 LOG.exception("Linear reconciler pass failed")
 
+    def poll_slack_channels_once(self) -> int:
+        """Poll configured Slack intake channels via paginated conversations.history with persistent watermarks.
+        Isolates per-channel errors and only advances each channel's watermark through successfully processed timestamps.
+        """
+        processed = 0
+        errors: list[str] = []
+        for ch in self.config.slack_intake_channels:
+            try:
+                wm_key = f"slack_watermark:{ch}"
+                watermark = self.store.get_kv(wm_key)
+                if watermark is None:
+                    init_ts = f"{self.started_at:.6f}"
+                    self.store.set_kv(wm_key, init_ts)
+                    LOG.info("Initialized Slack poller watermark channel=%s ts=%s", ch, init_ts)
+                    continue
+
+                msgs = self.slack.get_channel_history(ch, oldest=watermark, limit=100)
+                if not msgs:
+                    continue
+                try:
+                    wm_float = float(watermark)
+                except ValueError:
+                    wm_float = 0.0
+                ordered = sorted(
+                    (m for m in msgs if m.get("ts")),
+                    key=lambda m: float(m["ts"]),
+                )
+                advanced_ts = watermark
+                try:
+                    for msg in ordered:
+                        ts = str(msg["ts"])
+                        if float(ts) <= wm_float:
+                            continue
+                        ev = dict(msg)
+                        ev["type"] = "message"
+                        ev["channel"] = ch
+                        res = self.handle_slack_event(ev)
+                        LOG.info("Slack poller channel=%s ts=%s result=%s", ch, ts, res.get("status"))
+                        advanced_ts = ts
+                        if res.get("status") not in ("ignored", "duplicate"):
+                            processed += 1
+                finally:
+                    if advanced_ts != watermark:
+                        self.store.set_kv(wm_key, advanced_ts)
+            except Exception as exc:
+                errors.append(f"{ch}: {exc}")
+                LOG.warning("Slack poller failed on channel=%s: %s", ch, exc)
+        if errors:
+            self._slack_poll_last_error = "; ".join(errors)
+        else:
+            self._slack_poll_last_ok_at = time.time()
+            self._slack_poll_last_error = None
+        return processed
+
+    def _slack_poll_loop(self) -> None:
+        # Initialize watermarks immediately on startup before sleeping
+        try:
+            self.poll_slack_channels_once()
+        except Exception as exc:
+            self._slack_poll_last_error = str(exc)
+            LOG.warning("Initial Slack poller pass failed: %s", exc)
+        while not self.stop_event.wait(self.config.slack_poll_interval_seconds):
+            try:
+                self.poll_slack_channels_once()
+            except Exception as exc:
+                self._slack_poll_last_error = str(exc)
+                LOG.warning("Slack poller pass failed: %s", exc)
+
     def health_payload(self) -> dict[str, Any]:
         return {
             "ok": True,
@@ -439,6 +524,9 @@ class Orchestrator:
             "pause_autonomous_dispatch": self.config.pause_autonomous_dispatch,
             "slack_socket_connected": bool(self.socket_listener and self.socket_listener.connected),
             "slack_socket_error": self.socket_listener.last_error if self.socket_listener else None,
+            "slack_poller_enabled": bool(self.config.slack_poll_enabled and self.config.slack_bot_token),
+            "slack_poller_last_ok_at": self._slack_poll_last_ok_at,
+            "slack_poller_error": self._slack_poll_last_error,
             "stats": self.store.stats(),
         }
 
@@ -451,6 +539,8 @@ class Orchestrator:
                     LOG.warning("Could not auto-join Slack channel %s", ch)
             self.socket_listener = SlackSocketListener(self.slack, self.handle_slack_event, self.stop_event)
             self.socket_listener.start()
+        if self.config.slack_poll_enabled and self.config.slack_bot_token:
+            threading.Thread(target=self._slack_poll_loop, name="slack-channel-poller", daemon=True).start()
         threading.Thread(target=self._reconcile_loop, name="linear-reconciler", daemon=True).start()
 
 

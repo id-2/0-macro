@@ -83,6 +83,12 @@ class AutomationStore:
             CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_github_issue
                 ON canonical_tasks(github_issue_number)
                 WHERE github_issue_number IS NOT NULL;
+
+            CREATE TABLE IF NOT EXISTS kv_state (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated_at REAL NOT NULL
+            );
             """
         )
         self._conn.commit()
@@ -100,6 +106,12 @@ class AutomationStore:
             )
             self._conn.commit()
             return cur.rowcount == 1
+
+    def delete_event(self, event_key: str) -> None:
+        """Release a previously claimed event_key when transient intake fails before side effects."""
+        with self._lock:
+            self._conn.execute("DELETE FROM processed_events WHERE event_key = ?", (event_key,))
+            self._conn.commit()
 
     def _row_to_task(self, row: sqlite3.Row | None) -> Optional[TaskRecord]:
         if row is None:
@@ -335,3 +347,21 @@ class AutomationStore:
                 "active_workers": self.active_worker_count(),
                 **{f"status_{k}": v for k, v in by_status.items()},
             }
+
+    def get_kv(self, key: str) -> Optional[str]:
+        with self._lock:
+            row = self._conn.execute("SELECT value FROM kv_state WHERE key = ?", (key,)).fetchone()
+            return str(row[0]) if row is not None else None
+
+    def set_kv(self, key: str, value: str) -> None:
+        now = time.time()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT INTO kv_state(key, value, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+                """,
+                (key, value, now),
+            )
+            self._conn.commit()
