@@ -23,7 +23,9 @@ export function closeRefresh(): number {
 export function subscribeRefresh(listener: Listener): () => void {
   const current = listeners;
   current?.add(listener);
-  return () => void current?.delete(listener);
+  return () => {
+    current?.delete(listener);
+  };
 }
 
 /** Notifies subscribers; does nothing while closed. */

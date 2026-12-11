@@ -23,7 +23,11 @@ export function ExtensionsRoot(props: {
     props.host
   );
   return (
-    <Show when={isTouchDevice()} fallback={<ExtensionsView screen={screen} />}>
+    <Show
+      // ast-grep-ignore: tsx-no-device-composition -- FE-70 view entry: single device switch between desktop ExtensionsView and MobileExtensionsView.
+      when={isTouchDevice()}
+      fallback={<ExtensionsView screen={screen} />}
+    >
       <MobileExtensionsView screen={screen} />
     </Show>
   );

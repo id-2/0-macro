@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "9103d445d674e42f9f4cbdb987df487fde06df2e70fa87d9fc2c11d6b8e5bbf4",
-    "size": 7176,
-    "unpackedSize": 23109
+    "sha256": "c49016a347d1345817c12ab75e36b6c2b36ab8cfc164647099f6ff6c33bd693e",
+    "size": 7148,
+    "unpackedSize": 23123
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:1a22db93215b7e86510b64ae4f1dc55a9280e211668ad904001fe3e2dfbf6c3f",
+  "contentHash": "sha256:8b128d8a3d7d551d8f42cc171f693438495015df578fbdc5a7793fbb9f65f35c",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -42,8 +42,8 @@
     },
     {
       "path": "web/provider-limits.test.tsx",
-      "sha256": "d3198fc58762c911761cc1fbac3707eee5c9ff49beacf30f0e292a4e3bc678c1",
-      "size": 6703
+      "sha256": "f1a226e8fa8d15f6b50b7f4add9b3795d2c46606084952c77569f33285bda8e4",
+      "size": 6717
     },
     {
       "path": "web/rox-extension.json",

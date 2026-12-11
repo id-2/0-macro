@@ -47,7 +47,9 @@ export function ReviewPanel(props: ComponentProps) {
 
   const sid = sessionId();
   if (sid) {
-    const unsub = subscribeRefresh(sid, () => void refetch());
+    const unsub = subscribeRefresh(sid, async () => {
+      await refetch();
+    });
     onCleanup(unsub);
   }
 

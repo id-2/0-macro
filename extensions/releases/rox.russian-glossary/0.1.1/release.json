@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 8,
     "format": "tar.gz",
-    "sha256": "d0e0b28e69769731294d10092f6db4fdd801a67bfaed0468169d766e3473e157",
-    "size": 10063,
-    "unpackedSize": 31286
+    "sha256": "a4e4daa80a0021a4e065299478dd34b0e732316b62983759c2839f249df09bda",
+    "size": 10037,
+    "unpackedSize": 31300
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:1b171c81a6c8365b5b567992a7e156c23aa1e876f46c4cc712030ec97556ceb9",
+  "contentHash": "sha256:16a892be27af04bf78b290f2b48f9ea792c2d1f9de5a49fa611c11c348cb400e",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -52,8 +52,8 @@
     },
     {
       "path": "web/russian-glossary.test.tsx",
-      "sha256": "e87632711333284acca10b29525ba883748fc94e7ba34b29f7a99931e9c5828b",
-      "size": 6847
+      "sha256": "bc98a777407dd6fde6b8fd7ecc4e928a8743c526638461ba0295396da48dc8f0",
+      "size": 6861
     },
     {
       "path": "web/views.tsx",

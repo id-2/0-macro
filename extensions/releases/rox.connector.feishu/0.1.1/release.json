@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 6,
     "format": "tar.gz",
-    "sha256": "0d0be128d2b30c1924e4f88859b4940e72254dc309a2fd56fe0ac4f7c7274346",
-    "size": 6231,
-    "unpackedSize": 17798
+    "sha256": "4f8060302c96647dbb092f4654593dd304a837cfd432135f03a864a5c4673a3f",
+    "size": 6205,
+    "unpackedSize": 17816
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:24fe782b7998fbdc12d3bdf9c41642085f4d7bcac3ec0a26fd6eebdec635b066",
+  "contentHash": "sha256:43b6003a0f7234dd365b177fdfb033df54dd9fd4af8e9a0cb5dca97deb7c9cab",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -32,8 +32,8 @@
     },
     {
       "path": "web/feishu.test.tsx",
-      "sha256": "0a3d49bcc67865ecdc7392aec161a70e4a95b3434fe121c67786b1a1f8f6ceff",
-      "size": 3237
+      "sha256": "ada871a395414fe38c86c039c0f39c76cb2337080a1035a48006a354fb20ef32",
+      "size": 3255
     },
     {
       "path": "web/index.ts",

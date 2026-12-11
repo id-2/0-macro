@@ -46,10 +46,9 @@ export function CollabPanel(props: CollabPanelProps): JSX.Element {
   );
 
   onCleanup(
-    subscribeRefresh((id) => {
+    subscribeRefresh(async (id) => {
       if (id === sessionId()) {
-        void refetchShares();
-        void refetchAudit();
+        await Promise.all([refetchShares(), refetchAudit()]);
       }
     })
   );
@@ -66,16 +65,14 @@ export function CollabPanel(props: CollabPanelProps): JSX.Element {
       allowFork: allowFork(),
     });
     setGrantee('');
-    void refetchShares();
-    void refetchAudit();
+    await Promise.all([refetchShares(), refetchAudit()]);
   }
 
   async function handleRevoke(user: string): Promise<void> {
     const id = sessionId();
     if (!id) return;
     await revokeShare(props.host, id, ownerId(), user);
-    void refetchShares();
-    void refetchAudit();
+    await Promise.all([refetchShares(), refetchAudit()]);
   }
 
   return (
@@ -118,8 +115,10 @@ export function CollabPanel(props: CollabPanelProps): JSX.Element {
           </div>
           <button
             type="button"
-            class="self-start rounded bg-accent px-3 py-1 text-xs text-white"
-            onClick={() => void handleGrant()}
+            class="self-start rounded bg-accent px-3 py-1 text-xs text-accent-contrast"
+            onClick={async () => {
+              await handleGrant();
+            }}
           >
             {props.host.ui.t('action_grant')}
           </button>
@@ -164,7 +163,9 @@ export function CollabPanel(props: CollabPanelProps): JSX.Element {
                     <button
                       type="button"
                       class="underline"
-                      onClick={() => void handleRevoke(share.granteeUserId)}
+                      onClick={async () => {
+                        await handleRevoke(share.granteeUserId);
+                      }}
                     >
                       {props.host.ui.t('action_revoke')}
                     </button>

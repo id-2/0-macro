@@ -12,8 +12,8 @@ import type {
 import { AgentUpdates } from './widgets/AgentUpdates';
 import { BotCredential } from './widgets/BotCredential';
 import { Cards } from './widgets/Cards';
-import { Chart } from './widgets/Chart';
 import { ChannelMessage } from './widgets/ChannelMessage';
+import { Chart } from './widgets/Chart';
 import { Choice } from './widgets/Choice';
 import { Events } from './widgets/Events';
 import { List } from './widgets/List';

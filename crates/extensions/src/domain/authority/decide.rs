@@ -285,7 +285,6 @@ impl Broker {
         now: DateTime<Utc>,
         outcome: Evaluated,
     ) -> Result<Decision, AuthorityError> {
-
         let mut entry = AuditEntry::new(now, AuditAction::Call);
         entry.actor = Some(actor.user.clone());
         entry.package = Some(package.clone());

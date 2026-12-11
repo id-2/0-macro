@@ -45,8 +45,8 @@ export function ResultsPanel(props: ResultsPanelProps): JSX.Element {
   );
 
   onCleanup(
-    subscribeRefresh(() => {
-      void refetch();
+    subscribeRefresh(async () => {
+      await refetch();
     })
   );
 
@@ -76,7 +76,7 @@ export function ResultsPanel(props: ResultsPanelProps): JSX.Element {
     setSearched(true);
     if (outcome.query.length > 0) {
       await recordRecentQuery(props.host, outcome.query, outcome.hits.length);
-      void refetchRecent();
+      await refetchRecent();
     }
   }
 
@@ -101,8 +101,10 @@ export function ResultsPanel(props: ResultsPanelProps): JSX.Element {
         />
         <button
           type="button"
-          class="rounded bg-accent px-3 py-1 text-white"
-          onClick={() => void runSearch(query())}
+          class="rounded bg-accent px-3 py-1 text-accent-contrast"
+          onClick={async () => {
+            await runSearch(query());
+          }}
         >
           {props.host.ui.t('ui_search_button')}
         </button>
@@ -121,7 +123,9 @@ export function ResultsPanel(props: ResultsPanelProps): JSX.Element {
               <button
                 type="button"
                 class="rounded border border-edge px-1.5 py-0.5 text-xs"
-                onClick={() => void runSearch(item)}
+                onClick={async () => {
+                  await runSearch(item);
+                }}
               >
                 {item}
               </button>
@@ -201,7 +205,9 @@ export function ResultsPanel(props: ResultsPanelProps): JSX.Element {
                 <button
                   type="button"
                   class="rounded border border-edge px-1.5 py-0.5 text-xs"
-                  onClick={() => void runSearch(item)}
+                  onClick={async () => {
+                    await runSearch(item);
+                  }}
                 >
                   {item}
                 </button>

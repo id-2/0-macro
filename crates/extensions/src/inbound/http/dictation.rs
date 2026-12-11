@@ -1,6 +1,7 @@
-//! `/dictation/transcribe` HTTP route stub & adapter (v0.2, D21).
+//! `/extensions/dictation/transcribe` HTTP route stub & adapter (v0.2, D21).
 //!
-//! Mounted by `services/document_storage_service` at `/dictation/transcribe`.
+//! Mounted by `services/document_storage_service` at `/extensions/dictation`
+//! (`POST /extensions/dictation/transcribe`).
 //! Enforces:
 //! - Authenticated human session (`CredentialAttribution::Person`, `is_human_session()`)
 //! - CSRF header (`x-rox-extensions: 1`, non-cross-site)
@@ -29,7 +30,7 @@ use macro_authorization::{
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
-/// Maximum decoded audio payload accepted by `/dictation/transcribe` (25 MiB).
+/// Maximum decoded audio payload accepted by `/extensions/dictation/transcribe` (25 MiB).
 pub const MAX_DICTATION_AUDIO_BYTES: usize = 25 * 1024 * 1024;
 /// Maximum HTTP JSON body size (base64 overhead + metadata, ~35 MiB).
 const MAX_DICTATION_HTTP_BODY_BYTES: usize = 35 * 1024 * 1024;
@@ -45,7 +46,7 @@ pub const ALLOWED_AUDIO_MIMES: [&str; 5] = [
     "audio/mp4",
 ];
 
-/// Request body for `POST /dictation/transcribe`.
+/// Request body for `POST /extensions/dictation/transcribe`.
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DictationTranscribeRequest {
@@ -61,7 +62,7 @@ pub struct DictationTranscribeRequest {
     pub duration_seconds: Option<u32>,
 }
 
-/// Response body for `POST /dictation/transcribe`.
+/// Response body for `POST /extensions/dictation/transcribe`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct DictationTranscribeResponse {
@@ -85,7 +86,7 @@ pub struct ValidatedDictationInput {
     pub language: Option<String>,
 }
 
-/// Pluggable speech-to-text backend port for `/dictation/transcribe`.
+/// Pluggable speech-to-text backend port for `/extensions/dictation/transcribe`.
 #[async_trait]
 pub trait DictationTranscriber: Send + Sync {
     /// Transcribe validated audio bytes into text.
@@ -110,7 +111,7 @@ impl DictationTranscriber for UnconfiguredDictationTranscriber {
     }
 }
 
-/// Router state for `/dictation/transcribe`.
+/// Router state for `/extensions/dictation/transcribe`.
 pub struct DictationRouterState<A> {
     /// Speech-to-text backend port (or [`UnconfiguredDictationTranscriber`]).
     pub transcriber: Arc<dyn DictationTranscriber>,
@@ -133,7 +134,7 @@ impl<A> FromRef<DictationRouterState<A>> for MacroAuthorizationState<A> {
     }
 }
 
-/// Build the `/dictation/transcribe` router. Host mounts it at `/dictation`.
+/// Build the `/extensions/dictation/transcribe` router. Host mounts it at `/extensions/dictation`.
 pub fn dictation_router<A: MacroAuthorizationService, T: Send + Sync + 'static>(
     state: DictationRouterState<A>,
 ) -> Router<T> {
@@ -176,10 +177,12 @@ async fn dictation_no_store(mut response: Response) -> Response {
 fn is_valid_language_tag(tag: &str) -> bool {
     let bytes = tag.as_bytes();
     (2..=12).contains(&bytes.len())
-        && bytes.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'-')
+        && bytes
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || *b == b'-')
 }
 
-/// Handle `POST /dictation/transcribe`.
+/// Handle `POST /extensions/dictation/transcribe`.
 #[tracing::instrument(skip_all, err, name = "dictation.transcribe")]
 pub async fn transcribe<A: MacroAuthorizationService>(
     State(state): State<DictationRouterState<A>>,
@@ -244,7 +247,10 @@ mod test {
     #[derive(Clone)]
     struct StubAuth;
     impl MacroAuthorizationService for StubAuth {
-        async fn authorize(&self, _token: &str) -> Result<UserContext, Report<MacroAuthorizationError>> {
+        async fn authorize(
+            &self,
+            _token: &str,
+        ) -> Result<UserContext, Report<MacroAuthorizationError>> {
             Ok(UserContext {
                 user_id: "macro|owner@example.test".into(),
                 fusion_user_id: "fixture".into(),
@@ -266,7 +272,8 @@ mod test {
         async fn authorize_user_api_key(
             &self,
             _: &str,
-        ) -> Result<macro_authorization::AuthorizedUserApiKey, Report<MacroAuthorizationError>> {
+        ) -> Result<macro_authorization::AuthorizedUserApiKey, Report<MacroAuthorizationError>>
+        {
             Ok(macro_authorization::AuthorizedUserApiKey {
                 user_context: self.authorize("human").await?,
                 account_manager: None,

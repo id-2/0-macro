@@ -478,10 +478,7 @@ fn check_contributions(found: &mut Found, manifest: &ExtensionManifest) {
                         );
                     }
                     if !is_safe_css_token_value(value) {
-                        found.schema(
-                            format!("{place}.tokens"),
-                            "contains an unsafe CSS value",
-                        );
+                        found.schema(format!("{place}.tokens"), "contains an unsafe CSS value");
                     }
                 }
             }
@@ -525,10 +522,7 @@ fn check_permissions(found: &mut Found, manifest: &ExtensionManifest) {
                 found.schema(place, "is required for network.connect and lists the hosts");
             }
             None if capability == Capability::SecretsUse => {
-                found.schema(
-                    place,
-                    "is required for secrets.use and lists allowedHosts",
-                );
+                found.schema(place, "is required for secrets.use and lists allowedHosts");
             }
             _ => {}
         }
@@ -544,7 +538,10 @@ fn check_remote_mcp(found: &mut Found, manifest: &ExtensionManifest) {
     for (index, entry) in manifest.remote_mcp.iter().enumerate() {
         let place = format!("remoteMcp[{index}]");
         if entry.read_tools.len() > 64 {
-            found.schema(format!("{place}.readTools"), "should have at most 64 entries");
+            found.schema(
+                format!("{place}.readTools"),
+                "should have at most 64 entries",
+            );
         }
         if entry.write_tools.len() > 64 {
             found.schema(
@@ -552,7 +549,11 @@ fn check_remote_mcp(found: &mut Found, manifest: &ExtensionManifest) {
                 "should have at most 64 entries",
             );
         }
-        unique(found, &format!("{place}.readTools"), entry.read_tools.iter());
+        unique(
+            found,
+            &format!("{place}.readTools"),
+            entry.read_tools.iter(),
+        );
         unique(
             found,
             &format!("{place}.writeTools"),

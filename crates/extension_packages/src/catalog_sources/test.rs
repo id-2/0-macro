@@ -1,5 +1,8 @@
 use super::*;
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD as B64;
 use ed25519_dalek::{Signer, SigningKey};
+use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
 struct FakeCatalogHost {

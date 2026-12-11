@@ -34,13 +34,10 @@ export function MemoryPanel(props: ComponentProps): JSX.Element {
                     </span>{' '}
                     <button
                       type="button"
-                      onClick={() =>
-                        void forgetProjectMemory(
-                          props.host,
-                          pid(),
-                          rec.id
-                        ).then(() => refetch())
-                      }
+                      onClick={async () => {
+                        await forgetProjectMemory(props.host, pid(), rec.id);
+                        await refetch();
+                      }}
                     >
                       {props.host.ui.t('ui_delete_record')}
                     </button>

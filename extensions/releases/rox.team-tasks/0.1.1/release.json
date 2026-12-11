@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 11,
     "format": "tar.gz",
-    "sha256": "41733bdecd00d674f89550628383a535f9466ecebc66de19a5d65aa62a7b3898",
-    "size": 8487,
-    "unpackedSize": 27889
+    "sha256": "d57ff10510da53eadbbc55340883fbbf0e950f97d86ca825a9133006712095be",
+    "size": 8474,
+    "unpackedSize": 28107
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:9817365e659c25fd16740d758685484b7a9876ad1522591cb036b61f29bd8ba0",
+  "contentHash": "sha256:d15341eb1dcd38fee4322a612b3b5b4a1844358a0c1a4bf480886617c30e5447",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -72,8 +72,8 @@
     },
     {
       "path": "web/views/task-runs-panel.tsx",
-      "sha256": "8529911f2b90d10825b43003eecb8acc2750213b7feea9c75752e257c74d8187",
-      "size": 1976
+      "sha256": "8194f08249b53c91622e07c5e5d49aae016a37e2b44c0ec8a2c563b5af7a60a0",
+      "size": 2194
     }
   ],
   "id": "rox.team-tasks",

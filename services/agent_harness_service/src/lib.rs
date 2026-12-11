@@ -177,7 +177,7 @@ use mcp_client::domain::models::AesKey;
 use mcp_client::outbound::NativeServerStore;
 use mcp_client::outbound::pg_server_repo::PgServerRepo;
 use model_providers::{
-    CursorModels, InMemoryModels, RoxdModels, PgKnownModels, VisibleHarnessAccess,
+    CursorModels, InMemoryModels, PgKnownModels, RoxdModels, VisibleHarnessAccess,
 };
 use permission_policy::PgPermissionPolicySource;
 use pipedream_mcp::outbound::api::{PipedreamClient, PipedreamConfig};
@@ -1687,8 +1687,7 @@ pub async fn run() -> anyhow::Result<()> {
         }
     });
     let model_probe_timeout = std::time::Duration::from_secs(10);
-    let roxd_models =
-        RoxdModels::new(Arc::clone(&runtimes), redis.clone(), model_probe_timeout);
+    let roxd_models = RoxdModels::new(Arc::clone(&runtimes), redis.clone(), model_probe_timeout);
 
     // Capture only the session's linked GitHub pull request, for every harness.
     let changes_extractor = PullRequestChanges::new(GithubPullRequestChangesetStore::new(

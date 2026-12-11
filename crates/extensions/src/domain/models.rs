@@ -1317,3 +1317,19 @@ pub struct ProfileView {
     /// Live installs, by package id.
     pub installs: Vec<InstallView>,
 }
+
+/// Machine names of the eight extension management tools with their effect class,
+/// shared by the journal projection, the SDK-tag snapshot test, and hosts that list them.
+pub const MANAGEMENT_TOOLS: [(&str, ai_toolset::ToolKind); 8] = [
+    ("SearchExtensions", ai_toolset::ToolKind::ReadOnly),
+    ("ReadExtension", ai_toolset::ToolKind::ReadOnly),
+    ("ListProfileExtensions", ai_toolset::ToolKind::ReadOnly),
+    ("ReadExtensionHealth", ai_toolset::ToolKind::ReadOnly),
+    ("PlanExtensionChange", ai_toolset::ToolKind::ReadOnly),
+    ("ApplyExtensionChange", ai_toolset::ToolKind::Destructive),
+    (
+        "RevokeExtensionPermissions",
+        ai_toolset::ToolKind::Destructive,
+    ),
+    ("DeleteExtensionData", ai_toolset::ToolKind::Destructive),
+];

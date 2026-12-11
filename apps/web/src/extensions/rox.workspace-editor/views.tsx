@@ -114,7 +114,9 @@ export function WorkspaceFilesPanel(props: WorkspaceEditorProps) {
             host={props.host}
             conflict={current()}
             onReload={handleReload}
-            onOverwrite={() => void handleOverwrite()}
+            onOverwrite={async () => {
+              await handleOverwrite();
+            }}
           />
         )}
       </Show>
@@ -139,7 +141,9 @@ export function WorkspaceFilesPanel(props: WorkspaceEditorProps) {
               disabled={
                 tab().readOnly || !props.host.permissions.has('files.write')
               }
-              onClick={() => void saveActive(false)}
+              onClick={async () => {
+                await saveActive(false);
+              }}
             >
               {props.host.ui.t('action_save')}
             </button>

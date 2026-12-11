@@ -57,9 +57,7 @@ impl SecretRef {
             .next()
             .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
         let rest_ok = chars.all(|c| {
-            c.is_ascii_lowercase()
-                || c.is_ascii_digit()
-                || matches!(c, '.' | '_' | ':' | '/' | '-')
+            c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '_' | ':' | '/' | '-')
         });
         if first_ok && rest_ok && !value.contains("..") {
             Ok(Self(value.to_owned()))
@@ -453,8 +451,12 @@ impl TrustedSecretsAdapter {
 
         // 7. Reject redirect credentials risk: never follow 3xx and strip Location secret tokens.
         // 8. Scrub any echoed secret bytes (raw, base64, URL-encoded) from response headers & body.
-        let (clean_headers, clean_body, redactions) =
-            scrub_response(raw_response.headers, &raw_response.body, &secret, max_response_bytes);
+        let (clean_headers, clean_body, redactions) = scrub_response(
+            raw_response.headers,
+            &raw_response.body,
+            &secret,
+            max_response_bytes,
+        );
 
         // Explicitly drop secret bytes before audit and return.
         drop(secret);
@@ -990,7 +992,9 @@ mod test {
             .expect("hmac request succeeds");
         assert_eq!(resp.status, 200);
         let sent = &transport.seen_headers.lock().unwrap()[0];
-        let sig = sent.get("X-Signature-256").expect("signature header present");
+        let sig = sent
+            .get("X-Signature-256")
+            .expect("signature header present");
         assert!(sig.starts_with("sha256="));
         assert!(!sig.contains(raw_secret));
     }

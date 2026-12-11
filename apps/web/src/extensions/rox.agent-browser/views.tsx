@@ -85,7 +85,9 @@ export function BrowserPreviewCard(
           type="button"
           class="rounded border border-edge px-2 py-1 text-xs"
           disabled={control() !== 'agent'}
-          onClick={() => void handleTakeOver()}
+          onClick={async () => {
+            await handleTakeOver();
+          }}
           data-testid="btn-take-over"
         >
           {props.host.ui.t('action_take_over')}
@@ -94,7 +96,9 @@ export function BrowserPreviewCard(
           type="button"
           class="rounded border border-danger px-2 py-1 text-xs text-danger"
           disabled={control() === 'revoked'}
-          onClick={() => void handleRevoke()}
+          onClick={async () => {
+            await handleRevoke();
+          }}
           data-testid="btn-revoke-control"
         >
           {props.host.ui.t('action_revoke')}

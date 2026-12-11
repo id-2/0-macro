@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "d22fecb52d5cd87e212cfdbfd0b1a31f49e2c349dd194f9c51939ded70415be7",
-    "size": 8603,
-    "unpackedSize": 29720
+    "sha256": "6883a3dc3eeb055c2ecfeea31c215d6510f1a0f89af950e47420d55555fd67a1",
+    "size": 8575,
+    "unpackedSize": 29809
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:7b08049cc254410f6c88c35756e517956efa2003a04c3ae422fb6c9f5f5268bb",
+  "contentHash": "sha256:5d04e7f069e8cf4a9f75b013af898aec991a1d41e8c393b79862733afddee64d",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -32,13 +32,13 @@
     },
     {
       "path": "web/agent-browser.test.tsx",
-      "sha256": "fcdd610c518760342ac5697e4e3f787e9aaac334c64d78a5cc399406e6077841",
-      "size": 5718
+      "sha256": "fd862b095a3e0339925143bf6f3c07931e9f4da7650a56d0f6ba1e198a66b934",
+      "size": 5732
     },
     {
       "path": "web/index.ts",
-      "sha256": "8934dd58cc1e5236caf9562bce1e1e1ca90ca02d8a8ecbe68057ba18c58089a7",
-      "size": 3030
+      "sha256": "d056d6d3ae2835ae682dd9f6136196792b3f01bc1e7b6dff22944ea44a25429f",
+      "size": 3037
     },
     {
       "path": "web/model.ts",
@@ -52,8 +52,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "80b5a914a743f68729bf68a6bb0847dc44d0128ebe76723ef49cc568020abc72",
-      "size": 3951
+      "sha256": "8f60f8e5d9df13326f298751246d64e884c5f9926ba7b79ca897ab2ef9bd4dab",
+      "size": 4019
     }
   ],
   "id": "rox.agent-browser",

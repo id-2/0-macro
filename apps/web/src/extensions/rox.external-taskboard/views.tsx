@@ -44,7 +44,11 @@ export function ExternalBoardPanel(props: ComponentProps): JSX.Element {
   const [data, { refetch }] = createResource(projectId, (pid) =>
     loadCachedBoard(props.host, pid)
   );
-  onCleanup(subscribeTaskboard(() => void refetch()));
+  onCleanup(
+    subscribeTaskboard(async () => {
+      await refetch();
+    })
+  );
 
   const columns = () => groupKanban(data()?.items ?? []);
 

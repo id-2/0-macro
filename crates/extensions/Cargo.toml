@@ -11,7 +11,6 @@ axum = { workspace = true }
 base64 = { workspace = true }
 chrono = { workspace = true, features = ["serde"] }
 extension_catalog = { path = "../extension_catalog" }
-extension_manifest = { path = "../extension_manifest" }
 harness_id = { path = "../harness_id" }
 hex = { workspace = true }
 hmac = { workspace = true }

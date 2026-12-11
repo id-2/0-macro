@@ -1,4 +1,6 @@
 use super::*;
+use crate::executor_adapters::ExecutorErrorCode;
+use crate::executor_adapters::worktree::{SharedWorktreeRegistry, WorktreeConfig};
 use std::fs;
 use std::process::Command;
 use tempfile::TempDir;

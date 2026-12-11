@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "67ebd305430fd8766aa269ffcf011e1b7cfceb96d504ab4a523bdb45e035a93f",
-    "size": 8052,
-    "unpackedSize": 24737
+    "sha256": "3b1359218d2df8383f4a16e6a74d88945d46bc855675eb99db703f2ca9ffee22",
+    "size": 8042,
+    "unpackedSize": 24849
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:51d98f89844af95a9132190611d21314693a78c9f0c594ae2cef83c7e5523beb",
+  "contentHash": "sha256:e5202c27f552cce68d8c6413d818c7cc2dab91e97cda3e6480213078efc07a59",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -32,13 +32,13 @@
     },
     {
       "path": "web/computer-control.test.tsx",
-      "sha256": "230570ae3b84dae1943136355f1f75e227d8f72d3edd7d0d3f7a9d00849b4587",
-      "size": 5133
+      "sha256": "47ea18eabed4155c554b99d9b0d7feda6bb22e68c4315073df165852f38107f8",
+      "size": 5151
     },
     {
       "path": "web/index.ts",
-      "sha256": "01eaf48929d1525cd34c16272898f313541c7cb11683f9d364a1763430253790",
-      "size": 2015
+      "sha256": "04b795ab2bea77e92fae2e8cfa49e2acec9697be7de09274628ef6833b4eba3a",
+      "size": 2022
     },
     {
       "path": "web/model.ts",
@@ -52,8 +52,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "7a97a6eb7ab9eeffe8b92588addac66c144ebecaad3d1c3cf2fdcb318f3d4b7f",
-      "size": 3815
+      "sha256": "296ac49db34a0c6d568bbe7da108944fe604ff92ed90e3d328fbfb461b28ebba",
+      "size": 3902
     }
   ],
   "id": "rox.computer-control",

@@ -34,7 +34,13 @@ export default defineConfig({
     ? [
         ['list', { printSteps: true }],
         ['json', { outputFile: path.join(evidenceDir, 'report.json') }],
-        ['html', { outputFolder: path.join(evidenceDir, 'html-report'), open: 'never' }],
+        [
+          'html',
+          {
+            outputFolder: path.join(evidenceDir, 'html-report'),
+            open: 'never',
+          },
+        ],
       ]
     : [
         ['list', { printSteps: true }],
@@ -64,7 +70,8 @@ export default defineConfig({
         viewport: { width: 1440, height: 900 },
         ignoreHTTPSErrors: isLocalE2E,
         launchOptions: {
-          executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
+          executablePath:
+            process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
           args: [
             '--js-flags=--expose-gc',
             '--disable-background-timer-throttling',
@@ -83,7 +90,8 @@ export default defineConfig({
         isMobile: false,
         ignoreHTTPSErrors: isLocalE2E,
         launchOptions: {
-          executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
+          executablePath:
+            process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || undefined,
         },
       },
     },

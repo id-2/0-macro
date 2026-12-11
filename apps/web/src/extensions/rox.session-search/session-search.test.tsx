@@ -242,7 +242,9 @@ describe('rox.session-search (D02)', () => {
           backing.set(k, v);
           return { revision: 1 };
         },
-        delete: async (k: string) => void backing.delete(k),
+        delete: async (k: string) => {
+          backing.delete(k);
+        },
         list: async (opts?: { prefix?: string }) =>
           [...backing.keys()].filter((k) => k.startsWith(opts?.prefix ?? '')),
       },

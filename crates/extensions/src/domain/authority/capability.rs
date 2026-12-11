@@ -280,10 +280,9 @@ impl Capability {
                 Scope::Hosts { patterns, ports } if !patterns.is_empty() && !ports.is_empty()
             ),
             Self::FilesRead | Self::FilesWrite => matches!(scope, Scope::PathPrefix { .. }),
-            Self::ProcessLaunch => matches!(
-                scope,
-                Scope::Machine { .. } | Scope::MachineTool { .. }
-            ),
+            Self::ProcessLaunch => {
+                matches!(scope, Scope::Machine { .. } | Scope::MachineTool { .. })
+            }
             Self::NetworkPublish | Self::ComputerControl => matches!(scope, Scope::Machine { .. }),
             Self::ConnectionsUse | Self::ConnectionsManage => {
                 matches!(scope, Scope::Connection { .. })

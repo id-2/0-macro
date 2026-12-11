@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 8,
     "format": "tar.gz",
-    "sha256": "55e89ced8aa8d4fd9345890e10ef558eab7196963be268fd1dac6849287d369e",
-    "size": 10882,
-    "unpackedSize": 40587
+    "sha256": "76c7ac02da4be69725022cf6f6a6ec74a15dfac53ddb861a394899ccbe15b80c",
+    "size": 10893,
+    "unpackedSize": 40730
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:6672a5c4352eada092abb18fed6e4de856e507c2cf76f4a4e1b0ada6ba7ad4e0",
+  "contentHash": "sha256:25f6528b5b3834034b18c22a9dbbe7feb022e6a976ce56ab8edf0d5b5a9cd3e4",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -52,13 +52,13 @@
     },
     {
       "path": "web/session-collab.test.tsx",
-      "sha256": "9c9958139020e1082809dbf9f86d70a9161213010a2f2938a131e03ecfe412ae",
-      "size": 7574
+      "sha256": "54dcd6f039610477914b432e19c0589032036ad98caf1da6fff2186c270f97a7",
+      "size": 7588
     },
     {
       "path": "web/views.tsx",
-      "sha256": "b7f68d1b9b47bab4fdf677d65b8b5ba803e8679539aada236ca8c49dc48b13da",
-      "size": 7790
+      "sha256": "78444ca7ebd819465ce8be1f209b7f7aa17eb7665fdf4467413e07e3300563ef",
+      "size": 7919
     }
   ],
   "id": "rox.agent.session-collab",

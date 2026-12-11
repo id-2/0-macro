@@ -62,7 +62,12 @@ export function BotsSettingsPage(props: ComponentProps) {
                 ){' '}
               </span>
               <span>[{bot.secretRef}]</span>
-              <button type="button" onClick={() => void onRemove(bot.botId)}>
+              <button
+                type="button"
+                onClick={async () => {
+                  await onRemove(bot.botId);
+                }}
+              >
                 {props.host.ui.t('action_remove')}
               </button>
             </li>

@@ -65,11 +65,13 @@ export function InspectorPanel(props: ComponentProps): JSX.Element {
   });
 
   createEffect(() => {
-    void loadInspectorPreferences(props.host).then((prefs) => {
+    const load = async () => {
+      const prefs = await loadInspectorPreferences(props.host);
       if (props.host.context.signal.aborted) return;
       setView(prefs.view);
       setTypeFilter(prefs.typeFilter);
-    });
+    };
+    load().catch(() => {});
   });
 
   createEffect(() => {
@@ -80,12 +82,13 @@ export function InspectorPanel(props: ComponentProps): JSX.Element {
       setInspection(null);
       return;
     }
-    void loadAccessibleInspection(
-      props.host,
-      id,
-      async (sid) => getEphemeralSessionLog(sid),
-      extraPatterns()
-    ).then((res) => {
+    const load = async () => {
+      const res = await loadAccessibleInspection(
+        props.host,
+        id,
+        async (sid) => getEphemeralSessionLog(sid),
+        extraPatterns()
+      );
       if (props.host.context.signal.aborted) return;
       if (!res.ok) {
         setInspection(null);
@@ -98,7 +101,8 @@ export function InspectorPanel(props: ComponentProps): JSX.Element {
       }
       setAccessError(null);
       setInspection(res.data);
-    });
+    };
+    load().catch(() => {});
   });
 
   const filteredEvents = createMemo(() => {
@@ -166,7 +170,7 @@ export function InspectorPanel(props: ComponentProps): JSX.Element {
             when={!accessError()}
             fallback={
               <p
-                class="text-sm text-red-600"
+                class="text-sm text-failure-ink"
                 role="alert"
                 data-testid="inspector-access-error"
               >
@@ -187,7 +191,9 @@ export function InspectorPanel(props: ComponentProps): JSX.Element {
                   aria-selected={view() === 'events'}
                   aria-label={props.host.ui.t('aria_tab_events')}
                   data-testid="inspector-tab-events"
-                  onClick={() => void switchView('events')}
+                  onClick={async () => {
+                    await switchView('events');
+                  }}
                 >
                   {props.host.ui.t('view_events')}
                 </button>
@@ -198,7 +204,9 @@ export function InspectorPanel(props: ComponentProps): JSX.Element {
                   aria-selected={view() === 'statistics'}
                   aria-label={props.host.ui.t('aria_tab_statistics')}
                   data-testid="inspector-tab-statistics"
-                  onClick={() => void switchView('statistics')}
+                  onClick={async () => {
+                    await switchView('statistics');
+                  }}
                 >
                   {props.host.ui.t('view_statistics')}
                 </button>
@@ -324,7 +332,7 @@ export function InspectorPanel(props: ComponentProps): JSX.Element {
                       <Show when={ev().error}>
                         {(err) => (
                           <p
-                            class="text-red-600"
+                            class="text-failure-ink"
                             role="alert"
                             data-testid="inspector-selected-error"
                           >

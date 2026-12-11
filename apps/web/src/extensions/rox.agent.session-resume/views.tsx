@@ -117,7 +117,9 @@ export function RecoveryCard(props: ChatCardProps<ResumeStatusResult>) {
 
 export function RecoveryPanel(props: ComponentProps) {
   const [markers, { refetch }] = createResource(() => loadMarkers(props.host));
-  const unsub = subscribeRefresh(() => void refetch());
+  const unsub = subscribeRefresh(async () => {
+    await refetch();
+  });
   onCleanup(unsub);
 
   return (

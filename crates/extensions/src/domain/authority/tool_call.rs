@@ -243,11 +243,8 @@ pub trait BeforeToolCallAdvisor: Send + Sync {
 pub trait HostToolPolicyEvaluator: Send + Sync {
     /// Evaluate core host rules (session restriction, acting user, team policy, package grant,
     /// remote MCP allow-list, owner approval).
-    async fn evaluate_host_policy(
-        &self,
-        ctx: &ToolCallContext,
-        tool: &ToolRef,
-    ) -> ToolCallDecision;
+    async fn evaluate_host_policy(&self, ctx: &ToolCallContext, tool: &ToolRef)
+    -> ToolCallDecision;
 }
 
 /// Maximum preview size of scrubbed tool arguments passed to advisors (2 KiB).
@@ -528,7 +525,8 @@ mod test {
         let pass_advisor = Arc::new(StubAdvisor::new(AdvisoryVerdict::Pass));
         let advisors: Vec<Arc<dyn BeforeToolCallAdvisor>> = vec![pass_advisor.clone()];
 
-        let decision = decide_tool_call(&policy, &advisors, &sample_ctx(), &sample_tool(), None).await;
+        let decision =
+            decide_tool_call(&policy, &advisors, &sample_ctx(), &sample_tool(), None).await;
         assert_eq!(
             decision,
             ToolCallDecision::Deny {
@@ -568,7 +566,8 @@ mod test {
         let pass_advisor = Arc::new(StubAdvisor::new(AdvisoryVerdict::Pass));
         let advisors: Vec<Arc<dyn BeforeToolCallAdvisor>> = vec![pass_advisor];
 
-        let decision = decide_tool_call(&policy, &advisors, &sample_ctx(), &sample_tool(), None).await;
+        let decision =
+            decide_tool_call(&policy, &advisors, &sample_ctx(), &sample_tool(), None).await;
         assert!(matches!(decision, ToolCallDecision::Hold { .. }));
     }
 
@@ -620,7 +619,8 @@ mod test {
         slow.delay_ms = 200;
         let advisors: Vec<Arc<dyn BeforeToolCallAdvisor>> = vec![Arc::new(slow)];
 
-        let decision = decide_tool_call(&policy, &advisors, &sample_ctx(), &sample_tool(), None).await;
+        let decision =
+            decide_tool_call(&policy, &advisors, &sample_ctx(), &sample_tool(), None).await;
         assert!(matches!(decision, ToolCallDecision::Hold { .. }));
     }
 }

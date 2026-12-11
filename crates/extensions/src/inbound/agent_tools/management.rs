@@ -555,16 +555,4 @@ pub fn management_toolset() -> AsyncToolCollection<ExtensionAgentToolContext> {
 
 /// Machine names of the eight tools with their effect class, for the
 /// SDK-tag snapshot test and for hosts that list them.
-pub const MANAGEMENT_TOOLS: [(&str, ai_toolset::ToolKind); 8] = [
-    ("SearchExtensions", ai_toolset::ToolKind::ReadOnly),
-    ("ReadExtension", ai_toolset::ToolKind::ReadOnly),
-    ("ListProfileExtensions", ai_toolset::ToolKind::ReadOnly),
-    ("ReadExtensionHealth", ai_toolset::ToolKind::ReadOnly),
-    ("PlanExtensionChange", ai_toolset::ToolKind::ReadOnly),
-    ("ApplyExtensionChange", ai_toolset::ToolKind::Destructive),
-    (
-        "RevokeExtensionPermissions",
-        ai_toolset::ToolKind::Destructive,
-    ),
-    ("DeleteExtensionData", ai_toolset::ToolKind::Destructive),
-];
+pub use crate::domain::models::MANAGEMENT_TOOLS;

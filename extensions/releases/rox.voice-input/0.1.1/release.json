@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "3d5ceb72b132c40db77f8a66db91cdd5a34c46352e7a563c6d54de4d34094826",
-    "size": 6974,
-    "unpackedSize": 22981
+    "sha256": "195b8573ce38f13a1673918d184028a2bb367f6e4f68ab866917cf534996cd4e",
+    "size": 6942,
+    "unpackedSize": 22995
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:435596343b3ebd87b079a3dbb61c46e0508779e2552956820015738db954ea6d",
+  "contentHash": "sha256:69958524c783598b826016f9cb21b940ee79518ba1feb6c16f4b4455e2337ffe",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -52,8 +52,8 @@
     },
     {
       "path": "web/voice-input.test.tsx",
-      "sha256": "b5c46325264afcb2de00a63f06cac11200d2361103c195ad8faf820e5d0de07c",
-      "size": 6164
+      "sha256": "fe3ecc93d23ca8da7ca7fdce7d1fef59d0f03ecd0c8de6122ecceba314452252",
+      "size": 6178
     }
   ],
   "id": "rox.voice-input",

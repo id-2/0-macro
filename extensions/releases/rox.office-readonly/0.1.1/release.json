@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "cd12127f8f749ede8296317791608341b94222e9a095f9f52ff3b6e5db2e0d6a",
-    "size": 7450,
-    "unpackedSize": 23925
+    "sha256": "b0f581bc14ddaeb363ca2c405d7b40c611e3f25fec14dbf32e11e5e6c4fff3f8",
+    "size": 7417,
+    "unpackedSize": 23939
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:d4cd80586215292c205698322152beca95b7fc2817ef273c7eb0090a61dfe474",
+  "contentHash": "sha256:90b33b2f3d1d1159f9dcee2461677f7729e5ffbf66c9da5845977d2fc17c7e6a",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -42,8 +42,8 @@
     },
     {
       "path": "web/office-readonly.test.tsx",
-      "sha256": "2e95d205864c2a5ce5c2344f3bc66f63702f4812ddab799b836543cd56fc73cb",
-      "size": 6745
+      "sha256": "06f822236deca4ddbeab3ca4d6aa65af64d134fce56fc97cd923d76efca6e435",
+      "size": 6759
     },
     {
       "path": "web/rox-extension.json",

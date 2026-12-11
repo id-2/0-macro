@@ -1,6 +1,7 @@
 import { t } from '@app/lib/i18n';
 import { FloatRegion } from '@components/app/mobile/float-regions/FloatRegion';
 import { MobileHeader } from '@components/app/mobile-header/mobile-header';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { Button, Tabs, TextField } from '@ui';
 import { For, Match, Show, Switch } from 'solid-js';
 import {
@@ -47,7 +48,7 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
       : undefined;
   };
   return (
-    <div class="flex h-full min-h-0 flex-col touch:pt-(--mobile-content-inset-top)">
+    <div class="flex h-full min-h-0 flex-col pt-(--mobile-content-inset-top)">
       <MobileHeader>
         <MobileHeader.Title
           label={ready()?.card.name ?? t('extensions.title')}
@@ -102,7 +103,12 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                       onRollback={() =>
                         screen().runSecondary(view().card, 'rollback')
                       }
-                      onRecheck={() => void screen().recheck(view().card.id)}
+                      onRecheck={() =>
+                        fireAndForget(
+                          screen().recheck(view().card.id),
+                          'extensions'
+                        )
+                      }
                     />
                     <div class="flex flex-col gap-2">
                       <For each={view().card.secondary}>

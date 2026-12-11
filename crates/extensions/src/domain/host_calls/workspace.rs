@@ -702,7 +702,11 @@ mod test {
         });
         let svc = WorkspaceHostCalls::new(Arc::new(broker(&world, &clock)), port);
 
-        assert!(svc.documents_read(&ann_person(), &package(), "doc-1").await.is_ok());
+        assert!(
+            svc.documents_read(&ann_person(), &package(), "doc-1")
+                .await
+                .is_ok()
+        );
         // documents.write was NOT granted (read never implies write).
         assert_eq!(
             svc.documents_write(

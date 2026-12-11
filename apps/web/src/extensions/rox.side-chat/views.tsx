@@ -118,8 +118,10 @@ export function SidePanePanel(props: SidePanePanelProps): JSX.Element {
               />
               <button
                 type="button"
-                class="rounded bg-accent px-3 py-1 text-white"
-                onClick={() => void submitReply()}
+                class="rounded bg-accent px-3 py-1 text-accent-contrast"
+                onClick={async () => {
+                  await submitReply();
+                }}
               >
                 {props.host.ui.t('ui_send_reply')}
               </button>
@@ -140,19 +142,19 @@ export function SideListPanel(props: ComponentProps): JSX.Element {
   const limit = () => props.host.settings.get<number>('list-visible-rows') ?? 5;
 
   onCleanup(
-    subscribeRefresh((id) => {
-      if (id === sourceId()) void refetch();
+    subscribeRefresh(async (id) => {
+      if (id === sourceId()) await refetch();
     })
   );
 
-  function openLink(link: SideLink): void {
+  async function openLink(link: SideLink): Promise<void> {
     setActiveSidePane({
       sourceId: link.sourceId,
       childId: link.childId,
       branchMessageId: link.branchMessageId,
       title: link.title,
     });
-    void props.host.ui.open('side-pane');
+    await props.host.ui.open('side-pane');
   }
 
   return (
@@ -181,7 +183,9 @@ export function SideListPanel(props: ComponentProps): JSX.Element {
                 <button
                   type="button"
                   class="text-xs underline"
-                  onClick={() => openLink(link)}
+                  onClick={async () => {
+                    await openLink(link);
+                  }}
                 >
                   {props.host.ui.t('ui_open_side')}
                 </button>

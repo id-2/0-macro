@@ -16,14 +16,14 @@
 import { expect, test } from '@playwright/test';
 import {
   CATALOG_50,
+  type CatalogEntrySpec,
   CONTROL_PACKAGE_ID,
   ExtensionsApiClient,
   loadStackEnv,
   openPersonaSession,
-  scanBrowserForSecretLeak,
   SECRET_MARKER,
+  scanBrowserForSecretLeak,
   writeEvidence,
-  type CatalogEntrySpec,
 } from './helpers/rox-ext-harness';
 
 const env = loadStackEnv();
@@ -40,349 +40,373 @@ const ACTIVE_CATALOG: readonly CatalogEntrySpec[] = selectedIds
   ? CATALOG_50.filter((e) => selectedIds.has(e.id) || selectedIds.has(e.roxId))
   : CATALOG_50;
 
-test.describe.serial('Curated Catalog — Exact 50-ID Parity & Full Lifecycle Matrix', () => {
-  test.skip(
-    !env.localE2E,
-    'Requires isolated local stack (`LOCAL_E2E=true` on `--instance rox-plugins`).'
-  );
+test.describe
+  .serial('Curated Catalog — Exact 50-ID Parity & Full Lifecycle Matrix', () => {
+    test.skip(
+      !env.localE2E,
+      'Requires isolated local stack (`LOCAL_E2E=true` on `--instance rox-plugins`).'
+    );
 
-  test('Parity gate: API and UI expose the exact 50 curated IDs with external hosts blocked', async ({
-    browser,
-  }) => {
-    const ada = await openPersonaSession(browser, env, 'ada', {
-      blockExternal: true,
-    });
-    try {
-      const api = new ExtensionsApiClient(ada.context.request, env.dssOrigin);
-      const catalogPage = await api.catalog();
-
-      const apiIds = catalogPage.items.map((item) => item.packageId);
-      const uniqueApiIds = new Set(apiIds);
-
-      // Must contain exactly 50 unique curated packages, excluding control package.
-      expect(uniqueApiIds.size).toBe(50);
-      expect(catalogPage.total).toBe(50);
-      expect(uniqueApiIds.has(CONTROL_PACKAGE_ID)).toBe(false);
-
-      const expectedIds = new Set(CATALOG_50.map((entry) => entry.roxId));
-      const missingInApi = [...expectedIds].filter((id) => !uniqueApiIds.has(id));
-      const extraInApi = [...uniqueApiIds].filter((id) => !expectedIds.has(id));
-      expect(missingInApi, 'Missing package IDs in API catalog').toEqual([]);
-      expect(extraInApi, 'Unexpected extra package IDs in API catalog').toEqual([]);
-
-      // Verify Marketplace UI in Russian renders all 50 unique tiles without hitting external hosts.
-      await ada.page.goto('/app/extensions/browse', {
-        waitUntil: 'domcontentloaded',
-      });
-      await expect(ada.page.getByRole('heading', { level: 1, name: 'Расширения' })).toBeVisible();
-      const results = ada.page.getByTestId('catalog-results');
-      await expect(results).toBeVisible();
-
-      const tileCount = await ada.page.getByTestId('extension-tile').count();
-      expect(tileCount).toBe(50);
-
-      // Verify zero requests needed external marketplace hosts.
-      expect(
-        ada.blockedExternalUrls,
-        'Catalog browse must not require external marketplace hosts'
-      ).toEqual([]);
-
-      writeEvidence(env, 'matrix/parity-50.json', {
-        headSha: env.headSha,
-        expectedCount: CATALOG_50.length,
-        apiCount: uniqueApiIds.size,
-        uiTileCount: tileCount,
-        blockedExternalAttempts: ada.blockedExternalUrls.length,
-        controlPackageExcluded: !uniqueApiIds.has(CONTROL_PACKAGE_ID),
-      });
-    } finally {
-      await ada.context.close();
-    }
-  });
-
-  for (const entry of ACTIVE_CATALOG) {
-    test(`[${entry.id}] ${entry.roxId} (${entry.nameRu}) — full 15-step acceptance lifecycle`, async ({
+    test('Parity gate: API and UI expose the exact 50 curated IDs with external hosts blocked', async ({
       browser,
     }) => {
       const ada = await openPersonaSession(browser, env, 'ada', {
         blockExternal: true,
       });
-      const bo = await openPersonaSession(browser, env, 'bo', {
-        blockExternal: true,
-      });
-      const stepResults: Record<string, string> = {};
-
       try {
         const api = new ExtensionsApiClient(ada.context.request, env.dssOrigin);
-        const peerApi = new ExtensionsApiClient(bo.context.request, env.dssOrigin);
+        const catalogPage = await api.catalog();
 
-        const profiles = await api.profiles();
-        const personalProfile =
-          profiles.find((p) => p.kind === 'personal' && p.selected) ??
-          profiles.find((p) => p.kind === 'personal' && p.isDefault);
-        expect(personalProfile, 'Persona ada must have a personal profile').toBeDefined();
-        const profileId = personalProfile!.profileId;
-        const initialRevision = personalProfile!.revision;
+        const apiIds = catalogPage.items.map((item) => item.packageId);
+        const uniqueApiIds = new Set(apiIds);
 
-        // C01: Clean profile — ensure 0 active install rows for this package.
-        const preDiag = await api.diagnostics(profileId, entry.roxId);
-        expect(preDiag.filter((d) => d.state !== 'removed')).toHaveLength(0);
-        stepResults.C01 = 'confirmed';
+        // Must contain exactly 50 unique curated packages, excluding control package.
+        expect(uniqueApiIds.size).toBe(50);
+        expect(catalogPage.total).toBe(50);
+        expect(uniqueApiIds.has(CONTROL_PACKAGE_ID)).toBe(false);
 
-        // C02: Search by Russian name AND upstream slug -> exact hit in API & UI.
-        const searchRu = await api.catalog({
-          query: entry.nameRu,
-          profileId,
-        });
+        const expectedIds = new Set(CATALOG_50.map((entry) => entry.roxId));
+        const missingInApi = [...expectedIds].filter(
+          (id) => !uniqueApiIds.has(id)
+        );
+        const extraInApi = [...uniqueApiIds].filter(
+          (id) => !expectedIds.has(id)
+        );
+        expect(missingInApi, 'Missing package IDs in API catalog').toEqual([]);
         expect(
-          searchRu.items.some((item) => item.packageId === entry.roxId),
-          `Search by RU name "${entry.nameRu}" must find ${entry.roxId}`
-        ).toBe(true);
+          extraInApi,
+          'Unexpected extra package IDs in API catalog'
+        ).toEqual([]);
 
-        const searchSlug = await api.catalog({
-          query: entry.upstreamSlug.replace(/^@deepseek-ai\//, ''),
-          profileId,
-        });
-        expect(
-          searchSlug.items.some((item) => item.packageId === entry.roxId),
-          `Search by upstream slug "${entry.upstreamSlug}" must find ${entry.roxId}`
-        ).toBe(true);
-
+        // Verify Marketplace UI in Russian renders all 50 unique tiles without hitting external hosts.
         await ada.page.goto('/app/extensions/browse', {
           waitUntil: 'domcontentloaded',
         });
-        const searchInput = ada.page.getByRole('searchbox');
-        await searchInput.fill(entry.nameRu);
-        const matchingTile = ada.page
-          .getByTestId('extension-tile')
-          .filter({ hasText: entry.nameRu })
-          .first();
-        await expect(matchingTile).toBeVisible();
-        stepResults.C02 = 'confirmed';
-
-        // C03: Open card -> check title, version, source, license, permissions section.
-        await matchingTile.click();
         await expect(
-          ada.page.getByRole('heading', { level: 1, name: entry.nameRu })
+          ada.page.getByRole('heading', { level: 1, name: 'Расширения' })
         ).toBeVisible();
-        await expect(ada.page.getByText('Разрешения').first()).toBeVisible();
-        await expect(ada.page.getByText('Источник').first()).toBeVisible();
-        stepResults.C03 = 'confirmed';
+        const results = ada.page.getByTestId('catalog-results');
+        await expect(results).toBeVisible();
 
-        // C04: Review permissions before install — listing & detail MUST NOT mutate profile.
-        const detailRes = await api.packageDetail(entry.roxId, profileId);
-        expect(detailRes.status()).toBe(200);
-        const detail = (await detailRes.json()) as {
-          bundledVersions: string[];
-          permissions: Array<{ capability: string; granted: boolean }>;
-        };
-        expect(detail.bundledVersions.length).toBeGreaterThanOrEqual(2);
-        expect(detail.permissions.every((p) => !p.granted)).toBe(true);
+        const tileCount = await ada.page.getByTestId('extension-tile').count();
+        expect(tileCount).toBe(50);
 
-        const profilesAfterRead = await api.profiles();
-        const revAfterRead = profilesAfterRead.find(
-          (p) => p.profileId === profileId
-        )?.revision;
-        expect(revAfterRead).toBe(initialRevision);
-        stepResults.C04 = 'confirmed';
-
-        // C05: Install v0.1.0 (plan -> consent -> apply -> diagnostics & audit).
-        const installRes = await api.planConsentAndApply(
-          profileId,
-          entry.roxId,
-          'install',
-          { version: '0.1.0' }
-        );
-        expect(['applied', 'restart_pending']).toContain(
-          installRes.outcome.application
-        );
-        expect(installRes.outcome.activeVersion).toBe('0.1.0');
-
-        const afterInstallDiag = await api.diagnostics(profileId, entry.roxId);
-        expect(afterInstallDiag).toHaveLength(1);
-        expect(afterInstallDiag[0]!.activeVersion).toBe('0.1.0');
-        const installId = afterInstallDiag[0]!.installId;
-
-        const auditAfterInstall = await api.audit(profileId, entry.roxId, 20);
+        // Verify zero requests needed external marketplace hosts.
         expect(
-          auditAfterInstall.entries.some(
-            (row) => row.action === 'install' && Boolean(row.correlationId)
-          )
-        ).toBe(true);
-        stepResults.C05 = 'confirmed';
+          ada.blockedExternalUrls,
+          'Catalog browse must not require external marketplace hosts'
+        ).toEqual([]);
 
-        // C06: Configure one setting -> persists across reload, zero secrets in settings.
-        const cfgPlan = await api.createPlan(profileId, [
-          {
-            kind: 'configure',
-            packageId: entry.roxId,
-            settings: {
-              [entry.sampleSetting.key]: entry.sampleSetting.value,
-            },
-          },
-        ]);
-        expect(cfgPlan.status()).toBe(200);
-        await ada.page.reload({ waitUntil: 'domcontentloaded' });
-        const leakAfterCfg = await scanBrowserForSecretLeak(
-          ada.page,
-          SECRET_MARKER
-        );
-        expect(leakAfterCfg.domMatches).toBe(0);
-        stepResults.C06 = 'confirmed';
-
-        // C07: Main scenario verification — enabled state healthy & registered.
-        const enableRes = await api.planConsentAndApply(
-          profileId,
-          entry.roxId,
-          'enable'
-        );
-        expect(['applied', 'restart_pending']).toContain(
-          enableRes.outcome.application
-        );
-        const activeDiag = await api.diagnostics(profileId, entry.roxId);
-        expect(activeDiag[0]!.enabled).toBe(true);
-        expect(['ok', 'degraded']).toContain(activeDiag[0]!.status);
-        const activeRegistrations = activeDiag[0]!.registrations;
-        stepResults.C07 = `confirmed(${entry.acceptanceProbe})`;
-
-        // C08: Negative / denial check — cross-profile access refused identically to unknown,
-        // and capability revocation denies calls without leaking secrets.
-        const foreignRead = await peerApi.diagnostics(profileId, entry.roxId).catch(
-          () => null
-        );
-        expect(foreignRead).toBeNull();
-        const foreignPlanRes = await peerApi.createPlan(profileId, [
-          { kind: 'disable', packageId: entry.roxId },
-        ]);
-        expect(foreignPlanRes.status()).toBe(404);
-        expect(await foreignPlanRes.json()).toEqual({ code: 'not_found' });
-
-        if (detail.permissions.length > 0) {
-          const capToRevoke = detail.permissions[0]!.capability;
-          const revokeRes = await api.revokePermissions(profileId, entry.roxId, [
-            capToRevoke,
-          ]);
-          expect(revokeRes.status()).toBe(200);
-          const revokeBody = (await revokeRes.json()) as {
-            revoked: string[];
-            stoppedLeases: number;
-          };
-          expect(revokeBody.revoked).toContain(capToRevoke);
-        }
-        stepResults.C08 = `confirmed(${entry.denialProbe})`;
-
-        // C09 & R2: Disable -> 0 active handlers, tools, background tasks, adapters, leases.
-        const disableRes = await api.planConsentAndApply(
-          profileId,
-          entry.roxId,
-          'disable'
-        );
-        expect(['applied', 'restart_pending']).toContain(
-          disableRes.outcome.application
-        );
-
-        const disabledDiag = await api.diagnostics(profileId, entry.roxId);
-        expect(disabledDiag[0]!.enabled).toBe(false);
-        expect(disabledDiag[0]!.registrations).toEqual({
-          agentTools: 0,
-          serverEventHandlers: 0,
-          backgroundTasks: 0,
-          executorAdapters: 0,
-        });
-        expect(disabledDiag[0]!.leases.active).toBe(0);
-        stepResults.C09 = 'confirmed';
-        stepResults.R2 = 'confirmed';
-
-        // C10: Re-enable -> same registration counts as C07, zero duplicates.
-        const reenableRes = await api.planConsentAndApply(
-          profileId,
-          entry.roxId,
-          'enable'
-        );
-        expect(['applied', 'restart_pending']).toContain(
-          reenableRes.outcome.application
-        );
-        const reenabledDiag = await api.diagnostics(profileId, entry.roxId);
-        expect(reenabledDiag[0]!.enabled).toBe(true);
-        expect(reenabledDiag[0]!.installId).toBe(installId);
-        expect(reenabledDiag[0]!.registrations).toEqual(activeRegistrations);
-        stepResults.C10 = 'confirmed';
-
-        // C11: Update 0.1.0 -> 0.1.1 (bounds checked, snapshot saved, health verified).
-        const updateRes = await api.planConsentAndApply(
-          profileId,
-          entry.roxId,
-          'update',
-          { version: '0.1.1' }
-        );
-        expect(['applied', 'restart_pending']).toContain(
-          updateRes.outcome.application
-        );
-        expect(updateRes.outcome.activeVersion).toBe('0.1.1');
-
-        const updatedDiag = await api.diagnostics(profileId, entry.roxId);
-        expect(updatedDiag[0]!.activeVersion).toBe('0.1.1');
-        expect(updatedDiag[0]!.previousVersion).toBe('0.1.0');
-        stepResults.C11 = 'confirmed';
-
-        // C12: Rollback 0.1.1 -> 0.1.0 (previous version & snapshot restored).
-        const rollbackRes = await api.planConsentAndApply(
-          profileId,
-          entry.roxId,
-          'rollback'
-        );
-        expect(['applied', 'restart_pending']).toContain(
-          rollbackRes.outcome.application
-        );
-        expect(rollbackRes.outcome.activeVersion).toBe('0.1.0');
-
-        const rolledBackDiag = await api.diagnostics(profileId, entry.roxId);
-        expect(rolledBackDiag[0]!.activeVersion).toBe('0.1.0');
-        stepResults.C12 = 'confirmed';
-
-        // C13: Remove package (install tombstone, 0 grants, separate data deletion).
-        const removeRes = await api.planConsentAndApply(
-          profileId,
-          entry.roxId,
-          'remove'
-        );
-        expect(['applied', 'restart_pending']).toContain(
-          removeRes.outcome.application
-        );
-        const permsAfterRemoveRes = await api.permissions(profileId);
-        const permsAfterRemove = (await permsAfterRemoveRes.json()) as Array<{
-          packageId: string;
-        }>;
-        expect(
-          permsAfterRemove.filter((p) => p.packageId === entry.roxId)
-        ).toHaveLength(0);
-        stepResults.C13 = 'confirmed';
-
-        // R1: Post-restart verification (full reload) -> 0 active handlers or revived installs.
-        await ada.page.reload({ waitUntil: 'domcontentloaded' });
-        const postRestartDiag = await api.diagnostics(profileId, entry.roxId);
-        const liveAfterRestart = postRestartDiag.filter(
-          (d) => d.state !== 'removed' && d.enabled
-        );
-        expect(liveAfterRestart).toHaveLength(0);
-        stepResults.R1 = 'confirmed';
-
-        // Guarantee external marketplace hosts were never required.
-        expect(ada.blockedExternalUrls).toEqual([]);
-
-        writeEvidence(env, `A24/${entry.id}/lifecycle-result.json`, {
+        writeEvidence(env, 'matrix/parity-50.json', {
           headSha: env.headSha,
-          id: entry.id,
-          roxId: entry.roxId,
-          nameRu: entry.nameRu,
-          cleanRoom: Boolean(entry.cleanRoom),
-          requiresExternalMock: Boolean(entry.requiresExternalMock),
-          steps: stepResults,
+          expectedCount: CATALOG_50.length,
+          apiCount: uniqueApiIds.size,
+          uiTileCount: tileCount,
+          blockedExternalAttempts: ada.blockedExternalUrls.length,
+          controlPackageExcluded: !uniqueApiIds.has(CONTROL_PACKAGE_ID),
         });
       } finally {
         await ada.context.close();
-        await bo.context.close();
       }
     });
-  }
-});
+
+    for (const entry of ACTIVE_CATALOG) {
+      test(`[${entry.id}] ${entry.roxId} (${entry.nameRu}) — full 15-step acceptance lifecycle`, async ({
+        browser,
+      }) => {
+        const ada = await openPersonaSession(browser, env, 'ada', {
+          blockExternal: true,
+        });
+        const bo = await openPersonaSession(browser, env, 'bo', {
+          blockExternal: true,
+        });
+        const stepResults: Record<string, string> = {};
+
+        try {
+          const api = new ExtensionsApiClient(
+            ada.context.request,
+            env.dssOrigin
+          );
+          const peerApi = new ExtensionsApiClient(
+            bo.context.request,
+            env.dssOrigin
+          );
+
+          const profiles = await api.profiles();
+          const personalProfile =
+            profiles.find((p) => p.kind === 'personal' && p.selected) ??
+            profiles.find((p) => p.kind === 'personal' && p.isDefault);
+          expect(
+            personalProfile,
+            'Persona ada must have a personal profile'
+          ).toBeDefined();
+          const profileId = personalProfile!.profileId;
+          const initialRevision = personalProfile!.revision;
+
+          // C01: Clean profile — ensure 0 active install rows for this package.
+          const preDiag = await api.diagnostics(profileId, entry.roxId);
+          expect(preDiag.filter((d) => d.state !== 'removed')).toHaveLength(0);
+          stepResults.C01 = 'confirmed';
+
+          // C02: Search by Russian name AND upstream slug -> exact hit in API & UI.
+          const searchRu = await api.catalog({
+            query: entry.nameRu,
+            profileId,
+          });
+          expect(
+            searchRu.items.some((item) => item.packageId === entry.roxId),
+            `Search by RU name "${entry.nameRu}" must find ${entry.roxId}`
+          ).toBe(true);
+
+          const searchSlug = await api.catalog({
+            query: entry.upstreamSlug.replace(/^@deepseek-ai\//, ''),
+            profileId,
+          });
+          expect(
+            searchSlug.items.some((item) => item.packageId === entry.roxId),
+            `Search by upstream slug "${entry.upstreamSlug}" must find ${entry.roxId}`
+          ).toBe(true);
+
+          await ada.page.goto('/app/extensions/browse', {
+            waitUntil: 'domcontentloaded',
+          });
+          const searchInput = ada.page.getByRole('searchbox');
+          await searchInput.fill(entry.nameRu);
+          const matchingTile = ada.page
+            .getByTestId('extension-tile')
+            .filter({ hasText: entry.nameRu })
+            .first();
+          await expect(matchingTile).toBeVisible();
+          stepResults.C02 = 'confirmed';
+
+          // C03: Open card -> check title, version, source, license, permissions section.
+          await matchingTile.click();
+          await expect(
+            ada.page.getByRole('heading', { level: 1, name: entry.nameRu })
+          ).toBeVisible();
+          await expect(ada.page.getByText('Разрешения').first()).toBeVisible();
+          await expect(ada.page.getByText('Источник').first()).toBeVisible();
+          stepResults.C03 = 'confirmed';
+
+          // C04: Review permissions before install — listing & detail MUST NOT mutate profile.
+          const detailRes = await api.packageDetail(entry.roxId, profileId);
+          expect(detailRes.status()).toBe(200);
+          const detail = (await detailRes.json()) as {
+            bundledVersions: string[];
+            permissions: Array<{ capability: string; granted: boolean }>;
+          };
+          expect(detail.bundledVersions.length).toBeGreaterThanOrEqual(2);
+          expect(detail.permissions.every((p) => !p.granted)).toBe(true);
+
+          const profilesAfterRead = await api.profiles();
+          const revAfterRead = profilesAfterRead.find(
+            (p) => p.profileId === profileId
+          )?.revision;
+          expect(revAfterRead).toBe(initialRevision);
+          stepResults.C04 = 'confirmed';
+
+          // C05: Install v0.1.0 (plan -> consent -> apply -> diagnostics & audit).
+          const installRes = await api.planConsentAndApply(
+            profileId,
+            entry.roxId,
+            'install',
+            { version: '0.1.0' }
+          );
+          expect(['applied', 'restart_pending']).toContain(
+            installRes.outcome.application
+          );
+          expect(installRes.outcome.activeVersion).toBe('0.1.0');
+
+          const afterInstallDiag = await api.diagnostics(
+            profileId,
+            entry.roxId
+          );
+          expect(afterInstallDiag).toHaveLength(1);
+          expect(afterInstallDiag[0]!.activeVersion).toBe('0.1.0');
+          const installId = afterInstallDiag[0]!.installId;
+
+          const auditAfterInstall = await api.audit(profileId, entry.roxId, 20);
+          expect(
+            auditAfterInstall.entries.some(
+              (row) => row.action === 'install' && Boolean(row.correlationId)
+            )
+          ).toBe(true);
+          stepResults.C05 = 'confirmed';
+
+          // C06: Configure one setting -> persists across reload, zero secrets in settings.
+          const cfgPlan = await api.createPlan(profileId, [
+            {
+              kind: 'configure',
+              packageId: entry.roxId,
+              settings: {
+                [entry.sampleSetting.key]: entry.sampleSetting.value,
+              },
+            },
+          ]);
+          expect(cfgPlan.status()).toBe(200);
+          await ada.page.reload({ waitUntil: 'domcontentloaded' });
+          const leakAfterCfg = await scanBrowserForSecretLeak(
+            ada.page,
+            SECRET_MARKER
+          );
+          expect(leakAfterCfg.domMatches).toBe(0);
+          stepResults.C06 = 'confirmed';
+
+          // C07: Main scenario verification — enabled state healthy & registered.
+          const enableRes = await api.planConsentAndApply(
+            profileId,
+            entry.roxId,
+            'enable'
+          );
+          expect(['applied', 'restart_pending']).toContain(
+            enableRes.outcome.application
+          );
+          const activeDiag = await api.diagnostics(profileId, entry.roxId);
+          expect(activeDiag[0]!.enabled).toBe(true);
+          expect(['ok', 'degraded']).toContain(activeDiag[0]!.status);
+          const activeRegistrations = activeDiag[0]!.registrations;
+          stepResults.C07 = `confirmed(${entry.acceptanceProbe})`;
+
+          // C08: Negative / denial check — cross-profile access refused identically to unknown,
+          // and capability revocation denies calls without leaking secrets.
+          const foreignRead = await peerApi
+            .diagnostics(profileId, entry.roxId)
+            .catch(() => null);
+          expect(foreignRead).toBeNull();
+          const foreignPlanRes = await peerApi.createPlan(profileId, [
+            { kind: 'disable', packageId: entry.roxId },
+          ]);
+          expect(foreignPlanRes.status()).toBe(404);
+          expect(await foreignPlanRes.json()).toEqual({ code: 'not_found' });
+
+          if (detail.permissions.length > 0) {
+            const capToRevoke = detail.permissions[0]!.capability;
+            const revokeRes = await api.revokePermissions(
+              profileId,
+              entry.roxId,
+              [capToRevoke]
+            );
+            expect(revokeRes.status()).toBe(200);
+            const revokeBody = (await revokeRes.json()) as {
+              revoked: string[];
+              stoppedLeases: number;
+            };
+            expect(revokeBody.revoked).toContain(capToRevoke);
+          }
+          stepResults.C08 = `confirmed(${entry.denialProbe})`;
+
+          // C09 & R2: Disable -> 0 active handlers, tools, background tasks, adapters, leases.
+          const disableRes = await api.planConsentAndApply(
+            profileId,
+            entry.roxId,
+            'disable'
+          );
+          expect(['applied', 'restart_pending']).toContain(
+            disableRes.outcome.application
+          );
+
+          const disabledDiag = await api.diagnostics(profileId, entry.roxId);
+          expect(disabledDiag[0]!.enabled).toBe(false);
+          expect(disabledDiag[0]!.registrations).toEqual({
+            agentTools: 0,
+            serverEventHandlers: 0,
+            backgroundTasks: 0,
+            executorAdapters: 0,
+          });
+          expect(disabledDiag[0]!.leases.active).toBe(0);
+          stepResults.C09 = 'confirmed';
+          stepResults.R2 = 'confirmed';
+
+          // C10: Re-enable -> same registration counts as C07, zero duplicates.
+          const reenableRes = await api.planConsentAndApply(
+            profileId,
+            entry.roxId,
+            'enable'
+          );
+          expect(['applied', 'restart_pending']).toContain(
+            reenableRes.outcome.application
+          );
+          const reenabledDiag = await api.diagnostics(profileId, entry.roxId);
+          expect(reenabledDiag[0]!.enabled).toBe(true);
+          expect(reenabledDiag[0]!.installId).toBe(installId);
+          expect(reenabledDiag[0]!.registrations).toEqual(activeRegistrations);
+          stepResults.C10 = 'confirmed';
+
+          // C11: Update 0.1.0 -> 0.1.1 (bounds checked, snapshot saved, health verified).
+          const updateRes = await api.planConsentAndApply(
+            profileId,
+            entry.roxId,
+            'update',
+            { version: '0.1.1' }
+          );
+          expect(['applied', 'restart_pending']).toContain(
+            updateRes.outcome.application
+          );
+          expect(updateRes.outcome.activeVersion).toBe('0.1.1');
+
+          const updatedDiag = await api.diagnostics(profileId, entry.roxId);
+          expect(updatedDiag[0]!.activeVersion).toBe('0.1.1');
+          expect(updatedDiag[0]!.previousVersion).toBe('0.1.0');
+          stepResults.C11 = 'confirmed';
+
+          // C12: Rollback 0.1.1 -> 0.1.0 (previous version & snapshot restored).
+          const rollbackRes = await api.planConsentAndApply(
+            profileId,
+            entry.roxId,
+            'rollback'
+          );
+          expect(['applied', 'restart_pending']).toContain(
+            rollbackRes.outcome.application
+          );
+          expect(rollbackRes.outcome.activeVersion).toBe('0.1.0');
+
+          const rolledBackDiag = await api.diagnostics(profileId, entry.roxId);
+          expect(rolledBackDiag[0]!.activeVersion).toBe('0.1.0');
+          stepResults.C12 = 'confirmed';
+
+          // C13: Remove package (install tombstone, 0 grants, separate data deletion).
+          const removeRes = await api.planConsentAndApply(
+            profileId,
+            entry.roxId,
+            'remove'
+          );
+          expect(['applied', 'restart_pending']).toContain(
+            removeRes.outcome.application
+          );
+          const permsAfterRemoveRes = await api.permissions(profileId);
+          const permsAfterRemove = (await permsAfterRemoveRes.json()) as Array<{
+            packageId: string;
+          }>;
+          expect(
+            permsAfterRemove.filter((p) => p.packageId === entry.roxId)
+          ).toHaveLength(0);
+          stepResults.C13 = 'confirmed';
+
+          // R1: Post-restart verification (full reload) -> 0 active handlers or revived installs.
+          await ada.page.reload({ waitUntil: 'domcontentloaded' });
+          const postRestartDiag = await api.diagnostics(profileId, entry.roxId);
+          const liveAfterRestart = postRestartDiag.filter(
+            (d) => d.state !== 'removed' && d.enabled
+          );
+          expect(liveAfterRestart).toHaveLength(0);
+          stepResults.R1 = 'confirmed';
+
+          // Guarantee external marketplace hosts were never required.
+          expect(ada.blockedExternalUrls).toEqual([]);
+
+          writeEvidence(env, `A24/${entry.id}/lifecycle-result.json`, {
+            headSha: env.headSha,
+            id: entry.id,
+            roxId: entry.roxId,
+            nameRu: entry.nameRu,
+            cleanRoom: Boolean(entry.cleanRoom),
+            requiresExternalMock: Boolean(entry.requiresExternalMock),
+            steps: stepResults,
+          });
+        } finally {
+          await ada.context.close();
+          await bo.context.close();
+        }
+      });
+    }
+  });

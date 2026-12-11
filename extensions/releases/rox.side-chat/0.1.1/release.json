@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 8,
     "format": "tar.gz",
-    "sha256": "e5e46ddd3beafb53410376489790f65ab2c7eb79426bd4de7f358222c2cf32ab",
-    "size": 10696,
-    "unpackedSize": 36524
+    "sha256": "7144fd66ca1e0b9f0cc66fc8f70e189b12855922c9978dd617c9e01dd9dc34e2",
+    "size": 10688,
+    "unpackedSize": 36672
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:686d460d89cf23ea3d5ef64177ba00db8cab9547d9884564d24fc67f4573218f",
+  "contentHash": "sha256:89388278102ebdcfd7a247d3805d32f27789e81a77b0518d3b7c670af93fdc91",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -52,13 +52,13 @@
     },
     {
       "path": "web/side-chat.test.tsx",
-      "sha256": "07f391c2912c1ebe37b7bad4bed76fb0e28784d3e66738136789e583ab685e7d",
-      "size": 8350
+      "sha256": "a9c881980e3c2ad82411b04a63701cbbc719f14b193470025b221a12ea3961cd",
+      "size": 8364
     },
     {
       "path": "web/views.tsx",
-      "sha256": "ee91b51af73d3985c88c962b1e58104c4be199f2787a45dc633695c1bd77d1d8",
-      "size": 6990
+      "sha256": "2cb8f97ed849836d0a3c9fb53d738e2e64c77e910710eb0f5056421d9c48c90b",
+      "size": 7124
     }
   ],
   "id": "rox.side-chat",

@@ -97,12 +97,19 @@ export function ConnectionsPage(props: ComponentProps) {
                 <span>
                   {server.enabled ? t('status_enabled') : t('status_disabled')}
                 </span>
-                <button type="button" onClick={() => void onToggle(server)}>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await onToggle(server);
+                  }}
+                >
                   {server.enabled ? t('action_disable') : t('action_enable')}
                 </button>
                 <button
                   type="button"
-                  onClick={() => void onRemove(server.serverName)}
+                  onClick={async () => {
+                    await onRemove(server.serverName);
+                  }}
                 >
                   {t('action_remove')}
                 </button>

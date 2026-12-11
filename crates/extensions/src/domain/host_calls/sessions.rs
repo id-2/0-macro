@@ -404,7 +404,8 @@ impl SessionHostCalls {
         request: SessionRenameRequest,
     ) -> Result<(), ErrorCode> {
         let title = validate_title(&request.title)?;
-        let Some((project, team)) = self.port.session_scope(actor, request.session_id).await? else {
+        let Some((project, team)) = self.port.session_scope(actor, request.session_id).await?
+        else {
             return Err(ErrorCode::NotFound);
         };
         self.authorize(
@@ -442,7 +443,8 @@ impl SessionHostCalls {
         {
             return Err(ErrorCode::InvalidInput);
         }
-        let Some((project, team)) = self.port.session_scope(actor, request.session_id).await? else {
+        let Some((project, team)) = self.port.session_scope(actor, request.session_id).await?
+        else {
             return Err(ErrorCode::NotFound);
         };
         self.authorize(
@@ -468,7 +470,12 @@ impl SessionHostCalls {
             return Err(ErrorCode::Forbidden);
         }
         self.port
-            .upsert_share(actor, request.session_id, &request.grantee_user_id, request.mode)
+            .upsert_share(
+                actor,
+                request.session_id,
+                &request.grantee_user_id,
+                request.mode,
+            )
             .await
     }
 
@@ -486,7 +493,8 @@ impl SessionHostCalls {
         if request.grantee_user_id.trim().is_empty() || request.grantee_user_id.len() > 128 {
             return Err(ErrorCode::InvalidInput);
         }
-        let Some((project, team)) = self.port.session_scope(actor, request.session_id).await? else {
+        let Some((project, team)) = self.port.session_scope(actor, request.session_id).await?
+        else {
             return Err(ErrorCode::NotFound);
         };
         self.authorize(

@@ -74,6 +74,7 @@ pub use mcp_app_catalog::{
     pipedream_client_from_env,
 };
 pub use search::search_toolset;
+pub use tool_context::ToolExtensionToolContext;
 pub use tool_context::{
     ChannelSideEffectClients, FormsToolConfig, MaybeToolEventBroker, NoOpCallRtcClient,
     NoOpConnectionService, NoOpNotificationIngress, NoOpNotificationService,
@@ -117,7 +118,6 @@ pub use tool_context::{
     build_team_tool_context,
 };
 pub use tool_context::{ToolConnectorToolContext, build_connector_tool_context};
-pub use tool_context::ToolExtensionToolContext;
 #[cfg(any(test, feature = "test-support"))]
 pub use tool_context::{
     build_channel_media_upload_tool_context_test, build_image_generation_tool_context_test,

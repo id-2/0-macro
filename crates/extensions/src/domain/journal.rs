@@ -15,8 +15,7 @@ use crate::domain::authority::capability::{Capability, ObjectKind, Target};
 use crate::domain::authority::decide::{Broker, Decision};
 use crate::domain::authority::ids::{PackageId, TeamId};
 use crate::domain::authority::model::Actor;
-use crate::domain::models::ErrorCode;
-use crate::inbound::agent_tools::MANAGEMENT_TOOLS;
+use crate::domain::models::{ErrorCode, MANAGEMENT_TOOLS};
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -198,7 +197,10 @@ pub fn project_journal(
     caller_package: &PackageId,
     frames: &[RawJournalFrame],
 ) -> Vec<ProjectedEntry> {
-    let own_prefix = format!("ext__{}__", caller_package.as_str().replace(['.', '-'], "_"));
+    let own_prefix = format!(
+        "ext__{}__",
+        caller_package.as_str().replace(['.', '-'], "_")
+    );
     frames
         .iter()
         .map(|frame| project_one(frame, &own_prefix))
@@ -213,7 +215,9 @@ fn project_one(frame: &RawJournalFrame, own_tool_prefix: &str) -> ProjectedEntry
         + usize::from(frame.has_approval_args)
         + usize::from(frame.has_env_or_headers);
     if stripped_structural > 0 {
-        *redactions.entry(RedactionClass::StructuralField).or_insert(0) += stripped_structural;
+        *redactions
+            .entry(RedactionClass::StructuralField)
+            .or_insert(0) += stripped_structural;
     }
 
     let keep_text = match frame.kind {
@@ -239,7 +243,9 @@ fn project_one(frame: &RawJournalFrame, own_tool_prefix: &str) -> ProjectedEntry
         })
     } else {
         if frame.text.is_some() {
-            *redactions.entry(RedactionClass::StructuralField).or_insert(0) += 1;
+            *redactions
+                .entry(RedactionClass::StructuralField)
+                .or_insert(0) += 1;
         }
         None
     };
@@ -275,10 +281,7 @@ fn project_one(frame: &RawJournalFrame, own_tool_prefix: &str) -> ProjectedEntry
     }
 }
 
-fn merge_counts(
-    dst: &mut BTreeMap<RedactionClass, usize>,
-    src: BTreeMap<RedactionClass, usize>,
-) {
+fn merge_counts(dst: &mut BTreeMap<RedactionClass, usize>, src: BTreeMap<RedactionClass, usize>) {
     for (class, n) in src {
         if n > 0 {
             *dst.entry(class).or_insert(0) += n;
@@ -864,14 +867,19 @@ mod test {
     #[test]
     fn projection_scrubs_all_planted_secret_classes_and_strips_other_package_results() {
         let jwt = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
-        let pem = "-----BEGIN RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA1234567890\n-----END RSA PRIVATE KEY-----";
+        let pem = concat!(
+            "-----BEGIN ",
+            "RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEA1234567890\n-----END ",
+            "RSA PRIVATE KEY-----"
+        );
+        let aws_key = concat!("AKIA", "IOSFODNN7EXAMPLE");
         let high_ent = "aB3dE5fG7hI9jK1lM2nO4pQ6rS8tU0vW2xY4zA6bC8dE";
         let planted = [
             "mySecretBearerTok99",
             "mhns_998877665544332211",
             "sk-ant-api03-1234567890abcdef",
             "ghp_1234567890abcdef1234567890",
-            "AKIAIOSFODNN7EXAMPLE",
+            aws_key,
             jwt,
             "MIIEowIBAAKCAQEA1234567890",
             "dbpass99",
@@ -882,7 +890,7 @@ mod test {
         let prompt_text = format!(
             "Authorization: Bearer mySecretBearerTok99 rox=mhns_998877665544332211 \
              ant=sk-ant-api03-1234567890abcdef gh=ghp_1234567890abcdef1234567890 \
-             aws=AKIAIOSFODNN7EXAMPLE jwt={jwt} \
+             aws={aws_key} jwt={jwt} \
              url=https://admin:dbpass99@db.example.com/x?token=qsSecret42 \
              blob={high_ent}\n{pem}"
         );

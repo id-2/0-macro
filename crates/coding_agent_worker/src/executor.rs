@@ -615,7 +615,6 @@ where
     SB: SshBackend,
     DB: DesktopWindowBackend,
 {
-
     /// Clean up all adapter resources held by `key`.
     pub fn cleanup_adapters_for_lease(&mut self, key: &LeaseKey) {
         self.files.cleanup_lease(key);

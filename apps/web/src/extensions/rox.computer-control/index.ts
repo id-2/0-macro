@@ -45,9 +45,9 @@ export default defineExtension(manifest as unknown as ExtensionManifest, {
   },
   activate(host) {
     activeRefreshCount = 0;
-    permDispose = host.permissions.onChange(() => {
+    permDispose = host.permissions.onChange(async () => {
       if (!host.permissions.has('computer.control')) {
-        void revokeActiveLease(host);
+        await revokeActiveLease(host);
       }
     });
   },

@@ -612,7 +612,8 @@ fn build_release_from_web_dir(
     }
 
     for locale in &manifest.locales.supported {
-        let Some((path, release_path)) = layout.find_locale_file(locale, &manifest.locales.namespace)
+        let Some((path, release_path)) =
+            layout.find_locale_file(locale, &manifest.locales.namespace)
         else {
             return Err(CatalogError::SchemaInvalid(format!(
                 "{id}: message file for locale `{locale}` namespace `{}` is missing",

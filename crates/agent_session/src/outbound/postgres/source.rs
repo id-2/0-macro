@@ -3,9 +3,7 @@
 
 use super::*;
 use trigger_context::TriggerOrigin;
-use trigger_context::origin::{
-    AgentActor, Caller, Lineage, Root, RoutineCause, SpawningSession,
-};
+use trigger_context::origin::{AgentActor, Caller, Lineage, Root, RoutineCause, SpawningSession};
 
 #[cfg(test)]
 mod test;

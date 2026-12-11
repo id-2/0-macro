@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "2074ba94ccec8382d908ab6193b39ba660a87e6f3073fe5af0d9f66dcadcb815",
-    "size": 8599,
-    "unpackedSize": 29739
+    "sha256": "e811d4cb88bdd5e67e90acb1efd92e662460ebbd719c9f55f9e5681a0e6a4545",
+    "size": 8576,
+    "unpackedSize": 29753
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:5e8534c236f45b02f7314ea05c2f421a328ea359a4c133802843632201438175",
+  "contentHash": "sha256:7ff04aee8df578c6602177877801397db517ac2dff3004308c358dccf52d949c",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -32,8 +32,8 @@
     },
     {
       "path": "web/conversation-groups.test.tsx",
-      "sha256": "15d1b18bdbb88d1eb56be8b50f2783eac3eac060073a9a52d427297e5190d10e",
-      "size": 7024
+      "sha256": "7a2cdd9a40bba991e2f098a408591899f95293a5093545996ad25c7bc7d7f695",
+      "size": 7038
     },
     {
       "path": "web/groups.ts",

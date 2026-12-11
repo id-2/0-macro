@@ -63,7 +63,9 @@ function makeHost(
         backing.set(k, { value: structuredClone(v), revision: rev });
         return { revision: rev };
       },
-      delete: async (k) => void backing.delete(k),
+      delete: async (k) => {
+        backing.delete(k);
+      },
       list: async (opts) =>
         [...backing.keys()]
           .filter((k) => k.startsWith(opts?.prefix ?? ''))

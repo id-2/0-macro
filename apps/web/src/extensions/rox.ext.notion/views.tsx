@@ -65,7 +65,9 @@ export function NotionSettingsPage(props: ComponentProps) {
                 <span>{page.title}</span>
                 <button
                   type="button"
-                  onClick={() => void onRemove(page.pageId)}
+                  onClick={async () => {
+                    await onRemove(page.pageId);
+                  }}
                 >
                   {t('action_remove')}
                 </button>

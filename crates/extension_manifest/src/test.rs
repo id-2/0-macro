@@ -264,10 +264,9 @@ fn capability_rules() {
         *at(value, "/contributions/6/requires/0") = json!("tasks.everything");
     });
     fails_with(ProblemCode::CapabilityUnavailable, |value| {
-        value["permissions"]
-            .as_array_mut()
-            .unwrap()
-            .push(json!({ "capability": "computer.control", "reasonKey": "perm_tasks_read_reason" }));
+        value["permissions"].as_array_mut().unwrap().push(
+            json!({ "capability": "computer.control", "reasonKey": "perm_tasks_read_reason" }),
+        );
     });
     fails_with(ProblemCode::ToolRequiresUndeclared, |value| {
         *at(value, "/contributions/6/requires/2") = json!("messages.write");
@@ -558,30 +557,42 @@ fn v02_security_shape_guards_reject_unsafe_manifests() {
         .as_array_mut()
         .unwrap()
         .push(json!({ "capability": "secrets.use", "reasonKey": "perm_tasks_read_reason" }));
-    assert_eq!(codes_with(&bad_secret, &[]), vec![ProblemCode::SchemaInvalid]);
+    assert_eq!(
+        codes_with(&bad_secret, &[]),
+        vec![ProblemCode::SchemaInvalid]
+    );
 
     // 2. styleSlot rejects CSS injection (`url(...)`) and non-allowlisted tokens.
     let mut bad_css = fixture(TEAM_TASKS);
-    bad_css["contributions"].as_array_mut().unwrap().push(json!({
-        "kind": "styleSlot",
-        "id": "bad-style",
-        "titleKey": "card_name",
-        "slot": "chat-surface",
-        "allowedTokens": ["--rox-chat-bg"],
-        "tokens": { "--rox-chat-bg": "url(https://evil.example/x.png)" }
-    }));
+    bad_css["contributions"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "kind": "styleSlot",
+            "id": "bad-style",
+            "titleKey": "card_name",
+            "slot": "chat-surface",
+            "allowedTokens": ["--rox-chat-bg"],
+            "tokens": { "--rox-chat-bg": "url(https://evil.example/x.png)" }
+        }));
     assert_eq!(codes_with(&bad_css, &[]), vec![ProblemCode::SchemaInvalid]);
 
     // 3. beforeToolCallAdvisor timeout above 500ms is rejected.
     let mut bad_advisor = fixture(TEAM_TASKS);
-    bad_advisor["contributions"].as_array_mut().unwrap().push(json!({
-        "kind": "beforeToolCallAdvisor",
-        "id": "slow-advisor",
-        "titleKey": "card_name",
-        "timeoutMs": 5000,
-        "handler": "slowAdvise"
-    }));
-    assert_eq!(codes_with(&bad_advisor, &[]), vec![ProblemCode::SchemaInvalid]);
+    bad_advisor["contributions"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({
+            "kind": "beforeToolCallAdvisor",
+            "id": "slow-advisor",
+            "titleKey": "card_name",
+            "timeoutMs": 5000,
+            "handler": "slowAdvise"
+        }));
+    assert_eq!(
+        codes_with(&bad_advisor, &[]),
+        vec![ProblemCode::SchemaInvalid]
+    );
 
     // 4. memory.read with Team scope (must be Project) is rejected.
     let mut bad_mem = fixture(TEAM_TASKS);

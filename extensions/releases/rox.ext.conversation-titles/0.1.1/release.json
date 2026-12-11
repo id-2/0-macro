@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 8,
     "format": "tar.gz",
-    "sha256": "8f4beafebaf7ae5e64a14d1414f8d11505077e4522bc75a516ea0f6d4162c837",
-    "size": 9603,
-    "unpackedSize": 32506
+    "sha256": "58297ee10b5a99e720a94bd9292569e57651d07ab9967053fb5a8b7fc53f3f7c",
+    "size": 9589,
+    "unpackedSize": 32520
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:a053fbf5ae1bed2d47153a0ef4c0dd25e2116d17c597bba0ae0a24066fbe4459",
+  "contentHash": "sha256:7116215b8a855bea6d838b37ce3f0cb63e52a2326e7f3f7f8fb2c04e31c04c82",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -32,8 +32,8 @@
     },
     {
       "path": "web/conversation-titles.test.tsx",
-      "sha256": "358f8a70354ff583f12c73fd2fa45c1e44b12217af14941167195931cb317421",
-      "size": 7529
+      "sha256": "bff48232177a067ddc99480cfa20d772022e0c2cebb6302fa5ce65a4bece1e46",
+      "size": 7543
     },
     {
       "path": "web/index.ts",

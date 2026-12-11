@@ -75,9 +75,9 @@ export default defineExtension(manifest as unknown as ExtensionManifest, {
     settingsPage: SettingsPage,
   },
   activate(host: Host) {
-    const dispose = host.permissions.onChange(() => {
+    const dispose = host.permissions.onChange(async () => {
       if (!host.permissions.has('computer.control')) {
-        void revokeAllSessions(host);
+        await revokeAllSessions(host);
       }
     });
     activeListeners.add(dispose);

@@ -1,12 +1,12 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import {
-  expect,
   type APIRequestContext,
   type APIResponse,
   type Browser,
   type BrowserContext,
+  expect,
   type Page,
 } from '@playwright/test';
 
@@ -27,14 +27,7 @@ export const BLOCKED_EXTERNAL_HOSTS = [
   'deepseek-ai',
 ] as const;
 
-export type Stage1Persona =
-  | 'ada'
-  | 'bo'
-  | 'cy'
-  | 'di'
-  | 'gil'
-  | 'hal'
-  | 'nel';
+export type Stage1Persona = 'ada' | 'bo' | 'cy' | 'di' | 'gil' | 'hal' | 'nel';
 
 export interface StackEnv {
   readonly localE2E: boolean;
@@ -93,7 +86,10 @@ export function loadStackEnv(): StackEnv {
  * Builds the persona origin `https://<persona>.localhost:<port>` matching
  * `infra/local/certs/issue-host.sh` and `A24/environment-plan.md` §4.7.
  */
-export function personaOrigin(proxyOrigin: string, persona: Stage1Persona): string {
+export function personaOrigin(
+  proxyOrigin: string,
+  persona: Stage1Persona
+): string {
   const url = new URL(proxyOrigin);
   const host = url.hostname === '127.0.0.1' ? 'localhost' : url.hostname;
   url.hostname = `${persona}.${host}`;
@@ -396,7 +392,11 @@ export class ExtensionsApiClient {
     query?: string;
     category?: string;
     profileId?: string;
-  }): Promise<{ items: ExtensionCatalogItemDto[]; total: number; shown: number }> {
+  }): Promise<{
+    items: ExtensionCatalogItemDto[];
+    total: number;
+    shown: number;
+  }> {
     const qs = new URLSearchParams();
     if (params?.query) qs.set('query', params.query);
     if (params?.category) qs.set('category', params.category);
@@ -408,7 +408,10 @@ export class ExtensionsApiClient {
     return res.json();
   }
 
-  async packageDetail(packageId: string, profileId?: string): Promise<APIResponse> {
+  async packageDetail(
+    packageId: string,
+    profileId?: string
+  ): Promise<APIResponse> {
     const suffix = profileId
       ? `?profileId=${encodeURIComponent(profileId)}`
       : '';
@@ -556,7 +559,10 @@ export class ExtensionsApiClient {
     profileId: string,
     packageId?: string,
     limit = 50
-  ): Promise<{ entries: Array<Record<string, unknown>>; nextCursor?: string | null }> {
+  ): Promise<{
+    entries: Array<Record<string, unknown>>;
+    nextCursor?: string | null;
+  }> {
     const qs = new URLSearchParams({ limit: String(limit) });
     if (packageId) qs.set('packageId', packageId);
     const res = await this.request.get(
@@ -593,7 +599,9 @@ export async function scanBrowserForSecretLeak(
     for (let i = 0; i < window.localStorage.length; i += 1) {
       const k = window.localStorage.key(i) ?? '';
       localStorageMatches += countOccurrences(k);
-      localStorageMatches += countOccurrences(window.localStorage.getItem(k) ?? '');
+      localStorageMatches += countOccurrences(
+        window.localStorage.getItem(k) ?? ''
+      );
     }
 
     let sessionStorageMatches = 0;
@@ -676,58 +684,605 @@ export interface CatalogEntrySpec {
  */
 export const CATALOG_50: readonly CatalogEntrySpec[] = [
   // 20 BB adaptations (B01..B20)
-  { id: 'B01', roxId: 'rox.agent-browser', sourceKind: 'bb', upstreamSlug: 'browser-automation', nameRu: 'Браузер агента', requiresExternalMock: true, acceptanceProbe: 'open local fixture form, fill and preview frame', denialProbe: 'revoke computer.control and verify next action refused', sampleSetting: { key: 'preview-quality', value: 'standard' } },
-  { id: 'B02', roxId: 'rox.team-tasks', sourceKind: 'bb', upstreamSlug: 'tasks', nameRu: 'Задачи команды', chain: 'E1', acceptanceProbe: 'delegate task to agent once; duplicate event creates 0 extra tasks', denialProbe: 'revoke tasks.write and verify delegation refused', sampleSetting: { key: 'advance-status-on-delegate', value: false } },
-  { id: 'B03', roxId: 'rox.shared-notes', sourceKind: 'bb', upstreamSlug: 'simple-notes', nameRu: 'Совместные заметки', chain: 'E2', acceptanceProbe: 'accept two concurrent markdown edits and undo latest without losing peer edit', denialProbe: 'revoke documents.write and verify edit refused', sampleSetting: { key: 'show-diff-gutter', value: true } },
-  { id: 'B04', roxId: 'rox.github-agent', sourceKind: 'bb', upstreamSlug: 'github', nameRu: 'GitHub для агента', requiresExternalMock: true, acceptanceProbe: 'attach PR diff snippet from allowed local fake GitHub repo', denialProbe: 'revoke repo access and verify removed from search and cache', sampleSetting: { key: 'max-diff-lines', value: 200 } },
-  { id: 'B05', roxId: 'rox.project-memory', sourceKind: 'bb', upstreamSlug: 'memory', nameRu: 'Память проекта', acceptanceProbe: 'write project memory note and read from second agent in same project', denialProbe: 'query from sibling project returns 0 rows; deleted record never returns', sampleSetting: { key: 'retention-days', value: 30 } },
-  { id: 'B06', roxId: 'rox.interactive-answers', sourceKind: 'bb', upstreamSlug: 'genui', nameRu: 'Интерактивные ответы', acceptanceProbe: 'render validated schema card and submit choice once with text fallback', denialProbe: 'reject schema containing javascript: URL or script payload', sampleSetting: { key: 'compact-tables', value: true } },
-  { id: 'B07', roxId: 'rox.theme-check', sourceKind: 'bb', upstreamSlug: 'theme-preview', nameRu: 'Проверка тем', acceptanceProbe: 'flag low contrast sample and restore original theme on close', denialProbe: 'reject invalid CSS variable injection in theme preview payload', sampleSetting: { key: 'min-contrast-ratio', value: 4.5 } },
-  { id: 'B08', roxId: 'rox.conversation-groups', sourceKind: 'bb', upstreamSlug: 'bb-sidebar', nameRu: 'Группы диалогов', acceptanceProbe: 'group and sort threads persistently across reload', denialProbe: 'bulk operation over mixed permissions respects ACL and reports partial result', sampleSetting: { key: 'collapse-empty-groups', value: true } },
-  { id: 'B09', roxId: 'rox.agent-graph', sourceKind: 'bb', upstreamSlug: 'agent-graph', nameRu: 'Граф агентов', chain: 'E1', acceptanceProbe: 'render 1 node per agent run from event stream; duplicate event keeps count 1', denialProbe: 'hidden/foreign branches and edges are never revealed', sampleSetting: { key: 'show-subagent-edges', value: true } },
-  { id: 'B10', roxId: 'rox.provider-limits', sourceKind: 'bb', upstreamSlug: 'usage-tracker', nameRu: 'Лимиты провайдеров', requiresExternalMock: true, acceptanceProbe: 'compare two provider quotas and display unknown state + last update when unavailable', denialProbe: 'opaque secret reference never exposes raw API key in settings or DOM', sampleSetting: { key: 'warn-threshold-pct', value: 80 } },
-  { id: 'B11', roxId: 'rox.machine-files', sourceKind: 'bb', upstreamSlug: 'file-manager', nameRu: 'Файлы машины', requiresExternalMock: true, acceptanceProbe: 'upload, rename and open file inside granted executor directory', denialProbe: 'symlink escape outside PathPrefix is refused', sampleSetting: { key: 'show-hidden-files', value: false } },
-  { id: 'B12', roxId: 'rox.workspace-editor', sourceKind: 'bb', upstreamSlug: 'files-editor', nameRu: 'Редактор рабочей копии', requiresExternalMock: true, acceptanceProbe: 'search, edit and re-read workspace file with revision check', denialProbe: 'concurrent external edit triggers conflict resolution instead of silent overwrite', sampleSetting: { key: 'tab-size', value: 2 } },
-  { id: 'B13', roxId: 'rox.agent-traces', sourceKind: 'bb', upstreamSlug: 'agent-traces', nameRu: 'Трассировка агента', chain: 'E1', acceptanceProbe: 'identify longest span among 3 overlapping tool calls and export trace', denialProbe: 'exported trace contains 0 occurrences of SECRET_MARKER', sampleSetting: { key: 'include-idle-gaps', value: true } },
-  { id: 'B14', roxId: 'rox.activity-board', sourceKind: 'bb', upstreamSlug: 'agent-board', nameRu: 'Доска активности', acceptanceProbe: 'display project run states and mark source disconnect as stale', denialProbe: 'reconnect reconciles without duplicate cards or false success state', sampleSetting: { key: 'stale-after-seconds', value: 45 } },
-  { id: 'B15', roxId: 'rox.session-handoff', sourceKind: 'bb', upstreamSlug: 'handoff', nameRu: 'Передача сессии', acceptanceProbe: 'handoff selected range to target session with lineage link; repeat is idempotent', denialProbe: 'credentials and inaccessible attachments are stripped from handoff bundle', sampleSetting: { key: 'include-summary', value: true } },
-  { id: 'B16', roxId: 'rox.specialists', sourceKind: 'bb', upstreamSlug: 'bots-sidebar', nameRu: 'Специалисты', cleanRoom: true, acceptanceProbe: 'switch between two specialist bots across projects with isolated memory', denialProbe: 'disable restores native sidebar navigation and denies cross-specialist memory read', sampleSetting: { key: 'pin-favorites', value: true } },
-  { id: 'B17', roxId: 'rox.russian-glossary', sourceKind: 'bb', upstreamSlug: 'russian', nameRu: 'Русские пояснения', acceptanceProbe: 'render original English and Russian glossary explanation side-by-side on card', denialProbe: 'no user logs, chat messages, or source code are sent to external translators', sampleSetting: { key: 'show-original-term', value: true } },
-  { id: 'B18', roxId: 'rox.work-cost', sourceKind: 'bb', upstreamSlug: 'burn', nameRu: 'Стоимость работы', acceptanceProbe: 'compute session + child cost against pinned tariff table without double-counting shared child', denialProbe: 'unknown tariff price is explicitly marked unknown rather than 0', sampleSetting: { key: 'display-currency', value: 'USD' } },
-  { id: 'B19', roxId: 'rox.external-taskboard', sourceKind: 'bb', upstreamSlug: 'taskboard', nameRu: 'Внешняя доска задач', chain: 'E3', requiresExternalMock: true, acceptanceProbe: 'display list and kanban synced from local fake trackers (GitHub/GitLab/Gitea/Linear/Jira)', denialProbe: 'account switch purges previous account cached board items', sampleSetting: { key: 'default-view', value: 'kanban' } },
-  { id: 'B20', roxId: 'rox.chat-styling', sourceKind: 'bb', upstreamSlug: 'beautiful-chat', nameRu: 'Оформление диалогов', acceptanceProbe: 'apply reversible Rox token chat theme in light & dark mode while preserving composer focus', denialProbe: 'disabling restores native chat appearance with zero leftover stylesheets', sampleSetting: { key: 'density', value: 'comfortable' } },
+  {
+    id: 'B01',
+    roxId: 'rox.agent-browser',
+    sourceKind: 'bb',
+    upstreamSlug: 'browser-automation',
+    nameRu: 'Браузер агента',
+    requiresExternalMock: true,
+    acceptanceProbe: 'open local fixture form, fill and preview frame',
+    denialProbe: 'revoke computer.control and verify next action refused',
+    sampleSetting: { key: 'preview-quality', value: 'standard' },
+  },
+  {
+    id: 'B02',
+    roxId: 'rox.team-tasks',
+    sourceKind: 'bb',
+    upstreamSlug: 'tasks',
+    nameRu: 'Задачи команды',
+    chain: 'E1',
+    acceptanceProbe:
+      'delegate task to agent once; duplicate event creates 0 extra tasks',
+    denialProbe: 'revoke tasks.write and verify delegation refused',
+    sampleSetting: { key: 'advance-status-on-delegate', value: false },
+  },
+  {
+    id: 'B03',
+    roxId: 'rox.shared-notes',
+    sourceKind: 'bb',
+    upstreamSlug: 'simple-notes',
+    nameRu: 'Совместные заметки',
+    chain: 'E2',
+    acceptanceProbe:
+      'accept two concurrent markdown edits and undo latest without losing peer edit',
+    denialProbe: 'revoke documents.write and verify edit refused',
+    sampleSetting: { key: 'show-diff-gutter', value: true },
+  },
+  {
+    id: 'B04',
+    roxId: 'rox.github-agent',
+    sourceKind: 'bb',
+    upstreamSlug: 'github',
+    nameRu: 'GitHub для агента',
+    requiresExternalMock: true,
+    acceptanceProbe:
+      'attach PR diff snippet from allowed local fake GitHub repo',
+    denialProbe: 'revoke repo access and verify removed from search and cache',
+    sampleSetting: { key: 'max-diff-lines', value: 200 },
+  },
+  {
+    id: 'B05',
+    roxId: 'rox.project-memory',
+    sourceKind: 'bb',
+    upstreamSlug: 'memory',
+    nameRu: 'Память проекта',
+    acceptanceProbe:
+      'write project memory note and read from second agent in same project',
+    denialProbe:
+      'query from sibling project returns 0 rows; deleted record never returns',
+    sampleSetting: { key: 'retention-days', value: 30 },
+  },
+  {
+    id: 'B06',
+    roxId: 'rox.interactive-answers',
+    sourceKind: 'bb',
+    upstreamSlug: 'genui',
+    nameRu: 'Интерактивные ответы',
+    acceptanceProbe:
+      'render validated schema card and submit choice once with text fallback',
+    denialProbe: 'reject schema containing javascript: URL or script payload',
+    sampleSetting: { key: 'compact-tables', value: true },
+  },
+  {
+    id: 'B07',
+    roxId: 'rox.theme-check',
+    sourceKind: 'bb',
+    upstreamSlug: 'theme-preview',
+    nameRu: 'Проверка тем',
+    acceptanceProbe:
+      'flag low contrast sample and restore original theme on close',
+    denialProbe:
+      'reject invalid CSS variable injection in theme preview payload',
+    sampleSetting: { key: 'min-contrast-ratio', value: 4.5 },
+  },
+  {
+    id: 'B08',
+    roxId: 'rox.conversation-groups',
+    sourceKind: 'bb',
+    upstreamSlug: 'bb-sidebar',
+    nameRu: 'Группы диалогов',
+    acceptanceProbe: 'group and sort threads persistently across reload',
+    denialProbe:
+      'bulk operation over mixed permissions respects ACL and reports partial result',
+    sampleSetting: { key: 'collapse-empty-groups', value: true },
+  },
+  {
+    id: 'B09',
+    roxId: 'rox.agent-graph',
+    sourceKind: 'bb',
+    upstreamSlug: 'agent-graph',
+    nameRu: 'Граф агентов',
+    chain: 'E1',
+    acceptanceProbe:
+      'render 1 node per agent run from event stream; duplicate event keeps count 1',
+    denialProbe: 'hidden/foreign branches and edges are never revealed',
+    sampleSetting: { key: 'show-subagent-edges', value: true },
+  },
+  {
+    id: 'B10',
+    roxId: 'rox.provider-limits',
+    sourceKind: 'bb',
+    upstreamSlug: 'usage-tracker',
+    nameRu: 'Лимиты провайдеров',
+    requiresExternalMock: true,
+    acceptanceProbe:
+      'compare two provider quotas and display unknown state + last update when unavailable',
+    denialProbe:
+      'opaque secret reference never exposes raw API key in settings or DOM',
+    sampleSetting: { key: 'warn-threshold-pct', value: 80 },
+  },
+  {
+    id: 'B11',
+    roxId: 'rox.machine-files',
+    sourceKind: 'bb',
+    upstreamSlug: 'file-manager',
+    nameRu: 'Файлы машины',
+    requiresExternalMock: true,
+    acceptanceProbe:
+      'upload, rename and open file inside granted executor directory',
+    denialProbe: 'symlink escape outside PathPrefix is refused',
+    sampleSetting: { key: 'show-hidden-files', value: false },
+  },
+  {
+    id: 'B12',
+    roxId: 'rox.workspace-editor',
+    sourceKind: 'bb',
+    upstreamSlug: 'files-editor',
+    nameRu: 'Редактор рабочей копии',
+    requiresExternalMock: true,
+    acceptanceProbe:
+      'search, edit and re-read workspace file with revision check',
+    denialProbe:
+      'concurrent external edit triggers conflict resolution instead of silent overwrite',
+    sampleSetting: { key: 'tab-size', value: 2 },
+  },
+  {
+    id: 'B13',
+    roxId: 'rox.agent-traces',
+    sourceKind: 'bb',
+    upstreamSlug: 'agent-traces',
+    nameRu: 'Трассировка агента',
+    chain: 'E1',
+    acceptanceProbe:
+      'identify longest span among 3 overlapping tool calls and export trace',
+    denialProbe: 'exported trace contains 0 occurrences of SECRET_MARKER',
+    sampleSetting: { key: 'include-idle-gaps', value: true },
+  },
+  {
+    id: 'B14',
+    roxId: 'rox.activity-board',
+    sourceKind: 'bb',
+    upstreamSlug: 'agent-board',
+    nameRu: 'Доска активности',
+    acceptanceProbe:
+      'display project run states and mark source disconnect as stale',
+    denialProbe:
+      'reconnect reconciles without duplicate cards or false success state',
+    sampleSetting: { key: 'stale-after-seconds', value: 45 },
+  },
+  {
+    id: 'B15',
+    roxId: 'rox.session-handoff',
+    sourceKind: 'bb',
+    upstreamSlug: 'handoff',
+    nameRu: 'Передача сессии',
+    acceptanceProbe:
+      'handoff selected range to target session with lineage link; repeat is idempotent',
+    denialProbe:
+      'credentials and inaccessible attachments are stripped from handoff bundle',
+    sampleSetting: { key: 'include-summary', value: true },
+  },
+  {
+    id: 'B16',
+    roxId: 'rox.specialists',
+    sourceKind: 'bb',
+    upstreamSlug: 'bots-sidebar',
+    nameRu: 'Специалисты',
+    cleanRoom: true,
+    acceptanceProbe:
+      'switch between two specialist bots across projects with isolated memory',
+    denialProbe:
+      'disable restores native sidebar navigation and denies cross-specialist memory read',
+    sampleSetting: { key: 'pin-favorites', value: true },
+  },
+  {
+    id: 'B17',
+    roxId: 'rox.russian-glossary',
+    sourceKind: 'bb',
+    upstreamSlug: 'russian',
+    nameRu: 'Русские пояснения',
+    acceptanceProbe:
+      'render original English and Russian glossary explanation side-by-side on card',
+    denialProbe:
+      'no user logs, chat messages, or source code are sent to external translators',
+    sampleSetting: { key: 'show-original-term', value: true },
+  },
+  {
+    id: 'B18',
+    roxId: 'rox.work-cost',
+    sourceKind: 'bb',
+    upstreamSlug: 'burn',
+    nameRu: 'Стоимость работы',
+    acceptanceProbe:
+      'compute session + child cost against pinned tariff table without double-counting shared child',
+    denialProbe:
+      'unknown tariff price is explicitly marked unknown rather than 0',
+    sampleSetting: { key: 'display-currency', value: 'USD' },
+  },
+  {
+    id: 'B19',
+    roxId: 'rox.external-taskboard',
+    sourceKind: 'bb',
+    upstreamSlug: 'taskboard',
+    nameRu: 'Внешняя доска задач',
+    chain: 'E3',
+    requiresExternalMock: true,
+    acceptanceProbe:
+      'display list and kanban synced from local fake trackers (GitHub/GitLab/Gitea/Linear/Jira)',
+    denialProbe: 'account switch purges previous account cached board items',
+    sampleSetting: { key: 'default-view', value: 'kanban' },
+  },
+  {
+    id: 'B20',
+    roxId: 'rox.chat-styling',
+    sourceKind: 'bb',
+    upstreamSlug: 'beautiful-chat',
+    nameRu: 'Оформление диалогов',
+    acceptanceProbe:
+      'apply reversible Rox token chat theme in light & dark mode while preserving composer focus',
+    denialProbe:
+      'disabling restores native chat appearance with zero leftover stylesheets',
+    sampleSetting: { key: 'density', value: 'comfortable' },
+  },
 
   // 30 DeepSeek Harness adaptations (D01..D30)
-  { id: 'D01', roxId: 'rox.work-progress', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-timeline', nameRu: 'Ход работы', chain: 'E1', acceptanceProbe: 'complete 2 of 3 steps; plan tree and timer report show 2/3; repeat event keeps 2/3', denialProbe: 'foreign session plan request returns not_found', sampleSetting: { key: 'report-interval-minutes', value: 15 } },
-  { id: 'D02', roxId: 'rox.session-search', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-experimental-session-search', nameRu: 'Поиск прошлых сессий', acceptanceProbe: 'find past message by phrase and navigate to it', denialProbe: 'messages from foreign scope are absent from both results and autocomplete hints', sampleSetting: { key: 'max-results', value: 25 } },
-  { id: 'D03', roxId: 'rox.side-chat', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-client-ui-sidechat', nameRu: 'Боковая беседа', chain: 'E2', acceptanceProbe: 'open side branch via /side, reply and return; main thread unchanged', denialProbe: 'cannot branch from unauthorized session message', sampleSetting: { key: 'auto-link-parent', value: true } },
-  { id: 'D04', roxId: 'rox.session-environment', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-client-ui-environment', nameRu: 'Среда сессии', requiresExternalMock: true, acceptanceProbe: 'select test SSH host and working dir and read remote marker', denialProbe: 'connection drop refuses execution with zero silent fallback to local machine', sampleSetting: { key: 'strict-host-key', value: true } },
-  { id: 'D05', roxId: 'rox.agent-terminals', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-experimental-terminal-bundle', nameRu: 'Терминалы агентов', requiresExternalMock: true, acceptanceProbe: 'run test command, observe output, take over control and stop it', denialProbe: 'other profile cannot view or attach to terminal stream', sampleSetting: { key: 'scrollback-lines', value: 500 } },
-  { id: 'D06', roxId: 'rox.git-worktrees', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-experimental-tool-worktree', nameRu: 'Рабочие копии Git', requiresExternalMock: true, acceptanceProbe: 'create isolated git worktree, edit file, switch back; main tree stays clean', denialProbe: 'path traversal in worktree branch/path name is refused', sampleSetting: { key: 'auto-prune-merged', value: false } },
-  { id: 'D07', roxId: 'rox.gitlab-merge-requests', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-experimental-forge-bundle', nameRu: 'Панель GitLab', requiresExternalMock: true, acceptanceProbe: 'open MR diff and CI status from local fake GitLab; shares single worktree provider with D06', denialProbe: 'revoked GitLab token fails cleanly without exposing secret', sampleSetting: { key: 'poll-ci-seconds', value: 60 } },
-  { id: 'D08', roxId: 'rox.subagent-codex', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-subagent-codex', nameRu: 'Подагент Codex', requiresExternalMock: true, acceptanceProbe: 'dispatch one-shot task to fake codex app-server and read result', denialProbe: 'cancelling stops only delegated run; subagent gains no extra data permissions', sampleSetting: { key: 'timeout-seconds', value: 120 } },
-  { id: 'D09', roxId: 'rox.subagent-claude-code', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-subagent-claude-code', nameRu: 'Подагент Claude Code', requiresExternalMock: true, acceptanceProbe: 'run two isolated delegations with no shared history', denialProbe: 'stderr is isolated and auth failure returns typed refusal without leaking secrets', sampleSetting: { key: 'timeout-seconds', value: 120 } },
-  { id: 'D10', roxId: 'rox.ralph-loops', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-experimental-ralph-bundle', nameRu: 'Циклы Ralph', acceptanceProbe: 'run explicit 2-iteration loop with fresh subagent per round and total budget cap', denialProbe: 'early stop halts loop and refuses iteration beyond configured max', sampleSetting: { key: 'max-iterations', value: 2 } },
-  { id: 'D11', roxId: 'rox.agent.action-review', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-experimental-auto-review', nameRu: 'Проверка действий', acceptanceProbe: 'surface model recommendation card before tool execution', denialProbe: 'positive model review on a policy-forbidden write is still blocked by host policy', sampleSetting: { key: 'require-reason', value: true } },
-  { id: 'D12', roxId: 'rox.agent.session-resume', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-session-auto-resume', nameRu: 'Продолжение сессий', acceptanceProbe: 'interrupt turn via restart and auto-resume once', denialProbe: 'second consecutive failure requires explicit manual confirmation instead of looping', sampleSetting: { key: 'max-auto-resumes', value: 1 } },
-  { id: 'D13', roxId: 'rox.agent-session-inspector', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-experimental-inspector-profile', nameRu: 'Инспектор', acceptanceProbe: 'locate failure event in session diagnostics timeline', denialProbe: 'SECRET_MARKER is scrubbed from UI/export and foreign session logs return not_found', sampleSetting: { key: 'show-timings', value: true } },
-  { id: 'D14', roxId: 'rox.agent.session-collab', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-experimental-liveshare', nameRu: 'Совместные сессии', chain: 'E2', acceptanceProbe: 'share session view-only with cy', denialProbe: 'cy cannot write or fork; after revoke cy re-entry is refused', sampleSetting: { key: 'default-share-role', value: 'view' } },
-  { id: 'D15', roxId: 'rox.connections.manager', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-client-ui-connectors', nameRu: 'Подключения', chain: 'E3', requiresExternalMock: true, acceptanceProbe: 'register allowed local fake MCP server and invoke its tool', denialProbe: 'after disconnect tool disappears from agent toolset and fake logs 0 new calls', sampleSetting: { key: 'auto-health-check', value: true } },
-  { id: 'D16', roxId: 'rox.ext-catalog-sources', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-experimental-plugin-market-bundle', nameRu: 'Источники каталога', acceptanceProbe: 'import signed external index into curator draft queue only', denialProbe: 'bad signature is rejected; disabling D16 keeps core Rox marketplace working', sampleSetting: { key: 'draft-queue-limit', value: 20 } },
-  { id: 'D17', roxId: 'rox.ext.linear', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-linear', nameRu: 'Linear', chain: 'E3', requiresExternalMock: true, acceptanceProbe: 'lookup issue by key via local Linear MCP fake and open card', denialProbe: 'after revoking consent previous session has 0 access', sampleSetting: { key: 'default-team-key', value: 'ROX' } },
-  { id: 'D18', roxId: 'rox.ext.notion', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-notion', nameRu: 'Notion', requiresExternalMock: true, acceptanceProbe: 'connect test page via local Notion MCP fake and read block', denialProbe: 'page outside granted scope is neither returned nor cached', sampleSetting: { key: 'cache-ttl-seconds', value: 120 } },
-  { id: 'D19', roxId: 'rox.ext.deepseek-chat-import', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-deepseek-chat-import', nameRu: 'Импорт диалогов DeepSeek', acceptanceProbe: 'import test ZIP archive twice into workspace with 0 duplicates', denialProbe: 'zip-slip path traversal and oversized archive are rejected', sampleSetting: { key: 'max-archive-mb', value: 10 } },
-  { id: 'D20', roxId: 'rox.ext.conversation-titles', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-experimental-session-titles-bundle', nameRu: 'Автозаголовки', acceptanceProbe: 'auto-update title when dialog topic shifts', denialProbe: 'manually set title is preserved and never overwritten by auto-title', sampleSetting: { key: 'respect-manual-title', value: true } },
-  { id: 'D21', roxId: 'rox.voice-input', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-experimental-voice-input-bundle', nameRu: 'Голосовой ввод', requiresExternalMock: true, acceptanceProbe: 'transcribe test audio fixture into message draft', denialProbe: 'without permission microphone capture and cloud audio upload are blocked', sampleSetting: { key: 'preferred-mode', value: 'local' } },
-  { id: 'D22', roxId: 'rox.read-aloud', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-read-aloud-bundle', nameRu: 'Озвучивание ответов', acceptanceProbe: 'start and stop speech synthesis on one selected response', denialProbe: 'neighboring messages and hidden/secret fields are never sent to synthesizer', sampleSetting: { key: 'speech-rate', value: 1 } },
-  { id: 'D23', roxId: 'rox.office-readonly', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-office-frame-forwarding-bundle', nameRu: 'Документы Office', acceptanceProbe: 'render DOCX, XLSX and PPTX fixtures read-only; source hashes unchanged', denialProbe: 'unsupported client falls back safely; write attempts are refused', sampleSetting: { key: 'max-preview-pages', value: 20 } },
-  { id: 'D24', roxId: 'rox.computer-control', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-cua-bundle', nameRu: 'Управление компьютером', requiresExternalMock: true, acceptanceProbe: 'execute bounded input action inside approved test window', denialProbe: 'revoke stops input immediately; Passwords, login screens and consent dialogs are denied', sampleSetting: { key: 'confirm-every-action', value: true } },
-  { id: 'D25', roxId: 'rox.im-bots', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-im-bundle', nameRu: 'Боты Feishu/Lark и QQ', requiresExternalMock: true, acceptanceProbe: 'deliver same message ID to two local bot emulators; histories stay isolated', denialProbe: 'duplicate delivery does not send a second reply', sampleSetting: { key: 'dedup-window-seconds', value: 300 } },
-  { id: 'D26', roxId: 'rox.connector.feishu', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-feishu', nameRu: 'Feishu/Lark', requiresExternalMock: true, acceptanceProbe: 'open allowed test doc via local lark-cli fake', denialProbe: 'missing CLI shows clear diagnostic without auto-installing binaries', sampleSetting: { key: 'cli-timeout-seconds', value: 30 } },
-  { id: 'D27', roxId: 'rox.connector.wecom', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-wecom', nameRu: 'WeCom', requiresExternalMock: true, acceptanceProbe: 'lookup allowed contact via local wecom-cli fake', denialProbe: 'after disconnecting account cached contacts and commands become unavailable', sampleSetting: { key: 'cli-timeout-seconds', value: 30 } },
-  { id: 'D28', roxId: 'rox.connector.dingtalk', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-dingtalk', nameRu: 'DingTalk', requiresExternalMock: true, acceptanceProbe: 'read allowed schedule via local dws fake', denialProbe: 'auth refusal triggers no retry write or unauthorized re-login loop', sampleSetting: { key: 'cli-timeout-seconds', value: 30 } },
-  { id: 'D29', roxId: 'rox.connector.tencent-docs', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-tencent-docs', nameRu: 'Tencent Docs', requiresExternalMock: true, acceptanceProbe: 'read test spreadsheet via local Tencent Docs MCP fake', denialProbe: 'edit attempt in read-only mode is stopped before hitting API', sampleSetting: { key: 'read-only-default', value: true } },
-  { id: 'D30', roxId: 'rox.connector.tencent-meeting', sourceKind: 'dsh', upstreamSlug: '@deepseek-ai/dsh-tencent-meeting', nameRu: 'Tencent Meeting', requiresExternalMock: true, acceptanceProbe: 'list daily meetings in user timezone via local tmeet fake', denialProbe: 'meeting mutation without write permission is refused', sampleSetting: { key: 'default-range-days', value: 1 } },
+  {
+    id: 'D01',
+    roxId: 'rox.work-progress',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-timeline',
+    nameRu: 'Ход работы',
+    chain: 'E1',
+    acceptanceProbe:
+      'complete 2 of 3 steps; plan tree and timer report show 2/3; repeat event keeps 2/3',
+    denialProbe: 'foreign session plan request returns not_found',
+    sampleSetting: { key: 'report-interval-minutes', value: 15 },
+  },
+  {
+    id: 'D02',
+    roxId: 'rox.session-search',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-experimental-session-search',
+    nameRu: 'Поиск прошлых сессий',
+    acceptanceProbe: 'find past message by phrase and navigate to it',
+    denialProbe:
+      'messages from foreign scope are absent from both results and autocomplete hints',
+    sampleSetting: { key: 'max-results', value: 25 },
+  },
+  {
+    id: 'D03',
+    roxId: 'rox.side-chat',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-client-ui-sidechat',
+    nameRu: 'Боковая беседа',
+    chain: 'E2',
+    acceptanceProbe:
+      'open side branch via /side, reply and return; main thread unchanged',
+    denialProbe: 'cannot branch from unauthorized session message',
+    sampleSetting: { key: 'auto-link-parent', value: true },
+  },
+  {
+    id: 'D04',
+    roxId: 'rox.session-environment',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-client-ui-environment',
+    nameRu: 'Среда сессии',
+    requiresExternalMock: true,
+    acceptanceProbe:
+      'select test SSH host and working dir and read remote marker',
+    denialProbe:
+      'connection drop refuses execution with zero silent fallback to local machine',
+    sampleSetting: { key: 'strict-host-key', value: true },
+  },
+  {
+    id: 'D05',
+    roxId: 'rox.agent-terminals',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-experimental-terminal-bundle',
+    nameRu: 'Терминалы агентов',
+    requiresExternalMock: true,
+    acceptanceProbe:
+      'run test command, observe output, take over control and stop it',
+    denialProbe: 'other profile cannot view or attach to terminal stream',
+    sampleSetting: { key: 'scrollback-lines', value: 500 },
+  },
+  {
+    id: 'D06',
+    roxId: 'rox.git-worktrees',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-experimental-tool-worktree',
+    nameRu: 'Рабочие копии Git',
+    requiresExternalMock: true,
+    acceptanceProbe:
+      'create isolated git worktree, edit file, switch back; main tree stays clean',
+    denialProbe: 'path traversal in worktree branch/path name is refused',
+    sampleSetting: { key: 'auto-prune-merged', value: false },
+  },
+  {
+    id: 'D07',
+    roxId: 'rox.gitlab-merge-requests',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-experimental-forge-bundle',
+    nameRu: 'Панель GitLab',
+    requiresExternalMock: true,
+    acceptanceProbe:
+      'open MR diff and CI status from local fake GitLab; shares single worktree provider with D06',
+    denialProbe: 'revoked GitLab token fails cleanly without exposing secret',
+    sampleSetting: { key: 'poll-ci-seconds', value: 60 },
+  },
+  {
+    id: 'D08',
+    roxId: 'rox.subagent-codex',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-subagent-codex',
+    nameRu: 'Подагент Codex',
+    requiresExternalMock: true,
+    acceptanceProbe:
+      'dispatch one-shot task to fake codex app-server and read result',
+    denialProbe:
+      'cancelling stops only delegated run; subagent gains no extra data permissions',
+    sampleSetting: { key: 'timeout-seconds', value: 120 },
+  },
+  {
+    id: 'D09',
+    roxId: 'rox.subagent-claude-code',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-subagent-claude-code',
+    nameRu: 'Подагент Claude Code',
+    requiresExternalMock: true,
+    acceptanceProbe: 'run two isolated delegations with no shared history',
+    denialProbe:
+      'stderr is isolated and auth failure returns typed refusal without leaking secrets',
+    sampleSetting: { key: 'timeout-seconds', value: 120 },
+  },
+  {
+    id: 'D10',
+    roxId: 'rox.ralph-loops',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-experimental-ralph-bundle',
+    nameRu: 'Циклы Ralph',
+    acceptanceProbe:
+      'run explicit 2-iteration loop with fresh subagent per round and total budget cap',
+    denialProbe:
+      'early stop halts loop and refuses iteration beyond configured max',
+    sampleSetting: { key: 'max-iterations', value: 2 },
+  },
+  {
+    id: 'D11',
+    roxId: 'rox.agent.action-review',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-experimental-auto-review',
+    nameRu: 'Проверка действий',
+    acceptanceProbe: 'surface model recommendation card before tool execution',
+    denialProbe:
+      'positive model review on a policy-forbidden write is still blocked by host policy',
+    sampleSetting: { key: 'require-reason', value: true },
+  },
+  {
+    id: 'D12',
+    roxId: 'rox.agent.session-resume',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-session-auto-resume',
+    nameRu: 'Продолжение сессий',
+    acceptanceProbe: 'interrupt turn via restart and auto-resume once',
+    denialProbe:
+      'second consecutive failure requires explicit manual confirmation instead of looping',
+    sampleSetting: { key: 'max-auto-resumes', value: 1 },
+  },
+  {
+    id: 'D13',
+    roxId: 'rox.agent-session-inspector',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-experimental-inspector-profile',
+    nameRu: 'Инспектор',
+    acceptanceProbe: 'locate failure event in session diagnostics timeline',
+    denialProbe:
+      'SECRET_MARKER is scrubbed from UI/export and foreign session logs return not_found',
+    sampleSetting: { key: 'show-timings', value: true },
+  },
+  {
+    id: 'D14',
+    roxId: 'rox.agent.session-collab',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-experimental-liveshare',
+    nameRu: 'Совместные сессии',
+    chain: 'E2',
+    acceptanceProbe: 'share session view-only with cy',
+    denialProbe: 'cy cannot write or fork; after revoke cy re-entry is refused',
+    sampleSetting: { key: 'default-share-role', value: 'view' },
+  },
+  {
+    id: 'D15',
+    roxId: 'rox.connections.manager',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-client-ui-connectors',
+    nameRu: 'Подключения',
+    chain: 'E3',
+    requiresExternalMock: true,
+    acceptanceProbe:
+      'register allowed local fake MCP server and invoke its tool',
+    denialProbe:
+      'after disconnect tool disappears from agent toolset and fake logs 0 new calls',
+    sampleSetting: { key: 'auto-health-check', value: true },
+  },
+  {
+    id: 'D16',
+    roxId: 'rox.ext-catalog-sources',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-experimental-plugin-market-bundle',
+    nameRu: 'Источники каталога',
+    acceptanceProbe:
+      'import signed external index into curator draft queue only',
+    denialProbe:
+      'bad signature is rejected; disabling D16 keeps core Rox marketplace working',
+    sampleSetting: { key: 'draft-queue-limit', value: 20 },
+  },
+  {
+    id: 'D17',
+    roxId: 'rox.ext.linear',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-linear',
+    nameRu: 'Linear',
+    chain: 'E3',
+    requiresExternalMock: true,
+    acceptanceProbe:
+      'lookup issue by key via local Linear MCP fake and open card',
+    denialProbe: 'after revoking consent previous session has 0 access',
+    sampleSetting: { key: 'default-team-key', value: 'ROX' },
+  },
+  {
+    id: 'D18',
+    roxId: 'rox.ext.notion',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-notion',
+    nameRu: 'Notion',
+    requiresExternalMock: true,
+    acceptanceProbe:
+      'connect test page via local Notion MCP fake and read block',
+    denialProbe: 'page outside granted scope is neither returned nor cached',
+    sampleSetting: { key: 'cache-ttl-seconds', value: 120 },
+  },
+  {
+    id: 'D19',
+    roxId: 'rox.ext.deepseek-chat-import',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-deepseek-chat-import',
+    nameRu: 'Импорт диалогов DeepSeek',
+    acceptanceProbe:
+      'import test ZIP archive twice into workspace with 0 duplicates',
+    denialProbe: 'zip-slip path traversal and oversized archive are rejected',
+    sampleSetting: { key: 'max-archive-mb', value: 10 },
+  },
+  {
+    id: 'D20',
+    roxId: 'rox.ext.conversation-titles',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-experimental-session-titles-bundle',
+    nameRu: 'Автозаголовки',
+    acceptanceProbe: 'auto-update title when dialog topic shifts',
+    denialProbe:
+      'manually set title is preserved and never overwritten by auto-title',
+    sampleSetting: { key: 'respect-manual-title', value: true },
+  },
+  {
+    id: 'D21',
+    roxId: 'rox.voice-input',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-experimental-voice-input-bundle',
+    nameRu: 'Голосовой ввод',
+    requiresExternalMock: true,
+    acceptanceProbe: 'transcribe test audio fixture into message draft',
+    denialProbe:
+      'without permission microphone capture and cloud audio upload are blocked',
+    sampleSetting: { key: 'preferred-mode', value: 'local' },
+  },
+  {
+    id: 'D22',
+    roxId: 'rox.read-aloud',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-read-aloud-bundle',
+    nameRu: 'Озвучивание ответов',
+    acceptanceProbe: 'start and stop speech synthesis on one selected response',
+    denialProbe:
+      'neighboring messages and hidden/secret fields are never sent to synthesizer',
+    sampleSetting: { key: 'speech-rate', value: 1 },
+  },
+  {
+    id: 'D23',
+    roxId: 'rox.office-readonly',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-office-frame-forwarding-bundle',
+    nameRu: 'Документы Office',
+    acceptanceProbe:
+      'render DOCX, XLSX and PPTX fixtures read-only; source hashes unchanged',
+    denialProbe:
+      'unsupported client falls back safely; write attempts are refused',
+    sampleSetting: { key: 'max-preview-pages', value: 20 },
+  },
+  {
+    id: 'D24',
+    roxId: 'rox.computer-control',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-cua-bundle',
+    nameRu: 'Управление компьютером',
+    requiresExternalMock: true,
+    acceptanceProbe: 'execute bounded input action inside approved test window',
+    denialProbe:
+      'revoke stops input immediately; Passwords, login screens and consent dialogs are denied',
+    sampleSetting: { key: 'confirm-every-action', value: true },
+  },
+  {
+    id: 'D25',
+    roxId: 'rox.im-bots',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-im-bundle',
+    nameRu: 'Боты Feishu/Lark и QQ',
+    requiresExternalMock: true,
+    acceptanceProbe:
+      'deliver same message ID to two local bot emulators; histories stay isolated',
+    denialProbe: 'duplicate delivery does not send a second reply',
+    sampleSetting: { key: 'dedup-window-seconds', value: 300 },
+  },
+  {
+    id: 'D26',
+    roxId: 'rox.connector.feishu',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-feishu',
+    nameRu: 'Feishu/Lark',
+    requiresExternalMock: true,
+    acceptanceProbe: 'open allowed test doc via local lark-cli fake',
+    denialProbe:
+      'missing CLI shows clear diagnostic without auto-installing binaries',
+    sampleSetting: { key: 'cli-timeout-seconds', value: 30 },
+  },
+  {
+    id: 'D27',
+    roxId: 'rox.connector.wecom',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-wecom',
+    nameRu: 'WeCom',
+    requiresExternalMock: true,
+    acceptanceProbe: 'lookup allowed contact via local wecom-cli fake',
+    denialProbe:
+      'after disconnecting account cached contacts and commands become unavailable',
+    sampleSetting: { key: 'cli-timeout-seconds', value: 30 },
+  },
+  {
+    id: 'D28',
+    roxId: 'rox.connector.dingtalk',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-dingtalk',
+    nameRu: 'DingTalk',
+    requiresExternalMock: true,
+    acceptanceProbe: 'read allowed schedule via local dws fake',
+    denialProbe:
+      'auth refusal triggers no retry write or unauthorized re-login loop',
+    sampleSetting: { key: 'cli-timeout-seconds', value: 30 },
+  },
+  {
+    id: 'D29',
+    roxId: 'rox.connector.tencent-docs',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-tencent-docs',
+    nameRu: 'Tencent Docs',
+    requiresExternalMock: true,
+    acceptanceProbe: 'read test spreadsheet via local Tencent Docs MCP fake',
+    denialProbe: 'edit attempt in read-only mode is stopped before hitting API',
+    sampleSetting: { key: 'read-only-default', value: true },
+  },
+  {
+    id: 'D30',
+    roxId: 'rox.connector.tencent-meeting',
+    sourceKind: 'dsh',
+    upstreamSlug: '@deepseek-ai/dsh-tencent-meeting',
+    nameRu: 'Tencent Meeting',
+    requiresExternalMock: true,
+    acceptanceProbe:
+      'list daily meetings in user timezone via local tmeet fake',
+    denialProbe: 'meeting mutation without write permission is refused',
+    sampleSetting: { key: 'default-range-days', value: 1 },
+  },
 ] as const;
 
 export function percentile(samples: readonly number[], p: number): number {

@@ -67,7 +67,9 @@ function makeHostFromStorage(
         map.set(k, { value: structuredClone(v), revision: rev });
         return { revision: rev };
       },
-      delete: async (k) => void map.delete(k),
+      delete: async (k) => {
+        map.delete(k);
+      },
       list: async (opts) =>
         [...map.keys()].filter((k) => k.startsWith(opts?.prefix ?? '')).sort(),
     },

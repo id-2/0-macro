@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 8,
     "format": "tar.gz",
-    "sha256": "4fdbac30593d3dccbe8e76a642a8ad445a619ae6999c140be035f5c654eb554a",
-    "size": 8851,
-    "unpackedSize": 28859
+    "sha256": "55422a9741df2cbe1dcbd6750f8dec110858d6c52326b42f1ce48962f96b8dbb",
+    "size": 8829,
+    "unpackedSize": 29012
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:eabdaa0054ef9c9e45282a4f7883480784a1ec830a26b287023fee8b42aebd68",
+  "contentHash": "sha256:bdaa251414cd3d03a7b56c41bcb8a17a91996da5f21c39c86d1398234cd10be1",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -57,8 +57,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "39a668db0eecd6642ce5b740d25b48456d0c2b4ee85a0557f854d286131a603a",
-      "size": 3742
+      "sha256": "ec5b76d85d6240bac729f2438b6e3de07ce4be5bc41af0bb83c9d95aeed9d484",
+      "size": 3895
     }
   ],
   "id": "rox.connections.manager",

@@ -4,7 +4,10 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use base64::{Engine, engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD}};
+use base64::{
+    Engine,
+    engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
+};
 use rand::RngCore;
 
 use crate::api::context::ApiContext;
@@ -64,7 +67,11 @@ pub(in crate::api) async fn lookup(
         }
     };
 
-    Ok((StatusCode::OK, Json(serde_json::json!({ "stored": stored }))).into_response())
+    Ok((
+        StatusCode::OK,
+        Json(serde_json::json!({ "stored": stored })),
+    )
+        .into_response())
 }
 
 /// Starts a passkey ceremony by issuing a one-time challenge.
@@ -237,14 +244,24 @@ pub fn registration_challenge_matches(
     client_data_json: &str,
     expected_challenge: &str,
 ) -> Result<(), &'static str> {
-    ceremony_matches(client_data_json, expected_challenge, "webauthn.create", "not a registration")
+    ceremony_matches(
+        client_data_json,
+        expected_challenge,
+        "webauthn.create",
+        "not a registration",
+    )
 }
 
 pub fn assertion_challenge_matches(
     client_data_json: &str,
     expected_challenge: &str,
 ) -> Result<(), &'static str> {
-    ceremony_matches(client_data_json, expected_challenge, "webauthn.get", "not an assertion")
+    ceremony_matches(
+        client_data_json,
+        expected_challenge,
+        "webauthn.get",
+        "not an assertion",
+    )
 }
 
 fn ceremony_matches(

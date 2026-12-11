@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 9,
     "format": "tar.gz",
-    "sha256": "847c96b477561b69900ce83541b98ecce1267d0e509ad08413c2fcb06b28d763",
-    "size": 17689,
-    "unpackedSize": 66541
+    "sha256": "2836cf0048cadb23b54024f468b34655457e2d5440b2ba7d3909c5d75b5c4bff",
+    "size": 17686,
+    "unpackedSize": 66712
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:b389c8df867caa0e1783cfe06353506256e5444e9535f4bd548c89ba17280fd9",
+  "contentHash": "sha256:15c3d37fde4e07d4abc5c184613e8fa408851c5dbb7301a2add93cd604e3377e",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -62,8 +62,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "b00cd32629a6de92040034b2d0c43f2183ccb6ac3147d42b851187c7aafb9250",
-      "size": 12877
+      "sha256": "106c91edaf424dfef875955b0efbf6ccd7735e92e42fee522b24cd01a324b968",
+      "size": 13048
     }
   ],
   "id": "rox.agent-graph",

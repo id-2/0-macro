@@ -1,3 +1,4 @@
+import { fireAndForget } from '@core/util/fireAndForget';
 import { type Accessor, createMemo, createSignal } from 'solid-js';
 import { match } from 'ts-pattern';
 import type { ExtensionsCapabilities } from '../context/extensions-context';
@@ -181,7 +182,7 @@ export function createExtensionsScreen(
   ) {
     const kind = changeForAction(action);
     if (!kind) return;
-    void change.start({ kind, packageId: card.id });
+    fireAndForget(change.start({ kind, packageId: card.id }), 'extensions');
   }
 
   return {
@@ -206,7 +207,7 @@ export function createExtensionsScreen(
         .with('open', () => host.openFirstRun(card.id))
         .with('restart', () => host.restart())
         .with('connect', () => host.openConnections(card.id))
-        .with('recheck', () => void recheck(card.id))
+        .with('recheck', () => fireAndForget(recheck(card.id), 'extensions'))
         .with('none', () => undefined)
         .with('install', 'enable', 'update', 'remove', (action) =>
           startChange(card, action)
@@ -227,7 +228,10 @@ export function createExtensionsScreen(
     },
     recheck,
     setEnabled(packageId, enabled) {
-      void change.start({ kind: enabled ? 'enable' : 'disable', packageId });
+      fireAndForget(
+        change.start({ kind: enabled ? 'enable' : 'disable', packageId }),
+        'extensions'
+      );
     },
   };
 }

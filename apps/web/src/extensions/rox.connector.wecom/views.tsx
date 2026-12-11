@@ -95,7 +95,12 @@ export function AccountSettingsPage(props: ComponentProps) {
             ? props.host.ui.t('error_revoked')
             : props.host.ui.t('status_disconnected')}
       </p>
-      <button type="button" onClick={() => void onDisconnect()}>
+      <button
+        type="button"
+        onClick={async () => {
+          await onDisconnect();
+        }}
+      >
         {props.host.ui.t('action_disconnect')}
       </button>
       <p>{props.host.ui.t('help_no_revoke')}</p>

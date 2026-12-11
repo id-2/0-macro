@@ -93,7 +93,9 @@ function makeHostStub() {
         storage.set(k, v);
         return { revision: 1 };
       },
-      delete: async (k: string) => void storage.delete(k),
+      delete: async (k: string) => {
+        storage.delete(k);
+      },
       list: async (opts?: { prefix?: string }) =>
         [...storage.keys()].filter((k) => k.startsWith(opts?.prefix ?? '')),
     },

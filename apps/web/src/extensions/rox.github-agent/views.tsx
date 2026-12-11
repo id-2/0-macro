@@ -35,7 +35,11 @@ export function GithubItemsPanel(props: ComponentProps): JSX.Element {
   const [items, { refetch }] = createResource(query, (q) =>
     loadAllowedItems(props.host, q)
   );
-  onCleanup(subscribeGithubRefresh(() => void refetch()));
+  onCleanup(
+    subscribeGithubRefresh(async () => {
+      await refetch();
+    })
+  );
 
   const allowed = () => getAllowedRepos(props.host);
 
@@ -48,7 +52,12 @@ export function GithubItemsPanel(props: ComponentProps): JSX.Element {
           value={query()}
           onInput={(e) => setQuery(e.currentTarget.value)}
         />
-        <button type="button" onClick={() => void refetch()}>
+        <button
+          type="button"
+          onClick={async () => {
+            await refetch();
+          }}
+        >
           {props.host.ui.t('ui_refresh')}
         </button>
       </div>
@@ -95,10 +104,9 @@ export function GithubSettingsPage(props: ComponentProps): JSX.Element {
                 <span>{repo}</span>{' '}
                 <button
                   type="button"
-                  onClick={() => {
-                    void revokeRepositoryCache(props.host, repo).then(() =>
-                      notifyGithubRefresh()
-                    );
+                  onClick={async () => {
+                    await revokeRepositoryCache(props.host, repo);
+                    notifyGithubRefresh();
                   }}
                 >
                   {props.host.ui.t('ui_revoke_repo')}

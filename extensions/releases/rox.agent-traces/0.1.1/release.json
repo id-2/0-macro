@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 12,
     "format": "tar.gz",
-    "sha256": "de5cdd8bc0f99b4de96bf17b17deafa10ad671aa3b8ba1e3517cdfbd2681437d",
-    "size": 24130,
-    "unpackedSize": 89946
+    "sha256": "6489bb43199f307e1fe8040c06ab6c6aae40b5a29729aa2282423ec89d0c5699",
+    "size": 24090,
+    "unpackedSize": 89950
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:a1f5daee23bb5c69b69bd97e1067374650c756e589f706a84f12b9f92303eb37",
+  "contentHash": "sha256:4ae62a733b3d8133b537ea8a7b095cf0d8b79b867c1da7ddd9820aba7fdba3bf",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -77,8 +77,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "38399215d9fe99fdd6f32214c3a559f21feceea18d31532aceaa7db459e9e16d",
-      "size": 15727
+      "sha256": "c38d92c61effa8929c3b792e646dd896c0d91a5e5ab3417312c5035aed0c6023",
+      "size": 15731
     }
   ],
   "id": "rox.agent-traces",

@@ -1,5 +1,8 @@
 use super::*;
 use crate::executor_adapters::secrets::{AuthenticatedHttpRequest, VaultHttpResponse};
+use crate::executor_adapters::secrets::{OpaqueSecretVault, VaultHttpTransport};
+use crate::executor_adapters::worktree::{SharedWorktreeRegistry, WorktreeConfig};
+use crate::executor_adapters::{ExecutorError, ExecutorErrorCode};
 use crate::git_worktrees::GitWorktreesPackage;
 
 #[derive(Clone)]

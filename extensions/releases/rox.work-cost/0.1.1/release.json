@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "1d6e0ac10beac8e0784447d48b16a981926b9febbed13c5dd5675963db0fd8ba",
-    "size": 6828,
-    "unpackedSize": 21838
+    "sha256": "e3fef972b0e71106dd4b134be5c6d0a8ac5a3939cbde306ab7ce1bffc34fa764",
+    "size": 6807,
+    "unpackedSize": 21868
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:eb93849c24fa76e76adbf2920d22f0c1be6845f9a5303b47d303e75cf70f50ec",
+  "contentHash": "sha256:68a0141605a3d2d9e2cbbc166d0eaebd69544bebf208e5cb7504107dd91b882d",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -47,8 +47,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "322560fc2dfeba94b98946ac94b7f2e1178a2f2ba1c639bb4336395eff5fb53a",
-      "size": 3689
+      "sha256": "cc9f9d94a7524c270658b256422503339394018db8db536a1a60b17700d9e2fe",
+      "size": 3719
     },
     {
       "path": "web/work-cost.test.tsx",

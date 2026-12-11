@@ -35,12 +35,12 @@ export default defineExtension(manifest as unknown as ExtensionManifest, {
     hostsSettingsPage: HostsSettingsPage,
   },
   activate(host: Host) {
-    const dispose = host.permissions.onChange(() => {
+    const dispose = host.permissions.onChange(async () => {
       if (
         !host.permissions.has('network.connect') ||
         !host.permissions.has('process.launch')
       ) {
-        void revokeAllSelections(host);
+        await revokeAllSelections(host);
       }
     });
     listeners.add(dispose);

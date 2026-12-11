@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { ActionDialogShell, Button, Checkbox, Dialog, Spinner } from '@ui';
 import { Match, Show, Switch } from 'solid-js';
 import {
@@ -168,7 +169,9 @@ export function ChangeDialog(props: {
                       review().change.kind === 'remove' ? 'danger' : 'primary'
                     }
                     disabled={!canConfirm(review())}
-                    onClick={() => void props.flow.confirm()}
+                    onClick={() =>
+                      fireAndForget(props.flow.confirm(), 'extensions')
+                    }
                   >
                     {confirmLabel(review().change.kind)}
                   </Button>
@@ -186,7 +189,9 @@ export function ChangeDialog(props: {
               <Button
                 type="button"
                 variant="primary"
-                onClick={() => void props.flow.checkStatus()}
+                onClick={() =>
+                  fireAndForget(props.flow.checkStatus(), 'extensions')
+                }
               >
                 {t('extensions.checkStatus')}
               </Button>

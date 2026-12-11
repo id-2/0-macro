@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { Button, Dropdown, Tabs, TextField } from '@ui';
 import { For, Match, Show, Switch } from 'solid-js';
@@ -219,7 +220,12 @@ export function ExtensionsView(props: { screen: ExtensionsScreen }) {
                       onRollback={() =>
                         screen().runSecondary(view().card, 'rollback')
                       }
-                      onRecheck={() => void screen().recheck(view().card.id)}
+                      onRecheck={() =>
+                        fireAndForget(
+                          screen().recheck(view().card.id),
+                          'extensions'
+                        )
+                      }
                     />
                     <RevokeConfirm
                       flow={screen().revoke}

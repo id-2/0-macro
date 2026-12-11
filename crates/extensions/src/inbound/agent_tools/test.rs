@@ -790,7 +790,9 @@ fn subscribable_events_match_v0_2_contract_without_per_package_hardcoding() {
     assert!(is_subscribable("session.turn-interrupted"));
     assert!(is_subscribable("session.share-changed"));
     assert!(super::events::is_interrupted_stop_reason("cancelled"));
-    assert!(super::events::is_interrupted_stop_reason("runtime_disconnected"));
+    assert!(super::events::is_interrupted_stop_reason(
+        "runtime_disconnected"
+    ));
     assert!(!super::events::is_interrupted_stop_reason("end_turn"));
     assert!(!is_subscribable("task.assigned"));
     assert!(!is_subscribable("session.blocked"));

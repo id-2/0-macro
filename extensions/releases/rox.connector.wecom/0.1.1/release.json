@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 6,
     "format": "tar.gz",
-    "sha256": "e65e9c6231f0a4f8964d6098147b8b232d2fdde21da56b16d16bf3e6cc1b4533",
-    "size": 6532,
-    "unpackedSize": 18973
+    "sha256": "e83754f9d70a888206eba82172d735f8e194590b17ce8f4c9ffb5dd8013e1b0e",
+    "size": 6514,
+    "unpackedSize": 19062
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:7ec0d30cc4d314fe814b69f6df7417da5c051f2d810f489c5c2486e814703ece",
+  "contentHash": "sha256:1ba80ce1b724e9a91aee86d1cf16157180f3ddae7510be2beff9d3f94b475be0",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -42,13 +42,13 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "9173fd9a286e4791f451305c657e5772817adec870d697241af320ec65df1966",
-      "size": 2885
+      "sha256": "8374c8e608f8e65211269ce0a7cde6a54a6587901bbc1e3f8cf283c3dd1debb8",
+      "size": 2938
     },
     {
       "path": "web/wecom.test.tsx",
-      "sha256": "f4afc5e94442c83921c6169b210c66a05a7e2b0c5754d2f0f0a591a23026feba",
-      "size": 3868
+      "sha256": "5d2efe5239d84df54e1e1aaf02ae57eaa27374207f14d8e5d7b42c9672f9639d",
+      "size": 3904
     }
   ],
   "id": "rox.connector.wecom",

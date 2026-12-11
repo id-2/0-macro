@@ -2,8 +2,8 @@
   "archive": {
     "fileCount": 4,
     "format": "tar.gz",
-    "sha256": "e7d2d3f9e4921913809f38cb92e97cdd3813a3dd1c0bb14b9a82789eb99507e7",
-    "size": 3994,
+    "sha256": "22ff93699273fa266c440a08f15c0ce76ce9bbbe2b23a40ab881f2028ae82a17",
+    "size": 3979,
     "unpackedSize": 10463
   },
   "compatibility": {

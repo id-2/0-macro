@@ -144,7 +144,11 @@ impl NetworkConnectAdapter {
             .clamp(1024, MAX_EGRESS_RESPONSE_BYTES);
 
         let mut current_url = validate_secret_target_url(&request.url)?;
-        let max_hops = if request.follow_allowlisted_redirects { 3 } else { 0 };
+        let max_hops = if request.follow_allowlisted_redirects {
+            3
+        } else {
+            0
+        };
 
         for hop in 0..=max_hops {
             self.authorize_hop(actor, package, &current_url).await?;

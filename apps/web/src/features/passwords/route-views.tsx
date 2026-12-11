@@ -13,6 +13,7 @@ import { useSettingsState } from '@core/constant/SettingsState';
 import { getDisplayName, tryMacroId } from '@core/user';
 import { idToDisplayName } from '@core/user/util';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { lazy } from '@core/util/lazy';
 import { useUserNames } from '@queries/auth';
 import { isCurrentQueryAccount } from '@queries/auth/account-scope';
 import { useQueryAccount } from '@queries/auth/use-query-account';
@@ -20,7 +21,6 @@ import { useCurrentTeamQuery } from '@queries/team/teams';
 import {
   createMemo,
   createSignal,
-  lazy,
   Match,
   onCleanup,
   Show,
@@ -40,6 +40,7 @@ import {
 } from './views/vault-view';
 
 // The team creation dialog of team settings, loaded when it is first opened.
+// ast-grep-ignore: tsx-route-views-static-view -- Only opened from the no-team fallback when creating a first team; keeps settings/Team off the Passwords route chunk.
 const CreateTeamDialog = lazy(async () => ({
   default: (await import('@app/features/settings/Team')).CreateTeamDialog,
 }));

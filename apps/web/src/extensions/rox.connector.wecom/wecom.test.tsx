@@ -70,7 +70,9 @@ describe('rox.connector.wecom web', () => {
           store.set(k, v);
           return { revision: 1 };
         },
-        delete: async (k: string) => void store.delete(k),
+        delete: async (k: string) => {
+          store.delete(k);
+        },
       },
     } as never;
 
@@ -106,7 +108,9 @@ describe('rox.connector.wecom web', () => {
     await clearWecomData({
       storage: {
         list: async () => [...store.keys()],
-        delete: async (k: string) => void store.delete(k),
+        delete: async (k: string) => {
+          store.delete(k);
+        },
       },
     } as never);
     expect(store.size).toBe(0);

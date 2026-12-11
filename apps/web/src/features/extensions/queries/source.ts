@@ -11,6 +11,7 @@
 import type { HostManifest } from '@app/lib/extension-host/core/types';
 import { EXTENSION_MANIFESTS } from '@app/lib/extension-host/manifests.generated';
 import { t } from '@app/lib/i18n';
+import { fireAndForget } from '@core/util/fireAndForget';
 import type {
   ExtensionApiError,
   ExtensionsClient,
@@ -463,7 +464,7 @@ function loadable<T, D>(
     loading: () => enabled() && query.isPending,
     failure: () => failureOf(query.error),
     retry: () => {
-      void query.refetch();
+      fireAndForget(query.refetch(), 'extensions');
     },
   };
 }

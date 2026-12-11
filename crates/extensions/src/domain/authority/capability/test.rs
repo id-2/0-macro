@@ -23,7 +23,10 @@ fn twenty_four_capabilities_are_enforced_in_v0_2() {
         .into_iter()
         .filter(|capability| capability.status() == CapabilityStatus::Reserved)
         .count();
-    assert_eq!((Capability::ALL.len(), enforced, executor, reserved), (34, 24, 3, 7));
+    assert_eq!(
+        (Capability::ALL.len(), enforced, executor, reserved),
+        (34, 24, 3, 7)
+    );
 }
 
 #[test]

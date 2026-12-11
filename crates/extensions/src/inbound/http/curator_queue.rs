@@ -129,7 +129,8 @@ pub async fn propose_draft<A: MacroAuthorizationService>(
     Json(body): Json<ProposeDraftHttpBody>,
 ) -> Result<Json<ProposeExternalDraftOutcome>, ApiError> {
     let actor = require_person(user)?;
-    let package = PackageId::parse(&body.package_id).map_err(|_| ApiError::from(ErrorCode::InvalidInput))?;
+    let package =
+        PackageId::parse(&body.package_id).map_err(|_| ApiError::from(ErrorCode::InvalidInput))?;
     let outcome = state
         .queue
         .propose_from_external_index(&actor, &package, body.proposal)

@@ -30,7 +30,11 @@ export function WorkCostPanel(props: ComponentProps): JSX.Element {
   const [report, { refetch }] = createResource(sessionId, (id) =>
     loadWorkCostReport(props.host, id)
   );
-  onCleanup(subscribeWorkCost(() => void refetch()));
+  onCleanup(
+    subscribeWorkCost(async () => {
+      await refetch();
+    })
+  );
 
   return (
     <div class="flex flex-col gap-2 p-2" data-testid="work-cost-panel">

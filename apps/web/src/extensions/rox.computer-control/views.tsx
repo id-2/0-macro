@@ -83,7 +83,9 @@ export function WindowRequestCard(
         <button
           type="button"
           disabled={submitted() || selected() === ''}
-          onClick={() => void onConfirm()}
+          onClick={async () => {
+            await onConfirm();
+          }}
         >
           {props.host.ui.t('action_grant_window')}
         </button>
@@ -114,7 +116,12 @@ export function SettingsPage(props: ComponentProps) {
           ? props.host.ui.t('status_ready')
           : props.host.ui.t('error_lease_revoked')}
       </p>
-      <button type="button" onClick={() => void onRevoke()}>
+      <button
+        type="button"
+        onClick={async () => {
+          await onRevoke();
+        }}
+      >
         {props.host.ui.t('action_revoke')}
       </button>
       <Show when={revokedGen() !== null}>

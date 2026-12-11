@@ -501,7 +501,13 @@ mod test {
             .await;
         assert_eq!(after_disable, Err(ErrorCode::Deactivated));
         // Previously queued drafts remain isolated in the curator queue only.
-        assert_eq!(svc.list_drafts(Some(CuratorDraftState::Draft)).await.unwrap().len(), 1);
+        assert_eq!(
+            svc.list_drafts(Some(CuratorDraftState::Draft))
+                .await
+                .unwrap()
+                .len(),
+            1
+        );
     }
 
     #[tokio::test]

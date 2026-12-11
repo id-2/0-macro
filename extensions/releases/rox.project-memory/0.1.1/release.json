@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "ec10063cf87985250b473920a975f5e6201b3ccebc07133d8ace39ade26ada13",
-    "size": 7372,
-    "unpackedSize": 23603
+    "sha256": "0d6c333adc47b44735a75174857afaf4edc3a3a99493336456e52fab96583775",
+    "size": 7328,
+    "unpackedSize": 23529
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:ae4929d2c66732afc655a20cae97dadf46b14fbbf2099c52f9ba2a98c1b0fbcb",
+  "contentHash": "sha256:3483e0fc1297a8f0eaa52ba4bf093d47dd0ece77f519bb75a704c2f3dc67d3be",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -52,8 +52,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "19cd93da7d5f1287c93a5b106530a9fc478b3ad88eaf38321c81f6ccfa81ad2e",
-      "size": 2152
+      "sha256": "89720fd4a7964eabfa3561d82e89913c42daa67565219405f950b5293cc3ccf9",
+      "size": 2078
     }
   ],
   "id": "rox.project-memory",

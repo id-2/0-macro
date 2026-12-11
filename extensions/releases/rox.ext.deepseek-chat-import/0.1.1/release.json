@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 8,
     "format": "tar.gz",
-    "sha256": "a9a94594a3992bf98a4dda1f0636821e0fa3402a1cb32b0cf850807fa3ad13ab",
-    "size": 7630,
-    "unpackedSize": 24173
+    "sha256": "9dfaa441ea2b2d08a67e9e858f12d0c08726d774e25cc2907f295d6a699bdf95",
+    "size": 7612,
+    "unpackedSize": 24207
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:7a534098c382e2c0a45330f8aa71cc0e767553933d0b4dde2ec7d04804b63d09",
+  "contentHash": "sha256:3e0b7549b7e08716d22bd0dcf055076aa51098e70fdacef1bdf24de6240a696c",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -57,8 +57,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "6df5fef1e083403a0db3498995e77c7b8db1409e4b5d6898f7e4c80dbbf141e1",
-      "size": 3400
+      "sha256": "533a929c04981394084c293819c0dcd75d7d7921187f2ce5a70d4481f815c873",
+      "size": 3434
     }
   ],
   "id": "rox.ext.deepseek-chat-import",

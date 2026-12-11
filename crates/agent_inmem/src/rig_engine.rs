@@ -29,8 +29,8 @@ use agent::{
 use ai_tools::user_tool_review::{ReviewError, UserToolAuthorizer, authorized_user_tool_finisher};
 use ai_tools::{DeferredToolSet, ToolServiceContext};
 use ai_toolset::{AsyncToolCollection, ToolSet as AiToolSet};
-use extensions::inbound::agent_tools::{PackageToolSource, WithPackageTools};
 use axum::extract::FromRef;
+use extensions::inbound::agent_tools::{PackageToolSource, WithPackageTools};
 use futures::{FutureExt as _, StreamExt as _};
 use macro_user_id::user_id::MacroUserIdStr;
 use memory::domain::MemoryService as _;

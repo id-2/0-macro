@@ -1,7 +1,5 @@
 import { createCrmEntityActionItems } from '@app/features/crm/crm-action-items';
 import { EntityAppearanceMenu } from '@app/features/entity-appearance/appearance-menu';
-import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
-import { extensionObjectActionGroup } from '@app/lib/extension-host/views/extension-object-actions';
 import {
   type EntityActionListState,
   type EntityActionNavigationHandler,
@@ -43,6 +41,8 @@ import { openPropertyEditor } from '@app/features/property/editor/state/property
 import { EntityTagSubmenu } from '@app/features/property/tags/EntityTagSubmenu';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
+import { extensionObjectActionGroup } from '@app/lib/extension-host/views/extension-object-actions';
 import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';

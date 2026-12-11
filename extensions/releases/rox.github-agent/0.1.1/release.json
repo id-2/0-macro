@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "2916aeac47455700e73d615075bb9d6ef4b9355f6a065b0404d42522083ffdd8",
-    "size": 8416,
-    "unpackedSize": 27853
+    "sha256": "7f3f7bdef5f3a50bba79421f2cc11d51d626c7a8ea3a86a990f5bec388c00a15",
+    "size": 8389,
+    "unpackedSize": 27919
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:13cf1c272192ffa391f13f747431f5c59a9f051eb7800d86cdd6d095ee0fc802",
+  "contentHash": "sha256:af6cb28cfff48e5ba7ecd7c1a0e60c5ed9e201c79aeb739ab8339e3e3fddbac2",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -52,8 +52,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "2e963b2e2683ac76d68d54b11e73cd52c8527e2c42f7d91d25066eb7758a36c6",
-      "size": 3238
+      "sha256": "1397560e6437a285d49a1825908b807508ef8e23d9b877afdda773fd55af37e6",
+      "size": 3304
     }
   ],
   "id": "rox.github-agent",

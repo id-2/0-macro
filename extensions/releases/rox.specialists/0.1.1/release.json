@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "408ed916dd7579ea61a41f23fcb37ebdb64d3bdb181caf07967d50d2b6c198a6",
-    "size": 9535,
-    "unpackedSize": 34451
+    "sha256": "a352094b4c44b55fd16575e4ddebb3f33ed0c05d03f05fe87d5cb9e8fd8bfdcb",
+    "size": 9517,
+    "unpackedSize": 34465
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:9c148cd7dcc0d7ac891bbe9aab7c8d17df4a35043ea11d3efe3576b4da68c49f",
+  "contentHash": "sha256:3cbaaa05997766efd598912bb69c82d491ff3c30dfa0074c940afe30dc8970c0",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -42,8 +42,8 @@
     },
     {
       "path": "web/specialists.test.tsx",
-      "sha256": "71ef5ce3323ba4e325e532c440ebbdf44ae2fe6dbfe6dfa32d39019c59aba39f",
-      "size": 7817
+      "sha256": "6c427afcd24725f164b0644822d3660fa6d5a2f49553f2213d405b458d6fd09c",
+      "size": 7831
     },
     {
       "path": "web/specialists.ts",

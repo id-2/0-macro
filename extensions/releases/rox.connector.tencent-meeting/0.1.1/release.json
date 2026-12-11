@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 6,
     "format": "tar.gz",
-    "sha256": "29a2097bfff4b62d0e3cbe40c73a27acf1f997bb2134f4704282346c77ff28db",
-    "size": 6348,
-    "unpackedSize": 18610
+    "sha256": "f05298071db2480df8d5e23e36fa019e8faa217305bb2cc64106d0f91492ac41",
+    "size": 6329,
+    "unpackedSize": 18628
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:c1b06555fb636ecf1facf7ed251b7b045befc28194c787a5505ee0b9119862f6",
+  "contentHash": "sha256:4f69090cc830d502f7f203b834a43fbb8c0b43bb529575bd3eceee2d26539dbd",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -42,8 +42,8 @@
     },
     {
       "path": "web/tencent-meeting.test.tsx",
-      "sha256": "57e0c4664281ad89987083c8671bd253cd37c4282b399ac94a270d4aabf1fe50",
-      "size": 3456
+      "sha256": "0e429216ff142be72e8a00ac79bc6f59a0c5e50e1938f401674b9ddb236ac38c",
+      "size": 3474
     },
     {
       "path": "web/views.tsx",

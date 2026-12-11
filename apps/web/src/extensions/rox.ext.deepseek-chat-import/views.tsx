@@ -60,7 +60,9 @@ export function ImportDialogPanel(props: ComponentProps) {
           type="file"
           accept=".zip,application/zip"
           aria-label={t('dialog_file')}
-          onChange={(e) => void onFileSelected(e)}
+          onChange={async (e) => {
+            await onFileSelected(e);
+          }}
         />
       </label>
 

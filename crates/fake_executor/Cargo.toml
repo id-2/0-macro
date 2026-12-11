@@ -12,11 +12,9 @@ path = "src/bin/fake_executor.rs"
 agent_runtime_protocol = { path = "../agent_runtime_protocol" }
 base64 = { workspace = true }
 coding_agent_worker = { path = "../coding_agent_worker" }
-serde = { workspace = true }
 serde_json = { workspace = true }
 sha2 = { workspace = true }
 hex = { workspace = true }
-thiserror = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync"] }
 
 [dev-dependencies]

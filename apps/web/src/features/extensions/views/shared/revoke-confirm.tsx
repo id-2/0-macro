@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { ConfirmDialog } from '@ui';
 import type { RevokeFlow } from '../../primitives/revoke';
 
@@ -20,7 +21,7 @@ export function RevokeConfirm(props: {
       body={t('extensions.confirmRevokeBody', { name: props.packageName })}
       confirmLabel={t('extensions.permissionRevoke')}
       cancelLabel={t('extensions.cancel')}
-      onConfirm={() => void props.flow.confirm()}
+      onConfirm={() => fireAndForget(props.flow.confirm(), 'extensions')}
     />
   );
 }

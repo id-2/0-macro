@@ -213,12 +213,7 @@ impl TurnEndedMetadata {
     pub fn is_interrupted(&self) -> bool {
         matches!(
             self.stop_reason.trim().to_ascii_lowercase().as_str(),
-            "interrupted"
-                | "cancelled"
-                | "canceled"
-                | "timeout"
-                | "error"
-                | "runtime_disconnected"
+            "interrupted" | "cancelled" | "canceled" | "timeout" | "error" | "runtime_disconnected"
         )
     }
 }

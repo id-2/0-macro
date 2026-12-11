@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "dfd86acc7fe42364051aa99312d0d1ea00600c072ea4bbd34eb0cc80cce16bc4",
-    "size": 8627,
-    "unpackedSize": 28342
+    "sha256": "54ad021618322b0eee9d980a65d5e72450f667ed69759f99f5c4ba7af7c2083f",
+    "size": 8605,
+    "unpackedSize": 28372
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:fa8cc55f19b6dbc564aec83f23ac283659bfd399cecb5ff7bbe4c34bf552b586",
+  "contentHash": "sha256:84e6adeae9ed3be46461fc809c6a69dbd3b59481ee391d66085c532fe4eb6ff4",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -52,8 +52,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "cf9d3e75ffd384efbdd4622481967ebb47b9be357e9d01e90f35b3298070f1f3",
-      "size": 3838
+      "sha256": "a89feee6ab310fc616c239cf1cc5db2b4605a76aaf2974da1765aa63ffd828f8",
+      "size": 3868
     }
   ],
   "id": "rox.external-taskboard",

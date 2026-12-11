@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "24fae5fa237228d3bdbeb55af37e733cdf4394a05980ca96e667f8abda6fc97c",
-    "size": 5922,
-    "unpackedSize": 17243
+    "sha256": "20fbb5b440955781e9bca66fef0ed1cf2da3de65ae435207827b771b81e0a940",
+    "size": 5901,
+    "unpackedSize": 17293
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:8448d3c82f2d088d5a25fe2e6030f684e6e54c769928ebad65416de67fdf090c",
+  "contentHash": "sha256:7d3d8b006a21a80b179d7cce9493716bfc2b68b1d2462c3c0f0ce11c1dc08f57",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -52,8 +52,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "53d1a36567be3d28d4ab15dce2b7da003bd1f4af8b289fdf0bc7b537229ab922",
-      "size": 2267
+      "sha256": "4839bdec8f85d5f621846c425a678120effeb7e42c93624e4d895bc056766102",
+      "size": 2317
     }
   ],
   "id": "rox.ext.notion",

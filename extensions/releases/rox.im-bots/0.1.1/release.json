@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "11fd6f161b4b749bf53047e8f124c6561bb75bc473af8b35b4f0a942b1c846d7",
-    "size": 6919,
-    "unpackedSize": 21199
+    "sha256": "3d4691e94fa32322543610561a66c07c636418ef68c100d2c14eaf404dc3b748",
+    "size": 6897,
+    "unpackedSize": 21310
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:bba6a8930521568a09fd77eb0f36b68e99c32a8fbeecb2f7c265631171342c59",
+  "contentHash": "sha256:9cf10ffdc6f5327ff0ec191c49b3cae2be8a53e9029dda65b6537381649aecc1",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -32,8 +32,8 @@
     },
     {
       "path": "web/im-bots.test.tsx",
-      "sha256": "135468f8f4f5288f71c16b911d72e1794ce36784f6ccf31ea85b06b3f1820ab5",
-      "size": 4935
+      "sha256": "a9e4c5fa0aab098877d0e74fc8a2b8adaae56ed0d34e1826b2cc5fe4e10e6e41",
+      "size": 4953
     },
     {
       "path": "web/index.ts",
@@ -52,8 +52,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "8dcbee32008b90b7c2f6398ea7795d6b145f8ed31d28f654ea4c08161e9c3ec2",
-      "size": 2200
+      "sha256": "a60a0b53e5482a8ea4f9579950a612acf75caf33c2116ac2379511ab1778adb7",
+      "size": 2293
     }
   ],
   "id": "rox.im-bots",

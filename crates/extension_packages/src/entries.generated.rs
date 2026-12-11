@@ -35,7 +35,15 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.1",
         previous_version: "0.1.0",
         has_previous_module: true,
-        handlers: &["toolBrowserOpen", "toolBrowserRun", "toolBrowserPreview", "toolBrowserClose", "browserAdapter", "reconcileSessions", "onSessionClosed"],
+        handlers: &[
+            "toolBrowserOpen",
+            "toolBrowserRun",
+            "toolBrowserPreview",
+            "toolBrowserClose",
+            "browserAdapter",
+            "reconcileSessions",
+            "onSessionClosed",
+        ],
     },
     ServerEntry {
         package_id: "rox.agent-graph",
@@ -99,7 +107,13 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.1",
         previous_version: "0.1.0",
         has_previous_module: true,
-        handlers: &["toolAct", "desktopCuaAdapter", "onSessionClosed", "onWindowPicked", "watchLeases"],
+        handlers: &[
+            "toolAct",
+            "desktopCuaAdapter",
+            "onSessionClosed",
+            "onWindowPicked",
+            "watchLeases",
+        ],
     },
     ServerEntry {
         package_id: "rox.connections.manager",
@@ -219,7 +233,12 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.1",
         previous_version: "0.1.0",
         has_previous_module: true,
-        handlers: &["toolListItems", "toolGetItem", "toolSendDiffFragment", "runSync"],
+        handlers: &[
+            "toolListItems",
+            "toolGetItem",
+            "toolSendDiffFragment",
+            "runSync",
+        ],
     },
     ServerEntry {
         package_id: "rox.gitlab-merge-requests",
@@ -235,7 +254,12 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.1",
         previous_version: "0.1.0",
         has_previous_module: true,
-        handlers: &["toolImReply", "imPlatformAdapter", "onSessionClosed", "watchConnections"],
+        handlers: &[
+            "toolImReply",
+            "imPlatformAdapter",
+            "onSessionClosed",
+            "watchConnections",
+        ],
     },
     ServerEntry {
         package_id: "rox.interactive-answers",
@@ -267,7 +291,13 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.1",
         previous_version: "0.1.0",
         has_previous_module: true,
-        handlers: &["toolMemorySearch", "toolMemoryAdd", "toolMemoryGet", "toolMemoryForget", "onTurnStarted"],
+        handlers: &[
+            "toolMemorySearch",
+            "toolMemoryAdd",
+            "toolMemoryGet",
+            "toolMemoryForget",
+            "onTurnStarted",
+        ],
     },
     ServerEntry {
         package_id: "rox.provider-limits",
@@ -315,7 +345,11 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.1",
         previous_version: "0.1.0",
         has_previous_module: true,
-        handlers: &["toolHandoffPreview", "toolHandoffStart", "onTargetTurnFinished"],
+        handlers: &[
+            "toolHandoffPreview",
+            "toolHandoffStart",
+            "onTargetTurnFinished",
+        ],
     },
     ServerEntry {
         package_id: "rox.session-search",
@@ -323,7 +357,11 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.1",
         previous_version: "0.1.0",
         has_previous_module: false,
-        handlers: &["toolSessionSearch", "toolSessionEventSearch", "toolSessionEventRead"],
+        handlers: &[
+            "toolSessionSearch",
+            "toolSessionEventSearch",
+            "toolSessionEventRead",
+        ],
     },
     ServerEntry {
         package_id: "rox.shared-notes",
@@ -347,7 +385,12 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.1",
         previous_version: "0.1.0",
         has_previous_module: true,
-        handlers: &["toolReadState", "toolUpdateState", "onSessionOpened", "runAutoComplete"],
+        handlers: &[
+            "toolReadState",
+            "toolUpdateState",
+            "onSessionOpened",
+            "runAutoComplete",
+        ],
     },
     ServerEntry {
         package_id: "rox.subagent-claude-code",
@@ -387,7 +430,13 @@ pub const SERVER_ENTRIES: &[ServerEntry] = &[
         current_version: "0.1.1",
         previous_version: "0.1.0",
         has_previous_module: false,
-        handlers: &["toolProgressPlan", "toolProgressUpdate", "toolProgressRead", "onSessionChange", "runReports"],
+        handlers: &[
+            "toolProgressPlan",
+            "toolProgressUpdate",
+            "toolProgressRead",
+            "onSessionChange",
+            "runReports",
+        ],
     },
     ServerEntry {
         package_id: "rox.workspace-editor",

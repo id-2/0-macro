@@ -88,7 +88,11 @@ export function ProgressPanel(props: ComponentProps): JSX.Element {
   const [view, { refetch }] = createResource(sessionId, (id) =>
     loadProgress(props.host, id)
   );
-  onCleanup(subscribeRefresh((id) => id === sessionId() && void refetch()));
+  onCleanup(
+    subscribeRefresh(async (id) => {
+      if (id === sessionId()) await refetch();
+    })
+  );
   return (
     <Show
       when={sessionId()}

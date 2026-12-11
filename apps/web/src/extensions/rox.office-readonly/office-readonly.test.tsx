@@ -53,7 +53,9 @@ function makeFakeHost(
         store.set(k, v as OfficePreviewState);
         return { revision: 2 };
       },
-      delete: async (k) => void store.delete(k),
+      delete: async (k) => {
+        store.delete(k);
+      },
       list: async ({ prefix = '' } = {}) =>
         [...store.keys()].filter((k) => k.startsWith(prefix)),
     },

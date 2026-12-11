@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 8,
     "format": "tar.gz",
-    "sha256": "150bb52a60a4bcf364c6a6958a2b04633bc412da92e40f7fd193fdad0ea7ba03",
-    "size": 11177,
-    "unpackedSize": 36725
+    "sha256": "e0fa89c17ff5c2f93fc6b2200fc72d35abf972ef80048e10cd57e8cdbc265e88",
+    "size": 11154,
+    "unpackedSize": 36763
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:ef8c8bfc650e0289461a85cab8ebb99bfe95c1d209b18c6706108401ae216b41",
+  "contentHash": "sha256:6790ee92dd8f1b343a2012cb5d70b8f4ba53409a3a6a3a174f090ecafc8a849c",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -42,8 +42,8 @@
     },
     {
       "path": "web/refresh.ts",
-      "sha256": "52d9a33a9f572e5c0380f6a2f07cac005e214a8cfd4308839bae09507395a8f2",
-      "size": 1215
+      "sha256": "d6f6c0087131e38b1ee414c46f30e375817a913c57fc25f89fafb41581823f6c",
+      "size": 1221
     },
     {
       "path": "web/rox-extension.json",
@@ -52,8 +52,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "68ef463d88d7aa6bc72218e94a8e8839966e57ed2b70568532ccfa10f1f79d36",
-      "size": 7247
+      "sha256": "a6cce829af82a4c07b758775b58277b5e53d582bcf89b78762b438fbe6ee5235",
+      "size": 7279
     },
     {
       "path": "web/work-progress.test.tsx",

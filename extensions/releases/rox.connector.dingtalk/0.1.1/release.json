@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 6,
     "format": "tar.gz",
-    "sha256": "787a5599dc8f5e9742211fb2201d56b94ae732f6b062b98d693f47e64d9be239",
-    "size": 6327,
-    "unpackedSize": 18137
+    "sha256": "59da001c5f05d564af69c9cfa08332ad03acaae434408a52ed54dee6a2e079b7",
+    "size": 6307,
+    "unpackedSize": 18155
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:88e5348272e8f73d73fc02d208f76552e8f6e473e8949da2a34afe02e0ab9960",
+  "contentHash": "sha256:3021f88784a853352043b1b471acee0ff0e99676b9f5e5dbf2c342dbe195cff2",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -32,8 +32,8 @@
     },
     {
       "path": "web/dingtalk.test.tsx",
-      "sha256": "9e8a2676e3d0f41685ebd13f59d7fbce54c802b6ffc60f8c21c6f5b5bfaeb279",
-      "size": 3440
+      "sha256": "1aa62cbb216d7b0d3c4bd99773e6e391542a303f0fbec0b3261d3f81533c3838",
+      "size": 3458
     },
     {
       "path": "web/index.ts",

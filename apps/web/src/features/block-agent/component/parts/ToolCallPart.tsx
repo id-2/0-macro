@@ -154,7 +154,9 @@ export function ToolCallPart(props: {
                 output={detail().result ?? detail().output}
                 error={detail().error}
                 running={status() === 'running'}
-                fallback={<ExchangeToolCall detail={detail()} common={common()} />}
+                fallback={
+                  <ExchangeToolCall detail={detail()} common={common()} />
+                }
               />
             }
           >

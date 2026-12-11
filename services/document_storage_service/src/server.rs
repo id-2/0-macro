@@ -1014,14 +1014,18 @@ async fn run_server() -> anyhow::Result<()> {
         extensions::inbound::http::curator_queue::CuratorQueueRouterState {
             queue: Arc::new(extensions::domain::curator_queue::CuratorQueueService::new(
                 Arc::new(extensions_platform.broker()),
-                Arc::new(extensions::domain::curator_queue::InMemoryCuratorDraftQueueStore::default()),
+                Arc::new(
+                    extensions::domain::curator_queue::InMemoryCuratorDraftQueueStore::default(),
+                ),
                 vec![extension_catalog::model::TrustDomain::Production],
                 Arc::new(chrono::Utc::now),
             )),
             authorization: authorization_state.clone(),
         };
     let extensions_dictation_state = extensions::inbound::http::dictation::DictationRouterState {
-        transcriber: Arc::new(extensions::inbound::http::dictation::UnconfiguredDictationTranscriber),
+        transcriber: Arc::new(
+            extensions::inbound::http::dictation::UnconfiguredDictationTranscriber,
+        ),
         authorization: authorization_state.clone(),
     };
     consumer_tracker.spawn(crate::passwords_cleanup::run(

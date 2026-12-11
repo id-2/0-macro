@@ -137,7 +137,9 @@ describe('rox.im-bots web', () => {
     await clearImBotsData({
       storage: {
         list: async () => [...store.keys()],
-        delete: async (k: string) => void store.delete(k),
+        delete: async (k: string) => {
+          store.delete(k);
+        },
       },
     } as never);
     expect(store.size).toBe(0);

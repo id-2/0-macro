@@ -7,9 +7,7 @@
 //! tagged one.
 
 use crate::capability::Capability;
-use crate::ids::{
-    CssTokenName, EventName, HandlerName, IconName, LocalId, MessageKey, PackageId,
-};
+use crate::ids::{CssTokenName, EventName, HandlerName, IconName, LocalId, MessageKey, PackageId};
 use crate::manifest::Platform;
 use dynamic_ui::View;
 use schemars::JsonSchema;

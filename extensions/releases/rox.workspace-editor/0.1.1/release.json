@@ -2,9 +2,9 @@
   "archive": {
     "fileCount": 7,
     "format": "tar.gz",
-    "sha256": "f4facb2f61cb1e43f9e364f8a5ed97c8490db4a2353dc96f7b34ea7566df291d",
-    "size": 7429,
-    "unpackedSize": 24800
+    "sha256": "25396a2e0339952bb993a2c3b1f49fbc7411e38b7d53b87342e7aee58bf236b4",
+    "size": 7424,
+    "unpackedSize": 24880
   },
   "compatibility": {
     "rox": {
@@ -16,7 +16,7 @@
       "min": "0.1.0"
     }
   },
-  "contentHash": "sha256:b935e6af863b2dbee607e4bbbca126e8e145381c38fa8bfff7ca95a6c9e284f8",
+  "contentHash": "sha256:a8c35d15e5728f95e2d684fba3bc1ad885414c6670ce246811192ef9b97a1b26",
   "dependencies": [],
   "execution": "bundled",
   "files": [
@@ -47,8 +47,8 @@
     },
     {
       "path": "web/views.tsx",
-      "sha256": "9fa8c3882157b61da82e035fbc714207633a28369af2691ec68537ba84649ead",
-      "size": 5225
+      "sha256": "70cf2c0b76058d1f7fc693c26bfe33e1f0a79d7d8f86103d7b3367b3736ea9f6",
+      "size": 5305
     },
     {
       "path": "web/workspace-editor.test.tsx",

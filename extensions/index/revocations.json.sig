@@ -7,9 +7,9 @@
     {
       "algorithm": "ed25519",
       "keyId": "f324ee07eab5e2ed",
-      "signature": "dYQOSc2+iUTI4eflZ3LmnqDp4mwRjyM1NBgQQlW1PxxRBsxA9zMdIBTB2I4Ln20A7de2vAmwrSDo4yvG5MAvCg=="
+      "signature": "lUjRp13UyS247PplYdw+tIdzX9peeml6lSQCU9+YQj4aDfOEflF4GCS3ufDBHY78RvJ+GVpboEOuzGTbnubbBg=="
     }
   ],
-  "signedSha256": "115acccd16723e572f0d123627164a73c408015680b915f0fbf593fb7603570b",
+  "signedSha256": "e2546e5cce6436282b78634ecf26e39cef9e28c9c4ec24162d100619bf7741d5",
   "trustDomain": "test"
 }

@@ -15,9 +15,9 @@ export function TaskRunsPanel(props: ComponentProps) {
   const status = (run: SessionSnapshot) =>
     runStore.get()?.status[run.ref.id] ?? runStatusOf(run.status);
 
-  const openBeside = (run: SessionSnapshot) => {
+  const openBeside = async (run: SessionSnapshot) => {
     if (!props.target) return;
-    void teamTasksHost(props.host).ui.openBeside(run.ref, props.target);
+    await teamTasksHost(props.host).ui.openBeside(run.ref, props.target);
   };
   const detach = async (run: SessionSnapshot) => {
     await teamTasksHost(props.host).sessions.setTask({
@@ -41,10 +41,20 @@ export function TaskRunsPanel(props: ComponentProps) {
                 <span data-testid="run-status">
                   {t(`status_${status(run)}`)}
                 </span>
-                <button type="button" onClick={() => openBeside(run)}>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await openBeside(run);
+                  }}
+                >
                   {t('action_open_result_beside')}
                 </button>
-                <button type="button" onClick={() => void detach(run)}>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await detach(run);
+                  }}
+                >
                   {t('action_detach')}
                 </button>
               </li>

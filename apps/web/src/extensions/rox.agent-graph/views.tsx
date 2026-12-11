@@ -33,22 +33,22 @@ import {
 } from './core/store';
 
 const KIND_CLASS: Readonly<Record<NodeKind, string>> = {
-  task: 'border-sky-500/60 bg-sky-500/10',
-  session: 'border-indigo-500/60 bg-indigo-500/10',
-  turn: 'border-zinc-500/50 bg-zinc-500/10',
-  tool: 'border-amber-500/50 bg-amber-500/10',
-  subagent: 'border-violet-500/60 bg-violet-500/10',
-  more: 'border-dashed border-zinc-400 bg-transparent',
+  task: 'border-cyan/60 bg-cyan-bg',
+  session: 'border-blue/60 bg-blue-bg',
+  turn: 'border-edge bg-surface-2',
+  tool: 'border-amber/50 bg-amber-bg',
+  subagent: 'border-violet/60 bg-violet-bg',
+  more: 'border-dashed border-edge bg-transparent',
 };
 
 const STATUS_CLASS: Readonly<Record<NodeStatus, string>> = {
-  running: 'border-blue-500 bg-blue-500/10',
-  waiting: 'border-amber-500 bg-amber-500/10',
-  queued: 'border-slate-400 bg-slate-400/10',
-  done: 'border-emerald-500 bg-emerald-500/10',
-  failed: 'border-red-500 bg-red-500/10',
-  cancelled: 'border-zinc-500 bg-zinc-500/10',
-  idle: 'border-zinc-400 bg-zinc-400/10',
+  running: 'border-accent bg-accent-bg',
+  waiting: 'border-warning bg-warning-bg',
+  queued: 'border-edge bg-surface-2',
+  done: 'border-success bg-success-bg',
+  failed: 'border-failure bg-failure-bg',
+  cancelled: 'border-edge-muted bg-surface-2',
+  idle: 'border-edge bg-surface-1',
 };
 
 function statusKey(status: NodeStatus): string {
@@ -80,13 +80,15 @@ function GraphCanvas(props: {
   );
 
   createEffect(() => {
-    void loadViewPreferences(props.host).then((loaded) => {
+    const load = async () => {
+      const loaded = await loadViewPreferences(props.host);
       if (props.host.context.signal.aborted) return;
       setPrefs(loaded);
       const map = new Map<string, boolean>();
       for (const id of loaded.collapsedIds) map.set(id, true);
       setOverrides(map);
-    });
+    };
+    load().catch(() => {});
   });
 
   const disposePerm = props.host.permissions.onChange(() => {
@@ -183,7 +185,9 @@ function GraphCanvas(props: {
             type="button"
             class="rounded border px-2 py-1 text-xs"
             aria-label={props.host.ui.t('aria_toggle_active')}
-            onClick={() => void toggleActiveOnly()}
+            onClick={async () => {
+              await toggleActiveOnly();
+            }}
           >
             {prefs().activeOnly
               ? props.host.ui.t('ui_filter_active')
@@ -193,7 +197,9 @@ function GraphCanvas(props: {
             type="button"
             class="rounded border px-2 py-1 text-xs"
             aria-label={props.host.ui.t('aria_toggle_color')}
-            onClick={() => void toggleColorBy()}
+            onClick={async () => {
+              await toggleColorBy();
+            }}
           >
             {prefs().colorBy === 'type'
               ? props.host.ui.t('setting_color-by_type')
@@ -225,7 +231,7 @@ function GraphCanvas(props: {
         </header>
 
         <Show when={snapshot().truncated}>
-          <p class="text-xs text-amber-600" role="status">
+          <p class="text-xs text-warning-ink" role="status">
             {props.host.ui.t('state_truncated', {
               count: snapshot().nodes.length,
             })}
@@ -290,7 +296,9 @@ function GraphCanvas(props: {
                         aria-label={props.host.ui.t('aria_select_node', {
                           label: item.node.label,
                         })}
-                        onClick={() => void handleNodeClick(item.node)}
+                        onClick={async () => {
+                          await handleNodeClick(item.node);
+                        }}
                       >
                         {/* Labels come from agent/session text: rendered strictly as text. */}
                         <span class="font-medium">{item.node.label}</span>
@@ -326,13 +334,15 @@ function GraphCanvas(props: {
                 class="self-start rounded border px-2 py-1 text-xs"
                 data-testid="agent-graph-open-source"
                 aria-label={props.host.ui.t('aria_open_source')}
-                onClick={() => void handleOpenSource(node())}
+                onClick={async () => {
+                  await handleOpenSource(node());
+                }}
               >
                 {props.host.ui.t('action_open_source')}
               </button>
               <Show when={navError()}>
                 {(err) => (
-                  <p class="text-xs text-red-600" role="alert">
+                  <p class="text-xs text-failure-ink" role="alert">
                     {err()}
                   </p>
                 )}

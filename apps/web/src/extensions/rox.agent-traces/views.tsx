@@ -283,7 +283,7 @@ export function TracePanel(props: ComponentProps): JSX.Element {
                 </div>
 
                 <Show when={turn().timingUnavailable}>
-                  <p class="text-xs text-amber-600" role="status">
+                  <p class="text-xs text-warning-ink" role="status">
                     {props.host.ui.t('ui_timing_unavailable')}
                   </p>
                 </Show>
@@ -451,7 +451,7 @@ export function SettingsPage(props: ComponentProps): JSX.Element {
     >
       <p class="text-xs text-ink-muted">{props.host.ui.t('help_redaction')}</p>
       <Show when={autoExport() && !hasNetwork()}>
-        <p class="text-xs text-amber-600" role="alert">
+        <p class="text-xs text-warning-ink" role="alert">
           {props.host.ui.t('error_export_blocked')}
         </p>
       </Show>

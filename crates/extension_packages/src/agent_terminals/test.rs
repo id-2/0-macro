@@ -1,4 +1,5 @@
 use super::*;
+use crate::executor_adapters::ExecutorErrorCode;
 
 fn caller(profile: &str, user: &str, agent: &str) -> TerminalCaller {
     TerminalCaller {

@@ -13,7 +13,6 @@ use std::time::Duration;
 
 use crate::computer::Computer;
 use crate::config::Harness;
-use coding_agent_worker::executor::ExecutorEngine;
 use crate::outbound::acp_probe::{ProbeError, ProbeSubprocess, probe_subprocess};
 use crate::outbound::acp_process::{AcpProcess, AgentEvent, AttachedAgent, RunningAgent};
 use crate::self_knowledge::SelfKnowledge;
@@ -25,6 +24,7 @@ use agent_runtime_protocol::domain::connection::{
 use agent_runtime_protocol::domain::schema::v0::{
     AcpMessage, ModelProbeResult, SystemEvent, ToRuntimeMessage, ToServerMessage,
 };
+use coding_agent_worker::executor::ExecutorEngine;
 use tokio::sync::{Notify, oneshot};
 use tokio::task::JoinSet;
 
