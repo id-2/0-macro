@@ -82,13 +82,13 @@ function ChatRow(props: {
 }
 
 /**
- * One provider's chats this viewer can read in Rox, their own and shared
+ * One provider's chats this viewer can read in Macro, their own and shared
  * ones, nested under the provider in External's sidebar: direct messages,
  * groups, then each community's groups, like Chat's rail. Folded sections
  * show their unread count.
  */
 export function InMacroChats(props: {
-  /** The provider's name: "WhatsApp chats in Rox". */
+  /** The provider's name: "WhatsApp chats in Macro". */
   label: string;
   chats: ChatSummary[] | undefined;
   isPending: boolean;
@@ -113,7 +113,7 @@ export function InMacroChats(props: {
           >
             <div
               role="navigation"
-              aria-label={`${props.label} chats in Rox`}
+              aria-label={`${props.label} chats in Macro`}
               class="flex flex-col"
             >
               <ConversationSectionList

@@ -192,9 +192,9 @@ for (const provider of PROVIDERS) {
       const { html } = await sentCopy(mailbox, 'Agenda');
       expect(inside(html, 'strong', 'heavy'), html).toBe(true);
       expect(inside(html, 'em', 'slanted'), html).toBe(true);
-      // The checklist goes out as a list marked as one, its item inside.
+      // The unchecked item keeps its visible marker in the sent checklist.
       expect(html).toMatch(
-        /<ul\b[^>]*\bmd-check\b[^>]*>\s*<li\b[^>]*>(?:\s*<(?!\/)[^>]*>)*book the room/
+        /<ul\b[^>]*\bmd-check\b[^>]*>\s*<li\b[^>]*>\s*<span\b[^>]*data-email-checkbox="unchecked"[^>]*>☐ <\/span>(?:\s*<(?!\/)[^>]*>)*book the room/
       );
       confirmed('F-103');
     });
@@ -214,7 +214,11 @@ for (const provider of PROVIDERS) {
       did('AC-081');
 
       await page.keyboard.type('@ada');
-      await expect(page.getByText('People', { exact: true })).toBeVisible();
+      // People shows loading rows until the directory answers; Enter before
+      // the person is listed picks nobody.
+      await expect(
+        page.locator('.menu-surface').getByTitle(mailbox.inbox.email)
+      ).toBeVisible();
       await page.keyboard.press('Enter');
       did('AC-082');
       await expect(

@@ -34,7 +34,7 @@ export interface TrackedImport {
   /**
    * `staged` or `recorded_imported` when the ledger took it;
    * `already_imported` and `already_imported_by_teammate` mean it exists in
-   * Rox (`entry.item()`), so do not create a duplicate;
+   * Macro (`entry.item()`), so do not create a duplicate;
    * `previously_declined` means skip it; `import_in_progress` means leave it.
    */
   outcome: TrackImportOutcome;
@@ -46,7 +46,7 @@ export interface TrackedImport {
 export interface NotionPageImport {
   /**
    * `imported`, or `already_imported` / `already_imported_by_teammate` when
-   * the page was a Rox document before; `previously_declined` and
+   * the page was a Macro document before; `previously_declined` and
    * `import_in_progress` imported nothing.
    */
   outcome: ImportNotionPageResult;
@@ -60,12 +60,12 @@ export interface NotionPageImport {
  * with the team's imports. Check it before copying an item into Macro, so
  * nothing is imported twice.
  *
- * @routing Use when tracking one external item being copied into Macro, checking whether it was already imported, or importing one Notion page; not a whole Notion, Linear or Jira workspace, which goes through a reviewed import.
+ * @routing Use when tracking one external item being copied into Macro, checking whether it was already imported, or importing one Notion page; not a whole Notion, Linear, Jira or ClickUp workspace, which goes through a reviewed import.
  *
  * @agent
  * Stage an item with `track` before creating anything for it, and stop when
  * the outcome says it already exists, was declined, or is being imported.
- * After creating the Rox item yourself, record it with `recordImported`.
+ * After creating the Macro item yourself, record it with `recordImported`.
  * Import a single Notion page with `importNotionPage`, never by fetching and
  * recreating it.
  */
@@ -103,11 +103,14 @@ export class ImportNamespace {
   }
 
   /**
-   * Record that `item` was created in Rox from the external item, so it is
+   * Record that `item` was created in Macro from the external item, so it is
    * not imported again. The ledger stores each source's kind of item: a task
-   * for Linear and Jira, a document for Notion and a channel for Slack, and
-   * any other handle is refused. An earlier mapping wins: the outcome is then
-   * `already_imported` and `entry.item()` is the item recorded first.
+   * for Linear, Jira and Asana, a document for Notion and a channel for Slack,
+   * and any other handle is refused. HubSpot and Attio records are written
+   * only by their reviewed CRM import and ClickUp items only by the reviewed
+   * ClickUp import, so they are refused here. An earlier mapping wins: the
+   * outcome is then `already_imported` and `entry.item()` is the item
+   * recorded first.
    *
    * @write
    * @idempotent
@@ -117,7 +120,7 @@ export class ImportNamespace {
     item: ImportedItem,
   ): Promise<TrackedImport> {
     const expected = match(candidate.source)
-      .with('linear', 'jira', () => ({
+      .with('linear', 'jira', 'asana', () => ({
         kind: 'task',
         fits: item instanceof Task,
       }))
@@ -129,6 +132,26 @@ export class ImportNamespace {
         kind: 'channel',
         fits: item instanceof Channel,
       }))
+      .with('hubspot', () => {
+        throw new RoxError(
+          'A hubspot import is recorded only by the reviewed HubSpot import',
+        );
+      })
+      .with('attio', () => {
+        throw new RoxError(
+          'An attio import is recorded only by the reviewed Attio import',
+        );
+      })
+      .with('clickup', () => {
+        throw new RoxError(
+          'A clickup import is recorded only by the reviewed ClickUp import',
+        );
+      })
+      .with('google_drive', () => {
+        throw new RoxError(
+          'A google_drive import is recorded only by the reviewed Google Drive import',
+        );
+      })
       .exhaustive();
     if (!expected.fits)
       throw new RoxError(
@@ -138,7 +161,7 @@ export class ImportNamespace {
   }
 
   /**
-   * Import one Notion page as a Rox document through the caller's Notion
+   * Import one Notion page as a Macro document through the caller's Notion
    * connection, deduplicated against the ledger. Notion databases are not
    * imported; import a whole workspace through a reviewed import instead.
    *

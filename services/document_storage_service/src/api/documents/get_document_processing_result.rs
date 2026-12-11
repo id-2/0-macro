@@ -4,12 +4,15 @@ use axum::{
     http::StatusCode,
     response::IntoResponse,
 };
-use entity_access::inbound::axum_extractors::DocumentAccessExtractor;
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::response::GenericErrorResponse;
-use model::response::GenericResponse;
-use models_permissions::share_permission::access_level::ViewAccessLevel;
+use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
+use permissions_types::share_permission::access_level::ViewAccessLevel;
+use shared_types::response::GenericErrorResponse;
+use shared_types::response::GenericResponse;
 use sqlx::PgPool;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use crate::model::response::documents::get::GetDocumentProcessingResultResponse;
 

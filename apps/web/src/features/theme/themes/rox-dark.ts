@@ -2,8 +2,8 @@ import type { ThemeV3 } from '../types/themeTypes';
 
 /** Neutral outer background and inset content surfaces with a muted blue accent. */
 export const macroDarkTheme = {
-  id: 'Rox Dark',
-  name: 'Rox Dark',
+  id: 'Macro Dark',
+  name: 'Macro Dark',
   version: 3,
   mode: 'dark',
   colorTokens: {

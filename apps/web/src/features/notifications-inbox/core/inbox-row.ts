@@ -14,7 +14,9 @@ export type InboxRowType =
   | 'calendar_join_request'
   | 'access_requested'
   | 'access_granted'
-  | 'access_removed';
+  | 'access_removed'
+  | 'email_sharing_changed'
+  | 'team_member_joined';
 
 /** Who a row is from, per its newest notification. */
 export type InboxActor =
@@ -33,7 +35,7 @@ export type InboxRowAction =
   | { kind: 'open' }
   /** Answer the agent waiting for the viewer. */
   | { kind: 'answer' }
-  /** Review the pull request at `url`, outside Rox. */
+  /** Review the pull request at `url`, outside Macro. */
   | { kind: 'review'; url: string }
   /** Approve or deny an access request, accept or decline a join request. */
   | { kind: InboxDecision; targetId: string };
@@ -61,7 +63,7 @@ export type InboxRow<Content> = {
   latestAt: number;
   /** For a thread row, the top-level message it is about. */
   threadId?: string;
-  /** Absent when the row is from no one in Rox, such as an email sender. */
+  /** Absent when the row is from no one in Macro, such as an email sender. */
   actor?: InboxActor;
   /** What the viewer can do from the row, in button order. */
   actions: readonly InboxRowAction[];
@@ -81,8 +83,10 @@ export type InboxCardKind =
   | 'email'
   | 'comment'
   | 'invite'
+  | 'team_member_joined'
   | 'access'
   | 'agent'
+  | 'ping'
   | 'task'
   | 'pull_request'
   | 'event'
@@ -189,6 +193,18 @@ export function unmarkRows(
 ): RowMarks {
   const next = new Map(marks);
   for (const rowId of rowIds) next.delete(rowId);
+  return next;
+}
+
+/** Lift marks that still hold the revision each row was marked at. */
+export function unmarkRevisions(
+  marks: RowMarks,
+  rows: readonly Pick<InboxRow<unknown>, 'id' | 'revision'>[]
+): RowMarks {
+  const next = new Map(marks);
+  for (const row of rows) {
+    if (next.get(row.id) === row.revision) next.delete(row.id);
+  }
   return next;
 }
 

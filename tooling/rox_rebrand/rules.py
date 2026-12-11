@@ -18,6 +18,9 @@ SKIP_DIRS: frozenset[str] = frozenset({
 PROTECTED_PATH_PREFIXES: tuple[str, ...] = (
     "LICENSE",
     "apps/web/LICENSE",
+    "postmortems/",
+    "checks/checks/python/macro_email_domain.py",
+    "checks/tests/test_macro_email_domain.py",
     "tooling/rox_rebrand/",
     "tooling/rox_sync/",
     "tooling/scripts/crate_moves/",

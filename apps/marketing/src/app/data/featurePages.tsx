@@ -26,7 +26,7 @@ export const featurePages: FeaturePage[] = [
   },
   {
     Icon: IconEmail,
-    title: 'Rox Mail',
+    title: 'Macro Mail',
     href: '/email',
     description: 'All your email accounts in one inbox.',
   },

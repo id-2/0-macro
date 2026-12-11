@@ -1,6 +1,5 @@
 use crate::api::context::ApiContext;
 use cookie::{Cookie, SameSite};
-use email::domain::ports::{FirstInboxProvisionOutcome, FirstInboxProvisioner};
 use rox_auth::constant::{
     ROX_ACCESS_TOKEN_COOKIE, ROX_REFRESH_TOKEN_COOKIE, ROX_REGISTRATION_SESSION_COOKIE,
     SessionCookieScope, access_token_cookie_name_for, refresh_token_cookie_name_for,
@@ -9,6 +8,7 @@ use rox_env::Environment;
 use rox_env_var::maybe_env_vars;
 use rand::{Rng, seq::SliceRandom};
 use url::Url;
+use {email_core::ports::FirstInboxProvisionOutcome, email_core::ports::FirstInboxProvisioner};
 
 /// Short lifetime for the pre-passkey registration session cookie (`__Host-rox-reg-session`).
 pub const REGISTRATION_SESSION_COOKIE_TTL_MINUTES: i64 = 15;

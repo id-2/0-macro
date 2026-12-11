@@ -141,19 +141,19 @@ const loadSpans = () =>
 const renderSpans = () =>
   telemetry.spans.filter((span) => span.name === 'agent.session.render');
 
+type UpdatedEvent = { agentSessionId: string; logLive?: boolean };
 const updates = vi.hoisted(() => ({
-  listeners: new Set<(event: { agentSessionId: string }) => void>(),
+  listeners: new Set<(event: UpdatedEvent) => void>(),
 }));
 vi.mock('@queries/agent-session/session-metadata-sync', () => ({
-  subscribeAgentSessionUpdated: (
-    listener: (event: { agentSessionId: string }) => void
-  ) => {
+  subscribeAgentSessionUpdated: (listener: (event: UpdatedEvent) => void) => {
     updates.listeners.add(listener);
     return () => updates.listeners.delete(listener);
   },
 }));
-function invalidate(id = SESSION) {
-  for (const listener of updates.listeners) listener({ agentSessionId: id });
+function invalidate(id = SESSION, logLive?: boolean) {
+  for (const listener of updates.listeners)
+    listener({ agentSessionId: id, ...(logLive ? { logLive } : {}) });
 }
 
 const analytics = vi.hoisted(() => ({ track: vi.fn() }));
@@ -306,7 +306,7 @@ describe('AgentSession', () => {
 
     const result = await live.issue(
       { type: 'prompt', prompt: 'hi' },
-      { userId: 'macro|wolf@rox.one' }
+      { userId: 'macro|wolf@macro.com' }
     );
 
     expect(result.isOk()).toBe(true);
@@ -316,7 +316,7 @@ describe('AgentSession', () => {
     expect(speculation).toMatchObject({
       kind: 'speculated',
       action: { type: 'prompt', prompt: 'hi' },
-      userId: 'macro|wolf@rox.one',
+      userId: 'macro|wolf@macro.com',
     });
     const actionId = (speculation as { actionId: string }).actionId;
     // The POST carries the speculated id so the harness can accept it.
@@ -570,6 +570,25 @@ describe('AgentSession', () => {
     ]);
     live.release();
     expect(updates.listeners.size).toBe(0);
+  });
+
+  it('does not refetch the log for an update whose rows arrive live', async () => {
+    const live = AgentSession.acquire(SESSION);
+    await live.load();
+    expect(logSource.watch).toHaveBeenCalledTimes(1);
+
+    // A turn starting or ending: its frames come through the follow.
+    invalidate(SESSION, true);
+    deliver(row(2));
+    await vi.waitFor(() =>
+      expect(inputs().at(-1)).toEqual({ kind: 'confirmed', row: row(2) })
+    );
+    expect(logSource.watch).toHaveBeenCalledTimes(1);
+
+    // Recovery publishes without it, and still rereads the durable log.
+    invalidate();
+    expect(logSource.watch).toHaveBeenCalledTimes(2);
+    live.release();
   });
 
   it('coalesces repeated invalidations and catches one received during initial loading', async () => {
@@ -1420,7 +1439,7 @@ describe('AgentSession', () => {
 
       await live.issue(
         { type: 'prompt', prompt: 'hi' },
-        { userId: 'macro|wolf@rox.one' }
+        { userId: 'macro|wolf@macro.com' }
       );
       await settle();
       const actionId = (
@@ -1438,7 +1457,7 @@ describe('AgentSession', () => {
             agentSessionId: SESSION,
             key: '1:user',
             turn: 1,
-            author: { kind: 'user', userId: 'macro|wolf@rox.one' },
+            author: { kind: 'user', userId: 'macro|wolf@macro.com' },
             requestId: actionId,
             parts: [{ kind: 'text', text: 'hi' }],
             stop: null,

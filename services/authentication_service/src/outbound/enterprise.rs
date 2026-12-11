@@ -8,17 +8,16 @@ use fusionauth::{
     FusionAuthClient,
     error::{FusionAuthClientError, GenericErrorResponse},
 };
-use harnesses::{
-    domain::{models::HarnessOwner, ports::HarnessRepo},
-    outbound::pg_harness_repo::PgHarnessRepo,
-};
+use harnesses_core::{models::HarnessOwner, ports::HarnessRepo};
+use harnesses_outbound::pg_harness_repo::PgHarnessRepo;
 use rox_auth::middleware::decode_jwt::{
     JwtValidationArgs, decode_macro_access_token_allow_expired,
 };
 use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use sqlx::PgPool;
 use std::sync::Arc;
-use teams::{domain::team_repo::TeamRepository, outbound::team_repo::TeamRepositoryImpl};
+use teams_core::team_repo::TeamRepository;
+use teams_outbound::team_repo::TeamRepositoryImpl;
 use uuid::Uuid;
 
 /// Team membership adapter that exposes no billing enterprise-flag read.

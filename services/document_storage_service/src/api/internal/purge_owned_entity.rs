@@ -15,9 +15,15 @@ use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
 };
-use entity_registry::{OwnedPurgeOutcome, Owner, PurgeOwnedEntity, RegisteredEntityType};
-use rox_authorization::{InternalOnly, RoxAuthorizationExtractor};
 use uuid::Uuid;
+use {
+    entity_registry_core::OwnedPurgeOutcome, entity_registry_core::Owner,
+    entity_registry_core::PurgeOwnedEntity, entity_registry_core::RegisteredEntityType,
+};
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 use crate::api::context::AuthorizationService;
 

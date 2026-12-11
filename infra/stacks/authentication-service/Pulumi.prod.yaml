@@ -1,4 +1,6 @@
 config:
+  # Enable after this environment runs the authentication image with RPC on 8445.
+  authentication-service:register_rpc_targets: false
   aws-native:region: us-east-1
   aws:region: us-east-1
   authentication-service:rox_db_secret_key: macro-db-prod
@@ -17,7 +19,7 @@ config:
   authentication-service:rox_cache_secret_key: macro-cache-prod
   authentication-service:jwt_secret_key: fusionauth-jwt-secret-prod
   authentication-service:fusionauth_client_id: fusionauth-client-id-key-prod
-  authentication-service:fusionauth_issuer: auth.rox.one
+  authentication-service:fusionauth_issuer: auth.macro.com
   authentication-service:google_client_id: google-client-id-prod
   authentication-service:google_client_secret_key: google-client-secret-prod
   authentication-service:rox_api_token_private_secret_key: macro-api-token-private-key-prod

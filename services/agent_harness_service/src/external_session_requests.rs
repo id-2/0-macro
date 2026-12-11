@@ -7,15 +7,20 @@
 
 use std::time::Duration;
 
-use agent_session::domain::error::AgentSessionError;
-use agent_session::domain::model::{AgentSession, SessionSource};
-use agent_session::domain::ports::{
-    AgentSessionRepo, ExternalSessionRequester, RequestedExternalSession,
-};
-use agent_trigger::domain::broker_events::{AgentSessionMacroEvent, AgentSessionRequestedEvent};
-use harnesses::outbound::pg_harness_repo::PgHarnessRepo;
-use rox_event_broker::RoxEventBroker;
+use agent_session_core::error::AgentSessionError;
+use harnesses_outbound::pg_harness_repo::PgHarnessRepo;
+use rox_event_broker_core::RoxEventBroker;
 use model_owner::Owner;
+use {agent_session_core::model::AgentSession, agent_session_core::model::SessionSource};
+use {
+    agent_session_core::ports::AgentSessionRepo,
+    agent_session_core::ports::ExternalSessionRequester,
+    agent_session_core::ports::RequestedExternalSession,
+};
+use {
+    agent_trigger_core::broker_events::AgentSessionMacroEvent,
+    agent_trigger_core::broker_events::AgentSessionRequestedEvent,
+};
 
 /// How long a runtime gets to create the session before the request is
 /// refused. A daemon that is up answers well inside this; one that is down
@@ -50,7 +55,7 @@ where
     async fn request(
         &self,
         request: RequestedExternalSession,
-    ) -> agent_session::domain::error::Result<AgentSession> {
+    ) -> agent_session_core::error::Result<AgentSession> {
         let session_id = request.session_id;
         // A caller-named id that already holds a session is taken, whoever's
         // it is: answering with it would hand a retry or a racing create a
@@ -128,7 +133,7 @@ where
                             "no runtime created the requested session in time"
                         );
                         return Err(AgentSessionError::RuntimeUnavailable(
-                            "this agent's machine did not open the session; make sure roxd is running and up to date",
+                            "this agent's machine did not open the session; make sure macrod is running and up to date",
                         ));
                     }
                 }

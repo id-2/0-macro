@@ -1,4 +1,4 @@
-# Rox call rooms
+# Macro call rooms
 
 The SDK’s `calls/node` and `calls/browser` entry points connect call handles to a
 real LiveKit room. Install
@@ -30,10 +30,10 @@ const { connectRoom } = await import('@rox-one/sdk/calls/browser');
 ## Voice agent (Node or Bun)
 
 ```ts
-import { Rox } from '@rox-one/sdk';
+import { Macro } from '@rox-one/sdk';
 import { connectRoom } from '@rox-one/sdk/calls/node';
 
-const macro = new Rox();
+const macro = new Macro();
 const call = await macro.channels.byId(channelId).activeCall();
 if (!call) throw new Error('No active call');
 
@@ -80,3 +80,23 @@ import { publishScreen } from '@rox-one/sdk/calls/browser';
 const share = await publishScreen(room);
 await share.stopped; // resolves after the picker track ends or stop() completes
 ```
+
+## A scheduled meeting can end more than once
+
+When everyone leaves a scheduled meeting and someone rejoins through its link
+before its scheduled end, the meeting resumes as the same call: the same call
+id, chat, sharing and recording choices, in a new room. So for one call id:
+
+- `call.started` and `call.ended` (and the participant events) can arrive
+  more than once: started, ended, started, ended. Treat `call.ended` as "this
+  session ended", not "this call is over for good". After the scheduled end a
+  rejoin starts a new call with a new id. Channel and instant calls never
+  resume.
+- `call.recording_ready` and `call.summarized` can arrive again after the
+  later session ends; the record and summary then cover the whole call.
+- While the call is live again, `macro.calls.byId(id)` reads the live call
+  (`isActive` true).
+- Each session's recording is a part: `CallRecord.recordingParts()` lists
+  them in order with their windows, and
+  `call.recording.bytes({ part: 1 })` reads one. A recording whose owner
+  stopped and resumed it has parts the same way.

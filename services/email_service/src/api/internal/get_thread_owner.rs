@@ -3,10 +3,13 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use email::domain::message_reads::ThreadOwnerError;
-use rox_authorization::{InternalOnly, RoxAuthorizationExtractor};
-use model::response::ErrorResponse;
+use email_core::message_reads::ThreadOwnerError;
+use shared_types::response::ErrorResponse;
 use uuid::Uuid;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[tracing::instrument(skip(ctx))]
 pub async fn handler(

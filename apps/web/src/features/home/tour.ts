@@ -9,7 +9,7 @@ export const homeTour = defineViewTour({
   title: 'Home',
   video: {
     youtubeId: 'Fn5hdzXsQQ8',
-    title: 'Rox Product Demo',
+    title: 'Macro Product Demo',
     duration: '4:45',
   },
   steps: [

@@ -3,8 +3,11 @@ use crate::api::context::{ApiContext, AuthorizationService};
 use axum::Json;
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::document_storage_service_internal::GetItemIDsResponse;
+use shared_types::document_storage_service_internal::GetItemIDsResponse;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(serde::Deserialize)]
 pub struct Params {

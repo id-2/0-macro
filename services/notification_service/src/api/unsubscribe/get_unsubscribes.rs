@@ -4,9 +4,12 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::response::ErrorResponse;
 use model_notifications::UserUnsubscribe;
+use shared_types::response::ErrorResponse;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use crate::api::context::{ApiContext, AuthorizationService};
 

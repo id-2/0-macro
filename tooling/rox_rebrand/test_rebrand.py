@@ -66,11 +66,18 @@ class RoxRebrandTests(unittest.TestCase):
                 encoding="utf-8",
             )
 
-            # 5. Upstream deploy workflow trigger neutralization
+            # 5. Upstream deploy workflow trigger neutralization + product macro.com + _macro_ module/sql renames
             wf_dir = root / ".github" / "workflows"
             wf_dir.mkdir(parents=True)
             (wf_dir / "deploy_on_push.yml").write_text(
                 "name: Deploy on Push\non:\n  push:\n    branches:\n      - main\njobs:\n  deploy:\n    runs-on: ubuntu-latest\n",
+                encoding="utf-8",
+            )
+            (root / "README.md").write_text("Visit https://macro.com and https://docs.macro.com\n", encoding="utf-8")
+            (crate_dir / "gtm_macro_staff.rs").write_text("pub struct Staff;\n", encoding="utf-8")
+            (crate_dir / "linked_macro_users.sql").write_text("SELECT 1;\n", encoding="utf-8")
+            (crate_dir / "lib.rs").write_text(
+                'pub mod gtm_macro_staff;\nuse crate::gtm_macro_staff::Staff;\nconst Q: &str = "src/linked_macro_users.sql";\n',
                 encoding="utf-8",
             )
 
@@ -115,10 +122,18 @@ class RoxRebrandTests(unittest.TestCase):
             self.assertTrue((sqlx_dir / f"query-{exp_h}.json").is_file())
             self.assertFalse((sqlx_dir / f"query-{orig_h}.json").exists())
 
-            # Verify workflow trigger neutralized
+            # Verify workflow trigger neutralized + product macro.com + _macro_ module/sql renames
             wf_txt = (wf_dir / "deploy_on_push.yml").read_text()
             self.assertIn("workflow_dispatch: {}", wf_txt)
             self.assertNotIn("branches:", wf_txt)
+            self.assertEqual(
+                (root / "README.md").read_text(),
+                "Visit https://rox.one and https://docs.rox.one\n",
+            )
+            new_lib_rs = (root / "crates" / "platform" / "auth" / "rox_auth" / "src" / "lib.rs").read_text()
+            self.assertIn("pub mod gtm_rox_staff;", new_lib_rs)
+            self.assertIn("use crate::gtm_rox_staff::Staff;", new_lib_rs)
+            self.assertIn('"src/linked_rox_users.sql"', new_lib_rs)
 
             # Second pass (--check) MUST be 100% idempotent (0 changes)
             res2 = run_engine(root, check_only=True)

@@ -7,13 +7,16 @@ use rox_auth::{
     rox_api_token::{EncodeMacroApiTokenArgs, encode_macro_api_token},
     middleware::decode_jwt::JwtValidationArgs,
 };
-use rox_authorization::{
-    InternalAuthConfig, RoxAuthJwtValidator, RoxAuthorizationState,
-    PgUserApiKeyAuthorizationRepo, PgUserApiKeyAuthorizer,
-};
 use std::sync::Arc;
 use tower::ServiceExt;
 use uuid::Uuid;
+use {
+    rox_authorization_core::models::InternalAuthConfig,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_outbound::RoxAuthJwtValidator,
+    rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
+    rox_authorization_outbound::PgUserApiKeyAuthorizer,
+};
 
 const PRIVATE: &str = include_str!(
     "../../../../tooling/xtask/crates/xtask_local/src/local/identity/macro-api-token.local.private.pem"
@@ -34,7 +37,7 @@ fn router() -> Router {
             api_key: "test-internal-key".to_owned(),
             default_user_id: None,
         },
-        rox_authorization::NoBotAuthorizer,
+        rox_authorization_core::ports::NoBotAuthorizer,
         PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db)),
     )));
     hide_sign_in_emails_from_programs(
@@ -66,7 +69,9 @@ fn token(agent: Option<Uuid>, routine: Option<Uuid>) -> String {
         agent_correlation_id: None,
         agent_session_id: None,
         routine_id: routine,
+        routine_run: None,
         agent_scope: None,
+        artifact_id: None,
     })
     .unwrap()
 }
@@ -75,7 +80,7 @@ async fn read(bearer: &str, code_execution: bool) -> String {
     let mut request =
         Request::get("/email/messages/m1").header("authorization", format!("Bearer {bearer}"));
     if code_execution {
-        request = request.header(rox_authorization::CODE_EXECUTION_HEADER, "1");
+        request = request.header(rox_authorization_inbound::CODE_EXECUTION_HEADER, "1");
     }
     let response = router()
         .oneshot(request.body(Body::empty()).unwrap())

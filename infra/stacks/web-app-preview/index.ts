@@ -9,7 +9,7 @@ const usEast1Provider = new aws.Provider('us-east-1-provider', {
   region: 'us-east-1',
 });
 
-// Create certificate for *.preview.rox.one
+// Create certificate for *.preview.macro.com
 const previewCert = new aws.acm.Certificate(
   `${BASE_NAME}-cert`,
   {

@@ -19,7 +19,7 @@
               "Enum": [
                 "GMAIL",
                 "OUTLOOK",
-                "ROX"
+                "IMAP"
               ]
             }
           }

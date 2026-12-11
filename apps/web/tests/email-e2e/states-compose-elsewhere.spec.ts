@@ -36,6 +36,22 @@ async function draftAttachments(mailbox: Mailbox): Promise<number> {
     .flatMap((message) => message.attachments_draft ?? []).length;
 }
 
+/** Where the service's write of the user's one draft to its mailbox stands. */
+async function draftOperation(mailbox: Mailbox): Promise<string | undefined> {
+  const [thread] = await draftThreads(mailbox);
+  if (!thread) return undefined;
+  const draft = (await threadMessages(mailbox, thread.id)).find(
+    (message) => message.is_draft
+  );
+  const operation = draft?.operation_status as
+    | { state: string; issue: string | null }
+    | null
+    | undefined;
+  return operation
+    ? [operation.state, operation.issue].filter(Boolean).join(' ')
+    : undefined;
+}
+
 /** How many reads of the queued sends `page` has sent and not had answered. */
 function openSendReads(page: Page): () => number {
   const open = new Set<Request>();
@@ -81,6 +97,13 @@ for (const provider of PROVIDERS) {
       await expect
         .poll(() => draftAttachments(mailbox), { timeout: 30_000 })
         .toBe(1);
+      // The file joining an Outlook draft is a save the service writes to
+      // the mailbox in the background; the other browser opens the draft
+      // once that save is done, however long the save takes.
+      if (provider === 'OUTLOOK')
+        await expect
+          .poll(() => draftOperation(mailbox), { timeout: 30_000 })
+          .toBe('SYNCHRONIZED');
 
       const other = await draftElsewhere(browser, mailbox, 'Upload pending');
       await expect(
@@ -171,9 +194,11 @@ test.describe('a send queued in one browser', () => {
 // sendable in another that has its link open: it never learns the draft is
 // gone.
 // The draft lifecycle is Macro's own: Gmail only.
-test('known bug: deleted-draft-open-elsewhere-stays-editable: a draft deleted in one browser says so in the other @known-bug', {
-  tag: '@known-bug',
-}, async ({ page, mailbox, browser }) => {
+test('a draft deleted in one browser says so in the other', async ({
+  page,
+  mailbox,
+  browser,
+}) => {
   await composeNew(page, mailbox, {
     to: 'grace@example.com',
     subject: 'Deleted elsewhere',
@@ -194,6 +219,7 @@ test('known bug: deleted-draft-open-elsewhere-stays-editable: a draft deleted in
   await expect(
     notice(other.page, 'This draft is no longer available.')
   ).toBeVisible({ timeout: 40_000 });
+  await expect(other.page.getByPlaceholder(/subject/i)).toBeDisabled();
   const otherSend = other.page.getByRole('button', {
     name: 'Send email',
     exact: true,

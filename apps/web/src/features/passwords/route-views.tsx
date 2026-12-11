@@ -1,6 +1,3 @@
-import { ViewShell } from '@app/components/view-shell';
-import { ViewSkeleton } from '@app/components/view-shell/ViewSkeleton';
-import { t } from '@app/lib/i18n';
 import { useBeforeLeave } from '@app/lib/split-router';
 import { usePending } from '@app/observability/flow';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
@@ -18,6 +15,7 @@ import { useUserNames } from '@queries/auth';
 import { isCurrentQueryAccount } from '@queries/auth/account-scope';
 import { useQueryAccount } from '@queries/auth/use-query-account';
 import { useCurrentTeamQuery } from '@queries/team/teams';
+import { getGraphqlSoupClient } from '@service-storage/graphql-soup';
 import {
   createMemo,
   createSignal,
@@ -29,10 +27,15 @@ import {
 } from 'solid-js';
 import { VaultBlockedState } from './components/vault-blocked-state';
 import { PasswordsProvider } from './context/passwords-context';
+import { PasswordsSkeleton } from './passwords-view-skeleton';
 import { createAgentRequestSource } from './queries/agent-requests';
 import { createSessionImportResume } from './queries/import-resume';
 import { passwordRecipients } from './queries/recipients';
 import { createPasswordSource } from './queries/source';
+import {
+  createGraphqlVaultMetadata,
+  hasLiveGraphqlCache,
+} from './queries/vault-metadata';
 import {
   focusFromParams,
   type PasswordsFocus,
@@ -44,32 +47,6 @@ import {
 const CreateTeamDialog = lazy(async () => ({
   default: (await import('@app/features/settings/Team')).CreateTeamDialog,
 }));
-
-function PasswordsSkeleton() {
-  return (
-    <ViewShell.Root
-      class="h-full min-h-0"
-      asidePreferenceKey="passwords"
-      aside={{ preserveDuringResize: false }}
-      main={{ preferredWidth: 480 }}
-      resizable
-    >
-      <ViewSkeleton.Sidebar
-        title={t('passwords.title')}
-        createLabel={t('passwords.newItem')}
-      >
-        <ViewSkeleton.Rows label={t('passwords.loading')} class="mt-3" />
-      </ViewSkeleton.Sidebar>
-      <ViewSkeleton.Main
-        title={t('passwords.all')}
-        controls={[t('passwords.newItem'), 1]}
-        searchPlaceholder={t('passwords.search')}
-      >
-        <ViewSkeleton.Rows label={t('passwords.loading')} class="px-2" />
-      </ViewSkeleton.Main>
-    </ViewShell.Root>
-  );
-}
 
 /**
  * An account without a team: how to start, with both ways to get a team.
@@ -187,6 +164,12 @@ function PasswordsTeamView() {
               const viewer = new AbortController();
               onCleanup(() => viewer.abort());
               const isCurrent = () => isCurrentQueryAccount(current.account);
+              // A team's vault id is its team's id.
+              const metadata = createGraphqlVaultMetadata(
+                getGraphqlSoupClient(),
+                current.teamId,
+                hasLiveGraphqlCache
+              );
               return (
                 <PasswordsProvider
                   value={{
@@ -198,6 +181,7 @@ function PasswordsTeamView() {
                       isCurrent,
                       signal: viewer.signal,
                     }),
+                    metadata,
                     recipients,
                     recipientsLoading: () =>
                       team.isLoading || names().some((name) => name.loading),
@@ -236,5 +220,4 @@ function PasswordsTeamView() {
     </SplitPanel.Root>
   );
 }
-
 export const PasswordsRouteView = withAuth(PasswordsTeamView);

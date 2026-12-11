@@ -1,5 +1,5 @@
 use rox_user_id::user_id::RoxUserIdStr;
-use notification::domain::models::email_notification_digest::ports::PushNotificationChecker;
+use notification_core::models::email_notification_digest::ports::PushNotificationChecker;
 use rootcause::Report;
 
 /// Prompts the user to decide whether push notifications are enabled for a user.

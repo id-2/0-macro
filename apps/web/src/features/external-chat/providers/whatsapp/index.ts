@@ -10,7 +10,7 @@ export const whatsappProvider: ChatProvider = {
     fromMarkdown: markdownToWhatsApp,
   },
   // Text, formatting, files and mentions of the chat's own participants;
-  // nothing Rox-only.
+  // nothing Macro-only.
   composerFeatures: {
     mentions: 'participants',
     createItems: false,

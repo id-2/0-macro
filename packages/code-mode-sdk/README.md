@@ -4,14 +4,16 @@ This build package bundles the actual public `@rox-one/sdk` and Handlebars for
 Deno. It adds no tool-name proxy or alternate API. Nested namespaces, entity
 handles, promises and async iterators retain the public SDK implementation.
 
-The agent supplies a JavaScript ES module exporting `async main(context)`. The
-trusted bootstrap provides authenticated `macro`, `session`, and `execution`
-handles plus `token`, `hosts`, `sessionId` and `executionId`. Explicit imports from
+The agent supplies a TypeScript ES module exporting
+`async main(context: CodeContext)`, type-checked against `sdk-types.json` (the
+SDK's declarations plus Handlebars') before it runs. The trusted bootstrap
+provides authenticated `macro`, `session`, and `execution` handles plus
+`token`, `hosts`, `sessionId` and `executionId`. Explicit imports from
 `@rox-one/sdk` and `handlebars` resolve to local build artifacts; no downloads
-or TypeScript compilation happen during a run. SDK local portmap discovery is
+happen during a run, and Deno strips the types. SDK local portmap discovery is
 removed from the bundle because service hosts are supplied by the harness.
 
-The harness mints a Rox API JWT for the owner, lasting 60 seconds, after the
+The harness mints a Macro API JWT for the owner, lasting 60 seconds, after the
 session's execution approval policy permits the run. Its signed agent identity comes from
 the authenticated session. SDK messages use that agent as sender and record the
 owner as `triggered_by`; other SDK endpoints retain normal user authentication.
@@ -19,7 +21,7 @@ External chat reads, sends and media uploads use the credential owner's own
 provider connection. Owner API tokens can send, including signed agent-attributed tokens;
 bot credentials never send. Pairing and account/access controls require the person's
 bearer session.
-Deno permits network access only to configured Rox service hosts and denies
+Deno permits network access only to configured Macro service hosts and denies
 filesystem writes, arbitrary imports, subprocesses, environment access and FFI.
 User API authorization and metering apply. Tokens expire; process exit does not
 revoke them. Source and final results are journaled, credentials are not.
@@ -45,7 +47,7 @@ guides; `ReadCodeDocs` provides symbol references. See [documentation hosting](.
 selects likely entity indexes before a code-mode turn, bounded by
 one second and a context byte cap; failure leaves the compact catalog available.
 There is no runtime documentation helper. See the
-[agent playbook](../../crates/agent_code_mode/SKILL.md).
+[agent playbook](../../crates/ai/code_mode/agent_code_mode/SKILL.md).
 
 ```sh
 bun run --cwd packages/code-mode-sdk generate   # writes the assets to dist/
@@ -58,9 +60,9 @@ The generated `sdk.mjs`, `handlebars.mjs`, `documentation.json`,
 writes), `hosts.json` (every service the SDK can reach, with its host in each
 environment) and `sdk-types.json` (the SDK's declarations routine code is
 type-checked against, with their fingerprint) are build outputs, never
-committed. `crates/code_mode_assets`
+committed. `crates/ai/code_mode/code_mode_assets`
 builds them when it compiles: local cargo runs `scripts/generate.ts` with bun,
 and Nix builds and Rust CI use the `code-mode-assets` flake package through
 `CODE_MODE_ASSETS_DIR`. See that crate's `AGENTS.md`.
-Real Deno integration tests live in `crates/code_execution`; public SDK entity
+Real Deno integration tests live in `crates/ai/code_mode/code_execution/outbound`; public SDK entity
 behavior is tested under `packages/sdk/tests`.

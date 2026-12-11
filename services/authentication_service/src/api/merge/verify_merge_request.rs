@@ -6,13 +6,16 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rox_authorization::{AccountHolderOrInternal, RoxAuthorizationExtractor};
 use rox_middleware::tracking::ClientIp;
+use {
+    rox_authorization_inbound::AccountHolderOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 use crate::api::context::{ApiContext, AuthorizationService};
 use fusionauth::identity_provider::{IdentityProviderLink, LinkUserRequest};
 
-use model::response::{EmptyResponse, ErrorResponse};
+use shared_types::response::{EmptyResponse, ErrorResponse};
 
 #[derive(serde::Deserialize)]
 pub struct Params {

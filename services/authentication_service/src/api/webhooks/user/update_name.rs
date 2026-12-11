@@ -4,13 +4,18 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rox_authorization::{InternalOnly, RoxAuthorizationExtractor};
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 use crate::api::context::{ApiContext, AuthorizationService};
 
 use rox_db_client::user::update_user_name::update_user_name;
 
-use model::{authentication::webhooks::update_name::UpdateNameWebhook, response::EmptyResponse};
+use shared_types::{
+    authentication::webhooks::update_name::UpdateNameWebhook, response::EmptyResponse,
+};
 
 use sqlx::{Pool, Postgres};
 

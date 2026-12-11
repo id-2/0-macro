@@ -10,10 +10,13 @@ use super::profile_picture_change::{
 };
 use crate::api::context::{ApiContext, AuthorizationService};
 
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
 use rox_db_client::user::update_profile_picture::update_profile_picture;
-use model::response::{EmptyResponse, ErrorResponse};
 use serde::Deserialize;
+use shared_types::response::{EmptyResponse, ErrorResponse};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(Deserialize, Debug, utoipa::IntoParams)]
 pub struct ProfilePictureQueryParams {

@@ -48,7 +48,7 @@ const TABS: {
 
 /**
  * ChannelDetailTopBar: title, inset tabs (icons when the bar runs out of
- * room), then Invite, Call or Join, and Ask Rox. The live Call tab shows
+ * room), then Invite, Call or Join, and Ask Macro. The live Call tab shows
  * while a call runs in the channel.
  */
 export function ChannelTopBar(props: {
@@ -125,14 +125,14 @@ export function ChannelTopBar(props: {
         <Button
           variant="plain"
           size="md"
-          aria-label="Ask Rox"
+          aria-label="Ask Macro"
           onClick={props.onAsk}
           disabled={!props.onAsk}
-          tooltip="Ask Rox"
+          tooltip="Ask Macro"
           class="call-bar-action"
         >
           <Sparkle />
-          <span class="call-bar-label">Ask Rox</span>
+          <span class="call-bar-label">Ask Macro</span>
         </Button>
       </div>
     </ViewShell.TopBar>
@@ -419,7 +419,7 @@ export function ChannelParticipants(props: { people: CallPerson[] }) {
                 {homepagePeople[person].name}
               </span>
               <span class="truncate text-xs text-ink-muted">
-                {person}@rox.one
+                {person}@macro.com
               </span>
             </span>
           </div>

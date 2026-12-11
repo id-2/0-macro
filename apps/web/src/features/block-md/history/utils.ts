@@ -1,5 +1,5 @@
 import { isMacroAgentId, ROX_AGENT_NAME } from '@core/constant/macroAgent';
-import { macroIdToEmail, tryRoxId } from '@core/user';
+import { getDisplayName, getShownEmail, tryRoxId } from '@core/user';
 import { getHashedPaletteColor } from '@ui/utils/palette';
 
 export function userColor(userId: string): string {
@@ -30,7 +30,8 @@ export function userLabel(userId: string): string {
   if (onBehalfOf !== undefined) return `${userLabel(onBehalfOf)} (AI)`;
   if (isMacroAgentId(userId)) return `${ROX_AGENT_NAME} (AI)`;
   const id = tryRoxId(userId);
-  return id ? macroIdToEmail(id) : userId;
+  if (!id) return userId;
+  return getShownEmail(id) ?? getDisplayName(id);
 }
 
 export function formatTimestamp(at: Date): string {

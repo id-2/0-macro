@@ -1,6 +1,7 @@
-import { useFeatureFlag } from '@app/lib/analytics/posthog';
-import { enableRoxComputers } from '@core/constant/featureFlags';
-import { useComputersQuery } from '@queries/computers/computers';
+import {
+  useComputersQuery,
+  useRoxComputersRollout,
+} from '@queries/computers/computers';
 import { queryReadyGate } from '@queries/gate';
 import { useCurrentTeamQuery } from '@queries/team/teams';
 import type { ComputerStatus } from '@service-auth/computers';
@@ -11,7 +12,7 @@ import type { ComputerStatus } from '@service-auth/computers';
  * fetched or shown, so Settings and Billing look as they do without them.
  */
 export function useTeamComputers() {
-  const flag = useFeatureFlag(enableRoxComputers);
+  const flag = useRoxComputersRollout();
   const team = useCurrentTeamQuery();
   const enabled = () =>
     flag().enabled && queryReadyGate(team) && team.data !== null;

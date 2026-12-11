@@ -4,10 +4,13 @@ use axum::{
     Json,
     extract::{Path, State},
 };
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::response::ErrorResponse;
+use shared_types::response::ErrorResponse;
 use utoipa::ToSchema;
 use uuid::Uuid;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// The response returned from the get attachment endpoint
 #[derive(Debug, serde::Serialize, serde::Deserialize, ToSchema)]
@@ -16,7 +19,7 @@ pub struct GetAttachmentDocumentIDResponse {
     pub document_id: String,
 }
 
-/// Get the Rox document id for an email attachment, uploading it if it doesn't already exist.
+/// Get the Macro document id for an email attachment, uploading it if it doesn't already exist.
 #[utoipa::path(
     get,
     tag = "Attachments",

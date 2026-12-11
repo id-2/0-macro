@@ -8,8 +8,11 @@ use utoipa::ToSchema;
 
 use crate::api::context::{ApiContext, AuthorizationService};
 
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::response::ErrorResponse;
+use shared_types::response::ErrorResponse;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(serde::Deserialize, serde::Serialize, Debug)]
 pub struct Params {

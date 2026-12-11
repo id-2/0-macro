@@ -31,11 +31,12 @@ import { PosthogProvider } from '@app/lib/analytics/posthog';
 import { FloatRegionHost } from '@components/app/mobile/float-regions/FloatRegionHost';
 import { SidePanel } from '@components/app/side-panel';
 import { ToastRegion } from '@core/component/Toast/ToastRegion';
-import { ChannelsContextProvider } from '@core/context/channels';
+import { ChannelDirectoryProvider } from '@core/context/channels';
 import { QuickAccessContextProvider } from '@core/context/quickAccess/context';
 import type { QuickAccessContextValue } from '@core/context/quickAccess/types';
 import { UserContextProvider } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
+import { staticChannelDirectory } from '@queries/channel/directory';
 import { queryClient } from '@queries/client';
 import { useExternalChatsQuery } from '@queries/external-chats';
 import { queryReadyGate } from '@queries/gate';
@@ -54,7 +55,7 @@ document.documentElement.dataset.touchDevice = String(isTouchDevice());
 
 /** The production adapter and real queries; only the network is the test's. */
 /**
- * `?passkey=native` stands in for Rox desktop's authenticator, which a
+ * `?passkey=native` stands in for Macro desktop's authenticator, which a
  * browser can't run: it shows the caBLE QR event and waits for the phone.
  */
 const nativePasskey: PasskeyCapability = {
@@ -211,9 +212,11 @@ render(
           <UserContextProvider>
             <Suspense fallback={<p>Loading identity…</p>}>
               <EmailLinksContextProvider>
-                {/* The app root provides Rox's items; the composer's `@` menu
+                {/* The app root provides Macro's items; the composer's `@` menu
                     reads them. An external chat offers only its people. */}
-                <ChannelsContextProvider>
+                <ChannelDirectoryProvider
+                  directory={staticChannelDirectory(() => [])}
+                >
                   <QuickAccessContextProvider value={noQuickAccess}>
                     <Router
                       root={(props) => (
@@ -226,7 +229,7 @@ render(
                       <Route path="*" component={Page} />
                     </Router>
                   </QuickAccessContextProvider>
-                </ChannelsContextProvider>
+                </ChannelDirectoryProvider>
               </EmailLinksContextProvider>
             </Suspense>
           </UserContextProvider>

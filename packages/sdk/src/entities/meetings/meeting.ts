@@ -156,7 +156,7 @@ export class Meeting extends RoxEntity<MeetingRecord> {
   }
 
   /**
-   * Invite Rox users.
+   * Invite Macro users.
    *
    * @write
    */

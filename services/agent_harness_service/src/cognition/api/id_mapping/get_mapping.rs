@@ -7,9 +7,12 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
 };
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// Path parameters for the get endpoint.
 #[derive(Deserialize)]

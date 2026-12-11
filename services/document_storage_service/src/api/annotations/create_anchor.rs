@@ -9,10 +9,10 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use connection_gateway_client::ConnectionGatewayClient;
-use entity_access::inbound::axum_extractors::DocumentAccessExtractor;
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
+use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
 use rox_db_client::annotations::create_anchor::create_unthreaded_anchor;
-use model::{
+use permissions_types::share_permission::access_level::CommentAccessLevel;
+use shared_types::{
     annotations::{
         AnnotationIncrementalUpdate,
         create::{CreateUnthreadedAnchorRequest, CreateUnthreadedAnchorResponse},
@@ -20,8 +20,11 @@ use model::{
     document::DocumentBasic,
     response::ErrorResponse,
 };
-use models_permissions::share_permission::access_level::CommentAccessLevel;
 use sqlx::PgPool;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use super::annotation_error_response;
 

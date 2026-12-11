@@ -5,15 +5,20 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Json, Response},
 };
-use email::domain::backfill_jobs::{BackfillJobAccess, BackfillLookupError};
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::response::{EmptyResponse, ErrorResponse};
-use models_email::email::service::backfill::BackfillJob;
-use models_email::email::service::link::Link;
+use email_types::email::service::backfill::BackfillJob;
+use email_types::email::service::link::Link;
+use shared_types::response::{EmptyResponse, ErrorResponse};
 use sqlx::types::Uuid;
 use strum_macros::AsRefStr;
 use thiserror::Error;
 use utoipa::ToSchema;
+use {
+    email_core::backfill_jobs::BackfillJobAccess, email_core::backfill_jobs::BackfillLookupError,
+};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// The response returned from the get backfill job endpoint
 #[derive(Debug, serde::Serialize, serde::Deserialize, ToSchema)]
@@ -37,7 +42,7 @@ pub struct GetBackfillJobResponse {
             (status = 500, body=ErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization, link), fields(user_id=authorization.authorization.user.user_context.user_id, fusionauth_user_id=authorization.authorization.user.user_context.fusion_user_id))]
+#[tracing::instrument(skip(ctx, authorization, link), fields(fusionauth_user_id=authorization.authorization.user.user_context.fusion_user_id))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
@@ -131,7 +136,7 @@ pub struct ListBackfillJobsResponse {
             (status = 500, body=ErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization), fields(user_id=authorization.authorization.user.user_context.user_id, fusionauth_user_id=authorization.authorization.user.user_context.fusion_user_id), err)]
+#[tracing::instrument(skip(ctx, authorization), fields(fusionauth_user_id=authorization.authorization.user.user_context.fusion_user_id), err)]
 pub async fn list_handler(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,

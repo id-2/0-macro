@@ -9,20 +9,19 @@ Not built yet:
   team-scoped bot token has no acting user.
 - Approved starts. Every program is refused a call token (`is_program_run`);
   approval through `execution.reviews` is not wired.
-- Reading other participants' registered work: it has no REST route.
 
 Screen share has not been run end to end.
 
-Goal: one supported way for a program to be a participant in a Rox call, able to do
+Goal: one supported way for a program to be a participant in a Macro call, able to do
 everything a person can do there.
 
 ## The model
 
-**Rox decides who may be in which call. LiveKit runs what happens in the room.**
+**Macro decides who may be in which call. LiveKit runs what happens in the room.**
 
-The SDK does the Rox half and hands over a LiveKit connection. It does not wrap
+The SDK does the Macro half and hands over a LiveKit connection. It does not wrap
 LiveKit. LiveKit's own clients already cover audio, video, screen share, data and
-subscriptions, and voice agents already build on them through `AgentSession`. A Rox
+subscriptions, and voice agents already build on them through `AgentSession`. A Macro
 wrapper would have to chase all of that, and would get in the way of those tools.
 
 ```ts
@@ -56,7 +55,7 @@ for callers that only use the core API.
 
 ## Why the current path isn't good enough
 
-A voice agent built outside this repo already joins and talks in calls, using a Rox
+A voice agent built outside this repo already joins and talks in calls, using a Macro
 user account, an API key and `@livekit/rtc-node` under Bun. It proves the approach, and
 shows what is missing:
 
@@ -80,7 +79,7 @@ shows what is missing:
 | Meeting guest | A guest UUID | Standalone links, no account | 4 |
 | Bot token | New `bot\|<uuid>` handling | Bots granted a channel. Refused today by `UserOrInternal` | 4 |
 | Companion of a person | New `conn:<uuid>` | Sharing into a call while my own app stays in it | 5 |
-| Code-mode program | None | Control methods only. It has a 30 second deadline and reaches only Rox hosts, so it can never hold media | - |
+| Code-mode program | None | Control methods only. It has a 30 second deadline and reaches only Macro hosts, so it can never hold media | - |
 
 Agent accounts go first because they need no changes to attendance, access or identity
 handling: to the backend they are already users. Programs must not use LiveKit's
@@ -178,9 +177,8 @@ Status: **Exists** in the SDK; **Wrap**, the route exists; **New**, needs backen
 | Get a link | `call.meeting()`, `meeting.webUrl()` | Exists |
 | Invite teammates to a standalone call | `meeting.inviteUsers()` | Exists |
 | List and revoke links | `macro.meetings.list()`, `meeting.cancel()` | Exists |
-| Register work, see others' work | `session.registerAsWork()`; add a read of others' work (GraphQL in the app) | Exists, New |
 | Read the transcript and summary | `call.transcript`, `call.summary` | Exists |
-| Download the recording | `call.recording.bytes()`, since code mode cannot reach the presigned URL | New |
+| Download the recording | `call.recording.bytes({ part? })`, since code mode cannot reach the presigned URL; `part` picks one of `call.recordingParts` | New |
 
 No moderation: people have no mute-others, remove or end-for-everyone controls in a call
 today, and programs should not get power people lack. If those arrive, they arrive in the
@@ -188,7 +186,7 @@ app and SDK together.
 
 ## Backend changes
 
-All in `crates/call`, in its hexagonal layout.
+All in `crates/comms/call`, in its hexagonal layout.
 
 **Routes**
 
@@ -200,7 +198,7 @@ All in `crates/call`, in its hexagonal layout.
 | `GET /call/active/all` | Channel and standalone calls in one shape, each with its kind and whether it is ringing for the caller |
 | `GET /call/record/{call_id}/ring` | Ring state for an authenticated user, reusing `get_ring_status`'s logic. The push-token route stays for native clients |
 | `GET /call/record/{call_id}/participants` | Live roster from `list_participants`, with track state and whether each is a program. Same access as join |
-| `GET /call/record/{call_id}/recording` | Recording bytes through a Rox host |
+| `GET /call/record/{call_id}/recording` | Recording bytes through a Macro host; optional `?part=N` for one of `recordingParts` |
 
 **Refuse tokens in code mode.** All token routes return `403` to a program: a credential
 signed for an agent or a routine run (`is_program_run`), or a request carrying
@@ -232,6 +230,12 @@ only rate limited.
   `call.participant_joined`, `call.participant_left`, `call.recording_ready`,
   `call.summarized`.
 - For one user: `call.ringing`, `call.answered`, `call.declined`, `call.invited`.
+
+A scheduled meeting that empties and is rejoined before its scheduled end resumes as the
+same call id in a new room, so `call.started`, `call.ended` and the participant events can
+repeat for one call, and `call.recording_ready` and `call.summarized`
+arrive again after the later session ends. Each later session's recording is another of
+the record's `recordingParts`, read with `call.recording.bytes({ part })`.
 
 Today the per-user ones are hand-written JSON on the app's websocket and the others are an
 internal broker topic. A program reconciles with `macro.calls.active()` when its stream
@@ -288,7 +292,7 @@ for audio under Bun, including its native-library needs on NixOS. Its docs show
 and we need to confirm the app renders one and whether Node has the screen-content mode
 Python has (`is_screencast`), which affects text legibility.
 
-Each phase updates `docs/agent-guide/calls.md`, `crates/call/AGENTS.md` and
+Each phase updates `docs/agent-guide/calls.md`, `crates/comms/call/AGENTS.md` and
 `packages/sdk/AGENTS.md`, adds a `@routing` sentence and `@agent` rules to the call
 namespace, and releases through `release-sdk`. The optional room entry points are
 documented in `packages/sdk/CALLS.md`. Connections sit behind a server flag so

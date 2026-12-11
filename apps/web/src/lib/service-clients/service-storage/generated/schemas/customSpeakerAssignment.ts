@@ -14,7 +14,7 @@ expected to parse as a `RoxUserId` (e.g. `macro|alice@example.com`);
 the service layer rejects malformed values with `400 Bad Request`.
  */
 export interface CustomSpeakerAssignment {
-  /** Rox user id to attribute matching rows to, or `None` to clear. */
+  /** Macro user id to attribute matching rows to, or `None` to clear. */
   customSpeaker: string;
   /** The diarization label whose rows this assignment targets. */
   diarizedSpeakerId: string;

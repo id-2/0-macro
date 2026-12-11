@@ -6,7 +6,7 @@ export function EmailDesktopDemo() {
     <WorkspaceDesktopDemo
       heroFrame
       view="email"
-      label="Try Rox Mail"
+      label="Try Macro Mail"
       initialData={{
         emails: emailPageInbox.map((email) => ({
           ...email,

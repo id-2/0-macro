@@ -26,7 +26,7 @@ export function VerifyForm(props: {
       }}
     >
       <p class="text-xs text-ink-muted leading-snug">
-        Введите 6-значный код, который мы отправили на{' '}
+        Введите код подтверждения, который мы отправили на{' '}
         <span class="text-ink font-medium break-all">{props.email}</span>.
       </p>
       <OtpInput

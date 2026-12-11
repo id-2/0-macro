@@ -115,7 +115,7 @@ pub enum Port {
     PreviewHttps = 8443,
     /// Local Passwords vault API. Loopback-only, outside the browser proxy.
     OpenBao = 8200,
-    /// Local-only plaintext gateway reachable from Rox computers.
+    /// Local-only plaintext gateway reachable from Macro computers.
     ComputerGateway = 8112,
     /// The Gmail emulator: Google's sign-in page for the browser, and its
     /// control API.
@@ -126,6 +126,17 @@ pub enum Port {
     /// The model emulator's control API, where a test scripts the assistant's
     /// model.
     ModelEmulator = 8482,
+    /// The fake deadsimple.email API agent mailboxes use on a stack without
+    /// a provider key: its outbox and outside-mail delivery for demos.
+    AgentMailboxFakeVendor = 8483,
+    /// The CapSolver emulator's control API, where a test scripts CAPTCHA
+    /// outcomes.
+    CapsolverEmulator = 8484,
+    /// `event_stream_service`: the live event streams behind `/dss/events`.
+    EventStream = 8113,
+    /// The local connector service's public pages (`ROX_LOCAL_CONNECTOR`):
+    /// its issuer, where the browser consents.
+    Connector = 8485,
 }
 
 impl Port {

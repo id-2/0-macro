@@ -133,8 +133,6 @@ fn emits_required_keys() {
         "SNS_FCM_PLATFORM_ARN",
         "MCP_CREDENTIALS_KEY_SECRET_NAME",
         "ANTHROPIC_API_KEY",
-        "SLACK_MCP_CLIENT_ID",
-        "SLACK_MCP_CLIENT_SECRET",
         "OPENAI_DOMAIN_VERIFICATION_TOKEN",
         "GITHUB_SYNC_APP_URL",
         "GITHUB_SYNC_APP_CLIENT_ID",
@@ -162,6 +160,7 @@ fn emits_required_keys() {
         "REPO_STORAGE_ROOT",
         "MAX_REPO_SIZE_BYTES",
         "PUSHES_PER_MINUTE",
+        "TEAMMATES_OPERATOR_KEY",
     ] {
         assert!(
             env.contains_key(key),
@@ -252,12 +251,12 @@ fn internal_auth_values_are_authoritative_local_env() {
 
 /// Local must never point at real dev/prod infrastructure: endpoints are docker
 /// aliases / localhost, and creds are the LocalStack dummies. (Note `ISSUER` is
-/// the local `local.rox.one` JWT issuer — a value, not an endpoint — so we
-/// match the *deployed* markers specifically, not a bare `.rox.one`.)
+/// the local `local.macro.com` JWT issuer — a value, not an endpoint — so we
+/// match the *deployed* markers specifically, not a bare `.macro.com`.)
 #[test]
 fn values_are_local_only() {
     for (key, value) in local_env() {
-        for marker in ["amazonaws.com", "-dev.rox.one", ".workers.dev"] {
+        for marker in ["amazonaws.com", "-dev.macro.com", ".workers.dev"] {
             assert!(
                 !value.contains(marker),
                 "{key} points at deployed infra ({marker}): {value}"
@@ -340,6 +339,15 @@ fn emits_in_network_service_url_overrides() {
             "OVERRIDE_AI_EDITING_WORKER_URL",
             "http://ai-editing-worker:8933",
         ),
+        // The bucket the harness presigns bundles in, path-style, as Docker
+        // computers reach LocalStack.
+        (
+            "OVERRIDE_TEAMMATE_RUNTIME_BUCKET_URL",
+            "http://localstack:4566/local-teammate-runtime",
+        ),
+        // The same bucket by name, provisioned with the other buckets and
+        // over whatever Doppler says.
+        ("TEAMMATE_RUNTIME_BUCKET", "local-teammate-runtime"),
     ] {
         assert_eq!(env.get(key).map(String::as_str), Some(expected));
     }

@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   submit: vi.fn(),
   grants: vi.fn(),
   refresh: vi.fn(),
+  refreshGranted: vi.fn(),
   invalidate: vi.fn(),
 }));
 let snapshot: {
@@ -29,7 +30,8 @@ let snapshot: {
 let offset: Accessor<number>;
 vi.mock('@queries/access-requests/requests', () => ({
   accessRequestsClient: { submit: mocks.submit, grants: mocks.grants },
-  refreshSharedAccess: mocks.refresh,
+  refreshAccessRequests: mocks.refresh,
+  refreshGrantedAccess: mocks.refreshGranted,
   invalidateAccessRequests: mocks.invalidate,
   useAccessRequestState: (
     _entity: unknown,
@@ -45,7 +47,7 @@ const first: ShareEntity = { entityType: 'document', entityId: 'first' };
 const second: ShareEntity = { entityType: 'document', entityId: 'second' };
 const request: AccessRequest = {
   id: 'request',
-  requesterId: 'macro|requester@rox.one',
+  requesterId: 'macro|requester@macro.com',
   requestedLevel: 'edit',
   status: 'pending',
   revision: 1,
@@ -123,7 +125,9 @@ it.each(['success', 'failure'] as const)(
     await settled;
     expect(offset()).toBe(50);
     if (outcome === 'success') {
+      // A request changes only the request state, never the viewer's access.
       expect(mocks.refresh).toHaveBeenCalledExactlyOnceWith(first);
+      expect(mocks.refreshGranted).not.toHaveBeenCalled();
       expect(mocks.invalidate).not.toHaveBeenCalled();
     } else {
       expect(mocks.invalidate).toHaveBeenCalledExactlyOnceWith(first);
@@ -146,7 +150,7 @@ it('loads direct grants for an authorized reviewer without file access', async (
 });
 
 it('keeps loaded request and grant rows available through a failed background refresh', async () => {
-  const grants = [{ userId: 'macro|reader@rox.one', accessLevel: 'view' }];
+  const grants = [{ userId: 'macro|reader@macro.com', accessLevel: 'view' }];
   mocks.grants.mockImplementation(() => okAsync(grants));
   const { source } = mount({ accessLevel: 'view', mine: request });
   await source.refresh();
@@ -164,7 +168,7 @@ it('keeps loaded request and grant rows available through a failed background re
 });
 
 it('does not show the previous document grant rows while the new document is pending', async () => {
-  const grants = [{ userId: 'macro|reader@rox.one', accessLevel: 'view' }];
+  const grants = [{ userId: 'macro|reader@macro.com', accessLevel: 'view' }];
   mocks.grants.mockImplementation(() => okAsync(grants));
   const { source, navigate } = mount({ accessLevel: 'view', mine: request });
   await source.refresh();
@@ -210,7 +214,7 @@ it('refreshes grants from the refetched state, not the cached one', async () => 
 });
 
 it('hides grant rows once the viewer can no longer read them', async () => {
-  const grants = [{ userId: 'macro|reader@rox.one', accessLevel: 'view' }];
+  const grants = [{ userId: 'macro|reader@macro.com', accessLevel: 'view' }];
   mocks.grants.mockImplementation(() => okAsync(grants));
   const { source, update } = mount({ accessLevel: 'view' });
   await source.refresh();
@@ -220,7 +224,7 @@ it('hides grant rows once the viewer can no longer read them', async () => {
 });
 
 it('keeps grant rows while another page of requests loads', async () => {
-  const grants = [{ userId: 'macro|reader@rox.one', accessLevel: 'view' }];
+  const grants = [{ userId: 'macro|reader@macro.com', accessLevel: 'view' }];
   mocks.grants.mockImplementation(() => okAsync(grants));
   const { source } = mount({ accessLevel: 'view' });
   await source.refresh();

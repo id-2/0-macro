@@ -310,7 +310,6 @@ describe('reactive PostHog flags', () => {
       loading: false,
     });
   });
-
   it('lets a reader stay on while PostHog is unreachable, until it answers off', async () => {
     const view = renderFlag(channelTags, { enabledWhenUnreachable: true });
     expect(view.result().enabled).toBe(false);

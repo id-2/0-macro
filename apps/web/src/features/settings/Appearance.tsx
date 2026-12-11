@@ -1,9 +1,7 @@
 import { useSoupFilterPersistence } from '@app/features/next-soup/use-soup-filter-persistence';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
-import { toast } from '@core/component/Toast/Toast';
 import { enableSoupFilterPersistence } from '@core/constant/featureFlags';
-import { fireAndForget } from '@core/util/fireAndForget';
 import ClipboardIcon from '@icon/system/regular/clipboard.svg';
 import DownloadIcon from '@icon/system/regular/download-simple.svg';
 import PencilIcon from '@icon/system/regular/pencil-simple.svg';
@@ -39,7 +37,7 @@ import {
   saveTheme,
   updateTheme,
 } from '@theme/utils/themeUtils';
-import { Button, cn, Dropdown, Layer, ToggleSwitch } from '@ui';
+import { Button, CopyButton, cn, Dropdown, Layer, ToggleSwitch } from '@ui';
 import {
   monochromeIcons,
   setMonochromeIcons,
@@ -63,7 +61,7 @@ function CopyThemeButton(props: {
   size: 'icon-xs' | 'icon-md';
 }) {
   return (
-    <Button
+    <CopyButton
       aria-label={`Copy ${props.name}`}
       variant="ghost"
       size={props.size}
@@ -73,16 +71,17 @@ function CopyThemeButton(props: {
       onClick={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        fireAndForget(exportTheme(props.themeId), 'theme-export');
+        return exportTheme(props.themeId);
       }}
-    >
-      <ClipboardIcon
-        class={cn(
-          props.size === 'icon-xs' ? 'size-3' : 'size-4',
-          'touch:size-4'
-        )}
-      />
-    </Button>
+      icon={
+        <ClipboardIcon
+          class={cn(
+            props.size === 'icon-xs' ? 'size-3' : 'size-4',
+            'touch:size-4'
+          )}
+        />
+      }
+    />
   );
 }
 
@@ -215,7 +214,6 @@ function createThemeEditorController(onSelect: (id: string) => void) {
       setEditingThemeId(newId);
       onSelect(newId);
     }
-    toast.success('Theme saved');
   };
 
   const deleteThemeById = (theme: ThemeV3) => {

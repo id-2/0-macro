@@ -1,9 +1,11 @@
 use axum::extract::FromRef;
 use rox_auth::middleware::decode_jwt::JwtValidationArgs;
-use rox_authorization::{
-    RoxAuthJwtValidator, RoxAuthorizationServiceImpl, RoxAuthorizationState,
-};
 use rox_env::Environment;
+use {
+    rox_authorization_core::service::RoxAuthorizationServiceImpl,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_outbound::RoxAuthJwtValidator,
+};
 
 pub type AuthorizationService = RoxAuthorizationServiceImpl<RoxAuthJwtValidator>;
 

@@ -6,9 +6,13 @@ use axum::{
     http::{StatusCode, request::Parts},
     response::{IntoResponse, Response},
 };
-use rox_authorization::{RoxAuthorizationExtractor, RoxAuthorizationState, UserOrInternal};
-use model::response::ErrorResponse;
+use shared_types::response::ErrorResponse;
 use sqlx::PgPool;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use crate::api::context::AuthorizationService;
 

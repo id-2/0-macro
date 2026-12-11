@@ -3,11 +3,13 @@ use crate::service::dynamodb::client::DynamodbClient;
 use crate::service::s3::client::S3Client;
 use aws_sdk_sqs::Client;
 use axum::extract::FromRef;
-use rox_authorization::{
-    RoxAuthJwtValidator, RoxAuthorizationServiceImpl, RoxAuthorizationState,
-};
-use rox_service_urls::StaticFilePublicUrl;
+use service_urls::StaticFilePublicUrl;
 use std::sync::Arc;
+use {
+    rox_authorization_core::service::RoxAuthorizationServiceImpl,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_outbound::RoxAuthJwtValidator,
+};
 
 /// Concrete authorization service used by the `RoxAuthorizationExtractor` in handlers.
 pub(crate) type AuthorizationService = RoxAuthorizationServiceImpl<RoxAuthJwtValidator>;

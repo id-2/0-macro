@@ -1,5 +1,5 @@
 /**
- * Hide a trailing unclosed Rox mention tag so agent text does not
+ * Hide a trailing unclosed Macro mention tag so agent text does not
  * flash raw `<m-document-mention>` XML. Complete tags and code stay intact.
  */
 export function hideIncompleteRoxXml(text: string): string {

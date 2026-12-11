@@ -8,27 +8,46 @@ use axum::Router;
 use axum::extract::FromRequestParts;
 use axum::http::HeaderMap;
 use config::{Config, Environment};
-use contacts::domain::service::{ContactsDomainService, ContactsOutboxServiceImpl};
-use contacts::inbound::http::{
-    ApiDoc, ContactsRouterState, SocialAuthResolver, contacts_router, social_router,
-};
-use contacts::inbound::worker::{ContactsWorker, OutboxWorker};
-use contacts::outbound::gateway::ConnectionGatewayNotifier;
-use contacts::outbound::repository::DbContactsRepository;
-use contacts::social::{PgSocialStore, SocialError, SocialFuture, SocialService};
-use rox_authorization::{
-    InternalAuthConfig, RoxAuthJwtValidator, RoxAuthorizationExtractor,
-    RoxAuthorizationService, RoxAuthorizationServiceImpl, RoxAuthorizationState,
-    PgUserApiKeyAuthorizationRepo, PgUserApiKeyAuthorizer, UserOrInternal,
-};
+use contacts_outbound::gateway::ConnectionGatewayNotifier;
+use contacts_outbound::repository::DbContactsRepository;
+use contacts_outbound::social::PgSocialStore;
 use rox_entrypoint::RoxEntrypoint;
-use rox_service_urls::ConnectionGatewayUrl;
-use rate_limit::{RateLimitServiceImpl, RedisRateLimitAdapter};
+use service_urls::ConnectionGatewayUrl;
 use sqlx::postgres::PgPoolOptions;
 use sqs_worker::SQSWorker;
+use std::time::Duration;
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
 use uuid::Uuid;
+use {contacts_core::list_reads::ContactListReads, contacts_core::list_reads::FlaggedContactReads};
+use {
+    contacts_core::service::ContactsDomainService,
+    contacts_core::service::ContactsOutboxServiceImpl,
+};
+use {
+    contacts_core::social::SocialError, contacts_core::social::SocialFuture,
+    contacts_core::social::SocialService,
+};
+use {
+    contacts_inbound::http::ApiDoc, contacts_inbound::http::ContactsRouterState,
+    contacts_inbound::http::contacts_router,
+};
+use {contacts_inbound::social::SocialAuthResolver, contacts_inbound::social::social_router};
+use {contacts_inbound::worker::ContactsWorker, contacts_inbound::worker::OutboxWorker};
+use {rate_limit_core::RateLimitServiceImpl, rate_limit_outbound::redis::RedisRateLimitAdapter};
+use {
+    rox_authorization_core::models::InternalAuthConfig,
+    rox_authorization_core::ports::RoxAuthorizationService,
+    rox_authorization_core::service::RoxAuthorizationServiceImpl,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState, rox_authorization_inbound::UserOrInternal,
+    rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
+    rox_authorization_outbound::PgUserApiKeyAuthorizer,
+    rox_authorization_outbound::RoxAuthJwtValidator,
+};
+
+/// PostHog's US origin, used when `POSTHOG_HOST` is unset.
+const DEFAULT_POSTHOG_HOST: &str = "https://us.i.posthog.com";
 
 struct ContactsSocialAuthResolver<Auth> {
     authorization_state: RoxAuthorizationState<Auth>,
@@ -145,6 +164,29 @@ async fn main() -> anyhow::Result<()> {
         notifier,
     });
 
+    // `GET /contacts` and `GET /contacts/search` read each viewer's directory
+    // from the legacy graph or the list-aware tables, by the per-viewer
+    // `contacts-list-reads` flag. Without a PostHog key, or when a flag read
+    // fails, a viewer reads the legacy graph.
+    let flags = config
+        .posthog_api_key()
+        .map(|key| {
+            feature_flags_outbound::posthog::PostHogFeatureFlags::new(
+                config.posthog_host.value().unwrap_or(DEFAULT_POSTHOG_HOST),
+                key.to_owned(),
+                // Interactive reads fall back to the legacy graph promptly.
+                Duration::from_millis(300),
+                config.environment,
+            )
+        })
+        .transpose()
+        .map_err(|error| anyhow::anyhow!("invalid feature flag configuration: {error:?}"))?;
+    let contact_reads = Arc::new(FlaggedContactReads::new(
+        service.clone(),
+        Arc::new(DbContactsRepository::new(db.clone())),
+        ContactListReads::optional(flags),
+    ));
+
     let worker = ContactsWorker::new(sqs_worker, service.clone());
     tokio::spawn(async move {
         worker.poll().await;
@@ -171,7 +213,7 @@ async fn main() -> anyhow::Result<()> {
             api_key: config.internal_api_key.to_string(),
             default_user_id: None,
         },
-        rox_authorization::NoBotAuthorizer,
+        rox_authorization_core::ports::NoBotAuthorizer,
         PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db.clone())),
     );
     let authorization_state = RoxAuthorizationState::new(Arc::new(authorization_service));
@@ -195,10 +237,13 @@ async fn main() -> anyhow::Result<()> {
         db: db.clone(),
     });
 
-    let correlation = agent_correlation::inbound::CorrelationState::new(db.clone(), jwt_args);
+    let correlation = agent_correlation_inbound::CorrelationState::new(
+        agent_correlation_outbound::PgCorrelationRepository(db.clone()),
+        jwt_args,
+    );
     let app = mount_at_root_and_prefix(
         contacts_router(ContactsRouterState {
-            contacts_service: service,
+            contacts_service: contact_reads,
             rate_limit_service,
             authorization_state,
         })
@@ -213,7 +258,7 @@ async fn main() -> anyhow::Result<()> {
 
     let app = app.layer(axum::middleware::from_fn_with_state(
         correlation,
-        agent_correlation::inbound::propagate,
+        agent_correlation_inbound::propagate,
     ));
     let listener = tokio::net::TcpListener::bind(format!("0.0.0.0:{}", port))
         .await

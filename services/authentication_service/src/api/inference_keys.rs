@@ -23,11 +23,13 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, patch, post},
 };
-use feature_flags::rox_account::RoxAccountFlags;
-use rox_authorization::{
-    CredentialOrigin, RoxAuthorizationExtractor, RoxAuthorizationService,
-    RoxAuthorizationState, RoxUserAuthentication, USER_API_KEY_HEADER, UserOnly,
-    is_program_run,
+use feature_flags_core::rox_account::RoxAccountFlags;
+use rox_authorization_core::{
+    models::{CredentialOrigin, RoxUserAuthentication},
+    ports::RoxAuthorizationService,
+};
+use rox_authorization_inbound::{
+    RoxAuthorizationExtractor, RoxAuthorizationState, USER_API_KEY_HEADER, UserOnly, is_program_run,
 };
 use serde::{Deserialize, Deserializer, Serialize};
 use sqlx::PgPool;
@@ -883,11 +885,11 @@ mod tests {
     use axum::body::Body;
     use axum::http::Request as HttpRequest;
     use bot_id::BotId;
-    use rox_authorization::{
+    use rox_authorization_core::models::{
         AuthorizedUserApiKey, InternalIdentityClaims, RoxAuthorizationError, ValidatedCredential,
         ValidatedIdentity,
     };
-    use model::user::UserContext;
+    use shared_types::user::UserContext;
     use rootcause::Report;
     use serde_json::json;
     use tower::ServiceExt;
@@ -952,6 +954,7 @@ mod tests {
                         agent_id: Some(BotId::new_from_uuid(Uuid::now_v7())),
                         agent_via: Some("TestAgent".to_owned()),
                         routine_id: None,
+                        artifact_id: None,
                         user_id: "macro|alice@rox.one".to_owned(),
                         fusion_user_id: "fa-alice@rox.one".to_owned(),
                         organization_id: None,
@@ -964,6 +967,7 @@ mod tests {
                         agent_id: None,
                         agent_via: None,
                         routine_id: None,
+                        artifact_id: None,
                         user_id: "macro|alice@rox.one".to_owned(),
                         fusion_user_id: "fa-alice@rox.one".to_owned(),
                         organization_id: None,
@@ -1226,7 +1230,7 @@ mod tests {
             .oneshot(
                 HttpRequest::get("/account/inference/keys")
                     .header("authorization", "Bearer session-a")
-                    .header(rox_authorization::CODE_EXECUTION_HEADER, "1")
+                    .header(rox_authorization_inbound::CODE_EXECUTION_HEADER, "1")
                     .body(Body::empty())
                     .expect("req"),
             )

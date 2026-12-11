@@ -1,6 +1,6 @@
-use ::unfurl::domain::models::GetUnfurlResponse;
-use ::unfurl::inbound::axum_router::{self, GetUnfurlQueryParams};
+use ::unfurl_core::models::GetUnfurlResponse;
 use utoipa::OpenApi;
+use {::unfurl_inbound::axum_router, ::unfurl_inbound::axum_router::GetUnfurlQueryParams};
 
 use super::proxy::{self, ProxyParams};
 use super::unfurl::get_unfurl::{self, GetUnfurlBulkBody, GetUnfurlBulkResponse};
@@ -8,7 +8,7 @@ use super::unfurl::get_unfurl::{self, GetUnfurlBulkBody, GetUnfurlBulkResponse};
 #[derive(OpenApi)]
 #[openapi(
         info(
-            terms_of_service = "https://rox.one/terms",
+            terms_of_service = "https://macro.com/terms",
         ),
         paths(
             axum_router::get_unfurl_handler,

@@ -20,7 +20,7 @@ export interface EmailMessageBodyProps {
   setFocusedMessageId: (messageId: string | undefined) => void;
   showFullContent?: boolean;
   isFocused: boolean;
-  /** Load Rox read-receipt pixels, so viewing this copy counts as an open. */
+  /** Load Macro read-receipt pixels, so viewing this copy counts as an open. */
   showReadReceiptPixel?: boolean;
 }
 
@@ -55,7 +55,7 @@ export function createEmailMessageBody(
       showFullContent: props.showFullContent,
       normalizeFonts:
         props.isPersonal &&
-        !props.message.from?.email?.toLowerCase().endsWith('@rox.one'),
+        !props.message.from?.email?.toLowerCase().endsWith('@macro.com'),
       hiddenPixels: hiddenPixels(),
     }),
     undefined,

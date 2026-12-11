@@ -4,6 +4,7 @@ import {
   calendarFocusedEventSearchKey,
   calendarPath,
 } from '@app/features/calendar-view/calendar-url';
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { writeClipboardData } from '@core/util/dataTransfer';
 import { getWebOrigin } from '@core/util/webOrigin';
@@ -22,7 +23,7 @@ function isRecurring(event: CalendarEvent): boolean {
 
 /**
  * The same span shape `DocumentMentionNode.exportDOM` copies, so pasting
- * into any Rox editor reconstructs a live calendar mention through
+ * into any Macro editor reconstructs a live calendar mention through
  * `importDOM`. A series mention names the whole event; an instance of a
  * recurring event pins its occurrence key.
  */
@@ -67,19 +68,25 @@ export async function copyCalendarEventMentionTarget(
     'text/plain': calendarEventDeepLink(target),
   });
   if (written) {
-    if (!options.silent) toast.success('Copied event to clipboard');
+    if (!options.silent) toast.success(t('calendar.copiedEvent'));
   } else {
-    toast.failure('Failed to copy event');
+    toast.failure(t('calendar.copyEventFailed'));
   }
   return written;
 }
 
-/** Copy a calendar-grid event, pinning the instance when it repeats. */
+/**
+ * Copy a calendar-grid event, pinning the instance when it repeats, from the
+ * event panel's Copy event button, which confirms success in place.
+ */
 export async function copyCalendarEventMention(event: CalendarEvent) {
-  if (event.teamProjection) return;
-  await copyCalendarEventMentionTarget({
-    eventId: event.eventId,
-    title: event.title,
-    occurrenceKey: isRecurring(event) ? event.occurrenceKey : undefined,
-  });
+  if (event.teamProjection) return false;
+  return copyCalendarEventMentionTarget(
+    {
+      eventId: event.eventId,
+      title: event.title,
+      occurrenceKey: isRecurring(event) ? event.occurrenceKey : undefined,
+    },
+    { silent: true }
+  );
 }

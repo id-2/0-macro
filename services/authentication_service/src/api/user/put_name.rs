@@ -8,10 +8,13 @@ use rox_db_client::user::update_user_name::update_user_name;
 
 use crate::api::context::{ApiContext, AuthorizationService};
 
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::response::EmptyResponse;
-use model::response::ErrorResponse;
-use model::user::PutUserNameQueryParams;
+use shared_types::response::EmptyResponse;
+use shared_types::response::ErrorResponse;
+use shared_types::user::PutUserNameQueryParams;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// Sets the name of a particular user
 #[utoipa::path(

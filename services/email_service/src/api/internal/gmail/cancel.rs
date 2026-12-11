@@ -5,10 +5,13 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Json, Response},
 };
-use email::domain::backfill_jobs::BackfillJobAccess;
-use rox_authorization::{InternalOnly, RoxAuthorizationExtractor};
+use email_core::backfill_jobs::BackfillJobAccess;
 use sqlx::types::Uuid;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, ToSchema)]
 pub struct BackfillCancelParams {

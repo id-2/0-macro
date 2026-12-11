@@ -44,8 +44,8 @@ async fn social_router_is_mounted_at_root_and_gateway_prefix_and_fails_closed() 
     use std::sync::Arc;
 
     use axum::http::HeaderMap;
-    use contacts::inbound::http::{SocialAuthResolver, social_router};
-    use contacts::social::{InMemorySocialStore, SocialError, SocialFuture, SocialService};
+    use contacts_core::social::{InMemorySocialStore, SocialError, SocialFuture, SocialService};
+    use contacts_inbound::social::{SocialAuthResolver, social_router};
     use uuid::Uuid;
 
     struct DenyAllSocialAuth;

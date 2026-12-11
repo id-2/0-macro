@@ -6,7 +6,10 @@ import { User } from '../../entities/users/user';
 import type { RoxClient } from '../../utils/client';
 import type { RoxEvent } from '../types';
 
-export type CallEvent = Extract<RoxEvent, { event_type: `call.${string}` }>;
+export type CallEvent = Exclude<
+  Extract<RoxEvent, { event_type: `call.${string}` }>,
+  { event_type: `call.record_${string}` }
+>;
 
 /** Attach call, channel, meeting, and actor handles to call notifications. */
 export function hydrateCallEvent(client: RoxClient, event: CallEvent) {

@@ -8,7 +8,7 @@ import type { GenerateImageReferenceOneOf } from './generateImageReferenceOneOf'
 import type { GenerateImageReferenceOneOfThree } from './generateImageReferenceOneOfThree';
 
 /**
- * A reference image already stored in Rox.
+ * A reference image already stored in Macro.
  */
 export type GenerateImageReference =
   | GenerateImageReferenceOneOf

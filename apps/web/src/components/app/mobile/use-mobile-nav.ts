@@ -1,20 +1,17 @@
 import type { ListView } from '@app/constants/list-views';
 import { CALENDAR_VIEW_ID } from '@app/features/calendar-view/types';
 import type { MobileSearchRouteState } from '@app/features/command/mobile/mobile-search-route-state';
-import { useUnifiedNotificationsFlag } from '@app/features/notifications-inbox/use-unified-notifications-flag';
 import {
   reviewsTabSearch,
   reviewsTabSearchCodec,
 } from '@app/features/reviews-view/reviews-tab-search';
-import { useOptionalSplitRouter } from '@app/lib/split-router';
+import type { SplitLocation } from '@app/lib/split-router';
 import { paneRoute } from '@app/routes/app-route';
-import { projectDetailRoute } from '@app/routes/routes';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { type Accessor, createMemo } from 'solid-js';
 import { useSplitLayout } from '../split-layout/layout';
-import { paneOf } from '../split-layout/layoutManager';
 import { isMobileNavViewId, type MobileNavViewId } from './mobile-nav-views';
 
 /**
@@ -25,6 +22,7 @@ import { isMobileNavViewId, type MobileNavViewId } from './mobile-nav-views';
 export type MobileDockNavId =
   | ListView
   | 'calendar'
+  | 'projects'
   | 'reviews'
   | 'booking-links'
   | 'external'
@@ -33,6 +31,31 @@ export type MobileDockNavId =
   | 'settings';
 
 function mobileNavContent(id: Exclude<MobileDockNavId, 'settings'>) {
+  // The bell labelled Notifications opens the Notifications view.
+  if (id === 'home') return { type: 'component' as const, id: 'notifications' };
+  if (id === 'projects') {
+    return {
+      type: 'component' as const,
+      id: 'tasks',
+      entryMetadata: {
+        route: paneRoute(
+          { id: 'view-tasks', params: {} },
+          { id: 'tasks-projects', params: { projectsTab: 'projects' } }
+        ),
+        search: { tasks: { tab: ['projects'] } },
+      },
+    };
+  }
+  if (id === 'tasks') {
+    return {
+      type: 'component' as const,
+      id,
+      entryMetadata: {
+        route: paneRoute({ id: 'view-tasks', params: {} }),
+        search: { tasks: { tab: ['my-tasks'] } },
+      },
+    };
+  }
   if (id === 'documents') {
     return {
       type: 'component' as const,
@@ -73,25 +96,17 @@ export function useForegroundMobileView(): Accessor<
     const content = globalSplitManager()?.activeSplit()?.content();
     if (!content) return undefined;
     if (content.type !== 'component') return undefined;
-    // The unified Notifications view is the dock's bell.
+    if (content.id === 'tasks') {
+      const location = content.entryMetadata as SplitLocation | undefined;
+      const projectRoute = location?.route?.matches.some((match) =>
+        match.id.startsWith('tasks-project')
+      );
+      if (projectRoute) return 'projects';
+    }
+    if (content.id === 'tasks-projects') return 'projects';
+    // The Notifications view is the dock's bell.
     if (content.id === 'notifications') return 'home';
     return isMobileNavViewId(content.id) ? content.id : undefined;
-  });
-}
-
-/**
- * Whether the foreground split shows a project, whose tabs float their own
- * Task pill.
- */
-export function useForegroundProject(): Accessor<boolean> {
-  const router = useOptionalSplitRouter();
-  return createMemo(() => {
-    const split = globalSplitManager()?.activeSplit();
-    if (!router || !split) return false;
-
-    return router
-      .matches(paneOf(split.id))
-      .some((match) => match.id === projectDetailRoute.id);
   });
 }
 
@@ -105,18 +120,27 @@ export function useForegroundProject(): Accessor<boolean> {
 export function useMobileNavNavigate(): (id: MobileDockNavId) => void {
   const { openWithSplit, replaceAllSplits } = useSplitLayout();
   const { toggleSettings } = useSettingsState();
-  const unifiedNotifications = useUnifiedNotificationsFlag();
+  const foreground = useForegroundMobileView();
 
   return (id) => {
     if (id === 'settings') {
       toggleSettings();
       return;
     }
-    // The bell labelled Notifications opens the unified view when it's on.
-    const content =
-      id === 'home' && unifiedNotifications()
-        ? { type: 'component' as const, id: 'notifications' }
-        : mobileNavContent(id);
+    // Tapping the current view's button again leaves its open item for its
+    // list, as the rail's second press does on desktop.
+    const split = globalSplitManager()?.activeSplit();
+    // Projects belongs to the Tasks button, as the dock shows it.
+    const shown = foreground() === 'projects' ? 'tasks' : foreground();
+    if (
+      id !== 'search' &&
+      split &&
+      shown === id &&
+      globalSplitManager()?.listReturns.returnToList(split.id)
+    ) {
+      return;
+    }
+    const content = mobileNavContent(id);
     if (isNativeMobilePlatform()) {
       const routeState: MobileSearchRouteState | undefined =
         id === 'search' ? { sessionId: crypto.randomUUID() } : undefined;
@@ -130,7 +154,9 @@ export function useMobileNavNavigate(): (id: MobileDockNavId) => void {
       resume: id !== 'search',
       mergeHistory: isOnNavView,
       // Route through the router so an existing pane receives the default tab.
-      search: id === 'documents' || id === 'reviews' ? {} : undefined,
+      search: ['documents', 'reviews', 'projects', 'tasks'].includes(id)
+        ? {}
+        : undefined,
     });
   };
 }

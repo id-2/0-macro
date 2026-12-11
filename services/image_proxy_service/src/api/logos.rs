@@ -6,9 +6,12 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
 use reqwest::StatusCode;
 use serde::Deserialize;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use super::context::{ApiContext, AuthorizationService};
 use crate::{

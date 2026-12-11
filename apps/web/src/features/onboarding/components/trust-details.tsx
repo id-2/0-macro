@@ -15,12 +15,12 @@ function EvidenceLink(props: { href: string; children: JSX.Element }) {
   );
 }
 
-type TrustQuestion = { title: string; answer: JSX.Element };
+type TrustQuestion = { title: string; answer: () => JSX.Element };
 
 const GOOGLE_QUESTIONS: TrustQuestion[] = [
   {
     title: 'Зачем Google запрашивает эти разрешения?',
-    answer: (
+    answer: () => (
       <>
         Доступ к Gmail позволяет Rox читать, отправлять и упорядочивать письма, а
         также перемещать их в корзину. Контакты помогают подбирать получателей;
@@ -33,7 +33,7 @@ const GOOGLE_QUESTIONS: TrustQuestion[] = [
   },
   {
     title: 'Получает ли Rox мой пароль Google?',
-    answer: (
+    answer: () => (
       <>
         Нет. Вы входите и подтверждаете доступ в Google. Google выдаёт Rox
         авторизацию на одобренные разрешения; пароль Google остаётся в Google.
@@ -42,7 +42,7 @@ const GOOGLE_QUESTIONS: TrustQuestion[] = [
   },
   {
     title: 'Используется ли моя почта для обучения ИИ?',
-    answer: (
+    answer: () => (
       <>
         Данные, полученные через API Google Workspace, не используются для
         разработки или обучения общих моделей ИИ. Кроме того, Rox соблюдает
@@ -53,7 +53,7 @@ const GOOGLE_QUESTIONS: TrustQuestion[] = [
   },
   {
     title: 'Как отозвать доступ?',
-    answer: (
+    answer: () => (
       <>
         Подключение можно отключить в настройках Rox или отозвать доступ в
         аккаунте Google. Отзыв доступа и удаление уже сохранённых в Rox данных —
@@ -72,7 +72,7 @@ const GOOGLE_QUESTIONS: TrustQuestion[] = [
 const MICROSOFT_QUESTIONS: TrustQuestion[] = [
   {
     title: 'Что вход через Microsoft передаёт Rox?',
-    answer: (
+    answer: () => (
       <>
         Только вашу личность: имя, адрес электронной почты и идентификатор
         аккаунта Microsoft. Microsoft может описывать это как вход, просмотр
@@ -83,7 +83,7 @@ const MICROSOFT_QUESTIONS: TrustQuestion[] = [
   },
   {
     title: 'Почему Outlook запрашивает больше разрешений?',
-    answer: (
+    answer: () => (
       <>
         После входа Rox отдельно запрашивает у Microsoft доступ к Outlook. Доступ
         к почте позволяет Rox читать, отправлять и упорядочивать сообщения;
@@ -97,7 +97,7 @@ const MICROSOFT_QUESTIONS: TrustQuestion[] = [
   },
   {
     title: 'Что делать, если организации нужен администратор для одобрения Rox?',
-    answer: (
+    answer: () => (
       <>
         В некоторых рабочих и учебных аккаунтах только администратор может
         одобрять приложения. Если из-за этого вход через Microsoft недоступен,
@@ -112,7 +112,7 @@ const MICROSOFT_QUESTIONS: TrustQuestion[] = [
 const SECURITY_QUESTIONS: TrustQuestion[] = [
   {
     title: 'Что означает нулевое хранение данных?',
-    answer: (
+    answer: () => (
       <>
         Когда вы используете агента, информация, необходимая для запроса,
         обрабатывается поставщиком модели. Наши соглашения с OpenAI и Anthropic
@@ -124,7 +124,7 @@ const SECURITY_QUESTIONS: TrustQuestion[] = [
   },
   {
     title: 'Кто имеет доступ к продакшен-данным?',
-    answer: (
+    answer: () => (
       <>
         Доступ к продакшену ограничен уполномоченными инженерами, а разработка
         ведётся в отдельной среде. Сотрудники, обрабатывающие данные клиентов,
@@ -134,7 +134,7 @@ const SECURITY_QUESTIONS: TrustQuestion[] = [
   },
   {
     title: 'Может ли моя команда ознакомиться с доказательствами безопасности?',
-    answer: (
+    answer: () => (
       <>
         Да. Наша программа безопасности включает SOC 2, ISO 27001 и Google CASA
         Tier 2, а также внешние аудиты и тесты на проникновение. Посетите наш{' '}
@@ -151,7 +151,7 @@ const SECURITY_QUESTIONS: TrustQuestion[] = [
   },
   {
     title: 'Rox — открытый исходный код?',
-    answer: (
+    answer: () => (
       <>
         Да, Rox имеет открытый исходный код: вы можете изучить наш{' '}
         <EvidenceLink href="https://github.com/macro-inc/macro">
@@ -275,7 +275,7 @@ export function OnboardingTrustDetails(props: {
                   aria-hidden="true"
                 />
               </summary>
-              <p class="pb-6 pr-6 font-normal">{question.answer}</p>
+              <p class="pb-6 pr-6 font-normal">{question.answer()}</p>
             </details>
           )}
         </For>

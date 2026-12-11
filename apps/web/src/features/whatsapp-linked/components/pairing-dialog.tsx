@@ -156,7 +156,7 @@ function PasskeyStep(props: {
           {(url) => (
             <>
               <p class="text-sm text-ink-muted">
-                WhatsApp asks for your phone's passkey, which only the Rox
+                WhatsApp asks for your phone's passkey, which only the Macro
                 desktop app can use. Finish this same request there.
               </p>
               <a
@@ -164,15 +164,15 @@ function PasskeyStep(props: {
                 onClick={props.onHandOff}
                 class="text-sm font-medium text-ink underline underline-offset-2"
               >
-                Continue in Rox desktop
+                Continue in Macro desktop
               </a>
             </>
           )}
         </Match>
         <Match when={props.mode.kind === 'unsupported'}>
           <p role="alert" class="text-sm text-ink-muted">
-            WhatsApp asks for your phone's passkey, which only the Rox desktop
-            app can use. Start linking again from Rox on your computer.
+            WhatsApp asks for your phone's passkey, which only the Macro desktop
+            app can use. Start linking again from Macro on your computer.
           </p>
         </Match>
       </Switch>
@@ -196,7 +196,7 @@ function description(step: PairingStep): string {
       { kind: 'passkey' },
       () => 'WhatsApp wants to confirm it’s you before linking.'
     )
-    .with({ kind: 'connected' }, () => 'Your phone linked WhatsApp to Rox.')
+    .with({ kind: 'connected' }, () => 'Your phone linked WhatsApp to Macro.')
     .with(
       { kind: 'failed' },
       { kind: 'cancelled' },
@@ -219,7 +219,7 @@ export function PairingDialog(props: {
   passkey: PasskeyMode;
   ceremony: PasskeyCeremony;
   onConfirmPasskey: () => void;
-  /** The person continued in Rox desktop; closing must not cancel. */
+  /** The person continued in Macro desktop; closing must not cancel. */
   onHandOff: () => void;
   onRetry: () => void;
   onCancel: () => void;

@@ -1,9 +1,9 @@
 import type { ThemeV3 } from '../types/themeTypes';
 
-/** Neutral light surfaces with white controls and the shared Rox blue accent. */
+/** Neutral light surfaces with white controls and the shared Macro blue accent. */
 export const macroLightTheme = {
-  id: 'Rox Light',
-  name: 'Rox Light',
+  id: 'Macro Light',
+  name: 'Macro Light',
   version: 3,
   mode: 'light',
   colorTokens: {

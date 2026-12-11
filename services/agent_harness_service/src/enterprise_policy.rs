@@ -3,7 +3,8 @@
 use enterprise::domain::{EnterpriseError, Result, RuntimePolicy, TeamDirectory};
 use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
-use teams::{domain::team_repo::TeamRepository, outbound::team_repo::TeamRepositoryImpl};
+use teams_core::team_repo::TeamRepository;
+use teams_outbound::team_repo::TeamRepositoryImpl;
 use uuid::Uuid;
 
 #[derive(Clone)]

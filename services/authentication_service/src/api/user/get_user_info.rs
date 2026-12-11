@@ -7,9 +7,12 @@ use axum::{
 
 use crate::api::context::{ApiContext, AuthorizationService};
 
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::authentication::user::GetUserInfo;
-use model::response::ErrorResponse;
+use shared_types::authentication::user::GetUserInfo;
+use shared_types::response::ErrorResponse;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// Gets the calling user's info
 #[utoipa::path(

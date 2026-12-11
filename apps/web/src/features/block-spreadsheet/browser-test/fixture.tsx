@@ -146,8 +146,8 @@ function Fixture() {
                                 pick(
                                   encodeCellMention({
                                     type: 'user',
-                                    userId: 'macro|taylor@rox.one',
-                                    email: 'taylor@rox.one',
+                                    userId: 'macro|taylor@macro.com',
+                                    email: 'taylor@macro.com',
                                     displayName: 'Taylor',
                                   })
                                 )

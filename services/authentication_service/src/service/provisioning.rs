@@ -12,7 +12,7 @@ use std::{
 };
 
 use chrono::{DateTime, Duration, Utc};
-use feature_flags::RoxAccountFlags;
+use feature_flags_core::rox_account::RoxAccountFlags;
 use sqlx::{PgConnection, PgPool, Row};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;

@@ -2,12 +2,15 @@ use crate::cognition::api::context::DcsAuthorizationService;
 use anyhow::Result;
 use axum::extract::{Json, State};
 use axum::{extract, http::StatusCode};
-use rox_authorization::{OptionalMacroAuthorizationExtractor, UserOrInternalService};
-use model::chat::preview::{ChatPreview, ChatPreviewData, ChatPreviewV2, WithChatId};
 use serde::{Deserialize, Serialize};
+use shared_types::chat::preview::{ChatPreview, ChatPreviewData, ChatPreviewV2, WithChatId};
 use sqlx::PgPool;
 use std::collections::HashSet;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternalService,
+};
 
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct GetBatchPreviewRequest {

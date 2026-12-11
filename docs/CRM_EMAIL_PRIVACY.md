@@ -2,16 +2,17 @@
 
 CRM access and email contribution are separate permissions. Existing and new
 members start with CRM access. Admins and owners can deny or restore a plain
-member through the team member-access API; admins and owners always retain access. A member
-can use company and contact records without contributing a mailbox. Existing CRM
-feature flags still control optional product surfaces such as pipelines.
+member in Team > Members, in CRM settings' Who can use CRM, or through the API;
+admins and owners always retain access. A member
+can use company and contact records without contributing a mailbox. Optional CRM product surfaces retain their own rollout gates.
 Existing record hiding remains a separate admin action; blocking email never
 hides or deletes a company or contact.
 
 ## Member access
 
 Preference changes are rollout-gated by `enable-crm-member-access-changes`,
-evaluated for service context `team-crm-member-access`. It starts off: missing
+evaluated for service context `team-crm-member-access`. The admin switch uses
+the same remote key and stays hidden until enabled. It starts off: missing
 configuration, missing/disabled flags, or evaluation failure returns 503 without
 updating the team. Enable it only after every old membership-removal writer has
 drained and all access consumers are upgraded. Older removal compensation omits
@@ -61,15 +62,196 @@ seconds. The first opted-in request after expiry obtains a fresh hint or no
 hint within the signal budget; receiving it also takes the authentication time, the handler's remaining
 time, network delivery, and client retirement work. An idle or offline client
 has no finite retirement deadline. Fresh authority reads and newly started protected requests
-still enforce revocation immediately. Settings controls and retirement of
-already-cached client content are a separate client change; this server API alone
-does not remove previously downloaded content from an older client.
+still enforce revocation immediately.
+
+The client opts into the hint for storage requests, except the fresh authority
+endpoint. A valid changed hint or a CRM 403 schedules a fresh authority read in
+the background; the hint never changes policy directly. Boot, focus and
+reconnect also refresh authority. No email response, subscription frame, cached
+read or ordinary request waits for that proof. Missing hints remain unknown and
+do not cause per-response polling.
+
+One owner-issued generation fences all response content. Requests and
+subscription sources retain the generation captured before dispatch. On an
+access transition, older reads and frames are discarded and active queries
+refetch. Writes compare the same generation under the shared native owner lock
+or browser worker. There are no CRM admission classifiers or ownership witnesses
+on these paths. The existing account fence remains independent.
+
+Startup renders without waiting for the local store. Initialization keeps the
+host's phase deadlines and classified failure handling, so a slow asset load or
+retry cannot become a permanent queue failure through a separate owner timer.
+A profile-scoped
+localStorage mirror supplies the account, policy string and generation as hints;
+missing or unreadable mirrors send an explicit nonmatching UUID. Windows update
+the mirror from validated owner observations, without treating cross-window
+storage events as authority. A matching account and policy with a different
+generation corrects stamps for new requests without retiring in-memory responses.
+Copied data retains its original stamp, is rejected at the shared store when
+stale, and recovers with a fresh read of its own query. A different account or
+known policy, or a denied/incomplete first observation triggers normal visible
+retirement. A missing or unreadable mirror alone is not an access change. A first
+non-denied owner initializes the current stamp while preserving mounted observers,
+rows, open menus and persisted snapshots. This also applies to the first launch
+after upgrading a bound legacy owner with no
+policy. TanStack keeps existing data and in-flight reads without refetching; urql
+rereads only the queries whose original copied writes the shared owner rejects,
+in the background while their current rows remain visible. Recovery dispatches
+inside the exchange so cache rereads cannot replace the required network read;
+its fresh persisted page then receives subsequent mutations and realtime updates.
+Physical resets
+issue new owner generations, so
+delayed or missing mirror updates cannot admit pre-reset content.
+
+A deny-then-grant cycle during startup can return to the same account, team and
+allowed status. In-memory bodies from the last observation remain visible under
+the accepted offline semantics until normal refetching updates them. Matching
+account, team and allowed status does not prove current access to each thread:
+a mailbox owner may have withdrawn consent while the member was denied.
+Copied writes still require an exact generation match at the owner. On web,
+a ready allowed mirror for the signed-in
+account may open CRM UI before storage is ready. A missing mirror and unknown
+owner also start a short, UI-only server proof in parallel with storage. Its
+result is bound to that login and host and cannot override an owner observation.
+It never commits policy: the normal proof starts after reading the owner's
+generation and commits under that generation check. This first launch uses two
+permission reads; returning launches normally use one. Native uses neither early
+UI path because CRM email lists can restore independently from native Soup
+persistence before the owner finishes interrupted cleanup. Its ready allowed local owner
+opens CRM without waiting for network proof. None of these UI paths changes
+storage admission or server authorization.
+
+An in-flight document or file load superseded by retirement retries its complete
+load once, from its source identity with fresh credentials. This includes direct
+binary reads outside active TanStack queries. It does not replay an old presigned
+URL, reload an already-open editor, or retry indefinitely through further changes.
+
+A proven denial or change away from a known team clears the owner's normalized cache as an
+account change does, in the same transaction that records the new policy:
+every record, list, projection and Quick Access row goes, so independently
+accessible mail, documents or database data come back through fresh authorized
+reads. Queued writes stay, without their copied responses. A cleanup an earlier
+build began and an interruption left is finished the same way before cached
+content is returned. Initial allowed/team-less proofs preserve legacy offline
+data and the existing generation. Normalized
+email-thread storage and native-mobile Soup persistence remain available until
+proven denial. The legacy TanStack `email-threads` scope remains disabled, as on
+main; it is retained only to remove snapshots saved by earlier versions.
+
+Owner privacy query families (`emailPrivacy`, `emailConsent`,
+`excludedEmailThreads`, `emailPolicy`, `emailPolicyHistory`,
+`emailPolicyRevision`, `emailPolicyPreview`) survive CRM-access retirement.
+They remain authorized without CRM viewing access, so the settings editor keeps
+its draft during revalidation. Account/session retirement still clears them.
+Company and contact rule labels do not fetch previews while access is denied;
+the member's own thread labels remain available. Preview commands preserve their
+server outcome across retirement but re-read instead of publishing stale counts.
+
+Authored draft content, queued variables, UUIDs, leases and identity bindings
+survive retirement. Successful mutations keep their real server outcome. Stale
+queued responses settle identities without copied response content, projections
+or link recipes, then revalidate. The draft journal receives the actual result
+before that discard. A confirmed local settlement retry retains the original
+request generation; a fresh HTTP attempt captures a new one. A mutation waits
+only for its affected publications, so an unrelated read cannot hold its notice.
+
+A queued write whose copied response can no longer be read does not stop a
+denial: the clear retires that copy like every other, without reading the rest
+of the entry, and keeps the write. Outside a denial, queue hydration still
+rejects such an entry.
+
+CRM routes initially show loading. A failed initial proof ends in the existing
+retry state after at most one network/stale-generation retry; the second network
+attempt has a short timeout. Manual retry and reconnect restart verification.
+Transient failure retains the last proven allowed/denied state. Only a proven
+denial closes CRM views and dialogs. An offline device may retain allowed cached
+content after revocation until its next server contact; already-rendered content
+stays until rerender. This design introduces no offline TTL.
+
+Team-view list edits still obtain a network-only settings baseline inside their
+serialized mutation and retain the authoring account/session through the write.
+A failed baseline read prevents PUT. Cross-client edits retain their existing
+last-write-wins behavior.
+
+Coordinator protocol 18 and the native permission commands must ship with this
+web bundle. Older native binaries require an app update; there is no unguarded
+cache fallback for the new bundle. New native binaries preserve the legacy cache
+contract for older bundles that omit `generation`; new hosts always send an
+explicit stamp for copied writes, including before initialization. Supplied
+older or unknown generations are rejected under the shared owner lock. This reverse
+compatibility supports native upgrades and web rollbacks, but does not add
+retirement to an older bundle. Queue inspection sanitizes copied optimistic data
+for every caller, so an older bundle with legacy queued `SaveEmailDraft` entries
+may lose that optimistic display/recovery data after rollback. Authored command
+variables remain; current bundles also use the preserved legacy recovery metadata.
+Keep preference changes disabled until the client rollout is
+complete, including already-open older builds. The server API cannot erase
+content already downloaded by an older client.
+
+Deploy the server's authority endpoint and CORS allowance for
+`x-macro-crm-access-signal` before publishing this client. The client sends that
+header on storage requests even while preference changes are
+disabled. A server rollback must retain the header allowance and endpoint while
+opted-in clients remain active; otherwise browser preflights or fresh authority
+reads fail.
 
 Notifications follow the existing snapshot policy: a revoked member keeps
 already-delivered CRM comment text and may still receive a previously queued
 notification until delivery-time permission checks are added separately.
 Opening its record always requires current access. Already copied text in
 messages, documents, or agent transcripts is not retroactively redacted.
+
+## Settings and record labels
+
+Company and person headers show **Team** for their existing team visibility.
+Archive remains a separate lifecycle control. This compatibility release keeps
+its existing email-disable behavior. Restore resumes sharing unless an explicit
+team block remains, and already honors future mail-preserving archive markers.
+The web app has no separate company sync switch.
+
+CRM settings and the opt-in dialog call the team exclusions **Blocked domains**
+and the owner-only exclusions **My blocked domains**. The team list appears
+once on each surface, with any member adding and only admins or owners removing.
+Settings search targets these existing controls, not the retired team CRM switch.
+A company header's **Email blocked** action opens CRM settings when its domains
+match a team exclusion, including a parent domain, or its legacy sync bit is off.
+Personal exclusions alone do not mark the company as blocked for the team.
+
+The consolidation migration materializes non-archived sync-off company domains
+as explicit `crm_blocked_domains` entries, preserving existing entries and dates.
+It commits at most 500 domains per batch under the existing team privacy lock;
+it never rewrites companies or clears `email_sync`. That compatibility bit also
+vetoes contacts with personal addresses and companies without domains. The old
+sync API stays available for rolling deployment: disabling an active company
+also writes its domains to the list; enabling retains its existing exact-domain
+removal behavior. Adding a domain to an active sync-off company also adds its
+block. Union readers retain exclusions written by older instances after the
+migration has passed a company; these implicit-only entries keep their old
+company-linked lifetime until an updated writer materializes them. There is no
+web per-company sync control.
+
+Materialized entries have the same lifetime as any explicit team block: removing
+a company domain or archiving and restoring the company does not remove them.
+The active-company copy skips archives. This release does not set
+`archive_preserves_email` on new archives: it keeps the old archive write. If a
+later release has already marked an archive, repeat archive and restore preserve
+its exact sync bit, including zero-domain contact vetoes. Trash also retains the
+marker. This is the compatibility floor for the next release.
+
+Archive provenance rolls out in two releases. This release adds nullable
+`crm_blocked_domains.archive_company_id`, its partial index and FK, and teaches
+all explicit writers to clear provenance and restore to delete only sourced
+rows. Unmarked legacy archives retain their existing restore behavior. A follow-up
+release may activate mail-preserving archives and populate old archive-derived
+entries only after all services run this compatible code. It will set
+`archive_preserves_email` on new archives, leaving their sync bit and domain list
+untouched; admins can then read their eligible company threads while archived.
+Never roll back below this compatibility release after activation: an older
+binary ignores the marker and can lift a domainless contact veto on restore,
+and cannot distinguish explicit from archive-derived blocks. New archives are
+excluded from that backfill by `archive_preserves_email`.
+Contact vetoes remain scoped to the contact's addresses; a personal-provider
+address never becomes a team domain entry. Consent and access are unchanged.
 
 ## Consent and exclusions
 
@@ -90,8 +272,8 @@ messages, documents, or agent transcripts is not retroactively redacted.
   contributed copies. Their own copy remains visible there, matching personal
   blocked-domain behavior; thread exceptions do not change that mailbox access.
 - Owners add an exception from their thread's **Exclude thread from CRM**
-  action beside sharing in its menu, or the desktop icon before the reminder
-  bell. Both explain when ownership or mailbox consent prevents exclusion.
+  action beside sharing in its menu. It explains when ownership or mailbox
+  consent prevents exclusion.
   A failed background check preserves the last known exclusion state while
   disabling the action until a successful read.
   **Email settings → Excluded threads** lists only their own exclusions, fifty
@@ -103,8 +285,8 @@ messages, documents, or agent transcripts is not retroactively redacted.
   still allow it.
   The same controls are available in the phone menu and settings drawer.
   `GET /crm/email-privacy/threads?thread_id=<uuid>` returns zero or one own
-  exclusion for the header, with no continuation; `after` and `thread_id` are
-  mutually exclusive. Header and settings readers share cache invalidation;
+  exclusion for the thread menu, with no continuation; `after` and `thread_id` are
+  mutually exclusive. Thread menu and settings readers share cache invalidation;
   successful thread changes cancel pending owner reads before refreshing them,
   so a response from before the write cannot restore a removed exclusion.
 - Thread exceptions do not immediately recompute first/last interaction dates,
@@ -117,9 +299,10 @@ messages, documents, or agent transcripts is not retroactively redacted.
 - Adding a domain that covers an affected connected primary mailbox is refused
   with HTTP 400 and the usual `{ message }` validation response. Team blocks
   protect every current member, independent of consent or CRM viewing access;
-  personal blocks protect only the caller. Company sync-off and archive apply
-  the same guard because they also create domain exclusions. The SDK surfaces
-  the server explanation. A child of the mailbox domain is still permitted.
+  personal blocks protect only the caller. The legacy company sync-off API applies
+  the same guard because it creates domain exclusions. Unmarked archives still
+  apply that guard; retries of marked archives preserve eligibility and skip it.
+  The SDK surfaces the server explanation. A child of the mailbox domain is still permitted.
   Settings explain refusals at the input and report existing matches beside
   their entries, without removing them. Company-domain explanations note that
   own-domain colleagues are already skipped; personal-provider explanations
@@ -187,21 +370,34 @@ target-specific exclusion tables can keep their own foreign keys and add
 predicates alongside this one, without changing thread exceptions.
 `crm_email_domain_blocked` also honors
 legacy company `email_sync = false` exclusions. The ingestion interaction scan
-(`crates/crm/src/outbound/companies_repo/email_privacy/interactions.sql`) and the
+(`crates/databases/crm/outbound/src/companies_repo/email_privacy/interactions.sql`) and the
 Team view's read of one record's emails (`push_allowed` in
-`crates/email/src/outbound/email_pg_repo/dynamic/query/team_scope.rs`, with the
+`crates/email/email/outbound/src/email_pg_repo/dynamic/query/team_scope.rs`, with the
 contributing inboxes in `dynamic/resolve.rs`) apply the same rules set-based, once
 per call instead of once per thread and participant; change them together, and
 keep their parity tests against the functions passing.
 The Team reader calls `crm_email_thread_excluded` for each candidate and each
 competing copy before choosing the conversation's representative.
+It also applies the reader's part of direct thread access to every thread
+outside the reader's own inboxes (`hidden_veto` in
+`crates/email/email/outbound/src/email_pg_repo/dynamic/query/`), in the optimized and
+the general Team reads: a participant outside the reader's own domain, in any
+message including drafts, who is a team contact of a company with email sync
+off leaves the thread out for every role, and a hidden contact, or a contact of
+a hidden company, leaves it out for plain members. Admins and owners still list
+threads with hidden contacts. A member's Team list therefore leaves out the
+threads that these rules keep them from opening; it does not restate the rest
+of direct thread access, such as its need for a participant outside the
+reader's domain. Interaction dates and counts on the record are unchanged.
 The Team view's read takes the inboxes that contributed when its filters resolved
-and rechecks each thread's consent and exclusions. The optimized Team reader uses
-one read-only repeatable-read snapshot for mode resolution, probe and page, like
+and rechecks each thread's consent and exclusions. Every Team reader uses
+one read-only repeatable-read snapshot for mode resolution, discovery and page, like
 the Owned reader, so an import cannot make a previously sparse set dense between statements.
 An in-flight request answers from that snapshot; a withdrawal or new exclusion
 committed during it takes effect on the next request. A new grant also shows mail
-from the next request. General fallback reads keep their existing transaction.
+from the next request. General fallback reads retain that snapshot, including
+when the initial resolution finds only all-mail contributors; opening a new
+transaction could otherwise read a selected policy that skipped discovery.
 Its address superset
 relies on a message listing only its own inbox's contacts
 (`parse_and_upsert_message_contacts`): a message naming another inbox's contact
@@ -233,6 +429,85 @@ carried through queue delivery, retries, and contact fan-out without logging
 mailbox identities or message payloads.
 
 ## Rollout
+
+### Private record foundation
+
+Companies and contacts have a `visibility` field defaulting to `team`, a nullable
+`user_id` for private ownership, and nullable `created_by` provenance. Existing
+records remain Team; migration does not infer creators. A private record must
+name an owner. The team's unique domain reservation remains unchanged. A person's
+explicit setting is separate from an inherited private company, so restoring a
+company cannot publish an independently private person.
+
+Single-record, batch and import access checks enforce private ownership before
+archive role privileges. Admins and team owners have no private-record exception.
+CRM membership and viewing access remain required even for the private owner.
+The visibility domain service reads current membership, ownership and contribution
+source facts from the primary. Creator attribution or sole contribution supplies
+eligibility; another person's retained contribution or privately owned child vetoes
+it, including mail contributed by a former team member. A legacy record with neither creator attribution nor contributed mail has no
+eligible owner. Contributor provenance remains relevant after consent withdrawal
+while the source rows remain on the record.
+
+This is a staged foundation, not an available privacy control. The server's
+authoring boundary always refuses changes, even with `enable-crm-private-records`
+enabled; no transport mutation or storage mutation port is exposed. The remote
+flag has no local/dev default. Keep authoring closed until the remaining list,
+search, reference, feed, notification, realtime, cache, mail and membership-leave
+paths are complete. Creator attribution on new writes and the Team/Private UI
+ship with that completed flow. The eventual mail rule withholds the whole thread
+when any participant belongs to a private record, across every member's CRM copy;
+ordinary ownership of one's mailbox remains independent.
+
+Alias storage is prepared separately: `crm_contact_emails.team_id` is derived
+from its contact on every insert/update, backfilled in committed 1,000-row pages,
+and checked for completeness before its scoped address index is built. This
+schema deployment changes no service reads. Private-mail readers switch to the
+team-scoped lookup only after the backfill has deployed and been verified.
+
+### Multi-inbox and shared-inbox schema foundation
+
+Per-mailbox and promoted shared-inbox consent storage is prepared across four
+additive migrations with no behavior change. Existing primary keys (`(team_id,
+user_id)`) and deployed `ON CONFLICT (team_id, user_id)` writers remain intact:
+
+- `crm_email_consent`, `crm_email_policy_work`, and `crm_email_policy_previews`
+  gain unique indexes on `(team_id, link_id)` (their future primary keys).
+  `crm_email_backfill_outbox` gains `mailbox_link_id NOT NULL` (with a unique
+  index on `(team_id, mailbox_link_id)`, an `email_links(id)` `ON DELETE CASCADE`
+  foreign key, and a per-mailbox due index) while keeping `link_id` nullable for
+  legacy rows and `crm_email_backfill_generation`. A `BEFORE INSERT OR UPDATE`
+  trigger (`crm_email_backfill_outbox_06_mailbox_link`) derives `mailbox_link_id`
+  when deployed legacy writers omit `link_id`.
+- `crm_email_consent`, `crm_email_backfill_outbox`, `crm_email_policy_work`,
+  `crm_email_policy_previews`, `crm_email_rule_revisions`,
+  `crm_email_policy_audit`, `crm_email_policy_idempotency`, and
+  `crm_email_thread_exclusions` gain `owner_kind` (`member` | `shared`, default
+  `member`) and stored generated columns `member_user_id` and `shared_macro_id`
+  derived from `(owner_kind, user_id)`. Discriminated `ON DELETE CASCADE` foreign
+  keys to `team(id)`, `team_user(user_id, team_id)`, and
+  `promoted_shared_mailboxes(macro_id)` (each backed by a cascade index) replace
+  the unconditional `team_user` foreign key, preserving exact member membership
+  enforcement and cascades while allowing future enrollment of promoted shared
+  mailboxes without permitting delegated human accounts.
+- `crm_email_policy_audit` gains nullable `actor_user_id` and a
+  `(team_id, link_id, event_id DESC)` index; `crm_email_policy_source_events`
+  gains nullable `after_link_id` (constrained to `source_kind = 'team'`).
+
+Rollout proceeds in stages: deploy the additive schema first, then deploy the
+writer/claim cutover to `(team_id, link_id)` / `(team_id, mailbox_link_id)`
+(with a temporary single-primary `member_user_id` replacement bridge while the
+legacy `(team_id, user_id)` primary keys remain), then swap primary keys, remove
+the bridge, and ship multi-inbox and shared-inbox behavior behind the
+default-off `enable-crm-multi-inbox` flag, followed by UI/SDK/docs and legacy
+path cleanup.
+
+The initial rollout is internal only. It depends on the full cache retirement and
+generation contract, including a store build for native clients. Older installed
+mobile builds can retain downloaded rows until their next full clear; do not
+widen the rollout beyond internal users before compatible store builds ship.
+
+### Email contribution rollout
 
 The policy repository stores a server-generated `consent_incarnation` for each
 consent lifetime. Inspection is side-effect free with the rollout flag on or off:
@@ -302,9 +577,10 @@ Contact address/parent edits, hides, company-hide cascades and sync deletion
 record source events in the same transaction, only for referenced targets.
 Imports of new IDs and metadata-only enrichment keep their existing write paths;
 there are no per-row source triggers. Direct SQL and future matching writers
-must use the same event hook. Existing mailbox teardown and company/contact
-visibility edits preserve the caller's statement timeout. Worker-owned metadata
-transactions retain their 15-second statement and 5-second lock limits.
+must use the same event hook. The source-event hook preserves its caller's
+statement timeout. Company archive/restore and legacy sync transactions use a
+15-second statement limit. Worker-owned metadata transactions retain their
+15-second statement and 5-second lock limits.
 The worker pages at most 100 raw saved-rule references before checking whether a
 revision is active, so inactive history cannot turn a miss into an
 unbounded scan. Reverse indexes live only on `crm_email_rule_contacts` and
@@ -368,17 +644,73 @@ must cover references committed while teardown waits, without holding the team
 privacy lock across long cascades. The remote flag controls future writes,
 never enforcement of stored restrictions.
 
-The optimized Team reader resolves contribution modes inside its read snapshot.
-When none of the requested contributors uses selected mode, it emits the existing
-all-mail probe and page SQL without selected-rule CTEs or predicates. Mode changes
-committed during a request apply to the next request, just like withdrawals and
+The optimized and General Team readers resolve contribution modes inside their
+read snapshot.
+When none of the requested contributors uses selected mode, the optimized reader
+emits the existing all-mail probe and page SQL without selected-rule CTEs or
+predicates. General keeps its scalar page SQL and skips selected discovery in
+that case. Mode changes committed during a request apply to the next request,
+just like withdrawals and
 private-thread exceptions. Deterministic transition tests cover both directions.
 
 The Team reader keeps a shared ten-second deadline for its probes and pages.
-For selected mailboxes it first probes positive targets, so sparse selections do
-not require walking a record's entire mailbox history. Live company domains
-resolve against each selected mailbox's contacts in one indexed pass per page;
-contact-address targets use direct indexed lookups. Per-thread eligibility keeps
+For selected mailboxes, an injected CRM discovery core resolves each distinct
+live contact/company source once and preserves each contributor's visibility.
+The positive-target probe and page reuse its complete contact IDs in the same
+snapshot. A small-input path is selected before expansion (up to eight selected
+contributors and 4,000 raw references); larger scopes fold shared sources and
+keyset-page mailbox contacts. Exact-address policies use existing indexed
+lookups until their estimated cross product exceeds 50,000, then scan within the
+same work budget. No hot email-table index is added.
+
+Discovery caps contributors (1,000), raw references/live contact addresses/live
+company domains (50,000 each), one live value (4 KiB), source text (8 MiB), raw
+mailbox contacts (250,000), contact text (32 MiB), suffix checks (750,000),
+membership checks (250,000), and its shared deadline (ten seconds). Counts apply
+before filtering/deduplication. Suffix checks apply only to mailboxes with their
+own applicable domain selectors, including live company domains. A complete
+result or an explicit error is required; truncating discovery cannot authorize
+a partial feed. The small SQL aggregate may materialize the bounded raw page
+before the text-byte check.
+
+Both policy validation and replacement use this same checker against the
+proposed owner policy and the other active selected contributors. Validation is
+read-only; replacement repeats admission inside its locked transaction before
+granting. Successful admission restores the mutation's existing 15-second
+statement timeout for subsequent writes. Failure returns HTTP 400 with the limit
+name/maximum and leaves consent, identity, historical work, audit and idempotency
+unchanged. Subsequent live-source growth may exceed a bound: Team reads then
+return HTTP 503 with that limit,
+record the limit and work counters on `crm.email_rules.discovery`, and return no
+partial result or advanced cursor. Public errors omit observed team usage and
+private target values. Withdrawal and all-mail behavior remain independent.
+
+More than eight distinct live sources start with bounded first-page batches:
+at most 128 sources and eight values per source. Full sources continue by keyset;
+all prefetched raw rows are charged before continuations. Small source sets keep
+the single-source queries, and neither path truncates the discovered set.
+
+General fallback keeps mode resolution, discovery and its page in one snapshot.
+Discovery bounds do not bound every later candidate/message/fallback cost;
+those remain activation checks.
+
+Address-filtered Team All Mail pages also use the optimized reader for
+ViewedUpdated sorting when their filter does not inspect view history. A saved
+view time overrides message recency. Sparse matches look up history by primary
+key; dense pages merge viewed and never-viewed sources and refill in the same
+snapshot. The same eligibility and competing-copy checks apply in every round.
+Any later failure returns an error, never a partial page. Window sizes bound
+emitted candidates, not all rejected source rows or timestamp ties; the existing
+request deadline still applies. Other unsupported sorts and filters retain
+General. The common `crm.team_email_read` span records sort and chosen path.
+
+The optimized reader probes positive targets first, so sparse selections do not
+require walking a record's entire mailbox history. In a selected page, each
+candidate and competing-copy check expands its non-draft participants once and
+reuses the complete set for inclusion and domain vetoes. An early matching
+participant never hides a private participant later in the thread. This removes
+duplicate message/recipient work; it does not cap the length of a thread or the
+number of candidates. Per-thread eligibility keeps
 only the bounded live target IDs and probes their indexed addresses or domains,
 so it does not repeat that expansion for each thread. Selected-policy target
 resolution fences mailbox contact and participant lookups. Company domains are
@@ -393,12 +725,60 @@ fifteen-second statement bound, including admission before enrichment, and
 rechecks eligibility in the population transaction. These bounds do not change
 which mail is eligible.
 
+Population scans address history before locking the mailbox row. A non-locking
+admission probe rejects stale work first; after the scan, a fresh `READ COMMITTED`
+check locks the current primary mailbox and membership, then rechecks consent and
+the queued generation before any CRM write. Disconnect, deletion, reauthentication,
+loss of primary status or membership, and withdrawn/replaced consent invalidate
+the scanned result. The row guards remain through commit. Shared team privacy and
+per-address teardown locks still cover the scan and writes, preserving exclusion
+and depopulation serialization without holding up mailbox sync for the history
+scan. `crm.email_interaction_scan` and `crm.email_authority_recheck` distinguish the
+two phases under `crm.email_eligibility`.
+
+The scan also returns the two messages and matched contacts that supply its
+dates and direction. After taking the authority guards, population validates
+those facts with primary-key probes: mailbox/thread, dates, direction, draft and
+provider-missing state, and sender/recipient address. Changed or deleted evidence
+returns `Contended`, which the population worker retries later; the retry
+rescans without a mailbox lock. `crm.email_history_witnesses` measures this bounded
+check. It does not rescan a thread or freeze all mailbox history: messages added
+or changed outside these witnesses retain the existing asynchronous population
+and cleanup behavior.
+
+A failed population (`Contended` included) is hidden on the CRM population
+queue for 30 seconds doubling to 15 minutes, with jitter. A contact with a
+pending entry is given up after six failed attempts; without one it uses a
+30-delivery limit. One refused its team's four population slots never waits
+for one: it is hidden for 5 seconds doubling to an hour, with jitter
+(`email_core::crm_population`). A policy history page (up to 100 contacts) is
+retried whole, up to 30 deliveries: its cursor has not moved, so the retry scans every contact of the
+page again, and its writes are idempotent. Lock-wait contention already takes
+this path. Changed evidence adds
+to it only when one of a contact's two witness messages changes between that
+contact's scan and its guards, so a page is not expected to repeat for the same
+contact.
+
+The six-attempt limit counts failed populations recorded on a pending entry.
+Uncoalesced requests and missing or failed pending counts use the 30-delivery
+fallback: every delivery counts, including failed lookups, pending reads and
+slot refusals. The limit is checked when population fails, so 29 refusals can
+make its first failure terminal. Lookups and pending reads use the failure
+backoff; slot errors use the team-busy backoff. Failed
+pending-entry cleanup leaves the message for redelivery. Those paths can reach
+the queue's 100-receive redrive limit. If a live request loses its merged hints,
+the consumer first recovers dates and direction from eligible stored mail, even
+when another claim has rebuilt the lost entry, then
+rechecks eligibility at the write. This never substitutes live consent for a
+historical job's original authority.
+
 Thread-exclusion controls and API writes are gated by the remote
-`enable-crm-thread-exclusions-v2` product flag, on by default unless PostHog
-explicitly answers `false` for the authenticated caller. The web registry has
-no local override; the CRM domain independently checks the same key before
-setting or clearing an exception (no provider, a missing key, or a failed
-evaluation admits, while an explicit `false` refuses). Other privacy settings
+`enable-crm-thread-exclusions` flag, on for everyone in PostHog since
+2026-12-03 and off without a PostHog answer. The
+web registry has no dev default or local override; the CRM domain independently
+requires a successful enabled snapshot for the authenticated caller before
+setting or clearing an exception. Missing flags, failed evaluations and service
+constructions without the gate all refuse these writes. Other privacy settings
 and existing exclusion enforcement remain active when the flag is off.
 
 DSS and email-service binaries can briefly run different versions. An older
@@ -406,9 +786,9 @@ population binary ignores an existing exception row and may populate from the
 excluded thread until that worker restarts with the new query. Older Team email
 readers with an inlined eligibility rule also ignore thread exceptions; readers
 that call the replaced SQL function and direct-access checks enforce its veto.
-Every ingestion and Team email reader binary must run code that enforces
-exclusions (otherwise set `enable-crm-thread-exclusions-v2` to `false` until
-rollout completes). Rolling back an application binary preserves the SQL veto while the
+Keep the flag off until every ingestion and Team email reader binary is confirmed
+to run the new code; creating or enabling the remote flag is a separate rollout
+action. Rolling back an application binary preserves the SQL veto while the
 migration remains applied, but restores these limitations in inlined readers and
 population.
 

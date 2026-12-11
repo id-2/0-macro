@@ -1,4 +1,4 @@
-use rox_service_urls::GoogleOauthTokenInfoUrl;
+use service_urls::GoogleOauthTokenInfoUrl;
 
 #[cfg(test)]
 mod test;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { detectPrOrigin, toolForHarness } from './pr-origin';
 
 describe('detectPrOrigin', () => {
-  it('prefers the Rox agent session that opened the pull request', () => {
+  it('prefers the Macro agent session that opened the pull request', () => {
     expect(
       detectPrOrigin({
         description: 'https://claude.ai/code/session_123',
@@ -36,9 +36,9 @@ describe('detectPrOrigin', () => {
       'https://app.devin.ai/sessions/0a1b2c3d',
     ],
     [
-      'From https://rox.one/app/agent/0198a4cc-e138-7670',
+      'From https://macro.com/app/agent/0198a4cc-e138-7670',
       'macro',
-      'https://rox.one/app/agent/0198a4cc-e138-7670',
+      'https://macro.com/app/agent/0198a4cc-e138-7670',
     ],
   ] as const)('reads a session link in %j', (description, tool, url) => {
     expect(detectPrOrigin({ description })).toEqual({
@@ -95,7 +95,7 @@ describe('toolForHarness', () => {
     ['claude-code', 'claude'],
     ['codex-cloud', 'codex'],
     ['cursor', 'cursor'],
-    ['roxd', 'macro'],
+    ['macrod', 'macro'],
     [undefined, 'macro'],
   ] as const)('maps %s to %s', (harness, tool) => {
     expect(toolForHarness(harness)).toBe(tool);

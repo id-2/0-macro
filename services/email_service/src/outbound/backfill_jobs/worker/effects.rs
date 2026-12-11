@@ -2,28 +2,34 @@
 mod test;
 
 use super::*;
+use crate::outbound::inbox_source::inbox_source;
 use crate::util::upload_attachment::{
     UploadAttachmentContext, UploadAttachmentError, upload_attachment,
 };
-use contacts::domain::ports::ContactsIngress;
-use crm::domain::{
-    email_policy::EmailPolicyGeneration,
-    email_policy_work::{
-        EmailHistoryAuthority, EmailPolicyHistoryContact, EmailPolicyHistoryPage,
-        EmailPolicyWorkRequest, EmailPolicyWorkService,
-    },
-    email_privacy::EmailContributionMailbox,
-    model::{CrmError, DepopulateContactOutcome},
-    service::CrmService,
-};
-use rox_event_broker::{EventBrokerError, RoxEvent, RoxEventBroker};
+use email_types::api::refresh::{BackfillStatus, RefreshEmailEvent};
+use email_types::service::{backfill::*, link::Link};
 use rox_user_id::user_id::RoxUserIdStr;
-use models_email::api::refresh::{BackfillStatus, RefreshEmailEvent};
-use models_email::service::{backfill::*, link::Link};
 use std::collections::HashSet;
+use {
+    contacts_core::models::messages::ContactConnection, contacts_core::ports::ContactListIngress,
+    contacts_core::ports::ContactsIngress,
+};
+use {
+    crm_core::email_policy::EmailPolicyGeneration,
+    crm_core::email_policy_work::EmailHistoryAuthority,
+    crm_core::email_policy_work::EmailPolicyHistoryContact,
+    crm_core::email_policy_work::EmailPolicyHistoryPage,
+    crm_core::email_policy_work::EmailPolicyWorkRequest,
+    crm_core::email_policy_work::EmailPolicyWorkService,
+    crm_core::email_privacy::EmailContributionMailbox, crm_core::model::CrmError,
+    crm_core::model::DepopulateContactOutcome, crm_core::service::CrmService,
+};
+use {
+    rox_event_broker_core::EventBrokerError, rox_event_broker_core::RoxEvent,
+    rox_event_broker_core::RoxEventBroker,
+};
 
 impl BackfillEffects for BackfillWorkerEffects {
-    type Permit = crate::util::redis::backfill_write_slots::BackfillWriteSlot;
     async fn delete_job_progress(&self, job: Uuid) {
         let _ = self.redis_client.delete_backfill_job_progress(job).await;
     }
@@ -62,15 +68,22 @@ impl BackfillEffects for BackfillWorkerEffects {
     }
     async fn connect(
         &self,
-        users: HashSet<RoxUserIdStr<'static>>,
+        link: &Link,
+        recipients: Vec<RoxUserIdStr<'static>>,
     ) -> Result<(), rootcause::Report> {
-        self.contacts_ingress.enqueue_contacts(users).await
-    }
-    async fn acquire_crm(&self, team: Uuid) -> anyhow::Result<Option<Self::Permit>> {
-        self.redis_client
-            .acquire_crm_population_slot(team)
-            .await
-            .map_err(anyhow::Error::new)
+        // The legacy message pairs the owner with one recipient at a time, so
+        // the recipients are not connected to each other.
+        for recipient in &recipients {
+            self.contacts_ingress
+                .enqueue_contacts(HashSet::from([link.macro_id.clone(), recipient.clone()]))
+                .await?;
+        }
+        if let Some(source) = inbox_source(link) {
+            self.contacts_ingress
+                .record_inbox_contacts(source, recipients)
+                .await?;
+        }
+        Ok(())
     }
     async fn notify_failed(&self, link: &Link) {
         crate::pubsub::util::cg_refresh_email(
@@ -117,6 +130,23 @@ fn policy_request(payload: &PopulateCrmPolicyPayload) -> EmailPolicyWorkRequest 
 }
 
 impl BackfillCrm for BackfillWorkerCrm {
+    async fn populate_contact_without_hints(
+        &self,
+        team: &Uuid,
+        link: &Link,
+        contact: &PopulateCrmContactPayload,
+    ) -> Result<(), CrmError> {
+        self.0
+            .populate_contact_without_hints(
+                team,
+                &link.id,
+                link.email_address.0.as_ref(),
+                &contact.contact_email,
+                contact.contact_name.as_deref(),
+            )
+            .await
+    }
+
     async fn policy_history_page(
         &self,
         payload: &PopulateCrmPolicyPayload,
@@ -207,10 +237,10 @@ impl BackfillCrm for BackfillWorkerCrm {
     }
 }
 
-impl email::domain::mailbox::inbox_sync::InboxSyncPreparation for BackfillWorkerEffects {
+impl email_core::mailbox::inbox_sync::InboxSyncPreparation for BackfillWorkerEffects {
     fn prepare_message<'a>(
         &'a self,
-        message: &'a mut models_email::service::message::Message,
+        message: &'a mut email_types::service::message::Message,
     ) -> BoxFuture<'a, ()> {
         Box::pin(crate::util::process_pre_insert::process_message_pre_insert(
             message,
@@ -218,7 +248,7 @@ impl email::domain::mailbox::inbox_sync::InboxSyncPreparation for BackfillWorker
     }
     fn prepare_threads<'a>(
         &'a self,
-        threads: &'a mut Vec<models_email::service::thread::Thread>,
+        threads: &'a mut Vec<email_types::service::thread::Thread>,
     ) -> BoxFuture<'a, ()> {
         Box::pin(crate::util::process_pre_insert::process_threads_pre_insert(
             threads,
@@ -229,7 +259,7 @@ impl email::domain::mailbox::inbox_sync::InboxSyncPreparation for BackfillWorker
         link: Uuid,
         provider: &'a str,
         message: Uuid,
-        parts: &'a [email_api_client::domain::models::CalendarPart],
+        parts: &'a [email_api_client_core::models::CalendarPart],
     ) -> BoxFuture<'a, ()> {
         Box::pin(crate::outbound::invitation_extraction::save_discovered(
             &self.invitation_extractor,
@@ -253,6 +283,9 @@ impl BackfillImportEffects for BackfillWorkerEffects {
             .acquire_backfill_write_slot()
             .await
             .map_err(anyhow::Error::new)
+    }
+    async fn claim_unlisted_labels_report(&self, job: Uuid) -> anyhow::Result<bool> {
+        self.redis_client.claim_unlisted_labels_report(job).await
     }
 }
 
@@ -314,21 +347,22 @@ impl BackfillLifecycleEffects for BackfillWorkerEffects {
     }
     async fn connect_contacts(
         &self,
-        owner: &RoxUserIdStr<'static>,
+        link: &Link,
         contacts: Vec<RoxUserIdStr<'static>>,
     ) -> Result<(), rootcause::Report> {
         self.contacts_ingress
             .enqueue_contact_connections(
                 contacts
-                    .into_iter()
-                    .map(|contact| {
-                        contacts::domain::models::messages::ContactConnection::new(
-                            owner.clone(),
-                            contact,
-                        )
-                    })
+                    .iter()
+                    .map(|contact| ContactConnection::new(link.macro_id.clone(), contact.clone()))
                     .collect(),
             )
-            .await
+            .await?;
+        if let Some(source) = inbox_source(link) {
+            self.contacts_ingress
+                .record_inbox_contacts(source, contacts)
+                .await?;
+        }
+        Ok(())
     }
 }

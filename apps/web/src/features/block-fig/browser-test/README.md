@@ -1,7 +1,7 @@
 # Figma viewer browser fixture
 
 This entry mounts the real `FigViewer` with the wasm engine in its workers,
-over `.fig` files from `crates/fig_engine/tests/fixtures` (or any directory
+over `.fig` files from `crates/engines/fig/fig_engine/tests/fixtures` (or any directory
 named by `FIG_CORPUS_DIR`). It loads no authentication, document storage, or
 product routes. It verifies the viewer and engine integration, not storage or
 permissions.
@@ -26,7 +26,7 @@ design; saves stay in memory, and `?reload` reopens each one. Test-only
   (`font-source.ts`): every family is served as the bundled Inter, and
   "Nowhere Grotesk" is installed locally;
 - `comments`: the in-memory comment store (`memory-comments.tsx`, the
-  `FigCommentStore` contract the app fulfils with Rox comments, with
+  `FigCommentStore` contract the app fulfils with Macro comments, with
   plain stand-ins for the shared message thread and composer):
   `threads()`, `arrive(author, text, target)` (someone else comments or
   replies), `follow(threadId)` (a followed comment link), and `people`.

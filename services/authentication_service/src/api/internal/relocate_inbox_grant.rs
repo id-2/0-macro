@@ -8,8 +8,11 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use fusionauth::identity_provider::{IdentityProviderLink, LinkUserRequest};
-use rox_authorization::{InternalOnly, RoxAuthorizationExtractor};
-use model::response::ErrorResponse;
+use shared_types::response::ErrorResponse;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 use crate::api::context::{ApiContext, AuthorizationService};
 

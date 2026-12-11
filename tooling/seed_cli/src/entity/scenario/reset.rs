@@ -77,8 +77,8 @@ DELETE FROM "SharePermission" WHERE id IN (SELECT id FROM sp_ids)"#
         format!(
             r#"DELETE FROM "RolesOnUsers" WHERE "userId" IN (SELECT id FROM "User" WHERE "macro_user_id"::text LIKE '{m}')"#
         ),
-        format!("DELETE FROM macro_user_email_verification WHERE rox_user_id::text LIKE '{m}'"),
-        format!("DELETE FROM macro_user_info WHERE rox_user_id::text LIKE '{m}'"),
+        format!("DELETE FROM macro_user_email_verification WHERE macro_user_id::text LIKE '{m}'"),
+        format!("DELETE FROM macro_user_info WHERE macro_user_id::text LIKE '{m}'"),
         format!(r#"DELETE FROM "User" WHERE "macro_user_id"::text LIKE '{m}'"#),
         format!("DELETE FROM macro_user WHERE id::text LIKE '{m}'"),
     ]

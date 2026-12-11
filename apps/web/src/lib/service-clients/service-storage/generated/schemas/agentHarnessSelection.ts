@@ -7,12 +7,12 @@
 import type { AgentHarnessSelectionHarnessId } from './agentHarnessSelectionHarnessId';
 
 /**
- * The runtime an agent runs on: a harness slug and, for `roxd`, the
+ * The runtime an agent runs on: a harness slug and, for `macrod`, the
 registered harness serving it. Travel together because one without the
 other is never a valid choice.
  */
 export interface AgentHarnessSelection {
-  /** Harness slug, e.g. `in-memory`, `cursor`, or `roxd`. */
+  /** Harness slug, e.g. `in-memory`, `cursor`, or `macrod`. */
   harness: string;
   harness_id?: AgentHarnessSelectionHarnessId;
 }

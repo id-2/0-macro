@@ -25,7 +25,7 @@ sudo security add-trusted-cert -d -r trustRoot \
   -k /Library/Keychains/System.keychain infra/local/certs/ca.pem
 
 # Linux (Debian/Ubuntu)
-sudo cp infra/local/certs/ca.pem /usr/local/share/ca-certificates/rox-local-ca.crt
+sudo cp infra/local/certs/ca.pem /usr/local/share/ca-certificates/macro-local-ca.crt
 sudo update-ca-certificates
 ```
 
@@ -42,6 +42,18 @@ bash infra/local/certs/issue-host.sh /tmp/macro-certs "$(hostname)"
 ```
 
 This preserves the CA. The generated directory contains the certificate and key.
+
+## Internal RPC certificates
+
+Stack-up in both modes also issues each service that serves or calls an internal gRPC API
+(`authentication-service`, `email-service`, `calendar-service`,
+`document-storage-service`, `agent-harness-service`) a leaf of this CA under
+`infra/local/generated/<instance>/internal-rpc/<service>/` with
+`issue-internal-rpc.sh`. Its one URI SAN, `spiffe://macro.com/local/<service>`,
+is the service's identity; it is issued for both server and client use.
+`xtask_local` sets it, its key and `ca.pem` on that service's container as
+`INTERNAL_RPC_CERTIFICATE`, `INTERNAL_RPC_PRIVATE_KEY` and
+`INTERNAL_RPC_CA_BUNDLE` (the email pub/sub workers run as `email-service`).
 
 ## Regenerate the CA and localhost fixtures
 

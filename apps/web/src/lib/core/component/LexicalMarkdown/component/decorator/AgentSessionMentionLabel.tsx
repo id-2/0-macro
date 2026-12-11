@@ -3,7 +3,7 @@ import { Dynamic } from 'solid-js/web';
 
 /**
  * A session reference uses the same underline treatment as other mentions,
- * with the brand mark of the agent running it (Claude, Codex, Cursor, Rox).
+ * with the brand mark of the agent running it (Claude, Codex, Cursor, Macro).
  */
 export function AgentSessionMentionLabel(props: {
   label: string;

@@ -5,19 +5,10 @@
 use std::collections::HashMap;
 
 use chrono::{DateTime, Utc};
-use external_chat::domain::rich::SystemLine;
-use external_chat::domain::{
-    models::{ExternalChatKind, MediaPresentation},
-    rich::RichContent,
-};
+use external_chat_core::rich::SystemLine;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use whatsapp_linked::domain::events::{
-    ChatUpdate, HistoryPage, InboundEvent, InboundKind, LookupAnswer, Media, Message,
-    MessageAnchor, MessageKind, Receipt, ReceiptState, Target,
-};
-use whatsapp_linked::domain::jid::PhoneNumber;
-use whatsapp_linked::domain::models::{GroupInfo as Roster, Identity};
+use whatsapp_linked_core::jid::PhoneNumber;
 use whatsmeow::Event;
 use whatsmeow::download::{DownloadableMessage, MediaType};
 use whatsmeow::proto::wa_common::MessageKey;
@@ -32,6 +23,19 @@ use whatsmeow::types::{
     ContactInfo, DEFAULT_USER_SERVER, GROUP_SERVER, HIDDEN_USER_SERVER, IsOnWhatsAppResponse, Jid,
     MessageSource,
 };
+use {
+    external_chat_core::models::ExternalChatKind, external_chat_core::models::MediaPresentation,
+    external_chat_core::rich::RichContent,
+};
+use {
+    whatsapp_linked_core::events::ChatUpdate, whatsapp_linked_core::events::HistoryPage,
+    whatsapp_linked_core::events::InboundEvent, whatsapp_linked_core::events::InboundKind,
+    whatsapp_linked_core::events::LookupAnswer, whatsapp_linked_core::events::Media,
+    whatsapp_linked_core::events::Message, whatsapp_linked_core::events::MessageAnchor,
+    whatsapp_linked_core::events::MessageKind, whatsapp_linked_core::events::Receipt,
+    whatsapp_linked_core::events::ReceiptState, whatsapp_linked_core::events::Target,
+};
+use {whatsapp_linked_core::models::GroupInfo as Roster, whatsapp_linked_core::models::Identity};
 
 use crate::domain::ports::SessionEvent;
 
@@ -42,8 +46,8 @@ mod test;
 /// Namespace for event ids, so a redelivered protocol event keeps its id.
 const EVENT_NAMESPACE: Uuid = Uuid::from_u128(0x6c1e_4f0a_93d2_4b7e_8a55_0f3c_2d19_7e41);
 
-/// Readable stand-in for message shapes Rox does not import.
-const UNSUPPORTED_TEXT: &str = "Sent something Rox can't show yet";
+/// Readable stand-in for message shapes Macro does not import.
+const UNSUPPORTED_TEXT: &str = "Sent something Macro can't show yet";
 
 /// What a whatsmeow event means for the account.
 #[derive(Debug)]
@@ -212,7 +216,7 @@ pub async fn picture_changed(lids: &dyn LidStore, picture: &Picture) -> SessionE
     }
 }
 
-/// A direct chat as Rox keys it: by phone number when the store knows it.
+/// A direct chat as Macro keys it: by phone number when the store knows it.
 pub async fn rox_chat(lids: &dyn LidStore, chat: &str) -> String {
     let Ok(jid) = chat.parse::<Jid>() else {
         return chat.to_owned();
@@ -699,7 +703,7 @@ impl Content<'_> {
 }
 
 /// Media WhatsApp shows once on the phone (the port unwraps the view-once
-/// wrappers; the flag can also sit on the media itself). Rox keeps it.
+/// wrappers; the flag can also sit on the media itself). Macro keeps it.
 fn message_view_once(message: Option<&wa_e2e::Message>) -> bool {
     message.is_some_and(|message| {
         message

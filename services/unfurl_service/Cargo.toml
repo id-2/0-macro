@@ -27,10 +27,10 @@ bytes = { workspace = true }
 futures = { workspace = true }
 http = { workspace = true }
 http-body-util = { workspace = true }
-rox_config = { path = "../../crates/rox_config" }
-rox_cors = { path = "../../crates/rox_cors" }
-rox_entrypoint = { path = "../../crates/rox_entrypoint" }
-rox_env = { path = "../../crates/rox_env" }
+rox_config = { workspace = true }
+rox_cors = { workspace = true }
+rox_entrypoint = { workspace = true }
+rox_env = { workspace = true }
 reqwest = { workspace = true, features = ["stream"] }
 scraper = { workspace = true }
 serde = { workspace = true }
@@ -38,8 +38,10 @@ serde_json = { workspace = true }
 tokio = { workspace = true }
 tower = { workspace = true }
 tracing = { workspace = true }
-unfurl = { path = "../../crates/unfurl", features = ["axum", "outbound"] }
 url = { workspace = true }
 utoipa = { workspace = true, features = ["axum_extras", "chrono", "uuid"] }
 utoipa-swagger-ui = { workspace = true, features = ["axum"] }
-workspace-hack = { version = "0.1", path = "../../crates/workspace-hack" }
+workspace-hack = { version = "0.1", path = "../../crates/workspace_hack" }
+unfurl_core = {workspace = true,  default-features = false}
+unfurl_inbound = {workspace = true,  default-features = false}
+unfurl_outbound = {workspace = true,  default-features = false}

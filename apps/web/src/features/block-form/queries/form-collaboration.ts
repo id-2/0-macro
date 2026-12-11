@@ -249,7 +249,7 @@ type DecodedLayout =
   | { kind: 'layout'; layout: WireFormLayout }
   | { kind: 'invalid'; message: string };
 
-const NEWER_VERSION = 'This form was edited by a newer version of Rox.';
+const NEWER_VERSION = 'This form was edited by a newer version of Macro.';
 const UNREADABLE = 'This form could not be opened.';
 
 type SectionSchema =

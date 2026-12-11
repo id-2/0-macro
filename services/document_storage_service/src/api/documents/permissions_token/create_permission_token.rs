@@ -8,14 +8,18 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use documents_hex::domain::permission_token::encode_permission_token;
-use entity_access::domain::models::EntityPermission;
-use entity_access::inbound::axum_extractors::DocumentAccessExtractor;
-use rox_authorization::{AnyPrincipal, RoxAuthorization, OptionalMacroAuthorizationExtractor};
-use model::response::ErrorResponse;
-use models_permissions::share_permission::access_level::{AccessLevel, ViewAccessLevel};
+use documents_core::permission_token::encode_permission_token;
+use entity_access_core::models::EntityPermission;
+use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
+use permissions_types::share_permission::access_level::{AccessLevel, ViewAccessLevel};
 use serde::Deserialize;
+use shared_types::response::ErrorResponse;
 use utoipa::ToSchema;
+use {
+    rox_authorization_core::models::RoxAuthorization,
+    rox_authorization_inbound::AnyPrincipal,
+    rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
+};
 
 use crate::api::context::ApiContext;
 

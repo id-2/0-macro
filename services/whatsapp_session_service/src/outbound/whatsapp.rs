@@ -6,19 +6,20 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use external_chat::domain::models::{MediaKind, MediaShape};
+use external_chat_core::models::{MediaKind, MediaShape};
+use rox_kms::Kms;
 use sqlx::PgPool;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use tracing::Instrument;
 use uuid::Uuid;
-use whatsapp_linked::domain::events::{
+use whatsapp_linked_core::events::{
     ChatUpdate, ClaimedSend, InboundEvent, LookupAnswer, MediaImport, MessageAnchor, OutboundMedia,
     OutgoingContent, PictureAnswer, PictureCheck, SessionScope, Target,
 };
-use whatsapp_linked::domain::jid::PhoneNumber;
-use whatsapp_linked::domain::models::{GroupInfo, Identity, Participant};
-use whatsapp_store_pg::kms::WhatsAppKms;
+use whatsapp_linked_core::jid::PhoneNumber;
+use whatsapp_linked_core::models::{GroupInfo, Identity, Participant};
+use whatsapp_store_pg::kms::WhatsAppDataKeys;
 use whatsapp_store_pg::{PgWhatsAppStore, WhatsAppStoreError};
 use whatsmeow::download::{DownloadError, MediaType};
 use whatsmeow::proto::wa_e2e;
@@ -51,9 +52,9 @@ fn internal(error: impl std::error::Error + Send + Sync + 'static) -> SessionErr
 }
 
 /// Opens accounts' devices and clients.
-pub struct WhatsmeowConnector<Kms> {
+pub struct WhatsmeowConnector<KeyService> {
     pool: PgPool,
-    kms: Kms,
+    data_keys: WhatsAppDataKeys<KeyService>,
     signal: Arc<dyn Signal>,
     dialer: Arc<dyn Dialer>,
     media_base_url: Option<String>,
@@ -62,12 +63,12 @@ pub struct WhatsmeowConnector<Kms> {
     pictures_http: reqwest::Client,
 }
 
-impl<Kms: WhatsAppKms + 'static> WhatsmeowConnector<Kms> {
+impl<KeyService: Kms + 'static> WhatsmeowConnector<KeyService> {
     /// `signal` is `whatsmeow_signal::libsignal()` in production; `dialer`
     /// and `media_base_url` point at WhatsApp, or at a fake server in tests.
     pub fn new(
         pool: PgPool,
-        kms: Kms,
+        data_keys: WhatsAppDataKeys<KeyService>,
         signal: Arc<dyn Signal>,
         dialer: Arc<dyn Dialer>,
         media_base_url: Option<String>,
@@ -75,7 +76,7 @@ impl<Kms: WhatsAppKms + 'static> WhatsmeowConnector<Kms> {
     ) -> Result<Self, reqwest::Error> {
         Ok(WhatsmeowConnector {
             pool,
-            kms,
+            data_keys,
             signal,
             dialer,
             media_base_url,
@@ -90,7 +91,7 @@ impl<Kms: WhatsAppKms + 'static> WhatsmeowConnector<Kms> {
                 self.pool.clone(),
                 scope.account_id,
                 scope.lease_epoch,
-                &self.kms,
+                &self.data_keys,
             )
             .await
             .map_err(store_error)?,
@@ -132,7 +133,7 @@ impl CurveSignatures for Signatures<'_> {
     }
 }
 
-impl<Kms: WhatsAppKms + 'static> SessionConnector for WhatsmeowConnector<Kms> {
+impl<KeyService: Kms + 'static> SessionConnector for WhatsmeowConnector<KeyService> {
     type Session = WhatsmeowSession;
 
     async fn open(
@@ -155,7 +156,7 @@ impl<Kms: WhatsAppKms + 'static> SessionConnector for WhatsmeowConnector<Kms> {
     }
 }
 
-impl<Kms: WhatsAppKms + 'static> WhatsmeowConnector<Kms> {
+impl<KeyService: Kms + 'static> WhatsmeowConnector<KeyService> {
     fn start(
         &self,
         scope: SessionScope,
@@ -316,7 +317,7 @@ impl Forwarder {
             return;
         };
         // Messages are read in the chat as the page names it; the page is
-        // reported under the chat Rox knows (by phone number).
+        // reported under the chat Macro knows (by phone number).
         let phone_chat = page.chat_jid.clone();
         page.chat_jid = events::rox_chat(self.store.as_ref(), &page.chat_jid).await;
         let Some(client) = self.client.upgrade() else {
@@ -343,7 +344,7 @@ impl Forwarder {
             let mut stored = 0usize;
             let mut names = SenderNames::default();
             let mut unreadable: Vec<i32> = vec![];
-            // Messages Rox does not import, by WhatsApp stub type (0: not
+            // Messages Macro does not import, by WhatsApp stub type (0: not
             // a stub), so a page that stores less than it got is explained.
             let mut skipped: Vec<i32> = vec![];
             let mut kept = true;

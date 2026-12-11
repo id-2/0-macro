@@ -6,8 +6,11 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::response::Response;
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal, UserOrInternalCaller};
 use std::sync::Arc;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal, rox_authorization_inbound::UserOrInternalCaller,
+};
 
 #[derive(serde::Deserialize)]
 pub struct Params {

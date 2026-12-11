@@ -6,7 +6,7 @@ import { RoxEntity } from '../entity';
 import { type AccessRequest, EntityAccess } from '../sharing/access';
 import { User } from '../users/user';
 
-/** A registered host for agents: a teammate's computer running roxd. */
+/** A registered host for agents: a teammate's computer running macrod. */
 export class Harness extends RoxEntity<HarnessRecord> {
   /**
    * Access requests for this host. Asking for access works from any credential;

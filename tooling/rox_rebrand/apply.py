@@ -108,7 +108,13 @@ RUST_DB_SUBMOD_USE_RE = re.compile(
 RUST_EXTERN_CRATE_RE = re.compile(
     r"\b(extern\s+crate\s+)(" + "|".join(re.escape(c) for c in sorted(RENAMED_CRATE_BASES, key=len, reverse=True)) + r")\b"
 )
-RUST_MOD_DECL_RE = re.compile(r"\b(mod\s+)(macro_[a-z0-9_]+|macrod)\b")
+RUST_MOD_DECL_RE = re.compile(r"\b(mod\s+)(macro_[a-z0-9_]+|macrod|[a-z0-9_]*_macro_[a-z0-9_]*)\b")
+RUST_SUBMOD_USE_INFIX_RE = re.compile(
+    r"\b(use\s+(?:super|crate|self)(?:::[a-z0-9_]+)*::)([a-z0-9_]*_macro_[a-z0-9_]*)(?=::|;)"
+)
+RUST_NONMIGRATION_SQL_PATH_RE = re.compile(
+    r'(")((?!\.\./migrations/)(?:[A-Za-z0-9_.-]+/)*[A-Za-z0-9_]*_macro_[A-Za-z0-9_]*\.sql)(")'
+)
 CLI_PKG_FLAG_RE = re.compile(
     r"((?:-p|--package)\s+[\"']?)("
     + "|".join(re.escape(c) for c in sorted(RENAMED_CRATE_BASES | {"macro-desktop-cef"}, key=len, reverse=True))
@@ -129,8 +135,15 @@ HTML_TITLE_RE = re.compile(r"(<title(?:\s[^>]*)?>)(.*?)(</title\s*>)", re.IGNORE
 STANDALONE_MACRO_WORD_RE = re.compile(r"(?<![A-Za-z0-9_])Macro(?![A-Za-z0-9_])")
 
 
+def is_sql_migration_rel(rel: str) -> bool:
+    return (
+        "/src/migrations/" not in f"/{rel}"
+        and ("/migrations/" in f"/{rel}" or "/.migrations/" in f"/{rel}")
+    )
+
+
 def is_protected_rel(rel: str) -> bool:
-    if rel.startswith(".sqlx/") or "/migrations/" in f"/{rel}":
+    if rel.startswith(".sqlx/") or is_sql_migration_rel(rel):
         return True
     return any(rel == p or rel.startswith(p) for p in PROTECTED_PATH_PREFIXES)
 
@@ -163,7 +176,7 @@ def merge_move_dir(src: Path, dst: Path) -> None:
 
 
 def compute_new_filename(rel: str, name: str) -> str:
-    if "/migrations/" in f"/{rel}" or is_protected_rel(rel) or is_fixture_or_snapshot(rel):
+    if is_sql_migration_rel(rel) or is_protected_rel(rel) or is_fixture_or_snapshot(rel):
         return name
     for old_sub, new_sub in BASENAME_SUBS:
         if old_sub in name:
@@ -214,11 +227,13 @@ def rename_paths(root: Path, check_only: bool) -> list[tuple[str, str]]:
                     dst.unlink()
                 src.rename(dst)
 
-    # 2. Directory renames under crates/ (bottom-up so nested macro_db/macro_db_client works cleanly)
-    crates_root = root / "crates"
-    if crates_root.is_dir():
+    # 2. Directory renames under crates/ and services/ (bottom-up so nested macro_db/macro_db_client works cleanly)
+    for tree_name, allow_macro_prefix in (("crates", True), ("services", False)):
+        tree_root = root / tree_name
+        if not tree_root.is_dir():
+            continue
         all_dirs: list[Path] = []
-        for dirpath, dirnames, _ in os.walk(crates_root):
+        for dirpath, dirnames, _ in os.walk(tree_root):
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
             for d in dirnames:
                 all_dirs.append(Path(dirpath) / d)
@@ -228,13 +243,13 @@ def rename_paths(root: Path, check_only: bool) -> list[tuple[str, str]]:
             if not dpath.exists():
                 continue
             rel = dpath.relative_to(root).as_posix()
-            if "/migrations" in rel:
+            if "/migrations" in rel and "/src/migrations" not in rel:
                 continue
             bname = dpath.name
             new_bname = None
             if bname == "macrod":
                 new_bname = "roxd"
-            elif bname.startswith("macro_"):
+            elif allow_macro_prefix and bname.startswith("macro_"):
                 new_bname = "rox_" + bname[6:]
             if new_bname and new_bname != bname:
                 target = dpath.parent / new_bname
@@ -383,7 +398,20 @@ def rewrite_text_content(rel: str, text: str) -> str:
             text,
         )
         text = RUST_MOD_DECL_RE.sub(
-            lambda m: m.group(1) + ("roxd" if m.group(2) == "macrod" else "rox_" + m.group(2)[6:]),
+            lambda m: m.group(1)
+            + (
+                "roxd"
+                if m.group(2) == "macrod"
+                else ("rox_" + m.group(2)[6:] if m.group(2).startswith("macro_") else m.group(2).replace("_macro_", "_rox_"))
+            ),
+            text,
+        )
+        text = RUST_SUBMOD_USE_INFIX_RE.sub(
+            lambda m: m.group(1) + m.group(2).replace("_macro_", "_rox_"),
+            text,
+        )
+        text = RUST_NONMIGRATION_SQL_PATH_RE.sub(
+            lambda m: m.group(1) + m.group(2).replace("_macro_", "_rox_") + m.group(3),
             text,
         )
 
@@ -412,8 +440,26 @@ def rewrite_text_content(rel: str, text: str) -> str:
         text = text.replace("macro-e2e", "rox-e2e")
         text = text.replace("macro-qa", "rox-qa")
         text = text.replace("macro-task03", "rox-task03")
-    if rel == "apps/docs/account/teams.mdx":
+    if (
+        rel in ("README.md", ".github/readme/README.md", ".mcp.json", ".agents/skills/customer-docs/SKILL.md")
+        or (rel.startswith("apps/docs/") and not rel.startswith("apps/docs/changelog/"))
+        or (rel.startswith("apps/marketing/") and (rel.endswith(".html") or rel == "apps/marketing/README.md"))
+        or (rel.startswith("apps/web/tauri/") and rel.endswith((".json", ".md")))
+        or rel.startswith("apps/web/docs/")
+        or rel == "apps/web/tests/native/fixtures/links.html"
+        or (rel.startswith("apps/web/src/lib/service-clients/") and rel.endswith("/openapi.json"))
+        or (rel.startswith("packages/sdk/specs/") and rel.endswith(".json"))
+        or rel.startswith("packages/sdk-docs/")
+        or rel.startswith("docs/agent-guide/")
+        or (rel.startswith("crates/aws/ses_client/templates/") and rel.endswith(".html"))
+        or (rel.startswith("crates/email/email_formatting/templates/") and rel.endswith(".html"))
+        or (rel.startswith("crates/email/invite_email/templates/") and rel.endswith(".html"))
+        or (rel.startswith("services/authentication_service/src/api/") and rel.endswith("_template.html"))
+        or (rel.startswith("services/document_storage_service/src/api/documents/template/") and rel.endswith(".md"))
+        or (rel.startswith("infra/stacks/fusionauth-instance/templates/") and rel.endswith(".html"))
+    ):
         text = text.replace("macro.com", "rox.one")
+        text = text.replace("@macrodotcom", "@roxdotone")
     if rel == "docs/development/running-locally.md":
         text = text.replace("macro.dev", "rox.one")
     if rel.startswith("groma/"):
@@ -477,22 +523,23 @@ def rewrite_files(root: Path, check_only: bool) -> list[str]:
 
 
 def rehash_sqlx_cache(root: Path, check_only: bool) -> list[str]:
-    """Deterministically update Rust type overrides in .sqlx/query-*.json and recompute SHA-256."""
+    """Deterministically update identifiers & Rust type overrides in .sqlx/query-*.json and recompute SHA-256."""
     sqlx_dir = root / ".sqlx"
     if not sqlx_dir.is_dir():
         return []
     modified: list[str] = []
+    repl = lambda m: transform_identifier_token(m.group(0))
     for qfile in sorted(sqlx_dir.glob("query-*.json")):
         raw = qfile.read_text(encoding="utf-8")
-        if "MacroUserId" not in raw:
+        if "Macro" not in raw and "macro_" not in raw and "MACRO_" not in raw:
             continue
         data = json.loads(raw)
         query = data.get("query", "")
-        new_query = query.replace("MacroUserIdStr", "RoxUserIdStr").replace("MacroUserId", "RoxUserId")
+        new_query = IDENTIFIER_TOKEN_RE.sub(repl, query)
         changed_cols = False
         for col in data.get("describe", {}).get("columns", []):
             cname = col.get("name", "")
-            new_cname = cname.replace("MacroUserIdStr", "RoxUserIdStr").replace("MacroUserId", "RoxUserId")
+            new_cname = IDENTIFIER_TOKEN_RE.sub(repl, cname)
             if new_cname != cname:
                 col["name"] = new_cname
                 changed_cols = True

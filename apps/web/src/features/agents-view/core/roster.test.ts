@@ -1,6 +1,8 @@
+import { Model } from '@core/component/AI/constant/model';
 import { CURSOR_BOT_ID } from '@core/constant/cursorAgent';
 import { ROX_AGENT_BOT_ID } from '@core/constant/macroAgent';
 import { ROX_CODER_BOT_ID } from '@core/constant/macroCoder';
+import { ROX_NEW_BOT_ID } from '@core/constant/macroNew';
 import { describe, expect, it } from 'vitest';
 import { agentPickerGroups } from './agent-picker-groups';
 import {
@@ -9,6 +11,7 @@ import {
   ROX_PERSONA_ID,
   type PersistedAgentLike,
   type RosterInput,
+  rosterAgentForMention,
   rosterForAgentPicker,
 } from './roster';
 
@@ -78,8 +81,8 @@ describe('buildAgentRoster', () => {
             owner: { type: 'team', team_id: 't1' },
           },
         }),
-        persisted({ harness: 'roxd', harness_id: 'h1' }),
-        persisted({ harness: 'roxd', harness_id: 'gone' }),
+        persisted({ harness: 'macrod', harness_id: 'h1' }),
+        persisted({ harness: 'macrod', harness_id: 'gone' }),
       ],
     });
     const saved = roster.slice(2);
@@ -90,7 +93,7 @@ describe('buildAgentRoster', () => {
       'coder',
     ]);
     expect(saved[0]?.runtime).toEqual({
-      label: 'Rox Agent',
+      label: 'Macro Agent',
       connected: true,
     });
     expect(saved[0]?.unavailableReason).toBeUndefined();
@@ -107,13 +110,30 @@ describe('buildAgentRoster', () => {
     expect(saved[3]?.runtime.label).toBe('Disconnected machine');
   });
 
-  it('marks an agent on a turned-off Rox computer powered off, never reconnectable', () => {
+  it("starts a Macro agent saved on a retired model on that model's replacement", () => {
+    const roster = buildAgentRoster({
+      ...EMPTY,
+      agents: [
+        persisted({
+          harness: 'in-memory',
+          default_model: 'anthropic/claude-haiku-4-5',
+        }),
+        persisted({ harness: 'macrod', default_model: 'openai/gpt-5.6' }),
+      ],
+    });
+    expect(roster.slice(2).map((agent) => agent.defaultModel)).toEqual([
+      Model.haiku55,
+      'openai/gpt-5.6',
+    ]);
+  });
+
+  it('marks an agent on a turned-off Macro computer powered off, never reconnectable', () => {
     const roster = buildAgentRoster({
       ...EMPTY,
       runtimes: [
         { id: 'h1', name: 'Agent Box', connected: false, computer_id: 'c1' },
       ],
-      agents: [persisted({ harness: 'roxd', harness_id: 'h1' })],
+      agents: [persisted({ harness: 'macrod', harness_id: 'h1' })],
     });
     const agent = roster[2];
     expect(agent?.poweredOff).toBe(true);
@@ -128,16 +148,16 @@ describe('buildAgentRoster', () => {
         group.agents.map((item) => item.id),
       ])
     ).toEqual([
-      ['Your agents', ['bot-roxd']],
+      ['Your agents', ['bot-macrod']],
       ['Needs connection', [CURSOR_BOT_ID]],
     ]);
   });
 
-  it('can start a saved agent on a connected roxd runtime from here', () => {
+  it('can start a saved agent on a connected macrod runtime from here', () => {
     const roster = buildAgentRoster({
       ...EMPTY,
       runtimes: [{ id: 'h1', name: 'wolf-laptop', connected: true }],
-      agents: [persisted({ harness: 'roxd', harness_id: 'h1' })],
+      agents: [persisted({ harness: 'macrod', harness_id: 'h1' })],
     });
     expect(roster.at(-1)?.runtime).toEqual({
       label: 'wolf-laptop',
@@ -152,7 +172,7 @@ describe('buildAgentRoster', () => {
       const roster = buildAgentRoster({
         ...EMPTY,
         runtimes: [{ id: 'h1', name: 'box', connected: true, access }],
-        agents: [persisted({ harness: 'roxd', harness_id: 'h1' })],
+        agents: [persisted({ harness: 'macrod', harness_id: 'h1' })],
       });
       expect(roster.at(-1)?.needsRuntimeAccess).toBe(true);
       expect(roster.at(-1)?.connectLabel).toBe('Request access');
@@ -164,7 +184,7 @@ describe('buildAgentRoster', () => {
       ...EMPTY,
       runtimes: [{ id: 'h1', name: 'box', connected: true, access: 'none' }],
       agents: [
-        persisted({ harness: 'roxd', harness_id: 'h1', is_coding: false }),
+        persisted({ harness: 'macrod', harness_id: 'h1', is_coding: false }),
       ],
     });
     expect(resident.at(-1)?.needsRuntimeAccess).toBe(false);
@@ -172,7 +192,7 @@ describe('buildAgentRoster', () => {
     const user = buildAgentRoster({
       ...EMPTY,
       runtimes: [{ id: 'h1', name: 'box', connected: true, access: 'user' }],
-      agents: [persisted({ harness: 'roxd', harness_id: 'h1' })],
+      agents: [persisted({ harness: 'macrod', harness_id: 'h1' })],
     });
     expect(user.at(-1)?.needsRuntimeAccess).toBe(false);
   });
@@ -184,35 +204,35 @@ describe('rosterForAgentPicker and kindForBot', () => {
     agents: [
       persisted({ harness: 'in-memory' }),
       persisted({ harness: 'cursor' }),
-      persisted({ harness: 'roxd' }),
+      persisted({ harness: 'macrod' }),
       persisted({ harness: 'sandbox' }),
       persisted({ harness: 'codex-cloud' }),
       persisted({ harness: 'future-runtime' }),
       persisted({
         harness: 'in-memory',
-        bot: { id: ROX_AGENT_BOT_ID, name: 'Rox', handle: 'macro' },
+        bot: { id: ROX_AGENT_BOT_ID, name: 'Macro', handle: 'macro' },
       }),
       persisted({
         harness: 'in-memory',
         bot: {
           id: `bot|${ROX_AGENT_BOT_ID}`,
-          name: 'Rox',
+          name: 'Macro',
           handle: 'macro',
         },
       }),
       persisted({
         harness: 'in-memory',
-        bot: { id: 'saved-macro-name', name: 'Rox', handle: 'my-macro' },
+        bot: { id: 'saved-macro-name', name: 'Macro', handle: 'my-macro' },
       }),
     ],
   });
 
-  it('includes every runtime and excludes only the built-in Rox identity', () => {
+  it('includes every runtime and excludes only the built-in Macro identity', () => {
     expect(rosterForAgentPicker(roster).map((a) => a.id)).toEqual([
       CURSOR_BOT_ID,
       'bot-in-memory',
       'bot-cursor',
-      'bot-roxd',
+      'bot-macrod',
       'bot-sandbox',
       'bot-codex-cloud',
       'bot-future-runtime',
@@ -235,5 +255,35 @@ describe('rosterForAgentPicker and kindForBot', () => {
     expect(kindForBot('bot-in-memory', roster)).toBe('agent');
     expect(kindForBot('someone-elses-bot', roster)).toBe('agent');
     expect(kindForBot(undefined, roster)).toBe('agent');
+  });
+});
+
+describe('rosterAgentForMention', () => {
+  const roster = buildAgentRoster({
+    ...EMPTY,
+    agents: [persisted({ harness: 'macrod' })],
+  });
+
+  it('finds the agent a bot mention names, and Macro as the default persona', () => {
+    expect(rosterAgentForMention(roster, `bot|${CURSOR_BOT_ID}`)?.id).toBe(
+      CURSOR_BOT_ID
+    );
+    expect(rosterAgentForMention(roster, 'bot|bot-macrod')?.botId).toBe(
+      'bot-macrod'
+    );
+    expect(rosterAgentForMention(roster, `bot|${ROX_AGENT_BOT_ID}`)?.id).toBe(
+      ROX_PERSONA_ID
+    );
+    // The @ menu's Macro is the agent-session bot.
+    expect(rosterAgentForMention(roster, `bot|${ROX_NEW_BOT_ID}`)?.id).toBe(
+      ROX_PERSONA_ID
+    );
+  });
+
+  it('ignores people and bots outside the roster', () => {
+    expect(
+      rosterAgentForMention(roster, 'macro|me@example.com')
+    ).toBeUndefined();
+    expect(rosterAgentForMention(roster, 'bot|unknown')).toBeUndefined();
   });
 });

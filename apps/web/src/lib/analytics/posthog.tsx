@@ -38,11 +38,11 @@ export const [PosthogProvider, usePosthog] = createAssertedContextProvider(
     // errorsLoading so a PostHog outage degrades to each flag's fallback, not
     // a hang.
     const [flagsLoaded, setFlagsLoaded] = createSignal(
-      cachedFlags.length > 0 || !connected
+      !connected || cachedFlags.length > 0
     );
     // Whether the last fetch got no answer at all (blocked, offline, PostHog
     // down), as opposed to an answer that says a flag is off.
-    const [flagsUnreachable, setFlagsUnreachable] = createSignal(false);
+    const [flagsUnreachable, setFlagsUnreachable] = createSignal(!connected);
 
     const unsub = analytics.posthog.onFeatureFlags((flags, _, ctx) => {
       // Flags usually arrive after first paint and swap flagged subtrees,

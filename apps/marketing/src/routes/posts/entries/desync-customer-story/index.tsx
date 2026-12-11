@@ -3,9 +3,9 @@ import type { PostMeta } from '../../registry';
 
 export const postMeta: PostMeta = {
   slug: 'desync-customer-story',
-  title: 'Desync switches to Rox',
+  title: 'Desync switches to Macro',
   description:
-    'Mark Evgenev, founder and CEO of Desync, on getting organized with Rox.',
+    'Mark Evgenev, founder and CEO of Desync, on getting organized with Macro.',
   category: 'Customer stories',
   tags: ['customer stories'],
   showTOC: false,
@@ -15,7 +15,7 @@ export default function DesyncCustomerStory() {
   return (
     <article>
       <blockquote>
-        “Rox did not help us get organized. Rox is why we are organized.”
+        “Macro did not help us get organized. Macro is why we are organized.”
       </blockquote>
       <p>Mark Evgenev, Founder/CEO, Desync</p>
       <video

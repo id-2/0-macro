@@ -1,12 +1,15 @@
 //! Authenticated adapter for the caller's renewal and pending seat change.
 
 use axum::{Json, extract::State};
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use super::StripeOperationError;
 use crate::api::context::{ApiContext, AuthorizationService};
 use crate::service::subscription_status::SubscriptionStatus;
-use model::response::ErrorResponse;
+use shared_types::response::ErrorResponse;
 
 /// Read subscription state for the authenticated user's seat.
 #[utoipa::path(

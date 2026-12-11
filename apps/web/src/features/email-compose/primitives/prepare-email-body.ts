@@ -10,6 +10,7 @@ import {
   EMAIL_SERVICE_EMBEDDED_HOSTS,
   staticFileReferenceEndpoint,
 } from '@core/constant/servers';
+import { hasLayoutTable } from '@core/email';
 import { encodeBase64UrlUtf8 } from '@core/util/base64';
 import { formatEmailDate } from '@core/util/date';
 import { $generateHtmlFromNodes, $generateNodesFromDOM } from '@lexical/html';
@@ -24,6 +25,10 @@ import {
   $isClassedBlockNode,
   type ClassedBlockNode,
 } from '@rox-one/lexical-core';
+import {
+  addChecklistMarkers,
+  removeChecklistMarkers,
+} from '@rox-one/lexical-core/email-checklists';
 import {
   $addUpdateTag,
   $createLineBreakNode,
@@ -42,7 +47,7 @@ import { flattenConsecutiveParagraphs } from './flatten-consecutive-paragraphs';
 
 export { TOGGLE_APPEND_EMAIL_THREAD_COMMAND } from './email-editor-commands';
 
-// Quotes always drop Rox pixels: the composer would count an open, and a
+// Quotes always drop Macro pixels: the composer would count an open, and a
 // reply or forward must not carry the original's pixel to new recipients.
 const QUOTED_IMAGES: ImagePolicy = {
   remote: 'allow',
@@ -216,11 +221,13 @@ const $appendPreviousEmail = (
       const htmlNode = $createHtmlRenderNode({
         html: dom.documentElement.innerHTML,
         // Same branch the message view takes: personal or table-less emails
-        // get theme-adapted colors, table-layout emails get a white panel
-        adaptColors: Boolean(isPersonal) || !hasTable,
+        // get theme-adapted colors, table-layout emails get a white panel. A
+        // signature laid out as a table doesn't count as a table layout.
+        adaptColors: Boolean(isPersonal) || !hasLayoutTable(dom),
       });
       quoteNode.append(htmlNode);
     } else {
+      removeChecklistMarkers(dom);
       const nodes = $generateNodesFromDOM(editor, dom);
       nodes.forEach((node) => {
         quoteNode.append(node);
@@ -489,7 +496,7 @@ export function prepareEmailBodyFromHtml(
   // Apply image scale to width/height attributes so the recipient sees the resized dimensions
   applyMediaScale(parsed.body);
 
-  // Convert Rox mentions to HTML links in the parsed DOM
+  // Convert Macro mentions to HTML links in the parsed DOM
   const mentions = convertDocumentMentionsToLinks(parsed.body);
   convertBookingLinkMentionsToLinks(parsed.body);
 
@@ -511,10 +518,25 @@ export function prepareEmailBodyFromHtml(
     parsed.body.appendChild(appendedReplyElement);
   }
 
+  const hasWrittenContent = bodyHasWrittenContent(parsed.body);
+  addChecklistMarkers(parsed.body);
+
   const html = encodeBase64UrlUtf8(parsed.body.outerHTML);
   const bodyHtml = html;
-  const bodyText = parsed.body.firstChild?.textContent ?? '';
-  const hasWrittenContent = bodyHasWrittenContent(parsed.body);
+  // Preserve quoted styles in HTML, but exclude CSS from the plain-text part.
+  for (const style of parsed.body.querySelectorAll('style')) style.remove();
+  // Keep list-item boundaries when textContent discards the HTML structure.
+  // Lexical nests lists either inside a labeled item or in a wrapper item.
+  for (const list of parsed.body.querySelectorAll('ul, ol')) {
+    for (const item of Array.from(list.children).slice(1)) item.before('\n');
+    if (list.parentElement?.tagName === 'LI' && list.previousSibling) {
+      list.before('\n');
+    }
+  }
+  // A checklist can follow an introductory block; include every body block.
+  const bodyText = Array.from(parsed.body.childNodes)
+    .map((node) => node.textContent ?? '')
+    .join('\n');
 
   return { bodyHtml, bodyText, hasWrittenContent, mentions };
 }

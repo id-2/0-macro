@@ -5,16 +5,19 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rox_authorization::{AccountHolderOrInternal, RoxAuthorizationExtractor};
 use rox_middleware::tracking::ClientIp;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::AccountHolderOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 use crate::{
     api::context::{ApiContext, AuthorizationService},
     rate_limit_config::RATE_LIMIT_CONFIG,
 };
 
-use model::response::{EmptyResponse, ErrorResponse};
+use shared_types::response::{EmptyResponse, ErrorResponse};
 
 #[derive(serde::Deserialize, serde::Serialize, ToSchema)]
 pub struct CreateAccountMergeRequest {
@@ -149,7 +152,7 @@ pub async fn handler(
     if let Err(e) = ctx
         .ses_client
         .send_email(
-            "auth@rox.one",          // from email
+            "auth@macro.com",        // from email
             &req.email,              // to email
             "Account Merge Request", // subject
             &content,                // content

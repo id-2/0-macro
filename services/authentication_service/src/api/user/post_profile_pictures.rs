@@ -7,11 +7,14 @@ use axum::{
 
 use crate::api::context::{ApiContext, AuthorizationService};
 
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
 use rox_db_client::user::update_profile_picture::get_profile_pictures;
-use model::response::ErrorResponse;
-use model::user::ProfilePictures;
+use shared_types::response::ErrorResponse;
+use shared_types::user::ProfilePictures;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(Default, Debug, serde::Serialize, serde::Deserialize, ToSchema)]
 pub struct GetProfilePicturesRequestBody {

@@ -1,6 +1,6 @@
 import type { Env } from '../src/config';
 import type { EventName } from '../src/events/types';
-import { Rox } from '../src/macro';
+import { Macro } from '../src/macro';
 
 const [url, actAs] = process.argv.slice(2);
 const botToken = process.env.ROX_BOT_TOKEN;
@@ -13,7 +13,7 @@ if (!url || !actAs || !botToken) {
 
 const env = (process.env.ROX_ENV ?? 'dev') as Env;
 const port = Number(process.env.PORT ?? 8787);
-const bot = new Rox({ env, auth: { type: 'bot', token: botToken } });
+const bot = new Macro({ env, auth: { type: 'bot', token: botToken } });
 const macro = bot.requestedAs(bot.users.byId(actAs));
 
 // `as const` keeps the literal types so `.on()` infers each event's payload;
@@ -43,6 +43,8 @@ const ALL_EVENTS = [
   'message.mentioned',
   'message.patched',
   'message.posted',
+  'message.reaction_added',
+  'message.reaction_removed',
 ] as const satisfies readonly EventName[];
 
 // Filled in once registration returns the signing secret; until then (i.e.
@@ -79,7 +81,7 @@ if (!secret)
 
 console.log(`webhook ${webhook.id} registered for ${url}, waiting for events`);
 
-const events = new Rox({
+const events = new Macro({
   env,
   auth: { type: 'bot', token: botToken },
   webhookSecret: secret,

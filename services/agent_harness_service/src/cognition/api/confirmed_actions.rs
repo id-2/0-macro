@@ -4,8 +4,8 @@
 //! Each runs its confirmed tool (`SendConfirmedEmail`,
 //! `CreateConfirmedCalendarEvent`) as it is, so an agent's program does what
 //! the tool does - a Markdown email body, a chosen inbox, a reply in its
-//! thread, Rox documents as attachments; an event with guests, a
-//! conference or a Rox call - behind the same quoted confirmation. The
+//! thread, Macro documents as attachments; an event with guests, a
+//! conference or a Macro call - behind the same quoted confirmation. The
 //! email and calendar services refuse a program's direct send or create, so
 //! these and a review (`execution.reviews.create`) are the only ways a
 //! program gets an email out or an event onto a calendar.
@@ -19,11 +19,17 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use calendar_events::inbound::toolset::{CreateConfirmedCalendarEvent, ToolCalendarEvent};
-use email::inbound::toolset::{SendConfirmedEmail, SendEmailResponse};
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::response::GenericErrorResponse;
 use serde::de::DeserializeOwned;
+use shared_types::response::GenericErrorResponse;
+use {
+    calendar_events_inbound::toolset::CreateConfirmedCalendarEvent,
+    calendar_events_inbound::toolset::ToolCalendarEvent,
+};
+use {email_inbound::toolset::SendConfirmedEmail, email_inbound::toolset::SendEmailResponse};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[cfg(test)]
 mod test;

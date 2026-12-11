@@ -19,15 +19,15 @@ use axum::{
 };
 use rox_auth::middleware::decode_jwt::decode_macro_access_token_allow_expired;
 use maud::{DOCTYPE, Markup, html};
-use model::response::ErrorResponse;
-use referral::domain::{models::ReferralCode, ports::ReferralService};
 use reqwest::{Url, header::CONTENT_TYPE};
 use serde::Deserialize;
 use serde_utils::JsonEncoded;
+use shared_types::response::ErrorResponse;
 use std::time::Duration;
 use thiserror::Error;
 use tokio::time::sleep;
 use tower_cookies::Cookies;
+use {referral_core::models::ReferralCode, referral_core::ports::ReferralService};
 
 #[cfg(test)]
 mod tests;
@@ -206,7 +206,7 @@ pub async fn handler(
 enum InnerErr {
     #[error("{0}")]
     Serde(#[from] serde_json::Error),
-    #[error("Rox Cache Err {0}")]
+    #[error("Macro Cache Err {0}")]
     RoxCacheErr(anyhow::Error),
     #[error("Failed to parse url {0}")]
     ParseErr(#[from] url::ParseError),

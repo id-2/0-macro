@@ -1,6 +1,6 @@
 /**
- * A Rox tool the fold recognized by name — reached over Rox's MCP
- * server, or called natively by Rox's own agent.
+ * A Macro tool the fold recognized by name — reached over Macro's MCP
+ * server, or called natively by Macro's own agent.
  *
  * Successful calls reuse their registered result renderer and its disclosure.
  * Running, failed, and stopped calls reuse the same renderer without a result,
@@ -84,20 +84,17 @@ export function RoxToolCall(props: {
       title={props.common.label}
       subtitle={subtitle()}
       status={props.common.status}
-      muted={props.common.muted || failure()}
       trailing={
         props.common.trailing ??
-        (failure()
-          ? 'Failed'
-          : props.common.status === 'completed'
-            ? resultSummary(response())
-            : undefined)
+        (!failure() && props.common.status === 'completed'
+          ? resultSummary(response())
+          : undefined)
       }
     />
   );
   const canRenderResults = () =>
     props.common.status === 'completed' &&
-    !props.common.muted &&
+    !props.common.unsuccessful &&
     props.common.trailing == null &&
     !failure() &&
     (response() !== undefined || legacyImage() !== undefined);

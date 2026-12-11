@@ -1,4 +1,4 @@
-import type { UserProvider } from '@service-email/generated/schemas/userProvider';
+import type { UserProvider } from '@service-email/generated/schemas';
 import { subjectLimitChars } from './constants';
 
 export function subjectLimitHint(

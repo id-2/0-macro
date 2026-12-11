@@ -1,11 +1,11 @@
 import { stack } from '../../shared';
 
-export function getRoxDbSecretName() {
+export function getMacroDbSecretName() {
   return stack === 'prod' ? 'macro-db-prod' : 'macro-db-dev';
 }
 
-export function getRoxDbEnv() {
+export function getMacroDbEnv() {
   return {
-    DATABASE_URL_SECRET_NAME: getRoxDbSecretName(),
+    DATABASE_URL_SECRET_NAME: getMacroDbSecretName(),
   };
 }

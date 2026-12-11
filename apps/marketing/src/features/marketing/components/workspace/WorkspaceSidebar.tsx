@@ -364,7 +364,7 @@ function WorkspaceSidebarOther(props: {
                         active={w.selected() === session.id}
                         onClick={() => {
                           w.setAgentMode(
-                            session.runtime === 'Rox' ? 'work' : 'code'
+                            session.runtime === 'Macro' ? 'work' : 'code'
                           );
                           props.navigate('agents', session.id);
                         }}

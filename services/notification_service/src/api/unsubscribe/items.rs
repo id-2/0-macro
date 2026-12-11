@@ -6,12 +6,15 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::response::{EmptyResponse, ErrorResponse};
-use model_entity::EntityType;
-use notification::domain::item_preferences::ItemNotificationPreferenceError;
+use entity_kind::EntityType;
+use notification_core::item_preferences::ItemNotificationPreferenceError;
 use serde::Deserialize;
+use shared_types::response::{EmptyResponse, ErrorResponse};
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use crate::api::context::{ApiContext, AuthorizationService};
 

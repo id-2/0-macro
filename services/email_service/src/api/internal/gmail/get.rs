@@ -2,11 +2,14 @@ use crate::api::context::{ApiContext, AuthorizationService};
 use crate::api::email::backfill::get::job_error_response;
 use axum::extract::{Path, State};
 use axum::response::{IntoResponse, Json, Response};
-use email::domain::backfill_jobs::BackfillJobAccess;
-use rox_authorization::{InternalOnly, RoxAuthorizationExtractor};
-use models_email::email::service::backfill::BackfillJob;
+use email_core::backfill_jobs::BackfillJobAccess;
+use email_types::email::service::backfill::BackfillJob;
 use sqlx::types::Uuid;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 /// The response returned from the get backfill job endpoint
 #[derive(Debug, serde::Serialize, serde::Deserialize, ToSchema)]

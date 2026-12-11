@@ -4,10 +4,16 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use documents::domain::events::{DocumentMacroEvent, DocumentSyncContentUpdatedMetadata};
-use rox_authorization::{InternalOnly, RoxAuthorizationExtractor};
-use rox_event_broker::RoxEventBroker as _;
-use model::document::FileType;
+use rox_event_broker_core::RoxEventBroker as _;
+use shared_types::document::FileType;
+use {
+    documents_core::events::DocumentMacroEvent,
+    documents_core::events::DocumentSyncContentUpdatedMetadata,
+};
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[cfg(test)]
 mod test;

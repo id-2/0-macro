@@ -6,11 +6,14 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use entity_access::inbound::axum_extractors::DocumentAccessExtractor;
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::{document::DocumentBasic, response::GenericErrorResponse};
+use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
+use shared_types::{document::DocumentBasic, response::GenericErrorResponse};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
-use models_permissions::share_permission::access_level::ViewAccessLevel;
+use permissions_types::share_permission::access_level::ViewAccessLevel;
 use serde::Deserialize;
 use sqlx::PgPool;
 

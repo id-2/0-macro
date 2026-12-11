@@ -5,6 +5,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { BookingEventTypeDailyLimit } from './bookingEventTypeDailyLimit';
+import type { BookingEventTypeEmailLinkId } from './bookingEventTypeEmailLinkId';
 import type { BookingQuestion } from './bookingQuestion';
 import type { SchedulingMode } from './schedulingMode';
 
@@ -34,16 +35,21 @@ export interface BookingEventType {
    * @minimum 0
    */
   durationMinutes: number;
+  /** Connected inbox whose primary calendar takes this link's bookings, so
+the event lands there and its invitation comes from that address.
+Absent books on the host's primary inbox. Personal links only: team
+links book on each host's primary inbox. */
+  emailLinkId?: BookingEventTypeEmailLinkId;
   /** Whether new bookings are accepted. */
   enabled: boolean;
-  /** Generate a Google Meet conference. Mutually exclusive with a Rox call. */
+  /** Generate a Google Meet conference. Mutually exclusive with a Macro call. */
   googleMeet: boolean;
   /**
    * Maximum days ahead.
    * @minimum 0
    */
   horizonDays: number;
-  /** Current Rox user identities selected as hosts. */
+  /** Current Macro user identities selected as hosts. */
   hosts: string[];
   /** Stable identity. */
   id: string;
@@ -54,9 +60,9 @@ export interface BookingEventType {
   intervalMinutes: number;
   /** Meeting location. */
   location: string;
-  /** Generate a Rox call and attach its join link when someone books.
+  /** Generate a Macro call and attach its join link when someone books.
 Mutually exclusive with Google Meet. Omitted on links saved before
-Rox calls were a booking option, which keep their previous conference. */
+Macro calls were a booking option, which keep their previous conference. */
   macroCall?: boolean;
   /** Host assignment policy. */
   mode: SchedulingMode;

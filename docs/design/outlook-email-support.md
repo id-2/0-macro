@@ -30,7 +30,7 @@ Implementation details hardened during review:
   grants belonging to deleted accounts. Collection preserves mailbox, custodian,
   and in-flight initialization references and continues while new linking is off.
 - Graph message/attachment identifiers remain provider-specific storage facts;
-  Rox identifiers and normalized mail state remain the public product contract.
+  Macro identifiers and normalized mail state remain the public product contract.
   Folder ancestry changes trigger trash re-evaluation even with an unchanged ETag.
 - Import completion durably schedules attachment eligibility re-evaluation after
   all correspondence is ingested, including a repeated import or expired cursor.
@@ -92,13 +92,13 @@ configuration must be available in the test environment. The available Doppler
 credential cannot register the email-service values; an authorized configuration
 owner must finish that step before hosted testing.
 
-Verify each account family against a Gmail inbox in the same Rox account:
+Verify each account family against a Gmail inbox in the same Macro account:
 
 1. Link and import folders, categories, contacts, native drafts, attachments, and
    older mail; compare folder and message counts with Outlook. Repeat an import.
 2. Receive, reply, reply-all, forward, compose, schedule, cancel, and send. Exercise
    inline images, large attachments, changing the sender inbox, and simultaneous
-   draft edits in Outlook and Rox.
+   draft edits in Outlook and Macro.
 3. Read/star/archive/trash/restore, category assignment, and sender policies from
    both clients. Move/delete folders, reconnect, disconnect, revoke consent, and
    check that identities, permissions, search, and collaboration remain intact.
@@ -116,7 +116,7 @@ Real-provider results, account entitlements, and throughput remain release gates
 automated fixtures cannot establish those outcomes. The calendar replacement,
 attendee Outlook action, and cloud-reference attachment differences are approved.
 
-Add personal Outlook.com and individual Microsoft 365 mailboxes to Rox using
+Add personal Outlook.com and individual Microsoft 365 mailboxes to Macro using
 the existing email domain, provider interfaces, and message pipeline. Hutch's
 work supplies the provider abstraction, Microsoft account linking, and encrypted
 grant storage. The remaining work is a Graph provider implementation and reliable
@@ -129,17 +129,17 @@ should prove those contracts on test mailboxes before enabling a full-parity rel
 
 ## Release scope
 
-The release target is parity with Rox's existing Gmail experience for personal
+The release target is parity with Macro's existing Gmail experience for personal
 Outlook.com and individual Microsoft 365 accounts. Development can proceed in
 vertical slices, but a reduced email MVP is not a shipping milestone. Parity means
-the features Rox currently offers, not every feature of Outlook or Gmail itself.
+the features Macro currently offers, not every feature of Outlook or Gmail itself.
 
 The first release supports:
 
-- Existing Rox users connecting personal Outlook.com accounts or individual
+- Existing Macro users connecting personal Outlook.com accounts or individual
   Microsoft 365 mailboxes in the Microsoft public cloud, including organizations
-  other than Rox's own tenant.
-- Multiple Gmail and Outlook inboxes in the same Rox account.
+  other than Macro's own tenant.
+- Multiple Gmail and Outlook inboxes in the same Macro account.
 - Initial import and continuing sync of Inbox, Sent Items, Drafts, Archive,
   Deleted Items, Junk Email, and ordinary user-created mail folders.
 - Existing thread display, search, attachment downloads, inline images, and
@@ -156,13 +156,13 @@ The first release supports:
 The agreed initial account scope excludes Microsoft shared/delegated mailboxes:
 for example, a team support inbox or a mailbox another person lets you access.
 This provider-level permission model is separate from sharing an already-linked
-inbox or thread inside Rox; preserve Rox's existing collaboration behavior.
+inbox or thread inside Macro; preserve Macro's existing collaboration behavior.
 Application-wide tenant access, on-premises Exchange, sovereign clouds, and
 separate online archive mailboxes remain outside the proposed account scope.
 Microsoft sign-in as a new Macro login method is separate from connecting a mailbox.
 
 Folders and categories need explicit semantics for the organization controls
-Rox actually exposes. Do not declare parity by hiding a Gmail feature for
+Macro actually exposes. Do not declare parity by hiding a Gmail feature for
 Outlook. Where Microsoft APIs cannot reproduce a behavior, investigate an
 equivalent implementation and bring any material limitation back for a product
 decision. Capability errors must be explicit, including missing consent.
@@ -175,7 +175,7 @@ remain unverified until the appropriate personal and organizational accounts exi
 ## Recommended solution
 
 **Build one provider-neutral email product contract and migrate Gmail through it
-before enabling Outlook.** Retain the existing viewer, composer, Rox IDs, and
+before enabling Outlook.** Retain the existing viewer, composer, Macro IDs, and
 domain ownership. Complete the abstractions where Gmail semantics still leak.
 The following decisions are the recommended implementation, subject to the
 specific live-provider verification gates below.
@@ -183,7 +183,7 @@ specific live-provider verification gates below.
 | Area | Recommended decision | Why this fits the existing foundation |
 | --- | --- | --- |
 | Public API | Shared domain requests/results behind GraphQL and active REST routes. | Reuses current clients without making an unrelated transport migration a prerequisite. |
-| Mailbox state | Explicit normalized state plus separately stored folders, tags, and provider metadata. | Removes label-string assumptions without discarding information or changing Rox identities. |
+| Mailbox state | Explicit normalized state plus separately stored folders, tags, and provider metadata. | Removes label-string assumptions without discarding information or changing Macro identities. |
 | Actions | Typed intentions and durable operation records. | Makes retries, optimistic state, and provider failures consistent. |
 | Sync | One durable coordinator; provider-specific streams and checkpoint formats. | Shares correctness machinery while respecting different provider protocols. |
 | Backfill | Initial enumeration feeds the same ingestion service as incremental sync. | Avoids separate normalization and side-effect implementations drifting apart. |
@@ -193,14 +193,14 @@ specific live-provider verification gates below.
 
 **1. Public API: keep one contract across transports.**
 
-Keep current GraphQL thread/message fields and Rox UUIDs. Add OUTLOOK to the
+Keep current GraphQL thread/message fields and Macro UUIDs. Add OUTLOOK to the
 account provider enum and add normalized organization/state fields and operation
 status. REST handlers and GraphQL resolvers call the same email domain services;
 neither implements a second version of policy. Use GraphQL for new app-facing
 state/actions where the client already uses it; retain active REST attachment,
 upload, settings, and compatibility routes.
 
-Clients select a mailbox by Rox link ID, never by access token or a provider
+Clients select a mailbox by Macro link ID, never by access token or a provider
 name that could override the stored binding. User operations pass the existing
 typed access receipt or authenticated actor to the domain. The server resolves
 the mailbox and authorization. Add generic connection initiation with an
@@ -222,7 +222,7 @@ Preserve independent read, flagged, draft, sent, inbox, trash, and junk facts.
 Do not replace them with one mutually exclusive folder-state enum: a sent copy
 can also appear in an inbox. Keep actual folder membership and sent-by-mailbox
 provenance separate; moving a sent message must not erase its sending history.
-Store typed organization entries with stable Rox IDs and kinds: folder or tag.
+Store typed organization entries with stable Macro IDs and kinds: folder or tag.
 Gmail user labels and Outlook categories are tags; Outlook folders retain their
 own identity, parent, and well-known role. The same display name never merges a
 folder with a tag. Preserve raw provider values in a private binding record.
@@ -236,7 +236,7 @@ compare old/new query results before switching readers.
 During migration, derive legacy responses from the normalized projection and
 update any still-required compatibility columns in the same transaction. Avoid
 two independently writable representations. Preserve unique mailbox-scoped
-provider bindings, existing Rox foreign keys, and stable cursor pagination.
+provider bindings, existing Macro foreign keys, and stable cursor pagination.
 
 For Signal/Noise, preserve the current decision order, including sender overrides,
 known-contact rules, drafts/sent behavior, and system-message exclusions. Extract
@@ -307,7 +307,7 @@ separate provider/live/import rate budgets.
 
 Every provider removal is reconciled before it becomes a mailbox deletion.
 Outlook uses immutable message IDs scoped to the mailbox; a folder removal can
-be the old half of a move. Preserve Rox IDs, local metadata, and recoverable
+be the old half of a move. Preserve Macro IDs, local metadata, and recoverable
 tombstones. Expired cursors rebuild affected streams without blanking the inbox.
 [Immutable identifiers](https://learn.microsoft.com/en-us/graph/outlook-immutable-id).
 
@@ -322,7 +322,7 @@ For Gmail, keep its efficient enumeration during migration, capture a starting
 history checkpoint before enumeration, and replay changes after it. For Outlook,
 initial folder deltas become the incremental streams. Prioritize Inbox and Sent,
 then cover every scoped folder. Do not truncate history to make a recent-mail
-preview look like a completed import. Group messages into Rox threads using
+preview look like a completed import. Group messages into Macro threads using
 mailbox-scoped provider conversation identity.
 
 The public progress object reports phase, processed message count, nullable
@@ -364,7 +364,7 @@ and returns silently. Only the `AADSTS` code is logged.
 
 **7. Drafts and delivery: preserve edits and model uncertainty.**
 
-Use Rox as the authoritative store for active draft edits, with revision checks
+Use Macro as the authoritative store for active draft edits, with revision checks
 and existing attachment storage. A provider-imported draft has a separate last
 observed remote snapshot. The first local edit creates a local revision; sync
 cannot overwrite it. Concurrent remote changes preserve both versions and
@@ -394,11 +394,11 @@ not recipient delivery. A deliberate resend is a new command, as already agreed.
 | Feature | Recommended implementation | Specific validation |
 | --- | --- | --- |
 | Contacts and suggestions | Import address-book contacts by folder delta; feed existing mail-derived contacts/CRM. Build correspondent suggestions from shared interaction data rather than requiring a Google other-contacts clone. | Contact edits/deletions, multiple email addresses, photos, autocomplete, and duplicate identities. |
-| Sender blocking | Persist sender policy; create a tracked Outlook inbox rule matching the exact sender and moving incoming mail to Deleted Items. Reconcile rules and distinguish Rox-managed from external rules. | Rule ordering, pre-existing rules, external edits, account quotas, and both account families. |
+| Sender blocking | Persist sender policy; create a tracked Outlook inbox rule matching the exact sender and moving incoming mail to Deleted Items. Reconcile rules and distinguish Macro-managed from external rules. | Rule ordering, pre-existing rules, external edits, account quotas, and both account families. |
 | Tags/categories | Map the existing user-label experience to Outlook categories while storing folders separately. Track stable local organization IDs and provider bindings. | Assignment, removal, catalog deletion, and external changes; category rename is a migration if an exposed feature needs it. |
 | Calendar and invitations | Add provider-neutral calendar ports in calendar_events and a Graph adapter in calendar_service. Reuse current event views, permissions, reminders, and invitation resolution. | All calendars, RSVP, recurring exceptions, time zones/DST, reminder updates, and cancellation. |
 | Conferencing and out-of-office | Model requested behavior independently from Google Meet and Google's out-of-office schema. Select supported conference creation for the target calendar; map ordinary availability to Outlook out-of-office. | Provider account limitations, conference removal, recurrence edits, and automatic invitation decline. These require verified equivalents before claiming parity. |
-| Rox collaboration and attachments | Keep Rox access policy, sharing, search, notifications, storage, and rendering shared. Download/forward attachments through selected provider ports. | Mixed accounts, identical-looking provider IDs, inline images, forwarded files, shared threads, and reconnect. |
+| Macro collaboration and attachments | Keep Macro access policy, sharing, search, notifications, storage, and rendering shared. Download/forward attachments through selected provider ports. | Mixed accounts, identical-looking provider IDs, inline images, forwarded files, shared threads, and reconnect. |
 
 The rule API supports delegated personal and work accounts with mailbox-settings
 permission; exact-sender conditions and move actions are documented. Keep policy
@@ -411,7 +411,7 @@ conflict requiring reconciliation, not a successful block.
 
 Graph exposes contact-folder deltas. Category names cannot be renamed in place
 through the documented API, so do not promise that a display-name update is a
-single PATCH. Existing Rox label routes expose create/delete; avoid inventing
+single PATCH. Existing Macro label routes expose create/delete; avoid inventing
 extra label features as part of parity.
 [Contact delta](https://learn.microsoft.com/en-us/graph/api/contact-delta?view=graph-rest-1.0),
 [category behavior](https://learn.microsoft.com/en-us/graph/api/resources/outlookcategory).
@@ -431,7 +431,7 @@ properties. A custom decline scheduler or a conference replacement would have
 additional behavior and failure modes; do not silently substitute one. Build and
 validate the equivalents, then present any remaining material limitation with
 its exact user impact. Full parity stays the release gate.
-[Current calendar contracts](../../crates/calendar_events/src/domain/models.rs),
+[Current calendar contracts](../../crates/calendar/calendar_events/core/src/models.rs),
 [Graph event model](https://learn.microsoft.com/en-us/graph/api/resources/event?view=graph-rest-1.0).
 
 **Implementation and acceptance order.**
@@ -466,9 +466,9 @@ claim about a newer deployment.
 
 | Layer | What is reusable | What still needs work |
 | --- | --- | --- |
-| GraphQL thread/message reads | Rox IDs, mailbox link IDs, body, recipients, attachments, read/starred/draft state, pagination, and access checks. | Labels still carry provider IDs. Some underlying classification/filter logic relies on Gmail label names. |
+| GraphQL thread/message reads | Macro IDs, mailbox link IDs, body, recipients, attachments, read/starred/draft state, pagination, and access checks. | Labels still carry provider IDs. Some underlying classification/filter logic relies on Gmail label names. |
 | GraphQL mailbox catalogs | User-scoped links, settings, labels, and coarse sync status go through email domain ports. | `GraphqlEmailProvider` accepts only Gmail. Label types/visibility reflect Gmail; there is no distinct folder/category contract. |
-| GraphQL mutations | Seen/unread/archive and draft inputs already express useful Rox operations. | The domain still resolves INBOX/UNREAD labels and enqueues Gmail label operations. A generic input does not imply generic execution. |
+| GraphQL mutations | Seen/unread/archive and draft inputs already express useful Macro operations. | The domain still resolves INBOX/UNREAD labels and enqueues Gmail label operations. A generic input does not imply generic execution. |
 | REST and frontend client | Most routes and response objects use email/thread/message/link terminology. GraphQL messages map into the existing viewer model. | The app uses both REST and GraphQL. Backfill listing calls `/email/backfill/gmail`; older unread and trash flows look up literal provider label IDs. |
 | Frontend sync notifications | Upsert/delete/label refresh, link IDs, cache invalidation, and coarse status can be reused. | Progress requires `completed_threads` and `total_threads`, and ETA assumes a known total. Healthy status is derived mainly from initial backfill and grant flags. |
 | Provider client ports | Normalized messages, attachments, errors, and injected token/rate-limit services. | Thread count/listing, label operations, Gmail-only cursors, and send-result assumptions need extension. Production composition selects only Gmail. |
@@ -476,18 +476,18 @@ claim about a newer deployment.
 | Backfill | Job tracking, retries, storage, downstream processing, and outbox patterns. | Enumerates Gmail threads in batches of 500, requires total thread counts, and prioritizes CATEGORY_PERSONAL. Outlook needs message/folder enumeration. |
 | Connection and delivery | Linking groundwork, local draft model, scheduled-delivery service boundaries, and shared rendering. | Active connection/reconnect UI uses Gmail; initialization assumes Google grants; the delivery adapter binds to `GmailApi`. |
 
-The evidence is in the [GraphQL message fields](../../crates/graphql_email/src/objects.rs),
-[mailbox objects](../../crates/graphql_email/src/user_objects.rs),
-[mutation boundary](../../crates/graphql_email/src/mutation.rs), and
+The evidence is in the [GraphQL message fields](../../crates/graphql/graphql_email/src/objects.rs),
+[mailbox objects](../../crates/graphql/graphql_email/src/user_objects.rs),
+[mutation boundary](../../crates/graphql/graphql_email/src/mutation.rs), and
 [GraphQL-to-viewer mapper](../../apps/web/src/lib/queries/email/graphql/mapper.ts).
 The mapper is strong evidence that Outlook should use the existing message viewer.
 
 The less obvious coupling is below the response types:
-[thread actions](../../crates/email/src/domain/service/thread_labels.rs) resolve
+[thread actions](../../crates/email/email/core/src/service/thread_labels.rs) resolve
 system labels and call `enqueue_gmail_ops_modify_labels_batch`;
-[message classification](../../crates/models_email/src/email/service/message.rs)
+[message classification](../../crates/types/models/email_types/src/email/service/message.rs)
 uses INBOX, TRASH, and SPAM; and
-[thread queries](../../crates/email/src/outbound/email_pg_repo/thread.rs) use Gmail
+[thread queries](../../crates/email/email/outbound/src/email_pg_repo/thread.rs) use Gmail
 category names for signal/noise decisions. Returning the same JSON shape is not
 enough if Outlook messages land in the wrong view or trigger the wrong action.
 
@@ -508,7 +508,7 @@ Gmail labels and Outlook folders/categories translate at the provider boundary;
 do not scatter Outlook branches through readers, composers, or list rendering.
 
 **Acceptance gate:** the same public contract and frontend action tests run
-against both providers, with mixed-provider mailboxes in one Rox account.
+against both providers, with mixed-provider mailboxes in one Macro account.
 Cover GraphQL and still-active REST paths, inbox/trash/signal classification,
 attachments/drafts, reconnect, progress with unknown totals, and delivery outcomes.
 This is a focused refactor of real contracts plus a new provider implementation,
@@ -528,8 +528,8 @@ Current constraints are visible in the
 [Gmail-only composition](../../services/email_service/src/outbound/email_api/mod.rs),
 [Google token source](../../services/email_service/src/outbound/email_api/token_source.rs),
 [mailbox initialization](../../services/email_service/src/api/email/init.rs),
-[sync cursor model](../../crates/email_api_client/src/domain/models/changes.rs), and
-[thread-based backfill](../../crates/email/src/domain/backfill_jobs/worker/listing.rs).
+[sync cursor model](../../crates/email/email_api_client/core/src/models/changes.rs), and
+[thread-based backfill](../../crates/email/email/core/src/backfill_jobs/worker/listing.rs).
 
 ## Domain ownership and provider selection
 
@@ -538,9 +538,9 @@ mailbox binding.**
 
 | Component | Responsibility |
 | --- | --- |
-| `crates/email/src/domain` | Mailbox access policy, setup and teardown, sync state transitions, mutation intent, delivery state, and capability enforcement. Add focused services/ports alongside existing services. |
-| `crates/email_api_client/src/domain` | Provider operation contracts, normalized content, typed identities/cursors, capabilities, and classified provider outcomes. |
-| `crates/email_api_client/src/outbound/outlook` | Graph requests, wire models, pagination, conversion, and provider error mapping, behind an `outbound-outlook` feature. |
+| `crates/email/email/core` | Mailbox access policy, setup and teardown, sync state transitions, mutation intent, delivery state, and capability enforcement. Add focused services/ports alongside existing services. |
+| `crates/email/email_api_client/core` | Provider operation contracts, normalized content, typed identities/cursors, capabilities, and classified provider outcomes. |
+| `crates/email/email_api_client/outbound/src/outlook` | Graph requests, wire models, pagination, conversion, and provider error mapping, behind an `outbound-outlook` feature. |
 | Existing calendar and contacts domains | Own their current product behavior and provider contracts; email orchestration calls their services rather than duplicating their policy. |
 | Auth-owned Microsoft grant service in `authentication_service` | OAuth lifecycle, identity validation, grant ownership, refresh coordination, and revocation. Put policy in a domain module behind storage, cipher, clock, and OAuth ports. |
 | Email/auth outbound adapters | Implement persistence, queue publication, token acquisition, and external domain calls. Reuse existing owning storage utilities through these adapters. |
@@ -563,7 +563,7 @@ The runtime path is:
 
 ```mermaid
 flowchart LR
-    UI[Rox clients] --> Edge[HTTP adapters]
+    UI[Macro clients] --> Edge[HTTP adapters]
     Jobs[Queue and timer adapters] --> Domain[Email domain services]
     Edge --> Domain
     Domain --> Store[Email repository ports]
@@ -591,7 +591,7 @@ lifecycle. Email workers receive short-lived access tokens through an internal
 service port.**
 
 Use a server-side authorization-code flow with PKCE, a nonce, expiring random
-state, and a pending link bound to the initiating Rox actor. Consume the callback
+state, and a pending link bound to the initiating Macro actor. Consume the callback
 and completed link exactly once with retry-safe state transitions. Persist the
 provider and actual granted scopes so email initialization cannot interpret an
 Outlook callback as a Google grant. Preserve return-URL validation and native
@@ -630,7 +630,7 @@ immediately revoke the old token on refresh; recovery must reflect that behavior
 Disconnect disables local use immediately, invalidates token caches and jobs,
 then retries remote subscription cleanup. Delete grant material through its auth
 owner once it has no authorized consumers. Never transfer a grant merely because
-two Rox users present the same email address.
+two Macro users present the same email address.
 
 **Gate:** simultaneous refreshes, reconnect during refresh, disconnect during
 refresh, callback replay, wrong actor, wrong issuer, insufficient consent, and
@@ -648,7 +648,7 @@ separate archive mailbox has different identity behavior.
 [Immutable IDs](https://learn.microsoft.com/en-us/graph/outlook-immutable-id).
 
 Use `(link_id, provider_message_id)` as the provider message identity and
-`(link_id, conversation_id)` for Outlook thread grouping. Preserve Rox's UUIDs
+`(link_id, conversation_id)` for Outlook thread grouping. Preserve Macro's UUIDs
 and local metadata across refreshes and moves. Keep RFC Message-ID as distinct
 threading metadata. Recover the parent provider-message identifier work in #5749
 for replies. Avoid global deduplication by RFC Message-ID or subject.
@@ -657,30 +657,30 @@ Graph exposes `parentFolderId`, categories, read state, flags, and conversation
 identity as distinct message properties. Preserve those facts in conversion.
 [Message model](https://learn.microsoft.com/en-us/graph/api/resources/message?view=graph-rest-1.0).
 
-| Rox intent | Proposed Outlook behavior |
+| Macro intent | Proposed Outlook behavior |
 | --- | --- |
 | Read/unread | Set the message read state. |
 | Star/unstar | Set or clear the follow-up flag. |
 | Archive | Move Inbox messages to the mailbox's Archive folder; leave already-filed messages in their folders. |
 | Trash | Move to Deleted Items. |
 | Restore | Move to Inbox; label the action accordingly rather than implying recovery of the original folder. |
-| User folder/category | Preserve distinct provider identities and kinds; implement the organization actions present in Rox's Gmail experience. |
+| User folder/category | Preserve distinct provider identities and kinds; implement the organization actions present in Macro's Gmail experience. |
 
 Domain commands describe intent, such as `SetRead` or `MoveToTrash`, and expand
 thread actions into the relevant messages. The Gmail adapter can translate the
 same commands to its existing label operations. A single capability model drives
 the server and UI; unavailable permissions never pass through no-op providers.
 
-Rox-authored drafts remain local while being edited; a provider draft is
+Macro-authored drafts remain local while being edited; a provider draft is
 created when delivery preparation starts. Imported Outlook-authored drafts use
 the local-revision and separate remote-snapshot model proposed above. Preserve
 concurrent edits and require verified version checks for destructive remote
 cleanup. Read-only imported drafts would be a parity gap. Correlate
-Rox-created provider drafts back to the local draft so sync does not display a
+Macro-created provider drafts back to the local draft so sync does not display a
 duplicate. External changes to a prepared draft require reconciliation before
 submission; they must not silently change the frozen send payload.
 
-**Gate:** moving a message preserves its Rox identity, links, attachments, and
+**Gate:** moving a message preserves its Macro identity, links, attachments, and
 thread state. A folder and a category with the same display name stay distinct.
 
 ## Durable import and synchronization
@@ -748,8 +748,10 @@ Folder removal events require reconciliation. A message disappearing from one
 folder may have moved elsewhere. Check its current immutable-ID location and
 reconcile folder membership before changing its mailbox visibility. Confirmed
 absence produces a recoverable tombstone; it does not immediately delete stored
-bodies, local metadata, or attachment blobs. Repeat reconciliation for transient
-404s and catalog changes. Incomplete scans never authorize deletion by absence.
+bodies, local metadata, or attachment blobs, and thread reads leave the message
+out as they do a discarded draft. Repeat reconciliation for live work's
+transient 404s and for catalog changes. Incomplete scans never authorize
+deletion by absence.
 
 An expired cursor starts a new generation for the affected stream while keeping
 the existing projection available. Sweep obsolete membership only after that
@@ -775,7 +777,7 @@ misreporting completion.
 **Decision: make sending a durable state machine with an explicit ambiguous
 outcome.**
 
-The current [scheduled delivery contract](../../crates/email/src/domain/scheduled_delivery.rs)
+The current [scheduled delivery contract](../../crates/email/email/core/src/scheduled_delivery.rs)
 claims work, sends it, and releases the claim on failure. Outlook needs to retain
 provider preparation/submission state across failures. A Graph send returns
 `202 Accepted` with no response body, while a sent copy may become visible later.
@@ -791,7 +793,7 @@ ownership checks, due-time checks, and cancellation before submission begins.
 copy was reconciled. Neither state claims delivery to the recipient. Only a
 definitive rejection enters `Failed`.
 
-Create a Graph draft with a Rox correlation identifier using a supported
+Create a Graph draft with a Macro correlation identifier using a supported
 extended property. Verify lookup, reply-draft compatibility, and persistence into
 Sent Items in the spike. Use provider reply/reply-all/forward operations where
 needed to preserve conversation semantics. Prepare inline and regular attachments
@@ -834,10 +836,10 @@ Review the proposed decisions above before enabling their dependent features.
 | 0. Validate provider behavior | Disposable personal and Microsoft 365 mailboxes; small Graph/OAuth spikes; sanitized fixtures; final capability and identity contracts. | Prove cross-tenant consent, folder moves/deltas, immutable IDs, draft correlation, reply grouping, and send reconciliation. Revise this design where evidence disagrees. |
 | 1. Provider boundary and schema | Typed mailbox gateway, intent/capability model, provider-tagged pending links, additive sync/delivery storage, fresh migrations. | Gmail contract tests pass; mixed-provider routing and incompatible bindings are covered. No Outlook rows exposed to incompatible deployed readers. |
 | 2. Auth lifecycle | Grant service, runtime token endpoint/client, refresh coordination, reconnect/disconnect, issuer validation. | Credential gate passes, including concurrent refresh and lifecycle races. |
-| 3. Import and read path | Graph reads/conversion, folder catalog, durable delta work, shared message/attachment ingestion. | A connected mailbox imports into existing Rox threads and search; crash/replay tests pass. |
+| 3. Import and read path | Graph reads/conversion, folder catalog, durable delta work, shared message/attachment ingestion. | A connected mailbox imports into existing Macro threads and search; crash/replay tests pass. |
 | 4. Continuous sync | Webhook ingress, renewal/cleanup workers, periodic sweeps, cursor recovery, current/error status. | Folder moves, offline edits, missed notifications, and expired subscriptions converge. |
 | 5. Mailbox writes and delivery | Intent-based mutations, durable Graph drafts/send outcomes, attachment preparation, scheduled sends. | Mutation and send gates pass with injected failures and real test-account round trips. |
-| 6. Feature parity | Existing calendar/invitation and contacts behavior, sender policies, organization actions, imported drafts, and Rox collaboration. | Every current Gmail product feature has a tested counterpart or an explicitly resolved provider limitation. |
+| 6. Feature parity | Existing calendar/invitation and contacts behavior, sender policies, organization actions, imported drafts, and Macro collaboration. | Every current Gmail product feature has a tested counterpart or an explicitly resolved provider limitation. |
 | 7. Product integration and rollout | Outlook connect option, capability-aware UI, sync/reconnect/ambiguous-send states, native return tests, dashboards and rollout controls. | Full-parity mixed-inbox testing and a monitored canary meet the release criteria. |
 
 Phase 0 should be timeboxed to roughly 2–4 engineering days once test accounts and
@@ -872,7 +874,7 @@ mailboxes cover behavior mocks cannot establish.
 
 Generate migrations with `sqlx migrate add`, refresh the root SQLx cache through
 the documented Nix workflow, and run affected package tests from the repository
-root with `SQLX_OFFLINE` unset. Packages will include `email`, `email_api_client`,
+root with `SQLX_OFFLINE` unset. Packages will include `email`, `email_api_client_core`, `email_api_client_outbound`,
 `email_service`, `authentication_service`, and the touched auth/storage/client
 crates. Run `just check`, `just check full`, and the relevant frontend tests as
 appropriate to each slice. Update the [app agent guide](../agent-guide/README.md)
@@ -909,7 +911,12 @@ indexes are ready. New, empty Outlook runtime tables keep ordinary index builds.
 Follow-up queue tuning builds claim-order indexes for the message
 reconciliation, mailbox lifecycle outbox, and address-book photo queues, a
 partial lifecycle outbox index on `link_id` for pending cleanup and revocation
-effects, and a calendar projection outbox `next_run_at` index. Environments that
+effects (later widened to `email_mailbox_lifecycle_outbox_prerequisite_links`
+and `email_mailbox_lifecycle_outbox_prerequisite_links_v2`, alongside
+`email_mailbox_lifecycle_outbox_claim_v2`, so `disconnect_imap` and unknown
+future effect kinds stay indexed without scanning `gmail_history` or
+`gmail_history_batch` rows), and a calendar projection outbox `next_run_at`
+index. Environments that
 ran the original migrations already hold queue rows, so these use the same
 single-statement concurrent form. Each claim index replaces a `_due` index,
 which a later migration drops with `DROP INDEX CONCURRENTLY IF EXISTS`. SQLx

@@ -3,34 +3,40 @@ use axum::{
     extract::State,
     response::{IntoResponse, Json, Response},
 };
-use channels::domain::{models::CreateEntityMentionOptions, ports::ChannelService};
-use documents_hex::domain::{
-    create::{MarkdownSubtype, NewDocumentMetadata, NewMarkdownTextDocument},
-    models::{DocumentError, PropertyInput},
-    starter::seed_starter_documents,
-};
-use entity_access::domain::{
-    models::{BotAccessScope, EditAccessLevel},
-    ports::EntityAccessService,
-};
-use favorites::domain::ports::{FavoriteView, FavoritesService};
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
+use entity_kind::EntityType;
 use rox_user_id::user_id::RoxUserIdStr;
-use model::document_storage_service_internal::{
+use model_owner::CreationPrincipal;
+use properties_types::api::{AddPropertyOptionRequest, AddStringOptionRequest, SetPropertyValue};
+use properties_types::service::property_option::PropertyOptionValue;
+use reqwest::StatusCode;
+use shared_types::document_storage_service_internal::{
     InitializeStarterDocsResponse, StarterDocHowToGuide,
 };
-use model::response::GenericResponse;
-use model_entity::EntityType;
-use model_owner::CreationPrincipal;
-use models_properties::api::{AddPropertyOptionRequest, AddStringOptionRequest, SetPropertyValue};
-use models_properties::service::property_option::PropertyOptionValue;
-use properties::{PropertiesService as _, domain::model::TagScope};
-use reqwest::StatusCode;
-use system_properties::{PriorityOption, StatusOption, SystemPropertyKey};
+use shared_types::response::GenericResponse;
+use {channels_core::models::CreateEntityMentionOptions, channels_core::ports::ChannelService};
+use {
+    documents_core::create::MarkdownSubtype, documents_core::create::NewDocumentMetadata,
+    documents_core::create::NewMarkdownTextDocument, documents_core::models::DocumentError,
+    documents_core::models::PropertyInput, documents_core::starter::seed_starter_documents,
+};
+use {
+    entity_access_core::models::BotAccessScope, entity_access_core::models::EditAccessLevel,
+    entity_access_core::ports::EntityAccessService,
+};
+use {favorites_core::ports::FavoriteView, favorites_core::ports::FavoritesService};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
+use {properties_core::PropertiesService as _, properties_core::model::TagScope};
+use {
+    system_properties_core::model::PriorityOption, system_properties_core::model::StatusOption,
+    system_properties_core::model::SystemPropertyKey,
+};
 
 /// Also the name `get_starter_docs` resolves the guide by, so the two stay in
 /// sync from one definition.
-pub(in crate::api) const HOW_TO_GUIDE_NAME: &str = "Rox how to guide";
+pub(in crate::api) const HOW_TO_GUIDE_NAME: &str = "Macro how to guide";
 const HOW_TO_GUIDE_TEMPLATE: &str = include_str!("./template/rox_how_to_guide.md");
 
 /// A starter task the templates can mention. Mention tags embed the target's
@@ -65,7 +71,7 @@ const STARTER_TASKS: [StarterTask; 3] = [
         priority: PriorityOption::Medium,
     },
     StarterTask {
-        name: "How we use tasks at Rox",
+        name: "How we use tasks at Macro",
         template: include_str!("./template/how_we_use_tasks.md"),
         id_placeholder: "HOW_WE_USE_TASKS_ID",
         name_placeholder: "HOW_WE_USE_TASKS_NAME",
@@ -158,7 +164,7 @@ fn internal_error(message: &str) -> Response {
         .send(StatusCode::INTERNAL_SERVER_ERROR)
 }
 
-/// Creates the user's starter content — the "Rox how to guide" markdown
+/// Creates the user's starter content — the "Macro how to guide" markdown
 /// document plus the starter tasks it links to — records the mention
 /// backlinks between them, and pins the guide to the user's sidebar
 /// favorites. Called by the authentication service when a new user signs up.
@@ -260,15 +266,16 @@ pub async fn handler(
                     metadata: NewDocumentMetadata::builder(task.name).id(id).build(),
                     markdown: fill(task.template),
                     subtype: MarkdownSubtype::Task {
+                        pinned_property_definition_ids: None,
                         // Providing properties replaces the task defaults, so include
                         // the normal assignee and status alongside the initial priority.
                         property_values: Some(vec![
                             PropertyInput {
                                 property_id: SystemPropertyKey::ASSIGNEES_UUID.to_string(),
                                 value: SetPropertyValue::MultiEntityReference {
-                                    references: vec![models_properties::EntityReference {
+                                    references: vec![properties_types::EntityReference {
                                         entity_id: user_id.as_ref().to_string(),
-                                        entity_type: models_properties::EntityType::User,
+                                        entity_type: properties_types::EntityType::User,
                                         specific_message_id: None,
                                     }],
                                 },

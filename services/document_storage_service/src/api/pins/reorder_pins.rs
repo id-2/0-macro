@@ -4,10 +4,13 @@ use axum::{
     http::StatusCode,
     response::IntoResponse,
 };
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::{
+use shared_types::{
     pin::request::ReorderPinRequest,
     response::{GenericErrorResponse, GenericResponse, GenericSuccessResponse, SuccessResponse},
+};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
 };
 
 /// Saves the updated order of the pins for the user

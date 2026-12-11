@@ -1,9 +1,12 @@
 use crate::api::context::AuthorizationService;
 use axum::{Extension, Json, extract::Path, http::StatusCode, response::IntoResponse};
-use rox_authorization::{InternalOnly, RoxAuthorizationExtractor};
-use model::document::DocumentBasic;
-use model::response::GenericErrorResponse;
 use serde::Deserialize;
+use shared_types::document::DocumentBasic;
+use shared_types::response::GenericErrorResponse;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[derive(Deserialize)]
 pub struct Params {

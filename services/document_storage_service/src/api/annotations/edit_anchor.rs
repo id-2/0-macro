@@ -10,13 +10,16 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use connection_gateway_client::ConnectionGatewayClient;
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::{
+use shared_types::{
     annotations::{
         AnnotationIncrementalUpdate,
         edit::{EditAnchorRequest, EditAnchorResponse},
     },
     response::ErrorResponse,
+};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
 };
 
 /// Edits a single anchor for a document
@@ -66,6 +69,6 @@ pub async fn edit_anchor_handler(
             .await;
             Ok((StatusCode::OK, Json(response)).into_response())
         }
-        Err(e) => Err(messages::inbound::axum_router::MessageHttpError::from(e).into_response()),
+        Err(e) => Err(messages_inbound::axum_router::MessageHttpError::from(e).into_response()),
     }
 }

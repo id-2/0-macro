@@ -125,6 +125,16 @@ export function buildEntityData(
           projectId: args.projectId,
         })
       )
+      // A deck is stored as a canvas.
+      .with(
+        'slides',
+        (): DocumentEntity => ({
+          ...base,
+          type: 'document',
+          fileType: args.fileType ?? 'canvas',
+          projectId: args.projectId,
+        })
+      )
       .with(
         'chat',
         (): ChatEntity => ({
@@ -202,7 +212,7 @@ export function buildEntityData(
         'initiative',
         (): undefined => undefined
       )
-      // PRs are virtual blocks backed by GitHub, not Rox entities.
+      // PRs are virtual blocks backed by GitHub, not Macro entities.
       .with('pr', (): undefined => undefined)
       .with('agent', (): EntityData | undefined =>
         args.botId

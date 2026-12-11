@@ -4,10 +4,13 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Json, Response},
 };
-use email::domain::message_reads::ThreadMessagesRequest;
-use rox_authorization::{InternalOnly, RoxAuthorizationExtractor};
-use model::response::ErrorResponse;
+use email_core::message_reads::ThreadMessagesRequest;
+use shared_types::response::ErrorResponse;
 use sqlx::types::Uuid;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 /// Parameters for listing messages.
 #[derive(serde::Serialize, serde::Deserialize, Debug)]

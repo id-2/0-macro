@@ -42,7 +42,8 @@ vi.mock('@core/constant/allBlocks', () => ({
 }));
 // No Passwords flag exists: a read of one fails on this mock.
 vi.mock('@core/constant/featureFlags', () => ({
-  enableReminders: false,
+  enableAgentTeammates: false,
+  enableWhatsappLinked: false,
   isFeatureEnabled: () => mocks.flagsEnabled,
   LOCAL_ONLY: false,
   USE_MACRO_PR_SUMMARY_BLOCK: true,

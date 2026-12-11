@@ -1,11 +1,14 @@
 use super::*;
 use agent_client_protocol::schema::v1::{SessionConfigOption, SessionConfigSelectOption};
-use agent_harness::domain::error::Result as HarnessResult;
-use agent_harness::domain::model::{CommandOutcome, HarnessCommand};
-use agent_harness::domain::service::ForwardedCommands;
-use agent_runtime_protocol::domain::channel::Channel;
-use agent_runtime_protocol::domain::schema::v0::{ToRuntimeMessage, ToServerMessage};
-use agent_session::domain::model::{AgentSessionId, ReplicaId};
+use agent_harness_core::error::Result as HarnessResult;
+use agent_harness_core::service::ForwardedCommands;
+use agent_runtime_protocol_core::channel::Channel;
+use {agent_harness_core::model::CommandOutcome, agent_harness_core::model::HarnessCommand};
+use {
+    agent_runtime_protocol_core::schema::v0::ToRuntimeMessage,
+    agent_runtime_protocol_core::schema::v0::ToServerMessage,
+};
+use {agent_session_core::model::AgentSessionId, agent_session_core::model::ReplicaId};
 
 struct NoCommands;
 
@@ -20,7 +23,7 @@ impl ForwardedCommands for NoCommands {
 }
 
 struct Peer {
-    models: RoxdModels,
+    models: MacrodModels,
     registry: Arc<RuntimeRegistry<GatewaySender>>,
     consumer: tokio::task::JoinHandle<anyhow::Result<()>>,
 }
@@ -38,7 +41,7 @@ async fn peer() -> Peer {
         .unwrap_or_else(|| "redis://127.0.0.1:6379".to_owned());
     let redis = redis::Client::open(url).unwrap();
     let registry = RuntimeRegistry::new();
-    let models = RoxdModels::new(Arc::clone(&registry), redis.clone(), Duration::from_secs(2));
+    let models = MacrodModels::new(Arc::clone(&registry), redis.clone(), Duration::from_secs(2));
     let (ready, mut readiness) = tokio::sync::watch::channel(false);
     let consumer = tokio::spawn(crate::runtime_commands::consume_runtime_commands(
         redis,
@@ -50,6 +53,10 @@ async fn peer() -> Peer {
         Arc::new(NoCommands),
         ready,
         models.clone(),
+        crate::runtime_commands::ComputerBusHandlers {
+            deliver_agent: Arc::new(|_| Box::pin(async {})),
+            forward_guest_command: Arc::new(|_| Box::pin(async {})),
+        },
     ));
     tokio::time::timeout(Duration::from_secs(2), readiness.wait_for(|ready| *ready))
         .await

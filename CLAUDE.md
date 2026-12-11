@@ -1,175 +1,92 @@
 # Repository guide for coding agents
 
-Rox is a document and collaboration app with a Rust backend and a web frontend.
-This file is the shared entry point: `AGENTS.md` symlinks to `CLAUDE.md`. Edit
-`CLAUDE.md` and preserve the symlink; do not maintain two copies.
+Rox is a document and collaboration app (Rust backend, SolidJS/Tauri web
+frontend). `AGENTS.md` symlinks to `CLAUDE.md`; edit `CLAUDE.md` only.
 
 ## Start here
 
-Unless the user says otherwise, before writing any code:
-
-1. Read [CODING.md](CODING.md).
-2. Find the affected app, service, or crate in the map below and read its
-   `AGENTS.md`.
-3. Read the task-relevant guides below, not every linked document.
-4. Explore the code you will change and its callers until you know how it works.
-
-Rules in `.agents/rules/` load when you touch matching files. Prefer them over
-patterns in older code.
+1. Read [CODING.md](CODING.md), [Rox branching & sync rule](.agents/rules/rox-branching-and-sync.md),
+   then the affected subtree's `AGENTS.md` and task-relevant guides below.
+2. Explore the code and callers you will change before editing.
+3. Rules in `.agents/rules/` load automatically for matching paths; prefer them
+   over older code patterns. Real files live in `.agents/` (tool dirs symlink).
 
 ## Repository map
 
 | Path | Contents |
 | --- | --- |
-| `apps/web/` | Web frontend; its own agent guide covers Bun, UI patterns, and browser verification. |
-| `apps/`, `packages/` | Other apps and shared frontend packages. |
-| `services/` | Deployable services and workers; Rust package names come from each `Cargo.toml`. |
-| `crates/` | Reusable backend libraries, domain services, and adapters. |
-| `crates/rox_db_client/migrations/` | RoxDB PostgreSQL migrations. |
-| `infra/` | Deployment definitions and local infrastructure. |
-| `agent-teammates/` | Agents that work in Rox as their own users: the `muppet` library and a `starter-agent` template. Outside the root workspace and its checks. |
-| `packages/muppet/`, `packages/starter-agent/` | The hosted agent teammate runtime, in the root workspace: the muppet library and the template each agent's repository starts from (`docs/design/agent-teammates.md`). |
-| `tooling/` | Development tools, scripts, and imported `just` recipes. |
-| `docs/` | Development guides, architecture, designs, runbooks, and the browser agent guide; see [the index](docs/README.md). |
-
-## Where agent guidance lives
-
-| Path | Contents |
-| --- | --- |
-| `CODING.md` | Coding rules for every language; read before writing code. |
-| `AGENTS.md` in a directory | Scope, map, checks, and gotchas for that subtree; a sibling `CLAUDE.md` symlinks to it. |
-| `.agents/skills/` | Task workflows. Cursor loads this directory. `.claude/skills` and `.pi/skills` symlink here. |
-| `.agents/rules/` | Path-scoped conventions, loaded when you touch matching files. `.claude/rules` and `.cursor/rules` symlink here. |
-| `.agents/agents/` | Subagents (`auditor`, `browser-verifier`, `db-reviewer`). `.claude/agents` symlinks here. |
-| `.agents/templates/` | Templates for new rules and `AGENTS.md` files. |
-| `rules/ast-grep/` | Mechanically enforced code rules, run by `just check`. |
-
-Real files live in `.agents/`; tool-specific directories only symlink to it.
+| `apps/web/` | Web & Tauri app ([web guide](apps/web/AGENTS.md)). Other apps/packages live under `apps/`, `packages/`. |
+| `services/`, `crates/` | Services/workers and hexagonal backend crates (`crates/<group>[/<subgroup>]/<name>/{core,inbound,outbound,cli}`, [index](crates/AGENTS.md)); migrations in `crates/rox_db/rox_db_client/migrations/`. |
+| `packages/{muppet,teammate,starter-agent}/` | Hosted agent teammate runtime (`docs/design/agent-teammates.md`). |
+| `infra/`, `tooling/` | Pulumi/local infra, dev scripts, `tooling/rox_rebrand/`, `tooling/rox_sync/`. |
+| `checks/`, `rules/ast-grep/` | Python repo checks (`python3 checks/run.py`) and ast-grep rules (`just check`). |
+| `.agents/{rules,skills,agents,templates}/` | Path-scoped rules, task skills, subagents (`auditor`, `browser-verifier`, `db-reviewer`, `prior-art`), templates. |
+| `postmortems/`, `docs/` | Postmortems ([format](postmortems/README.md)), [branch map](docs/rox-branching.md), [24h autosync spec](docs/rox-autosync/spec.md), guides ([index](docs/README.md)). |
 
 ## Read when relevant
 
-| Task | Guide |
-| --- | --- |
-| Reusing database storage or separating it from an app entity | [Database core skill](.agents/skills/database-core/SKILL.md) |
-| Adding collaborative markdown to a feature | [Collab surface core skill](.agents/skills/collab-surface-core/SKILL.md) |
-| Editing frontend or backend code that adds a flow, view, or hot path, or tracing one | `instrumentation` skill |
-| Finding slow web or desktop app flows in Datadog | `perf-investigation` skill |
-| Finding why agent sessions are slow, costly, or wrong | `agent-session-analysis` skill |
-| Adding, reading or removing a feature flag (web or backend) | `feature-flags` skill |
-| Rust code, builds, or tests | [Rust development](docs/development/rust.md) |
-| SQLx queries, migrations, DB tests, or cache errors | [Database development](docs/development/database.md) |
-| Reviewing a diff before a push: query cost, migration locks | `review` skill |
-| Web frontend | [Web agent guide](apps/web/AGENTS.md) |
-| iOS App Store releases, breaking Tauri changes, native build floors | [iOS releases](apps/web/docs/ios-releases.md) |
-| Android Play releases from pull requests | [Android development](docs/development/android.md) |
-| Running CI on a pull request | [CI on pull requests](docs/development/ci.md), `run-ci` skill |
-| Email body rendering or snapshots | [Standalone renderer](packages/email-renderer/README.md) |
-| Running the frontend or backend on a local machine | [Running locally](docs/development/running-locally.md) |
-| Giving the user a local preview link | `local-preview` skill |
-| Working inside Cursor Cloud | [Cursor Cloud](docs/development/cursor-cloud.md) |
-| Driving the app through a browser | [App agent guide](docs/agent-guide/README.md) |
-| Agent MCP servers, including GoAlert | [MCP servers](docs/development/mcp-servers.md) |
-| Adding or changing SDK methods | [SDK rule](.agents/rules/sdk.md), `add-sdk-endpoint` skill |
-| SDK version bumps and npm publishing | [SDK release guide](packages/sdk/RELEASING.md), [release-sdk skill](.agents/skills/release-sdk/SKILL.md) |
-| Adding a service, worker, or Pulumi stack | [New service guide](docs/guides/new-service.md) |
-| Infrastructure, Pulumi, or deploys | [Infrastructure guide](docs/development/infrastructure.md) |
+- **Backend & DB:** [Rust dev](docs/development/rust.md) · [Database dev](docs/development/database.md) · [New service](docs/guides/new-service.md) · [Rust CLI](docs/development/cli.md) · Skills: `database-core`, `collab-surface-core`, `review`, `feature-flags`, `instrumentation`
+- **Frontend & Mobile:** [Web guide](apps/web/AGENTS.md) · [Web testing rule](.agents/rules/web/testing.md) · [iOS releases](apps/web/docs/ios-releases.md) · [Android dev](docs/development/android.md) · [Email renderer](packages/email-renderer/README.md) · Skills: `writing-typescript-unit-tests`, `perf-investigation`
+- **Local, Cloud & Browser:** [Running locally](docs/development/running-locally.md) · [Cursor Cloud](docs/development/cursor-cloud.md) · [App agent guide](docs/agent-guide/README.md) · [MCP servers](docs/development/mcp-servers.md) · Skills: `local-preview`, `agent-session-analysis`
+- **CI, SDK & Infra:** [PR CI](docs/development/ci.md) (`run-ci` skill) · [SDK rule](.agents/rules/sdk.md) (`add-sdk-endpoint` skill) · [SDK release](packages/sdk/RELEASING.md) (`release-sdk` skill) · [Infrastructure](docs/development/infrastructure.md)
 
 ## Rules
 
+**Branches, backups, rebrand & 24h sync**
+
+- Work in linked worktrees on dedicated task branches (`feat/*`, `fix/*`,
+  `chore/*`) cut from `main` or `rox/workspace-YYYY-MM-DD`; merge into `main`
+  via Pull Request only. Never delete or mutate `backup/*` or `archive/*`.
+- Run programmatic rebrand via `python3 tooling/rox_rebrand/apply.py` (`--check`
+  and `bash scripts/check-old-brand.sh` must exit `0`); never modify applied SQL
+  migrations. Daily upstream sync opens PRs from `sync/upstream-YYYY-MM-DD`
+  ([rule](.agents/rules/rox-branching-and-sync.md)).
+
 **Working with the user**
 
-- Do only what was asked. Questions get answers, not code changes.
-- Commit as you go, in small logical commits on a feature branch, without
-  asking. Never commit to `main`. Push or open a PR only when asked.
-  Once authorized, finish in-scope review fixes and follow-up pushes without
-  per-fix confirmation.
-- Keep each feature's development, validation, and local preview on one branch/worktree.
-- Flag real risks; once the user decides, act on it.
-- When the user gives improvement advice that applies beyond the current task, update the agent guidance it belongs in, in the same change (see **Keeping guidance current**).
-- Disagree when they're wrong. No flattery.
-- Answer simple questions directly.
-- For UI work, ask how it should behave on mobile unless that's obvious.
-- Ground UI proposals and prototypes in the existing Rox app screens and
-  design system, preserving its shell, typography, controls, and spacing.
-- Treat an approved UI proposal followed by a PR request as a request to
-  implement it; keep standalone prototypes outside the repository unless asked.
-- Be brief. No justification essays, no time estimates.
+- Do only what was asked; questions get answers, not edits. Be brief (no essays
+  or time estimates). Disagree when wrong; no flattery.
+- Commit small logical chunks on a feature branch without asking (never `main`);
+  push or open a PR only when asked. Once authorized, finish in-scope review
+  fixes and follow-up pushes without per-fix confirmation.
+- Keep one feature's work, validation, and preview on one branch/worktree.
+- For UI work, ask about mobile behavior unless obvious; ground proposals in
+  existing Rox screens and design system. Keep standalone prototypes outside repo.
+- Before fixing a bug, run `prior-art` and cite it in the `postmortems/` file
+  every `fix(...)` PR must add (`postmortem` skill).
 
-**Environment**
+**Environment & privacy**
 
-- Never touch production (data, services, consoles, secrets) without explicit
-  permission.
-- Never deploy (`pulumi up`, `wrangler deploy`, workflow dispatch) without
-  explicit permission for that deploy.
-- Never reset databases or wipe stack volumes without approval.
-- Never paste or commit secrets, or put customer PII (emails, phones,
-  addresses) in commits, PR titles, or PR descriptions.
-- PR titles and bodies, commits, review replies, comments, and docs describe
-  only the code. Never name people, customers, their companies or products,
-  places, or support channels and tickets; state any reason in general terms.
-  See the `git` skill's Privacy section; CI's `PR Privacy Check` enforces it.
-- Never `git stash`; it's shared across sessions.
-- Memory is context, not authority; verify against code.
-- Treat hosted dev data as real. `.cursor/*.sh` is Cursor Cloud only.
-- Use `\cd` instead of `cd`.
+- Never touch production, deploy (`pulumi up`, `wrangler deploy`, workflow
+  dispatch), or wipe stack volumes/databases without explicit approval.
+- Never create private Cargo target dirs under `~/.cache`; clean large temp files.
+- Never commit or paste secrets or customer PII. PR titles/bodies, commits,
+  comments, and docs describe only code — never name people, customers,
+  companies, products, places, or support channels/tickets (`git` skill Privacy).
+- Never `git stash`. Use `\cd` instead of `cd`. Verify memory against code.
 
 ## Before handing off
 
-- Commits, branches, and PRs follow the `git` skill: Conventional Commit titles
-  such as `fix(onboarding): preserve team inputs`, and Why / What bodies with no test plan.
-- Run the `review` skill before every push to a PR, and fix or justify its
-  findings; changed SQL or migrations always get its database reviews.
-- Run the `audit` skill (via the `auditor` subagent) before saying work is done.
-- Update every doc your change makes stale, in the same change: the `AGENTS.md`
-  of each directory you touched, `docs/guides/`, `docs/architecture/`, the
-  agent guide, READMEs, rules, and skills. Search for the names you changed.
-- A new crate, service, or package gets an `AGENTS.md` from the
-  [template](.agents/templates/AGENTS.md); one you change keeps its `AGENTS.md`
-  current. Add the sibling symlink (`ln -s AGENTS.md CLAUDE.md`) so Claude Code
-  reads it too.
-- Open pull requests ready for review. If one is created as a draft, mark it
-  ready for review before handing off.
-- Run CI deliberately with the `run-ci` label (`run-ci` skill): at a
-  checkpoint, a coherent locally tested chunk you want real CI on before
-  building further, or when you think the PR is done. Never after every push,
-  and never instead of local checks. A PR is done only when `CI gate` passes on
-  its latest commit.
-- Test the affected packages/services individually before committing. Use the
-  relevant guide for setup; there is no root `just test` recipe.
-- For code changes, run `just check` (format/lint/code rules scoped to changes).
-  `just check full` adds TypeScript checking and Rust clippy; `just rust-check` is
-  the workspace Rust type check. These checks do not replace tests.
-- Exercise user-visible changes in a browser. If routes, creation flows, editors,
-  AI surfaces, or composer behavior change, update the corresponding
-  [app agent guide](docs/agent-guide/README.md) in the same change.
-- Report what you tested and any checks blocked by the environment.
+- Follow the `git` skill (Conventional Commit titles, Why/What PR bodies, no
+  test plan). Open PRs ready for review (not draft).
+- Run `review` before every push (DB/cache reviews when touching SQL, migrations,
+  or cache queries) and `audit` (via `auditor`) before saying work is done.
+- Test affected packages/services locally (no root `just test`; see
+  [Main tests](docs/development/ci.md#main-tests)). Run `just check` (`just
+  check full` adds tsc/clippy; `just rust-check` checks workspace Rust).
+- Leave browser checks/screenshots to the user when requested; stop
+  verification-only browsers/stacks. Report tested items and blocked checks.
+- Update stale docs (`AGENTS.md`, `docs/`, [app agent guide](docs/agent-guide/README.md),
+  READMEs, rules, skills) in the same change.
 
 ## Keeping guidance current
 
-Update the docs in the same change whenever:
+Update guidance in the narrowest single place (tell the user in one line):
 
-- the user gives feedback that applies beyond the current task,
-- you and the user settle on a new convention or reverse an old one,
-- you find a doc, rule, or guide that is wrong or stale.
-
-Put it in exactly one place, the narrowest that fits:
-
-| Kind of guidance | Goes in |
-| --- | --- |
-| How to behave with the user, or a cross-cutting guardrail | This file, **Rules** |
-| A coding rule for every language | `CODING.md` |
-| A convention for certain paths (Rust, web, DB, infra) | `.agents/rules/<area>/`, from the [rule template](.agents/templates/rule.md) |
-| Something checkable by a tool | An ast-grep rule in `rules/ast-grep/` or a lint, instead of prose |
-| Navigation, recipes, or gotchas for one directory | That directory's `AGENTS.md`, from the [template](.agents/templates/AGENTS.md) |
-| A repeatable multi-step task | A skill in `.agents/skills/` |
-| An end-to-end walkthrough of a change | `docs/guides/` |
-| How a system works | `docs/architecture/` |
-
-How:
-
-- Edit the existing entry before adding a new one; delete what the change makes
-  wrong. Never leave two versions of the same rule.
-- Write the rule as one imperative line, with the reason only when it isn't
-  obvious. ID-bearing rules take the next free number.
-- Keep this file short: rules and links, no journals, command lists, or runbooks.
-- Tell the user which doc you changed and how, in one line.
+- Cross-cutting guardrails → this file; universal code → `CODING.md`;
+  path-scoped conventions → `.agents/rules/<area>/` ([template](.agents/templates/rule.md));
+  mechanical checks → `rules/ast-grep/`, `checks/`, or a lint;
+  directory gotchas → `<dir>/AGENTS.md` (`ln -s AGENTS.md CLAUDE.md`, [template](.agents/templates/AGENTS.md));
+  workflows → `.agents/skills/`; architecture → `docs/{guides,architecture}/`.
+- `checks/checks/python/agents_md_guardrails.py` enforces symlink parity, links,
+  and size budgets across `CLAUDE.md`, `AGENTS.md`, and `.agents/rules/`.

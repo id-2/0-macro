@@ -1,16 +1,47 @@
 use super::*;
 use crate::outbound::backfill_jobs::PgBackfillJobs;
+use crate::outbound::inbox_source::inbox_source;
 use crate::util::upload_attachment::{
     UploadAttachmentContext, UploadAttachmentError, upload_attachment,
 };
-use contacts::domain::{models::messages::ContactConnection, ports::ContactsIngress};
-use email_api_client::domain::models::{CalendarPart, ChangeBatch};
-use rox_user_id::user_id::RoxUserIdStr;
-use models_email::service::{
+use email_api_client_core::models::{CalendarPart, ChangeBatch};
+use email_types::service::{
     attachment::{Attachment, AttachmentUploadArgs},
     message::Message,
     thread::Thread,
 };
+use rox_user_id::user_id::RoxUserIdStr;
+use {
+    contacts_core::models::messages::ContactConnection, contacts_core::ports::ContactListIngress,
+    contacts_core::ports::ContactsIngress,
+};
+
+impl InboxSyncCatalogRefresh for InboxSyncEffects {
+    fn claim_catalog_refresh(
+        &self,
+        link: Uuid,
+        every: std::time::Duration,
+    ) -> BoxFuture<'_, anyhow::Result<bool>> {
+        Box::pin(self.redis.claim_label_catalog_refresh(link, every))
+    }
+
+    fn unlisted_labels(&self, link: Uuid) -> BoxFuture<'_, anyhow::Result<Vec<String>>> {
+        Box::pin(self.redis.unlisted_labels(link))
+    }
+
+    fn remember_unlisted_labels(
+        &self,
+        link: Uuid,
+        labels: Vec<String>,
+        every: std::time::Duration,
+    ) -> BoxFuture<'_, anyhow::Result<()>> {
+        Box::pin(async move {
+            self.redis
+                .remember_unlisted_labels(link, &labels, every)
+                .await
+        })
+    }
+}
 
 impl InboxSyncHistory for InboxSyncEffects {
     type Jobs = PgBackfillJobs;
@@ -22,7 +53,7 @@ impl InboxSyncHistory for InboxSyncEffects {
         link: Uuid,
         expected: &'a str,
         batch: ChangeBatch,
-    ) -> BoxFuture<'a, Result<(), email::domain::mailbox::MailboxError>> {
+    ) -> BoxFuture<'a, Result<(), email_core::mailbox::MailboxError>> {
         Box::pin(self.gmail_history.accept(link, expected, batch))
     }
 }
@@ -90,18 +121,25 @@ impl InboxSyncUploads for InboxSyncEffects {
 impl InboxSyncContacts for InboxSyncEffects {
     fn connect<'a>(
         &'a self,
-        owner: &'a RoxUserIdStr<'static>,
+        link: &'a Link,
         contacts: Vec<RoxUserIdStr<'static>>,
     ) -> BoxFuture<'a, anyhow::Result<()>> {
         Box::pin(async move {
             let connections = contacts
-                .into_iter()
-                .map(|contact| ContactConnection::new(owner.clone(), contact))
+                .iter()
+                .map(|contact| ContactConnection::new(link.macro_id.clone(), contact.clone()))
                 .collect();
             self.contacts_ingress
                 .enqueue_contact_connections(connections)
                 .await
-                .map_err(|e| anyhow::anyhow!("{e:?}"))
+                .map_err(|e| anyhow::anyhow!("{e:?}"))?;
+            if let Some(source) = inbox_source(link) {
+                self.contacts_ingress
+                    .record_inbox_contacts(source, contacts)
+                    .await
+                    .map_err(|e| anyhow::anyhow!("{e:?}"))?;
+            }
+            Ok(())
         })
     }
 }

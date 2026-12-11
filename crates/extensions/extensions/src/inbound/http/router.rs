@@ -1,0 +1,634 @@
+//! Thin HTTP mapping: human session and CSRF at the edge, profile access in [`super::access`],
+//! product rules behind [`ExtensionLifecycle`] and [`ExtensionAuthority`].
+use super::{
+    access::{Need, require},
+    model::*,
+    ports::{Caller, ErrorCode, ExtensionAuthority, ExtensionLifecycle, PortError},
+};
+use axum::{
+    Json, Router,
+    extract::{DefaultBodyLimit, FromRef, Path, Query, State},
+    http::{HeaderValue, StatusCode, header::CACHE_CONTROL},
+    middleware::{Next, from_fn, map_response},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
+use rox_authorization_core::{models::CredentialAttribution, ports::RoxAuthorizationService};
+use rox_authorization_inbound::{
+    RoxAuthorizationExtractor, RoxAuthorizationState, UserOnly,
+};
+use std::sync::Arc;
+use uuid::Uuid;
+
+/// CSRF marker header: every non-GET request sends `x-rox-extensions: 1`.
+pub const CSRF_HEADER: &str = "x-rox-extensions";
+/// Largest accepted request body.
+const BODY_LIMIT: usize = 64 * 1024;
+/// Longest accepted package id, digest or capability name.
+const MAX_TOKEN_LEN: usize = 128;
+
+/// Composition-owned services and the shared credential boundary.
+pub struct ExtensionRouterState<A> {
+    /// Lifecycle service (role P3).
+    pub lifecycle: Arc<dyn ExtensionLifecycle>,
+    /// Authority service (role P4).
+    pub authority: Arc<dyn ExtensionAuthority>,
+    /// Shared Rox credential-validation boundary.
+    pub authorization: RoxAuthorizationState<A>,
+}
+impl<A> Clone for ExtensionRouterState<A> {
+    fn clone(&self) -> Self {
+        Self {
+            lifecycle: self.lifecycle.clone(),
+            authority: self.authority.clone(),
+            authorization: self.authorization.clone(),
+        }
+    }
+}
+impl<A> FromRef<ExtensionRouterState<A>> for RoxAuthorizationState<A> {
+    fn from_ref(state: &ExtensionRouterState<A>) -> Self {
+        state.authorization.clone()
+    }
+}
+
+/// Build the management routes with CSRF and `private, no-store` on every response.
+/// The host nests the result under `/extensions`.
+pub fn router<A: RoxAuthorizationService, T: Send + Sync + 'static>(
+    state: ExtensionRouterState<A>,
+) -> Router<T> {
+    Router::new()
+        .route("/catalog", get(catalog::<A>))
+        .route("/catalog/{package}", get(package_detail::<A>))
+        .route("/effective", get(effective::<A>))
+        .route("/profiles", get(profiles::<A>))
+        .route("/profiles/{profile}/plans", post(plan::<A>))
+        .route(
+            "/profiles/{profile}/plans/{plan}/consent",
+            post(consent::<A>),
+        )
+        .route(
+            "/profiles/{profile}/packages/{package}/install",
+            post(install::<A>),
+        )
+        .route(
+            "/profiles/{profile}/packages/{package}/enable",
+            post(enable::<A>),
+        )
+        .route(
+            "/profiles/{profile}/packages/{package}/disable",
+            post(disable::<A>),
+        )
+        .route(
+            "/profiles/{profile}/packages/{package}/update",
+            post(update::<A>),
+        )
+        .route(
+            "/profiles/{profile}/packages/{package}/rollback",
+            post(rollback::<A>),
+        )
+        .route(
+            "/profiles/{profile}/packages/{package}/remove",
+            post(remove::<A>),
+        )
+        .route("/profiles/{profile}/permissions", get(permissions::<A>))
+        .route(
+            "/profiles/{profile}/packages/{package}/permissions/revoke",
+            post(revoke::<A>),
+        )
+        .route("/profiles/{profile}/diagnostics", get(diagnostics::<A>))
+        .route("/profiles/{profile}/audit", get(audit::<A>))
+        .layer(DefaultBodyLimit::max(BODY_LIMIT))
+        .layer(from_fn(csrf))
+        .layer(map_response(no_store))
+        .with_state(state)
+}
+
+pub(super) async fn csrf(request: axum::extract::Request, next: Next) -> Response {
+    let safe = matches!(
+        *request.method(),
+        axum::http::Method::GET | axum::http::Method::HEAD | axum::http::Method::OPTIONS
+    );
+    let headers = request.headers();
+    let marked = headers
+        .get(CSRF_HEADER)
+        .and_then(|value| value.to_str().ok())
+        == Some("1");
+    let cross_site = headers
+        .get("sec-fetch-site")
+        .and_then(|value| value.to_str().ok())
+        == Some("cross-site");
+    if !safe && (!marked || cross_site) {
+        return (
+            StatusCode::FORBIDDEN,
+            Json(Failure {
+                code: ErrorCode::Forbidden,
+            }),
+        )
+            .into_response();
+    }
+    next.run(request).await
+}
+
+/// Rejected JSON (400, 415, 422) becomes the fixed `invalid_input` body; every response is
+/// `private, no-store`.
+async fn no_store(mut response: Response) -> Response {
+    if matches!(
+        response.status(),
+        StatusCode::BAD_REQUEST
+            | StatusCode::UNPROCESSABLE_ENTITY
+            | StatusCode::UNSUPPORTED_MEDIA_TYPE
+            | StatusCode::PAYLOAD_TOO_LARGE
+    ) {
+        *response.status_mut() = StatusCode::BAD_REQUEST;
+        *response.body_mut() = Json(Failure {
+            code: ErrorCode::InvalidInput,
+        })
+        .into_response()
+        .into_body();
+        response.headers_mut().insert(
+            axum::http::header::CONTENT_TYPE,
+            HeaderValue::from_static("application/json"),
+        );
+        response
+            .headers_mut()
+            .remove(axum::http::header::CONTENT_LENGTH);
+    }
+    response
+        .headers_mut()
+        .insert(CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
+    response
+}
+
+/// Sanitized failure mapped to an HTTP status and a fixed code.
+#[derive(Debug, thiserror::Error)]
+#[error("{error}")]
+pub struct ApiError {
+    error: PortError,
+    /// The refusal is about the credential kind, not a resource: answer 403 with the code as is.
+    /// Concealment (`forbidden` as `not_found`) applies only to resource lookups.
+    credential: bool,
+}
+impl From<PortError> for ApiError {
+    fn from(error: PortError) -> Self {
+        Self {
+            error,
+            credential: false,
+        }
+    }
+}
+impl From<ErrorCode> for ApiError {
+    fn from(code: ErrorCode) -> Self {
+        Self::from(PortError::from(code))
+    }
+}
+impl ApiError {
+    /// A program credential refused on a person-only route: 403 `forbidden` or
+    /// `program_cannot_consent`, never concealed as `not_found`.
+    fn credential(code: ErrorCode) -> Self {
+        Self {
+            error: code.into(),
+            credential: true,
+        }
+    }
+
+    /// Status and wire code. `forbidden` from a port is concealed as `not_found`, so a caller
+    /// cannot tell a foreign profile from a missing one.
+    pub fn status_and_code(code: ErrorCode) -> (StatusCode, ErrorCode) {
+        use ErrorCode::*;
+        match code {
+            NotFound | Forbidden => (StatusCode::NOT_FOUND, NotFound),
+            UnknownPackage | ReleaseUnknown => (StatusCode::NOT_FOUND, code),
+            ProgramCannotConsent | PolicyDenied => (StatusCode::FORBIDDEN, code),
+            InvalidInput => (StatusCode::BAD_REQUEST, code),
+            HostUnavailable | CatalogStale | CatalogUntrusted => {
+                (StatusCode::SERVICE_UNAVAILABLE, code)
+            }
+            ConsentMissing
+            | ReleaseRevoked
+            | ReleaseNotBundled
+            | IntegrityFailed
+            | PlanStale
+            | PlanExpired
+            | IdempotencyKeyReused
+            | OperationInProgress
+            | TooLate
+            | HasDependents
+            | NotInstalled
+            | NoPreviousVersion
+            | DependencyMissing
+            | DependencyVersionOutOfRange
+            | DependencyCycle
+            | ConflictDeclared
+            | CapabilityUnknown
+            | CapabilityUnavailable
+            | SdkTooOld
+            | SdkTooNew
+            | RoxTooOld
+            | RoxTooNew
+            | PlatformUnsupported
+            | Cancelled => (StatusCode::CONFLICT, code),
+        }
+    }
+}
+impl IntoResponse for ApiError {
+    fn into_response(self) -> Response {
+        let (status, code) = if self.credential {
+            (StatusCode::FORBIDDEN, self.error.code)
+        } else {
+            Self::status_and_code(self.error.code)
+        };
+        (status, Json(Failure { code })).into_response()
+    }
+}
+
+/// The person behind the request. API tokens, user keys, bots and agent-attributed sessions are
+/// programs: every management route refuses them.
+fn caller<A: RoxAuthorizationService>(
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    refusal: ErrorCode,
+) -> Result<Caller, ApiError> {
+    // `is_human_session` refuses API tokens, bots and agent-attributed sessions, but passes a session signed
+    // for a routine (`routine_id` set, no `agent_id`). A routine is a program: only `Person` attribution passes.
+    if !user.authorization.is_human_session()
+        || user.authorization.attribution() != CredentialAttribution::Person
+    {
+        return Err(ApiError::credential(refusal));
+    }
+    Ok(Caller {
+        user_id: user.authorization.macro_user_id,
+    })
+}
+
+fn valid_token(value: &str) -> bool {
+    !value.is_empty() && value.len() <= MAX_TOKEN_LEN && !value.chars().any(char::is_control)
+}
+
+fn check(condition: bool) -> Result<(), ApiError> {
+    if condition {
+        Ok(())
+    } else {
+        Err(ErrorCode::InvalidInput.into())
+    }
+}
+
+#[utoipa::path(operation_id = "extensions_catalog", get, path = "/extensions/catalog", params(CatalogQuery), responses((status = 200, body = CatalogPage), (status = 403, body = Failure), (status = 404, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Search the catalog of packages this build contains and the signed index allows.
+#[tracing::instrument(skip_all, err, name = "extensions.catalog", fields(profile_id = ?query.profile_id, shown = tracing::field::Empty))]
+pub async fn catalog<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Query(query): Query<CatalogQuery>,
+) -> Result<Json<CatalogPage>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    check(query.query.as_deref().is_none_or(|text| text.len() <= 200))?;
+    if let Some(profile) = query.profile_id {
+        require(
+            &*state.lifecycle,
+            &*state.authority,
+            &caller,
+            profile,
+            Need::Read,
+        )
+        .await?;
+    }
+    let page = state.lifecycle.catalog(&caller, query).await?;
+    tracing::Span::current().record("shown", page.shown);
+    Ok(Json(page))
+}
+
+#[utoipa::path(operation_id = "extensions_package", get, path = "/extensions/catalog/{package}", params(("package" = String, Path), PackageQuery), responses((status = 200, body = PackageDetail), (status = 403, body = Failure), (status = 404, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Read one package card, with install and grant state when a profile is given.
+#[tracing::instrument(skip_all, err, name = "extensions.package", fields(package_id = %package, profile_id = ?query.profile_id))]
+pub async fn package_detail<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path(package): Path<String>,
+    Query(query): Query<PackageQuery>,
+) -> Result<Json<PackageDetail>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    check(valid_token(&package))?;
+    if let Some(profile) = query.profile_id {
+        require(
+            &*state.lifecycle,
+            &*state.authority,
+            &caller,
+            profile,
+            Need::Read,
+        )
+        .await?;
+    }
+    Ok(Json(
+        state
+            .lifecycle
+            .package(&caller, &package, query.profile_id)
+            .await?,
+    ))
+}
+
+#[utoipa::path(operation_id = "extensions_effective", get, path = "/extensions/effective", responses((status = 200, body = EffectiveSet), (status = 403, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Resolve the caller's effective set of enabled, policy-admitted packages (team installs win over personal).
+#[tracing::instrument(skip_all, err, name = "extensions.effective", fields(count = tracing::field::Empty))]
+pub async fn effective<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+) -> Result<Json<EffectiveSet>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    let set = state.lifecycle.effective(&caller).await?;
+    tracing::Span::current().record("count", set.packages.len());
+    Ok(Json(set))
+}
+
+#[utoipa::path(operation_id = "extensions_profiles", get, path = "/extensions/profiles", responses((status = 200, body = Vec<ProfileView>), (status = 403, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// List the caller's personal profiles and the profiles of the caller's teams.
+#[tracing::instrument(skip_all, err, name = "extensions.profiles", fields(count = tracing::field::Empty))]
+pub async fn profiles<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+) -> Result<Json<Vec<ProfileView>>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    let profiles = state.lifecycle.profiles(&caller).await?;
+    tracing::Span::current().record("count", profiles.len());
+    Ok(Json(profiles))
+}
+
+#[utoipa::path(operation_id = "extensions_plan", post, path = "/extensions/profiles/{profile}/plans", params(("profile" = Uuid, Path), ("X-Rox-Extensions" = String, Header, description = "Required CSRF header; send 1")), request_body = PlanRequest, responses((status = 200, body = Plan), (status = 400, body = Failure), (status = 403, body = Failure), (status = 404, body = Failure), (status = 409, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Store a plan for one to 16 changes and return it with its digest. Changes no profile row.
+#[tracing::instrument(skip_all, err, name = "extensions.plan", fields(profile_id = %profile, changes = body.changes.len(), plan_id = tracing::field::Empty, consent = tracing::field::Empty))]
+pub async fn plan<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path(profile): Path<Uuid>,
+    Json(body): Json<PlanRequest>,
+) -> Result<Json<Plan>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    check((1..=MAX_PLAN_CHANGES).contains(&body.changes.len()))?;
+    check(body.changes.iter().all(|change| {
+        valid_token(&change.package_id)
+            && change.version.as_deref().is_none_or(valid_token)
+            && change
+                .parts
+                .iter()
+                .flatten()
+                .chain(change.capabilities.iter().flatten())
+                .all(|value| valid_token(value))
+    }))?;
+    require(
+        &*state.lifecycle,
+        &*state.authority,
+        &caller,
+        profile,
+        Need::Manage,
+    )
+    .await?;
+    let plan = state.lifecycle.plan(&caller, profile, body.changes).await?;
+    let span = tracing::Span::current();
+    span.record("plan_id", tracing::field::display(plan.plan_id));
+    span.record("consent", tracing::field::debug(plan.consent));
+    Ok(Json(plan))
+}
+
+#[utoipa::path(operation_id = "extensions_consent", post, path = "/extensions/profiles/{profile}/plans/{plan}/consent", params(("profile" = Uuid, Path), ("plan" = Uuid, Path), ("X-Rox-Extensions" = String, Header, description = "Required CSRF header; send 1")), request_body = ConsentRequest, responses((status = 200, body = ConsentReceipt), (status = 400, body = Failure), (status = 403, body = Failure), (status = 404, body = Failure), (status = 409, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Store a person's consent to one plan digest. Programs get `program_cannot_consent`.
+#[tracing::instrument(skip_all, err, name = "extensions.consent", fields(profile_id = %profile, plan_id = %plan, consent_id = tracing::field::Empty))]
+pub async fn consent<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path((profile, plan)): Path<(Uuid, Uuid)>,
+    Json(body): Json<ConsentRequest>,
+) -> Result<Json<ConsentReceipt>, ApiError> {
+    let caller = caller(user, ErrorCode::ProgramCannotConsent)?;
+    check(valid_token(&body.digest))?;
+    require(
+        &*state.lifecycle,
+        &*state.authority,
+        &caller,
+        profile,
+        Need::Manage,
+    )
+    .await?;
+    let receipt = state
+        .lifecycle
+        .consent(&caller, profile, plan, &body.digest)
+        .await?;
+    tracing::Span::current().record("consent_id", tracing::field::display(receipt.consent_id));
+    Ok(Json(receipt))
+}
+
+/// Shared body of the six apply routes.
+async fn apply_change<A: RoxAuthorizationService>(
+    state: ExtensionRouterState<A>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    profile: Uuid,
+    package: String,
+    kind: ChangeKind,
+    body: ApplyRequest,
+) -> Result<Json<ApplyOutcome>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    check(valid_token(&package) && valid_token(&body.digest))?;
+    require(
+        &*state.lifecycle,
+        &*state.authority,
+        &caller,
+        profile,
+        Need::Manage,
+    )
+    .await?;
+    let outcome = state
+        .lifecycle
+        .apply(&caller, profile, &package, kind, body)
+        .await?;
+    let span = tracing::Span::current();
+    span.record("application", tracing::field::debug(outcome.application));
+    span.record("changed", outcome.changed);
+    Ok(Json(outcome))
+}
+
+#[utoipa::path(operation_id = "extensions_install", post, path = "/extensions/profiles/{profile}/packages/{package}/install", params(("profile" = Uuid, Path), ("package" = String, Path), ("X-Rox-Extensions" = String, Header, description = "Required CSRF header; send 1")), request_body = ApplyRequest, responses((status = 200, body = ApplyOutcome), (status = 400, body = Failure), (status = 403, body = Failure), (status = 404, body = Failure), (status = 409, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Apply a stored `install` plan.
+#[tracing::instrument(skip_all, err, name = "extensions.install", fields(profile_id = %profile, package_id = %package, plan_id = %body.plan_id, application = tracing::field::Empty, changed = tracing::field::Empty))]
+pub async fn install<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path((profile, package)): Path<(Uuid, String)>,
+    Json(body): Json<ApplyRequest>,
+) -> Result<Json<ApplyOutcome>, ApiError> {
+    apply_change(state, user, profile, package, ChangeKind::Install, body).await
+}
+
+#[utoipa::path(operation_id = "extensions_enable", post, path = "/extensions/profiles/{profile}/packages/{package}/enable", params(("profile" = Uuid, Path), ("package" = String, Path), ("X-Rox-Extensions" = String, Header, description = "Required CSRF header; send 1")), request_body = ApplyRequest, responses((status = 200, body = ApplyOutcome), (status = 400, body = Failure), (status = 403, body = Failure), (status = 404, body = Failure), (status = 409, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Apply a stored `enable` plan.
+#[tracing::instrument(skip_all, err, name = "extensions.enable", fields(profile_id = %profile, package_id = %package, plan_id = %body.plan_id, application = tracing::field::Empty, changed = tracing::field::Empty))]
+pub async fn enable<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path((profile, package)): Path<(Uuid, String)>,
+    Json(body): Json<ApplyRequest>,
+) -> Result<Json<ApplyOutcome>, ApiError> {
+    apply_change(state, user, profile, package, ChangeKind::Enable, body).await
+}
+
+#[utoipa::path(operation_id = "extensions_disable", post, path = "/extensions/profiles/{profile}/packages/{package}/disable", params(("profile" = Uuid, Path), ("package" = String, Path), ("X-Rox-Extensions" = String, Header, description = "Required CSRF header; send 1")), request_body = ApplyRequest, responses((status = 200, body = ApplyOutcome), (status = 400, body = Failure), (status = 403, body = Failure), (status = 404, body = Failure), (status = 409, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Apply a stored `disable` plan. Keeps settings and data.
+#[tracing::instrument(skip_all, err, name = "extensions.disable", fields(profile_id = %profile, package_id = %package, plan_id = %body.plan_id, application = tracing::field::Empty, changed = tracing::field::Empty))]
+pub async fn disable<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path((profile, package)): Path<(Uuid, String)>,
+    Json(body): Json<ApplyRequest>,
+) -> Result<Json<ApplyOutcome>, ApiError> {
+    apply_change(state, user, profile, package, ChangeKind::Disable, body).await
+}
+
+#[utoipa::path(operation_id = "extensions_update", post, path = "/extensions/profiles/{profile}/packages/{package}/update", params(("profile" = Uuid, Path), ("package" = String, Path), ("X-Rox-Extensions" = String, Header, description = "Required CSRF header; send 1")), request_body = ApplyRequest, responses((status = 200, body = ApplyOutcome), (status = 400, body = Failure), (status = 403, body = Failure), (status = 404, body = Failure), (status = 409, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Apply a stored `update` plan.
+#[tracing::instrument(skip_all, err, name = "extensions.update", fields(profile_id = %profile, package_id = %package, plan_id = %body.plan_id, application = tracing::field::Empty, changed = tracing::field::Empty))]
+pub async fn update<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path((profile, package)): Path<(Uuid, String)>,
+    Json(body): Json<ApplyRequest>,
+) -> Result<Json<ApplyOutcome>, ApiError> {
+    apply_change(state, user, profile, package, ChangeKind::Update, body).await
+}
+
+#[utoipa::path(operation_id = "extensions_rollback", post, path = "/extensions/profiles/{profile}/packages/{package}/rollback", params(("profile" = Uuid, Path), ("package" = String, Path), ("X-Rox-Extensions" = String, Header, description = "Required CSRF header; send 1")), request_body = ApplyRequest, responses((status = 200, body = ApplyOutcome), (status = 400, body = Failure), (status = 403, body = Failure), (status = 404, body = Failure), (status = 409, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Apply a stored `rollback` plan: pin the previous bundled release and restore its snapshot.
+#[tracing::instrument(skip_all, err, name = "extensions.rollback", fields(profile_id = %profile, package_id = %package, plan_id = %body.plan_id, application = tracing::field::Empty, changed = tracing::field::Empty))]
+pub async fn rollback<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path((profile, package)): Path<(Uuid, String)>,
+    Json(body): Json<ApplyRequest>,
+) -> Result<Json<ApplyOutcome>, ApiError> {
+    apply_change(state, user, profile, package, ChangeKind::Rollback, body).await
+}
+
+#[utoipa::path(operation_id = "extensions_remove", post, path = "/extensions/profiles/{profile}/packages/{package}/remove", params(("profile" = Uuid, Path), ("package" = String, Path), ("X-Rox-Extensions" = String, Header, description = "Required CSRF header; send 1")), request_body = ApplyRequest, responses((status = 200, body = ApplyOutcome), (status = 400, body = Failure), (status = 403, body = Failure), (status = 404, body = Failure), (status = 409, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Apply a stored `remove` plan. Revokes grants, stops leases, keeps data, writes a tombstone.
+#[tracing::instrument(skip_all, err, name = "extensions.remove", fields(profile_id = %profile, package_id = %package, plan_id = %body.plan_id, application = tracing::field::Empty, changed = tracing::field::Empty))]
+pub async fn remove<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path((profile, package)): Path<(Uuid, String)>,
+    Json(body): Json<ApplyRequest>,
+) -> Result<Json<ApplyOutcome>, ApiError> {
+    apply_change(state, user, profile, package, ChangeKind::Remove, body).await
+}
+
+#[utoipa::path(operation_id = "extensions_permissions", get, path = "/extensions/profiles/{profile}/permissions", params(("profile" = Uuid, Path)), responses((status = 200, body = Vec<PermissionView>), (status = 403, body = Failure), (status = 404, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// List live grants of the profile's installs.
+#[tracing::instrument(skip_all, err, name = "extensions.permissions", fields(profile_id = %profile, count = tracing::field::Empty))]
+pub async fn permissions<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path(profile): Path<Uuid>,
+) -> Result<Json<Vec<PermissionView>>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    require(
+        &*state.lifecycle,
+        &*state.authority,
+        &caller,
+        profile,
+        Need::Read,
+    )
+    .await?;
+    let grants = state.authority.permissions(profile).await?;
+    tracing::Span::current().record("count", grants.len());
+    Ok(Json(grants))
+}
+
+#[utoipa::path(operation_id = "extensions_revoke", post, path = "/extensions/profiles/{profile}/packages/{package}/permissions/revoke", params(("profile" = Uuid, Path), ("package" = String, Path), ("X-Rox-Extensions" = String, Header, description = "Required CSRF header; send 1")), request_body = RevokeRequest, responses((status = 200, body = RevokeOutcome), (status = 400, body = Failure), (status = 403, body = Failure), (status = 404, body = Failure), (status = 409, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Revoke capabilities of one install. Needs no consent; idempotent on `operationId`.
+#[tracing::instrument(skip_all, err, name = "extensions.revoke", fields(profile_id = %profile, package_id = %package, operation_id = %body.operation_id, capabilities = body.capabilities.len(), revoked = tracing::field::Empty))]
+pub async fn revoke<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path((profile, package)): Path<(Uuid, String)>,
+    Json(body): Json<RevokeRequest>,
+) -> Result<Json<RevokeOutcome>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    check(
+        valid_token(&package)
+            && (1..=MAX_REVOKE_CAPABILITIES).contains(&body.capabilities.len())
+            && body.capabilities.iter().all(|value| valid_token(value)),
+    )?;
+    require(
+        &*state.lifecycle,
+        &*state.authority,
+        &caller,
+        profile,
+        Need::Manage,
+    )
+    .await?;
+    let outcome = state
+        .authority
+        .revoke(&caller, profile, &package, body)
+        .await?;
+    tracing::Span::current().record("revoked", outcome.revoked.len());
+    Ok(Json(outcome))
+}
+
+#[utoipa::path(operation_id = "extensions_diagnostics", get, path = "/extensions/profiles/{profile}/diagnostics", params(("profile" = Uuid, Path), DiagnosticsQuery), responses((status = 200, body = Vec<InstallHealth>), (status = 403, body = Failure), (status = 404, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// Server health of the profile's installs. Codes and counts only.
+#[tracing::instrument(skip_all, err, name = "extensions.diagnostics", fields(profile_id = %profile, package_id = ?query.package_id, count = tracing::field::Empty))]
+pub async fn diagnostics<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path(profile): Path<Uuid>,
+    Query(query): Query<DiagnosticsQuery>,
+) -> Result<Json<Vec<InstallHealth>>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    check(query.package_id.as_deref().is_none_or(valid_token))?;
+    require(
+        &*state.lifecycle,
+        &*state.authority,
+        &caller,
+        profile,
+        Need::Read,
+    )
+    .await?;
+    let health = state
+        .lifecycle
+        .diagnostics(&caller, profile, query.package_id)
+        .await?;
+    tracing::Span::current().record("count", health.len());
+    Ok(Json(health))
+}
+
+#[utoipa::path(operation_id = "extensions_audit", get, path = "/extensions/profiles/{profile}/audit", params(("profile" = Uuid, Path), AuditQuery), responses((status = 200, body = AuditPage), (status = 400, body = Failure), (status = 403, body = Failure), (status = 404, body = Failure), (status = 503, body = Failure)), tag = "extensions")]
+/// One page of the profile's audit journal, newest first. Profile managers only.
+#[tracing::instrument(skip_all, err, name = "extensions.audit", fields(profile_id = %profile, limit = tracing::field::Empty, count = tracing::field::Empty))]
+pub async fn audit<A: RoxAuthorizationService>(
+    State(state): State<ExtensionRouterState<A>>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
+    Path(profile): Path<Uuid>,
+    Query(mut query): Query<AuditQuery>,
+) -> Result<Json<AuditPage>, ApiError> {
+    let caller = caller(user, ErrorCode::Forbidden)?;
+    let limit = query.limit.unwrap_or(AUDIT_PAGE_DEFAULT);
+    check((1..=AUDIT_PAGE_MAX).contains(&limit))?;
+    check(
+        query
+            .cursor
+            .as_deref()
+            .is_none_or(|cursor| cursor.len() <= 512),
+    )?;
+    check(query.package_id.as_deref().is_none_or(valid_token))?;
+    query.limit = Some(limit);
+    require(
+        &*state.lifecycle,
+        &*state.authority,
+        &caller,
+        profile,
+        Need::Manage,
+    )
+    .await?;
+    let page = state.authority.audit(profile, query).await?;
+    let span = tracing::Span::current();
+    span.record("limit", limit);
+    span.record("count", page.entries.len());
+    Ok(Json(page))
+}
+
+#[cfg(test)]
+mod test;

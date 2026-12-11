@@ -4,8 +4,11 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rox_authorization::{InternalOnly, RoxAuthorizationExtractor};
-use model::response::{EmptyResponse, GenericErrorResponse};
+use shared_types::response::{EmptyResponse, GenericErrorResponse};
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[derive(serde::Deserialize)]
 pub struct Params {

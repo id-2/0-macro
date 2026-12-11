@@ -76,7 +76,7 @@ export function WorkspaceDesktopDemo(props: {
                 <span />
                 <span />
               </div>
-              <span>Rox</span>
+              <span>Macro</span>
               <a
                 href={
                   props.demoHref ??

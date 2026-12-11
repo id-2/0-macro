@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { builtinModules, createRequire } from 'node:module';
 import path from 'node:path';
-import ts from 'typescript';
+import ts from 'typescript6';
 
 export interface BoundaryViolation {
   file: string;
@@ -296,9 +296,9 @@ export function auditStandalone(websiteRoot: string) {
     if (/^(?:data:|blob:|#)/i.test(reference)) return;
     let value = reference;
     if (/^(?:https?:)?\/\//i.test(value)) {
-      const url = new URL(value, 'https://rox.one');
+      const url = new URL(value, 'https://macro.com');
       // Third-party media is intentional. App-hosted assets are not.
-      if (!/(^|\.)rox\.one$/.test(url.hostname)) return;
+      if (!/(^|\.)macro\.com$/.test(url.hostname)) return;
       if (LEGACY_ASSET.test(url.pathname))
         add(
           file,

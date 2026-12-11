@@ -3,10 +3,13 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::Response;
 use axum::{Extension, Json};
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::response::ErrorResponse;
-use models_email::service::link::Link;
+use email_types::service::link::Link;
+use shared_types::response::ErrorResponse;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// Request to unblock a sender.
 #[derive(Debug, serde::Serialize, serde::Deserialize, ToSchema)]
@@ -15,7 +18,7 @@ pub struct UnblockSenderRequest {
     pub email_address: String,
 }
 
-/// Durably remove Rox-managed sender blocking in the selected inbox.
+/// Durably remove Macro-managed sender blocking in the selected inbox.
 #[utoipa::path(
     post,
     tag = "Contacts",

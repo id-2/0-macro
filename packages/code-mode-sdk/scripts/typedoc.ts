@@ -17,7 +17,7 @@ export async function readMarkdownPages(directory: string) {
 
 /**
  * One SDK entity: when to use it, the compact index of what it declares, and
- * the `@agent` guidance its declarations carry about how that area of Rox
+ * the `@agent` guidance its declarations carry about how that area of Macro
  * works, when they carry any.
  */
 export type EntityDocs = {
@@ -86,7 +86,12 @@ export function packageEntityDocs(
           : directory.replace(/-([a-z])/g, (_, letter: string) =>
               letter.toUpperCase()
             ),
-      prefixes: [`src/entities/${directory}/`],
+      // Task templates and time tracking share the task routing sentence;
+      // other namespaces retain their own discovery topics.
+      prefixes: (directory === 'tasks'
+        ? ['tasks', 'task-templates', 'time']
+        : [directory]
+      ).map((value) => `src/entities/${value}/`),
     })),
     { name: 'core', prefixes: core },
   ];

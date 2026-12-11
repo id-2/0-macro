@@ -1,3 +1,4 @@
+import { useCrmRecordHiddenRows } from '@app/features/crm/crm-record-properties';
 import {
   EntityPropertiesSection,
   EntityTagsSection,
@@ -98,6 +99,7 @@ export function DocumentFilePropertiesSection(props: {
   canEdit: boolean;
   order?: number;
 }) {
+  const crmRecordRows = useCrmRecordHiddenRows();
   return (
     <SidePanel.Section
       id="properties"
@@ -112,6 +114,7 @@ export function DocumentFilePropertiesSection(props: {
           documentName={props.documentName}
           showTags={false}
           renderSection={renderSection}
+          {...crmRecordRows}
         />
       )}
     />
@@ -138,6 +141,7 @@ function PropertiesSectionContent(props: {
   const blockId = useBlockId();
   const canEdit = useCanEdit();
   const documentName = useBlockDocumentName();
+  const crmRecordRows = useCrmRecordHiddenRows();
 
   return (
     <EntityPropertiesSection
@@ -147,6 +151,7 @@ function PropertiesSectionContent(props: {
       documentName={documentName()}
       showTags={false}
       renderSection={props.renderSection}
+      {...crmRecordRows}
     />
   );
 }

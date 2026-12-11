@@ -9,13 +9,13 @@ import { clearFlowProgress, readSavedNext, saveNext } from './flow-storage';
 
 type FinishCapabilities = Pick<
   OnboardingContext,
-  'completeOnboarding' | 'track' | 'notifyFailure'
+  'completeOnboarding' | 'defaultPage' | 'track' | 'notifyFailure'
 >;
 
 /**
  * The "leave onboarding" workflow: complete onboarding, then land in the app
- * (the preserved `?next` deep link, or Home). Onboarding always completes on
- * the free plan; no checkout is part of this flow.
+ * (the preserved `?next` deep link, or the default page). Onboarding always
+ * completes on the free plan; no checkout is part of this flow.
  */
 export function createFlowFinish(
   context: FinishCapabilities,
@@ -40,7 +40,10 @@ export function createFlowFinish(
   persistNext();
 
   const afterTarget = () =>
-    afterOnboardingTarget(options.next(), readSavedNext());
+    afterOnboardingTarget(
+      [options.next(), readSavedNext()],
+      context.defaultPage()
+    );
 
   const trackCompleted = (plan: PlanTier, planSkipped: boolean) => {
     context.track('onboarding_v4_completed', {

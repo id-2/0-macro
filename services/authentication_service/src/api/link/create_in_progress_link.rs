@@ -4,9 +4,12 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rox_authorization::{AccountHolderOrInternal, RoxAuthorizationExtractor};
 use rox_middleware::tracking::ClientIp;
-use model::response::ErrorResponse;
+use shared_types::response::ErrorResponse;
+use {
+    rox_authorization_inbound::AccountHolderOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 use crate::api::context::{ApiContext, AuthorizationService};
 

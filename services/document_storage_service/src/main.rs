@@ -4,23 +4,23 @@
 
 use rox_entrypoint::RoxEntrypoint;
 
-/// Unoptimized builds of this service compile `run()` and its handlers into
-/// futures deep enough to overflow a default 2 MiB worker stack while polling
-/// (observed as `thread 'tokio-rt-worker' has overflowed its stack` on the
-/// home feed and history endpoints). Worker threads get a stack that leaves
-/// room for them; the pages are lazily committed, so the larger reservation
-/// costs nothing at rest.
-const TOKIO_WORKER_STACK_SIZE: usize = 32 * 1024 * 1024;
+/// Worker stack in debug builds. Unoptimized builds give every future an async
+/// fn awaits a full-size slot in that fn's poll frame, and the Soup/home feed
+/// request chain overflows tokio's 2 MiB default there; 32 MiB leaves headroom
+/// for Soup pages, sync streams, and extension routes while committing pages
+/// lazily. Release builds overlap those slots and keep the default.
+#[cfg(debug_assertions)]
+const DEBUG_WORKER_STACK_BYTES: usize = 32 * 1024 * 1024;
 
 fn main() -> anyhow::Result<()> {
-    tokio::runtime::Builder::new_multi_thread()
-        .enable_all()
-        .thread_stack_size(TOKIO_WORKER_STACK_SIZE)
-        .build()?
-        .block_on(async {
-            let entrypoint = RoxEntrypoint::default().init();
-            let result = document_storage_service::run().await;
-            entrypoint.shutdown();
-            result
-        })
+    let mut runtime = tokio::runtime::Builder::new_multi_thread();
+    runtime.enable_all();
+    #[cfg(debug_assertions)]
+    runtime.thread_stack_size(DEBUG_WORKER_STACK_BYTES);
+    runtime.build()?.block_on(async {
+        let entrypoint = RoxEntrypoint::default().init();
+        let result = document_storage_service::run().await;
+        entrypoint.shutdown();
+        result
+    })
 }

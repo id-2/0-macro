@@ -7,7 +7,7 @@ config:
   email-service:authentication_service_internal_api_key: authentication-service-internal-api-key-dev
   email-service:jwt_secret_key: fusionauth-jwt-secret-dev
   email-service:fusionauth_client_id: fusionauth-client-id-key-dev
-  email-service:fusionauth_issuer: fusionauth-dev.rox.one
+  email-service:fusionauth_issuer: fusionauth-dev.macro.com
   email-service:db_password_secret_key: email-db-password-dev
   email-service:internal_auth_key: document-storage-service-auth-key-dev
   email-service:cf_private_key: email-attachments-private-key-dev
@@ -33,3 +33,4 @@ config:
   email-service:delete_unused_after_days: 5000
   email-service:delete_inactive_after_days: 5000
   email-service:inbox_health_poll_interval_hours: 6
+  email-service:imap_credential_kms_deletion_window_days: 7

@@ -1,5 +1,5 @@
 """Generate chart-types.xlsx: radar, bubble, stock and surface charts written by
-openpyxl, not Rox.
+openpyxl, not Macro.
 
 Run from this directory: python3 generate-chart-types.py (needs openpyxl).
 """

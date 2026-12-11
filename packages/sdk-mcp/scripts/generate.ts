@@ -15,7 +15,7 @@
 
 import { dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import ts from 'typescript6';
 import { entityDirectories } from '../../code-mode-sdk/scripts/catalog';
 import type {
   Catalog,
@@ -138,7 +138,7 @@ function hintsOf(where: string, node: ts.Node): Hints | undefined {
   }
   return {
     hint: only[0],
-    // Sending leaves Rox by definition.
+    // Sending leaves Macro by definition.
     openWorld: only[0] === 'send' || /@openworld\b/.test(text),
     idempotent: only[0] === 'read' || /@idempotent\b/.test(text),
   };
@@ -236,7 +236,7 @@ function extendsClass(
   return parent === ancestor || extendsClass(parent, ancestor);
 }
 
-/** A reference that is one plain id, which a Rox URL can stand for. */
+/** A reference that is one plain id, which a Macro URL can stand for. */
 function isPlainReference(reference: HandleReference | undefined) {
   if (reference?.kind !== 'byId') return false;
   const read = reference.parameters.filter((parameter) => !parameter.client);
@@ -646,6 +646,9 @@ const GROUP_NAMES: Readonly<Record<string, string>> = {
   foreign: 'linked_items',
   harnesses: 'agent_hosts',
   messages: 'comments',
+  'task-templates': 'tasks',
+  'project-templates': 'projects',
+  time: 'tasks',
 };
 
 /**
@@ -780,7 +783,7 @@ const macroClass = macroFile?.statements.find(
   (statement): statement is ts.ClassDeclaration =>
     ts.isClassDeclaration(statement) && statement.name?.text === 'Macro'
 );
-if (!macroClass) throw new Error('Rox class not found');
+if (!macroClass) throw new Error('Macro class not found');
 
 // Namespaces are `Macro`'s readonly properties, recursively.
 // The client's own methods (`myPrincipalId`) are about who the caller is.

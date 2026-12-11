@@ -4,11 +4,14 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Json, Response},
 };
-use email::domain::backfill_jobs::BackfillCreateError;
-use rox_authorization::{InternalOnly, RoxAuthorizationExtractor};
-use model::response::ErrorResponse;
+use email_core::backfill_jobs::BackfillCreateError;
+use shared_types::response::ErrorResponse;
 use sqlx::types::Uuid;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, ToSchema)]
 pub struct BackfillParams {

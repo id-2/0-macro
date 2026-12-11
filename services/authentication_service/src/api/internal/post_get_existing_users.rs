@@ -6,10 +6,13 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rox_authorization::{InternalOnly, RoxAuthorizationExtractor};
 use rox_user_id::{cowlike::CowLike, lowercased::Lowercase, user_id::RoxUserId};
-use model::response::ErrorResponse;
+use shared_types::response::ErrorResponse;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[derive(serde::Deserialize, Debug, ToSchema)]
 pub struct GetExistingUsersRequest {

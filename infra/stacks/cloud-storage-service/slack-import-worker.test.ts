@@ -55,8 +55,8 @@ beforeAll(async () => {
       stagingBucketName: 'bulk-upload-staging-dev',
       queueName: 'slack-import-queue-dev',
       dlqName: 'slack-import-dlq-dev',
-      gatewayUrl: 'https://dev-gateway.rox.one/connection-gateway',
-      searchProcessingUrl: 'https://dev-gateway.rox.one/search-processing',
+      gatewayUrl: 'https://dev-gateway.macro.com/connection-gateway',
+      searchProcessingUrl: 'https://dev-gateway.macro.com/search-processing',
       tags: {},
     })
   ).toBeDefined();
@@ -105,13 +105,13 @@ describe('Slack import Fargate worker', () => {
     expect(service.stack_path).toBe('infra/stacks/cloud-storage-service/**');
     expect(service.deploy_binaries).toContain('slack_import_worker');
     for (const path of [
-      'services/slack_import_worker/**',
-      'crates/slack_integration/**',
-      'crates/channels/**',
-      'crates/messages/**',
-      'crates/import/**',
-      'crates/rox_queues/**',
-      'crates/rox_service_urls/**',
+      'services/slack_import_service/**',
+      'crates/comms/slack_integration/**',
+      'crates/comms/channels/**',
+      'crates/comms/messages/**',
+      'crates/importers/import/**',
+      'crates/platform/events/rox_queues/**',
+      'crates/platform/config/service_urls/**',
     ]) {
       expect(service.source_paths).toContain(path);
     }

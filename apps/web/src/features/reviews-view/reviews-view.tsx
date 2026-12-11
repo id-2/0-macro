@@ -12,6 +12,7 @@ import { ListHeaderSearch } from '@app/components/view-shell/ListHeader';
 import { ViewCreateMenu } from '@app/features/command/view-create-menu';
 import {
   createSearchParams,
+  type SplitNavigateOptions,
   SplitRouter,
   useNavigate,
   useParams,
@@ -39,6 +40,7 @@ import { GithubLabelPill } from '@entity/components/GithubLabelPill';
 import { useGithubLinkStatusQuery } from '@queries/auth/github-link';
 import { makePersisted } from '@solid-primitives/storage';
 import { Button } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
 import {
   createMemo,
   createRenderEffect,
@@ -208,11 +210,11 @@ function ReviewsRoot() {
   const searchForTab = (tab: ReviewsScope) => ({
     [reviewsTabSearch.namespace]: reviewsTabSearchCodec.serialize({ tab }),
   });
-  const openList = () => {
+  const openList = (options?: Pick<SplitNavigateOptions, 'replace'>) => {
     fireAndForget(
       navigate(
         { route: reviewsSplitRoute, params: {} },
-        { search: searchForTab(scope()) }
+        { search: searchForTab(scope()), ...options }
       ),
       'reviews-view'
     );
@@ -371,19 +373,17 @@ function ReviewsRoot() {
         <ReviewsListTopBar />
         <ViewShell.Header>
           <div class="flex min-w-0 flex-col gap-3">
-            <div class="h-10 min-w-0 flex-1">
+            <div class="flex h-10 min-w-0 flex-1 items-center gap-2">
               <PillTabs
                 scrollable
                 leading={
-                  <>
-                    <ViewSidebar.Toggle action="expand" presentation="pill" />
-                    <ReviewsFilterDrawer {...controls()} />
-                  </>
+                  <ViewSidebar.Toggle action="expand" presentation="pill" />
                 }
                 items={REVIEW_SCOPE_TABS}
                 value={scope()}
                 onChange={selectScope}
               />
+              <ReviewsFilterDrawer {...controls()} />
             </div>
             <SearchBar
               label="Search reviews"
@@ -444,12 +444,7 @@ function ReviewsRoot() {
         >
           <Switch>
             <Match when={listSource.isLoading()}>
-              <div
-                role="status"
-                class="grid size-full place-items-center text-sm text-ink-muted"
-              >
-                Loading pull requests…
-              </div>
+              <Skeleton.Board label="Loading pull requests" class="size-full" />
             </Match>
             <Match when={listSource.error()}>
               <div
@@ -551,15 +546,19 @@ function ReviewsRoot() {
                 activeForeignEntityId={params.foreignEntityId}
               />
             </ViewShell.Aside>
-            <CollectionPanes hasDetail={!!params.foreignEntityId} list={list()}>
+            <CollectionPanes
+              hasDetail={!!params.foreignEntityId}
+              list={list()}
+              onBack={() => openList({ replace: true })}
+              returnToList={() => openList({ replace: true })}
+            >
               <Suspense
                 fallback={
-                  <div
-                    role="status"
-                    class="grid size-full place-items-center text-ink-muted"
-                  >
-                    Loading reviews…
-                  </div>
+                  <Skeleton.List
+                    label="Loading reviews"
+                    variant="entity"
+                    class="size-full px-2"
+                  />
                 }
               >
                 <SplitRouter.Outlet />

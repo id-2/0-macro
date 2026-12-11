@@ -7,11 +7,11 @@ use anyhow::Context;
 use clap::{Args, Subcommand};
 use rox_db_client::document::v2::create::CreateDocumentArgs;
 use rox_user_id::user_id::RoxUserIdStr;
-use model::document::FileType;
-use models_permissions::share_permission::{
+use permissions_types::share_permission::{
     LinkShare, SharePermissionV2, access_level::AccessLevel,
 };
 use serde::Deserialize;
+use shared_types::document::FileType;
 use uuid::{NoContext, Timestamp, Uuid};
 
 use crate::config::SeedCliContext;

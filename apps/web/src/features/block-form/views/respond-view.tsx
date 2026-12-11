@@ -1,4 +1,3 @@
-import { ListSkeleton } from '@app/components/view-shell/ListSkeleton';
 import { usePending } from '@app/observability/flow';
 import {
   startUiOperation,
@@ -9,8 +8,9 @@ import ArrowLeft from '@icon/system/regular/arrow-left.svg';
 import ArrowRight from '@icon/system/regular/arrow-right.svg';
 import CalendarCheck from '@icon/system/regular/calendar-check.svg';
 import PaperPlaneTilt from '@icon/system/regular/paper-plane-tilt.svg';
-import Spinner from '@icon/system/regular/spinner.svg';
 import { Button, cn } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
+import { Spinner } from '@ui/components/Spinner';
 import {
   createMemo,
   createUniqueId,
@@ -93,7 +93,7 @@ export function RespondView(props: {
   });
 
   const form = () => props.detail.form;
-  // An inline card stays in Rox's look; the page wears the owner's.
+  // An inline card stays in Macro's look; the page wears the owner's.
   const branding = () => (props.compact ? undefined : form().branding);
   const brandingImage = (
     fileId: string | null | undefined,
@@ -215,7 +215,7 @@ export function RespondView(props: {
     );
 
   return (
-    <div class={props.compact ? undefined : 'px-6'}>
+    <div class={props.compact ? undefined : 'px-6 touch:max-sm:px-4'}>
       <div
         ref={root}
         class={cn(
@@ -267,13 +267,13 @@ export function RespondView(props: {
                 footer={
                   <Button
                     variant="secondary"
-                    class="self-start"
+                    class="self-start touch:min-h-11"
                     onClick={() => {
                       respond.restartPreview();
                       revealTop();
                     }}
                   >
-                    Try again
+                    Start over
                   </Button>
                 }
               />
@@ -294,27 +294,23 @@ export function RespondView(props: {
                 <Show when={step().preview}>
                   <Button
                     variant="secondary"
-                    class="self-start"
+                    class="self-start touch:min-h-11"
                     onClick={() => {
                       respond.restartPreview();
                       revealTop();
                     }}
                   >
-                    Try again
+                    Start over
                   </Button>
                 </Show>
               </>
             )}
           </Match>
           <Match when={respond.view().kind === 'loading'}>
-            <div
-              class="flex flex-col gap-3"
-              aria-busy="true"
-              aria-label="Loading"
-            >
-              <ListSkeleton.Bar class="h-24 w-full rounded-xl" />
-              <ListSkeleton.Bar class="h-24 w-full rounded-xl" />
-            </div>
+            <Skeleton.Root label="Loading form" class="flex flex-col gap-3">
+              <Skeleton.Box radius="xl" class="h-24 w-full" />
+              <Skeleton.Box radius="xl" class="h-24 w-full" />
+            </Skeleton.Root>
           </Match>
           <Match
             when={(() => {
@@ -485,7 +481,7 @@ export function RespondView(props: {
                     <p class="px-1 text-xs text-ink-muted">
                       Stored as a row in a database the form owner controls.{' '}
                       {props.detail.form.anonymous
-                        ? 'This form is anonymous: nobody in Rox, its owner included, can see which response is yours, and it can’t be changed.'
+                        ? 'This form is anonymous: nobody in Macro, its owner included, can see which response is yours, and it can’t be changed.'
                         : props.detail.form.responsesVisible
                           ? 'Everyone who can open this form sees your answers and your name.'
                           : 'Your answers are visible to the form’s editors.'}
@@ -561,7 +557,7 @@ export function RespondView(props: {
                                 columnFacts().kind,
                                 question.widget
                               );
-                            // Files and Rox pickers need an account; an
+                            // Files and Macro pickers need an account; an
                             // anonymous visitor is told so, not shown a dead end.
                             const needsSignIn = () => {
                               if (signedIn()) return undefined;
@@ -569,7 +565,7 @@ export function RespondView(props: {
                                 return 'asks for a file';
                               const kind = columnFacts().kind.type;
                               return kind === 'entity' || kind === 'relation'
-                                ? 'picks from Rox'
+                                ? 'picks from Macro'
                                 : undefined;
                             };
                             return (
@@ -723,7 +719,7 @@ export function RespondView(props: {
                           when={answering().submitting}
                           fallback={<PaperPlaneTilt class="size-3.5" />}
                         >
-                          <Spinner class="size-3.5 animate-spin" />
+                          <Spinner size="sm" decorative class="size-3.5" />
                         </Show>
                         {respond.editing()
                           ? 'Update response'

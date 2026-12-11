@@ -22,7 +22,8 @@ export function SpreadsheetDraftMenu(props: {
   const groups = createMemo<SplitFileMenuActionGroups>(() => ({
     entity: [],
     sender: [],
-    macro: [{ label: 'Ask Rox', icon: Sparkle, action: props.onAsk }],
+    macro: [{ label: 'Ask Macro', icon: Sparkle, action: props.onAsk }],
+    notifications: [],
     sharing: [{ label: 'Share', icon: Share, action: props.onShare }],
     file: props.onRename
       ? [{ label: 'Rename', icon: Rename, action: props.onRename }]

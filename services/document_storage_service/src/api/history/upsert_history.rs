@@ -2,13 +2,16 @@ use crate::api::context::ApiContext;
 use crate::api::context::{AuthorizationService, EntityAccessService};
 use axum::extract::State;
 use axum::{extract::Path, http::StatusCode, response::IntoResponse};
-use entity_access::domain::models::EntityPermission;
-use entity_access::inbound::axum_extractors::HistoryAccessExtractor;
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::response::{
+use entity_access_core::models::EntityPermission;
+use entity_access_inbound::axum_extractors::HistoryAccessExtractor;
+use permissions_types::share_permission::access_level::{AccessLevel, ViewAccessLevel};
+use shared_types::response::{
     GenericErrorResponse, GenericResponse, GenericSuccessResponse, SuccessResponse,
 };
-use models_permissions::share_permission::access_level::{AccessLevel, ViewAccessLevel};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(serde::Deserialize)]
 pub struct Params {

@@ -6,6 +6,6 @@
  */
 
 /**
- * Rox body.
+ * Macro body.
  */
 export type ApiDraftOutputBodyMacro = string | null;

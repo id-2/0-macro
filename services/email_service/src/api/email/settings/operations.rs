@@ -1,8 +1,11 @@
 use crate::api::context::{ApiContext, AuthorizationService};
 use axum::{Extension, Json, extract::State, response::Response};
-use email::domain::mailbox::settings::MailboxSettingsOperation;
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use models_email::service::link::Link;
+use email_core::mailbox::settings::MailboxSettingsOperation;
+use email_types::service::link::Link;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// Accepted label and sender-policy changes awaiting provider confirmation.
 #[utoipa::path(get,tag="Settings",path="/email/settings/operations",operation_id="mailbox_settings_operations",

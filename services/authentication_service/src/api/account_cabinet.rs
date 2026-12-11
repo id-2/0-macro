@@ -26,18 +26,20 @@ use axum::{
     routing::{delete, get, patch, post, put},
 };
 use chrono::{DateTime, Utc};
-use feature_flags::rox_account::{RoxAccountFlags, SideEffectOperation};
-use rox_authorization::{
-    CredentialOrigin, RoxAuthorizationExtractor, RoxAuthorizationService,
-    RoxAuthorizationState, RoxUserAuthentication, USER_API_KEY_HEADER, UserOnly,
-    is_program_run,
+use feature_flags_core::rox_account::{RoxAccountFlags, SideEffectOperation};
+use rox_authorization_core::{
+    models::{CredentialOrigin, RoxUserAuthentication},
+    ports::RoxAuthorizationService,
+};
+use rox_authorization_inbound::{
+    RoxAuthorizationExtractor, RoxAuthorizationState, USER_API_KEY_HEADER, UserOnly, is_program_run,
 };
 use rox_db_client::user::handles::{HandleError, claim_handle_for_team_in_tx};
 use rox_user_id::handle::MailboxHandle;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::{PgPool, Row};
-use teams::domain::team_service::invite_link_v2::{InviteLinkV2Keyring, TEAM_BASE_QUOTA_BYTES};
+use teams_core::team_service::invite_link_v2::{InviteLinkV2Keyring, TEAM_BASE_QUOTA_BYTES};
 use user_quota::storage_quota::{PERSONAL_QUOTA_BYTES, PgStorageQuotaStore, StorageQuotaError};
 use uuid::Uuid;
 
@@ -3686,11 +3688,11 @@ mod tests {
     use axum::body::Body;
     use axum::http::Request as HttpRequest;
     use bot_id::BotId;
-    use rox_authorization::{
+    use rox_authorization_core::models::{
         AuthorizedUserApiKey, InternalIdentityClaims, RoxAuthorizationError, ValidatedCredential,
         ValidatedIdentity,
     };
-    use model::user::UserContext;
+    use shared_types::user::UserContext;
     use rootcause::Report;
     use serde_json::{Value, json};
     use tower::ServiceExt;
@@ -3743,6 +3745,7 @@ mod tests {
                         agent_id: Some(BotId::new_from_uuid(Uuid::now_v7())),
                         agent_via: Some("TestAgent".to_owned()),
                         routine_id: None,
+                        artifact_id: None,
                         user_id: "macro|agent@external.example".to_owned(),
                         fusion_user_id: "fa-agent".to_owned(),
                         organization_id: None,

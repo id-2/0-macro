@@ -1,8 +1,11 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
 use std::sync::Arc;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use crate::api::context::AuthorizationService;
 use crate::service::dynamodb::client::DynamodbClient;

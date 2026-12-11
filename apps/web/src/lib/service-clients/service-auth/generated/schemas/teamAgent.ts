@@ -4,16 +4,19 @@
  * authentication_service
  * OpenAPI spec version: 0.1.0
  */
+import type { TeamAgentActivityProperty } from './teamAgentActivityProperty';
 import type { TeamAgentComputerId } from './teamAgentComputerId';
 import type { TeamAgentCreatedBy } from './teamAgentCreatedBy';
+import type { TeamAgentPortrait } from './teamAgentPortrait';
 import type { TeamAgentStatus } from './teamAgentStatus';
 
 /**
- * An agent teammate: an AI member of a team with its own Rox account and
-its own Rox computer.
+ * An agent teammate: an AI member of a team with its own Macro account and
+its own Macro computer.
  */
 export interface TeamAgent {
-  /** The agent's Rox computer, once bought. */
+  activity?: TeamAgentActivityProperty;
+  /** The agent's Macro computer, once bought. */
   computerId?: TeamAgentComputerId;
   /** When the agent was invited. */
   createdAt: string;
@@ -25,6 +28,7 @@ export interface TeamAgent {
   name: string;
   /** How the agent behaves and talks. */
   personality: string;
+  portrait?: TeamAgentPortrait;
   /** Where the agent is. */
   status: TeamAgentStatus;
   /** Team the agent belongs to. */

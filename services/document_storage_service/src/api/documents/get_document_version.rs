@@ -4,16 +4,19 @@ use axum::{
     http::StatusCode,
     response::IntoResponse,
 };
-use entity_access::domain::models::EntityPermission;
-use entity_access::inbound::axum_extractors::DocumentAccessExtractor;
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
+use entity_access_core::models::EntityPermission;
+use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
 use rox_db_client::document::get_document_version;
 use rox_db_client::user_document_view_location::get::get_user_document_view_location;
-use model::document::response::{GetDocumentResponse, GetDocumentResponseData};
-use model::response::{GenericErrorResponse, GenericResponse};
-use models_permissions::share_permission::access_level::{AccessLevel, ViewAccessLevel};
+use permissions_types::share_permission::access_level::{AccessLevel, ViewAccessLevel};
 use serde::Deserialize;
+use shared_types::document::response::{GetDocumentResponse, GetDocumentResponseData};
+use shared_types::response::{GenericErrorResponse, GenericResponse};
 use sqlx::PgPool;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(Deserialize)]
 pub struct Params {

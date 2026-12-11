@@ -37,7 +37,7 @@ or generated files.
 
 | Runtime environment | Doppler slug | Bypass | Effective signup policy |
 | --- | --- | --- | --- |
-| `Environment::Develop` | `dev` | Off | Allows `@rox.one` addresses and the addresses in `DEVELOPMENT_SIGNUP_ALLOWLIST_JSON`, which must be present, nonblank, valid, and non-empty. Denies every other signup. |
+| `Environment::Develop` | `dev` | Off | Allows `@macro.com` addresses and the addresses in `DEVELOPMENT_SIGNUP_ALLOWLIST_JSON`, which must be present, nonblank, valid, and non-empty. Denies every other signup. |
 | `Environment::Develop` | `dev` | On | Allows all public signups. The allowlist setting is ignored even if missing or malformed. |
 | `Environment::Production` | `prd` | No effect | Allows all public signups. The allowlist setting is ignored even if present or malformed. |
 | `Environment::Local` | `lcl` | No effect | Allows all public signups. The allowlist setting is ignored even if present or malformed. |
@@ -70,7 +70,7 @@ Matching rules:
 - Matching is exact after normalization.
 - Case differences do not matter.
 - `+` aliases remain distinct addresses.
-- Every `@rox.one` address is allowed without being listed; subdomains and
+- Every `@macro.com` address is allowed without being listed; subdomains and
   look-alike domains are not.
 - Domains, wildcards, suffixes, patterns, and regular expressions are not
   supported in the allowlist.
@@ -78,7 +78,7 @@ Matching rules:
 
 ## GTM invite links
 
-Rox staff (any `@rox.one` account) mint personal, 48-hour signup links from
+Macro staff (any `@macro.com` account) mint personal, 48-hour signup links from
 `/app/internal/invite-links`. The recipient opens `/app/invite?token=…`, signs up,
 and the account is attributed to the staff member who created the link. At the
 plan step of onboarding the account sees a free-month offer instead of the plan
@@ -140,7 +140,7 @@ To allow every public signup in Develop:
 
 To enforce the allowlist again:
 
-1. Confirm that `DEVELOPMENT_SIGNUP_ALLOWLIST_JSON` lists every non-Rox
+1. Confirm that `DEVELOPMENT_SIGNUP_ALLOWLIST_JSON` lists every non-Macro
    address that still needs to sign up in Develop, including shared mailboxes.
 2. Set `DEVELOPMENT_BYPASS_SIGNUP_ALLOWLIST` to `false` in config `dev`, or
    delete it.
@@ -184,3 +184,24 @@ cargo fmt --check
 Review this README and related logs before rollout to confirm they contain only
 placeholders or reserved synthetic examples, never operational email addresses
 or copied Doppler values.
+
+## Team join notification rollout
+
+`TEAM_JOIN_NOTIFICATION_DELIVERY` is an authentication-service Doppler boolean
+that defaults to false. Leave it off during the reader rollout. Upgraded
+authentication instances continue recording admissions while the relay is off.
+
+1. Apply the additive database migrations. Roll out authentication service with
+   the relay off. Deploy notification service and all
+   GraphQL readers, including document storage service, with support for
+   `team_member_joined`.
+2. Release the web client after the GraphQL roll completes. The new notification
+   fragment requires the upgraded schema.
+3. Set `TEAM_JOIN_NOTIFICATION_DELIVERY=true` in the authentication-service
+   config for that environment and restart the service through the normal
+   rollout. The relay sends the queued admissions to current owners and admins.
+
+To roll back, disable the relay first. Roll back the web client before restoring
+an older GraphQL schema. Keep read support for the new notification kind while
+its queue messages and stored notifications still exist. Database migrations
+remain applied throughout the rollback.

@@ -12,5 +12,6 @@ export {
   RoxError,
   RoxForbiddenError,
   RoxNotFoundError,
+  RoxRateLimitedError,
   unwrap,
 } from './unwrap';

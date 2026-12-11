@@ -1,7 +1,6 @@
-//! The Rox API tokens the OAuth broker issues to MCP servers that hand their
-//! bearer straight to Rox's APIs.
+//! The Macro API tokens the OAuth broker issues to MCP servers that hand their
+//! bearer straight to Macro's APIs.
 
-use agent_egress::outbound::rox_mcp::{MINTED_TOKEN_LIFETIME_SECONDS, RoxApiTokenSigner};
 use ai_toolset::ToolCaller;
 use anyhow::Context;
 use rox_auth::middleware::decode_jwt::{JwtToken, JwtValidationArgs, handler};
@@ -11,9 +10,13 @@ use mcp_auth_proxy::domain::{
     ports::{RoxApiTokenMinter, MintedAccessToken, MintedAccessTokenFuture},
 };
 use std::time::Duration;
+use {
+    agent_egress_outbound::rox_mcp::MINTED_TOKEN_LIFETIME_SECONDS,
+    agent_egress_outbound::rox_mcp::RoxApiTokenSigner,
+};
 
 /// Signs, for the user a FusionAuth access token names, the attribution the
-/// public MCP gives an OAuth client: the Rox bot, labelled with the client's
+/// public MCP gives an OAuth client: the Macro bot, labelled with the client's
 /// name, as public `ExecuteCode` signs into its SDK token.
 pub struct SignedMacroApiTokens {
     pub signer: RoxApiTokenSigner,
@@ -36,7 +39,7 @@ impl RoxApiTokenMinter for SignedMacroApiTokens {
             let user = RoxUserIdStr::try_from(access.macro_user_id)
                 .context("upstream access token names an invalid user")?;
             // The signer refuses lifetimes past its cap, so a long FusionAuth
-            // token gets a shorter Rox API token; the client refreshes.
+            // token gets a shorter Macro API token; the client refreshes.
             let seconds = lifetime
                 .as_secs()
                 .clamp(1, u64::try_from(MINTED_TOKEN_LIFETIME_SECONDS)?);

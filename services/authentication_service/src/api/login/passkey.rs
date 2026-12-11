@@ -6,7 +6,8 @@ use axum::{
 };
 use chrono::Duration;
 use rox_auth::constant::{ROX_REGISTRATION_SESSION_COOKIE, SessionCookieScope};
-use rox_authorization::{RoxUserAuthentication, OptionalMacroAuthorizationExtractor, UserOnly};
+use rox_authorization_core::models::RoxUserAuthentication;
+use rox_authorization_inbound::{OptionalMacroAuthorizationExtractor, UserOnly};
 use rox_db_client::user::account::AccountStatus;
 use tower_cookies::Cookies;
 use uuid::Uuid;
@@ -784,7 +785,7 @@ mod tests {
 
     fn make_user_auth(
         email: &str,
-        origin: rox_authorization::CredentialOrigin,
+        origin: rox_authorization_core::models::CredentialOrigin,
         agent_id: Option<bot_id::BotId>,
     ) -> RoxUserAuthentication {
         let user_id = format!("macro|{email}");
@@ -793,9 +794,10 @@ mod tests {
             agent_id,
             agent_via: None,
             routine_id: None,
+            artifact_id: None,
             macro_user_id: rox_user_id::user_id::RoxUserIdStr::try_from(user_id.clone())
                 .expect("valid user id"),
-            user_context: model::user::UserContext {
+            user_context: shared_types::user::UserContext {
                 user_id,
                 fusion_user_id: format!("fa-{email}"),
                 permissions: None,
@@ -824,7 +826,7 @@ mod tests {
         // 2. Authenticated human session for a DIFFERENT email -> 401.
         let other_human = make_user_auth(
             "attacker@example.com",
-            rox_authorization::CredentialOrigin::Session,
+            rox_authorization_core::models::CredentialOrigin::Session,
             None,
         );
         let err_wrong_owner = authorize_passkey_registration(
@@ -840,7 +842,7 @@ mod tests {
         // 3. Non-human credential (API key or agent-attributed JWT) for the SAME email -> 401.
         let api_key_user = make_user_auth(
             "victim@example.com",
-            rox_authorization::CredentialOrigin::UserApiKey,
+            rox_authorization_core::models::CredentialOrigin::UserApiKey,
             None,
         );
         let err_api_key = authorize_passkey_registration(
@@ -855,7 +857,7 @@ mod tests {
 
         let agent_user = make_user_auth(
             "victim@example.com",
-            rox_authorization::CredentialOrigin::Session,
+            rox_authorization_core::models::CredentialOrigin::Session,
             Some(bot_id::BotId::new_from_uuid(Uuid::now_v7())),
         );
         let err_agent = authorize_passkey_registration(
@@ -903,7 +905,7 @@ mod tests {
         // 5. Authenticated human session for the SAME email (enrolling 2nd+ passkey) -> Ok.
         let owner_human = make_user_auth(
             "victim@example.com",
-            rox_authorization::CredentialOrigin::Session,
+            rox_authorization_core::models::CredentialOrigin::Session,
             None,
         );
         let human_ok = authorize_passkey_registration(

@@ -11,16 +11,23 @@ use axum::{
     routing::delete,
 };
 use bot_id::BotId;
-use entity_registry::{OwnedPurgeOutcome, Owner, PurgeOwnedEntity};
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
 use rox_auth::middleware::decode_jwt::{JwtValidationArgs, RoxAccessToken};
-use rox_authorization::{
-    InternalAuthConfig, RoxAuthJwtValidator, RoxAuthorizationServiceImpl,
-    RoxAuthorizationState, NoBotAuthorizer, NoUserApiKeyAuthorizer,
-};
 use rootcause::Report;
 use tower::ServiceExt;
 use uuid::Uuid;
+use {
+    entity_registry_core::OwnedPurgeOutcome, entity_registry_core::Owner,
+    entity_registry_core::PurgeOwnedEntity,
+};
+use {
+    rox_authorization_core::models::InternalAuthConfig,
+    rox_authorization_core::ports::NoBotAuthorizer,
+    rox_authorization_core::ports::NoUserApiKeyAuthorizer,
+    rox_authorization_core::service::RoxAuthorizationServiceImpl,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_outbound::RoxAuthJwtValidator,
+};
 
 use super::{OwnedPurgeState, ROUTE, handler};
 use crate::api::context::AuthorizationService;

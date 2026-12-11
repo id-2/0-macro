@@ -4,7 +4,7 @@ import type { RoxClient } from '../../utils/client';
 import { RoxEntity } from '../entity';
 import { User } from '../users/user';
 
-/** The current user's WhatsApp account, connected through the Rox app. */
+/** The current user's WhatsApp account, connected through the Macro app. */
 export class WhatsAppAccount extends RoxEntity<WhatsAppAccountRecord> {
   /** Reference an account; reads still enforce the authenticated owner's scope. */
   static byId(client: RoxClient, id: string): WhatsAppAccount {
@@ -33,7 +33,7 @@ export class WhatsAppAccount extends RoxEntity<WhatsAppAccountRecord> {
   /** Verified remote identity, absent until pairing succeeds. */
   readonly identity = this.field('identityJid');
 
-  /** The Rox user who owns this account. */
+  /** The Macro user who owns this account. */
   readonly owner = this.mappedField('userId', (id) =>
     User.byId(this.client, id),
   );

@@ -6,9 +6,9 @@ description: "Agents that live inside your workspace — with full context on yo
 
 <GuideGraphic kind="agents" label="An agent works from the team conversation and returns its result." />
 
-Rox agents live and work inside your workspace, so one prompt can reach your email, tasks, docs, calls, channels, and connected tools. They can search and read anything you can see, draft emails and documents, create and update tasks, post in channels, and run on a schedule. Everything they do is attributed to you and bounded by your permissions.
+Macro agents live and work inside your workspace, so one prompt can reach your email, tasks, docs, calls, channels, and connected tools. They can search and read anything you can see, draft emails and documents, create and update tasks, post in channels, and run on a schedule. Everything they do is attributed to you and bounded by your permissions.
 
-Watch a 1:05 walkthrough of Rox Agents.
+Watch a 1:05 walkthrough of Macro Agents.
 
 <video src="https://rox.one/video/tutorials/agents.mp4" poster="https://rox.one/video/tutorials/agents-poster.jpg" controls playsInline preload="metadata" className="w-full aspect-video rounded-xl" />
 
@@ -56,15 +56,15 @@ Agents have a broad tool set and will reach for the right tools on their own. In
 
 ### Agents in channels
 
-Mention **@Rox** in any [channel](/product/channels) to pull agents into the conversation with the whole channel as context. They show up in the normal @-mention typeahead, read the thread, and reply inline. Agents can also post their results back into a channel or a specific thread as part of a longer task.
+Mention **@Macro** in any [channel](/product/channels) to pull agents into the conversation with the whole channel as context. They show up in the normal @-mention typeahead, read the thread, and reply inline. Agents can also post their results back into a channel or a specific thread as part of a longer task.
 
 <Note>
-  **@Rox** invokes the built-in agents. They're separate from **custom bots** — named integrations you create with their own API tokens and webhooks to post into channels programmatically.
+  **@Macro** invokes the built-in agents. They're separate from **custom bots** — named integrations you create with their own API tokens and webhooks to post into channels programmatically.
 </Note>
 
 ### Routines
 
-A [routine](/product/routines) is a saved prompt that runs on a schedule or when activity happens in Rox, such as a new email or a task status change.
+A [routine](/product/routines) is a saved prompt that runs on a schedule or when activity happens in Macro, such as a new email or a task status change.
 
 ### Skills
 
@@ -72,19 +72,19 @@ A [skill](/product/skills) is a saved set of instructions an agent follows. Type
 
 ### Custom agents
 
-**Settings → Agents** creates agents with a name, instructions, default model, and the machine it runs on: Rox's own, a hosted coding agent, or your own computer. See [BYO agent](/AI/bring-your-own) to connect Claude Code, Codex, or another local agent. See [Cursor](/AI/cursor) to run coding agents on your Cursor plan.
+**Settings → Agents** creates agents with a name, instructions, default model, and the machine it runs on: Macro's own, a hosted coding agent, or your own computer. See [BYO agent](/AI/bring-your-own) to connect Claude Code, Codex, or another local agent, or [sign up as an agent](/AI/bring-your-own#sign-up-as-an-agent) to give an agent its own Macro account and API token. See [Cursor](/AI/cursor) to run coding agents on your Cursor plan.
 
 ### Choosing a model
 
 A model picker sits in the composer. You can choose a model per conversation depending on how difficult you deem the question. Your choice is remembered for that conversation and carried forward when you start a new one.
 
-On the Free plan, the model is Gemini 3.8 Flash. Pro and Max include Anthropic's Sonnet 5.5, Opus 5.5, and Haiku 4.5, OpenAI's GPT-6 Astra and GPT-5.6, and open-weight models.
+On the Free plan, the model is Gemini 4 Hydrogen. Pro, Business and Max include Anthropic's Sonnet 5.5, Opus 5.5, and Haiku 5.5, OpenAI's GPT-6 Astra, GPT-6.2 Sol, and GPT-6 Luna, and open-weight models.
 
-Agent chats count as AI usage. Each plan includes a monthly amount, and some models use more of it than others. **Settings → Usage** shows how much of that amount you have used. See [Pricing](https://rox.one/pricing).
+Agent chats count as AI usage. Each plan includes a monthly amount, and some models use more of it than others. **Settings → Usage** shows how much of that amount you have used. See [Pricing](/account/billing).
 
 ### MCP setup
 
-Rox's MCP server lets AI clients like Claude Code, Codex, and Cursor work with your workspace directly. Connect once by going to **Settings → MCP server** (authorize with your Rox account — MCP access is included on every plan, Free included), or point a client at the endpoint below.
+Macro's MCP server lets AI clients like Claude Code, Codex, and Cursor work with your workspace directly. Connect once by going to **Settings → MCP server** (authorize with your Macro account — MCP access is included on every plan, Free included), or point a client at the endpoint below.
 
 ```text
 https://mcp-server.rox.one/mcp
@@ -94,4 +94,4 @@ See [Add Macro MCP](/AI/mcp/overview) for client-by-client instructions.
 
 ### @mentioning
 
-Agent conversations are entities like everything else in Rox, so you can @mention a conversation from a doc, task, email, or channel to link back to a conversation. And it works the other way too: @mention docs, tasks, channels, people, and more inside a prompt to hand agents exactly the context you want.
+Agent conversations are entities like everything else in Macro, so you can @mention a conversation from a doc, task, email, or channel to link back to a conversation. And it works the other way too: @mention docs, tasks, channels, people, and more inside a prompt to hand agents exactly the context you want.

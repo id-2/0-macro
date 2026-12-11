@@ -10,11 +10,11 @@ use axum::{
     routing::{get, patch, post},
 };
 use axum_extra::extract::Cached;
-use email::inbound::axum::{
+use email_inbound::axum::{
     api_types::SendMessageRequest,
     axum_impls::{EmailLinkExtractor, MultiEmailLinkExtractor},
 };
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
+use rox_authorization_inbound::{RoxAuthorizationExtractor, UserOrInternal};
 use uuid::Uuid;
 
 use crate::api::context::{ApiContext, AuthorizationService, EmailSvc};
@@ -36,7 +36,7 @@ enum SendMessageRouteError {
     #[error(transparent)]
     RoxSender(#[from] crate::api::email::inbound::InboundEmailError),
     #[error(transparent)]
-    Send(#[from] email::inbound::axum::send_router::SendMessageError),
+    Send(#[from] email_inbound::axum::send_router::SendMessageError),
 }
 
 impl IntoResponse for SendMessageRouteError {
@@ -81,7 +81,7 @@ async fn send_message_handler(
         .await?;
 
     let response =
-        email::inbound::axum::send_router::send_message_handler::<EmailSvc, AuthorizationService>(
+        email_inbound::axum::send_router::send_message_handler::<EmailSvc, AuthorizationService>(
             State(ctx.email_service),
             Cached(EmailLinkExtractor(link, link_marker)),
             Cached(MultiEmailLinkExtractor(accessible_inboxes, multi_marker)),

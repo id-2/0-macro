@@ -11,9 +11,9 @@ vi.mock('@app/features/agents-view/views/AgentSessionListItem', () => ({
 vi.mock('@core/context/user', () => ({ useUserId: () => () => 'test-user' }));
 vi.mock('@core/user', () => ({
   getDisplayName: (id: string) =>
-    id === 'macro|teo@rox.one'
+    id === 'macro|teo@macro.com'
       ? 'Teo'
-      : id === 'macro|eric.hayes@rox.one'
+      : id === 'macro|eric.hayes@macro.com'
         ? 'Eric'
         : 'Peter',
   tryRoxId: (id: string) => id,
@@ -60,14 +60,14 @@ describe('Home channel reply row', () => {
         threadId: 'root',
         channelType: 'private',
         senderDisplayName,
-        threadParentSenderId: 'macro|peter@rox.one',
+        threadParentSenderId: 'macro|peter@macro.com',
       },
     },
   });
 
   const renderThread = (
     initial: UnifiedNotification[] = [],
-    senderId = 'macro|peter@rox.one'
+    senderId = 'macro|peter@macro.com'
   ) => {
     const [notifications, setNotifications] = createSignal(initial);
     const entity: WithNotification<ChannelThreadEntity> = {
@@ -96,27 +96,27 @@ describe('Home channel reply row', () => {
 
   it('updates the sender from a human reply to a bot reply', () => {
     const { row, setNotifications } = renderThread([
-      replyNotification('macro|teo@rox.one'),
+      replyNotification('macro|teo@macro.com'),
     ]);
     expect(row.textContent).toContain('Teo in #bug-reports');
 
     setNotifications([
       replyNotification(null, 'Codex'),
-      replyNotification('macro|teo@rox.one'),
+      replyNotification('macro|teo@macro.com'),
     ]);
     expect(row.textContent).toContain('Codex in #bug-reports');
     expect(row.textContent).not.toContain('Peter');
   });
 
   it.each([
-    { senderId: 'macro|teo@rox.one', displayName: null, label: 'Teo' },
+    { senderId: 'macro|teo@macro.com', displayName: null, label: 'Teo' },
     { senderId: null, displayName: 'Codex', label: 'Codex' },
     { senderId: 'test-user', displayName: null, label: 'You' },
     { senderId: null, displayName: null, label: 'Someone' },
   ])(
     'names the mention sender as $label when a mention follows a reply',
     ({ senderId, displayName, label }) => {
-      const previousReply = replyNotification('macro|peter@rox.one');
+      const previousReply = replyNotification('macro|peter@macro.com');
       const { row, setNotifications } = renderThread([previousReply]);
       expect(row.textContent).toContain('Peter in #bug-reports');
 
@@ -151,7 +151,7 @@ describe('Home channel reply row', () => {
   });
 
   it('keeps the reply sender when the same message also mentions a document', () => {
-    const reply = replyNotification('macro|eric.hayes@rox.one');
+    const reply = replyNotification('macro|eric.hayes@macro.com');
     const { row, setNotifications } = renderThread([reply], 'test-user');
     expect(row.textContent).toContain('Eric in #bug-reports');
 
@@ -169,7 +169,7 @@ describe('Home channel reply row', () => {
           threadId: 'root',
           channelType: 'private',
           documentName: 'Owners',
-          owner: 'macro|teo@rox.one',
+          owner: 'macro|teo@macro.com',
           fileType: 'md',
           subType: null,
           senderDisplayName: null,
@@ -183,8 +183,12 @@ describe('Home channel reply row', () => {
     setNotifications([{ ...documentMention, state: 'done' }, reply]);
     expect(row.textContent).toContain('Eric in #bug-reports');
 
-    setNotifications([replyNotification(null, 'Rox'), documentMention, reply]);
-    expect(row.textContent).toContain('Rox in #bug-reports');
+    setNotifications([
+      replyNotification(null, 'Macro'),
+      documentMention,
+      reply,
+    ]);
+    expect(row.textContent).toContain('Macro in #bug-reports');
   });
 
   it('does not attribute an unnamed bot reply to the thread author', () => {
@@ -249,7 +253,7 @@ describe('Home document comment row', () => {
     id: 'n1',
     entity_id: 'doc-1',
     entity_type: 'document',
-    sender_id: 'macro|peter@rox.one',
+    sender_id: 'macro|peter@macro.com',
     state,
     created_at: '2026-09-23T00:00:00Z',
     notification_metadata: {
@@ -329,7 +333,7 @@ describe('Home document comment row', () => {
                   content: {
                     commentId: 'comment-1',
                     documentName: 'Plan',
-                    senderDisplayName: 'Rox',
+                    senderDisplayName: 'Macro',
                   },
                 },
               },
@@ -340,7 +344,7 @@ describe('Home document comment row', () => {
       />
     )).container.querySelector<HTMLElement>('[data-home-item]')!;
 
-    expect(row.textContent).toContain('Rox replied on Recent chat');
+    expect(row.textContent).toContain('Macro replied on Recent chat');
     expect(row.textContent).not.toContain('Someone');
   });
 });
@@ -352,7 +356,7 @@ describe('Home calendar join request row', () => {
     id: 'join-request',
     entity_id: 'event-1',
     entity_type: 'calendar_event',
-    sender_id: 'macro|teo@rox.one',
+    sender_id: 'macro|teo@macro.com',
     state: 'unseen',
     created_at: '2026-10-23T17:21:50Z',
     updated_at: '2026-10-23T17:21:50Z',

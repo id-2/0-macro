@@ -1,5 +1,5 @@
 /**
- * The design's comment store in the app: Rox comments, shown and written
+ * The design's comment store in the app: Macro comments, shown and written
  * with the shared message thread, composer, and discussion that markdown,
  * PDF, and spreadsheet comments use (replies, reactions, edits, mentions,
  * attachments, and copied links). A `comment_id` link opens its comment.
@@ -114,6 +114,7 @@ export function useMacroComments(options: {
 
   return {
     threads: source.threads,
+    loading: source.pending,
     me: () => {
       const id = options.userId();
       return id ? { id, name: options.displayName(id) } : undefined;

@@ -6,6 +6,6 @@
  */
 
 /**
- * Profile image, when available for a Rox member.
+ * Profile image, when available for a Macro member.
  */
 export type MeetingParticipantAvatarUrl = string | null;

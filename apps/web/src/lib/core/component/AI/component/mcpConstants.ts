@@ -1,4 +1,4 @@
-export const ROX_MCP_URL = 'https://mcp-server.rox.one/mcp';
+export const ROX_MCP_URL = 'https://mcp-server.macro.com/mcp';
 
 export const ROX_MCP_CONFIG = JSON.stringify(
   {

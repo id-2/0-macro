@@ -3,6 +3,10 @@
  */
 
 import type { MentionsOptions } from '@core/component/LexicalMarkdown/builder/types';
+import {
+  type MentionPeople,
+  mentionPeopleMembers,
+} from '@core/component/LexicalMarkdown/component/menu/MentionsMenu/hooks/useUsersMention';
 import { isMobile } from '@core/mobile/isMobile';
 import type { IUser } from '@core/user/types';
 import {
@@ -23,7 +27,7 @@ const editorMocks = vi.hoisted(() => ({
   focus: vi.fn(),
   blur: vi.fn(),
   mentionUsers: undefined as (() => IUser[]) | undefined,
-  mentionScope: vi.fn<() => IUser[] | undefined>(),
+  mentionScope: vi.fn<() => MentionPeople | undefined>(),
   emitChange: undefined as ((markdown: string) => void) | undefined,
   onEnter: undefined as (() => boolean) | undefined,
   inlineMenuOpen: false,
@@ -56,7 +60,11 @@ vi.mock('../../../dictation/composer-dictation', () => ({
       active,
       phase: () => (active() ? 'listening' : 'idle'),
       volumeHistory: () => [],
+      elapsedMs: () => 0,
+      limitReached: () => false,
       message: () => '',
+      messageTone: () => 'info',
+      clearMessage: () => {},
       label: () => 'Start dictation',
       disabled: () => false,
       start: async () => {
@@ -274,7 +282,11 @@ vi.mock(
           editorMocks.mentionScope.mockImplementation(() => options.users?.());
           editorMocks.mentionUsers = () => {
             // Stand in for one loaded window, not a whole directory.
-            const users = options.users?.() ?? [CONTACT];
+            const scope = options.users?.();
+            const users =
+              scope === undefined
+                ? [CONTACT]
+                : [...mentionPeopleMembers(scope)];
             return options.transformUsers?.(users) ?? users;
           };
           return builder;
@@ -363,7 +375,6 @@ vi.mock('@queries/messages/typing', () => ({
   usePostTypingUpdateMutation: () => ({ mutate: vi.fn() }),
 }));
 
-import { ROX_AGENT_NAME } from '@core/constant/macroAgent';
 import { ROX_NEW_PRINCIPAL_ID } from '@core/constant/macroNew';
 import { codexMentionUser, cursorMentionUser } from '../../macroAi';
 import { ThreadReplyChannelInput } from '../../Thread/ThreadReplyChannelInput';
@@ -526,7 +537,7 @@ describe('Input slots', () => {
     );
   });
 
-  it('offers one Rox entry in call chat', () => {
+  it('offers one Macro entry in call chat', () => {
     render(() => (
       <ChannelInput
         input={baseInput}
@@ -539,9 +550,7 @@ describe('Input slots', () => {
     ));
     const users = editorMocks.mentionUsers?.() ?? [];
     expect(
-      users
-        .filter((user) => user.name === ROX_AGENT_NAME)
-        .map((user) => user.id)
+      users.filter((user) => user.name === 'Macro').map((user) => user.id)
     ).toEqual([ROX_NEW_PRINCIPAL_ID]);
     expect(users.map((user) => user.id)).toEqual(
       expect.arrayContaining(['bot|owned', 'bot|team'])
@@ -551,14 +560,12 @@ describe('Input slots', () => {
   it('offers a single Macro mention aimed at the agent bot', () => {
     render(() => <ChannelInput input={baseInput} />);
     expect(
-      editorMocks
-        .mentionUsers?.()
-        .filter((user) => user.name === ROX_AGENT_NAME)
+      editorMocks.mentionUsers?.().filter((user) => user.name === 'Macro')
     ).toEqual([
       {
         id: ROX_NEW_PRINCIPAL_ID,
-        name: ROX_AGENT_NAME,
-        email: ROX_AGENT_NAME,
+        name: 'Macro',
+        email: 'Macro',
       },
     ]);
   });
@@ -901,9 +908,11 @@ describe('mention people', () => {
 
     expect(mentionIds()).toContain(CHANNEL_MEMBER.user_id);
     expect(mentionIds()).not.toContain(CONTACT.id);
-    expect(editorMocks.mentionScope()?.map((user) => user.id)).toContain(
+    const scope = editorMocks.mentionScope();
+    expect(mentionPeopleMembers(scope).map((user) => user.id)).toContain(
       CHANNEL_MEMBER.user_id
     );
+    expect(scope && 'kind' in scope && scope.kind).toBe('conversation');
   });
 
   it('keeps an explicitly supplied participants list', () => {

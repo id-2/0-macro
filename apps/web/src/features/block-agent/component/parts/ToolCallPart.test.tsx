@@ -223,7 +223,7 @@ describe('ToolCallPart routing', () => {
     expect(rendered.getAllByTestId('subtitle')[0]?.textContent).toBe('');
   });
 
-  it('reuses a known renderer for calls from the explicit Rox MCP server', () => {
+  it('reuses a known renderer for calls from the explicit Macro MCP server', () => {
     const rendered = render(() => (
       <ToolCallPart
         part={{
@@ -244,7 +244,7 @@ describe('ToolCallPart routing', () => {
     expect(rendered.queryByTestId('tool-card')).toBeNull();
   });
 
-  it('shows a failed MCP call as a summary without a disclosure', () => {
+  it('shows a failed MCP call as a plain row without a disclosure', () => {
     const rendered = render(() => (
       <ToolCallPart
         part={{
@@ -264,14 +264,15 @@ describe('ToolCallPart routing', () => {
         context={context(false)}
       />
     ));
-    expect(rendered.getByTestId('tool-card').dataset.muted).toBe('true');
+    expect(rendered.getByTestId('tool-card').dataset.status).toBe('failed');
+    expect(rendered.getByTestId('tool-card').dataset.muted).toBe('false');
     expect(rendered.getAllByTestId('subtitle')[0]?.textContent).toBe('');
-    expect(rendered.getByTestId('trailing').textContent).toBe('Failed');
+    expect(rendered.getByTestId('trailing').textContent).toBe('');
     expect(rendered.getByTestId('tool-card').dataset.expandable).toBe('false');
     expect(rendered.getByTestId('body').textContent).toBe('');
   });
 
-  it('does not select a Rox renderer for an external server with the same tool name', () => {
+  it('does not select a Macro renderer for an external server with the same tool name', () => {
     const rendered = render(() => (
       <ToolCallPart
         part={{
@@ -294,7 +295,7 @@ describe('ToolCallPart routing', () => {
     expect(rendered.getByTestId('body').textContent).toBe('');
   });
 
-  it('keeps malformed Rox MCP results hidden instead of exposing JSON', () => {
+  it('keeps malformed Macro MCP results hidden instead of exposing JSON', () => {
     const rendered = render(() => (
       <ToolCallPart
         part={{
@@ -316,7 +317,7 @@ describe('ToolCallPart routing', () => {
     expect(rendered.getByTestId('body').textContent).toBe('');
   });
 
-  it('updates a generic Rox MCP result without remounting its existing renderer', () => {
+  it('updates a generic Macro MCP result without remounting its existing renderer', () => {
     const call = (text: string): ToolUsePart => ({
       ...toolUse({
         kind: 'other',
@@ -404,7 +405,7 @@ describe('ToolCallPart routing', () => {
   });
 });
 
-describe('ToolCallPart Rox tools', () => {
+describe('ToolCallPart Macro tools', () => {
   // A ReadContent call the fold already named and unwrapped.
   const readContent = (overrides?: Partial<Omit<ToolUsePart, 'name'>>) =>
     toolUse(
@@ -417,7 +418,7 @@ describe('ToolCallPart Rox tools', () => {
       { name: 'ReadContent', status: 'running', ...overrides }
     );
 
-  it('renders a running Rox tool through its renderer while it runs', () => {
+  it('renders a running Macro tool through its renderer while it runs', () => {
     const rendered = render(() => (
       <ToolCallPart part={readContent()} context={context(true)} />
     ));
@@ -429,7 +430,7 @@ describe('ToolCallPart Rox tools', () => {
     expect(rendered.queryByTestId('tool-card')).toBeNull();
   });
 
-  it('marks a Rox call cut off by the turn as stopped', () => {
+  it('marks a Macro call cut off by the turn as stopped', () => {
     // The turn ended with this call still `running` in the log; it settles
     // and renders through its renderer as stopped, with no response.
     const rendered = render(() => (
@@ -485,7 +486,7 @@ describe('ToolCallPart Rox tools', () => {
     expect(rendered.queryByTestId('tool-card')).toBeNull();
   });
 
-  it('keeps an unknown Rox tool on a labelled card', () => {
+  it('keeps an unknown Macro tool on a labelled card', () => {
     const rendered = render(() => (
       <ToolCallPart
         part={toolUse(
@@ -542,7 +543,7 @@ describe('ToolCallPart Rox tools', () => {
     expect(rendered.getByTestId('tool-card')).not.toBeNull();
   });
 
-  it('shows a failed Rox tool through its renderer with the reason and no result', () => {
+  it('shows a failed Macro tool through its renderer with the reason and no result', () => {
     const rendered = render(() => (
       <ToolCallPart
         part={toolUse(
@@ -609,8 +610,9 @@ describe('ToolCallPart Rox tools', () => {
       />
     ));
     expect(rendered.queryByTestId('macro-tool')).toBeNull();
-    expect(rendered.getByTestId('tool-card').dataset.muted).toBe('true');
-    expect(rendered.getByTestId('trailing').textContent).toBe('Failed');
+    expect(rendered.getByTestId('tool-card').dataset.status).toBe('failed');
+    expect(rendered.getByTestId('tool-card').dataset.muted).toBe('false');
+    expect(rendered.getByTestId('trailing').textContent).toBe('');
   });
 });
 
@@ -1034,7 +1036,7 @@ describe('ToolCallPart subagents', () => {
     expect(rows.map((el) => el.dataset.active)).toEqual(['false', 'true']);
   });
 
-  it('shows a failed subagent faded with its error', () => {
+  it('shows a failed subagent as a plain row, its error behind the disclosure', () => {
     const rendered = render(() => (
       <ToolCallPart
         part={subagent({
@@ -1053,8 +1055,8 @@ describe('ToolCallPart subagents', () => {
         context={context(false)}
       />
     ));
-    expect(rendered.getByTestId('tool-card').dataset.muted).toBe('true');
-    expect(rendered.getByTestId('trailing').textContent).toBe('Failed');
+    expect(rendered.getByTestId('tool-card').dataset.muted).toBe('false');
+    expect(rendered.getByTestId('trailing').textContent).toBe('');
     expect(rendered.getByTestId('output').textContent).toBe(
       'Subagent failed: boom'
     );
@@ -1122,7 +1124,7 @@ describe('ToolCallPart settling', () => {
 });
 
 describe('ToolCallPart failed treatment', () => {
-  it('fades the row and shows a quiet Failed trailing label', () => {
+  it('keeps the failure in the status but shows the row like any other', () => {
     const rendered = render(() => (
       <ToolCallPart
         part={toolUse(
@@ -1132,11 +1134,12 @@ describe('ToolCallPart failed treatment', () => {
         context={context(false)}
       />
     ));
-    expect(rendered.getByTestId('tool-card').dataset.muted).toBe('true');
-    expect(rendered.getByTestId('trailing').textContent).toBe('Failed');
+    expect(rendered.getByTestId('tool-card').dataset.status).toBe('failed');
+    expect(rendered.getByTestId('tool-card').dataset.muted).toBe('false');
+    expect(rendered.getByTestId('trailing').textContent).toBe('');
   });
 
-  it('a failed edit shows Failed instead of the +/− badge', () => {
+  it('a failed edit shows neither Failed nor the +/− badge', () => {
     const rendered = render(() => (
       <ToolCallPart
         part={toolUse(
@@ -1149,7 +1152,7 @@ describe('ToolCallPart failed treatment', () => {
         context={context(false)}
       />
     ));
-    expect(rendered.getByTestId('trailing').textContent).toBe('Failed');
+    expect(rendered.getByTestId('trailing').textContent).toBe('');
     expect(rendered.queryByTestId('diff-changes')).toBeNull();
   });
 });
@@ -1213,7 +1216,7 @@ describe('ToolCallPart result summaries', () => {
     expect(rendered.getByTestId('tool-card').dataset.status).toBe('completed');
   });
 
-  it('shows a reported terminal exit failure even if the harness completed the call', () => {
+  it('keeps a reported terminal exit failure in the output, not on the row', () => {
     const rendered = render(() => (
       <ToolCallPart
         part={toolUse({
@@ -1225,10 +1228,8 @@ describe('ToolCallPart result summaries', () => {
         context={context(false)}
       />
     ));
-    expect(rendered.getByTestId('trailing').textContent).toBe(
-      'Failed · exit 1'
-    );
-    expect(rendered.getByTestId('tool-card').dataset.muted).toBe('true');
+    expect(rendered.getByTestId('trailing').textContent).toBe('');
+    expect(rendered.getByTestId('tool-card').dataset.muted).toBe('false');
     expect(rendered.getByTestId('terminal')).toBeTruthy();
   });
 
@@ -1290,7 +1291,7 @@ describe('ToolCallPart result summaries', () => {
     }
   );
 
-  it('does not infer a result count from an invalid Rox response', () => {
+  it('does not infer a result count from an invalid Macro response', () => {
     const rendered = render(() => (
       <ToolCallPart
         part={toolUse(

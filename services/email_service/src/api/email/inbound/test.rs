@@ -599,15 +599,15 @@ fn t07_sanitize_html_strips_entity_encoded_schemes_and_style_and_form_tags() {
 
 #[derive(Clone)]
 struct StubSenderProvider {
-    addresses: Vec<email::domain::senders::SendAsAddress>,
+    addresses: Vec<email_core::senders::SendAsAddress>,
 }
 
-impl email::domain::senders::EmailSenderProvider for StubSenderProvider {
+impl email_core::senders::EmailSenderProvider for StubSenderProvider {
     fn send_as<'a>(
         &'a self,
-        _link: &'a email::domain::models::Link,
+        _link: &'a email_core::models::Link,
         _refresh: bool,
-    ) -> email::domain::senders::SendAsFuture<'a> {
+    ) -> email_core::senders::SendAsFuture<'a> {
         let addresses = self.addresses.clone();
         Box::pin(async move { Ok(addresses) })
     }
@@ -617,9 +617,9 @@ fn make_test_link(
     macro_id: &str,
     fusion_user_id: Uuid,
     email_address: &str,
-    provider: email::domain::models::UserProvider,
-) -> email::domain::models::Link {
-    email::domain::models::Link {
+    provider: email_core::models::UserProvider,
+) -> email_core::models::Link {
+    email_core::models::Link {
         id: Uuid::now_v7(),
         macro_id: rox_user_id::user_id::RoxUserIdStr::try_from(macro_id.to_owned()).unwrap(),
         fusionauth_user_id: fusion_user_id.to_string(),
@@ -635,7 +635,7 @@ fn make_test_link(
 #[tokio::test]
 async fn outbound_sender_if_rox_and_provider_wrapper_allow_owner_and_reject_blocked_or_foreign() {
     use crate::composition::api::RoxVerifiedSenderProvider;
-    use email::domain::{
+    use email_core::{
         models::UserProvider,
         senders::{EmailSenderProvider, SendAsAddress},
     };
@@ -1101,7 +1101,7 @@ async fn pg_outbound_sender_verification_allows_active_owner_and_rejects_suspend
     use crate::outbound::rox_provisioning::{
         RoxOutboundSenderError, verify_pg_outbound_sender_if_rox,
     };
-    use email::domain::{
+    use email_core::{
         models::UserProvider,
         senders::{EmailSenderProvider, SendAsAddress},
     };

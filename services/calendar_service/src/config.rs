@@ -1,6 +1,6 @@
 use anyhow::Context;
-use calendar_events::domain::deployment_switch::TEAM_CALENDAR_SHARING;
-use calendar_events::domain::models::GoogleWatchConfig;
+use calendar_events_core::deployment_switch::TEAM_CALENDAR_SHARING;
+use calendar_events_core::models::GoogleWatchConfig;
 use rox_auth::InternalApiKey;
 pub use rox_env::Environment;
 use rox_env_var::env_vars;

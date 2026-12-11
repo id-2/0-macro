@@ -46,9 +46,9 @@ The cognition CloudFront signer setting must retain its Secrets Manager
 reference, replacing any obsolete inline harness value under that name. The
 AI tool context uses the separate `_SECRET_NAME` setting for the same key.
 
-Stable public origins now come from `rox_service_urls`: `McpPublicUrl` is the
-original `https://mcp-server[-dev].rox.one` server base and `CognitionPublicUrl`
-is the original `https://document-cognition[-dev].rox.one` integration callback
+Stable public origins now come from the service URL crates: `McpPublicUrl` is the
+original `https://mcp-server[-dev].macro.com` server base and `CognitionPublicUrl`
+is the original `https://document-cognition[-dev].macro.com` integration callback
 base. Keep these distinct from internal gateway API routes. The shared gateway
 forwards MCP paths unchanged and prepends `/cognition` for the cognition host;
 registered OAuth redirects and browser URLs are unchanged.
@@ -240,8 +240,8 @@ web app's direct local URLs use the shared host port with each feature prefix.
 Use an isolated, migrated test database and run the affected packages:
 
 ```sh
-cargo test -p agent_harness_service -p scheduled_action -p mcp_auth_proxy
-cargo test -p rox_service_urls -p xtask_local
+cargo test -p agent_harness_service -p scheduled_action_core -p scheduled_action_inbound -p scheduled_action_outbound -p mcp_auth_proxy
+cargo test -p service_urls -p xtask_local
 just check
 bun run --cwd infra check
 ```

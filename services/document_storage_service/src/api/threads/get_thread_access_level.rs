@@ -3,12 +3,15 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use entity_access::domain::ports::EntityAccessService;
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::response::GenericResponse;
-use model::thread::response::GetThreadUserAccessLevelResponse;
-use model_entity::EntityType;
-use models_permissions::share_permission::access_level::AccessLevel;
+use entity_access_core::ports::EntityAccessService;
+use entity_kind::EntityType;
+use permissions_types::share_permission::access_level::AccessLevel;
+use shared_types::response::GenericResponse;
+use shared_types::thread::response::GetThreadUserAccessLevelResponse;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(serde::Deserialize)]
 pub struct Params {

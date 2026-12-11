@@ -8,11 +8,15 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
-use rox_authorization::{
-    AnyPrincipal, CredentialOrigin, RoxAuthorization, RoxAuthorizationState,
-    OptionalMacroAuthorizationExtractor, is_program_run,
+use shared_types::response::ErrorResponse;
+use {
+    rox_authorization_core::models::CredentialOrigin,
+    rox_authorization_core::models::RoxAuthorization,
+    rox_authorization_inbound::AnyPrincipal,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
+    rox_authorization_inbound::is_program_run,
 };
-use model::response::ErrorResponse;
 
 #[cfg(test)]
 mod test;
@@ -55,7 +59,7 @@ pub(in crate::api) async fn handler(
         Some(RoxAuthorization::Bot(_)) => true,
         _ => parts
             .headers
-            .contains_key(rox_authorization::CODE_EXECUTION_HEADER),
+            .contains_key(rox_authorization_inbound::CODE_EXECUTION_HEADER),
     };
     if program {
         tracing::warn!(

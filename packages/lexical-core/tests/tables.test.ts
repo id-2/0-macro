@@ -40,7 +40,7 @@ import {
   EXTERNAL_TRANSFORMERS,
   INTERNAL_TRANSFORMERS,
 } from '../transformers';
-import { E_TABLE_NODE } from '../transformers/tables';
+import { E_TABLE_NODE, isolatePipeTables } from '../transformers/tables';
 
 function createTestEditor() {
   return createEditor({
@@ -1337,7 +1337,7 @@ describe('video link transformer', () => {
     const editor = createTestEditor();
     await importMarkdown(
       editor,
-      '[Screen Recording 2026-10-06 at 4.03.28 PM.mov](https://static-file-service.rox.one/file/3d7ab8c8-05b7-477f-aa83-7dd514219867)'
+      '[Screen Recording 2026-10-06 at 4.03.28 PM.mov](https://static-file-service.macro.com/file/3d7ab8c8-05b7-477f-aa83-7dd514219867)'
     );
 
     editor.getEditorState().read(() => {
@@ -1345,7 +1345,7 @@ describe('video link transformer', () => {
       const video = root.getChildren().find($isVideoNode);
       expect(video).toBeDefined();
       expect(video!.getUrl()).toBe(
-        'https://static-file-service.rox.one/file/3d7ab8c8-05b7-477f-aa83-7dd514219867'
+        'https://static-file-service.macro.com/file/3d7ab8c8-05b7-477f-aa83-7dd514219867'
       );
     });
   });
@@ -1390,7 +1390,7 @@ describe('video link transformer', () => {
     const editor = createTestEditor();
     await importMarkdown(
       editor,
-      '[Report.pdf](https://static-file-service.rox.one/file/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee)'
+      '[Report.pdf](https://static-file-service.macro.com/file/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee)'
     );
 
     editor.getEditorState().read(() => {
@@ -1398,7 +1398,7 @@ describe('video link transformer', () => {
       expect($getRoot().getTextContent()).toContain('Report.pdf');
     });
     expect(exportMarkdown(editor)).toContain(
-      'static-file-service.rox.one/file/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
+      'static-file-service.macro.com/file/aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
     );
   });
 
@@ -1427,5 +1427,44 @@ describe('video link transformer', () => {
       expect($getRoot().getTextContent()).toContain('Document');
     });
     expect(exportMarkdown(editor)).toContain('document.pdf?next=clip.mp4');
+  });
+});
+
+describe('isolatePipeTables', () => {
+  it('keeps a header-and-delimiter table and gives it a blank line above', () => {
+    expect(
+      isolatePipeTables(
+        '<m-table><m-table-row><m-table-cell>Old</m-table-cell></m-table-row></m-table>\n| Step | Done |\n| --- | :---: |\n| Ship | yes |\nAfter'
+      )
+    ).toBe(
+      '<m-table><m-table-row><m-table-cell>Old</m-table-cell></m-table-row></m-table>\n\n| Step | Done |\n| --- | :---: |\n| Ship | yes |\nAfter'
+    );
+  });
+
+  it('escapes pipe lines that are not a table so they stay text', () => {
+    expect(
+      isolatePipeTables(
+        '| plain text |\n\n| a | b |\n| --- |\n\n| --- |\n| x |'
+      )
+    ).toBe('\\| plain text |\n\n\\| a | b |\n\\| --- |\n\n\\| --- |\n\\| x |');
+  });
+
+  it('keeps a table run that is already text in an existing paragraph', () => {
+    expect(
+      isolatePipeTables('| H |\n| --- |\n| B |\n\n| N |\n| --- |', [
+        'Intro\n| H |\n| --- |\n| B |',
+      ])
+    ).toBe('\\| H |\n\\| --- |\n\\| B |\n\n| N |\n| --- |');
+  });
+
+  it('pads a short body row with empty cells to the header width', () => {
+    expect(isolatePipeTables('| A | B | C |\n| --- | --- | --- |\n| x |')).toBe(
+      '| A | B | C |\n| --- | --- | --- |\n| x | | |'
+    );
+  });
+
+  it('leaves pipe lines in fenced code alone', () => {
+    const markdown = '```\n| a |\n| --- |\n| plain |\n```';
+    expect(isolatePipeTables(markdown)).toBe(markdown);
   });
 });

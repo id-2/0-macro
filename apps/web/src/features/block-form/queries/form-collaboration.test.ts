@@ -400,7 +400,7 @@ describe('form collaboration session', () => {
           append: async (update) => {
             appending.resolve();
             await landed.promise;
-            await store.append(update);
+            return store.append(update);
           },
           getAll: () => store.getAll(),
           markDelivered: (ids) => store.markDelivered(ids),
@@ -574,7 +574,7 @@ describe('form collaboration session', () => {
               refused.resolve();
               throw new DOMException('Quota exceeded', 'QuotaExceededError');
             }
-            await store.append(update);
+            return store.append(update);
           },
           getAll: () => store.getAll(),
           markDelivered: (ids) => store.markDelivered(ids),
@@ -728,7 +728,7 @@ describe('form collaboration session', () => {
       await until(ada.session.state, (state) => state.kind === 'error')
     ).toEqual({
       kind: 'error',
-      message: 'This form was edited by a newer version of Rox.',
+      message: 'This form was edited by a newer version of Macro.',
     });
     expect(ada.session.layout()).toBeUndefined();
     expect(() => ada.session.apply(contactForm, contactForm)).toThrow();
@@ -788,7 +788,7 @@ describe('form collaboration session', () => {
       await until(malformed.session.state, (state) => state.kind === 'error')
     ).toEqual({
       kind: 'error',
-      message: 'This form was edited by a newer version of Rox.',
+      message: 'This form was edited by a newer version of Macro.',
     });
     malformed.dispose();
   });
@@ -847,7 +847,7 @@ describe('form collaboration session', () => {
       await until(malformed.session.state, (state) => state.kind === 'error')
     ).toEqual({
       kind: 'error',
-      message: 'This form was edited by a newer version of Rox.',
+      message: 'This form was edited by a newer version of Macro.',
     });
     malformed.dispose();
   });

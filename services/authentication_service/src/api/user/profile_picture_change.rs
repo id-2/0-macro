@@ -2,14 +2,15 @@
 //! other people's clients the picture changed.
 
 use axum::{Json, http::StatusCode};
-use rox_event_broker::RoxEventBroker;
+use rox_event_broker_core::RoxEventBroker;
 use rox_user_id::user_id::RoxUserIdStr;
-use model::response::ErrorResponse;
-use rate_limit::domain::{
-    models::{RateLimitConfig, RateLimitExceeded, RateLimitKey, RateLimitResult},
-    ports::RateLimitService,
-};
+use shared_types::response::ErrorResponse;
 use user_events::{UserMacroEvent, UserPictureChangedMetadata};
+use {
+    rate_limit_core::models::RateLimitConfig, rate_limit_core::models::RateLimitExceeded,
+    rate_limit_core::models::RateLimitKey, rate_limit_core::models::RateLimitResult,
+    rate_limit_core::ports::RateLimitService,
+};
 
 use crate::api::{context::ApiContext, middleware::rate_limit::RATE_LIMIT_ENABLED};
 

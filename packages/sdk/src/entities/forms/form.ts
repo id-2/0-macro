@@ -117,7 +117,7 @@ export type FormLayoutResult = {
   publicationError?: FormPublicationProblem;
 };
 
-/** The public Rox booking destination selected by a form editor. */
+/** The public Macro booking destination selected by a form editor. */
 export type FormBookingTarget = BookingTarget;
 
 /** A booking step released after the form accepts the caller's answers. */
@@ -744,7 +744,7 @@ export class Form extends RoxEntity<FormDetail> {
   }
 
   /**
-   * Open the form's builder in Rox.
+   * Open the form's builder in Macro.
    *
    * @readonly
    */

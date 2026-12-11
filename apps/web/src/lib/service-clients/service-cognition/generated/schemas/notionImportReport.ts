@@ -5,7 +5,13 @@
  * OpenAPI spec version: 1.0.0
  */
 import type { NotionImporter } from './notionImporter';
+import type { NotionImportReportAttio } from './notionImportReportAttio';
+import type { NotionImportReportConfirmed } from './notionImportReportConfirmed';
+import type { NotionImportReportDetails } from './notionImportReportDetails';
+import type { NotionImportReportDrive } from './notionImportReportDrive';
 import type { NotionImportReportError } from './notionImportReportError';
+import type { NotionImportReportErrorKind } from './notionImportReportErrorKind';
+import type { NotionImportReportHubspot } from './notionImportReportHubspot';
 import type { NotionImportReportReviewId } from './notionImportReportReviewId';
 import type { NotionImportReportScanned } from './notionImportReportScanned';
 import type { NotionImportReportStatus } from './notionImportReportStatus';
@@ -15,7 +21,7 @@ import type { NotionReportItem } from './notionReportItem';
  * Where a Notion workspace import stands.
  */
 export interface NotionImportReport {
-  /** Who imported the objects already in Rox, most first. */
+  /** Who imported the objects already in Macro, most first. */
   alreadyImportedBy?: NotionImporter[];
   /**
    * Plan objects a teammate already imported and shared with the team;
@@ -23,6 +29,8 @@ they link to that copy and are not counted as copies.
    * @minimum 0
    */
   alreadyInMacro?: number;
+  attio?: NotionImportReportAttio;
+  confirmed?: NotionImportReportConfirmed;
   /**
    * Objects to copy as they are.
    * @minimum 0
@@ -34,7 +42,7 @@ they link to that copy and are not counted as copies.
    */
   dataSources: number;
   /**
-   * Rows those databases hold, every one counted while planning.
+   * Estimated database rows while planning, confirmed rows once completed.
    * @minimum 0
    */
   databaseRows: number;
@@ -49,13 +57,25 @@ planning is still `running`.
    * @minimum 0
    */
   deciding?: number;
+  details?: NotionImportReportDetails;
   /**
    * Pages written as documents.
    * @minimum 0
    */
   documents: number;
-  /** Why the run failed, when it did. */
+  drive?: NotionImportReportDrive;
+  /** Why the run failed or what it could not finish, in text Macro wrote
+(a canned reason, a reviewed object's title, or the sentence for its
+kind; never a provider's text): the report keeps it only when the run
+recorded a kind. The agent's tool answers drop it and read
+`error_kind`. */
   error?: NotionImportReportError;
+  errorKind?: NotionImportReportErrorKind;
+  /**
+   * Total objects that failed, including those outside the sample.
+   * @minimum 0
+   */
+  failureCount?: number;
   /** Objects that failed to import, with the failure. */
   failures?: NotionReportItem[];
   /**
@@ -65,8 +85,9 @@ planning is still `running`.
   hand: number;
   /** Objects that need handling by hand, with reasons. */
   handItems?: NotionReportItem[];
+  hubspot?: NotionImportReportHubspot;
   /**
-   * Plan objects already imported.
+   * Plan objects finished so far, or confirmed new copies once completed.
    * @minimum 0
    */
   imported: number;
@@ -84,7 +105,7 @@ writes stays visible only to them. */
    */
   pages: number;
   /**
-   * Tracker groups written as Rox projects.
+   * Tracker groups written as Macro projects.
    * @minimum 0
    */
   projects?: number;

@@ -1,4 +1,4 @@
-//! Which Rox account a Stripe customer belongs to, and the account's
+//! Which Macro account a Stripe customer belongs to, and the account's
 //! `has_trialed` flag.
 
 use rox_user_id::user_id::RoxUserIdStr;

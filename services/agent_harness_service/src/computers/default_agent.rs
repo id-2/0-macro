@@ -1,4 +1,4 @@
-//! The team coding agent a Rox computer comes with: created once, when the
+//! The team coding agent a Macro computer comes with: created once, when the
 //! computer first becomes ready, through the bots service as its buyer, and
 //! deleted with every other agent on the computer when it goes away.
 
@@ -6,18 +6,24 @@ use std::collections::HashSet;
 use std::future::Future;
 use std::pin::Pin;
 
-use bots::domain::models::{AgentChannelScope, AgentMcpServers, CreateAgentRequest};
-use bots::domain::ports::{BotError, BotService, HarnessAgentDeletion, HarnessAssignments};
 use harness_id::HarnessId;
-use hosted_runtimes::domain::ports::DefaultAgent;
+use hosted_runtimes_core::ports::DefaultAgent;
 use rox_db_client::user::get_user_name::get_user_names;
 use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use uuid::Uuid;
+use {
+    bots_core::models::AgentChannelScope, bots_core::models::AgentMcpServers,
+    bots_core::models::CreateAgentRequest,
+};
+use {
+    bots_core::ports::BotError, bots_core::ports::BotService,
+    bots_core::ports::HarnessAgentDeletion, bots_core::ports::HarnessAssignments,
+};
 
 /// Bots' handle limit.
 const MAX_HANDLE_LENGTH: usize = 64;
-/// Claude Code's own model choice, as roxd lists it first.
+/// Claude Code's own model choice, as macrod lists it first.
 const DEFAULT_MODEL: &str = "default";
 
 /// The name a computer's agent gets when its buyer has no first name.
@@ -117,9 +123,9 @@ where
             .collect();
         let handle = unique_handle(&name, &taken);
 
-        // The same defaults the Agents settings editor starts a roxd
+        // The same defaults the Agents settings editor starts a macrod
         // coding agent with. The permission choice is left to bots, which
-        // has an agent on a Rox computer run without asking.
+        // has an agent on a Macro computer run without asking.
         let agent = self
             .bots
             .create_agent(
@@ -132,7 +138,7 @@ where
                     description: None,
                     avatar_url: None,
                     instructions: String::new(),
-                    harness: harness_id::ROXD_HARNESS_SLUG.to_owned(),
+                    harness: harness_id::MACROD_HARNESS_SLUG.to_owned(),
                     default_model: DEFAULT_MODEL.to_owned(),
                     channel_scope: AgentChannelScope::All,
                     channel_ids: Vec::new(),

@@ -44,7 +44,7 @@ describe('hideIncompleteRoxXml', () => {
     'Example:\n```xml\n<m-document-mention>{"documentId":"example"}\n```\nAfter.',
     'Example:\n```xml\n<m-document-mention>{"documentId":"unfinished',
     'Example:\n````xml\n```\n<m-document-mention>\n````\nAfter.',
-  ])('preserves literal Rox XML in code: %s', (text) => {
+  ])('preserves literal Macro XML in code: %s', (text) => {
     expect(hideIncompleteRoxXml(text)).toBe(text);
   });
 

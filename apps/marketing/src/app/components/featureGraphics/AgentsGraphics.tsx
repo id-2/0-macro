@@ -46,7 +46,7 @@ export function AgentGlyph(props: { kind: GlyphKind }) {
 function AgentIdentity() {
   return (
     <span class="agents-identity">
-      <RoxMarkIcon /> <span>Rox</span>
+      <RoxMarkIcon /> <span>Macro</span>
     </span>
   );
 }

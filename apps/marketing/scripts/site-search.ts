@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import ts from 'typescript6';
 import type { SearchPage } from '../src/features/documentation/core/page-search';
 import { FEATURE_PAGES } from '../src/features/marketing/core/navigation';
 import { workspaceFeatures } from '../src/features/marketing/core/workspace-features';
@@ -112,12 +112,7 @@ const featureSources: Record<string, string> = {
   '/forms': 'features/marketing/views/ProductFormsPage.tsx',
 };
 const otherPages = [
-  [
-    '/',
-    'Home',
-    'Website',
-    'features/marketing/components/homepage/RoxHero.tsx',
-  ],
+  ['/', 'Home', 'Website', 'features/setup/Homepage.tsx'],
   ['/pricing', 'Pricing', 'Website', 'app/routes/RoutePricing.tsx'],
   [
     '/replace-apps',
@@ -125,8 +120,8 @@ const otherPages = [
     'Main benefits',
     'features/marketing/views/ReplaceAppsPage.tsx',
   ],
-  ['/download', 'Download Rox', 'Website', 'app/routes/RouteDownload.tsx'],
-  ['/demo', 'Try Rox', 'Website', 'app/routes/RouteDemo.tsx'],
+  ['/download', 'Download Macro', 'Website', 'app/routes/RouteDownload.tsx'],
+  ['/demo', 'Try Macro', 'Website', 'app/routes/RouteDemo.tsx'],
   [
     '/tour',
     'Product tour',

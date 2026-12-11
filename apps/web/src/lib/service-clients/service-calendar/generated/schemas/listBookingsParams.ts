@@ -7,7 +7,7 @@
 
 export type ListBookingsParams = {
   /**
-   * Existing Rox team; omit for personal bookings.
+   * Existing Macro team; omit for personal bookings.
    */
   teamId?: string;
   /**

@@ -1,8 +1,11 @@
 use std::sync::Mutex;
 
-use rox_event_broker::{EventBrokerError, RoxEvent, RoxEventBroker};
 use serde_json::{Value, json};
 use uuid::Uuid;
+use {
+    rox_event_broker_core::EventBrokerError, rox_event_broker_core::RoxEvent,
+    rox_event_broker_core::RoxEventBroker,
+};
 
 use super::*;
 

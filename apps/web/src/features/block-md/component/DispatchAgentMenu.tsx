@@ -107,7 +107,7 @@ async function generateDocumentPrompt(
 
   const lines: string[] = [];
 
-  lines.push(`Read the Rox document ${documentName}:`);
+  lines.push(`Read the Macro document ${documentName}:`);
   lines.push('');
   lines.push(`<document identifier="${shortId}">`);
   lines.push(`<title>${documentName}</title>`);
@@ -127,7 +127,7 @@ async function generateDocumentPrompt(
 
   lines.push('');
   lines.push(
-    'If you have the Rox MCP server enabled, use it to gather additional context about this document.'
+    'If you have the Macro MCP server enabled, use it to gather additional context about this document.'
   );
 
   return lines.join('\n');
@@ -143,7 +143,7 @@ async function generateTaskPrompt(
 
   const lines: string[] = [];
 
-  lines.push(`Work on Rox task ${documentName}:`);
+  lines.push(`Work on Macro task ${documentName}:`);
   lines.push('');
   lines.push(`<task identifier="${shortId}">`);
   lines.push(`<title>${documentName}</title>`);
@@ -166,7 +166,7 @@ async function generateTaskPrompt(
   lines.push(`Please use the branch "${branchName}" for your work.`);
   lines.push('');
   lines.push(
-    'If you have the Rox MCP server enabled, use it to gather additional context about this task.'
+    'If you have the Macro MCP server enabled, use it to gather additional context about this task.'
   );
   lines.push('');
   lines.push(
@@ -260,16 +260,12 @@ export function useDispatchAgentAction() {
     return generate(blockId, docName, content, threads);
   });
 
-  const executeAction = async (
-    action: AgentAction,
-    options: { silent?: boolean } = {}
-  ) => {
+  // Copy is offered as the pill's CopyButton, which checks in place, or as a
+  // menu copy row, which closes; neither toasts on success.
+  const executeAction = async (action: AgentAction) => {
     try {
       const prompt = await buildPrompt();
       await action.execute(prompt);
-      if (action.key === 'copy' && !options.silent) {
-        toast.success('Prompt copied to clipboard');
-      }
       setLastUsedKey(action.key);
       return true;
     } catch (e) {
@@ -284,7 +280,7 @@ export function useDispatchAgentAction() {
     isTask,
     lastUsed,
     executeAction,
-    executeLastUsed: () => executeAction(lastUsed(), { silent: true }),
+    executeLastUsed: () => executeAction(lastUsed()),
   };
 }
 
@@ -298,7 +294,7 @@ export function useDispatchAgentSplitFileActions(): {
     label: COPY_ACTION.name,
     icon: COPY_ACTION.icon,
     copy: true,
-    action: () => executeAction(COPY_ACTION, { silent: true }),
+    action: () => executeAction(COPY_ACTION),
   };
 
   return {
@@ -373,9 +369,7 @@ export function DispatchAgentButton(
       </ButtonGroup>
       <Dropdown.Content>
         <Dropdown.Group>
-          <Dropdown.CopyItem
-            onCopy={() => executeAction(COPY_ACTION, { silent: true })}
-          >
+          <Dropdown.CopyItem onCopy={() => executeAction(COPY_ACTION)}>
             <span class="flex-1 truncate">{COPY_ACTION.name}</span>
           </Dropdown.CopyItem>
           <Show when={isTask()}>

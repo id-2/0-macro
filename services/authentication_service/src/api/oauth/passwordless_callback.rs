@@ -7,9 +7,10 @@ use axum::{
 use cookie::Cookie;
 use fusionauth::error::FusionAuthClientError;
 use rox_auth::constant::SessionCookieScope;
+use rox_cache_client::auth::PasswordlessCodeCheck;
 use rox_db_client::user::account::AccountStatus;
 use rox_env::Environment;
-use model::response::{ErrorResponse, UserTokensResponse};
+use shared_types::response::{ErrorResponse, UserTokensResponse};
 use std::collections::HashMap;
 use tower_cookies::Cookies;
 use uuid::Uuid;
@@ -17,6 +18,7 @@ use uuid::Uuid;
 use crate::{
     api::{
         context::ApiContext,
+        login_code_email::LoginCodeEmail,
         utils::{
             append_signed_up_param_if_new_user, clear_legacy_domain_session_cookies_for,
             create_access_token_cookie, create_refresh_token_cookie,
@@ -213,27 +215,32 @@ pub async fn handler(
         false
     };
 
-    // validate email matches code
-    let raw_email = params
+    // The same address the rate limiter counted: one decode (axum's), so
+    // no second spelling of an address reaches its code.
+    let email = params
         .get("email")
-        .ok_or((StatusCode::BAD_REQUEST, "email required").into_response())?;
-
-    let email = urlencoding::decode(raw_email).map_err(|e| {
-        tracing::error!(error=?e, "unable to decode email");
-        (StatusCode::BAD_REQUEST, "unable to decode email").into_response()
+        .ok_or_else(|| (StatusCode::BAD_REQUEST, "email required").into_response())?;
+    let email = LoginCodeEmail::parse(email).map_err(|e| {
+        tracing::warn!(error=%e, "refused login code email");
+        (StatusCode::BAD_REQUEST, "invalid email").into_response()
     })?;
 
-    let passwordless_code = ctx
+    match ctx
         .rox_cache_client
-        .get_passwordless_login_code(&email)
+        .check_passwordless_login_code(email.address(), &code)
         .await
-        .map_err(|e| {
-            tracing::error!(error=?e, email=%email, "unable to get passwordless login code");
-            (StatusCode::UNAUTHORIZED, "no passwordless login found").into_response()
-        })?;
-
-    if passwordless_code != code {
-        return Err((StatusCode::UNAUTHORIZED, "invalid code").into_response());
+    {
+        Ok(PasswordlessCodeCheck::Matches) => {}
+        Ok(PasswordlessCodeCheck::NoCode) => {
+            return Err((StatusCode::UNAUTHORIZED, "no passwordless login found").into_response());
+        }
+        Ok(PasswordlessCodeCheck::Wrong) => {
+            return Err((StatusCode::UNAUTHORIZED, "invalid code").into_response());
+        }
+        Err(e) => {
+            tracing::error!(error=?e, "unable to check passwordless login code");
+            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+        }
     }
 
     let passwordless_response = ctx
@@ -255,29 +262,6 @@ pub async fn handler(
         })?;
 
     let normalized_email = passwordless_response.user.email.to_lowercase();
-
-    // Ensure that the user email matches what email we associated with the code
-    // Only perform this check if the email param was not provided
-    if !params.contains_key("email") {
-        tracing::trace!("no email param provided, performing additional verification");
-        let passwordless_code = ctx
-            .rox_cache_client
-            .get_passwordless_login_code(&normalized_email)
-            .await
-            .map_err(|e| {
-                tracing::error!(error=?e, email=%passwordless_response.user.email, "unable to get passwordless login code");
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "unable to get passwordless login code",
-                )
-                    .into_response()
-            })?;
-
-        if code != passwordless_code {
-            tracing::error!("passwordless code does not match");
-            return Err((StatusCode::UNAUTHORIZED, "invalid code").into_response());
-        }
-    }
 
     // Fail closed if passkey/account state cannot be queried.
     let passkey_state = webauthn::get_account_passkey_state_for_email(&ctx.db, &normalized_email)

@@ -71,7 +71,7 @@ export function ShareTabView(props: {
       );
       return;
     }
-    context.notify.success('Form moved to the trash.');
+    context.announceTrashed(form().id);
     props.onTrashed();
   }
 
@@ -182,7 +182,7 @@ export function ShareTabView(props: {
             label={
               anonymityLocked()
                 ? 'People have responded, so this can’t change.'
-                : 'Nobody in Rox, you included, sees who gave which response.'
+                : 'Nobody in Macro, you included, sees who gave which response.'
             }
             class="self-start"
           >

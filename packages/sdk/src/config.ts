@@ -19,43 +19,43 @@ export type ServiceName =
   | 'unfurl';
 
 export const WEB_APP_URLS: Record<Env, string> = {
-  dev: 'https://dev.rox.one',
-  prod: 'https://rox.one',
+  dev: 'https://dev.macro.com',
+  prod: 'https://macro.com',
   local: 'http://localhost:3000',
 };
 
 export const HOSTS: Record<Env, Record<ServiceName, string>> = {
   dev: {
-    'agent-harness': 'https://dev-gateway.rox.one/agent-harness',
-    storage: 'https://dev-gateway.rox.one/dss',
-    auth: 'https://dev-gateway.rox.one/auth',
-    email: 'https://dev-gateway.rox.one/email',
-    calendar: 'https://dev-gateway.rox.one/calendar',
-    cognition: 'https://dev-gateway.rox.one/cognition',
-    notification: 'https://dev-gateway.rox.one/notification',
-    properties: 'https://dev-gateway.rox.one/dss',
-    search: 'https://dev-gateway.rox.one/dss',
-    'scheduled-action': 'https://dev-gateway.rox.one/scheduled-action',
-    'static-files': 'https://static-file-service-dev.rox.one',
-    connection: 'https://dev-gateway.rox.one/connection-gateway',
-    contacts: 'https://dev-gateway.rox.one/contacts',
-    unfurl: 'https://dev-gateway.rox.one/unfurl',
+    'agent-harness': 'https://dev-gateway.macro.com/agent-harness',
+    storage: 'https://dev-gateway.macro.com/dss',
+    auth: 'https://dev-gateway.macro.com/auth',
+    email: 'https://dev-gateway.macro.com/email',
+    calendar: 'https://dev-gateway.macro.com/calendar',
+    cognition: 'https://dev-gateway.macro.com/cognition',
+    notification: 'https://dev-gateway.macro.com/notification',
+    properties: 'https://dev-gateway.macro.com/dss',
+    search: 'https://dev-gateway.macro.com/dss',
+    'scheduled-action': 'https://dev-gateway.macro.com/scheduled-action',
+    'static-files': 'https://static-file-service-dev.macro.com',
+    connection: 'https://dev-gateway.macro.com/connection-gateway',
+    contacts: 'https://dev-gateway.macro.com/contacts',
+    unfurl: 'https://dev-gateway.macro.com/unfurl',
   },
   prod: {
-    'agent-harness': 'https://gateway.rox.one/agent-harness',
-    storage: 'https://gateway.rox.one/dss',
-    auth: 'https://gateway.rox.one/auth',
-    email: 'https://gateway.rox.one/email',
-    calendar: 'https://gateway.rox.one/calendar',
-    cognition: 'https://gateway.rox.one/cognition',
-    notification: 'https://gateway.rox.one/notification',
-    properties: 'https://gateway.rox.one/dss',
-    search: 'https://gateway.rox.one/dss',
-    'scheduled-action': 'https://gateway.rox.one/scheduled-action',
-    'static-files': 'https://static-file-service.rox.one',
-    connection: 'https://gateway.rox.one/connection-gateway',
-    contacts: 'https://gateway.rox.one/contacts',
-    unfurl: 'https://gateway.rox.one/unfurl',
+    'agent-harness': 'https://gateway.macro.com/agent-harness',
+    storage: 'https://gateway.macro.com/dss',
+    auth: 'https://gateway.macro.com/auth',
+    email: 'https://gateway.macro.com/email',
+    calendar: 'https://gateway.macro.com/calendar',
+    cognition: 'https://gateway.macro.com/cognition',
+    notification: 'https://gateway.macro.com/notification',
+    properties: 'https://gateway.macro.com/dss',
+    search: 'https://gateway.macro.com/dss',
+    'scheduled-action': 'https://gateway.macro.com/scheduled-action',
+    'static-files': 'https://static-file-service.macro.com',
+    connection: 'https://gateway.macro.com/connection-gateway',
+    contacts: 'https://gateway.macro.com/contacts',
+    unfurl: 'https://gateway.macro.com/unfurl',
   },
   local: {
     'agent-harness': 'http://localhost:8101',
@@ -87,7 +87,7 @@ export type TokenSource = string | (() => string | Promise<string>);
 export type BotScope = 'user' | 'team';
 
 /**
- * How the SDK authenticates with Rox.
+ * How the SDK authenticates with Macro.
  *
  * A user has exactly one of two credential fields.
  *
@@ -106,7 +106,7 @@ export type RoxAuth =
   | { type: 'user'; apiKey: string; token?: never }
   | { type: 'bot'; token: TokenSource; scope?: BotScope };
 
-/** Options passed to `new Rox(opts)` and stored on `RoxClient`. */
+/** Options passed to `new Macro(opts)` and stored on `RoxClient`. */
 export interface RoxOpts {
   /** Optional generated API operation events; excludes arguments, URLs and response data. */
   onRequest?: (event: import('./utils/activity').RequestActivity) => void;
@@ -136,4 +136,12 @@ export interface RoxOpts {
    * every request. Bot auth only. Set via `macro.requestedAs(user)` rather
    * than directly. */
   requestedAs?: string;
+  /**
+   * Send the active OpenTelemetry trace context (`traceparent`, `tracestate`)
+   * with every request, through the propagator the process registered, so
+   * Macro's spans for the call join the caller's trace. Off by default: a
+   * browser would need the headers allowed cross-origin. A process with no
+   * propagator or no active span sends nothing.
+   */
+  traceContext?: boolean;
 }

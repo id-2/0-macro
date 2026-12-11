@@ -4,12 +4,15 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
 use rox_user_id::user_id::RoxUserId;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use crate::api::context::{ApiContext, AuthorizationService};
 
-use model::response::{EmptyResponse, ErrorResponse};
+use shared_types::response::{EmptyResponse, ErrorResponse};
 use utoipa::ToSchema;
 
 #[derive(Default, Debug, serde::Serialize, serde::Deserialize, ToSchema)]

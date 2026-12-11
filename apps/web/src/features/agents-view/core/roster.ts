@@ -1,3 +1,4 @@
+import { currentModelId } from '@core/component/AI/constant/model';
 import {
   CURSOR_BOT_HANDLE,
   CURSOR_BOT_ID,
@@ -9,10 +10,16 @@ import {
   ROX_AGENT_NAME,
   ROX_HARNESS_NAME,
 } from '@core/constant/macroAgent';
-import { type AgentKind, kindForHarness, systemBotKind } from './agent-kind';
+import { isMacroNewId } from '@core/constant/macroNew';
+import {
+  type AgentKind,
+  isMacroHarness,
+  kindForHarness,
+  systemBotKind,
+} from './agent-kind';
 
 /**
- * Rox's own chat agent: the deployment's managed default. Started without a
+ * Macro's own chat agent: the deployment's managed default. Started without a
  * `botId`, so the server picks the runtime it is configured to run it on.
  */
 export const ROX_PERSONA_ID = 'macro';
@@ -39,13 +46,13 @@ export type PersistedAgentLike = {
   default_model: string;
 };
 
-/** A registered roxd runtime, as far as the roster cares. */
+/** A registered macrod runtime, as far as the roster cares. */
 export type RuntimeLike = {
   id: string;
   name: string;
   connected: boolean;
   access?: 'owner' | 'user' | 'read' | 'none';
-  /** Set for a team's Rox computer, which is powered off when away. */
+  /** Set for a team's Macro computer, which is powered off when away. */
   computer_id?: string | null;
 };
 
@@ -53,9 +60,9 @@ type RosterShare = 'system' | 'team' | 'private';
 
 /** One agent or coder as the composer, carousel, and roster page show it. */
 export type RosterAgent = {
-  /** Persona id: the bot id, or `ROX_PERSONA_ID` for Rox's default. */
+  /** Persona id: the bot id, or `ROX_PERSONA_ID` for Macro's default. */
   id: string;
-  /** Bot to start sessions for; absent for Rox's default persona. */
+  /** Bot to start sessions for; absent for Macro's default persona. */
   botId?: string;
   kind: AgentKind;
   name: string;
@@ -77,7 +84,7 @@ export type RosterAgent = {
    * so surfaces mark it "Offline" rather than offering a connect flow.
    */
   offline?: boolean;
-  /** Its Rox computer is turned off; it starts again from the ⋯ menu. */
+  /** Its Macro computer is turned off; it starts again from the ⋯ menu. */
   poweredOff?: boolean;
   /** An unavailable agent with a setup action stays clickable. */
   connectLabel?: string;
@@ -109,7 +116,7 @@ export function runtimeLabel(
       return ROX_HARNESS_NAME;
     case 'cursor':
       return 'Cursor';
-    case 'roxd':
+    case 'macrod':
       return (
         runtimes.find((runtime) => runtime.id === harnessId)?.name ??
         'Disconnected machine'
@@ -130,7 +137,7 @@ function runtimeConnected(
       return true;
     case 'cursor':
       return input.cursorConnected;
-    case 'roxd':
+    case 'macrod':
       return (
         input.runtimes.find((runtime) => runtime.id === harnessId)?.connected ??
         false
@@ -188,8 +195,8 @@ function persistedAgent(
   const runtime = input.runtimes.find((item) => item.id === harnessId);
   // A computer that is away is turned off; there is nothing to reconnect.
   const poweredOff =
-    agent.harness === 'roxd' && !connected && !!runtime?.computer_id;
-  const disconnected = agent.harness === 'roxd' && !connected && !poweredOff;
+    agent.harness === 'macrod' && !connected && !!runtime?.computer_id;
+  const disconnected = agent.harness === 'macrod' && !connected && !poweredOff;
   // A resident answers anyone who can reach it; a coding agent needs the person
   // prompting it to have access to its machine.
   const runtimeAccess = runtime?.access;
@@ -206,7 +213,10 @@ function persistedAgent(
     avatarUrl: agent.bot.avatar_url ?? undefined,
     harness: agent.harness,
     harnessId,
-    defaultModel: agent.default_model,
+    // A Macro agent saved on a retired model runs on its replacement.
+    defaultModel: isMacroHarness(agent.harness)
+      ? currentModelId(agent.default_model)
+      : agent.default_model,
     share: agent.bot.owner?.type === 'team' ? 'team' : 'private',
     runtime: {
       label: runtimeLabel(agent.harness, harnessId, input.runtimes),
@@ -266,7 +276,7 @@ export function buildAgentRoster(input: RosterInput): RosterAgent[] {
   ];
 }
 
-/** Every agent belongs in the picker; Rox is represented by model choices. */
+/** Every agent belongs in the picker; Macro is represented by model choices. */
 export function rosterForAgentPicker(
   roster: readonly RosterAgent[]
 ): RosterAgent[] {
@@ -292,4 +302,22 @@ export function kindForBot(
     roster.find((agent) => agent.botId === bare)?.kind ??
     'agent'
   );
+}
+
+/**
+ * The roster agent a mention names: mentions carry the `bot|<uuid>` principal,
+ * and Macro's mention stands for the default persona, which has no bot id.
+ */
+export function rosterAgentForMention(
+  roster: readonly RosterAgent[],
+  mentionedId: string
+): RosterAgent | undefined {
+  if (!mentionedId.startsWith('bot|')) return undefined;
+  // The @ menu mentions Macro as the agent-session bot (`macroMentionUser`);
+  // older content uses the classic chat bot. Both are Macro's persona.
+  if (isMacroNewId(mentionedId) || isMacroAgentId(mentionedId)) {
+    return roster.find((agent) => agent.id === ROX_PERSONA_ID);
+  }
+  const botId = mentionedId.slice('bot|'.length);
+  return roster.find((agent) => agent.botId === botId);
 }

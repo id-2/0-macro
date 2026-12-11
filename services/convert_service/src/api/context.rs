@@ -1,9 +1,11 @@
 use axum::extract::FromRef;
-use rox_authorization::{
-    RoxAuthorizationServiceImpl, RoxAuthorizationState, NoopMacroAuthJwtValidator,
-};
 use s3_client::S3;
 use std::sync::Arc;
+use {
+    rox_authorization_core::service::RoxAuthorizationServiceImpl,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_outbound::NoopMacroAuthJwtValidator,
+};
 
 use crate::config::Config;
 

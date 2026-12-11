@@ -26,8 +26,8 @@ enum NavigationOutput<'a> {
     /// handler about iframes and pages alike, so allowing a third-party
     /// document for an iframe would also let it replace the app.
     Internal,
-    /// A link to content inside the Rox app whose literal [Url] points at
-    /// the remote website (e.g. `https://rox.one/app/...`). The webview
+    /// A link to content inside the Macro app whose literal [Url] points at
+    /// the remote website (e.g. `https://macro.com/app/...`). The webview
     /// must not load it — that would replace the running SPA with the live
     /// site — so the navigation is cancelled and re-emitted as a `navigate`
     /// event for the SPA router to handle in-place.
@@ -107,7 +107,7 @@ impl RoxNavigationPlugin {
 
     #[tracing::instrument(ret, level = tracing::Level::DEBUG, skip(self))]
     fn get_destination<'a>(&self, url: &'a Url) -> NavigationOutput<'a> {
-        // checked before the allowlist: app link hosts (e.g. dev.rox.one)
+        // checked before the allowlist: app link hosts (e.g. dev.macro.com)
         // are not necessarily allowlisted webview domains
         if let Some(scheme) = self.as_app_link(url) {
             return NavigationOutput::AppLink(scheme);

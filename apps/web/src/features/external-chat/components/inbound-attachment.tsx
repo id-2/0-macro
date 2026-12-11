@@ -1,6 +1,6 @@
 import FileIcon from '@phosphor/file.svg';
-import SpinnerIcon from '@phosphor/spinner.svg';
 import WarningIcon from '@phosphor/warning-circle.svg';
+import { Spinner } from '@ui/components/Spinner';
 import { Match, Show, Switch } from 'solid-js';
 import type { InboundAttachment } from '../core/attachments';
 
@@ -46,7 +46,7 @@ export function AttachmentChip(props: {
 
 /**
  * A WhatsApp file that isn't stored yet (still importing, failed, or of a
- * kind Rox can't keep), or one whose file can't be fetched. Every state is
+ * kind Macro can't keep), or one whose file can't be fetched. Every state is
  * the same height, so the channel doesn't jump when it resolves.
  */
 export function InboundAttachmentPlaceholder(props: {
@@ -60,10 +60,7 @@ export function InboundAttachmentPlaceholder(props: {
     >
       <Switch>
         <Match when={props.state === 'loading'}>
-          <SpinnerIcon
-            class="size-4 shrink-0 animate-spin"
-            aria-hidden="true"
-          />
+          <Spinner decorative class="size-4 shrink-0" />
           <span role="status" class="min-w-0 truncate">
             Loading {props.fileName}…
           </span>
@@ -77,7 +74,7 @@ export function InboundAttachmentPlaceholder(props: {
         <Match when={props.state === 'unsupported'}>
           <WarningIcon class="size-4 shrink-0" aria-hidden="true" />
           <span class="min-w-0 truncate">
-            {props.fileName} can't be shown in Rox
+            {props.fileName} can't be shown in Macro
           </span>
         </Match>
       </Switch>

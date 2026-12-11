@@ -3,19 +3,43 @@
 
 use std::sync::Arc;
 
+use self::sql_types::AccessLevel;
+
+mod sql_types;
+
 use crate::{
     api::util::count_occurrences,
     service::{
         document_event_publisher::publish_document_purged_event,
-        entity_mutation::{EntityLifecycleService, LifecycleError},
+        entity_mutation::{EntityLifecycleService, LifecycleError, ThreadChannelShare},
     },
 };
-use entity_mutation::EntityMutationActor;
-use rox_event_broker::RoxEventBroker;
+use channels_core::models::ChannelType;
+use entity_kind::{Entity, EntityType};
+use entity_mutation_core::EntityMutationActor;
+use rox_event_broker_core::RoxEventBroker;
 use rox_sha_count_client::Redis;
-use model_entity::{Entity, EntityType};
-use models_permissions::share_permission::UpdateSharePermissionRequestV2;
+use rox_user_id::user_id::RoxUserIdStr;
+use permissions_types::share_permission::UpdateSharePermissionRequestV2;
 use sqlx::PgPool;
+
+struct StoredThreadChannelShare {
+    channel_id: uuid::Uuid,
+    access_level: AccessLevel,
+    channel_name: Option<String>,
+    channel_type: ChannelType,
+}
+
+impl From<StoredThreadChannelShare> for ThreadChannelShare {
+    fn from(row: StoredThreadChannelShare) -> Self {
+        Self {
+            channel_id: row.channel_id,
+            access_level: row.access_level.into(),
+            channel_name: row.channel_name,
+            channel_type: row.channel_type,
+        }
+    }
+}
 
 /// Wrap a legacy client failure as an internal lifecycle error.
 macro_rules! internal {
@@ -53,6 +77,34 @@ impl<B: RoxEventBroker> DssEntityLifecycleAdapter<B> {
 }
 
 impl<B: RoxEventBroker> EntityLifecycleService for DssEntityLifecycleAdapter<B> {
+    #[tracing::instrument(skip_all, fields(%thread_id))]
+    async fn thread_channel_shares(
+        &self,
+        thread_id: uuid::Uuid,
+        viewer: &RoxUserIdStr<'_>,
+    ) -> Result<Vec<ThreadChannelShare>, LifecycleError> {
+        let mut transaction = self.db.begin().await.map_err(|error| internal!(error))?;
+        sqlx::query!("SET LOCAL statement_timeout = '5s'")
+            .execute(&mut *transaction)
+            .await
+            .map_err(|error| internal!(error))?;
+
+        let shares = sqlx::query_file_as!(
+            StoredThreadChannelShare,
+            "src/outbound/thread_channel_shares.sql",
+            thread_id,
+            viewer.as_ref(),
+        )
+        .fetch_all(&mut *transaction)
+        .await
+        .map_err(|error| internal!(error))?;
+        transaction
+            .commit()
+            .await
+            .map_err(|error| internal!(error))?;
+        Ok(shares.into_iter().map(Into::into).collect())
+    }
+
     async fn update_thread_share_policy(
         &self,
         actor: &EntityMutationActor,
@@ -157,9 +209,9 @@ impl<B: RoxEventBroker> EntityLifecycleService for DssEntityLifecycleAdapter<B> 
 #[cfg(test)]
 mod test {
     use super::*;
-    use rox_event_broker::NoopMacroEventBroker;
+    use permissions_types::share_permission::{LinkShare, access_level::AccessLevel};
+    use rox_event_broker_core::NoopMacroEventBroker;
     use rox_user_id::user_id::RoxUserIdStr;
-    use models_permissions::share_permission::{LinkShare, access_level::AccessLevel};
 
     async fn migrate_for_test(pool: &PgPool) {
         let migrations = rox_db_migrator::ROX_DB_MIGRATIONS

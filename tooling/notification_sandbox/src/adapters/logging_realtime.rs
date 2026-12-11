@@ -2,7 +2,7 @@ use std::collections::HashSet;
 
 use rox_user_id::cowlike::CowLike;
 use rox_user_id::user_id::RoxUserIdStr;
-use notification::domain::ports::RealtimeSender;
+use notification_core::ports::RealtimeSender;
 use rootcause::Report;
 use serde::Serialize;
 

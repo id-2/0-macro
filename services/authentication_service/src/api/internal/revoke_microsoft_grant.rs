@@ -1,7 +1,10 @@
 use crate::api::context::{ApiContext, AuthorizationService};
 use axum::{Json, extract::State, http::StatusCode};
-use rox_authorization::{InternalOnly, RoxAuthorizationExtractor};
 use uuid::Uuid;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[derive(serde::Deserialize)]
 pub struct Request {

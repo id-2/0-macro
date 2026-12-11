@@ -6,11 +6,14 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal, UserOrInternalCaller};
-use model::response::ErrorResponse;
+use shared_types::response::ErrorResponse;
 use std::sync::Arc;
 use strum_macros::AsRefStr;
 use thiserror::Error;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal, rox_authorization_inbound::UserOrInternalCaller,
+};
 
 #[derive(Debug, Error, AsRefStr)]
 pub enum BulkDeleteError {

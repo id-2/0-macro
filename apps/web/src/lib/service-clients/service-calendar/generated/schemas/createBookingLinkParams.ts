@@ -7,7 +7,7 @@
 
 export type CreateBookingLinkParams = {
   /**
-   * Existing Rox team; omit for the caller's personal booking links.
+   * Existing Macro team; omit for the caller's personal booking links.
    */
   teamId?: string;
 };

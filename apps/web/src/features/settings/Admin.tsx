@@ -8,6 +8,7 @@ import {
 } from '@app/lib/debugSettings';
 import { Button, ToggleSwitch } from '@ui';
 import { For } from 'solid-js';
+import { CacheSyncDebug } from './components/cache-sync-debug';
 import { SettingsCard, SettingsPage, SettingsRow } from './primitives';
 
 function DebugSettingRow(props: { setting: DebugSettingDef }) {
@@ -33,7 +34,7 @@ export function Admin() {
   return (
     <SettingsPage
       title="Debug"
-      description="Local toggles for debugging — only visible to Rox staff."
+      description="Local toggles and diagnostics for debugging — only visible to Rox staff."
       actions={
         <Button
           variant="secondary"
@@ -50,6 +51,8 @@ export function Admin() {
           {(setting) => <DebugSettingRow setting={setting} />}
         </For>
       </SettingsCard>
+
+      <CacheSyncDebug />
     </SettingsPage>
   );
 }

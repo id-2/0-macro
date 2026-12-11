@@ -10,7 +10,7 @@ import {
   useMeetingsQuery,
 } from '@queries/call/meetings';
 import { useNavigate } from '@solidjs/router';
-import { Button, Dialog, Panel } from '@ui';
+import { Button, Dialog, Panel, Skeleton } from '@ui';
 import { createSignal, Match, Switch } from 'solid-js';
 import { type ManagedMeeting, MeetingList } from './components/meeting-list';
 
@@ -32,20 +32,15 @@ export function ManageMeetingsDialog(props: { onClose: () => void }) {
       : [];
 
   const copy = async (meeting: ManagedMeeting) => {
-    if (await writeClipboardData({ 'text/plain': meeting.url })) {
-      toast.success('Call link copied');
-    } else {
-      toast.failure(
-        'Could not copy link. Select the link and copy it manually.'
-      );
-    }
+    if (await writeClipboardData({ 'text/plain': meeting.url })) return true;
+    toast.failure('Could not copy link. Select the link and copy it manually.');
+    return false;
   };
 
   const revoke = async (id: string) => {
     try {
       await cancel.mutateAsync(id);
       setConfirmId(undefined);
-      toast.success('Call link revoked');
     } catch {
       toast.failure('Could not revoke call link. Please try again.');
     }
@@ -66,13 +61,17 @@ export function ManageMeetingsDialog(props: { onClose: () => void }) {
         </Panel.Header>
         <Panel.Body class="px-6 pb-6">
           <Dialog.Description class="text-sm text-ink-muted mb-2">
-            Anyone with a link can join, including guests without a Rox
+            Anyone with a link can join, including guests without a Macro
             account. Manage scheduled events in Calendar.
           </Dialog.Description>
           <div class="max-h-[60vh] overflow-y-auto">
             <Switch>
               <Match when={meetings.isPending}>
-                <p class="py-8 text-sm text-ink-muted">Loading call links…</p>
+                <Skeleton.List
+                  label="Loading call links"
+                  variant="entity"
+                  count={3}
+                />
               </Match>
               <Match when={meetings.isError}>
                 <p class="py-4 text-sm text-ink-muted">
@@ -87,7 +86,7 @@ export function ManageMeetingsDialog(props: { onClose: () => void }) {
               </Match>
               <Match when={list().length === 0}>
                 <p class="py-8 text-sm text-ink-muted">
-                  Add a Rox call to a calendar event to get your first link.
+                  Add a Macro call to a calendar event to get your first link.
                 </p>
               </Match>
               <Match when={list().length > 0}>
@@ -95,7 +94,7 @@ export function ManageMeetingsDialog(props: { onClose: () => void }) {
                   meetings={list()}
                   confirmId={confirmId()}
                   revokingId={cancel.isPending ? cancel.variables : undefined}
-                  onCopy={(meeting) => fireAndForget(copy(meeting), 'meetings')}
+                  onCopy={copy}
                   onJoin={(meeting) => {
                     props.onClose();
                     navigate(getMeetingPath(meeting.shareToken));

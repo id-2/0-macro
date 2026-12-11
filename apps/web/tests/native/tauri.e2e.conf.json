@@ -1,6 +1,6 @@
 {
   "identifier": "com.rox.one.e2e",
-  "productName": "Rox E2E",
+  "productName": "Macro E2E",
   "build": {
     "devUrl": "http://localhost:3009",
     "beforeDevCommand": "",
@@ -9,7 +9,7 @@
   "app": {
     "windows": [{
       "label": "main",
-      "title": "Rox E2E",
+      "title": "Macro E2E",
       "url": "app/component/mail",
       "width": 1440,
       "height": 1000,

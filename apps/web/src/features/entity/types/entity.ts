@@ -2,8 +2,12 @@ import type { DateValue } from '@core/util/date';
 import type { ArchiveCause } from '@service-agent-harness/generated/schemas';
 import type { ApiLabel } from '@service-email/generated/schemas';
 import type {
+  CodeReviewStack,
   GithubPullRequestCheckRun,
   GithubPullRequestComment,
+  GithubPullRequestReview,
+  GithubPullRequestReviewDecision,
+  GithubPullRequestUser,
   SoupCountedReaction,
   SoupLabel,
   SoupMessageAttachment,
@@ -15,6 +19,7 @@ import type {
 import type { AccessLevel } from '@service-storage/generated/schemas/accessLevel';
 import type { EntityAppearance } from '@service-storage/generated/schemas/entityAppearance';
 import type {
+  GraphqlDocumentQuickAccessPermissionFragment,
   GraphqlEmailFocusCategory,
   GraphqlEmailImportanceTrend,
 } from '@service-storage/graphql/generated/graphql';
@@ -85,12 +90,26 @@ export type GithubPullRequestEntity = ForeignEntityBase & {
     labels: GithubPullRequestLabel[];
     authorLogin?: string;
     authorId?: number;
-    /** The pull request description (body), when stored. */
+    authorGithubUserId?: string;
+    githubCreatedAt?: string;
+    githubUpdatedAt?: string;
     description?: string;
-    /** The branch carrying the pull request's changes, when stored. */
     headBranch?: string;
-    /** Whether the pull request is a draft, when known. */
+    baseBranch?: string;
+    defaultBranch?: string;
     draft?: boolean;
+    assignees?: GithubPullRequestUser[];
+    requestedReviewers?: GithubPullRequestUser[];
+    requestedReviewerGithubUserIds?: string[];
+    reviews?: GithubPullRequestReview[];
+    /** Sync-owned native stack; absent until a complete provider read succeeds. */
+    stack?: CodeReviewStack | null;
+    reviewDecision?: GithubPullRequestReviewDecision | null;
+    hasConflicts?: boolean;
+    mergedBy?: GithubPullRequestUser | null;
+    closedBy?: GithubPullRequestUser | null;
+    mergedAt?: string | null;
+    closedAt?: string | null;
   };
 };
 
@@ -268,6 +287,11 @@ export type BaseDocumentEntity = EntityBase & {
   projectId?: string;
   subType?: SubType;
   properties?: SoupProperty[];
+  /** Cached viewer access, absent on non-Soup history. */
+  viewerPermission?: GraphqlDocumentQuickAccessPermissionFragment['viewerPermission'];
+  /** Batched authoritative dependency facts from GraphQL. */
+  isBlocked?: boolean;
+  openBlockerIds?: readonly string[];
 };
 
 export type TaskEntity = EntityBase & {
@@ -275,6 +299,11 @@ export type TaskEntity = EntityBase & {
   fileType: 'md';
   subType: { type: 'task'; is_completed?: boolean };
   projectId?: string;
+  /** Cached viewer access, absent on non-Soup history. */
+  viewerPermission?: GraphqlDocumentQuickAccessPermissionFragment['viewerPermission'];
+  /** Batched authoritative dependency facts from GraphQL. */
+  isBlocked?: boolean;
+  openBlockerIds?: readonly string[];
 };
 
 export type SnippetEntity = EntityBase & {
@@ -336,7 +365,7 @@ export type EmailEntity = EntityBase & {
   isSignal?: boolean;
   done: boolean;
   /** Whether any message was received rather than drafted or sent. Only such
-   * threads can return to the inbox. Unknown on REST Soup rows. */
+   * threads can return to the inbox. Unknown when a read does not select it. */
   hasReceivedMail?: boolean;
   projectId?: string;
   participants?: EmailThreadParticipants;
@@ -358,12 +387,14 @@ export type EmailEntity = EntityBase & {
 export type ProjectEntity = EntityBase & {
   type: 'project';
   projectId?: string;
+  /** Present when this folder is the backing container of a native project (initiative). */
+  initiativeId?: string;
   properties?: SoupProperty[];
 };
 
 export type CallStatus = StorageCallStatus;
 
-/** Session-scoped guest identity on a call; not a Rox account. */
+/** Session-scoped guest identity on a call; not a Macro account. */
 export type CallGuest = {
   id: string;
   displayName: string;
@@ -378,7 +409,7 @@ export type CallEntity = EntityBase & {
   /** Compatibility flag derived from status. */
   attended: boolean;
   durationMs?: number;
-  /** Rox users only; guests are listed separately in `guests`. */
+  /** Macro users only; guests are listed separately in `guests`. */
   participantIds: string[];
   guests?: CallGuest[];
   summary?: string;
@@ -432,11 +463,16 @@ export type CrmCompanyDomain = {
 export type CrmCompanyEntity = EntityBase & {
   type: 'crm_company';
   teamId: string;
+  iconUrl?: string | null;
+  /** Custom image from the authorized company projection. */
+  customLogoFileId?: string | null;
   description?: string;
   /** Whether team-wide email visibility is enabled for this company.
    * `undefined` means not loaded — search results don't carry it; the
    * full value arrives with the soup row or the company detail query. */
   emailSync?: boolean;
+  /** Team domain exclusions, supplied by the company detail response. */
+  emailBlocked?: boolean;
   /** Whether the company has been hidden from the CRM listings. Only
    * admin/owner team members can see `hidden: true` rows from the soup
    * endpoint. */
@@ -463,7 +499,10 @@ export type CrmContactEntity = EntityBase & {
   hidden: boolean;
 };
 
-/** A Rox Database. Not a Soup entity: it has no view history, so `createdAt` is its only timestamp. */
+/**
+ * A Macro Database. An opt-in Soup kind: a list gets databases only by naming
+ * them in `databaseFilter`. It has no view history.
+ */
 export type DatabaseEntity = EntityBase & {
   type: 'database';
   /** What the viewer may do with the database. */
@@ -473,7 +512,7 @@ export type DatabaseEntity = EntityBase & {
 };
 
 /**
- * A paired runtime (a roxd machine). Only the notifications inbox lists it,
+ * A paired runtime (a macrod machine). Only the notifications inbox lists it,
  * for the access notifications filed under it; it opens in Settings → Machines.
  */
 export type HarnessEntity = EntityBase & {
@@ -488,7 +527,7 @@ export type TeamEntity = EntityBase & {
   type: 'team';
 };
 
-/** A Rox Form. Like a database, not a Soup entity: `createdAt` is its only timestamp. */
+/** A Macro Form. Like a database, an opt-in Soup kind (`formFilter`) with no view history. */
 export type FormEntity = EntityBase & {
   type: 'form';
   /** What the viewer may do: view responds, edit builds and reads responses. */
@@ -533,6 +572,10 @@ export type CalendarEventEntity = EntityBase & {
 /** A native project, distinct from folder entities. */
 export type InitiativeEntity = EntityBase & {
   type: 'initiative';
+  /** Backing folder ID in Drive, if provisioned. */
+  folderId?: string;
+  /** Parent folder ID where this project sits in Drive (undefined at Drive root). */
+  parentFolderId?: string;
   properties?: SoupProperty[];
 };
 
@@ -713,7 +756,7 @@ export const isCrmContactEntity = (
   return entity.type === 'crm_contact';
 };
 
-/** The full-email identity shared by CRM contacts and Rox users. Plus
+/** The full-email identity shared by CRM contacts and Macro users. Plus
  * aliases stay distinct, as in the backend's authorized contact deduplication. */
 export const crmContactEmailKey = (email: string) => email.trim().toLowerCase();
 

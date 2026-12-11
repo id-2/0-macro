@@ -4,7 +4,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
+use rox_authorization_inbound::{RoxAuthorizationExtractor, UserOrInternal};
 use rox_db_client::user::claim_handle::{ClaimHandleError, claim_handle};
 use rox_user_id::handle::MailboxHandle;
 

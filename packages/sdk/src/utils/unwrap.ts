@@ -25,7 +25,7 @@ function errorDetail(data: unknown): string {
 }
 
 /**
- * A non-2xx HTTP response (Rox API, or a raw fetch like presigned downloads).
+ * A non-2xx HTTP response (Macro API, or a raw fetch like presigned downloads).
  * The message includes the server's explanation, such as a validation error,
  * and `data` holds the parsed error body.
  */
@@ -37,8 +37,8 @@ export class RoxApiError extends RoxError {
     const detail = errorDetail(data);
     super(
       detail
-        ? `Rox API error ${status}: ${detail}`
-        : `Rox API error ${status}`,
+        ? `Macro API error ${status}: ${detail}`
+        : `Macro API error ${status}`,
     );
     this.name = 'RoxApiError';
   }
@@ -69,11 +69,41 @@ export class RoxForbiddenError extends RoxApiError {
   }
 }
 
-/** The API error class for an HTTP status. */
-function apiError(status: number, data: unknown): RoxApiError {
-  return status === 403
-    ? new RoxForbiddenError(data)
-    : new RoxApiError(status, data);
+/**
+ * A 429: the service, or the source behind it, asked to slow down.
+ * `retryAfterSeconds` is how long it asked to wait, when it said; retry the
+ * same call no sooner.
+ */
+export class RoxRateLimitedError extends RoxApiError {
+  constructor(
+    data: unknown,
+    readonly retryAfterSeconds: number | undefined,
+  ) {
+    super(429, data);
+    this.name = 'RoxRateLimitedError';
+  }
+}
+
+/** The whole seconds a `Retry-After` header asks to wait, if it names any. */
+function retryAfterSeconds(response: Response | undefined): number | undefined {
+  const seconds = Number(response?.headers.get('Retry-After'));
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
+}
+
+/** The API error class for a failed response. */
+function apiError(
+  status: number,
+  data: unknown,
+  response: Response | undefined,
+): RoxApiError {
+  return match(status)
+    .returnType<RoxApiError>()
+    .with(403, () => new RoxForbiddenError(data))
+    .with(
+      429,
+      () => new RoxRateLimitedError(data, retryAfterSeconds(response)),
+    )
+    .otherwise(() => new RoxApiError(status, data));
 }
 
 /** The API succeeded but the addressed entity doesn't exist in the result. */
@@ -86,7 +116,8 @@ export class RoxNotFoundError extends RoxError {
 
 /**
  * Turn a hey-api `{ data, error, response? }` result into either the success
- * payload or a thrown RoxApiError (RoxForbiddenError for a 403).
+ * payload or a thrown RoxApiError (RoxForbiddenError for a 403,
+ * RoxRateLimitedError for a 429).
  */
 export function unwrap<TData, TError>(res: {
   data?: TData;
@@ -94,6 +125,6 @@ export function unwrap<TData, TError>(res: {
   response?: Response;
 }): TData {
   if (res.error !== undefined)
-    throw apiError(res.response?.status ?? 0, res.error);
+    throw apiError(res.response?.status ?? 0, res.error, res.response);
   return res.data as TData;
 }

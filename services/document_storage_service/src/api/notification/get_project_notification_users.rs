@@ -3,9 +3,12 @@ use axum::Json;
 use axum::extract::State;
 use axum::response::Response;
 use axum::{extract::Path, http::StatusCode, response::IntoResponse};
-use rox_authorization::{InternalOnly, RoxAuthorizationExtractor};
-use model::response::GenericErrorResponse;
+use shared_types::response::GenericErrorResponse;
 use sqlx::PgPool;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[derive(serde::Deserialize)]
 pub struct Params {

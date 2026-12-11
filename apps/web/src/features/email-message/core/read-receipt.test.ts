@@ -80,11 +80,11 @@ describe('read receipts', () => {
   it('builds one pixel prefix per host without doubled slashes', () => {
     expect(
       readReceiptPixelPrefixes([
-        'https://gateway.rox.one/email',
+        'https://gateway.macro.com/email',
         'http://localhost:8087/',
       ])
     ).toEqual([
-      'https://gateway.rox.one/email/opens/',
+      'https://gateway.macro.com/email/opens/',
       'http://localhost:8087/opens/',
     ]);
   });

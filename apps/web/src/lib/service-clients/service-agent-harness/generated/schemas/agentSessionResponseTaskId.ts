@@ -6,6 +6,6 @@
  */
 
 /**
- * The Rox task the session was linked to.
+ * The Macro task the session was linked to.
  */
 export type AgentSessionResponseTaskId = string | null;

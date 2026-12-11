@@ -2,10 +2,13 @@ use crate::api::context::{ApiContext, AuthorizationService};
 use axum::extract::State;
 use axum::response::Response;
 use axum::{Extension, Json};
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::response::ErrorResponse;
-use models_email::service::link::Link;
+use email_types::service::link::Link;
+use shared_types::response::ErrorResponse;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// Response containing list of blocked email addresses.
 #[derive(Debug, serde::Serialize, serde::Deserialize, ToSchema)]

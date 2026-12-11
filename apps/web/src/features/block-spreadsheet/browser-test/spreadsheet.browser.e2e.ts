@@ -507,7 +507,7 @@ test('explains that legacy .xls workbooks convert when uploaded', async ({
   });
   await expect(
     page.getByText(
-      'Legacy .xls workbooks are converted when uploaded. Upload the file, then choose Edit in Rox.'
+      'Legacy .xls workbooks are converted when uploaded. Upload the file, then choose Edit in Macro.'
     )
   ).toBeVisible();
   await expect(

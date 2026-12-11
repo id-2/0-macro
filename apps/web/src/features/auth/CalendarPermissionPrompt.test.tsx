@@ -87,7 +87,7 @@ describe('CalendarPermissionPrompt', () => {
     expect(screen.getAllByRole('status')).toHaveLength(1);
     expect(
       screen.getByText(
-        'Rox can now sync your calendar. Grant calendar access for own@example.com to turn it on.'
+        'Macro can now sync your calendar. Grant calendar access for own@example.com to turn it on.'
       )
     ).toBeTruthy();
     expect(screen.queryByText(/delegated@example\.com/)).toBeNull();
@@ -110,6 +110,31 @@ describe('CalendarPermissionPrompt', () => {
     renderPrompt();
 
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('tells an inbox whose calendar stopped syncing to reconnect, past an old Enable dismissal', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(PERSIST_KEY, JSON.stringify(['old']));
+    setLinks([
+      link('old', { has_calendar_data: true, is_sync_active: true }),
+      link('new', { is_sync_active: true }),
+    ]);
+    renderPrompt();
+
+    expect(screen.getByText('Calendar stopped syncing')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Reconnect old@example.com to show its events in Macro again.'
+      )
+    ).toBeTruthy();
+    expect(screen.getByText('Enable calendar')).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Reconnect' }));
+    expect(mocks.startAddInbox).toHaveBeenCalledWith({
+      scopes: 'calendar',
+      provider: 'GMAIL',
+      reconnectLinkId: 'old',
+      emailAddress: 'old@example.com',
+    });
   });
 
   it('keeps a closed prompt closed while the viewer is still loading', () => {

@@ -6,7 +6,8 @@ use std::sync::Arc;
 use analytics_client::{
     AnalyticsClient, AnalyticsClientConfig, BackgroundSender, PostHogConfig, ProductEventProperties,
 };
-use entity_access::{domain::ports::AccessRepository, outbound::PgAccessRepository};
+use entity_access_core::ports::AccessRepository;
+use entity_access_outbound::PgAccessRepository;
 use rox_env::Environment;
 use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;

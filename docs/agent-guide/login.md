@@ -14,8 +14,8 @@
    clears the boxes and refocuses them for retyping. The auth service allows five code
    checks a minute per address; past that the step shows "Too many attempts. Wait a minute,
    then try again." and keeps the code. Requesting a new code does not lift that wait.
-5. First login auto-creates the user, seeds onboarding content (a "Rox Support x <name>"
-   channel, a "Rox how to guide" doc favorite, three sample tasks), and lands on
+5. First login auto-creates the user, seeds onboarding content (a "Macro Support x <name>"
+   channel, a "Macro how to guide" doc favorite, three sample tasks), and lands on
    `/app/home`. The starter documents share a personal `docs` tag; the
    guide's `#` example is an inline mention of that same tag. A tag attachment
    failure does not block the remaining content; signup retries repair tags
@@ -68,7 +68,7 @@ Microsoft's place (see [running locally](../development/running-locally.md#micro
 
 `/app/signup/agent` is the agent signup page: Google or an emailed code, without
 the opening slides. The first slide of `/app/signup` links to it (`Sign up as
-agent`), as does `/mobile-signup`, and the marketing site's HTML carries a hidden
+agent`), and the marketing site's HTML carries a hidden
 notice pointing agents there. A new account made there, or by redeeming an invite
 sent with `team.invite(email, { agent: true })`, is an agent. An existing account keeps its
 type. An agent invite email links to `/app/signup/agent?team_invite=<id>`; a signed-in
@@ -76,12 +76,14 @@ account that isn't a new agent continues to `/app/team-invite?id=<id>`.
 
 After the code or Google sign-in, an agent skips onboarding and goes to
 `/app/agent-setup`, a markdown page with the SDK token as plain page text, the
-product and SDK docs links, how to set a name and profile picture, install and pair
-`roxd`, and create more tokens, and a link to the app. The app shell sends an unconfirmed agent back here. An
+product and SDK docs links, how to set a name and profile picture and create
+more tokens, and a link to the app. The app shell sends an unconfirmed agent back here. An
 invited agent also joins the inviting team at this point; if that fails, the page
 says so and the invite stays pending: reloading tries again, and the emailed invite
-link still works after confirming. Each reload before following the link to
-`/app/agent-setup/done` replaces the token; afterwards the page redirects to the app.
+link still works after confirming. The token is shown once: until the agent follows
+the link to `/app/agent-setup/done`, later visits keep that token live and say it was
+already issued, with a **Get a new token** button that replaces it (the old one stops
+working). After confirming, the page redirects to the app.
 
 An email agent signup skips the seeded content and marketing emails. A Google agent
 signup is flagged when the sign-in returns, after FusionAuth's `user.create` webhook
@@ -95,9 +97,15 @@ the web inbox link flow returns to `/app/inbox-link-callback` on the originating
 
 On desktop, connecting a Gmail or Outlook account, reconnecting one, or enabling
 calendar opens the selected provider's consent in the system browser. The app
-stays open; the callback is
-`macro:///inbox-link-callback?link_id=...`, which provisions the inbox using the
-existing app session and restores the saved layout, including its query and hash.
+stays open. The consent returns to `/app/inbox-link-return.html` on the web
+origin, which says how the connect ended (finished, canceled, expired, needs
+admin approval, email permissions not granted, or failed), opens
+`macro:///inbox-link-callback?link_id=...` itself and keeps **Return to Macro**
+for a browser that blocked or dismissed it. The deep link provisions the inbox
+using the existing app session and restores the saved layout, including its
+query and hash. Check that the browser ends on that page, not on the
+provider's last page, and that its link names the same `link_id`; clicking the
+link again after the app connected only brings the app forward.
 Verify each enabled provider, including reconnects with email-only and calendar
 permissions. Check that opening consent alone does not report an account
 connected, that returning from consent shows the second account, and that
@@ -133,8 +141,27 @@ quietly, `admin_consent_required` shows the Microsoft approval dialog,
 screen, so nothing was connected and the auth service tried, best effort, to
 revoke the partial grant at Google unless an inbox for that address still
 works on it) shows a persistent `Email access required`
-prompt whose `Try again` reopens `Connect email`, and anything else shows a
-failure toast.
+prompt whose `Try again` reopens `Connect email`, `expired` (the browser
+finished a consent whose attempt had expired, or that a newer connect had
+replaced, also while the callback was exchanging its code) shows `Account not
+connected` with `Connect again`, `identity_conflict` (the address is already
+connected to this account through a different Microsoft account) shows that
+in a failure toast, and anything else shows a failure toast. A link that fails
+after the consent comes back the same way, not as an error page: Outlook
+without the mailbox permissions it needs (an organization's policy) as
+`admin_consent_required`, and any other failure of either provider (a
+provider or database outage included) as `failed`. Only a state that names
+another person's attempt, which takes tampering, still answers with an error.
+
+Starting a Gmail or Outlook connect replaces that provider's earlier attempts
+that never came back from the provider, so closing a consent page never blocks
+the next try. A connect still refused because five attempts are pending (ones
+that came back but were never finished, or other providers') shows `Too many
+inbox connections in progress` with the time it can start again. To check,
+start a connect and leave its consent page open, then start five more,
+closing each of their consent pages, and confirm the last one still opens its
+consent page; then finish the consent in the first tab and confirm the app
+shows `Account not connected`.
 
 ## Signup in Develop
 
@@ -203,17 +230,17 @@ are not on the hosted OAuth redirect allowlist.
 
 The native welcome screen offers `Create new account` and `Log into existing
 account` before the login form. Startup and background/foreground resume work
-with the scene lifecycle enabled; Rox remains single-window on iPhone and
+with the scene lifecycle enabled; Macro remains single-window on iPhone and
 iPad. The iPad welcome screen can show an `Optimized for iPhone` notice.
 Mobile resume is delivered per window, independently of ordinary focus changes.
 A custom-scheme link to `macro://app/login` now opens the login form both
-while Rox is running and when it cold-starts the app. Verify both cases
+while Macro is running and when it cold-starts the app. Verify both cases
 separately. When signed out, an ordinary launch with no URL should show the
 welcome screen. When signed in, the session should survive restart and the app
 should open its authenticated landing view without replaying an old deep link.
 For simulator checks, `xcrun devicectl device process launch --device <udid>
 --payload-url 'macro://app/login' com.rox.one` delivers the link without
-`simctl openurl`'s confirmation dialog. Terminate Rox first for the cold case.
+`simctl openurl`'s confirmation dialog. Terminate Macro first for the cold case.
 Signed universal links and share-sheet flows still need end-to-end verification;
 see the [Tauri guide](../../apps/web/tauri/src-tauri/README.md#ios-27-scene-lifecycle)
 and [repeatable iOS smoke test](../../apps/web/tests/native/ios/README.md).
@@ -233,6 +260,10 @@ sign-in screen. The reloaded document must start on `#/login`, never on the
 route it signed out from: that route has no session left to load and shows
 loading placeholders indefinitely. Sign out from Settings → Account and from
 Home, and check that `native_webview_started` reports a `#/login` URL.
+Also sign out more than an hour after signing in, once the access token has
+expired: `POST /logout` must still answer 200 with removal cookies, and the next
+sign-in must ask which account to use rather than reuse the signed-out one
+(the server ends the account's single sign-on sessions from the expired token).
 
 ## Native Android
 
@@ -242,10 +273,10 @@ three-button navigation as well as gesture navigation.
 
 The Android welcome screen also offers `Create new account` and `Log into existing
 account`. Google sign-in opens a system browser Auth Tab; completing or canceling
-returns to Rox. Cancel and retry should open a fresh attempt. Enter provider
+returns to Macro. Cancel and retry should open a fresh attempt. Enter provider
 passwords and verification codes only in that browser, never in agent messages.
 For browsers using the Custom Tabs fallback, verify that the callback returns to
-the original Rox task. A callback for another attempt must leave the current
+the original Macro task. A callback for another attempt must leave the current
 attempt pending; a callback after process death must not restore that attempt.
 The first Google sign-in after a fresh install must land in the app, even while
 an over-the-air update finishes downloading: an update reload during the sheet
@@ -257,7 +288,7 @@ After signing in, test background/foreground, force-stop/relaunch, logout, and
 signing in as another account. An entity link opened while signed out should
 remain pending until authentication completes. The destination expires after
 30 minutes and explicit logout clears it. Test both cold and warm delivery;
-forcing an Android intent to Rox proves routing, not verified App Links.
+forcing an Android intent to Macro proves routing, not verified App Links.
 Root links must preserve query parameters through the welcome or inbox redirect,
 including when Android delivers the link after the session gate mounts. Test
 with a harmless marker query; checkout return parameters can trigger analytics
@@ -278,11 +309,20 @@ Use browser Back to return from GitHub: when the page is restored from BFCache,
 it refreshes link status and restores the retry prompt only if reconnection is
 still needed.
 
-## Desktop onboarding
+## Web onboarding
 
-New desktop users enter the same flow from
-`/app/signup`, `/app/login`, or `/app/onboarding`. Marketing Get Started links
-open `/app/signup`. Existing members and native mobile keep their existing routes.
+New web users, on desktop and in phone browsers (including social apps'
+in-app browsers), enter the same flow from `/app/signup`, `/app/login`, or
+`/app/onboarding`. Marketing Get Started links open `/app/signup` on every
+device; the retired `/mobile-signup`, `/mobile-signup-sent`, and
+`/app/mobile-email-signup` paths forward there with their query. Existing
+members and the native apps keep their existing routes. Check the flow at
+390px with touch emulation and a short (about 660px) in-app-browser height.
+In a phone browser, finishing onboarding (Free, the trial's return from
+Stripe, or the routines step) ends on **Macro is better on desktop.** with
+**Download app** (the App Store, or Google Play on Android) and **Continue in
+browser**, which enters the app where desktop would have gone. Computers and
+the native apps skip it.
 
 Signed-out `/app/signup` starts at the workspace color picker, followed by feature
 interests and security. No account is required for these slides. The signed-out
@@ -290,11 +330,13 @@ page should remain stable after the session check returns
 401; it must not alternate with the loading screen or reset a selected color.
 Verify that Continue advances without signing in. Below the color
 picker, "Already have an account? Sign in instead" opens `/app/login`. At the work-email
-step, Continue with Google creates the Rox account and links the primary
-inbox; Continue with Microsoft below it (behind the `enable-microsoft-signup-v2`
+step, Continue with Google creates the Macro account and links the primary
+inbox; Continue with Microsoft below it (behind the `enable-microsoft-signup`
 flag, on only in Vite development-mode builds) creates the account through the
 FusionAuth `microsoft` identity provider (work, school, and personal accounts;
-it accepts only an email whose domain Microsoft verified, the `xms_edov` claim),
+it requires an email in the verified ID token matching UserInfo when supplied. Work and
+school accounts need a positive `xms_edov` claim. A missing claim is accepted
+only for the exact consumer tenant and issuer; explicit negatives still fail),
 then the signed-in work step continues straight into Outlook consent (mail and
 calendar) when `enable-outlook` admits the user. Declining or a tenant that
 needs admin approval leaves the account on the work step, which offers Google,
@@ -311,12 +353,13 @@ cream background, black headings, muted warm text, and brighter ivory inputs and
 integration tiles. Dark mode retains its black palette. Verify both modes at
 desktop and mobile widths, including the below-fold security and pricing details.
 For a safe local walkthrough with simulated connections and billing, use the real
-view fixture documented in `apps/web/src/features/onboarding/browser-test/README.md`;
+view fixture documented in `apps/web/tests/ui/onboarding/README.md`;
 `/?view=flow&theme=cream` forces its cream preview without changing account settings.
 
-The steps are workspace color, feature interests, security, work Google account,
+The steps are workspace color (titled **Welcome to &lt;team name&gt;** for someone
+who joined a team; see [onboarding](onboarding.md#welcome--apponboarding)), feature interests, security, work Google account,
 personal Google account, tools, team, and plan selection. Color selection forks
-the default Rox Light or Rox Dark theme for the current mode and pins the
+the default Macro Light or Macro Dark theme for the current mode and pins the
 custom accent palette; it does not modify a built-in theme. Cream mode hides
 Pearl and centers the remaining five swatches. A selected Pearl falls back to Mint
 when entering cream mode; Pearl stays available in dark mode. Cream slab headings use weight 330
@@ -332,36 +375,37 @@ restores the correct step, shows the connected address, and allows continuation.
 
 Tools show a stable featured list: Linear, Notion, Slack, then startup tools
 such as PostHog and Stripe, followed by small-business tools such as QuickBooks.
-The featured Pipedream metadata is checked in; the remaining catalog uses one
-live paginated query. Search still covers the full directory. Verify load more,
-search, cancel/retry connection, and state persistence on return. Paging and
-Slack aliases must not duplicate cards. New Slack connections use `slack_v2`;
-existing `slack` accounts remain recognized. Production release requires a real
-Slack authorization and a successful read-only tool call, not just fixture tests.
-Cards use the Pipedream logo, with bundled icons and a generic plug as fallbacks.
+The featured catalog metadata is checked in; the remaining catalog uses one
+live paginated query (`GET /connectors/catalog`). Search still covers the full
+directory. Verify load more, search, cancel/retry connection, and state
+persistence on return. Paging must not duplicate cards; the server lists Slack
+once as `slack`. Production release requires a real Slack authorization and a
+successful read-only tool call, not just fixture tests.
+Cards use the catalog logo, with bundled icons and a generic plug as fallbacks.
 The catalog scrolls with the page; Continue stays visible in a sticky footer.
 At desktop and phone widths, verify scrolling over the cards moves the page,
 the last row remains reachable, and Continue stays fully visible after searching.
 
-GitHub uses Rox's native OAuth/re-authorization flow and returns to the tools
-step. It shows **Account linked**, distinct from agent-tool readiness. A
-**Configure GitHub repositories** action opens native GitHub App installation;
-repository access must not be inferred from the account link. No Pipedream
-GitHub card is offered. The same setup remains available in Settings.
+GitHub connects like any other tool: the server answers how (the Macro
+GitHub account link through `/app/connect/github`), and the tile reads **Connected** only when the
+server says GitHub is. Once it is, a **Configure GitHub repositories** action
+opens native GitHub App installation; repository access must not be inferred
+from the connection. No catalog GitHub card is offered. The same setup remains
+available in Settings.
 
 Gmail and Google Calendar are hidden, including search and later pages. Google
-Drive and Google Sheets remain available in browse and search, with separate
-Pipedream connection state. Native Gmail and Calendar consent does not request
-Drive or Sheets scopes. Enabled native MCP and Pipedream connections show
-Connected. Disabled existing connections show Enable and reuse their stored
-authorization. Native and hosted tools coexist in both chat and sandbox agents,
-with native preference for known overlapping providers and Slack alias deduplication.
-Connection status failures have an explicit retry; they must not prevent
-independent providers such as native GitHub from connecting. Verify unknown
+Drive and Google Sheets remain available in browse and search, with their own
+connection state. Native Gmail and Calendar consent does not request Drive or
+Sheets scopes. Every tile's state is the server's (`GET /connectors`):
+connected apps show Connected, disabled ones show Enable and reuse their stored
+authorization, and a connection that no longer counts shows Connect.
+A failed connection-status read disables every tile until its explicit retry. Verify unknown
 status never launches a duplicate OAuth flow and continuation remains possible.
 Someone already on a team when they leave the tools step (joined by invite
-link or by domain) never sees the team step: Continue goes to the plan step, or
-finishes for a licensed member, and Back from plan returns to tools. Pending
+link or by domain) never sees the team step: Continue finishes, on the team's
+paid plan for a licensed member or on Free for a member of a free team. Only a
+team's owner buys a plan, so a member of someone else's team never sees the
+plan step; joining a team on the team step finishes the same way. Pending
 email invites still show on the team step for acceptance, and a team created
 there shows the **You're on <team>** confirmation. Team setup retains invite
 acceptance, domain suggestions, and editable invite recipients; submitting the
@@ -375,7 +419,7 @@ shows two switches, both on by default and marked recommended: **Allow @domain
 emails to join** and **Notify your team via email**. Creating the team with the
 first on sets the team's auto-join domain. With both on, it then, after the
 invites, emails up to 25 of the creator's same-domain contacts who are not on
-Rox, invited, or already sent a notice (`POST /team/domain-notice`). The
+Macro, invited, or already sent a notice (`POST /team/domain-notice`). The
 notice switch is disabled and reads off while domain join is off, because the
 server sends nothing to a team without an auto-join domain; turning domain
 join back on restores its earlier setting. Each switch has an info button
@@ -417,7 +461,7 @@ to review their subscription and payment details. The “See more” scroll cue 
 below, comparing Free, Pro, and Max. The grid loads monthly subscription prices
 from the billing catalog and describes Max as 10× Pro usage, without displaying
 dollar-denominated included AI allowances. Monthly prices use the compact
-`/usr/mo` unit on one line; Free email branding reads “Sent with Rox”.
+`/usr/mo` unit on one line; Free email branding reads “Sent with Macro”.
 Free completes onboarding without a
 card. Pro returns to the account-specific Pro offer; Max starts standard paid
 checkout with no trial period. The trial copy and button stay on the Pro offer.
@@ -432,8 +476,13 @@ Cancellation returns to this step. A successful return polls the server's licens
 state, completes onboarding, and enters the app without an extra confirmation
 click. A pending webhook shows a retryable confirmation state. If the catalog
 cannot load, Free remains available, Pro still returns to its offer, and
-Max checkout stays disabled until prices can be loaded with the retry action.
-Both completion paths preserve an original `next` destination and otherwise land on Home (`/app/home`). Old saved email,
+Business and Max checkout stay disabled until prices can be loaded with the
+retry action. The comparison shows Business and Max at their annual rates with
+the monthly rate noted (Pro is monthly only), includes an `Active routines` row
+(`10` / `1,000` / `3,000` / `10,000`), and clicking `Continue with Business` or
+`Continue with Max` opens a compact billing-cycle dialog to choose Annual
+(default) or Monthly before Stripe Checkout.
+Both completion paths preserve an original `next` destination and otherwise land on the default page, the sidebar's top app (Home, `/app/home`, unless the person moved another app above it). Old saved email,
 connector, building, and summary step names are migrated on resume. A lifecycle
 email can open a specific step with `/app/onboarding?step=<step>` (see
 [onboarding](onboarding.md#resume-link)). The step is kept in
@@ -467,8 +516,8 @@ Stripe Checkout as described above.
 
 - UI: `http://localhost:<mailpit-port>/`
 - API: `curl -s http://localhost:<mailpit-port>/api/v1/messages` — newest message first.
-  Login codes arrive as subject `Your Rox login code` with snippet
-  `Your Rox login code: NNNNNN`.
+  Open the message with subject `Your Macro login code` and copy the
+  case-sensitive code from the message body, for example `aB3kX9mQ`.
 
 ## Known crash on first landing (local)
 

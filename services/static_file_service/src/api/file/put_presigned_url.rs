@@ -8,9 +8,12 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::response::Response;
 use chrono::Utc;
-use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
-use model::document::FileType;
+use shared_types::document::FileType;
 use uuid::Uuid;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[utoipa::path(
   put,

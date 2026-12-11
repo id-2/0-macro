@@ -68,9 +68,9 @@ vi.mock('@service-agent-harness/client', () => ({
 vi.mock('@core/user', () => ({
   tryRoxId: (id: string) => (id.startsWith('macro|') ? id : undefined),
   getDisplayName: (id: string) =>
-    id === 'macro|alice@rox.one' ? 'Alice Owner' : '',
+    id === 'macro|alice@macro.com' ? 'Alice Owner' : '',
 }));
-let viewer = 'macro|alice@rox.one';
+let viewer = 'macro|alice@macro.com';
 vi.mock('@core/context/user', () => ({ useUserId: () => () => viewer }));
 vi.mock('@core/component/Toast/Toast', () => ({
   toast: { failure: vi.fn(), success: vi.fn() },
@@ -106,7 +106,7 @@ const prompt: FoldedMessage = {
   agentSessionId: 'session',
   key: '0:user',
   turn: 0,
-  author: { kind: 'user', userId: 'macro|wolf@rox.one' },
+  author: { kind: 'user', userId: 'macro|wolf@macro.com' },
   parts: [{ kind: 'text', text: 'Say hi' }],
   stop: null,
   pending: false,
@@ -179,7 +179,7 @@ describe('createMagicChipModel', () => {
       isErr: () => false,
       value: {
         status: { kind: 'disconnected' },
-        ownerId: 'macro|alice@rox.one',
+        ownerId: 'macro|alice@macro.com',
         canEdit: true,
       },
     });
@@ -404,8 +404,35 @@ describe('createMagicChipModel', () => {
     }
   );
 
+  it.each([
+    ['in-memory', 'GPT-6.2 Sol'],
+    ['macrod', 'GPT-5.6'],
+  ])(
+    'names the model of a %s session last run on GPT-5.6 %s',
+    async (harness, shown) => {
+      serviceClient.get.mockResolvedValue({
+        isOk: () => true,
+        isErr: () => false,
+        value: {
+          status: { kind: 'disconnected' },
+          harness,
+          model: 'openai/gpt-5.6',
+          canEdit: true,
+        },
+      });
+      let model!: ReturnType<typeof createMagicChipModel>;
+      const dispose = createRoot((dispose) => {
+        model = createModel(props);
+        return dispose;
+      });
+      await settle();
+      expect(model.header()?.model).toBe(shown);
+      dispose();
+    }
+  );
+
   it.each(['in-memory', 'macro-inmem', 'sandbox'])(
-    'names the %s session Rox Agent, not Rox Agent Agent',
+    'names the %s session Macro Agent, not Macro Agent Agent',
     async (harness) => {
       serviceClient.get.mockResolvedValue({
         isOk: () => true,
@@ -423,7 +450,7 @@ describe('createMagicChipModel', () => {
         return dispose;
       });
       await settle();
-      expect(model.header()?.agent).toBe('Rox Agent');
+      expect(model.header()?.agent).toBe('Macro Agent');
       dispose();
     }
   );
@@ -637,7 +664,7 @@ describe('createMagicChipModel', () => {
       isErr: () => false,
       value: {
         status: { kind: 'disconnected' },
-        ownerId: 'macro|alice@rox.one',
+        ownerId: 'macro|alice@macro.com',
         canEdit: false,
       },
     });
@@ -676,9 +703,9 @@ describe('createMagicChipModel', () => {
             approvalId: 'a1',
             turn: 0,
             serverSlug: 'macro',
-            serverName: 'Rox',
+            serverName: 'Macro',
             toolName: 'GetThread',
-            requestedBy: 'macro|bob@rox.one',
+            requestedBy: 'macro|bob@macro.com',
           },
         ],
       } as unknown as SessionMetadata,
@@ -688,7 +715,7 @@ describe('createMagicChipModel', () => {
       isErr: () => false,
       value: {
         status: { kind: 'disconnected' },
-        ownerId: 'macro|alice@rox.one',
+        ownerId: 'macro|alice@macro.com',
         canEdit: true,
       },
     });
@@ -707,9 +734,9 @@ describe('createMagicChipModel', () => {
     };
 
     expect(await action()).toBe('Wants to read your email');
-    viewer = 'macro|bob@rox.one';
+    viewer = 'macro|bob@macro.com';
     expect(await action()).toBe("Wants to read the owner's email");
-    viewer = 'macro|alice@rox.one';
+    viewer = 'macro|alice@macro.com';
   });
 
   it("a question from a later turn is not this chip's, and the live metadata moves it", async () => {

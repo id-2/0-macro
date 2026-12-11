@@ -9,24 +9,24 @@ beforeEach(() => {
   vi.stubGlobal(
     'window',
     Object.assign(new EventTarget(), {
-      location: new URL('https://rox.one/app'),
+      location: new URL('https://macro.com/app'),
     })
   );
 });
 afterEach(() => vi.unstubAllGlobals());
 
 it('checks shared dev credentials on a fresh preview origin without a local login marker', async () => {
-  window.location.hostname = 'branch-abc123.preview.rox.one';
+  window.location.hostname = 'branch-abc123.preview.macro.com';
   const { shouldQueryUserInfo } = await import('./user-info-gate');
   expect(shouldQueryUserInfo()).toBe(true);
 });
 
 it.each([
-  'rox.one',
-  'dev.rox.one',
+  'macro.com',
+  'dev.macro.com',
   'localhost',
-  'notpreview.rox.one',
-  'branch.preview.rox.one.example.com',
+  'notpreview.macro.com',
+  'branch.preview.macro.com.example.com',
 ])('keeps anonymous identity checks disabled on %s', async (hostname) => {
   window.location.hostname = hostname;
   const { shouldQueryUserInfo } = await import('./user-info-gate');
