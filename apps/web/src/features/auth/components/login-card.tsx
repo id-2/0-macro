@@ -34,7 +34,7 @@ export function LoginCard(props: {
           </h1>
           <p
             translate="no"
-            class="mt-4 max-w-[330px] font-['Inter',sans-serif] text-[13px] font-light not-italic leading-[1.5] text-ink-muted"
+            class="mt-4 max-w-[384px] text-balance font-['Inter',sans-serif] text-[11px] font-light not-italic leading-[1.45] tracking-[-0.005em] text-ink-muted"
           >
             {props.agentSignup ? copy().agentSubtitle : copy().tagline}
           </p>

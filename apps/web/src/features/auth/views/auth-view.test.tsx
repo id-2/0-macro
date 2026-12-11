@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, screen, waitFor } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
@@ -370,8 +372,10 @@ describe('canonical sign-in screen contract (R-00..R-11)', () => {
     expect(h1.textContent?.trim()).toBe('Добро пожаловать в Rox');
     expect(h1.getAttribute('translate')).toBe('no');
 
-    // R-04 & R-11: Exact untranslated English tagline with translate="no"
-    const tagline = screen.getByText('The open source workspace', {
+    // R-04 & R-11: Exact untranslated English tagline from OMP spec with translate="no"
+    const expectedTagline =
+      'One workspace - for you, agents and teams. AI-native and 2027-ready. Engineered for speed and security in Rust. Open source & free.';
+    const tagline = screen.getByText(expectedTagline, {
       exact: true,
     });
     expect(tagline.getAttribute('translate')).toBe('no');
@@ -385,6 +389,17 @@ describe('canonical sign-in screen contract (R-00..R-11)', () => {
     expect(
       document.querySelector('.onboarding-flow.onboarding-lapis-light')
     ).toBeTruthy();
+
+    // Initial LoginPicker button is arrow-only with accessible label
+    const pickerEmailBtn = screen.getByRole('button', {
+      name: 'Продолжить с почтой',
+    });
+    expect(pickerEmailBtn.textContent?.trim()).toBe('');
+    expect(pickerEmailBtn.getAttribute('aria-label')).toBe(
+      'Продолжить с почтой'
+    );
+    expect(pickerEmailBtn.getAttribute('title')).toBe('Продолжить с почтой');
+    expect(pickerEmailBtn.querySelectorAll('svg')).toHaveLength(1);
 
     // Advance to email step and verify R-05, R-06, R-07, R-08
     click('Продолжить с почтой');
@@ -402,10 +417,10 @@ describe('canonical sign-in screen contract (R-00..R-11)', () => {
     expect(backBtn.getAttribute('title')).toBe('Назад ко входу');
     expect(backBtn.querySelectorAll('svg')).toHaveLength(1);
 
-    // R-05 & R-08: Zero forbidden legal/hint/translated strings in card DOM
+    // R-05 & R-08: Zero forbidden legal/hint/translated/old-tagline strings in card DOM
     const bodyText = document.body.textContent ?? '';
     expect(bodyText).not.toMatch(
-      /Рабочее пространство с открытым исходным кодом|Продолжая|соглашаетесь|модифицированная версия|modified version|macro-inc\/macro|одноразов|one-time code/i
+      /The open source workspace|Рабочее пространство с открытым исходным кодом|Продолжая|соглашаетесь|модифицированная версия|modified version|macro-inc\/macro|одноразов|one-time code/i
     );
 
     // R-03 & R-04 & R-11: English locale keeps tagline untranslated and updates lang
@@ -414,13 +429,21 @@ describe('canonical sign-in screen contract (R-00..R-11)', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent?.trim()).toBe(
       'Welcome to Rox'
     );
-    expect(
-      screen.getByText('The open source workspace', { exact: true })
-    ).toBeTruthy();
+    expect(screen.getByText(expectedTagline, { exact: true })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Back to sign in' })
     ).toBeTruthy();
+  });
+
+  it('keeps the boot-shell loading mark wired to a valid Vite-rewritten icon URL', () => {
+    const html = readFileSync(
+      resolve(__dirname, '../../../../index.html'),
+      'utf8'
+    );
+    expect(html).not.toContain('src="%ASSETS_PATH%/rox-mark.png"');
+    expect(html).toContain('link[rel="icon"]');
+    expect(html).toContain('/app/rox-mark.png');
   });
 });
 

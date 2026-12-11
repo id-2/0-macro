@@ -7,7 +7,7 @@ import { interfaceLanguage } from '@app/lib/i18n';
  */
 export type EntryCopy = {
   readonly welcome: (name: string) => string;
-  readonly tagline: 'The open source workspace';
+  readonly tagline: typeof CANONICAL_TAGLINE;
   readonly agentTitle: string;
   readonly agentSubtitle: string;
   readonly continueEmail: string;
@@ -17,7 +17,8 @@ export type EntryCopy = {
   readonly back: string;
 };
 
-export const CANONICAL_TAGLINE = 'The open source workspace' as const;
+export const CANONICAL_TAGLINE =
+  'One workspace - for you, agents and teams. AI-native and 2027-ready. Engineered for speed and security in Rust. Open source & free.' as const;
 
 const ru: EntryCopy = {
   welcome: (name) => `Добро пожаловать в ${name}`,
