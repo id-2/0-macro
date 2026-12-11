@@ -23,7 +23,9 @@ if str(HERE) not in sys.path:
 
 from rules import (  # noqa: E402
     EXPLICIT_FILE_RENAMES,
+    FORBIDDEN_THIRD_PARTY_TRACKER_IDS,
     IDENTIFIER_TOKEN_RE,
+    LEGACY_PURGE_PATHS,
     NPM_EXACT_RENAMES,
     NPM_SCOPE_FROM,
     NPM_SCOPE_TO,
@@ -41,6 +43,7 @@ TEXT_EXTENSIONS: frozenset[str] = frozenset({
     ".toml", ".json", ".jsonc", ".yml", ".yaml",
     ".sh", ".just", ".nix", ".py", ".go",
     ".html", ".css", ".md", ".mdx", ".xml", ".plist", ".kt", ".swift",
+    ".nsh", ".cfg",
 })
 
 TEXT_FILENAMES: frozenset[str] = frozenset({
@@ -90,6 +93,15 @@ IMPORT_STRING_SUBS: tuple[tuple[str, str], ...] = (
     ("Macro.icon", "Rox.icon"),
     ("macro_bundle_updater_plugin", "rox_bundle_updater_plugin"),
     ("crates/macro_db/", "crates/rox_db/"),
+    ("/app/macro-favicon.svg", "/app/rox-mark.png"),
+    ("/macro-favicon.svg", "/rox-mark.png"),
+    ("public/macro-favicon.svg", "public/rox-mark.png"),
+    ("/app/macro-email-logo.png", "/app/rox-mark.png"),
+    ("macro-email-logo.png", "rox-mark.png"),
+    ("/app/macro-email-icon.png", "/app/rox-mark.png"),
+    ("macro-email-icon.png", "rox-mark.png"),
+    ('https://macro.com/app/rox-mark.png', 'https://rox.one/app/rox-mark.png'),
+    ('alt="Macro"', 'alt="Rox"'),
 )
 
 ICON_DIR_REL = "apps/web/src/components/icon"
@@ -476,6 +488,52 @@ def rewrite_text_content(rel: str, text: str) -> str:
             text,
         )
 
+    # 10. Strip third-party Macro Inc. advertising / analytics pixels & measurement IDs
+    if rel in ("apps/marketing/index.html", "apps/marketing/start.html"):
+        text = re.sub(
+            r'\s*<link\s+rel="preconnect"\s+href="https://www\.googletagmanager\.com"\s*/>\n?',
+            "\n",
+            text,
+        )
+        text = re.sub(
+            r"\s*<script>\s*// Production pixel only\.[\s\S]*?639142540393286[\s\S]*?</script>\n?",
+            "\n",
+            text,
+        )
+    if rel.startswith(("apps/web/", "apps/marketing/")):
+        text = text.replace("'G-52HPEL3FTV'", "(import.meta.env.VITE_ROX_GA_ID ?? '')")
+        text = text.replace('"G-52HPEL3FTV"', '(import.meta.env.VITE_ROX_GA_ID ?? "")')
+        text = text.replace("'AW-11035820781'", "(import.meta.env.VITE_ROX_GOOGLE_ADS_ID ?? '')")
+        text = text.replace('"AW-11035820781"', '(import.meta.env.VITE_ROX_GOOGLE_ADS_ID ?? "")')
+        text = text.replace("'GTM-M58X7PJ8'", "''")
+        text = text.replace("GTM-M58X7PJ8", "rox-gtm-disabled")
+        text = text.replace("'639142540393286'", "(import.meta.env.VITE_ROX_META_PIXEL_ID ?? '')")
+        text = text.replace("pixel 639142540393286", "production Meta pixel")
+        text = text.replace("639142540393286", "000000000000000")
+        text = text.replace("'lCHSCIntvaccEO2FpY4p'", "''")
+        text = text.replace("'Gk2rCI7svaccEO2FpY4p'", "''")
+
+    # 11. Tauri desktop & mobile configs, Apple Info.plists, Windows NSIS hooks, and Crashpad cfg
+    if (rel.startswith("apps/web/tauri/") or rel.startswith("apps/web/tests/native/")) and rel.endswith("conf.json"):
+        text = re.sub(r'("productName"\s*:\s*")Macro E2E(")', r"\1Rox E2E\2", text)
+        text = re.sub(r'("productName"\s*:\s*")Macro(")', r"\1Rox\2", text)
+        text = re.sub(r'("productName"\s*:\s*")macro(")', r"\1rox\2", text)
+        text = re.sub(r'("title"\s*:\s*")Macro E2E(")', r"\1Rox E2E\2", text)
+        text = re.sub(r'("title"\s*:\s*")Macro(")', r"\1Rox\2", text)
+        text = re.sub(r'("mainBinaryName"\s*:\s*")Macro(")', r"\1Rox\2", text)
+        text = re.sub(r'("publisher"\s*:\s*")Macro(")', r"\1Rox\2", text)
+        text = re.sub(r'("schemes?"\s*:\s*\[\s*")macro("\s*\])', r"\1rox\2", text)
+    if rel.startswith("apps/web/tauri/") and rel.endswith(".plist"):
+        text = text.replace("<string>Macro</string>", "<string>Rox</string>")
+        text = text.replace("<string>macro</string>", "<string>rox</string>")
+        text = text.replace("Macro uses ", "Rox uses ")
+    if rel.startswith("apps/web/tauri/") and rel.endswith(".nsh"):
+        text = text.replace(r"$INSTDIR\macrod.exe", r"$INSTDIR\roxd.exe")
+        text = text.replace("Macro.exe", "Rox.exe")
+        text = text.replace("macro://", "rox://")
+    if rel.startswith("apps/web/tauri/") and rel.endswith("crash_reporter.cfg"):
+        text = text.replace("ProductName=Macro", "ProductName=Rox")
+
     return text if text != orig else orig
 
 
@@ -586,16 +644,75 @@ def apply_downstream_patches(root: Path, check_only: bool) -> list[str]:
             if not check_only:
                 uid_file.write_text(new_txt, encoding="utf-8")
 
+    # 2. Replace legacy Macro 'M' vector glyph inside rox-logo-badge.svg and marketing icon-home.svg
+    badge_svg = root / "apps/web/src/components/icon/rox-logo-badge.svg"
+    if badge_svg.is_file():
+        b_txt = badge_svg.read_text(encoding="utf-8")
+        if "m6.25 4.038-2.242" in b_txt:
+            new_badge = (
+                '<svg width="100%" height="100%" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">\n'
+                '  <defs>\n'
+                '    <mask id="hole">\n'
+                '      <rect width="100%" height="100%" fill="white"/>\n'
+                '      <circle r="5" cx="21" cy="3" fill="black"/>\n'
+                '    </mask>\n'
+                '  </defs>\n'
+                '  <image mask="url(#hole)" href="/rox-mark.png" width="24" height="24" preserveAspectRatio="xMidYMid slice"/>\n'
+                '</svg>\n'
+            )
+            patched.append("apps/web/src/components/icon/rox-logo-badge.svg")
+            if not check_only:
+                badge_svg.write_text(new_badge, encoding="utf-8")
+
+    home_svg = root / "apps/marketing/src/assets/icons/icon-home.svg"
+    if home_svg.is_file():
+        h_txt = home_svg.read_text(encoding="utf-8")
+        if "m6.25 4.038-2.242" in h_txt:
+            new_home = (
+                '<svg width="100%" height="100%" fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">\n'
+                '  <path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6h-5v6H4a1 1 0 0 1-1-1v-9.5z"/>\n'
+                '</svg>\n'
+            )
+            patched.append("apps/marketing/src/assets/icons/icon-home.svg")
+            if not check_only:
+                home_svg.write_text(new_home, encoding="utf-8")
+
     return patched
 
 
+def purge_legacy_artifacts(root: Path, check_only: bool) -> list[str]:
+    """Delete upstream Macro Inc. historical postmortems and legacy Macro logo binaries."""
+    purged: list[str] = []
+
+    pm_root = root / "postmortems"
+    if pm_root.is_dir():
+        for child in sorted(pm_root.iterdir()):
+            if child.is_dir() and re.fullmatch(r"\d{4}", child.name):
+                purged.append(child.relative_to(root).as_posix())
+                if not check_only:
+                    shutil.rmtree(child)
+
+    for rel in LEGACY_PURGE_PATHS:
+        target = root / rel
+        if target.exists() or target.is_symlink():
+            purged.append(rel)
+            if not check_only:
+                if target.is_dir() and not target.is_symlink():
+                    shutil.rmtree(target)
+                else:
+                    target.unlink()
+
+    return purged
+
+
 def run_engine(root: Path, check_only: bool = False) -> dict[str, int]:
+    purged = purge_legacy_artifacts(root, check_only=check_only)
     moves = rename_paths(root, check_only=check_only)
     rewritten = rewrite_files(root, check_only=check_only)
     sqlx_updated = rehash_sqlx_cache(root, check_only=check_only)
     patched = apply_downstream_patches(root, check_only=check_only)
     return {
-        "moved_paths": len(moves),
+        "moved_paths": len(moves) + len(purged),
         "rewritten_files": len(rewritten),
         "sqlx_rehashed": len(sqlx_updated),
         "downstream_patches": len(patched),

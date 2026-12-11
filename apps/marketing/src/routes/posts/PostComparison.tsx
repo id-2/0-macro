@@ -4,7 +4,7 @@ import { Dynamic } from 'solid-js/web';
 // Brand marks for the comparison-table headers.
 
 export function RoxLogo() {
-  return <img class="mvn-logo-macro" src="/macro-favicon.svg" alt="" />;
+  return <img class="mvn-logo-macro" src="/rox-mark.png" alt="" />;
 }
 
 export function LinearLogo() {

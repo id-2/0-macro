@@ -22,7 +22,7 @@
 	<string>205</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
-		<string>macro</string>
+		<string>rox</string>
 	</array>
 	<key>NSExtension</key>
 	<dict>
