@@ -816,6 +816,22 @@ def apply_downstream_patches(root: Path, check_only: bool) -> list[str]:
                 if not check_only:
                     cors_file.write_text(new_c, encoding="utf-8")
 
+    # 6. Keep useChannelsContext compatibility alias for Rox mailbox settings after upstream ChannelDirectory refactor
+    channels_ts = root / "apps/web/src/lib/core/context/channels.ts"
+    if channels_ts.is_file():
+        ch_txt = channels_ts.read_text(encoding="utf-8")
+        if "useChannelDirectory," in ch_txt and "export const useChannelsContext =" not in ch_txt:
+            anchor = "  (props: ChannelDirectoryProviderProps): ChannelDirectory => props.directory\n);"
+            if anchor in ch_txt:
+                new_ch = ch_txt.replace(
+                    anchor,
+                    anchor + "\n\nexport const useChannelsContext = useChannelDirectory;",
+                    1,
+                )
+                patched.append("apps/web/src/lib/core/context/channels.ts")
+                if not check_only:
+                    channels_ts.write_text(new_ch, encoding="utf-8")
+
     return patched
 
 
