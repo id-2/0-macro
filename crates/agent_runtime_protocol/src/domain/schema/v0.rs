@@ -1,21 +1,32 @@
 //! Draft `agent-runtime.v0` message types.
 //!
-//! The logical protocol multiplexes two kinds of traffic over one stream:
-//! runtime/agent lifecycle events and ACP conversation traffic. Each
-//! direction has its own envelope - [`ToRuntimeMessage`] for Agent Service to
-//! Agent Runtime traffic and [`ToServerMessage`] for the reverse -
-//! discriminated by a `"type"` field. Only the wrapped ACP payload is itself
-//! a JSON-RPC message; the outer envelope is not.
+//! The logical protocol multiplexes three kinds of traffic over one stream:
+//! runtime/agent lifecycle events, ACP conversation traffic, and
+//! session-independent lease-addressed executor traffic. Each direction has its
+//! own envelope - [`ToRuntimeMessage`] for Agent Service to Agent Runtime
+//! traffic and [`ToServerMessage`] (also aliased as [`FromRuntimeMessage`]) for
+//! the reverse - discriminated by a `"type"` field. Only the wrapped ACP
+//! payload is itself a JSON-RPC message; the outer envelope is not.
 //!
-//! A connection hosts exactly one agent execution, so nothing on this schema
-//! needs an agent or agent-instance identifier: [`AcpMessage`] simply carries
-//! the agent's raw ACP traffic.
+//! Executor messages (`ExecutorRequest`, `ExecutorResponse`, `ExecutorEvent`)
+//! are routed by [`LeaseChannelAddress`] (`(lease_id, generation)` +
+//! `harness_id` + `runtime_connection_id`) independently of any ACP session,
+//! and are only sent when the runtime advertised `"leases"` plus the matching
+//! capability tag in [`RUNTIME_ACCEPTS_HEADER`].
 
 use agent_client_protocol::RawJsonRpcMessage;
 use agent_client_protocol::schema::v1::SessionConfigOption;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use specta::Type;
 use specta_typescript::Unknown;
+
+pub use crate::domain::schema::executor::{
+    ACCEPTS_BROWSER, ACCEPTS_DESKTOP_CUA, ACCEPTS_FILES, ACCEPTS_FS_ALIAS, ACCEPTS_LEASES,
+    ACCEPTS_PROVIDER_CLI, ACCEPTS_SSH_ENV, ACCEPTS_TERMINAL, ACCEPTS_WORKTREE,
+    ExecutorCapabilities, ExecutorCapability, ExecutorErrorCode, ExecutorEvent,
+    ExecutorEventPayload, ExecutorRequest, ExecutorRequestPayload, ExecutorResponse,
+    ExecutorResponsePayload, LeaseChannelAddress, LeaseKey,
+};
 
 #[cfg(test)]
 mod test;
@@ -88,19 +99,6 @@ impl<'de> Deserialize<'de> for SystemEvent {
 
 /// One complete ACP JSON-RPC message routed between the Agent Service and the
 /// single agent execution hosted by this connection.
-///
-/// Its own JSON-RPC fields are opaque to TypeScript consumers here (typed as
-/// an arbitrary object of unknown values): they already have a proper ACP SDK
-/// on the TypeScript side, so this crate only needs to guarantee the message
-/// round-trips unchanged. This is typed as a map rather than plain `unknown`
-/// because [`ToRuntimeMessage`]/[`ToServerMessage`] carry it in an internally
-/// tagged `Acp` variant, which requires its payload provably serialize as an
-/// object so the `"type"` tag can be merged into it. `#[serde(transparent)]`
-/// changes nothing about the actual wire format here - a single-field tuple
-/// struct already serializes transparently by default - but it does tell
-/// specta's serde-compatibility checker that this newtype is transparent, so
-/// it looks through to the map type below instead of treating `AcpMessage`
-/// itself as an opaque, non-mergeable struct.
 #[derive(Debug, Clone, Serialize, Deserialize, Type)]
 #[serde(transparent)]
 pub struct AcpMessage(
@@ -125,9 +123,10 @@ pub enum ModelProbeResult {
     },
 }
 
-/// The dial header a runtime lists the optional messages it accepts in,
-/// comma-separated. The service sends an optional message only to a runtime
-/// that listed it, so older runtimes never receive one they cannot read.
+/// The dial header a runtime lists the optional messages and executor
+/// capabilities it accepts in, comma-separated. The service sends an optional
+/// message only to a runtime that listed it, so older runtimes never receive
+/// one they cannot read.
 pub const RUNTIME_ACCEPTS_HEADER: &str = "x-macro-runtime-accepts";
 
 /// The [`RUNTIME_ACCEPTS_HEADER`] entry for [`ToRuntimeMessage::AgentsChanged`].
@@ -141,18 +140,14 @@ pub enum ToRuntimeMessage {
     /// An ACP message routed to the hosted agent.
     Acp(AcpMessage),
     /// Probe a separate fresh agent process for its session configuration.
-    ///
-    /// The request carries no parameters: it asks this connection's one
-    /// configured harness what it advertises. Answers are therefore
-    /// interchangeable, so nothing correlates a response to a request.
     ModelProbeRequest,
     /// The agents bound to this runtime may have changed: re-read them.
-    ///
-    /// A hint with no payload, sent when the service may have just bound an
-    /// agent to the runtime, so it starts serving that agent's triggers at
-    /// once rather than at its next poll. Runtimes that do not serve
-    /// triggers ignore it.
     AgentsChanged,
+    /// A session-independent, lease-addressed executor command routed to `roxd`.
+    ///
+    /// Sent only when the runtime advertised [`ACCEPTS_LEASES`] and the matching
+    /// capability token in [`RUNTIME_ACCEPTS_HEADER`].
+    ExecutorRequest(Box<ExecutorRequest>),
 }
 
 /// Agent Runtime to Agent Service traffic on the logical protocol stream.
@@ -173,4 +168,11 @@ pub enum ToServerMessage {
         /// Raw options or a safe failure.
         result: ModelProbeResult,
     },
+    /// A correlated response to [`ToRuntimeMessage::ExecutorRequest`].
+    ExecutorResponse(Box<ExecutorResponse>),
+    /// An asynchronous stream or lifecycle event on a lease channel.
+    ExecutorEvent(Box<ExecutorEvent>),
 }
+
+/// Semantic alias for [`ToServerMessage`] matching the runtime-to-service direction.
+pub type FromRuntimeMessage = ToServerMessage;

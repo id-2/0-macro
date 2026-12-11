@@ -17,10 +17,15 @@ fn events(mut service: ServerChannel) -> Vec<SystemEvent> {
     while let Ok(message) = service.rx.try_recv() {
         match message {
             ToServerMessage::Event { event } => seen.push(event),
+            ToServerMessage::ExecutorEvent(_) => {}
             other => panic!("only system events expected, got {other:?}"),
         }
     }
     seen
+}
+
+fn test_executor() -> Arc<Mutex<ExecutorEngine>> {
+    Arc::new(Mutex::new(ExecutorEngine::with_defaults("test-boot")))
 }
 
 #[tokio::test]
@@ -29,6 +34,8 @@ async fn unspawnable_harness_reports_failure() {
 
     let error = bridge(
         &harness("macro-no-such-harness-binary"),
+        "test-harness",
+        "test-conn-1",
         std::path::Path::new("/"),
         runtime,
         None,
@@ -37,6 +44,7 @@ async fn unspawnable_harness_reports_failure() {
         &mut Handoffs::channel().0,
         None,
         &tokio::sync::Notify::new(),
+        test_executor(),
     )
     .await
     .expect_err("a harness that cannot be spawned must not look like success");
@@ -58,6 +66,8 @@ async fn harness_that_exits_immediately_disconnects() {
     // shutdown path rather than the spawn-failure path above.
     let _ = bridge(
         &harness("true"),
+        "test-harness",
+        "test-conn-1",
         std::path::Path::new("/"),
         runtime,
         None,
@@ -66,6 +76,7 @@ async fn harness_that_exits_immediately_disconnects() {
         &mut Handoffs::channel().0,
         None,
         &tokio::sync::Notify::new(),
+        test_executor(),
     )
     .await;
 
@@ -84,6 +95,8 @@ async fn dropped_service_channel_does_not_panic_the_bridge() {
     // a harness failure: nothing was ever spawned.
     let error = bridge(
         &harness("true"),
+        "test-harness",
+        "test-conn-1",
         std::path::Path::new("/"),
         runtime,
         None,
@@ -92,6 +105,7 @@ async fn dropped_service_channel_does_not_panic_the_bridge() {
         &mut Handoffs::channel().0,
         None,
         &tokio::sync::Notify::new(),
+        test_executor(),
     )
     .await
     .expect_err("announcing into a closed channel must fail");
@@ -158,6 +172,8 @@ for line in sys.stdin:
     let agents_changed = tokio::sync::Notify::new();
     let bridge = bridge(
         &agent,
+        "test-harness",
+        "test-conn-1",
         std::path::Path::new("/"),
         runtime,
         None,
@@ -166,6 +182,7 @@ for line in sys.stdin:
         &mut handoffs,
         None,
         &agents_changed,
+        test_executor(),
     );
     let conversation = async {
         let mut next_answer = async || loop {
@@ -173,7 +190,7 @@ for line in sys.stdin:
                 ToServerMessage::Acp(AcpMessage(frame)) => {
                     break serde_json::to_value(frame).expect("a serializable message");
                 }
-                ToServerMessage::Event { .. } => {}
+                ToServerMessage::Event { .. } | ToServerMessage::ExecutorEvent(_) => {}
                 other => panic!("unexpected message {other:?}"),
             }
         };
