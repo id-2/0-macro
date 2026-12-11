@@ -24,7 +24,7 @@ pub struct Config {
     /// The document storage s3 bucket
     pub document_storage_bucket: String,
 
-    /// The macrodb database url
+    /// The roxdb database url
     pub database_url: String,
 
     /// The environment we are in

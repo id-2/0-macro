@@ -163,7 +163,7 @@ where
 {
     match state
         .repositories
-        .for_user(&authorization.authorization.macro_user_id)
+        .for_user(&authorization.authorization.rox_user_id)
         .await
     {
         Ok(repositories) => (
@@ -221,7 +221,7 @@ where
     match state
         .branches
         .for_repository(
-            &authorization.authorization.macro_user_id,
+            &authorization.authorization.rox_user_id,
             repository.owner(),
             repository.name(),
         )

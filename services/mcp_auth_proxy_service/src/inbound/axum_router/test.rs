@@ -1640,7 +1640,7 @@ impl rox_authorization_core::ports::UserApiKeyAuthorizationRepo for KeyOwners {
             return Ok(None);
         }
         Ok(Some(rox_authorization_core::models::ResolvedApiKeyUser {
-            macro_user_id: rox_user_id::user_id::RoxUserIdStr::parse_from_str(
+            rox_user_id: rox_user_id::user_id::RoxUserIdStr::parse_from_str(
                 "macro|agent@example.com",
             )
             .unwrap(),
@@ -1743,8 +1743,8 @@ async fn jwt_bearer_still_authenticates_its_user_with_api_key_support_enabled() 
         &serde_json::json!({
             "aud": "", "iss": "", "exp": 4102444800_u64, "tid": "tenant",
             "email": "user@example.com", "fusion_user_id": "fusion-user",
-            "macro_user_id": "macro|user@example.com", "rox_organization_id": null,
-            "root_macro_id": null,
+            "rox_user_id": "macro|user@example.com", "rox_organization_id": null,
+            "root_rox_id": null,
         }),
         &jsonwebtoken::EncodingKey::from_secret(b""),
     )

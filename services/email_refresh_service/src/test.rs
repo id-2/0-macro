@@ -75,7 +75,7 @@ async fn fetch_inactive_link_ids_excludes_macro_internal_links(pool: Pool<Postgr
     let unused_result = fetch_unused_link_ids(&pool, 30).await?;
     let inactive_result = fetch_inactive_link_ids(&pool, 60).await?;
 
-    // Links with @macro.com in macro_id should never be deleted
+    // Links with @macro.com in rox_id should never be deleted
     let internal_link_id = Uuid::parse_str("00000000-0000-0000-0000-000000000005")?;
     assert!(
         !unused_result.contains(&internal_link_id) && !inactive_result.contains(&internal_link_id),
@@ -114,7 +114,7 @@ async fn ownerless_links_are_only_those_whose_owner_account_is_gone(
     pool: Pool<Postgres>,
 ) -> Result<()> {
     // A person's account, and a promoted shared mailbox's minted account.
-    for (fusion, macro_id, email) in [
+    for (fusion, rox_id, email) in [
         (
             "00000000-0000-0000-0000-0000000000a1",
             "macro|person@example.com",
@@ -128,17 +128,17 @@ async fn ownerless_links_are_only_those_whose_owner_account_is_gone(
     ] {
         let fusion = Uuid::parse_str(fusion)?;
         sqlx::query!(
-            "INSERT INTO macro_user (id,username,email,stripe_customer_id) VALUES ($1,$2,$3,$4)",
+            "INSERT INTO rox_user (id,username,email,stripe_customer_id) VALUES ($1,$2,$3,$4)",
             fusion,
-            macro_id,
+            rox_id,
             email,
             format!("cus_{fusion}")
         )
         .execute(&pool)
         .await?;
         sqlx::query!(
-            r#"INSERT INTO "User" (id,email,macro_user_id) VALUES ($1,$2,$3)"#,
-            macro_id,
+            r#"INSERT INTO "User" (id,email,rox_user_id) VALUES ($1,$2,$3)"#,
+            rox_id,
             email,
             fusion
         )
@@ -146,7 +146,7 @@ async fn ownerless_links_are_only_those_whose_owner_account_is_gone(
         .await?;
     }
     sqlx::query!(
-        "INSERT INTO promoted_shared_mailboxes (macro_id) VALUES ('macro|shared@example.com')"
+        "INSERT INTO promoted_shared_mailboxes (rox_id) VALUES ('macro|shared@example.com')"
     )
     .execute(&pool)
     .await?;
@@ -174,7 +174,7 @@ async fn ownerless_links_are_only_those_whose_owner_account_is_gone(
         ),
     ] {
         sqlx::query!(
-            "INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider) VALUES ($1,$2,'credentials',$3,'GMAIL')",
+            "INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider) VALUES ($1,$2,'credentials',$3,'GMAIL')",
             id,
             owner,
             address
@@ -217,7 +217,7 @@ async fn the_removal_sweeps_skip_links_of_a_provider_this_binary_does_not_know(
     let newer = Uuid::parse_str("00000000-0000-0000-0000-0000000000c2")?;
     for (id, provider) in [(gmail, "GMAIL"), (newer, "FUTURE_PROVIDER")] {
         sqlx::query(
-            "INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider,created_at)
+            "INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,created_at)
              VALUES ($1,'macro|gone@example.com','credentials',$2,$3::email_user_provider_enum,now() - interval '90 days')",
         )
         .bind(id)

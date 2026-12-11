@@ -47845,7 +47845,7 @@
       },
       "CustomSpeakerAssignment": {
         "type": "object",
-        "description": "One per-diarized-speaker override, used in [`EditCallTranscriptRequest`].\n\n`custom_speaker = None` clears any existing override for this\n`diarized_speaker_id`; `Some(macro_user_id)` sets it. The string is\nexpected to parse as a `RoxUserId` (e.g. `macro|alice@example.com`);\nthe service layer rejects malformed values with `400 Bad Request`.",
+        "description": "One per-diarized-speaker override, used in [`EditCallTranscriptRequest`].\n\n`custom_speaker = None` clears any existing override for this\n`diarized_speaker_id`; `Some(rox_user_id)` sets it. The string is\nexpected to parse as a `RoxUserId` (e.g. `macro|alice@example.com`);\nthe service layer rejects malformed values with `400 Bad Request`.",
         "required": ["diarizedSpeakerId", "customSpeaker"],
         "properties": {
           "customSpeaker": {
@@ -49558,7 +49558,7 @@
       },
       "DocumentSubType": {
         "type": "string",
-        "description": "The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in macrodb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.",
+        "description": "The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in roxdb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.",
         "enum": ["task", "snippet", "skill", "initiative_description"]
       },
       "DocumentSyncContentUpdatedMetadata": {
@@ -79352,7 +79352,7 @@
             },
             "description": "The pull request's labels."
           },
-          "linkedMacroUsers": {
+          "linkedRoxUsers": {
             "type": "object",
             "description": "GitHub user ids linked to Macro users within the record's source, resolved at read time.",
             "additionalProperties": {

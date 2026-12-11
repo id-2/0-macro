@@ -99,7 +99,7 @@ fn snapshot(import_id: Uuid, review: Uuid, prior: &[Uuid]) -> import_core::model
         import_id,
         kind: import_core::models::WrittenKind::DatabaseReservationFailure,
         object: serde_json::json!({"state":"notion_failure", "window":{"first_at":chrono::DateTime::from_timestamp(1_800_000_000,0).unwrap(),"observations":observations}}).to_string(),
-        macro_id: review,
+        rox_id: review,
     }
 }
 
@@ -122,13 +122,13 @@ async fn audit_sustained_racing_reviews_preserve_attempts_and_other_facts(pool: 
                 import_id: id,
                 kind: import_core::models::WrittenKind::DatabaseReservationFailure,
                 object: ordinary.to_string(),
-                macro_id: ordinary,
+                rox_id: ordinary,
             },
             import_core::models::WrittenObject {
                 import_id: id,
                 kind: import_core::models::WrittenKind::View,
                 object: "saved view".into(),
-                macro_id: view,
+                rox_id: view,
             },
         ],
     )
@@ -182,7 +182,7 @@ async fn audit_sustained_racing_reviews_preserve_attempts_and_other_facts(pool: 
             import_id: id,
             kind: import_core::models::WrittenKind::DatabaseReservationFailure,
             object: r#"{"state":"degraded","reason":"notion_persistent_failure"}"#.into(),
-            macro_id: id,
+            rox_id: id,
         },
     ];
     let (one, two) = tokio::join!(
@@ -214,8 +214,8 @@ async fn audit_sustained_racing_reviews_preserve_attempts_and_other_facts(pool: 
         1
     );
     assert!(stored.contains(&final_snapshot));
-    assert!(stored.iter().any(|fact| fact.macro_id == ordinary));
-    assert!(stored.iter().any(|fact| fact.macro_id == view));
+    assert!(stored.iter().any(|fact| fact.rox_id == ordinary));
+    assert!(stored.iter().any(|fact| fact.rox_id == view));
     assert_eq!(
         stored
             .iter()

@@ -194,7 +194,7 @@ async fn labelled_messages_are_paged_by_message_and_limited_to_the_inbox(
     sqlx::query!(
         r#"
         WITH link AS (
-            INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
+            INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
             VALUES ($1, 'macro|other_labels_user@example.com', 'other-labels-user', 'other_labels_user@example.com', 'GMAIL', true, NOW(), NOW())
         ), thread AS (
             INSERT INTO email_threads (id, link_id, inbox_visible, is_read, created_at, updated_at)

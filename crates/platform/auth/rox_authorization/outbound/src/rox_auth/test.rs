@@ -23,7 +23,7 @@ fn unix_timestamp() -> usize {
 fn access_token(
     secret: &str,
     expiration: usize,
-    root_macro_id: Option<&str>,
+    root_rox_id: Option<&str>,
     organization_id: Option<i32>,
 ) -> String {
     let claims = RoxAccessToken {
@@ -33,9 +33,9 @@ fn access_token(
         iss: String::new(),
         email: "user@example.com".to_string(),
         fusion_user_id: FUSION_USER_ID.to_string(),
-        macro_user_id: ROX_USER_ID.to_string(),
+        rox_user_id: ROX_USER_ID.to_string(),
         rox_organization_id: organization_id,
-        root_macro_id: root_macro_id.map(str::to_string),
+        root_rox_id: root_rox_id.map(str::to_string),
     };
     let mut header = Header::new(Algorithm::HS256);
     header.kid = Some("fusionauth".to_string());
@@ -121,7 +121,7 @@ fn maps_wrong_signature_to_invalid_credentials() {
 }
 
 #[test]
-fn maps_root_macro_id_to_fusion_identity_field() {
+fn maps_root_rox_id_to_fusion_identity_field() {
     let token = access_token("", unix_timestamp() + 3_600, Some("root-macro-id"), None);
 
     let identity = validator().validate(&token).unwrap();
@@ -155,7 +155,7 @@ fn maps_macro_api_token_claims() {
         exp: unix_timestamp() + 3_600,
         iss: String::new(),
         fusion_user_id: FUSION_USER_ID.to_string(),
-        macro_user_id: ROX_USER_ID.to_string(),
+        rox_user_id: ROX_USER_ID.to_string(),
         rox_organization_id: Some(84),
     }));
 
@@ -185,7 +185,7 @@ fn maps_signed_agent_without_changing_owner_identity() {
         exp: unix_timestamp() + 60,
         iss: String::new(),
         fusion_user_id: FUSION_USER_ID.into(),
-        macro_user_id: ROX_USER_ID.into(),
+        rox_user_id: ROX_USER_ID.into(),
         rox_organization_id: Some(42),
     }));
     assert_eq!(credential.origin, CredentialOrigin::RoxApiJwt);
@@ -212,7 +212,7 @@ fn ignores_a_client_label_without_a_signed_agent() {
         exp: unix_timestamp() + 60,
         iss: String::new(),
         fusion_user_id: FUSION_USER_ID.into(),
-        macro_user_id: ROX_USER_ID.into(),
+        rox_user_id: ROX_USER_ID.into(),
         rox_organization_id: None,
     }));
     assert_eq!(credential.identity.agent_id, None);
@@ -235,7 +235,7 @@ fn a_token_that_signs_a_scope_is_a_scoped_macro_api_jwt() {
         exp: unix_timestamp() + 60,
         iss: String::new(),
         fusion_user_id: FUSION_USER_ID.into(),
-        macro_user_id: ROX_USER_ID.into(),
+        rox_user_id: ROX_USER_ID.into(),
         rox_organization_id: None,
     }));
     assert_eq!(credential.origin, CredentialOrigin::ScopedMacroApiJwt);
@@ -259,7 +259,7 @@ fn maps_a_signed_routine_with_no_agent() {
         exp: unix_timestamp() + 60,
         iss: String::new(),
         fusion_user_id: FUSION_USER_ID.into(),
-        macro_user_id: ROX_USER_ID.into(),
+        rox_user_id: ROX_USER_ID.into(),
         rox_organization_id: None,
     }));
     assert_eq!(credential.identity.routine_id, Some(routine));

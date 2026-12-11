@@ -96,16 +96,16 @@ where
             .authorization
             .as_ref()
             .is_some_and(RoxAuthorization::is_internal);
-        let macro_user_id = authorization
+        let rox_user_id = authorization
             .authorization
             .as_ref()
             .and_then(RoxAuthorization::acting_user)
-            .map(|user| user.macro_user_id.clone());
+            .map(|user| user.rox_user_id.clone());
 
         // An internal service with no acting user is trusted: it is the
         // harness and its own machinery, not a person whose grants we could
         // look up.
-        if macro_user_id.is_none() && is_internal_access {
+        if rox_user_id.is_none() && is_internal_access {
             return Ok(Self {
                 entity_access_receipt: EntityAccessReceipt::dangerously_from_authenticated_internal(
                     InternalAccessTarget::Item(Entity {
@@ -119,7 +119,7 @@ where
 
         let permission = service
             .get_entity_permission(
-                macro_user_id.as_deref(),
+                rox_user_id.as_deref(),
                 &session_id,
                 EntityType::AgentSession,
                 None,
@@ -127,7 +127,7 @@ where
             .await
             .map_err(ExtractorError::from)?;
 
-        let permission = if macro_user_id.is_none() {
+        let permission = if rox_user_id.is_none() {
             EntityPermission::AccessLevel {
                 access_level: AccessLevel::View,
             }
@@ -139,9 +139,9 @@ where
         // asks for. Logged separately from the no-grant case in the service,
         // because the fix is different - this one is a sharing level, not a
         // missing or not-yet-committed row.
-        let signed_in = macro_user_id.is_some();
+        let signed_in = rox_user_id.is_some();
         let entity_access_receipt = EntityAccessReceipt::try_new(
-            macro_user_id
+            rox_user_id
                 .map(EntityAccessAuth::Authenticated)
                 .unwrap_or(EntityAccessAuth::Unauthenticated),
             Entity {

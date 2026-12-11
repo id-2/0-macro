@@ -41,7 +41,7 @@ pub struct Params {
             (status = 500, body=GenericErrorResponse),
         )
     )]
-#[tracing::instrument(skip(db, user, access), fields(user_id=?user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(db, user, access), fields(user_id=?user.authorization.user.rox_user_id))]
 pub async fn handler(
     access: DocumentAccessExtractor<ViewAccessLevel, EntityAccessService, AuthorizationService>,
     State(db): State<PgPool>,
@@ -71,7 +71,7 @@ pub async fn handler(
 
     let view_location = match get_user_document_view_location(
         &db,
-        user.authorization.user.macro_user_id.as_ref(),
+        user.authorization.user.rox_user_id.as_ref(),
         &document_id,
     )
     .await

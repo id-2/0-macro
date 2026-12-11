@@ -109,7 +109,7 @@ where
     let job = state
         .service
         .start(
-            user.authorization.macro_user_id.clone(),
+            user.authorization.rox_user_id.clone(),
             request.client_id,
             request.draft,
             request.context,
@@ -143,7 +143,7 @@ where
     Ok(Json(
         state
             .service
-            .jobs(user.authorization.macro_user_id.clone())
+            .jobs(user.authorization.rox_user_id.clone())
             .await?,
     ))
 }
@@ -173,7 +173,7 @@ where
     Ok(Json(
         state
             .service
-            .job(user.authorization.macro_user_id.clone(), id)
+            .job(user.authorization.rox_user_id.clone(), id)
             .await?,
     ))
 }
@@ -202,7 +202,7 @@ where
 {
     state
         .service
-        .discard(user.authorization.macro_user_id.clone(), id)
+        .discard(user.authorization.rox_user_id.clone(), id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }

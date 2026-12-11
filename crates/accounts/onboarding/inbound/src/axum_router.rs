@@ -96,13 +96,13 @@ fn error_response(e: OnboardingError) -> Response {
     ),
     tag = "onboarding"
 )]
-#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.rox_user_id))]
 pub async fn get_state_handler<T: OnboardingService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<T>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Response {
     match service
-        .get_state(user.authorization.user.macro_user_id)
+        .get_state(user.authorization.user.rox_user_id)
         .await
     {
         Ok(state) => Json(state).into_response(),
@@ -122,14 +122,14 @@ pub async fn get_state_handler<T: OnboardingService, Auth: RoxAuthorizationServi
     ),
     tag = "onboarding"
 )]
-#[tracing::instrument(skip(service, user, body), fields(user_id = %user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(service, user, body), fields(user_id = %user.authorization.user.rox_user_id))]
 pub async fn complete_handler<T: OnboardingService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<T>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Json(body): Json<CompleteOnboardingRequest>,
 ) -> Response {
     match service
-        .complete(user.authorization.user.macro_user_id, body.skipped)
+        .complete(user.authorization.user.rox_user_id, body.skipped)
         .await
     {
         Ok(row) => Json(row).into_response(),
@@ -147,13 +147,13 @@ pub async fn complete_handler<T: OnboardingService, Auth: RoxAuthorizationServic
     ),
     tag = "onboarding"
 )]
-#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.rox_user_id))]
 pub async fn dismissed_prompts_handler<T: OnboardingService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<T>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Response {
     match service
-        .dismissed_prompts(user.authorization.user.macro_user_id)
+        .dismissed_prompts(user.authorization.user.rox_user_id)
         .await
     {
         Ok(prompts) => Json(prompts).into_response(),
@@ -174,7 +174,7 @@ pub async fn dismissed_prompts_handler<T: OnboardingService, Auth: RoxAuthorizat
     ),
     tag = "onboarding"
 )]
-#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(service, user), fields(user_id = %user.authorization.user.rox_user_id))]
 pub async fn dismiss_prompt_handler<T: OnboardingService, Auth: RoxAuthorizationService>(
     State(service): State<Arc<T>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
@@ -184,7 +184,7 @@ pub async fn dismiss_prompt_handler<T: OnboardingService, Auth: RoxAuthorization
         return (StatusCode::BAD_REQUEST, "malformed prompt id").into_response();
     };
     match service
-        .dismiss_prompt(user.authorization.user.macro_user_id, prompt)
+        .dismiss_prompt(user.authorization.user.rox_user_id, prompt)
         .await
     {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),

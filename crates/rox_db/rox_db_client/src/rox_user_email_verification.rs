@@ -1,12 +1,12 @@
 #[tracing::instrument(skip(db))]
-pub async fn get_macro_user_email_verification(
+pub async fn get_rox_user_email_verification(
     db: &sqlx::Pool<sqlx::Postgres>,
     email: &str,
 ) -> anyhow::Result<Option<bool>> {
     let result = sqlx::query!(
         r#"
         SELECT "is_verified"
-        FROM "macro_user_email_verification"
+        FROM "rox_user_email_verification"
         WHERE "email" = $1
     "#,
         email
@@ -18,21 +18,21 @@ pub async fn get_macro_user_email_verification(
 }
 
 #[tracing::instrument(skip(db))]
-pub async fn upsert_macro_user_email_verification(
+pub async fn upsert_rox_user_email_verification(
     db: &sqlx::Pool<sqlx::Postgres>,
-    macro_user_id: &str,
+    rox_user_id: &str,
     email: &str,
     is_verified: bool,
 ) -> anyhow::Result<()> {
-    let macro_user_id = rox_uuid::string_to_uuid(macro_user_id)?;
+    let rox_user_id = rox_uuid::string_to_uuid(rox_user_id)?;
 
     sqlx::query!(
         r#"
-        INSERT INTO "macro_user_email_verification" ("macro_user_id", "email", "is_verified")
+        INSERT INTO "rox_user_email_verification" ("rox_user_id", "email", "is_verified")
             VALUES ($1, $2, $3)
-        ON CONFLICT ("email") DO UPDATE SET "macro_user_id" = $1, "is_verified" = $3
+        ON CONFLICT ("email") DO UPDATE SET "rox_user_id" = $1, "is_verified" = $3
     "#,
-        &macro_user_id,
+        &rox_user_id,
         email,
         is_verified
     )
@@ -50,35 +50,35 @@ mod tests {
 
     #[derive(Debug, serde::Serialize, serde::Deserialize, PartialEq, Eq)]
     struct RoxUserEmailVerification {
-        macro_user_id: Uuid,
+        rox_user_id: Uuid,
         email: String,
         is_verified: bool,
     }
 
-    async fn get_macro_user_email_verification(
+    async fn get_rox_user_email_verification(
         pool: &Pool<Postgres>,
-        macro_user_id: &str,
+        rox_user_id: &str,
         email: &str,
     ) -> anyhow::Result<Option<RoxUserEmailVerification>> {
-        let macro_user_id = rox_uuid::string_to_uuid(macro_user_id)?;
+        let rox_user_id = rox_uuid::string_to_uuid(rox_user_id)?;
 
-        let macro_user_email_verification = sqlx::query_as!(
+        let rox_user_email_verification = sqlx::query_as!(
             RoxUserEmailVerification,
             r#"
             SELECT
-                "macro_user_id",
+                "rox_user_id",
                 "email",
                 "is_verified"
-            FROM "macro_user_email_verification"
-            WHERE "macro_user_id" = $1 AND "email" = $2
+            FROM "rox_user_email_verification"
+            WHERE "rox_user_id" = $1 AND "email" = $2
         "#,
-            &macro_user_id,
+            &rox_user_id,
             &email,
         )
         .fetch_optional(pool)
         .await?;
 
-        Ok(macro_user_email_verification)
+        Ok(rox_user_email_verification)
     }
 
     #[sqlx::test]
@@ -86,7 +86,7 @@ mod tests {
         // create macro user
         sqlx::query!(
             r#"
-            INSERT INTO "macro_user" ("id", "email", "stripe_customer_id", "username")
+            INSERT INTO "rox_user" ("id", "email", "stripe_customer_id", "username")
             VALUES ($1, $2, $3, $4)
         "#,
             &rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?,
@@ -99,7 +99,7 @@ mod tests {
 
         sqlx::query!(
             r#"
-            INSERT INTO "macro_user" ("id", "email", "stripe_customer_id", "username")
+            INSERT INTO "rox_user" ("id", "email", "stripe_customer_id", "username")
             VALUES ($1, $2, $3, $4)
         "#,
             &rox_uuid::string_to_uuid("22222222-2222-2222-2222-222222222222")?,
@@ -110,42 +110,42 @@ mod tests {
         .execute(&pool)
         .await?;
 
-        let macro_user_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+        let rox_user_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
         let email = "test@macro.com".to_string();
         let is_verified = false;
 
-        upsert_macro_user_email_verification(
+        upsert_rox_user_email_verification(
             &pool,
-            &macro_user_id.to_string(),
+            &rox_user_id.to_string(),
             &email,
             is_verified,
         )
         .await?;
 
         assert_eq!(
-            get_macro_user_email_verification(&pool, &macro_user_id.to_string(), &email).await?,
+            get_rox_user_email_verification(&pool, &rox_user_id.to_string(), &email).await?,
             Some(RoxUserEmailVerification {
-                macro_user_id: macro_user_id.clone(),
+                rox_user_id: rox_user_id.clone(),
                 email: "test@macro.com".to_string(),
                 is_verified: false,
             })
         );
 
         // update is_verified
-        upsert_macro_user_email_verification(&pool, &macro_user_id.to_string(), &email, true)
+        upsert_rox_user_email_verification(&pool, &rox_user_id.to_string(), &email, true)
             .await?;
 
         assert_eq!(
-            get_macro_user_email_verification(&pool, &macro_user_id.to_string(), &email).await?,
+            get_rox_user_email_verification(&pool, &rox_user_id.to_string(), &email).await?,
             Some(RoxUserEmailVerification {
-                macro_user_id: macro_user_id.clone(),
+                rox_user_id: rox_user_id.clone(),
                 email: "test@macro.com".to_string(),
                 is_verified: true,
             })
         );
 
-        // update macro_user_id
-        upsert_macro_user_email_verification(
+        // update rox_user_id
+        upsert_rox_user_email_verification(
             &pool,
             "22222222-2222-2222-2222-222222222222",
             &email,
@@ -154,14 +154,14 @@ mod tests {
         .await?;
 
         assert_eq!(
-            get_macro_user_email_verification(
+            get_rox_user_email_verification(
                 &pool,
                 "22222222-2222-2222-2222-222222222222",
                 &email
             )
             .await?,
             Some(RoxUserEmailVerification {
-                macro_user_id: rox_uuid::string_to_uuid("22222222-2222-2222-2222-222222222222")?,
+                rox_user_id: rox_uuid::string_to_uuid("22222222-2222-2222-2222-222222222222")?,
                 email: "test@macro.com".to_string(),
                 is_verified: true,
             })

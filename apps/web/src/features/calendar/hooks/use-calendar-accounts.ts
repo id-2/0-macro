@@ -47,7 +47,7 @@ export function toCalendarAccounts(
   return links
     .filter(
       (link): link is EmailLink & { provider: CalendarProvider } =>
-        link.macro_id === userId && link.provider !== 'IMAP'
+        link.rox_id === userId && link.provider !== 'IMAP'
     )
     .sort((a, b) => Number(b.is_primary) - Number(a.is_primary))
     .map((link) => {

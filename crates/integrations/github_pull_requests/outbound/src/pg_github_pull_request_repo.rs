@@ -536,7 +536,7 @@ impl GithubPullRequestRepository for PgGithubPullRequestRepo {
     }
 
     #[tracing::instrument(skip_all, fields(ids_asked = github_user_ids.len() as i64, ids_linked = tracing::field::Empty), err)]
-    async fn linked_macro_users(
+    async fn linked_rox_users(
         &self,
         github_user_ids: &[String],
         source: &foreign_entity_core::models::SourceId,
@@ -570,7 +570,7 @@ impl GithubPullRequestRepository for PgGithubPullRequestRepo {
         tx.commit().await?;
         let linked = rows
             .into_iter()
-            .map(|row| (row.github_user_id, row.macro_id))
+            .map(|row| (row.github_user_id, row.rox_id))
             .collect::<std::collections::BTreeMap<_, _>>();
         tracing::Span::current().record("ids_linked", linked.len() as i64);
         Ok(linked)

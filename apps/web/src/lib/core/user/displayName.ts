@@ -5,7 +5,7 @@ import {
 import { userNameCache } from '@queries/auth/user-name-cache-runtime';
 import { AccountStatus } from '@service-auth/generated/schemas/accountStatus';
 import { getOwner, onCleanup } from 'solid-js';
-import { type RoxId, macroIdToEmail, tryRoxId } from './macroId';
+import { type RoxId, roxIdToEmail, tryRoxId } from './roxId';
 import { isPlaceholderAddress, shownEmail } from './shown-email';
 import type { UserNameItem, UserNamePreviewFetcher } from './types';
 
@@ -65,7 +65,7 @@ function display(
   id: RoxId,
   options?: DisplayNameOptions
 ): string {
-  const email = macroIdToEmail(id);
+  const email = roxIdToEmail(id);
   // An agent teammate's placeholder is never shown, even before its name
   // arrives; the part before its `@` is its name as it was invited.
   const fallback =
@@ -91,7 +91,7 @@ export function getShownEmail(
   id: RoxId | undefined | null
 ): string | undefined {
   if (!id) return undefined;
-  if (!isPlaceholderAddress(macroIdToEmail(id))) return macroIdToEmail(id);
+  if (!isPlaceholderAddress(roxIdToEmail(id))) return roxIdToEmail(id);
   return shownEmail(id, getUserNameItem(id));
 }
 
@@ -104,8 +104,8 @@ export function getShownEmailFor(
   id: string | undefined | null,
   email?: string | null
 ): string | undefined {
-  const macroId = id ? tryRoxId(id) : undefined;
-  if (macroId) return getShownEmail(macroId);
+  const roxId = id ? tryRoxId(id) : undefined;
+  if (roxId) return getShownEmail(roxId);
   if (!email || isPlaceholderAddress(email)) return undefined;
   return email;
 }

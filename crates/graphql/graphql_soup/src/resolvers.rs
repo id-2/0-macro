@@ -51,8 +51,8 @@ where
     St: Clone + Send + Sync + 'static,
     Edges: SoupEntityEdges,
 {
-    let macro_user_id = require_authorized_user::<Auth, St>(ctx).await?;
-    let mut receiver = service.subscribe(macro_user_id.clone());
+    let rox_user_id = require_authorized_user::<Auth, St>(ctx).await?;
+    let mut receiver = service.subscribe(rox_user_id.clone());
     let loader = ctx
         .data_opt::<PrimarySoupItemLoader>()
         .map(|loader| loader.0.clone());
@@ -67,7 +67,7 @@ where
                 .collect::<Vec<_>>();
             patches.reverse();
             let hydrated = futures::future::try_join_all(patches.into_iter().map(|patch| {
-                let user_id = macro_user_id.clone();
+                let user_id = rox_user_id.clone();
                 let loader = loader.as_ref();
                 async move {
                     match patch {
@@ -106,9 +106,9 @@ where
     St: Clone + Send + Sync + 'static,
     Edges: SoupEntityEdges,
 {
-    let macro_user_id = require_authorized_user::<Auth, St>(ctx).await?;
-    let viewer = macro_user_id.clone();
-    let request = input.into_request(macro_user_id)?;
+    let rox_user_id = require_authorized_user::<Auth, St>(ctx).await?;
+    let viewer = rox_user_id.clone();
+    let request = input.into_request(rox_user_id)?;
     let sort = *request.cursor.sort_method();
     let filters = request.cursor.filter().clone();
     let grouping = request.grouping.clone();
@@ -400,7 +400,7 @@ where
                 .0
         }
     };
-    let macro_user_id = require_authorized_user::<Auth, St>(ctx).await?;
+    let rox_user_id = require_authorized_user::<Auth, St>(ctx).await?;
     let Cached(MultiEmailLinkExtractor(links, _)) =
         extract_part::<Cached<MultiEmailLinkExtractor<E, Auth>>, St>(ctx).await?;
     let link_ids: Vec<_> = links.into_iter().map(|link| link.id).collect();
@@ -421,7 +421,7 @@ where
         }
     });
     let continuation = input.continuation_cursor().map(str::to_owned);
-    let request = input.into_request(macro_user_id, link_ids)?;
+    let request = input.into_request(rox_user_id, link_ids)?;
     span.record("limit", request.limit);
     if channel_reads == SoupChannelReads::Primary && !request.is_channel_directory_page() {
         return Err(async_graphql::Error::new(PRIMARY_CHANNEL_READS_REFUSED));

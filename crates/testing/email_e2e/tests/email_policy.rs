@@ -36,12 +36,12 @@ async fn replaced_policy_history_is_generation_bound(provider: Provider) -> Resu
     let incarnation = Uuid::now_v7();
     sqlx::query("INSERT INTO team(id,name,owner_id) VALUES($1,'Fixture team',$2)")
         .bind(team)
-        .bind(member.macro_id())
+        .bind(member.rox_id())
         .execute(stack.db())
         .await?;
     sqlx::query("INSERT INTO team_user(team_id,user_id,team_role) VALUES($1,$2,'owner')")
         .bind(team)
-        .bind(member.macro_id())
+        .bind(member.rox_id())
         .execute(stack.db())
         .await?;
     sqlx::query("INSERT INTO crm_companies(id,team_id,email_sync,first_interaction,last_interaction) VALUES($1,$2,TRUE,now(),now())")
@@ -52,7 +52,7 @@ async fn replaced_policy_history_is_generation_bound(provider: Provider) -> Resu
         .execute(stack.db())
         .await?;
     sqlx::query("INSERT INTO crm_email_consent(team_id,user_id,link_id,consent_incarnation) VALUES($1,$2,$3,$4)")
-        .bind(team).bind(member.macro_id()).bind(inbox.link_id()).bind(incarnation)
+        .bind(team).bind(member.rox_id()).bind(inbox.link_id()).bind(incarnation)
         .execute(stack.db()).await?;
 
     let repository = CompaniesRepositoryImpl::new(stack.db().clone());
@@ -63,17 +63,17 @@ async fn replaced_policy_history_is_generation_bound(provider: Provider) -> Resu
             "include": [{"kind": "address", "address": address}]
         });
         sqlx::query("INSERT INTO crm_email_rule_revisions(team_id,user_id,revision,link_id,schema_version,definition) VALUES($1,$2,$3,$4,1,$5)")
-            .bind(team).bind(member.macro_id()).bind(revision).bind(inbox.link_id()).bind(definition)
+            .bind(team).bind(member.rox_id()).bind(revision).bind(inbox.link_id()).bind(definition)
             .execute(stack.db()).await?;
         sqlx::query("INSERT INTO crm_email_rule_addresses(team_id,user_id,revision,address) VALUES($1,$2,$3,$4)")
-            .bind(team).bind(member.macro_id()).bind(revision).bind(address)
+            .bind(team).bind(member.rox_id()).bind(revision).bind(address)
             .execute(stack.db()).await?;
         sqlx::query("UPDATE crm_email_consent SET mode='selected',selected_enabled=TRUE,active_rule_revision=$3 WHERE team_id=$1 AND user_id=$2")
-            .bind(team).bind(member.macro_id()).bind(revision).execute(stack.db()).await?;
+            .bind(team).bind(member.rox_id()).bind(revision).execute(stack.db()).await?;
         let mut tx = repository
             .open_email_policy(
                 team,
-                member.macro_id(),
+                member.rox_id(),
                 OpenEmailPolicy::Existing {
                     consent_incarnation: incarnation,
                 },
@@ -86,7 +86,7 @@ async fn replaced_policy_history_is_generation_bound(provider: Provider) -> Resu
         tx.commit().await?;
         deliveries.push(json!({"backfillOperation": {"populate_crm_policy": {
             "team_id": team,
-            "macro_id": member.macro_id(),
+            "rox_id": member.rox_id(),
             "link_id": inbox.link_id(),
             "work_id": work_id,
             "consent_incarnation": incarnation,

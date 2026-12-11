@@ -33,7 +33,7 @@ export function GmailReauthenticationPrompt() {
       (linksQuery.isSuccess ? linksQuery.data.links : []).filter(
         (link) =>
           link.needs_reauth &&
-          (link.provider !== 'IMAP' || link.macro_id === userId())
+          (link.provider !== 'IMAP' || link.rox_id === userId())
       ),
     key: (link) => link.id,
     toast: (link, dismiss) => ({

@@ -965,7 +965,7 @@ pub async fn preview_agent_sessions_handler<
     let previews = state
         .service
         .preview_sessions(
-            &caller.authorization.user.macro_user_id,
+            &caller.authorization.user.rox_user_id,
             request
                 .session_ids
                 .into_iter()
@@ -1089,7 +1089,7 @@ pub(crate) fn control_principal(
         authorization => ControlPrincipal::Runtime(
             authorization
                 .acting_user()
-                .map(|user| user.macro_user_id.clone()),
+                .map(|user| user.rox_user_id.clone()),
         ),
     }
 }
@@ -1263,7 +1263,7 @@ pub async fn edit_queued_action_handler<
     let actor = caller
         .authorization
         .acting_user()
-        .map(|user| user.macro_user_id.clone());
+        .map(|user| user.rox_user_id.clone());
     state
         .recipient
         .edit_queued_control(
@@ -1318,7 +1318,7 @@ pub async fn remove_queued_action_handler<
     let actor = caller
         .authorization
         .acting_user()
-        .map(|user| user.macro_user_id.clone());
+        .map(|user| user.rox_user_id.clone());
     state
         .recipient
         .remove_queued_control(session_id, AgentActionId::from_uuid(action_id), actor)
@@ -1367,7 +1367,7 @@ pub async fn steer_queued_action_handler<
     let actor = caller
         .authorization
         .acting_user()
-        .map(|user| user.macro_user_id.clone());
+        .map(|user| user.rox_user_id.clone());
     state
         .recipient
         .steer_queued_control(session_id, AgentActionId::from_uuid(action_id), actor)
@@ -1478,7 +1478,7 @@ pub async fn get_agent_sandbox_size_handler<
 ) -> Result<Json<SandboxSizeBody>, AgentSessionApiError> {
     let size = state
         .service
-        .user_sandbox_size(&caller.authorization.user.macro_user_id)
+        .user_sandbox_size(&caller.authorization.user.rox_user_id)
         .await?;
     Ok(Json(SandboxSizeBody { size }))
 }
@@ -1512,7 +1512,7 @@ pub async fn put_agent_sandbox_size_handler<
 ) -> Result<Json<SandboxSizeBody>, AgentSessionApiError> {
     state
         .service
-        .set_user_sandbox_size(&caller.authorization.user.macro_user_id, req.size)
+        .set_user_sandbox_size(&caller.authorization.user.rox_user_id, req.size)
         .await?;
     Ok(Json(req))
 }
@@ -1568,7 +1568,7 @@ pub async fn get_agent_coding_preferences_handler<
 ) -> Result<Json<CodingPreferencesBody>, AgentSessionApiError> {
     let preferences = state
         .service
-        .user_coding_preferences(&caller.authorization.user.macro_user_id)
+        .user_coding_preferences(&caller.authorization.user.rox_user_id)
         .await?;
     Ok(Json(preferences.into()))
 }
@@ -1606,7 +1606,7 @@ pub async fn put_agent_coding_preferences_handler<
 ) -> Result<Json<CodingPreferencesBody>, AgentSessionApiError> {
     state
         .service
-        .set_user_coding_preferences(&caller.authorization.user.macro_user_id, req.into())
+        .set_user_coding_preferences(&caller.authorization.user.rox_user_id, req.into())
         .await?;
     Ok(Json(req))
 }
@@ -2370,7 +2370,7 @@ fn resolve_owner(
             principal_owner(&RoxAuthorization::User(user.clone()), non_user_owners)
         }
         UserBotOrHarnessAuthorization::Harness(harness) => {
-            Ok(Owner::User(harness.acting_user.macro_user_id.clone()))
+            Ok(Owner::User(harness.acting_user.rox_user_id.clone()))
         }
         UserBotOrHarnessAuthorization::Bot(bot) => match (bot.acting_user.as_ref(), claimed) {
             (Some(_), _) => principal_owner(&RoxAuthorization::Bot(bot.clone()), non_user_owners),
@@ -2691,7 +2691,7 @@ async fn create_agent_session<
     // check: its sessions are opened with the bot's own token until team
     // membership is modeled here.
     if let UserBotOrHarnessAuthorization::User(user) = &caller.authorization
-        && owner_user_id.as_ref() != Some(&user.macro_user_id)
+        && owner_user_id.as_ref() != Some(&user.rox_user_id)
     {
         return Err(CreateSessionApiError::NotYourBot);
     }
@@ -2803,7 +2803,7 @@ pub async fn warm_agent_session_handler<
     caller: RoxAuthorizationExtractor<Auth, UserOnly>,
     Json(request): Json<WarmAgentSessionRequest>,
 ) -> Result<Json<WarmAgentSessionResponse>, CreateSessionApiError> {
-    let owner = Owner::User(caller.authorization.macro_user_id.clone());
+    let owner = Owner::User(caller.authorization.rox_user_id.clone());
     let session = state
         .opener
         .warm_session(owner, AgentSessionId::new_from_uuid(request.id))

@@ -26,7 +26,7 @@ pub struct BookingLinkEvent {
     /// saved before this field still round-trip unchanged.
     #[serde(default, skip_serializing_if = "is_false")]
     pub rox_call: bool,
-    /// Generate a Google Meet conference. Mutually exclusive with `macroCall`.
+    /// Generate a Google Meet conference. Mutually exclusive with `roxCall`.
     pub google_meet: bool,
     /// The connected account, an `emailLinkId` from the listing's `accounts`,
     /// whose primary calendar takes this link's bookings and sends their

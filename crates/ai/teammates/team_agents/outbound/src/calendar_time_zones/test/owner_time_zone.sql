@@ -2,7 +2,7 @@
 -- person with no zone on it; four agent teammates: Kit, invited by Ada; Cy,
 -- invited by the person; Dee, whose inviter has left the team; and Bo,
 -- whose inviter's account is gone. And a second team.
-INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
     ('0193a1b2-0000-7000-8000-000000000011', 'ada@example.com', 'ada@example.com', 'cus_ada'),
     ('0193a1b2-0000-7000-8000-000000000012', 'person@example.com', 'person@example.com', 'cus_person'),
     ('0193a1b2-0000-7000-8000-000000000013', 'kit@agents.macro.invalid', 'kit@agents.macro.invalid', 'cus_kit'),
@@ -12,7 +12,7 @@ INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
     ('0193a1b2-0000-7000-8000-000000000017', 'dee@agents.macro.invalid', 'dee@agents.macro.invalid', 'cus_dee'),
     ('0193a1b2-0000-7000-8000-000000000018', 'leaver@example.com', 'leaver@example.com', 'cus_leaver');
 
-INSERT INTO "User" (id, email, macro_user_id, "isAgent") VALUES
+INSERT INTO "User" (id, email, rox_user_id, "isAgent") VALUES
     ('macro|ada@example.com', 'ada@example.com', '0193a1b2-0000-7000-8000-000000000011', FALSE),
     ('macro|person@example.com', 'person@example.com', '0193a1b2-0000-7000-8000-000000000012', FALSE),
     ('macro|kit@agents.macro.invalid', 'kit@agents.macro.invalid', '0193a1b2-0000-7000-8000-000000000013', TRUE),

@@ -62,7 +62,7 @@ async fn email_thread(pool: &PgPool, link: Uuid) -> Uuid {
 async fn email_link(pool: &PgPool) -> Uuid {
     let id = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
          VALUES ($1, 'macro|parts@macro.com', 'fa', 'parts@macro.com', 'GMAIL')",
     )
     .bind(id)

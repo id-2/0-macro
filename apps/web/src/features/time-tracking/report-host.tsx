@@ -3,7 +3,7 @@ import { t } from '@app/lib/i18n';
 import { UserIcon } from '@core/component/UserIcon';
 import { isMobile } from '@core/mobile/isMobile';
 import { getDisplayName } from '@core/user/displayName';
-import { tryRoxId } from '@core/user/macroId';
+import { tryRoxId } from '@core/user/roxId';
 import { TaskPropertyControl } from '@entity/extractors-property/task-property-control';
 import { downloadFile } from '@filesystem/download';
 import { PropertyEntitySelector } from '@property/editors/selectors/PropertyEntitySelector';

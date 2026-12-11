@@ -79,7 +79,7 @@ where
         let GetEmailsRequest {
             view,
             link_ids,
-            macro_id,
+            rox_id,
             limit,
             query,
             include_frecency,
@@ -117,7 +117,7 @@ where
             continue_below,
         } = self
             .email_repo
-            .previews_page_for_view_cursor(query, macro_id.copied().into_owned())
+            .previews_page_for_view_cursor(query, rox_id.copied().into_owned())
             .await?;
 
         let thread_ids: Vec<Uuid> = previews.iter().map(|p| p.id).collect();
@@ -130,7 +130,7 @@ where
         let frecency_scores = get_frecency_scores(
             &self.frecency_service,
             include_frecency,
-            macro_id.copied(),
+            rox_id.copied(),
             ids.as_slice(),
         );
 
@@ -138,7 +138,7 @@ where
             self.email_repo.attachments_by_thread_ids(&thread_ids),
             self.email_repo.contacts_by_thread_ids(&thread_ids),
             self.email_repo
-                .labels_by_thread_ids(&thread_ids, Some(&macro_id)),
+                .labels_by_thread_ids(&thread_ids, Some(&rox_id)),
             frecency_scores,
         );
 
@@ -212,22 +212,22 @@ where
     /// The preview of one thread in the caller's own or delegated inboxes,
     /// fresh from this service's pool. Ownership is checked here, never by
     /// the caller.
-    #[tracing::instrument(err, skip(self, macro_id), fields(%thread_id))]
+    #[tracing::instrument(err, skip(self, rox_id), fields(%thread_id))]
     pub(crate) async fn get_owned_email_thread_preview_impl(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
         thread_id: Uuid,
     ) -> Result<Option<EnrichedEmailThreadPreview>, EmailErr> {
         let Some(link) = self
             .email_repo
-            .owned_link_for_thread(thread_id, macro_id.clone())
+            .owned_link_for_thread(thread_id, rox_id.clone())
             .await
             .map_err(anyhow::Error::from)?
         else {
             return Ok(None);
         };
         Ok(self
-            .thread_previews_by_id(macro_id, vec![(thread_id, link.id)])
+            .thread_previews_by_id(rox_id, vec![(thread_id, link.id)])
             .await?
             .into_iter()
             .next())
@@ -309,14 +309,14 @@ where
         Ok(previews)
     }
 
-    pub(crate) async fn get_link_by_auth_id_and_macro_id_impl(
+    pub(crate) async fn get_link_by_auth_id_and_rox_id_impl(
         &self,
         auth_id: &str,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
     ) -> Result<Option<crate::models::Link>, EmailErr> {
         Ok(self
             .email_repo
-            .link_by_fusionauth_and_macro_id(auth_id, macro_id, UserProvider::Gmail)
+            .link_by_fusionauth_and_rox_id(auth_id, rox_id, UserProvider::Gmail)
             .await
             .map_err(anyhow::Error::from)?)
     }
@@ -411,7 +411,7 @@ fn authorized_threads_request(
     GetEmailsRequest {
         view: PreviewView::StandardLabel(view),
         link_ids,
-        macro_id: viewer,
+        rox_id: viewer,
         limit: Some(limit),
         query: Query::Sort(SimpleSortMethod::UpdatedAt, thread_filter),
         include_frecency: false,

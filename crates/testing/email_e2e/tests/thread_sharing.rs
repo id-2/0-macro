@@ -40,7 +40,7 @@ async fn share_thread(
          VALUES ($1, 'private'::comms_channel_type, $2)",
     )
     .bind(channel)
-    .bind(owner.macro_id())
+    .bind(owner.rox_id())
     .execute(stack.db())
     .await?;
     for (user, role) in [(owner, "owner"), (member, "member")] {
@@ -49,7 +49,7 @@ async fn share_thread(
              VALUES ($1, $2, $3::comms_participant_role)",
         )
         .bind(channel)
-        .bind(user.macro_id())
+        .bind(user.rox_id())
         .bind(role)
         .execute(stack.db())
         .await?;

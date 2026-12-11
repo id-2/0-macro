@@ -71,7 +71,7 @@ function accounts(signature: string, replySignature = true): MailAccountsQuery {
         {
           id: 'inbox-1',
           provider: 'GMAIL',
-          macroId: 'macro|self@example.com',
+          roxId: 'macro|self@example.com',
           emailAddress: 'self@example.com',
           photoUrl: null,
           isPrimary: true,
@@ -255,7 +255,7 @@ describe('email settings account reconciliation', () => {
     const account = captureQueryAccount(initial.user.id)!;
     rememberInboxRemoval(queryClient, account, {
       id: removed.id,
-      macro_id: account.userId,
+      rox_id: account.userId,
       email_address: removed.emailAddress,
     } as Link);
     expect(composer.inboxes.inboxes().map((inbox) => inbox.id)).toEqual([

@@ -261,7 +261,7 @@ pub async fn settings<R: Repository, C: Calendars, D: Directory, A: RoxAuthoriza
     Ok(Json(ProfileResponse {
         profile: s
             .service
-            .settings(user.authorization.user.macro_user_id.as_ref(), q.team_id)
+            .settings(user.authorization.user.rox_user_id.as_ref(), q.team_id)
             .await?,
     }))
 }
@@ -282,7 +282,7 @@ pub async fn save<
         profile: s
             .service
             .save(
-                user.authorization.user.macro_user_id.as_ref(),
+                user.authorization.user.rox_user_id.as_ref(),
                 q.team_id,
                 profile,
             )
@@ -296,7 +296,7 @@ pub async fn bookings<R: Repository, C: Calendars, D: Directory, A: RoxAuthoriza
     user: RoxAuthorizationExtractor<A, UserOrInternal>,
     Query(q): Query<BookingRange>,
 ) -> Result<Json<BookingsResponse>, ApiError> {
-    let user = user.authorization.user.macro_user_id.as_ref();
+    let user = user.authorization.user.rox_user_id.as_ref();
     let bookings = match (q.from, q.to) {
         (Some(start), Some(end)) => {
             s.service
@@ -318,7 +318,7 @@ async fn attendance<R: Repository, C: Calendars, D: Directory, A: RoxAuthorizati
         booking: s
             .service
             .set_attendance(
-                user.authorization.user.macro_user_id.as_ref(),
+                user.authorization.user.rox_user_id.as_ref(),
                 id,
                 request.attendance,
             )
@@ -330,7 +330,7 @@ async fn approve<R: Repository, C: Calendars, D: Directory, A: RoxAuthorizationS
     user: RoxAuthorizationExtractor<A, UserOrInternal>,
     Path(id): Path<Uuid>,
 ) -> Result<Json<BookingResponse>, ApiError> {
-    let user = user.authorization.user.macro_user_id.as_ref().to_owned();
+    let user = user.authorization.user.rox_user_id.as_ref().to_owned();
     Ok(Json(BookingResponse {
         booking: to_completion(async move { s.service.approve(&user, id).await }).await?,
     }))
@@ -340,7 +340,7 @@ async fn cancel<R: Repository, C: Calendars, D: Directory, A: RoxAuthorizationSe
     user: RoxAuthorizationExtractor<A, UserOrInternal>,
     Path(id): Path<Uuid>,
 ) -> Result<Json<BookingResponse>, ApiError> {
-    let user = user.authorization.user.macro_user_id.as_ref().to_owned();
+    let user = user.authorization.user.rox_user_id.as_ref().to_owned();
     Ok(Json(BookingResponse {
         booking: to_completion(async move { s.service.cancel(id, None, Some(&user)).await })
             .await?,
@@ -462,7 +462,7 @@ pub async fn manage<R: Repository, C: Calendars, D: Directory, A: RoxAuthorizati
 ) -> Result<Json<ReceiptResponse>, ApiError> {
     let r = s
         .service
-        .manage(user.authorization.user.macro_user_id.as_ref(), id)
+        .manage(user.authorization.user.rox_user_id.as_ref(), id)
         .await?;
     Ok(Json(ReceiptResponse {
         booking: r.booking,
@@ -482,7 +482,7 @@ pub async fn insights<R: Repository, C: Calendars, D: Directory, A: RoxAuthoriza
     Ok(Json(
         s.service
             .booking_insights(
-                user.authorization.user.macro_user_id.as_ref(),
+                user.authorization.user.rox_user_id.as_ref(),
                 scope.team_id,
                 query,
             )
@@ -497,7 +497,7 @@ pub async fn change<R: Repository, C: Calendars, D: Directory, A: RoxAuthorizati
     Path(id): Path<Uuid>,
     Json(change): Json<BookingChange>,
 ) -> Result<Json<BookingResponse>, ApiError> {
-    let user = user.authorization.user.macro_user_id.as_ref().to_owned();
+    let user = user.authorization.user.rox_user_id.as_ref().to_owned();
     Ok(Json(BookingResponse {
         booking: to_completion(async move { s.service.change_booking(&user, id, change).await })
             .await?,
@@ -515,7 +515,7 @@ pub async fn host_slots<R: Repository, C: Calendars, D: Directory, A: RoxAuthori
         slots: s
             .service
             .host_replacement_slots(
-                user.authorization.user.macro_user_id.as_ref(),
+                user.authorization.user.rox_user_id.as_ref(),
                 id,
                 query.date,
             )
@@ -538,7 +538,7 @@ pub async fn list_links<
     Ok(Json(
         s.service
             .list_links(
-                user.authorization.user.macro_user_id.as_ref(),
+                user.authorization.user.rox_user_id.as_ref(),
                 q.team_id,
                 q.query.as_deref(),
             )
@@ -563,7 +563,7 @@ pub async fn create_link<
     Ok(Json(
         s.service
             .create_link(
-                user.authorization.user.macro_user_id.as_ref(),
+                user.authorization.user.rox_user_id.as_ref(),
                 q.team_id,
                 request.draft,
             )
@@ -589,7 +589,7 @@ pub async fn edit_link<
     Ok(Json(
         s.service
             .edit_link(
-                user.authorization.user.macro_user_id.as_ref(),
+                user.authorization.user.rox_user_id.as_ref(),
                 q.team_id,
                 id,
                 request.expected_revision,

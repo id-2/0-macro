@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(\cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 \cd "$ROOT_DIR"
 
-export DATABASE_URL="${DATABASE_URL:-postgres://user:password@localhost:5432/macrodb}"
+export DATABASE_URL="${DATABASE_URL:-postgres://user:password@localhost:5432/roxdb}"
 unset SQLX_OFFLINE
 
 raw_owner_writes="$(rg -n --glob '!**/test.rs' --glob '!**/tests.rs' \

@@ -1134,7 +1134,7 @@ export function createEmailComposer(props: EmailComposerOptions) {
         return;
       }
 
-      const bodyMacro = content();
+      const bodyRox = content();
 
       try {
         setSendPhase('sending');
@@ -1154,7 +1154,7 @@ export function createEmailComposer(props: EmailComposerOptions) {
             .flatMap((a) => (a.attachmentId ? [a.attachmentId] : [])),
           restoreBodyHtml: restoration?.bodyHtml,
           restoreBodyText: restoration?.bodyText,
-          restoreBodyMacro: restoreMacro,
+          restoreBodyRox: restoreMacro,
           message: {
             sender_email: form.senderEmail() ?? currentLink.email_address,
             to: convertToContactInfoArray(recipients.to),
@@ -1169,7 +1169,7 @@ export function createEmailComposer(props: EmailComposerOptions) {
             subject: form.subject(),
             body_text: prepared.bodyText,
             body_html: prepared.bodyHtml,
-            body_macro: bodyMacro,
+            body_rox: bodyRox,
             db_id: draftId,
             // Backend includes the signature by default for new emails; only signal
             // an explicit dismiss. Omitting it falls through to the backend default.

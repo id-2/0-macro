@@ -38,12 +38,12 @@ where
     /// thread's alias requires independent access to its entire inbox.
     pub(crate) async fn resolve_thread_read_id_impl(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         thread_id: Uuid,
     ) -> Result<Uuid, EmailErr> {
         let inboxes = self
             .email_repo
-            .inboxes_for_macro_id(macro_id)
+            .inboxes_for_rox_id(rox_id)
             .await
             .map_err(anyhow::Error::from)?;
         let link_ids: Vec<_> = inboxes.iter().map(|link| link.id).collect();
@@ -119,11 +119,11 @@ where
             || receipt
                 .entity_permission()
                 .allows_access_level(AccessLevel::Edit))
-            && let Ok(macro_id) = receipt.get_authenticated_user()
+            && let Ok(rox_id) = receipt.get_authenticated_user()
         {
             let accessible = self
                 .email_repo
-                .inboxes_for_macro_id(macro_id.clone())
+                .inboxes_for_rox_id(rox_id.clone())
                 .await
                 .map_err(anyhow::Error::from)?;
             let link_ids: Vec<Uuid> = accessible.iter().map(|l| l.id).collect();
@@ -589,7 +589,7 @@ fn parsed_message_from_row(
         body_parsed,
         body_text: row.body_text,
         body_html_sanitized: row.body_html_sanitized,
-        body_macro: row.body_macro,
+        body_rox: row.body_rox,
         body_replyless,
         internal_date_ts: row.internal_date_ts,
         sent_at: row.sent_at,

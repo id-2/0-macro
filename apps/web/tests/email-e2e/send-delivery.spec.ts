@@ -353,7 +353,7 @@ for (const provider of PROVIDERS) {
       // The grant the Share dialog leaves, written directly: sharing with a
       // person goes through services this stack does not run.
       await mailbox.stack.sql(
-        `INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level) VALUES ('${budget}'::uuid, 'email_thread', '${mailbox.user.macroUserId}', 'user', 'edit') RETURNING entity_id`
+        `INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level) VALUES ('${budget}'::uuid, 'email_thread', '${mailbox.user.roxUserId}', 'user', 'edit') RETURNING entity_id`
       );
 
       await mailbox.open(`/app/mail/${budget}`);

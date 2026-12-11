@@ -45,7 +45,7 @@ async fn publication_keeps_captured_identity_and_a_recovery_signal_until_complet
     let payload = &pages[0];
     assert_eq!(payload.team_id, team);
     assert_eq!(payload.link_id, link);
-    assert_eq!(payload.macro_id.as_ref(), USER);
+    assert_eq!(payload.rox_id.as_ref(), USER);
     assert_eq!(payload.work_id, id);
     assert_eq!(payload.consent_incarnation, generation.consent_incarnation);
     assert_eq!(payload.policy_version, generation.policy_version);

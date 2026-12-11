@@ -88,7 +88,7 @@ pub async fn invite<S: CallService, Svc: EntityAccessService, Auth: RoxAuthoriza
     state
         .service
         .invite_to_meeting(
-            actor.authorization.user.macro_user_id.clone(),
+            actor.authorization.user.rox_user_id.clone(),
             MeetingToken::try_from(token)?,
             request.email,
         )
@@ -114,7 +114,7 @@ pub async fn invite_permissions<
         state
             .service
             .get_meeting_invite_permissions(
-                actor.authorization.user.macro_user_id.clone(),
+                actor.authorization.user.rox_user_id.clone(),
                 MeetingToken::try_from(token)?,
             )
             .await?,
@@ -139,7 +139,7 @@ pub async fn invite_users<
     state
         .service
         .invite_users_to_meeting(
-            actor.authorization.user.macro_user_id.clone(),
+            actor.authorization.user.rox_user_id.clone(),
             MeetingToken::try_from(token)?,
             request,
         )
@@ -158,7 +158,7 @@ pub async fn prepare<S: CallService, Svc: EntityAccessService, Auth: RoxAuthoriz
     Ok(Json(
         state
             .service
-            .prepare_meeting(actor.authorization.user.macro_user_id.clone())
+            .prepare_meeting(actor.authorization.user.rox_user_id.clone())
             .await?,
     ))
 }
@@ -178,7 +178,7 @@ pub async fn cancel_preparation<
 ) -> Result<StatusCode, CallHttpError> {
     state
         .service
-        .cancel_meeting_preparation(actor.authorization.user.macro_user_id.clone(), id)
+        .cancel_meeting_preparation(actor.authorization.user.rox_user_id.clone(), id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -196,7 +196,7 @@ pub async fn create<S: CallService, Svc: EntityAccessService, Auth: RoxAuthoriza
     Ok(Json(
         state
             .service
-            .create_meeting(actor.authorization.user.macro_user_id.clone(), request)
+            .create_meeting(actor.authorization.user.rox_user_id.clone(), request)
             .await?,
     ))
 }
@@ -211,7 +211,7 @@ pub async fn list<S: CallService, Svc: EntityAccessService, Auth: RoxAuthorizati
 ) -> Result<Json<MeetingsResponse>, CallHttpError> {
     let meetings = state
         .service
-        .list_meetings(actor.authorization.user.macro_user_id.clone())
+        .list_meetings(actor.authorization.user.rox_user_id.clone())
         .await?;
     Ok(Json(MeetingsResponse { meetings }))
 }
@@ -230,7 +230,7 @@ pub async fn list_active<
 ) -> Result<Json<ActiveMeetingsResponse>, CallHttpError> {
     let meetings = state
         .service
-        .list_active_meetings(actor.authorization.user.macro_user_id.clone())
+        .list_active_meetings(actor.authorization.user.rox_user_id.clone())
         .await?;
     Ok(Json(ActiveMeetingsResponse { meetings }))
 }
@@ -247,7 +247,7 @@ pub async fn cancel<S: CallService, Svc: EntityAccessService, Auth: RoxAuthoriza
 ) -> Result<StatusCode, CallHttpError> {
     state
         .service
-        .cancel_meeting(actor.authorization.user.macro_user_id.clone(), &meeting_id)
+        .cancel_meeting(actor.authorization.user.rox_user_id.clone(), &meeting_id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -290,7 +290,7 @@ pub async fn join<S: CallService, Svc: EntityAccessService, Auth: RoxAuthorizati
         Some(body)
             if state
                 .service
-                .programmatic_calls_enabled(actor.authorization.user.macro_user_id.clone())
+                .programmatic_calls_enabled(actor.authorization.user.rox_user_id.clone())
                 .await =>
         {
             (
@@ -305,7 +305,7 @@ pub async fn join<S: CallService, Svc: EntityAccessService, Auth: RoxAuthorizati
             .service
             .join_meeting_with_options(
                 MeetingToken::try_from(token)?,
-                actor.authorization.user.macro_user_id.clone(),
+                actor.authorization.user.rox_user_id.clone(),
                 request,
                 is_program,
                 actor.authorization.user.attribution() == CredentialAttribution::Agent,
@@ -413,7 +413,7 @@ pub async fn update<S: CallService, Svc: EntityAccessService, Auth: RoxAuthoriza
         state
             .service
             .update_meeting(
-                actor.authorization.user.macro_user_id.clone(),
+                actor.authorization.user.rox_user_id.clone(),
                 &meeting_id,
                 request,
             )
@@ -440,7 +440,7 @@ pub async fn participants<
             .service
             .get_meeting_participants(
                 MeetingToken::try_from(token)?,
-                Some(actor.authorization.user.macro_user_id.clone()),
+                Some(actor.authorization.user.rox_user_id.clone()),
             )
             .await?,
     ))

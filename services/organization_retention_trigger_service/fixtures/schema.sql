@@ -100,7 +100,7 @@ CREATE TABLE "Document"
 );
 CREATE INDEX idx_document_project_id ON "Document" ("projectId");
 
-CREATE TABLE "Macrotation"
+CREATE TABLE "Roxtation"
 (
     "id"                TEXT PRIMARY KEY,
     "parentId"          TEXT,
@@ -118,7 +118,7 @@ CREATE TABLE "Macrotation"
     "updatedAt"         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     FOREIGN KEY ("documentId") REFERENCES "Document" ("id") ON DELETE CASCADE,
     FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE,
-    FOREIGN KEY ("parentId") REFERENCES "Macrotation" ("id") ON DELETE CASCADE
+    FOREIGN KEY ("parentId") REFERENCES "Roxtation" ("id") ON DELETE CASCADE
 );
 
 -- DocumentInstance table

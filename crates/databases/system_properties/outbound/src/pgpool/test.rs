@@ -656,8 +656,8 @@ async fn task_status_policy_rejection_is_typed_and_retained_completion_succeeds(
 ) -> anyhow::Result<()> {
     let team = uuid::Uuid::now_v7();
     let user = uuid::Uuid::now_v7();
-    sqlx::query!("INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, 'owner@example.com', 'owner@example.com', 'cus_placeholder')", user).execute(&pool).await?;
-    sqlx::query!("INSERT INTO \"User\" (id, email, macro_user_id) VALUES ('macro|owner@example.com', 'owner@example.com', $1)", user).execute(&pool).await?;
+    sqlx::query!("INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, 'owner@example.com', 'owner@example.com', 'cus_placeholder')", user).execute(&pool).await?;
+    sqlx::query!("INSERT INTO \"User\" (id, email, rox_user_id) VALUES ('macro|owner@example.com', 'owner@example.com', $1)", user).execute(&pool).await?;
     sqlx::query!("INSERT INTO team (id, name, owner_id, prevent_completing_blocked_tasks) VALUES ($1, 'Test team', 'macro|owner@example.com', TRUE)", team).execute(&pool).await?;
     sqlx::query!("INSERT INTO team_user (team_id, user_id, team_role) VALUES ($1, 'macro|owner@example.com', 'owner')", team).execute(&pool).await?;
     let a = uuid::Uuid::now_v7();

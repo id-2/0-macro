@@ -3,14 +3,14 @@
 -- an Outlook inbox. Team members t and a legacy mixed-case id are teammates.
 -- s invited v, a interacted with v and g's inbox knows v: they have v, but v
 -- does not have s or g.
-INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
 ('00000000-0000-4000-8000-000000000001', 'v', 'v@example.com', 'cus_directory_v'),
 ('00000000-0000-4000-8000-000000000002', 't', 't@example.com', 'cus_directory_t'),
 ('00000000-0000-4000-8000-000000000003', 'legacy', 'Legacy@Example.com', 'cus_directory_legacy'),
 ('00000000-0000-4000-8000-000000000004', 's', 's@example.com', 'cus_directory_s'),
 ('00000000-0000-4000-8000-000000000005', 'x', 'x@example.com', 'cus_directory_x');
 
-INSERT INTO "User" (id, email, macro_user_id) VALUES
+INSERT INTO "User" (id, email, rox_user_id) VALUES
 ('macro|v@example.com', 'v@example.com', '00000000-0000-4000-8000-000000000001'),
 ('macro|t@example.com', 't@example.com', '00000000-0000-4000-8000-000000000002'),
 ('macro|Legacy@Example.com', 'Legacy@Example.com', '00000000-0000-4000-8000-000000000003'),
@@ -28,7 +28,7 @@ INSERT INTO team_user (user_id, team_id, team_role) VALUES
 ('macro|s@example.com', '00000000-0000-4000-9000-000000000002', 'owner'),
 ('macro|x@example.com', '00000000-0000-4000-9000-000000000002', 'member');
 
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider) VALUES
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider) VALUES
 ('00000000-0000-4000-a000-000000000001', 'macro|v@example.com', 'fa-v', 'v@example.com', 'GMAIL'),
 ('00000000-0000-4000-a000-000000000002', 'macro|v@example.com', 'fa-v', 'v@example.org', 'OUTLOOK'),
 ('00000000-0000-4000-a000-000000000003', 'macro|g@example.com', 'fa-g', 'g@example.com', 'GMAIL');

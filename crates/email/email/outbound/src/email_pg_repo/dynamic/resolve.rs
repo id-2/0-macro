@@ -297,9 +297,9 @@ pub(super) async fn resolve_filters_on(
                    )) AS "contributing!",
                    COALESCE(consent.selected_enabled, FALSE) AS "selected!"
             FROM email_links el
-            JOIN team_user tu ON tu.user_id = el.macro_id
+            JOIN team_user tu ON tu.user_id = el.rox_id
             LEFT JOIN crm_email_consent consent
-              ON consent.team_id = $1 AND consent.user_id = el.macro_id
+              ON consent.team_id = $1 AND consent.user_id = el.rox_id
              AND consent.link_id = el.id
             WHERE tu.team_id = $1 AND el.is_primary
             "#,

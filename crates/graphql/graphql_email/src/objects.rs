@@ -290,8 +290,8 @@ impl GraphqlSoupEmailMessage {
     }
 
     /// The message body in Macro's rich-text format.
-    async fn body_macro(&self) -> Option<&str> {
-        self.parsed().body_macro.as_deref()
+    async fn body_rox(&self) -> Option<&str> {
+        self.parsed().body_rox.as_deref()
     }
 
     /// The message body with quoted replies removed.
@@ -681,7 +681,7 @@ mod tests {
             body_parsed: Some("Hello from the edge".to_owned()),
             body_text: Some("Hello from the edge".to_owned()),
             body_html_sanitized: None,
-            body_macro: None,
+            body_rox: None,
             body_replyless: Some("Hello from the edge".to_owned()),
             internal_date_ts: Some(now),
             sent_at: Some(now),

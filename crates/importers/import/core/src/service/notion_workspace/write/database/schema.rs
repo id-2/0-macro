@@ -62,7 +62,7 @@ pub(super) fn option_markers(
                         label: label.clone(),
                         order,
                     })?,
-                    macro_id: id.into_uuid(),
+                    rox_id: id.into_uuid(),
                 });
             }
         }

@@ -139,13 +139,13 @@ impl IntoResponse for GithubLinkStatusError {
             (status = 503, body=UpstreamErrorResponse),
         )
     )]
-#[tracing::instrument(skip(ctx, ip_context, authorization), fields(client_ip=%ip_context, user_id=%authorization.authorization.user.macro_user_id), err)]
+#[tracing::instrument(skip(ctx, ip_context, authorization), fields(client_ip=%ip_context, user_id=%authorization.authorization.user.rox_user_id), err)]
 pub async fn check_github_link_status_handler(
     State(ctx): State<ApiContext>,
     ip_context: ClientIp,
     authorization: RoxAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
 ) -> Result<Response, GithubLinkStatusError> {
-    let user_id = &authorization.authorization.user.macro_user_id;
+    let user_id = &authorization.authorization.user.rox_user_id;
     let status = ctx
         .github_link_service
         .get_user_link_status(user_id)
@@ -313,14 +313,14 @@ impl IntoResponse for DeleteGithubLinkError {
             (status = 503, body=UpstreamErrorResponse),
         )
     )]
-#[tracing::instrument(skip(ctx, ip_context, authorization), fields(client_ip=%ip_context, user_id=%authorization.authorization.user.macro_user_id), err)]
+#[tracing::instrument(skip(ctx, ip_context, authorization), fields(client_ip=%ip_context, user_id=%authorization.authorization.user.rox_user_id), err)]
 pub async fn delete_github_link_handler(
     State(ctx): State<ApiContext>,
     ip_context: ClientIp,
     authorization: RoxAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
 ) -> Result<Json<EmptyResponse>, DeleteGithubLinkError> {
     ctx.github_link_service
-        .delete_user_link(&authorization.authorization.user.macro_user_id)
+        .delete_user_link(&authorization.authorization.user.rox_user_id)
         .await?;
 
     Ok(Json(EmptyResponse::default()))

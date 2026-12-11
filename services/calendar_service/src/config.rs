@@ -42,7 +42,7 @@ pub struct Config {
     #[rox_config_default(false)]
     pub outlook_writes_enabled: bool,
 
-    /// The connection URL for the macrodb instance this application should use.
+    /// The connection URL for the roxdb instance this application should use.
     /// For deployed applications, this is a secret stored in AWS Secrets Manager.
     pub rox_db_url: RoxDbUrl,
 

@@ -9,7 +9,7 @@ use crate::AuthServiceClient;
 use crate::error::{AuthServiceClientError, GenericErrorResponse};
 
 impl AuthServiceClient {
-    /// A credential for `macro_user_id` using the page of artifact
+    /// A credential for `rox_user_id` using the page of artifact
     /// `artifact_id`: a Macro API token that signs the artifact and `scope`,
     /// lasting `lifetime` (one to fifteen minutes). Every service that accepts
     /// it holds it to the scope and counts its calls as a program's.
@@ -30,7 +30,7 @@ impl AuthServiceClient {
     )]
     pub async fn issue_artifact_credential(
         &self,
-        macro_user_id: &str,
+        rox_user_id: &str,
         artifact_id: uuid::Uuid,
         scope: ArtifactScope,
         lifetime: Duration,
@@ -48,7 +48,7 @@ impl AuthServiceClient {
             .post(format!("{}/internal/artifact_credential", self.url))
             .headers(trace)
             .json(&ArtifactCredentialRequest {
-                macro_user_id: macro_user_id.to_owned(),
+                rox_user_id: rox_user_id.to_owned(),
                 artifact_id,
                 scope,
                 lifetime_seconds: lifetime.as_secs(),

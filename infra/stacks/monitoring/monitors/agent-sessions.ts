@@ -83,7 +83,7 @@ for (const [metric, path] of [
 // What each model call sent, by part (`macro.genai.prompt.*`).
 const PROMPT_PARTS = [
   'preamble',
-  'macro_prompt',
+  'rox_prompt',
   'identity',
   'session_instructions',
   'session_note',

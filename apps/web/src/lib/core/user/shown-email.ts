@@ -1,4 +1,4 @@
-import { type RoxId, macroIdToEmail } from './macroId';
+import { type RoxId, roxIdToEmail } from './roxId';
 import type { UserNameItem } from './types';
 
 /** An agent account's reserved placeholder is never shown or copied. */
@@ -14,7 +14,7 @@ export function shownEmail(
   id: RoxId,
   name?: Pick<UserNameItem, 'email'>
 ): string | undefined {
-  const fromId = macroIdToEmail(id);
+  const fromId = roxIdToEmail(id);
   if (!isPlaceholderAddress(fromId)) return fromId;
 
   const served = name?.email;

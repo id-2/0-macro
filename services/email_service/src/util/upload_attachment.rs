@@ -406,7 +406,7 @@ async fn create_dss_document_record(
     };
 
     dss_client
-        .create_document_internal(request, link.macro_id.0.as_ref())
+        .create_document_internal(request, link.rox_id.0.as_ref())
         .await
         .map_err(|e| match e {
             CreateDocumentInternalError::EmailAttachmentNotFound => {
@@ -494,18 +494,18 @@ fn email_attachment_property(p: &AttachmentUploadArgs) -> EmailAttachmentPropert
             .attachment_metadata
             .sender_email
             .as_deref()
-            .and_then(|email| macro_user_id(p, email)),
+            .and_then(|email| rox_user_id(p, email)),
         recipients: Some(
             p.recipient_emails
                 .iter()
-                .filter_map(|email| macro_user_id(p, email))
+                .filter_map(|email| rox_user_id(p, email))
                 .collect(),
         ),
         subject: p.attachment_metadata.subject.clone(),
     }
 }
 
-fn macro_user_id(p: &AttachmentUploadArgs, email: &str) -> Option<RoxUserId<Lowercase<'static>>> {
+fn rox_user_id(p: &AttachmentUploadArgs, email: &str) -> Option<RoxUserId<Lowercase<'static>>> {
     match RoxUserIdStr::try_from_email(email) {
         Ok(id) => Some(id.0),
         // The parse error echoes the address, so it stays out of the log.

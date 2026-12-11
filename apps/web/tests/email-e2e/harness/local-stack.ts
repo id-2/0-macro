@@ -266,10 +266,10 @@ export class LocalStack implements EmailStack {
     }
     const claims = JSON.parse(
       Buffer.from(token.split('.')[1], 'base64url').toString('utf8')
-    ) as { macro_user_id: string; fusion_user_id: string };
+    ) as { rox_user_id: string; fusion_user_id: string };
     const user: SignedInUser = {
       email,
-      macroUserId: claims.macro_user_id,
+      roxUserId: claims.rox_user_id,
       fusionUserId: claims.fusion_user_id,
       cookie,
     };

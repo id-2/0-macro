@@ -81,7 +81,7 @@ async fn main() -> Result<(), Report> {
     // --- Phase 1: Connect to persistence ---
     #[expect(clippy::disallowed_methods, reason = "Only used when running locally")]
     let default_db = std::env::var("DATABASE_URL")
-        .unwrap_or_else(|_| "postgres://user:password@localhost:5432/macrodb".to_string());
+        .unwrap_or_else(|_| "postgres://user:password@localhost:5432/roxdb".to_string());
     let database_url = inquire::Text::new("Postgres URL?")
         .with_default(&default_db)
         .prompt()?;

@@ -196,7 +196,7 @@ pub async fn list_team_calendar<S: CalendarTeamService, A: RoxAuthorizationServi
         state
             .service
             .list_team_calendar(
-                user.authorization.user.macro_user_id.as_ref(),
+                user.authorization.user.rox_user_id.as_ref(),
                 range,
                 cursor,
                 query.limit.unwrap_or(500),
@@ -218,7 +218,7 @@ pub async fn get_team_availability<S: CalendarTeamService, A: RoxAuthorizationSe
         state
             .service
             .get_team_availability(
-                user.authorization.user.macro_user_id.as_ref(),
+                user.authorization.user.rox_user_id.as_ref(),
                 range,
                 body.user_ids.as_deref(),
             )
@@ -255,7 +255,7 @@ pub async fn get_team_sharing<S: CalendarTeamService, A: RoxAuthorizationService
     Ok(Json(TeamCalendarSharingBody {
         sharing: state
             .service
-            .team_sharing(user.authorization.user.macro_user_id.as_ref())
+            .team_sharing(user.authorization.user.rox_user_id.as_ref())
             .await?,
     }))
 }
@@ -270,7 +270,7 @@ pub async fn set_team_sharing<S: CalendarTeamService, A: RoxAuthorizationService
     Ok(Json(TeamCalendarSharingBody {
         sharing: state
             .service
-            .set_team_sharing(user.authorization.user.macro_user_id.as_ref(), body.sharing)
+            .set_team_sharing(user.authorization.user.rox_user_id.as_ref(), body.sharing)
             .await?,
     }))
 }
@@ -284,7 +284,7 @@ pub async fn get_availability_calendars<S: CalendarTeamService, A: RoxAuthorizat
     Ok(Json(AvailabilityCalendarsResponse {
         calendars: state
             .service
-            .availability_calendars(user.authorization.user.macro_user_id.as_ref())
+            .availability_calendars(user.authorization.user.rox_user_id.as_ref())
             .await?,
     }))
 }
@@ -300,7 +300,7 @@ pub async fn set_availability_calendar<S: CalendarTeamService, A: RoxAuthorizati
     state
         .service
         .set_availability_calendar(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             calendar,
             body.contributes_to_availability,
         )

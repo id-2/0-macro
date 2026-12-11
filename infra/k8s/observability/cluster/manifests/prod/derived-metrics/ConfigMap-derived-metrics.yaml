@@ -66,7 +66,7 @@ data:
         `set(attributes["macro.genai.prompt.connected_integrations.bytes"], Double(attributes["macro.genai.prompt.connected_integrations.bytes"])) where attributes["macro.genai.prompt.connected_integrations.bytes"] != nil and not IsBool(attributes["macro.genai.prompt.connected_integrations.bytes"])`,
         `set(attributes["macro.genai.prompt.history.bytes"], Double(attributes["macro.genai.prompt.history.bytes"])) where attributes["macro.genai.prompt.history.bytes"] != nil and not IsBool(attributes["macro.genai.prompt.history.bytes"])`,
         `set(attributes["macro.genai.prompt.identity.bytes"], Double(attributes["macro.genai.prompt.identity.bytes"])) where attributes["macro.genai.prompt.identity.bytes"] != nil and not IsBool(attributes["macro.genai.prompt.identity.bytes"])`,
-        `set(attributes["macro.genai.prompt.macro_prompt.bytes"], Double(attributes["macro.genai.prompt.macro_prompt.bytes"])) where attributes["macro.genai.prompt.macro_prompt.bytes"] != nil and not IsBool(attributes["macro.genai.prompt.macro_prompt.bytes"])`,
+        `set(attributes["macro.genai.prompt.rox_prompt.bytes"], Double(attributes["macro.genai.prompt.rox_prompt.bytes"])) where attributes["macro.genai.prompt.rox_prompt.bytes"] != nil and not IsBool(attributes["macro.genai.prompt.rox_prompt.bytes"])`,
         `set(attributes["macro.genai.prompt.memory.bytes"], Double(attributes["macro.genai.prompt.memory.bytes"])) where attributes["macro.genai.prompt.memory.bytes"] != nil and not IsBool(attributes["macro.genai.prompt.memory.bytes"])`,
         `set(attributes["macro.genai.prompt.model_id.bytes"], Double(attributes["macro.genai.prompt.model_id.bytes"])) where attributes["macro.genai.prompt.model_id.bytes"] != nil and not IsBool(attributes["macro.genai.prompt.model_id.bytes"])`,
         `set(attributes["macro.genai.prompt.opener_note.bytes"], Double(attributes["macro.genai.prompt.opener_note.bytes"])) where attributes["macro.genai.prompt.opener_note.bytes"] != nil and not IsBool(attributes["macro.genai.prompt.opener_note.bytes"])`,
@@ -539,9 +539,9 @@ data:
       exponential_histogram { value = `attributes["macro.genai.prompt.identity.bytes"]` }
     }
     spans {
-      name        = "rox_agent_chat_prompt_macro_prompt_bytes"
-      description = "Datadog macro.agent.chat.prompt.macro_prompt.bytes"
-      conditions  = [`name == "chat_streaming" and resource.attributes["service.name"] == "agent-harness-service" and IsDouble(attributes["macro.genai.prompt.macro_prompt.bytes"]) and attributes["macro.genai.prompt.macro_prompt.bytes"] > -1.0e300 and attributes["macro.genai.prompt.macro_prompt.bytes"] < 1.0e300`]
+      name        = "rox_agent_chat_prompt_rox_prompt_bytes"
+      description = "Datadog macro.agent.chat.prompt.rox_prompt.bytes"
+      conditions  = [`name == "chat_streaming" and resource.attributes["service.name"] == "agent-harness-service" and IsDouble(attributes["macro.genai.prompt.rox_prompt.bytes"]) and attributes["macro.genai.prompt.rox_prompt.bytes"] > -1.0e300 and attributes["macro.genai.prompt.rox_prompt.bytes"] < 1.0e300`]
 
       // None: without this block, every resource attribute becomes a label.
       include_resource_attributes {
@@ -557,7 +557,7 @@ data:
         optional = true
       }
 
-      exponential_histogram { value = `attributes["macro.genai.prompt.macro_prompt.bytes"]` }
+      exponential_histogram { value = `attributes["macro.genai.prompt.rox_prompt.bytes"]` }
     }
     spans {
       name        = "rox_agent_chat_prompt_memory_bytes"

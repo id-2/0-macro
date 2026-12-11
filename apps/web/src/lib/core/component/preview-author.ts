@@ -1,5 +1,5 @@
 import { isBotPrincipalId } from '@core/constant/macroAgent';
-import { type RoxId, tryRoxId } from '@core/user/macroId';
+import { type RoxId, tryRoxId } from '@core/user/roxId';
 import { botOwnerName, parseOwner } from '@entity/owner/owner';
 import { isHexHyphenatedId } from '@queries/bots/bot-id';
 import { firstPartyBotName } from '@queries/bots/first-party-bot-name';
@@ -110,9 +110,9 @@ function resolveMessageAuthor(
 
   if (!messageContext.sender_id) return undefined;
 
-  const macroId = tryRoxId(messageContext.sender_id);
+  const roxId = tryRoxId(messageContext.sender_id);
   const text = (
-    (macroId ? resolveUserName(macroId) : '') ||
+    (roxId ? resolveUserName(roxId) : '') ||
     messageContext.sender_id.replace('macro|', '')
   ).trim();
   return text ? { kind: 'text', text } : undefined;

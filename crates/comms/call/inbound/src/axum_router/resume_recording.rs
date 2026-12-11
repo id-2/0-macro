@@ -41,7 +41,7 @@ pub async fn resume_recording_handler<
     }
     let resumed = state
         .service
-        .resume_call_recording(user.authorization.user.macro_user_id.clone(), call_id)
+        .resume_call_recording(user.authorization.user.rox_user_id.clone(), call_id)
         .await?;
     Ok(Json(resumed))
 }

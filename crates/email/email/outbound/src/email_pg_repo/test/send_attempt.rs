@@ -42,7 +42,7 @@ fn snapshot() -> SendSnapshot {
             bcc: vec![],
             body_text: Some("Approved body".into()),
             body_html: None,
-            body_macro: None,
+            body_rox: None,
             body_markdown: None,
             headers_json: None,
             send_time: None,
@@ -55,7 +55,7 @@ fn snapshot() -> SendSnapshot {
         forwarded_attachment_ids: vec![],
         restore_body_html: None,
         restore_body_text: Some("Editable body".into()),
-        restore_body_macro: None,
+        restore_body_rox: None,
     }
 }
 fn prepared() -> PreparedSend {
@@ -78,7 +78,7 @@ fn prepared() -> PreparedSend {
             bcc: vec![],
             body_text: input.body_text.clone(),
             body_html: None,
-            body_macro: None,
+            body_rox: None,
             headers_json: None,
             send_time: Some(Utc::now() + chrono::Duration::seconds(5)),
             actor_id: Some(actor().to_string()),
@@ -92,7 +92,7 @@ fn prepared() -> PreparedSend {
         new_thread: None,
         restore_html: None,
         restore_text: snapshot.restore_body_text.clone(),
-        restore_macro: snapshot.restore_body_macro.clone(),
+        restore_macro: snapshot.restore_body_rox.clone(),
         snapshot,
     }
 }
@@ -487,7 +487,7 @@ async fn omitted_restoration_fields_preserve_the_approved_body_on_cancel(
     });
     let html = "<p>Approved body</p><script>alert('unsafe')</script>";
     input.message.body_html = Some(URL_SAFE_NO_PAD.encode(html));
-    input.message.body_macro = Some(r#"{"editor":"approved"}"#.into());
+    input.message.body_rox = Some(r#"{"editor":"approved"}"#.into());
     input.restore_body_text = None;
     service
         .send_email(actor(), link(), attempt, input.clone())
@@ -497,7 +497,7 @@ async fn omitted_restoration_fields_preserve_the_approved_body_on_cancel(
     assert_eq!(replay.status, SendAttemptStatus::Accepted);
     service.cancel_email_send(actor(), link(), attempt).await?;
     let restored = sqlx::query!(
-        "SELECT is_draft, body_html_sanitized, body_text, body_macro FROM email_messages WHERE id = $1",
+        "SELECT is_draft, body_html_sanitized, body_text, body_rox FROM email_messages WHERE id = $1",
         message()
     )
     .fetch_one(&pool)
@@ -509,7 +509,7 @@ async fn omitted_restoration_fields_preserve_the_approved_body_on_cancel(
     );
     assert_eq!(restored.body_text.as_deref(), Some("Approved body"));
     assert_eq!(
-        restored.body_macro.as_deref(),
+        restored.body_rox.as_deref(),
         Some(r#"{"editor":"approved"}"#)
     );
     Ok(())

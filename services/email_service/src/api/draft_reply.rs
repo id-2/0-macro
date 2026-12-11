@@ -194,7 +194,7 @@ pub(crate) async fn draft(
     Path(thread_id): Path<Uuid>,
     DraftReplyBody(input): DraftReplyBody,
 ) -> Result<Json<DraftReplyResponse>, DraftReplyApiError> {
-    let user = authorization.authorization.user.macro_user_id.clone();
+    let user = authorization.authorization.user.rox_user_id.clone();
     let outcome = ctx
         .draft_replies
         .draft(user, thread_id, DraftReplyTrigger::Click, Utc::now(), input)
@@ -213,7 +213,7 @@ pub(crate) async fn origins(
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Path(thread_id): Path<Uuid>,
 ) -> Result<Json<DraftReplyOrigins>, DraftReplyApiError> {
-    let user = authorization.authorization.user.macro_user_id.clone();
+    let user = authorization.authorization.user.rox_user_id.clone();
     let origins = ctx
         .draft_replies
         .origins(&user, thread_id)
@@ -230,7 +230,7 @@ pub(crate) async fn get_settings(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
 ) -> Result<Json<DraftReplySettings>, DraftReplyApiError> {
-    let user = authorization.authorization.user.macro_user_id.clone();
+    let user = authorization.authorization.user.rox_user_id.clone();
     ctx.draft_replies
         .settings(&user)
         .await
@@ -248,7 +248,7 @@ pub(crate) async fn put_settings(
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Json(settings): Json<DraftReplySettings>,
 ) -> Result<Json<DraftReplySettings>, DraftReplyApiError> {
-    let user = authorization.authorization.user.macro_user_id.clone();
+    let user = authorization.authorization.user.rox_user_id.clone();
     ctx.draft_replies
         .save_settings(&user, settings)
         .await
@@ -270,7 +270,7 @@ pub(crate) async fn draft_ahead(
     let outcome = ctx
         .draft_replies
         .draft(
-            owner.macro_user_id,
+            owner.rox_user_id,
             thread_id,
             DraftReplyTrigger::Ahead,
             Utc::now(),

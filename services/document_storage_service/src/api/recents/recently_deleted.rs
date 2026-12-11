@@ -67,7 +67,7 @@ pub async fn handler(
 
     let page = match rox_db_client::recents::deleted::get_recently_deleted(
         &db,
-        user.authorization.user.macro_user_id.as_ref(),
+        user.authorization.user.rox_user_id.as_ref(),
         after.as_ref(),
         limit,
     )

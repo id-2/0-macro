@@ -43,7 +43,7 @@ async fn set_auto_join_domain(pool: &PgPool, domain: &str) {
 
 async fn ledger(pool: &PgPool) -> Vec<String> {
     sqlx::query_scalar!(
-        "SELECT email FROM team_joined_macro_email WHERE team_id = $1 ORDER BY email",
+        "SELECT email FROM team_joined_rox_email WHERE team_id = $1 ORDER BY email",
         TEAM1
     )
     .fetch_all(pool)
@@ -185,20 +185,20 @@ async fn deleting_the_team_deletes_its_claims(pool: PgPool) {
 )]
 async fn people_already_on_macro_are_not_claimed(pool: PgPool) {
     set_auto_join_domain(&pool, "user.com").await;
-    let macro_user_id = Uuid::from_u128(0xe1);
+    let rox_user_id = Uuid::from_u128(0xe1);
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, 'cus_existing')"#,
-        macro_user_id,
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, 'cus_existing')"#,
+        rox_user_id,
         "Existing@user.com",
     )
     .execute(&pool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
         "macro|Existing@user.com",
         "Existing@user.com",
-        macro_user_id,
+        rox_user_id,
     )
     .execute(&pool)
     .await

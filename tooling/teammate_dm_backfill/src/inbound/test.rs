@@ -67,13 +67,13 @@ fn confirms_only_an_affirmative_line_and_shows_the_resolved_target() {
                 &mut stderr,
                 Environment::Production,
                 "macro-db-prod.example.us-east-1.rds.amazonaws.com",
-                "macrodb",
+                "roxdb",
             ),
             approved
         );
         let prompt = String::from_utf8(stderr).expect("UTF-8 prompt");
         assert!(prompt.contains("Create missing teammate DMs for all team rosters in prod"));
-        assert!(prompt.contains("macro-db-prod.example.us-east-1.rds.amazonaws.com/macrodb"));
+        assert!(prompt.contains("macro-db-prod.example.us-east-1.rds.amazonaws.com/roxdb"));
     }
 }
 

@@ -31,7 +31,7 @@ async fn calendar_stack() -> Result<Stack, Report> {
 /// Puts `members` in one team, owned by the first.
 async fn make_team(stack: &Stack, members: &[&User]) -> Result<(), Report> {
     let team = Uuid::now_v7();
-    let owner = members.first().map(|user| user.macro_id().to_owned());
+    let owner = members.first().map(|user| user.rox_id().to_owned());
     sqlx::query("INSERT INTO team (id, name, owner_id) VALUES ($1, 'Team', $2)")
         .bind(team)
         .bind(owner)
@@ -43,7 +43,7 @@ async fn make_team(stack: &Stack, members: &[&User]) -> Result<(), Report> {
             "INSERT INTO team_user (user_id, team_id, team_role) \
              VALUES ($1, $2, $3::team_role)",
         )
-        .bind(member.macro_id())
+        .bind(member.rox_id())
         .bind(team)
         .bind(role)
         .execute(stack.db())
@@ -181,8 +181,8 @@ async fn teammates_out_of_office_shows_by_what_each_shares() -> Result<(), Repor
     assert_eq!(
         seen,
         [
-            (alan.macro_id().to_owned(), Some("Vacation".to_owned())),
-            (grace.macro_id().to_owned(), None),
+            (alan.rox_id().to_owned(), Some("Vacation".to_owned())),
+            (grace.rox_id().to_owned(), None),
         ]
     );
 
@@ -319,7 +319,7 @@ async fn an_outlook_teammates_out_of_office_shows_to_the_team() -> Result<(), Re
 
     let seen = team_out_of_office(&ada.calendar()?, day).await?;
     let owners: Vec<_> = seen.iter().map(|item| item["ownerId"].clone()).collect();
-    assert_eq!(owners, [json!(grace.macro_id())], "{seen:?}");
+    assert_eq!(owners, [json!(grace.rox_id())], "{seen:?}");
 
     stack.finish().await
 }

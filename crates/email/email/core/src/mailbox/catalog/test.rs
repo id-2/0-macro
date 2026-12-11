@@ -87,7 +87,7 @@ impl InboxCatalogRepository for Fake {
 fn link(id: Uuid, owner: &str) -> Link {
     Link {
         id,
-        macro_id: RoxUserIdStr::try_from(owner.to_string()).unwrap(),
+        rox_id: RoxUserIdStr::try_from(owner.to_string()).unwrap(),
         fusionauth_user_id: "test-user".into(),
         email_address: EmailStr::try_from("inbox@example.com".to_string()).unwrap(),
         provider: UserProvider::Gmail,

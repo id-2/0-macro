@@ -40,7 +40,7 @@ pub(super) async fn fixture_for_provider(
 ) -> (PgMailboxSync, Uuid) {
     let link = rox_uuid::generate_uuid_v7();
     sqlx::query!(r#"
-        INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider,grant_generation)
+        INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,grant_generation)
         VALUES ($1,'macro|outlook-test@example.com','outlook-owner','outlook-test@example.com',$2::text::email_user_provider_enum,1)
     "#,link,provider.as_str()).execute(db).await.unwrap();
     sqlx::query!(

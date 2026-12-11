@@ -7,7 +7,7 @@ use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 pub struct ConnectionRequest {
-    pub actor_macro_id: RoxUserIdStr<'static>,
+    pub actor_rox_id: RoxUserIdStr<'static>,
     pub actor_id: String,
     pub actor_fusion_id: String,
     pub attempt: Option<Uuid>,

@@ -1683,7 +1683,7 @@
               # not need their own .env files. The run-local/run-dev env
               # resolver ignores this localhost default: run-dev needs
               # Doppler's dev DATABASE_URL, run-local its container-side URL.
-              DATABASE_URL = "postgres://user:password@localhost:5432/macrodb";
+              DATABASE_URL = "postgres://user:password@localhost:5432/roxdb";
             }
             // pkgs.lib.optionalAttrs isDarwin {
               # The bundled librdkafka C++ build is a native macOS build.

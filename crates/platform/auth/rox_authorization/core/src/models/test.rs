@@ -19,7 +19,7 @@ fn user_authentication() -> RoxUserAuthentication {
         agent_via: None,
         routine_id: None,
         artifact_id: None,
-        macro_user_id: RoxUserIdStr::try_from("macro|user@example.com".to_string())
+        rox_user_id: RoxUserIdStr::try_from("macro|user@example.com".to_string())
             .expect("valid Macro user id"),
         user_context: UserContext {
             user_id: "macro|user@example.com".to_string(),
@@ -31,7 +31,7 @@ fn user_authentication() -> RoxUserAuthentication {
 }
 
 fn assert_acting_user(user: &RoxUserAuthentication) {
-    assert_eq!(user.macro_user_id.as_ref(), "macro|user@example.com");
+    assert_eq!(user.rox_user_id.as_ref(), "macro|user@example.com");
     assert_eq!(user.user_context.user_id, "macro|user@example.com");
     assert_eq!(user.user_context.fusion_user_id, "fusion-user-id");
     assert_eq!(user.user_context.organization_id, Some(42));

@@ -3,11 +3,11 @@ use imap_engine_core::models::{Endpoint, Login, Secret, TlsMode};
 use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 async fn owner(db: &PgPool) -> RoxUserIdStr<'static> {
-    let macro_id = RoxUserIdStr::try_from("macro|owner@example.com").unwrap();
+    let rox_id = RoxUserIdStr::try_from("macro|owner@example.com").unwrap();
     let id = Uuid::from_u128(1);
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
             VALUES ($1, 'macro|owner@example.com', 'owner@example.com', 'cus_imap')
         "#,
         id,
@@ -17,7 +17,7 @@ async fn owner(db: &PgPool) -> RoxUserIdStr<'static> {
     .unwrap();
     sqlx::query!(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
             VALUES ('macro|owner@example.com', 'owner@example.com', $1)
         "#,
         id,
@@ -25,7 +25,7 @@ async fn owner(db: &PgPool) -> RoxUserIdStr<'static> {
     .execute(db)
     .await
     .unwrap();
-    macro_id
+    rox_id
 }
 fn input(id: u128) -> ImapConnectRequest {
     let login = Login {
@@ -207,7 +207,7 @@ async fn reservation_serializes_provider_collisions_and_abandons_only_inactive_p
     assert!(!exists);
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
             VALUES ($1, 'macro|owner@example.com', 'owner', 'owner@example.com', 'GMAIL')
         "#,
         Uuid::from_u128(4),
@@ -259,7 +259,7 @@ async fn reservation_rejects_a_reused_request_id_without_leaving_a_link(db: PgPo
         Err(ImapConnectionError::Changed)
     ));
     let links = sqlx::query_scalar!(
-        r#"SELECT count(*) AS "count!" FROM email_links WHERE macro_id = $1"#,
+        r#"SELECT count(*) AS "count!" FROM email_links WHERE rox_id = $1"#,
         actor.as_ref(),
     )
     .fetch_one(&db)

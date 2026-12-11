@@ -92,8 +92,8 @@ RETURNS boolean LANGUAGE sql STABLE AS $$
           AND (
               event.owner_id = viewer_id
               OR EXISTS (
-                  SELECT 1 FROM macro_user_links link
-                  WHERE link.link_id = event.source_link_id AND link.primary_macro_id = viewer_id
+                  SELECT 1 FROM rox_user_links link
+                  WHERE link.link_id = event.source_link_id AND link.primary_rox_id = viewer_id
               )
               OR (
                   event.visibility IN ('default', 'public')
@@ -127,8 +127,8 @@ RETURNS boolean LANGUAGE sql STABLE AS $$
                     AND account.last_synced_at > now() - interval '15 minutes'
                   JOIN calendar_team_sharing policy ON policy.sharing = 'all'
                     AND (policy.user_id = account.owner_id OR EXISTS (
-                        SELECT 1 FROM macro_user_links link
-                        WHERE link.link_id = account.email_link_id AND link.primary_macro_id = policy.user_id
+                        SELECT 1 FROM rox_user_links link
+                        WHERE link.link_id = account.email_link_id AND link.primary_rox_id = policy.user_id
                     ))
                   JOIN team_user sharer ON sharer.user_id = policy.user_id
                   JOIN team_user viewer ON viewer.team_id = sharer.team_id AND viewer.user_id = viewer_id

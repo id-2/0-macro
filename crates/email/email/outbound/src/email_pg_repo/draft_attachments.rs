@@ -65,7 +65,7 @@ impl DraftAttachmentRepository for EmailPgRepo {
         // Serialize attachment edits without blocking the schedule foreign key's
         // key-share lock while its transaction holds the message lock.
         let mailbox=sqlx::query!(r#"SELECT provider::text AS "provider!",sync_generation,
-            (macro_id = $2 OR EXISTS (SELECT 1 FROM macro_user_links u WHERE u.link_id = l.id AND u.primary_macro_id = $2)) AS "authorized!"
+            (rox_id = $2 OR EXISTS (SELECT 1 FROM rox_user_links u WHERE u.link_id = l.id AND u.primary_rox_id = $2)) AS "authorized!"
             FROM email_links l WHERE id = $1 FOR SHARE"#,link,actor).fetch_optional(&mut *tx).await.map_err(db_error)?.ok_or(AttachmentError::NotFound)?;
         // Other user writes share the link lock, so the draft's own row is
         // what orders this change after a discard or transfer. Its facts are

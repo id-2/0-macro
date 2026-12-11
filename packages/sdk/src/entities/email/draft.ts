@@ -21,7 +21,7 @@ export type DraftOptions = Omit<
   | 'thread_db_id'
   | 'body_text'
   | 'body_html'
-  | 'body_macro'
+  | 'body_rox'
   | 'body_markdown'
   | 'headers_json'
   | 'include_signature'
@@ -37,11 +37,11 @@ export type DraftOptions = Omit<
   /** HTML body. */
   bodyHtml?: string;
   /** Macro body. */
-  bodyMacro?: string;
+  bodyRox?: string;
   /**
    * The body, written as Markdown. The server renders it to HTML and plain
    * text when it saves the draft, as `EmailMessage.sendConfirmed` renders its
-   * body. Leave `bodyText`, `bodyHtml` and `bodyMacro` out with it.
+   * body. Leave `bodyText`, `bodyHtml` and `bodyRox` out with it.
    */
   bodyMarkdown?: string;
   /** Extra headers. */
@@ -431,7 +431,7 @@ export function draftBody(options: DraftOptions): ApiDraftInput {
   const {
     bodyText,
     bodyHtml,
-    bodyMacro,
+    bodyRox,
     bodyMarkdown,
     headers,
     includeSignature,
@@ -454,7 +454,7 @@ export function draftBody(options: DraftOptions): ApiDraftInput {
             .replaceAll('+', '-')
             .replaceAll('/', '_')
             .replaceAll('=', ''),
-    body_macro: bodyMacro,
+    body_rox: bodyRox,
     body_markdown: bodyMarkdown,
     headers_json: headers,
     include_signature: includeSignature,

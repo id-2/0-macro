@@ -21,7 +21,7 @@ CREATE INDEX "github_app_installation_installer_github_user_id_idx"
 INSERT INTO github_app_installation_installer (installation_id, github_user_id)
 SELECT gai.id, MIN(gl.github_user_id)
 FROM github_app_installation gai
-         JOIN github_links gl ON gl.macro_id = gai.source_id
+         JOIN github_links gl ON gl.rox_id = gai.source_id
 WHERE gai.source_type = 'user'::github_app_installation_source_type
 GROUP BY gai.id
 HAVING COUNT(DISTINCT gl.github_user_id) = 1;

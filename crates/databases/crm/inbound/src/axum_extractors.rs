@@ -86,9 +86,9 @@ where
             RoxAuthorizationExtractor::<Auth, UserOrInternal>::from_request_parts(parts, state)
                 .await
                 .map_err(ExtractorError::from)?;
-        let macro_user_id = authorization.authorization.user.macro_user_id.clone();
+        let rox_user_id = authorization.authorization.user.rox_user_id.clone();
 
-        let receipt = CrmCompanyReceipt::for_user(&*service, macro_user_id, requested_id)
+        let receipt = CrmCompanyReceipt::for_user(&*service, rox_user_id, requested_id)
             .await
             .map_err(|error| ExtractorError::from(error.into_access_error()))?;
 
@@ -148,13 +148,13 @@ where
             RoxAuthorizationExtractor::<Auth, UserOrInternal>::from_request_parts(parts, state)
                 .await
                 .map_err(ExtractorError::from)?;
-        let macro_user_id = authorization.authorization.user.macro_user_id.clone();
+        let rox_user_id = authorization.authorization.user.rox_user_id.clone();
 
         let contact_id = service
             .current_entity_id(&requested_id, EntityType::CrmContact)
             .await
             .map_err(ExtractorError::from)?;
-        let receipt = CrmContactReceipt::for_user(&*service, macro_user_id, contact_id)
+        let receipt = CrmContactReceipt::for_user(&*service, rox_user_id, contact_id)
             .await
             .map_err(|error| ExtractorError::from(error.into_access_error()))?;
 

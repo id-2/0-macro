@@ -207,11 +207,11 @@ fn lookup_caller(
 ) -> Result<ForeignEntityLookupCaller, ForeignEntityError> {
     match authorization {
         Some(RoxAuthorization::User(user)) | Some(RoxAuthorization::Internal(Some(user))) => {
-            Ok(ForeignEntityLookupCaller::User(user.macro_user_id.clone()))
+            Ok(ForeignEntityLookupCaller::User(user.rox_user_id.clone()))
         }
         Some(RoxAuthorization::Internal(None)) => Ok(ForeignEntityLookupCaller::Internal),
         Some(RoxAuthorization::Harness(harness)) => Ok(ForeignEntityLookupCaller::User(
-            harness.acting_user.macro_user_id.clone(),
+            harness.acting_user.rox_user_id.clone(),
         )),
         Some(RoxAuthorization::Bot(_)) | None => Err(ForeignEntityError::Unauthorized),
     }

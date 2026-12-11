@@ -7,7 +7,7 @@ export function guestMeetingPlace(
   event: Parameters<typeof meetingPlace>[0]
 ): string {
   return match(meetingPlace(event))
-    .with({ kind: 'macro-call' }, () => t('bookingPage.macroCall'))
+    .with({ kind: 'macro-call' }, () => t('bookingPage.roxCall'))
     .with({ kind: 'video' }, () => t('bookingPage.videoMeeting'))
     .with({ kind: 'location' }, (place) => place.location)
     .with({ kind: 'unnamed' }, () => t('bookingPage.meeting'))

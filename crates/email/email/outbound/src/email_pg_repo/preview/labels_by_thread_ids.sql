@@ -96,9 +96,9 @@ WHERE del.queued_delete IS NULL
       OR (
           $2::text IS NOT NULL
           AND l.link_id = ANY(ARRAY(
-              SELECT el.id FROM email_links el WHERE el.macro_id = $2::text
+              SELECT el.id FROM email_links el WHERE el.rox_id = $2::text
               UNION ALL
-              SELECT mul.link_id FROM macro_user_links mul WHERE mul.primary_macro_id = $2::text
+              SELECT mul.link_id FROM rox_user_links mul WHERE mul.primary_rox_id = $2::text
           ))
       )
   )

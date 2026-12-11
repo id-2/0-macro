@@ -27,7 +27,7 @@ ${notify({ pages: true })}`,
 });
 
 // https://us5.datadoghq.com/monitors/1062636
-adopted('macrodb-low-burst-balance', {
+adopted('roxdb-low-burst-balance', {
   name: '[PROD] RoxDB Low Burst Balance',
   type: 'query alert',
   query: 'avg(last_1h):avg:aws.rds.burst_balance{name:macro-db-prod} <= 10',
@@ -50,7 +50,7 @@ adopted('rds-proxy-connections', {
   name: '[PROD] Excessive concurrent connections in rds proxy',
   type: 'query alert',
   query:
-    'avg(last_1h):avg:aws.rds.proxy.database_connections{proxyname:macrodb-proxy-prod} > 500',
+    'avg(last_1h):avg:aws.rds.proxy.database_connections{proxyname:roxdb-proxy-prod} > 500',
   message: `We have excessive concurrent connections in the rds proxy. This can lead to slow database calls and potential outage if other services can not secure a connection
 
 ${notify({ pages: true })}`,
@@ -118,7 +118,7 @@ ${notify({ pages: true })}`,
 
 // https://us5.datadoghq.com/monitors/6120237
 // Not macro-db-prod: its connections follow task counts and traffic, so the
-// band fired on ordinary load; macrodb.ts alerts on its connection capacity.
+// band fired on ordinary load; roxdb.ts alerts on its connection capacity.
 adopted('rds-connection-anomaly', {
   name: '[AWS] RDS Anomaly in database connections',
   type: 'query alert',
@@ -152,7 +152,7 @@ adopted('rds-low-freeable-memory', {
     'avg(last_1h):avg:aws.rds.freeable_memory{environment:prod OR database_instance:macro-db-prod.ctkwyjgndnfr.us-east-1.rds.amazonaws.com} by {database_instance} < 250000000',
   // One threshold covers instances from 2 GiB to 128 GiB, and CloudWatch has
   // no total-memory metric to alert on a percentage, so the floor is set below
-  // the normal minimum of the smallest instance. macrodb.ts and Grafana watch
+  // the normal minimum of the smallest instance. roxdb.ts and Grafana watch
   // macro-db-prod and its replica at their own baselines; this one only
   // notifies.
   message: `{{database_instance.name}} freeable memory is {{value}} bytes, averaged over an hour. A healthy 2 GiB instance keeps about 1 GB freeable, so this is memory pressure on any instance class. Check connection count and swap usage.

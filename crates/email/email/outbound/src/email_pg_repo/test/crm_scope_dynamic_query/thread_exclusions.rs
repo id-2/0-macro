@@ -35,7 +35,7 @@ async fn private_thread_is_excluded_from_contact_company_and_broad_crm_reads(
         );
     }
     let exclusion = sqlx::query!(
-        "INSERT INTO crm_email_thread_exclusions (team_id, user_id, link_id, thread_id) SELECT $1, l.macro_id, l.id, t.id FROM email_threads t JOIN email_links l ON l.id = t.link_id WHERE t.id = $2 RETURNING link_id, user_id",
+        "INSERT INTO crm_email_thread_exclusions (team_id, user_id, link_id, thread_id) SELECT $1, l.rox_id, l.id, t.id FROM email_threads t JOIN email_links l ON l.id = t.link_id WHERE t.id = $2 RETURNING link_id, user_id",
         team, thread
     ).fetch_one(&pool).await?;
     for filter in &filters {
@@ -90,11 +90,11 @@ async fn private_thread_deduplication_falls_back_to_another_contributors_copy(
     let team = Uuid::parse_str(TEAM_BETA_ID)?;
     let thread = Uuid::parse_str(TD1_DAVE_CONV_X)?;
     sqlx::query!(
-        "INSERT INTO crm_email_thread_exclusions (team_id, user_id, link_id, thread_id) SELECT $1, l.macro_id, l.id, t.id FROM email_threads t JOIN email_links l ON l.id = t.link_id WHERE t.id = $2",
+        "INSERT INTO crm_email_thread_exclusions (team_id, user_id, link_id, thread_id) SELECT $1, l.rox_id, l.id, t.id FROM email_threads t JOIN email_links l ON l.id = t.link_id WHERE t.id = $2",
         team, thread
     ).execute(&pool).await?;
     let caller = sqlx::query_scalar!(
-        "SELECT macro_id FROM email_links WHERE id = $1",
+        "SELECT rox_id FROM email_links WHERE id = $1",
         Uuid::parse_str(DAVE_LINK_ID)?
     )
     .fetch_one(&pool)

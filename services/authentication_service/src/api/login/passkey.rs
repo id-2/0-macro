@@ -795,7 +795,7 @@ mod tests {
             agent_via: None,
             routine_id: None,
             artifact_id: None,
-            macro_user_id: rox_user_id::user_id::RoxUserIdStr::try_from(user_id.clone())
+            rox_user_id: rox_user_id::user_id::RoxUserIdStr::try_from(user_id.clone())
                 .expect("valid user id"),
             user_context: shared_types::user::UserContext {
                 user_id,

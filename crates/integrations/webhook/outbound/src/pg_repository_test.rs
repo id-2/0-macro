@@ -12,12 +12,12 @@ const USER_ID: &str = "macro|webhook-owner@example.com";
 const TEAM_ID: &str = "11111111-1111-1111-1111-111111111111";
 const OTHER_WORKSPACE_ID: &str = "workspace_other";
 
-fn macro_user_id(user_id: &str) -> RoxUserIdStr<'static> {
+fn rox_user_id(user_id: &str) -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from(user_id.to_string()).expect("valid macro user id")
 }
 
 fn user_id() -> RoxUserIdStr<'static> {
-    macro_user_id(USER_ID)
+    rox_user_id(USER_ID)
 }
 
 fn create_request() -> CreateWebhookRequest {
@@ -40,15 +40,15 @@ fn create_request_with_namespace(namespace: &str) -> CreateWebhookRequest {
 }
 
 async fn insert_user_with_id(pool: &PgPool, user_id: &str, email: &str) -> anyhow::Result<()> {
-    let macro_user_id = rox_uuid::generate_uuid_v7();
-    let stripe_customer_id = format!("stripe_{macro_user_id}");
+    let rox_user_id = rox_uuid::generate_uuid_v7();
+    let stripe_customer_id = format!("stripe_{rox_user_id}");
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, $2, $3, $4)
         ON CONFLICT (id) DO NOTHING
         "#,
-        macro_user_id,
+        rox_user_id,
         email,
         email,
         stripe_customer_id
@@ -58,13 +58,13 @@ async fn insert_user_with_id(pool: &PgPool, user_id: &str, email: &str) -> anyho
 
     sqlx::query!(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         VALUES ($1, $2, $3)
         ON CONFLICT (id) DO NOTHING
         "#,
         user_id,
         email,
-        macro_user_id
+        rox_user_id
     )
     .execute(pool)
     .await?;

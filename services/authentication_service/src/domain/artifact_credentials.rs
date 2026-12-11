@@ -48,7 +48,7 @@ pub struct TokenSubject {
     /// Their FusionAuth root id.
     pub fusion_user_id: String,
     /// Their Macro user id (`macro|…`).
-    pub macro_user_id: String,
+    pub rox_user_id: String,
     /// Their organization, if any.
     pub organization_id: Option<i32>,
 }
@@ -136,7 +136,7 @@ impl<S: TokenSubjects> ArtifactCredentialIssuer<S> {
             + lifetime;
         let token = encode_macro_api_token(EncodeMacroApiTokenArgs {
             fusionauth_id: subject.fusion_user_id,
-            macro_user_id: subject.macro_user_id,
+            rox_user_id: subject.rox_user_id,
             organization_id: subject.organization_id,
             issuer: self.issuer.clone(),
             private_key: self.private_key.clone(),

@@ -18,7 +18,7 @@ shares with them (`AgentApprovalDanger`, `AgentApprovalScreenshot`).
 
 ## Boundaries
 
-- Depends on: `rox_event_broker`, `rox_event_topics`, `macro_user_id`.
+- Depends on: `rox_event_broker`, `rox_event_topics`, `rox_user_id`.
 - Used by: `agent_approvals`, `channels`, `webhook`, document_storage_service.
 
 ## Checks

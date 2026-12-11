@@ -23,7 +23,7 @@ where
     E: BackfillEffects,
     C: BackfillCrm,
 {
-    let rox_id_str = payload.macro_id.0.as_ref();
+    let rox_id_str = payload.rox_id.0.as_ref();
     let team_id = ctx
         .crm
         .get_team_id_for_user(rox_id_str)
@@ -31,7 +31,7 @@ where
         .map_err(|e| {
             ProcessingError::Retryable(DetailedError {
                 reason: FailureReason::DatabaseQueryFailed,
-                source: anyhow::Error::from(e).context("Failed to look up team for macro_id"),
+                source: anyhow::Error::from(e).context("Failed to look up team for rox_id"),
             })
         })?;
 

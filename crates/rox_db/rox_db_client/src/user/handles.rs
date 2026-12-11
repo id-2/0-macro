@@ -201,7 +201,7 @@ fn is_active_owner_unique_violation(error: &sqlx::Error) -> bool {
 /// or idempotently refreshes an existing reservation owned by the same `reservation_id`.
 /// Fails with [`HandleError::AlreadyTaken`] if the handle is active, retired,
 /// system-reserved, held by another unexpired reservation, or already present in
-/// legacy `macro_user.username`.
+/// legacy `rox_user.username`.
 pub async fn reserve_handle(
     db: &PgPool,
     normalized_handle: &str,
@@ -218,7 +218,7 @@ pub async fn reserve_handle(
         r#"
         SELECT EXISTS(
             SELECT 1
-            FROM macro_user
+            FROM rox_user
             WHERE lower(username) = $1
         )
         "#,
@@ -381,12 +381,12 @@ pub async fn claim_handle_for_account_in_tx(
         r#"
         SELECT EXISTS(
             SELECT 1
-            FROM macro_user mu
+            FROM rox_user mu
             WHERE lower(mu.username) = $1
               AND NOT EXISTS (
                   SELECT 1
                   FROM account_user_links l
-                  WHERE l.macro_user_id = mu.id
+                  WHERE l.rox_user_id = mu.id
                     AND l.account_id = $2
               )
         )
@@ -544,7 +544,7 @@ pub async fn claim_handle_for_team_in_tx(
         r#"
         SELECT EXISTS(
             SELECT 1
-            FROM macro_user
+            FROM rox_user
             WHERE lower(username) = $1
         )
         "#,

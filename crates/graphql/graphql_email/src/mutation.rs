@@ -415,7 +415,7 @@ pub struct SaveEmailDraftInput {
     /// and sanitizes it before storing.
     pub body_html: Option<String>,
     /// Macro body.
-    pub body_macro: Option<String>,
+    pub body_rox: Option<String>,
     /// Scheduled send time (RFC 3339), when the draft is scheduled.
     pub send_time: Option<String>,
 }
@@ -577,7 +577,7 @@ fn saved_draft_message(saved: SavedUserDraft) -> Message {
         labels,
         body_text: draft.body_text,
         body_html_sanitized: draft.body_html,
-        body_macro: draft.body_macro,
+        body_rox: draft.body_rox,
         body_replyless,
         calendar_invitations: Default::default(),
         attachments,
@@ -1121,7 +1121,7 @@ pub(crate) fn draft_input_from_graphql(
         bcc: contacts_from_inputs(input.bcc),
         body_text: input.body_text,
         body_html: input.body_html,
-        body_macro: input.body_macro,
+        body_rox: input.body_rox,
         body_markdown: None,
         headers_json: None,
         send_time,

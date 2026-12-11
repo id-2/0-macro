@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE \"User\"\n        SET \"isAgent\" = $3\n        WHERE id = $1\n          AND rox_user_id = $2\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "03d0943814f57a74ecb1737f5d77625943e92ed72d87bdec04098157d5c0d63b"
+}

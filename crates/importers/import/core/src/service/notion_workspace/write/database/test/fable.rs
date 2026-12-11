@@ -38,14 +38,14 @@ async fn fable_unmapped_people_are_reported_without_losing_mapped_people_or_doub
             id('1'),
             import_notion_core::rox_cells::Person {
                 email: None,
-                macro_user: Some(user.clone()),
+                rox_user: Some(user.clone()),
             },
         ),
         (
             id('3'),
             import_notion_core::rox_cells::Person {
                 email: None,
-                macro_user: None,
+                rox_user: None,
             },
         ),
     ]);
@@ -66,7 +66,7 @@ async fn fable_unmapped_people_are_reported_without_losing_mapped_people_or_doub
                 import_id: item.import_id,
                 kind: WrittenKind::Loss,
                 object: serde_json::to_string(&receipt).unwrap(),
-                macro_id: item.import_id,
+                rox_id: item.import_id,
             }],
         )
         .await

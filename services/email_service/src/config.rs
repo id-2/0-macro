@@ -67,7 +67,7 @@ pub struct Config {
     /// its own `ModifyMessageLabels`.
     #[rox_config_default(false)]
     pub gmail_label_write_batches_enabled: bool,
-    /// The connection URL for the macrodb instance this application should use.
+    /// The connection URL for the roxdb instance this application should use.
     /// For deployed applications, this is a secret stored in AWS Secrets Manager.
     pub rox_db_url: RoxDbUrl,
 

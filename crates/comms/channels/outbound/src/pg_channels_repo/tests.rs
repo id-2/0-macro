@@ -59,7 +59,7 @@ fn repo(pool: Pool<Postgres>) -> PgChannelsRepo {
     PgChannelsRepo::new(pool)
 }
 
-fn macro_user_id(user_id: &str) -> RoxUserIdStr<'static> {
+fn rox_user_id(user_id: &str) -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from(user_id.to_owned()).expect("valid macro user id")
 }
 
@@ -70,7 +70,7 @@ fn macro_user_id(user_id: &str) -> RoxUserIdStr<'static> {
 async fn team_admin_authority_is_scoped_to_exact_membership(pool: Pool<Postgres>) {
     let repo = repo(pool.clone());
     let team_b = Uuid::from_u128(0x22222222_2222_2222_2222_222222222222);
-    let actor = macro_user_id(LEFT_USER);
+    let actor = rox_user_id(LEFT_USER);
     assert!(!repo.user_is_team_admin(&actor, TEAM_A).await.unwrap());
 
     sqlx::query!(
@@ -95,7 +95,7 @@ async fn team_admin_authority_is_scoped_to_exact_membership(pool: Pool<Postgres>
     assert!(repo.user_is_team_admin(&actor, TEAM_A).await.unwrap());
     assert!(
         !repo
-            .user_is_team_admin(&macro_user_id(NON_MEMBER), TEAM_A)
+            .user_is_team_admin(&rox_user_id(NON_MEMBER), TEAM_A)
             .await
             .unwrap()
     );
@@ -108,7 +108,7 @@ fn thread_rows_request(
     limit: u32,
 ) -> GetThreadReplyRowsRequest {
     GetThreadReplyRowsRequest {
-        macro_id: macro_user_id(user_id),
+        rox_id: rox_user_id(user_id),
         limit: Some(limit),
         query: Query::Sort(sort, filter),
     }
@@ -124,7 +124,7 @@ fn report_err(e: rootcause::Report) -> anyhow::Error {
 
 fn channels_params(user_id: &str, filter: LiteralTree<ChannelLiteral>) -> GetChannelsParams {
     GetChannelsRequest {
-        macro_id: macro_user_id(user_id),
+        rox_id: rox_user_id(user_id),
         limit: Some(50),
         include_frecency: false,
         query: Query::Sort(SimpleSortMethod::UpdatedAt, filter),
@@ -841,7 +841,7 @@ async fn channel_list_cursor_pagination_matches_unpaginated_results(pool: Pool<P
         let unpaginated = repo
             .get_user_channels_with_participants(
                 GetChannelsRequest {
-                    macro_id: macro_user_id(USER_A),
+                    rox_id: rox_user_id(USER_A),
                     limit: Some(50),
                     include_frecency: false,
                     query: Query::Sort(sort, None),
@@ -862,7 +862,7 @@ async fn channel_list_cursor_pagination_matches_unpaginated_results(pool: Pool<P
             let page = repo
                 .get_user_channels_with_participants(
                     GetChannelsRequest {
-                        macro_id: macro_user_id(USER_A),
+                        rox_id: rox_user_id(USER_A),
                         limit: Some(1),
                         include_frecency: false,
                         query,
@@ -935,7 +935,7 @@ async fn create_channel_persists_auto_join_team_and_adds_current_members(pool: P
 
     let enabled_channel_id = repo
         .create_channel(
-            macro_user_id(USER_A),
+            rox_user_id(USER_A),
             None,
             CreateChannelRequest {
                 name: Some("enabled".to_string()),
@@ -949,7 +949,7 @@ async fn create_channel_persists_auto_join_team_and_adds_current_members(pool: P
         .unwrap();
     let disabled_channel_id = repo
         .create_channel(
-            macro_user_id(USER_A),
+            rox_user_id(USER_A),
             None,
             CreateChannelRequest {
                 name: Some("disabled".to_string()),
@@ -1016,7 +1016,7 @@ async fn create_channel_persists_auto_join_team_and_adds_current_members(pool: P
     assert_eq!(disabled_participants, vec![USER_A]);
     assert_eq!(
         enabled_channel_id.participant_user_ids,
-        vec![macro_user_id(LEFT_USER), macro_user_id(USER_A)]
+        vec![rox_user_id(LEFT_USER), rox_user_id(USER_A)]
     );
 }
 
@@ -1026,8 +1026,8 @@ async fn create_channel_persists_auto_join_team_and_adds_current_members(pool: P
 )]
 async fn maybe_get_dm_finds_channel_regardless_of_argument_order(pool: Pool<Postgres>) {
     let repo = repo(pool.clone());
-    let user_a = macro_user_id(USER_A);
-    let user_b = macro_user_id(USER_B);
+    let user_a = rox_user_id(USER_A);
+    let user_b = rox_user_id(USER_B);
 
     let created = repo
         .create_channel(
@@ -1079,7 +1079,7 @@ async fn get_viewed_at_reads_the_users_own_row_even_after_leaving(pool: Pool<Pos
     .await
     .unwrap();
 
-    let left_user = macro_user_id(LEFT_USER);
+    let left_user = rox_user_id(LEFT_USER);
     assert_eq!(
         repo.get_viewed_at(left_user.clone(), TEAM_A_AUTO_LEFT)
             .await
@@ -1201,7 +1201,7 @@ async fn patch_channel_settings_reject_a_member(pool: Pool<Postgres>) {
 )]
 async fn patch_channel_converts_to_team_and_updates_auto_join_members(pool: Pool<Postgres>) {
     let repo = repo(pool.clone());
-    let user_id = macro_user_id(TEAM_OWNER_A);
+    let user_id = rox_user_id(TEAM_OWNER_A);
     sqlx::query!(
         r#"
         INSERT INTO team_user (user_id, team_id, team_role)
@@ -1379,7 +1379,7 @@ async fn patch_team_channel_converts_to_private_and_clears_team_settings(pool: P
 )]
 async fn auto_join_is_enabled_team_scoped_and_idempotent(pool: Pool<Postgres>) {
     let repo = repo(pool.clone());
-    let user_id = macro_user_id(NON_MEMBER);
+    let user_id = rox_user_id(NON_MEMBER);
 
     let mut joined = repo.auto_join_by_team_id(&TEAM_A, &user_id).await.unwrap();
     joined.sort();
@@ -1414,7 +1414,7 @@ async fn auto_join_reactivates_left_members_without_changing_active_memberships(
     pool: Pool<Postgres>,
 ) {
     let repo = repo(pool.clone());
-    let user_id = macro_user_id(LEFT_USER);
+    let user_id = rox_user_id(LEFT_USER);
     let active_before = sqlx::query!(
         r#"
         SELECT role AS "role: ParticipantRole", joined_at
@@ -1482,7 +1482,7 @@ async fn auto_join_reactivates_left_members_without_changing_active_memberships(
 )]
 async fn leave_soft_leaves_all_team_channels_and_returns_only_changes(pool: Pool<Postgres>) {
     let repo = repo(pool.clone());
-    let user_id = macro_user_id(LEFT_USER);
+    let user_id = rox_user_id(LEFT_USER);
     let original_left_at = sqlx::query_scalar!(
         r#"
         SELECT left_at::timestamptz
@@ -1556,7 +1556,7 @@ async fn leave_soft_leaves_all_team_channels_and_returns_only_changes(pool: Pool
 )]
 async fn rollback_restores_exact_channels_without_changing_role_or_joined_at(pool: Pool<Postgres>) {
     let repo = repo(pool.clone());
-    let user_id = macro_user_id(LEFT_USER);
+    let user_id = rox_user_id(LEFT_USER);
     let before = sqlx::query!(
         r#"
         SELECT channel_id, role AS "role: ParticipantRole", joined_at
@@ -1622,23 +1622,23 @@ async fn add_participant_atomically_adds_or_reactivates(pool: Pool<Postgres>) {
 
     assert!(
         !repo
-            .add_participant(CH1, macro_user_id(USER_A), ParticipantRole::Member)
+            .add_participant(CH1, rox_user_id(USER_A), ParticipantRole::Member)
             .await
             .unwrap()
     );
     assert!(
-        repo.add_participant(CH1, macro_user_id(LEFT_USER), ParticipantRole::Member)
+        repo.add_participant(CH1, rox_user_id(LEFT_USER), ParticipantRole::Member)
             .await
             .unwrap()
     );
     assert!(
         !repo
-            .add_participant(CH1, macro_user_id(LEFT_USER), ParticipantRole::Member)
+            .add_participant(CH1, rox_user_id(LEFT_USER), ParticipantRole::Member)
             .await
             .unwrap()
     );
     assert!(
-        repo.add_participant(CH1, macro_user_id(NON_MEMBER), ParticipantRole::Member)
+        repo.add_participant(CH1, rox_user_id(NON_MEMBER), ParticipantRole::Member)
             .await
             .unwrap()
     );
@@ -1806,7 +1806,7 @@ async fn channel_thread_rows_filter_by_root_sender(pool: Pool<Postgres>) -> anyh
         .get_thread_messages(
             thread_rows_request(
                 USER_A,
-                thread_filter(ChannelThreadLiteral::RootSender(macro_user_id(USER_A))),
+                thread_filter(ChannelThreadLiteral::RootSender(rox_user_id(USER_A))),
                 SimpleSortMethod::UpdatedAt,
                 50,
             )
@@ -1846,7 +1846,7 @@ async fn thread_ids_matching(
 )]
 async fn channel_thread_rows_filter_by_has_replies(pool: Pool<Postgres>) -> anyhow::Result<()> {
     // user-a rooted msg1 (four replies), msg31 (one reply) and msg3 (none).
-    let root_sender = || Expr::val(ChannelThreadLiteral::RootSender(macro_user_id(USER_A)));
+    let root_sender = || Expr::val(ChannelThreadLiteral::RootSender(rox_user_id(USER_A)));
     let with_replies = thread_ids_matching(
         pool.clone(),
         USER_A,
@@ -1880,9 +1880,9 @@ async fn channel_thread_rows_filter_hides_unanswered_own_roots(
 ) -> anyhow::Result<()> {
     // The web Threads tab: threads user-a takes part in, minus roots they sent
     // that nobody answered. msg3 is user-a's unanswered root.
-    let participant = Expr::val(ChannelThreadLiteral::Participant(macro_user_id(USER_A)));
+    let participant = Expr::val(ChannelThreadLiteral::Participant(rox_user_id(USER_A)));
     let unanswered_own_root = Expr::and(
-        Expr::val(ChannelThreadLiteral::RootSender(macro_user_id(USER_A))),
+        Expr::val(ChannelThreadLiteral::RootSender(rox_user_id(USER_A))),
         Expr::val(ChannelThreadLiteral::HasReplies(false)),
     );
     let parent_ids = thread_ids_matching(
@@ -1913,7 +1913,7 @@ async fn threads_matching_participant(
         .get_thread_messages(
             thread_rows_request(
                 querying_user,
-                thread_filter(ChannelThreadLiteral::Participant(macro_user_id(
+                thread_filter(ChannelThreadLiteral::Participant(rox_user_id(
                     participant,
                 ))),
                 SimpleSortMethod::UpdatedAt,
@@ -2165,7 +2165,7 @@ async fn channel_thread_rows_filter_by_notification_seen_secondary_entity(
 #[test]
 fn channel_thread_rows_notification_plan_splits_and_keeps_or_on_the_scan() {
     let state = |state| Expr::val(ChannelThreadLiteral::NotificationState(state));
-    let participant = Expr::val(ChannelThreadLiteral::Participant(macro_user_id(USER_A)));
+    let participant = Expr::val(ChannelThreadLiteral::Participant(rox_user_id(USER_A)));
     let and_filter = Expr::and(
         Expr::or(
             state(item_filters::NotificationState::Unseen),
@@ -2220,7 +2220,7 @@ async fn channel_thread_rows_notification_and_participant(
     .await?;
     insert_user_notification(&pool, USER_A, bad_notification_id, true, false).await?;
 
-    let participant = Expr::val(ChannelThreadLiteral::Participant(macro_user_id(USER_A)));
+    let participant = Expr::val(ChannelThreadLiteral::Participant(rox_user_id(USER_A)));
     let parent_ids = thread_ids_matching(
         pool.clone(),
         USER_A,
@@ -2276,7 +2276,7 @@ async fn channel_thread_rows_notification_and_participant(
     let participating = thread_ids_matching(
         pool,
         USER_A,
-        Expr::val(ChannelThreadLiteral::Participant(macro_user_id(USER_A))),
+        Expr::val(ChannelThreadLiteral::Participant(rox_user_id(USER_A))),
     )
     .await?;
     assert_eq!(widened, participating);
@@ -2302,7 +2302,7 @@ async fn channel_thread_rows_apply_cursor(pool: Pool<Postgres>) -> anyhow::Resul
     let second_page = repo
         .get_thread_messages(
             GetThreadReplyRowsRequest {
-                macro_id: macro_user_id(USER_A),
+                rox_id: rox_user_id(USER_A),
                 limit: Some(50),
                 query: Query::Cursor(Cursor {
                     id: first_page[0].id,
@@ -3188,7 +3188,7 @@ async fn delete_channel_cascades_contacts_backfill_outbox_rows(pool: Pool<Postgr
     let repo = repo(pool.clone());
     let created = repo
         .create_channel(
-            macro_user_id(USER_A),
+            rox_user_id(USER_A),
             None,
             CreateChannelRequest {
                 name: Some("delete-with-outbox".to_string()),
@@ -3335,7 +3335,7 @@ fn home_unread_thread_feed_reads_notifications_once() {
     let state = |state| Expr::val(ChannelThreadLiteral::NotificationState(state));
     let filter = home_unread(
         state,
-        Expr::val(ChannelThreadLiteral::Participant(macro_user_id(USER_A))),
+        Expr::val(ChannelThreadLiteral::Participant(rox_user_id(USER_A))),
     );
     let params = thread_rows_request(
         USER_A,
@@ -3405,7 +3405,7 @@ async fn home_unread_thread_feed_matches_unseen_participant_threads(
     insert_channel_thread_notification(&pool, USER_B, CH1, MSG1, false, false).await?;
 
     let state = |state| Expr::val(ChannelThreadLiteral::NotificationState(state));
-    let participant = || Expr::val(ChannelThreadLiteral::Participant(macro_user_id(USER_A)));
+    let participant = || Expr::val(ChannelThreadLiteral::Participant(rox_user_id(USER_A)));
     let home = thread_ids_matching(pool.clone(), USER_A, home_unread(state, participant())).await?;
     assert_eq!(home, vec![MSG3]);
     assert_eq!(
@@ -3477,7 +3477,7 @@ async fn a_viewed_updated_walk_returns_every_channel_with_its_own_activity(pool:
 
     let service = ChannelListServiceImpl::new(repo(pool.clone()), repo(pool.clone()), NoFrecency);
     let request = |limit: u32, query| GetChannelsRequest {
-        macro_id: macro_user_id(USER_A),
+        rox_id: rox_user_id(USER_A),
         limit: Some(limit),
         include_frecency: false,
         query,
@@ -3547,7 +3547,7 @@ async fn walk_returns_channel_moved_mid_walk(
     loop {
         let page = service
             .get_channels(GetChannelsRequest {
-                macro_id: macro_user_id(USER_A),
+                rox_id: rox_user_id(USER_A),
                 limit: Some(10),
                 include_frecency: false,
                 query,

@@ -1,6 +1,6 @@
 import { touchHandler } from '@core/directive/touchHandler';
 import { idToDisplayName } from '@core/user';
-import { tryRoxId } from '@core/user/macroId';
+import { tryRoxId } from '@core/user/roxId';
 import { Popover } from '@kobalte/core/popover';
 import { Button, cn, HoverCard } from '@ui';
 import { createSignal, type JSX, Show } from 'solid-js';

@@ -4,7 +4,7 @@ import type { CalendarEventEntity } from '../../types/entity';
 import { CalendarEventWhen, formatStampDate } from './calendar';
 
 vi.mock('@core/user', () => ({
-  emailToMacroId: (email: string) =>
+  emailToRoxId: (email: string) =>
     email.includes('@') ? `macro|${email}` : undefined,
   getDisplayName: (id: string) =>
     id === 'macro|jacob@macro.com'

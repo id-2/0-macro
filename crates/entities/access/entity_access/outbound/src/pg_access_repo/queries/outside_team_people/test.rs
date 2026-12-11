@@ -5,7 +5,7 @@ const FIXTURE: &str = r#"
     INSERT INTO public."Organization" ("id", "name", "status")
     VALUES (1, 'Outside Org', 'PILOT');
 
-    INSERT INTO public.macro_user ("id", "username", "email", "stripe_customer_id")
+    INSERT INTO public.rox_user ("id", "username", "email", "stripe_customer_id")
     VALUES ('a1000000-0000-4000-8000-000000000001', 'alice@example.com', 'alice@example.com', 's1'),
            ('a2000000-0000-4000-8000-000000000002', 'bob@example.com', 'bob@example.com', 's2'),
            ('a3000000-0000-4000-8000-000000000003', 'carol@example.com', 'carol@example.com', 's3'),
@@ -16,7 +16,7 @@ const FIXTURE: &str = r#"
            ('a8000000-0000-4000-8000-000000000008', 'hank@example.com', 'hank@example.com', 's8'),
            ('a9000000-0000-4000-8000-000000000009', 'ivy@example.com', 'ivy@example.com', 's9');
 
-    INSERT INTO public."User" ("id", "email", "stripeCustomerId", "organizationId", "isAgent", "deactivatedAt", "macro_user_id")
+    INSERT INTO public."User" ("id", "email", "stripeCustomerId", "organizationId", "isAgent", "deactivatedAt", "rox_user_id")
     VALUES ('macro|alice@example.com', 'alice@example.com', 's1', 1, FALSE, NULL, 'a1000000-0000-4000-8000-000000000001'),
            ('macro|bob@example.com', 'bob@example.com', 's2', 1, FALSE, NULL, 'a2000000-0000-4000-8000-000000000002'),
            ('macro|carol@example.com', 'carol@example.com', 's3', NULL, FALSE, NULL, 'a3000000-0000-4000-8000-000000000003'),

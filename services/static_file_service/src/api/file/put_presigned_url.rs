@@ -66,7 +66,7 @@ pub async fn put_presigned_url(
     let s3_key = static_file_key.to_key();
     let permalink = format!("{}/{}", ctx.public_url, s3_key);
 
-    let owner_id = user.authorization.user.macro_user_id.as_ref().to_string();
+    let owner_id = user.authorization.user.rox_user_id.as_ref().to_string();
 
     let metadata = MetadataObject {
         file_id: id.clone(),

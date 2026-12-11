@@ -301,12 +301,12 @@ impl scheduled_action_core::event_rollout::EventRoutineRollout for Everyone {
 
 async fn insert_user(pool: &PgPool, user: &str) {
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2) ON CONFLICT DO NOTHING",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2) ON CONFLICT DO NOTHING",
         generate_uuid_v7(), user,
     ).execute(pool).await.unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id)
-           SELECT $1, $1, id FROM macro_user WHERE email = $1 ON CONFLICT DO NOTHING"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id)
+           SELECT $1, $1, id FROM rox_user WHERE email = $1 ON CONFLICT DO NOTHING"#,
         user,
     )
     .execute(pool)
@@ -978,7 +978,7 @@ const TEAM_INBOX: &str = "macro|team-inbox@macro.com";
 async fn delegated_team_inbox(pool: &PgPool) -> (Uuid, Uuid) {
     let user_id = generate_uuid_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
         user_id,
         TEAM_INBOX,
     )
@@ -986,7 +986,7 @@ async fn delegated_team_inbox(pool: &PgPool) -> (Uuid, Uuid) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
         TEAM_INBOX,
         user_id,
     )
@@ -999,7 +999,7 @@ async fn delegated_team_inbox(pool: &PgPool) -> (Uuid, Uuid) {
         (private, "team-inbox-private@macro.com"),
     ] {
         sqlx::query!(
-            "INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+            "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
              VALUES ($1, $2, $2, $3, 'GMAIL')",
             link,
             TEAM_INBOX,
@@ -1010,7 +1010,7 @@ async fn delegated_team_inbox(pool: &PgPool) -> (Uuid, Uuid) {
         .unwrap();
     }
     sqlx::query!(
-        "INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id) VALUES ($1, $2, $3)",
+        "INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id) VALUES ($1, $2, $3)",
         USER,
         TEAM_INBOX,
         shared,
@@ -1076,7 +1076,7 @@ async fn mail_into_an_inbox_delegated_to_the_owner_runs_their_email_routine(pool
 async fn own_inbox(pool: &PgPool) -> Uuid {
     let link = generate_uuid_v7();
     sqlx::query!(
-        "INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
          VALUES ($1, $2, $2, 'user@macro.com', 'GMAIL')",
         link,
         USER,

@@ -316,7 +316,7 @@ impl BackfillSource for PgBackfillSource {
             if page.is_empty() {
                 return Ok(SourcePage::empty());
             }
-            let rows = email_db_client::threads::get::get_thread_ids_with_macro_user_id_by_ids(
+            let rows = email_db_client::threads::get::get_thread_ids_with_rox_user_id_by_ids(
                 &self.db, page,
             )
             .await
@@ -333,7 +333,7 @@ impl BackfillSource for PgBackfillSource {
 
         let rows = match req.since {
             Some(since) => {
-                email_db_client::threads::get::get_paginated_thread_ids_with_macro_user_id_since(
+                email_db_client::threads::get::get_paginated_thread_ids_with_rox_user_id_since(
                     &self.db,
                     self.page_sizes.emails as i64,
                     offset as i64,
@@ -342,7 +342,7 @@ impl BackfillSource for PgBackfillSource {
                 .await
                 .map_err(BackfillError::Source)?
             }
-            None => email_db_client::threads::get::get_paginated_thread_ids_with_macro_user_id(
+            None => email_db_client::threads::get::get_paginated_thread_ids_with_rox_user_id(
                 &self.db,
                 self.page_sizes.emails as i64,
                 offset as i64,
@@ -497,22 +497,22 @@ fn email_source_page(
     index_override: Option<&str>,
 ) -> SourcePage {
     let mut by_user: HashMap<String, Vec<String>> = HashMap::new();
-    for (thread_id, macro_user_id) in rows {
+    for (thread_id, rox_user_id) in rows {
         by_user
-            .entry(macro_user_id)
+            .entry(rox_user_id)
             .or_default()
             .push(thread_id.to_string());
     }
 
     let messages: Vec<SearchQueueMessage> = by_user
         .into_iter()
-        .flat_map(|(macro_user_id, thread_ids)| {
+        .flat_map(|(rox_user_id, thread_ids)| {
             thread_ids
                 .chunks(batch_size)
                 .map(|chunk| {
                     SearchQueueMessage::ExtractEmailThreadBatch(EmailThreadBatchMessage {
                         thread_ids: chunk.to_vec(),
-                        macro_user_id: macro_user_id.clone(),
+                        rox_user_id: rox_user_id.clone(),
                         index_override: index_override.map(str::to_string),
                     })
                 })

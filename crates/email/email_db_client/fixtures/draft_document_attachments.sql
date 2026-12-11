@@ -7,7 +7,7 @@
 -- - All UUIDs are hard-coded so tests can reference them.
 -- - User email: drafter@example.com
 
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at)
 VALUES ('00000000-0000-0000-0000-000000000d01', 'macro|drafter@example.com', '00000000-0000-0000-0000-000000000d01',
         'drafter@example.com', 'GMAIL', true, NOW(), NOW());
 

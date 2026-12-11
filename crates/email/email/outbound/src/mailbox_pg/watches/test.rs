@@ -441,7 +441,7 @@ async fn a_notification_keeps_a_due_folder_ahead_of_folders_due_after_it(db: PgP
     .unwrap();
     let other = rox_uuid::generate_uuid_v7();
     sqlx::query!(r#"
-        INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider,grant_generation)
+        INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,grant_generation)
         VALUES ($1,'macro|other@example.com','other-owner','other@example.com','OUTLOOK',1)
     "#,other).execute(&db).await.unwrap();
     sqlx::query!(
@@ -583,7 +583,7 @@ async fn a_mailbox_with_its_live_reads_ahead_queues_no_more_while_another_mailbo
     .unwrap();
     let quiet = rox_uuid::generate_uuid_v7();
     sqlx::query!(r#"
-        INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider,grant_generation)
+        INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,grant_generation)
         VALUES ($1,'macro|quiet@example.com','quiet-owner','quiet@example.com','OUTLOOK',1)
     "#,quiet).execute(&db).await.unwrap();
     sqlx::query!(

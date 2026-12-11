@@ -104,7 +104,7 @@ where
         let (user, user_org_id) = match authorization {
             RoxAuthorization::User(user) | RoxAuthorization::Internal(Some(user)) => {
                 let org_id = user.user_context.organization_id.map(i64::from);
-                (user.macro_user_id, org_id)
+                (user.rox_user_id, org_id)
             }
             RoxAuthorization::Harness(_) => return Err(ExtractorError::Unauthorized),
             RoxAuthorization::Bot(_) | RoxAuthorization::Internal(None) => {

@@ -30,7 +30,7 @@ pub fn provision_teams(stage: &Stage, instance: &Instance) -> Result<()> {
             "-U",
             "user",
             "-d",
-            "macrodb",
+            "roxdb",
             "-tAc",
             "SELECT id FROM team ORDER BY id",
         ],

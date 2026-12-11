@@ -34,7 +34,7 @@ by `cargo x deps`; see [Rust development](../docs/development/rust.md#crate-laye
 | [`projects/`](projects/AGENTS.md) | domain | Projects and folders: `project` (the product's projects: named groups of tasks) and its description surface, `folder` (folder organization in Drive), and task deduplication. |
 | [`search/`](search/AGENTS.md) | domain | Soup and search: Soup (the unified entity listing behind Home and search) with its realtime fan-out and wire models, item filters and their local-cache compilers (`item_filter_index`, `soup_filter_projection`, `soup_filter_cache_adapter`), name and full-text search, the work feed, activity and the attention feed. |
 | [`testing/`](testing/AGENTS.md) | testing | Test support: the local end-to-end suite that drives an isolated local stack (`local_e2e`), the helpers other crates' tests use against it, and the Gmail and Outlook emulators. |
-| [`types/`](types/AGENTS.md) | types | Leaf value types shared across the backend and the web client: ids (`macro_user_id`, `bot_id`, `harness_id`), tokens, entity kinds, owners and error responses, and the `shared_types`/`<area>_types` wire models. |
+| [`types/`](types/AGENTS.md) | types | Leaf value types shared across the backend and the web client: ids (`rox_user_id`, `bot_id`, `harness_id`), tokens, entity kinds, owners and error responses, and the `shared_types`/`<area>_types` wire models. |
 
 ## Crate layout
 

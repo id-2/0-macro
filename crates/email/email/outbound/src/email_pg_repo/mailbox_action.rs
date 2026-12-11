@@ -54,15 +54,15 @@ pub(super) async fn enqueue(
             l.id = $1
             AND l.provider IN ('OUTLOOK', 'IMAP')
             AND l.is_sync_active
-            AND (l.macro_id = $2
+            AND (l.rox_id = $2
                 OR EXISTS (
                     SELECT
                         1
                     FROM
-                        macro_user_links u
+                        rox_user_links u
                     WHERE
                         u.link_id = l.id
-                        AND u.primary_macro_id = $2))
+                        AND u.primary_rox_id = $2))
         FOR UPDATE
         "#,
         link_id,

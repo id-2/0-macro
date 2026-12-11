@@ -50,7 +50,7 @@ fn markdown_message() -> CreateDraftInput {
         bcc: vec![],
         body_text: None,
         body_html: None,
-        body_macro: None,
+        body_rox: None,
         body_markdown: Some(MARKDOWN.to_owned()),
         headers_json: None,
         send_time: None,

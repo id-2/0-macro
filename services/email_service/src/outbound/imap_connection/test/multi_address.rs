@@ -2,11 +2,11 @@ use super::*;
 
 async fn user(db: &PgPool, email: &str) -> RoxUserIdStr<'static> {
     let id = rox_uuid::generate_uuid_v7();
-    let macro_id = RoxUserIdStr::try_from(format!("macro|{email}")).unwrap();
+    let rox_id = RoxUserIdStr::try_from(format!("macro|{email}")).unwrap();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)",
         id,
-        macro_id.as_ref(),
+        rox_id.as_ref(),
         email,
         format!("cus_{id}"),
     )
@@ -14,15 +14,15 @@ async fn user(db: &PgPool, email: &str) -> RoxUserIdStr<'static> {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#,
-        macro_id.as_ref(),
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
+        rox_id.as_ref(),
         email,
         id,
     )
     .execute(db)
     .await
     .unwrap();
-    macro_id
+    rox_id
 }
 
 async fn connect(
@@ -42,7 +42,7 @@ async fn connect(
 }
 
 struct LinkRow {
-    macro_id: String,
+    rox_id: String,
     email_address: String,
     provider: Option<String>,
     sync_generation: i64,
@@ -54,7 +54,7 @@ async fn link(db: &PgPool, id: Uuid) -> LinkRow {
         LinkRow,
         r#"
         SELECT
-            macro_id,
+            rox_id,
             email_address,
             provider::text AS provider,
             sync_generation,
@@ -106,7 +106,7 @@ async fn one_user_links_a_second_and_third_address_as_separate_inboxes(db: PgPoo
         "third@example.net",
     ]) {
         let row = link(&db, id).await;
-        assert_eq!(row.macro_id, actor.as_ref());
+        assert_eq!(row.rox_id, actor.as_ref());
         assert_eq!(row.email_address, address);
         assert_eq!(row.provider.as_deref(), Some("IMAP"));
         assert!(row.is_sync_active);
@@ -127,7 +127,7 @@ async fn one_user_links_a_second_and_third_address_as_separate_inboxes(db: PgPoo
     assert_eq!(again, second);
     assert_eq!(link(&db, second).await.sync_generation, 2);
 
-    let mut inboxes = email_db_client::links::get::fetch_inboxes_for_macro_id(&db, actor.as_ref())
+    let mut inboxes = email_db_client::links::get::fetch_inboxes_for_rox_id(&db, actor.as_ref())
         .await
         .unwrap()
         .into_iter()
@@ -207,7 +207,7 @@ async fn another_users_links_at_the_address_are_invisible_and_untouched(db: PgPo
         .unwrap();
     let their_gmail = rox_uuid::generate_uuid_v7();
     sqlx::query!(
-        "INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider) VALUES ($1, $2, 'other', 'gmail@example.net', 'GMAIL')",
+        "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider) VALUES ($1, $2, 'other', 'gmail@example.net', 'GMAIL')",
         their_gmail,
         other.as_ref(),
     )
@@ -225,11 +225,11 @@ async fn another_users_links_at_the_address_are_invisible_and_untouched(db: PgPo
     assert_ne!(mine_gmail_address, their_gmail);
 
     let row = link(&db, theirs).await;
-    assert_eq!(row.macro_id, other.as_ref());
+    assert_eq!(row.rox_id, other.as_ref());
     assert_eq!(row.sync_generation, 1);
     assert!(row.is_sync_active);
-    assert_eq!(link(&db, mine).await.macro_id, actor.as_ref());
-    assert_eq!(link(&db, their_gmail).await.macro_id, other.as_ref());
+    assert_eq!(link(&db, mine).await.rox_id, actor.as_ref());
+    assert_eq!(link(&db, their_gmail).await.rox_id, other.as_ref());
 
     // Their link id is not the actor's to reconnect.
     assert!(matches!(
@@ -255,7 +255,7 @@ async fn the_actors_own_or_delegated_link_at_the_address_still_conflicts(db: PgP
         .await
         .unwrap();
     sqlx::query!(
-        "INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id) VALUES ($1, $2, $3)",
+        "INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id) VALUES ($1, $2, $3)",
         actor.as_ref(),
         other.as_ref(),
         delegated,
@@ -264,7 +264,7 @@ async fn the_actors_own_or_delegated_link_at_the_address_still_conflicts(db: PgP
     .await
     .unwrap();
     sqlx::query!(
-        "INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider) VALUES ($1, $2, 'owner', 'Mine@Example.org', 'GMAIL')",
+        "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider) VALUES ($1, $2, 'owner', 'Mine@Example.org', 'GMAIL')",
         rox_uuid::generate_uuid_v7(),
         actor.as_ref(),
     )

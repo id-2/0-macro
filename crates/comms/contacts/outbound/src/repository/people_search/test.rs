@@ -367,7 +367,7 @@ async fn named_people_match_the_name_as_it_is_shown(pool: PgPool) {
 )]
 async fn a_legacy_cased_roster_row_still_finds_the_team(pool: PgPool) {
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
         ('00000000-0000-4000-8000-000000000021', 'legacy', 'Legacy@example.com', 'cus_named_legacy');
         "#
     )
@@ -375,7 +375,7 @@ async fn a_legacy_cased_roster_row_still_finds_the_team(pool: PgPool) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id)
+        r#"INSERT INTO "User" (id, email, rox_user_id)
         VALUES ('macro|Legacy@example.com', 'Legacy@example.com', '00000000-0000-4000-8000-000000000021')"#
     )
     .execute(&pool)

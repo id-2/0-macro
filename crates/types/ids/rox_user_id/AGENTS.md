@@ -1,4 +1,4 @@
-# macro_user_id
+# rox_user_id
 
 The `RoxUserId` newtype (`macro|<email>`), its `nom` parser (generic over
 `cowlike::CowLike`), and `AGENT_EMAIL_DOMAIN` for agent teammate accounts. Widely

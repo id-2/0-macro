@@ -37,7 +37,7 @@ fn access_token_issued_ago(age: u64) -> String {
         "aud": "", "exp": issued_at + 3600, "iat": issued_at, "iss": "", "sub": FUSION_USER_ID,
         "tid": "tenant", "applicationId": "", "roles": [],
         "email": "user@example.com", "fusion_user_id": FUSION_USER_ID,
-        "macro_user_id": "macro|user@example.com",
+        "rox_user_id": "macro|user@example.com",
     });
     let mut header = Header::new(Algorithm::HS256);
     header.kid = Some("fusionauth-key".into());

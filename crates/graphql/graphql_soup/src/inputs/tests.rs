@@ -4,7 +4,7 @@ use pagination_types::{CursorVal, Query};
 use super::date_ranges::{GraphqlDateBucketRange, GraphqlPropertyBucketingType};
 use super::*;
 
-fn test_macro_user_id() -> RoxUserIdStr<'static> {
+fn test_rox_user_id() -> RoxUserIdStr<'static> {
     RoxUserIdStr::parse_from_str("macro|user@example.com")
         .unwrap()
         .into_owned()
@@ -23,7 +23,7 @@ fn maps_email_view_to_soup_request() {
         channel_reads: None,
         time_zone: None,
     }))
-    .into_request(test_macro_user_id(), vec![])
+    .into_request(test_rox_user_id(), vec![])
     .unwrap();
 
     assert_eq!(request.email_preview_view.to_string(), "sent");
@@ -42,7 +42,7 @@ fn defaults_email_view_to_inbox() {
         channel_reads: None,
         time_zone: None,
     }))
-    .into_request(test_macro_user_id(), vec![])
+    .into_request(test_rox_user_id(), vec![])
     .unwrap();
 
     assert_eq!(request.email_preview_view.to_string(), "inbox");
@@ -67,7 +67,7 @@ fn maps_soup_cursor_continuation() {
         channel_reads: None,
         time_zone: None,
     })
-    .into_request(test_macro_user_id(), vec![])
+    .into_request(test_rox_user_id(), vec![])
     .unwrap();
 
     assert_eq!(request.limit, 25);
@@ -89,7 +89,7 @@ fn maps_notified_at_to_notified_soup_request() {
         channel_reads: None,
         time_zone: None,
     }))
-    .into_request(test_macro_user_id(), vec![])
+    .into_request(test_rox_user_id(), vec![])
     .unwrap();
 
     assert_eq!(request.limit, 500);
@@ -115,7 +115,7 @@ fn continues_a_notified_cursor_as_a_notified_request() {
         channel_reads: None,
         time_zone: None,
     })
-    .into_request(test_macro_user_id(), vec![])
+    .into_request(test_rox_user_id(), vec![])
     .unwrap();
 
     assert_eq!(request.limit, 500);
@@ -135,7 +135,7 @@ fn rejects_ascending_notified_at() {
         channel_reads: None,
         time_zone: None,
     }))
-    .into_request(test_macro_user_id(), vec![]);
+    .into_request(test_rox_user_id(), vec![]);
 
     assert!(result.is_err());
 }
@@ -156,7 +156,7 @@ fn rejects_grouped_notified_at() {
         filters: None,
         time_zone: None,
     }))
-    .into_request(test_macro_user_id());
+    .into_request(test_rox_user_id());
 
     assert!(result.is_err());
 }
@@ -174,7 +174,7 @@ fn maps_touched_by_me_to_touched_soup_request() {
         channel_reads: None,
         time_zone: None,
     }))
-    .into_request(test_macro_user_id(), vec![])
+    .into_request(test_rox_user_id(), vec![])
     .unwrap();
 
     assert_eq!(request.limit, 50);
@@ -206,7 +206,7 @@ fn continues_a_touched_cursor_as_a_touched_request() {
         channel_reads: None,
         time_zone: None,
     })
-    .into_request(test_macro_user_id(), vec![])
+    .into_request(test_rox_user_id(), vec![])
     .unwrap();
 
     assert_eq!(request.limit, 50);
@@ -226,7 +226,7 @@ fn rejects_ascending_touched_by_me_initial_and_continued() {
         channel_reads: None,
         time_zone: None,
     }))
-    .into_request(test_macro_user_id(), vec![]);
+    .into_request(test_rox_user_id(), vec![]);
     let continued = SoupInput::Continuation(SoupContinuationInput {
         cursor: touched_cursor(),
         expand: None,
@@ -235,7 +235,7 @@ fn rejects_ascending_touched_by_me_initial_and_continued() {
         channel_reads: None,
         time_zone: None,
     })
-    .into_request(test_macro_user_id(), vec![]);
+    .into_request(test_rox_user_id(), vec![]);
 
     assert!(initial.is_err());
     assert!(continued.is_err());
@@ -257,7 +257,7 @@ fn rejects_grouped_touched_by_me() {
         filters: None,
         time_zone: None,
     }))
-    .into_request(test_macro_user_id());
+    .into_request(test_rox_user_id());
 
     assert!(result.is_err());
 }
@@ -278,7 +278,7 @@ fn maps_initial_grouped_input() {
         filters: None,
         time_zone: None,
     }))
-    .into_request(test_macro_user_id())
+    .into_request(test_rox_user_id())
     .unwrap();
 
     assert_eq!(request.limit, 42);
@@ -311,7 +311,7 @@ fn maps_grouped_cursor_continuation() {
         cursor: cursor.to_string(),
         time_zone: None,
     })
-    .into_request(test_macro_user_id())
+    .into_request(test_rox_user_id())
     .unwrap();
 
     assert_eq!(request.limit, 25);
@@ -405,7 +405,7 @@ fn date_range_grouping_preserves_custom_keys_and_timestamp_sorting() {
         filters: None,
         time_zone: None,
     }))
-    .into_request(test_macro_user_id())
+    .into_request(test_rox_user_id())
     .unwrap();
     assert_eq!(request.limit, 25);
     let (property, ranges) = request.grouping.field.date_ranges().unwrap();
@@ -432,7 +432,7 @@ fn property_sort_keeps_null_position_without_a_query_context() {
         channel_reads: None,
         time_zone: None,
     }))
-    .into_request(test_macro_user_id(), vec![])
+    .into_request(test_rox_user_id(), vec![])
     .unwrap();
     let SoupQuery::Property(query) = request.cursor else {
         panic!("expected property sort")
@@ -456,7 +456,7 @@ fn property_sort_keeps_null_position_without_a_query_context() {
         channel_reads: None,
         time_zone: None,
     })
-    .into_request(test_macro_user_id(), vec![])
+    .into_request(test_rox_user_id(), vec![])
     .unwrap();
     let SoupQuery::Property(query) = continued.cursor else {
         panic!("expected property cursor")
@@ -531,7 +531,7 @@ fn maps_spam_and_trash_email_views_to_their_folders() {
             channel_reads: None,
             time_zone: None,
         })
-        .into_request(test_macro_user_id(), vec![])
+        .into_request(test_rox_user_id(), vec![])
         .unwrap();
 
         assert_eq!(request.email_preview_view.to_string(), expected);
@@ -613,7 +613,7 @@ fn each_page_reads_whole_days_in_the_zone_it_sends() {
             channel_reads: None,
             time_zone: time_zone.map(str::to_owned),
         })
-        .into_request(test_macro_user_id(), vec![])
+        .into_request(test_rox_user_id(), vec![])
         .unwrap();
         let SoupQuery::Property(query) = request.cursor else {
             panic!("expected property cursor")
@@ -633,7 +633,7 @@ fn grouped_pages_read_whole_days_in_the_zone_they_send() {
         filters: None,
         time_zone: Some("Pacific/Auckland".to_owned()),
     }))
-    .into_request(test_macro_user_id())
+    .into_request(test_rox_user_id())
     .unwrap();
     let (_, ranges) = initial.grouping.field.date_ranges().unwrap();
     assert_eq!(ranges.whole_days_in, Some(chrono_tz::Pacific::Auckland));
@@ -651,7 +651,7 @@ fn grouped_pages_read_whole_days_in_the_zone_they_send() {
         cursor: due_date_cursor(None, "UTC"),
         time_zone: Some("Europe/Berlin".to_owned()),
     })
-    .into_request(test_macro_user_id())
+    .into_request(test_rox_user_id())
     .unwrap();
     let (_, ranges) = continued.grouping.field.date_ranges().unwrap();
     assert_eq!(ranges.whole_days_in, Some(chrono_tz::Europe::Berlin));
@@ -673,7 +673,7 @@ fn a_time_zone_the_tz_database_does_not_know_is_rejected() {
             channel_reads: None,
             time_zone: Some(time_zone.to_owned()),
         }))
-        .into_request(test_macro_user_id(), vec![]);
+        .into_request(test_rox_user_id(), vec![]);
         assert!(result.is_err(), "{time_zone:?}");
     }
 }

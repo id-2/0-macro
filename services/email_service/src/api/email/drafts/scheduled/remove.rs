@@ -43,7 +43,7 @@ pub async fn handler(
     ctx.email_service
         .service()
         .change_schedule(
-            authorization.authorization.user.macro_user_id.clone(),
+            authorization.authorization.user.rox_user_id.clone(),
             link.id,
             message_id,
             ScheduleChange::Cancel,

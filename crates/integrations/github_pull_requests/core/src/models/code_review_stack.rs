@@ -94,7 +94,7 @@ impl CodeReviewStack {
     }
 
     /// Use only database-resolved source IDs, discarding any IDs in the stored snapshot.
-    pub fn set_macro_ids(
+    pub fn set_rox_ids(
         &mut self,
         keys: &[String],
         ids: &std::collections::BTreeMap<String, Uuid>,

@@ -115,7 +115,7 @@ the content policy, so a result large enough to crowd the context shows there.
 
 Every `chat_streaming` span records the size of each part of its request, never
 the content: `macro.genai.prompt.<section>.bytes` and `.hash` for each system
-prompt section (`preamble`, `macro_prompt`, `identity`, `session_instructions`,
+prompt section (`preamble`, `rox_prompt`, `identity`, `session_instructions`,
 `session_note`, `opener_note`, `memory`, `model_id`, `connected_integrations`,
 `sdk_docs`, the turn's SDK docs, which are sent on its request rather than in
 the prompt), `macro.genai.prompt.tools.{eager,loaded}.{count,bytes,hash}`

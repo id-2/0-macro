@@ -87,7 +87,7 @@ where
     let draft = state
         .service
         .draft(
-            user.authorization.macro_user_id.clone(),
+            user.authorization.rox_user_id.clone(),
             request.draft,
             request.context,
         )

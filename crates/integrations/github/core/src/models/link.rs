@@ -41,7 +41,7 @@ pub struct GithubLink {
     /// Unique ID for this link
     pub id: uuid::Uuid,
     /// Macro user ID
-    pub macro_id: RoxUserIdStr<'static>,
+    pub rox_id: RoxUserIdStr<'static>,
     /// FusionAuth user ID
     pub fusionauth_user_id: uuid::Uuid,
     /// GitHub username

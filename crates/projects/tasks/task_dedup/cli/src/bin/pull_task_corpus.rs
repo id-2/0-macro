@@ -90,7 +90,7 @@ env_var! {
 /// Target environment for the pull.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 enum Env {
-    /// Local development macrodb on localhost.
+    /// Local development roxdb on localhost.
     Local,
     /// Dev environment: resolve the DB URL and secrets from AWS.
     Dev,
@@ -184,7 +184,7 @@ fn fake_for(token: &str) -> String {
 /// Collects every `…@macro.com` email token in `text`, including a leading
 /// `macro|` prefix when present, longest first so replacements don't clobber
 /// each other (the prefixed form is replaced before its bare substring).
-fn collect_macro_emails(text: &str) -> Vec<String> {
+fn collect_rox_emails(text: &str) -> Vec<String> {
     const DOMAIN: &str = "@macro.com";
     let is_local = |c: char| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '%' | '+' | '-');
 
@@ -221,7 +221,7 @@ fn collect_macro_emails(text: &str) -> Vec<String> {
 /// Replaces every `…@macro.com` email in `text` with its fictitious mapping.
 fn anonymize(text: &str) -> String {
     let mut out = text.to_string();
-    for token in collect_macro_emails(text) {
+    for token in collect_rox_emails(text) {
         out = out.replace(&token, &fake_for(&token));
     }
     out
@@ -330,7 +330,7 @@ async fn main() -> Result<()> {
     let args = Args::parse();
 
     let database_url = match args.env {
-        Env::Local => "postgres://user:password@localhost:5432/macrodb".to_string(),
+        Env::Local => "postgres://user:password@localhost:5432/roxdb".to_string(),
         env => fetch_database_url(env)?,
     };
     let internal_api_secret_key = resolve_internal_api_secret_key(args.env).await?;

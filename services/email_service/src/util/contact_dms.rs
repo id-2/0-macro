@@ -58,7 +58,7 @@ async fn ensure_dms_with(db: &PgPool, link: &Link, emails: impl IntoIterator<Ite
         .into_iter()
         .filter(|email| *email != own_email)
         .filter_map(|email| RoxUserIdStr::try_from_email(&email).ok())
-        .filter(|contact| *contact != link.macro_id)
+        .filter(|contact| *contact != link.rox_id)
         .collect();
     if roster.is_empty() {
         return;
@@ -66,7 +66,7 @@ async fn ensure_dms_with(db: &PgPool, link: &Link, emails: impl IntoIterator<Ite
 
     let channels = ChannelServiceImpl::new(PgChannelsRepo::new(db.clone()));
     match channels
-        .ensure_dms(ensure_dms_for_joining_member(link.macro_id.clone(), roster))
+        .ensure_dms(ensure_dms_for_joining_member(link.rox_id.clone(), roster))
         .await
     {
         Ok(summary) => tracing::info!(

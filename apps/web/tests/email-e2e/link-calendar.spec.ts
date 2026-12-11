@@ -21,7 +21,7 @@ async function scopesOnConsentPage(page: Page): Promise<string[]> {
 async function holdCalendarData(mailbox: Mailbox) {
   await mailbox.stack.sql(
     `INSERT INTO calendar_accounts (id, owner_id, email_link_id, provider, provider_account_id)
-     VALUES (gen_random_uuid(), '${mailbox.user.macroUserId}', '${mailbox.inbox.linkId}', 'google', '${mailbox.inbox.email}')
+     VALUES (gen_random_uuid(), '${mailbox.user.roxUserId}', '${mailbox.inbox.linkId}', 'google', '${mailbox.inbox.email}')
      RETURNING id`
   );
 }

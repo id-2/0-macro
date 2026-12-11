@@ -114,7 +114,7 @@ impl ScreenAccess for HarnessScreenAccess {
     }
 }
 
-/// [`People`] from the `User` and `macro_user_info` rows, through
+/// [`People`] from the `User` and `rox_user_info` rows, through
 /// `rox_db_client`'s user queries.
 pub struct RoxPeople {
     pool: PgPool,

@@ -85,7 +85,7 @@ pub async fn unsubscribe_items(
         .collect();
     ctx.item_preferences
         .set_bulk(
-            user.authorization.user.macro_user_id,
+            user.authorization.user.rox_user_id,
             entities,
             request.snoozed_until,
             chrono::Utc::now(),
@@ -120,7 +120,7 @@ pub async fn remove_unsubscribe_items(
         .map(|item| item.item_type.with_entity_string(item.item_id))
         .collect();
     ctx.item_preferences
-        .remove_bulk(user.authorization.user.macro_user_id, entities)
+        .remove_bulk(user.authorization.user.rox_user_id, entities)
         .await
         .map_err(error_response)?;
     Ok((StatusCode::OK, Json(EmptyResponse {})).into_response())

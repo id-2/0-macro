@@ -17,7 +17,7 @@ async fn seed(pool: &Pool<Postgres>) -> anyhow::Result<()> {
         BEGIN;
         SET LOCAL session_replication_role = 'replica';
 
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         VALUES ('{LINK}', '{OWNER}', 'owner', 'owner@example.com', 'GMAIL');
         INSERT INTO email_threads (id, link_id)
         VALUES ('00000000-0000-0000-0000-00000000b001', '{LINK}');

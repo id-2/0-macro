@@ -342,7 +342,7 @@ where
         let task_ids: HashMap<_, _> = written
             .iter()
             .filter(|object| object.kind == WrittenKind::Task)
-            .map(|object| (object.import_id, object.macro_id))
+            .map(|object| (object.import_id, object.rox_id))
             .collect();
         // Only finished objects used by this write's relationships need a
         // lifecycle read. Older unrelated imports must not become new failures.

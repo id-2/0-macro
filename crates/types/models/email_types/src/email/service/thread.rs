@@ -287,7 +287,7 @@ pub struct UserThreadsPage {
 
 #[derive(Debug, Clone)]
 pub struct UserThreadIds {
-    pub macro_user_id: String,
+    pub rox_user_id: String,
     pub thread_ids: Vec<Uuid>,
 }
 

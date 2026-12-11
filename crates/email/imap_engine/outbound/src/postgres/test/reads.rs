@@ -7,7 +7,7 @@ async fn scoped_reads_share_a_snapshot_and_cannot_mutate_or_outlive_access(pool:
     let link = Uuid::now_v7();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, provider)
+        INSERT INTO email_links (id, rox_id, provider)
         VALUES ($1, 'owner', 'IMAP')
         "#,
         link,
@@ -250,7 +250,7 @@ async fn scoped_reads_share_a_snapshot_and_cannot_mutate_or_outlive_access(pool:
                 needs_reauth = $3,
                 sync_generation = $4,
                 grant_generation = $5,
-                macro_id = $6
+                rox_id = $6
             WHERE id = $1
             "#,
             link,

@@ -991,7 +991,7 @@ async fn unarchive_gives_the_inbox_lists_the_thread_inbound_time(
     let id = Uuid::parse_str("33333333-3333-3333-3333-333333333333")?;
     let owner = RoxUserIdStr::parse_from_str(
         &sqlx::query_scalar!(
-            "SELECT l.macro_id FROM email_threads t JOIN email_links l ON l.id = t.link_id WHERE t.id = $1",
+            "SELECT l.rox_id FROM email_threads t JOIN email_links l ON l.id = t.link_id WHERE t.id = $1",
             id
         )
         .fetch_one(&pool)

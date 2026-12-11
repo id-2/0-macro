@@ -1,4 +1,4 @@
-//! Directed links between macro_ids. Used by multi-inbox so a primary macro user can
+//! Directed links between rox_ids. Used by multi-inbox so a primary macro user can
 //! read another macro user's inbox without merging identities. Each edge is scoped to
 //! a single `email_links` row via `link_id` — it grants exactly that inbox, never
 //! links the child connects later.
@@ -14,8 +14,8 @@ mod test;
 #[tracing::instrument(skip(db), err)]
 pub async fn insert_edge<'e, E>(
     db: E,
-    primary_macro_id: &str,
-    child_macro_id: &str,
+    primary_rox_id: &str,
+    child_rox_id: &str,
     link_id: Uuid,
 ) -> anyhow::Result<()>
 where
@@ -23,12 +23,12 @@ where
 {
     sqlx::query!(
         r#"
-            INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
+            INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
             VALUES ($1, $2, $3)
-            ON CONFLICT (primary_macro_id, child_macro_id, link_id) DO NOTHING
+            ON CONFLICT (primary_rox_id, child_rox_id, link_id) DO NOTHING
         "#,
-        primary_macro_id,
-        child_macro_id,
+        primary_rox_id,
+        child_rox_id,
         link_id,
     )
     .execute(db)
@@ -42,19 +42,19 @@ where
 #[tracing::instrument(skip(db), err)]
 pub async fn delete_edge(
     db: &Pool<Postgres>,
-    primary_macro_id: &str,
-    child_macro_id: &str,
+    primary_rox_id: &str,
+    child_rox_id: &str,
     link_id: Uuid,
 ) -> anyhow::Result<()> {
     sqlx::query!(
         r#"
-            DELETE FROM macro_user_links
-            WHERE primary_macro_id = $1
-              AND child_macro_id = $2
+            DELETE FROM rox_user_links
+            WHERE primary_rox_id = $1
+              AND child_rox_id = $2
               AND link_id = $3
         "#,
-        primary_macro_id,
-        child_macro_id,
+        primary_rox_id,
+        child_rox_id,
         link_id,
     )
     .execute(db)
@@ -69,22 +69,22 @@ pub async fn delete_edge(
 #[tracing::instrument(skip(db), err)]
 pub async fn edge_exists(
     db: &Pool<Postgres>,
-    primary_macro_id: &str,
-    child_macro_id: &str,
+    primary_rox_id: &str,
+    child_rox_id: &str,
     link_id: Uuid,
 ) -> anyhow::Result<bool> {
     let exists = sqlx::query_scalar!(
         r#"
             SELECT EXISTS(
                 SELECT 1
-                FROM macro_user_links
-                WHERE primary_macro_id = $1
-                  AND child_macro_id = $2
+                FROM rox_user_links
+                WHERE primary_rox_id = $1
+                  AND child_rox_id = $2
                   AND link_id = $3
             ) AS "exists!"
         "#,
-        primary_macro_id,
-        child_macro_id,
+        primary_rox_id,
+        child_rox_id,
         link_id,
     )
     .fetch_one(db)
@@ -93,20 +93,20 @@ pub async fn edge_exists(
     Ok(exists)
 }
 
-/// Returns the `child_macro_id`s the given primary delegates from.
+/// Returns the `child_rox_id`s the given primary delegates from.
 /// Used by email-service to union linked inboxes with the user's own.
 #[tracing::instrument(skip(db), err)]
 pub async fn children_for_primary(
     db: &Pool<Postgres>,
-    primary_macro_id: &str,
+    primary_rox_id: &str,
 ) -> anyhow::Result<Vec<String>> {
     let rows = sqlx::query_scalar!(
         r#"
-            SELECT DISTINCT child_macro_id
-            FROM macro_user_links
-            WHERE primary_macro_id = $1
+            SELECT DISTINCT child_rox_id
+            FROM rox_user_links
+            WHERE primary_rox_id = $1
         "#,
-        primary_macro_id
+        primary_rox_id
     )
     .fetch_all(db)
     .await?;
@@ -114,21 +114,21 @@ pub async fn children_for_primary(
     Ok(rows)
 }
 
-/// Returns the `primary_macro_id`s holding any delegation edge to the child,
+/// Returns the `primary_rox_id`s holding any delegation edge to the child,
 /// regardless of which link it covers. Used to decide whether a child has
 /// delegates left (e.g. the last-delegate teardown of a promoted shared mailbox).
 #[tracing::instrument(skip(db), err)]
 pub async fn get_primaries_for_child(
     db: &Pool<Postgres>,
-    child_macro_id: &str,
+    child_rox_id: &str,
 ) -> anyhow::Result<Vec<String>> {
     let rows = sqlx::query_scalar!(
         r#"
-            SELECT DISTINCT primary_macro_id
-            FROM macro_user_links
-            WHERE child_macro_id = $1
+            SELECT DISTINCT primary_rox_id
+            FROM rox_user_links
+            WHERE child_rox_id = $1
         "#,
-        child_macro_id
+        child_rox_id
     )
     .fetch_all(db)
     .await?;
@@ -136,22 +136,22 @@ pub async fn get_primaries_for_child(
     Ok(rows)
 }
 
-/// Returns the `primary_macro_id`s delegated to read the child's `link_id` inbox.
+/// Returns the `primary_rox_id`s delegated to read the child's `link_id` inbox.
 /// Used to fan a child inbox's notifications out to every primary that can view it.
 #[tracing::instrument(skip(db), err)]
 pub async fn get_primaries_for_link(
     db: &Pool<Postgres>,
-    child_macro_id: &str,
+    child_rox_id: &str,
     link_id: Uuid,
 ) -> anyhow::Result<Vec<String>> {
     let rows = sqlx::query_scalar!(
         r#"
-            SELECT primary_macro_id
-            FROM macro_user_links
-            WHERE child_macro_id = $1
+            SELECT primary_rox_id
+            FROM rox_user_links
+            WHERE child_rox_id = $1
               AND link_id = $2
         "#,
-        child_macro_id,
+        child_rox_id,
         link_id,
     )
     .fetch_all(db)

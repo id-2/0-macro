@@ -172,7 +172,7 @@ async fn uses_macro_names_if_either_first_or_last_present(
 
 #[sqlx::test]
 async fn test_get_user_name_without_info_row(pool: Pool<Postgres>) -> anyhow::Result<()> {
-    // The macro_user_info row is created lazily by the first name write, so a
+    // The rox_user_info row is created lazily by the first name write, so a
     // brand-new user has none — the lookup must report "no name yet", not
     // error.
     let user_id = "00000000-0000-0000-0000-000000000042";
@@ -196,7 +196,7 @@ async fn address_book_names_are_read_through_the_viewers_mailboxes(
 ) -> anyhow::Result<()> {
     sqlx::raw_sql(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         VALUES
             ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'macro|user_profile_1@macro.com', 'fa_user_1', 'second@example.com', 'GMAIL'),
             ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'macro|user_profile_1@macro.com', 'fa_user_1', 'third@example.com', 'GMAIL');
@@ -204,7 +204,7 @@ async fn address_book_names_are_read_through_the_viewers_mailboxes(
         ALTER TABLE email_links SET (autovacuum_enabled = false);
         BEGIN;
         SET LOCAL session_replication_role = 'replica';
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         SELECT md5('link' || n)::uuid, 'macro|owner' || n || '@example.com', 'fa_owner_' || n,
                'owner' || n || '@example.com', 'GMAIL'
         FROM generate_series(1, 5000) n;
@@ -244,7 +244,7 @@ async fn address_book_names_are_read_through_the_viewers_mailboxes(
         let plan_text = plan.join("\n");
 
         assert!(
-            plan_text.contains(&format!("macro_id = {viewer_in_plan}")),
+            plan_text.contains(&format!("rox_id = {viewer_in_plan}")),
             "the plan is a {plan_cache_mode} one:\n{plan_text}"
         );
         assert!(

@@ -546,7 +546,7 @@ impl RoxAuthorizationService for FakeAuthorizationService {
                     agent_via: None,
                     routine_id: None,
                     artifact_id: None,
-                    macro_user_id: user(&user_id),
+                    rox_user_id: user(&user_id),
                     user_context: user_context(&user_id),
                 }),
         })

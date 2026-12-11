@@ -265,7 +265,7 @@ impl<T, U, E, CS, Eam, B> EmailServiceImpl<T, U, E, CS, Eam, B> {
             self.publish_email_event(&EmailMacroEvent::threads_reindex_requested(
                 ThreadsReindexRequestedMetadata {
                     link_id: link.id,
-                    owner: link.macro_id.clone(),
+                    owner: link.rox_id.clone(),
                     thread_ids: thread_ids.to_vec(),
                     reason: ThreadsReindexReason::ProviderChanged,
                 },
@@ -354,11 +354,11 @@ where
 {
     async fn resolve_thread_read_id(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         thread_id: EmailThreadId,
     ) -> Result<Uuid, EmailErr> {
         let thread_id = thread_id.into_uuid();
-        self.resolve_thread_read_id_impl(macro_id, thread_id).await
+        self.resolve_thread_read_id_impl(rox_id, thread_id).await
     }
 
     async fn get_email_thread_previews(
@@ -385,41 +385,41 @@ where
         self.resolve_message_operation_impl(actor, request).await
     }
 
-    async fn get_link_by_auth_id_and_macro_id(
+    async fn get_link_by_auth_id_and_rox_id(
         &self,
         auth_id: &str,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
     ) -> Result<Option<crate::models::Link>, EmailErr> {
-        self.get_link_by_auth_id_and_macro_id_impl(auth_id, macro_id)
+        self.get_link_by_auth_id_and_rox_id_impl(auth_id, rox_id)
             .await
     }
 
-    async fn get_inboxes_for_macro_id(
+    async fn get_inboxes_for_rox_id(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
     ) -> Result<Vec<crate::models::Link>, EmailErr> {
         self.email_repo
-            .inboxes_for_macro_id(macro_id)
+            .inboxes_for_rox_id(rox_id)
             .await
             .map_err(|e| EmailErr::RepoErr(e.into()))
     }
 
     async fn resolve_sending_inbox(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         request: SendingInboxRequest<'_>,
     ) -> Result<ResolvedSendingInbox, EmailErr> {
-        self.resolve_sending_inbox_impl(macro_id, request).await
+        self.resolve_sending_inbox_impl(rox_id, request).await
     }
 
     async fn get_owned_link_for_thread(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         thread_id: EmailThreadId,
     ) -> Result<Option<crate::models::Link>, EmailErr> {
         let thread_id = thread_id.into_uuid();
         self.email_repo
-            .owned_link_for_thread(thread_id, macro_id)
+            .owned_link_for_thread(thread_id, rox_id)
             .await
             .map_err(|e| EmailErr::RepoErr(e.into()))
     }
@@ -455,32 +455,32 @@ where
 
     async fn save_draft_for_user(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         link_id: Option<uuid::Uuid>,
         input: CreateDraftInput,
     ) -> Result<crate::models::SavedUserDraft, EmailErr> {
-        self.save_draft_for_user_impl(macro_id, link_id, input)
+        self.save_draft_for_user_impl(rox_id, link_id, input)
             .await
     }
 
     async fn delete_draft_for_user(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'_>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'_>,
         draft_id: uuid::Uuid,
 
         expected_generation: i32,
     ) -> Result<crate::models::DeletedUserDraft, EmailErr> {
-        self.delete_draft_for_user_impl(macro_id, draft_id, expected_generation)
+        self.delete_draft_for_user_impl(rox_id, draft_id, expected_generation)
             .await
     }
 
     async fn send_message_for_user(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'static>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'static>,
         link_id: Option<Uuid>,
         input: CreateDraftInput,
     ) -> Result<CreatedDraft, EmailErr> {
-        self.send_message_for_user_impl(macro_id, link_id, input)
+        self.send_message_for_user_impl(rox_id, link_id, input)
             .await
     }
 
@@ -532,68 +532,68 @@ where
 
     async fn change_thread_mailbox_state(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
         thread_id: EmailThreadId,
         action: crate::models::mailbox_action::MailboxAction,
     ) -> Result<usize, EmailErr> {
         let thread_id = thread_id.into_uuid();
-        self.change_thread_mailbox_state_impl(macro_id, thread_id, action)
+        self.change_thread_mailbox_state_impl(rox_id, thread_id, action)
             .await
     }
 
     async fn mark_thread_seen(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'static>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'static>,
         thread_id: EmailThreadId,
     ) -> Result<(), EmailErr> {
         let thread_id = thread_id.into_uuid();
-        self.mark_thread_seen_impl(macro_id, thread_id)
+        self.mark_thread_seen_impl(rox_id, thread_id)
             .await
             .map(|_| ())
     }
 
     async fn set_thread_archived(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'static>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'static>,
         thread_id: EmailThreadId,
         archived: bool,
     ) -> Result<(), EmailErr> {
         let thread_id = thread_id.into_uuid();
-        self.set_thread_archived_impl(macro_id, thread_id, archived)
+        self.set_thread_archived_impl(rox_id, thread_id, archived)
             .await
             .map(|_| ())
     }
 
     async fn set_threads_archived(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'static>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'static>,
         thread_ids: Vec<Uuid>,
         archived: bool,
     ) -> Result<crate::models::SetThreadsArchivedResult, EmailErr> {
-        self.set_threads_archived_impl(macro_id, thread_ids, archived)
+        self.set_threads_archived_impl(rox_id, thread_ids, archived)
             .await
     }
 
     async fn mark_thread_unread(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'static>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'static>,
         thread_id: EmailThreadId,
     ) -> Result<(), EmailErr> {
         let thread_id = thread_id.into_uuid();
-        self.mark_thread_unread_impl(macro_id, thread_id)
+        self.mark_thread_unread_impl(rox_id, thread_id)
             .await
             .map(|_| ())
     }
 
     async fn update_thread_labels_for_user(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'static>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'static>,
         thread_id: EmailThreadId,
         label_id: Uuid,
         add: bool,
     ) -> Result<UpdateThreadLabelsResult, EmailErr> {
         let thread_id = thread_id.into_uuid();
-        self.update_thread_labels_for_user_impl(macro_id, thread_id, label_id, add)
+        self.update_thread_labels_for_user_impl(rox_id, thread_id, label_id, add)
             .await
     }
 
@@ -688,7 +688,7 @@ where
                         self.publish_email_event(&EmailMacroEvent::thread_project_changed(
                             ThreadProjectChangedMetadata {
                                 link_id: link.id,
-                                owner: link.macro_id.clone(),
+                                owner: link.rox_id.clone(),
                                 actor: actor.clone(),
                                 thread_id,
                                 previous_project_id: old_project_id.clone(),
@@ -844,10 +844,10 @@ where
 
     async fn get_owned_email_thread_preview(
         &self,
-        macro_id: rox_user_id::user_id::RoxUserIdStr<'static>,
+        rox_id: rox_user_id::user_id::RoxUserIdStr<'static>,
         thread_id: Uuid,
     ) -> Result<Option<EnrichedEmailThreadPreview>, EmailErr> {
-        self.get_owned_email_thread_preview_impl(macro_id, thread_id)
+        self.get_owned_email_thread_preview_impl(rox_id, thread_id)
             .await
     }
 }

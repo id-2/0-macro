@@ -141,15 +141,15 @@ async fn team_join_publication_checks_role_and_preferences_on_insert_and_retry(
 ) -> Result<(), Report> {
     sqlx::raw_sql(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         SELECT lpad(ordinality::text, 32, '0')::uuid, email, email, 'cus_' || ordinality
         FROM unnest(ARRAY[
             'owner@example.com', 'demoted@example.com', 'muted-later@example.com',
             'muted-first@example.com', 'member@example.com'
         ]) WITH ORDINALITY AS users(email, ordinality);
 
-        INSERT INTO "User" (id, email, macro_user_id)
-        SELECT 'macro|' || email, email, id FROM macro_user
+        INSERT INTO "User" (id, email, rox_user_id)
+        SELECT 'macro|' || email, email, id FROM rox_user
         WHERE stripe_customer_id IN ('cus_1', 'cus_2', 'cus_3', 'cus_4', 'cus_5');
 
         INSERT INTO team (id, name, owner_id)

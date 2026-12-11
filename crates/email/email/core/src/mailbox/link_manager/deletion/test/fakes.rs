@@ -79,7 +79,7 @@ pub(super) fn service() -> (Service, Fake) {
 pub(super) fn link() -> Link {
     Link {
         id: LINK,
-        macro_id: RoxUserIdStr::try_from(OWNER.to_string()).unwrap(),
+        rox_id: RoxUserIdStr::try_from(OWNER.to_string()).unwrap(),
         fusionauth_user_id: "credential-owner".into(),
         email_address: EmailStr::try_from("owner@example.com".to_string()).unwrap(),
         provider: UserProvider::Gmail,

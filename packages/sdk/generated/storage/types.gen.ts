@@ -7715,7 +7715,7 @@ export type CropMode = 'fill' | 'fit';
  * One per-diarized-speaker override, used in [`EditCallTranscriptRequest`].
  *
  * `custom_speaker = None` clears any existing override for this
- * `diarized_speaker_id`; `Some(macro_user_id)` sets it. The string is
+ * `diarized_speaker_id`; `Some(rox_user_id)` sets it. The string is
  * expected to parse as a `RoxUserId` (e.g. `macro|alice@example.com`);
  * the service layer rejects malformed values with `400 Bad Request`.
  */
@@ -8772,7 +8772,7 @@ export type DocumentStorageServiceApiVersion = 'v1' | 'v2';
 
 /**
  * The document sub type enum represents all values of document sub types.
- * These values should match the `document_sub_type_value` table in macrodb.
+ * These values should match the `document_sub_type_value` table in roxdb.
  *
  * Wire, database, and `Display` spellings are all `snake_case` so a
  * multi-word variant serializes identically in every system.
@@ -27360,7 +27360,7 @@ export type StoredGithubPullRequest = {
     /**
      * GitHub user ids linked to Macro users within the record's source, resolved at read time.
      */
-    linkedMacroUsers?: {
+    linkedRoxUsers?: {
         [key: string]: string;
     };
     /**

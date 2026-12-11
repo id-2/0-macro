@@ -5,13 +5,13 @@ use std::collections::HashSet;
 const VIEWER: &str = "macro|viewer@corp.test";
 const OTHER: &str = "macro|other@corp.test";
 
-async fn insert_link(pool: &PgPool, macro_id: &str, address: &str) -> Uuid {
+async fn insert_link(pool: &PgPool, rox_id: &str, address: &str) -> Uuid {
     let id = Uuid::now_v7();
     sqlx::query!(
-        r#"INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        r#"INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
            VALUES ($1, $2, $2, $3, 'GMAIL')"#,
         id,
-        macro_id,
+        rox_id,
         address,
     )
     .execute(pool)
@@ -163,11 +163,11 @@ async fn no_sources_share_nothing(pool: PgPool) -> anyhow::Result<()> {
 const THIRD: &str = "macro|third@corp.test";
 
 async fn insert_user(pool: &PgPool, user_id: &str) {
-    let macro_user_id = Uuid::now_v7();
+    let rox_user_id = Uuid::now_v7();
     let email = user_id.trim_start_matches("macro|");
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $2)",
-        macro_user_id,
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $2)",
+        rox_user_id,
         user_id,
         email,
     )
@@ -175,10 +175,10 @@ async fn insert_user(pool: &PgPool, user_id: &str) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
         user_id,
         email,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await

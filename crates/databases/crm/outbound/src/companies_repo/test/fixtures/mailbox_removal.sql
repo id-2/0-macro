@@ -1,11 +1,11 @@
 -- Sam (a member) shared mailbox 01 with the team, then stopped. Kim's mailbox
 -- 02 shares by rule. Each company below has people only mailbox 01 found,
 -- and one kind of work done on it or them; the comment says what.
-INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
     ('0e000000-0000-0000-0000-000000000001', 'admin@removal.example', 'admin@removal.example', 'removal_admin'),
     ('0e000000-0000-0000-0000-000000000002', 'sam@removal.example', 'sam@removal.example', 'removal_sam'),
     ('0e000000-0000-0000-0000-000000000003', 'kim@removal.example', 'kim@removal.example', 'removal_kim');
-INSERT INTO "User" (id, email, macro_user_id) VALUES
+INSERT INTO "User" (id, email, rox_user_id) VALUES
     ('macro|admin@removal.example', 'admin@removal.example', '0e000000-0000-0000-0000-000000000001'),
     ('macro|sam@removal.example', 'sam@removal.example', '0e000000-0000-0000-0000-000000000002'),
     ('macro|kim@removal.example', 'kim@removal.example', '0e000000-0000-0000-0000-000000000003');
@@ -15,7 +15,7 @@ INSERT INTO team_user (team_id, user_id, team_role) VALUES
     ('7e000000-0000-0000-0000-000000000001', 'macro|admin@removal.example', 'owner'),
     ('7e000000-0000-0000-0000-000000000001', 'macro|sam@removal.example', 'member'),
     ('7e000000-0000-0000-0000-000000000001', 'macro|kim@removal.example', 'member');
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider) VALUES
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider) VALUES
     ('11000000-0000-0000-0000-000000000001', 'macro|sam@removal.example', 'fa_removal_sam', 'sam@removal.example', 'GMAIL'),
     ('11000000-0000-0000-0000-000000000002', 'macro|kim@removal.example', 'fa_removal_kim', 'kim@removal.example', 'GMAIL');
 INSERT INTO crm_email_consent (team_id, user_id, link_id, enabled) VALUES

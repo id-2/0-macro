@@ -144,7 +144,7 @@ pub async fn submit_handler<
     let application = state
         .service
         .submit_team_join_application(
-            &user.authorization.user.macro_user_id,
+            &user.authorization.user.rox_user_id,
             req.team_id,
             req.note,
         )
@@ -284,7 +284,7 @@ pub async fn withdraw_handler<
 ) -> Result<Json<TeamJoinApplication>, TeamHttpError<TeamJoinApplicationError>> {
     let application = state
         .service
-        .withdraw_team_join_application(&user.authorization.user.macro_user_id, id)
+        .withdraw_team_join_application(&user.authorization.user.rox_user_id, id)
         .await?;
     Ok(Json(application))
 }

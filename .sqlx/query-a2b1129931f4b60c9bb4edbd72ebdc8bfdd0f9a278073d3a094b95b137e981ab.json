@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT l.id FROM email_links l JOIN team_user member\n                   ON member.user_id=l.rox_id AND member.team_id=$1\n               WHERE l.id=$3 AND l.rox_id=$2 FOR SHARE OF l,member",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "a2b1129931f4b60c9bb4edbd72ebdc8bfdd0f9a278073d3a094b95b137e981ab"
+}

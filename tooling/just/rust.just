@@ -11,7 +11,7 @@ clippy:
     RUSTFLAGS="-Dwarnings -Dclippy::disallowed_methods" RUSTDOCFLAGS=-Dwarnings CARGO_TERM_COLOR=always SQLX_OFFLINE=true cargo clippy -p sync_service -- -A clippy::unnecessary_map_or -A clippy::collapsible_if
     RUSTFLAGS="-Dwarnings -Dclippy::disallowed_methods" RUSTDOCFLAGS=-Dwarnings CARGO_TERM_COLOR=always SQLX_OFFLINE=true cargo clippy -p soup_core --no-default-features
 
-# This can be used in any crate that uses macrodb under the hood
+# This can be used in any crate that uses roxdb under the hood
 [no-cd]
 prepare_db:
     just sqlx::prepare_db {{ DATABASE_URL }}
@@ -183,15 +183,15 @@ setup_test_envs:
     echo "DATABASE_URL={{ DATABASE_URL }}" >> ./crates/calendar/calendar_events/.env
     echo "DATABASE_URL={{ DATABASE_URL }}" >> ./services/email_service/.env
 
-setup_macrodb:
+setup_roxdb:
     just crates/rox_db/rox_db_client/create_db
     just crates/rox_db/rox_db_client/migrate_db
 
-initialize_dbs: setup_macrodb
+initialize_dbs: setup_roxdb
 
-# Migrate template1 so each `#[sqlx::test]` database starts with the macrodb schema:
+# Migrate template1 so each `#[sqlx::test]` database starts with the roxdb schema:
 # Postgres clones template1 for every CREATE DATABASE, which leaves the test migrator
 # nothing to apply. Every database created on this server afterwards gets the schema
 # too, so only run it against a Postgres dedicated to one checkout, such as CI's.
 setup_test_template:
-    cd crates/rox_db/rox_db_client && sqlx migrate run --database-url {{ replace(DATABASE_URL, "/macrodb", "/template1") }}
+    cd crates/rox_db/rox_db_client && sqlx migrate run --database-url {{ replace(DATABASE_URL, "/roxdb", "/template1") }}

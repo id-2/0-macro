@@ -39,7 +39,7 @@ pub async fn handler<T: GtmInviteService, R, Auth: RoxAuthorizationService>(
     Json(request): Json<RedeemGtmInviteLinkRequest>,
 ) -> Result<Json<GtmInviteOffer>, GtmInviteApiError> {
     let token: InviteToken = request.token.parse()?;
-    let user = &authorization.authorization.user.macro_user_id;
+    let user = &authorization.authorization.user.rox_user_id;
     let link = state.service.redeem_link(&token, user).await?;
     let free_months = state.service.config().free_months;
 

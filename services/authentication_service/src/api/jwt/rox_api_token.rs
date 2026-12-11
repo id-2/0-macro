@@ -98,9 +98,9 @@ pub async fn handler(
                 .into_response()
         })?;
 
-    let (macro_user_id, organization_id) =
-        if let Some((macro_user_id, organization_id)) = user_profile {
-            (macro_user_id, organization_id)
+    let (rox_user_id, organization_id) =
+        if let Some((rox_user_id, organization_id)) = user_profile {
+            (rox_user_id, organization_id)
         } else {
             tracing::error!("macro user id is none");
             return Err((StatusCode::UNAUTHORIZED, "no access to this profile").into_response());
@@ -131,7 +131,7 @@ pub async fn handler(
                 .agent_id
                 .map(|agent| agent.as_uuid()),
             agent_via: authorization.authorization.user.agent_via.clone(),
-            macro_user_id,
+            rox_user_id,
             fusionauth_id: user_context.fusion_user_id.clone(),
             organization_id, // TOOD: get from user profile
             issuer: rox_api_token_context.issuer.to_string(),

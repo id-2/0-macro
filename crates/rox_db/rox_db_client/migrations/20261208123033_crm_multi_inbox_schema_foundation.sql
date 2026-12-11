@@ -12,51 +12,51 @@ SET LOCAL statement_timeout = '30s';
 ALTER TABLE crm_email_backfill_outbox
     ADD COLUMN owner_kind TEXT NOT NULL DEFAULT 'member',
     ADD COLUMN member_user_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'member' THEN user_id END) STORED,
-    ADD COLUMN shared_macro_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
+    ADD COLUMN shared_rox_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
     ADD COLUMN mailbox_link_id UUID,
     ADD CONSTRAINT crm_email_backfill_outbox_owner_kind_check CHECK (owner_kind IN ('member', 'shared'));
 
 ALTER TABLE crm_email_consent
     ADD COLUMN owner_kind TEXT NOT NULL DEFAULT 'member',
     ADD COLUMN member_user_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'member' THEN user_id END) STORED,
-    ADD COLUMN shared_macro_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
+    ADD COLUMN shared_rox_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
     ADD CONSTRAINT crm_email_consent_owner_kind_check CHECK (owner_kind IN ('member', 'shared'));
 
 ALTER TABLE crm_email_policy_work
     ADD COLUMN owner_kind TEXT NOT NULL DEFAULT 'member',
     ADD COLUMN member_user_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'member' THEN user_id END) STORED,
-    ADD COLUMN shared_macro_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
+    ADD COLUMN shared_rox_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
     ADD CONSTRAINT crm_email_policy_work_owner_kind_check CHECK (owner_kind IN ('member', 'shared'));
 
 ALTER TABLE crm_email_policy_previews
     ADD COLUMN owner_kind TEXT NOT NULL DEFAULT 'member',
     ADD COLUMN member_user_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'member' THEN user_id END) STORED,
-    ADD COLUMN shared_macro_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
+    ADD COLUMN shared_rox_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
     ADD CONSTRAINT crm_email_policy_previews_owner_kind_check CHECK (owner_kind IN ('member', 'shared'));
 
 ALTER TABLE crm_email_rule_revisions
     ADD COLUMN owner_kind TEXT NOT NULL DEFAULT 'member',
     ADD COLUMN member_user_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'member' THEN user_id END) STORED,
-    ADD COLUMN shared_macro_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
+    ADD COLUMN shared_rox_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
     ADD CONSTRAINT crm_email_rule_revisions_owner_kind_check CHECK (owner_kind IN ('member', 'shared'));
 
 ALTER TABLE crm_email_policy_audit
     ADD COLUMN owner_kind TEXT NOT NULL DEFAULT 'member',
     ADD COLUMN member_user_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'member' THEN user_id END) STORED,
-    ADD COLUMN shared_macro_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
+    ADD COLUMN shared_rox_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
     ADD COLUMN actor_user_id TEXT,
     ADD CONSTRAINT crm_email_policy_audit_owner_kind_check CHECK (owner_kind IN ('member', 'shared'));
 
 ALTER TABLE crm_email_policy_idempotency
     ADD COLUMN owner_kind TEXT NOT NULL DEFAULT 'member',
     ADD COLUMN member_user_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'member' THEN user_id END) STORED,
-    ADD COLUMN shared_macro_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
+    ADD COLUMN shared_rox_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
     ADD CONSTRAINT crm_email_policy_idempotency_owner_kind_check CHECK (owner_kind IN ('member', 'shared'));
 
 ALTER TABLE crm_email_thread_exclusions
     ADD COLUMN owner_kind TEXT NOT NULL DEFAULT 'member',
     ADD COLUMN member_user_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'member' THEN user_id END) STORED,
-    ADD COLUMN shared_macro_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
+    ADD COLUMN shared_rox_id TEXT GENERATED ALWAYS AS (CASE WHEN owner_kind = 'shared' THEN user_id END) STORED,
     ADD CONSTRAINT crm_email_thread_exclusions_owner_kind_check CHECK (owner_kind IN ('member', 'shared'));
 
 ALTER TABLE crm_email_policy_source_events
@@ -86,7 +86,7 @@ WITH resolved AS (
                  ORDER BY l.is_primary DESC, (l.deleting_at IS NOT NULL), c.updated_at DESC, c.link_id
                  LIMIT 1),
                 (SELECT l.id FROM email_links l
-                 WHERE l.macro_id = o.user_id AND l.is_primary
+                 WHERE l.rox_id = o.user_id AND l.is_primary
                  ORDER BY (l.deleting_at IS NOT NULL), l.id
                  LIMIT 1)
             )
@@ -139,7 +139,7 @@ BEGIN
         IF resolved_link_id IS NULL THEN
             SELECT l.id INTO resolved_link_id
             FROM email_links l
-            WHERE l.macro_id = NEW.user_id AND l.is_primary
+            WHERE l.rox_id = NEW.user_id AND l.is_primary
             ORDER BY (l.deleting_at IS NOT NULL), l.id
             LIMIT 1;
         END IF;
@@ -211,57 +211,57 @@ CREATE INDEX crm_email_consent_member_owner_idx
     ON crm_email_consent (team_id, member_user_id)
     WHERE member_user_id IS NOT NULL;
 CREATE INDEX crm_email_consent_shared_owner_idx
-    ON crm_email_consent (shared_macro_id)
-    WHERE shared_macro_id IS NOT NULL;
+    ON crm_email_consent (shared_rox_id)
+    WHERE shared_rox_id IS NOT NULL;
 
 CREATE INDEX crm_email_backfill_outbox_member_owner_idx
     ON crm_email_backfill_outbox (team_id, member_user_id)
     WHERE member_user_id IS NOT NULL;
 CREATE INDEX crm_email_backfill_outbox_shared_owner_idx
-    ON crm_email_backfill_outbox (shared_macro_id)
-    WHERE shared_macro_id IS NOT NULL;
+    ON crm_email_backfill_outbox (shared_rox_id)
+    WHERE shared_rox_id IS NOT NULL;
 
 CREATE INDEX crm_email_policy_work_member_owner_idx
     ON crm_email_policy_work (team_id, member_user_id)
     WHERE member_user_id IS NOT NULL;
 CREATE INDEX crm_email_policy_work_shared_owner_idx
-    ON crm_email_policy_work (shared_macro_id)
-    WHERE shared_macro_id IS NOT NULL;
+    ON crm_email_policy_work (shared_rox_id)
+    WHERE shared_rox_id IS NOT NULL;
 
 CREATE INDEX crm_email_policy_previews_member_owner_idx
     ON crm_email_policy_previews (team_id, member_user_id)
     WHERE member_user_id IS NOT NULL;
 CREATE INDEX crm_email_policy_previews_shared_owner_idx
-    ON crm_email_policy_previews (shared_macro_id)
-    WHERE shared_macro_id IS NOT NULL;
+    ON crm_email_policy_previews (shared_rox_id)
+    WHERE shared_rox_id IS NOT NULL;
 
 CREATE INDEX crm_email_rule_revisions_member_owner_idx
     ON crm_email_rule_revisions (team_id, member_user_id)
     WHERE member_user_id IS NOT NULL;
 CREATE INDEX crm_email_rule_revisions_shared_owner_idx
-    ON crm_email_rule_revisions (shared_macro_id)
-    WHERE shared_macro_id IS NOT NULL;
+    ON crm_email_rule_revisions (shared_rox_id)
+    WHERE shared_rox_id IS NOT NULL;
 
 CREATE INDEX crm_email_policy_audit_member_owner_idx
     ON crm_email_policy_audit (team_id, member_user_id)
     WHERE member_user_id IS NOT NULL;
 CREATE INDEX crm_email_policy_audit_shared_owner_idx
-    ON crm_email_policy_audit (shared_macro_id)
-    WHERE shared_macro_id IS NOT NULL;
+    ON crm_email_policy_audit (shared_rox_id)
+    WHERE shared_rox_id IS NOT NULL;
 
 CREATE INDEX crm_email_policy_idempotency_member_owner_idx
     ON crm_email_policy_idempotency (team_id, member_user_id)
     WHERE member_user_id IS NOT NULL;
 CREATE INDEX crm_email_policy_idempotency_shared_owner_idx
-    ON crm_email_policy_idempotency (shared_macro_id)
-    WHERE shared_macro_id IS NOT NULL;
+    ON crm_email_policy_idempotency (shared_rox_id)
+    WHERE shared_rox_id IS NOT NULL;
 
 CREATE INDEX crm_email_thread_exclusions_member_owner_idx
     ON crm_email_thread_exclusions (team_id, member_user_id)
     WHERE member_user_id IS NOT NULL;
 CREATE INDEX crm_email_thread_exclusions_shared_owner_idx
-    ON crm_email_thread_exclusions (shared_macro_id)
-    WHERE shared_macro_id IS NOT NULL;
+    ON crm_email_thread_exclusions (shared_rox_id)
+    WHERE shared_rox_id IS NOT NULL;
 
 ANALYZE crm_email_backfill_outbox;
 ANALYZE crm_email_consent;

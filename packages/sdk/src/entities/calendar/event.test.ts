@@ -95,13 +95,13 @@ describe('switching an event to a Macro call', () => {
   test('update asks the service for the call', async () => {
     const { client: recording, requests } = recordingClient();
 
-    await CalendarEvent.byId(recording, 'event-1').update({ macroCall: true });
+    await CalendarEvent.byId(recording, 'event-1').update({ roxCall: true });
 
     expect(requests).toEqual([
       {
         operation: 'update',
         options: expect.objectContaining({
-          body: expect.objectContaining({ macroCall: true }),
+          body: expect.objectContaining({ roxCall: true }),
         }),
       },
     ]);

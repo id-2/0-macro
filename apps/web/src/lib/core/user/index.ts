@@ -24,10 +24,10 @@ export {
 export { useAugmentUserWithDmActivity } from './dmActivity';
 export { useIsConnectedSecondaryInbox } from './inboxOnly';
 export {
-  emailToMacroId,
+  emailToRoxId,
   type RoxId,
-  macroIdToEmail,
+  roxIdToEmail,
   tryRoxId,
-} from './macroId';
+} from './roxId';
 export type * from './types';
 export { emailToId, idToDisplayName, idToEmail } from './util';

@@ -140,7 +140,7 @@ pub async fn list_own_connected_apps<Auth: RoxAuthorizationService>(
 ) -> Result<Json<Vec<ConnectedApp>>, TeammateApiError> {
     state
         .apps
-        .apps(&caller.authorization.user.macro_user_id)
+        .apps(&caller.authorization.user.rox_user_id)
         .await
         .map(Json)
         .map_err(TeammateApiError)
@@ -157,7 +157,7 @@ pub async fn search_own_connected_app_tools<Auth: RoxAuthorizationService>(
 ) -> Result<Json<ConnectedToolSearch>, TeammateApiError> {
     state
         .apps
-        .search_tools(&caller.authorization.user.macro_user_id, &query.query)
+        .search_tools(&caller.authorization.user.rox_user_id, &query.query)
         .await
         .map(Json)
         .map_err(TeammateApiError)
@@ -175,7 +175,7 @@ pub async fn list_own_connected_app_tools<Auth: RoxAuthorizationService>(
     state
         .apps
         .tools(
-            &caller.authorization.user.macro_user_id,
+            &caller.authorization.user.rox_user_id,
             ConnectedAppRef { kind, key },
         )
         .await
@@ -198,7 +198,7 @@ pub async fn call_own_connected_app_tool<Auth: RoxAuthorizationService>(
     state
         .apps
         .call(
-            &caller.authorization.user.macro_user_id,
+            &caller.authorization.user.rox_user_id,
             ConnectedAppRef { kind, key },
             call,
         )

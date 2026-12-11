@@ -124,7 +124,7 @@ async fn enriched_pages_preserve_profile_precedence_and_private_address_book_nam
         ]
     );
     assert_eq!(resolved[0].id, first.contacts[2].id);
-    sqlx::query!("UPDATE macro_user_info SET first_name = 'Renamed' WHERE macro_user_id = '00000000-0000-4000-8000-000000000103'")
+    sqlx::query!("UPDATE rox_user_info SET first_name = 'Renamed' WHERE rox_user_id = '00000000-0000-4000-8000-000000000103'")
         .execute(&pool).await.unwrap();
     let renamed = service
         .contact_page(

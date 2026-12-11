@@ -4,7 +4,7 @@ use sha2::{Digest as _, Sha256};
 
 const DEV_DSN: &str = concat!(
     "postgres://operator:placeholder",
-    "@macro-db-dev.example.us-east-1.rds.amazonaws.com/macrodb"
+    "@macro-db-dev.example.us-east-1.rds.amazonaws.com/roxdb"
 );
 
 #[test]
@@ -34,7 +34,7 @@ fn verifies_rds_hostname_and_makes_preview_connections_read_only() {
         "macro-db-dev.example.us-east-1.rds.amazonaws.com"
     );
     assert_eq!(options.get_port(), 5432);
-    assert_eq!(options.get_database(), Some("macrodb"));
+    assert_eq!(options.get_database(), Some("roxdb"));
     assert!(options.get_socket().is_none());
     assert!(matches!(options.get_ssl_mode(), PgSslMode::VerifyFull));
     assert!(
@@ -61,8 +61,8 @@ fn rejects_alternate_connection_targets_without_echoing_the_secret() {
         DEV_DSN.replace("macro-db-dev", "macro-db-prod"),
         DEV_DSN.replace("macro-db-dev", "macro-db-dev-read-replica"),
         DEV_DSN.replace("amazonaws.com", "amazonaws.com.example.org"),
-        DEV_DSN.replace("/macrodb", ":6432/macrodb"),
-        DEV_DSN.replace("/macrodb", "/another_db"),
+        DEV_DSN.replace("/roxdb", ":6432/roxdb"),
+        DEV_DSN.replace("/roxdb", "/another_db"),
         DEV_DSN.replace("postgres://", "https://"),
         "placeholder".to_string(),
         format!("{DEV_DSN}#placeholder"),

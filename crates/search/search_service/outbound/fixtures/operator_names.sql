@@ -1,21 +1,21 @@
 -- A viewer and a colleague, each with an inbox, a personal tag set, and
 -- channels the viewer is and isn't in, for the names typed into operators.
-INSERT INTO macro_user (id, username, email, stripe_customer_id)
+INSERT INTO rox_user (id, username, email, stripe_customer_id)
 VALUES
     ('d0000000-0000-0000-0000-000000000000', 'viewer', 'viewer@example.com', 'cus_viewer'),
     ('d0000000-0000-0000-0000-000000000001', 'ana', 'ana@example.com', 'cus_ana');
 
-INSERT INTO "User" (id, email, macro_user_id)
+INSERT INTO "User" (id, email, rox_user_id)
 VALUES
     ('macro|viewer@example.com', 'viewer@example.com', 'd0000000-0000-0000-0000-000000000000'),
     ('macro|ana@example.com', 'ana@example.com', 'd0000000-0000-0000-0000-000000000001');
 
-INSERT INTO macro_user_info (macro_user_id, first_name, last_name)
+INSERT INTO rox_user_info (rox_user_id, first_name, last_name)
 VALUES
     ('d0000000-0000-0000-0000-000000000000', 'Vera', 'Viewer'),
     ('d0000000-0000-0000-0000-000000000001', 'Ana', 'Lima');
 
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
 VALUES
     ('d1000000-0000-0000-0000-000000000001', 'macro|viewer@example.com', 'macro|viewer@example.com', 'Viewer@Example.com', 'GMAIL'),
     ('d1000000-0000-0000-0000-000000000002', 'macro|ana@example.com', 'macro|ana@example.com', 'ana@example.com', 'GMAIL');

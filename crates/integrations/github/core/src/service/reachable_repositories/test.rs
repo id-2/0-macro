@@ -46,13 +46,13 @@ struct FakeRepo {
 impl GithubSyncRepo for FakeRepo {
     type Err = anyhow::Error;
 
-    async fn get_user_team_ids(&self, _macro_id: &str) -> Result<Vec<uuid::Uuid>, Self::Err> {
+    async fn get_user_team_ids(&self, _rox_id: &str) -> Result<Vec<uuid::Uuid>, Self::Err> {
         Ok(self.teams.clone())
     }
 
     async fn get_installation_ids_for_sources(
         &self,
-        macro_id: &str,
+        rox_id: &str,
         team_ids: &[uuid::Uuid],
     ) -> Result<Vec<String>, Self::Err> {
         Ok(self
@@ -60,7 +60,7 @@ impl GithubSyncRepo for FakeRepo {
             .iter()
             .filter(|(_, sources)| {
                 sources.iter().any(|source| match source {
-                    GithubAppInstallationSource::User(user) => user == macro_id,
+                    GithubAppInstallationSource::User(user) => user == rox_id,
                     GithubAppInstallationSource::Team(team) => team_ids.contains(team),
                 })
             })
@@ -103,14 +103,14 @@ impl GithubSyncRepo for FakeRepo {
         unimplemented!("listing repositories does not resolve task references")
     }
 
-    async fn get_macro_ids_by_github_user_ids(
+    async fn get_rox_ids_by_github_user_ids(
         &self,
         _github_user_ids: &[String],
     ) -> Result<HashMap<String, Vec<String>>, Self::Err> {
         unimplemented!("listing repositories does not map github users")
     }
 
-    async fn get_macro_ids_by_github_logins(
+    async fn get_rox_ids_by_github_logins(
         &self,
         _github_logins: &[String],
     ) -> Result<HashMap<String, Vec<String>>, Self::Err> {

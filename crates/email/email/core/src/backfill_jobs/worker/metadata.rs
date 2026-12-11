@@ -54,7 +54,7 @@ where
         &ctx.effects,
         &EmailMacroEvent::thread_backfilled(ThreadBackfilledMetadata {
             link_id: link.id,
-            owner: link.macro_id.clone(),
+            owner: link.rox_id.clone(),
             thread_id: p.thread_db_id,
         }),
     );

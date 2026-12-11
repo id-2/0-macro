@@ -74,7 +74,7 @@ pub(crate) fn config_values() -> serde_json::Value {
         "AI_USAGE_MAX_INCLUDED_ALLOWANCE_CENTS": 10000,
         "AI_USAGE_OVERAGE_MARKUP_PERCENT": 5,
         "KAFKA_BROKERS": "localhost:9092",
-        "DATABASE_URL": "postgres://user:password@localhost:5432/macrodb",
+        "DATABASE_URL": "postgres://user:password@localhost:5432/roxdb",
         "REDIS_URI": "redis://localhost:6379",
         "MCP_OAUTH_KMS_KEY_ID": "test-kms-id",
         "AGENT_BROWSER_PROXY_KMS_KEY_ID": "test-kms-id",

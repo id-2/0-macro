@@ -57,7 +57,7 @@ pub async fn list_links_handler(
 ) -> Result<Response, ListLinksError> {
     let inboxes = ctx
         .inbox_catalog
-        .list(&authorization.authorization.user.macro_user_id)
+        .list(&authorization.authorization.user.rox_user_id)
         .await
         .map_err(|error| ListLinksError::DatabaseError(anyhow::Error::new(error)))?;
     let links = inboxes
@@ -81,7 +81,7 @@ pub async fn list_links_handler(
             let link = inbox.link;
             api::link::Link {
                 id: link.id,
-                macro_id: link.macro_id,
+                rox_id: link.rox_id,
                 fusionauth_user_id: link.fusionauth_user_id,
                 email_address: link.email_address,
                 photo_url: inbox.photo_url,

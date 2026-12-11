@@ -19,7 +19,7 @@ CREATE TABLE agent_job_index (
     last_report_kind TEXT CHECK (last_report_kind IN ('milestone', 'blocker', 'final')),
     last_report_text TEXT,
     last_report_at TIMESTAMPTZ,
-    macro_task_id TEXT,
+    rox_task_id TEXT,
     cost_usd DOUBLE PRECISION,
     queued_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,

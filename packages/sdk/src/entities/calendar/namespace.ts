@@ -55,7 +55,7 @@ export interface CreateEventOptions {
   conference?: ConferenceChange;
   /** Mint a Macro call with the event; its join link lands in the description
    * and location. Cannot be combined with `conference`. */
-  macroCall?: boolean;
+  roxCall?: boolean;
   /** Out-of-office properties; present to create an out-of-office event. */
   outOfOffice?: OutOfOfficeProperties;
   /** What guests may do; omit for Google's defaults. Google calendars only. */
@@ -506,7 +506,7 @@ function toCreateBody(options: CreateEventOptions): CreateCalendarEventRequest {
     transparency: options.transparency,
     reminders: options.reminders,
     conference: options.conference,
-    macroCall: options.macroCall,
+    roxCall: options.roxCall,
     outOfOffice: options.outOfOffice,
     guestPolicy: options.guestPolicy,
     calendarId: options.calendar?.id,

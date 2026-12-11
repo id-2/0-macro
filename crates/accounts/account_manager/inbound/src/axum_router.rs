@@ -205,7 +205,7 @@ where
     let grant = state
         .service
         .request(
-            &user.authorization.user.macro_user_id,
+            &user.authorization.user.rox_user_id,
             &body.counterparty_id,
             body.caller_role,
         )
@@ -237,7 +237,7 @@ where
 {
     let grants = state
         .service
-        .list_managers(&user.authorization.user.macro_user_id)
+        .list_managers(&user.authorization.user.rox_user_id)
         .await?;
     Ok(Json(AccountManagersList { grants }))
 }
@@ -269,7 +269,7 @@ where
 {
     let grant = state
         .service
-        .get(&user.authorization.user.macro_user_id, params.id)
+        .get(&user.authorization.user.rox_user_id, params.id)
         .await?;
     Ok(Json(grant))
 }
@@ -312,7 +312,7 @@ where
     let grant = state
         .service
         .get_pair(
-            &user.authorization.user.macro_user_id,
+            &user.authorization.user.rox_user_id,
             &params.counterparty_id,
         )
         .await?;
@@ -355,7 +355,7 @@ where
     let grant = state
         .service
         .respond(
-            &user.authorization.user.macro_user_id,
+            &user.authorization.user.rox_user_id,
             params.id,
             body.decision,
         )
@@ -394,7 +394,7 @@ where
     refuse_program(&user.authorization.user, &headers, Some(params.id))?;
     let claimed = state
         .service
-        .claim(&user.authorization.user.macro_user_id, params.id)
+        .claim(&user.authorization.user.rox_user_id, params.id)
         .await?;
     Ok(Json(ClaimedAccountManagerToken {
         grant: claimed.grant,
@@ -430,7 +430,7 @@ where
 {
     let grant = state
         .service
-        .revoke(&user.authorization.user.macro_user_id, params.id)
+        .revoke(&user.authorization.user.rox_user_id, params.id)
         .await?;
     Ok(Json(grant))
 }

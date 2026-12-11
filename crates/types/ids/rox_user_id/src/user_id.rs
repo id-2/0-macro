@@ -19,7 +19,7 @@ const LEGACY_PREFIX: &str = "macro";
 /// have no mailbox; `.invalid` never resolves, so nothing is ever delivered.
 pub const AGENT_EMAIL_DOMAIN: &str = "agents.macro.invalid";
 
-fn macro_user_id(input: &str) -> IResult<&str, RoxUserId<ArcCowStr<'_>>> {
+fn rox_user_id(input: &str) -> IResult<&str, RoxUserId<ArcCowStr<'_>>> {
     let (rest, ((prefix, pipe), email)) =
         alt((tag(ROX_PREFIX), tag(LEGACY_PREFIX))).and(char('|')).and(email).parse(input)?;
     let email_part = email.map(|_| ());
@@ -149,7 +149,7 @@ impl<'a> From<RoxUserIdStr<'a>> for RoxUserId<String> {
 impl RoxUserIdStr<'static> {
     /// Create a RoxUserIdStr from an email address by prepending "macro|"
     pub fn try_from_email(email: &str) -> Result<Self, ParseErr> {
-        Self::try_from(format!("{}|{}", ROX_PREFIX, email))
+        Self::try_from(format!("{}|{}", LEGACY_PREFIX, email))
     }
 }
 
@@ -310,7 +310,7 @@ where
 impl<'a> RoxUserId<ArcCowStr<'a>> {
     /// attempt to create a borrowed version of self from an input string
     pub fn parse_from_str(input: &'a str) -> Result<Self, ParseErr> {
-        let (_, out) = macro_user_id(input).finish().map_err(|e| e.cloned())?;
+        let (_, out) = rox_user_id(input).finish().map_err(|e| e.cloned())?;
         Ok(out)
     }
 

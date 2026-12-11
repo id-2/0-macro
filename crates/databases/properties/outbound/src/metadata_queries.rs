@@ -1,4 +1,4 @@
-//! Queries for entity metadata (documents, threads, projects) read from macrodb.
+//! Queries for entity metadata (documents, threads, projects) read from roxdb.
 //!
 //! These read tables owned by other domains; the properties domain surfaces
 //! them as read-only metadata properties.
@@ -42,7 +42,7 @@ pub async fn get_document_sub_types(
         .collect()
 }
 
-/// Get document metadata by document ID from macrodb
+/// Get document metadata by document ID from roxdb
 #[tracing::instrument(skip(pool), err)]
 pub async fn get_document_metadata(
     pool: &Pool<Postgres>,
@@ -79,7 +79,7 @@ pub async fn get_document_metadata(
     }))
 }
 
-/// Get thread metadata by thread ID from macrodb
+/// Get thread metadata by thread ID from roxdb
 #[tracing::instrument(skip(pool), err)]
 pub async fn get_thread_metadata(
     pool: &Pool<Postgres>,
@@ -114,7 +114,7 @@ pub async fn get_thread_metadata(
     .await?)
 }
 
-/// Get project metadata by project ID from macrodb
+/// Get project metadata by project ID from roxdb
 #[tracing::instrument(skip(pool), err)]
 pub async fn get_project_metadata(
     pool: &Pool<Postgres>,

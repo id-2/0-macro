@@ -190,7 +190,7 @@ where
     let mut occurrences = state
         .service
         .list_occurrences(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             range,
             cursor,
             repository_limit,
@@ -215,7 +215,7 @@ where
         })?;
     let sync_status = state
         .service
-        .sync_status(user.authorization.user.macro_user_id.as_ref())
+        .sync_status(user.authorization.user.rox_user_id.as_ref())
         .await
         .map_err(|error| {
             tracing::error!(error = ?error, "failed to query calendar sync status");
@@ -338,7 +338,7 @@ where
     let mut occurrences = state
         .service
         .list_team_out_of_office(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             range,
             repository_limit,
         )
@@ -457,7 +457,7 @@ where
     let ics = state
         .service
         .event_ics(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             CalendarEventId::from_uuid(event_id),
         )
         .await
@@ -530,7 +530,7 @@ where
         .collect();
     let previews = state
         .service
-        .mention_previews(user.authorization.user.macro_user_id.as_ref(), items)
+        .mention_previews(user.authorization.user.rox_user_id.as_ref(), items)
         .await
         .map_err(|error| {
             if error

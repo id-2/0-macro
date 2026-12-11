@@ -158,7 +158,7 @@ where
         reminders_core::email_followup::EmailFollowupResponse {
             followup: state
                 .service
-                .get_email_followup(user.authorization.user.macro_user_id, thread_id)
+                .get_email_followup(user.authorization.user.rox_user_id, thread_id)
                 .await?,
         },
     ))
@@ -185,7 +185,7 @@ where
     Ok(Json(
         state
             .service
-            .execute_email_followup(user.authorization.user.macro_user_id, thread_id, command)
+            .execute_email_followup(user.authorization.user.rox_user_id, thread_id, command)
             .await?,
     ))
 }

@@ -8,10 +8,10 @@ use super::*;
 const OWNER_ID: &str = "a2222222-2222-2222-2222-222222222222";
 const OTHER_ID: &str = "a3333333-3333-3333-3333-333333333333";
 
-async fn user(pool: &PgPool, macro_user_id: &str) -> String {
+async fn user(pool: &PgPool, rox_user_id: &str) -> String {
     sqlx::query_scalar!(
-        r#"SELECT id FROM "User" WHERE macro_user_id::text = $1"#,
-        macro_user_id
+        r#"SELECT id FROM "User" WHERE rox_user_id::text = $1"#,
+        rox_user_id
     )
     .fetch_one(pool)
     .await

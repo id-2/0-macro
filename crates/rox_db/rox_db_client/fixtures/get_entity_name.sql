@@ -1,7 +1,7 @@
-INSERT INTO macro_user (id, email, stripe_customer_id, username) VALUES
+INSERT INTO rox_user (id, email, stripe_customer_id, username) VALUES
 ('11111111-1111-1111-1111-111111111111', 'user@user.com', 'cus_1234', 'user');
 
-INSERT INTO "User" ("id", "email", "name", "stripeCustomerId", macro_user_id) VALUES
+INSERT INTO "User" ("id", "email", "name", "stripeCustomerId", rox_user_id) VALUES
 ('macro|user@user.com', 'user@user.com', 'User', 'cus_1234', '11111111-1111-1111-1111-111111111111');
 
 INSERT INTO "Document" ("id", "name", "fileType", "owner", "createdAt", "updatedAt")
@@ -15,7 +15,7 @@ VALUES
 INSERT INTO comms_channels (id, name, channel_type, org_id, owner_id)
 VALUES ('11111111-1111-1111-1111-111111111111', 'channel', 'public', NULL, 'macro|user@user.com');
 
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at,
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at,
                          updated_at)
 VALUES ('11111111-1111-1111-1111-111111111111', 'macro|user@user.com', '11111111-1111-1111-1111-111111111111',
         'user@user.com', 'GMAIL', true, '2025-11-11 17:48:26.664688 +00:00',

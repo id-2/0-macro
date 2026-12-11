@@ -11,7 +11,7 @@ use {
 };
 
 /// Validates the user has access to the provided list of item ids
-#[tracing::instrument(skip(ctx, user), fields(user_id=?user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(ctx, user), fields(user_id=?user.authorization.user.rox_user_id))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
     user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,

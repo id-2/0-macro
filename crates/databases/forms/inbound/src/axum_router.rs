@@ -155,7 +155,7 @@ where
 /// The viewer a signed-in request acts as.
 pub(crate) fn viewer_of<Authorization>(signed_in: &SignedIn<Authorization>) -> Viewer {
     Viewer {
-        user_id: signed_in.user.authorization.user.macro_user_id.clone(),
+        user_id: signed_in.user.authorization.user.rox_user_id.clone(),
         acting_bot: None,
     }
 }

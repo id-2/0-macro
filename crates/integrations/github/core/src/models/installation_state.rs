@@ -16,7 +16,7 @@ type HmacSha256 = Hmac<Sha256>;
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InstallationState {
     /// The Macro user who began the installation flow.
-    pub macro_user_id: RoxUserIdStr<'static>,
+    pub rox_user_id: RoxUserIdStr<'static>,
     /// The team to associate with the installation, or `None` for a personal installation.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub team_id: Option<Uuid>,

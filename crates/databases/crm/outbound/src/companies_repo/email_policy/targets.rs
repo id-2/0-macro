@@ -32,7 +32,7 @@ pub(super) async fn read_targets(
     let include_hidden = sqlx::query_scalar!(
         r#"SELECT member.team_role IN ('admin','owner') AS "admin!" FROM team_user member
            WHERE member.team_id=$1 AND member.user_id=$2
-             AND EXISTS(SELECT 1 FROM email_links WHERE id=$3 AND macro_id=$2)"#,
+             AND EXISTS(SELECT 1 FROM email_links WHERE id=$3 AND rox_id=$2)"#,
         team,
         user,
         link

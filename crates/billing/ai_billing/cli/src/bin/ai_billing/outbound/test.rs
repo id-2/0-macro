@@ -1,14 +1,14 @@
 use super::*;
 use std::process::Command;
 
-const SECRET: &str = "postgres://operator:placeholder@db.example.com/macrodb";
+const SECRET: &str = "postgres://operator:placeholder@db.example.com/roxdb";
 
 #[test]
 fn accepts_explicit_database_target_and_defaults_to_postgres_port() {
     let options = parse_connection(SECRET).unwrap();
     assert_eq!(options.get_host(), "db.example.com");
     assert_eq!(options.get_port(), 5432);
-    assert_eq!(options.get_database(), Some("macrodb"));
+    assert_eq!(options.get_database(), Some("roxdb"));
     assert!(matches!(options.get_ssl_mode(), PgSslMode::VerifyFull));
 }
 
@@ -16,10 +16,10 @@ fn accepts_explicit_database_target_and_defaults_to_postgres_port() {
 fn rejects_implicit_or_overridden_connection_fields() {
     for input in [
         "postgres://",
-        "postgres://operator@db.example.com/macrodb",
+        "postgres://operator@db.example.com/roxdb",
         "postgres://operator:placeholder@db.example.com",
-        "postgres://operator:placeholder@db.example.com/macrodb?host=elsewhere.example.com",
-        "postgres://operator:placeholder@db.example.com/macrodb?options=-c+search_path%3Dother",
+        "postgres://operator:placeholder@db.example.com/roxdb?host=elsewhere.example.com",
+        "postgres://operator:placeholder@db.example.com/roxdb?options=-c+search_path%3Dother",
     ] {
         assert!(parse_connection(input).is_err(), "{input}");
     }
@@ -35,7 +35,7 @@ fn ambient_pg_settings_cannot_change_connection_options() {
             assert_eq!(options.get_host(), "db.example.com");
             assert_eq!(options.get_port(), 5432);
             assert_eq!(options.get_username(), "operator");
-            assert_eq!(options.get_database(), Some("macrodb"));
+            assert_eq!(options.get_database(), Some("roxdb"));
             assert_eq!(options.get_application_name(), Some("ai-billing"));
             assert!(matches!(options.get_ssl_mode(), PgSslMode::VerifyFull));
             assert!(options.get_options().is_none());

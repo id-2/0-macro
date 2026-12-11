@@ -7,7 +7,7 @@ The outbound adapters behind the core's ports: storage, queues and external clie
 - `entity_info_queries`: Cross-entity lookup query helpers (document names, user profile pictures).
 - `entity_properties_get_query`: Queries to read the properties attached to entities.
 - `entity_property_queries`: General entity property query helpers.
-- `metadata_queries`: Queries for entity metadata (documents, threads, projects) read from macrodb.
+- `metadata_queries`: Queries for entity metadata (documents, threads, projects) read from roxdb.
 - `notification_service`: Notification service implementation for properties.
 - `permission_queries`: Permission-related query helpers.
 - `permission_service`: Permission service implementation for properties.

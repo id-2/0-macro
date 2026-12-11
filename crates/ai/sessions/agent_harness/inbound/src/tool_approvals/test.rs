@@ -105,7 +105,7 @@ fn a_routine_owner_token_cannot_approve_a_held_call_without_the_marker() {
         agent_via: None,
         routine_id: Some(Uuid::from_u128(0x7001)),
         artifact_id: None,
-        macro_user_id: rox_user_id::user_id::RoxUserIdStr::try_from_email("owner@example.com")
+        rox_user_id: rox_user_id::user_id::RoxUserIdStr::try_from_email("owner@example.com")
             .unwrap(),
         user_context: Default::default(),
     };

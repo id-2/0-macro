@@ -11,7 +11,7 @@ const REVISION: i16 = 1;
 async fn imported_link(db: &PgPool) -> MailboxKey {
     let link = rox_uuid::generate_uuid_v7();
     sqlx::query!(r#"
-        INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider,grant_generation)
+        INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,grant_generation)
         VALUES ($1,'macro|outlook-test@example.com','outlook-owner','outlook-test@example.com','OUTLOOK',1)
     "#,link).execute(db).await.unwrap();
     sqlx::query!(r#"

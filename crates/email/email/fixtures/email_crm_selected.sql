@@ -1,9 +1,9 @@
 -- Two contributors hold mailbox-local copies of one conversation. Only the
 -- first message has the selected participant; the later message must share too.
-INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
 ('00000000-0000-4000-8000-000000000101', 'member@example.com', 'member@example.com', 'selected-member'),
 ('00000000-0000-4000-8000-000000000102', 'owner@example.com', 'owner@example.com', 'selected-owner');
-INSERT INTO "User" (id, email, macro_user_id) VALUES
+INSERT INTO "User" (id, email, rox_user_id) VALUES
 ('macro|member@example.com', 'member@example.com', '00000000-0000-4000-8000-000000000101'),
 ('macro|owner@example.com', 'owner@example.com', '00000000-0000-4000-8000-000000000102');
 INSERT INTO team (id, name, owner_id, seat_count) VALUES
@@ -13,11 +13,11 @@ INSERT INTO team_user (team_id, user_id, team_role) VALUES
 ('00000000-0000-4000-8000-000000000001', 'macro|owner@example.com', 'owner');
 INSERT INTO team_crm_settings (team_id, crm_enabled) VALUES
 ('00000000-0000-4000-8000-000000000001', TRUE);
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active) VALUES
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active) VALUES
 ('00000000-0000-4000-8000-000000000011', 'macro|member@example.com', 'selected-member', 'member@example.com', 'GMAIL', TRUE),
 ('00000000-0000-4000-8000-000000000012', 'macro|owner@example.com', 'selected-owner', 'owner@example.com', 'GMAIL', TRUE);
 INSERT INTO crm_email_consent (team_id, user_id, link_id, enabled)
-SELECT '00000000-0000-4000-8000-000000000001', macro_id, id, TRUE FROM email_links;
+SELECT '00000000-0000-4000-8000-000000000001', rox_id, id, TRUE FROM email_links;
 INSERT INTO crm_email_rule_revisions (team_id, user_id, revision, link_id, schema_version, definition) VALUES
 ('00000000-0000-4000-8000-000000000001', 'macro|member@example.com', 1,
  '00000000-0000-4000-8000-000000000011', 1, '{"schema_version":1,"include":[]}');

@@ -48,7 +48,7 @@ fn mint(
 ) -> String {
     encode_macro_api_token(EncodeMacroApiTokenArgs {
         fusionauth_id: "fixture".into(),
-        macro_user_id: "macro|owner@example.com".into(),
+        rox_user_id: "macro|owner@example.com".into(),
         organization_id: None,
         issuer: "fixture".into(),
         private_key: PRIVATE.into(),
@@ -245,7 +245,7 @@ async fn propagate_scopes_the_signed_routine_run() {
     };
     let run_token = encode_macro_api_token(EncodeMacroApiTokenArgs {
         fusionauth_id: "fixture".into(),
-        macro_user_id: "macro|owner@example.com".into(),
+        rox_user_id: "macro|owner@example.com".into(),
         organization_id: None,
         issuer: "fixture".into(),
         private_key: PRIVATE.into(),
@@ -485,7 +485,7 @@ async fn a_handler_reads_the_signed_scope_when_none_is_stored() {
 fn artifact_token(scope: Option<&str>) -> String {
     encode_macro_api_token(EncodeMacroApiTokenArgs {
         fusionauth_id: "fixture".into(),
-        macro_user_id: "macro|viewer@example.com".into(),
+        rox_user_id: "macro|viewer@example.com".into(),
         organization_id: None,
         issuer: "fixture".into(),
         private_key: PRIVATE.into(),
@@ -703,7 +703,7 @@ async fn a_scoped_token_in_the_cookie_scopes_the_request_whatever_else_it_carrie
     );
     let someone_else = encode_macro_api_token(EncodeMacroApiTokenArgs {
         fusionauth_id: "fixture".into(),
-        macro_user_id: "macro|someone@example.com".into(),
+        rox_user_id: "macro|someone@example.com".into(),
         organization_id: None,
         issuer: "fixture".into(),
         private_key: PRIVATE.into(),
@@ -848,7 +848,7 @@ async fn propagate_refuses_tokens_of_different_users() {
     let owner = token(None, None);
     let someone_else = encode_macro_api_token(EncodeMacroApiTokenArgs {
         fusionauth_id: "fixture".into(),
-        macro_user_id: "macro|someone@example.com".into(),
+        rox_user_id: "macro|someone@example.com".into(),
         organization_id: None,
         issuer: "fixture".into(),
         private_key: PRIVATE.into(),

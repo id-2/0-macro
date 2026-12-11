@@ -10,7 +10,7 @@ import {
   getInitials,
   getInitialsFromName,
   getShownEmailFor,
-  macroIdToEmail,
+  roxIdToEmail,
   tryRoxId,
   useIsConnectedSecondaryInbox,
 } from '@core/user';
@@ -50,14 +50,14 @@ function ProfileImage(props: {
   photoUrl?: string;
   initials?: string;
 }) {
-  const macroId = createMemo(() =>
+  const roxId = createMemo(() =>
     props.id ? tryRoxId(props.id) : undefined
   );
 
   const email = createMemo(() => {
     if (props.id) {
       const id = tryRoxId(props.id);
-      return id ? macroIdToEmail(id) : props.email || 'User';
+      return id ? roxIdToEmail(id) : props.email || 'User';
     }
     return props.email || 'User';
   });
@@ -66,7 +66,7 @@ function ProfileImage(props: {
     if (props.initials) return props.initials;
     if (props.name !== undefined)
       return getInitialsFromName(props.name, email());
-    const { firstName, lastName } = getDisplayNameParts(macroId());
+    const { firstName, lastName } = getDisplayNameParts(roxId());
     return getInitials(firstName, lastName, email());
   };
 
@@ -157,11 +157,11 @@ function UserIconContent(props: {
 export function UserIcon(props: UserIconProps) {
   const size = () => props.size ?? 'md';
 
-  const macroId = createMemo(() =>
+  const roxId = createMemo(() =>
     props.id ? tryRoxId(props.id) : undefined
   );
 
-  const displayName = () => props.name ?? getDisplayName(macroId());
+  const displayName = () => props.name ?? getDisplayName(roxId());
 
   const email = createMemo(() => getShownEmailFor(props.id, props.email));
 
@@ -233,7 +233,7 @@ export function UserIcon(props: UserIconProps) {
         </Avatar>
       </Match>
 
-      <Match when={macroId()} keyed>
+      <Match when={roxId()} keyed>
         {(id) => (
           <UserCardTrigger
             placement="left"

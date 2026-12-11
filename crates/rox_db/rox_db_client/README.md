@@ -4,13 +4,13 @@ This crate handles all database queries for Macro DB.
 
 ## Testing
 
-**Prerequisite** Ensure you have your local macrodb running in docker before attempting to run tests.
-Also, ensure you have populated your local macrodb with all necessary tables via prisma.
+**Prerequisite** Ensure you have your local roxdb running in docker before attempting to run tests.
+Also, ensure you have populated your local roxdb with all necessary tables via prisma.
 
-To ensure your local macrodb is up to date you can run the following:
+To ensure your local roxdb is up to date you can run the following:
 
 ```bash
-just setup_macrodb
+just setup_roxdb
 ```
 
 To test, you must first run `just prepare_db` in the `rox_db_client` directory.

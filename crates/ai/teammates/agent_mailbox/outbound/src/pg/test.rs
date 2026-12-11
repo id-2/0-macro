@@ -19,14 +19,14 @@ pub(super) fn ada() -> RoxUserIdStr<'static> {
 }
 
 pub(super) async fn insert_user(pool: &PgPool, id: &str, is_agent: bool) {
-    let macro_user_id = Uuid::now_v7();
+    let rox_user_id = Uuid::now_v7();
     let email = id.trim_start_matches("macro|");
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, $2, $2, $3)
         "#,
-        macro_user_id,
+        rox_user_id,
         email,
         format!("cus_{email}"),
     )
@@ -34,10 +34,10 @@ pub(super) async fn insert_user(pool: &PgPool, id: &str, is_agent: bool) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, name, macro_user_id, "isAgent") VALUES ($1, $2, 'Ada', $3, $4)"#,
+        r#"INSERT INTO "User" (id, email, name, rox_user_id, "isAgent") VALUES ($1, $2, 'Ada', $3, $4)"#,
         id,
         email,
-        macro_user_id,
+        rox_user_id,
         is_agent,
     )
     .execute(pool)

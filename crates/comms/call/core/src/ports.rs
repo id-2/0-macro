@@ -681,13 +681,13 @@ pub trait CallRepository: Send + Sync + 'static {
         assignments: Vec<(Uuid, String)>,
     ) -> impl Future<Output = Result<(), Self::Err>> + Send;
 
-    /// Stable `(macro_user_id, voice_id)` pairs inferred from a finished
+    /// Stable `(rox_user_id, voice_id)` pairs inferred from a finished
     /// call's archived transcripts. A speaker is returned only when every
     /// transcript row for that `speaker_id` has the same non-NULL
     /// `diarized_speaker_id`; all distinct non-NULL `voice_id`s observed on
     /// those rows are returned. The `speaker_id` is resolved through the
-    /// canonical `User` row to get the `macro_user.id` used by
-    /// `macro_user_voice`.
+    /// canonical `User` row to get the `rox_user.id` used by
+    /// `rox_user_voice`.
     fn get_stable_speaker_voices_for_call_record(
         &self,
         call_record_id: &Uuid,
@@ -1405,18 +1405,18 @@ pub trait CallService: Send + Sync + 'static {
     /// if the record still ends where it did when read.
     fn summarize_call(&self, call_id: &Uuid) -> impl Future<Output = Result<(), CallError>> + Send;
 
-    /// List the voice ids currently enrolled for `macro_user_id`.
+    /// List the voice ids currently enrolled for `rox_user_id`.
     fn get_user_voices(
         &self,
-        macro_user_id: &Uuid,
+        rox_user_id: &Uuid,
     ) -> impl Future<Output = Result<Vec<Uuid>, CallError>> + Send;
 
-    /// Enroll a new voice embedding for `macro_user_id`. Inserts a row into
-    /// the `voice` table and links it to the user via `macro_user_voice`.
+    /// Enroll a new voice embedding for `rox_user_id`. Inserts a row into
+    /// the `voice` table and links it to the user via `rox_user_voice`.
     /// Returns the new `voice.id`.
     fn set_user_voice(
         &self,
-        macro_user_id: &Uuid,
+        rox_user_id: &Uuid,
         embedding: &[f32],
     ) -> impl Future<Output = Result<Uuid, CallError>> + Send;
 }
@@ -1484,7 +1484,7 @@ impl CallRecordQueryService for NoOpCallRecordQueryService {
 ///
 /// `voice` stores a row per distinct speaker fingerprint (a `vector(N)`
 /// embedding produced by the LiveKit agent's speaker-embedding model).
-/// `macro_user_voice` is a many-to-many join linking enrolled users to
+/// `rox_user_voice` is a many-to-many join linking enrolled users to
 /// the voice rows that identify them.
 #[cfg_attr(test, mockall::automock(type Err = anyhow::Error;))]
 pub trait VoiceRepository: Send + Sync + 'static {
@@ -1502,21 +1502,21 @@ pub trait VoiceRepository: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Uuid, Self::Err>> + Send;
 
     /// Link a `voice` row to a macro user. Idempotent on the composite
-    /// primary key `(macro_user_id, voice_id)`.
+    /// primary key `(rox_user_id, voice_id)`.
     fn link_user_voice(
         &self,
-        macro_user_id: &Uuid,
+        rox_user_id: &Uuid,
         voice_id: &Uuid,
     ) -> impl Future<Output = Result<(), Self::Err>> + Send;
 
     /// All voice ids currently linked to a macro user.
     fn get_user_voices(
         &self,
-        macro_user_id: &Uuid,
+        rox_user_id: &Uuid,
     ) -> impl Future<Output = Result<Vec<Uuid>, Self::Err>> + Send;
 
     /// Resolve a `voice_id` back to its linked macro user, if any. Uses the
-    /// `macro_user_voice` join — does not perform similarity search.
+    /// `rox_user_voice` join — does not perform similarity search.
     fn find_user_by_voice(
         &self,
         voice_id: &Uuid,
@@ -1556,13 +1556,13 @@ impl VoiceRepository for NoOpVoiceRepository {
 
     async fn link_user_voice(
         &self,
-        _macro_user_id: &Uuid,
+        _rox_user_id: &Uuid,
         _voice_id: &Uuid,
     ) -> Result<(), Self::Err> {
         Ok(())
     }
 
-    async fn get_user_voices(&self, _macro_user_id: &Uuid) -> Result<Vec<Uuid>, Self::Err> {
+    async fn get_user_voices(&self, _rox_user_id: &Uuid) -> Result<Vec<Uuid>, Self::Err> {
         Ok(Vec::new())
     }
 

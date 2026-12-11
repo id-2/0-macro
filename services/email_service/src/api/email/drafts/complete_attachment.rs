@@ -26,7 +26,7 @@ pub async fn handler(
 ) -> Result<StatusCode, AttachmentApiError> {
     ctx.draft_attachments
         .complete_upload(
-            &authorization.authorization.user.macro_user_id,
+            &authorization.authorization.user.rox_user_id,
             link.id,
             draft,
             attachment,

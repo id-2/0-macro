@@ -305,7 +305,7 @@ impl GithubPullRequestRepository for StubPullRequestRows {
         Ok(())
     }
 
-    async fn linked_macro_users(
+    async fn linked_rox_users(
         &self,
         github_user_ids: &[String],
         source: &SourceId,

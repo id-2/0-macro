@@ -72,9 +72,9 @@ async fn fixture(pool: &PgPool) -> Uuid {
     before_copy.run(pool).await.unwrap();
     for id in [OWNER, MEMBER, OUTSIDER] {
         let uid = rox_uuid::generate_uuid_v7();
-        sqlx::query!("INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)", uid, id).execute(pool).await.unwrap();
+        sqlx::query!("INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)", uid, id).execute(pool).await.unwrap();
         sqlx::query!(
-            r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+            r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
             id,
             uid
         )

@@ -175,7 +175,7 @@ pub(crate) async fn suggestion(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
 ) -> Result<Json<ImapSuggestion>, ConnectionError> {
-    let actor = &authorization.authorization.user.macro_user_id;
+    let actor = &authorization.authorization.user.rox_user_id;
     let offer = ctx.imap_connections.suggestion(actor).await?;
     Ok(Json(ImapSuggestion {
         email: actor.email_str().into(),
@@ -206,7 +206,7 @@ pub(crate) async fn discover(
 ) -> Result<Json<imap_engine_core::models::Discovery>, ConnectionError> {
     Ok(Json(
         ctx.imap_connections
-            .discover(&authorization.authorization.user.macro_user_id, &input)
+            .discover(&authorization.authorization.user.rox_user_id, &input)
             .await?,
     ))
 }
@@ -243,7 +243,7 @@ pub(crate) async fn connect(
     let link_id = ctx
         .imap_connections
         .connect(
-            user.macro_user_id.clone(),
+            user.rox_user_id.clone(),
             &user.user_context.fusion_user_id.to_string(),
             input,
         )

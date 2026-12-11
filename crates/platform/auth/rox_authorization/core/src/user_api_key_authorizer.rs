@@ -65,7 +65,7 @@ where
 
 fn user_context(owner: ResolvedApiKeyUser) -> UserContext {
     UserContext {
-        user_id: owner.macro_user_id.as_ref().to_owned(),
+        user_id: owner.rox_user_id.as_ref().to_owned(),
         fusion_user_id: owner.fusion_user_id,
         permissions: None,
         organization_id: owner.organization_id,

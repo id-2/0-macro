@@ -61,7 +61,7 @@ pub trait AccountIdResolver: Send + Sync {
     ) -> Result<Option<Uuid>, InferenceKeyError>;
 }
 
-/// PostgreSQL-backed [`AccountIdResolver`] backed by `account_user_links` / `macro_user`.
+/// PostgreSQL-backed [`AccountIdResolver`] backed by `account_user_links` / `rox_user`.
 #[derive(Clone)]
 pub struct PgAccountIdResolver {
     db: PgPool,

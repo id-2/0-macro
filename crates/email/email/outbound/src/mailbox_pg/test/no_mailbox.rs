@@ -274,7 +274,7 @@ async fn an_account_graph_serves_no_mailbox_is_marked_and_only_discovery_looks_a
         .unwrap();
     assert!(mailbox.mailbox_unavailable);
     let owner = RoxUserIdStr::try_from("macro|ada@example.com".to_owned()).unwrap();
-    let inboxes = email_db_client::links::get::fetch_inbox_details_for_macro_id(&db, &owner)
+    let inboxes = email_db_client::links::get::fetch_inbox_details_for_rox_id(&db, &owner)
         .await
         .unwrap();
     assert!(inboxes.iter().all(|inbox| inbox.mailbox_unavailable));

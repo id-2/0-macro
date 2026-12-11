@@ -55,7 +55,7 @@ pub struct ChannelNameSearchScope<'a> {
 )]
 pub async fn search_channel_names<'a>(
     channel_names: &dyn ChannelNames<Err = sqlx::Error>,
-    macro_user_id: &RoxUserId<Lowercase<'a>>,
+    rox_user_id: &RoxUserId<Lowercase<'a>>,
     scope: ChannelNameSearchScope<'_>,
     term: String,
     exact_match: bool,
@@ -98,7 +98,7 @@ pub async fn search_channel_names<'a>(
         .iter()
         .map(|excluded| pattern(excluded))
         .collect();
-    let viewer_user_id = RoxUserIdStr(macro_user_id.clone());
+    let viewer_user_id = RoxUserIdStr(rox_user_id.clone());
 
     let matches = channel_names
         .match_channel_names(ChannelNameSearch {

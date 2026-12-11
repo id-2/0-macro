@@ -114,7 +114,7 @@ where
 
     fn key(&self) -> RateLimitKey {
         RateLimitKey::builder(&"per-user-web-search")
-            .append(&self.0.authorization.user.macro_user_id.as_ref())
+            .append(&self.0.authorization.user.rox_user_id.as_ref())
             .finish()
     }
 }
@@ -245,7 +245,7 @@ where
     let response = state
         .service
         .search(
-            WebCaller::user(caller.authorization.user.macro_user_id),
+            WebCaller::user(caller.authorization.user.rox_user_id),
             request,
         )
         .await?;
@@ -285,7 +285,7 @@ where
     let response = state
         .service
         .fetch(
-            WebCaller::user(caller.authorization.user.macro_user_id),
+            WebCaller::user(caller.authorization.user.rox_user_id),
             request,
         )
         .await?;

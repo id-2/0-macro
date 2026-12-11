@@ -484,7 +484,7 @@ impl FundingRepo for PgFundingRepo {
     fn allocation(&self, id: InvocationId) -> FinancialFuture<'_, Option<UsageAllocation>> {
         Box::pin(async move {
             let row = sqlx::query!(
-                "SELECT included_public, extra_public, prepaid, reclaimed_prepaid, postpaid, macro_absorbed
+                "SELECT included_public, extra_public, prepaid, reclaimed_prepaid, postpaid, rox_absorbed
                  FROM ai_funding_reservation WHERE invocation_id = $1 AND allocated", id.as_uuid(),
             ).fetch_optional(&self.pool).await.map_err(infrastructure_error)?;
             row.map(|r| {
@@ -494,7 +494,7 @@ impl FundingRepo for PgFundingRepo {
                     prepaid: CustomerMoney::from_units(units(r.prepaid)?),
                     reclaimed_prepaid: CustomerMoney::from_units(units(r.reclaimed_prepaid)?),
                     postpaid: CustomerMoney::from_units(units(r.postpaid)?),
-                    macro_absorbed: CustomerMoney::from_units(units(r.macro_absorbed)?),
+                    rox_absorbed: CustomerMoney::from_units(units(r.rox_absorbed)?),
                 })
             })
             .transpose()
@@ -664,10 +664,10 @@ async fn reconcile_locked(
         }
         sqlx::query!(
             "UPDATE ai_funding_reservation SET allocated = TRUE, included_public = $2, extra_public = $3,
-             prepaid = $4, reclaimed_prepaid = $5, postpaid = $6, macro_absorbed = $7 WHERE invocation_id = $1",
+             prepaid = $4, reclaimed_prepaid = $5, postpaid = $6, rox_absorbed = $7 WHERE invocation_id = $1",
             row.invocation_id, db_units(allocation.included_public.units())?, db_units(allocation.extra_public.units())?,
             db_units(allocation.prepaid.units())?, db_units(allocation.reclaimed_prepaid.units())?,
-            db_units(allocation.postpaid.units())?, db_units(allocation.macro_absorbed.units())?,
+            db_units(allocation.postpaid.units())?, db_units(allocation.rox_absorbed.units())?,
         ).execute(&mut *conn).await.map_err(infrastructure_error)?;
         sqlx::query!("UPDATE ai_funding_state SET watermark = watermark + 1, prepaid_remainder = $2 WHERE user_id = $1", payer, db_units(remainder.units())?)
             .execute(&mut *conn).await.map_err(infrastructure_error)?;

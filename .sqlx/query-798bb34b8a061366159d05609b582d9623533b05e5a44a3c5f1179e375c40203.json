@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            DELETE FROM rox_user_links\n            WHERE primary_rox_id = $1\n              AND child_rox_id = $2\n              AND link_id = $3\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "798bb34b8a061366159d05609b582d9623533b05e5a44a3c5f1179e375c40203"
+}

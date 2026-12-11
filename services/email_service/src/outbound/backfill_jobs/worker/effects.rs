@@ -75,7 +75,7 @@ impl BackfillEffects for BackfillWorkerEffects {
         // the recipients are not connected to each other.
         for recipient in &recipients {
             self.contacts_ingress
-                .enqueue_contacts(HashSet::from([link.macro_id.clone(), recipient.clone()]))
+                .enqueue_contacts(HashSet::from([link.rox_id.clone(), recipient.clone()]))
                 .await?;
         }
         if let Some(source) = inbox_source(link) {
@@ -88,7 +88,7 @@ impl BackfillEffects for BackfillWorkerEffects {
     async fn notify_failed(&self, link: &Link) {
         crate::pubsub::util::cg_refresh_email(
             &self.connection_gateway_client,
-            link.macro_id.as_ref(),
+            link.rox_id.as_ref(),
             RefreshEmailEvent::Backfill {
                 link_id: link.id,
                 status: BackfillStatus::Failed,
@@ -119,7 +119,7 @@ impl RoxEventBroker for BackfillWorkerEffects {
 fn policy_request(payload: &PopulateCrmPolicyPayload) -> EmailPolicyWorkRequest {
     EmailPolicyWorkRequest {
         team_id: payload.team_id,
-        user_id: payload.macro_id.to_string(),
+        user_id: payload.rox_id.to_string(),
         link_id: payload.link_id,
         work_id: payload.work_id,
         generation: EmailPolicyGeneration {
@@ -354,7 +354,7 @@ impl BackfillLifecycleEffects for BackfillWorkerEffects {
             .enqueue_contact_connections(
                 contacts
                     .iter()
-                    .map(|contact| ContactConnection::new(link.macro_id.clone(), contact.clone()))
+                    .map(|contact| ContactConnection::new(link.rox_id.clone(), contact.clone()))
                     .collect(),
             )
             .await?;

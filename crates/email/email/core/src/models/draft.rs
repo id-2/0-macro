@@ -46,7 +46,7 @@ pub struct CreateDraftInput {
     /// before storage).
     pub body_html: Option<String>,
     /// Macro-specific body format.
-    pub body_macro: Option<String>,
+    pub body_rox: Option<String>,
     /// A body written as Markdown, rendered into `body_html` and `body_text`
     /// before storage the way a confirmed send renders its body. It excludes
     /// the other body fields.
@@ -110,7 +110,7 @@ pub struct ResolvedDraftInput {
     /// HTML body (decoded).
     pub body_html: Option<String>,
     /// Macro-specific body format.
-    pub body_macro: Option<String>,
+    pub body_rox: Option<String>,
     /// Headers JSON (e.g. Macro-In-Reply-To).
     pub headers_json: Option<JsonValue>,
     /// Scheduled send time.
@@ -250,7 +250,7 @@ pub struct CreatedDraft {
     /// HTML body (decoded).
     pub body_html: Option<String>,
     /// Macro body.
-    pub body_macro: Option<String>,
+    pub body_rox: Option<String>,
     /// Headers JSON.
     pub headers_json: Option<JsonValue>,
     /// Scheduled send time.

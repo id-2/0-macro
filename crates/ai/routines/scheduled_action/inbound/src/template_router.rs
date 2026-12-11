@@ -176,7 +176,7 @@ where
     Ok(Json(
         state
             .service
-            .get_template(&user.authorization.user.macro_user_id, id)
+            .get_template(&user.authorization.user.rox_user_id, id)
             .await?,
     ))
 }

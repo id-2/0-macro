@@ -42,7 +42,7 @@ async fn joining_a_team_tells_contacts_who_the_joiner_now_shares_a_channel_with(
     let events = FakeEvents::default();
     let svc = mutation_service(repo, events.clone(), FakeReferenceSharing::default());
 
-    svc.auto_join_by_team_id(&Uuid::now_v7(), &macro_id("macro|joiner@example.com"))
+    svc.auto_join_by_team_id(&Uuid::now_v7(), &rox_id("macro|joiner@example.com"))
         .await
         .unwrap();
 
@@ -67,7 +67,7 @@ async fn joining_a_team_whose_channels_already_hold_the_member_dispatches_nothin
     let events = FakeEvents::default();
     let svc = mutation_service(repo, events.clone(), FakeReferenceSharing::default());
 
-    svc.auto_join_by_team_id(&Uuid::now_v7(), &macro_id("macro|recipient@example.com"))
+    svc.auto_join_by_team_id(&Uuid::now_v7(), &rox_id("macro|recipient@example.com"))
         .await
         .unwrap();
 

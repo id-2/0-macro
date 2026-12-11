@@ -16,7 +16,7 @@ fn context() -> ProjectionContext {
     ProjectionContext {
         link: Link {
             id: link_id,
-            macro_id: owner.clone(),
+            rox_id: owner.clone(),
             fusionauth_user_id: "owner".into(),
             email_address: rox_user_id::email::EmailStr::try_from("owner@example.com".to_owned())
                 .unwrap(),
@@ -108,7 +108,7 @@ fn notification_retry_preserves_ids_and_staff_push_policy() {
             grant_generation: 1,
         },
         event: ProjectionEvent::LinkConnected {
-            actor_id: context.link.macro_id.to_string(),
+            actor_id: context.link.rox_id.to_string(),
             is_new: true,
         },
         from_current_generation: true,
@@ -139,7 +139,7 @@ fn user_category_keeps_its_event_type_and_publication_identity() {
     let first = organization_event(
         &context.link,
         Uuid::now_v7(),
-        context.link.macro_id.clone(),
+        context.link.rox_id.clone(),
         &action,
     )
     .with_event_id(id);
@@ -166,7 +166,7 @@ async fn persisted_projection_restores_invocation_when_publishing_later() {
         organization_event(
             &context.link,
             Uuid::now_v7(),
-            context.link.macro_id.clone(),
+            context.link.rox_id.clone(),
             &crate::models::mailbox_action::MailboxAction::Category {
                 name: "TRASH".into(),
                 present: true,

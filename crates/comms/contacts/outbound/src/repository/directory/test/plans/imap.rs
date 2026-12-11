@@ -12,7 +12,7 @@ async fn imap_list_members_seek_the_partial_index_at_20k_in_both_plan_modes(pool
     // is held while the test establishes the visibility-map precondition.
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         VALUES ('00000000-0000-4000-a000-000000000001', $1, 'fa-imap', 'imap-plan@example.net', 'IMAP'),
                ('00000000-0000-4000-a000-000000000002', $1, 'fa-imap', 'imap-two@example.net', 'IMAP'),
                ('00000000-0000-4000-a000-000000000003', $1, 'fa-imap', 'imap-other@example.net', 'GMAIL')

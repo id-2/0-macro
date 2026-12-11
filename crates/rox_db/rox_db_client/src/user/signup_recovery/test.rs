@@ -32,7 +32,7 @@ async fn create_user_starts_unconfirmed_and_confirm_transitions_once(pool: PgPoo
         .await
         .unwrap()
         .expect("existing signup account found case-insensitively");
-    assert_eq!(found.macro_user_id, account_id);
+    assert_eq!(found.rox_user_id, account_id);
     assert!(!found.signup_confirmed);
     assert_eq!(found.profile_count, 1);
     assert!(!found.has_merge_request);
@@ -46,16 +46,16 @@ async fn create_user_starts_unconfirmed_and_confirm_transitions_once(pool: PgPoo
     assert!(profile.is_email_verified);
 
     let jwt_before = get_jwt_user_info_by_email(&pool, email).await.unwrap();
-    assert_eq!(jwt_before.macro_user_id, account_id);
+    assert_eq!(jwt_before.rox_user_id, account_id);
     assert!(!jwt_before.signup_confirmed);
 
     assert!(
-        confirm_macro_user_signup(&pool, &account_id.to_string())
+        confirm_rox_user_signup(&pool, &account_id.to_string())
             .await
             .unwrap()
     );
     assert!(
-        !confirm_macro_user_signup(&pool, &account_id.to_string())
+        !confirm_rox_user_signup(&pool, &account_id.to_string())
             .await
             .unwrap()
     );
@@ -85,10 +85,10 @@ async fn rekey_unconfirmed_signup_cascades_all_fk_tables_and_reconciles_flags(po
     .await
     .unwrap();
 
-    // Populate every ON UPDATE CASCADE child table of macro_user(id) (other
+    // Populate every ON UPDATE CASCADE child table of rox_user(id) (other
     // than account_merge_request, which is guarded against adoption).
     sqlx::query!(
-        r#"INSERT INTO macro_user_info (macro_user_id, first_name, last_name) VALUES ($1, 'Ada', 'Lovelace')"#,
+        r#"INSERT INTO rox_user_info (rox_user_id, first_name, last_name) VALUES ($1, 'Ada', 'Lovelace')"#,
         old_id,
     )
     .execute(&pool)
@@ -96,7 +96,7 @@ async fn rekey_unconfirmed_signup_cascades_all_fk_tables_and_reconciles_flags(po
     .unwrap();
     let email_link_id = Uuid::now_v7();
     sqlx::query!(
-        r#"INSERT INTO in_progress_email_link (id, email, macro_user_id) VALUES ($1, 'secondary@example.com', $2)"#,
+        r#"INSERT INTO in_progress_email_link (id, email, rox_user_id) VALUES ($1, 'secondary@example.com', $2)"#,
         email_link_id,
         old_id,
     )
@@ -105,7 +105,7 @@ async fn rekey_unconfirmed_signup_cascades_all_fk_tables_and_reconciles_flags(po
     .unwrap();
     let user_link_id = Uuid::now_v7();
     sqlx::query!(
-        r#"INSERT INTO in_progress_user_link (id, macro_user_id) VALUES ($1, $2)"#,
+        r#"INSERT INTO in_progress_user_link (id, rox_user_id) VALUES ($1, $2)"#,
         user_link_id,
         old_id,
     )
@@ -123,14 +123,14 @@ async fn rekey_unconfirmed_signup_cascades_all_fk_tables_and_reconciles_flags(po
         .await
         .unwrap()
         .expect("rekeyed account present");
-    assert_eq!(found.macro_user_id, new_id);
+    assert_eq!(found.rox_user_id, new_id);
     assert!(!found.signup_confirmed);
     let profile = found.profile.expect("profile cascaded");
     assert!(!profile.is_agent);
     assert!(profile.is_email_verified);
 
     let name = sqlx::query!(
-        r#"SELECT first_name, last_name FROM macro_user_info WHERE macro_user_id = $1"#,
+        r#"SELECT first_name, last_name FROM rox_user_info WHERE rox_user_id = $1"#,
         new_id,
     )
     .fetch_one(&pool)
@@ -140,7 +140,7 @@ async fn rekey_unconfirmed_signup_cascades_all_fk_tables_and_reconciles_flags(po
     assert_eq!(name.last_name.as_deref(), Some("Lovelace"));
 
     let cascaded_email_link = sqlx::query_scalar!(
-        r#"SELECT macro_user_id FROM in_progress_email_link WHERE id = $1"#,
+        r#"SELECT rox_user_id FROM in_progress_email_link WHERE id = $1"#,
         email_link_id,
     )
     .fetch_one(&pool)
@@ -149,7 +149,7 @@ async fn rekey_unconfirmed_signup_cascades_all_fk_tables_and_reconciles_flags(po
     assert_eq!(cascaded_email_link, new_id);
 
     let cascaded_user_link = sqlx::query_scalar!(
-        r#"SELECT macro_user_id FROM in_progress_user_link WHERE id = $1"#,
+        r#"SELECT rox_user_id FROM in_progress_user_link WHERE id = $1"#,
         user_link_id,
     )
     .fetch_one(&pool)
@@ -160,7 +160,7 @@ async fn rekey_unconfirmed_signup_cascades_all_fk_tables_and_reconciles_flags(po
 
 #[sqlx::test]
 async fn rekey_refuses_when_any_non_cascading_fusionauth_reference_exists(pool: PgPool) {
-    // Each case inserts a row into one of the tables holding macro_user.id or
+    // Each case inserts a row into one of the tables holding rox_user.id or
     // fusionauth_user_id without ON UPDATE CASCADE, verifying both detection
     // and refusal inside rekey_unconfirmed_signup.
     enum NonCascadingTable {
@@ -222,7 +222,7 @@ async fn rekey_refuses_when_any_non_cascading_fusionauth_reference_exists(pool: 
                     .await
                     .unwrap();
                 sqlx::query!(
-                    "INSERT INTO macro_user_voice (macro_user_id, voice_id) VALUES ($1, $2)",
+                    "INSERT INTO rox_user_voice (rox_user_id, voice_id) VALUES ($1, $2)",
                     old_id,
                     voice_id,
                 )
@@ -233,7 +233,7 @@ async fn rekey_refuses_when_any_non_cascading_fusionauth_reference_exists(pool: 
             NonCascadingTable::EmailLinks => {
                 sqlx::query!(
                     r#"
-                    INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active)
+                    INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active)
                     VALUES ($1, $2, $3, $4, 'GMAIL', TRUE)
                     "#,
                     Uuid::now_v7(),
@@ -266,7 +266,7 @@ async fn rekey_refuses_when_any_non_cascading_fusionauth_reference_exists(pool: 
                 // email_mailbox_custodians holds old_id.
                 sqlx::query!(
                     r#"
-                    INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active)
+                    INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active)
                     VALUES ($1, $2, 'other-owner', $3, 'GMAIL', TRUE)
                     "#,
                     link_id,
@@ -293,7 +293,7 @@ async fn rekey_refuses_when_any_non_cascading_fusionauth_reference_exists(pool: 
             NonCascadingTable::GithubLinks => {
                 sqlx::query!(
                     r#"
-                    INSERT INTO github_links (id, macro_id, fusionauth_user_id, github_username, github_user_id)
+                    INSERT INTO github_links (id, rox_id, fusionauth_user_id, github_username, github_user_id)
                     VALUES ($1, $2, $3, 'gh_user', 12345)
                     "#,
                     Uuid::now_v7(),
@@ -370,7 +370,7 @@ async fn rekey_refuses_when_any_non_cascading_fusionauth_reference_exists(pool: 
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(still_old.macro_user_id, old_id);
+        assert_eq!(still_old.rox_user_id, old_id);
     }
 }
 
@@ -394,7 +394,7 @@ async fn rekey_unconfirmed_signup_refuses_confirmed_account(pool: PgPool) {
     )
     .await
     .unwrap();
-    confirm_macro_user_signup(&pool, &old_id.to_string())
+    confirm_rox_user_signup(&pool, &old_id.to_string())
         .await
         .unwrap();
 
@@ -408,17 +408,17 @@ async fn rekey_unconfirmed_signup_refuses_confirmed_account(pool: PgPool) {
         .await
         .unwrap()
         .expect("confirmed account untouched");
-    assert_eq!(found.macro_user_id, old_id);
+    assert_eq!(found.rox_user_id, old_id);
 }
 
 #[sqlx::test]
-async fn find_existing_signup_account_detects_profileless_orphan_macro_user(pool: PgPool) {
+async fn find_existing_signup_account_detects_profileless_orphan_rox_user(pool: PgPool) {
     let orphan_id = Uuid::now_v7();
     let email = "orphan@example.com";
 
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, $2, $2, 'cus_orphan')
         "#,
         orphan_id,
@@ -431,8 +431,8 @@ async fn find_existing_signup_account_detects_profileless_orphan_macro_user(pool
     let found = find_existing_signup_account(&pool, email)
         .await
         .unwrap()
-        .expect("orphan macro_user found");
-    assert_eq!(found.macro_user_id, orphan_id);
+        .expect("orphan rox_user found");
+    assert_eq!(found.rox_user_id, orphan_id);
     assert!(found.signup_confirmed);
     assert_eq!(found.profile_count, 0);
     assert!(found.profile.is_none());
@@ -444,7 +444,7 @@ async fn find_existing_signup_account_flags_protected_accounts(pool: PgPool) {
     let shared_email = "shared@example.com";
     let shared_user_id = format!("macro|{shared_email}");
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)"#,
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)"#,
         shared_id,
         &shared_user_id,
         shared_email,
@@ -454,7 +454,7 @@ async fn find_existing_signup_account_flags_protected_accounts(pool: PgPool) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
         &shared_user_id,
         shared_email,
         shared_id,
@@ -463,7 +463,7 @@ async fn find_existing_signup_account_flags_protected_accounts(pool: PgPool) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO promoted_shared_mailboxes (macro_id) VALUES ($1)"#,
+        r#"INSERT INTO promoted_shared_mailboxes (rox_id) VALUES ($1)"#,
         &shared_user_id,
     )
     .execute(&pool)
@@ -480,7 +480,7 @@ async fn find_existing_signup_account_flags_protected_accounts(pool: PgPool) {
     let deactivated_email = "deactivated@example.com";
     let deactivated_user_id = format!("macro|{deactivated_email}");
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)"#,
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)"#,
         deactivated_id,
         &deactivated_user_id,
         deactivated_email,
@@ -490,7 +490,7 @@ async fn find_existing_signup_account_flags_protected_accounts(pool: PgPool) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id, "isAgent", "deactivatedAt") VALUES ($1, $2, $3, TRUE, now())"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id, "isAgent", "deactivatedAt") VALUES ($1, $2, $3, TRUE, now())"#,
         &deactivated_user_id,
         deactivated_email,
         deactivated_id,
@@ -528,7 +528,7 @@ async fn find_existing_signup_account_flags_protected_accounts(pool: PgPool) {
     }
     sqlx::query!(
         r#"
-        INSERT INTO account_merge_request (id, code, macro_user_id, to_merge_macro_user_id)
+        INSERT INTO account_merge_request (id, code, rox_user_id, to_merge_rox_user_id)
         VALUES ($1, 'merge-code', $2, $3)
         "#,
         Uuid::now_v7(),

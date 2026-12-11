@@ -83,7 +83,7 @@ async fn previews_in(
         .get_email_thread_previews_impl(GetEmailsRequest {
             view,
             link_ids: vec![Uuid::parse_str(ALICE_LINK_ID)?],
-            macro_id: user,
+            rox_id: user,
             limit: Some(100),
             query,
             include_frecency: false,

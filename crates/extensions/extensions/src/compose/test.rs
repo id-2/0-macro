@@ -145,12 +145,12 @@ impl CallerRights for TestCallerRights {
 }
 
 async fn insert_user(pool: &PgPool, id: &str, n: u128) {
-    let macro_user_id = Uuid::from_u128(0x0193_c000_0000_7000_8000_0000_0000_0000 + n);
+    let rox_user_id = Uuid::from_u128(0x0193_c000_0000_7000_8000_0000_0000_0000 + n);
     let email = id.trim_start_matches("macro|");
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id)
            VALUES ($1, $2, $2, $3)"#,
-        macro_user_id,
+        rox_user_id,
         email,
         format!("cus_r3_{n}")
     )
@@ -158,10 +158,10 @@ async fn insert_user(pool: &PgPool, id: &str, n: u128) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
         id,
         email,
-        macro_user_id
+        rox_user_id
     )
     .execute(pool)
     .await

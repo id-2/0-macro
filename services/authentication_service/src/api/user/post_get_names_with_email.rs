@@ -58,7 +58,7 @@ pub async fn handler(
 
     let mut user_names = get_user_names_with_email(
         &ctx.db,
-        authorization.authorization.user.macro_user_id.as_ref(),
+        authorization.authorization.user.rox_user_id.as_ref(),
         user_profile_ids,
     )
     .await

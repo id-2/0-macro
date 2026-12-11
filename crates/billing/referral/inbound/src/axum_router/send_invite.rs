@@ -57,7 +57,7 @@ pub async fn post_referral_invite_handler<
     let user = authorization.authorization.user;
     let () = state
         .service
-        .send_referral_invite(user.macro_user_id.clone(), recipient)
+        .send_referral_invite(user.rox_user_id.clone(), recipient)
         .await?;
 
     Ok(StatusCode::NO_CONTENT)
@@ -82,7 +82,7 @@ where
 
     fn key(&self) -> rate_limit_core::RateLimitKey {
         RateLimitKey::builder(&"per-user-referral")
-            .append(&self.0.authorization.user.macro_user_id.as_ref())
+            .append(&self.0.authorization.user.rox_user_id.as_ref())
             .finish()
     }
 }

@@ -26,7 +26,7 @@ WITH resolved AS (
              LIMIT 1),
             (SELECT l.id
              FROM email_links l
-             WHERE l.macro_id = o.user_id AND l.is_primary
+             WHERE l.rox_id = o.user_id AND l.is_primary
              ORDER BY (l.deleting_at IS NOT NULL), l.id
              LIMIT 1)
         ) AS live_link_id

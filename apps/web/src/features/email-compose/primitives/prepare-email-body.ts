@@ -597,11 +597,11 @@ export function hasDraftContent(
   );
 }
 
-export function prepareMacroBody(bodyMacro: string): string {
+export function prepareMacroBody(bodyRox: string): string {
   // Remove appended-quote blocks from the markdown string
-  // We want these in the HTML, but not in body_macro
+  // We want these in the HTML, but not in body_rox
   // TODO (seamus + peter) Add logic for binding a markdown signal that skips certain transforms
-  return bodyMacro
+  return bodyRox
     .replace(/<m-email-thread-embed>.*?<\/m-email-thread-embed>/gs, '')
     .trim();
 }

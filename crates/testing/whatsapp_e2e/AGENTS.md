@@ -14,7 +14,7 @@ Scenarios are in `src/test.rs` and `src/test/`. See
 ## Checks
 
 - `cargo test -p whatsapp_e2e` with `SQLX_OFFLINE` unset and `DATABASE_URL` at
-  a migrated RoxDB. If the shared `macrodb` is stale, create and migrate your
+  a migrated RoxDB. If the shared `roxdb` is stale, create and migrate your
   own `macrodb_<name>` (`sqlx migrate run --source
   crates/rox_db/rox_db_client/migrations`).
 

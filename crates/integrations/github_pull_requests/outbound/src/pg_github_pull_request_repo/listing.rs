@@ -589,17 +589,17 @@ impl PgGithubPullRequestRepo {
         .await
     }
 
-    async fn github_user_ids_for_macro_user(
+    async fn github_user_ids_for_rox_user(
         &self,
-        macro_user_id: &str,
+        rox_user_id: &str,
     ) -> Result<Vec<String>, sqlx::Error> {
         sqlx::query_scalar!(
             r#"
             SELECT github_user_id
             FROM github_links
-            WHERE macro_id = $1
+            WHERE rox_id = $1
             "#,
-            macro_user_id,
+            rox_user_id,
         )
         .fetch_all(&self.pool)
         .await
@@ -657,7 +657,7 @@ impl GithubPullRequestListingRepository for PgGithubPullRequestRepo {
             let Some(requesting_user) = requesting_user.as_deref() else {
                 return Ok(Vec::new());
             };
-            let github_user_ids = self.github_user_ids_for_macro_user(requesting_user).await?;
+            let github_user_ids = self.github_user_ids_for_rox_user(requesting_user).await?;
             let Some(involves_me) = github_user_ids
                 .into_iter()
                 .map(|id| Expr::val(GithubPullRequestLiteral::Involves(id)))

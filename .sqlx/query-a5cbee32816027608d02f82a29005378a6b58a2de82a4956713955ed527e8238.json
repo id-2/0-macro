@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT \n            u.id as user_profile_id, \n            mu.id as rox_user_id\n        FROM rox_user mu\n        JOIN \"User\" u ON mu.id = u.rox_user_id\n        WHERE u.id = ANY($1)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_profile_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "rox_user_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "a5cbee32816027608d02f82a29005378a6b58a2de82a4956713955ed527e8238"
+}

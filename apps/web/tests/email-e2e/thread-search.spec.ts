@@ -79,7 +79,7 @@ async function searchFindsThread(
             type: 'email',
             thread_id: thread.id,
             name: 'Re: Travel plan',
-            owner_id: mailbox.user.macroUserId,
+            owner_id: mailbox.user.roxUserId,
             link_id: mailbox.inbox.linkId,
             created_at: now,
             updated_at: now,

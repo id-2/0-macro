@@ -39,16 +39,16 @@ async fn snapshot(
     conn: &mut PgConnection,
     link: Uuid,
 ) -> Result<InboxLifecycleSnapshot, InboxLifecycleError> {
-    let row=sqlx::query!(r#"SELECT l.id,l.macro_id,l.provider::text AS "provider!",l.sync_generation,l.grant_id,l.grant_generation,l.fusionauth_user_id,
-        l.disconnect_requested_at,EXISTS(SELECT 1 FROM promoted_shared_mailboxes p WHERE p.macro_id = l.macro_id) AS "promoted!"
+    let row=sqlx::query!(r#"SELECT l.id,l.rox_id,l.provider::text AS "provider!",l.sync_generation,l.grant_id,l.grant_generation,l.fusionauth_user_id,
+        l.disconnect_requested_at,EXISTS(SELECT 1 FROM promoted_shared_mailboxes p WHERE p.rox_id = l.rox_id) AS "promoted!"
         FROM email_links l WHERE l.id = $1 FOR UPDATE OF l"#,link).fetch_optional(&mut *conn).await.map_err(failed)?.ok_or(InboxLifecycleError::NotFound)?;
-    let delegates=sqlx::query_scalar!("SELECT primary_macro_id FROM macro_user_links WHERE link_id = $1 AND child_macro_id = $2 ORDER BY primary_macro_id",link,row.macro_id)
+    let delegates=sqlx::query_scalar!("SELECT primary_rox_id FROM rox_user_links WHERE link_id = $1 AND child_rox_id = $2 ORDER BY primary_rox_id",link,row.rox_id)
         .fetch_all(&mut *conn).await.map_err(failed)?;
     let custodians=sqlx::query!("SELECT actor_id,fusionauth_user_id,grant_id,grant_generation,granted_scopes FROM email_mailbox_custodians WHERE link_id = $1 ORDER BY verified_at DESC,actor_id",link)
         .fetch_all(&mut *conn).await.map_err(failed)?.into_iter().map(|row|MailboxCustodian {actor_id:row.actor_id,credential_owner:row.fusionauth_user_id,grant_id:row.grant_id,grant_generation:row.grant_generation,scopes:row.granted_scopes}).collect();
     Ok(InboxLifecycleSnapshot {
         link_id: link,
-        owner: row.macro_id,
+        owner: row.rox_id,
         provider: match row.provider.as_str() {
             "GMAIL" => UserProvider::Gmail,
             "OUTLOOK" => UserProvider::Outlook,
@@ -108,7 +108,7 @@ impl InboxLifecycleRepository for PgMailboxSync {
             return Ok(());
         }
         let link = current.link_id;
-        sqlx::query!("DELETE FROM macro_user_links WHERE link_id = $1 AND primary_macro_id = $2 AND child_macro_id = $3",link,actor.macro_id.as_ref(),current.owner)
+        sqlx::query!("DELETE FROM rox_user_links WHERE link_id = $1 AND primary_rox_id = $2 AND child_rox_id = $3",link,actor.rox_id.as_ref(),current.owner)
             .execute(&mut *tx).await.map_err(failed)?;
         // Emit the leaving viewer's refresh outside the link-scoped projection
         // queue, which deliberately stops processing after mailbox removal.
@@ -116,7 +116,7 @@ impl InboxLifecycleRepository for PgMailboxSync {
             &mut tx,
             link,
             InboxLifecycleEffect::AccessRemoved {
-                viewer: actor.macro_id.to_string(),
+                viewer: actor.rox_id.to_string(),
             },
         )
         .await?;
@@ -125,7 +125,7 @@ impl InboxLifecycleRepository for PgMailboxSync {
             .iter()
             .filter(|candidate| {
                 matches!(decision, InboxRemoval::Disconnect)
-                    || candidate.actor_id == actor.macro_id.as_ref()
+                    || candidate.actor_id == actor.rox_id.as_ref()
             })
             .cloned()
             .collect::<Vec<_>>();
@@ -140,7 +140,7 @@ impl InboxLifecycleRepository for PgMailboxSync {
             && let Some(grant_id) = current.grant_id
         {
             revoke.push(MailboxCustodian {
-                actor_id: actor.macro_id.to_string(),
+                actor_id: actor.rox_id.to_string(),
                 credential_owner: current.credential_owner.clone(),
                 grant_id,
                 grant_generation: current.grant_generation,
@@ -205,7 +205,7 @@ impl InboxLifecycleRepository for PgMailboxSync {
                 )
                 .await?;
                 for viewer in &current.delegates {
-                    if viewer != actor.macro_id.as_ref() {
+                    if viewer != actor.rox_id.as_ref() {
                         enqueue(
                             &mut tx,
                             link,
@@ -224,7 +224,7 @@ impl InboxLifecycleRepository for PgMailboxSync {
                 sqlx::query!(
                     "DELETE FROM email_mailbox_custodians WHERE link_id = $1 AND actor_id = $2",
                     link,
-                    actor.macro_id.as_ref()
+                    actor.rox_id.as_ref()
                 )
                 .execute(&mut *tx)
                 .await
@@ -438,14 +438,14 @@ impl InboxLifecycleRepository for PgMailboxSync {
         let rows=sqlx::query!(r#"SELECT c.link_id AS "link_id!",c.actor_id AS "actor_id!",true AS "is_custodian!" FROM email_mailbox_custodians c
                 JOIN email_links custodied ON custodied.id = c.link_id AND custodied.provider IN ('GMAIL','OUTLOOK','IMAP')
                 WHERE c.fusionauth_user_id = $1
-            UNION SELECT l.id AS link_id,l.macro_id AS actor_id,false AS is_custodian FROM email_links l WHERE l.fusionauth_user_id = $1 AND l.provider IN ('GMAIL','OUTLOOK','IMAP')
-                AND NOT EXISTS(SELECT 1 FROM promoted_shared_mailboxes p WHERE p.macro_id = l.macro_id)
-                AND NOT EXISTS(SELECT 1 FROM "User" u WHERE u.id = l.macro_id AND u.macro_user_id::text <> lower($1))"#,owner).fetch_all(&self.db).await.map_err(failed)?;
+            UNION SELECT l.id AS link_id,l.rox_id AS actor_id,false AS is_custodian FROM email_links l WHERE l.fusionauth_user_id = $1 AND l.provider IN ('GMAIL','OUTLOOK','IMAP')
+                AND NOT EXISTS(SELECT 1 FROM promoted_shared_mailboxes p WHERE p.rox_id = l.rox_id)
+                AND NOT EXISTS(SELECT 1 FROM "User" u WHERE u.id = l.rox_id AND u.rox_user_id::text <> lower($1))"#,owner).fetch_all(&self.db).await.map_err(failed)?;
         rows.into_iter()
             .map(|row| {
                 Ok(DeletedUserBinding {
                     actor: InboxActor {
-                        macro_id: rox_user_id::user_id::RoxUserIdStr::try_from(row.actor_id)
+                        rox_id: rox_user_id::user_id::RoxUserIdStr::try_from(row.actor_id)
                             .map_err(|_| InboxLifecycleError::Unavailable)?,
                         credential_owner: owner.into(),
                     },
@@ -570,10 +570,10 @@ impl InboxLifecycleRepository for PgMailboxSync {
         let stalled = sqlx::query!(
             r#"
             WITH page_rows AS MATERIALIZED (
-             SELECT id, macro_id, disconnect_requested_at, is_sync_active
+             SELECT id, rox_id, disconnect_requested_at, is_sync_active
              FROM email_links WHERE id=ANY($1)
             ), eligible AS MATERIALIZED (
-             SELECT p.id, p.macro_id, p.disconnect_requested_at, p.is_sync_active FROM page_rows p
+             SELECT p.id, p.rox_id, p.disconnect_requested_at, p.is_sync_active FROM page_rows p
              WHERE p.disconnect_requested_at IS NOT NULL AND NOT p.is_sync_active
              AND p.disconnect_requested_at < now()-make_interval(secs=>$2)
              AND NOT EXISTS(
@@ -583,10 +583,10 @@ impl InboxLifecycleRepository for PgMailboxSync {
              )
             )
             SELECT l.id,l.disconnect_requested_at AS "requested_at!",
-             NOT EXISTS(SELECT 1 FROM "User" u WHERE u.id=l.macro_id) AS "owner_gone!"
+             NOT EXISTS(SELECT 1 FROM "User" u WHERE u.id=l.rox_id) AS "owner_gone!"
             FROM eligible e JOIN email_links l ON l.id=e.id
-            WHERE (l.is_sync_active,l.disconnect_requested_at,l.macro_id)
-             IS NOT DISTINCT FROM (e.is_sync_active,e.disconnect_requested_at,e.macro_id)
+            WHERE (l.is_sync_active,l.disconnect_requested_at,l.rox_id)
+             IS NOT DISTINCT FROM (e.is_sync_active,e.disconnect_requested_at,e.rox_id)
             ORDER BY e.disconnect_requested_at,e.id LIMIT $4
             FOR KEY SHARE OF l SKIP LOCKED
             "#,

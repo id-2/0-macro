@@ -128,21 +128,21 @@ async fn send_message(
 }
 
 async fn consent(pool: &PgPool) -> anyhow::Result<(CompaniesRepositoryImpl, Uuid, Uuid)> {
-    let macro_user = Uuid::now_v7();
+    let rox_user = Uuid::now_v7();
     let team = Uuid::now_v7();
     let link = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
-        macro_user,
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
+        rox_user,
         USER,
-        format!("stripe_{macro_user}")
+        format!("stripe_{rox_user}")
     )
     .execute(pool)
     .await?;
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
         USER,
-        macro_user
+        rox_user
     )
     .execute(pool)
     .await?;
@@ -161,7 +161,7 @@ async fn consent(pool: &PgPool) -> anyhow::Result<(CompaniesRepositoryImpl, Uuid
     .execute(pool)
     .await?;
     sqlx::query!(
-        r#"INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        r#"INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
            VALUES ($1, $2, $3, 'outbox@example.com', 'GMAIL')"#,
         link,
         USER,
@@ -202,7 +202,7 @@ async fn publishes_committed_consent_and_removes_request(pool: PgPool) -> anyhow
     let BackfillOperation::PopulateCrmForUser(payload) = &messages[0].backfill_operation else {
         panic!("expected a CRM user backfill");
     };
-    assert_eq!(payload.macro_id.as_ref(), USER);
+    assert_eq!(payload.rox_id.as_ref(), USER);
 
     drain(&pool, &queue.sqs).await?;
     assert_eq!(queue.messages().len(), 1);

@@ -11,7 +11,7 @@ CREATE TABLE email_send_attempts (
     cancelled BOOLEAN NOT NULL DEFAULT FALSE,
     restore_body_html TEXT,
     restore_body_text TEXT,
-    restore_body_macro TEXT,
+    restore_body_rox TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     sent BOOLEAN NOT NULL DEFAULT FALSE,
     delivery_unconfirmed BOOLEAN NOT NULL DEFAULT FALSE,
@@ -38,7 +38,7 @@ BEGIN
         NEW.prepared_content := NULL;
         NEW.restore_body_html := NULL;
         NEW.restore_body_text := NULL;
-        NEW.restore_body_macro := NULL;
+        NEW.restore_body_rox := NULL;
     END IF;
     RETURN NEW;
 END;
@@ -88,7 +88,7 @@ BEGIN
     END IF;
     UPDATE email_send_attempts
     SET request = email_send_attempt_identity(request), prepared_content = NULL,
-        restore_body_html = NULL, restore_body_text = NULL, restore_body_macro = NULL
+        restore_body_html = NULL, restore_body_text = NULL, restore_body_rox = NULL
     WHERE message_id = OLD.id AND link_id = OLD.link_id;
     RETURN OLD;
 END;

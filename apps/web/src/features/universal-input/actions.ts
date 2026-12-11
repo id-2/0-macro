@@ -381,7 +381,7 @@ export function createInputActions(
       body_html:
         body?.bodyHtml ??
         encodeBase64UrlUtf8(plainTextToHtml(input.fields.body)),
-      body_macro: input.fields.body,
+      body_rox: input.fields.body,
     };
   };
   const saveEmailDraft: InputCapabilities['saveEmailDraft'] = async (input) => {

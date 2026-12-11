@@ -22,7 +22,7 @@ separately before expanding it.
    unchanged. Its Grafana provisions
    **Macro PostgreSQL** at `/d/macro-postgres` and
    **Macro PostgreSQL queries** at `/d/macro-postgres-queries`.
-2. As an authorized database administrator, connect **to dev writer / macrodb**
+2. As an authorized database administrator, connect **to dev writer / roxdb**
    with TLS and run `psql --file monitoring-role.sql`. Choose a random password
    of at least 32 characters at its secure prompt. The role/grants replicate to
    the reader. The script grants statistics access via `pg_monitor`, not
@@ -36,7 +36,7 @@ separately before expanding it.
    sensitive.
    Timeouts and read-only defaults come from the role; the connection URI keeps
    TLS verification and connection timeout settings without libpq `options`.
-3. On the same dev writer / macrodb connection, run
+3. On the same dev writer / roxdb connection, run
    `psql --file query-monitoring.sql`. It checks `pg_stat_statements` is already
    preloaded and query IDs are enabled, installs the standard extension if needed,
    updates its SQL views/functions to the installed engine's default version,

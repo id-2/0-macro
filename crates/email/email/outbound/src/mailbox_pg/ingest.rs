@@ -226,7 +226,7 @@ impl PgMailboxSync {
                 && shadow.as_ref().is_none_or(|s| s.base_version != version)
             {
                 sqlx::query!(
-                    "UPDATE email_messages SET body_macro = NULL WHERE id = $1",
+                    "UPDATE email_messages SET body_rox = NULL WHERE id = $1",
                     existing.id
                 )
                 .execute(&mut *tx)
@@ -251,7 +251,7 @@ impl PgMailboxSync {
         }
         let message_id = sqlx::query_scalar!(r#"
             UPDATE email_messages SET provider_folder_id = $3,provider_version = $4,mailbox_state = $5,
-                remote_draft_revision = CASE WHEN body_macro IS NULL THEN $4 ELSE remote_draft_revision END,
+                remote_draft_revision = CASE WHEN body_rox IS NULL THEN $4 ELSE remote_draft_revision END,
                 is_read = COALESCE((SELECT (desired #>> '{}')::boolean FROM email_pending_mailbox_state p WHERE p.message_id = email_messages.id AND p.attribute = 'is_read'),is_read),
                 is_starred = COALESCE((SELECT (desired #>> '{}')::boolean FROM email_pending_mailbox_state p WHERE p.message_id = email_messages.id AND p.attribute = 'is_flagged'),is_starred)
             WHERE link_id = $1 AND provider_id = $2 RETURNING id
@@ -357,7 +357,7 @@ impl PgMailboxSync {
                     $1,
                     l.id,
                     l.sync_generation,
-                    l.macro_id,
+                    l.rox_id,
                     $4,
                     'pending'
                 FROM
@@ -516,7 +516,7 @@ impl MailboxIngest for PgMailboxSync {
         .map_err(db_error)?;
         let rows = sqlx::query!(r#"
             UPDATE email_messages SET mailbox_state = COALESCE(mailbox_state,'{}'::jsonb) || '{"provider_missing":true}'::jsonb
-            WHERE link_id = $1 AND provider_id = $2 AND (NOT is_draft OR body_macro IS NULL) RETURNING id,thread_id
+            WHERE link_id = $1 AND provider_id = $2 AND (NOT is_draft OR body_rox IS NULL) RETURNING id,thread_id
         "#,lease.mailbox.link_id,lease.provider_id.as_str()).fetch_all(&mut *tx).await.map_err(db_error)?;
         for row in rows {
             email_db_client::threads::update::recompute_thread_metadata(

@@ -4,7 +4,7 @@ TARGET_CACHE="${CACHE_ROOT}/target"
 export ROX_STACK_SNAPSHOT_DIR="${CACHE_ROOT}/stack-snapshots"
 
 LOG_DIR="${HOME}/.cursor-cloud"
-MACRODB_URL='postgres://user:password@localhost:5432/macrodb'
+MACRODB_URL='postgres://user:password@localhost:5432/roxdb'
 DOCKER_SOCK='/var/run/docker.sock'
 DOCKER_IPTABLES_BACKEND='/usr/sbin/iptables-legacy'
 DOCKER_IP6TABLES_BACKEND='/usr/sbin/ip6tables-legacy'

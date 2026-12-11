@@ -21,7 +21,7 @@ fn local_macro_api_tokens_can_be_signed_and_verified() {
     let claims = serde_json::json!({
         "iss": env["ROX_API_TOKEN_ISSUER"],
         "exp": SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs() + 60,
-        "macro_user_id": "macro|local@example.test",
+        "rox_user_id": "macro|local@example.test",
     });
     let mut header = Header::new(Algorithm::RS256);
     header.kid = Some("macro".into());
@@ -196,7 +196,7 @@ fn boot_stubs_are_local_only() {
     );
     assert_eq!(
         env.get("ROX_DB_URL").map(String::as_str),
-        Some("postgres://user:password@postgres:5432/macrodb")
+        Some("postgres://user:password@postgres:5432/roxdb")
     );
     // INTERNAL_API_KEY must agree with the internal-auth key other services
     // validate against, or every internal call 401s.

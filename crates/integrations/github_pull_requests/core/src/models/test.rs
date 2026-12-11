@@ -154,7 +154,7 @@ fn pull_request_proxy_request_serializes_with_only_pull_requests() {
             ]
         })
     );
-    assert!(request_json.get("macroUserId").is_none());
+    assert!(request_json.get("roxUserId").is_none());
 
     let decoded_request: EnrichGithubPullRequestsProxyRequest =
         serde_json::from_value(request_json).unwrap();

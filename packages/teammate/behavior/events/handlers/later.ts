@@ -332,7 +332,7 @@ const startTiming = async (
   span: TraceSpan,
   job: Digest
 ): Promise<void> => {
-  const taskId = job.macroTaskId;
+  const taskId = job.roxTaskId;
   if (taskId === undefined) return;
   context.timing.set(job.id, taskId);
   try {
@@ -802,7 +802,7 @@ export const syncTasks = async (
 ): Promise<void> => {
   const { tasks, synced, log } = context;
   for (const listed of digests) {
-    const taskId = listed.macroTaskId;
+    const taskId = listed.roxTaskId;
     if (taskId === undefined) continue;
     const before = synced.get(listed.id);
     try {

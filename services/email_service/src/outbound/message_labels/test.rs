@@ -10,7 +10,7 @@ async fn label_batches_follow_the_shared_chunking_snapshot(pool: PgPool) {
     let link = Uuid::now_v7();
     let thread = Uuid::now_v7();
     let actor = RoxUserIdStr::try_from_email("label-test@example.com").unwrap();
-    sqlx::query!("INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider) VALUES($1,$2,'label-owner','label-test@example.com','IMAP')", link, actor.as_ref())
+    sqlx::query!("INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider) VALUES($1,$2,'label-owner','label-test@example.com','IMAP')", link, actor.as_ref())
         .execute(&pool).await.unwrap();
     sqlx::query!(
         "INSERT INTO email_threads(id,link_id) VALUES($1,$2)",

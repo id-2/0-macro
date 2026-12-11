@@ -122,7 +122,7 @@ async fn connect_address_book<I: ContactsIngress + ContactListIngress>(
     };
     let connections = contacts
         .iter()
-        .map(|contact| ContactConnection::new(link.macro_id.clone(), contact.clone()))
+        .map(|contact| ContactConnection::new(link.rox_id.clone(), contact.clone()))
         .collect();
     contacts_ingress
         .enqueue_contact_connections(connections)
@@ -397,7 +397,7 @@ async fn reindex_threads_for_changed_contacts<B: RoxEventBroker>(
         "Re-indexing threads for contacts with name changes"
     );
 
-    publish_thread_reindex_batches(rox_event_broker, link.id, &link.macro_id, &thread_ids);
+    publish_thread_reindex_batches(rox_event_broker, link.id, &link.rox_id, &thread_ids);
 }
 
 fn publish_thread_reindex_batches<B: RoxEventBroker>(

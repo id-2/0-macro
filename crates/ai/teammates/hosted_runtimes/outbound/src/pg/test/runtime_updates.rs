@@ -302,7 +302,7 @@ pub(super) async fn another_agent_computer(
     let user = Uuid::from_u128(0x0000_0000_0000_7000_8000_0000_0000_1000 + n);
     let email = format!("agent-{n}@agents.macro.invalid");
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
         user,
         email,
         format!("cus_agent_{n}"),
@@ -311,7 +311,7 @@ pub(super) async fn another_agent_computer(
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id, "isAgent") VALUES ($1, $2, $3, TRUE)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id, "isAgent") VALUES ($1, $2, $3, TRUE)"#,
         format!("macro|{email}"),
         email,
         user,

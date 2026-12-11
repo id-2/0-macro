@@ -57,7 +57,7 @@ fn authorized_threads_render_in_their_owning_inboxes_with_an_exact_id_filter() {
     );
 
     assert_eq!(request.link_ids, vec![own_link, teammate_link]);
-    assert_eq!(request.macro_id, viewer);
+    assert_eq!(request.rox_id, viewer);
     assert_eq!(request.limit, Some(2));
     assert!(matches!(
         request.view,

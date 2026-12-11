@@ -57,12 +57,12 @@ pub struct CursorModelsResponse {
         (status = 502, body = shared_types::response::ErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, user_context), err, fields(user_id = %user_context.authorization.macro_user_id))]
+#[tracing::instrument(skip(ctx, user_context), err, fields(user_id = %user_context.authorization.rox_user_id))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
     user_context: RoxAuthorizationExtractor<AuthorizationService, UserOnly>,
 ) -> Result<Json<CursorModelsResponse>, CursorApiKeyError> {
-    let user_id = &user_context.authorization.macro_user_id;
+    let user_id = &user_context.authorization.rox_user_id;
 
     let stored = cursor_api_key::store::get_cursor_api_key(&ctx.db, user_id.as_ref())
         .await

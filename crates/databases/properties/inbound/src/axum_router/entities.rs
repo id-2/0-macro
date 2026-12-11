@@ -265,7 +265,7 @@ pub async fn get_bulk_entity_properties<
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Json(request): Json<BulkEntityPropertiesRequest>,
 ) -> Result<Json<HashMap<String, EntityPropertiesResponse>>, GetBulkEntityPropertiesErr> {
-    let user = user.authorization.user.macro_user_id;
+    let user = user.authorization.user.rox_user_id;
     // The public endpoint requires explicit property IDs. An empty property_ids
     // means "no properties requested", so return early with empty result.
     if request.entities.is_empty() || request.property_ids.is_empty() {
@@ -852,7 +852,7 @@ pub async fn bulk_update_entities_property_options<
 ) -> Result<Json<BulkUpdateEntitiesPropertyOptionsResponse>, BulkUpdateEntitiesPropertyOptionsErr> {
     tracing::info!("bulk updating property options across entities");
 
-    let user = user.authorization.user.macro_user_id;
+    let user = user.authorization.user.rox_user_id;
     validate_bulk_entities_option_request(&request)?;
 
     let BulkUpdateEntitiesPropertyOptionsRequest {
@@ -988,7 +988,7 @@ pub async fn delete_entity_property<
     State(state): State<PropertiesRouterState<S, A, Auth>>,
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Result<StatusCode, DeleteEntityPropertyErr> {
-    let user = user.authorization.user.macro_user_id;
+    let user = user.authorization.user.rox_user_id;
     tracing::info!("removing entity property");
 
     // The entity this property is attached to is only known after a lookup, so

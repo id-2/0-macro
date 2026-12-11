@@ -62,7 +62,7 @@ async fn sent_mail_connects_the_sender_with_each_recipient(
         .into_iter()
         .map(|name| {
             (
-                ada.macro_id().to_owned(),
+                ada.rox_id().to_owned(),
                 format!("macro|{name}@example.com"),
             )
         })
@@ -123,11 +123,11 @@ async fn received_mail_connects_the_owner_with_the_sender(
 
     let mut seen = Vec::new();
     let wanted = (
-        ada.macro_id().to_owned(),
+        ada.rox_id().to_owned(),
         "macro|walt@example.com".to_owned(),
     );
     let from_grace = (
-        ada.macro_id().to_owned(),
+        ada.rox_id().to_owned(),
         "macro|grace@example.com".to_owned(),
     );
     email_e2e::eventually(

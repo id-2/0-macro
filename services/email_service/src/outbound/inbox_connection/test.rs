@@ -4,11 +4,11 @@ use sqlx::PgPool;
 
 async fn account(db: &PgPool, email: &str) -> String {
     let id = rox_uuid::generate_uuid_v7();
-    let macro_id = format!("macro|{email}");
+    let rox_id = format!("macro|{email}");
     sqlx::query!(
-        "INSERT INTO macro_user (id,username,email,stripe_customer_id) VALUES ($1,$2,$3,$4)",
+        "INSERT INTO rox_user (id,username,email,stripe_customer_id) VALUES ($1,$2,$3,$4)",
         id,
-        macro_id,
+        rox_id,
         email,
         format!("cus_{id}")
     )
@@ -16,21 +16,21 @@ async fn account(db: &PgPool, email: &str) -> String {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id,email,macro_user_id) VALUES ($1,$2,$3)"#,
-        macro_id,
+        r#"INSERT INTO "User" (id,email,rox_user_id) VALUES ($1,$2,$3)"#,
+        rox_id,
         email,
         id
     )
     .execute(db)
     .await
     .unwrap();
-    macro_id
+    rox_id
 }
 
 /// A Gmail inbox `team@example.com` that `owner` added.
 async fn held_inbox(db: &PgPool, owner: &str) -> Link {
     sqlx::query!(
-        "INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider) VALUES ($1,$2,'holder-credentials','team@example.com','GMAIL')",
+        "INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider) VALUES ($1,$2,'holder-credentials','team@example.com','GMAIL')",
         rox_uuid::generate_uuid_v7(),
         owner
     )
@@ -126,7 +126,7 @@ async fn promotion_refuses_a_departing_inbox_and_writes_nothing(db: PgPool) {
             "{removal}"
         );
         assert_eq!(
-            sqlx::query_scalar!("SELECT macro_id FROM email_links WHERE id = $1", inbox.id)
+            sqlx::query_scalar!("SELECT rox_id FROM email_links WHERE id = $1", inbox.id)
                 .fetch_one(&db)
                 .await
                 .unwrap(),
@@ -186,7 +186,7 @@ async fn a_promotion_behind_a_population_is_busy_then_promotes(db: PgPool) {
     .expect("the promotion waited past its lock timeout");
     assert!(is_busy(&blocked), "{:?}", blocked.err());
     assert_eq!(
-        sqlx::query_scalar!("SELECT macro_id FROM email_links WHERE id = $1", inbox.id)
+        sqlx::query_scalar!("SELECT rox_id FROM email_links WHERE id = $1", inbox.id)
             .fetch_one(&db)
             .await
             .unwrap(),

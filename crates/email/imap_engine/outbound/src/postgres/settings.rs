@@ -22,7 +22,7 @@ impl SettingsRepository for PgRepository {
                 a.link_id = $1
                 AND a.sync_generation = $2
                 AND a.grant_generation = $3
-                AND l.macro_id = a.user_id
+                AND l.rox_id = a.user_id
                 AND l.sync_generation = a.sync_generation
                 AND l.grant_generation = a.grant_generation
             "#,
@@ -130,7 +130,7 @@ impl SettingsRepository for PgRepository {
                     AND imap_accounts.grant_generation = $3
                     AND folder_preferences_revision = $4
                     AND l.id = imap_accounts.link_id
-                    AND l.macro_id = imap_accounts.user_id
+                    AND l.rox_id = imap_accounts.user_id
                     AND l.sync_generation = imap_accounts.sync_generation
                     AND l.grant_generation = imap_accounts.grant_generation
                 RETURNING

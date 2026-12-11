@@ -104,7 +104,7 @@ pub struct MessageLabelInbox {
     /// Database identifier of the inbox.
     pub id: Uuid,
     /// Inbox owner attributed in label-change events.
-    pub macro_id: RoxUserIdStr<'static>,
+    pub rox_id: RoxUserIdStr<'static>,
     /// Provider the label change is written to.
     pub provider: UserProvider,
 }
@@ -183,7 +183,7 @@ pub trait MessageLabelRepository: Send + Sync + 'static {
     /// Resolve the first message through the caller's own and delegated inboxes.
     fn inbox_for_message(
         &self,
-        caller_macro_id: &str,
+        caller_rox_id: &str,
         message_id: Uuid,
     ) -> impl Future<Output = Result<Option<MessageLabelInbox>, Self::Err>> + Send;
 
@@ -321,13 +321,13 @@ where
             })
             .await?;
 
-        let actor = Some(link.macro_id.clone());
+        let actor = Some(link.rox_id.clone());
         let automated = agent_attribution::context::by_program();
         for thread_id in &thread_ids {
             let gained = gaining.iter().find(|gained| gained.thread_id == *thread_id);
             let event = EmailMacroEvent::thread_label_change(
                 link.id,
-                link.macro_id.clone(),
+                link.rox_id.clone(),
                 actor.clone(),
                 *thread_id,
                 LabelRef {
@@ -387,7 +387,7 @@ where
             for thread_id in &thread_ids {
                 let event = EmailMacroEvent::thread_reindex_requested(
                     link.id,
-                    link.macro_id.clone(),
+                    link.rox_id.clone(),
                     *thread_id,
                 );
                 let _ = self.broker.send_event(&event).inspect_err(|e| {

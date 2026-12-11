@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT el.id AS \"id!\", el.deleting_at IS NOT NULL AS \"deleting!\"\n        FROM email_links el\n        WHERE el.rox_id = $1\n        UNION\n        SELECT el.id, el.deleting_at IS NOT NULL\n        FROM email_links el\n        JOIN rox_user_links mul ON el.id = mul.link_id\n        WHERE mul.primary_rox_id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "deleting!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "9d6fa69bbf3945550e2177f9d54ca96acd08eee330f4a5dda147bdc479d7c5eb"
+}

@@ -237,7 +237,7 @@ export async function unconfirmedSendsElsewhere(
   mailbox: Mailbox,
   count: number
 ): Promise<void> {
-  const user = mailbox.user.macroUserId.replaceAll("'", "''");
+  const user = mailbox.user.roxUserId.replaceAll("'", "''");
   const rows = await mailbox.stack.sql(
     `INSERT INTO email_send_attempts
        (user_id, link_id, attempt_id, delivery_unconfirmed, created_at)
@@ -290,7 +290,7 @@ export async function makeDue(
 export async function subscribeProfessional(mailbox: Mailbox): Promise<void> {
   await mailbox.stack.sql(
     `INSERT INTO "RolesOnUsers" ("userId", "roleId")
-     VALUES (${literal(mailbox.user.macroUserId)}, 'professional_subscriber')
+     VALUES (${literal(mailbox.user.roxUserId)}, 'professional_subscriber')
      ON CONFLICT DO NOTHING
      RETURNING "roleId"`
   );
@@ -318,7 +318,7 @@ export async function savedDraft(
     `SELECT id FROM email_messages
      WHERE link_id = '${mailbox.inbox.linkId}' AND is_draft AND ${which}
        AND position(${literal(holding)} IN coalesce(body_text, '')
-         || coalesce(body_macro, '') || coalesce(body_html_sanitized, '')) > 0`
+         || coalesce(body_rox, '') || coalesce(body_html_sanitized, '')) > 0`
   )) as { id: string }[];
   return rows[0]?.id;
 }
@@ -361,7 +361,7 @@ export async function backfilled(
   mailbox: Mailbox,
   inbox: { linkId: string } = mailbox.inbox
 ): Promise<void> {
-  const mine = `/message/send/user/${mailbox.user.macroUserId}`;
+  const mine = `/message/send/user/${mailbox.user.roxUserId}`;
   const announced = async () =>
     (await mailbox.stack.serviceRequests()).some((request) => {
       if (request.service !== 'connection-gateway') return false;

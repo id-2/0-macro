@@ -15,7 +15,7 @@ async fn insert_event(
     let link_id = Uuid::now_v7();
     sqlx::query(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         VALUES ($1, $2, $2, $1::text || '@example.com', 'GMAIL')
         "#,
     )
@@ -152,18 +152,18 @@ async fn shared_ids_cover_live_shares_the_member_holds_no_copy_of(pool: Pool<Pos
 }
 
 async fn insert_user(pool: &Pool<Postgres>, id: &str) {
-    let macro_user_id = Uuid::now_v7();
+    let rox_user_id = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
     )
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .bind(id)
     .execute(pool)
     .await
     .unwrap();
-    sqlx::query(r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#)
+    sqlx::query(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#)
         .bind(id)
-        .bind(macro_user_id)
+        .bind(rox_user_id)
         .execute(pool)
         .await
         .unwrap();
@@ -333,7 +333,7 @@ async fn only_a_seat_on_the_meeting_keeps_a_shared_row_join_link(pool: Pool<Post
     insert_user(&pool, STRANGER).await;
     sqlx::query(
         r#"
-        INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
+        INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
         SELECT $1, owner_id, source_link_id FROM calendar_events WHERE id = $2
         "#,
     )

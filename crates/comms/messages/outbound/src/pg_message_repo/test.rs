@@ -14,14 +14,14 @@ mod schema_drop;
 async fn setup(pool: &PgPool) {
     let user_id = rox_uuid::generate_uuid_v7();
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, 'message-test', 'message-test@example.com', 'message-test')"#,
         user_id
     )
     .execute(pool)
     .await
     .unwrap();
-    sqlx::query!(r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, 'message-test@example.com', $2)"#, USER, user_id)
+    sqlx::query!(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'message-test@example.com', $2)"#, USER, user_id)
         .execute(pool).await.unwrap();
     for id in ["message-doc-a", "message-doc-b"] {
         sqlx::query!(

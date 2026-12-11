@@ -268,7 +268,7 @@ impl PgCalendarRepository {
             GrantRow,
             r#"
             SELECT
-                l.macro_id,
+                l.rox_id,
                 l.email_address::text AS "email_address!",
                 COALESCE(g.granted_scopes, '{}') AS "granted_scopes!",
                 COALESCE(g.grant_version, 0) AS "grant_version!",
@@ -283,7 +283,7 @@ impl PgCalendarRepository {
         .await
         .map_err(report)?;
         let id =
-            upsert_google_account_tx(&mut tx, email_link_id, &row.macro_id, &row.email_address)
+            upsert_google_account_tx(&mut tx, email_link_id, &row.rox_id, &row.email_address)
                 .await?;
         tx.commit().await.map_err(report)?;
         Ok(id)
@@ -291,7 +291,7 @@ impl PgCalendarRepository {
 }
 
 struct GrantRow {
-    macro_id: String,
+    rox_id: String,
     email_address: String,
     granted_scopes: Vec<String>,
     grant_version: i64,
@@ -536,7 +536,7 @@ impl CalendarRepository for PgCalendarRepository {
             GrantRow,
             r#"
             SELECT
-                l.macro_id,
+                l.rox_id,
                 l.email_address::text AS "email_address!",
                 COALESCE(g.granted_scopes, '{}') AS "granted_scopes!",
                 COALESCE(g.grant_version, 0) AS "grant_version!",
@@ -617,7 +617,7 @@ impl CalendarRepository for PgCalendarRepository {
         }
         if has_calendar_capability {
             let account_id =
-                upsert_google_account_tx(&mut tx, email_link_id, &row.macro_id, &row.email_address)
+                upsert_google_account_tx(&mut tx, email_link_id, &row.rox_id, &row.email_address)
                     .await?;
             for kind in [CalendarBackfillKind::GoogleCalendar] {
                 let job_id = Uuid::now_v7();
@@ -694,7 +694,7 @@ impl CalendarRepository for PgCalendarRepository {
                 COALESCE(g.granted_scopes, '{}') AS "granted_scopes!"
             FROM email_links l
             LEFT JOIN email_link_google_scopes g ON g.link_id = l.id
-            WHERE l.id = $1 AND l.macro_id = $2
+            WHERE l.id = $1 AND l.rox_id = $2
             FOR UPDATE OF l
             "#,
             email_link_id,
@@ -1316,9 +1316,9 @@ impl CalendarRepository for PgCalendarRepository {
             WHERE occurrence.owner_id = ANY(ARRAY(
                     SELECT $1::text
                     UNION
-                    SELECT link.child_macro_id
-                    FROM macro_user_links link
-                    WHERE link.primary_macro_id = $1
+                    SELECT link.child_rox_id
+                    FROM rox_user_links link
+                    WHERE link.primary_rox_id = $1
               ))
               AND event.status <> 'cancelled'
               AND NOT occurrence.is_cancelled
@@ -1326,9 +1326,9 @@ impl CalendarRepository for PgCalendarRepository {
                     event.owner_id = $1
                     OR EXISTS (
                         SELECT 1
-                        FROM macro_user_links link
+                        FROM rox_user_links link
                         WHERE link.link_id = event.source_link_id
-                          AND link.primary_macro_id = $1
+                          AND link.primary_rox_id = $1
                     )
               )
               AND (
@@ -1552,7 +1552,7 @@ impl CalendarRepository for PgCalendarRepository {
                     FROM calendar_events candidate
                     LEFT JOIN email_links copy_inbox
                         ON copy_inbox.id = candidate.source_link_id
-                       AND copy_inbox.macro_id = $1
+                       AND copy_inbox.rox_id = $1
                     WHERE calendar_meeting_uid(candidate.ical_uid)
                         = calendar_meeting_uid(mentioned.ical_uid)
                       AND candidate.status <> 'cancelled'
@@ -1560,9 +1560,9 @@ impl CalendarRepository for PgCalendarRepository {
                             candidate.owner_id = $1
                             OR EXISTS (
                                 SELECT 1
-                                FROM macro_user_links link
+                                FROM rox_user_links link
                                 WHERE link.link_id = candidate.source_link_id
-                                  AND link.primary_macro_id = $1
+                                  AND link.primary_rox_id = $1
                             )
                       )
                     UNION ALL
@@ -1712,7 +1712,7 @@ impl CalendarRepository for PgCalendarRepository {
                = calendar_meeting_uid(addressed.ical_uid)
             JOIN email_links copy_inbox
               ON copy_inbox.id = candidate.source_link_id
-             AND copy_inbox.macro_id = $1
+             AND copy_inbox.rox_id = $1
             WHERE addressed.id = $2
               AND candidate.owner_id = $1
               AND candidate.status <> 'cancelled'
@@ -1815,9 +1815,9 @@ impl CalendarRepository for PgCalendarRepository {
                         account.owner_id = $1
                         OR EXISTS (
                             SELECT 1
-                            FROM macro_user_links link
+                            FROM rox_user_links link
                             WHERE link.link_id = account.email_link_id
-                              AND link.primary_macro_id = $1
+                              AND link.primary_rox_id = $1
                         )
                   )
             ) AS "is_syncing!"
@@ -2500,9 +2500,9 @@ impl CalendarRepository for PgCalendarRepository {
                     event.owner_id = $2
                     OR EXISTS (
                         SELECT 1
-                        FROM macro_user_links delegation
+                        FROM rox_user_links delegation
                         WHERE delegation.link_id = event.source_link_id
-                          AND delegation.primary_macro_id = $2
+                          AND delegation.primary_rox_id = $2
                     )
               )
             ORDER BY
@@ -2638,7 +2638,7 @@ impl CalendarRepository for PgCalendarRepository {
         let row = sqlx::query!(
             r#"
             SELECT
-                link.macro_id AS owner_id,
+                link.rox_id AS owner_id,
                 link.id AS email_link_id,
                 account.id AS account_id,
                 calendar.id AS calendar_id,
@@ -2660,16 +2660,16 @@ impl CalendarRepository for PgCalendarRepository {
               )
               AND ($2::uuid IS NULL OR link.id = $2)
               AND (
-                    link.macro_id = $1
+                    link.rox_id = $1
                     OR EXISTS (
                         SELECT 1
-                        FROM macro_user_links delegation
+                        FROM rox_user_links delegation
                         WHERE delegation.link_id = link.id
-                          AND delegation.primary_macro_id = $1
+                          AND delegation.primary_rox_id = $1
                     )
               )
             ORDER BY
-                (link.macro_id = $1) DESC,
+                (link.rox_id = $1) DESC,
                 link.is_primary DESC,
                 link.created_at ASC
             LIMIT 1
@@ -2713,7 +2713,7 @@ impl CalendarRepository for PgCalendarRepository {
     #[tracing::instrument(skip(self, requester_id), err)]
     async fn time_zone_facts(&self, requester_id: &str) -> Result<TimeZoneFacts, Report> {
         // The requester's inboxes are found from both ends (owned by
-        // `macro_id`, delegated through `macro_user_links`) so each side
+        // `rox_id`, delegated through `rox_user_links`) so each side
         // probes its index; one `OR EXISTS` over `email_links` scanned every
         // inbox and every calendar. The calendar's zone is read even when a
         // zone is stored, so `TimeZoneFacts::resolve` alone decides which
@@ -2728,13 +2728,13 @@ impl CalendarRepository for PgCalendarRepository {
                     FROM (
                         SELECT link.id, link.is_primary, link.created_at, true AS owned
                         FROM email_links link
-                        WHERE link.macro_id = requester.id
+                        WHERE link.rox_id = requester.id
                         UNION ALL
                         SELECT link.id, link.is_primary, link.created_at, false AS owned
-                        FROM macro_user_links delegation
+                        FROM rox_user_links delegation
                         JOIN email_links link ON link.id = delegation.link_id
-                        WHERE delegation.primary_macro_id = requester.id
-                          AND link.macro_id <> requester.id
+                        WHERE delegation.primary_rox_id = requester.id
+                          AND link.rox_id <> requester.id
                     ) link
                     JOIN calendar_accounts account ON account.email_link_id = link.id
                     JOIN calendars calendar ON calendar.account_id = account.id
@@ -2829,16 +2829,16 @@ impl CalendarRepository for PgCalendarRepository {
             WHERE NOT calendar.is_deleted
               AND account.sync_status <> 'disabled'
               AND (
-                    link.macro_id = $1
+                    link.rox_id = $1
                     OR EXISTS (
                         SELECT 1
-                        FROM macro_user_links delegation
+                        FROM rox_user_links delegation
                         WHERE delegation.link_id = link.id
-                          AND delegation.primary_macro_id = $1
+                          AND delegation.primary_rox_id = $1
                     )
               )
             ORDER BY
-                (link.macro_id = $1) DESC,
+                (link.rox_id = $1) DESC,
                 link.is_primary DESC,
                 link.created_at ASC,
                 calendar.is_primary DESC,
@@ -2932,7 +2932,7 @@ impl CalendarRepository for PgCalendarRepository {
                 ) AS "writable_calendar_ids!"
             FROM email_links link
             -- Only providers with a calendar: IMAP inboxes have none.
-            WHERE link.macro_id = $1 AND link.provider IN ('GMAIL', 'OUTLOOK')
+            WHERE link.rox_id = $1 AND link.provider IN ('GMAIL', 'OUTLOOK')
             "#,
             requester_id,
         )
@@ -5830,7 +5830,7 @@ impl CalendarReminderDispatchRepo for PgCalendarRepository {
                         SELECT 1
                         FROM calendar_event_override_attendees attendee
                         JOIN email_links owner_inbox
-                          ON owner_inbox.macro_id = event.owner_id
+                          ON owner_inbox.rox_id = event.owner_id
                          AND lower(owner_inbox.email_address::text) = attendee.email
                         WHERE attendee.event_id = event.id
                           AND attendee.recurrence_id = occurrence.recurrence_id
@@ -5840,7 +5840,7 @@ impl CalendarReminderDispatchRepo for PgCalendarRepository {
                         SELECT 1
                         FROM calendar_event_attendees attendee
                         JOIN email_links owner_inbox
-                          ON owner_inbox.macro_id = event.owner_id
+                          ON owner_inbox.rox_id = event.owner_id
                          AND lower(owner_inbox.email_address::text) = attendee.email
                         WHERE attendee.event_id = event.id
                           AND attendee.response_status = 'declined'

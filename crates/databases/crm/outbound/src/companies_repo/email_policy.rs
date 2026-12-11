@@ -83,8 +83,8 @@ impl EmailPolicyRepository for CompaniesRepositoryImpl {
         let absent = existing_link.is_none();
         let locked = sqlx::query_scalar!(
             r#"SELECT l.id FROM email_links l
-               JOIN team_user member ON member.user_id = l.macro_id AND member.team_id = $1
-               WHERE l.id = $3 AND l.macro_id = $2
+               JOIN team_user member ON member.user_id = l.rox_id AND member.team_id = $1
+               WHERE l.id = $3 AND l.rox_id = $2
                  AND (NOT $4 OR (l.is_primary AND l.deleting_at IS NULL
                       AND l.disconnect_requested_at IS NULL AND NOT l.needs_reauth))
                FOR SHARE OF l FOR KEY SHARE OF member"#,

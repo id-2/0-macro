@@ -90,10 +90,10 @@ async fn an_initiatives_current_audience_includes_its_team_link(
     // it, as Soup lists it (`initiative/by_ids.sql`).
     sqlx::raw_sql(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ('00000000-0000-0000-0000-0000000000a1', 'macro|owner@example.com', 'owner@example.com', 'a1'),
                ('00000000-0000-0000-0000-0000000000a2', 'macro|teammate@example.com', 'teammate@example.com', 'a2');
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         VALUES ('macro|owner@example.com', 'owner@example.com', '00000000-0000-0000-0000-0000000000a1'),
                ('macro|teammate@example.com', 'teammate@example.com', '00000000-0000-0000-0000-0000000000a2');
         INSERT INTO team (id, name, owner_id)

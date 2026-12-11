@@ -15,7 +15,7 @@ async fn unchanged_ten_thousand_message_sync_preserves_the_committed_revision(po
         grant_generation: GrantGeneration::new(1),
     };
     sqlx::query!(
-        "INSERT INTO email_links(id,macro_id,provider) VALUES($1,'owner','IMAP')",
+        "INSERT INTO email_links(id,rox_id,provider) VALUES($1,'owner','IMAP')",
         binding.link_id
     )
     .execute(&pool)

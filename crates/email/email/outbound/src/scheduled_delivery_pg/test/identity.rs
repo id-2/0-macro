@@ -268,11 +268,11 @@ async fn duplicate_attachment_references_survive_reconciliation(
     .execute(&pool)
     .await?;
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, 'delivery-user', 'sent-cache@example.com', 'cus_delivery_test')",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, 'delivery-user', 'sent-cache@example.com', 'cus_delivery_test')",
         sfs,
     ).execute(&pool).await?;
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id)
+        r#"INSERT INTO "User" (id, email, rox_user_id)
            VALUES ('macro|sent-cache@example.com', 'sent-cache@example.com', $1)"#,
         sfs,
     )

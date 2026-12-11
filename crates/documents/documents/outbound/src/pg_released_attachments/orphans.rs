@@ -75,12 +75,12 @@ impl OrphanedAttachmentRepo for PgReleasedAttachmentRepo {
                 d.id AS "document_id!",
                 source.from_import AS "source_from_import!",
                 EXISTS (
-                    SELECT 1 FROM email_links l WHERE l.macro_id = d.owner OFFSET 0
+                    SELECT 1 FROM email_links l WHERE l.rox_id = d.owner OFFSET 0
                 ) AS "mailbox_kept!",
                 EXISTS (
                     SELECT 1
                     FROM email_links l
-                    WHERE l.macro_id = d.owner AND l.created_at < d."createdAt"
+                    WHERE l.rox_id = d.owner AND l.created_at < d."createdAt"
                     OFFSET 0
                 ) AS "mailbox_predates_document!",
                 EXISTS (

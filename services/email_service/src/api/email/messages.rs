@@ -74,7 +74,7 @@ async fn send_message_handler(
         Uuid::parse_str(&authorization.authorization.user.user_context.fusion_user_id).ok();
     ctx.rox_inbound
         .verify_outbound_sender_if_rox(
-            authorization.authorization.user.macro_user_id.as_ref(),
+            authorization.authorization.user.rox_user_id.as_ref(),
             rox_user_uuid,
             effective_from,
         )

@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT muv.rox_user_id\n            FROM voice v\n            JOIN rox_user_voice muv ON muv.voice_id = v.id\n            WHERE (v.embedding <=> $1) <= $2\n            ORDER BY v.embedding <=> $1 ASC\n            LIMIT 1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rox_user_id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        {
+          "Custom": {
+            "name": "vector",
+            "kind": "Simple"
+          }
+        },
+        "Float8"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "e852013f9244b2b1a3de965e9bc3d4bc560534ff0e34bfc0fe586e015b29a0c9"
+}

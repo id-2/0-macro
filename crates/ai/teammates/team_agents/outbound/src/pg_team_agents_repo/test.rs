@@ -9,20 +9,20 @@ use team_agents_core::ports::TeamAgentManagers;
 const TEAM: Uuid = Uuid::from_u128(0x0193_a1b2_0000_7000_8000_0000_0000_00aa);
 
 async fn insert_team(pool: &PgPool) {
-    let macro_user_id = Uuid::from_u128(0x0193_a1b2_0000_7000_8000_0000_0000_0011);
+    let rox_user_id = Uuid::from_u128(0x0193_a1b2_0000_7000_8000_0000_0000_0011);
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, 'admin@example.com', 'admin@example.com', 'cus_admin')
         "#,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ('macro|admin@example.com', 'admin@example.com', $1)"#,
-        macro_user_id,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ('macro|admin@example.com', 'admin@example.com', $1)"#,
+        rox_user_id,
     )
     .execute(pool)
     .await
@@ -389,7 +389,7 @@ async fn an_edit_changes_the_seed_and_the_names_and_picture_macro_shows(pool: Pg
             SELECT u.name, u."firstName" AS first_name_on_user,
                    info.first_name, info.profile_picture
             FROM "User" u
-            JOIN macro_user_info info ON info.macro_user_id = u.macro_user_id
+            JOIN rox_user_info info ON info.rox_user_id = u.rox_user_id
             WHERE u.id = $1
             "#,
             user_id,

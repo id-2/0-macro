@@ -339,7 +339,7 @@ struct InfraEnv {
 impl InfraEnv {
     fn local(browser_origin: &str) -> Self {
         InfraEnv {
-            database_url: "postgres://user:password@postgres:5432/macrodb".into(),
+            database_url: "postgres://user:password@postgres:5432/roxdb".into(),
             redis_uri: "redis://redis:6379".into(),
             opensearch_url: "http://search:9200".into(),
             local_aws_url: "http://localstack:4566".into(),
@@ -893,7 +893,7 @@ impl BootStubEnv {
         // email_service / connection_gateway open their own Postgres pool.
         env.insert(
             "ROX_DB_URL".into(),
-            "postgres://user:password@postgres:5432/macrodb".into(),
+            "postgres://user:password@postgres:5432/roxdb".into(),
         );
         // The harness requires Pipedream credentials even when integrations
         // are unused. Real credentials can override these boot placeholders.

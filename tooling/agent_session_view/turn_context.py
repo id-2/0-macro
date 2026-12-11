@@ -32,7 +32,7 @@ REPEATED_FAILURES = 3
 PROMPT_GROUPS = [
     ("system", ["preamble", "identity", "session_instructions", "session_note", "opener_note", "memory",
                 "model_id", "connected_integrations", "unsectioned"]),
-    ("macro prompt + area guides", ["macro_prompt"]),
+    ("macro prompt + area guides", ["rox_prompt"]),
     ("<rox_sdk>", ["sdk_docs"]),
     ("tools", ["tools.eager", "tools.loaded"]),
     ("history", ["history"]),

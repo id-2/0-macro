@@ -298,7 +298,7 @@ async fn task_receipt<
 ) -> Result<EntityAccessReceipt<T>, TimeTrackingApiError> {
     Ok(access
         .generate_entity_access_receipt::<T>(
-            &user.authorization.macro_user_id,
+            &user.authorization.rox_user_id,
             None,
             task_id,
             EntityType::Document,
@@ -570,7 +570,7 @@ where
     let logged = state
         .service
         .update_entry(
-            &user.authorization.macro_user_id,
+            &user.authorization.rox_user_id,
             params.entry_id,
             TimeEntryChanges {
                 date: request.date,
@@ -613,7 +613,7 @@ where
 {
     let total = state
         .service
-        .delete_entry(&user.authorization.macro_user_id, params.entry_id)
+        .delete_entry(&user.authorization.rox_user_id, params.entry_id)
         .await?;
     Ok(Json(total))
 }
@@ -643,7 +643,7 @@ where
     Ok(Json(
         state
             .service
-            .timer(&user.authorization.macro_user_id)
+            .timer(&user.authorization.rox_user_id)
             .await?,
     ))
 }
@@ -735,7 +735,7 @@ where
     };
     let stopped = state
         .service
-        .stop_timer(&user.authorization.macro_user_id, stop)
+        .stop_timer(&user.authorization.rox_user_id, stop)
         .await?;
     Ok(Json(stopped))
 }
@@ -768,7 +768,7 @@ where
 {
     state
         .service
-        .discard_timer(&user.authorization.macro_user_id, request.timer_id)
+        .discard_timer(&user.authorization.rox_user_id, request.timer_id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }

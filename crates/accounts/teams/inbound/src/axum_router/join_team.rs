@@ -47,7 +47,7 @@ pub async fn handler<
         .service
         .join_team(
             &team_invite_id,
-            &authorization.authorization.user.macro_user_id,
+            &authorization.authorization.user.rox_user_id,
         )
         .await?;
     Ok(())

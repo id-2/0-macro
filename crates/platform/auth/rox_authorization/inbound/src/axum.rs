@@ -79,7 +79,7 @@ pub enum ActingEntity<'a> {
 impl<'a> From<&'a RoxAuthorization> for ActingEntity<'a> {
     fn from(authorization: &'a RoxAuthorization) -> Self {
         match authorization {
-            RoxAuthorization::User(user) => Self::User(user.macro_user_id.as_ref()),
+            RoxAuthorization::User(user) => Self::User(user.rox_user_id.as_ref()),
             RoxAuthorization::Bot(bot) => Self::Bot(bot.bot_id),
             RoxAuthorization::Harness(harness) => Self::Harness(harness.harness_id),
             RoxAuthorization::Internal(_) => Self::Internal,
@@ -146,7 +146,7 @@ pub(super) fn authenticated_user(
     user_context: UserContext,
     origin: CredentialOrigin,
 ) -> Result<RoxUserAuthentication, RoxAuthorizationRejection> {
-    let macro_user_id = RoxUserIdStr::parse_from_str(&user_context.user_id)
+    let rox_user_id = RoxUserIdStr::parse_from_str(&user_context.user_id)
         .map(CowLike::into_owned)
         .map_err(|error| {
             tracing::error!(error=?error, "authorized context contained invalid macro user id");
@@ -160,7 +160,7 @@ pub(super) fn authenticated_user(
         agent_via: None,
         routine_id: None,
         artifact_id: None,
-        macro_user_id,
+        rox_user_id,
         user_context,
     })
 }

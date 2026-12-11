@@ -50,7 +50,7 @@ fn colleague_joined_is_an_organization_notice_that_links_to_signup() {
     assert!(
         email
             .body
-            .contains("href=\"macro-unsubscribe:colleague_joined_macro\"")
+            .contains("href=\"macro-unsubscribe:colleague_joined_rox\"")
     );
     assert!(email.body.contains("54 W 21st St, Suite 503, New York, NY"));
     assert!(email.body.contains("/app/signup\""));

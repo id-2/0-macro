@@ -140,7 +140,7 @@ where
         .sql
         .execute(
             Viewer {
-                user_id: user.authorization.user.macro_user_id,
+                user_id: user.authorization.user.rox_user_id,
                 acting_bot: None,
             },
             SqlRequest {
@@ -242,7 +242,7 @@ where
         .sql
         .save_query(
             Viewer {
-                user_id: user.authorization.user.macro_user_id,
+                user_id: user.authorization.user.rox_user_id,
                 acting_bot: None,
             },
             request.database_id,

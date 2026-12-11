@@ -254,7 +254,7 @@ where
         state
             .service
             .feed(
-                &user.authorization.macro_user_id,
+                &user.authorization.rox_user_id,
                 caller,
                 query.timezone,
                 query.limit.map(|limit| usize::from(limit.get())),
@@ -290,7 +290,7 @@ where
     let caller = caller(&user.authorization, &headers);
     state
         .service
-        .viewed(&user.authorization.macro_user_id, caller)
+        .viewed(&user.authorization.rox_user_id, caller)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -338,7 +338,7 @@ where
     };
     state
         .service
-        .accept(&user.authorization.macro_user_id, caller, id, accept)
+        .accept(&user.authorization.rox_user_id, caller, id, accept)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -371,7 +371,7 @@ where
     let caller = caller(&user.authorization, &headers);
     state
         .service
-        .dismiss(&user.authorization.macro_user_id, caller, id)
+        .dismiss(&user.authorization.rox_user_id, caller, id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -407,7 +407,7 @@ where
     let caller = caller(&user.authorization, &headers);
     state
         .service
-        .restore(&user.authorization.macro_user_id, caller, id)
+        .restore(&user.authorization.rox_user_id, caller, id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -441,7 +441,7 @@ where
     let caller = caller(&user.authorization, &headers);
     state
         .service
-        .stop_run(&user.authorization.macro_user_id, caller, id)
+        .stop_run(&user.authorization.rox_user_id, caller, id)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }

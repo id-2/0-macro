@@ -1,4 +1,4 @@
-INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
 ('00000000-0000-4000-8000-000000000001', 'viewer', 'viewer@example.com', 'cus_named_viewer'),
 ('00000000-0000-4000-8000-000000000002', 'terot', 'tero.t@example.com', 'cus_named_teammate'),
 ('00000000-0000-4000-8000-000000000003', 'nyland', 'nyland@example.com', 'cus_named_nyland'),
@@ -9,7 +9,7 @@ INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
 ('00000000-0000-4000-8000-000000000008', 'stranger', 'stranger@example.com', 'cus_named_stranger'),
 ('00000000-0000-4000-8000-000000000009', 'terostranger', 'tero.stranger@example.com', 'cus_named_tero_stranger');
 
-INSERT INTO "User" (id, email, macro_user_id) VALUES
+INSERT INTO "User" (id, email, rox_user_id) VALUES
 ('macro|viewer@example.com', 'viewer@example.com', '00000000-0000-4000-8000-000000000001'),
 ('macro|tero.t@example.com', 'tero.t@example.com', '00000000-0000-4000-8000-000000000002'),
 ('macro|nyland@example.com', 'nyland@example.com', '00000000-0000-4000-8000-000000000003'),
@@ -21,7 +21,7 @@ INSERT INTO "User" (id, email, macro_user_id) VALUES
 ('macro|tero.stranger@example.com', 'tero.stranger@example.com', '00000000-0000-4000-8000-000000000009');
 
 -- "nameless" has a profile row without a name, so the viewer's label names them.
-INSERT INTO macro_user_info (macro_user_id, first_name, last_name) VALUES
+INSERT INTO rox_user_info (rox_user_id, first_name, last_name) VALUES
 ('00000000-0000-4000-8000-000000000001', 'Viewer', 'Person'),
 ('00000000-0000-4000-8000-000000000002', 'Tero', 'Teammate'),
 ('00000000-0000-4000-8000-000000000003', 'Tero', 'Nyland'),
@@ -39,7 +39,7 @@ INSERT INTO team_user (user_id, team_id, team_role) VALUES
 ('macro|tero.t@example.com', '00000000-0000-4000-9000-000000000001', 'member');
 
 -- The viewer has two mailboxes; the one whose id sorts first names Tessa.
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active) VALUES
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active) VALUES
 ('00000000-0000-4000-a000-000000000001', 'macro|viewer@example.com', 'named-viewer-1', 'viewer@example.com', 'GMAIL', true),
 ('00000000-0000-4000-a000-000000000002', 'macro|viewer@example.com', 'named-viewer-2', 'viewer.two@example.com', 'GMAIL', true),
 ('00000000-0000-4000-a000-000000000003', 'macro|stranger@example.com', 'named-stranger', 'stranger@example.com', 'GMAIL', true);

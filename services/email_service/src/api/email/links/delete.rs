@@ -15,7 +15,7 @@ use {
 ///
 /// For an inbox the caller owns this enqueues a full cascade teardown
 /// (`LinkManagerMessage::DeleteLink`). For an inbox reached via delegation it
-/// only drops the `macro_user_links` edge, leaving the owner's data intact.
+/// only drops the `rox_user_links` edge, leaving the owner's data intact.
 #[utoipa::path(
     delete,
     tag = "Links",
@@ -39,7 +39,7 @@ pub async fn delete_link_handler(
     Path(link_id): Path<Uuid>,
 ) -> Result<Response, InboxActionError> {
     let actor = InboxActor {
-        macro_id: authorization.authorization.user.macro_user_id.clone(),
+        rox_id: authorization.authorization.user.rox_user_id.clone(),
         credential_owner: authorization
             .authorization
             .user

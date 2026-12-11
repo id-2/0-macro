@@ -1,7 +1,7 @@
-INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
 ('019a0000-0000-7000-8000-000000000001', 'call-model-a', 'call-model-a@test.com', 'call-model-a'),
 ('019a0000-0000-7000-8000-000000000002', 'call-model-b', 'call-model-b@test.com', 'call-model-b');
-INSERT INTO "User" (id, email, macro_user_id) VALUES
+INSERT INTO "User" (id, email, rox_user_id) VALUES
 ('macro|call-model-a@test.com', 'call-model-a@test.com', '019a0000-0000-7000-8000-000000000001'),
 ('macro|call-model-b@test.com', 'call-model-b@test.com', '019a0000-0000-7000-8000-000000000002');
 INSERT INTO "SharePermission" (id) VALUES ('call-model-live'), ('call-model-archive'), ('call-model-former-owner');

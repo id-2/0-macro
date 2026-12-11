@@ -32,7 +32,7 @@ export type EventType = {
   durationMinutes: number;
   location: string;
   /** Create a Macro call and attach its join link when someone books. */
-  macroCall: boolean;
+  roxCall: boolean;
   googleMeet: boolean;
   /**
    * Connected inbox whose primary calendar takes this personal link's
@@ -155,7 +155,7 @@ export type PublicEvent = Pick<
   | 'description'
   | 'durationMinutes'
   | 'location'
-  | 'macroCall'
+  | 'roxCall'
   | 'googleMeet'
   | 'questions'
   | 'requiresConfirmation'
@@ -216,7 +216,7 @@ export function newEventType(
     description: '',
     durationMinutes: 30,
     location: '',
-    macroCall: true,
+    roxCall: true,
     googleMeet: false,
     emailLinkId: null,
     enabled: false,
@@ -243,7 +243,7 @@ export function newDefaultBookingLink(
     description: `Book a meeting with ${displayName}`,
     durationMinutes: 30,
     location: '',
-    macroCall: true,
+    roxCall: true,
     googleMeet: false,
     emailLinkId: null,
     enabled: true,
@@ -263,7 +263,7 @@ export function newDefaultBookingLink(
 
 /** What guests see as the meeting place before a join link exists. */
 type MeetingPlaceSource = {
-  macroCall?: boolean;
+  roxCall?: boolean;
   googleMeet: boolean;
   location: string;
 };
@@ -276,7 +276,7 @@ export type MeetingPlace =
   | { kind: 'unnamed' };
 
 export function meetingPlace(event: MeetingPlaceSource): MeetingPlace {
-  if (event.macroCall) return { kind: 'macro-call' };
+  if (event.roxCall) return { kind: 'macro-call' };
   if (event.googleMeet) return { kind: 'video' };
   if (event.location) return { kind: 'location', location: event.location };
   return { kind: 'unnamed' };

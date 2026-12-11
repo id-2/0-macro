@@ -113,7 +113,7 @@ async function startAuthService(
         .join(',');
       await stack.sql(
         `INSERT INTO in_progress_user_link
-           (id, macro_user_id, linked_email, email_provider, requested_google_scopes, granted_google_scopes)
+           (id, rox_user_id, linked_email, email_provider, requested_google_scopes, granted_google_scopes)
          VALUES ('${start.linkId}', '${user.fusionUserId}', '${address}',
                  'GMAIL'::email_user_provider_enum, ARRAY[${scopes}]::text[], ARRAY[${scopes}]::text[])
          RETURNING id`

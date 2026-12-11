@@ -86,7 +86,7 @@ export function withInboxRemovals(
     ...response,
     links: response.links.flatMap((link) => {
       if (!removing.has(link.id)) return [link];
-      return link.macro_id === account.userId
+      return link.rox_id === account.userId
         ? [{ ...link, removing: true }]
         : [];
     }),
@@ -111,7 +111,7 @@ export function rememberInboxRemoval(
   account: QueryAccount,
   link: EmailLink
 ): void {
-  if (link.macro_id !== account.userId) return;
+  if (link.rox_id !== account.userId) return;
   let pending = pendingRemovals.get(client);
   if (!pending) {
     pending = new Map();
@@ -166,7 +166,7 @@ export function withInboxRemoved(
 ): EmailLink[] {
   return links.flatMap((link) => {
     if (link.id !== linkId) return [link];
-    if (link.macro_id !== viewerId) return [];
+    if (link.rox_id !== viewerId) return [];
     return [{ ...link, removing: true }];
   });
 }

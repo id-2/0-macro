@@ -11,12 +11,12 @@ async fn private_records_deny_members_admins_and_team_owners_in_every_receipt_pa
     use entity_access_core::models::EntityType;
 
     let owner = "macro|private@example.com";
-    let macro_user = Uuid::now_v7();
-    sqlx::query!("INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, 'private', 'private@example.com', 'fixture_private')", macro_user).execute(&pool).await?;
+    let rox_user = Uuid::now_v7();
+    sqlx::query!("INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, 'private', 'private@example.com', 'fixture_private')", rox_user).execute(&pool).await?;
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, 'private@example.com', $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'private@example.com', $2)"#,
         owner,
-        macro_user
+        rox_user
     )
     .execute(&pool)
     .await?;

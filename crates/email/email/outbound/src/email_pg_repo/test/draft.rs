@@ -405,7 +405,7 @@ async fn test_cross_inbox_reply_drafts(pool: Pool<Postgres>) -> anyhow::Result<(
         r#"
         INSERT INTO email_mailbox_drafts (message_id, link_id, generation, actor_id,
                                           desired_content, provider_id, state)
-        SELECT m.id, m.link_id, l.sync_generation, l.macro_id, '{}', m.provider_id, 'synced'
+        SELECT m.id, m.link_id, l.sync_generation, l.rox_id, '{}', m.provider_id, 'synced'
         FROM email_messages m JOIN email_links l ON l.id = m.link_id
         WHERE m.id = $1
         "#,
@@ -688,7 +688,7 @@ async fn test_insert_draft_message_into_existing_thread(
         bcc: vec![],
         body_text: Some("Hello".to_string()),
         body_html: Some("<p>Hello</p>".to_string()),
-        body_macro: None,
+        body_rox: None,
         headers_json: None,
         send_time: None,
         actor_id: None,
@@ -782,7 +782,7 @@ async fn test_insert_draft_message_with_new_thread(pool: Pool<Postgres>) -> anyh
         bcc: vec![],
         body_text: Some("New thread body".to_string()),
         body_html: None,
-        body_macro: None,
+        body_rox: None,
         headers_json: None,
         send_time: None,
         actor_id: None,
@@ -866,7 +866,7 @@ async fn test_autosave_ignores_send_time_but_immediate_send_preserves_undo_sched
         bcc: vec![],
         body_text: None,
         body_html: None,
-        body_macro: None,
+        body_rox: None,
         headers_json: None,
         send_time: Some(send_time),
         actor_id: None,
@@ -961,7 +961,7 @@ async fn test_insert_draft_message_upsert_existing(pool: Pool<Postgres>) -> anyh
         bcc: vec![],
         body_text: Some("Updated body".to_string()),
         body_html: None,
-        body_macro: None,
+        body_rox: None,
         headers_json: None,
         send_time: None,
         actor_id: None,
@@ -1048,7 +1048,7 @@ async fn test_insert_draft_message_updates_thread_metadata(
         bcc: vec![],
         body_text: None,
         body_html: None,
-        body_macro: None,
+        body_rox: None,
         headers_json: None,
         send_time: None,
         actor_id: None,
@@ -1110,7 +1110,7 @@ async fn test_insert_message_with_is_draft_false(pool: Pool<Postgres>) -> anyhow
         bcc: vec![],
         body_text: Some("This is a sent message".to_string()),
         body_html: None,
-        body_macro: None,
+        body_rox: None,
         headers_json: None,
         send_time: None,
         actor_id: None,
@@ -1547,7 +1547,7 @@ fn resolved_input(db_id: Uuid, thread_db_id: Uuid) -> ResolvedDraftInput {
         bcc: vec![],
         body_text: Some("attacker content".to_string()),
         body_html: Some("<p>attacker content</p>".to_string()),
-        body_macro: None,
+        body_rox: None,
         headers_json: None,
         send_time: None,
         actor_id: None,
@@ -1706,7 +1706,7 @@ async fn draft_save_and_delete_spans_record_no_personal_data(
     let telemetry = email_core::telemetry_capture::Telemetry::default();
     let _guard = telemetry.install();
     let inbox = Uuid::parse_str("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")?;
-    let owner = sqlx::query_scalar!("SELECT macro_id FROM email_links WHERE id = $1", inbox)
+    let owner = sqlx::query_scalar!("SELECT rox_id FROM email_links WHERE id = $1", inbox)
         .fetch_one(&pool)
         .await?;
     let actor = RoxUserIdStr::parse_from_str(&owner)?;
@@ -1731,7 +1731,7 @@ async fn draft_save_and_delete_spans_record_no_personal_data(
         bcc: vec![],
         body_text: Some("See you Tuesday".to_owned()),
         body_html: None,
-        body_macro: None,
+        body_rox: None,
         body_markdown: None,
         headers_json: None,
         send_time: None,

@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT l.rox_id AS \"rox_id!\"\n        FROM email_threads et\n        JOIN email_links l ON et.link_id = l.id\n        WHERE et.id = $1\n        UNION\n        SELECT mul.primary_rox_id\n        FROM email_threads et\n        JOIN email_links l ON et.link_id = l.id\n        JOIN rox_user_links mul ON mul.link_id = l.id\n        WHERE et.id = $1\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "rox_id!",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "ca48c8555cebcf551948dcc6d48f4fc2d4c8cfc449155e1c0d264ff63709e31b"
+}

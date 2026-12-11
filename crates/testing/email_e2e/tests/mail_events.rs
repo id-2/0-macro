@@ -56,7 +56,7 @@ async fn received_and_sent_mail_is_published_once(provider: Provider) -> Result<
     let received = wait_for_event(&stack, &ada_inbox, "email.message_received").await?;
     assert_eq!(received["thread_id"], preview["id"], "{received}");
     assert_eq!(received["provider_message_id"], delivered.id.as_str());
-    assert_eq!(received["owner"], ada.macro_id());
+    assert_eq!(received["owner"], ada.rox_id());
     assert_eq!(received["from_email"], "carol@example.net");
     assert_eq!(received["is_new_thread"], true);
 
@@ -80,7 +80,7 @@ async fn received_and_sent_mail_is_published_once(provider: Provider) -> Result<
     assert_eq!(published["origin"], "user_action", "{published}");
     assert_eq!(published["message_id"], sent["db_id"]);
     assert_eq!(published["provider_message_id"], at_provider.id.as_str());
-    assert_eq!(published["actor"], ada.macro_id());
+    assert_eq!(published["actor"], ada.rox_id());
     assert_eq!(published["to_emails"], json!([grace.email()]));
 
     // The recipient's side hears of the same mail as received.

@@ -159,7 +159,7 @@ pub async fn seed_inbox(
 ) {
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider,
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider,
                                  is_sync_active, created_at, updated_at)
         VALUES ($1::uuid, 'macro|' || $2::text, $1::uuid, $2::text, 'GMAIL', true, NOW(), NOW())
         ON CONFLICT DO NOTHING

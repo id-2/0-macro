@@ -525,20 +525,20 @@ const TEAMMATE: &str = "macro|tess@example.com";
 
 /// Puts the mailbox's owner on a team with `TEAMMATE`.
 async fn on_a_team(pool: &PgPool) {
-    let macro_user_id = Uuid::now_v7();
+    let rox_user_id = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
-        macro_user_id,
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
+        rox_user_id,
         TEAMMATE,
-        format!("cus_{macro_user_id}"),
+        format!("cus_{rox_user_id}"),
     )
     .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, 'tess@example.com', $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'tess@example.com', $2)"#,
         TEAMMATE,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await

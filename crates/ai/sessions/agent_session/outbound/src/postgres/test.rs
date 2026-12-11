@@ -78,15 +78,15 @@ fn user_id(value: &str) -> RoxUserIdStr<'static> {
 /// The fixed owner every [`new_session`] fixture uses.
 pub(super) const OWNER: &str = "macro|agent-session-owner@example.com";
 
-/// Insert a `"User"` row (and its `macro_user` parent) for user-owned sessions
+/// Insert a `"User"` row (and its `rox_user` parent) for user-owned sessions
 /// and their user history.
 async fn insert_user(pool: &PgPool, user_id: &str) {
     let email = user_id.strip_prefix("macro|").unwrap_or(user_id);
     // The no-op update makes the existing row's id come back when the user
     // was already seeded by an earlier call.
-    let macro_user_id = sqlx::query_scalar!(
+    let rox_user_id = sqlx::query_scalar!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, $2, $3, $4)
         ON CONFLICT (username) DO UPDATE SET username = EXCLUDED.username
         RETURNING id
@@ -98,16 +98,16 @@ async fn insert_user(pool: &PgPool, user_id: &str) {
     )
     .fetch_one(pool)
     .await
-    .expect("insert macro_user");
+    .expect("insert rox_user");
     sqlx::query!(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         VALUES ($1, $2, $3)
         ON CONFLICT (id) DO NOTHING
         "#,
         user_id,
         email,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await

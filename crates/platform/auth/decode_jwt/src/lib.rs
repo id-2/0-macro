@@ -49,7 +49,7 @@ pub struct DecodedJwt {
     pub jwt_context: Option<JwtContext>,
 
     /// the parsed macro user id of the user
-    pub macro_user_id: RoxUserIdStr<'static>,
+    pub rox_user_id: RoxUserIdStr<'static>,
 }
 
 impl<S> FromRequestParts<S> for DecodedJwt
@@ -90,7 +90,7 @@ impl DecodedJwt {
         if cfg!(feature = "local_auth") && std::env::var("LOCAL_USER_ID").is_ok() {
             let user_id =
                 std::env::var("LOCAL_USER_ID").unwrap_or("macro|orguser@org.com".to_string());
-            let Ok(macro_user_id) =
+            let Ok(rox_user_id) =
                 RoxUserIdStr::parse_from_str(&user_id).map(CowLike::into_owned)
             else {
                 return Err(DecodeJwtError::InvalidUserId(user_id));
@@ -110,7 +110,7 @@ impl DecodedJwt {
                     permissions: None,
                 },
                 jwt_context: None,
-                macro_user_id,
+                rox_user_id,
             });
         }
 
@@ -138,15 +138,15 @@ impl DecodedJwt {
 
         let (user_id, fusion_user_id, organization_id) = match &jwt {
             JwtToken::RoxAccessToken(token) => (
-                token.macro_user_id.clone(),
+                token.rox_user_id.clone(),
                 token
-                    .root_macro_id
+                    .root_rox_id
                     .clone()
                     .unwrap_or_else(|| token.fusion_user_id.clone()),
                 token.rox_organization_id,
             ),
             JwtToken::RoxApiToken(token) => (
-                token.macro_user_id.clone(),
+                token.rox_user_id.clone(),
                 token.fusion_user_id.clone(),
                 token.rox_organization_id,
             ),
@@ -161,7 +161,7 @@ impl DecodedJwt {
             None
         };
 
-        let Ok(macro_user_id) = RoxUserIdStr::parse_from_str(&user_id).map(CowLike::into_owned)
+        let Ok(rox_user_id) = RoxUserIdStr::parse_from_str(&user_id).map(CowLike::into_owned)
         else {
             return Err(DecodeJwtError::InvalidUserId(user_id));
         };
@@ -174,7 +174,7 @@ impl DecodedJwt {
                 permissions: None,
             },
             jwt_context,
-            macro_user_id,
+            rox_user_id,
         })
     }
 }

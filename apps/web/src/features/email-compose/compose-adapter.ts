@@ -443,7 +443,7 @@ export function createEmailComposeContext(): EmailComposeContext {
                 bcc: contacts(draft.bcc),
                 subject: draft.subject,
                 body_text: draft.bodyText,
-                body_macro: draft.bodyMacro,
+                body_rox: draft.bodyRox,
                 body_html_sanitized: draft.optimisticBodyHtml,
                 replying_to_id:
                   draft.replyingToId == null
@@ -518,7 +518,7 @@ export function createEmailComposeContext(): EmailComposeContext {
           includeSignature: input.message.include_signature,
           restoreBodyHtml: input.restoreBodyHtml,
           restoreBodyText: input.restoreBodyText,
-          restoreBodyMacro: input.restoreBodyMacro,
+          restoreBodyRox: input.restoreBodyRox,
         });
         // The thread shown after Send renders from this snapshot on mount; it
         // must already hold the send, or the thread shows the draft instead.

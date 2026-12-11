@@ -43,8 +43,8 @@ pub async fn handler(
     Query(params): Query<ProfilePictureQueryParams>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
 ) -> Result<Response, Response> {
-    let macro_user_id = authorization.authorization.user.macro_user_id.clone();
-    throttle_set(&ctx, macro_user_id.as_ref())
+    let rox_user_id = authorization.authorization.user.rox_user_id.clone();
+    throttle_set(&ctx, rox_user_id.as_ref())
         .await
         .map_err(IntoResponse::into_response)?;
 
@@ -61,7 +61,7 @@ pub async fn handler(
     })?;
     publish_picture_changed(
         &ctx,
-        picture_changed_metadata(macro_user_id, None, &params.url),
+        picture_changed_metadata(rox_user_id, None, &params.url),
     );
     Ok((StatusCode::OK, Json(EmptyResponse {})).into_response())
 }

@@ -85,7 +85,7 @@ async function generateAccessToken(params: {
     organizationId,
   } = params;
 
-  const macroUserId = `macro|${email}`;
+  const roxUserId = `macro|${email}`;
 
   const payload: Record<string, unknown> = {
     aud: audience,
@@ -93,7 +93,7 @@ async function generateAccessToken(params: {
     iss: issuer,
     email: email,
     fusion_user_id: fusionUserId,
-    macro_user_id: macroUserId,
+    rox_user_id: roxUserId,
   };
 
   if (organizationId !== undefined) {
@@ -122,12 +122,12 @@ async function generateMacroApiToken(params: {
   const { email, privateKey, issuer, expiryMinutes, fusionUserId, organizationId } =
     params;
 
-  const macroUserId = `macro|${email}`;
+  const roxUserId = `macro|${email}`;
 
   const payload: Record<string, unknown> = {
     iss: issuer,
     fusion_user_id: fusionUserId,
-    macro_user_id: macroUserId,
+    rox_user_id: roxUserId,
   };
 
   if (organizationId !== undefined) {
@@ -207,7 +207,7 @@ async function main() {
   const email = values.email!;
   const expiryMinutes = parseInt(values.expiry!, 10);
   const output = values.output as "cookies" | "json" | "env";
-  const macroUserId = `macro|${email}`;
+  const roxUserId = `macro|${email}`;
   const fusionUserId = values["fusion-user-id"] ?? crypto.randomUUID();
   const organizationId = values["organization-id"]
     ? parseInt(values["organization-id"], 10)
@@ -254,7 +254,7 @@ async function main() {
       rox_api_token: macroApiToken,
       access_token_cookie_name: config.accessTokenCookie,
       email,
-      macro_user_id: macroUserId,
+      rox_user_id: roxUserId,
       fusion_user_id: fusionUserId,
       expires_at: expiryTime.toISOString(),
       environment: env,

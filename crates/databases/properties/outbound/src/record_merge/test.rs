@@ -14,17 +14,17 @@ const COMPANIES: &str = "00000001-0000-0000-0000-00000000000c";
 const REVENUE: &str = "00000001-0000-0000-0000-000000000012";
 
 async fn setup(pool: &PgPool) -> Uuid {
-    let macro_user = Uuid::now_v7();
+    let rox_user = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, 'merge-props', 'merge-props@example.com', 'merge-props')",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, 'merge-props', 'merge-props@example.com', 'merge-props')",
     )
-    .bind(macro_user)
+    .bind(rox_user)
     .execute(pool)
     .await
     .unwrap();
-    sqlx::query(r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, 'merge-props@example.com', $2)"#)
+    sqlx::query(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'merge-props@example.com', $2)"#)
         .bind(USER)
-        .bind(macro_user)
+        .bind(rox_user)
         .execute(pool)
         .await
         .unwrap();

@@ -239,7 +239,7 @@ where
     Auth: RoxAuthorizationService,
 {
     let receipt = ChannelLabelsReceipt::from_access(
-        user.authorization.macro_user_id,
+        user.authorization.rox_user_id,
         access.entity_access_receipt,
         scope.scope,
     )?;
@@ -283,7 +283,7 @@ where
     Auth: RoxAuthorizationService,
 {
     let receipt = ChannelLabelsReceipt::from_access(
-        user.authorization.macro_user_id,
+        user.authorization.rox_user_id,
         access.entity_access_receipt,
         scope.scope,
     )?;
@@ -333,7 +333,7 @@ where
     Eas: EntityAccessService,
     Auth: RoxAuthorizationService,
 {
-    let actor = user.authorization.macro_user_id;
+    let actor = user.authorization.rox_user_id;
     let target = req
         .target_scope
         .map(|selection| {
@@ -388,7 +388,7 @@ where
     Auth: RoxAuthorizationService,
 {
     let receipt = ChannelLabelsReceipt::from_access(
-        user.authorization.macro_user_id,
+        user.authorization.rox_user_id,
         access.entity_access_receipt,
         scope.scope,
     )?;
@@ -431,7 +431,7 @@ where
     Auth: RoxAuthorizationService,
 {
     let receipt = ChannelLabelsReceipt::from_access(
-        user.authorization.macro_user_id,
+        user.authorization.rox_user_id,
         access.entity_access_receipt,
         scope.scope,
     )?;
@@ -472,7 +472,7 @@ where
     Auth: RoxAuthorizationService,
 {
     let receipt = ChannelLabelsReceipt::from_access(
-        user.authorization.macro_user_id,
+        user.authorization.rox_user_id,
         access.entity_access_receipt,
         scope.scope,
     )?;

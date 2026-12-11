@@ -1,4 +1,4 @@
-import { emailToMacroId, tryRoxId } from '@core/user/macroId';
+import { emailToRoxId, tryRoxId } from '@core/user/roxId';
 import { normalizeNameText } from '@core/util/name-match-score';
 import type { CacheHost } from '@graphql-cache/host/types';
 import {
@@ -160,7 +160,7 @@ async function serverReference(
         if (
           !id ||
           UTF8.encode(id).length > MAX_CONTACT_ID_BYTES ||
-          emailToMacroId(record.email.toLowerCase()) !== id ||
+          emailToRoxId(record.email.toLowerCase()) !== id ||
           contactRecordKey(viewer, id) !== `GraphqlContact:${record.id}`
         )
           throw new ContactDirectoryScopeError();

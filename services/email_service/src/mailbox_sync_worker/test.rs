@@ -116,7 +116,7 @@ async fn mailbox(db: &PgPool, folder: &str, synced: bool, due: &str) -> Uuid {
     let link = rox_uuid::generate_uuid_v7();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider,grant_generation)
+        INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,grant_generation)
         VALUES ($1,$2,'outlook-owner',$3,'OUTLOOK',1)
     "#,
         link,

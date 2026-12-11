@@ -25,13 +25,13 @@ pub struct StarterDocumentsResponse {
         (status = 401, body = GenericErrorResponse),
     )
 )]
-#[tracing::instrument(skip(user), fields(user_id=?user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(user), fields(user_id=?user.authorization.user.rox_user_id))]
 #[axum::debug_handler(state = crate::api::context::ApiContext)]
 pub async fn handler(
     user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
 ) -> Json<StarterDocumentsResponse> {
     Json(StarterDocumentsResponse {
-        how_to_guide_id: starter_doc_id(&user.authorization.user.macro_user_id, HOW_TO_GUIDE_NAME)
+        how_to_guide_id: starter_doc_id(&user.authorization.user.rox_user_id, HOW_TO_GUIDE_NAME)
             .to_string(),
     })
 }

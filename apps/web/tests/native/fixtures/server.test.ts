@@ -77,7 +77,7 @@ test.each([false, true])(
       (filterMatrix ? [EMAIL, 'other@example.com'] : [EMAIL]).map(
         (emailAddress, index) => ({
           id: fixtureId(1000 + index),
-          macroId: USER_ID,
+          roxId: USER_ID,
           provider: 'GMAIL',
           emailAddress,
           photoUrl: null,

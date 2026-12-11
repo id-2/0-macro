@@ -224,7 +224,7 @@ async fn seed_users(ctx: &SeedCliContext, spec: &ScenarioSpec) -> anyhow::Result
     println!("Seeding {} users", spec.users.len());
 
     // Create the FusionAuth accounts first: the signup webhook writes the
-    // base macrodb rows, and it refuses to create an account whose email
+    // base roxdb rows, and it refuses to create an account whose email
     // already has a User row — so FusionAuth must come before our upserts
     // for seeded users to be log-in-able through the real flow.
     let mut fusionauth_reachable = true;
@@ -260,7 +260,7 @@ async fn seed_users(ctx: &SeedCliContext, spec: &ScenarioSpec) -> anyhow::Result
             .adopt_or_seed_user(crate::service::db::AdoptOrSeedUserArgs {
                 email: user.email.clone(),
                 user_id: spec.user_id(key),
-                derived_macro_user_id: spec.rox_user_uuid(key),
+                derived_rox_user_id: spec.rox_user_uuid(key),
                 first_name: user
                     .first_name
                     .clone()
@@ -928,7 +928,7 @@ async fn seed_emails(ctx: &SeedCliContext, spec: &ScenarioSpec) -> anyhow::Resul
             .unwrap_or_else(|| owner.email.clone());
         let link_id = spec.email_link_id(key);
 
-        let macro_id = RoxUserIdStr::parse_from_str(spec.user_id(&account.owner).leak())
+        let rox_id = RoxUserIdStr::parse_from_str(spec.user_id(&account.owner).leak())
             .context("valid inbox owner id")?;
         let email_str = rox_user_id::email::EmailStr::try_from(address.clone())
             .map_err(|e| anyhow::anyhow!("invalid inbox address {address}: {e:?}"))?;
@@ -938,7 +938,7 @@ async fn seed_emails(ctx: &SeedCliContext, spec: &ScenarioSpec) -> anyhow::Resul
             .db
             .upsert_email_link(Link {
                 id: link_id,
-                macro_id,
+                rox_id,
                 fusionauth_user_id: spec.user_id(&account.owner),
                 email_address: email_str,
                 provider: UserProvider::Gmail,
@@ -994,7 +994,7 @@ async fn seed_emails(ctx: &SeedCliContext, spec: &ScenarioSpec) -> anyhow::Resul
 
         for delegate in &account.delegated_to {
             ctx.db
-                .insert_macro_user_link(
+                .insert_rox_user_link(
                     &spec.user_id(delegate),
                     &spec.user_id(&account.owner),
                     link.id,
@@ -1088,7 +1088,7 @@ fn build_thread(
             thread_spec.body_html.as_deref(),
             &body_text,
         )),
-        body_macro: None,
+        body_rox: None,
         attachments: vec![],
         attachments_draft: vec![],
         attachments_forwarded: vec![],

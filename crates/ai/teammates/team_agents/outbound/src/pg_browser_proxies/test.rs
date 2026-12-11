@@ -20,7 +20,7 @@ async fn insert_team_and_agents(pool: &PgPool) {
     let admin = Uuid::from_u128(0x0193_a1b2_0000_7000_8000_0000_0000_0100);
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, 'admin@example.com', 'admin@example.com', 'cus_admin')
         "#,
         admin,
@@ -29,7 +29,7 @@ async fn insert_team_and_agents(pool: &PgPool) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ('macro|admin@example.com', 'admin@example.com', $1)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ('macro|admin@example.com', 'admin@example.com', $1)"#,
         admin,
     )
     .execute(pool)
@@ -44,12 +44,12 @@ async fn insert_team_and_agents(pool: &PgPool) {
     .unwrap();
 
     for (index, agent) in [ANN, BEN, CY, DAN].into_iter().enumerate() {
-        let macro_user_id =
+        let rox_user_id =
             Uuid::from_u128(0x0193_a1b2_0000_7000_8000_0000_0000_0200 + index as u128);
         let email = agent.trim_start_matches("macro|");
         sqlx::query!(
-            "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
-            macro_user_id,
+            "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
+            rox_user_id,
             email,
             format!("cus_{index}"),
         )
@@ -57,10 +57,10 @@ async fn insert_team_and_agents(pool: &PgPool) {
         .await
         .unwrap();
         sqlx::query!(
-            r#"INSERT INTO "User" (id, email, macro_user_id, "isAgent") VALUES ($1, $2, $3, true)"#,
+            r#"INSERT INTO "User" (id, email, rox_user_id, "isAgent") VALUES ($1, $2, $3, true)"#,
             agent,
             email,
-            macro_user_id,
+            rox_user_id,
         )
         .execute(pool)
         .await

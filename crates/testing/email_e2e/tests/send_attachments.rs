@@ -845,7 +845,7 @@ async fn unfinished_attachment_document_is_stored_again(provider: Provider) -> R
            VALUES ($1, 'report', $2, 'pdf', FALSE)"#,
     )
     .bind(&document_id)
-    .bind(ada.macro_id())
+    .bind(ada.rox_id())
     .execute(stack.db())
     .await
     .context("could not record the unfinished document")?;

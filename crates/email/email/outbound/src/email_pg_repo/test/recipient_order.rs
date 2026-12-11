@@ -100,7 +100,7 @@ async fn frozen_envelope_and_each_recipient_read_use_the_same_order(pool: Pool<P
     let actor = sqlx::query_scalar!(
         r#"
         SELECT
-            macro_id
+            rox_id
         FROM
             email_links
         WHERE

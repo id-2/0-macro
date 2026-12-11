@@ -59,7 +59,7 @@ use uuid::Uuid;
 /// whose labels that inbox holds.
 async fn inbox_owner(pool: &PgPool) -> RoxUserIdStr<'static> {
     let owner = sqlx::query_scalar!(
-        "SELECT macro_id FROM email_links WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'"
+        "SELECT rox_id FROM email_links WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'"
     )
     .fetch_one(pool)
     .await

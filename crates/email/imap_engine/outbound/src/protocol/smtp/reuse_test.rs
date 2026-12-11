@@ -363,7 +363,7 @@ async fn submission_after_smtp_data(pool: sqlx::PgPool, during_data: DuringSmtpD
     let other = uuid::Uuid::now_v7();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, provider)
+        INSERT INTO email_links (id, rox_id, provider)
         VALUES
             ($1, 'macro|owner@example.net', 'IMAP'),
             ($2, 'macro|other@example.net', 'GMAIL')

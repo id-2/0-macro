@@ -10,7 +10,7 @@ async fn keyword_deletion_reads_organization_even_when_the_full_message_is_too_l
     let link = Uuid::now_v7();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, grant_generation)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, grant_generation)
             VALUES ($1, 'macro|imap@example.com', 'imap-owner', 'imap@example.com', 'IMAP', 1)
         "#,
         link,

@@ -40,7 +40,7 @@ pub async fn stop_recording_handler<
     }
     let stopped = state
         .service
-        .stop_call_recording(user.authorization.user.macro_user_id.clone(), call_id)
+        .stop_call_recording(user.authorization.user.rox_user_id.clone(), call_id)
         .await?;
     Ok(Json(stopped))
 }

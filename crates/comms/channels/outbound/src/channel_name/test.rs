@@ -471,13 +471,13 @@ async fn seed_plan_data(pool: &PgPool) -> anyhow::Result<()> {
         r#"
         BEGIN;
         SET LOCAL session_replication_role = 'replica';
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         SELECT md5('plan-user' || n)::uuid, 'plan-user' || n, 'plan-user' || n || '@example.test', 'cus_plan_' || n
         FROM generate_series(1, 5000) n;
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         SELECT 'macro|plan-user' || n || '@example.test', 'plan-user' || n || '@example.test', md5('plan-user' || n)::uuid
         FROM generate_series(1, 5000) n;
-        INSERT INTO macro_user_info (macro_user_id, first_name, last_name)
+        INSERT INTO rox_user_info (rox_user_id, first_name, last_name)
         SELECT md5('plan-user' || n)::uuid, 'Person' || n, 'Plan'
         FROM generate_series(1, 5000) n;
         INSERT INTO bots (id, kind, owner_user_id, name, handle)
@@ -514,7 +514,7 @@ async fn seed_plan_data(pool: &PgPool) -> anyhow::Result<()> {
         ANALYZE comms_channels;
         ANALYZE comms_channel_participants;
         ANALYZE "User";
-        ANALYZE macro_user_info;
+        ANALYZE rox_user_info;
         ANALYZE bots;
         "#,
     )
@@ -556,7 +556,7 @@ async fn every_table_is_read_by_key_and_work_stays_within_the_viewers_channels(
         "comms_channels",
         "comms_channel_participants",
         "User",
-        "macro_user_info",
+        "rox_user_info",
         "bots",
     ];
 

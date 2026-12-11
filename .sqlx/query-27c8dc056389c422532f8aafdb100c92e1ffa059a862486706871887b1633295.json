@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            DELETE FROM rox_user\n            WHERE id = (SELECT rox_user_id FROM \"User\" WHERE id = $1)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "27c8dc056389c422532f8aafdb100c92e1ffa059a862486706871887b1633295"
+}

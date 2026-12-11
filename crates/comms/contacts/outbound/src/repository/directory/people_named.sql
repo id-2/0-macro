@@ -11,7 +11,7 @@
 -- $1 viewer, $2 typed text, $3 result limit, $4 the teammates list key, $5
 -- and $6 the list keys of the first and third groups.
 -- Every candidate is read through the owner-leading primary keys and the
--- team roster; each then costs the "User" and macro_user_info probes the
+-- team roster; each then costs the "User" and rox_user_info probes the
 -- ranked search pays. The viewer's address book is read once and hash-joined
 -- to the people without a profile name.
 WITH typed AS MATERIALIZED (
@@ -35,7 +35,7 @@ patterns AS MATERIALIZED (
 viewer_mailboxes AS MATERIALIZED (
     SELECT COALESCE(array_agg(id ORDER BY id), '{}'::uuid[]) AS ids
     FROM email_links
-    WHERE macro_id = $1
+    WHERE rox_id = $1
 ),
 teammates AS MATERIALIZED (
     -- A user has at most one team, and its roster includes the viewer.
@@ -97,7 +97,7 @@ profiles AS MATERIALIZED (
         NULLIF(mui.last_name, 'N/A') AS last_name
     FROM candidates AS c
     LEFT JOIN "User" AS u ON u.id = c.id
-    LEFT JOIN macro_user_info AS mui ON mui.macro_user_id = u.macro_user_id
+    LEFT JOIN rox_user_info AS mui ON mui.rox_user_id = u.rox_user_id
 ),
 -- The viewer's address book, read through its mailboxes only: joined on the
 -- address instead, Postgres probes the address trigram index per person,

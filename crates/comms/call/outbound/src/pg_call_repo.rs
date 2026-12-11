@@ -2000,8 +2000,8 @@ impl CallRepository for PgCallRepo {
         sqlx::query_scalar!(
             r#"
             SELECT mui.profile_picture
-            FROM macro_user_info mui
-            JOIN "User" u ON mui.macro_user_id = u.macro_user_id
+            FROM rox_user_info mui
+            JOIN "User" u ON mui.rox_user_id = u.rox_user_id
             WHERE u.id = $1 AND mui.profile_picture IS NOT NULL
             LIMIT 1
             "#,
@@ -2022,8 +2022,8 @@ impl CallRepository for PgCallRepo {
             SELECT
                 NULLIF(mui.first_name,  'N/A') AS first_name,
                 NULLIF(mui.last_name,   'N/A') AS last_name
-            FROM macro_user_info mui
-            JOIN "User" u ON mui.macro_user_id = u.macro_user_id
+            FROM rox_user_info mui
+            JOIN "User" u ON mui.rox_user_id = u.rox_user_id
             WHERE u.id = $1
             LIMIT 1
             "#,
@@ -2309,14 +2309,14 @@ impl CallRepository for PgCallRepo {
         Ok(())
     }
 
-    /// Return stable `(macro_user_id, voice_id)` pairs for one archived call.
+    /// Return stable `(rox_user_id, voice_id)` pairs for one archived call.
     ///
     /// `call_record_id` scopes the scan to a single call's archived transcript rows.
     /// A speaker is returned only when every row for that `speaker_id` has the
     /// same non-NULL `diarized_speaker_id`; all distinct non-NULL `voice_id`s
     /// on those rows are returned. Ambiguous, missing, or unresolved speakers
-    /// are skipped. The returned `macro_user_id` is the user's canonical
-    /// `macro_user.id`, suitable for linking to `voice_id` in `macro_user_voice`.
+    /// are skipped. The returned `rox_user_id` is the user's canonical
+    /// `rox_user.id`, suitable for linking to `voice_id` in `rox_user_voice`.
     #[tracing::instrument(err, skip(self))]
     async fn get_stable_speaker_voices_for_call_record(
         &self,
@@ -2326,7 +2326,7 @@ impl CallRepository for PgCallRepo {
             r#"
             WITH per_speaker AS (
                 SELECT
-                    u.macro_user_id,
+                    u.rox_user_id,
                     COUNT(*) AS total_segments,
                     COUNT(t.diarized_speaker_id) AS diarized_segments,
                     COUNT(DISTINCT t.diarized_speaker_id) AS distinct_diarized_speaker_ids,
@@ -2335,11 +2335,11 @@ impl CallRepository for PgCallRepo {
                 FROM call_record_transcripts t
                 JOIN "User" u
                   ON u.id = t.speaker_id
-                 AND u.macro_user_id IS NOT NULL
+                 AND u.rox_user_id IS NOT NULL
                 WHERE t.call_record_id = $1
-                GROUP BY t.speaker_id, u.macro_user_id
+                GROUP BY t.speaker_id, u.rox_user_id
             )
-            SELECT macro_user_id AS "macro_user_id!", voices.voice_id AS "voice_id!"
+            SELECT rox_user_id AS "rox_user_id!", voices.voice_id AS "voice_id!"
             FROM per_speaker
             CROSS JOIN LATERAL UNNEST(voice_ids) AS voices(voice_id)
             WHERE total_segments = diarized_segments
@@ -2353,7 +2353,7 @@ impl CallRepository for PgCallRepo {
 
         Ok(rows
             .into_iter()
-            .map(|row| (row.macro_user_id, row.voice_id))
+            .map(|row| (row.rox_user_id, row.voice_id))
             .collect())
     }
 

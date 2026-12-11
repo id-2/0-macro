@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT (l.disconnect_requested_at IS NOT NULL OR l.deleting_at IS NOT NULL\n                OR NOT EXISTS(SELECT 1 FROM \"User\" u WHERE u.id = l.rox_id)) AS \"departing!\"\n            FROM email_links l WHERE l.id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "departing!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "0a0145bdf64c7a0541df820b6ad2154399a12959899f96bce458d7c6690a5008"
+}

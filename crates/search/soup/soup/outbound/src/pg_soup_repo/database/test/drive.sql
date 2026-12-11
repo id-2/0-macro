@@ -1,11 +1,11 @@
 -- Drive's databases and forms, as one viewer sees them.
 --
 -- People: the viewer; a teammate on the viewer's team; a stranger.
-INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
 ('d1000000-0000-0000-0000-000000000001', 'viewer@drive.test', 'viewer@drive.test', 'stripe_drive_viewer'),
 ('d1000000-0000-0000-0000-000000000002', 'teammate@drive.test', 'teammate@drive.test', 'stripe_drive_teammate'),
 ('d1000000-0000-0000-0000-000000000003', 'stranger@drive.test', 'stranger@drive.test', 'stripe_drive_stranger');
-INSERT INTO "User" (id, email, macro_user_id) VALUES
+INSERT INTO "User" (id, email, rox_user_id) VALUES
 ('macro|viewer@drive.test', 'viewer@drive.test', 'd1000000-0000-0000-0000-000000000001'),
 ('macro|teammate@drive.test', 'teammate@drive.test', 'd1000000-0000-0000-0000-000000000002'),
 ('macro|stranger@drive.test', 'stranger@drive.test', 'd1000000-0000-0000-0000-000000000003');

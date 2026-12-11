@@ -709,7 +709,7 @@ pub(crate) fn postgres_service() -> Container {
         .env(
             Env::new("POSTGRES_USER", "user")
                 .add("POSTGRES_PASSWORD", "password")
-                .add("POSTGRES_DB", "macrodb"),
+                .add("POSTGRES_DB", "roxdb"),
         )
         .ports(vec![Port::Name("5432:5432".to_string())])
         .options(

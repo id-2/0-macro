@@ -675,7 +675,7 @@ pub fn checkout_v4_action() -> ActionsCheckout {
 /// ahead of fails at runtime. `ships_code` is the `setup` job's expression for
 /// whether the deploy carries binaries or Lambdas; the deploy job must list
 /// this job in its `needs`.
-pub fn check_macro_db_migrations_job<SetupOutputs>(
+pub fn check_rox_db_migrations_job<SetupOutputs>(
     name: &str,
     setup: &JobHandle<SetupOutputs>,
     ships_code: Expr<Bool>,

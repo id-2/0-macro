@@ -56,7 +56,7 @@ export type WorkLogNotePorts = WorkLogPorts & {
 type Jobs = {
   readonly read: (
     id: string
-  ) => Promise<Pick<Digest, 'macroTaskId'> | undefined>;
+  ) => Promise<Pick<Digest, 'roxTaskId'> | undefined>;
 };
 
 /** The longest id read as a job's: a job id is a UUID; longer is a Macro id or noise. */
@@ -71,9 +71,9 @@ export const macroTaskOf =
         ? await jobs.read(taskId)
         : undefined;
     if (job === undefined) return { source: 'given', taskId };
-    return job.macroTaskId === undefined
+    return job.roxTaskId === undefined
       ? { source: 'jobWithoutTask' }
-      : { source: 'job', taskId: job.macroTaskId };
+      : { source: 'job', taskId: job.roxTaskId };
   };
 
 export const workLogContext = (base: Base, jobs: Jobs) =>

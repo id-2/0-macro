@@ -136,14 +136,14 @@ where
     async fn handle_notify_reauth_required(&self, link: &Link) -> anyhow::Result<()> {
         let primaries = self
             .repository
-            .primaries(link.macro_id.as_ref(), link.id)
+            .primaries(link.rox_id.as_ref(), link.id)
             .await
             .map_err(ConnectionSourceError::into_original)
             .context("Failed to fetch delegated primaries for reauth notification")?;
-        let recipient_ids = build_notification_recipients(&link.macro_id, primaries);
+        let recipient_ids = build_notification_recipients(&link.rox_id, primaries);
         self.notifications
             .send(ReauthNotification {
-                owner: link.macro_id.clone(),
+                owner: link.rox_id.clone(),
                 email_address: link.email_address.0.as_ref().to_string(),
                 recipient_ids,
             })
@@ -157,7 +157,7 @@ where
             .send_event(&EmailMacroEvent::link_reauth_required(
                 LinkReauthRequiredMetadata {
                     link_id: link.id,
-                    owner: link.macro_id.clone(),
+                    owner: link.rox_id.clone(),
                     email_address: link.email_address.0.as_ref().to_string(),
                     observed_at: link.last_sync_error_at.unwrap_or_else(chrono::Utc::now),
                 },

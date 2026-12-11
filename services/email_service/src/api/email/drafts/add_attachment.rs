@@ -73,7 +73,7 @@ pub async fn handler(
     Path(PathParams { id: draft_id }): Path<PathParams>,
     Json(req): Json<AddDraftAttachmentRequest>,
 ) -> Result<Json<AddDraftAttachmentResponse>, AttachmentApiError> {
-    let actor = &authorization.authorization.user.macro_user_id;
+    let actor = &authorization.authorization.user.rox_user_id;
     let (attachment, upload_url) = ctx
         .draft_attachments
         .upload(

@@ -94,7 +94,7 @@ async function relayGateway(
   // Other sockets to services the stack does not run stay silent.
   await page.routeWebSocket(/\/websocket(\/|\?|$)/, () => {});
 
-  const mine = `/message/send/user/${user.macroUserId}`;
+  const mine = `/message/send/user/${user.roxUserId}`;
   let passed = 0;
   let stopped = false;
   const pass = async () => {

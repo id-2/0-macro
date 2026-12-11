@@ -20894,7 +20894,7 @@
       "crates/platform/http/rox_tower_layers",
       "crates/workspace_hack"
     ],
-    "macro_user_id": [
+    "rox_user_id": [
       "crates/types/ids/rox_user_id",
       "crates/types/primitives/cowlike"
     ],

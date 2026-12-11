@@ -232,7 +232,7 @@ fn service() -> MessageLabelService<Repository, Enqueuer, Broker> {
             calls: calls.clone(),
             inbox: Some(MessageLabelInbox {
                 id: Uuid::from_u128(1),
-                macro_id: RoxUserIdStr::try_from("macro|owner@example.com").unwrap(),
+                rox_id: RoxUserIdStr::try_from("macro|owner@example.com").unwrap(),
                 provider: UserProvider::Gmail,
             }),
             label: Some(MessageLabelDefinition {

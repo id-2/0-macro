@@ -1,7 +1,7 @@
 -- Extensions platform: lifecycle core (profiles, installs, settings, snapshots, operations,
 -- package data) and authority (team policy, consent, grants, revocations, leases, audit).
 -- Merged by R2 from P3 (lifecycle) and P4 (authority). Placeholder file name: the lead creates
--- the real pair with `cargo sqlx migrate add -r extensions` (from crates/macro_db_client).
+-- the real pair with `cargo sqlx migrate add -r extensions` (from crates/rox_db_client).
 -- Owner of every query on these tables: crates/extensions (outbound/postgres.rs, outbound/authority_pg).
 
 SET LOCAL lock_timeout = '5s';

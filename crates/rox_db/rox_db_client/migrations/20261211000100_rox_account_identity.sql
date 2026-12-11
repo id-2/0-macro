@@ -1,5 +1,5 @@
 -- RX-01: Immutable account identity and managed staff role registry.
--- Strictly additive migration: preserves all existing macro_user and User tables/columns.
+-- Strictly additive migration: preserves all existing rox_user and User tables/columns.
 
 CREATE TABLE IF NOT EXISTS accounts (
     id UUID PRIMARY KEY,
@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS accounts (
 
 CREATE TABLE IF NOT EXISTS account_user_links (
     account_id UUID NOT NULL REFERENCES accounts(id) ON DELETE RESTRICT,
-    macro_user_id UUID UNIQUE,
+    rox_user_id UUID UNIQUE,
     user_profile_id TEXT UNIQUE,
     is_primary BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),

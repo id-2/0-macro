@@ -33,7 +33,7 @@ use crm_outbound::{
 async fn seed_team(pool: &sqlx::PgPool, team: Uuid) -> anyhow::Result<()> {
     let user = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
         user,
         USER_ID,
         format!("stripe_{user}")
@@ -41,7 +41,7 @@ async fn seed_team(pool: &sqlx::PgPool, team: Uuid) -> anyhow::Result<()> {
     .execute(pool)
     .await?;
     sqlx::query!(
-        "INSERT INTO \"User\" (id, email, macro_user_id) VALUES ($1, $1, $2)",
+        "INSERT INTO \"User\" (id, email, rox_user_id) VALUES ($1, $1, $2)",
         USER_ID,
         user
     )

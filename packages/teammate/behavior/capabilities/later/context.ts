@@ -187,7 +187,7 @@ export const laterContext = (
         id: ports.id(),
         kind: 'note',
         summary: cancelledLine(job.label, job.cancel),
-        ...(job.macroTaskId === undefined ? {} : { taskId: job.macroTaskId }),
+        ...(job.roxTaskId === undefined ? {} : { taskId: job.roxTaskId }),
         entities: [],
       },
       undefined

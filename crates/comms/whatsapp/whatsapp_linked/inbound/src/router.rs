@@ -160,7 +160,7 @@ pub async fn account<Auth: RoxAuthorizationService>(
     Ok(Json(AccountView {
         account: state
             .service
-            .account(&auth.authorization.macro_user_id)
+            .account(&auth.authorization.rox_user_id)
             .await?,
     }))
 }
@@ -176,7 +176,7 @@ pub async fn connect<Auth: RoxAuthorizationService>(
         state
             .service
             .connect(
-                &auth.authorization.macro_user_id,
+                &auth.authorization.rox_user_id,
                 body.replace,
                 authority(&auth.authorization),
             )
@@ -195,7 +195,7 @@ pub async fn pairing<Auth: RoxAuthorizationService>(
         state
             .service
             .pair_state(
-                &auth.authorization.macro_user_id,
+                &auth.authorization.rox_user_id,
                 id,
                 authority(&auth.authorization),
             )
@@ -213,7 +213,7 @@ pub async fn cancel<Auth: RoxAuthorizationService>(
     state
         .service
         .cancel(
-            &auth.authorization.macro_user_id,
+            &auth.authorization.rox_user_id,
             id,
             authority(&auth.authorization),
         )
@@ -232,7 +232,7 @@ pub async fn passkey<Auth: RoxAuthorizationService>(
     state
         .service
         .passkey(
-            &auth.authorization.macro_user_id,
+            &auth.authorization.rox_user_id,
             id,
             &body,
             authority(&auth.authorization),
@@ -252,7 +252,7 @@ pub async fn disconnect<Auth: RoxAuthorizationService>(
         state
             .service
             .disconnect(
-                &auth.authorization.macro_user_id,
+                &auth.authorization.rox_user_id,
                 body.authorization_generation,
                 authority(&auth.authorization),
             )
@@ -270,7 +270,7 @@ pub async fn chats<Auth: RoxAuthorizationService>(
     Ok(Json(
         state
             .service
-            .chats(&auth.authorization.macro_user_id)
+            .chats(&auth.authorization.rox_user_id)
             .await?,
     ))
 }
@@ -288,7 +288,7 @@ pub async fn start_lookup<Auth: RoxAuthorizationService>(
         state
             .service
             .lookup(
-                &auth.authorization.macro_user_id,
+                &auth.authorization.rox_user_id,
                 &body.phone_number,
                 authority(&auth.authorization),
             )
@@ -307,7 +307,7 @@ pub async fn import_history<Auth: RoxAuthorizationService>(
         state
             .service
             .import_history(
-                &auth.authorization.macro_user_id,
+                &auth.authorization.rox_user_id,
                 authority(&auth.authorization),
             )
             .await?,
@@ -325,7 +325,7 @@ pub async fn lookup<Auth: RoxAuthorizationService>(
         state
             .service
             .lookup_state(
-                &auth.authorization.macro_user_id,
+                &auth.authorization.rox_user_id,
                 id,
                 authority(&auth.authorization),
             )

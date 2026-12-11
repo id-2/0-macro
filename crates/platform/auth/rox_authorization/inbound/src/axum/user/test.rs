@@ -190,7 +190,7 @@ async fn bearer_agent_attribution_survives_user_policy_without_becoming_bot_auth
             }
         );
         assert_eq!(
-            caller.authorization.macro_user_id.as_ref(),
+            caller.authorization.rox_user_id.as_ref(),
             "macro|owner@example.com"
         );
         assert_eq!(caller.authorization.user_context.organization_id, Some(42));

@@ -45,7 +45,7 @@ async fn imported_gmail_draft_preserves_native_inline_files_and_honors_removal_a
     let thread = Uuid::now_v7();
     let draft = Uuid::now_v7();
     let upload = Uuid::now_v7();
-    sqlx::query!("INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider) VALUES($1,'macro|gmail-native@example.com','gmail-native','gmail-native@example.com','GMAIL')",link).execute(&db).await.unwrap();
+    sqlx::query!("INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider) VALUES($1,'macro|gmail-native@example.com','gmail-native','gmail-native@example.com','GMAIL')",link).execute(&db).await.unwrap();
     sqlx::query!(
         "INSERT INTO email_threads(id,link_id) VALUES($1,$2)",
         thread,
@@ -155,7 +155,7 @@ async fn forwarding_reads_bytes_with_the_source_inbox_identity(db: PgPool) {
     let original = Uuid::now_v7();
     let attachment = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider) VALUES
+        "INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider) VALUES
         ($1,'macro|forwarder@example.com','forwarder','sender@example.com','GMAIL'),
         ($2,'macro|forwarder@example.com','forwarder','source@example.com','OUTLOOK')",
         sending,

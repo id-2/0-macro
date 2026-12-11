@@ -193,7 +193,7 @@ fn create_requests_carry_no_macro_call_unless_asked() {
     assert!(!request.rox_call);
 
     let request: CreateCalendarEventRequest = serde_json::from_value(
-        serde_json::json!({ "title": "Lunch", "time": time, "macroCall": true }),
+        serde_json::json!({ "title": "Lunch", "time": time, "roxCall": true }),
     )
     .unwrap();
     assert!(request.rox_call);

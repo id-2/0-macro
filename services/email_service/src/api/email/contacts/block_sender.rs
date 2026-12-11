@@ -41,7 +41,7 @@ pub async fn handler(
 ) -> Result<StatusCode, Response> {
     ctx.mailbox_settings
         .sender_block(
-            &authorization.authorization.user.macro_user_id,
+            &authorization.authorization.user.rox_user_id,
             link.id,
             &req.email_address,
             true,

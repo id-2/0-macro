@@ -74,7 +74,7 @@ pub async fn create_user(
 
     tracing::info!(organization_id=?organization_id, roles=?roles, "resolved organization and roles for new user");
 
-    // Create user in macrodb
+    // Create user in roxdb
     let user_id = rox_db_client::user::create_user::create_user(
         db,
         fusionauth_user_id,
@@ -89,9 +89,9 @@ pub async fn create_user(
     )
     .await?;
 
-    tracing::info!(user_id, "created macro user and user profile in macrodb");
+    tracing::info!(user_id, "created macro user and user profile in roxdb");
 
-    // Best-effort cleanup after `macro_user` and `"User"` have committed: a
+    // Best-effort cleanup after `rox_user` and `"User"` have committed: a
     // failure here must not abort onboarding and skip signup follow-ups.
     if organization_id.is_some() {
         let _ = rox_db_client::organization::delete_organization_invitation(db.clone(), email)
@@ -153,7 +153,7 @@ pub async fn create_user_profile(
 
     tracing::trace!(roles=?roles, "got roles for user");
 
-    // Create user in macrodb
+    // Create user in roxdb
     rox_db_client::user::create_user::create_user_profile(
         db,
         fusionauth_user_id,
@@ -167,7 +167,7 @@ pub async fn create_user_profile(
         rox_db_client::organization::delete_organization_invitation(db.clone(), email).await?;
     }
 
-    tracing::trace!("created user in macrodb");
+    tracing::trace!("created user in roxdb");
 
     Ok(())
 }

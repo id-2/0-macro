@@ -39,7 +39,7 @@ struct WrittenDbRow {
     import_id: Uuid,
     kind: String,
     object: String,
-    macro_id: Uuid,
+    rox_id: Uuid,
 }
 
 impl TryFrom<WrittenDbRow> for WrittenObject {
@@ -50,7 +50,7 @@ impl TryFrom<WrittenDbRow> for WrittenObject {
             import_id: row.import_id,
             kind: WrittenKind::from_str(&row.kind).unwrap_or(WrittenKind::Unsupported),
             object: row.object,
-            macro_id: row.macro_id,
+            rox_id: row.rox_id,
         })
     }
 }
@@ -473,11 +473,11 @@ impl NotionRunRepo for PgImportRepo {
         // Keep the source lookup on the item PK even with stale owner statistics.
         let updated = sqlx::query!(
             r#"
-            INSERT INTO import_entity_written AS shared_folder (import_id, kind, object, macro_id)
+            INSERT INTO import_entity_written AS shared_folder (import_id, kind, object, rox_id)
             SELECT entity.id, 'folder', 'shared', $3
             FROM import_entity AS entity
             WHERE entity.id = $2 AND (SELECT entity.user_id OFFSET 0) = $1
-            ON CONFLICT (import_id, kind, object) DO UPDATE SET macro_id = EXCLUDED.macro_id
+            ON CONFLICT (import_id, kind, object) DO UPDATE SET rox_id = EXCLUDED.rox_id
             "#,
             user.as_ref(),
             import_id,
@@ -618,7 +618,7 @@ impl NotionRunRepo for PgImportRepo {
             sqlx::query!(
                 r#"
                 UPDATE import_entity_written SET fingerprint = $4
-                WHERE import_id = $1 AND kind = 'document' AND object = $2 AND macro_id = $3
+                WHERE import_id = $1 AND kind = 'document' AND object = $2 AND rox_id = $3
                 "#,
                 row,
                 generation,
@@ -631,7 +631,7 @@ impl NotionRunRepo for PgImportRepo {
             DriveReservation::Reserved
         } else if sqlx::query_scalar!(
             r#"
-            INSERT INTO import_entity_written (import_id, kind, object, macro_id, fingerprint)
+            INSERT INTO import_entity_written (import_id, kind, object, rox_id, fingerprint)
             VALUES ($1, 'document', $2, $3, $4)
             ON CONFLICT DO NOTHING
             RETURNING import_id
@@ -786,7 +786,7 @@ impl NotionRunRepo for PgImportRepo {
                 stale_candidates(&self.pool, user.as_deref(), false, after.as_ref(), limit).await?;
             let Some(last) = page.last() else { break };
             after = Some(last.cursor());
-            let ids: Vec<Uuid> = page.iter().map(|candidate| candidate.macro_id).collect();
+            let ids: Vec<Uuid> = page.iter().map(|candidate| candidate.rox_id).collect();
             let mut tx = self.pool.begin().await.map_err(map_sqlx_error)?;
             let live = import_copies::existing(&mut tx, &ids)
                 .await
@@ -794,7 +794,7 @@ impl NotionRunRepo for PgImportRepo {
             tx.commit().await.map_err(map_sqlx_error)?;
             let full = page.len() == limit;
             for candidate in page {
-                if found.len() < limit && live.contains(&candidate.macro_id) {
+                if found.len() < limit && live.contains(&candidate.rox_id) {
                     found.push(candidate.copy()?);
                 }
             }
@@ -1123,7 +1123,7 @@ SELECT EXISTS (SELECT 1 FROM owned) AS "owned!"
         .await
         .map_err(map_sqlx_error)?;
         sqlx::query!(
-            r#"INSERT INTO import_entity_written (import_id, kind, object, macro_id)
+            r#"INSERT INTO import_entity_written (import_id, kind, object, rox_id)
                SELECT selected.import_id, 'dependency_included', $1, $3
                FROM UNNEST($2::uuid[]) AS selected(import_id)
                ON CONFLICT (import_id, kind, object) DO NOTHING"#,
@@ -1154,7 +1154,7 @@ WITH owned AS MATERIALIZED (
     SELECT entity.id FROM import_entity AS entity
     WHERE entity.id = $2 AND (SELECT entity.user_id OFFSET 0) = $1
 ), inserted AS (
-    INSERT INTO import_entity_written (import_id, kind, object, macro_id)
+    INSERT INTO import_entity_written (import_id, kind, object, rox_id)
     SELECT owned.id, 'task_notice', $3, $4 FROM owned
     ON CONFLICT (import_id, kind, object) DO NOTHING
     RETURNING import_id
@@ -1195,9 +1195,9 @@ SELECT EXISTS (SELECT 1 FROM owned) AS "owned!"
         let rows = sqlx::query!(
             r#"
 SELECT written.import_id, written.object::jsonb ->> 'reason' AS reason,
-    count(DISTINCT written.macro_id) AS "count!",
+    count(DISTINCT written.rox_id) AS "count!",
     bool_and((written.object::jsonb - ARRAY['task_id', 'reason']) = '{}'::jsonb
-        AND (written.object::jsonb ->> 'task_id')::uuid = written.macro_id) AS valid
+        AND (written.object::jsonb ->> 'task_id')::uuid = written.rox_id) AS valid
 FROM UNNEST($2::uuid[]) AS wanted(import_id)
 JOIN import_entity AS entity ON entity.id = wanted.import_id
     AND (SELECT entity.user_id OFFSET 0) = $1
@@ -1269,7 +1269,7 @@ SELECT EXISTS (SELECT 1 FROM owned) AS "owned!"
     ) -> Result<Option<import_core::ports::RecordedDatabaseMapping>> {
         let table = sqlx::query!(
             r#"
-            SELECT table_marker.macro_id, view_marker.macro_id AS "view_id?", COALESCE(holder.metadata->'warnings', '[]'::jsonb) AS "warnings!"
+            SELECT table_marker.rox_id, view_marker.rox_id AS "view_id?", COALESCE(holder.metadata->'warnings', '[]'::jsonb) AS "warnings!"
             FROM import_entity AS holder
             JOIN import_entity_written AS database_marker ON database_marker.import_id = holder.id
                 AND database_marker.kind = 'database' AND database_marker.object = ''
@@ -1280,14 +1280,14 @@ SELECT EXISTS (SELECT 1 FROM owned) AS "owned!"
             WHERE holder.source = 'notion' AND holder.kind = 'data_source'
                 AND holder.foreign_id = $2 AND holder.status = 'imported'
                 AND holder.entity_type = 'database' AND holder.entity_id = $3::uuid::text
-                AND database_marker.macro_id = $3
+                AND database_marker.rox_id = $3
                 AND (holder.user_id = $1 OR holder.team_id = (SELECT team_id FROM team_user WHERE user_id = $1))
             "#,
             user.as_ref(), source.as_str(), database, view.map(NotionId::as_str),
         ).fetch_optional(&self.pool).await.map_err(map_sqlx_error)?;
         Ok(
             table.map(|row| import_core::ports::RecordedDatabaseMapping {
-                table: databases_types::TableId::from_uuid(row.macro_id),
+                table: databases_types::TableId::from_uuid(row.rox_id),
                 view: row.view_id.map(databases_types::views::ViewId::from_uuid),
                 warnings: import_core::models::FidelityWarning::decode_entries(&row.warnings),
             }),
@@ -1333,7 +1333,7 @@ SELECT EXISTS (SELECT 1 FROM owned) AS "owned!"
         let rows = sqlx::query_as!(
             WrittenDbRow,
             r#"
-            SELECT written.import_id, written.kind, written.object, written.macro_id
+            SELECT written.import_id, written.kind, written.object, written.rox_id
             FROM import_entity_written AS written
             JOIN import_entity AS entity ON entity.id = written.import_id
             WHERE entity.user_id = $1 AND written.import_id = ANY($2::uuid[])
@@ -1362,7 +1362,7 @@ SELECT EXISTS (SELECT 1 FROM owned) AS "owned!"
             .map(|object| object.kind.as_ref().to_string())
             .collect();
         let names: Vec<String> = objects.iter().map(|object| object.object.clone()).collect();
-        let macro_ids: Vec<Uuid> = objects.iter().map(|object| object.macro_id).collect();
+        let rox_ids: Vec<Uuid> = objects.iter().map(|object| object.rox_id).collect();
         // The final SELECT sees the table as it was before the insert, so an
         // object comes back either as inserted now or as recorded earlier.
         let rows = sqlx::query_as!(
@@ -1370,25 +1370,25 @@ SELECT EXISTS (SELECT 1 FROM owned) AS "owned!"
             r#"
             WITH input AS (
                 SELECT * FROM UNNEST($2::uuid[], $3::text[], $4::text[], $5::uuid[])
-                    AS input(import_id, kind, object, macro_id)
+                    AS input(import_id, kind, object, rox_id)
             ),
             inserted AS (
-                INSERT INTO import_entity_written (import_id, kind, object, macro_id)
-                SELECT input.import_id, input.kind, input.object, input.macro_id
+                INSERT INTO import_entity_written (import_id, kind, object, rox_id)
+                SELECT input.import_id, input.kind, input.object, input.rox_id
                 FROM input
                 JOIN import_entity AS entity ON entity.id = input.import_id
                     AND (SELECT entity.user_id OFFSET 0) = $1
                 ON CONFLICT (import_id, kind, object) DO NOTHING
-                RETURNING import_id, kind, object, macro_id
+                RETURNING import_id, kind, object, rox_id
             )
             SELECT import_id AS "import_id!", kind AS "kind!", object AS "object!",
-                   macro_id AS "macro_id!"
+                   rox_id AS "rox_id!"
             FROM inserted
             UNION ALL
-            SELECT written.import_id, written.kind, written.object, written.macro_id
+            SELECT written.import_id, written.kind, written.object, written.rox_id
             FROM input
             JOIN LATERAL (
-                SELECT written.import_id, written.kind, written.object, written.macro_id
+                SELECT written.import_id, written.kind, written.object, written.rox_id
                 FROM import_entity_written AS written
                 WHERE written.import_id = input.import_id AND written.kind = input.kind
                   AND written.object = input.object
@@ -1401,7 +1401,7 @@ SELECT EXISTS (SELECT 1 FROM owned) AS "owned!"
             &import_ids,
             &kinds,
             &names,
-            &macro_ids,
+            &rox_ids,
         )
         .fetch_all(&self.pool)
         .await
@@ -1459,7 +1459,7 @@ impl PgImportRepo {
             WHERE entity.id = $2 AND entity.user_id = $1 AND entity.source = 'google_drive'
               AND entity.status = 'importing'
               AND (
-                  SELECT written.macro_id FROM import_entity_written AS written
+                  SELECT written.rox_id FROM import_entity_written AS written
                   WHERE written.import_id = entity.id AND written.kind = 'document'
                   ORDER BY CASE WHEN written.object = '' THEN 0
                                 ELSE substring(written.object FROM 12)::int END DESC
@@ -1510,7 +1510,7 @@ impl PgImportRepo {
         sqlx::query!(
             r#"
             UPDATE import_entity_written SET fingerprint = NULL
-            WHERE import_id = $1 AND kind = 'document' AND macro_id = $2
+            WHERE import_id = $1 AND kind = 'document' AND rox_id = $2
             "#,
             copy.row,
             copy.document,
@@ -1548,14 +1548,14 @@ async fn resolve_stale_copy_in(
         WHERE entity.id = $2 AND entity.user_id = $1 AND entity.source = 'google_drive'
           AND entity.status = 'imported' AND entity.entity_id IS NOT NULL
           AND entity.entity_id <> $3
-          AND written.macro_id = $4 AND written.fingerprint IS NOT NULL
+          AND written.rox_id = $4 AND written.fingerprint IS NOT NULL
           AND NOT EXISTS (
               SELECT 1 FROM import_entity AS other WHERE other.user_id = $1 AND other.entity_id = $3
           )
           AND (
               written.kind = 'stale_copy'
               OR (written.kind = 'document' AND (
-                  SELECT latest.macro_id FROM import_entity_written AS latest
+                  SELECT latest.rox_id FROM import_entity_written AS latest
                   WHERE latest.import_id = entity.id AND latest.kind = 'document'
                   ORDER BY CASE WHEN latest.object = '' THEN 0
                                 ELSE substring(latest.object FROM 12)::int END DESC
@@ -1654,7 +1654,7 @@ struct StaleCandidate {
     import_id: Uuid,
     kind: String,
     object: String,
-    macro_id: Uuid,
+    rox_id: Uuid,
     created_at: chrono::DateTime<chrono::Utc>,
 }
 
@@ -1682,7 +1682,7 @@ impl StaleCandidate {
                 .map_err(|error| anyhow::anyhow!("unparseable import user: {error:?}"))?
                 .into_owned(),
             row: self.import_id,
-            document: self.macro_id,
+            document: self.rox_id,
         })
     }
 }
@@ -1703,7 +1703,7 @@ async fn stale_candidates(
         StaleCandidate,
         r#"
         SELECT entity.user_id, written.import_id, written.kind, written.object,
-               written.macro_id, written.created_at
+               written.rox_id, written.created_at
         FROM import_entity AS entity
         JOIN import_entity_written AS written ON written.import_id = entity.id
         WHERE entity.source = 'google_drive'
@@ -1715,13 +1715,13 @@ async fn stale_candidates(
                          AND run.status NOT IN ('running', 'importing')))
           )
           AND entity.status = 'imported'
-          AND entity.entity_id IS DISTINCT FROM written.macro_id::text
+          AND entity.entity_id IS DISTINCT FROM written.rox_id::text
           AND written.fingerprint IS NOT NULL
           AND written.kind IN ('document', 'stale_copy')
           AND (written.created_at < NOW() - interval '1 hour') = $3
           AND NOT EXISTS (
               SELECT 1 FROM import_entity AS other
-              WHERE other.user_id = entity.user_id AND other.entity_id = written.macro_id::text
+              WHERE other.user_id = entity.user_id AND other.entity_id = written.rox_id::text
           )
           AND ($4::timestamptz IS NULL
                OR (written.created_at, written.import_id, written.kind, written.object)
@@ -1792,7 +1792,7 @@ async fn settle_stale_marker(
     if kept {
         sqlx::query!(
             r#"
-            INSERT INTO import_entity_written (import_id, kind, object, macro_id)
+            INSERT INTO import_entity_written (import_id, kind, object, rox_id)
             VALUES ($1, 'stale_copy_kept', $2, $3)
             ON CONFLICT DO NOTHING
             "#,

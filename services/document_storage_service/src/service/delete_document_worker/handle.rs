@@ -40,7 +40,7 @@ async fn complete_deletion(
     document_id: &str,
     mut owner: Option<Owner>,
 ) -> anyhow::Result<()> {
-    // Only need to get and delete document from macrodb if the owner is not present in the message attributes
+    // Only need to get and delete document from roxdb if the owner is not present in the message attributes
     if owner.is_none() {
         tracing::info!(document_id=%document_id, "starting delete process for document");
 

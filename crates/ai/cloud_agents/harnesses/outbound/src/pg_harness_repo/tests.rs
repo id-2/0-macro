@@ -15,29 +15,29 @@ fn caller() -> RoxUserIdStr<'static> {
 
 async fn insert_user(pool: &PgPool, user_id: &str) {
     let email = user_id.split_once('|').map(|(_, email)| email).unwrap();
-    let macro_user_id = Uuid::new_v4();
+    let rox_user_id = Uuid::new_v4();
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, $2, $2, $3)
         ON CONFLICT (id) DO NOTHING
         "#,
-        macro_user_id,
+        rox_user_id,
         email,
-        format!("stripe_{macro_user_id}"),
+        format!("stripe_{rox_user_id}"),
     )
     .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         VALUES ($1, $2, $3)
         ON CONFLICT (id) DO NOTHING
         "#,
         user_id,
         email,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await

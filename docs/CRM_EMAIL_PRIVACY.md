@@ -483,10 +483,10 @@ user_id)`) and deployed `ON CONFLICT (team_id, user_id)` writers remain intact:
   `crm_email_policy_previews`, `crm_email_rule_revisions`,
   `crm_email_policy_audit`, `crm_email_policy_idempotency`, and
   `crm_email_thread_exclusions` gain `owner_kind` (`member` | `shared`, default
-  `member`) and stored generated columns `member_user_id` and `shared_macro_id`
+  `member`) and stored generated columns `member_user_id` and `shared_rox_id`
   derived from `(owner_kind, user_id)`. Discriminated `ON DELETE CASCADE` foreign
   keys to `team(id)`, `team_user(user_id, team_id)`, and
-  `promoted_shared_mailboxes(macro_id)` (each backed by a cascade index) replace
+  `promoted_shared_mailboxes(rox_id)` (each backed by a cascade index) replace
   the unconditional `team_user` foreign key, preserving exact member membership
   enforcement and cascades while allowing future enrollment of promoted shared
   mailboxes without permitting delegated human accounts.

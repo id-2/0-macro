@@ -51,7 +51,7 @@ pub async fn resync_link_handler(
     Path(link_id): Path<Uuid>,
 ) -> Result<Response, InboxActionError> {
     let actor = InboxActor {
-        macro_id: authorization.authorization.user.macro_user_id.clone(),
+        rox_id: authorization.authorization.user.rox_user_id.clone(),
         credential_owner: authorization
             .authorization
             .user

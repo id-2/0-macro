@@ -225,7 +225,7 @@ describe('independent email body', () => {
     }
   });
   it.each([
-    { body_macro: 'A document mention' },
+    { body_rox: 'A document mention' },
     {
       body_html_sanitized: null,
       body_text: '**Plaintext using the existing app renderer**',

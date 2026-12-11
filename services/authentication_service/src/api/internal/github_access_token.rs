@@ -17,7 +17,7 @@ use crate::api::context::{ApiContext, AuthorizationService};
 
 #[derive(serde::Deserialize, Debug)]
 pub struct GithubAccessTokenParams {
-    macro_user_id: String,
+    rox_user_id: String,
 }
 
 /// The user's GitHub token from their account link: 404 when they never
@@ -29,7 +29,7 @@ pub async fn handler(
     _internal_authorization: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     extract::Query(params): extract::Query<GithubAccessTokenParams>,
 ) -> Response {
-    let Ok(user_id) = RoxUserId::parse_from_str(&params.macro_user_id.to_lowercase())
+    let Ok(user_id) = RoxUserId::parse_from_str(&params.rox_user_id.to_lowercase())
         .map(|id| id.into_owned().lowercase())
     else {
         return error_response(StatusCode::BAD_REQUEST, "invalid macro user id");

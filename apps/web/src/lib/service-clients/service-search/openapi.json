@@ -536,7 +536,7 @@
             }
           }
         ],
-        "description": "CalendarEventSearchResponseItem with metadata fetched from macrodb."
+        "description": "CalendarEventSearchResponseItem with metadata fetched from roxdb."
       },
       "CalendarEventSearchResult": {
         "type": "object",
@@ -1142,7 +1142,7 @@
             }
           }
         ],
-        "description": "ChannelSearchResponseItem object with channel metadata we fetch from macrodb. we don't store these\ntimestamps in opensearch as they would require us to update each chat message record for the chat\nevery time the chat updates (specifically for updated_at and viewed_at and interacted_at)"
+        "description": "ChannelSearchResponseItem object with channel metadata we fetch from roxdb. we don't store these\ntimestamps in opensearch as they would require us to update each chat message record for the chat\nevery time the chat updates (specifically for updated_at and viewed_at and interacted_at)"
       },
       "ChannelSearchResult": {
         "type": "object",
@@ -1449,7 +1449,7 @@
             }
           }
         ],
-        "description": "ChatSearchResponse object with channel metadata we fetch from macrodb. we don't store these\ntimestamps in opensearch as they would require us to update each chat message record for the chat\nevery time the chat updates (specifically for updated_at and viewed_at)"
+        "description": "ChatSearchResponse object with channel metadata we fetch from roxdb. we don't store these\ntimestamps in opensearch as they would require us to update each chat message record for the chat\nevery time the chat updates (specifically for updated_at and viewed_at)"
       },
       "CrmCompanyFilters": {
         "type": "object",
@@ -1817,7 +1817,7 @@
             }
           }
         ],
-        "description": "DocumentSearchResponseItem object with document metadata we fetch from macrodb. we don't store these\ntimestamps in opensearch as they would require us to update document page record\nevery time the document updates (specifically for updated_at and viewed_at)"
+        "description": "DocumentSearchResponseItem object with document metadata we fetch from roxdb. we don't store these\ntimestamps in opensearch as they would require us to update document page record\nevery time the document updates (specifically for updated_at and viewed_at)"
       },
       "DocumentSearchResult": {
         "type": "object",
@@ -1845,7 +1845,7 @@
       },
       "DocumentSubType": {
         "type": "string",
-        "description": "The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in macrodb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.",
+        "description": "The document sub type enum represents all values of document sub types.\nThese values should match the `document_sub_type_value` table in roxdb.\n\nWire, database, and `Display` spellings are all `snake_case` so a\nmulti-word variant serializes identically in every system.",
         "enum": ["task", "snippet", "skill", "initiative_description"]
       },
       "EmailFilters": {
@@ -3195,7 +3195,7 @@
             }
           }
         ],
-        "description": "ProjectSearchResponseItem object with project metadata we fetch from macrodb.\nThe index carries created_at/updated_at for ranking, but viewed_at is\nper-user and deleted_at changes without a reindex, so metadata stays\ndatabase-sourced."
+        "description": "ProjectSearchResponseItem object with project metadata we fetch from roxdb.\nThe index carries created_at/updated_at for ranking, but viewed_at is\nper-user and deleted_at changes without a reindex, so metadata stays\ndatabase-sourced."
       },
       "ProjectSearchResult": {
         "type": "object",

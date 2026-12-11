@@ -469,7 +469,7 @@ pub(crate) fn bring_up(
     // Bring the backend infra up and fully ready — DB created + migrated,
     // LocalStack provisioned, FusionAuth kickstarted — BEFORE the app services
     // start. The teardown means everything is freshly created each run, so
-    // otherwise the services race their backends on startup (no `macrodb`,
+    // otherwise the services race their backends on startup (no `roxdb`,
     // DynamoDB/OpenSearch connection refused).
     match &snapshot_plan {
         Some(plan) if plan.exists() => {
@@ -1194,7 +1194,7 @@ enum InfraInit {
 /// Bring up the backend infra the app services connect to at startup, and get it
 /// fully ready before any of them start. The clean-slate teardown means
 /// everything is freshly created each run, so this ordering is what stops the
-/// services racing their backends (missing `macrodb`, DynamoDB/OpenSearch
+/// services racing their backends (missing `roxdb`, DynamoDB/OpenSearch
 /// refused). Dev points Postgres/OpenSearch/FusionAuth at shared dev resources,
 /// so it only runs Redis + LocalStack locally.
 fn bring_up_infra(

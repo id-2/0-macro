@@ -225,7 +225,7 @@ fn viewer(caller: &UserOrInternalAuthorization, headers: &HeaderMap) -> Viewer {
     if program {
         Viewer::Program
     } else {
-        Viewer::Person(caller.user.macro_user_id.clone())
+        Viewer::Person(caller.user.rox_user_id.clone())
     }
 }
 

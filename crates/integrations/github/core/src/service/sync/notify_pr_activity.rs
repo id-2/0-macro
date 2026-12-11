@@ -142,9 +142,9 @@ impl<
             _ => (GithubPrCommentKind::Issue, GithubPrMentionLocation::Comment),
         };
 
-        let mentioned_users = self.mentioned_macro_users(&body).await;
+        let mentioned_users = self.mentioned_rox_users(&body).await;
         let participant_users = self
-            .pull_request_participant_macro_user_ids(pull_request, upserts)
+            .pull_request_participant_rox_user_ids(pull_request, upserts)
             .await;
         let snippet = GithubPrNotificationCommon::snippet(&body);
         let sender = self.notification_sender(event).await;
@@ -236,7 +236,7 @@ impl<
             }
         };
 
-        let authors = self.pull_request_author_macro_users(event).await;
+        let authors = self.pull_request_author_rox_users(event).await;
         let review_github_id = event
             .payload
             .get("review")
@@ -246,7 +246,7 @@ impl<
         let review_snippet =
             (!body.trim().is_empty()).then(|| GithubPrNotificationCommon::snippet(&body));
 
-        let mentioned_users = self.mentioned_macro_users(&body).await;
+        let mentioned_users = self.mentioned_rox_users(&body).await;
         let sender = self.notification_sender(event).await;
         for upsert in upserts {
             let recipients = self.notification_recipient_ids(&upsert.source).await;
@@ -376,7 +376,7 @@ impl<
     /// users linked to that GitHub account via `github_links`. Returns an empty
     /// set (with a trace) when unmapped; a single GitHub account may be linked
     /// to several Macro users, so all of them are returned.
-    async fn pull_request_author_macro_users(
+    async fn pull_request_author_rox_users(
         &self,
         event: &ValidatedGithubWebhookEvent,
     ) -> HashSet<RoxUserIdStr<'static>> {
@@ -413,7 +413,7 @@ impl<
     ) -> HashSet<RoxUserIdStr<'static>> {
         let links = match self
             .repo
-            .get_macro_ids_by_github_user_ids(std::slice::from_ref(&github_user_id.to_string()))
+            .get_rox_ids_by_github_user_ids(std::slice::from_ref(&github_user_id.to_string()))
             .await
         {
             Ok(links) => links,
@@ -427,19 +427,19 @@ impl<
             }
         };
 
-        let Some(macro_ids) = links.get(github_user_id) else {
+        let Some(rox_ids) = links.get(github_user_id) else {
             return HashSet::new();
         };
 
-        macro_ids
+        rox_ids
             .iter()
             .filter_map(
-                |macro_id| match RoxUserIdStr::try_from(macro_id.clone()) {
+                |rox_id| match RoxUserIdStr::try_from(rox_id.clone()) {
                     Ok(user_id) => Some(user_id),
                     Err(error) => {
                         tracing::warn!(
                             error=?error,
-                            macro_id=%macro_id,
+                            rox_id=%rox_id,
                             github_user_id=%github_user_id,
                             "GitHub user mapping is not a valid Macro user ID"
                         );
@@ -452,7 +452,7 @@ impl<
 
     /// Resolve the Macro users @mentioned in `text` via their `github_links`
     /// login mappings. Unmapped logins and invalid Macro IDs are skipped.
-    async fn mentioned_macro_users(&self, text: &str) -> HashSet<RoxUserIdStr<'static>> {
+    async fn mentioned_rox_users(&self, text: &str) -> HashSet<RoxUserIdStr<'static>> {
         self.rox_users_for_logins(&extract_github_mentions(text))
             .await
     }
@@ -464,7 +464,7 @@ impl<
             return HashSet::new();
         }
 
-        let links = match self.repo.get_macro_ids_by_github_logins(logins).await {
+        let links = match self.repo.get_rox_ids_by_github_logins(logins).await {
             Ok(links) => links,
             Err(error) => {
                 tracing::warn!(
@@ -479,12 +479,12 @@ impl<
             .into_values()
             .flatten()
             .filter_map(
-                |macro_id| match RoxUserIdStr::try_from(macro_id.clone()) {
+                |rox_id| match RoxUserIdStr::try_from(rox_id.clone()) {
                     Ok(user_id) => Some(user_id),
                     Err(error) => {
                         tracing::warn!(
                             error=?error,
-                            macro_id=%macro_id,
+                            rox_id=%rox_id,
                             "GitHub mention mapping is not a valid Macro user ID"
                         );
                         None

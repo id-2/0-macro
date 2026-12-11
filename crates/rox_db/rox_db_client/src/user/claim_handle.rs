@@ -25,7 +25,7 @@ pub enum ClaimHandleError {
 
 async fn resolve_or_create_account_id_in_tx(
     conn: &mut sqlx::PgConnection,
-    macro_user_id: Uuid,
+    rox_user_id: Uuid,
     email: &str,
 ) -> Result<Uuid, sqlx::Error> {
     let user_profile_id = format!("macro|{}", email.trim().to_ascii_lowercase());
@@ -34,11 +34,11 @@ async fn resolve_or_create_account_id_in_tx(
         r#"
         SELECT account_id
         FROM account_user_links
-        WHERE macro_user_id = $1 OR user_profile_id = $2
+        WHERE rox_user_id = $1 OR user_profile_id = $2
         LIMIT 1
         "#,
     )
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .bind(&user_profile_id)
     .fetch_optional(&mut *conn)
     .await?
@@ -60,13 +60,13 @@ async fn resolve_or_create_account_id_in_tx(
 
     sqlx::query(
         r#"
-        INSERT INTO account_user_links (account_id, macro_user_id, user_profile_id, is_primary)
+        INSERT INTO account_user_links (account_id, rox_user_id, user_profile_id, is_primary)
         VALUES ($1, $2, $3, TRUE)
         ON CONFLICT (account_id, user_profile_id) DO NOTHING
         "#,
     )
     .bind(account_id)
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .bind(&user_profile_id)
     .execute(&mut *conn)
     .await?;
@@ -75,7 +75,7 @@ async fn resolve_or_create_account_id_in_tx(
 }
 
 /// Claims `handle` for the FusionAuth user inside one transaction across both
-/// `macro_user` and the unified `handles` registry, or returns success when
+/// `rox_user` and the unified `handles` registry, or returns success when
 /// they already own that exact handle. Existing usernames remain untouched
 /// until this one-time transition.
 pub async fn claim_handle(
@@ -90,7 +90,7 @@ pub async fn claim_handle(
 
     let email = match sqlx::query_scalar::<_, String>(
         r#"
-        UPDATE macro_user
+        UPDATE rox_user
         SET username = $2,
             mailbox_handle_claimed_at = COALESCE(mailbox_handle_claimed_at, now())
         WHERE id = $1

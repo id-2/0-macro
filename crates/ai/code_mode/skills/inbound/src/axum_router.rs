@@ -269,7 +269,7 @@ where
     Svc: SkillService,
     Auth: RoxAuthorizationService,
 {
-    let user_id = &caller.authorization.user.macro_user_id;
+    let user_id = &caller.authorization.user.rox_user_id;
     let skills = match query.query {
         Some(name) => {
             state
@@ -311,7 +311,7 @@ where
 {
     let skill = state
         .service
-        .read_skill(&caller.authorization.user.macro_user_id, id)
+        .read_skill(&caller.authorization.user.rox_user_id, id)
         .await?;
     Ok(Json(skill.into()))
 }

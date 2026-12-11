@@ -216,7 +216,7 @@ where
             .authorization
             .as_ref()
             .and_then(|authorization| authorization.acting_user())
-            .map(|user| user.macro_user_id.clone());
+            .map(|user| user.rox_user_id.clone());
 
         let entity_id = current_entity_id(state.entity_access_service.as_ref(), &params).await?;
         let receipt = mint_view_receipt(
@@ -282,7 +282,7 @@ where
             .entity_access_service
             .generate_bot_entity_access_receipt::<T>(
                 agent,
-                BotAccessScope::user(user.macro_user_id),
+                BotAccessScope::user(user.rox_user_id),
                 &entity_id,
                 entity_type,
             )
@@ -291,7 +291,7 @@ where
         None => {
             mint_authenticated_receipt::<T, A>(
                 state.entity_access_service.as_ref(),
-                &user.macro_user_id,
+                &user.rox_user_id,
                 &entity_id,
                 entity_type,
             )

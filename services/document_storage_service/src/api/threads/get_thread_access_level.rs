@@ -17,7 +17,7 @@ use {
 pub struct Params {
     pub thread_id: String,
 }
-#[tracing::instrument(skip(ctx, user), fields(user_id=?user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(ctx, user), fields(user_id=?user.authorization.user.rox_user_id))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
     user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
@@ -26,7 +26,7 @@ pub async fn handler(
     let user_access_level: Option<AccessLevel> = match ctx
         .entity_access_service
         .get_access_level(
-            Some(&user.authorization.user.macro_user_id),
+            Some(&user.authorization.user.rox_user_id),
             &thread_id,
             EntityType::EmailThread,
         )

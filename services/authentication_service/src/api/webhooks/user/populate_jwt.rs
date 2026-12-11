@@ -26,7 +26,7 @@ async fn populate_jwt_for_email(
         id: user_id,
         organization_id,
         email: _,
-        macro_user_id,
+        rox_user_id,
         signup_confirmed,
     } = rox_db_client::user::get::get_jwt_user_info_by_email(db, email).await?;
 
@@ -36,11 +36,11 @@ async fn populate_jwt_for_email(
     // `signup_confirmed = false`. A zero-row update (Ok(false)) means another
     // request confirmed it first and succeeds cleanly.
     if !signup_confirmed {
-        rox_db_client::rox_user::confirm_macro_user_signup(db, &macro_user_id.to_string())
+        rox_db_client::rox_user::confirm_rox_user_signup(db, &rox_user_id.to_string())
             .await
             .inspect_err(|e| {
                 tracing::error!(
-                    macro_user_id = %macro_user_id,
+                    rox_user_id = %rox_user_id,
                     error = ?e,
                     "unable to confirm macro user signup during JWT populate"
                 );
@@ -50,7 +50,7 @@ async fn populate_jwt_for_email(
     Ok(PopulateJwtWebhookResponse {
         user_id,
         organization_id,
-        root_macro_id: Some(macro_user_id),
+        root_rox_id: Some(rox_user_id),
     })
 }
 

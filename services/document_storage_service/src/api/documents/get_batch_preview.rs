@@ -50,7 +50,7 @@ pub async fn get_batch_preview_handler(
         .authorization
         .as_ref()
         .and_then(UserOrInternalServiceAuthorization::acting_user)
-        .map(|user| &user.macro_user_id);
+        .map(|user| &user.rox_user_id);
 
     let document_preview_results =
         rox_db_client::document::preview::batch_get_document_preview_v2(

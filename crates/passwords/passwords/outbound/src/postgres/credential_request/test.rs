@@ -24,7 +24,7 @@ const CHANNEL: Uuid = Uuid::from_u128(0xc4a);
 async fn agent_account(pool: &PgPool) -> RoxUserIdStr<'static> {
     let account = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user(id,username,email,stripe_customer_id) VALUES($1,'agent@example.test','agent@example.test',$2)",
+        "INSERT INTO rox_user(id,username,email,stripe_customer_id) VALUES($1,'agent@example.test','agent@example.test',$2)",
         account,
         format!("fixture-{account}")
     )
@@ -32,7 +32,7 @@ async fn agent_account(pool: &PgPool) -> RoxUserIdStr<'static> {
     .await
     .expect("account");
     sqlx::query!(
-        r#"INSERT INTO "User"(id,email,macro_user_id,"isAgent") VALUES('macro|agent@example.test','agent@example.test',$1,true)"#,
+        r#"INSERT INTO "User"(id,email,rox_user_id,"isAgent") VALUES('macro|agent@example.test','agent@example.test',$1,true)"#,
         account
     )
     .execute(pool)

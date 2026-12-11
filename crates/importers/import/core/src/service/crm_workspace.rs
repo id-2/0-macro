@@ -396,7 +396,7 @@ where
             .await?
             .into_iter()
             .filter(|object| object.kind == WrittenKind::CrmRecord)
-            .map(|object| (object.import_id, object.macro_id))
+            .map(|object| (object.import_id, object.rox_id))
             .collect();
         let mut known = Known {
             // Records earlier imports made.

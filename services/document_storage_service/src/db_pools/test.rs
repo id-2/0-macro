@@ -53,7 +53,7 @@ fn local_pools_keep_one_idle_connection_each() {
 
 #[test]
 fn sessions_carry_the_service_name() {
-    let options = connect_options("postgres://user@localhost/macrodb").unwrap();
+    let options = connect_options("postgres://user@localhost/roxdb").unwrap();
 
     assert_eq!(
         options.get_application_name(),

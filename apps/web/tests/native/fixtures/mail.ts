@@ -14,7 +14,7 @@ export function fixtureMailAccount(
 ): MailAccountFieldsFragment {
   return {
     id,
-    macroId: USER_ID,
+    roxId: USER_ID,
     provider: 'GMAIL',
     emailAddress,
     photoUrl: null,

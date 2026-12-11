@@ -144,7 +144,7 @@ impl<F: ForeignEntityService, R: GithubPullRequestRepository> GithubPullRequestS
             .await
             .map_err(repository_error)?;
         let allowed = ids.contains_key(github_key);
-        stack.set_macro_ids(&keys, &ids);
+        stack.set_rox_ids(&keys, &ids);
         Ok(allowed)
     }
 
@@ -536,9 +536,9 @@ impl<F: ForeignEntityService, R: GithubPullRequestRepository> GithubPullRequestS
             .into_iter()
             .collect();
         if !ids.is_empty() {
-            stored.linked_macro_users = self
+            stored.linked_rox_users = self
                 .repo
-                .linked_macro_users(&ids, &source, &viewer)
+                .linked_rox_users(&ids, &source, &viewer)
                 .await
                 .map_err(repository_error)?;
         }

@@ -1976,7 +1976,7 @@ async fn test_shared_only_returns_correct_owner_id(pool: Pool<Postgres>) -> anyh
     )
     .await?;
 
-    // All shared threads should have user2's macro_id as owner
+    // All shared threads should have user2's rox_id as owner
     for result in &results {
         assert_eq!(
             result.owner_id.as_str(),

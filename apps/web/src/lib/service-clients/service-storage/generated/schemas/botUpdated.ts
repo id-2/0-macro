@@ -10,7 +10,7 @@ import type { BotId } from './botId';
 import type { BotOwner } from './botOwner';
 import type { BotUpdatedHandle } from './botUpdatedHandle';
 import type { BotUpdatedName } from './botUpdatedName';
-import type { RoxUserIdStr } from './macroUserIdStr';
+import type { RoxUserIdStr } from './roxUserIdStr';
 
 /**
  * Public body of `bot.updated`.

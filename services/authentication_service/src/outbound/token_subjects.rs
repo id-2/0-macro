@@ -12,8 +12,8 @@ impl TokenSubjects for PgTokenSubjects {
         &self,
         user: &RoxUserIdStr<'static>,
     ) -> Result<Option<TokenSubject>, rootcause::Report> {
-        let (fusion_user_id, macro_user_id) =
-            match rox_db_client::user::get::get_user_macro_user_id_and_id_by_email(
+        let (fusion_user_id, rox_user_id) =
+            match rox_db_client::user::get::get_user_rox_user_id_and_id_by_email(
                 &self.0,
                 user.email_str(),
             )
@@ -25,13 +25,13 @@ impl TokenSubjects for PgTokenSubjects {
             };
         let organization_id = rox_db_client::user::get_user_organization::get_user_organization(
             self.0.clone(),
-            &macro_user_id,
+            &rox_user_id,
         )
         .await
         .map_err(|error| rootcause::report!(error).into_dynamic())?;
         Ok(Some(TokenSubject {
             fusion_user_id: fusion_user_id.to_string(),
-            macro_user_id,
+            rox_user_id,
             organization_id,
         }))
     }

@@ -9,7 +9,7 @@
 -- $1 viewer id, $2 typed text, $3 result limit.
 -- Peers are read through contacts_connections_user1_user2_key and
 -- idx_contacts_connections_user2_user1; each then costs the "User" and
--- macro_user_info probes the ranked search pays. The viewer's address book is
+-- rox_user_info probes the ranked search pays. The viewer's address book is
 -- read once and hash-joined to the people without a profile name.
 WITH typed AS MATERIALIZED (
     -- Normalized by the same lower() and whitespace rules as the names below,
@@ -32,7 +32,7 @@ patterns AS MATERIALIZED (
 viewer_mailboxes AS MATERIALIZED (
     SELECT COALESCE(array_agg(id ORDER BY id), '{}'::uuid[]) AS ids
     FROM email_links
-    WHERE macro_id = $1
+    WHERE rox_id = $1
 ),
 candidates AS MATERIALIZED (
     SELECT directory.id, bool_or(directory.is_teammate) AS is_teammate
@@ -79,7 +79,7 @@ profiles AS MATERIALIZED (
         NULLIF(mui.last_name, 'N/A') AS last_name
     FROM candidates AS c
     LEFT JOIN "User" AS u ON u.id = c.id
-    LEFT JOIN macro_user_info AS mui ON mui.macro_user_id = u.macro_user_id
+    LEFT JOIN rox_user_info AS mui ON mui.rox_user_id = u.rox_user_id
 ),
 -- The viewer's address book, read through its mailboxes only: joined on the
 -- address instead, Postgres probes the address trigram index per person,

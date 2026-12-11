@@ -95,7 +95,7 @@ pub trait ViewerInboxes: Send + Sync + 'static {
 impl<E: EmailService> ViewerInboxes for E {
     async fn inbox_ids(&self, user: &RoxUserIdStr<'static>) -> Result<Vec<Uuid>, Report> {
         Ok(self
-            .get_inboxes_for_macro_id(user.copied())
+            .get_inboxes_for_rox_id(user.copied())
             .await
             .map_err(|error| rootcause::report!("failed to list inboxes: {error}"))?
             .into_iter()

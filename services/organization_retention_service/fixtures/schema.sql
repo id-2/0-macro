@@ -5,7 +5,7 @@ DROP SCHEMA public CASCADE;
 CREATE SCHEMA public;
 
 -- NOTE: This is used purely to setup the testing DB
--- Changes from `crates/macro_db/macro_db_client/migrations` need to be reflected here as raw SQL
+-- Changes from `crates/rox_db/rox_db_client/migrations` need to be reflected here as raw SQL
 -- Changes here WILL NOT ever make it into the dev/production db.
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
@@ -23,7 +23,7 @@ CREATE TABLE "OrganizationRetentionPolicy"
     FOREIGN KEY ("organization_id") REFERENCES "Organization" ("id") ON DELETE CASCADE
 );
 
-CREATE TABLE "macro_user"
+CREATE TABLE "rox_user"
 (
     "id"                 UUID PRIMARY KEY,
     "username"           TEXT UNIQUE NOT NULL,
@@ -38,9 +38,9 @@ CREATE TABLE "User"
     "name"             TEXT,
     "stripeCustomerId" TEXT UNIQUE,
     "organizationId"   INTEGER,
-    "macro_user_id"    UUID NOT NULL,
+    "rox_user_id"    UUID NOT NULL,
     FOREIGN KEY ("organizationId") REFERENCES "Organization" ("id") ON DELETE SET NULL,
-    FOREIGN KEY ("macro_user_id") REFERENCES "macro_user" ("id")
+    FOREIGN KEY ("rox_user_id") REFERENCES "rox_user" ("id")
 );
 
 CREATE TABLE "Permission"
@@ -113,7 +113,7 @@ CREATE TABLE "Document"
 );
 CREATE INDEX idx_document_project_id ON "Document" ("projectId");
 
-CREATE TABLE "Macrotation"
+CREATE TABLE "Roxtation"
 (
     "id"                TEXT PRIMARY KEY,
     "parentId"          TEXT,
@@ -131,7 +131,7 @@ CREATE TABLE "Macrotation"
     "updatedAt"         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     FOREIGN KEY ("documentId") REFERENCES "Document" ("id") ON DELETE CASCADE,
     FOREIGN KEY ("userId") REFERENCES "User" ("id") ON DELETE CASCADE,
-    FOREIGN KEY ("parentId") REFERENCES "Macrotation" ("id") ON DELETE CASCADE
+    FOREIGN KEY ("parentId") REFERENCES "Roxtation" ("id") ON DELETE CASCADE
 );
 
 -- DocumentInstance table

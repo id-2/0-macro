@@ -31,7 +31,7 @@ impl DbUserProvider {
 #[derive(Debug, Clone, sqlx::FromRow)]
 pub struct DbLink {
     pub id: Uuid,
-    pub macro_id: String,
+    pub rox_id: String,
     pub fusionauth_user_id: String,
     pub email_address: String,
     pub provider: DbUserProvider,
@@ -47,7 +47,7 @@ impl From<email_types::email::service::link::Link> for DbLink {
     fn from(service_link: email_types::email::service::link::Link) -> Self {
         Self {
             id: service_link.id,
-            macro_id: service_link.macro_id.to_string(),
+            rox_id: service_link.rox_id.to_string(),
             fusionauth_user_id: service_link.fusionauth_user_id,
             email_address: service_link
                 .email_address
@@ -77,7 +77,7 @@ impl TryFrom<DbLink> for email_types::email::service::link::Link {
     fn try_from(value: DbLink) -> Result<Self, Self::Error> {
         let DbLink {
             id,
-            macro_id,
+            rox_id,
             fusionauth_user_id,
             email_address,
             provider,
@@ -90,7 +90,7 @@ impl TryFrom<DbLink> for email_types::email::service::link::Link {
         } = value;
         Ok(email_types::email::service::link::Link {
             id,
-            macro_id: RoxUserIdStr::try_from(macro_id)?,
+            rox_id: RoxUserIdStr::try_from(rox_id)?,
             fusionauth_user_id,
             email_address: EmailStr::try_from(email_address)?,
             provider: match provider {

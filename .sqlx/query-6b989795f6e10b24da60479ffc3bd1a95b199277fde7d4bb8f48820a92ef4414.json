@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO import_entity_written (import_id, kind, object, rox_id)\n               SELECT selected.import_id, 'dependency_included', $1, $3\n               FROM UNNEST($2::uuid[]) AS selected(import_id)\n               ON CONFLICT (import_id, kind, object) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "UuidArray",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "6b989795f6e10b24da60479ffc3bd1a95b199277fde7d4bb8f48820a92ef4414"
+}

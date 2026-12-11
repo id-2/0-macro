@@ -1051,7 +1051,7 @@ input CreateCalendarEventInput {
 	location before creating the event, so the invitation carries it.
 	Cannot be combined with `conference`.
 	"""
-	macroCall: Boolean! = false
+	roxCall: Boolean! = false
 	"""
 	Present to create an out-of-office status event (primary calendar
 	only, timed, no attendees).
@@ -6265,9 +6265,9 @@ type GraphqlEmailLink {
 	"""
 	id: ID!
 	"""
-	Macro user that owns the inbox.
+	Rox user that owns the inbox.
 	"""
-	macroId: String!
+	roxId: String!
 	"""
 	Provider email address for the inbox.
 	"""
@@ -6441,6 +6441,10 @@ enum GraphqlEmailProvider {
 	Microsoft Outlook and Microsoft 365.
 	"""
 	OUTLOOK
+	"""
+	The account's first-party Rox mailbox.
+	"""
+	ROX
 	"""
 	A mailbox connected over IMAP and SMTP.
 	"""
@@ -8260,7 +8264,7 @@ type GraphqlMailDraftEntry {
 	"""
 	Whether edits contribute their update time to Mail recency.
 	"""
-	macroDraft: Boolean!
+	roxDraft: Boolean!
 	"""
 	Aggregate contributed by this message.
 	"""
@@ -11885,7 +11889,7 @@ type GraphqlSoupEmailMessage {
 	"""
 	The message body in Macro's rich-text format.
 	"""
-	bodyMacro: String
+	bodyRox: String
 	"""
 	The message body with quoted replies removed.
 	"""
@@ -15892,7 +15896,7 @@ input SaveEmailDraftInput {
 	"""
 	Macro body.
 	"""
-	bodyMacro: String
+	bodyRox: String
 	"""
 	Scheduled send time (RFC 3339), when the draft is scheduled.
 	"""
@@ -15971,7 +15975,7 @@ input SendEmailAttemptInput {
 	"""
 	Editor document before the watermark.
 	"""
-	restoreBodyMacro: String
+	restoreBodyRox: String
 }
 
 """

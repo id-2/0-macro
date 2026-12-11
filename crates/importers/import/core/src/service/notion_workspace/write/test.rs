@@ -72,7 +72,7 @@ fn initial_notion_links_resolve_known_people_only() {
             id('4'),
             Person {
                 email: Some("teo@acme.test".to_string()),
-                macro_user: Some(
+                rox_user: Some(
                     RoxUserIdStr::parse_from_str("macro|teo@acme.test")
                         .unwrap()
                         .into_owned(),
@@ -83,7 +83,7 @@ fn initial_notion_links_resolve_known_people_only() {
             id('5'),
             Person {
                 email: Some("outsider@else.test".to_string()),
-                macro_user: None,
+                rox_user: None,
             },
         ),
     ]

@@ -4,7 +4,7 @@ use super::ROX_DB_MIGRATIONS;
 use sqlx::{PgPool, migrate::Migrator, types::Uuid};
 use std::borrow::Cow;
 
-/// CI clones every test database from a `template1` that already holds the macrodb
+/// CI clones every test database from a `template1` that already holds the roxdb
 /// schema (`just setup_test_template`). These tests build their own schema, so they
 /// start from an empty `public` schema.
 const EMPTY_PUBLIC_SCHEMA: &str = "DROP SCHEMA public CASCADE; CREATE SCHEMA public;";
@@ -328,7 +328,7 @@ async fn explicit_primary_preserves_legacy_writes_and_crm_consent_guard(pool: Pg
     let link = Uuid::new_v4();
     let team = Uuid::new_v4();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)",
         Uuid::new_v4(),
         owner,
         "legacy@example.com",
@@ -337,18 +337,18 @@ async fn explicit_primary_preserves_legacy_writes_and_crm_consent_guard(pool: Pg
     .execute(&pool)
     .await
     .unwrap();
-    let macro_user = sqlx::query_scalar!(
-        "SELECT id FROM macro_user WHERE email = $1",
+    let rox_user = sqlx::query_scalar!(
+        "SELECT id FROM rox_user WHERE email = $1",
         "legacy@example.com"
     )
     .fetch_one(&pool)
     .await
     .unwrap();
     sqlx::query!(
-        "INSERT INTO \"User\" (id, email, macro_user_id) VALUES ($1, $2, $3)",
+        "INSERT INTO \"User\" (id, email, rox_user_id) VALUES ($1, $2, $3)",
         owner,
         "legacy@example.com",
-        macro_user
+        rox_user
     )
     .execute(&pool)
     .await
@@ -370,7 +370,7 @@ async fn explicit_primary_preserves_legacy_writes_and_crm_consent_guard(pool: Pg
     .await
     .unwrap();
     sqlx::query!(
-        "INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider) VALUES ($1, $2, $3, $4, 'GMAIL')",
+        "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider) VALUES ($1, $2, $3, $4, 'GMAIL')",
         link,
         owner,
         "legacy-fusion-user",
@@ -400,8 +400,8 @@ async fn explicit_primary_preserves_legacy_writes_and_crm_consent_guard(pool: Pg
     for lifecycle_change in [
         "UPDATE email_links SET is_primary = false".to_owned(),
         "UPDATE email_links SET is_primary = true".to_owned(),
-        "UPDATE email_links SET macro_id = 'macro|other@example.com'".to_owned(),
-        "UPDATE email_links SET macro_id = 'macro|legacy@example.com', email_address = 'changed@example.com'".to_owned(),
+        "UPDATE email_links SET rox_id = 'macro|other@example.com'".to_owned(),
+        "UPDATE email_links SET rox_id = 'macro|legacy@example.com', email_address = 'changed@example.com'".to_owned(),
         "UPDATE email_links SET deleting_at = now()".to_owned(),
         "UPDATE email_links SET deleting_at = NULL, disconnect_requested_at = now()".to_owned(),
         "UPDATE email_links SET disconnect_requested_at = NULL, needs_reauth = true".to_owned(),

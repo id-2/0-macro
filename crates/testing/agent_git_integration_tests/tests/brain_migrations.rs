@@ -83,11 +83,11 @@ impl feature_flags_core::FeatureFlags for Rollout {
 async fn insert_fixtures(pool: &PgPool) {
     sqlx::raw_sql(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+        INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
             ('01900000-0000-7000-8000-00000000000a', 'agent-a', 'agent-a@example.com', 'cus_a'),
             ('01900000-0000-7000-8000-00000000000b', 'agent-b', 'agent-b@example.com', 'cus_b'),
             ('01900000-0000-7000-8000-00000000000c', 'admin', 'admin@example.com', 'cus_c');
-        INSERT INTO "User" (id, email, macro_user_id) VALUES
+        INSERT INTO "User" (id, email, rox_user_id) VALUES
             ('macro|agent-a@example.com', 'agent-a@example.com', '01900000-0000-7000-8000-00000000000a'),
             ('macro|agent-b@example.com', 'agent-b@example.com', '01900000-0000-7000-8000-00000000000b'),
             ('macro|admin@example.com', 'admin@example.com', '01900000-0000-7000-8000-00000000000c');

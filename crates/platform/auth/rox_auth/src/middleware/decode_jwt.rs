@@ -127,11 +127,11 @@ pub struct RoxAccessToken {
     /// The fusionauth id of the user
     pub fusion_user_id: String,
     /// The macro user id of the user
-    pub macro_user_id: String,
+    pub rox_user_id: String,
     /// The organization id for the user if they belong to one
     pub rox_organization_id: Option<i32>,
     /// The root macro id. If provided, if None, use fusion_user_id
-    pub root_macro_id: Option<String>,
+    pub root_rox_id: Option<String>,
 }
 
 /// Signs a synthetic personal-session token for isolated test stacks.
@@ -190,12 +190,12 @@ pub fn decode_macro_access_token_allow_expired(
     })?
     .claims;
 
-    let macro_user_id = RoxUserId::parse_from_str(&decoded_jwt.macro_user_id)
+    let rox_user_id = RoxUserId::parse_from_str(&decoded_jwt.rox_user_id)
         .map_err(|_| RoxAuthError::from(anyhow::anyhow!("invalid macro user id in token")))?
         .lowercase()
         .into_owned();
 
-    Ok(macro_user_id)
+    Ok(rox_user_id)
 }
 
 #[derive(serde::Deserialize)]
@@ -414,9 +414,9 @@ mod tests {
             tid: "tenant_id".to_string(),
             email: email.to_string(),
             fusion_user_id: "fusion_testing".to_string(),
-            macro_user_id: "macro|testing".to_string(),
+            rox_user_id: "macro|testing".to_string(),
             rox_organization_id: None,
-            root_macro_id: None,
+            root_rox_id: None,
         };
 
         let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
@@ -468,7 +468,7 @@ CwIDAQAB
 
     fn create_test_macro_api_token_jwt(
         issuer: &str,
-        macro_user_id: &str,
+        rox_user_id: &str,
         fusionauth_id: &str,
         organization_id: Option<i32>,
         private_key: &str,
@@ -496,7 +496,7 @@ CwIDAQAB
             exp: now + 3600, // Token expires in 1 hour
             iss: issuer.to_string(),
             fusion_user_id: fusionauth_id.to_string(),
-            macro_user_id: macro_user_id.to_string(),
+            rox_user_id: rox_user_id.to_string(),
             rox_organization_id: organization_id,
         };
 
@@ -747,7 +747,7 @@ CwIDAQAB
             &jwt_validation_args.rox_api_token_issuer,
         )?;
 
-        assert_eq!(result.macro_user_id, "macro|test@macro.com");
+        assert_eq!(result.rox_user_id, "macro|test@macro.com");
 
         Ok(())
     }

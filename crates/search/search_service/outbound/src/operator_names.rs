@@ -85,7 +85,7 @@ impl OperatorNameSource for OperatorNamesPgSource {
         user: &RoxUserId<Lowercase<'_>>,
     ) -> Result<Vec<InboxAddress>, Report> {
         let links =
-            email_db_client::links::get::fetch_inboxes_for_macro_id(&self.db, user.as_ref())
+            email_db_client::links::get::fetch_inboxes_for_rox_id(&self.db, user.as_ref())
                 .await
                 .map_err(|error| rootcause::report!("{error:#}"))?;
         Ok(links

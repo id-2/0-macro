@@ -92,32 +92,32 @@ impl HarnessAuthorizationRepo for FakeRepo {
 
     async fn find_user(
         &self,
-        macro_user_id: &str,
+        rox_user_id: &str,
     ) -> Result<Option<ResolvedBotActingUser>, Self::Err> {
         self.calls
             .lock()
             .unwrap()
             .user_lookups
-            .push(macro_user_id.to_string());
+            .push(rox_user_id.to_string());
         if self.failure == Some(Failure::FindUser) {
             return Err("find user failed");
         }
         Ok(self
             .user
             .clone()
-            .filter(|user| user.macro_user_id.as_ref() == macro_user_id))
+            .filter(|user| user.rox_user_id.as_ref() == rox_user_id))
     }
 
     async fn user_may_use_harness(
         &self,
         harness_id: HarnessId,
-        macro_user_id: &str,
+        rox_user_id: &str,
     ) -> Result<bool, Self::Err> {
         self.calls
             .lock()
             .unwrap()
             .access_lookups
-            .push((harness_id, macro_user_id.to_string()));
+            .push((harness_id, rox_user_id.to_string()));
         if self.failure == Some(Failure::UserMayUseHarness) {
             return Err("access lookup failed");
         }
@@ -125,9 +125,9 @@ impl HarnessAuthorizationRepo for FakeRepo {
     }
 }
 
-fn resolved_user(macro_user_id: &str) -> ResolvedBotActingUser {
+fn resolved_user(rox_user_id: &str) -> ResolvedBotActingUser {
     ResolvedBotActingUser {
-        macro_user_id: RoxUserIdStr::try_from(macro_user_id.to_string()).unwrap(),
+        rox_user_id: RoxUserIdStr::try_from(rox_user_id.to_string()).unwrap(),
         fusion_user_id: FUSION_USER_ID.to_string(),
         organization_id: Some(42),
     }
@@ -151,7 +151,7 @@ async fn authorizes_private_harness_with_owner_as_default_acting_user() {
     let token = repo.token.as_ref().unwrap();
     assert_eq!(authentication.harness_id, token.harness_id);
     assert_eq!(authentication.token_id, token.token_id);
-    assert_eq!(authentication.acting_user.macro_user_id.as_ref(), OWNER_ID);
+    assert_eq!(authentication.acting_user.rox_user_id.as_ref(), OWNER_ID);
 
     let calls = repo.calls.lock().unwrap();
     assert_eq!(calls.tokens, [RAW_TOKEN]);
@@ -168,7 +168,7 @@ async fn default_acting_user_is_the_owner_without_a_grant_lookup() {
         .await
         .unwrap();
 
-    assert_eq!(authentication.acting_user.macro_user_id.as_ref(), OWNER_ID);
+    assert_eq!(authentication.acting_user.rox_user_id.as_ref(), OWNER_ID);
     assert!(repo.calls.lock().unwrap().access_lookups.is_empty());
 }
 
@@ -181,7 +181,7 @@ async fn verified_claim_becomes_the_acting_user_for_grant_holders() {
         .await
         .unwrap();
 
-    assert_eq!(authentication.acting_user.macro_user_id.as_ref(), MEMBER_ID);
+    assert_eq!(authentication.acting_user.rox_user_id.as_ref(), MEMBER_ID);
     let calls = repo.calls.lock().unwrap();
     assert_eq!(calls.user_lookups, [MEMBER_ID]);
     assert_eq!(

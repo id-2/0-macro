@@ -78,7 +78,7 @@ convert it to a decimal string before comparing it with `authorGithubUserId`. */
   /** The pull request's labels. */
   labels: GithubPullRequestLabel[];
   /** GitHub user ids linked to Macro users within the record's source, resolved at read time. */
-  linkedMacroUsers?: StoredGithubPullRequestLinkedMacroUsers;
+  linkedRoxUsers?: StoredGithubPullRequestLinkedMacroUsers;
   /** When GitHub merged the pull request. */
   mergedAt?: StoredGithubPullRequestMergedAt;
   mergedBy?: StoredGithubPullRequestMergedBy;

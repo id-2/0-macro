@@ -83,7 +83,7 @@ impl TryFrom<UserRow> for ResolvedBotActingUser {
 
     fn try_from(row: UserRow) -> Result<Self, Self::Error> {
         Ok(Self {
-            macro_user_id: RoxUserIdStr::try_from_email(&row.email)
+            rox_user_id: RoxUserIdStr::try_from_email(&row.email)
                 .map_err(|_| PgHarnessAuthorizationRepoError::InvalidUserEmail)?,
             fusion_user_id: row.fusion_user_id,
             organization_id: row.organization_id,
@@ -150,9 +150,9 @@ impl HarnessAuthorizationRepo for PgHarnessAuthorizationRepo {
 
     async fn find_user(
         &self,
-        macro_user_id: &str,
+        rox_user_id: &str,
     ) -> Result<Option<ResolvedBotActingUser>, Self::Err> {
-        let Ok(macro_user_id) = RoxUserIdStr::try_from(macro_user_id) else {
+        let Ok(rox_user_id) = RoxUserIdStr::try_from(rox_user_id) else {
             return Ok(None);
         };
 
@@ -166,7 +166,7 @@ impl HarnessAuthorizationRepo for PgHarnessAuthorizationRepo {
             FROM "User"
             WHERE email = $1
             "#,
-            macro_user_id.email_str(),
+            rox_user_id.email_str(),
         )
         .fetch_optional(&self.pool)
         .await?;
@@ -177,12 +177,12 @@ impl HarnessAuthorizationRepo for PgHarnessAuthorizationRepo {
     async fn user_may_use_harness(
         &self,
         harness_id: HarnessId,
-        macro_user_id: &str,
+        rox_user_id: &str,
     ) -> Result<bool, Self::Err> {
         let may_use = sqlx::query_scalar!(
             r#"SELECT harness_can_run($1, $2) AS "may_use!""#,
             harness_id.as_uuid(),
-            macro_user_id,
+            rox_user_id,
         )
         .fetch_one(&self.pool)
         .await?;

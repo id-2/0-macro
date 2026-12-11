@@ -48,7 +48,7 @@ pub struct ListDocumentsWithAccessQuery {
         (status = 500, body = GenericErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, user), fields(user_id=?user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(ctx, user), fields(user_id=?user.authorization.user.rox_user_id))]
 pub async fn list_documents_with_access_handler(
     State(ctx): State<ApiContext>,
     user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
@@ -96,7 +96,7 @@ pub async fn list_documents_with_access_handler(
 
     let documents = match rox_db_client::document::list_documents_with_access(
         &ctx.db,
-        user.authorization.user.macro_user_id.as_ref(),
+        user.authorization.user.rox_user_id.as_ref(),
         &filters,
         min_access_level,
         offset,
@@ -108,7 +108,7 @@ pub async fn list_documents_with_access_handler(
         Err(e) => {
             tracing::error!(
                 error=?e,
-                user_id=?user.authorization.user.macro_user_id,
+                user_id=?user.authorization.user.rox_user_id,
                 "unable to list documents with access"
             );
             return (

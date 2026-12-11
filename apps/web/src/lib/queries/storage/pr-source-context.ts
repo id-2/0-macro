@@ -13,7 +13,7 @@ import {
 import { queryClient } from '../client';
 
 /** Source-authorized identity links only; Soup owns the PR record and stack. */
-type PrSourceContext = Pick<StoredGithubPullRequest, 'linkedMacroUsers'>;
+type PrSourceContext = Pick<StoredGithubPullRequest, 'linkedRoxUsers'>;
 
 export function prSourceContextQueryOptions(
   id: string,
@@ -37,7 +37,7 @@ export function prSourceContextQueryOptions(
             // Project before caching: never retain the REST record or merge its
             // title, stack, status, checks, reviews, comments, or counts into Soup.
             return {
-              linkedMacroUsers: response.linkedMacroUsers,
+              linkedRoxUsers: response.linkedRoxUsers,
             };
           }
         : skipToken,

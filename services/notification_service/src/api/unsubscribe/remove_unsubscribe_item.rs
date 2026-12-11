@@ -34,7 +34,7 @@ pub async fn handler(
 ) -> Result<Response, Response> {
     ctx.item_preferences
         .remove(
-            user.authorization.user.macro_user_id,
+            user.authorization.user.rox_user_id,
             item_type.with_entity_string(item_id),
         )
         .await

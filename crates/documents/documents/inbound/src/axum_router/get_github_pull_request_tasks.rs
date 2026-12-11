@@ -45,7 +45,7 @@ pub async fn get_github_pull_request_tasks_handler<
     Json(request): Json<GithubPullRequestTasksRequest>,
 ) -> Result<Json<GithubPullRequestTasksResponse>, DocumentRejection<DocumentError>> {
     let result: Result<_, DocumentError> = async {
-        let user_id = caller.authorization.user.macro_user_id;
+        let user_id = caller.authorization.user.rox_user_id;
         Ok(Json(
             state
                 .service

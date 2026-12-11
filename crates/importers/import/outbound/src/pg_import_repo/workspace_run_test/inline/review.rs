@@ -284,13 +284,13 @@ async fn audit_external_dependencies_need_explicit_review_scoped_consent(pool: P
                             import_id: ids[1],
                             kind: WrittenKind::DependencyReviewed,
                             object: other_review.to_string(),
-                            macro_id: other_review,
+                            rox_id: other_review,
                         },
                         WrittenObject {
                             import_id: ids[1],
                             kind: WrittenKind::DependencyIncluded,
                             object: other_review.to_string(),
-                            macro_id: other_review,
+                            rox_id: other_review,
                         },
                     ],
                 )
@@ -473,7 +473,7 @@ async fn audit_adopted_dependency_cannot_use_another_reviews_inclusion_marker(po
                 import_id: ids[1],
                 kind: WrittenKind::DependencyIncluded,
                 object: other_review.to_string(),
-                macro_id: other_review,
+                rox_id: other_review,
             }],
         )
         .await

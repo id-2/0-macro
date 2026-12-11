@@ -590,7 +590,7 @@ async fn the_owners_organizers_are_their_address_and_their_group_calendars_not_a
     insert_user(&pool, delegate_id).await;
     sqlx::query!(
         r#"
-        INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
+        INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
         VALUES ($1, $2, $3)
         "#,
         delegate_id,

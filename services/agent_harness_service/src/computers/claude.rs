@@ -283,7 +283,7 @@ where
     Harnesses: HarnessService,
     Auth: RoxAuthorizationService,
 {
-    let signed_in_by = caller.authorization.user.macro_user_id.clone();
+    let signed_in_by = caller.authorization.user.rox_user_id.clone();
     let computer_id = state
         .authorize_computer(caller, path.harness_id, HarnessPermission::Manage)
         .await?;
@@ -442,14 +442,14 @@ where
     ) -> Result<ComputerId, ComputerRouteError> {
         if !self
             .rollout
-            .enabled(&caller.authorization.user.macro_user_id)
+            .enabled(&caller.authorization.user.rox_user_id)
             .await
         {
             return Err(ComputerRouteError::RolloutDisabled);
         }
         let harness = self
             .harnesses
-            .authorize_harness(caller.authorization.user.macro_user_id, harness_id, access)
+            .authorize_harness(caller.authorization.user.rox_user_id, harness_id, access)
             .await?;
         let Some(computer_id) = harness.computer_id else {
             return Err(ComputerRouteError::BadRequest(

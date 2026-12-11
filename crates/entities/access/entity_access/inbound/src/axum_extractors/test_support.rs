@@ -303,7 +303,7 @@ pub(super) fn user_scoped_bot_authentication() -> BotAuthentication {
             agent_via: None,
             routine_id: None,
             artifact_id: None,
-            macro_user_id: RoxUserIdStr::try_from(BOT_ACTING_USER_ID.to_string())
+            rox_user_id: RoxUserIdStr::try_from(BOT_ACTING_USER_ID.to_string())
                 .expect("valid bot acting user id"),
             user_context: user_context_with_organization(
                 BOT_ACTING_USER_ID,

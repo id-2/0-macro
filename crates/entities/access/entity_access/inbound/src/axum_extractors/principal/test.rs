@@ -20,7 +20,7 @@ async fn signed_agent_uses_owner_scope_and_preserves_both_identities() {
         agent_via: None,
         routine_id: None,
         artifact_id: None,
-        macro_user_id: owner,
+        rox_user_id: owner,
         user_context: UserContext {
             user_id: "macro|owner@example.com".into(),
             fusion_user_id: "fusion-owner".into(),
@@ -65,7 +65,7 @@ async fn signed_agent_cannot_send_without_owner_access() {
         agent_via: None,
         routine_id: None,
         artifact_id: None,
-        macro_user_id: "macro|owner@example.com".to_string().try_into().unwrap(),
+        rox_user_id: "macro|owner@example.com".to_string().try_into().unwrap(),
         user_context: UserContext {
             user_id: "macro|owner@example.com".into(),
             fusion_user_id: "fusion-owner".into(),
@@ -94,7 +94,7 @@ async fn signed_agent_does_not_change_caller_identity_for_existing_messages() {
         agent_via: None,
         routine_id: None,
         artifact_id: None,
-        macro_user_id: "macro|owner@example.com".to_string().try_into().unwrap(),
+        rox_user_id: "macro|owner@example.com".to_string().try_into().unwrap(),
         user_context: UserContext {
             user_id: "macro|owner@example.com".into(),
             fusion_user_id: "fusion-owner".into(),

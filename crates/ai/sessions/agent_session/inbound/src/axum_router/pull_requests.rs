@@ -219,7 +219,7 @@ pub async fn sessions_for_pull_request<
 ) -> Result<Json<PullRequestSessionsResponse>, AgentSessionApiError> {
     let sessions = state
         .service
-        .sessions_for_pull_request(&caller.authorization.user.macro_user_id, &request.url)
+        .sessions_for_pull_request(&caller.authorization.user.rox_user_id, &request.url)
         .await?;
     Ok(Json(PullRequestSessionsResponse {
         session_ids: sessions
@@ -257,7 +257,7 @@ pub async fn sessions_for_pull_requests<
     Ok(Json(PullRequestsSessionsResponse {
         pull_requests: state
             .service
-            .sessions_for_pull_requests(&caller.authorization.user.macro_user_id, &request.urls)
+            .sessions_for_pull_requests(&caller.authorization.user.rox_user_id, &request.urls)
             .await?,
     }))
 }

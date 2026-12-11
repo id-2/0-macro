@@ -11,7 +11,7 @@ import {
   getDisplayNameParts,
   useDisplayName,
 } from './displayName';
-import { emailToMacroId } from './macroId';
+import { emailToRoxId } from './roxId';
 
 const mocks = vi.hoisted(() => ({ getUserNamesWithEmail: vi.fn() }));
 let client: QueryClient;
@@ -27,7 +27,7 @@ const unavailable = err([{ code: 'NETWORK_ERROR', message: 'Unavailable' }]);
 const IDENTITY = { id: 'macro|viewer@example.com', authenticated: true };
 const cleanups: (() => void)[] = [];
 function renderLabel(email: string) {
-  const id = emailToMacroId(email);
+  const id = emailToRoxId(email);
   const labels: string[] = [];
   const dispose = createRoot((dispose) => {
     createRenderEffect(() => labels.push(getDisplayName(id)));
@@ -98,7 +98,7 @@ describe('display name compatibility over the scoped query cache', () => {
     createRoot((dispose) => {
       cleanups.push(dispose);
       createRenderEffect(() => {
-        const parts = getDisplayNameParts(emailToMacroId(email()), {
+        const parts = getDisplayNameParts(emailToRoxId(email()), {
           emailFallback: 'local-part',
         });
         values.push(JSON.stringify(parts));
@@ -144,7 +144,7 @@ describe('display name compatibility over the scoped query cache', () => {
     expect(mocks.getUserNamesWithEmail).toHaveBeenCalledTimes(2);
   });
   it('clears mounted private names on replacement login and prevents old controls publishing into the new session', async () => {
-    const id = emailToMacroId('person@example.com');
+    const id = emailToRoxId('person@example.com');
     mocks.getUserNamesWithEmail.mockResolvedValue(
       ok({ names: [{ id, first_name: 'Private first' }] })
     );

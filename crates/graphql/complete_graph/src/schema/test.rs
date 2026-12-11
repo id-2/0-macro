@@ -556,7 +556,7 @@ impl email_core::ports::EmailThreadPreviewService for CountingEmailService {
 
     async fn get_owned_email_thread_preview(
         &self,
-        _macro_id: RoxUserIdStr<'static>,
+        _rox_id: RoxUserIdStr<'static>,
         _thread_id: Uuid,
     ) -> Result<Option<EnrichedEmailThreadPreview>, EmailErr> {
         // Mutation replies read through `EmailMutationThreadReader` here.
@@ -632,13 +632,13 @@ impl EmailUserService for CountingEmailService {
 
     async fn get_user_email_labels(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
     ) -> Result<Vec<LinkLabel>, EmailErr> {
         self.user_label_calls.fetch_add(1, Ordering::SeqCst);
         self.user_catalog_identities
             .lock()
             .expect("user catalog identities lock")
-            .push(macro_id);
+            .push(rox_id);
         Ok(vec![LinkLabel {
             id: Uuid::from_u128(501),
             link_id: Uuid::from_u128(502),
@@ -653,17 +653,17 @@ impl EmailUserService for CountingEmailService {
 
     async fn get_user_email_links(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
     ) -> Result<Vec<UserEmailLink>, EmailErr> {
         self.user_link_calls.fetch_add(1, Ordering::SeqCst);
         self.user_catalog_identities
             .lock()
             .expect("user catalog identities lock")
-            .push(macro_id);
+            .push(rox_id);
         Ok(vec![UserEmailLink {
             draft_is_signal: true,
             id: Uuid::from_u128(502),
-            macro_id: RoxUserIdStr::try_from_email("owner@example.com").unwrap(),
+            rox_id: RoxUserIdStr::try_from_email("owner@example.com").unwrap(),
             email_address: EmailStr::try_from("inbox@example.com".to_owned()).unwrap(),
             photo_url: Some("https://example.com/inbox.png".to_owned()),
             provider: UserProvider::Gmail,
@@ -688,11 +688,11 @@ impl EmailUserService for CountingEmailService {
 impl EmailService for CountingEmailService {
     async fn resolve_thread_read_id(
         &self,
-        macro_id: RoxUserIdStr<'_>,
+        rox_id: RoxUserIdStr<'_>,
         thread_id: EmailThreadId,
     ) -> Result<Uuid, EmailErr> {
         let thread_id = thread_id.into_uuid();
-        assert_eq!(macro_id.as_ref(), VALID_USER_ID);
+        assert_eq!(rox_id.as_ref(), VALID_USER_ID);
         if *self.thread_read_fails.lock().unwrap() {
             return Err(anyhow::anyhow!("private repository diagnostic").into());
         }
@@ -763,25 +763,25 @@ impl EmailService for CountingEmailService {
         Err(test_email_err())
     }
 
-    async fn get_link_by_auth_id_and_macro_id(
+    async fn get_link_by_auth_id_and_rox_id(
         &self,
         _auth_id: &str,
-        _macro_id: RoxUserIdStr<'_>,
+        _rox_id: RoxUserIdStr<'_>,
     ) -> Result<Option<Link>, EmailErr> {
         Err(test_email_err())
     }
 
     async fn resolve_sending_inbox(
         &self,
-        _macro_id: RoxUserIdStr<'_>,
+        _rox_id: RoxUserIdStr<'_>,
         _request: SendingInboxRequest<'_>,
     ) -> Result<ResolvedSendingInbox, EmailErr> {
         Err(test_email_err())
     }
 
-    async fn get_inboxes_for_macro_id(
+    async fn get_inboxes_for_rox_id(
         &self,
-        _macro_id: RoxUserIdStr<'_>,
+        _rox_id: RoxUserIdStr<'_>,
     ) -> Result<Vec<Link>, EmailErr> {
         self.inbox_calls.fetch_add(1, Ordering::SeqCst);
         Ok(Vec::new())
@@ -789,7 +789,7 @@ impl EmailService for CountingEmailService {
 
     async fn get_owned_link_for_thread(
         &self,
-        _macro_id: RoxUserIdStr<'_>,
+        _rox_id: RoxUserIdStr<'_>,
         _thread_id: EmailThreadId,
     ) -> Result<Option<Link>, EmailErr> {
         Err(test_email_err())
@@ -824,7 +824,7 @@ impl EmailService for CountingEmailService {
 
     async fn save_draft_for_user(
         &self,
-        _macro_id: RoxUserIdStr<'_>,
+        _rox_id: RoxUserIdStr<'_>,
         _link_id: Option<Uuid>,
         _input: CreateDraftInput,
     ) -> Result<email_core::models::SavedUserDraft, EmailErr> {
@@ -833,7 +833,7 @@ impl EmailService for CountingEmailService {
 
     async fn delete_draft_for_user(
         &self,
-        _macro_id: RoxUserIdStr<'_>,
+        _rox_id: RoxUserIdStr<'_>,
         _draft_id: Uuid,
         _expected_generation: i32,
     ) -> Result<email_core::models::DeletedUserDraft, EmailErr> {
@@ -865,7 +865,7 @@ impl EmailService for CountingEmailService {
 
     async fn mark_thread_seen(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
         thread_id: EmailThreadId,
     ) -> Result<(), EmailErr> {
         let thread_id = thread_id.into_uuid();
@@ -873,13 +873,13 @@ impl EmailService for CountingEmailService {
         self.seen_mutation_calls
             .lock()
             .expect("seen mutation calls lock")
-            .push((macro_id, thread_id));
+            .push((rox_id, thread_id));
         Ok(())
     }
 
     async fn mark_thread_unread(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
         thread_id: EmailThreadId,
     ) -> Result<(), EmailErr> {
         let thread_id = thread_id.into_uuid();
@@ -887,13 +887,13 @@ impl EmailService for CountingEmailService {
         self.unread_mutation_calls
             .lock()
             .expect("unread mutation calls lock")
-            .push((macro_id, thread_id));
+            .push((rox_id, thread_id));
         Ok(())
     }
 
     async fn update_thread_labels_for_user(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
         thread_id: EmailThreadId,
         label_id: Uuid,
         add: bool,
@@ -902,7 +902,7 @@ impl EmailService for CountingEmailService {
         self.label_mutation_calls
             .lock()
             .expect("label mutation calls lock")
-            .push((macro_id, thread_id, label_id, add));
+            .push((rox_id, thread_id, label_id, add));
         Ok(UpdateThreadLabelsResult {
             successful_ids: Vec::new(),
             failed_ids: Vec::new(),
@@ -1233,7 +1233,7 @@ fn parsed_message(thread_id: Uuid) -> ParsedMessage {
         body_parsed: Some("Direct thread body".to_owned()),
         body_text: Some("Direct thread body".to_owned()),
         body_html_sanitized: None,
-        body_macro: None,
+        body_rox: None,
         body_replyless: Some("Direct thread body".to_owned()),
         internal_date_ts: Some(Default::default()),
         sent_at: Some(Default::default()),
@@ -1281,7 +1281,7 @@ fn full_message(thread_id: Uuid) -> Message {
         labels: Vec::new(),
         body_text: Some("Direct thread body".to_owned()),
         body_html_sanitized: None,
-        body_macro: None,
+        body_rox: None,
         body_replyless: Some("Direct thread body".to_owned()),
         attachments: vec![MessageAttachment {
             reference_url: Some("https://outlook.office.com/mail/message".into()),
@@ -2488,7 +2488,7 @@ async fn email_catalog_fields_use_the_authenticated_user_and_remain_direct_user_
                 user {
                     emailLabels { __typename id linkId providerLabelId name }
                     emailLinks {
-                        id macroId emailAddress photoUrl provider isSyncActive syncStatus
+                        id roxId emailAddress photoUrl provider isSyncActive syncStatus
                         needsReauth settings { signatureOnRepliesForwards signature }
                         isPrimary createdAt updatedAt
                     }

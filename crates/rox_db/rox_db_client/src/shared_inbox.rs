@@ -2,7 +2,7 @@
 //! user connects a mailbox that is not itself a macro account, the connect flow would
 //! otherwise create a duplicate `email_links` row and sync the same mailbox twice.
 //! Instead we mint a dedicated macro user for the mailbox, re-home the single existing
-//! link onto it, and grant both connectors access via `macro_user_links` edges.
+//! link onto it, and grant both connectors access via `rox_user_links` edges.
 
 use sqlx::types::Uuid;
 
@@ -11,9 +11,9 @@ mod test;
 
 /// Outcome of promoting a duplicated external mailbox to a shared macro user.
 pub struct PromotedSharedInbox {
-    /// The macro_id minted for the mailbox. The re-homed link and both edges point at it.
-    pub mailbox_macro_id: String,
-    /// The uuid minted as the mailbox's `macro_user.id`. Grant relocation creates the
+    /// The rox_id minted for the mailbox. The re-homed link and both edges point at it.
+    pub mailbox_rox_id: String,
+    /// The uuid minted as the mailbox's `rox_user.id`. Grant relocation creates the
     /// mailbox's FusionAuth user with this same id, so the two stay aligned.
     pub mailbox_fusion_id: Uuid,
     /// The surviving (re-homed) `email_links` row — its id is unchanged, so the one
@@ -22,9 +22,9 @@ pub struct PromotedSharedInbox {
 }
 
 /// Mints a dedicated macro user for `mailbox_email`, re-homes `existing_link_id` onto it,
-/// and grants both the original owner and the new connector access via `macro_user_links`
-/// edges. Because the minted macro_id embeds the mailbox email, the re-homed link's email
-/// matches its macro_id — i.e. it is no longer an inbox-only secondary but a shared user.
+/// and grants both the original owner and the new connector access via `rox_user_links`
+/// edges. Because the minted rox_id embeds the mailbox email, the re-homed link's email
+/// matches its rox_id — i.e. it is no longer an inbox-only secondary but a shared user.
 ///
 /// Runs on a caller-provided connection so the mint, re-home, and edge inserts commit
 /// atomically with the rest of the connect flow.
@@ -32,23 +32,23 @@ pub struct PromotedSharedInbox {
 pub async fn promote_link_to_shared(
     conn: &mut sqlx::PgConnection,
     existing_link_id: Uuid,
-    original_owner_macro_id: &str,
-    new_connector_macro_id: &str,
+    original_owner_rox_id: &str,
+    new_connector_rox_id: &str,
     mailbox_email: &str,
     organization_id: Option<i32>,
 ) -> anyhow::Result<PromotedSharedInbox> {
     let mailbox_email = mailbox_email.to_lowercase();
-    let mailbox_macro_id = format!("macro|{mailbox_email}");
+    let mailbox_rox_id = format!("macro|{mailbox_email}");
     let fusionauth_user_id = rox_uuid::generate_uuid_v7();
     let stripe_customer_id = format!("cus_shared_{fusionauth_user_id}");
 
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, $2, $3, $4)
         "#,
         &fusionauth_user_id,
-        &mailbox_macro_id,
+        &mailbox_rox_id,
         &mailbox_email,
         stripe_customer_id,
     )
@@ -57,7 +57,7 @@ pub async fn promote_link_to_shared(
 
     sqlx::query!(
         r#"
-        INSERT INTO macro_user_email_verification (macro_user_id, email, is_verified)
+        INSERT INTO rox_user_email_verification (rox_user_id, email, is_verified)
         VALUES ($1, $2, true)
         "#,
         &fusionauth_user_id,
@@ -68,10 +68,10 @@ pub async fn promote_link_to_shared(
 
     sqlx::query!(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id, "organizationId")
+        INSERT INTO "User" (id, email, rox_user_id, "organizationId")
         VALUES ($1, $2, $3, $4)
         "#,
-        &mailbox_macro_id,
+        &mailbox_rox_id,
         &mailbox_email,
         &fusionauth_user_id,
         organization_id,
@@ -79,15 +79,15 @@ pub async fn promote_link_to_shared(
     .execute(&mut *conn)
     .await?;
 
-    // Mark this macro_id as a promoted shared mailbox so teardown can distinguish it from a
+    // Mark this rox_id as a promoted shared mailbox so teardown can distinguish it from a
     // real account: the last delegate removing access tears it down rather than orphaning it.
     sqlx::query!(
         r#"
-        INSERT INTO promoted_shared_mailboxes (macro_id)
+        INSERT INTO promoted_shared_mailboxes (rox_id)
         VALUES ($1)
-        ON CONFLICT (macro_id) DO NOTHING
+        ON CONFLICT (rox_id) DO NOTHING
         "#,
-        &mailbox_macro_id,
+        &mailbox_rox_id,
     )
     .execute(&mut *conn)
     .await?;
@@ -95,10 +95,10 @@ pub async fn promote_link_to_shared(
     let rehomed = sqlx::query!(
         r#"
         UPDATE email_links
-        SET macro_id = $1, email_address = $2, updated_at = NOW()
+        SET rox_id = $1, email_address = $2, updated_at = NOW()
         WHERE id = $3
         "#,
-        &mailbox_macro_id,
+        &mailbox_rox_id,
         &mailbox_email,
         existing_link_id,
     )
@@ -114,40 +114,40 @@ pub async fn promote_link_to_shared(
 
     crate::rox_user_links::insert_edge(
         &mut *conn,
-        original_owner_macro_id,
-        &mailbox_macro_id,
+        original_owner_rox_id,
+        &mailbox_rox_id,
         existing_link_id,
     )
     .await?;
     crate::rox_user_links::insert_edge(
         &mut *conn,
-        new_connector_macro_id,
-        &mailbox_macro_id,
+        new_connector_rox_id,
+        &mailbox_rox_id,
         existing_link_id,
     )
     .await?;
 
     Ok(PromotedSharedInbox {
-        mailbox_macro_id,
+        mailbox_rox_id,
         mailbox_fusion_id: fusionauth_user_id,
         link_id: existing_link_id,
     })
 }
 
-/// Whether `macro_id` is a mailbox minted by shared-inbox promotion (no human owner),
+/// Whether `rox_id` is a mailbox minted by shared-inbox promotion (no human owner),
 /// as opposed to a real account someone was delegated to.
 #[tracing::instrument(skip(conn), err)]
 pub async fn is_promoted_shared_mailbox(
     conn: &mut sqlx::PgConnection,
-    macro_id: &str,
+    rox_id: &str,
 ) -> anyhow::Result<bool> {
     let exists = sqlx::query_scalar!(
         r#"
         SELECT EXISTS(
-            SELECT 1 FROM promoted_shared_mailboxes WHERE macro_id = $1
+            SELECT 1 FROM promoted_shared_mailboxes WHERE rox_id = $1
         ) AS "exists!"
         "#,
-        macro_id,
+        rox_id,
     )
     .fetch_one(&mut *conn)
     .await?;
@@ -156,24 +156,24 @@ pub async fn is_promoted_shared_mailbox(
 }
 
 /// Deletes the macro user minted for a promoted shared mailbox once its single link has
-/// been torn down. Removing the `User` row cascades its `macro_user_links` edges and the
-/// `promoted_shared_mailboxes` marker; the backing `macro_user` row is removed explicitly.
-/// No-op (returning `None`) when `macro_id` is not a promoted mailbox; otherwise returns
-/// the deleted `macro_user.id`, which callers can match against a link's
+/// been torn down. Removing the `User` row cascades its `rox_user_links` edges and the
+/// `promoted_shared_mailboxes` marker; the backing `rox_user` row is removed explicitly.
+/// No-op (returning `None`) when `rox_id` is not a promoted mailbox; otherwise returns
+/// the deleted `rox_user.id`, which callers can match against a link's
 /// `fusionauth_user_id` to recognize the mailbox's relocated FusionAuth stub.
 #[tracing::instrument(skip(conn), err)]
 pub async fn delete_promoted_mailbox_user(
     conn: &mut sqlx::PgConnection,
-    macro_id: &str,
+    rox_id: &str,
 ) -> anyhow::Result<Option<Uuid>> {
     let row = sqlx::query!(
         r#"
         DELETE FROM "User"
         WHERE id = $1
-          AND EXISTS (SELECT 1 FROM promoted_shared_mailboxes WHERE macro_id = $1)
-        RETURNING macro_user_id
+          AND EXISTS (SELECT 1 FROM promoted_shared_mailboxes WHERE rox_id = $1)
+        RETURNING rox_user_id
         "#,
-        macro_id,
+        rox_id,
     )
     .fetch_optional(&mut *conn)
     .await?;
@@ -182,9 +182,9 @@ pub async fn delete_promoted_mailbox_user(
         return Ok(None);
     };
 
-    sqlx::query!(r#"DELETE FROM macro_user WHERE id = $1"#, row.macro_user_id)
+    sqlx::query!(r#"DELETE FROM rox_user WHERE id = $1"#, row.rox_user_id)
         .execute(&mut *conn)
         .await?;
 
-    Ok(Some(row.macro_user_id))
+    Ok(Some(row.rox_user_id))
 }

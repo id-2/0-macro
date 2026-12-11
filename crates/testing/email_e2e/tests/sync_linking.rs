@@ -119,7 +119,7 @@ async fn sign_in(
         .collect();
     sqlx::query(
         "INSERT INTO in_progress_user_link \
-             (id, macro_user_id, linked_email, email_provider, requested_google_scopes, granted_google_scopes) \
+             (id, rox_user_id, linked_email, email_provider, requested_google_scopes, granted_google_scopes) \
          VALUES ($1, $2, $3, $4::email_user_provider_enum, $5, $5)",
     )
     .bind(attempt)
@@ -290,7 +290,7 @@ async fn links_for_address(stack: &Stack, address: &str) -> Result<i64, Report> 
 /// How many unfinished sign-ins a user has.
 async fn open_sign_ins(stack: &Stack, user: &User) -> Result<i64, Report> {
     let count: i64 =
-        sqlx::query_scalar("SELECT count(*) FROM in_progress_user_link WHERE macro_user_id = $1")
+        sqlx::query_scalar("SELECT count(*) FROM in_progress_user_link WHERE rox_user_id = $1")
             .bind(user.fusion_id())
             .fetch_one(stack.db())
             .await?;
@@ -367,7 +367,7 @@ async fn subscribe(stack: &Stack, user: &User) -> Result<(), Report> {
     sqlx::query(
         r#"INSERT INTO "RolesOnUsers" ("userId", "roleId") VALUES ($1, 'professional_subscriber')"#,
     )
-    .bind(user.macro_id())
+    .bind(user.rox_id())
     .execute(stack.db())
     .await?;
     Ok(())

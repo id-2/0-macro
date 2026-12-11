@@ -425,7 +425,7 @@ let
   calls = "histogram_count(${range "" "ml_obs_span_duration_seconds" models})";
   promptParts = [
     "preamble"
-    "macro_prompt"
+    "rox_prompt"
     "identity"
     "session_instructions"
     "session_note"

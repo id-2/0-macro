@@ -75,9 +75,9 @@ pub fn resolve_creation_principal(
             Ok(match user.agent_id {
                 Some(bot) => CreationPrincipal::BotForUser {
                     bot,
-                    user: user.macro_user_id.clone(),
+                    user: user.rox_user_id.clone(),
                 },
-                None => CreationPrincipal::User(user.macro_user_id.clone()),
+                None => CreationPrincipal::User(user.rox_user_id.clone()),
             })
         }
         RoxAuthorization::Bot(bot) => resolve_bot(bot, non_user_owners),
@@ -93,7 +93,7 @@ fn resolve_bot(
     if let Some(user) = &bot.acting_user {
         return Ok(CreationPrincipal::BotForUser {
             bot: bot.bot_id,
-            user: user.macro_user_id.clone(),
+            user: user.rox_user_id.clone(),
         });
     }
     let owner =

@@ -152,7 +152,7 @@ fn context() -> ProjectionContext {
     ProjectionContext {
         link: email_types::service::link::Link {
             id: LINK_ID,
-            macro_id: RoxUserIdStr::try_from("macro|claim_test@example.com".to_owned()).unwrap(),
+            rox_id: RoxUserIdStr::try_from("macro|claim_test@example.com".to_owned()).unwrap(),
             fusionauth_user_id: LINK_ID.to_string(),
             email_address: rox_user_id::email::EmailStr::try_from(
                 "claim_test@example.com".to_owned(),

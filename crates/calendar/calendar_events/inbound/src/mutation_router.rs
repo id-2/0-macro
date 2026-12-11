@@ -705,7 +705,7 @@ where
         out_of_office: request.out_of_office,
         guest_policy: request.guest_policy,
     };
-    let requester_id: &str = user.authorization.user.macro_user_id.as_ref();
+    let requester_id: &str = user.authorization.user.rox_user_id.as_ref();
     let event = if request.rox_call {
         create_event_with_macro_call(
             &*state.service,
@@ -762,7 +762,7 @@ where
 {
     let calendars = state
         .service
-        .list_visible_calendars(user.authorization.user.macro_user_id.as_ref())
+        .list_visible_calendars(user.authorization.user.rox_user_id.as_ref())
         .await?;
     Ok(Json(ListCalendarsResponse { calendars }))
 }
@@ -813,7 +813,7 @@ where
     state
         .service
         .set_calendar_color(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             calendar_id,
             color,
         )
@@ -893,7 +893,7 @@ where
         out_of_office: request.out_of_office,
         guest_policy: request.guest_policy,
     };
-    let requester_id = user.authorization.user.macro_user_id.as_ref();
+    let requester_id = user.authorization.user.rox_user_id.as_ref();
     // Reminders and availability belong to one copy, so only a change that
     // reaches the meeting needs the copy named.
     if patch.reaches_meeting() || request.rox_call || request.inbox.is_some() {
@@ -976,7 +976,7 @@ where
             recurrence_id: scoped_occurrence("this-and-following")?,
         },
     };
-    let requester_id = user.authorization.user.macro_user_id.as_ref();
+    let requester_id = user.authorization.user.rox_user_id.as_ref();
     confirm_copy(
         &*state.service,
         requester_id,
@@ -1036,7 +1036,7 @@ where
     let event = state
         .service
         .respond_to_event(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             event_id,
             request.calendar_id,
             request.response,
@@ -1091,7 +1091,7 @@ where
             });
         }
     };
-    let requester_id = user.authorization.user.macro_user_id.as_ref();
+    let requester_id = user.authorization.user.rox_user_id.as_ref();
     confirm_copy(
         &*state.service,
         requester_id,
@@ -1161,7 +1161,7 @@ where
     let event = state
         .service
         .copy_shared_event(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             event_id,
             request.calendar_id,
         )
@@ -1220,7 +1220,7 @@ where
     let answered = state
         .service
         .respond_to_join_request(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             request_id,
             matches!(request.decision, CalendarJoinRequestDecision::Accept),
         )

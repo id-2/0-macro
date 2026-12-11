@@ -804,7 +804,7 @@ test.describe('a calendar connected after the calendar was opened', {
   async function stored(mailbox: Mailbox, title: string): Promise<number> {
     const [row] = await mailbox.stack.sql<{ count: number }>(
       `SELECT count(*)::int AS count FROM calendar_events
-       WHERE owner_id = '${mailbox.user.macroUserId}' AND title = '${title}'`
+       WHERE owner_id = '${mailbox.user.roxUserId}' AND title = '${title}'`
     );
     return row?.count ?? 0;
   }

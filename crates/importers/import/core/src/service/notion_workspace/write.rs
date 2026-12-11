@@ -218,7 +218,7 @@ pub(super) fn notion_links(people: &PeopleMap) -> NotionLinks {
         .iter()
         .filter_map(|(id, person)| {
             let link = NotionUserLink {
-                user_id: person.macro_user.clone()?,
+                user_id: person.rox_user.clone()?,
                 email: person.email.clone()?,
             };
             Some((id.clone(), link))
@@ -258,7 +258,7 @@ impl<'a, Store: WrittenObjects> Progress<'a, Store> {
         let known = written
             .iter()
             .filter(|object| object.import_id == import_id)
-            .map(|object| ((object.kind, object.object.clone()), object.macro_id))
+            .map(|object| ((object.kind, object.object.clone()), object.rox_id))
             .collect();
         Self {
             store,
@@ -335,7 +335,7 @@ impl<'a, Store: WrittenObjects> Progress<'a, Store> {
             import_id: self.import_id,
             kind: WrittenKind::DatabaseReservationFailure,
             object: attempt.to_string(),
-            macro_id: attempt,
+            rox_id: attempt,
         }])
         .await?;
         Ok(count + 1)
@@ -473,15 +473,15 @@ impl<'a, Store: WrittenObjects> Progress<'a, Store> {
                     import_id: self.import_id,
                     kind: WrittenKind::Loss,
                     object: serde_json::to_string(fact)?,
-                    macro_id: self.import_id,
+                    rox_id: self.import_id,
                 })
             })
             .collect()
     }
 
     /// Record the row's own object of `kind`.
-    pub async fn record(&self, kind: WrittenKind, macro_id: Uuid) -> anyhow::Result<()> {
-        self.record_all(vec![WrittenObject::own(self.import_id, kind, macro_id)])
+    pub async fn record(&self, kind: WrittenKind, rox_id: Uuid) -> anyhow::Result<()> {
+        self.record_all(vec![WrittenObject::own(self.import_id, kind, rox_id)])
             .await
     }
 
@@ -490,10 +490,10 @@ impl<'a, Store: WrittenObjects> Progress<'a, Store> {
         &self,
         kind: WrittenKind,
         row: &NotionId,
-        macro_id: Uuid,
+        rox_id: Uuid,
     ) -> anyhow::Result<()> {
         let mut objects = self.loss_markers(row)?;
-        objects.push(WrittenObject::for_row(self.import_id, kind, row, macro_id));
+        objects.push(WrittenObject::for_row(self.import_id, kind, row, rox_id));
         self.record_all(objects).await
     }
 
@@ -518,7 +518,7 @@ impl<'a, Store: WrittenObjects> Progress<'a, Store> {
                 import_id: self.import_id,
                 kind: WrittenKind::LinkBodyRevision,
                 object: format!("{generation}/{id}"),
-                macro_id: revision,
+                rox_id: revision,
             });
         }
         self.record_all(objects).await?;
@@ -532,7 +532,7 @@ impl<'a, Store: WrittenObjects> Progress<'a, Store> {
             known.extend(
                 recorded
                     .into_iter()
-                    .map(|object| ((object.kind, object.object), object.macro_id)),
+                    .map(|object| ((object.kind, object.object), object.rox_id)),
             );
         }
         Ok(())

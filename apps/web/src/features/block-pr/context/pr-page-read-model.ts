@@ -52,7 +52,7 @@ export type PrPageReadModel = {
   reviewers?: PrPageReviewer[];
   requestedReviewers?: GithubPullRequestUser[];
   assignees?: GithubPullRequestUser[];
-  linkedMacroUsers?: Record<string, string>;
+  linkedRoxUsers?: Record<string, string>;
   mergeState?: 'mergeable' | 'conflicting' | 'unknown';
   /** Live: viewer-authenticated repository methods, auto-merge and queue state. */
   mergeOptions?: GithubPullRequestMergeOptions;

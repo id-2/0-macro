@@ -25,7 +25,7 @@ impl GithubInstallationClaims for PgGithubInstallationClaims {
     #[tracing::instrument(skip(self), err)]
     async fn is_linked(&self, user: &RoxUserIdStr<'_>) -> Result<bool, GithubError> {
         sqlx::query_scalar!(
-            r#"SELECT EXISTS (SELECT 1 FROM github_links WHERE macro_id = $1) AS "linked!""#,
+            r#"SELECT EXISTS (SELECT 1 FROM github_links WHERE rox_id = $1) AS "linked!""#,
             user.as_ref(),
         )
         .fetch_one(&self.pool)
@@ -47,13 +47,13 @@ impl GithubInstallationClaims for PgGithubInstallationClaims {
             SELECT EXISTS (
                 SELECT 1 FROM github_app_installation i
                 WHERE i.id = $1
-                  AND EXISTS (SELECT 1 FROM github_links l WHERE l.macro_id = $2)
+                  AND EXISTS (SELECT 1 FROM github_links l WHERE l.rox_id = $2)
                   AND (
                     (i.source_type = 'user' AND i.source_id = $2 AND NOT EXISTS (
                         SELECT 1 FROM github_app_installation_installer installer
                         WHERE installer.installation_id = i.id
                           AND installer.github_user_id NOT IN (
-                              SELECT l.github_user_id FROM github_links l WHERE l.macro_id = $2
+                              SELECT l.github_user_id FROM github_links l WHERE l.rox_id = $2
                           )
                     ))
                     OR (i.source_type = 'team' AND EXISTS (
@@ -89,13 +89,13 @@ impl GithubInstallationClaims for PgGithubInstallationClaims {
             SELECT DISTINCT u.user_id AS "user_id!"
             FROM unnest($2::text[]) AS u(user_id)
             JOIN github_app_installation i ON i.id = $1
-            WHERE EXISTS (SELECT 1 FROM github_links l WHERE l.macro_id = u.user_id)
+            WHERE EXISTS (SELECT 1 FROM github_links l WHERE l.rox_id = u.user_id)
               AND (
                 (i.source_type = 'user' AND i.source_id = u.user_id AND NOT EXISTS (
                     SELECT 1 FROM github_app_installation_installer installer
                     WHERE installer.installation_id = i.id
                       AND installer.github_user_id NOT IN (
-                          SELECT l.github_user_id FROM github_links l WHERE l.macro_id = u.user_id
+                          SELECT l.github_user_id FROM github_links l WHERE l.rox_id = u.user_id
                       )
                 ))
                 OR (i.source_type = 'team' AND EXISTS (

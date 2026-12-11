@@ -65,7 +65,7 @@ pub trait TeamAgentRepository: Send + Sync + 'static {
 
     /// Apply an admin's edit to the `team_agents` row of `team_id`'s agent
     /// (its persona seed's name and job description) and to its account
-    /// (`"User"` and `macro_user_info` names and picture), in one
+    /// (`"User"` and `rox_user_info` names and picture), in one
     /// transaction. `false`, changing nothing, when the team has no such
     /// agent (one removed meanwhile).
     fn update_profile(

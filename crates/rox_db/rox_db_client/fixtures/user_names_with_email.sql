@@ -1,7 +1,7 @@
 -- Test data for get_user_names_with_email function
 
 -- Create test macro users
-INSERT INTO macro_user (id, username, email, stripe_customer_id)
+INSERT INTO rox_user (id, username, email, stripe_customer_id)
 VALUES
     ('11111111-1111-1111-1111-111111111111', 'test_user_1', 'user_profile_1@macro.com', 'cus_test1'),
     ('22222222-2222-2222-2222-222222222222', 'test_user_2', 'user_profile_2@macro.com', 'cus_test2'),
@@ -11,7 +11,7 @@ VALUES
     ('66666666-6666-6666-6666-666666666666', 'contact', 'contact@example.com', 'cus_test6');
 
 -- Create macro user info with names
-INSERT INTO macro_user_info (macro_user_id, first_name, last_name)
+INSERT INTO rox_user_info (rox_user_id, first_name, last_name)
 VALUES
     ('11111111-1111-1111-1111-111111111111', 'JohnMacroContact', 'DoeMacroContact'),
     ('22222222-2222-2222-2222-222222222222', 'JaneMacroContact', 'SmithMacroContact'),
@@ -20,7 +20,7 @@ VALUES
     ('55555555-5555-5555-5555-555555555555', 'N/A', 'OnlyLastMacro');  -- Either populated => use Macro for BOTH; first should be NULL
 
 -- Create User (profile) entries
-INSERT INTO "User" (id, email, macro_user_id, "organizationId", "hasChromeExt", "tutorialComplete", "hasOnboardingDocuments")
+INSERT INTO "User" (id, email, rox_user_id, "organizationId", "hasChromeExt", "tutorialComplete", "hasOnboardingDocuments")
 VALUES
     ('macro|user_profile_1@macro.com', 'user_profile_1@macro.com', '11111111-1111-1111-1111-111111111111', NULL, false, false, false),
     ('macro|user_profile_2@macro.com', 'user_profile_2@macro.com', '22222222-2222-2222-2222-222222222222', NULL, false, false, false),
@@ -30,7 +30,7 @@ VALUES
     ('macro|contact@example.com', 'contact@example.com', '66666666-6666-6666-6666-666666666666', NULL, false, false, false);
 
 -- Create email link for macro user 1 (for email contacts lookup)
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active)
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active)
 VALUES
     ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'macro|user_profile_1@macro.com', 'fa_user_1', 'user1@example.com', 'GMAIL', true);
 

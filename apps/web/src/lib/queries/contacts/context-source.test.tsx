@@ -102,11 +102,11 @@ it("leaves the previous account's cached inboxes alone when its account changes"
   vi.useFakeTimers();
   try {
     const other = 'macro|other@example.com';
-    const inbox = (macroId: string, address: string) => ({
+    const inbox = (roxId: string, address: string) => ({
       links: [
         {
           id: 'inbox',
-          macro_id: macroId,
+          rox_id: roxId,
           email_address: address,
           is_primary: true,
         },

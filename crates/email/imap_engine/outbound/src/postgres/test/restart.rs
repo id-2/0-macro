@@ -15,7 +15,7 @@ async fn graceful_restart_releases_both_leases_before_their_expiry(pool: PgPool)
     let link = Uuid::now_v7();
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, provider)
+        INSERT INTO email_links (id, rox_id, provider)
         VALUES ($1, 'owner', 'IMAP')
         "#,
         link,

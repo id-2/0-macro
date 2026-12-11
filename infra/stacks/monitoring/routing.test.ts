@@ -124,7 +124,7 @@ test('every monitor renotifies while it stays in alert', () => {
 
 test('a paging monitor pages on critical and notifies otherwise', () => {
   const blocked = monitors().find(
-    (r) => r.name === 'macrodb-blocked-connections'
+    (r) => r.name === 'roxdb-blocked-connections'
   );
   expect(blocked?.inputs.message).toEndWith(
     '{{#is_alert}}Paging on-call. @webhook-goalert{{/is_alert}}{{#is_warning}}@webhook-goalert-notify{{/is_warning}}{{#is_no_data}}@webhook-goalert-notify{{/is_no_data}}{{#is_recovery}}@webhook-goalert-close @webhook-goalert-notify-close{{/is_recovery}}'
@@ -135,7 +135,7 @@ test('a paging monitor pages on critical and notifies otherwise', () => {
 test('a non-paging monitor notifies on every state', () => {
   // Grafana pages for this one, so Datadog only notifies.
   const freeable = monitors().find(
-    (r) => r.name === 'macrodb-primary-freeable-memory'
+    (r) => r.name === 'roxdb-primary-freeable-memory'
   );
   expect(freeable?.inputs.message).toEndWith(
     '{{#is_alert}}@webhook-goalert-notify{{/is_alert}}{{#is_warning}}@webhook-goalert-notify{{/is_warning}}{{#is_no_data}}@webhook-goalert-notify{{/is_no_data}}{{#is_recovery}}@webhook-goalert-notify-close{{/is_recovery}}'
@@ -156,9 +156,9 @@ test('anomaly rules recover at zero and carry their alert window', () => {
 });
 
 test('a prod monitor links to its dashboard', () => {
-  const cpu = monitors().find((r) => r.name === 'macrodb-cpu');
+  const cpu = monitors().find((r) => r.name === 'roxdb-cpu');
   expect(cpu?.inputs.message).toContain(
-    'Runbook: https://github.com/macro-inc/macro/blob/main/docs/runbooks/macrodb.md#load\nDashboard: https://us5.datadoghq.com/dashboard/macrodb-alerts/title'
+    'Runbook: https://github.com/macro-inc/macro/blob/main/docs/runbooks/roxdb.md#load\nDashboard: https://us5.datadoghq.com/dashboard/roxdb-alerts/title'
   );
 });
 
@@ -218,21 +218,21 @@ test('every prod monitor is graphed on its dashboard with its thresholds', () =>
     'internal-rpc-certificate-expiry',
     'kafka-consumer-lag-high',
     'kafka-consumer-not-caught-up',
-    'macrodb-blocked-connections',
-    'macrodb-cpu',
-    'macrodb-free-storage',
-    'macrodb-free-storage-forecast',
-    'macrodb-io-credits',
-    'macrodb-load',
-    'macrodb-long-transactions',
-    'macrodb-primary-connections',
-    'macrodb-primary-cpu-saturated',
-    'macrodb-primary-freeable-memory',
-    'macrodb-read-latency',
-    'macrodb-replica-connections',
-    'macrodb-replica-freeable-memory',
-    'macrodb-replica-lag',
-    'macrodb-swap',
+    'roxdb-blocked-connections',
+    'roxdb-cpu',
+    'roxdb-free-storage',
+    'roxdb-free-storage-forecast',
+    'roxdb-io-credits',
+    'roxdb-load',
+    'roxdb-long-transactions',
+    'roxdb-primary-connections',
+    'roxdb-primary-cpu-saturated',
+    'roxdb-primary-freeable-memory',
+    'roxdb-read-latency',
+    'roxdb-replica-connections',
+    'roxdb-replica-freeable-memory',
+    'roxdb-replica-lag',
+    'roxdb-swap',
     'outlook-graph-throttling',
     'outlook-mailbox-stalled',
     'outlook-message-parked-too-long',
@@ -306,7 +306,7 @@ test('routine suggestion failures notify over an hour, above a floor', () => {
 });
 
 test('instance I/O credits alert per instance, well before they run out', () => {
-  const credits = monitors().find((r) => r.name === 'macrodb-io-credits');
+  const credits = monitors().find((r) => r.name === 'roxdb-io-credits');
   expect(credits?.inputs.query).toBe(
     'avg(last_15m):min:aws.rds.ebsiobalance{dbinstanceidentifier:macro-db-prod*} by {dbinstanceidentifier} < 40'
   );
@@ -315,7 +315,7 @@ test('instance I/O credits alert per instance, well before they run out', () => 
     warning: '70',
   });
   expect(credits?.inputs.message).toContain('{{dbinstanceidentifier.name}}');
-  expect(credits?.inputs.message).toContain('macrodb.md#io-credits');
+  expect(credits?.inputs.message).toContain('roxdb.md#io-credits');
 });
 
 test('Kafka lag alerts per prod consumer group and topic, without paging', () => {
@@ -357,7 +357,7 @@ test('pool waits alert names the environment and the pool', () => {
   expect(wait?.inputs.message).toContain(
     '{{[db.client.connection.pool.name].name}}'
   );
-  expect(wait?.inputs.message).toContain('macrodb.md#pool-waits');
+  expect(wait?.inputs.message).toContain('roxdb.md#pool-waits');
   expect(wait?.inputs.message).toContain(
     'Dashboard: https://us5.datadoghq.com/dashboard/storage-pool-saturation/title'
   );

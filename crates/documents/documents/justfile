@@ -37,7 +37,7 @@ enqueue_orphaned_email_attachments_dev *FLAGS:
         echo "--apply queues documents; use enqueue_orphaned_email_attachments_dev_apply." >&2
         exit 1
     fi
-    DATABASE_URL="$(../../../tooling/scripts/rds_database_url.sh macro-db-dev macrodb-password-dev macrodb)"
+    DATABASE_URL="$(../../../tooling/scripts/rds_database_url.sh macro-db-dev roxdb-password-dev roxdb)"
     RUST_LOG="${RUST_LOG:-info}" ENVIRONMENT="dev" DATABASE_URL="$DATABASE_URL" \
         cargo run -p documents_cli --bin enqueue_orphaned_email_attachments -- {{ FLAGS }}
 
@@ -54,7 +54,7 @@ enqueue_orphaned_email_attachments_dev_apply *FLAGS:
         echo "Cancelled."
         exit 0
     fi
-    DATABASE_URL="$(../../../tooling/scripts/rds_database_url.sh macro-db-dev macrodb-password-dev macrodb)"
+    DATABASE_URL="$(../../../tooling/scripts/rds_database_url.sh macro-db-dev roxdb-password-dev roxdb)"
     RUST_LOG="${RUST_LOG:-info}" ENVIRONMENT="dev" DATABASE_URL="$DATABASE_URL" \
         cargo run -p documents_cli --bin enqueue_orphaned_email_attachments -- --apply {{ FLAGS }}
 
@@ -75,7 +75,7 @@ enqueue_orphaned_email_attachments_prod *FLAGS:
         echo "Cancelled."
         exit 0
     fi
-    DATABASE_URL="$(../../../tooling/scripts/rds_database_url.sh macro-db-prod macrodb-password-prod macrodb)"
+    DATABASE_URL="$(../../../tooling/scripts/rds_database_url.sh macro-db-prod roxdb-password-prod roxdb)"
     RUST_LOG="${RUST_LOG:-info}" ENVIRONMENT="prod" DATABASE_URL="$DATABASE_URL" \
         cargo run -p documents_cli --bin enqueue_orphaned_email_attachments -- {{ FLAGS }}
 
@@ -92,6 +92,6 @@ enqueue_orphaned_email_attachments_prod_apply *FLAGS:
         echo "Cancelled."
         exit 0
     fi
-    DATABASE_URL="$(../../../tooling/scripts/rds_database_url.sh macro-db-prod macrodb-password-prod macrodb)"
+    DATABASE_URL="$(../../../tooling/scripts/rds_database_url.sh macro-db-prod roxdb-password-prod roxdb)"
     RUST_LOG="${RUST_LOG:-info}" ENVIRONMENT="prod" DATABASE_URL="$DATABASE_URL" \
         cargo run -p documents_cli --bin enqueue_orphaned_email_attachments -- --apply {{ FLAGS }}

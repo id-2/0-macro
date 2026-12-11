@@ -45,15 +45,15 @@ async fn change_schedule(
     let mailbox_draft = sqlx::query!(
         r#"
         SELECT
-            (macro_id = $2
+            (rox_id = $2
                 OR EXISTS (
                     SELECT
                         1
                     FROM
-                        macro_user_links u
+                        rox_user_links u
                     WHERE
                         u.link_id = email_links.id
-                        AND u.primary_macro_id = $2)) AS "authorized!"
+                        AND u.primary_rox_id = $2)) AS "authorized!"
         FROM
             email_links
         WHERE

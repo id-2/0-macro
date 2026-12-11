@@ -38,7 +38,7 @@ async fn register_device<S: NotificationReader, Auth: RoxAuthorizationService>(
     state
         .inner
         .register_device(
-            user.authorization.user.macro_user_id,
+            user.authorization.user.rox_user_id,
             &req.token,
             &req.device_type,
             req.native_call_capable,
@@ -67,7 +67,7 @@ async fn unregister_device<S: NotificationReader, Auth: RoxAuthorizationService>
     state
         .inner
         .unregister_device(
-            user.authorization.user.macro_user_id,
+            user.authorization.user.rox_user_id,
             &req.token,
             &req.device_type,
         )

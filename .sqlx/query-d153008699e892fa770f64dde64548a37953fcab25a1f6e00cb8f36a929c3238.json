@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)\n            VALUES ($1, $2, $3)\n            ON CONFLICT (primary_rox_id, child_rox_id, link_id) DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d153008699e892fa770f64dde64548a37953fcab25a1f6e00cb8f36a929c3238"
+}

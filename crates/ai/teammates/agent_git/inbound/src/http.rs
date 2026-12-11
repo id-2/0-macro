@@ -473,7 +473,7 @@ async fn create_clone_token<Service: AgentGitService, Auth: RoxAuthorizationServ
 ) -> Result<Json<CloneTokenResponse>, AgentGitHttpError> {
     let minted = state
         .service
-        .mint_clone_token(&user.authorization.macro_user_id, &request.agent_user_id)
+        .mint_clone_token(&user.authorization.rox_user_id, &request.agent_user_id)
         .await?;
     Ok(Json(CloneTokenResponse {
         clone_url: clone_url_with_token(

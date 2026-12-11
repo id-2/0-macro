@@ -1,5 +1,5 @@
 # DO NOT EDIT — regenerate with `cargo x workflows` (from the repository root).
-# Source: tooling/xtask/crates/xtask_workflows/src/workflows/migrate_macro_db.rs
+# Source: tooling/xtask/crates/xtask_workflows/src/workflows/migrate_rox_db.rs
 name: Migrate Macro Database
 on:
   workflow_dispatch:

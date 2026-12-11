@@ -619,7 +619,7 @@ fn ensure_channel(instance: &Instance, major: u64) -> Result<String> {
             "-U",
             "user",
             "-d",
-            "macrodb",
+            "roxdb",
             "-v",
             "ON_ERROR_STOP=1",
             "-qtAc",

@@ -131,7 +131,7 @@ async fn an_unknown_or_unshared_reply_target_is_still_not_found(
     let parent_handle = Uuid::new_v4();
     sent_parent(&pool, parent_handle).await?;
     sqlx::query!(
-        "INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active)
+        "INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active)
          VALUES ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'macro|outsider@example.com', 'fa-outsider', 'outsider@example.com', 'GMAIL', true)"
     )
     .execute(&pool)

@@ -483,7 +483,7 @@ async fn setup_for_provider(
     if imported {
         sqlx::query!("INSERT INTO email_messages (id,link_id,thread_id,provider_id,provider_thread_id,provider_version,is_draft,body_text) VALUES ($1,$2,$3,'a','conversation','v1',true,'Original')",id,link,thread).execute(db).await.unwrap();
     }
-    let input:ResolvedDraftInput=serde_json::from_value(serde_json::json!({"db_id":id,"thread_db_id":thread,"subject":"Local subject","body_text":"Local body","body_macro":"Local editor document","to":[],"cc":[],"bcc":[],"actor_id":ACTOR})).unwrap();
+    let input:ResolvedDraftInput=serde_json::from_value(serde_json::json!({"db_id":id,"thread_db_id":thread,"subject":"Local subject","body_text":"Local body","body_rox":"Local editor document","to":[],"cc":[],"bcc":[],"actor_id":ACTOR})).unwrap();
     let repo = EmailPgRepo::new(
         db.clone(),
         std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(db.clone())),
@@ -650,9 +650,9 @@ async fn remote_ingestion_preserves_an_unsynced_local_edit_and_records_remote_co
     remote.content.message.is_draft = true;
     remote.content.message.body_text = Some("Outlook edit".into());
     sync.ingest(&work, remote).await.unwrap();
-    let row=sqlx::query!("SELECT m.body_text,m.body_macro,m.provider_version,d.base_version,d.remote_snapshot FROM email_messages m JOIN email_mailbox_drafts d ON d.message_id = m.id WHERE m.id = $1",input.db_id).fetch_one(&db).await.unwrap();
+    let row=sqlx::query!("SELECT m.body_text,m.body_rox,m.provider_version,d.base_version,d.remote_snapshot FROM email_messages m JOIN email_mailbox_drafts d ON d.message_id = m.id WHERE m.id = $1",input.db_id).fetch_one(&db).await.unwrap();
     assert_eq!(row.body_text.as_deref(), Some("Local body"));
-    assert_eq!(row.body_macro.as_deref(), Some("Local editor document"));
+    assert_eq!(row.body_rox.as_deref(), Some("Local editor document"));
     assert_eq!(row.provider_version.as_deref(), Some("v2"));
     assert_eq!(row.base_version.as_deref(), Some("v1"));
     assert_eq!(row.remote_snapshot.unwrap()["body_text"], "Outlook edit");
@@ -907,7 +907,7 @@ async fn a_discard_while_the_worker_writes_a_save_runs_after_that_write(db: PgPo
 }
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
-async fn sync_before_creation_response_binds_the_existing_macro_message(db: PgPool) {
+async fn sync_before_creation_response_binds_the_existing_rox_message(db: PgPool) {
     let (sync, _, input, link) = setup(&db, false).await;
     let lease = sync
         .claim_draft(

@@ -25,7 +25,7 @@ The oldest message in a work queue is old.
   crashing (task stop reasons, error logs).
 - If it is running, check what it waits on. The email workers write to RoxDB
   and call Gmail per mailbox; a slow database or Gmail rate limits stall them.
-  See the [RoxDB runbook](macrodb.md).
+  See the [RoxDB runbook](roxdb.md).
 - A sudden rise in enqueues (`aws.sqs.number_of_messages_sent`) on the backfill
   queue means many mailboxes started backfilling at once, which also loads
   RoxDB.

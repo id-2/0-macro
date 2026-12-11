@@ -36,7 +36,7 @@ fn viewer<Auth: RoxAuthorizationService>(
     user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> EmailReminderViewer {
     EmailReminderViewer {
-        user_id: user.authorization.user.macro_user_id.clone(),
+        user_id: user.authorization.user.rox_user_id.clone(),
         org_id: user
             .authorization
             .user

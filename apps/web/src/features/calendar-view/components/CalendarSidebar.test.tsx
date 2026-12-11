@@ -152,7 +152,7 @@ vi.mock('@core/user', () => {
     getDisplayName,
     idToDisplayName: getDisplayName,
     tryRoxId: (id: string) => id,
-    macroIdToEmail: (id: string) => id.slice('macro|'.length),
+    roxIdToEmail: (id: string) => id.slice('macro|'.length),
     idToEmail: (id: string) => id.slice('macro|'.length),
     getShownEmailFor: (id: string) => id.slice('macro|'.length),
     useAugmentUserWithDmActivity:

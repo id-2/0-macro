@@ -6,19 +6,19 @@ use super::*;
 const OWNER: &str = "macro|suggestions-db-utils@macro.com";
 
 async fn setup(pool: &PgPool) -> (Uuid, Uuid) {
-    let macro_user_id = Uuid::now_v7();
+    let rox_user_id = Uuid::now_v7();
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)"#,
-        macro_user_id,
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)"#,
+        rox_user_id,
         OWNER,
     )
     .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
         OWNER,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await

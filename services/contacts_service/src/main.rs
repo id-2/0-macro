@@ -80,7 +80,7 @@ where
                 .await
                 .map_err(|_| SocialError::Unauthorized)?;
 
-            let user_profile_id: &str = extractor.authorization.user.macro_user_id.as_ref();
+            let user_profile_id: &str = extractor.authorization.user.rox_user_id.as_ref();
             let account_id: Option<Uuid> = sqlx::query_scalar(
                 "SELECT account_id \
                  FROM account_user_links \

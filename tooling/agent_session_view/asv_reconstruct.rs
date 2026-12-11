@@ -13,8 +13,8 @@
 //!    "identities": [{"name": "...", "handle": "..."}],
 //!    "integrations": [["GitHub", ...]]}
 //! stdout, JSON:
-//!   {"docs": [text], "preamble": text, "macro_prompt": text,
-//!    "routed_macro_prompt": text, "identities": [text], "integrations": [text | null]}
+//!   {"docs": [text], "preamble": text, "rox_prompt": text,
+//!    "routed_rox_prompt": text, "identities": [text], "integrations": [text | null]}
 
 // TARGET_CHECKOUT_LIBRARY_ALIASES
 
@@ -142,8 +142,8 @@ fn main() {
     let output = json!({
         "docs": docs,
         "preamble": reconstruction_prompt::agent_session::PROMPT.to_string(),
-        "macro_prompt": tools.prompt.to_string(),
-        "routed_macro_prompt": tools.routed_prompt.to_string(),
+        "rox_prompt": tools.prompt.to_string(),
+        "routed_rox_prompt": tools.routed_prompt.to_string(),
         "identities": identities,
         "integrations": integrations,
     });

@@ -500,7 +500,7 @@ it('discarding a local draft does not bring a junk provider draft into All Mail'
   const junk = {
     ...state.drafts[0],
     id: 'junk-draft',
-    macroDraft: false,
+    roxDraft: false,
     facts: {
       ...state.drafts[0].facts,
       latestNonSpamMessageTs: null,

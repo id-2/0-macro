@@ -48,7 +48,7 @@ pub async fn handler(
 ) -> Result<Json<GetAttachmentResponse>, AttachmentApiError> {
     let attachment = ctx
         .attachment_reads
-        .download(&authorization.authorization.user.macro_user_id, id)
+        .download(&authorization.authorization.user.rox_user_id, id)
         .await?;
     Ok(Json(GetAttachmentResponse { attachment }))
 }

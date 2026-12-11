@@ -6,7 +6,7 @@ use crate::service::{auth::Auth, db::Db, s3::S3};
 
 env_var! {
     pub struct EnvVars {
-        /// macrodb url
+        /// roxdb url
         pub DatabaseUrl,
         /// fusionauth url
         pub FusionauthBaseUrl,
@@ -68,7 +68,7 @@ impl DocContentClients {
 
 /// The context containing everything we need to use in the CLI
 pub struct SeedCliContext {
-    /// Database connection to macrodb
+    /// Database connection to roxdb
     pub db: Db,
     /// Fusionauth client
     pub fusionauth_client: Auth,

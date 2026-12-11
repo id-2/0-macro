@@ -269,7 +269,7 @@ pub async fn create_channel_handler<
     let res = state
         .service
         .create_channel(
-            Sender::new_from_user(user.macro_user_id.clone()),
+            Sender::new_from_user(user.rox_user_id.clone()),
             user.user_context.organization_id.map(i64::from),
             req,
         )
@@ -305,7 +305,7 @@ pub async fn get_or_create_dm_handler<
     let user = &user.authorization.user;
     let res = state
         .service
-        .get_or_create_dm(Sender::new_from_user(user.macro_user_id.clone()), req)
+        .get_or_create_dm(Sender::new_from_user(user.rox_user_id.clone()), req)
         .await?;
     Ok((StatusCode::OK, Json(res)))
 }
@@ -338,7 +338,7 @@ pub async fn get_or_create_private_handler<
     let user = &user.authorization.user;
     let res = state
         .service
-        .get_or_create_private(Sender::new_from_user(user.macro_user_id.clone()), req)
+        .get_or_create_private(Sender::new_from_user(user.rox_user_id.clone()), req)
         .await?;
     Ok((StatusCode::OK, Json(res)))
 }
@@ -616,7 +616,7 @@ pub async fn join_channel_by_code_handler<
     let user = &user.authorization.user;
     state
         .service
-        .join_channel_by_code(Sender::new_from_user(user.macro_user_id.clone()), join_code)
+        .join_channel_by_code(Sender::new_from_user(user.rox_user_id.clone()), join_code)
         .await?;
     Ok(StatusCode::OK)
 }
@@ -749,13 +749,13 @@ pub async fn create_mention_handler<
     Auth: RoxAuthorizationService,
 >(
     State(state): State<ChannelsRouterState<S, Svc, Auth>>,
-    macro_user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    rox_user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Json(req): Json<CreateEntityMentionRequest>,
 ) -> Result<(StatusCode, Json<CreateEntityMentionResponse>), ChannelsHandlerErr> {
-    let macro_user = &macro_user.authorization.user;
+    let rox_user = &rox_user.authorization.user;
     require_document_edit_access(
         state.access_service.as_ref(),
-        &macro_user.macro_user_id,
+        &rox_user.rox_user_id,
         &req.source_entity_type,
         &req.source_entity_id,
     )
@@ -768,7 +768,7 @@ pub async fn create_mention_handler<
             source_entity_id: req.source_entity_id,
             entity_type: req.entity_type,
             entity_id: req.entity_id,
-            user_id: Some(macro_user.user_context.user_id.clone()),
+            user_id: Some(rox_user.user_context.user_id.clone()),
         })
         .await?;
 
@@ -810,10 +810,10 @@ pub async fn delete_mention_handler<
     Auth: RoxAuthorizationService,
 >(
     State(state): State<ChannelsRouterState<S, Svc, Auth>>,
-    macro_user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
+    rox_user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Path(mention_id): Path<Uuid>,
 ) -> Result<(StatusCode, Json<DeleteEntityMentionResponse>), ChannelsHandlerErr> {
-    let macro_user = &macro_user.authorization.user;
+    let rox_user = &rox_user.authorization.user;
     let mention = state
         .service
         .get_entity_mention(mention_id)
@@ -822,7 +822,7 @@ pub async fn delete_mention_handler<
 
     require_document_edit_access(
         state.access_service.as_ref(),
-        &macro_user.macro_user_id,
+        &rox_user.rox_user_id,
         &mention.source_entity_type,
         &mention.source_entity_id,
     )
@@ -1052,7 +1052,7 @@ pub async fn get_batch_channel_preview_handler<
     let org_id = user.user_context.organization_id.map(i64::from);
     let previews = state
         .service
-        .batch_get_channel_previews(user.macro_user_id.clone(), org_id, req.channel_ids)
+        .batch_get_channel_previews(user.rox_user_id.clone(), org_id, req.channel_ids)
         .await?;
     Ok(Json(GetBatchChannelPreviewResponse { previews }))
 }
@@ -1103,7 +1103,7 @@ pub async fn get_attachment_references_handler<
         .get_attachment_references(
             path.entity_type,
             path.entity_id,
-            user.macro_user_id.to_string(),
+            user.rox_user_id.to_string(),
         )
         .await?;
 
@@ -1140,7 +1140,7 @@ pub async fn get_activity_handler<
     let user = &user.authorization.user;
     let activities = state
         .service
-        .get_activities(user.macro_user_id.to_string())
+        .get_activities(user.rox_user_id.to_string())
         .await?;
     Ok(Json(
         activities.into_iter().map(ApiActivity::from).collect(),
@@ -1178,7 +1178,7 @@ pub async fn post_activity_handler<
     let access = state
         .access_service
         .generate_entity_access_receipt::<MemberParticipantRole>(
-            &user.macro_user_id,
+            &user.rox_user_id,
             user.user_context.organization_id.map(i64::from),
             &channel_id.to_string(),
             EntityType::Channel,

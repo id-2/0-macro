@@ -107,7 +107,7 @@ impl ScheduledDeliveryRepo for ScheduledDeliveryAdapter {
         {
             let _ = self.rox_event_broker.send_event(&EmailMacroEvent::message_deleted(MessageDeletedMetadata {
                 link_id,
-                owner: link.macro_id,
+                owner: link.rox_id,
                 message_id,
                 provider_message_id: deleted.provider_id,
                 thread_id: deleted.thread_id,
@@ -316,7 +316,7 @@ impl ScheduledDeliveryRepo for ScheduledDeliveryAdapter {
                         .rox_event_broker
                         .send_event(&EmailMacroEvent::message_sent(MessageSentMetadata {
                             link_id: link.id,
-                            owner: link.macro_id.clone(),
+                            owner: link.rox_id.clone(),
                             actor,
                             message_id: message_db_id,
                             thread_id: thread_db_id,
@@ -493,8 +493,8 @@ impl ScheduledDeliveryAdapter {
             let sender_profile = data
                 .actor_id
                 .as_deref()
-                .unwrap_or_else(|| claim.link.macro_id.as_ref());
-            let fusion_uuid = if sender_profile == claim.link.macro_id.as_ref() {
+                .unwrap_or_else(|| claim.link.rox_id.as_ref());
+            let fusion_uuid = if sender_profile == claim.link.rox_id.as_ref() {
                 Uuid::parse_str(&claim.link.fusionauth_user_id).ok()
             } else {
                 None
@@ -551,7 +551,7 @@ impl ScheduledDeliveryAdapter {
             self.attachment_bytes.as_ref(),
             data.actor_id
                 .as_deref()
-                .unwrap_or_else(|| claim.link.macro_id.as_ref()),
+                .unwrap_or_else(|| claim.link.rox_id.as_ref()),
             &self.attachment_bucket,
             &mut message,
             Some(&approved),

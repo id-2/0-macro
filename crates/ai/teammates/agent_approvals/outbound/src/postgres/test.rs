@@ -8,7 +8,7 @@ const CHANNEL: Uuid = Uuid::from_u128(0xc4a);
 async fn team(pool: &PgPool) -> Uuid {
     let account = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user(id,username,email,stripe_customer_id) VALUES($1,'owner@example.test','owner@example.test',$2)",
+        "INSERT INTO rox_user(id,username,email,stripe_customer_id) VALUES($1,'owner@example.test','owner@example.test',$2)",
         account,
         format!("fixture-{account}")
     )
@@ -16,7 +16,7 @@ async fn team(pool: &PgPool) -> Uuid {
     .await
     .expect("account");
     sqlx::query!(
-        r#"INSERT INTO "User"(id,email,macro_user_id) VALUES('macro|owner@example.test','owner@example.test',$1)"#,
+        r#"INSERT INTO "User"(id,email,rox_user_id) VALUES('macro|owner@example.test','owner@example.test',$1)"#,
         account
     )
     .execute(pool)

@@ -29,9 +29,7 @@ EXCLUDED = (
     "**/*.lock",
     "**/package-lock.json",
     "**/pnpm-lock.yaml",
-    "checks/checks/python/macro_email_domain.py",
     "checks/checks/python/rox_email_domain.py",
-    "checks/tests/test_macro_email_domain.py",
     "checks/tests/test_rox_email_domain.py",
     "tooling/rox_rebrand/**/*.py",
     "tooling/rox_verify/**/*.py",
@@ -39,9 +37,7 @@ EXCLUDED = (
 
 # Counts from the tree when this rule was introduced. Only lower or remove them.
 BASELINE: dict[str, int] = {
-    ".sqlx/query-037e5c2f2fed6b74abbabb2ca12abd57649eab012e8833a4a94fad5f21cd40f8.json": 1,
     ".sqlx/query-4c93e3e9876ee14e4da0fa7ce555e928ed5a8ac3bfe0e84ab80dfd605720bb74.json": 1,
-    ".sqlx/query-c34a97c96845f7bdca10aef294ce3733ea06860f67055bbfa6a23db0f07588e0.json": 1,
     "apps/marketing/scripts/capture-app-screens.mjs": 2,
     "apps/marketing/scripts/documentation.test.ts": 1,
     "apps/marketing/src/app/components/featureGraphics/CallsGraphics.tsx": 4,

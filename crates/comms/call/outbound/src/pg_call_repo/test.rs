@@ -142,33 +142,33 @@ async fn insert_voice(pool: &Pool<Postgres>, voice_id: Uuid, axis: usize) -> any
 pub(super) async fn insert_user_mapping(
     pool: &Pool<Postgres>,
     user_id: &RoxUserIdStr<'_>,
-    macro_user_id: Uuid,
+    rox_user_id: Uuid,
 ) -> anyhow::Result<()> {
     sqlx::query(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, $2, $3, $4)
         ON CONFLICT (id) DO NOTHING
         "#,
     )
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .bind(user_id.as_ref())
     .bind(user_id.email_str())
-    .bind(format!("cus_{macro_user_id}"))
+    .bind(format!("cus_{rox_user_id}"))
     .execute(pool)
     .await?;
 
     sqlx::query(
         r#"
-        INSERT INTO "User" (id, email, "stripeCustomerId", macro_user_id)
+        INSERT INTO "User" (id, email, "stripeCustomerId", rox_user_id)
         VALUES ($1, $2, $3, $4)
-        ON CONFLICT (id) DO UPDATE SET macro_user_id = EXCLUDED.macro_user_id
+        ON CONFLICT (id) DO UPDATE SET rox_user_id = EXCLUDED.rox_user_id
         "#,
     )
     .bind(user_id.as_ref())
     .bind(user_id.email_str())
-    .bind(format!("cus_{macro_user_id}"))
-    .bind(macro_user_id)
+    .bind(format!("cus_{rox_user_id}"))
+    .bind(rox_user_id)
     .execute(pool)
     .await?;
 
@@ -861,27 +861,27 @@ async fn archive_call_returns_no_result_when_call_is_missing(
 }
 
 /// Test helper: give `user_id` a brand new team owned by that user. Inserts
-/// the parent `macro_user` and `User` rows that the `team_user` FK requires.
+/// the parent `rox_user` and `User` rows that the `team_user` FK requires.
 pub(super) async fn give_user_a_team(
     pool: &Pool<Postgres>,
     user_id: &str,
     team_id: &Uuid,
 ) -> anyhow::Result<()> {
-    let macro_user_id = Uuid::now_v7();
+    let rox_user_id = Uuid::now_v7();
 
     sqlx::query(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, '')"#,
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, '')"#,
     )
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .bind(user_id)
     .bind(format!("{user_id}@test.com"))
     .execute(pool)
     .await?;
 
-    sqlx::query(r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#)
+    sqlx::query(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#)
         .bind(user_id)
         .bind(format!("{user_id}@test.com"))
-        .bind(macro_user_id)
+        .bind(rox_user_id)
         .execute(pool)
         .await?;
 
@@ -3168,7 +3168,7 @@ async fn insert_calendar_event_with_attendees(
     let link_id = Uuid::now_v7();
     sqlx::query(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         VALUES ($1, $2, $2, $1::text || '@example.com', 'GMAIL')
         "#,
     )
@@ -3306,7 +3306,7 @@ async fn get_call_record_people_includes_meeting_owner_and_calendar_invitees(
     ] {
         let link_id = Uuid::now_v7();
         sqlx::query(
-            r#"INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+            r#"INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
                VALUES ($1, $2, $2, $1::text || '@example.com', 'GMAIL')"#,
         )
         .bind(link_id)
@@ -4102,19 +4102,19 @@ const DM_CHANNEL: Uuid = Uuid::from_u128(0x00000000_0000_0000_0000_000000000d01)
 async fn insert_named_user(
     pool: &Pool<Postgres>,
     user_id: &RoxUserIdStr<'_>,
-    macro_user_id: Uuid,
+    rox_user_id: Uuid,
     first_name: &str,
     last_name: &str,
 ) -> anyhow::Result<()> {
-    insert_user_mapping(pool, user_id, macro_user_id).await?;
+    insert_user_mapping(pool, user_id, rox_user_id).await?;
     sqlx::query!(
         r#"
-        INSERT INTO macro_user_info (macro_user_id, first_name, last_name)
+        INSERT INTO rox_user_info (rox_user_id, first_name, last_name)
         VALUES ($1, $2, $3)
-        ON CONFLICT (macro_user_id) DO UPDATE
+        ON CONFLICT (rox_user_id) DO UPDATE
         SET first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name
         "#,
-        macro_user_id,
+        rox_user_id,
         first_name,
         last_name,
     )

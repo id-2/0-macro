@@ -195,10 +195,10 @@ async fn a_message_outside_channels_without_mentions_looks_nobody_up() {
 
 async fn person(pool: &PgPool, id: &str) {
     let email = id.trim_start_matches("macro|");
-    let macro_user_id = Uuid::now_v7();
+    let rox_user_id = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
-        macro_user_id,
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $3)",
+        rox_user_id,
         email,
         format!("cus_{email}"),
     )
@@ -206,10 +206,10 @@ async fn person(pool: &PgPool, id: &str) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, name, macro_user_id) VALUES ($1, $2, $2, $3)"#,
+        r#"INSERT INTO "User" (id, email, name, rox_user_id) VALUES ($1, $2, $2, $3)"#,
         id,
         email,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await

@@ -34,7 +34,7 @@ async fn action(pool: &PgPool, filters: Value) -> Uuid {
 async fn action_with_id(pool: &PgPool, id: Uuid, filters: Value) {
     let user_id = generate_uuid_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2) ON CONFLICT DO NOTHING",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2) ON CONFLICT DO NOTHING",
         user_id,
         USER,
     )
@@ -42,8 +42,8 @@ async fn action_with_id(pool: &PgPool, id: Uuid, filters: Value) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id)
-           SELECT $1, $1, id FROM macro_user WHERE email = $1 ON CONFLICT DO NOTHING"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id)
+           SELECT $1, $1, id FROM rox_user WHERE email = $1 ON CONFLICT DO NOTHING"#,
         USER,
     )
     .execute(pool)
@@ -312,8 +312,8 @@ async fn admission_skips_invalid_first_and_middle_pages_without_truncating_fanou
     let valid = json!([{"events": ["document.updated"]}]);
     action_with_id(&pool, malformed_owner, valid.clone()).await;
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id)
-           SELECT $1, $1, id FROM macro_user WHERE email = $2"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id)
+           SELECT $1, $1, id FROM rox_user WHERE email = $2"#,
         "invalid private owner",
         USER,
     )

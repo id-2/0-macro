@@ -1050,7 +1050,7 @@ pub trait CalendarRepository: Send + Sync + 'static {
     ) -> impl Future<Output = Result<Vec<EventCopy>, Report>> + Send;
 
     /// Every connected inbox the requester owns
-    /// (`email_links.macro_id = requester`). Raw and unnormalized;
+    /// (`email_links.rox_id = requester`). Raw and unnormalized;
     /// [`ActorInboxes::from_owned`] is the single normalization point.
     fn owned_inboxes(
         &self,

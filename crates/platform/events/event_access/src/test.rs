@@ -40,7 +40,7 @@ fn public_entity_types_use_entity_wire_names() {
 }
 
 #[test]
-fn parse_user_id_accepts_macro_ids_and_rejects_others() {
+fn parse_user_id_accepts_rox_ids_and_rejects_others() {
     assert_eq!(
         parse_user_id("macro|owner@example.com").unwrap().as_ref(),
         "macro|owner@example.com"

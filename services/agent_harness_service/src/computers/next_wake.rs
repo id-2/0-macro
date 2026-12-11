@@ -108,7 +108,7 @@ pub async fn set_next_wake_handler<Wakes: NextWakes, Auth: RoxAuthorizationServi
     caller: RoxAuthorizationExtractor<Auth, UserOnly>,
     Json(request): Json<NextWakeRequest>,
 ) -> Response {
-    let agent = caller.authorization.macro_user_id.clone();
+    let agent = caller.authorization.rox_user_id.clone();
     match state.wakes.set_agent_next_wake(&agent, request.at).await {
         Ok(recorded) => Json(NextWakeRecorded { recorded }).into_response(),
         Err(error) => {

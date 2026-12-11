@@ -114,7 +114,7 @@ export class BookingNamespace {
    * The draft needs all seven weekdays (Sunday is 0), an IANA time zone and
    * real hosts: a personal link names {@link BookingLinkListing.host} with
    * mode `individual`; a team link uses `collective` or `roundRobin`.
-   * `requiresConfirmation` must be false. For video set `macroCall`
+   * `requiresConfirmation` must be false. For video set `roxCall`
    * or `googleMeet`, as the user asks, never both. To have a personal link's
    * bookings land on another connected account, with invitations from its
    * address, set the event's `emailLinkId` to one of

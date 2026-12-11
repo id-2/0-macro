@@ -106,14 +106,14 @@ fn verified_api_tokens(
     for token in &credential.user_tokens {
         match rox_auth::middleware::decode_jwt::handler(jwt, token) {
             Ok(JwtToken::RoxApiToken(decoded)) => {
-                users.push(decoded.macro_user_id.clone());
+                users.push(decoded.rox_user_id.clone());
                 if Some(token.as_str()) == authenticating_token {
                     verified.authenticating = Some(decoded);
                 } else {
                     verified.others.push(decoded);
                 }
             }
-            Ok(JwtToken::RoxAccessToken(decoded)) => users.push(decoded.macro_user_id),
+            Ok(JwtToken::RoxAccessToken(decoded)) => users.push(decoded.rox_user_id),
             Err(_) => {}
         }
     }

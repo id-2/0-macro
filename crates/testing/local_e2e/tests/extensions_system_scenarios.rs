@@ -63,7 +63,7 @@ use sqlx::{PgPool, Row, postgres::PgPoolOptions};
 use tokio::sync::Barrier;
 use uuid::Uuid;
 
-const DEFAULT_LOCAL_DATABASE_URL: &str = "postgres://user:password@localhost:5432/macrodb";
+const DEFAULT_LOCAL_DATABASE_URL: &str = "postgres://user:password@localhost:5432/roxdb";
 const SECRET_MARKER: &str = "S1-SECRET-7f3a9c";
 
 async fn connect_db() -> Result<PgPool> {
@@ -96,7 +96,7 @@ struct ScenarioFixture {
     pool: PgPool,
     rox_user_uuid: Uuid,
     user_id: String,
-    peer_macro_user_uuid: Uuid,
+    peer_rox_user_uuid: Uuid,
     peer_user_id: String,
     team_id: Uuid,
     profile_id: Uuid,
@@ -110,9 +110,9 @@ impl ScenarioFixture {
     )]
     async fn seed(pool: PgPool) -> Result<Self> {
         let rox_user_uuid = Uuid::new_v4();
-        let peer_macro_user_uuid = Uuid::new_v4();
+        let peer_rox_user_uuid = Uuid::new_v4();
         let email = format!("ext-sys-{rox_user_uuid}@macro.local");
-        let peer_email = format!("ext-sys-peer-{peer_macro_user_uuid}@macro.local");
+        let peer_email = format!("ext-sys-peer-{peer_rox_user_uuid}@macro.local");
         let user_id = format!("macro|{email}");
         let peer_user_id = format!("macro|{peer_email}");
         let team_id = Uuid::new_v4();
@@ -123,10 +123,10 @@ impl ScenarioFixture {
 
         for (mu, uid, em) in [
             (rox_user_uuid, &user_id, &email),
-            (peer_macro_user_uuid, &peer_user_id, &peer_email),
+            (peer_rox_user_uuid, &peer_user_id, &peer_email),
         ] {
             sqlx::query(
-                "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)",
+                "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)",
             )
             .bind(mu)
             .bind(em)
@@ -135,7 +135,7 @@ impl ScenarioFixture {
             .execute(&mut *tx)
             .await?;
 
-            sqlx::query(r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#)
+            sqlx::query(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#)
                 .bind(uid)
                 .bind(em)
                 .bind(mu)
@@ -188,7 +188,7 @@ impl ScenarioFixture {
             pool,
             rox_user_uuid,
             user_id,
-            peer_macro_user_uuid,
+            peer_rox_user_uuid,
             peer_user_id,
             team_id,
             profile_id,
@@ -284,8 +284,8 @@ impl ScenarioFixture {
             .bind([&self.user_id, &self.peer_user_id])
             .execute(&mut *tx)
             .await?;
-        sqlx::query("DELETE FROM macro_user WHERE id = ANY($1)")
-            .bind([self.rox_user_uuid, self.peer_macro_user_uuid])
+        sqlx::query("DELETE FROM rox_user WHERE id = ANY($1)")
+            .bind([self.rox_user_uuid, self.peer_rox_user_uuid])
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
@@ -1693,16 +1693,16 @@ async fn scenario_12_bypass_skill_direct_sdk_http_and_agent_tool_parity() -> Res
             Arc::new(PgCallerRights::new(pool.clone())),
         ));
 
-        let user_macro_id = RoxUserIdStr::try_from(fx.user_id.clone())
+        let user_rox_id = RoxUserIdStr::try_from(fx.user_id.clone())
             .map_err(|err| anyhow::anyhow!("invalid macro user id: {err:?}"))?;
         let auth_person = AuthorityActor {
-            user: user_macro_id.clone(),
+            user: user_rox_id.clone(),
             kind: AuthorityActorKind::PersonInSession,
             session: None,
             operation: None,
         };
         let auth_program = AuthorityActor {
-            user: user_macro_id.clone(),
+            user: user_rox_id.clone(),
             kind: AuthorityActorKind::Program,
             session: None,
             operation: None,
@@ -1751,7 +1751,7 @@ async fn scenario_12_bypass_skill_direct_sdk_http_and_agent_tool_parity() -> Res
         let tool_no_grant = tool_gate
             .decide(&PackageToolFacts {
                 session_id: None,
-                user_id: user_macro_id.clone(),
+                user_id: user_rox_id.clone(),
                 profile_id: fx.profile_id,
                 install_id,
                 contribution_id: "delegate-task".to_owned(),
@@ -1806,7 +1806,7 @@ async fn scenario_12_bypass_skill_direct_sdk_http_and_agent_tool_parity() -> Res
         let tool_revoked = tool_gate
             .decide(&PackageToolFacts {
                 session_id: None,
-                user_id: user_macro_id.clone(),
+                user_id: user_rox_id.clone(),
                 profile_id: fx.profile_id,
                 install_id,
                 contribution_id: "delegate-task".to_owned(),
@@ -1882,7 +1882,7 @@ async fn scenario_12_bypass_skill_direct_sdk_http_and_agent_tool_parity() -> Res
         let http_outcome = http_lifecycle
             .apply(
                 &HttpCaller {
-                    user_id: user_macro_id.clone(),
+                    user_id: user_rox_id.clone(),
                 },
                 fx.profile_id,
                 pkg_id.as_str(),
@@ -1917,7 +1917,7 @@ async fn scenario_12_bypass_skill_direct_sdk_http_and_agent_tool_parity() -> Res
         let agent_outcome = management
             .apply(
                 &AgentCaller {
-                    user_id: user_macro_id,
+                    user_id: user_rox_id,
                     kind: AgentCallerKind::Program,
                     session_id: None,
                 },

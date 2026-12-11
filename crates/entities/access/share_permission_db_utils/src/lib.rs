@@ -218,7 +218,7 @@ pub async fn ensure_thread_share_permission(pool: &PgPool, thread_id: &str) -> a
     let thread_uuid = rox_uuid::string_to_uuid(thread_id).context("invalid thread id")?;
     let owner_id = sqlx::query_scalar!(
         r#"
-        SELECT l.macro_id as "macro_id!"
+        SELECT l.rox_id as "rox_id!"
         FROM email_threads t
         JOIN email_links l ON t.link_id = l.id
         WHERE t.id = $1
@@ -227,7 +227,7 @@ pub async fn ensure_thread_share_permission(pool: &PgPool, thread_id: &str) -> a
     )
     .fetch_optional(pool)
     .await
-    .with_context(|| format!("failed to fetch macro_id for thread ID {thread_id}"))?
+    .with_context(|| format!("failed to fetch rox_id for thread ID {thread_id}"))?
     .context("thread not found")?;
     let owner_id = RoxUserIdStr::parse_from_str(&owner_id)
         .context("invalid thread owner macro user id")?

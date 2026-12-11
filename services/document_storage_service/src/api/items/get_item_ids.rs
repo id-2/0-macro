@@ -16,7 +16,7 @@ pub struct Params {
 }
 
 /// Gets the ids of the items the user has access to
-#[tracing::instrument(skip(ctx, user), fields(user_id=?user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(ctx, user), fields(user_id=?user.authorization.user.rox_user_id))]
 pub async fn get_item_ids_handler(
     State(ctx): State<ApiContext>,
     user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,

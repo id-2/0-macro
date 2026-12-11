@@ -17,17 +17,17 @@ pub(super) async fn observe(
                       consent_incarnation,xmin::text AS identity
                FROM crm_email_consent WHERE team_id=$1 AND user_id=$2
            ), mailbox AS MATERIALIZED (
-               SELECT id,email_address,macro_id,is_primary,deleting_at,disconnect_requested_at,needs_reauth,grant_id,grant_generation,fusionauth_user_id,provider::text AS provider FROM email_links
-               WHERE id=(SELECT link_id FROM consent) AND macro_id=$2
+               SELECT id,email_address,rox_id,is_primary,deleting_at,disconnect_requested_at,needs_reauth,grant_id,grant_generation,fusionauth_user_id,provider::text AS provider FROM email_links
+               WHERE id=(SELECT link_id FROM consent) AND rox_id=$2
                UNION ALL
-               SELECT id,email_address,macro_id,is_primary,deleting_at,disconnect_requested_at,needs_reauth,grant_id,grant_generation,fusionauth_user_id,provider::text AS provider FROM email_links
-               WHERE NOT EXISTS(SELECT 1 FROM consent) AND macro_id=$2 AND is_primary
+               SELECT id,email_address,rox_id,is_primary,deleting_at,disconnect_requested_at,needs_reauth,grant_id,grant_generation,fusionauth_user_id,provider::text AS provider FROM email_links
+               WHERE NOT EXISTS(SELECT 1 FROM consent) AND rox_id=$2 AND is_primary
                    AND deleting_at IS NULL AND disconnect_requested_at IS NULL AND NOT needs_reauth
            )
            SELECT member.role,member.crm_access,consent.identity AS consent_identity,
                   consent.consent_incarnation,consent.policy_version,
                   consent.enabled,consent.selected_enabled,consent.mode,consent.active_rule_revision,
-                  mailbox.id AS link_id,mailbox.email_address,mailbox.macro_id,mailbox.is_primary,
+                  mailbox.id AS link_id,mailbox.email_address,mailbox.rox_id,mailbox.is_primary,
                   mailbox.deleting_at,mailbox.disconnect_requested_at,mailbox.needs_reauth,
                   mailbox.grant_id,mailbox.grant_generation,mailbox.fusionauth_user_id,mailbox.provider,
                   revision.definition
@@ -52,7 +52,7 @@ pub(super) async fn observe(
     // history cursors and timestamps must not invalidate a pending command.
     let authority = serde_json::json!({
         "team":team,"user":user,"role":row.role,"crm_access":row.crm_access,
-        "link":row.link_id,"owner":row.macro_id,"email":row.email_address,
+        "link":row.link_id,"owner":row.rox_id,"email":row.email_address,
         "primary":row.is_primary,"deleting":row.deleting_at,
         "disconnect":row.disconnect_requested_at,"needs_reauth":row.needs_reauth,
         "grant":row.grant_id,"grant_generation":row.grant_generation,
@@ -105,7 +105,7 @@ pub(super) async fn observe(
 
 impl CompaniesRepositoryImpl {
     /// Clears revoked per-link state left behind by a previous owner after a
-    /// mailbox was re-homed (`email_links.macro_id` changed, triggering
+    /// mailbox was re-homed (`email_links.rox_id` changed, triggering
     /// `email_links_revoke_crm_consent`). Call only after holding `FOR SHARE` on
     /// `email_links` proving `user` currently owns `link`. Because
     /// `crm_guard_email_consent_incarnation` keeps `(team_id, user_id)` immutable,
@@ -241,8 +241,8 @@ impl EmailPolicyAuthoringRepository for CompaniesRepositoryImpl {
         // also stabilizes the role used when authorizing live CRM references.
         let locked = sqlx::query_scalar!(
             r#"SELECT l.id FROM email_links l JOIN team_user member
-                   ON member.user_id=l.macro_id AND member.team_id=$1
-               WHERE l.id=$3 AND l.macro_id=$2 FOR SHARE OF l,member"#,
+                   ON member.user_id=l.rox_id AND member.team_id=$1
+               WHERE l.id=$3 AND l.rox_id=$2 FOR SHARE OF l,member"#,
             team,
             user,
             link

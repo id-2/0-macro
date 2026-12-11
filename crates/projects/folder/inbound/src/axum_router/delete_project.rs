@@ -64,7 +64,7 @@ pub type ProjectDeleteResponse = TypedSuccessResponse<ProjectDeleteResponseData>
 )]
 #[tracing::instrument(
     skip(state, user, access, project),
-    fields(user_id = ?user.authorization.user.macro_user_id),
+    fields(user_id = ?user.authorization.user.rox_user_id),
     err
 )]
 pub async fn delete_project_handler<T, Svc, Auth>(
@@ -80,7 +80,7 @@ where
 {
     let service = Arc::clone(&state.service);
     let receipt = access.entity_access_receipt;
-    let actor_user_id = user.authorization.user.macro_user_id.to_string();
+    let actor_user_id = user.authorization.user.rox_user_id.to_string();
     let deleted = run_on_own_task(async move {
         service
             .soft_delete_project(receipt, project.0, actor_user_id)
@@ -114,7 +114,7 @@ where
 )]
 #[tracing::instrument(
     skip(state, user, access, project),
-    fields(user_id = ?user.authorization.user.macro_user_id),
+    fields(user_id = ?user.authorization.user.rox_user_id),
     err
 )]
 pub async fn permanently_delete_project_handler<T, Svc, Auth>(

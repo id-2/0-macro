@@ -32,7 +32,7 @@ pub(crate) async fn get_settings(
 ) -> Result<Json<ImapMailboxSettings>, ConnectionError> {
     Ok(Json(
         ctx.imap_connections
-            .mail_settings(&authorization.authorization.user.macro_user_id, link)
+            .mail_settings(&authorization.authorization.user.rox_user_id, link)
             .await?,
     ))
 }
@@ -62,7 +62,7 @@ pub(crate) async fn update_settings(
     Ok(Json(
         ctx.imap_connections
             .edit_mail_settings(
-                &authorization.authorization.user.macro_user_id,
+                &authorization.authorization.user.rox_user_id,
                 link,
                 &change,
             )

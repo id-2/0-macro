@@ -12,8 +12,8 @@
  * the agent ask its owner daily.
  */
 
-import type { Clock } from '@macro-inc/muppet/utilities/time';
-import { isoText } from '@macro-inc/muppet/utilities/time';
+import type { Clock } from '@rox-one/muppet/utilities/time';
+import { isoText } from '@rox-one/muppet/utilities/time';
 import { z } from 'zod';
 import { type Disk, readJson, writeJson } from '../../context/disk.ts';
 import { askAgainAfter, raiseAgainAfter } from './config.ts';

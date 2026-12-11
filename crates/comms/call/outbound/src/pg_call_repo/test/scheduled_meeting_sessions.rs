@@ -46,27 +46,27 @@ fn user(email: &'static str) -> RoxUserIdStr<'static> {
 async fn insert_user_mapping(
     pool: &Pool<Postgres>,
     user_id: &RoxUserIdStr<'_>,
-    macro_user_id: Uuid,
+    rox_user_id: Uuid,
 ) -> anyhow::Result<()> {
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id)
          VALUES ($1, $2, $3, $4)
          ON CONFLICT (id) DO NOTHING",
-        macro_user_id,
+        rox_user_id,
         user_id.as_ref(),
         user_id.email_str(),
-        format!("cus_{macro_user_id}"),
+        format!("cus_{rox_user_id}"),
     )
     .execute(pool)
     .await?;
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, "stripeCustomerId", macro_user_id)
+        r#"INSERT INTO "User" (id, email, "stripeCustomerId", rox_user_id)
            VALUES ($1, $2, $3, $4)
            ON CONFLICT (id) DO NOTHING"#,
         user_id.as_ref(),
         user_id.email_str(),
-        format!("cus_{macro_user_id}"),
-        macro_user_id,
+        format!("cus_{rox_user_id}"),
+        rox_user_id,
     )
     .execute(pool)
     .await?;

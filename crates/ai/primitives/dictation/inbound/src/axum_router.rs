@@ -121,7 +121,7 @@ where
 
     fn key(&self) -> RateLimitKey {
         RateLimitKey::builder(&"per-user-dictation")
-            .append(&self.0.authorization.macro_user_id.as_ref())
+            .append(&self.0.authorization.rox_user_id.as_ref())
             .finish()
     }
 }
@@ -145,7 +145,7 @@ where
         // This runs before the body is buffered and before rate-limit rejection.
         tracing::Span::current().record(
             "user_id",
-            authorization.authorization.macro_user_id.as_ref(),
+            authorization.authorization.rox_user_id.as_ref(),
         );
         Ok(Self(authorization))
     }
@@ -249,7 +249,7 @@ where
         .transpose()
         .inspect_err(|error| tracing::warn!(error = ?error, "invalid dictation language hint"))?;
     let transcript = service
-        .transcribe(user.authorization.macro_user_id, audio, language)
+        .transcribe(user.authorization.rox_user_id, audio, language)
         .await?;
     Ok(Json(transcript.into()))
 }

@@ -200,7 +200,7 @@ CREATE INDEX imap_verification_limits_expiry ON imap_verification_limits (window
 -- Settings can inspect an active link that needs reauthentication. Commands,
 -- watches and state writes add the credential-health fence.
 CREATE VIEW imap_current_links AS
-    SELECT id, macro_id, sync_generation, grant_generation, needs_reauth
+    SELECT id, rox_id, sync_generation, grant_generation, needs_reauth
     FROM email_links
     WHERE provider = 'IMAP' AND is_sync_active
         AND disconnect_requested_at IS NULL AND deleting_at IS NULL;

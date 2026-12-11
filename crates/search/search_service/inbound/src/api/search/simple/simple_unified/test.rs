@@ -60,7 +60,7 @@ fn caller(origin: rox_authorization_core::models::CredentialOrigin) -> RoxUserAu
         agent_via: None,
         routine_id: None,
         artifact_id: None,
-        macro_user_id: rox_user_id::user_id::RoxUserIdStr::try_from(user_id.to_string())
+        rox_user_id: rox_user_id::user_id::RoxUserIdStr::try_from(user_id.to_string())
             .expect("valid user id"),
         user_context: UserContext {
             user_id: user_id.to_string(),

@@ -528,7 +528,7 @@ async fn test_labels_by_thread_ids_reads_labels_by_message_index(
     sqlx::raw_sql(
         r#"
         INSERT INTO email_mailbox_commands (id, link_id, generation, actor_id, intent, status)
-        SELECT 'cccccccc-0000-0000-0000-000000000201', id, 1, macro_id, '{}'::jsonb, 'pending'
+        SELECT 'cccccccc-0000-0000-0000-000000000201', id, 1, rox_id, '{}'::jsonb, 'pending'
         FROM email_links
         WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
         INSERT INTO email_pending_mailbox_state (message_id, attribute, command_id, desired)
@@ -676,7 +676,7 @@ async fn test_labels_by_thread_ids_filters_user_labels_across_owned_linked_and_o
     sqlx::raw_sql(
         r#"
         INSERT INTO email_mailbox_commands (id, link_id, generation, actor_id, intent, status)
-        SELECT 'cccccccc-0000-0000-0000-000000000099', id, 1, macro_id, '{}'::jsonb, 'pending'
+        SELECT 'cccccccc-0000-0000-0000-000000000099', id, 1, rox_id, '{}'::jsonb, 'pending'
         FROM email_links
         WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
         INSERT INTO email_pending_mailbox_state (message_id, attribute, command_id, desired)
@@ -775,7 +775,7 @@ async fn test_labels_by_thread_ids_matches_effective_message_labels_view(
         -- thread 2), partial pending removal on one of two messages (INBOX on
         -- thread 3 msg3a while msg3b still carries it), and non-tag state.
         INSERT INTO email_mailbox_commands (id, link_id, generation, actor_id, intent, status)
-        SELECT 'cccccccc-0000-0000-0000-000000000101', id, 1, macro_id, '{}'::jsonb, 'pending'
+        SELECT 'cccccccc-0000-0000-0000-000000000101', id, 1, rox_id, '{}'::jsonb, 'pending'
         FROM email_links
         WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
         INSERT INTO email_pending_mailbox_state (message_id, attribute, command_id, desired)
@@ -832,9 +832,9 @@ async fn test_labels_by_thread_ids_matches_effective_message_labels_view(
             ) labels
             WHERE labels.type = 'System'
                 OR labels.link_id IN (
-                    SELECT el.id FROM email_links el WHERE el.macro_id = $2
+                    SELECT el.id FROM email_links el WHERE el.rox_id = $2
                     UNION ALL
-                    SELECT mul.link_id FROM macro_user_links mul WHERE mul.primary_macro_id = $2
+                    SELECT mul.link_id FROM rox_user_links mul WHERE mul.primary_rox_id = $2
                 )
             "#,
         )

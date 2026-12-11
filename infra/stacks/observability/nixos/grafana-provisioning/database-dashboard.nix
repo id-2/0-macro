@@ -73,27 +73,27 @@ let
       (panel 2 "Exporter collection errors (1 = error)" "pg_exporter_last_scrape_error{${selector}}"
         "short"
       )
-      (panel 3 "Database connections" ''pg_stat_database_numbackends{${selector},datname="macrodb"}''
+      (panel 3 "Database connections" ''pg_stat_database_numbackends{${selector},datname="roxdb"}''
         "short"
       )
       (panel 4 "Transactions per second"
-        ''sum by (db_instance, datname) (rate(pg_stat_database_xact_commit{${selector},datname="macrodb"}[5m]) + rate(pg_stat_database_xact_rollback{${selector},datname="macrodb"}[5m]))''
+        ''sum by (db_instance, datname) (rate(pg_stat_database_xact_commit{${selector},datname="roxdb"}[5m]) + rate(pg_stat_database_xact_rollback{${selector},datname="roxdb"}[5m]))''
         "ops"
       )
       (panel 5 "Deadlocks in five minutes"
-        ''increase(pg_stat_database_deadlocks{${selector},datname="macrodb"}[5m])''
+        ''increase(pg_stat_database_deadlocks{${selector},datname="roxdb"}[5m])''
         "short"
       )
       (panel 6 "Temporary data written per second"
-        ''rate(pg_stat_database_temp_bytes{${selector},datname="macrodb"}[5m])''
+        ''rate(pg_stat_database_temp_bytes{${selector},datname="roxdb"}[5m])''
         "Bps"
       )
       (panel 7 "Locks by mode"
-        ''sum by (db_instance, mode) (pg_locks_count{${selector},datname="macrodb"})''
+        ''sum by (db_instance, mode) (pg_locks_count{${selector},datname="roxdb"})''
         "short"
       )
       (panel 8 "Dead tuples (vacuum backlog indicator)"
-        ''sum by (db_instance) (pg_stat_user_tables_n_dead_tup{${selector},datname="macrodb"})''
+        ''sum by (db_instance) (pg_stat_user_tables_n_dead_tup{${selector},datname="roxdb"})''
         "short"
       )
       (panel 9 "Database scrape freshness" "time() - timestamp(pg_up{${selector}})" "s")

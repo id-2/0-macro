@@ -22,7 +22,7 @@ use crate::inbound::Mode;
 
 // The us-east-1 RDS bundle also pinned by the database collector.
 const RDS_CA: &[u8] = include_bytes!("outbound/rds-us-east-1-bundle.pem");
-const DATABASE: &str = "macrodb";
+const DATABASE: &str = "roxdb";
 const SECRET_ARN_PREFIX: &str = "arn:aws:secretsmanager:us-east-1:569036502058:secret:";
 
 pub(crate) struct Target {

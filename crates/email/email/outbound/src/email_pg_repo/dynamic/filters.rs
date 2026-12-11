@@ -1135,11 +1135,11 @@ const MESSAGE_CARRIES_LABEL: &str = "(EXISTS (SELECT 1 FROM email_message_labels
 /// `ANY` of `links` the viewer owns or manages, read once.
 fn viewer_links_within(links: &[Uuid]) -> SqlFragment {
     let mut f = SqlFragment::raw(
-        "ANY(ARRAY(SELECT x FROM (SELECT el.id FROM email_links el WHERE el.macro_id = ",
+        "ANY(ARRAY(SELECT x FROM (SELECT el.id FROM email_links el WHERE el.rox_id = ",
     );
     f.extend(SqlFragment::bind_viewer());
     f.push_raw(
-        " UNION ALL SELECT mul.link_id FROM macro_user_links mul WHERE mul.primary_macro_id = ",
+        " UNION ALL SELECT mul.link_id FROM rox_user_links mul WHERE mul.primary_rox_id = ",
     );
     f.extend(SqlFragment::bind_viewer());
     f.push_raw(") AS own(x) WHERE x = ANY(");
@@ -1151,10 +1151,10 @@ fn viewer_links_within(links: &[Uuid]) -> SqlFragment {
 /// `ANY` of the inboxes the viewer owns or manages, read once: as an `IN`
 /// subquery the planner hashes every message of the inbox to match it.
 fn viewer_links() -> SqlFragment {
-    let mut f = SqlFragment::raw("ANY(ARRAY(SELECT el.id FROM email_links el WHERE el.macro_id = ");
+    let mut f = SqlFragment::raw("ANY(ARRAY(SELECT el.id FROM email_links el WHERE el.rox_id = ");
     f.extend(SqlFragment::bind_viewer());
     f.push_raw(
-        " UNION ALL SELECT mul.link_id FROM macro_user_links mul WHERE mul.primary_macro_id = ",
+        " UNION ALL SELECT mul.link_id FROM rox_user_links mul WHERE mul.primary_rox_id = ",
     );
     f.extend(SqlFragment::bind_viewer());
     f.push_raw("))");

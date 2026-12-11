@@ -139,11 +139,11 @@ async fn an_unknown_session_has_no_chain(pool: PgPool) {
 async fn teammate_account(pool: &PgPool, name: &str) -> RoxUserIdStr<'static> {
     let email = format!("{name}@agents.example.com");
     let user = RoxUserIdStr::try_from_email(&email).unwrap();
-    let macro_user = rox_uuid::generate_uuid_v7();
+    let rox_user = rox_uuid::generate_uuid_v7();
     sqlx::query(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)",
     )
-    .bind(macro_user)
+    .bind(rox_user)
     .bind(name)
     .bind(&email)
     .bind(format!("cus_{name}"))
@@ -151,11 +151,11 @@ async fn teammate_account(pool: &PgPool, name: &str) -> RoxUserIdStr<'static> {
     .await
     .unwrap();
     sqlx::query(
-        r#"INSERT INTO "User" (id, email, macro_user_id, "isAgent") VALUES ($1, $2, $3, TRUE)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id, "isAgent") VALUES ($1, $2, $3, TRUE)"#,
     )
     .bind(user.as_ref())
     .bind(&email)
-    .bind(macro_user)
+    .bind(rox_user)
     .execute(pool)
     .await
     .unwrap();

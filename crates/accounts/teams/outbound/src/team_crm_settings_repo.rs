@@ -17,7 +17,7 @@ pub struct TeamCrmSettingsRepositoryImpl {
 }
 
 impl TeamCrmSettingsRepositoryImpl {
-    /// Creates a new repository wrapping the given macrodb pool.
+    /// Creates a new repository wrapping the given roxdb pool.
     pub fn new(pool: PgPool) -> Self {
         Self { pool }
     }

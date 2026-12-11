@@ -32,33 +32,33 @@ async fn insert_voice(
 async fn insert_user_mapping(
     pool: &sqlx::Pool<sqlx::Postgres>,
     user_id: &RoxUserIdStr<'_>,
-    macro_user_id: Uuid,
+    rox_user_id: Uuid,
 ) -> anyhow::Result<()> {
     sqlx::query(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, $2, $3, $4)
         ON CONFLICT (id) DO NOTHING
         "#,
     )
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .bind(user_id.as_ref())
     .bind(user_id.email_str())
-    .bind(format!("cus_{macro_user_id}"))
+    .bind(format!("cus_{rox_user_id}"))
     .execute(pool)
     .await?;
 
     sqlx::query(
         r#"
-        INSERT INTO "User" (id, email, "stripeCustomerId", macro_user_id)
+        INSERT INTO "User" (id, email, "stripeCustomerId", rox_user_id)
         VALUES ($1, $2, $3, $4)
-        ON CONFLICT (id) DO UPDATE SET macro_user_id = EXCLUDED.macro_user_id
+        ON CONFLICT (id) DO UPDATE SET rox_user_id = EXCLUDED.rox_user_id
         "#,
     )
     .bind(user_id.as_ref())
     .bind(user_id.email_str())
-    .bind(format!("cus_{macro_user_id}"))
-    .bind(macro_user_id)
+    .bind(format!("cus_{rox_user_id}"))
+    .bind(rox_user_id)
     .execute(pool)
     .await?;
 

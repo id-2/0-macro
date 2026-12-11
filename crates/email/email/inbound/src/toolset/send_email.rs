@@ -184,7 +184,7 @@ where
             bcc: self.bcc.iter().cloned().map(ContactInfo::from).collect(),
             body_text: body.text,
             body_html: Some(body.html),
-            body_macro: None,
+            body_rox: None,
             body_markdown: None,
             headers_json: None,
             send_time: None,

@@ -69,7 +69,7 @@ pub async fn archived_handler(
     ctx.email_service
         .service()
         .set_thread_archived(
-            authorization.authorization.user.macro_user_id.clone(),
+            authorization.authorization.user.rox_user_id.clone(),
             EmailThreadId::from_uuid(thread_id),
             body.value,
         )
@@ -117,7 +117,7 @@ pub async fn archived_batch_handler(
         .email_service
         .service()
         .set_threads_archived(
-            authorization.authorization.user.macro_user_id.clone(),
+            authorization.authorization.user.rox_user_id.clone(),
             body.thread_ids,
             body.value,
         )

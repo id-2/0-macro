@@ -119,14 +119,14 @@ async fn member_access_revocation_reaches_http_search_and_soup(pool: PgPool) -> 
     seed_team(&pool, team, OWNER).await?;
     let member_id = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
         member_id,
         MEMBER
     )
     .execute(&pool)
     .await?;
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
         MEMBER,
         member_id
     )
@@ -492,14 +492,14 @@ async fn archived_company_soup_lookup_matches_single_company_role_rules(
         if user != OWNER {
             let id = Uuid::now_v7();
             sqlx::query!(
-                "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
+                "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
                 id,
                 user
             )
             .execute(&pool)
             .await?;
             sqlx::query!(
-                r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+                r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
                 user,
                 id
             )

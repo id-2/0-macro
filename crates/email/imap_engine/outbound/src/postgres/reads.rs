@@ -40,7 +40,7 @@ impl PgRepository {
                 a.link_id = $1
                 AND a.sync_generation = $2
                 AND a.grant_generation = $3
-                AND l.macro_id = a.user_id
+                AND l.rox_id = a.user_id
                 AND NOT l.needs_reauth
                 AND l.sync_generation = a.sync_generation
                 AND l.grant_generation = a.grant_generation

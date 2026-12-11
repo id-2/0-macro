@@ -149,7 +149,7 @@ fn tiny_batches() -> PurgePacing {
 fn gmail_link(email: &str) -> anyhow::Result<Link> {
     Ok(Link {
         id: rox_uuid::generate_uuid_v7(),
-        macro_id: RoxUserIdStr::try_from(format!("macro|{email}"))?,
+        rox_id: RoxUserIdStr::try_from(format!("macro|{email}"))?,
         fusionauth_user_id: "33333333-3333-3333-3333-333333333333".to_string(),
         email_address: EmailStr::try_from(email.to_string())?,
         provider: UserProvider::Gmail,
@@ -561,7 +561,7 @@ async fn plain_owned_documents(pool: &Pool<Postgres>, owner: &str) -> anyhow::Re
 async fn purge_queues_its_attachment_documents_for_the_trash(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
-    let owner: String = sqlx::query_scalar("SELECT macro_id FROM email_links WHERE id = $1")
+    let owner: String = sqlx::query_scalar("SELECT rox_id FROM email_links WHERE id = $1")
         .bind(PURGED)
         .fetch_one(&pool)
         .await?;

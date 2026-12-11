@@ -74,7 +74,7 @@ where
                 .await?
                 .into_iter()
                 .filter(|object| object.kind == WrittenKind::Folder && object.object.is_empty())
-                .map(|object| (object.import_id, object.macro_id))
+                .map(|object| (object.import_id, object.rox_id))
                 .collect(),
             failed: HashSet::new(),
             twins: HashMap::new(),
@@ -244,7 +244,7 @@ where
             .await?
             .into_iter()
             .filter(|object| object.kind == WrittenKind::Document)
-            .filter_map(|object| Some((copy_generation(&object.object)?, object.macro_id)))
+            .filter_map(|object| Some((copy_generation(&object.object)?, object.rox_id)))
             .collect();
         generations.sort_unstable();
         let (generation, id) = generations
@@ -601,7 +601,7 @@ where
             .await?
             .into_iter()
             .filter(|object| object.kind == WrittenKind::Folder)
-            .filter_map(|object| Some((twin_generation(&object.object)?, object.macro_id)))
+            .filter_map(|object| Some((twin_generation(&object.object)?, object.rox_id)))
             .max_by_key(|(generation, _)| *generation);
         if !replace
             && let Some((_, twin)) = latest
@@ -647,7 +647,7 @@ where
                     import_id: row.id,
                     kind: WrittenKind::Folder,
                     object: twin_key(generation),
-                    macro_id: twin,
+                    rox_id: twin,
                 }],
             )
             .await?;

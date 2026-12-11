@@ -709,7 +709,7 @@ impl Props {
     }
 
     /// One of Macro's values on the node (see [`Props::rox_data`]).
-    pub fn macro_value(&self, key: &str) -> Option<&str> {
+    pub fn rox_value(&self, key: &str) -> Option<&str> {
         self.rox_data
             .as_deref()?
             .iter()

@@ -19,7 +19,7 @@ createdb -h localhost query_plans && sqlx migrate run --source crates/rox_db/rox
 ```
 
 Production runs the Postgres version in
-`infra/stacks/macrodb/Pulumi.prod.yaml`, which is older than the local default.
+`infra/stacks/roxdb/Pulumi.prod.yaml`, which is older than the local default.
 Note the local version (`SHOW server_version`) with the result; a plan that
 relies on a newer planner feature has to be checked on the older version.
 

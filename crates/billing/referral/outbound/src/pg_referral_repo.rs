@@ -44,12 +44,12 @@ impl ReferralRepo for PgReferralRepo {
     ) -> Result<ReferralCode, Self::Err> {
         let fusion_user_id = sqlx::query!(
             r#"
-                SELECT macro_user_id FROM "User"
+                SELECT rox_user_id FROM "User"
                 WHERE id = $1
             "#,
             user_id.as_ref()
         )
-        .map(|r| r.macro_user_id)
+        .map(|r| r.rox_user_id)
         .fetch_one(&self.pool)
         .await?;
 
@@ -75,7 +75,7 @@ impl ReferralRepo for PgReferralRepo {
             r#"
             SELECT u.id
             FROM "User" u
-            JOIN macro_user m ON m.id = u.macro_user_id
+            JOIN rox_user m ON m.id = u.rox_user_id
             WHERE m.id = $1
             ORDER BY lower(u.email) = lower(m.email) DESC, u.id
             LIMIT 1
@@ -89,10 +89,10 @@ impl ReferralRepo for PgReferralRepo {
             .into_owned();
 
         let referred_id = sqlx::query!(
-            r#"SELECT macro_user_id FROM "User" WHERE id = $1"#,
+            r#"SELECT rox_user_id FROM "User" WHERE id = $1"#,
             referred_user_id.as_ref()
         )
-        .map(|s| s.macro_user_id)
+        .map(|s| s.rox_user_id)
         .fetch_one(&self.pool)
         .await?;
 
@@ -130,17 +130,17 @@ impl ReferralRepo for PgReferralRepo {
 
         // make sure this user exists
         sqlx::query!(
-            "SELECT 1 as exists FROM macro_user WHERE id = $1",
+            "SELECT 1 as exists FROM rox_user WHERE id = $1",
             &referrer_id
         )
         .fetch_one(&self.pool)
         .await?;
 
         let referred_id = sqlx::query!(
-            r#"SELECT macro_user_id FROM "User" WHERE id = $1"#,
+            r#"SELECT rox_user_id FROM "User" WHERE id = $1"#,
             referred_user_id.as_ref()
         )
-        .map(|s| s.macro_user_id)
+        .map(|s| s.rox_user_id)
         .fetch_one(&self.pool)
         .await?;
 
@@ -176,8 +176,8 @@ impl ReferralRepo for PgReferralRepo {
                     ELSE NULL
                 END AS "profile_picture_url?: String",
                 NULLIF(TRIM(CONCAT_WS(' ', NULLIF(first_name, 'N/A'), NULLIF(last_name, 'N/A'))), '') AS "display_name?: String"
-            FROM macro_user_info mui
-            JOIN "User" u ON u.macro_user_id = mui.macro_user_id
+            FROM rox_user_info mui
+            JOIN "User" u ON u.rox_user_id = mui.rox_user_id
             WHERE u.id = $1
             "#,
             user_id.as_ref()

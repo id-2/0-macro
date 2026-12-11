@@ -518,14 +518,14 @@ async fn project_folder_links_hydrate_on_initiative_and_backing_project(
     })?;
 
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, 'user-1@example.com', 'cus_soup_pf')"#,
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, 'user-1@example.com', 'cus_soup_pf')"#,
         user_uuid,
         viewer.as_ref()
     )
     .execute(&pool)
     .await?;
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, 'user-1@example.com', $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, 'user-1@example.com', $2)"#,
         viewer.as_ref(),
         user_uuid
     )

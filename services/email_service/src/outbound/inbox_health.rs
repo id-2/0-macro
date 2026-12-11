@@ -19,17 +19,17 @@ pub struct PgInboxHealth {
 }
 impl InboxHealthRepository for PgInboxHealth {
     async fn accessible(&self, actor: &RoxUserIdStr<'_>) -> Result<Vec<Link>, MailboxError> {
-        email_db_client::links::get::fetch_inboxes_for_macro_id(&self.db, actor.as_ref())
+        email_db_client::links::get::fetch_inboxes_for_rox_id(&self.db, actor.as_ref())
             .await
             .map_err(|_| MailboxError::Persistence)
     }
     async fn binding(&self, link_id: Uuid) -> Result<Option<InboxHealthBinding>, MailboxError> {
-        let Some(row) = sqlx::query!(r#"SELECT id,macro_id,fusionauth_user_id,email_address,provider::text AS "provider!",
+        let Some(row) = sqlx::query!(r#"SELECT id,rox_id,fusionauth_user_id,email_address,provider::text AS "provider!",
             is_sync_active,is_primary,needs_reauth,last_sync_error_at,created_at,updated_at,sync_generation,grant_generation
             FROM email_links WHERE id=$1"#,link_id).fetch_optional(&self.db).await.map_err(|_|MailboxError::Persistence)? else {return Ok(None)};
         let link = Link {
             id: row.id,
-            macro_id: RoxUserIdStr::try_from(row.macro_id)
+            rox_id: RoxUserIdStr::try_from(row.rox_id)
                 .map_err(|_| MailboxError::Persistence)?,
             fusionauth_user_id: row.fusionauth_user_id,
             email_address: rox_user_id::email::EmailStr::try_from(row.email_address)

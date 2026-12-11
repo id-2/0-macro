@@ -1038,7 +1038,7 @@ async fn list_includes_unregistered_memberships_without_activity(pool: PgPool) {
     let request = channel();
     repo.create_historical_channel(&request).await.unwrap();
     let params = GetChannelsRequest {
-        macro_id: user("a@example.com"),
+        rox_id: user("a@example.com"),
         limit: Some(10),
         include_frecency: false,
         query: Query::Sort(SimpleSortMethod::UpdatedAt, None),

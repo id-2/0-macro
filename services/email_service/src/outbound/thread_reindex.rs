@@ -34,7 +34,7 @@ pub(crate) async fn enqueue(
         .map(|threads| {
             SearchQueueMessage::ExtractEmailThreadBatch(EmailThreadBatchMessage {
                 thread_ids: threads.iter().map(Uuid::to_string).collect(),
-                macro_user_id: owner.to_string(),
+                rox_user_id: owner.to_string(),
                 index_override: None,
             })
         })

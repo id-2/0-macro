@@ -392,8 +392,8 @@ describe('PR gateway updates', () => {
       const identityKey = prSourceContextQueryOptions('related', true, {
         ...account,
       }).queryKey;
-      const identityRead = vi.fn(async () => ({ linkedMacroUsers: {} }));
-      queryClient.setQueryData(identityKey, { linkedMacroUsers: {} });
+      const identityRead = vi.fn(async () => ({ linkedRoxUsers: {} }));
+      queryClient.setQueryData(identityKey, { linkedRoxUsers: {} });
       const identity = new QueryObserver(queryClient, {
         queryKey: identityKey,
         queryFn: identityRead,
@@ -1019,7 +1019,7 @@ describe('PR source context cache ownership', () => {
         },
       ],
     },
-    linkedMacroUsers: { '7': 'viewer' },
+    linkedRoxUsers: { '7': 'viewer' },
   } satisfies StoredGithubPullRequest;
 
   it('fetches identity links by record id without awaiting a Soup PR reference or caching a stack', async () => {
@@ -1032,7 +1032,7 @@ describe('PR source context cache ownership', () => {
       });
       const result = await queryClient.fetchQuery(options);
       expect(result).toEqual({
-        linkedMacroUsers: { '7': 'viewer' },
+        linkedRoxUsers: { '7': 'viewer' },
       });
       expect(queryClient.getQueryData(options.queryKey)).toEqual(result);
       expect(result).not.toHaveProperty('title');
@@ -1056,7 +1056,7 @@ describe('PR source context cache ownership', () => {
         retryDelay: 0,
       });
       expect(result).toEqual({
-        linkedMacroUsers: { '7': 'viewer' },
+        linkedRoxUsers: { '7': 'viewer' },
       });
       expect(read).toHaveBeenCalledTimes(2);
     } finally {

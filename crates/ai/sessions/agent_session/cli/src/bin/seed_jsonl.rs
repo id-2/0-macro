@@ -23,7 +23,7 @@
 //! ```sh
 //! cargo run -p agent_session_cli --bin seed_jsonl -- \
 //!     ~/.agent_runtime_sessions/<id>.jsonl \
-//!     --database-url postgres://user:password@localhost:5432/macrodb
+//!     --database-url postgres://user:password@localhost:5432/roxdb
 //! ```
 //!
 //! [`fold_jsonl`]: https://docs.rs/agent_fold
@@ -65,7 +65,7 @@ struct Args {
     #[arg(
         short,
         long,
-        default_value = "postgres://user:password@localhost:5432/macrodb"
+        default_value = "postgres://user:password@localhost:5432/roxdb"
     )]
     database_url: String,
 

@@ -153,7 +153,7 @@ fn a_rename_or_a_deleted_task_is_a_change_but_another_deleted_document_is_not() 
 async fn agent_with_tasks(pool: &PgPool) {
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, 'ada@example.com', 'ada@example.com', 'cus_ada'),
                ($2, 'bot@agents.macro.invalid', 'bot@agents.macro.invalid', 'cus_bot')
         "#,
@@ -165,7 +165,7 @@ async fn agent_with_tasks(pool: &PgPool) {
     .unwrap();
     sqlx::query!(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         VALUES ('macro|ada@example.com', 'ada@example.com', $1),
                ('macro|bot@agents.macro.invalid', 'bot@agents.macro.invalid', $2)
         "#,

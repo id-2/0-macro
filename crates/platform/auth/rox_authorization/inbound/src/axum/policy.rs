@@ -274,7 +274,7 @@ impl AuthorizationPolicy for UserOrInternal {
     fn acting_entity(output: &Self::Output) -> Self::ActingEntity<'_> {
         match output.caller {
             UserOrInternalCaller::User => {
-                UserOrInternalEntity::User(output.user.macro_user_id.as_ref())
+                UserOrInternalEntity::User(output.user.rox_user_id.as_ref())
             }
             UserOrInternalCaller::Internal => UserOrInternalEntity::Internal,
         }
@@ -324,7 +324,7 @@ impl AuthorizationPolicy for UserOrInternalService {
     fn acting_entity(output: &Self::Output) -> Self::ActingEntity<'_> {
         match output {
             UserOrInternalServiceAuthorization::User(user) => {
-                UserOrInternalEntity::User(user.macro_user_id.as_ref())
+                UserOrInternalEntity::User(user.rox_user_id.as_ref())
             }
             UserOrInternalServiceAuthorization::Internal(_) => UserOrInternalEntity::Internal,
         }
@@ -370,7 +370,7 @@ impl AuthorizationPolicy for UserOnly {
     }
 
     fn acting_entity(output: &Self::Output) -> Self::ActingEntity<'_> {
-        output.macro_user_id.as_ref()
+        output.rox_user_id.as_ref()
     }
 }
 
@@ -391,7 +391,7 @@ impl AuthorizationPolicy for UserOrBot {
     fn acting_entity(output: &Self::Output) -> Self::ActingEntity<'_> {
         match output {
             UserOrBotAuthorization::User(user) => {
-                UserOrBotEntity::User(user.macro_user_id.as_ref())
+                UserOrBotEntity::User(user.rox_user_id.as_ref())
             }
             UserOrBotAuthorization::Bot(bot) => UserOrBotEntity::Bot(bot.bot_id),
         }
@@ -458,7 +458,7 @@ impl AuthorizationPolicy for UserBotOrHarness {
     fn acting_entity(output: &Self::Output) -> Self::ActingEntity<'_> {
         match output {
             UserBotOrHarnessAuthorization::User(user) => {
-                UserBotOrHarnessEntity::User(user.macro_user_id.as_ref())
+                UserBotOrHarnessEntity::User(user.rox_user_id.as_ref())
             }
             UserBotOrHarnessAuthorization::Bot(bot) => UserBotOrHarnessEntity::Bot(bot.bot_id),
             UserBotOrHarnessAuthorization::Harness(harness) => {

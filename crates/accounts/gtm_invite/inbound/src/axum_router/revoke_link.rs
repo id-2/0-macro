@@ -36,7 +36,7 @@ pub async fn handler<T: GtmInviteService, R, Auth: RoxAuthorizationService>(
     staff: GtmMacroStaffExtractor<Auth>,
     Path(id): Path<Uuid>,
 ) -> Result<Json<GtmInviteLink>, GtmInviteApiError> {
-    let caller = &staff.macro_user_id;
+    let caller = &staff.rox_user_id;
     let link = state.service.revoke_link(caller, id).await?;
     let free_months = state.service.config().free_months;
 

@@ -32,11 +32,11 @@ RETURNS BOOLEAN LANGUAGE SQL STABLE AS $$
         SELECT 1 FROM email_threads t
         JOIN email_links l ON l.id = t.link_id AND l.is_primary AND l.deleting_at IS NULL
         JOIN crm_email_consent consent
-          ON consent.team_id = crm_team AND consent.user_id = l.macro_id
+          ON consent.team_id = crm_team AND consent.user_id = l.rox_id
          AND consent.link_id = l.id AND consent.enabled
-        JOIN team_user member ON member.team_id = crm_team AND member.user_id = l.macro_id
+        JOIN team_user member ON member.team_id = crm_team AND member.user_id = l.rox_id
         WHERE t.id = email_thread
-          AND NOT crm_email_thread_excluded(crm_team, l.macro_id, l.id, t.id)
+          AND NOT crm_email_thread_excluded(crm_team, l.rox_id, l.id, t.id)
           AND EXISTS (
               SELECT 1 FROM email_messages m
               WHERE m.thread_id = t.id AND NOT m.is_draft
@@ -52,7 +52,7 @@ RETURNS BOOLEAN LANGUAGE SQL STABLE AS $$
                   JOIN email_contacts ec ON ec.id = r.contact_id
                   WHERE m.thread_id = t.id AND NOT m.is_draft
               ) participant
-              WHERE crm_email_domain_blocked(crm_team, l.macro_id, split_part(participant.email_address, '@', 2))
+              WHERE crm_email_domain_blocked(crm_team, l.rox_id, split_part(participant.email_address, '@', 2))
           )
     )
 $$;

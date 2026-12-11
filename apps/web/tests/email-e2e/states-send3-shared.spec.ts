@@ -44,7 +44,7 @@ async function sharedAtEdit(
   const thread = await threadOf(mailbox, 'bob@example.com');
   await mailbox.stack.sql(
     `INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level)
-     VALUES ('${thread}'::uuid, 'email_thread', '${mailbox.user.macroUserId}', 'user', 'edit')
+     VALUES ('${thread}'::uuid, 'email_thread', '${mailbox.user.roxUserId}', 'user', 'edit')
      RETURNING entity_id`
   );
   expect(await readStatus(mailbox, mailbox.user, thread)).toBe(200);

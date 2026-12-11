@@ -34,7 +34,7 @@ import './monitors/harness-runtimes';
 import './monitors/imap-credentials';
 import './monitors/imap-host-catchup';
 import './monitors/imap-mailbox-backlog';
-import './monitors/macrodb';
+import './monitors/roxdb';
 import './monitors/oauth';
 import './monitors/openbao';
 import './monitors/outlook-sync';

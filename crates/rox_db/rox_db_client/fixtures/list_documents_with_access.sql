@@ -1,10 +1,10 @@
 -- Fixture for list_documents_with_access tests.
 -- Uses UUID-format document IDs since entity_access.entity_id is UUID type.
 
-INSERT INTO public."macro_user" ("id", "username", "email", "stripe_customer_id")
+INSERT INTO public."rox_user" ("id", "username", "email", "stripe_customer_id")
 VALUES ('a1111111-1111-1111-1111-111111111111', 'user', 'user@user.com', 'stripe_id');
 
-INSERT INTO public."User" ("id","email","stripeCustomerId","macro_user_id")
+INSERT INTO public."User" ("id","email","stripeCustomerId","rox_user_id")
 (SELECT 'macro|user@user.com', 'user@user.com','stripe_id','a1111111-1111-1111-1111-111111111111');
 
 INSERT INTO public."Project" ("id", "name", "userId")

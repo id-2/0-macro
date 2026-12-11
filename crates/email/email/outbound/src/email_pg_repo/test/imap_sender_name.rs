@@ -13,7 +13,7 @@ async fn the_saved_imap_name_reaches_drafts_sends_and_the_catalog(
 ) -> anyhow::Result<()> {
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at) VALUES
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, created_at, updated_at) VALUES
             ($1, 'macro|me@example.com', 'fa-me', 'me@example.net', 'IMAP', true, NOW(), NOW()),
             ($2, 'macro|me@example.com', 'fa-me', 'me@example.com', 'GMAIL', true, NOW(), NOW())
         "#,

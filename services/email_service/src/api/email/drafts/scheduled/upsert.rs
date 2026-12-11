@@ -127,7 +127,7 @@ pub async fn handler(
         Uuid::parse_str(&authorization.authorization.user.user_context.fusion_user_id).ok();
     ctx.rox_inbound
         .verify_outbound_sender_if_rox(
-            authorization.authorization.user.macro_user_id.as_ref(),
+            authorization.authorization.user.rox_user_id.as_ref(),
             rox_user_uuid,
             link.email_address.0.as_ref(),
         )
@@ -135,7 +135,7 @@ pub async fn handler(
     ctx.email_service
         .service()
         .change_schedule(
-            authorization.authorization.user.macro_user_id.clone(),
+            authorization.authorization.user.rox_user_id.clone(),
             link.id,
             draft_id,
             ScheduleChange::Set(request.send_time),

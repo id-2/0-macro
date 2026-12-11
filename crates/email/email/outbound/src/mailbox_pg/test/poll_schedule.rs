@@ -97,7 +97,7 @@ async fn a_mailbox_without_a_working_subscription_is_polled_every_two_minutes(db
         let link = rox_uuid::generate_uuid_v7();
         let address = format!("unsubscribed-{index}@example.com");
         sqlx::query!(r#"
-            INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider,grant_generation)
+            INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,grant_generation)
             VALUES ($1,'macro|' || $2,'outlook-owner',$2,'OUTLOOK',1)
         "#,link,address).execute(&db).await.unwrap();
         sqlx::query!(

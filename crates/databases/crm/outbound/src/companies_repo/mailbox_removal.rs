@@ -1100,10 +1100,10 @@ async fn shared_mailboxes(
     link_id: Option<Uuid>,
 ) -> Result<Vec<SharedMailbox>, RemovalError> {
     let rows = sqlx::query!(
-        r#"SELECT l.id AS "link_id!", l.email_address AS "email!", l.macro_id AS "user_id!",
+        r#"SELECT l.id AS "link_id!", l.email_address AS "email!", l.rox_id AS "user_id!",
                   COALESCE(c.link_id = l.id AND (c.enabled OR c.selected_enabled), FALSE) AS "sharing!"
            FROM team_user tu
-           JOIN email_links l ON l.macro_id = tu.user_id
+           JOIN email_links l ON l.rox_id = tu.user_id
            LEFT JOIN crm_email_consent c ON c.team_id = tu.team_id AND c.user_id = tu.user_id
            WHERE tu.team_id = $1
              AND ($2::uuid IS NULL OR l.id = $2)

@@ -363,7 +363,7 @@ pub async fn run() -> anyhow::Result<()> {
         .max_connections(config.database_max_connections)
         .connect(config.database_url.as_ref())
         .await
-        .context("failed to connect to macrodb")?;
+        .context("failed to connect to roxdb")?;
 
     // Built before the sessions rather than beside the other channel plumbing
     // below: this service owns the live actors, so it is where a session's

@@ -48,7 +48,7 @@ NOT_REBUILT = {
 }
 LABELS = {
     "preamble": "preamble",
-    "macro_prompt": "macro prompt + area guides",
+    "rox_prompt": "macro prompt + area guides",
     "identity": "identity",
     "connected_integrations": "connected integrations",
     "sdk_docs": "<rox_sdk>",
@@ -507,7 +507,7 @@ def parts(context, turn, calls, output, rendered_docs):
 
     # A turn nobody watches (a routine draft) has no Macro prompt and a
     # preamble of its own, private to the harness.
-    unseen = bool(sizes) and "preamble" in sizes and "macro_prompt" not in sizes
+    unseen = bool(sizes) and "preamble" in sizes and "rox_prompt" not in sizes
     if unseen:
         found.append({"name": "preamble", "label": "preamble", "text": None, "status": "not reconstructed",
                       "note": "an unseen turn's preamble: private to the harness", "span_bytes": sizes["preamble"],
@@ -515,13 +515,13 @@ def parts(context, turn, calls, output, rendered_docs):
     elif had("preamble"):
         found.append(check("preamble", output["preamble"], sizes.get("preamble"), hashes.get("preamble")))
 
-    if had("macro_prompt") and not unseen:
+    if had("rox_prompt") and not unseen:
         # Turns whose docs bring their entities' guidance get the prompt
         # without it.
         routed = (context["documentation"] or {}).get("guidance") == "Selected"
         found.append(check(
-            "macro_prompt", output["routed_macro_prompt" if routed else "macro_prompt"],
-            sizes.get("macro_prompt"), hashes.get("macro_prompt"),
+            "rox_prompt", output["routed_rox_prompt" if routed else "rox_prompt"],
+            sizes.get("rox_prompt"), hashes.get("rox_prompt"),
             "routed: selected entities bring their own guidance" if routed else "area guidance inline",
         ))
 

@@ -80,7 +80,7 @@ impl<R: InboxCatalogRepository> InboxCatalogService<R> {
                 {
                     sync_status = EmailSyncStatus::Error;
                 }
-                let access = if is_own_inbox(&facts.link.macro_id, actor.as_ref()) {
+                let access = if is_own_inbox(&facts.link.rox_id, actor.as_ref()) {
                     InboxAccess::Own
                 } else {
                     InboxAccess::Delegated
@@ -156,12 +156,12 @@ impl<R: InboxAccessRepository> InboxCatalogService<R> {
             .await
             .map_err(InboxAccessError::Query)?
             .ok_or(InboxAccessError::NotFound)?;
-        if is_own_inbox(&link.macro_id, caller) {
+        if is_own_inbox(&link.rox_id, caller) {
             return Ok((link, InboxAccess::Own));
         }
         if self
             .0
-            .delegated(caller, link.macro_id.as_ref(), link.id)
+            .delegated(caller, link.rox_id.as_ref(), link.id)
             .await
             .map_err(InboxAccessError::Query)?
         {

@@ -1,5 +1,5 @@
-import { behavior, type ContextOf } from '@macro-inc/muppet/core/behavior';
-import { channel } from '@macro-inc/muppet/core/event';
+import { behavior, type ContextOf } from '@rox-one/muppet/core/behavior';
+import { channel } from '@rox-one/muppet/core/event';
 import type { Base } from '../../context/index.ts';
 import type { Ran } from '../../context/shell.ts';
 import type { Repository } from '../heartbeat/repository.ts';

@@ -180,7 +180,7 @@ pub trait GithubPullRequestRepository: Send + Sync + 'static {
     /// Resolve the requested GitHub ids inside `source`, with viewer-first deterministic ties.
     /// Team sources return links only when `viewer` is also a member; personal sources link
     /// only that source user. The service rejects unsupported or mismatched personal sources.
-    fn linked_macro_users(
+    fn linked_rox_users(
         &self,
         github_user_ids: &[String],
         source: &SourceId,

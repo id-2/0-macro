@@ -1135,16 +1135,16 @@ impl<
         result
     }
 
-    #[tracing::instrument(skip(self), fields(macro_user_id = %macro_user_id), err)]
+    #[tracing::instrument(skip(self), fields(rox_user_id = %rox_user_id), err)]
     async fn begin_installation_setup(
         &self,
-        macro_user_id: &rox_user_id::user_id::RoxUserIdStr<'_>,
+        rox_user_id: &rox_user_id::user_id::RoxUserIdStr<'_>,
         team_id: Option<uuid::Uuid>,
     ) -> Result<String, GithubError> {
         if let Some(team_id) = team_id {
             let team_ids = self
                 .repo
-                .get_user_team_ids(macro_user_id.as_ref())
+                .get_user_team_ids(rox_user_id.as_ref())
                 .await
                 .map_err(|error| GithubError::Internal(error.into()))?;
             if !team_ids.contains(&team_id) {
@@ -1153,8 +1153,8 @@ impl<
         }
 
         let state = InstallationState {
-            macro_user_id: rox_user_id::user_id::RoxUserIdStr::try_from(
-                macro_user_id.as_ref().to_string(),
+            rox_user_id: rox_user_id::user_id::RoxUserIdStr::try_from(
+                rox_user_id.as_ref().to_string(),
             )
             .map_err(|error| GithubError::Internal(error.into()))?,
             team_id,
@@ -1227,13 +1227,13 @@ impl<
             .to_string();
         let links = self
             .repo
-            .get_macro_ids_by_github_user_ids(std::slice::from_ref(&github_user_id))
+            .get_rox_ids_by_github_user_ids(std::slice::from_ref(&github_user_id))
             .await
             .map_err(|error| GithubError::Internal(error.into()))?;
-        let completer_is_state_user = links.get(&github_user_id).is_some_and(|macro_ids| {
-            macro_ids
+        let completer_is_state_user = links.get(&github_user_id).is_some_and(|rox_ids| {
+            rox_ids
                 .iter()
-                .any(|id| id == state.macro_user_id.as_ref())
+                .any(|id| id == state.rox_user_id.as_ref())
         });
         if !completer_is_state_user {
             return Err(GithubError::SetupUserNotLinked);
@@ -1241,7 +1241,7 @@ impl<
 
         let source = match state.team_id {
             Some(team_id) => GithubAppInstallationSource::Team(team_id),
-            None => GithubAppInstallationSource::User(state.macro_user_id.into()),
+            None => GithubAppInstallationSource::User(state.rox_user_id.into()),
         };
 
         let Some(installation_id) = installation_id else {

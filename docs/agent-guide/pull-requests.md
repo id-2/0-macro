@@ -451,7 +451,7 @@ stored fields on their next sync. Read-time linked Macro users are not stored in
 Soup metadata and are not fetched through a second PR-record cache.
 
 The redesigned page composes its sources through the shared `usePrDetail`
-model. Its optional source-context query projects only `linkedMacroUsers`, which
+model. Its optional source-context query projects only `linkedRoxUsers`, which
 are absent from the Soup record; no REST title, stack, status, review, comment,
 or count enters that cache. Identity context starts independently of Soup and
 never blocks stack rendering or the rest of the page. Context queries remain

@@ -34,35 +34,35 @@ const INTERNAL_KEY: &str = "test-internal-key";
 /// A word only these messages hold, so other mail in the index never matches.
 const WORD: &str = "zephyrquorum";
 
-async fn insert_user(pool: &PgPool, macro_id: &str, email: &str) -> anyhow::Result<()> {
-    let macro_user_id = Uuid::now_v7();
+async fn insert_user(pool: &PgPool, rox_id: &str, email: &str) -> anyhow::Result<()> {
+    let rox_user_id = Uuid::now_v7();
     sqlx::query!(
-        r#"INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        r#"INSERT INTO rox_user (id, username, email, stripe_customer_id)
            VALUES ($1, $2, $3, $2)"#,
-        macro_user_id,
-        macro_id,
+        rox_user_id,
+        rox_id,
         email,
     )
     .execute(pool)
     .await?;
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#,
-        macro_id,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $2, $3)"#,
+        rox_id,
         email,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await?;
     Ok(())
 }
 
-async fn insert_inbox(pool: &PgPool, macro_id: &str, email: &str) -> anyhow::Result<Uuid> {
+async fn insert_inbox(pool: &PgPool, rox_id: &str, email: &str) -> anyhow::Result<Uuid> {
     let link_id = Uuid::now_v7();
     sqlx::query!(
-        r#"INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+        r#"INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
            VALUES ($1, $2, $2, $3, 'GMAIL')"#,
         link_id,
-        macro_id,
+        rox_id,
         email,
     )
     .execute(pool)
@@ -403,7 +403,7 @@ async fn seed_and_search(
     let delegated_inbox = insert_inbox(&pool, OWNER, "support@delegation.example").await?;
     let delegate_inbox = insert_inbox(&pool, DELEGATE, "delegate@delegation.example").await?;
     sqlx::query!(
-        "INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
+        "INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
          VALUES ($1, $2, $3)",
         DELEGATE,
         OWNER,

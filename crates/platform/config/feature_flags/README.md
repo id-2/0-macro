@@ -10,7 +10,7 @@ Tests enable the `test-utils` feature on `feature_flags_core` to use the in-memo
 ```rust
 use feature_flags_core::{FeatureFlags, FlagSnapshot, FlagValue};
 use feature_flags_core::fake::FakeFeatureFlags;
-use macro_user_id::user_id::RoxUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 
 # async fn example() -> Result<(), rootcause::Report> {
 let user_id = RoxUserIdStr::parse_from_str("macro|person@example.com")?;
@@ -65,7 +65,7 @@ snapshot entry for the read key with `KEY.into()` or `KEY.read_key()`.
 ```rust
 use feature_flags::{FlagSnapshot, FlagValue, ProductKey, product_enabled_for, product_key};
 use feature_flags::outbound::fake::FakeFeatureFlags;
-use macro_user_id::user_id::RoxUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 
 const EXAMPLE: ProductKey = product_key!("enable-example");
 assert_eq!(EXAMPLE.read_key(), "enable-example-v2");

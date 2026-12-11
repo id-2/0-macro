@@ -567,7 +567,7 @@ impl RoxAuthorizationService for FakeAuthorizationService {
                     agent_via: None,
                     routine_id: None,
                     artifact_id: None,
-                    macro_user_id: RoxUserIdStr::try_from(user_id.clone())
+                    rox_user_id: RoxUserIdStr::try_from(user_id.clone())
                         .expect("test user id should be valid"),
                     user_context: UserContext {
                         user_id,

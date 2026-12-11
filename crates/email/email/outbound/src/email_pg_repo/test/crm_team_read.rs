@@ -599,7 +599,7 @@ async fn a_copy_keyed_by_a_thread_id_dedupes(pool: Pool<Postgres>) -> anyhow::Re
 /// The user who owns `link`, read from the fixture.
 async fn owner_of(pool: &Pool<Postgres>, link: Uuid) -> anyhow::Result<String> {
     Ok(
-        sqlx::query_scalar!("SELECT macro_id FROM email_links WHERE id = $1", link)
+        sqlx::query_scalar!("SELECT rox_id FROM email_links WHERE id = $1", link)
             .fetch_one(pool)
             .await?,
     )
@@ -701,7 +701,7 @@ async fn thread_exclusions_apply_to_every_team_stream_and_competing_copy(
                 sqlx::query!(
                     r#"
                     INSERT INTO crm_email_thread_exclusions (team_id, user_id, link_id, thread_id)
-                    SELECT $1, l.macro_id, l.id, t.id
+                    SELECT $1, l.rox_id, l.id, t.id
                     FROM email_threads t JOIN email_links l ON l.id = t.link_id
                     WHERE t.id = $2
                     ON CONFLICT DO NOTHING

@@ -17,7 +17,7 @@ async fn an_expired_submit_lease_allows_other_mail_but_never_resends_the_unknown
     let mut fixture = PendingSubmission::new().await;
     let binding = fixture.binding;
     sqlx::query!(
-        "INSERT INTO email_links(id,macro_id,provider) VALUES($1,'owner','IMAP')",
+        "INSERT INTO email_links(id,rox_id,provider) VALUES($1,'owner','IMAP')",
         binding.link_id
     )
     .execute(&pool)

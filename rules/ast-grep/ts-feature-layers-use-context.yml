@@ -11,7 +11,7 @@ note: |-
   entity display, openDocument, PostHog). Those arrive through the
   feature's `Context` record so every layer runs against mocks in tests. Keep `context/` free of production imports. Only production entry points
   and adapters at the feature root construct app capabilities. The pure
-  `@core/user/macroId` identity helpers are a documented exception. Adopting features add their layer paths to
+  `@core/user/roxId` identity helpers are a documented exception. Adopting features add their layer paths to
   `files` in each ts-/tsx-feature-* rule. Block-agent uses `ui/` for
   presentation and `component/` for composition.
 files:
@@ -207,7 +207,7 @@ rule:
   kind: string
   regex: ^['"](@service-storage/graphql-soup|@core/context/user|@core/user|@property/hooks|@property/editor/hooks|@core/component/LexicalMarkdown/component/core/BlockLink|@app/lib/analytics/posthog)
   not:
-    regex: ^['"]@core/user/macroId['"]
+    regex: ^['"]@core/user/roxId['"]
   any:
     - inside:
         kind: import_statement

@@ -80,7 +80,7 @@ pub async fn list_task_templates(
     Ok(Json(
         service(ctx.db.clone())
             .list(
-                user.authorization.user.macro_user_id.as_ref(),
+                user.authorization.user.rox_user_id.as_ref(),
                 query.team_id,
             )
             .await?,
@@ -96,7 +96,7 @@ pub async fn get_task_template(
 ) -> Result<Json<TaskTemplate>, ApiError> {
     Ok(Json(
         service(ctx.db.clone())
-            .get(user.authorization.user.macro_user_id.as_ref(), id)
+            .get(user.authorization.user.rox_user_id.as_ref(), id)
             .await?,
     ))
 }
@@ -112,7 +112,7 @@ pub async fn create_task_template(
         StatusCode::CREATED,
         Json(
             service(ctx.db.clone())
-                .create(user.authorization.user.macro_user_id.as_ref(), input)
+                .create(user.authorization.user.rox_user_id.as_ref(), input)
                 .await?,
         ),
     ))
@@ -128,7 +128,7 @@ pub async fn update_task_template(
 ) -> Result<Json<TaskTemplate>, ApiError> {
     Ok(Json(
         service(ctx.db.clone())
-            .update(user.authorization.user.macro_user_id.as_ref(), id, input)
+            .update(user.authorization.user.rox_user_id.as_ref(), id, input)
             .await?,
     ))
 }
@@ -143,7 +143,7 @@ pub async fn delete_task_template(
 ) -> Result<StatusCode, ApiError> {
     service(ctx.db.clone())
         .delete(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             id,
             query.revision,
         )

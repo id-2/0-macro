@@ -25,12 +25,12 @@ INSERT INTO public."Organization" ("id", "name", "status")
 VALUES (1, 'Test Organization', 'PILOT')
 ON CONFLICT DO NOTHING;
 
-INSERT INTO public."macro_user" ("id", "username", "email", "stripe_customer_id")
+INSERT INTO public."rox_user" ("id", "username", "email", "stripe_customer_id")
 VALUES ('a1111111-1111-1111-1111-111111111111', 'user1@example.com', 'user1@example.com', 'stripe_id_1'),
        ('a2222222-2222-2222-2222-222222222222', 'user2@example.com', 'user2@example.com', 'stripe_id_2'),
        ('a3333333-3333-3333-3333-333333333333', 'user3@example.com', 'user3@example.com', 'stripe_id_3');
 
-INSERT INTO public."User" ("id", "email", "stripeCustomerId", "organizationId", "macro_user_id")
+INSERT INTO public."User" ("id", "email", "stripeCustomerId", "organizationId", "rox_user_id")
 VALUES ('macro|user-1@example.com', 'user1@example.com', 'stripe_id_1', 1, 'a1111111-1111-1111-1111-111111111111'),
        ('macro|user-2@example.com', 'user2@example.com', 'stripe_id_2', 1, 'a2222222-2222-2222-2222-222222222222'),
        ('macro|user-3@example.com', 'user3@example.com', 'stripe_id_3', 1, 'a3333333-3333-3333-3333-333333333333')
@@ -88,7 +88,7 @@ VALUES ('66666666-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Launch', 'macro|user-1@example.
 INSERT INTO public.initiative ("id", "name", "owner_user_id", "share_permission_id")
 VALUES ('88888888-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Q3 launch', 'macro|user-1@example.com', 'sp-initiative-1');
 
-INSERT INTO public.email_links ("id", "macro_id", "fusionauth_user_id", "email_address", "provider")
+INSERT INTO public.email_links ("id", "rox_id", "fusionauth_user_id", "email_address", "provider")
 VALUES ('55555555-0000-0000-0000-000000000001', 'macro|user-1@example.com', 'fa-user-1', 'user1@example.com', 'GMAIL'),
        ('55555555-0000-0000-0000-000000000002', 'macro|user-2@example.com', 'fa-user-2', 'user2@example.com', 'GMAIL');
 

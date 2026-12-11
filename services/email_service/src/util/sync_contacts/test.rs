@@ -188,13 +188,13 @@ async fn publishes_ordered_bounded_batches_for_larger_inputs() {
     assert_published_batches(137, &[50, 50, 37]);
 }
 
-fn link_for(macro_id: &str, email: &str) -> Link {
-    let macro_id = RoxUserIdStr::try_from(macro_id.to_string()).expect("valid macro id");
+fn link_for(rox_id: &str, email: &str) -> Link {
+    let rox_id = RoxUserIdStr::try_from(rox_id.to_string()).expect("valid macro id");
     let email_address = rox_user_id::email::EmailStr::try_from(email.to_string()).expect("email");
     Link {
         id: Uuid::nil(),
         is_primary: Link::derive_is_primary(email_types::service::link::UserProvider::Gmail),
-        macro_id,
+        rox_id,
         fusionauth_user_id: "fa".to_string(),
         email_address,
         provider: email_types::service::link::UserProvider::Gmail,
@@ -250,7 +250,7 @@ async fn the_address_book_is_connected_and_joins_the_owners_list_for_this_inbox(
         ingress.calls(),
         [
             Recorded::Connections(vec![ContactConnection::new(
-                link.macro_id.clone(),
+                link.rox_id.clone(),
                 friend.clone()
             )]),
             Recorded::InboxContacts(

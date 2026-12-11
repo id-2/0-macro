@@ -385,7 +385,7 @@ impl CompaniesRepository for StubRepo {
         unimplemented!()
     }
 
-    async fn get_team_id_for_user(&self, _macro_id: &str) -> Result<Option<uuid::Uuid>, CrmError> {
+    async fn get_team_id_for_user(&self, _rox_id: &str) -> Result<Option<uuid::Uuid>, CrmError> {
         unimplemented!()
     }
 

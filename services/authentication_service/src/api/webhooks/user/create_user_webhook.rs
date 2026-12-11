@@ -284,7 +284,7 @@ async fn verify_user_email_webhook(
     let fusionauth_user_id = req.event.user.id;
     let email = req.event.user.email.to_lowercase();
 
-    rox_db_client::rox_user_email_verification::upsert_macro_user_email_verification(
+    rox_db_client::rox_user_email_verification::upsert_rox_user_email_verification(
         &ctx.db,
         &fusionauth_user_id,
         &email,
@@ -311,7 +311,7 @@ async fn create_user_webhook_complete(
     // `user.create.complete` fires only after FusionAuth committed the user.
     // Record confirmation before registering so a transient registration error
     // still marks the account real; a DB error here falls back to `populate_jwt`.
-    let _ = rox_db_client::rox_user::confirm_macro_user_signup(&ctx.db, &fusionauth_user_id)
+    let _ = rox_db_client::rox_user::confirm_rox_user_signup(&ctx.db, &fusionauth_user_id)
         .await
         .inspect_err(|e| {
             tracing::error!(error = ?e, "unable to confirm macro user signup; JWT populate will retry");
@@ -487,7 +487,7 @@ async fn create_user_webhook(
     await_post_signup_cache_updates(ctx, &email, &ip_address).await;
 
     // Seed the profile with the name the identity provider gave us (Google
-    // SSO). Keyed on the FusionAuth id, which is macro_user.id — `user_id`
+    // SSO). Keyed on the FusionAuth id, which is rox_user.id — `user_id`
     // here is the "macro|{email}" User profile id.
     if first_name.is_some() || last_name.is_some() {
         spawn_update_idp_name(&ctx.db, &fusionauth_user_id, first_name, last_name);

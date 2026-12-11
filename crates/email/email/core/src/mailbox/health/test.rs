@@ -49,7 +49,7 @@ impl InboxHealthRepository for Fake {
         Ok(Some(InboxHealthBinding {
             link: Link {
                 id: link,
-                macro_id: RoxUserIdStr::try_from_email("owner@example.com").unwrap(),
+                rox_id: RoxUserIdStr::try_from_email("owner@example.com").unwrap(),
                 fusionauth_user_id: "fa-user".to_string(),
                 email_address: EmailStr::try_from("owner@example.com".to_string()).unwrap(),
                 provider: mailbox.provider,

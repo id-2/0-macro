@@ -173,7 +173,7 @@ impl FocusDelivery for GatewayDelivery {
         let span = tracing::Span::current();
         let mut readers = vec![owner.as_ref().to_owned()];
         match sqlx::query_scalar!(
-            "SELECT primary_macro_id FROM macro_user_links WHERE link_id = $1",
+            "SELECT primary_rox_id FROM rox_user_links WHERE link_id = $1",
             link_id,
         )
         .fetch_all(&self.db)

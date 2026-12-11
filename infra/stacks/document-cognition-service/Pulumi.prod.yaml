@@ -16,4 +16,4 @@ config:
   document-cognition:perplexity-api-key: perplexity-api-key
   document-cognition:tavily-api-key: tavily-api-key
   document-cognition:authentication_service_internal_api_key: authentication-service-internal-api-key-prod
-  document-cognition:rox_db_proxy_secret_key: macrodb-rds-proxy-prod
+  document-cognition:rox_db_proxy_secret_key: roxdb-rds-proxy-prod

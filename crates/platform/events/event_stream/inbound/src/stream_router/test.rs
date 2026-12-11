@@ -205,7 +205,7 @@ mod principals {
             agent_via: None,
             routine_id: None,
             artifact_id: None,
-            macro_user_id: rox_user_id::user_id::RoxUserIdStr::parse_from_str(USER)
+            rox_user_id: rox_user_id::user_id::RoxUserIdStr::parse_from_str(USER)
                 .unwrap()
                 .into_owned(),
             user_context: context(),

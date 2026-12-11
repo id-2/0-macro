@@ -113,7 +113,7 @@ mod sdk_check;
 pub mod semantic_diff;
 mod steps;
 mod teammate_runtime_release;
-mod test_rox_box_vm;
+mod test_macro_box_vm;
 mod test_macrod_update;
 mod vars;
 mod web_app_check_main;
@@ -649,9 +649,9 @@ pub(crate) const WORKFLOWS: &[WorkflowFile] = &[
         render_yaml: || render_gh_workflow(firecracker_image_rollout::firecracker_image_rollout)(),
     },
     WorkflowFile {
-        slug: "migrate_macro_db",
+        slug: "migrate_rox_db",
         file_name: "migrate-macro-db.yml",
-        render_yaml: || render_gh_workflow(migrate_macro_db::migrate_macro_db)(),
+        render_yaml: || render_gh_workflow(migrate_rox_db::migrate_rox_db)(),
     },
     WorkflowFile {
         slug: "publish_android_play",

@@ -39,7 +39,7 @@ where
         use crate::send_attempt::{ListedSendAttempt, SendAttemptPage};
         let inboxes = self
             .email_repo
-            .inboxes_for_macro_id(actor.clone())
+            .inboxes_for_rox_id(actor.clone())
             .await
             .map_err(anyhow::Error::from)?;
         let ids: Vec<_> = inboxes.iter().map(|link| link.id).collect();
@@ -151,9 +151,9 @@ where
                     .clone()
                     .or_else(|| snapshot.message.body_text.clone()),
                 restore_macro: snapshot
-                    .restore_body_macro
+                    .restore_body_rox
                     .clone()
-                    .or_else(|| snapshot.message.body_macro.clone()),
+                    .or_else(|| snapshot.message.body_rox.clone()),
             })
         }
         .instrument(tracing::info_span!("email.send.prepare"))
@@ -206,7 +206,7 @@ where
             self.publish_email_event(&EmailMacroEvent::message_send_queued(
                 MessageSendQueuedMetadata {
                     link_id,
-                    owner: link.macro_id.clone(),
+                    owner: link.rox_id.clone(),
                     actor: Some(actor.clone()),
                     message_id,
                     thread_id,
@@ -236,7 +236,7 @@ where
             self.publish_email_event(&EmailMacroEvent::message_send_cancelled(
                 MessageSendCancelledMetadata {
                     link_id,
-                    owner: link.macro_id.clone(),
+                    owner: link.rox_id.clone(),
                     actor: Some(actor.clone()),
                     message_id,
                     thread_id,
@@ -338,7 +338,7 @@ where
     ) -> Result<(Vec<Link>, Link), EmailErr> {
         let inboxes = self
             .email_repo
-            .inboxes_for_macro_id(actor.clone())
+            .inboxes_for_rox_id(actor.clone())
             .await
             .map_err(anyhow::Error::from)?;
         let link = resolve_target_link(&inboxes, Some(link_id), actor)?.clone();

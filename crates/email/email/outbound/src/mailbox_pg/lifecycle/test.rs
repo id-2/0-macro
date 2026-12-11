@@ -82,7 +82,7 @@ impl InboxLifecycleRepository for CountingRemovals {
 }
 fn actor(name: &str) -> InboxActor {
     InboxActor {
-        macro_id: RoxUserIdStr::try_from(format!("macro|{name}@example.com")).unwrap(),
+        rox_id: RoxUserIdStr::try_from(format!("macro|{name}@example.com")).unwrap(),
         credential_owner: format!("{name}-owner"),
     }
 }
@@ -91,7 +91,7 @@ async fn user(db: &PgPool, name: &str) -> Uuid {
     let id = rox_uuid::generate_uuid_v7();
     let actor = actor(name);
     sqlx::query!(
-        "INSERT INTO macro_user(id,username,email,stripe_customer_id) VALUES ($1,$2,$3,$4)",
+        "INSERT INTO rox_user(id,username,email,stripe_customer_id) VALUES ($1,$2,$3,$4)",
         id,
         name,
         format!("{name}@example.com"),
@@ -101,8 +101,8 @@ async fn user(db: &PgPool, name: &str) -> Uuid {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User"(id,email,macro_user_id) VALUES ($1,$2,$3)"#,
-        actor.macro_id.as_ref(),
+        r#"INSERT INTO "User"(id,email,rox_user_id) VALUES ($1,$2,$3)"#,
+        actor.rox_id.as_ref(),
         format!("{name}@example.com"),
         id
     )
@@ -125,17 +125,17 @@ async fn shared_for_provider(
     }
     let old = rox_uuid::generate_uuid_v7();
     let replacement = rox_uuid::generate_uuid_v7();
-    sqlx::query!("UPDATE email_links SET macro_id = 'macro|shared@example.com',fusionauth_user_id = 'leaving-owner',grant_id = $2 WHERE id = $1",link,old).execute(db).await.unwrap();
+    sqlx::query!("UPDATE email_links SET rox_id = 'macro|shared@example.com',fusionauth_user_id = 'leaving-owner',grant_id = $2 WHERE id = $1",link,old).execute(db).await.unwrap();
     sqlx::query!(
-        "INSERT INTO promoted_shared_mailboxes(macro_id) VALUES ('macro|shared@example.com')"
+        "INSERT INTO promoted_shared_mailboxes(rox_id) VALUES ('macro|shared@example.com')"
     )
     .execute(db)
     .await
     .unwrap();
     for (name, grant) in [("leaving", old), ("remaining", replacement)] {
         let actor = actor(name);
-        sqlx::query!("INSERT INTO macro_user_links(primary_macro_id,child_macro_id,link_id) VALUES ($1,'macro|shared@example.com',$2)",actor.macro_id.as_ref(),link).execute(db).await.unwrap();
-        sqlx::query!("INSERT INTO email_mailbox_custodians(link_id,actor_id,fusionauth_user_id,grant_id,grant_generation,granted_scopes) VALUES ($1,$2,$3,$4,1,'{User.Read,Mail.ReadWrite,Mail.Send}')",link,actor.macro_id.as_ref(),actor.credential_owner,grant).execute(db).await.unwrap();
+        sqlx::query!("INSERT INTO rox_user_links(primary_rox_id,child_rox_id,link_id) VALUES ($1,'macro|shared@example.com',$2)",actor.rox_id.as_ref(),link).execute(db).await.unwrap();
+        sqlx::query!("INSERT INTO email_mailbox_custodians(link_id,actor_id,fusionauth_user_id,grant_id,grant_generation,granted_scopes) VALUES ($1,$2,$3,$4,1,'{User.Read,Mail.ReadWrite,Mail.Send}')",link,actor.rox_id.as_ref(),actor.credential_owner,grant).execute(db).await.unwrap();
     }
     (repo, link, replacement)
 }
@@ -145,7 +145,7 @@ async fn shared_for_provider(
 async fn held_by_a_delegate(db: &PgPool) -> (PgMailboxSync, Uuid, Uuid) {
     let fixture = shared(db).await;
     sqlx::query!(
-        "DELETE FROM promoted_shared_mailboxes WHERE macro_id = 'macro|shared@example.com'"
+        "DELETE FROM promoted_shared_mailboxes WHERE rox_id = 'macro|shared@example.com'"
     )
     .execute(db)
     .await
@@ -166,7 +166,7 @@ async fn a_deleted_delegate_holding_the_credentials_is_bound_as_custodian_only(d
     assert_eq!(bindings[0].link_id, link);
     assert_eq!(bindings[0].kind, DeletedUserBindingKind::Custodian);
     assert_eq!(
-        bindings[0].actor.macro_id.as_ref(),
+        bindings[0].actor.rox_id.as_ref(),
         "macro|leaving@example.com"
     );
     assert_eq!(bindings[0].actor.credential_owner, "leaving-owner");
@@ -192,10 +192,10 @@ async fn assert_deleted_delegate_leaves_the_inbox(db: &PgPool, with_replacement:
         .unwrap();
 
     let row = sqlx::query!(
-        "SELECT macro_id,is_sync_active,disconnect_requested_at,needs_reauth,grant_id,grant_generation,sync_generation,fusionauth_user_id FROM email_links WHERE id = $1",
+        "SELECT rox_id,is_sync_active,disconnect_requested_at,needs_reauth,grant_id,grant_generation,sync_generation,fusionauth_user_id FROM email_links WHERE id = $1",
         link
     ).fetch_one(db).await.unwrap();
-    assert_eq!(row.macro_id, "macro|shared@example.com");
+    assert_eq!(row.rox_id, "macro|shared@example.com");
     assert!(row.is_sync_active);
     assert!(row.disconnect_requested_at.is_none());
     assert_eq!(row.needs_reauth, !with_replacement);
@@ -226,7 +226,7 @@ async fn assert_deleted_delegate_leaves_the_inbox(db: &PgPool, with_replacement:
     );
     assert_eq!(
         sqlx::query_scalar!(
-            "SELECT primary_macro_id FROM macro_user_links WHERE link_id = $1",
+            "SELECT primary_rox_id FROM rox_user_links WHERE link_id = $1",
             link
         )
         .fetch_all(db)
@@ -319,7 +319,7 @@ async fn a_newer_providers_custody_does_not_stop_a_deleted_users_cleanup(db: PgP
         .unwrap();
     let newer = Uuid::now_v7();
     sqlx::query(
-        "INSERT INTO email_links (id,macro_id,fusionauth_user_id,email_address,provider)
+        "INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider)
          VALUES ($1,'macro|shared@example.com','leaving-owner','newer@example.com','FUTURE_PROVIDER')",
     )
     .bind(newer)
@@ -332,7 +332,7 @@ async fn a_newer_providers_custody_does_not_stop_a_deleted_users_cleanup(db: PgP
          VALUES ($1,$2,$3,$4,1,'{}')",
     )
     .bind(newer)
-    .bind(leaving.macro_id.as_ref())
+    .bind(leaving.rox_id.as_ref())
     .bind(&leaving.credential_owner)
     .bind(Uuid::now_v7())
     .execute(&db)
@@ -354,7 +354,7 @@ async fn assert_deleted_owner_is_removed_once(db: &PgPool, account_already_delet
     let owner = user(db, "self").await.to_string();
     let grant = Uuid::now_v7();
     sqlx::query!(
-        "UPDATE email_links SET macro_id = 'macro|self@example.com',fusionauth_user_id = $3,grant_id = $2 WHERE id = $1",
+        "UPDATE email_links SET rox_id = 'macro|self@example.com',fusionauth_user_id = $3,grant_id = $2 WHERE id = $1",
         link,
         grant,
         owner
@@ -374,7 +374,7 @@ async fn assert_deleted_owner_is_removed_once(db: &PgPool, account_already_delet
     let bindings = repo.bindings_for_deleted_user(&owner).await.unwrap();
     assert_eq!(bindings.len(), 2);
     assert!(bindings.iter().all(|binding| binding.link_id == link
-        && binding.actor.macro_id.as_ref() == "macro|self@example.com"));
+        && binding.actor.rox_id.as_ref() == "macro|self@example.com"));
     let mut kinds: Vec<_> = bindings.iter().map(|binding| binding.kind).collect();
     kinds.sort();
     assert_eq!(
@@ -465,7 +465,7 @@ async fn a_deleted_owner_without_custody_still_disconnects_their_inbox(db: PgPoo
     let (repo, link) = super::super::test::fixture(&db).await;
     let owner = user(&db, "self").await.to_string();
     sqlx::query!(
-        "UPDATE email_links SET macro_id = 'macro|self@example.com',fusionauth_user_id = $2 WHERE id = $1",
+        "UPDATE email_links SET rox_id = 'macro|self@example.com',fusionauth_user_id = $2 WHERE id = $1",
         link,
         owner
     )
@@ -505,8 +505,8 @@ async fn leaving_shared_custodian_rebinds_work_and_rejects_old_health_even_with_
     .unwrap();
     let service = InboxLifecycleService::new(repo.clone(), Effects);
     service.remove(&actor("leaving"), link).await.unwrap();
-    let row=sqlx::query!("SELECT macro_id,is_sync_active,needs_reauth,grant_id,grant_generation,sync_generation,fusionauth_user_id FROM email_links WHERE id = $1",link).fetch_one(&db).await.unwrap();
-    assert_eq!(row.macro_id, "macro|shared@example.com");
+    let row=sqlx::query!("SELECT rox_id,is_sync_active,needs_reauth,grant_id,grant_generation,sync_generation,fusionauth_user_id FROM email_links WHERE id = $1",link).fetch_one(&db).await.unwrap();
+    assert_eq!(row.rox_id, "macro|shared@example.com");
     assert!(row.is_sync_active);
     assert!(!row.needs_reauth);
     assert_eq!(row.grant_id, Some(replacement));
@@ -557,7 +557,7 @@ async fn leaving_shared_custodian_rebinds_work_and_rejects_old_health_even_with_
     );
     assert_eq!(
         sqlx::query_scalar!(
-            "SELECT primary_macro_id FROM macro_user_links WHERE link_id = $1",
+            "SELECT primary_rox_id FROM rox_user_links WHERE link_id = $1",
             link
         )
         .fetch_one(&db)
@@ -1829,7 +1829,7 @@ async fn gmail_history_batch_is_skipped_by_older_builds_claimed_by_new_and_clear
 
     let snapshot = repo.snapshot(link).await.unwrap();
     let owner_actor = InboxActor {
-        macro_id: rox_user_id::user_id::RoxUserIdStr::try_from(snapshot.owner.clone()).unwrap(),
+        rox_id: rox_user_id::user_id::RoxUserIdStr::try_from(snapshot.owner.clone()).unwrap(),
         credential_owner: snapshot.credential_owner.clone(),
     };
     repo.remove(

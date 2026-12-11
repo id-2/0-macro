@@ -11,11 +11,11 @@ use super::db_types::{DbLink, DbUserProvider};
 // The user-wide lists read only the providers this binary decodes; a newer
 // binary can store links of another provider (see `email_db_client::links::get`).
 
-#[tracing::instrument(err, skip(pool, macro_id))]
-pub(super) async fn link_by_fusionauth_and_macro_id(
+#[tracing::instrument(err, skip(pool, rox_id))]
+pub(super) async fn link_by_fusionauth_and_rox_id(
     pool: &PgPool,
     fusionauth_user_id: &str,
-    macro_id: RoxUserIdStr<'_>,
+    rox_id: RoxUserIdStr<'_>,
     provider: UserProvider,
 ) -> Result<Option<Link>, sqlx::Error> {
     let provider: DbUserProvider = match provider {
@@ -28,14 +28,14 @@ pub(super) async fn link_by_fusionauth_and_macro_id(
     let db_link = sqlx::query_as!(
         DbLink,
         r#"
-        SELECT id, macro_id, fusionauth_user_id, email_address, provider as "provider: _",
+        SELECT id, rox_id, fusionauth_user_id, email_address, provider as "provider: _",
                is_sync_active, is_primary, created_at, updated_at
         FROM email_links
-        WHERE fusionauth_user_id = $1 AND macro_id = $2 AND provider = $3
+        WHERE fusionauth_user_id = $1 AND rox_id = $2 AND provider = $3
         LIMIT 1
         "#,
         fusionauth_user_id,
-        macro_id.as_ref(),
+        rox_id.as_ref(),
         provider as _
     )
     .fetch_optional(pool)
@@ -64,7 +64,7 @@ pub(super) async fn link_by_fusionauth_email_provider(
     let db_link = sqlx::query_as!(
         DbLink,
         r#"
-        SELECT id, macro_id, fusionauth_user_id, email_address, provider as "provider: _",
+        SELECT id, rox_id, fusionauth_user_id, email_address, provider as "provider: _",
                is_sync_active, is_primary, created_at, updated_at
         FROM email_links
         WHERE fusionauth_user_id = $1 AND email_address = $2 AND provider = $3
@@ -83,30 +83,30 @@ pub(super) async fn link_by_fusionauth_email_provider(
         .map_err(|e| sqlx::Error::Decode(Box::new(e)))
 }
 
-#[tracing::instrument(err, skip(pool, macro_id))]
+#[tracing::instrument(err, skip(pool, rox_id))]
 pub(super) async fn owned_link_for_thread(
     pool: &PgPool,
     thread_id: Uuid,
-    macro_id: RoxUserIdStr<'_>,
+    rox_id: RoxUserIdStr<'_>,
 ) -> Result<Option<Link>, sqlx::Error> {
     let db_link: Option<DbLink> = sqlx::query_as!(
         DbLink,
         r#"
-        SELECT l.id, l.macro_id, l.fusionauth_user_id, l.email_address, l.provider as "provider: _",
+        SELECT l.id, l.rox_id, l.fusionauth_user_id, l.email_address, l.provider as "provider: _",
                l.is_sync_active, l.is_primary, l.created_at, l.updated_at
         FROM email_threads t
         JOIN email_links l ON l.id = t.link_id
         WHERE t.id = $1
           AND (
-              l.macro_id = $2
+              l.rox_id = $2
               OR EXISTS (
-                  SELECT 1 FROM macro_user_links mul
-                  WHERE mul.link_id = l.id AND mul.primary_macro_id = $2
+                  SELECT 1 FROM rox_user_links mul
+                  WHERE mul.link_id = l.id AND mul.primary_rox_id = $2
               )
           )
         "#,
         thread_id,
-        macro_id.as_ref()
+        rox_id.as_ref()
     )
     .fetch_optional(pool)
     .await?;
@@ -117,15 +117,15 @@ pub(super) async fn owned_link_for_thread(
         .map_err(|e| sqlx::Error::Decode(Box::new(e)))
 }
 
-#[tracing::instrument(err, skip(pool, macro_id))]
-pub(super) async fn inboxes_for_macro_id(
+#[tracing::instrument(err, skip(pool, rox_id))]
+pub(super) async fn inboxes_for_rox_id(
     pool: &PgPool,
-    macro_id: RoxUserIdStr<'_>,
+    rox_id: RoxUserIdStr<'_>,
 ) -> Result<Vec<Link>, sqlx::Error> {
     let db_links: Vec<DbLink> = sqlx::query_as!(
         DbLink,
         r#"
-        SELECT id as "id!", macro_id as "macro_id!",
+        SELECT id as "id!", rox_id as "rox_id!",
                fusionauth_user_id as "fusionauth_user_id!",
                email_address as "email_address!",
                provider as "provider!: _",
@@ -134,20 +134,20 @@ pub(super) async fn inboxes_for_macro_id(
                created_at as "created_at!",
                updated_at as "updated_at!"
         FROM (
-            SELECT el.id, el.macro_id, el.fusionauth_user_id, el.email_address,
+            SELECT el.id, el.rox_id, el.fusionauth_user_id, el.email_address,
                    el.provider, el.is_sync_active, el.is_primary, el.created_at, el.updated_at
             FROM email_links el
-            WHERE el.macro_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP')
+            WHERE el.rox_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP')
             UNION
-            SELECT el.id, el.macro_id, el.fusionauth_user_id, el.email_address,
+            SELECT el.id, el.rox_id, el.fusionauth_user_id, el.email_address,
                    el.provider, el.is_sync_active, el.is_primary, el.created_at, el.updated_at
             FROM email_links el
-            JOIN macro_user_links mul ON el.id = mul.link_id
-            WHERE mul.primary_macro_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP')
+            JOIN rox_user_links mul ON el.id = mul.link_id
+            WHERE mul.primary_rox_id = $1 AND el.provider IN ('GMAIL', 'OUTLOOK', 'IMAP')
         ) AS combined
         ORDER BY created_at DESC
         "#,
-        macro_id.as_ref()
+        rox_id.as_ref()
     )
     .fetch_all(pool)
     .await?;
@@ -161,16 +161,16 @@ pub(super) async fn inboxes_for_macro_id(
         .collect()
 }
 
-/// Which of `ids` `macro_id` owns or has delegated to it, reading one row per
+/// Which of `ids` `rox_id` owns or has delegated to it, reading one row per
 /// asked id and never the account's links or a link's other delegates, either
 /// of which can be many. The fence keeps the owned check on the primary key;
 /// the lateral probe keeps the delegated check on
 /// `rox_user_links_link_primary_idx`, where a planner that guesses an account
 /// has about one delegation would otherwise scan them all by primary key.
-#[tracing::instrument(err, skip(pool, macro_id, ids), fields(ids = ids.len()))]
+#[tracing::instrument(err, skip(pool, rox_id, ids), fields(ids = ids.len()))]
 pub(super) async fn inbox_ids_among(
     pool: &PgPool,
-    macro_id: RoxUserIdStr<'_>,
+    rox_id: RoxUserIdStr<'_>,
     ids: &[Uuid],
 ) -> Result<Vec<Uuid>, sqlx::Error> {
     if ids.is_empty() {
@@ -186,23 +186,23 @@ pub(super) async fn inbox_ids_among(
         r#"
         SELECT picked.id AS "id!"
         FROM (
-            SELECT el.id, el.macro_id
+            SELECT el.id, el.rox_id
             FROM email_links el
             WHERE el.id = ANY($2::uuid[])
             OFFSET 0
         ) picked
-        WHERE picked.macro_id = $1
+        WHERE picked.rox_id = $1
         UNION
         SELECT asked.id
         FROM unnest($2::uuid[]) AS asked(id)
         CROSS JOIN LATERAL (
             SELECT 1
-            FROM macro_user_links mul
-            WHERE mul.link_id = asked.id AND mul.primary_macro_id = $1
+            FROM rox_user_links mul
+            WHERE mul.link_id = asked.id AND mul.primary_rox_id = $1
             LIMIT 1
         ) delegated
         "#,
-        macro_id.as_ref(),
+        rox_id.as_ref(),
         ids
     )
     .fetch_all(&mut *tx)
@@ -212,14 +212,14 @@ pub(super) async fn inbox_ids_among(
 }
 
 /// The links list uses the same grant facts and calendar policy as the catalog.
-#[tracing::instrument(err, skip(pool, macro_id))]
-pub(super) async fn inbox_details_for_macro_id(
+#[tracing::instrument(err, skip(pool, rox_id))]
+pub(super) async fn inbox_details_for_rox_id(
     pool: &PgPool,
-    macro_id: &RoxUserIdStr<'_>,
+    rox_id: &RoxUserIdStr<'_>,
 ) -> anyhow::Result<Vec<EmailInboxDetails>> {
     use email_types::service::backfill::BackfillJobStatus;
     let details =
-        email_db_client::links::get::fetch_inbox_details_for_macro_id(pool, macro_id).await?;
+        email_db_client::links::get::fetch_inbox_details_for_rox_id(pool, rox_id).await?;
     details
         .into_iter()
         .map(|inbox| {
@@ -233,7 +233,7 @@ pub(super) async fn inbox_details_for_macro_id(
             };
             Ok(EmailInboxDetails {
                 id: link.id,
-                macro_id: link.macro_id,
+                rox_id: link.rox_id,
                 email_address: link.email_address,
                 provider,
                 photo_url: inbox.photo_url,

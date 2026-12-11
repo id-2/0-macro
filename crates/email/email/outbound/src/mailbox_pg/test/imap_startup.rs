@@ -8,7 +8,7 @@ async fn imap_startup_catchup_wakes_current_cursors_without_stealing_leases(db: 
     sqlx::query!(
         r#"
         INSERT INTO email_links (
-            id, macro_id, fusionauth_user_id, email_address, provider,
+            id, rox_id, fusionauth_user_id, email_address, provider,
             is_sync_active, needs_reauth, sync_generation, grant_generation
         )
         SELECT

@@ -174,7 +174,7 @@ fn owner_scoped_bot_authentication() -> BotAuthentication {
         .acting_user
         .as_mut()
         .expect("user-scoped bot should have an acting user");
-    acting_user.macro_user_id =
+    acting_user.rox_user_id =
         RoxUserIdStr::parse_from_str(OWNER_ID).expect("owner id should be valid");
     acting_user.user_context = user_context(OWNER_ID);
     authentication

@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                UPDATE rox_user_info SET profile_picture = $2\n                WHERE rox_user_id = (SELECT rox_user_id FROM \"User\" WHERE id = $1)\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "49268680e1ebd9c0cf8edf8f88f80f90186b8033c07ef141633b9f07b42da578"
+}

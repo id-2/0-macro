@@ -140,17 +140,17 @@ where
         (status = 500, body = ErrorResponse),
     )
 )]
-#[tracing::instrument(err, skip(state, macro_user, body))]
+#[tracing::instrument(err, skip(state, rox_user, body))]
 pub async fn update_thread_labels_handler<T: EmailService, Auth: RoxAuthorizationService>(
     State(state): State<EmailRouterState<T>>,
-    Cached(macro_user): Cached<RoxAuthorizationExtractor<Auth, UserOrInternal>>,
+    Cached(rox_user): Cached<RoxAuthorizationExtractor<Auth, UserOrInternal>>,
     Path(thread_id): Path<Uuid>,
     Json(body): Json<UpdateThreadLabelRequest>,
 ) -> Result<Json<UpdateThreadLabelsResponse>, UpdateThreadLabelError> {
     let result = state
         .inner
         .update_thread_labels_for_user(
-            macro_user.authorization.user.macro_user_id.clone(),
+            rox_user.authorization.user.rox_user_id.clone(),
             EmailThreadId::from_uuid(thread_id),
             body.label_id,
             body.value,
@@ -199,7 +199,7 @@ pub async fn update_thread_state_handler<T: EmailService, Auth: RoxAuthorization
     state
         .inner
         .change_thread_mailbox_state(
-            actor.authorization.user.macro_user_id,
+            actor.authorization.user.rox_user_id,
             EmailThreadId::from_uuid(thread),
             action,
         )
@@ -219,7 +219,7 @@ pub async fn thread_operations_handler<T: EmailService, Auth: RoxAuthorizationSe
     Ok(Json(
         state
             .inner
-            .thread_mailbox_operations(actor.authorization.user.macro_user_id, thread)
+            .thread_mailbox_operations(actor.authorization.user.rox_user_id, thread)
             .await?,
     ))
 }

@@ -58,15 +58,15 @@ describe('ownInboxAddresses', () => {
     const links = [
       {
         email_address: 'viewer@example.com',
-        macro_id: 'macro|viewer@example.com',
+        rox_id: 'macro|viewer@example.com',
       },
       {
         email_address: 'work@example.com',
-        macro_id: 'macro|Viewer@example.com',
+        rox_id: 'macro|Viewer@example.com',
       },
       {
         email_address: 'shared@example.com',
-        macro_id: 'macro|sharer@example.com',
+        rox_id: 'macro|sharer@example.com',
       },
     ];
     expect(ownInboxAddresses(links, 'macro|viewer@example.com')).toEqual([

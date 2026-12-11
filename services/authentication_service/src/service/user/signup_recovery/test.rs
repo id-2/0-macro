@@ -89,7 +89,7 @@ impl SignupRecoveryPort for FakePort {
 
 fn aborted_account(id: Uuid, email: &str) -> ExistingSignupAccount {
     ExistingSignupAccount {
-        macro_user_id: id,
+        rox_user_id: id,
         account_email: email.to_string(),
         account_stripe_customer_id: "cus_aborted".to_string(),
         signup_confirmed: false,
@@ -389,11 +389,11 @@ async fn failed_account_deletion_is_cleaned_up_never_adopted() {
 }
 
 #[tokio::test]
-async fn profileless_orphan_macro_user_is_cleaned_up_when_fusionauth_user_is_gone() {
+async fn profileless_orphan_rox_user_is_cleaned_up_when_fusionauth_user_is_gone() {
     let old_id = Uuid::now_v7();
     let new_id = Uuid::now_v7();
     let existing = ExistingSignupAccount {
-        macro_user_id: old_id,
+        rox_user_id: old_id,
         account_email: "orphan@example.com".to_string(),
         account_stripe_customer_id: "cus_orphan".to_string(),
         signup_confirmed: true,

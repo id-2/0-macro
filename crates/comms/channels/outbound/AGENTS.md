@@ -29,7 +29,7 @@ Part of Chat: the adapters behind the `channels` ports. The Postgres repository,
 
 ## Boundaries
 
-  `channel_types` and `macro_user_id` (with `sqlx`),
+  `channel_types` and `rox_user_id` (with `sqlx`),
   `notification_hex`, `static_file_service_client`.
   `search_service`, and `agent_harness`'s tests.
 

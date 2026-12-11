@@ -490,7 +490,7 @@ impl<R: MailboxProjectionRepository, E: MailboxProjectionEffects> MailboxProject
                         .publish(
                             EmailMacroEvent::link_reauth_required(LinkReauthRequiredMetadata {
                                 link_id: context.link.id,
-                                owner: context.link.macro_id.clone(),
+                                owner: context.link.rox_id.clone(),
                                 email_address: context.link.email_address.0.as_ref().into(),
                                 observed_at: context
                                     .link
@@ -512,7 +512,7 @@ impl<R: MailboxProjectionRepository, E: MailboxProjectionEffects> MailboxProject
                             EmailMacroEvent::threads_reindex_requested(
                                 ThreadsReindexRequestedMetadata {
                                     link_id: context.link.id,
-                                    owner: context.link.macro_id.clone(),
+                                    owner: context.link.rox_id.clone(),
                                     thread_ids: thread_ids.clone(),
                                     reason: ThreadsReindexReason::ContactsChanged,
                                 },
@@ -535,7 +535,7 @@ impl<R: MailboxProjectionRepository, E: MailboxProjectionEffects> MailboxProject
                         .publish(
                             EmailMacroEvent::link_connected(LinkConnectedMetadata {
                                 link_id: context.link.id,
-                                owner: context.link.macro_id.clone(),
+                                owner: context.link.rox_id.clone(),
                                 email_address: context.link.email_address.0.as_ref().to_owned(),
                                 provider: context.link.provider.as_str().into(),
                                 is_primary: context.link.is_primary,
@@ -702,7 +702,7 @@ impl<R: MailboxProjectionRepository, E: MailboxProjectionEffects> MailboxProject
             .publish(
                 EmailMacroEvent::thread_labels_updated(ThreadLabelsUpdatedMetadata {
                     link_id: link.id,
-                    owner: link.macro_id.clone(),
+                    owner: link.rox_id.clone(),
                     actor: None,
                     thread_id,
                     added: Vec::new(),
@@ -726,7 +726,7 @@ impl<R: MailboxProjectionRepository, E: MailboxProjectionEffects> MailboxProject
         self.effects
             .publish(EmailMacroEvent::thread_reindex_requested(
                 link.id,
-                link.macro_id.clone(),
+                link.rox_id.clone(),
                 thread,
             ))
             .await?;
@@ -794,7 +794,7 @@ fn live_event(
         return Some(EmailMacroEvent::message_draft_synced(
             MessageDraftSyncedMetadata {
                 link_id: link.id,
-                owner: link.macro_id.clone(),
+                owner: link.rox_id.clone(),
                 message_id: message.db_id,
                 provider_message_id,
                 thread_id: message.thread_db_id,
@@ -814,7 +814,7 @@ fn live_event(
         };
         Some(EmailMacroEvent::message_sent(MessageSentMetadata {
             link_id: link.id,
-            owner: link.macro_id.clone(),
+            owner: link.rox_id.clone(),
             actor,
             message_id: message.db_id,
             provider_message_id,
@@ -832,7 +832,7 @@ fn live_event(
     } else {
         Some(EmailMacroEvent::message_received(MessageReceivedMetadata {
             link_id: link.id,
-            owner: link.macro_id.clone(),
+            owner: link.rox_id.clone(),
             message_id: message.db_id,
             provider_message_id,
             thread_id: message.thread_db_id,
@@ -877,7 +877,7 @@ fn should_notify(import: bool, is_new: bool, current: &ProjectedMessage) -> bool
 fn correspondence(context: &ProjectionContext) -> CorrespondenceProjection {
     let mut result = CorrespondenceProjection {
         link_id: context.link.id,
-        owner: context.link.macro_id.clone(),
+        owner: context.link.rox_id.clone(),
         provider: context.link.provider,
         is_sent: false,
         contacts: Vec::new(),
@@ -935,7 +935,7 @@ fn notifications(lease: &ProjectionLease, context: &ProjectionContext) -> Vec<Ma
             .viewers
             .iter()
             .filter(|id| id.is_macro_staff() == staff)
-            .filter(|_| current.is_signal || context.link.macro_id.is_macro_staff())
+            .filter(|_| current.is_signal || context.link.rox_id.is_macro_staff())
             .cloned()
             .collect();
         if recipients.is_empty() {
@@ -971,7 +971,7 @@ fn organization_event(
 ) -> EmailMacroEvent {
     use crate::models::mailbox_action::MailboxAction;
     let link_id = link.id;
-    let owner = link.macro_id.clone();
+    let owner = link.rox_id.clone();
     let actor = Some(actor);
     let origin = EmailEventOrigin::UserAction;
     match action {

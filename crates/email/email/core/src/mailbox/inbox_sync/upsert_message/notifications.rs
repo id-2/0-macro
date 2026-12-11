@@ -108,7 +108,7 @@ where
 
     let primaries = ctx
         .repository
-        .primaries(link.macro_id.as_ref(), link.id)
+        .primaries(link.rox_id.as_ref(), link.id)
         .await
         .map_err(|e| {
             ProcessingError::Retryable(DetailedError {
@@ -119,7 +119,7 @@ where
             })
         })?;
 
-    let recipient_ids = build_notification_recipients(&link.macro_id, primaries);
+    let recipient_ids = build_notification_recipients(&link.rox_id, primaries);
     let (staff_recipients, customer_recipients) = partition_email_push_recipients(recipient_ids);
 
     if !staff_recipients.is_empty() {
@@ -192,7 +192,7 @@ where
 
     let previews = ctx
         .repository
-        .previews(query, link.macro_id.clone())
+        .previews(query, link.rox_id.clone())
         .await
         .map_err(|e| {
             ProcessingError::Retryable(DetailedError {
@@ -221,7 +221,7 @@ where
     if thread_in_inbox(ctx, link, signal_filter(thread_id)).await? {
         return Ok(Some(NewEmailTier::Signal));
     }
-    let staff_inbox = link.macro_id.is_macro_staff()
+    let staff_inbox = link.rox_id.is_macro_staff()
         && thread_in_inbox(ctx, link, Expr::Literal(EmailLiteral::ThreadId(thread_id))).await?;
     Ok(staff_inbox.then_some(NewEmailTier::StaffInbox))
 }

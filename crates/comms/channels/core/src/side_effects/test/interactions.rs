@@ -97,15 +97,15 @@ async fn creating_a_channel_pairs_everyone_in_it() {
         assert_eq!(
             recorded(event).await,
             vec![Interactions {
-                users: everyone.iter().map(|id| macro_id(id)).collect(),
-                peers: everyone.iter().map(|id| macro_id(id)).collect(),
+                users: everyone.iter().map(|id| rox_id(id)).collect(),
+                peers: everyone.iter().map(|id| rox_id(id)).collect(),
             }],
             "{channel_type:?}"
         );
     }
 }
 
-fn macro_id(id: &str) -> RoxUserIdStr<'static> {
+fn rox_id(id: &str) -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from(id.to_string()).unwrap()
 }
 

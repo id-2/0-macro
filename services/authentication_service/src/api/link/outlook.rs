@@ -141,7 +141,7 @@ pub async fn init_outlook_link_handler(
     start_outlook_link(
         service.as_ref(),
         owner,
-        &authorization.authorization.user.macro_user_id,
+        &authorization.authorization.user.rox_user_id,
         format_redirect_uri("microsoft"),
         original_url.map(String::from),
         ctx.calendar_scope_enabled && matches!(scopes, OutlookConsentScopes::MailAndCalendar),
@@ -241,7 +241,7 @@ pub async fn email_connection_providers(
     Ok(Json(
         connection_providers(
             ctx.microsoft_auth.as_deref(),
-            &authorization.authorization.user.macro_user_id,
+            &authorization.authorization.user.rox_user_id,
             original_url,
             ctx.calendar_scope_enabled,
             ctx.email_connection_flags.as_ref(),

@@ -32,7 +32,7 @@ own other Macro account's included. */
   is_own: boolean;
   is_primary: boolean;
   is_sync_active: boolean;
-  macro_id: string;
+  rox_id: string;
   mailbox_issue?: LinkMailboxIssue;
   /** Whether the link's Google grant is missing the calendar scope. True for
 inboxes connected before the calendar capability existed (and for

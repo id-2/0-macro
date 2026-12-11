@@ -38,20 +38,20 @@ impl<R: EnterpriseRepository, T, U, D, H> EnterpriseService<R, T, U, D, H> {
     /// Persist identity facts a trusted caller has already verified.
     pub async fn bind_verified(
         &self,
-        macro_user_id: &RoxUserIdStr<'_>,
+        rox_user_id: &RoxUserIdStr<'_>,
         identity: VerifiedRoxIdentity,
     ) -> Result<()> {
-        self.repository.bind_verified(macro_user_id, identity).await
+        self.repository.bind_verified(rox_user_id, identity).await
     }
 
     /// Exchange through the supplied port and bind only verified returned facts.
     pub async fn exchange_and_bind<B: IdentityBroker>(
         &self,
         broker: &B,
-        macro_user_id: &RoxUserIdStr<'_>,
+        rox_user_id: &RoxUserIdStr<'_>,
     ) -> Result<()> {
         let identity = broker.exchange().await?;
-        self.bind_verified(macro_user_id, identity).await
+        self.bind_verified(rox_user_id, identity).await
     }
 
     /// Record a completed login without storing any token or login payload.

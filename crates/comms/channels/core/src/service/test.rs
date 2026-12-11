@@ -260,7 +260,7 @@ impl ChannelRepo for FakeMutationRepo {
                 state
                     .participants
                     .iter()
-                    .map(|participant| macro_id(&participant.user_id)),
+                    .map(|participant| rox_id(&participant.user_id)),
             );
         }
         let mut participant_user_ids: Vec<_> = participant_user_ids.into_iter().collect();
@@ -588,7 +588,7 @@ async fn share_referenced_items_with_channel_forwards_to_the_share_port() {
     );
     let results = service
         .share_referenced_items_with_channel(
-            macro_id("macro|owner@test.com"),
+            rox_id("macro|owner@test.com"),
             ChannelId(channel_id),
             vec![item.clone()],
         )
@@ -604,12 +604,12 @@ async fn share_referenced_items_with_channel_forwards_to_the_share_port() {
     assert_eq!(seen.lock().unwrap().as_slice(), &[item]);
 }
 
-fn macro_id(user_id: &str) -> RoxUserIdStr<'static> {
+fn rox_id(user_id: &str) -> RoxUserIdStr<'static> {
     RoxUserIdStr::try_from(user_id.to_string()).unwrap()
 }
 
 fn sender(user_id: &str) -> Sender {
-    Sender::new_from_user(macro_id(user_id))
+    Sender::new_from_user(rox_id(user_id))
 }
 
 fn patch_receipt(
@@ -619,7 +619,7 @@ fn patch_receipt(
 ) -> EntityAccessReceipt<MemberParticipantRole> {
     use entity_access_core::models::{Entity, EntityPermission};
     EntityAccessReceipt::<MemberParticipantRole>::try_new_authenticated_user(
-        macro_id(user_id),
+        rox_id(user_id),
         Entity {
             entity_id: channel_id.to_string(),
             entity_type: EntityType::Channel,
@@ -776,8 +776,8 @@ async fn add_participants_touches_channel_once_when_any_membership_changes() {
         channel_id,
         AddParticipantsRequest {
             participants: HashSet::from([
-                macro_id("macro|recipient@test.com"),
-                macro_id("macro|new@test.com"),
+                rox_id("macro|recipient@test.com"),
+                rox_id("macro|new@test.com"),
             ]),
         },
     )
@@ -804,8 +804,8 @@ async fn add_participants_does_not_touch_channel_when_memberships_are_already_ac
         channel_id,
         AddParticipantsRequest {
             participants: HashSet::from([
-                macro_id("macro|placeholder-actor@example.com"),
-                macro_id("macro|recipient@test.com"),
+                rox_id("macro|placeholder-actor@example.com"),
+                rox_id("macro|recipient@test.com"),
             ]),
         },
     )
@@ -833,7 +833,7 @@ async fn add_participants_propagates_channel_touch_errors() {
             sender("macro|placeholder-actor@example.com"),
             channel_id,
             AddParticipantsRequest {
-                participants: HashSet::from([macro_id("macro|new@test.com")]),
+                participants: HashSet::from([rox_id("macro|new@test.com")]),
             },
         )
         .await
@@ -910,13 +910,13 @@ async fn create_system_channel_event_uses_system_actor() {
     let svc = mutation_service(repo, events.clone(), FakeReferenceSharing::default());
 
     svc.create_system_channel(
-        macro_id("macro|owner@test.com"),
+        rox_id("macro|owner@test.com"),
         crate::models::CreateChannelRequest {
             name: Some("Macro Support x owner".to_string()),
             channel_type: CreateChannelType::Private,
             team_id: None,
             auto_join_team: false,
-            participants: HashSet::from([macro_id("macro|teo@macro.com")]),
+            participants: HashSet::from([rox_id("macro|teo@macro.com")]),
         },
     )
     .await
@@ -944,14 +944,14 @@ async fn create_channel_on_behalf_attributes_created_to_the_bot() {
     let svc = mutation_service(repo, events.clone(), FakeReferenceSharing::default());
 
     svc.create_channel_on_behalf(
-        macro_id("macro|owner@test.com"),
+        rox_id("macro|owner@test.com"),
         bot_id::ROX_AI_BOT_ID,
         crate::models::CreateChannelRequest {
             name: Some("Planning".to_string()),
             channel_type: CreateChannelType::Private,
             team_id: None,
             auto_join_team: false,
-            participants: HashSet::from([macro_id("macro|teo@macro.com")]),
+            participants: HashSet::from([rox_id("macro|teo@macro.com")]),
         },
     )
     .await
@@ -988,7 +988,7 @@ async fn signup_support_channel_via_user_create_channel_attributes_created_to_ow
             channel_type: CreateChannelType::Private,
             team_id: None,
             auto_join_team: false,
-            participants: HashSet::from([macro_id("macro|teo@macro.com")]),
+            participants: HashSet::from([rox_id("macro|teo@macro.com")]),
         },
     )
     .await
@@ -1018,7 +1018,7 @@ async fn create_channel_event_carries_channel_name() {
             channel_type: CreateChannelType::Private,
             team_id: None,
             auto_join_team: false,
-            participants: HashSet::from([macro_id("macro|recipient@test.com")]),
+            participants: HashSet::from([rox_id("macro|recipient@test.com")]),
         },
     )
     .await
@@ -1034,8 +1034,8 @@ async fn create_channel_event_carries_channel_name() {
 #[tokio::test]
 async fn ensure_dms_dispatches_created_channel_once() {
     let channel_id = Uuid::new_v4();
-    let joiner = macro_id("macro|joiner@test.com");
-    let teammate = macro_id("macro|teammate@test.com");
+    let joiner = rox_id("macro|joiner@test.com");
+    let teammate = rox_id("macro|teammate@test.com");
     let repo = FakeMutationRepo::new(channel_id, joiner.as_ref());
     let events = FakeEvents::default();
     let service = mutation_service(repo, events.clone(), FakeReferenceSharing::default());
@@ -1076,8 +1076,8 @@ async fn ensure_dms_dispatches_created_channel_once() {
 #[tokio::test]
 async fn ensure_dms_does_not_dispatch_for_existing_channel() {
     let channel_id = Uuid::new_v4();
-    let joiner = macro_id("macro|joiner@test.com");
-    let teammate = macro_id("macro|teammate@test.com");
+    let joiner = rox_id("macro|joiner@test.com");
+    let teammate = rox_id("macro|teammate@test.com");
     let mut repo = MockChannelRepo::new();
     repo.expect_ensure_dm().once().returning(move |_, _| {
         Box::pin(async move {
@@ -1112,7 +1112,7 @@ async fn ensure_dms_does_not_dispatch_for_existing_channel() {
 
 #[tokio::test]
 async fn get_or_create_dm_rejects_self_pair() {
-    let user = macro_id("macro|same@test.com");
+    let user = rox_id("macro|same@test.com");
     let repo = FakeMutationRepo::new(Uuid::new_v4(), user.as_ref());
     let service = mutation_service(repo, FakeEvents::default(), FakeReferenceSharing::default());
 
@@ -1136,8 +1136,8 @@ async fn get_or_create_dm_rejects_self_pair() {
 #[tokio::test]
 async fn get_or_create_dm_returns_get_for_existing_pair() {
     let channel_id = Uuid::new_v4();
-    let actor = macro_id("macro|actor@test.com");
-    let recipient = macro_id("macro|recipient@test.com");
+    let actor = rox_id("macro|actor@test.com");
+    let recipient = rox_id("macro|recipient@test.com");
     let mut repo = MockChannelRepo::new();
     repo.expect_ensure_dm().once().returning(move |_, _| {
         Box::pin(async move {
@@ -1172,8 +1172,8 @@ async fn get_or_create_dm_returns_get_for_existing_pair() {
 #[tokio::test]
 async fn find_direct_message_reads_the_dm_get_or_create_would_reuse() {
     let channel_id = Uuid::new_v4();
-    let actor = macro_id("macro|actor@example.com");
-    let recipient = macro_id("macro|recipient@example.com");
+    let actor = rox_id("macro|actor@example.com");
+    let recipient = rox_id("macro|recipient@example.com");
     let mut repo = MockChannelRepo::new();
     // The same lookup get-or-create runs first; a mock with no `ensure_dm`
     // expectation fails the test if anything tries to create one.
@@ -1199,7 +1199,7 @@ async fn find_direct_message_reads_the_dm_get_or_create_would_reuse() {
 
 #[tokio::test]
 async fn find_direct_message_with_yourself_is_none() {
-    let user = macro_id("macro|same@example.com");
+    let user = rox_id("macro|same@example.com");
     let mut repo = MockChannelRepo::new();
     repo.expect_maybe_get_dm().never();
     let service = ChannelServiceImpl::new(repo);
@@ -1218,7 +1218,7 @@ async fn channel_viewed_at_reads_the_viewers_own_activity_row() {
     let viewed_at = chrono::DateTime::parse_from_rfc3339("2026-11-20T10:00:00Z")
         .unwrap()
         .with_timezone(&Utc);
-    let viewer = macro_id("macro|viewer@example.com");
+    let viewer = rox_id("macro|viewer@example.com");
     let mut repo = MockChannelRepo::new();
     repo.expect_get_viewed_at()
         .once()
@@ -1258,7 +1258,7 @@ async fn create_private_channel_allows_no_invited_participants() {
     assert!(matches!(
         events.as_slice(),
         [ChannelEvent::ChannelCreated { participant_user_ids, .. }]
-            if participant_user_ids == &[macro_id("macro|placeholder-actor@example.com")]
+            if participant_user_ids == &[rox_id("macro|placeholder-actor@example.com")]
     ));
 }
 
@@ -1277,7 +1277,7 @@ async fn create_auto_join_team_channel_event_includes_current_team_members() {
             channel_type: CreateChannelType::Team,
             team_id: Some(Uuid::new_v4()),
             auto_join_team: true,
-            participants: HashSet::from([macro_id("macro|placeholder-actor@example.com")]),
+            participants: HashSet::from([rox_id("macro|placeholder-actor@example.com")]),
         },
     )
     .await
@@ -1288,8 +1288,8 @@ async fn create_auto_join_team_channel_event_includes_current_team_members() {
         events.as_slice(),
         [ChannelEvent::ChannelCreated { participant_user_ids, .. }]
             if participant_user_ids.len() == 2
-                && participant_user_ids.contains(&macro_id("macro|placeholder-actor@example.com"))
-                && participant_user_ids.contains(&macro_id("macro|recipient@test.com"))
+                && participant_user_ids.contains(&rox_id("macro|placeholder-actor@example.com"))
+                && participant_user_ids.contains(&rox_id("macro|recipient@test.com"))
     ));
 }
 
@@ -1334,7 +1334,7 @@ async fn create_channel_rejects_auto_join_for_non_team_channel() {
 async fn auto_join_by_team_id_does_not_touch_channel_recency() {
     let channel_id = Uuid::new_v4();
     let team_id = Uuid::new_v4();
-    let user_id = macro_id("macro|member@test.com");
+    let user_id = rox_id("macro|member@test.com");
     let repo = FakeMutationRepo::new(channel_id, "macro|placeholder-actor@example.com");
     let svc = mutation_service(
         repo.clone(),
@@ -1351,7 +1351,7 @@ async fn auto_join_by_team_id_does_not_touch_channel_recency() {
 async fn team_membership_operations_delegate_to_repo() {
     let team_id = Uuid::new_v4();
     let channel_ids = vec![Uuid::new_v4(), Uuid::new_v4()];
-    let user_id = macro_id("macro|member@test.com");
+    let user_id = rox_id("macro|member@test.com");
     let mut repo = MockChannelRepo::new();
     repo.expect_auto_join_by_team_id()
         .withf({
@@ -1402,7 +1402,7 @@ async fn team_membership_operations_delegate_to_repo() {
 #[tokio::test]
 async fn team_membership_operations_delegate_repo_errors() {
     let team_id = Uuid::new_v4();
-    let user_id = macro_id("macro|member@test.com");
+    let user_id = rox_id("macro|member@test.com");
     let mut repo = MockChannelRepo::new();
     repo.expect_auto_join_by_team_id()
         .once()
@@ -1456,7 +1456,7 @@ async fn patch_channel_dispatches_channel_updated() {
     assert!(matches!(
         events.as_slice(),
         [ChannelEvent::ChannelUpdated { previous_name: Some(previous), channel_name: Some(new), actor, .. }]
-            if previous == "Project" && new == "Renamed" && actor == &macro_id("macro|placeholder-actor@example.com")
+            if previous == "Project" && new == "Renamed" && actor == &rox_id("macro|placeholder-actor@example.com")
     ));
 }
 
@@ -1933,8 +1933,8 @@ async fn remove_participants_dispatches_participants_removed() {
     assert!(matches!(
         events.as_slice(),
         [ChannelEvent::ParticipantsRemoved { actor, removed_user_ids, .. }]
-            if actor == &macro_id("macro|placeholder-actor@example.com")
-                && removed_user_ids == &vec![macro_id("macro|recipient@test.com")]
+            if actor == &rox_id("macro|placeholder-actor@example.com")
+                && removed_user_ids == &vec![rox_id("macro|recipient@test.com")]
     ));
 }
 
@@ -1965,8 +1965,8 @@ async fn leave_channel_dispatches_participants_removed_for_self() {
     assert!(matches!(
         events.as_slice(),
         [ChannelEvent::ParticipantsRemoved { actor, removed_user_ids, .. }]
-            if actor == &macro_id("macro|recipient@test.com")
-                && removed_user_ids == &vec![macro_id("macro|recipient@test.com")]
+            if actor == &rox_id("macro|recipient@test.com")
+                && removed_user_ids == &vec![rox_id("macro|recipient@test.com")]
     ));
 }
 
@@ -2191,7 +2191,7 @@ async fn channel_picture_can_be_set_replaced_and_removed_by_any_participant() {
         let pictures = [Some(Uuid::new_v4()), Some(Uuid::new_v4()), None];
         for picture in pictures {
             let access = EntityAccessReceipt::<MemberParticipantRole>::try_new_authenticated_user(
-                macro_id("macro|placeholder-actor@example.com"),
+                rox_id("macro|placeholder-actor@example.com"),
                 Entity {
                     entity_id: channel_id.to_string(),
                     entity_type: EntityType::Channel,
@@ -2209,8 +2209,8 @@ async fn channel_picture_can_be_set_replaced_and_removed_by_any_participant() {
         assert_eq!(events.len(), 3);
         assert!(events.iter().all(|event| matches!(event,
             ChannelEvent::PictureChanged { channel_id: id, recipients, actor }
-                if *id == channel_id && recipients.contains(&macro_id("macro|placeholder-actor@example.com"))
-                    && actor == &macro_id("macro|placeholder-actor@example.com")
+                if *id == channel_id && recipients.contains(&rox_id("macro|placeholder-actor@example.com"))
+                    && actor == &rox_id("macro|placeholder-actor@example.com")
         )));
     }
 }
@@ -2230,7 +2230,7 @@ async fn repeated_channel_picture_updates_do_not_publish_false_activity() {
     for (value, expected_events) in [(None, 0), (picture, 1), (picture, 1), (None, 2), (None, 2)] {
         let access =
             EntityAccessReceipt::<MemberParticipantRole>::dangerously_assert_authenticated_user(
-                macro_id("macro|placeholder-actor@example.com"),
+                rox_id("macro|placeholder-actor@example.com"),
                 &channel_id.to_string(),
                 EntityType::Channel,
             );
@@ -2250,7 +2250,7 @@ fn channel_picture_write_access_requires_an_active_participant_role() {
     };
     assert!(
         EntityAccessReceipt::<MemberParticipantRole>::try_new_authenticated_user(
-            macro_id("macro|placeholder-actor@example.com"),
+            rox_id("macro|placeholder-actor@example.com"),
             entity(),
             EntityPermission::ChannelRole {
                 role: AccessRole::Member
@@ -2261,7 +2261,7 @@ fn channel_picture_write_access_requires_an_active_participant_role() {
     // A viewer of a team channel they have not joined cannot edit its picture.
     assert!(
         EntityAccessReceipt::<MemberParticipantRole>::try_new_authenticated_user(
-            macro_id("macro|placeholder-actor@example.com"),
+            rox_id("macro|placeholder-actor@example.com"),
             entity(),
             EntityPermission::ChannelViewOnly,
         )
@@ -2279,7 +2279,7 @@ async fn channel_picture_rejects_direct_messages_and_non_channel_receipts() {
     for entity_type in [EntityType::Channel, EntityType::Document] {
         let access =
             EntityAccessReceipt::<MemberParticipantRole>::dangerously_assert_authenticated_user(
-                macro_id("macro|placeholder-actor@example.com"),
+                rox_id("macro|placeholder-actor@example.com"),
                 &channel_id.to_string(),
                 entity_type,
             );
@@ -2337,7 +2337,7 @@ async fn channel_picture_rejects_foreign_missing_pending_non_image_and_unavailab
         .with_picture_files(file);
         let access =
             EntityAccessReceipt::<MemberParticipantRole>::dangerously_assert_authenticated_user(
-                macro_id("macro|placeholder-actor@example.com"),
+                rox_id("macro|placeholder-actor@example.com"),
                 &channel_id.to_string(),
                 EntityType::Channel,
             );
@@ -2359,7 +2359,7 @@ async fn channel_picture_removal_does_not_require_static_file_availability() {
     let svc = ChannelServiceImpl::new(repo.clone());
     let access =
         EntityAccessReceipt::<MemberParticipantRole>::dangerously_assert_authenticated_user(
-            macro_id("macro|placeholder-actor@example.com"),
+            rox_id("macro|placeholder-actor@example.com"),
             &channel_id.to_string(),
             EntityType::Channel,
         );

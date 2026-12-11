@@ -51,10 +51,10 @@ where
             .map_err(|error| repository_error(error, "find harness acting user"))?
             .ok_or_else(|| Report::new(RoxAuthorizationError::ActingUserNotAuthorized))?;
 
-        let authorized = owner == acting_user.macro_user_id.as_ref()
+        let authorized = owner == acting_user.rox_user_id.as_ref()
             || self
                 .repo
-                .user_may_use_harness(token.harness_id, acting_user.macro_user_id.as_ref())
+                .user_may_use_harness(token.harness_id, acting_user.rox_user_id.as_ref())
                 .await
                 .map_err(|error| repository_error(error, "check harness access"))?;
 
@@ -101,14 +101,14 @@ where
 }
 
 fn user_authentication(acting_user: ResolvedBotActingUser) -> RoxUserAuthentication {
-    let user_id = acting_user.macro_user_id.as_ref().to_owned();
+    let user_id = acting_user.rox_user_id.as_ref().to_owned();
     RoxUserAuthentication {
         origin: CredentialOrigin::Harness,
         agent_id: None,
         agent_via: None,
         routine_id: None,
         artifact_id: None,
-        macro_user_id: acting_user.macro_user_id,
+        rox_user_id: acting_user.rox_user_id,
         user_context: UserContext {
             user_id,
             fusion_user_id: acting_user.fusion_user_id,

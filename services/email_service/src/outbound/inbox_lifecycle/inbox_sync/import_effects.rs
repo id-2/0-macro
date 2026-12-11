@@ -127,7 +127,7 @@ impl InboxSyncContacts for InboxSyncEffects {
         Box::pin(async move {
             let connections = contacts
                 .iter()
-                .map(|contact| ContactConnection::new(link.macro_id.clone(), contact.clone()))
+                .map(|contact| ContactConnection::new(link.rox_id.clone(), contact.clone()))
                 .collect();
             self.contacts_ingress
                 .enqueue_contact_connections(connections)

@@ -20,7 +20,7 @@ fragment EmailDraftAggregateFields on GraphqlMailDraftAggregate {
 
 fragment EmailDraftStateFields on GraphqlMailDraftState {
     baseline { ...EmailDraftAggregateFields }
-    drafts { id macroDraft facts { ...EmailDraftAggregateFields } }
+    drafts { id roxDraft facts { ...EmailDraftAggregateFields } }
 }
 
 fragment EmailDraftThreadFields on GraphqlSoupEmailThread {

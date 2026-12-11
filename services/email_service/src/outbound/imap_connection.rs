@@ -25,7 +25,7 @@ pub(super) fn failure(error: sqlx::Error) -> ImapConnectionError {
 
 struct ExistingConnection<P = UserProvider> {
     id: Uuid,
-    macro_id: String,
+    rox_id: String,
     email_address: String,
     provider: Option<P>,
     sync_generation: i64,
@@ -40,7 +40,7 @@ impl ExistingConnectionRow {
     fn decode(self) -> ExistingConnection {
         ExistingConnection {
             id: self.id,
-            macro_id: self.macro_id,
+            rox_id: self.rox_id,
             email_address: self.email_address,
             provider: self.provider.and_then(|provider| provider.parse().ok()),
             sync_generation: self.sync_generation,
@@ -65,7 +65,7 @@ fn validate_existing_connection(
             None => Ok(input.email_address.clone()),
         };
     };
-    if existing.provider != Some(UserProvider::Imap) || existing.macro_id != actor.as_ref() {
+    if existing.provider != Some(UserProvider::Imap) || existing.rox_id != actor.as_ref() {
         return Err(ImapConnectionError::ProviderConflict);
     }
     if existing.disconnect_requested_at.is_some()
@@ -93,7 +93,7 @@ async fn existing_connection(
             r#"
             SELECT
                 l.id,
-                l.macro_id,
+                l.rox_id,
                 l.email_address,
                 l.provider::text AS provider,
                 l.sync_generation,
@@ -104,15 +104,15 @@ async fn existing_connection(
                 email_links l
             WHERE
                 l.id = $1
-                AND (l.macro_id = $2
+                AND (l.rox_id = $2
                     OR EXISTS (
                         SELECT
                             1
                         FROM
-                            macro_user_links u
+                            rox_user_links u
                         WHERE
                             u.link_id = l.id
-                            AND u.primary_macro_id = $2))
+                            AND u.primary_rox_id = $2))
             FOR UPDATE OF l
             "#,
             link_id,
@@ -126,7 +126,7 @@ async fn existing_connection(
             r#"
             SELECT
                 l.id,
-                l.macro_id,
+                l.rox_id,
                 l.email_address,
                 l.provider::text AS provider,
                 l.sync_generation,
@@ -137,17 +137,17 @@ async fn existing_connection(
                 email_links l
             WHERE
                 lower(l.email_address) = lower($1)
-                AND (l.macro_id = $2
+                AND (l.rox_id = $2
                     OR EXISTS (
                         SELECT
                             1
                         FROM
-                            macro_user_links u
+                            rox_user_links u
                         WHERE
                             u.link_id = l.id
-                            AND u.primary_macro_id = $2))
+                            AND u.primary_rox_id = $2))
             ORDER BY
-                (l.provider = 'IMAP' AND l.macro_id = $2),
+                (l.provider = 'IMAP' AND l.rox_id = $2),
                 l.created_at,
                 l.id
             LIMIT 1
@@ -181,9 +181,9 @@ async fn check_new_connection_entitlement(
             (
                 SELECT count(*)
                 FROM (
-                    SELECT id FROM email_links WHERE macro_id=$1
+                    SELECT id FROM email_links WHERE rox_id=$1
                     UNION
-                    SELECT link_id FROM macro_user_links WHERE primary_macro_id=$1
+                    SELECT link_id FROM rox_user_links WHERE primary_rox_id=$1
                 ) AS inboxes
             ) AS "inboxes!"
         "#,
@@ -248,7 +248,7 @@ impl ImapConnectionRepository for PgImapConnections {
                             JOIN email_imap_connection_attempts a ON a.link_id = l.id
                         WHERE
                             a.id = $1
-                            AND l.macro_id = $2
+                            AND l.rox_id = $2
                             AND l.is_sync_active
                             AND l.sync_generation = a.sync_generation
                             AND l.grant_generation = a.grant_generation) AS "current!"
@@ -380,7 +380,7 @@ impl ImapConnectionRepository for PgImapConnections {
             // It is promoted by recovery if the caller loses the HTTP response.
             sqlx::query!(
                 r#"
-                INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, is_sync_active, sync_generation, grant_generation)
+                INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, sync_generation, grant_generation)
                     VALUES ($1, $2, $3, $4, 'IMAP', false, $5, $6)
                 "#,
                 link,
@@ -530,7 +530,7 @@ impl ImapConnectionRepository for PgImapConnections {
             r#"
             SELECT
                 id,
-                macro_id,
+                rox_id,
                 email_address,
                 provider::text AS provider,
                 sync_generation
@@ -553,7 +553,7 @@ impl ImapConnectionRepository for PgImapConnections {
             .unwrap_or(attempt.binding.sync_generation.get());
         let provider = current.provider.and_then(|provider| provider.parse().ok());
         if current.id != attempt.binding.link_id
-            || current.macro_id != attempt.owner.as_ref()
+            || current.rox_id != attempt.owner.as_ref()
             || !current
                 .email_address
                 .eq_ignore_ascii_case(attempt.email.0.as_ref())
@@ -781,7 +781,7 @@ impl ImapConnectionRepository for PgImapConnections {
                 r#"
                 DELETE FROM email_links
                 WHERE id = $1
-                    AND macro_id = $2
+                    AND rox_id = $2
                     AND NOT is_sync_active
                     AND sync_generation = $3
                     AND disconnect_requested_at IS NULL
@@ -811,15 +811,15 @@ impl ImapConnectionRepository for PgImapConnections {
                         email_links l
                     WHERE
                         lower(email_address) = lower($2)
-                        AND (l.macro_id = $1
+                        AND (l.rox_id = $1
                             OR EXISTS (
                                 SELECT
                                     1
                                 FROM
-                                    macro_user_links u
+                                    rox_user_links u
                                 WHERE
                                     u.link_id = l.id
-                                    AND u.primary_macro_id = $1))) AS "connected!"
+                                    AND u.primary_rox_id = $1))) AS "connected!"
             "#,
             actor.as_ref(),
             actor.email_str(),

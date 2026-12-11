@@ -7,7 +7,7 @@ const SAVE: &str = r#"mutation SaveEmailDraft($input: SaveEmailDraftInput!) {
         properties { __typename propertyDefinitionId }
         mailDraftState {
             baseline { messageCount latestNonSpamMessageTs latestOutboundMessageTs hasCalendarAttachment }
-            drafts { id macroDraft facts { messageCount latestNonSpamMessageTs latestOutboundMessageTs hasCalendarAttachment } }
+            drafts { id roxDraft facts { messageCount latestNonSpamMessageTs latestOutboundMessageTs hasCalendarAttachment } }
         }
     } }
 }"#;
@@ -58,7 +58,7 @@ async fn offline_lifecycle<S: PredicateIndexStorage>(storage: S) {
     let empty = json!({"messageCount":0,"latestNonSpamMessageTs":null,"latestOutboundMessageTs":null,"hasCalendarAttachment":false});
     let facts = json!({"messageCount":1,"latestNonSpamMessageTs":"2026-09-22T10:00:00Z","latestOutboundMessageTs":null,"hasCalendarAttachment":false});
     thread["mailDraftState"] =
-        json!({"baseline":empty,"drafts":[{"id":id(10081),"macroDraft":true,"facts":facts}]});
+        json!({"baseline":empty,"drafts":[{"id":id(10081),"roxDraft":true,"facts":facts}]});
     let data = json!({"saveEmailDraft":{"thread":thread}});
     let variables = json!({"input":{"draftId":id(10081),"threadDbId":id(81),"subject":"Offline"}})
         .as_object()

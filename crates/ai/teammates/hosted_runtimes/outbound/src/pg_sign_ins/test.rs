@@ -9,20 +9,20 @@ const TEAM: Uuid = Uuid::from_u128(0x0000_0000_0000_7000_8000_0000_0000_7ea4);
 
 #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn signed_in_computers_carry_their_signer_report_and_last_notice(pool: PgPool) {
-    let macro_user_id = Uuid::from_u128(0x0000_0000_0000_7000_8000_0000_0000_0011);
+    let rox_user_id = Uuid::from_u128(0x0000_0000_0000_7000_8000_0000_0000_0011);
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, 'owner@example.com', 'owner@example.com', 'stripe_owner')
         "#,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(&pool)
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ('macro|owner@example.com', 'owner@example.com', $1)"#,
-        macro_user_id,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ('macro|owner@example.com', 'owner@example.com', $1)"#,
+        rox_user_id,
     )
     .execute(&pool)
     .await

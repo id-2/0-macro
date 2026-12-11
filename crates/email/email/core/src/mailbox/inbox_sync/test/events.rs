@@ -360,7 +360,7 @@ async fn catalog_debug_counts_cover_add_update_delete_mixed_and_unchanged() {
             &fake,
             &fake,
             LINK,
-            &super::fakes::link().macro_id,
+            &super::fakes::link().rox_id,
             &provider,
         )
         .with_subscriber(output.subscriber())

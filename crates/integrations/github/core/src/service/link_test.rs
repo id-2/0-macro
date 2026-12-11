@@ -138,7 +138,7 @@ impl GithubRepo for StubGithubRepo {
 
     async fn get_github_link_by_user_id<'a>(
         &self,
-        _macro_user_id: &RoxUserId<Lowercase<'a>>,
+        _rox_user_id: &RoxUserId<Lowercase<'a>>,
     ) -> Result<Option<GithubLink>, Self::Err> {
         Ok(self.state.lock().unwrap().link_by_user_id.clone())
     }
@@ -951,7 +951,7 @@ fn test_user_id() -> RoxUserId<Lowercase<'static>> {
 fn test_link(user_id: &RoxUserId<Lowercase<'static>>) -> GithubLink {
     GithubLink {
         id: uuid::Uuid::nil(),
-        macro_id: RoxUserIdStr((*user_id).clone()),
+        rox_id: RoxUserIdStr((*user_id).clone()),
         fusionauth_user_id: uuid::Uuid::nil(),
         github_username: "octocat".to_string(),
         github_user_id: "1".to_string(),
@@ -966,7 +966,7 @@ fn owner_link(fusionauth_user_id: uuid::Uuid) -> GithubLink {
         .0;
     GithubLink {
         id: uuid::Uuid::from_u128(0xFFFF),
-        macro_id: RoxUserIdStr(owner_user_id),
+        rox_id: RoxUserIdStr(owner_user_id),
         fusionauth_user_id,
         github_username: "octocat".to_string(),
         github_user_id: "1".to_string(),
@@ -1057,7 +1057,7 @@ impl GithubPullRequestRepository for NoPullRequestRows {
         Ok(Default::default())
     }
 
-    async fn linked_macro_users(
+    async fn linked_rox_users(
         &self,
         _github_user_ids: &[String],
         _source: &foreign_entity_core::models::SourceId,

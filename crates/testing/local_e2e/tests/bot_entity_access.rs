@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use sqlx::{PgPool, postgres::PgPoolOptions};
 use uuid::Uuid;
 
-const DEFAULT_LOCAL_DATABASE_URL: &str = "postgres://user:password@localhost:5432/macrodb";
+const DEFAULT_LOCAL_DATABASE_URL: &str = "postgres://user:password@localhost:5432/roxdb";
 const BOT_TOKEN_HEADER: &str = "x-macro-bot-token";
 const BOT_SCOPE_HEADER: &str = "x-macro-bot-scope";
 const BOT_FOR_MACRO_USER_ID_HEADER: &str = "x-macro-bot-for-macro-user-id";
@@ -73,7 +73,7 @@ impl ScopedBotFixture {
 
         sqlx::query(
             r#"
-            INSERT INTO macro_user (id, username, email, stripe_customer_id)
+            INSERT INTO rox_user (id, username, email, stripe_customer_id)
             VALUES ($1, $2, $3, $4)
             "#,
         )
@@ -87,7 +87,7 @@ impl ScopedBotFixture {
 
         sqlx::query(
             r#"
-            INSERT INTO "User" (id, email, macro_user_id)
+            INSERT INTO "User" (id, email, rox_user_id)
             VALUES ($1, $2, $3)
             "#,
         )
@@ -348,7 +348,7 @@ impl ScopedBotFixture {
             .execute(&mut *transaction)
             .await
             .context("failed to delete scoped bot acting user")?;
-        sqlx::query("DELETE FROM macro_user WHERE id = $1")
+        sqlx::query("DELETE FROM rox_user WHERE id = $1")
             .bind(self.rox_user_uuid)
             .execute(&mut *transaction)
             .await

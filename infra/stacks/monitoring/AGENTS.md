@@ -31,7 +31,7 @@ coverage: read "Read this before deploying" first. Runbooks:
   metrics: renaming a field, metric or tag, or rewording a log, turns the monitor into
   missing data. Change both.
 - A prod monitor's dashboard graph repeats its query and thresholds by hand; change both.
-- CloudWatch monitors in `macrodb.ts`, `redis.ts` and `queues.ts` have hand-written
+- CloudWatch monitors in `roxdb.ts`, `redis.ts` and `queues.ts` have hand-written
   Grafana copies (`prod-alerts.nix`; shadow ports in `datadog/MAPPING.md`, both under
   `infra/stacks/observability/nixos/grafana-provisioning/`). Change thresholds in both;
   Grafana-paged ones use `pages: false`.
@@ -43,7 +43,7 @@ coverage: read "Read this before deploying" first. Runbooks:
   after their emitter is deployed.
 - The long-running transaction monitor takes the 5-minute minimum of
   `postgresql.activity.xact_start_age`, or notification-service's `LISTEN` connection
-  fires it ([locks](../../../docs/runbooks/macrodb.md#locks)). Notification consumers are
+  fires it ([locks](../../../docs/runbooks/roxdb.md#locks)). Notification consumers are
   measured by per-instance logs, not committed offset lag.
 - `MONTHLY_CAPS` in `ai-providers.ts` must match each provider's console.
 - Pulumi mock tests share bun's module cache: call `evictStackModules()` before importing

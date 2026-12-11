@@ -56,7 +56,7 @@ pub async fn health_check_handler(
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
 ) -> Result<Response, HealthCheckError> {
     ctx.inbox_health
-        .request(&authorization.authorization.user.macro_user_id)
+        .request(&authorization.authorization.user.rox_user_id)
         .await
         .map_err(|error| HealthCheckError::DatabaseError(anyhow::Error::new(error)))?;
 

@@ -31,7 +31,7 @@ use {
         (status = 500, body = GenericErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, user_context), fields(user_id=%user_context.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(ctx, user_context), fields(user_id=%user_context.authorization.user.rox_user_id))]
 pub async fn create_instructions_handler(
     State(ctx): State<ApiContext>,
     user_context: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
@@ -40,7 +40,7 @@ pub async fn create_instructions_handler(
     documents_inbound::axum_router::DocumentRejection,
 > {
     let result: Result<_, DocumentError> = async {
-        let user_id = user_context.authorization.user.macro_user_id.clone();
+        let user_id = user_context.authorization.user.rox_user_id.clone();
 
         if get_instructions_document(&ctx.db, user_id.clone())
             .await

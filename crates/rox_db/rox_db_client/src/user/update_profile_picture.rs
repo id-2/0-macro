@@ -5,22 +5,22 @@ use shared_types::user::{ProfilePictures, UserProfilePicture};
 #[tracing::instrument(skip(db))]
 pub async fn update_profile_picture(
     db: &sqlx::PgPool,
-    macro_user_id: &str,
+    rox_user_id: &str,
     picture: &str,
     checksum: &str,
 ) -> anyhow::Result<()> {
-    let macro_user_id = rox_uuid::string_to_uuid(macro_user_id)?;
+    let rox_user_id = rox_uuid::string_to_uuid(rox_user_id)?;
 
     sqlx::query!(
         r#"
-        INSERT INTO macro_user_info (macro_user_id, profile_picture, profile_picture_hash)
+        INSERT INTO rox_user_info (rox_user_id, profile_picture, profile_picture_hash)
         VALUES ($1, $2, $3)
-        ON CONFLICT (macro_user_id)
+        ON CONFLICT (rox_user_id)
         DO UPDATE SET 
             profile_picture = EXCLUDED.profile_picture,
             profile_picture_hash = EXCLUDED.profile_picture_hash
     "#,
-        macro_user_id,
+        rox_user_id,
         picture,
         checksum
     )
@@ -44,47 +44,47 @@ pub async fn get_profile_pictures(
         r#"
         SELECT 
             u.id as user_profile_id, 
-            mu.id as macro_user_id
-        FROM macro_user mu
-        JOIN "User" u ON mu.id = u.macro_user_id
+            mu.id as rox_user_id
+        FROM rox_user mu
+        JOIN "User" u ON mu.id = u.rox_user_id
         WHERE u.id = ANY($1)
         "#,
         user_profile_ids_list
     )
-    .map(|row| (row.user_profile_id, row.macro_user_id))
+    .map(|row| (row.user_profile_id, row.rox_user_id))
     .fetch_all(db)
     .await?;
 
     let rox_user_id_list: HashMap<uuid::Uuid, String> = rox_user_id_list
         .into_iter()
-        .map(|(id, macro_user_id)| (macro_user_id, id))
+        .map(|(id, rox_user_id)| (rox_user_id, id))
         .collect();
 
     let rox_user_ids: Vec<uuid::Uuid> = rox_user_id_list.keys().copied().collect();
 
     let pictures: Vec<(uuid::Uuid, String, Option<String>)> = sqlx::query!(
         r#"
-        SELECT macro_user_id, profile_picture as "profile_picture!", profile_picture_hash FROM macro_user_info
-        WHERE macro_user_id = ANY($1) and profile_picture IS NOT NULL
+        SELECT rox_user_id, profile_picture as "profile_picture!", profile_picture_hash FROM rox_user_info
+        WHERE rox_user_id = ANY($1) and profile_picture IS NOT NULL
         "#,
         &rox_user_ids
     )
-    .map(|row| (row.macro_user_id, row.profile_picture, row.profile_picture_hash))
+    .map(|row| (row.rox_user_id, row.profile_picture, row.profile_picture_hash))
     .fetch_all(db)
     .await?;
 
     let result: Vec<UserProfilePicture> = pictures
         .into_iter()
-        .filter_map(|(macro_user_id, url, checksum)| {
+        .filter_map(|(rox_user_id, url, checksum)| {
             rox_user_id_list
-            .get(&macro_user_id)
+            .get(&rox_user_id)
             .map(|user_id| UserProfilePicture {
                 id: user_id.to_string(),
                 url,
                 checksum,
             })
             .or_else(|| {
-                tracing::warn!(macro_user_id=?macro_user_id, "user_id not found for macro_user_id");
+                tracing::warn!(rox_user_id=?rox_user_id, "user_id not found for rox_user_id");
                 None
             })
         })

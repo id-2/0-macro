@@ -1144,7 +1144,7 @@ where
             tracing::error!(
                 error = ?e,
                 team_id = %team_id,
-                macro_id = %user_id,
+                rox_id = %user_id,
                 "Failed to enqueue DepopulateCrmForUser after remove_user_from_team; CRM rows owned by the removed user's link will be left in place until manual cleanup"
             );
         }

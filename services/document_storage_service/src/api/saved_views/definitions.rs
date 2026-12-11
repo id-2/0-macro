@@ -262,7 +262,7 @@ pub async fn list_handler(
     let after = params.after.as_deref().map(decode_cursor).transpose()?;
     let page = service
         .list(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             params.kind.as_deref(),
             after,
             first,
@@ -295,7 +295,7 @@ pub async fn get_handler(
 ) -> Result<Json<SavedViewDefinition>, SavedViewDefinitionErr> {
     let view = service
         .get(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             path.saved_view_id,
         )
         .await?;
@@ -328,7 +328,7 @@ pub async fn create_handler(
     agent_attribution::context::refuse_sharing(request.shared_team_id.is_some())?;
     let view = service
         .create(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             request.id.unwrap_or_else(Uuid::now_v7),
             request.name,
             request.config,
@@ -375,7 +375,7 @@ pub async fn update_handler(
     };
     let view = service
         .update(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             path.saved_view_id,
             request.expected_revision,
             Update {
@@ -412,7 +412,7 @@ pub async fn appearance_handler(
 ) -> Result<Json<SavedViewDefinition>, SavedViewDefinitionErr> {
     let view = service
         .set_appearance(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             path.saved_view_id,
             appearance,
         )
@@ -447,7 +447,7 @@ pub async fn delete_handler(
 ) -> Result<StatusCode, SavedViewDefinitionErr> {
     service
         .delete(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             path.saved_view_id,
             params.expected_revision,
         )
@@ -477,7 +477,7 @@ pub async fn reorder_handler(
 ) -> Result<Json<Vec<SavedViewDefinition>>, SavedViewDefinitionErr> {
     let views = service
         .reorder(
-            user.authorization.user.macro_user_id.as_ref(),
+            user.authorization.user.rox_user_id.as_ref(),
             &request.kind,
             request.ids,
         )

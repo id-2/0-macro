@@ -686,7 +686,7 @@ impl crate::api::email::inbound::InboundMailboxLookup for PgInboundStore {
     fn resolve_account_id<'a>(
         &'a self,
         user_profile_id: &'a str,
-        macro_user_id: Option<uuid::Uuid>,
+        rox_user_id: Option<uuid::Uuid>,
     ) -> crate::api::email::inbound::BoxFuture<
         'a,
         Result<Option<uuid::Uuid>, crate::api::email::inbound::InboundEmailError>,
@@ -695,7 +695,7 @@ impl crate::api::email::inbound::InboundMailboxLookup for PgInboundStore {
             crate::outbound::rox_provisioning::resolve_account_id_for_profile(
                 &self.pool,
                 user_profile_id,
-                macro_user_id,
+                rox_user_id,
             )
             .await
             .map_err(|_| crate::api::email::inbound::InboundEmailError::StorageUnavailable)
@@ -891,7 +891,7 @@ impl<P: email_core::senders::EmailSenderProvider> email_core::senders::EmailSend
             if link.provider == email_core::models::UserProvider::Rox {
                 let verified = verify_outbound_sender_if_rox(
                     self.directory.as_ref(),
-                    link.macro_id.as_ref(),
+                    link.rox_id.as_ref(),
                     rox_user_uuid,
                     link.email_address.0.as_ref(),
                 )
@@ -918,7 +918,7 @@ impl<P: email_core::senders::EmailSenderProvider> email_core::senders::EmailSend
                 }
                 if verify_outbound_sender_if_rox(
                     self.directory.as_ref(),
-                    link.macro_id.as_ref(),
+                    link.rox_id.as_ref(),
                     rox_user_uuid,
                     sender.email_address.0.as_ref(),
                 )

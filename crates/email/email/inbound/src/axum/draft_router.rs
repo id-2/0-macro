@@ -141,7 +141,7 @@ pub async fn create_draft_handler<T: EmailService, Auth: RoxAuthorizationService
     Json(body): Json<CreateDraftRequest>,
 ) -> Result<impl IntoResponse, CreateDraftError> {
     let mut input = body.into_domain()?;
-    input.actor = Some(authorization.authorization.user.macro_user_id.clone());
+    input.actor = Some(authorization.authorization.user.rox_user_id.clone());
     let draft = state
         .inner
         .create_draft(&link, &accessible_inboxes, input)
@@ -171,7 +171,7 @@ pub async fn resolve_message_operation_handler<T: EmailService, Auth: RoxAuthori
     state
         .inner
         .resolve_message_operation(
-            actor.authorization.user.macro_user_id,
+            actor.authorization.user.rox_user_id,
             email_core::models::mailbox_operation::MessageResolutionRequest {
                 message_id,
                 revision: input
@@ -203,7 +203,7 @@ pub async fn message_operation_status_handler<T: EmailService, Auth: RoxAuthoriz
     Ok(Json(super::api_types::MessageOperationResponse {
         operation: state
             .inner
-            .message_operation_status(actor.authorization.user.macro_user_id, message_id)
+            .message_operation_status(actor.authorization.user.rox_user_id, message_id)
             .await?
             .map(Into::into),
     }))

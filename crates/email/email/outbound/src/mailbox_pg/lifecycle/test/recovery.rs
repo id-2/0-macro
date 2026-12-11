@@ -7,7 +7,7 @@ const HOUR: Duration = Duration::from_secs(60 * 60);
 async fn removing(db: &PgPool, owner: &str, minutes: i32) -> Uuid {
     let link = rox_uuid::generate_uuid_v7();
     sqlx::query!(
-        "INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider,is_sync_active,disconnect_requested_at)
+        "INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider,is_sync_active,disconnect_requested_at)
          VALUES ($1,$2,$3,$4,'GMAIL',false,now() - make_interval(mins => $5))",
         link,
         format!("macro|{owner}@example.com"),
@@ -268,7 +268,7 @@ async fn a_page_of_retained_deletes_does_not_hide_later_orphans(db: PgPool) {
     let mut links: Vec<_> = (0..1_002).map(|_| rox_uuid::generate_uuid_v7()).collect();
     links.sort();
     sqlx::query!(
-        r#"INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider,is_sync_active,disconnect_requested_at)
+        r#"INSERT INTO email_links(id,rox_id,fusionauth_user_id,email_address,provider,is_sync_active,disconnect_requested_at)
         SELECT id,'macro|' || id || '@example.com',id::text,id || '@example.com','GMAIL',false,'2000-01-01'::timestamptz
         FROM UNNEST($1::uuid[]) AS ids(id)"#,
         &links,

@@ -1108,7 +1108,7 @@ fn system_prompt(
             PromptSection::Preamble,
             &agent_prompts::agent_session::PROMPT.to_string(),
         );
-        prompt.push_shared(PromptSection::MacroPrompt, &tools_prompt.to_string());
+        prompt.push_shared(PromptSection::RoxPrompt, &tools_prompt.to_string());
         if let Some(identity) = &identity {
             prompt.push(PromptSection::Identity, identity);
         }

@@ -139,7 +139,7 @@ export const Digest = z.object({
   /** The task as handed over: it must stand alone, since the run that does it remembers nothing else. */
   request: z.string(),
   asker: Asker.optional(),
-  macroTaskId: z.string().optional(),
+  roxTaskId: z.string().optional(),
   /** How soon it should run. */
   priority: Priority,
   /** Whether it needs the computer (the browser or the desktop): one such job runs at a time. */

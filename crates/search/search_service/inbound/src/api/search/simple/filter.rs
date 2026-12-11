@@ -109,7 +109,7 @@ impl<Adapters: SearchAdapters> AccessFacts for RequestAccessFacts<'_, Adapters> 
         &self,
         user: &RoxUserId<Lowercase<'_>>,
     ) -> Result<Vec<SearchInbox>, SearchError> {
-        let links = email_db_client::links::get::fetch_search_inboxes_for_macro_id(
+        let links = email_db_client::links::get::fetch_search_inboxes_for_rox_id(
             &self.ctx.db,
             user.as_ref(),
         )
@@ -131,12 +131,12 @@ impl<Adapters: SearchAdapters> AccessFacts for RequestAccessFacts<'_, Adapters> 
         user: &RoxUserId<Lowercase<'_>>,
     ) -> Result<Vec<String>, SearchError> {
         let links =
-            email_db_client::links::get::fetch_inboxes_for_macro_id(&self.ctx.db, user.as_ref())
+            email_db_client::links::get::fetch_inboxes_for_rox_id(&self.ctx.db, user.as_ref())
                 .await
                 .map_err(SearchError::InternalError)?;
         Ok(links
             .into_iter()
-            .filter(|link| link.macro_id.as_ref().eq_ignore_ascii_case(user.as_ref()))
+            .filter(|link| link.rox_id.as_ref().eq_ignore_ascii_case(user.as_ref()))
             .map(|link| String::from(link.email_address))
             .collect())
     }

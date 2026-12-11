@@ -286,7 +286,7 @@ where
         let user = &caller.authorization.user;
         let request = TicketRequest {
             harness_id: path.harness_id,
-            user_id: user.macro_user_id.clone(),
+            user_id: user.rox_user_id.clone(),
             caller: if is_program_run(user.attribution(), &headers) {
                 Caller::Program
             } else {

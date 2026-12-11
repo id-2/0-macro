@@ -33,7 +33,7 @@ pub async fn handler<T: GtmInviteService, R, Auth: RoxAuthorizationService>(
     staff: GtmMacroStaffExtractor<Auth>,
     Query(query): Query<ListGtmInviteLinksQuery>,
 ) -> Result<Json<GtmInviteLinkList>, GtmInviteApiError> {
-    let caller = &staff.macro_user_id;
+    let caller = &staff.rox_user_id;
     let links = state.service.list_links(caller, query.mine).await?;
     let free_months = state.service.config().free_months;
     let now = Utc::now();

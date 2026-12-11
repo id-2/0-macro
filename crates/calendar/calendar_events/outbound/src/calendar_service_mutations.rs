@@ -237,7 +237,7 @@ pub fn create_body(
         "outOfOffice": draft.out_of_office,
         "guestPolicy": draft.guest_policy,
         "idempotencyKey": draft.idempotency_key,
-        "macroCall": rox_call,
+        "roxCall": rox_call,
     })
 }
 
@@ -270,7 +270,7 @@ pub fn update_body(
         "transparency": patch.transparency,
         "reminders": patch.reminders,
         "conference": patch.conference,
-        "macroCall": rox_call,
+        "roxCall": rox_call,
         "outOfOffice": patch.out_of_office,
         "guestPolicy": patch.guest_policy,
         "scope": scope_name,

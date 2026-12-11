@@ -44,7 +44,7 @@ pub async fn handler<
 ) -> Result<Json<TeamInvitesResponse>, crate::axum_router::TeamHttpError<TeamError>> {
     let invites = state
         .service
-        .get_user_invites(&authorization.authorization.user.macro_user_id)
+        .get_user_invites(&authorization.authorization.user.rox_user_id)
         .await?;
     Ok(Json(TeamInvitesResponse { invites }))
 }

@@ -94,7 +94,7 @@ where
 {
     let language = state
         .service
-        .get_language(&user.authorization.user.macro_user_id)
+        .get_language(&user.authorization.user.rox_user_id)
         .await?;
     Ok(Json(UserLanguage { language }))
 }
@@ -127,7 +127,7 @@ where
 {
     state
         .service
-        .set_language(&user.authorization.user.macro_user_id, body.language)
+        .set_language(&user.authorization.user.rox_user_id, body.language)
         .await?;
     Ok(StatusCode::NO_CONTENT)
 }

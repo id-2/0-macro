@@ -140,7 +140,7 @@ pub(super) async fn sync_stream_handler(
             return (StatusCode::BAD_REQUEST, error.to_string()).into_response();
         }
     };
-    let open = match OPEN_STREAMS.try_open(acting_user.macro_user_id.clone()) {
+    let open = match OPEN_STREAMS.try_open(acting_user.rox_user_id.clone()) {
         Ok(open) => open,
         Err(Refusal::AlreadyOpen) => {
             METRICS.refused(RefusalReason::AlreadyOpen);
@@ -169,7 +169,7 @@ pub(super) async fn sync_stream_handler(
     // Only a stream that can run spends the budget: a refusal above costs
     // nothing.
     let budget = SyncStreamBudget::new(state.sync_stream_budget.clone());
-    let admission = budget.admit(acting_user.macro_user_id.as_ref()).await;
+    let admission = budget.admit(acting_user.rox_user_id.as_ref()).await;
     if admission == Admission::Unavailable {
         METRICS.budget_unavailable();
     }
@@ -196,12 +196,12 @@ pub(super) async fn sync_stream_handler(
         state,
         request_parts,
         mail_profile,
-        macro_user_id: acting_user.macro_user_id.clone(),
+        rox_user_id: acting_user.rox_user_id.clone(),
         organization_id: acting_user.user_context.organization_id.map(i64::from),
         viewer_id,
         lane_lists: graphql_soup::SoupLaneLists::default(),
-        turns: PAGE_TURNS.stream(acting_user.macro_user_id.clone()),
-        budget: StreamBudget::new(budget, acting_user.macro_user_id.clone(), admission),
+        turns: PAGE_TURNS.stream(acting_user.rox_user_id.clone()),
+        budget: StreamBudget::new(budget, acting_user.rox_user_id.clone(), admission),
         _open: open,
     };
     // The opaque account id, never the email-bearing Macro user id.
@@ -224,7 +224,7 @@ struct SchemaPageExecutor {
     state: ApiContext,
     request_parts: Parts,
     mail_profile: MailCacheProfile,
-    macro_user_id: RoxUserIdStr<'static>,
+    rox_user_id: RoxUserIdStr<'static>,
     organization_id: Option<i64>,
     viewer_id: Option<Uuid>,
     /// The ordered lists Soup lanes page through, one lane at a time.
@@ -260,7 +260,7 @@ impl PageExecutor for SchemaPageExecutor {
             let request = graphql_query_context_data(
                 request,
                 &self.state,
-                Some(self.macro_user_id.clone()),
+                Some(self.rox_user_id.clone()),
                 self.organization_id,
                 self.viewer_id,
                 Some(budget),

@@ -100,11 +100,11 @@ where
             Some(RoxAuthorization::Bot(_)) => unreachable!("bot authorization returned above"),
             None => (false, None),
         };
-        let (macro_user_id, user_context) = acting_user
-            .map(|user| (Some(user.macro_user_id.clone()), user.user_context.clone()))
+        let (rox_user_id, user_context) = acting_user
+            .map(|user| (Some(user.rox_user_id.clone()), user.user_context.clone()))
             .unwrap_or_default();
 
-        if is_internal_access && macro_user_id.is_none() {
+        if is_internal_access && rox_user_id.is_none() {
             return Ok(Self {
                 entity_access_receipt: EntityAccessReceipt::dangerously_from_authenticated_internal(
                     InternalAccessTarget::Entity(Entity {
@@ -118,9 +118,9 @@ where
 
         let user_org_id = user_context.organization_id.map(|id| id as i64);
 
-        let permission = match macro_user_id.as_ref() {
-            Some(macro_user_id) => service
-                .get_entity_permission(Some(macro_user_id), &entity_id, parsed_type, user_org_id)
+        let permission = match rox_user_id.as_ref() {
+            Some(rox_user_id) => service
+                .get_entity_permission(Some(rox_user_id), &entity_id, parsed_type, user_org_id)
                 .await
                 .map_err(ExtractorError::from)?,
             None => {
@@ -135,7 +135,7 @@ where
 
         Ok(Self {
             entity_access_receipt: EntityAccessReceipt::try_new(
-                macro_user_id
+                rox_user_id
                     .map(EntityAccessAuth::Authenticated)
                     .unwrap_or(EntityAccessAuth::Unauthenticated),
                 Entity {

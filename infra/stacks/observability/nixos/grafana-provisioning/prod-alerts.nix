@@ -3,7 +3,7 @@
 #
 # Most entries become a critical and a warning rule (`<uid>-crit`,
 # `<uid>-warn`) and one dashboard panel (`panelId`). Those have a matching
-# Datadog monitor in infra/stacks/monitoring/monitors/{macrodb,redis,queues}.ts;
+# Datadog monitor in infra/stacks/monitoring/monitors/{roxdb,redis,queues}.ts;
 # keep thresholds and windows in sync by hand. Grafana pages for the entries
 # marked `pages`, so their Datadog copies only notify.
 #
@@ -12,7 +12,7 @@
 # (inclusive) and resolves only once the window reduced with `recoverReducer`
 # is back past `recover`, so a value hovering at the line neither flaps nor
 # repeats. It fires only with a point for each minute of the window but the
-# newest. Only macrodb-primary-cpu-saturated has a Datadog copy. An entry's
+# newest. Only roxdb-primary-cpu-saturated has a Datadog copy. An entry's
 # `environment` defaults to "prod"; `labels` adds rule labels.
 #
 # `firesWhen` is "above" or "below": critical fires past `critical`, warning
@@ -99,11 +99,11 @@ in
   rows = [
     {
       id = 101;
-      title = "macrodb";
+      title = "roxdb";
       alerts = [
         {
           panelId = 1;
-          uid = "macrodb-primary-freeable-memory";
+          uid = "roxdb-primary-freeable-memory";
           title = "macro-db-prod freeable memory low";
           service = "macro-db-prod";
           pages = true;
@@ -115,11 +115,11 @@ in
           warning = 2000000000;
           critical = 1000000000;
           description = "Freeable memory is {{ humanize $values.B.Value }} bytes. Normal is 7-18 GB; it fell to about 0.45 GB during the October overload. Each connection holds about 14 MB of private memory, so check connection count and swap first.";
-          runbook = "macrodb.md#memory";
+          runbook = "roxdb.md#memory";
         }
         {
           panelId = 2;
-          uid = "macrodb-replica-freeable-memory";
+          uid = "roxdb-replica-freeable-memory";
           title = "macro-db-prod-read-replica freeable memory low";
           service = "macro-db-prod";
           pages = true;
@@ -131,11 +131,11 @@ in
           warning = 1500000000;
           critical = 750000000;
           description = "Replica freeable memory is {{ humanize $values.B.Value }} bytes. Normal minimum is about 3 GB. The replica serves GraphQL reads, so memory pressure shows up as slow lists.";
-          runbook = "macrodb.md#memory";
+          runbook = "roxdb.md#memory";
         }
         {
           panelId = 3;
-          uid = "macrodb-swap";
+          uid = "roxdb-swap";
           title = "macro-db-prod swapping";
           service = "macro-db-prod";
           pages = true;
@@ -147,11 +147,11 @@ in
           warning = 2000000000;
           critical = 5000000000;
           description = "{{ $labels.DBInstanceIdentifier }} is using {{ humanize $values.B.Value }} bytes of swap. Normal is under 0.6 GB. Swap above 5 GB preceded both October overloads by hours.";
-          runbook = "macrodb.md#memory";
+          runbook = "roxdb.md#memory";
         }
         {
           panelId = 4;
-          uid = "macrodb-load";
+          uid = "roxdb-load";
           title = "macro-db-prod database load above vCPU count";
           service = "macro-db-prod";
           pages = true;
@@ -163,11 +163,11 @@ in
           warning = 2;
           critical = 4;
           description = "{{ $labels.DBInstanceIdentifier }} has {{ humanize $values.B.Value }}x as many active sessions as vCPUs. Normal is under 1.3; the October overload reached 8. Look at Performance Insights top waits (locks, IO) and the services holding the most connections.";
-          runbook = "macrodb.md#load";
+          runbook = "roxdb.md#load";
         }
         {
           panelId = 5;
-          uid = "macrodb-cpu";
+          uid = "roxdb-cpu";
           title = "macro-db-prod CPU high";
           service = "macro-db-prod";
           pages = true;
@@ -179,11 +179,11 @@ in
           warning = 70;
           critical = 85;
           description = "{{ $labels.DBInstanceIdentifier }} CPU averaged {{ humanize $values.B.Value }}% over 15 minutes. Normal peaks are about 30%.";
-          runbook = "macrodb.md#load";
+          runbook = "roxdb.md#load";
         }
         {
           panelId = 16;
-          uid = "macrodb-primary-cpu-saturated";
+          uid = "roxdb-primary-cpu-saturated";
           title = "macro-db-prod CPU saturated";
           service = "macro-db-prod";
           metric = rds "CPUUtilization" [ "macro-db-prod" ] "Average";
@@ -195,11 +195,11 @@ in
           critical = 90;
           recover = 80;
           description = "macro-db-prod CPU has been at least {{ humanize $values.B.Value }}% every minute for five minutes. Its one-minute p99 is about 22%; the November 9 overload held 98% for an hour while every other query and mail sync slowed. This notifies early; the 15-minute CPU rule pages if it lasts. Resolves once five minutes stay under 80%.";
-          runbook = "macrodb.md#load";
+          runbook = "roxdb.md#load";
         }
         {
           panelId = 6;
-          uid = "macrodb-primary-connections";
+          uid = "roxdb-primary-connections";
           title = "macro-db-prod connections high";
           service = "macro-db-prod";
           pages = true;
@@ -211,11 +211,11 @@ in
           warning = 1700;
           critical = 2200;
           description = "macro-db-prod has {{ humanize $values.B.Value }} connections. Normal 15-minute peaks are about 1,100; max_connections is 3,439. Each connection costs about 14 MB, so this also drains freeable memory.";
-          runbook = "macrodb.md#connections";
+          runbook = "roxdb.md#connections";
         }
         {
           panelId = 7;
-          uid = "macrodb-replica-connections";
+          uid = "roxdb-replica-connections";
           title = "macro-db-prod-read-replica connections high";
           service = "macro-db-prod";
           metric = rds "DatabaseConnections" [ "macro-db-prod-read-replica" ] "Maximum";
@@ -226,11 +226,11 @@ in
           warning = 550;
           critical = 700;
           description = "The read replica has {{ humanize $values.B.Value }} connections. Normal peaks are about 460.";
-          runbook = "macrodb.md#connections";
+          runbook = "roxdb.md#connections";
         }
         {
           panelId = 8;
-          uid = "macrodb-replica-lag";
+          uid = "roxdb-replica-lag";
           title = "macro-db-prod-read-replica lagging";
           service = "macro-db-prod";
           pages = true;
@@ -242,11 +242,11 @@ in
           warning = 60;
           critical = 300;
           description = "The read replica is {{ humanize $values.B.Value }} seconds behind the primary. Normal is under 6 seconds. GraphQL reads use the replica, so users see stale data and missing new items.";
-          runbook = "macrodb.md#replica-lag";
+          runbook = "roxdb.md#replica-lag";
         }
         {
           panelId = 9;
-          uid = "macrodb-read-latency";
+          uid = "roxdb-read-latency";
           title = "macro-db-prod disk read latency high";
           service = "macro-db-prod";
           metric = rds "ReadLatency" bothInstances "Average";
@@ -257,11 +257,11 @@ in
           warning = 0.005;
           critical = 0.01;
           description = "{{ $labels.DBInstanceIdentifier }} disk reads take {{ humanize $values.B.Value }} seconds on average. Normal is about 0.6 ms.";
-          runbook = "macrodb.md#load";
+          runbook = "roxdb.md#load";
         }
         {
           panelId = 15;
-          uid = "macrodb-io-credits";
+          uid = "roxdb-io-credits";
           title = "macro-db-prod instance I/O credits draining";
           service = "macro-db-prod";
           metric = rds "EBSIOBalance%" bothInstances "Minimum";
@@ -272,11 +272,11 @@ in
           warning = 70;
           critical = 40;
           description = "{{ $labels.DBInstanceIdentifier }} has {{ humanize $values.B.Value }}% of its instance I/O credits left (EBSIOBalance%). Normal is 99%. Read plus write IOPS have been above what its instance class sustains; at 0% the instance is held to that baseline, disk reads queue and a replica falls behind. This is not the storage volume (12,000 provisioned IOPS) and not CPU credits.";
-          runbook = "macrodb.md#io-credits";
+          runbook = "roxdb.md#io-credits";
         }
         {
           panelId = 10;
-          uid = "macrodb-free-storage";
+          uid = "roxdb-free-storage";
           title = "macro-db-prod free storage low";
           service = "macro-db-prod";
           pages = true;
@@ -288,7 +288,7 @@ in
           warning = 1500000000000;
           critical = 1000000000000;
           description = "{{ $labels.DBInstanceIdentifier }} has {{ humanize $values.B.Value }} bytes of free storage out of 5.37 TB.";
-          runbook = "macrodb.md#storage";
+          runbook = "roxdb.md#storage";
         }
       ];
     }
@@ -440,11 +440,11 @@ in
     }
     {
       id = 106;
-      title = "Dev macrodb";
+      title = "Dev roxdb";
       alerts = [
         {
           panelId = 20;
-          uid = "macrodb-dev-freeable-memory";
+          uid = "roxdb-dev-freeable-memory";
           title = "macro-db-dev freeable memory exhausted";
           environment = "dev";
           labels.goalert = "notify";
@@ -458,11 +458,11 @@ in
           critical = 536870912;
           recover = 805306368;
           description = "{{ $labels.DBInstanceIdentifier }} has had at most {{ humanize1024 $values.B.Value }}B freeable memory for five minutes. Normal is 1-5 GiB. In October and November dev instances at this level killed Postgres backends, crash-recovered and broke replication. Resolves once five minutes stay at 768 MiB or more.";
-          runbook = "macrodb.md#dev-memory";
+          runbook = "roxdb.md#dev-memory";
         }
         {
           panelId = 21;
-          uid = "macrodb-dev-swap";
+          uid = "roxdb-dev-swap";
           title = "macro-db-dev swapping";
           environment = "dev";
           labels.goalert = "notify";
@@ -476,7 +476,7 @@ in
           critical = 1073741824;
           recover = 805306368;
           description = "{{ $labels.DBInstanceIdentifier }} has used at least {{ humanize1024 $values.B.Value }}B of swap for five minutes. Normal is under 120 MiB; it passed 1.7 GiB before the November 24 crash recovery. Resolves once five minutes stay under 768 MiB.";
-          runbook = "macrodb.md#dev-memory";
+          runbook = "roxdb.md#dev-memory";
         }
       ];
     }

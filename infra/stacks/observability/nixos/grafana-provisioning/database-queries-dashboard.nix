@@ -8,7 +8,7 @@ let
     type = "loki";
     uid = "loki";
   };
-  selector = ''job="integrations/postgres",deployment_environment="dev",db_instance=~"$database",datname="macrodb",user=~"''${dbuser:regex}",queryid=~"$queryid"'';
+  selector = ''job="integrations/postgres",deployment_environment="dev",db_instance=~"$database",datname="roxdb",user=~"''${dbuser:regex}",queryid=~"$queryid"'';
   logs = ''job="integrations/postgres-queries",deployment_environment="dev",db_instance=~"$database"'';
   panel = id: title: datasource: targets: {
     inherit
@@ -153,7 +153,7 @@ let
         label = "Database user";
         type = "query";
         datasource = prometheus;
-        query = ''label_values(pg_stat_statements_calls_total{job="integrations/postgres",deployment_environment="dev",db_instance=~"$database",datname="macrodb"}, user)'';
+        query = ''label_values(pg_stat_statements_calls_total{job="integrations/postgres",deployment_environment="dev",db_instance=~"$database",datname="roxdb"}, user)'';
         refresh = 1;
         multi = true;
         includeAll = true;
@@ -182,7 +182,7 @@ let
         label = "Query ID";
         type = "query";
         datasource = prometheus;
-        query = ''label_values(pg_stat_statements_calls_total{job="integrations/postgres",deployment_environment="dev",db_instance=~"$database",datname="macrodb"}, queryid)'';
+        query = ''label_values(pg_stat_statements_calls_total{job="integrations/postgres",deployment_environment="dev",db_instance=~"$database",datname="roxdb"}, queryid)'';
         refresh = 1;
         multi = false;
         includeAll = true;

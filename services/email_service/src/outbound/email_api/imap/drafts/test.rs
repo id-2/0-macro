@@ -110,7 +110,7 @@ async fn smtp_recipient_refusal_reaches_the_gateway_without_a_recipient_address(
     };
     sqlx::query!(
         r#"
-        INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider, grant_generation)
+        INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider, grant_generation)
             VALUES ($1, 'macro|imap@example.com', 'imap-owner', 'imap@example.com', 'IMAP', 1)
         "#,
         mailbox.link_id,

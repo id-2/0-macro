@@ -270,14 +270,14 @@ async fn bulk_option_rejection_preserves_graph_and_json_without_the_bridge(
     assert!(bridge_removed);
     let user = Uuid::now_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id)
          VALUES ($1, 'dependency@example.com', 'dependency@example.com', 'cus_placeholder')",
         user,
     )
     .execute(&pool)
     .await?;
     sqlx::query!(
-        "INSERT INTO \"User\" (id, email, macro_user_id)
+        "INSERT INTO \"User\" (id, email, rox_user_id)
          VALUES ('macro|dependency@example.com', 'dependency@example.com', $1)",
         user,
     )

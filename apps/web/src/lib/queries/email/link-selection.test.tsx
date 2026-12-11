@@ -40,7 +40,7 @@ vi.mock('@queries/client', () => ({
 
 const link = (id: string, owner: string, primary: boolean): Link => ({
   id,
-  macro_id: owner,
+  rox_id: owner,
   is_primary: primary,
   is_own: owner === 'macro|self',
   email_address: `${id}@example.com`,

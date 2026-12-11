@@ -147,7 +147,7 @@ export function EmailEmptyState(props: {
   // An IMAP password is its owner's; a delegate can reconnect only Gmail and
   // Outlook, as in Settings → Email.
   const canReconnect = (link: Link) =>
-    link.provider !== 'IMAP' || link.macro_id === userId();
+    link.provider !== 'IMAP' || link.rox_id === userId();
   const suggestion = useInboxSuggestion(() => !emailActive());
   const offer = () => {
     if (!queryReadyGate(suggestion)) return;

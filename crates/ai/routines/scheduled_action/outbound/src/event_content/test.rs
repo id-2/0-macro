@@ -55,7 +55,7 @@ fn email() -> ParsedMessage {
         body_parsed: Some("Your invoice for October is $420.".into()),
         body_text: Some("full text with quoted replies".into()),
         body_html_sanitized: None,
-        body_macro: None,
+        body_rox: None,
         body_replyless: None,
         internal_date_ts: Some(at),
         sent_at: None,

@@ -289,7 +289,7 @@ pub(in super::super) async fn write_prepared_database<
                     .filter(|id| {
                         people
                             .get(*id)
-                            .is_none_or(|person| person.macro_user.is_none())
+                            .is_none_or(|person| person.rox_user.is_none())
                     })
                     .collect::<HashSet<_>>()
                     .len();
@@ -858,7 +858,7 @@ pub(in super::super) async fn link_relations<Writer: WorkspaceWriter, Store: Wri
                     import_id: database.import_id,
                     kind,
                     object: relation.name.clone(),
-                    macro_id: column.into_uuid(),
+                    rox_id: column.into_uuid(),
                 };
                 async move { store.record_written(user, &[object]).await }
             };

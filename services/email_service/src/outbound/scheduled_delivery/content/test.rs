@@ -39,7 +39,7 @@ async fn admit(pool: &PgPool) -> anyhow::Result<SendAttemptId> {
         bcc: vec![],
         body_text: Some("Approved body and signature".into()),
         body_html: Some("<p>Approved body</p><p>Frozen signature</p>".into()),
-        body_macro: Some("approved editor state".into()),
+        body_rox: Some("approved editor state".into()),
         headers_json: None,
         send_time: Some(chrono::Utc::now()),
         actor_id: None,
@@ -62,7 +62,7 @@ async fn admit(pool: &PgPool) -> anyhow::Result<SendAttemptId> {
             bcc: vec![],
             body_text: Some("Approved body".into()),
             body_html: None,
-            body_macro: None,
+            body_rox: None,
             body_markdown: None,
             headers_json: None,
             send_time: None,
@@ -75,7 +75,7 @@ async fn admit(pool: &PgPool) -> anyhow::Result<SendAttemptId> {
         forwarded_attachment_ids: vec![],
         restore_body_html: None,
         restore_body_text: None,
-        restore_body_macro: None,
+        restore_body_rox: None,
     };
     let attempt = SendAttemptId(rox_uuid::generate_uuid_v7());
     let source_ids = std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(

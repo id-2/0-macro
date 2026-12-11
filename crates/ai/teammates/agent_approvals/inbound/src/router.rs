@@ -172,7 +172,7 @@ fn agent<A: RoxAuthorizationService>(
     if user.authorization.origin != CredentialOrigin::UserApiKey {
         return Err(Unauthorized);
     }
-    Ok(user.authorization.macro_user_id)
+    Ok(user.authorization.rox_user_id)
 }
 
 /// Only a person's session reaches card routes.
@@ -182,7 +182,7 @@ fn person<A: RoxAuthorizationService>(
     if user.authorization.origin != CredentialOrigin::Session {
         return Err(Unauthorized);
     }
-    Ok(user.authorization.macro_user_id)
+    Ok(user.authorization.rox_user_id)
 }
 
 fn body<T>(body: Result<Json<T>, JsonRejection>) -> Result<T, ApprovalError> {

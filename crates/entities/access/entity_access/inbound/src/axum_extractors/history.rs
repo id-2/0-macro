@@ -97,13 +97,13 @@ where
             .authorization
             .as_ref()
             .is_some_and(RoxAuthorization::is_internal);
-        let macro_user_id = authorization
+        let rox_user_id = authorization
             .authorization
             .as_ref()
             .and_then(RoxAuthorization::acting_user)
-            .map(|user| user.macro_user_id.clone());
+            .map(|user| user.rox_user_id.clone());
 
-        if macro_user_id.is_none() && is_internal_access {
+        if rox_user_id.is_none() && is_internal_access {
             return Ok(Self {
                 entity_access_receipt: EntityAccessReceipt::dangerously_from_authenticated_internal(
                     InternalAccessTarget::Item(Entity {
@@ -116,7 +116,7 @@ where
         }
 
         let access_level = match service
-            .get_access_level(macro_user_id.as_deref(), &item_id, entity_type)
+            .get_access_level(rox_user_id.as_deref(), &item_id, entity_type)
             .await
             .map_err(ExtractorError::from)?
         {
@@ -127,7 +127,7 @@ where
         let permission = EntityPermission::AccessLevel { access_level };
         Ok(Self {
             entity_access_receipt: EntityAccessReceipt::try_new(
-                macro_user_id
+                rox_user_id
                     .map(EntityAccessAuth::Authenticated)
                     .unwrap_or(EntityAccessAuth::Unauthenticated),
                 Entity {

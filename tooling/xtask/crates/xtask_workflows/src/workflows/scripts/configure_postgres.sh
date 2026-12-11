@@ -5,7 +5,7 @@ if [ -z "$postgres_container" ]; then
   exit 1
 fi
 
-docker exec -i "$postgres_container" psql -U user -d macrodb <<'SQL'
+docker exec -i "$postgres_container" psql -U user -d roxdb <<'SQL'
 ALTER SYSTEM SET fsync = off;
 ALTER SYSTEM SET synchronous_commit = off;
 ALTER SYSTEM SET full_page_writes = off;
@@ -15,7 +15,7 @@ ALTER SYSTEM SET max_locks_per_transaction = 8192;
 ALTER SYSTEM SET max_connections = 600;
 SQL
 docker restart "$postgres_container"
-until docker exec "$postgres_container" pg_isready -U user -d macrodb; do
+until docker exec "$postgres_container" pg_isready -U user -d roxdb; do
   sleep 1
 done
-docker exec "$postgres_container" psql -U user -d macrodb -c "SHOW max_locks_per_transaction;"
+docker exec "$postgres_container" psql -U user -d roxdb -c "SHOW max_locks_per_transaction;"

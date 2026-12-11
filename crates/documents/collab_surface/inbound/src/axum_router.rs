@@ -215,7 +215,7 @@ fn caller_identity<Auth: RoxAuthorizationService>(
     user: &RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> (&RoxUserIdStr<'static>, Option<i64>) {
     (
-        &user.authorization.user.macro_user_id,
+        &user.authorization.user.rox_user_id,
         // Organization channels grant access by matching org, so the org must
         // be carried through or a member of one reads as a non-participant.
         user.authorization

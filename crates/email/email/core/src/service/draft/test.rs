@@ -17,7 +17,7 @@ fn input_with_body_html(html: &str) -> CreateDraftInput {
         bcc: vec![],
         body_text: None,
         body_html: Some(URL_SAFE_NO_PAD.encode(html)),
-        body_macro: None,
+        body_rox: None,
         body_markdown: None,
         headers_json: None,
         send_time: None,
@@ -75,7 +75,7 @@ fn test_link(id: Uuid, owner: &str, email: &str, is_primary: bool) -> Link {
     use crate::models::UserProvider;
     Link {
         id,
-        macro_id: rox_user_id::user_id::RoxUserIdStr::try_from_email(owner).unwrap(),
+        rox_id: rox_user_id::user_id::RoxUserIdStr::try_from_email(owner).unwrap(),
         fusionauth_user_id: "fa-user".to_string(),
         email_address: rox_user_id::email::EmailStr::try_from(email.to_string()).unwrap(),
         provider: UserProvider::Gmail,
@@ -132,7 +132,7 @@ fn no_link_id_falls_back_to_callers_primary() {
 
 #[test]
 fn delegated_primary_is_never_the_callers_default() {
-    // A delegated inbox is primary for its own account; without the macro_id
+    // A delegated inbox is primary for its own account; without the rox_id
     // guard it would be picked as the caller's default target.
     let own_primary = Uuid::from_u128(1);
     let links = vec![
@@ -252,7 +252,7 @@ mod markdown_body {
             match other {
                 "text" => input.body_text = Some("raw".to_owned()),
                 "html" => input.body_html = Some(URL_SAFE_NO_PAD.encode("<p>raw</p>")),
-                _ => input.body_macro = Some("raw".to_owned()),
+                _ => input.body_rox = Some("raw".to_owned()),
             }
 
             let result = render_markdown_body(&Renderer, &mut input).await;

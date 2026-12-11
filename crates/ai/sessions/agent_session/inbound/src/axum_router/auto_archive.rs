@@ -147,7 +147,7 @@ pub async fn get_auto_archive_preferences<
 ) -> Result<Json<AutoArchivePreferencesBody>, AgentSessionApiError> {
     let preferences = state
         .service
-        .preferences(&caller.authorization.user.macro_user_id)
+        .preferences(&caller.authorization.user.rox_user_id)
         .await?;
     Ok(Json(preferences.into()))
 }
@@ -185,7 +185,7 @@ pub async fn put_auto_archive_preferences<
 ) -> Result<Json<AutoArchivePreferencesBody>, AgentSessionApiError> {
     state
         .service
-        .set_preferences(&caller.authorization.user.macro_user_id, request.into())
+        .set_preferences(&caller.authorization.user.rox_user_id, request.into())
         .await?;
     Ok(Json(request))
 }

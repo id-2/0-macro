@@ -274,7 +274,7 @@ impl DraftRepository for PgMailboxSync {
         actor: &str,
     ) -> Result<bool, MailboxError> {
         sqlx::query_scalar!(r#"
-            SELECT (l.macro_id = $4 OR EXISTS (SELECT 1 FROM macro_user_links u WHERE u.link_id = l.id AND u.primary_macro_id = $4)) AS "authorized!"
+            SELECT (l.rox_id = $4 OR EXISTS (SELECT 1 FROM rox_user_links u WHERE u.link_id = l.id AND u.primary_rox_id = $4)) AS "authorized!"
             FROM email_mailbox_drafts d JOIN email_links l ON l.id = d.link_id
             WHERE d.message_id = $1 AND d.lease_id = $2 AND d.lease_until > now() AND d.state = 'running'
                 AND l.is_sync_active AND l.sync_generation = d.generation AND l.grant_generation = $3
@@ -411,7 +411,7 @@ impl DraftRepository for PgMailboxSync {
         Self::lock_draft(&mut tx, lease).await?;
         let state = sqlx::query!(r#"
             SELECT d.revision,d.delete_requested,m.is_sent,f.in_trash,
-                (l.macro_id = $2 OR EXISTS (SELECT 1 FROM macro_user_links u WHERE u.link_id = l.id AND u.primary_macro_id = $2)) AS "authorized!"
+                (l.rox_id = $2 OR EXISTS (SELECT 1 FROM rox_user_links u WHERE u.link_id = l.id AND u.primary_rox_id = $2)) AS "authorized!"
             FROM email_mailbox_drafts d JOIN email_messages m ON m.id = d.message_id
                 JOIN email_message_mailbox_facts f ON f.id = m.id JOIN email_links l ON l.id = d.link_id
             WHERE d.message_id = $1

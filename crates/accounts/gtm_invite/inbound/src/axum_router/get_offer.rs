@@ -30,7 +30,7 @@ pub async fn handler<T: GtmInviteService, R, Auth: RoxAuthorizationService>(
     State(state): State<GtmInviteRouterState<T, R, Auth>>,
     authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Result<Json<GtmInviteOfferStatus>, GtmInviteApiError> {
-    let user = &authorization.authorization.user.macro_user_id;
+    let user = &authorization.authorization.user.rox_user_id;
     let link = state.service.active_offer_for_user(user).await?;
     let free_months = state.service.config().free_months;
 

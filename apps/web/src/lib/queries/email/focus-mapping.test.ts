@@ -109,7 +109,7 @@ describe('mapEmailFocus', () => {
                 ? [
                     {
                       id: 'draft',
-                      macroDraft: true,
+                      roxDraft: true,
                       facts: { ...baseline, hasCalendarAttachment: true },
                     },
                   ]

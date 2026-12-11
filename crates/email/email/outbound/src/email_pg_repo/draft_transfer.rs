@@ -35,7 +35,7 @@ async fn lock_links(
 ) -> Result<(MailboxKey, MailboxKey, UserProvider, UserProvider, String), EmailErr> {
     let ids = vec![request.source_link_id, request.destination_link_id];
     let rows=sqlx::query!(r#"SELECT id,provider::text AS "provider!",email_address,sync_generation,grant_generation,is_sync_active,
-        (macro_id=$2 OR EXISTS(SELECT 1 FROM macro_user_links u WHERE u.link_id=l.id AND u.primary_macro_id=$2)) AS "authorized!"
+        (rox_id=$2 OR EXISTS(SELECT 1 FROM rox_user_links u WHERE u.link_id=l.id AND u.primary_rox_id=$2)) AS "authorized!"
         FROM email_links l WHERE id=ANY($1) ORDER BY id FOR SHARE"#,&ids,actor).fetch_all(tx).await.map_err(db)?;
     if rows.len() != 2
         || rows
@@ -159,7 +159,7 @@ async fn source_facts(
                 'replying_to_id', m.replying_to_id,
                 'body_text', m.body_text,
                 'body_html', m.body_html_sanitized,
-                'body_macro', m.body_macro,
+                'body_rox', m.body_rox,
                 'headers_json', m.headers_jsonb,
                 'to', COALESCE(recipients.to_addresses, '[]'::jsonb),
                 'cc', COALESCE(recipients.cc_addresses, '[]'::jsonb),
@@ -260,7 +260,7 @@ impl DraftTransferRepository for EmailPgRepo {
         if let Some(row)=sqlx::query!("SELECT actor_id,plan,state,destination_link_id FROM email_draft_transfers WHERE id=$1 FOR UPDATE",id).fetch_optional(&mut *tx).await.map_err(db)? {
             if row.actor_id!=actor {return Err(EmailErr::Unauthorized);}
             if row.state!="preparing" {
-                let allowed=sqlx::query_scalar!(r#"SELECT EXISTS(SELECT 1 FROM email_links l WHERE l.id=$1 AND (l.macro_id=$2 OR EXISTS(SELECT 1 FROM macro_user_links u WHERE u.link_id=l.id AND u.primary_macro_id=$2))) AS "allowed!""#,row.destination_link_id,actor).fetch_one(&mut *tx).await.map_err(db)?;
+                let allowed=sqlx::query_scalar!(r#"SELECT EXISTS(SELECT 1 FROM email_links l WHERE l.id=$1 AND (l.rox_id=$2 OR EXISTS(SELECT 1 FROM rox_user_links u WHERE u.link_id=l.id AND u.primary_rox_id=$2))) AS "allowed!""#,row.destination_link_id,actor).fetch_one(&mut *tx).await.map_err(db)?;
                 if !allowed {return Err(EmailErr::Unauthorized);}
                 let plan=serde_json::from_value(row.plan).map_err(anyhow::Error::from)?;
                 return Ok(Some(receipt(&mut tx,&plan).await?));
@@ -580,8 +580,8 @@ impl DraftTransferRepository for EmailPgRepo {
         plan: &DraftTransferPlan,
     ) -> Result<Option<MailboxKey>, MailboxError> {
         let row=sqlx::query!(r#"SELECT l.id,l.sync_generation,l.grant_generation FROM email_links l
-            WHERE l.id=$1 AND l.is_sync_active AND (l.macro_id=$2 OR EXISTS(SELECT 1 FROM macro_user_links u WHERE u.link_id=l.id AND u.primary_macro_id=$2))
-              AND EXISTS(SELECT 1 FROM email_links target WHERE target.id=$3 AND (target.macro_id=$2 OR EXISTS(SELECT 1 FROM macro_user_links u WHERE u.link_id=target.id AND u.primary_macro_id=$2)))"#,
+            WHERE l.id=$1 AND l.is_sync_active AND (l.rox_id=$2 OR EXISTS(SELECT 1 FROM rox_user_links u WHERE u.link_id=l.id AND u.primary_rox_id=$2))
+              AND EXISTS(SELECT 1 FROM email_links target WHERE target.id=$3 AND (target.rox_id=$2 OR EXISTS(SELECT 1 FROM rox_user_links u WHERE u.link_id=target.id AND u.primary_rox_id=$2)))"#,
             plan.request.source_link_id,plan.actor,plan.request.destination_link_id).fetch_optional(&self.pool).await.map_err(|_|MailboxError::Persistence)?;
         Ok(row.map(|r| MailboxKey {
             link_id: r.id,

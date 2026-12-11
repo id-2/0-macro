@@ -385,8 +385,8 @@ impl<B: BotFacts + 'static> DocumentRepo for PgDocumentRepo<B> {
                 u.id as user_profile_id, 
                 mui.first_name, 
                 mui.last_name
-            FROM macro_user_info mui
-            JOIN "User" u ON mui.macro_user_id = u.macro_user_id
+            FROM rox_user_info mui
+            JOIN "User" u ON mui.rox_user_id = u.rox_user_id
             WHERE u.id = ANY($1)
         "#,
             &ids
@@ -1130,7 +1130,7 @@ impl<B: BotFacts + 'static> DocumentRepo for PgDocumentRepo<B> {
             LEFT JOIN LATERAL (
                 SELECT github_username
                 FROM github_links
-                WHERE macro_id = request_user.user_id
+                WHERE rox_id = request_user.user_id
                 ORDER BY updated_at DESC
                 LIMIT 1
             ) gl ON true

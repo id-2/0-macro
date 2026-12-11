@@ -12,7 +12,7 @@ impl InboxCatalogRepository for PgInboxCatalog {
         actor: &RoxUserIdStr<'_>,
     ) -> Result<Vec<InboxCatalogFacts>, MailboxError> {
         Ok(
-            email_db_client::links::get::fetch_inbox_details_for_macro_id(&self.0, actor)
+            email_db_client::links::get::fetch_inbox_details_for_rox_id(&self.0, actor)
                 .await
                 .map_err(|_| MailboxError::Persistence)?
                 .into_iter()

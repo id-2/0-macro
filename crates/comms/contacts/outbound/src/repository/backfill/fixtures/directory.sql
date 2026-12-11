@@ -2,7 +2,7 @@
 -- DM with a message from a; e has an empty DM with a; new signed up and got
 -- a support channel with support; gone left a channel after the snapshot;
 -- f imported a's address; r was referred by a.
-INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
+INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES
 ('00000000-0000-4000-8000-000000000001', 'a', 'a@example.com', 'cus_backfill_a'),
 ('00000000-0000-4000-8000-000000000002', 'b', 'b@example.com', 'cus_backfill_b'),
 ('00000000-0000-4000-8000-000000000003', 'c', 'c@example.com', 'cus_backfill_c'),
@@ -14,7 +14,7 @@ INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES
 ('00000000-0000-4000-8000-000000000009', 'f', 'f@example.com', 'cus_backfill_f'),
 ('00000000-0000-4000-8000-00000000000a', 'r', 'r@example.com', 'cus_backfill_r');
 
-INSERT INTO "User" (id, email, macro_user_id) VALUES
+INSERT INTO "User" (id, email, rox_user_id) VALUES
 ('macro|a@example.com', 'a@example.com', '00000000-0000-4000-8000-000000000001'),
 ('macro|b@example.com', 'b@example.com', '00000000-0000-4000-8000-000000000002'),
 ('macro|c@example.com', 'c@example.com', '00000000-0000-4000-8000-000000000003'),
@@ -60,7 +60,7 @@ INSERT INTO comms_messages (id, sender_id, content, parent_entity_type, parent_e
 ('00000000-0000-4000-d000-000000000002', 'macro|e@example.com', 'old', 'channel', '00000000-0000-4000-c000-000000000004', '{"source": "slack"}');
 
 -- a's inbox knows x (not a user) and d; f's inbox knows a.
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider) VALUES
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider) VALUES
 ('00000000-0000-4000-a000-000000000001', 'macro|a@example.com', '00000000-0000-4000-8000-000000000001', 'a@example.com', 'GMAIL'),
 ('00000000-0000-4000-a000-000000000002', 'macro|f@example.com', '00000000-0000-4000-8000-000000000009', 'f@example.com', 'OUTLOOK');
 INSERT INTO email_contacts (id, link_id, email_address) VALUES

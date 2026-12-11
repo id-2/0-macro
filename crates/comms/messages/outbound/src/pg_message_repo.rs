@@ -550,7 +550,7 @@ impl MessageRepository for PgMessageRepository {
         let rows = sqlx::query!(
             r#"SELECT u.id, NULLIF(BTRIM(mui.first_name), 'N/A') AS first_name,
                       NULLIF(BTRIM(mui.last_name), 'N/A') AS last_name
-               FROM "User" u JOIN macro_user_info mui ON mui.macro_user_id = u.macro_user_id
+               FROM "User" u JOIN rox_user_info mui ON mui.rox_user_id = u.rox_user_id
                WHERE u.id = ANY($1)"#,
             sender_ids,
         )

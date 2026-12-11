@@ -18,11 +18,11 @@ const VIEWER = 'macro|self';
 
 const link = (
   id: string,
-  fields: Partial<Pick<EmailLink, 'macro_id' | 'removing'>> = {}
+  fields: Partial<Pick<EmailLink, 'rox_id' | 'removing'>> = {}
 ): EmailLink =>
   ({
     id,
-    macro_id: VIEWER,
+    rox_id: VIEWER,
     email_address: `${id}@example.com`,
     ...fields,
   }) as EmailLink;
@@ -93,7 +93,7 @@ describe('confirmed removal state', () => {
   it('scopes pending removals to their tab and session and clears them independently', () => {
     const client = new QueryClient();
     const response = {
-      links: [link('owned'), link('shared', { macro_id: 'macro|other' })],
+      links: [link('owned'), link('shared', { rox_id: 'macro|other' })],
     };
     const finishFirst = beginInboxRemoval(client, account, link('owned'));
     const finishSecond = beginInboxRemoval(client, account, link('owned'));
@@ -184,7 +184,7 @@ describe('confirmed removal state', () => {
   it('does not restore a successfully removed shared inbox when another disconnect fails', () => {
     const client = new QueryClient();
     let current = {
-      links: [link('failed'), link('shared', { macro_id: 'macro|other' })],
+      links: [link('failed'), link('shared', { rox_id: 'macro|other' })],
     };
     const failed = beginInboxRemoval(client, account, current.links[0]);
     current = withInboxRemovals(client, account, current);
@@ -244,7 +244,7 @@ describe('finishedRemovals', () => {
     rememberInboxRemoval(
       client,
       account,
-      link('shared', { macro_id: 'macro|owner' })
+      link('shared', { rox_id: 'macro|owner' })
     );
     expect(finishedRemovals(client, account, { links: [] })).toEqual([]);
   });
@@ -276,7 +276,7 @@ describe('withInboxRemoved', () => {
   });
 
   it('drops an inbox shared with the viewer', () => {
-    const shared = link('shared', { macro_id: 'macro|owner' });
+    const shared = link('shared', { rox_id: 'macro|owner' });
     expect(
       ids(withInboxRemoved([link('a'), shared], 'shared', VIEWER))
     ).toEqual(['a']);

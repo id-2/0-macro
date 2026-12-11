@@ -1,8 +1,8 @@
 -- Shared message threads and annotation geometry. Each anchor owns one root.
-INSERT INTO macro_user(id, username, email, stripe_customer_id)
+INSERT INTO rox_user(id, username, email, stripe_customer_id)
 VALUES ('a1111111-1111-1111-1111-111111111111', 'user', 'user@user.com', 'stripe_id'),
        ('a2222222-2222-2222-2222-222222222222', 'user2', 'user2@user.com', 'stripe_id2');
-INSERT INTO "User"(id, email, macro_user_id)
+INSERT INTO "User"(id, email, rox_user_id)
 VALUES ('macro|user@user.com', 'user@user.com', 'a1111111-1111-1111-1111-111111111111'),
        ('macro|user2@user.com', 'user2@user.com', 'a2222222-2222-2222-2222-222222222222');
 INSERT INTO "Document"(id, name, "fileType", owner)

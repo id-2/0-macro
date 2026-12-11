@@ -114,7 +114,7 @@ where
     match state
         .service
         .choose(
-            authorization.authorization.macro_user_id.clone(),
+            authorization.authorization.rox_user_id.clone(),
             &request.prompt,
         )
         .await

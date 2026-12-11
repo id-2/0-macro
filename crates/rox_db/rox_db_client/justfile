@@ -20,7 +20,7 @@ prepare_db:
 
 # Prepare DB for offline cache against dev database
 prepare_db_dev:
-    just sqlx::prepare_db $(../../../tooling/scripts/rds_database_url.sh macro-db-dev macrodb-password-dev macrodb)
+    just sqlx::prepare_db $(../../../tooling/scripts/rds_database_url.sh macro-db-dev roxdb-password-dev roxdb)
 
 migrate_db:
     just sqlx::migrate_db {{ DATABASE_URL }}
@@ -38,15 +38,15 @@ reset_db:
     just sqlx::reset_db {{ DATABASE_URL }}
 
 check_db_dev:
-    just sqlx::check_db $(../../../tooling/scripts/rds_database_url.sh macro-db-dev macrodb-password-dev macrodb)
+    just sqlx::check_db $(../../../tooling/scripts/rds_database_url.sh macro-db-dev roxdb-password-dev roxdb)
 
 check_db_prod:
     #!/usr/bin/env bash
     echo -e "\033[33mChecking pending migrations on PRODUCTION database...\033[0m"
-    just sqlx::check_db $(../../../tooling/scripts/rds_database_url.sh macro-db-prod macrodb-password-prod macrodb)
+    just sqlx::check_db $(../../../tooling/scripts/rds_database_url.sh macro-db-prod roxdb-password-prod roxdb)
 
 migrate_db_dev:
-    DATABASE_URL=$(../../../tooling/scripts/rds_database_url.sh macro-db-dev macrodb-password-dev macrodb) sqlx migrate run
+    DATABASE_URL=$(../../../tooling/scripts/rds_database_url.sh macro-db-dev roxdb-password-dev roxdb) sqlx migrate run
 
 migrate_db_prod:
     #!/usr/bin/env bash
@@ -55,7 +55,7 @@ migrate_db_prod:
     read -r response
     if [[ "$response" =~ ^[Yy]$ ]]; then
         echo "Running production migrations..."
-        DATABASE_URL=$(../../../tooling/scripts/rds_database_url.sh macro-db-prod macrodb-password-prod macrodb) sqlx migrate run
+        DATABASE_URL=$(../../../tooling/scripts/rds_database_url.sh macro-db-prod roxdb-password-prod roxdb) sqlx migrate run
     else
         echo "Migration cancelled."
     fi

@@ -855,7 +855,7 @@ fn bot_authentication_with_acting_user(bot_id: BotId) -> BotAuthentication {
             agent_via: None,
             routine_id: None,
             artifact_id: None,
-            macro_user_id: RoxUserIdStr::parse_from_str("macro|acting-bot@example.com").unwrap(),
+            rox_user_id: RoxUserIdStr::parse_from_str("macro|acting-bot@example.com").unwrap(),
             user_context: Default::default(),
         }),
     }

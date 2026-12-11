@@ -29,7 +29,7 @@ pub async fn handler<T: SystemStatusService, Auth: RoxAuthorizationService>(
     State(state): State<SystemStatusRouterState<T, Auth>>,
     authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Result<Json<SystemStatusHistory>, SystemStatusApiError> {
-    let caller = &authorization.authorization.user.macro_user_id;
+    let caller = &authorization.authorization.user.rox_user_id;
     let updates = state.service.history(caller).await?;
     Ok(Json(SystemStatusHistory { updates }))
 }

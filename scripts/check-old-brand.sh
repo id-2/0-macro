@@ -180,7 +180,7 @@ fi
 
 scan_names() {
   local names
-  names=$(find crates services apps/web/src packages -type f \( -name 'macro_*' -o -name '*_macro_*' \) 2>/dev/null | grep -v '/migrations/' | head -20)
+  names=$(find crates services apps/web/src packages -type f \( -name 'macro_*' -o -name '*_macro_*' \) 2>/dev/null | head -20)
   if [ -n "$names" ]; then
     echo "Старое имя в именах файлов:"
     printf '%s\n' "$names"

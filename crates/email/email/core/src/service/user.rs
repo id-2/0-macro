@@ -20,10 +20,10 @@ where
 {
     async fn get_user_email_senders(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
         link_id: uuid::Uuid,
     ) -> Result<Vec<crate::senders::SendAsAddress>, EmailErr> {
-        let inboxes = self.email_repo.user_accessible_inboxes(macro_id).await?;
+        let inboxes = self.email_repo.user_accessible_inboxes(rox_id).await?;
         let link = inboxes
             .iter()
             .find(|link| link.id == link_id)
@@ -43,9 +43,9 @@ where
 
     async fn get_user_email_labels(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
     ) -> Result<Vec<LinkLabel>, EmailErr> {
-        let inboxes = self.email_repo.user_accessible_inboxes(macro_id).await?;
+        let inboxes = self.email_repo.user_accessible_inboxes(rox_id).await?;
         let mut labels = Vec::new();
 
         // Preserve the REST analog's stable inbox order and each inbox's
@@ -60,9 +60,9 @@ where
 
     async fn get_user_email_links(
         &self,
-        macro_id: RoxUserIdStr<'static>,
+        rox_id: RoxUserIdStr<'static>,
     ) -> Result<Vec<UserEmailLink>, EmailErr> {
-        let details = self.email_repo.user_inbox_details(macro_id).await?;
+        let details = self.email_repo.user_inbox_details(rox_id).await?;
         let mut links = Vec::with_capacity(details.len());
         for details in details {
             let filters = self.email_repo.user_sender_filters(details.id).await?;

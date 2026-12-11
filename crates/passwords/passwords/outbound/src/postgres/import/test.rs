@@ -298,9 +298,9 @@ async fn format_check_widening_keeps_old_rows_valid_and_migrates_up_down_up(pool
     };
     before_widening.run(&pool).await.unwrap();
     let user = Uuid::now_v7();
-    sqlx::query!("INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, 'owner', 'owner@example.com', 'owner')", user)
+    sqlx::query!("INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, 'owner', 'owner@example.com', 'owner')", user)
         .execute(&pool).await.unwrap();
-    sqlx::query!(r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ('macro|owner@example.com', 'owner@example.com', $1)"#, user)
+    sqlx::query!(r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ('macro|owner@example.com', 'owner@example.com', $1)"#, user)
         .execute(&pool).await.unwrap();
     let team = Uuid::now_v7();
     sqlx::query!("INSERT INTO team (id, name, owner_id) VALUES ($1, 'Import team', 'macro|owner@example.com')", team)

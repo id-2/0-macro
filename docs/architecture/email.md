@@ -509,7 +509,7 @@ behavior respectively, not complete view isolation. The native image adapter
 test substitutes platform detection and transport to exercise Tauri behavior.
 
 Two narrow shared pure utilities are allowed: `@core/util/base64` for the existing
-codec semantics and `@core/user/macroId` for validated identity formatting. The
+codec semantics and `@core/user/roxId` for validated identity formatting. The
 attachment pill also reuses the static MIME/file-type map; its shared
 `EntityIcon` component has the app coupling described above. Do not generalize
 the pure utility exceptions to the corresponding barrels.

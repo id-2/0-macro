@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT (\n            EXISTS(SELECT 1 FROM rox_user_voice v WHERE v.rox_user_id = $1)\n            OR EXISTS(SELECT 1 FROM email_links el WHERE el.fusionauth_user_id = $2)\n            OR EXISTS(SELECT 1 FROM email_links_history elh WHERE elh.fusionauth_user_id = $2)\n            OR EXISTS(SELECT 1 FROM email_mailbox_custodians emc WHERE emc.fusionauth_user_id = $2)\n            OR EXISTS(SELECT 1 FROM github_links gl WHERE gl.fusionauth_user_id = $1)\n            OR EXISTS(SELECT 1 FROM microsoft_oauth_grants mg WHERE mg.fusionauth_user_id = $2)\n            OR EXISTS(SELECT 1 FROM microsoft_oauth_grant_versions mgv WHERE mgv.fusionauth_user_id = $2)\n        ) AS \"has_refs!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "has_refs!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "bd3f78e787893d0e425f9cd1ab8867328e5e6a6431d69d05845403f1aeb8f172"
+}

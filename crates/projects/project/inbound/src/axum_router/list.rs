@@ -39,7 +39,7 @@ where
 {
     let list = state
         .service
-        .list(&user.authorization.user.macro_user_id)
+        .list(&user.authorization.user.rox_user_id)
         .await?;
     Ok(Json(list))
 }

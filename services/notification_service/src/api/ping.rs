@@ -155,7 +155,7 @@ pub(crate) async fn send_ping(
         .notifications
         .send(
             PingSender {
-                user: user.macro_user_id,
+                user: user.rox_user_id,
                 opaque_id: user.user_context.fusion_user_id,
                 agent_id: user.agent_id,
             },

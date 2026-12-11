@@ -1,8 +1,8 @@
-INSERT INTO macro_user (id, username, email, stripe_customer_id)
+INSERT INTO rox_user (id, username, email, stripe_customer_id)
 VALUES ('019a0000-0000-7000-8000-000000000001', 'outlook-migration', 'migration@example.com', 'migration-test');
-INSERT INTO "User" (id, email, macro_user_id)
+INSERT INTO "User" (id, email, rox_user_id)
 VALUES ('macro|migration@example.com', 'migration@example.com', '019a0000-0000-7000-8000-000000000001');
-INSERT INTO email_links (id, macro_id, fusionauth_user_id, email_address, provider)
+INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
 VALUES ('019a0000-0000-7000-8000-000000000002', 'macro|migration@example.com', 'migration-test', 'migration@example.com', 'GMAIL');
 INSERT INTO email_threads (id, link_id, provider_id)
 VALUES ('019a0000-0000-7000-8000-000000000003', '019a0000-0000-7000-8000-000000000002', 'gmail-thread');

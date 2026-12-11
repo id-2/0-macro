@@ -147,6 +147,6 @@ async fn accessible_inboxes_include_the_owners_link(pool: Pool<Postgres>) -> Res
         .await
         .into_rootcause()?
         .expect("fixture link exists");
-    assert_eq!(repo.accessible_inboxes(&link.macro_id).await?, [id(LINK)]);
+    assert_eq!(repo.accessible_inboxes(&link.rox_id).await?, [id(LINK)]);
     Ok(())
 }

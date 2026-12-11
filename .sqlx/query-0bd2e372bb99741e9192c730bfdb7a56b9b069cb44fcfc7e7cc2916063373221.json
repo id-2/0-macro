@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                DELETE FROM email_links\n                WHERE id = $1\n                    AND rox_id = $2\n                    AND NOT is_sync_active\n                    AND sync_generation = $3\n                    AND disconnect_requested_at IS NULL\n                ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "0bd2e372bb99741e9192c730bfdb7a56b9b069cb44fcfc7e7cc2916063373221"
+}

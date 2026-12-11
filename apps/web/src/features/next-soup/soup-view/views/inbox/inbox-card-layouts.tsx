@@ -446,13 +446,13 @@ const createSenderDisplayName = (
   senderId: () => string | undefined,
   fallbackName?: () => string | undefined
 ) => {
-  const macroId = () => {
+  const roxId = () => {
     const id = senderId();
     return id ? tryRoxId(id) : undefined;
   };
 
   const displayName = () => {
-    const id = macroId();
+    const id = roxId();
     return id ? getDisplayName(id) : undefined;
   };
 

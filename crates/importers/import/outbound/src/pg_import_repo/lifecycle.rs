@@ -161,10 +161,10 @@ impl PgImportRepo {
             if self.workspace_source == ImportSource::GoogleDrive {
                 sqlx::query!(
                     r#"
-                SELECT macro_id, fingerprint AS "fingerprint!"
+                SELECT rox_id, fingerprint AS "fingerprint!"
                 FROM import_entity_written
                 WHERE import_id = $1 AND fingerprint IS NOT NULL
-                  AND ((kind = 'document' AND macro_id::text <> $2) OR kind = 'stale_copy')
+                  AND ((kind = 'document' AND rox_id::text <> $2) OR kind = 'stale_copy')
                 "#,
                     import_id,
                     entity_id,
@@ -173,7 +173,7 @@ impl PgImportRepo {
                 .await
                 .map_err(map_sqlx_error)?
                 .into_iter()
-                .map(|copy| (copy.macro_id, copy.fingerprint))
+                .map(|copy| (copy.rox_id, copy.fingerprint))
                 .unzip()
             } else {
                 (Vec::new(), Vec::new())
@@ -215,7 +215,7 @@ impl PgImportRepo {
         if !stale_ids.is_empty() {
             sqlx::query!(
                 r#"
-                INSERT INTO import_entity_written (import_id, kind, object, macro_id, fingerprint)
+                INSERT INTO import_entity_written (import_id, kind, object, rox_id, fingerprint)
                 SELECT $1, 'stale_copy', copy.id::text, copy.id, copy.fingerprint
                 FROM UNNEST($2::uuid[], $3::jsonb[]) AS copy(id, fingerprint)
                 ON CONFLICT DO NOTHING

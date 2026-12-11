@@ -52,7 +52,7 @@ async fn insert_link(pool: &PgPool, owner_id: &str) -> Uuid {
     sqlx::query!(
         r#"
         INSERT INTO email_links (
-            id, macro_id, fusionauth_user_id, email_address, provider
+            id, rox_id, fusionauth_user_id, email_address, provider
         )
         VALUES ($1, $2, $2, $3, 'GMAIL')
         "#,
@@ -67,14 +67,14 @@ async fn insert_link(pool: &PgPool, owner_id: &str) -> Uuid {
 }
 
 async fn insert_user(pool: &PgPool, id: &str) {
-    let macro_user_id = Uuid::now_v7();
-    let stripe_customer_id = format!("cus_{macro_user_id}");
+    let rox_user_id = Uuid::now_v7();
+    let stripe_customer_id = format!("cus_{rox_user_id}");
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, $2, $3, $4)
         "#,
-        macro_user_id,
+        rox_user_id,
         id,
         id,
         stripe_customer_id,
@@ -85,12 +85,12 @@ async fn insert_user(pool: &PgPool, id: &str) {
     let email = id.rsplit_once('|').map(|(_, email)| email).unwrap_or(id);
     sqlx::query!(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         VALUES ($1, $2, $3)
         "#,
         id,
         email,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await
@@ -3103,7 +3103,7 @@ async fn delegated_inbox_source_grants_calendar_visibility(pool: PgPool) {
     .unwrap();
     sqlx::query!(
         r#"
-        INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
+        INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
         VALUES ($1, $2, $3)
         "#,
         primary_id,
@@ -3177,7 +3177,7 @@ async fn identical_uids_from_distinct_inboxes_remain_distinct_and_link_scoped(po
     .unwrap();
     sqlx::query!(
         r#"
-        INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
+        INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
         VALUES ($1, $2, $3)
         "#,
         primary_id,
@@ -3721,7 +3721,7 @@ async fn mutation_target_resolves_only_for_visible_requesters(pool: PgPool) {
         .event_id;
     sqlx::query!(
         r#"
-        INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
+        INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
         VALUES ($1, $2, $3)
         "#,
         delegate_id,
@@ -3909,7 +3909,7 @@ async fn a_delegate_takes_the_delegated_calendars_zone_until_they_own_one(pool: 
         inbox_with_primary_calendar(&repo, &pool, owner_id, "America/New_York").await;
     sqlx::query!(
         r#"
-        INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
+        INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
         VALUES ($1, $2, $3)
         "#,
         delegate_id,
@@ -3979,7 +3979,7 @@ async fn creation_target_actor_is_owned_inboxes_not_the_calendar_inbox(pool: PgP
     grant_and_provider_ids(&repo, link_id).await;
     sqlx::query!(
         r#"
-        INSERT INTO macro_user_links (primary_macro_id, child_macro_id, link_id)
+        INSERT INTO rox_user_links (primary_rox_id, child_rox_id, link_id)
         VALUES ($1, $2, $3)
         "#,
         delegate_id,

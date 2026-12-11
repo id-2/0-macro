@@ -660,7 +660,7 @@ where
                 .collect(),
         )
         .map(|tree| GetChannelsRequest {
-            macro_id: user.clone(),
+            rox_id: user.clone(),
             limit: Some(channel_ids.len() as u32),
             include_frecency: false,
             query: Query::Sort(SimpleSortMethod::UpdatedAt, Some(tree)),
@@ -678,7 +678,7 @@ where
             // candidate that fails hydration is lost from the page.
             view: PreviewView::StandardLabel(PreviewViewStandardLabel::All),
             link_ids: link_ids.clone(),
-            macro_id: user.clone(),
+            rox_id: user.clone(),
             limit: Some(email_ids.len() as u32),
             query: Query::Sort(SimpleSortMethod::UpdatedAt, Some(tree)),
             include_frecency: false,
@@ -1122,7 +1122,7 @@ where
                     .collect(),
             )?;
             Some(GetChannelsRequest {
-                macro_id: user.clone(),
+                rox_id: user.clone(),
                 limit: Some(channel_ids.len() as u32),
                 include_frecency: false,
                 query: Query::Sort(
@@ -1139,7 +1139,7 @@ where
                     .collect(),
             )?;
             Some(GetThreadReplyRowsRequest {
-                macro_id: user.clone(),
+                rox_id: user.clone(),
                 limit: Some(thread_ids.len() as u32),
                 query: Query::Sort(
                     SimpleSortMethod::UpdatedAt,
@@ -1157,7 +1157,7 @@ where
             Some(GetEmailsRequest {
                 view: template.view.clone(),
                 link_ids: template.link_ids.clone(),
-                macro_id: user.clone(),
+                rox_id: user.clone(),
                 limit: Some(email_ids.len() as u32),
                 query: Query::Sort(
                     SimpleSortMethod::UpdatedAt,

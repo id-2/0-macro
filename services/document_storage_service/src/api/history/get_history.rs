@@ -19,7 +19,7 @@ use {
             (status = 500, body=GenericErrorResponse),
         )
     )]
-#[tracing::instrument(skip(ctx, user), fields(user_id=?user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(ctx, user), fields(user_id=?user.authorization.user.rox_user_id))]
 pub async fn get_history_handler(
     State(ctx): State<ApiContext>,
     api_version: Extension<ApiVersionEnum>,
@@ -29,13 +29,13 @@ pub async fn get_history_handler(
 
     let history = match rox_db_client::history::get_user_history(
         &ctx.db,
-        user.authorization.user.macro_user_id.as_ref(),
+        user.authorization.user.rox_user_id.as_ref(),
     )
     .await
     {
         Ok(history) => history,
         Err(e) => {
-            tracing::error!(error=?e, user_id=?user.authorization.user.macro_user_id, "unable to get history");
+            tracing::error!(error=?e, user_id=?user.authorization.user.rox_user_id, "unable to get history");
             return GenericResponse::builder()
                 .message("unable to get history")
                 .is_error(true)

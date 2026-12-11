@@ -238,7 +238,7 @@ pub async fn approve_pairing_handler<S: HarnessService, Auth: RoxAuthorizationSe
     let harness = state
         .service
         .approve_pairing(
-            authorization.authorization.user.macro_user_id,
+            authorization.authorization.user.rox_user_id,
             &path.code,
             req,
         )
@@ -301,7 +301,7 @@ pub async fn list_harnesses_handler<S: HarnessService, Auth: RoxAuthorizationSer
     Ok(Json(
         state
             .service
-            .list_harnesses(authorization.authorization.user.macro_user_id)
+            .list_harnesses(authorization.authorization.user.rox_user_id)
             .await?,
     ))
 }
@@ -332,7 +332,7 @@ pub async fn patch_harness_handler<S: HarnessService, Auth: RoxAuthorizationServ
         state
             .service
             .patch_harness(
-                authorization.authorization.user.macro_user_id,
+                authorization.authorization.user.rox_user_id,
                 path.harness_id,
                 req,
             )
@@ -359,7 +359,7 @@ pub async fn list_directory_handler<S: HarnessService, Auth: RoxAuthorizationSer
     Ok(Json(
         state
             .service
-            .list_directory(authorization.authorization.user.macro_user_id)
+            .list_directory(authorization.authorization.user.rox_user_id)
             .await?,
     ))
 }
@@ -393,7 +393,7 @@ pub async fn set_team_access_handler<S: HarnessService, Auth: RoxAuthorizationSe
     state
         .service
         .set_team_access(
-            authorization.authorization.macro_user_id,
+            authorization.authorization.rox_user_id,
             path.harness_id,
             req,
         )
@@ -423,7 +423,7 @@ pub async fn list_residents_handler<S: HarnessService, Auth: RoxAuthorizationSer
         state
             .service
             .list_residents(
-                authorization.authorization.user.macro_user_id,
+                authorization.authorization.user.rox_user_id,
                 path.harness_id,
             )
             .await?,
@@ -452,7 +452,7 @@ pub async fn delete_harness_handler<S: HarnessService, Auth: RoxAuthorizationSer
     state
         .service
         .delete_harness(
-            authorization.authorization.user.macro_user_id,
+            authorization.authorization.user.rox_user_id,
             path.harness_id,
         )
         .await?;

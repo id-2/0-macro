@@ -129,9 +129,9 @@ async fn fixture(pool: &PgPool, version: i64) -> Uuid {
     migrate_below(pool, version).await;
     for id in [OWNER, MEMBER, OUTSIDER] {
         let uid = rox_uuid::generate_uuid_v7();
-        sqlx::query!("INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)", uid, id).execute(pool).await.unwrap();
+        sqlx::query!("INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)", uid, id).execute(pool).await.unwrap();
         sqlx::query!(
-            r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+            r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
             id,
             uid
         )
@@ -1120,7 +1120,7 @@ async fn read_proof_follows_copy_stage_precedence_and_guards(pool: PgPool) {
     let third_owner = "macro|deal-copy-third@example.com";
     let third_uid = rox_uuid::generate_uuid_v7();
     sqlx::query!(
-        "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
+        "INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2)",
         third_uid,
         third_owner
     )
@@ -1128,7 +1128,7 @@ async fn read_proof_follows_copy_stage_precedence_and_guards(pool: PgPool) {
     .await
     .unwrap();
     sqlx::query!(
-        r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $1, $2)"#,
+        r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2)"#,
         third_owner,
         third_uid
     )

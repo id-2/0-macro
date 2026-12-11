@@ -47,27 +47,27 @@ async fn insert_bot_token(
 }
 
 async fn insert_user(pool: &PgPool) {
-    let macro_user_id = Uuid::new_v4();
+    let rox_user_id = Uuid::new_v4();
     sqlx::query!(
         r#"
-        INSERT INTO macro_user (id, username, email, stripe_customer_id)
+        INSERT INTO rox_user (id, username, email, stripe_customer_id)
         VALUES ($1, $2, $2, $3)
         "#,
-        macro_user_id,
+        rox_user_id,
         USER_EMAIL,
-        format!("stripe_{macro_user_id}"),
+        format!("stripe_{rox_user_id}"),
     )
     .execute(pool)
     .await
     .unwrap();
     sqlx::query!(
         r#"
-        INSERT INTO "User" (id, email, macro_user_id)
+        INSERT INTO "User" (id, email, rox_user_id)
         VALUES ($1, $2, $3)
         "#,
         FUSION_USER_ID,
         USER_EMAIL,
-        macro_user_id,
+        rox_user_id,
     )
     .execute(pool)
     .await
@@ -158,7 +158,7 @@ async fn resolves_acting_users_by_macro_or_fusion_identifier(pool: PgPool) {
             .await
             .unwrap()
             .expect("acting user");
-        assert_eq!(user.macro_user_id.as_ref(), USER_ID);
+        assert_eq!(user.rox_user_id.as_ref(), USER_ID);
         assert_eq!(user.fusion_user_id, FUSION_USER_ID);
         assert_eq!(user.organization_id, None);
     }

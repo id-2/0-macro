@@ -1,10 +1,10 @@
--- Run on DEV writer / macrodb after monitoring-role.sql, before starting Alloy.
+-- Run on DEV writer / roxdb after monitoring-role.sql, before starting Alloy.
 -- This never changes RDS parameters, resets statistics, or restarts the database.
 \set ON_ERROR_STOP on
 DO $$
 BEGIN
-  IF current_database() <> 'macrodb' THEN
-    RAISE EXCEPTION 'Connect to macrodb before enabling query monitoring';
+  IF current_database() <> 'roxdb' THEN
+    RAISE EXCEPTION 'Connect to roxdb before enabling query monitoring';
   END IF;
   IF NOT ('pg_stat_statements' = ANY(string_to_array(
       replace(current_setting('shared_preload_libraries'), ' ', ''), ','))) THEN

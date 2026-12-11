@@ -8,7 +8,7 @@
     "root": "m0",
     "userId": "macro|owner@example.com"
   },
-  "macroTaskId": "t1",
+  "roxTaskId": "t1",
   "priority": "high",
   "computer": true,
   "status": "blocked",

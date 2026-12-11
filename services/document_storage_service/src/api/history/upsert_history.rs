@@ -35,7 +35,7 @@ pub struct Params {
         (status = 500, body=GenericErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, user, history_access), fields(user_id=?user.authorization.user.macro_user_id))]
+#[tracing::instrument(skip(ctx, user, history_access), fields(user_id=?user.authorization.user.rox_user_id))]
 pub async fn upsert_history_handler(
     history_access: HistoryAccessExtractor<
         ViewAccessLevel,
@@ -88,7 +88,7 @@ pub async fn upsert_history_handler(
 
     if let Err(e) = rox_db_client::history::upsert_user_history(
         &mut transaction,
-        user.authorization.user.macro_user_id.clone(),
+        user.authorization.user.rox_user_id.clone(),
         item_id.as_str(),
         item_type.as_str(),
     )
@@ -106,7 +106,7 @@ pub async fn upsert_history_handler(
         && let Err(e) = rox_db_client::document::track_document::track_document(
             &mut transaction,
             item_id.as_str(),
-            Some(user.authorization.user.macro_user_id.as_ref()),
+            Some(user.authorization.user.rox_user_id.as_ref()),
         )
         .await
     {

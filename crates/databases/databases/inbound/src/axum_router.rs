@@ -212,7 +212,7 @@ pub(crate) fn viewer_of<Authorization>(
     user: &RoxAuthorizationExtractor<Authorization, UserOrInternal>,
 ) -> Viewer {
     Viewer {
-        user_id: user.authorization.user.macro_user_id.clone(),
+        user_id: user.authorization.user.rox_user_id.clone(),
         acting_bot: None,
     }
 }

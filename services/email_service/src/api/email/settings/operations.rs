@@ -16,7 +16,7 @@ pub async fn handler(
     link: Extension<Link>,
 ) -> Result<Json<Vec<MailboxSettingsOperation>>, Response> {
     ctx.mailbox_settings
-        .pending_operations(&authorization.authorization.user.macro_user_id, link.id)
+        .pending_operations(&authorization.authorization.user.rox_user_id, link.id)
         .await
         .map(Json)
         .map_err(super::super::labels::settings_error)
