@@ -41,3 +41,5 @@ CRM: [selective email contribution design](design/crm-selective-email-contributi
 
 Passwords: [vault design](design/passwords.md) and
 [admission after the rollout](design/vault-access-rollout.md).
+
+Extensions: [platform & Marketplace ADR](architecture/rox-extensions-adr.md).
