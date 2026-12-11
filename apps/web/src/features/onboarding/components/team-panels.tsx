@@ -31,8 +31,8 @@ export function OnTeamPanel(props: {
           when={(props.invited ?? 0) > 0}
           fallback={
             <p class="max-w-xs text-xs text-ink-muted leading-snug">
-              Команда создана — всё, что добавляют коллеги в Rox,
-              доступно и вам.
+              Команда создана — всё, что добавляют коллеги в Rox, доступно и
+              вам.
             </p>
           }
         >
@@ -44,7 +44,9 @@ export function OnTeamPanel(props: {
         </Show>
       </div>
       <ContinueButton
-        label={props.finishing ? 'Открываем рабочее пространство…' : 'Продолжить'}
+        label={
+          props.finishing ? 'Открываем рабочее пространство…' : 'Продолжить'
+        }
         disabled={props.finishing}
         onClick={props.onContinue}
         secondary={

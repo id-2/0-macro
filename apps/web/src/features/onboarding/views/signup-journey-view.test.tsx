@@ -50,9 +50,7 @@ describe('sign-up starts before authentication', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: 'Коралловый' }));
     fireEvent.click(screen.getByRole('button', { name: 'Начать' }));
-    expect(
-      screen.queryByRole('heading', { name: /Какие функции/ })
-    ).toBeNull();
+    expect(screen.queryByRole('heading', { name: /Какие функции/ })).toBeNull();
     expect(readSignupDraft()).toEqual({
       step: 'security',
       accent: '#f77d67',

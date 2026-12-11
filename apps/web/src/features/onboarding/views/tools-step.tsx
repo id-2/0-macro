@@ -139,7 +139,8 @@ export function ToolsStep(props: { onContinue: () => void }) {
           }
         >
           <p class="py-6 text-center text-sm text-ink-muted">
-            По запросу «{catalog.search()}» интеграций не найдено. Попробуйте другое название.
+            По запросу «{catalog.search()}» интеграций не найдено. Попробуйте
+            другое название.
           </p>
         </Show>
         <Show when={catalog.hasMore()}>

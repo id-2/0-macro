@@ -237,11 +237,12 @@ describe('onboarding flow', () => {
     await screen.findByRole('button', { name: 'Connected to Linear' });
     click('Продолжить');
 
-    await heading('Соберите команду.');
+    await heading('Создайте организацию.');
     expect(screen.getByDisplayValue('Acme')).toBeTruthy();
+    expect(screen.getByDisplayValue('acme')).toBeTruthy();
     expect(screen.getByDisplayValue('grace@acme.com')).toBeTruthy();
-    click('Создать команду и пригласить 2');
-    await screen.findByText("Вы в команде Acme");
+    click('Создать организацию и пригласить 2');
+    await screen.findByText('Вы в команде Acme');
     expect(fake.calls()).toContain(
       'createTeam:Acme:grace@acme.com,alan@acme.com'
     );
@@ -286,19 +287,19 @@ describe('onboarding flow', () => {
     await heading('Подключите инструменты.');
   });
 
-  it('requires a team for a work domain and lets the creator close it to the domain', async () => {
+  it('lets a work domain create an organization with address and close domain join', async () => {
     const { fake } = setup({ resume: 'team' });
-    await heading('Соберите команду.');
+    await heading('Создайте организацию.');
     await screen.findByDisplayValue('Acme');
+    expect(screen.getByDisplayValue('acme')).toBeTruthy();
 
-    expect(screen.queryByRole('button', { name: 'Пропустить пока' })).toBeNull();
     const domainJoin = screen.getByRole('switch', {
       name: /^Разрешить присоединение с почтой @acme.com/,
     });
     expect((domainJoin as HTMLInputElement).checked).toBe(true);
 
     fireEvent.click(domainJoin);
-    click('Создать команду и пригласить 2');
+    click('Создать организацию и пригласить 2');
     await waitFor(() =>
       expect(fake.calls()).toContain(
         'createTeam:Acme:grace@acme.com,alan@acme.com:closed'
@@ -308,13 +309,15 @@ describe('onboarding flow', () => {
 
   it('explains each domain switch without toggling it', async () => {
     setup({ resume: 'team' });
-    await heading('Соберите команду.');
+    await heading('Создайте организацию.');
     await screen.findByDisplayValue('Acme');
 
     const domainJoin = screen.getByRole('switch', {
       name: /^Разрешить присоединение с почтой @acme.com/,
     }) as HTMLInputElement;
-    const joinInfo = screen.getByRole('button', { name: 'О присоединении по домену' });
+    const joinInfo = screen.getByRole('button', {
+      name: 'О присоединении по домену',
+    });
     expect(joinInfo.getAttribute('aria-description')).toMatch(
       /автоматически присоединятся/
     );
@@ -334,14 +337,14 @@ describe('onboarding flow', () => {
 
   it('notifies the domain only while domain join is on', async () => {
     const { fake } = setup({ resume: 'team' });
-    await heading('Соберите команду.');
+    await heading('Создайте организацию.');
     await screen.findByDisplayValue('Acme');
 
     const domainJoin = screen.getByRole('switch', {
       name: /^Разрешить присоединение с почтой @acme.com/,
     }) as HTMLInputElement;
     const notify = screen.getByRole('switch', {
-      name: /^Сообщить команде по почте/,
+      name: /^Сообщить коллегам по почте/,
     }) as HTMLInputElement;
     expect(notify.checked).toBe(true);
     expect(notify.disabled).toBe(false);
@@ -357,7 +360,7 @@ describe('onboarding flow', () => {
     expect(notify.checked).toBe(true);
 
     fireEvent.click(notify);
-    click('Создать команду и пригласить 2');
+    click('Создать организацию и пригласить 2');
     await waitFor(() =>
       expect(fake.calls()).toContainEqual(
         expect.stringMatching(/^createTeam:Acme:[^:]+:quiet$/)
@@ -377,9 +380,9 @@ describe('onboarding flow', () => {
 
   it('shows the created team with its invite link before continuing', async () => {
     const { fake, navigate } = setup({ resume: 'team' });
-    await heading('Соберите команду.');
-    click('Создать команду и пригласить 2');
-    await screen.findByText("Вы в команде Acme");
+    await heading('Создайте организацию.');
+    click('Создать организацию и пригласить 2');
+    await screen.findByText('Вы в команде Acme');
     expect(fake.world.teams).toEqual([
       { name: 'Acme', ownerId: FAKE_VIEWER_ID },
     ]);
@@ -412,7 +415,7 @@ describe('onboarding flow', () => {
         failures: { teamInviteLink: 'Not an admin' },
       },
     });
-    await screen.findByText("Вы в команде Acme");
+    await screen.findByText('Вы в команде Acme');
     click('Скопировать ссылку-приглашение');
     await waitFor(() => expect(fake.calls()).toContain('copyTeamInviteLink'));
     expect(fake.events().map((e) => e.data)).not.toContainEqual({
@@ -425,69 +428,42 @@ describe('onboarding flow', () => {
     ).toBe(false);
   });
 
-  it('offers personal addresses referrals instead of a team', async () => {
-    const { fake, navigate } = setup({
+  it('lets personal addresses choose organization name and rox.one/@handle without auto-creating', async () => {
+    const { fake } = setup({
       resume: 'team',
       world: { record: { status: 'active', suggestedTeamDomain: undefined } },
     });
-    await heading('Пригласите друзей.');
-    expect(
-      screen.getByText('Получите AI-кредиты на $10 за каждого, кто зарегистрируется.')
-    ).toBeTruthy();
-    expect(screen.queryByText('Название рабочего пространства')).toBeNull();
-    expect(screen.queryByRole('switch')).toBeNull();
-    const send = screen.getByRole('button', { name: 'Отправить приглашения' });
-    expect(send.hasAttribute('disabled')).toBe(true);
-
-    click('Скопировать реферальную ссылку');
-    await waitFor(() =>
-      expect(fake.events()).toContainEqual({
-        event: 'onboarding_v4_team',
-        data: { action: 'referral_link_copied' },
-      })
-    );
-    expect(fake.calls()).toContain('copyReferralLink');
-
-    fireEvent.input(screen.getByLabelText('Друг 1 email'), {
-      target: { value: 'grace@example.com' },
-    });
-    fireEvent.input(screen.getByLabelText('Друг 2 email'), {
-      target: { value: 'alan@example.com' },
-    });
-    click('Отправить приглашения: 2');
-
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/home'));
-    expect(fake.calls()).toContain(
-      'sendReferralInvites:grace@example.com,alan@example.com'
-    );
+    await heading('Создайте организацию.');
     expect(fake.calls().some((c) => c.startsWith('createTeam'))).toBe(false);
-    expect(fake.events()).toContainEqual({
-      event: 'onboarding_v4_team',
-      data: { action: 'referrals_sent', invites_sent: 2 },
-    });
-    expect(screen.queryByText('Free Claude & GPT for 30 days.')).toBeNull();
-  });
+    expect(screen.getByText('Название организации')).toBeTruthy();
+    expect(screen.getByText('Адрес организации на rox.one')).toBeTruthy();
+    expect(screen.queryByRole('switch')).toBeNull();
 
-  it('keeps the referral addresses when no invite could be sent', async () => {
-    const { fake } = setup({
-      resume: 'team',
-      world: {
-        record: { status: 'active', suggestedTeamDomain: undefined },
-        failures: { referralInvites: 'Send failed' },
-      },
-    });
-    await heading('Пригласите друзей.');
-    fireEvent.input(screen.getByLabelText('Друг 1 email'), {
-      target: { value: 'grace@example.com' },
-    });
-    click('Отправить приглашения: 1');
-    await waitFor(() =>
-      expect(fake.calls()).toContain('sendReferralInvites:grace@example.com')
-    );
-    await screen.findByRole('button', { name: 'Отправить приглашения: 1' });
-    expect(screen.getByDisplayValue('grace@example.com')).toBeTruthy();
+    const submit = screen.getByRole('button', { name: 'Создать организацию' });
+    expect(submit.hasAttribute('disabled')).toBe(true);
+
+    const nameInput = document.getElementById('team-name') as HTMLInputElement;
+    const handleInput = document.getElementById(
+      'team-handle'
+    ) as HTMLInputElement;
+    expect(nameInput).toBeTruthy();
+    expect(handleInput).toBeTruthy();
+
+    // Cyrillic name auto-suggests a clean Latin handle + live profile URL
+    fireEvent.input(nameInput, { target: { value: 'Студия Рокс' } });
+    expect(handleInput.value).toBe('studiya-roks');
+    expect(screen.getByText('https://rox.one/@studiya-roks')).toBeTruthy();
+    expect(submit.hasAttribute('disabled')).toBe(false);
+
+    // User can customize the handle explicitly
+    fireEvent.input(handleInput, { target: { value: 'rox-studio' } });
+    expect(screen.getByText('https://rox.one/@rox-studio')).toBeTruthy();
+
+    click('Создать организацию');
+    await screen.findByText('Вы в команде Студия Рокс');
+    expect(fake.calls()).toContain('createTeam:Студия Рокс::closed');
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Пригласите друзей.' })
+      await screen.findByText('Организация «Студия Рокс» создана')
     ).toBeTruthy();
   });
 
@@ -499,22 +475,20 @@ describe('onboarding flow', () => {
         failures: { record: 'Read failed' },
       },
     });
-    await heading('Соберите команду.');
+    await heading('Создайте организацию.');
     expect(screen.queryByText('Пригласите друзей.')).toBeNull();
-    expect(screen.getByText('Название рабочего пространства')).toBeTruthy();
+    expect(screen.getByText('Название организации')).toBeTruthy();
   });
 
-  it('lets personal addresses skip referrals', async () => {
+  it('lets personal addresses skip organization creation', async () => {
     const { fake, navigate } = setup({
       resume: 'team',
       world: { record: { status: 'active', suggestedTeamDomain: undefined } },
     });
-    await heading('Пригласите друзей.');
+    await heading('Создайте организацию.');
     click('Пропустить пока');
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/home'));
-    expect(fake.calls().some((c) => c.startsWith('sendReferralInvites'))).toBe(
-      false
-    );
+    expect(fake.calls().some((c) => c.startsWith('createTeam'))).toBe(false);
     expect(
       fake
         .events()
@@ -536,7 +510,7 @@ describe('onboarding flow', () => {
     localStorage.clear();
     sessionStorage.clear();
     setup({ step: 'plan' });
-    await heading('Соберите команду.');
+    await heading('Создайте организацию.');
     expect(screen.queryByText('Get more with Pro.')).toBeNull();
     expect(screen.queryByText('Free Claude & GPT for 30 days.')).toBeNull();
   });
@@ -567,7 +541,7 @@ describe('onboarding flow', () => {
 
   it('prefers saved progress over the step link', async () => {
     setup({ resume: 'team', step: 'plan' });
-    await heading('Соберите команду.');
+    await heading('Создайте организацию.');
   });
 
   it('ignores a legacy checkout return and resumes saved progress', async () => {
@@ -609,7 +583,7 @@ describe('onboarding flow', () => {
 
   it('resumes the saved step, and Back returns to the previous one', async () => {
     setup({ resume: 'team' });
-    await heading('Соберите команду.');
+    await heading('Создайте организацию.');
     click('Вернуться на предыдущий шаг');
     await heading('Подключите инструменты.');
     expect(readSavedStep(FAKE_VIEWER_ID)).toBe('tools');
@@ -644,7 +618,7 @@ describe('onboarding flow', () => {
 
   it('preserves team inputs and focus when onboarding suggestions refresh', async () => {
     const { fake } = setup({ resume: 'team' });
-    await heading('Соберите команду.');
+    await heading('Создайте организацию.');
     const name = screen.getByDisplayValue('Acme');
     const email = screen.getByLabelText('Коллегу 1 email');
     fireEvent.input(name, { target: { value: 'My workspace' } });
@@ -687,7 +661,7 @@ describe('onboarding flow', () => {
     await waitFor(() =>
       expect(navigate).toHaveBeenCalledExactlyOnceWith('/home')
     );
-    expect(screen.queryByText("Вы в команде Acme")).toBeNull();
+    expect(screen.queryByText('Вы в команде Acme')).toBeNull();
     expect(fake.events()).toContainEqual({
       event: 'onboarding_v4_team',
       data: { action: 'already_on_team' },
@@ -718,7 +692,7 @@ describe('onboarding flow', () => {
     await waitFor(() =>
       expect(navigate).toHaveBeenCalledExactlyOnceWith('/home')
     );
-    expect(screen.queryByText("Вы в команде Acme")).toBeNull();
+    expect(screen.queryByText('Вы в команде Acme')).toBeNull();
   });
 
   it('confirms an existing team membership', async () => {
@@ -726,7 +700,7 @@ describe('onboarding flow', () => {
       resume: 'team',
       world: { teams: [ACME] },
     });
-    await screen.findByText("Вы в команде Acme");
+    await screen.findByText('Вы в команде Acme');
     expect(fake.events()).toContainEqual({
       event: 'onboarding_v4_team',
       data: { action: 'already_on_team' },
@@ -778,7 +752,7 @@ describe('onboarding flow', () => {
     const save = vi
       .spyOn(fake.context, 'completeOnboarding')
       .mockReturnValue(completion.promise);
-    await heading('Соберите команду.');
+    await heading('Создайте организацию.');
     click('Продолжить');
 
     const opening = await screen.findByRole('button', {
@@ -786,7 +760,7 @@ describe('onboarding flow', () => {
     });
     expect(opening.hasAttribute('disabled')).toBe(true);
     expect(
-      screen.getByRole('heading', { name: 'Соберите команду.' })
+      screen.getByRole('heading', { name: 'Создайте организацию.' })
     ).toBeTruthy();
     expect(screen.queryByText('Your workspace is ready.')).toBeNull();
     expect(readSavedStep(FAKE_VIEWER_ID)).toBe('team');
@@ -804,7 +778,7 @@ describe('onboarding flow', () => {
       resume: 'team',
       world: { teams: [ACME] },
     });
-    await heading('Соберите команду.');
+    await heading('Создайте организацию.');
     click('Продолжить');
 
     await waitFor(() =>
@@ -835,14 +809,16 @@ describe('onboarding flow', () => {
         failures: { completion: 'Save failed' },
       },
     });
-    await heading('Соберите команду.');
+    await heading('Создайте организацию.');
     click('Продолжить');
     await waitFor(() => expect(fake.notifications()).toHaveLength(1));
     expect(
-      screen.getByRole('heading', { name: 'Соберите команду.' })
+      screen.getByRole('heading', { name: 'Создайте организацию.' })
     ).toBeTruthy();
     expect(
-      screen.getByRole('button', { name: 'Продолжить' }).hasAttribute('disabled')
+      screen
+        .getByRole('button', { name: 'Продолжить' })
+        .hasAttribute('disabled')
     ).toBe(false);
     expect(navigate).not.toHaveBeenCalled();
     fake.update((world) => {
@@ -911,7 +887,7 @@ describe('onboarding flow', () => {
 
   it('hides Bypass from non-staff accounts outside local development', async () => {
     setup({ resume: 'team' });
-    await heading('Соберите команду.');
+    await heading('Создайте организацию.');
     expect(screen.queryByRole('button', { name: 'Пропустить' })).toBeNull();
   });
 
@@ -920,7 +896,7 @@ describe('onboarding flow', () => {
     // Synchronous: no effect or timer has run yet.
     expect(screen.queryByRole('status', { name: 'Loading setup' })).toBeNull();
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Соберите команду.' })
+      screen.getByRole('heading', { level: 1, name: 'Создайте организацию.' })
     ).toBeTruthy();
   });
 
@@ -1315,7 +1291,9 @@ describe('after a Microsoft sign-up', () => {
     expect(
       screen.queryByRole('button', { name: 'Импортировать из Microsoft' })
     ).toBeNull();
-    expect(screen.getByRole('button', { name: 'Пропустить пока' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Пропустить пока' })
+    ).toBeTruthy();
   });
 
   it.each([

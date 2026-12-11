@@ -1,3 +1,5 @@
+import { fireOnboardingConfetti } from '@app/features/auth/motion/confetti';
+import { pushOnboardingToast } from '@app/features/auth/motion/onboarding-toast-stack';
 import { isAllowedHandle, mailboxAddress } from '@core/constant/mailbox-handle';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { createSignal, Show } from 'solid-js';
@@ -20,6 +22,11 @@ export function HandleStep(props: { onContinue: () => void }) {
     setError();
     try {
       await context.claimHandle(value);
+      fireOnboardingConfetti();
+      pushOnboardingToast(
+        `Юзернейм @${value} выбран`,
+        `Почта ${mailboxAddress(value)} и профиль rox.one/@${value}`
+      );
       props.onContinue();
     } catch (cause) {
       setError(
