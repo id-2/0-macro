@@ -375,9 +375,13 @@ describe('canonical sign-in screen contract (R-00..R-11)', () => {
     // R-04 & R-11: Exact untranslated English tagline from OMP spec with translate="no"
     const expectedTagline =
       'One workspace - for you, agents and teams. AI-native and 2027-ready. Engineered for speed and security in Rust. Open source & free.';
-    const tagline = screen.getByText(expectedTagline, {
-      exact: true,
-    });
+    const findTagline = () =>
+      screen.getByText(
+        (_content, element) =>
+          element?.tagName === 'P' &&
+          element.textContent?.replace(/\s+/g, ' ').trim() === expectedTagline
+      );
+    const tagline = findTagline();
     expect(tagline.getAttribute('translate')).toBe('no');
 
     // R-02: RoxMark cover image inside rounded tile
@@ -432,7 +436,7 @@ describe('canonical sign-in screen contract (R-00..R-11)', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent?.trim()).toBe(
       'Welcome to Rox'
     );
-    expect(screen.getByText(expectedTagline, { exact: true })).toBeTruthy();
+    expect(findTagline()).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Back to sign in' })
@@ -447,6 +451,25 @@ describe('canonical sign-in screen contract (R-00..R-11)', () => {
     expect(html).not.toContain('src="%ASSETS_PATH%/rox-mark.png"');
     expect(html).toContain('data:image/png;base64,');
     expect(html).toContain('/app/rox-mark.png');
+  });
+
+  it('wires Kinetic Type word spans and toggleable 3D onboarding feedback toasts', () => {
+    setup();
+    const kineticWords = Array.from(
+      document.querySelectorAll<HTMLElement>('.kinetic-word')
+    ).map((el) => el.textContent?.trim());
+    expect(kineticWords).toEqual(['Welcome', 'to', 'Rox']);
+
+    const toggle = screen.getByRole('button', {
+      name: /Уведомления:/i,
+    });
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(toggle.textContent).toContain('ВЫКЛ');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+    expect(toggle.textContent).toContain('ВКЛ');
   });
 });
 

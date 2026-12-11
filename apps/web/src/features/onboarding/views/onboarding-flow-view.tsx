@@ -1,12 +1,6 @@
 import { LOCAL_ONLY } from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
-import {
-  createEffect,
-  Match,
-  onCleanup,
-  Show,
-  Switch,
-} from 'solid-js';
+import { createEffect, Match, onCleanup, Show, Switch } from 'solid-js';
 import { BypassButton } from '../components/bypass-button';
 import {
   animateStepChange,
@@ -197,9 +191,7 @@ export function OnboardingFlowView(props: {
         </Show>
       }
       explainer={
-        step() === 'security' ||
-        step() === 'work' ||
-        step() === 'personal' ? (
+        step() === 'security' || step() === 'work' || step() === 'personal' ? (
           <OnboardingTrustDetails
             topic={step() === 'security' ? 'security' : 'google'}
             microsoft={step() === 'work' && outlookAvailable()}

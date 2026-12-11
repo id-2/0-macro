@@ -29,7 +29,9 @@ test('a new user signs up, connects everything, and finishes on Free', async ({
   expect((await fakeWorld(page)).accent).toBe('#f77d67');
 
   // Inbox OAuth is a full-page round-trip back into the same step.
-  await page.getByRole('button', { name: 'Импортировать рабочую почту' }).click();
+  await page
+    .getByRole('button', { name: 'Импортировать рабочую почту' })
+    .click();
   await expect(page.getByText('ada@acme.com')).toBeVisible();
   await page.getByRole('button', { name: 'Продолжить' }).click();
 
@@ -84,7 +86,9 @@ test('a deep link survives the inbox OAuth round-trip', async ({ page }) => {
   await page.getByRole('button', { name: 'Начать' }).click();
   await page.getByRole('button', { name: 'Продолжить' }).click();
 
-  await page.getByRole('button', { name: 'Импортировать рабочую почту' }).click();
+  await page
+    .getByRole('button', { name: 'Импортировать рабочую почту' })
+    .click();
   await expect(page.getByText('ada@acme.com')).toBeVisible();
   expect(new URL(page.url()).searchParams.get('next')).toBeNull();
 
@@ -92,7 +96,9 @@ test('a deep link survives the inbox OAuth round-trip', async ({ page }) => {
   await page.getByRole('button', { name: 'Пропустить пока' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   // A work domain must create its team; there is no Skip on this step.
-  await page.getByRole('button', { name: 'Создать команду и пригласить 2' }).click();
+  await page
+    .getByRole('button', { name: 'Создать команду и пригласить 2' })
+    .click();
   await page.getByRole('button', { name: 'Continue' }).click();
 
   await expectLanded(page, 'Entered Rox at /channel/launch');
@@ -199,9 +205,7 @@ test('a personal address refers friends instead of creating a team', async ({
     .getByRole('button', { name: 'Скопировать реферальную ссылку' })
     .click();
   await page.getByLabel('Друг 1 email').fill('grace@example.com');
-  await page
-    .getByRole('button', { name: 'Отправить приглашения: 1' })
-    .click();
+  await page.getByRole('button', { name: 'Отправить приглашения: 1' }).click();
   await expectLanded(page, 'Entered Rox at /home');
   const world = await fakeWorld(page);
   expect(world.teams).toEqual([]);
@@ -345,7 +349,9 @@ for (const width of [1440, 390]) {
         )
       );
       await page.reload();
-      await page.getByRole('button', { name: 'Импортировать рабочую почту' }).click();
+      await page
+        .getByRole('button', { name: 'Импортировать рабочую почту' })
+        .click();
       await expect(page.getByText('ada@acme.com')).toBeVisible();
       await expect(page.locator('.onboarding-flow')).toHaveCSS(
         'background-color',

@@ -1,3 +1,4 @@
+import { OnboardingToastStack } from '@app/features/auth/motion/onboarding-toast-stack';
 import ArrowDownIcon from '@icon/system/regular/arrow-down.svg';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { cn } from '@ui/utils/classname';
@@ -121,6 +122,7 @@ export function OnboardingShell(props: {
         {props.below}
       </div>
       {props.overlay}
+      <OnboardingToastStack />
     </div>
   );
 }

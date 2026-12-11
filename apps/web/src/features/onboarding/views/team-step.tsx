@@ -1,8 +1,9 @@
+import { fireOnboardingConfetti } from '@app/features/auth/motion/confetti';
+import { pushOnboardingToast } from '@app/features/auth/motion/onboarding-toast-stack';
 import { isAllowedHandle } from '@core/constant/mailbox-handle';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import InfoIcon from '@icon/system/regular/info.svg';
-import LinkIcon from '@icon/system/regular/link.svg';
 import { Popover } from '@kobalte/core/popover';
 import {
   formatTeamProfileUrl,
@@ -21,25 +22,16 @@ import {
   Show,
   Switch,
 } from 'solid-js';
-import {
-  ContinueButton,
-  SecondaryButton,
-  SkipButton,
-} from '../components/controls';
+import { ContinueButton, SkipButton } from '../components/controls';
 import {
   InvitesPanel,
   OnTeamPanel,
   TeamLoadError,
   TeamStatus,
 } from '../components/team-panels';
-import {
-  InviteEmailList,
-  TeamSetup,
-  TeamSetupFields,
-} from '../components/team-setup';
+import { TeamSetup, TeamSetupFields } from '../components/team-setup';
 import { useOnboardingContext } from '../context/onboarding-context';
 import {
-  createReferralForm,
   createTeamForm,
   createTeamInviteLinkCopy,
   createTeamStep,
@@ -89,27 +81,18 @@ export function TeamStep(props: {
   // How many teammates this step just emailed, so the confirmation can ask
   // the creator to give them a heads-up.
   const [invited, setInvited] = createSignal(0);
-  // A personal address has no team to create; it refers friends instead.
-  const referring = () => {
-    const ready = seed();
-    return team.state().t === 'create' && ready !== undefined && ready.personal;
-  };
 
   return (
     <TeamSetup
-      title={referring() ? 'Пригласите друзей.' : undefined}
-      subtitle={
-        referring()
-          ? 'Получите AI-кредиты на $10 за каждого, кто зарегистрируется.'
-          : undefined
-      }
+      title="Создайте организацию."
+      subtitle="Задайте название и выберите адрес вашей организации на rox.one. При необходимости этот шаг можно пропустить."
     >
       <Switch>
         <Match when={team.state().t === 'error'}>
           <TeamLoadError onRetry={team.retry} />
         </Match>
         <Match when={team.state().t === 'loading'}>
-          <TeamStatus message="Загружаем вашу команду…" />
+          <TeamStatus message="Загружаем вашу организацию…" />
         </Match>
         <Match when={onTeam(team.state())} keyed>
           {(name) => (
@@ -136,27 +119,18 @@ export function TeamStep(props: {
         <Match when={team.state().t === 'create'}>
           <Show
             when={seed()}
-            fallback={<TeamStatus message="Ищем ваших коллег…" />}
+            fallback={
+              <TeamStatus message="Подготавливаем настройку организации…" />
+            }
           >
             {(ready) => (
-              <Show
-                when={!ready().personal}
-                fallback={
-                  <ReferralForm
-                    finishing={props.finishing}
-                    ownEmail={ownEmail()}
-                    onContinue={props.onContinue}
-                    onSkip={props.onSkip}
-                  />
-                }
-              >
-                <TeamForm
-                  finishing={props.finishing}
-                  seed={ready()}
-                  ownEmail={ownEmail()}
-                  onInvited={setInvited}
-                />
-              </Show>
+              <TeamForm
+                finishing={props.finishing}
+                seed={ready()}
+                ownEmail={ownEmail()}
+                onInvited={setInvited}
+                onSkip={props.onSkip}
+              />
             )}
           </Show>
         </Match>
@@ -264,35 +238,110 @@ function InfoHint(props: { label: string; children: string }) {
   );
 }
 
-/** Creating the team switches the step to the on-team confirmation, where
- * the creator can copy the team's invite link before continuing. */
+const CYRILLIC_TO_LATIN: Record<string, string> = {
+  а: 'a',
+  б: 'b',
+  в: 'v',
+  г: 'g',
+  д: 'd',
+  е: 'e',
+  ё: 'e',
+  ж: 'zh',
+  з: 'z',
+  и: 'i',
+  й: 'y',
+  к: 'k',
+  л: 'l',
+  м: 'm',
+  н: 'n',
+  о: 'o',
+  п: 'p',
+  р: 'r',
+  с: 's',
+  т: 't',
+  у: 'u',
+  ф: 'f',
+  х: 'h',
+  ц: 'ts',
+  ч: 'ch',
+  ш: 'sh',
+  щ: 'sch',
+  ъ: '',
+  ы: 'y',
+  ь: '',
+  э: 'e',
+  ю: 'yu',
+  я: 'ya',
+};
+
+function suggestOrganizationHandle(name: string | undefined): string {
+  const transliterated = (name ?? '')
+    .trim()
+    .toLowerCase()
+    .split('')
+    .map((ch) => CYRILLIC_TO_LATIN[ch] ?? ch)
+    .join('');
+  return transliterated
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/\.{2,}/g, '.')
+    .replace(/^[-._]+|[-._]+$/g, '')
+    .slice(0, 32);
+}
+
+/** Creating the organization switches the step to confirmation, where
+ * the creator can copy the invite link before continuing. */
 function TeamForm(props: {
   finishing: boolean;
   seed: TeamFormSeed;
   ownEmail: string | undefined;
   onInvited: (count: number) => void;
+  onSkip: () => void;
 }) {
   const context = useOnboardingContext();
-  const form = createTeamForm(context, props.seed, {
-    ownEmail: props.ownEmail,
-    onCreated: (sent) => props.onInvited(sent.length),
-  });
   const [handleInput, setHandleInput] = createSignal('');
+  const [handleEditedManually, setHandleEditedManually] = createSignal(false);
   const [visibility, setVisibility] = createSignal<TeamVisibility>('private');
   const [storageContributionCapBytes, setStorageContributionCapBytes] =
     createSignal<number>(0);
 
+  const form = createTeamForm(context, props.seed, {
+    ownEmail: props.ownEmail,
+    onCreated: (sent) => {
+      const createdName = form.name().trim() || 'Организация';
+      const createdHandle = normalizeTeamHandleInput(handleInput());
+      fireOnboardingConfetti();
+      pushOnboardingToast(
+        `Организация «${createdName}» создана`,
+        createdHandle
+          ? formatTeamProfileUrl(createdHandle)
+          : 'Рабочее пространство готово к работе'
+      );
+      props.onInvited(sent.length);
+    },
+  });
+
+  setHandleInput(suggestOrganizationHandle(form.name()));
+
+  const handleNameChange = (value: string) => {
+    form.setName(value);
+    if (!handleEditedManually()) {
+      setHandleInput(suggestOrganizationHandle(value));
+    }
+  };
+
   const normalizedHandle = () => normalizeTeamHandleInput(handleInput());
   const handleInvalid = () =>
-    normalizedHandle().length > 0 && !isAllowedHandle(normalizedHandle());
+    normalizedHandle().length === 0 || !isAllowedHandle(normalizedHandle());
   const corporateDomain = () =>
     form.domain && form.domain.toLowerCase() !== 'rox.one'
       ? form.domain
       : undefined;
 
   const handleCreate = () => {
+    const handle = normalizedHandle();
+    if (!handle || !isAllowedHandle(handle)) return;
     setPendingTeamCreationOptions({
-      handle: normalizedHandle() || undefined,
+      handle,
       visibility: visibility(),
       storageContributionCapBytes: storageContributionCapBytes(),
     });
@@ -306,26 +355,34 @@ function TeamForm(props: {
         name={form.name()}
         emails={form.slots()}
         disabled={form.pending() || props.finishing}
-        hint="Пригласите коллег сейчас — по $10 AI-кредитов каждому"
-        onNameChange={form.setName}
+        hint="Пригласите коллег сейчас — или пропустите и пригласите позже"
+        onNameChange={handleNameChange}
         onEmailChange={form.setSlot}
         onRemoveEmail={form.removeSlot}
         onAddEmail={form.addSlot}
       >
         <div class="flex w-full flex-col gap-4 border-t border-edge-muted pt-6">
           <label class="flex flex-col gap-2 text-sm text-ink-muted">
-            Публичный @handle команды
-            <div class="flex items-center gap-1.5">
-              <span class="text-sm text-ink-muted">@</span>
+            Адрес организации на rox.one
+            <div class="flex h-12 items-center rounded-xl border border-edge bg-surface px-3 transition-colors focus-within:border-ink">
+              <span
+                translate="no"
+                class="shrink-0 select-none text-sm text-ink-muted"
+              >
+                rox.one/@
+              </span>
               <input
                 id="team-handle"
                 type="text"
                 value={handleInput()}
                 disabled={form.pending() || props.finishing}
                 placeholder="acme"
-                aria-invalid={handleInvalid()}
-                onInput={(e) => setHandleInput(e.currentTarget.value)}
-                class="obf-input flex-1 min-w-0 rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-ink"
+                aria-invalid={handleInput().length > 0 && handleInvalid()}
+                onInput={(e) => {
+                  setHandleEditedManually(true);
+                  setHandleInput(e.currentTarget.value);
+                }}
+                class="obf-input min-w-0 flex-1 bg-transparent pl-0.5 text-sm text-ink outline-none"
               />
             </div>
             <Show when={normalizedHandle() && !handleInvalid()}>
@@ -333,7 +390,7 @@ function TeamForm(props: {
                 {formatTeamProfileUrl(normalizedHandle())}
               </span>
             </Show>
-            <Show when={handleInvalid()}>
+            <Show when={handleInput().length > 0 && handleInvalid()}>
               <span class="text-xs text-failure-ink">
                 Используйте 3–32 символа (a–z, 0–9, ., _, -) без системных имён
               </span>
@@ -341,7 +398,7 @@ function TeamForm(props: {
           </label>
 
           <div class="flex flex-col gap-2">
-            <span class="text-sm text-ink-muted">Приватность команды</span>
+            <span class="text-sm text-ink-muted">Приватность организации</span>
             <div class="grid grid-cols-2 gap-2">
               <Button
                 type="button"
@@ -365,7 +422,7 @@ function TeamForm(props: {
           </div>
 
           <label class="flex flex-col gap-2 text-sm text-ink-muted">
-            Вклад в общий диск команды
+            Вклад в общий диск организации
             <select
               id="team-storage-contribution"
               disabled={form.pending() || props.finishing}
@@ -391,7 +448,7 @@ function TeamForm(props: {
                 checked={form.allowDomainJoin()}
                 onChange={form.setAllowDomainJoin}
                 infoLabel="О присоединении по домену"
-                info={`Все, кто зарегистрируется с почтой @${domain()}, автоматически присоединятся к этой команде. Это можно отключить позже в настройках.`}
+                info={`Все, кто зарегистрируется с почтой @${domain()}, автоматически присоединятся к этой организации. Это можно отключить позже в настройках.`}
               >
                 Разрешить присоединение с почтой @{domain()}
               </RecommendedSwitch>
@@ -402,9 +459,9 @@ function TeamForm(props: {
                 disabled={!form.allowDomainJoin()}
                 onChange={form.setNotifyDomain}
                 infoLabel="О письме для команды"
-                info={`Мы напишем вашим контактам @${domain()}, которых ещё нет в Rox, чтобы сообщить о команде. Требуется присоединение по домену.`}
+                info={`Мы напишем вашим контактам @${domain()}, которых ещё нет в Rox, чтобы сообщить об организации. Требуется присоединение по домену.`}
               >
-                Сообщить команде по почте
+                Сообщить коллегам по почте
               </RecommendedSwitch>
             </div>
           )}
@@ -415,69 +472,16 @@ function TeamForm(props: {
           props.finishing
             ? 'Открываем ваше рабочее пространство…'
             : form.pending()
-              ? 'Создаём рабочее пространство…'
+              ? 'Создаём организацию…'
               : form.invites().length > 0
-                ? `Создать команду и пригласить ${form.invites().length}`
-                : 'Создать команду'
+                ? `Создать организацию и пригласить ${form.invites().length}`
+                : 'Создать организацию'
         }
         disabled={!form.canCreate() || handleInvalid() || props.finishing}
         onClick={handleCreate}
       />
-    </div>
-  );
-}
-
-function ReferralForm(props: {
-  finishing: boolean;
-  ownEmail: string | undefined;
-  onContinue: () => void;
-  onSkip: () => void;
-}) {
-  const context = useOnboardingContext();
-  const form = createReferralForm(context, {
-    ownEmail: props.ownEmail,
-    onSent: props.onContinue,
-  });
-  const count = () => form.invites().length;
-  return (
-    <div class="flex flex-col gap-3">
-      <fieldset
-        disabled={form.sending() || props.finishing}
-        class="flex min-w-0 flex-col gap-6 text-left"
-      >
-        <InviteEmailList
-          id="referral"
-          emails={form.slots()}
-          person="Друг"
-          placeholder="friend@example.com"
-          onEmailChange={form.setSlot}
-          onRemoveEmail={form.removeSlot}
-          onAddEmail={form.addSlot}
-        />
-      </fieldset>
-      <ContinueButton
-        label={
-          props.finishing
-            ? 'Открываем ваше рабочее пространство…'
-            : form.sending()
-              ? 'Отправляем приглашения…'
-              : count() === 0
-                ? 'Отправить приглашения'
-                : `Отправить приглашения: ${count()}`
-        }
-        disabled={count() === 0 || form.sending() || props.finishing}
-        onClick={() => fireAndForget(form.send(), 'onboarding')}
-        secondary={
-          <SecondaryButton
-            label="Скопировать реферальную ссылку"
-            icon={<LinkIcon class="size-5 shrink-0" aria-hidden="true" />}
-            disabled={form.copying() || props.finishing}
-            onClick={() => fireAndForget(form.copyLink(), 'onboarding')}
-          />
-        }
-      />
       <SkipButton
-        disabled={form.sending() || props.finishing}
+        disabled={form.pending() || props.finishing}
         onClick={props.onSkip}
       />
     </div>

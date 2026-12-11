@@ -110,9 +110,7 @@ export function PlanStep(props: {
           // into the workspace.
           secondary={
             <Show
-              when={
-                plan.state().t === 'offer' && !trial.existingSubscription()
-              }
+              when={plan.state().t === 'offer' && !trial.existingSubscription()}
             >
               <SecondaryButton
                 label="Continue with Free"

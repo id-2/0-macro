@@ -151,7 +151,9 @@ export function WorkspaceIntro(props: {
       <fieldset class="mt-6 w-full max-w-[270px]">
         <legend class="mb-3 w-full text-xs text-ink-muted">
           Ваш акцент{' '}
-          <span class="text-ink-extra-muted">· {accentName(accent().name)}</span>
+          <span class="text-ink-extra-muted">
+            · {accentName(accent().name)}
+          </span>
         </legend>
         <div class="flex justify-center gap-2">
           <For each={WORKSPACE_ACCENTS}>

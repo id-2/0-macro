@@ -97,7 +97,8 @@ export function ToolsStep(props: { onContinue: () => void }) {
           }
         >
           <p class="py-4 text-center text-sm text-ink-muted">
-            Аккаунт GitHub привязан. Выберите репозитории для синхронизации с Rox.{' '}
+            Аккаунт GitHub привязан. Выберите репозитории для синхронизации с
+            Rox.{' '}
             <button
               type="button"
               class="underline"
@@ -129,7 +130,8 @@ export function ToolsStep(props: { onContinue: () => void }) {
           }
         >
           <p class="py-6 text-center text-sm text-ink-muted">
-            По запросу «{catalog.search()}» интеграций не найдено. Попробуйте другое название.
+            По запросу «{catalog.search()}» интеграций не найдено. Попробуйте
+            другое название.
           </p>
         </Show>
         <Show when={catalog.hasMore()}>

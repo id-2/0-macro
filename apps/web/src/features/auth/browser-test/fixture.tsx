@@ -176,7 +176,6 @@ function EnterApp() {
   return null;
 }
 
-
 function Fixture() {
   return (
     <AuthProvider value={auth.context}>

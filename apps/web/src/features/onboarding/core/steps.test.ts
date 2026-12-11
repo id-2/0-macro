@@ -29,9 +29,9 @@ describe('onboarding steps', () => {
   });
 
   it('moves a legacy plan past a skipped team step', () => {
-    expect(restoreOnboardingStep('plan', undefined, { teamSkipped: true })).toBe(
-      'routines'
-    );
+    expect(
+      restoreOnboardingStep('plan', undefined, { teamSkipped: true })
+    ).toBe('routines');
     expect(
       restoreOnboardingStep('building', undefined, { teamSkipped: true })
     ).toBe('routines');
@@ -52,9 +52,9 @@ describe('onboarding steps', () => {
   it('migrates removed step links instead of restoring them', () => {
     expect(restoreOnboardingStep(undefined, 'plan')).toBe('team');
     expect(restoreOnboardingStep(undefined, 'vision')).toBe('security');
-    expect(restoreOnboardingStep(undefined, 'plan', { teamSkipped: true })).toBe(
-      'routines'
-    );
+    expect(
+      restoreOnboardingStep(undefined, 'plan', { teamSkipped: true })
+    ).toBe('routines');
     for (const requested of ['building', 'nope', 'email'])
       expect(restoreOnboardingStep(undefined, requested)).toBe('welcome');
   });

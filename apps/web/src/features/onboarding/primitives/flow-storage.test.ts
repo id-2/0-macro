@@ -46,7 +46,9 @@ describe('onboarding step storage', () => {
       setItem.call(this, key, value);
     });
     saveStep(VIEWER, 'routines');
-    expect(sessionStorage.getItem('onboarding-flow-step')).toContain('routines');
+    expect(sessionStorage.getItem('onboarding-flow-step')).toContain(
+      'routines'
+    );
     expect(readSavedStep(VIEWER)).toBe('routines');
     expect(restoreOnboardingStep(readSavedStep(VIEWER))).toBe('routines');
   });

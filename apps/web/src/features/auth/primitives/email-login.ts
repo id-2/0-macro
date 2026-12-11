@@ -7,6 +7,7 @@ import type {
   VerifyCodeResult,
 } from '../context/auth-context';
 import { isCompleteCode, RESEND_AFTER_SECONDS } from '../core/email-code';
+import { pushOnboardingToast } from '../motion/onboarding-toast-stack';
 
 export type LoginStep = 'choose' | 'email' | 'address' | 'verify' | 'passkey';
 
@@ -315,6 +316,7 @@ export function createEmailLogin(
           setCode('');
           setStep('verify');
           startResendCountdown();
+          pushOnboardingToast('Код отправлен', `Проверьте почту ${address}`);
           if (result.autoCode) {
             setCode(result.autoCode);
             fireAndForget(verify(result.autoCode), 'email-login');
@@ -378,6 +380,12 @@ export function createEmailLogin(
       setPasskeyBusy(false);
       setPasskeyError(outcome.message);
       return;
+    }
+    if (passkeyKind() === 'enroll') {
+      pushOnboardingToast(
+        'Ключ доступа добавлен',
+        'Учётная запись защищена passkey'
+      );
     }
     try {
       await finish();

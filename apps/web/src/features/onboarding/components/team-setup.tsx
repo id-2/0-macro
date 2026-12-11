@@ -48,10 +48,10 @@ export function TeamSetupFields(props: {
       class="flex min-w-0 flex-col gap-6 text-left"
     >
       <label class="flex flex-col gap-2.5 text-sm text-ink-muted">
-        Название рабочего пространства
+        Название организации
         <FormInput
           id={`${props.id}-name`}
-          placeholder="Компания"
+          placeholder="Например, Rox Studio"
           value={props.name}
           onInput={props.onNameChange}
         />

@@ -44,7 +44,9 @@ test('changing the email after cleanup failure starts fresh verification', async
   await expect(
     page.getByRole('status', { name: 'Notifications' })
   ).toContainText('Local cleanup failed');
-  await page.getByRole('button', { name: 'Изменить почту', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Изменить почту', exact: true })
+    .click();
   await signInWithCode(page, 'second@example.com', '424242');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Create your workspace' })
@@ -68,7 +70,9 @@ test('a wrong code can be corrected without starting over', async ({
   const code = page.getByLabel('Одноразовый код');
   await expect(code).toHaveValue('');
   await expect(code).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Подтвердить' })).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: 'Подтвердить' })
+  ).toBeDisabled();
   await page.keyboard.press('Enter');
   expect(
     (await fakeCalls(page)).filter((call) => call.startsWith('verify:'))
