@@ -209,12 +209,10 @@ pub trait ItemLock: Send + Sync {
     async fn release(self: Box<Self>) -> Result<(), Error>;
 }
 
-/// Human rollout and provider readiness are independent of maintenance.
-#[async_trait]
+/// Provider readiness for human routes and maintenance. Human admission reads no
+/// rollout flag: identity, membership, grants and policy decide access.
 pub trait Availability: Send + Sync {
-    /// Fail closed unless this actor's rollout and provider configuration permit access.
-    async fn require_enabled(&self, actor: &Actor) -> Result<(), Error>;
-    /// Require provider configuration before lifecycle side effects, without evaluating flags.
+    /// Require the complete provider configuration; without it the vault is `Unavailable`.
     fn require_provider(&self) -> Result<(), Error>;
 }
 

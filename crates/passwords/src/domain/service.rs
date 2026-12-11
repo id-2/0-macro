@@ -13,7 +13,7 @@ pub struct PasswordService {
     pub repository: Arc<dyn Repository>,
     /// Replaceable confidential value and TOTP storage.
     pub provider: Arc<dyn SecretProvider>,
-    /// Per-user rollout and explicit provider availability.
+    /// Explicit provider availability; human admission reads no rollout flag.
     pub availability: Arc<dyn Availability>,
 }
 impl PasswordService {
@@ -43,16 +43,20 @@ impl PasswordService {
             .await?;
         Ok(Self::view(record, actor, admin))
     }
-    /// List currently enabled vault memberships.
+    /// List the caller's current vault memberships; empty for a human without a team.
+    /// The provider is not consulted: the answer holds no vault data, so an
+    /// account without a team reads "no team" even where no secret storage is
+    /// configured. Every route that names a team still requires the provider.
     pub async fn teams(&self, actor: &Actor) -> Result<Vec<TeamId>, Error> {
-        self.availability.require_enabled(actor).await?;
         if !self.repository.is_human(&actor.user_id).await? {
             return Err(Error::Forbidden);
         }
         self.repository.teams(actor).await
     }
+    /// Human admission to one team: a configured provider, a human account and
+    /// current membership. A nonmember gets `NotFound` for any team id.
     pub(crate) async fn membership(&self, actor: &Actor, team: TeamId) -> Result<(), Error> {
-        self.availability.require_enabled(actor).await?;
+        self.availability.require_provider()?;
         if !self.repository.is_human(&actor.user_id).await? {
             return Err(Error::Forbidden);
         }
@@ -61,7 +65,7 @@ impl PasswordService {
         }
         Ok(())
     }
-    /// Reject disabled or nonmember callers before consuming lease admission capacity.
+    /// Reject callers without a provider or membership before consuming lease admission capacity.
     async fn admit(
         &self,
         actor: &Actor,
@@ -319,15 +323,19 @@ impl PasswordService {
             return Err(Error::Invalid);
         }
         self.validate_folder(team, command.folder_id).await?;
+        // An id that another member's record or staged create already holds
+        // answers `Conflict`, the same as the caller's own retired id below:
+        // the id cannot be used, and the answer never says whose it is.
+        // `Forbidden` stays for items the caller can see but not manage.
         if let Ok(existing) = self.repository.get(team, id).await
             && existing.user_id != actor.user_id
         {
-            return Err(Error::Forbidden);
+            return Err(Error::Conflict);
         }
         if let Ok(staged) = self.repository.staged(team, id, command.operation_id).await
             && staged.user_id != actor.user_id
         {
-            return Err(Error::Forbidden);
+            return Err(Error::Conflict);
         }
         self.reconcile(team, id).await?;
         match self.repository.get(team, id).await {
@@ -472,6 +480,29 @@ impl PasswordService {
             .await?;
         self.metadata(actor, record).await
     }
+    /// Whether the actor may delete this record: its creator or a current team
+    /// administrator. A member who can view the live item is refused. A member
+    /// who cannot view it gets `false`, and `delete` answers as for a missing
+    /// item, so the answer never confirms that somebody else's item exists.
+    /// An unfinished create (`committed == false`) is visible to nobody but
+    /// its creator and the administrators, whatever grants it was staged with.
+    async fn may_delete(
+        &self,
+        actor: &Actor,
+        team: TeamId,
+        record: &Record,
+        committed: bool,
+    ) -> Result<bool, Error> {
+        if record.user_id == actor.user_id
+            || self.repository.is_team_admin(&actor.user_id, team).await?
+        {
+            return Ok(true);
+        }
+        if committed && !record.deleting && Self::permission(actor, team, record, false) {
+            return Err(Error::Forbidden);
+        }
+        Ok(false)
+    }
     /// Deleted items retain internal tombstones for owner retries and durable provider cleanup.
     #[tracing::instrument(skip_all,err,name="passwords.delete",fields(team_id=%team.0,item_id=%item.0))]
     pub async fn delete(&self, actor: &Actor, team: TeamId, item: ItemId) -> Result<(), Error> {
@@ -480,10 +511,8 @@ impl PasswordService {
             Ok(record) => record,
             Err(Error::NotFound) => match self.repository.staged(team, item, item.0).await {
                 Ok(record) => {
-                    if record.user_id != actor.user_id
-                        && !self.repository.is_team_admin(&actor.user_id, team).await?
-                    {
-                        return Err(Error::Forbidden);
+                    if !self.may_delete(actor, team, &record, false).await? {
+                        return Ok(());
                     }
                     self.repository.save(&record, None).await?;
                     self.repository.get(team, item).await?
@@ -493,10 +522,8 @@ impl PasswordService {
             },
             Err(error) => return Err(error),
         };
-        if record.user_id != actor.user_id
-            && !self.repository.is_team_admin(&actor.user_id, team).await?
-        {
-            return Err(Error::Forbidden);
+        if !self.may_delete(actor, team, &record, true).await? {
+            return Ok(());
         }
         if !record.deleting {
             record.deleting = true;

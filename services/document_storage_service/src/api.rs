@@ -328,7 +328,7 @@ fn api_router(state: ApiContext) -> Router {
                     calendar_events::outbound::pg_team::PgCalendarTeamRepository::new(
                         state.db.clone(),
                     ),
-                    state.config.calendar_team_sharing_enabled,
+                    state.config.team_sharing_enabled(),
                 )),
                 state.authorization_state.clone(),
             ),

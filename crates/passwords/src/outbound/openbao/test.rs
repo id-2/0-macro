@@ -340,11 +340,7 @@ async fn malicious_provider_error_body_never_reaches_tracing_subscriber() {
 }
 
 struct Available;
-#[async_trait]
 impl crate::domain::ports::Availability for Available {
-    async fn require_enabled(&self, _: &Actor) -> Result<(), Error> {
-        Ok(())
-    }
     fn require_provider(&self) -> Result<(), Error> {
         Ok(())
     }

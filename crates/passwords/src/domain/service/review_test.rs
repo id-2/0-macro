@@ -85,18 +85,14 @@ async fn sharing_canonicalizes_recipient_identity_before_grants_are_persisted() 
 }
 
 struct Unavailable;
-#[async_trait::async_trait]
 impl Availability for Unavailable {
-    async fn require_enabled(&self, _: &Actor) -> Result<(), Error> {
-        self.require_provider()
-    }
     fn require_provider(&self) -> Result<(), Error> {
         Err(Error::Unavailable)
     }
 }
 
 #[tokio::test]
-async fn disabled_and_nonmember_calls_never_acquire_vault_lease_admission() {
+async fn unconfigured_and_nonmember_calls_never_acquire_vault_lease_admission() {
     for enabled in [true, false] {
         let repository = Arc::new(FakeRepository::new());
         let service = PasswordService {

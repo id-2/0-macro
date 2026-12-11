@@ -390,10 +390,21 @@ async fn cancelling_a_create_with_accepted_provider_values_erases_values_and_pre
         Err(Error::Unavailable)
     ));
     repository.fail_save.store(false, Ordering::SeqCst);
-    assert!(matches!(
-        service.delete(&stranger, team, ItemId(operation)).await,
-        Err(Error::Forbidden)
-    ));
+    // A member who cannot view the private item gets the answer for a missing
+    // item, and nothing is deleted.
+    service
+        .delete(&stranger, team, ItemId(operation))
+        .await
+        .expect("concealed delete answers like a missing item");
+    assert!(
+        repository
+            .staged
+            .lock()
+            .expect("fixture lock")
+            .contains_key(&operation)
+    );
+    assert!(repository.records.lock().expect("fixture lock").is_empty());
+    assert_eq!(provider.stored.lock().expect("fixture lock").len(), 1);
     service
         .delete(&owner, team, ItemId(operation))
         .await
@@ -405,6 +416,136 @@ async fn cancelling_a_create_with_accepted_provider_values_erases_values_and_pre
     assert!(provider.stored.lock().expect("fixture lock").is_empty());
     assert!(service.create(&owner, team, command()).await.is_err());
     assert!(provider.stored.lock().expect("fixture lock").is_empty());
+}
+
+/// A service over fakes with `owner` and `member` in one team, neither an
+/// administrator.
+fn two_members() -> (
+    PasswordService,
+    Arc<FakeRepository>,
+    Arc<FakeProvider>,
+    Actor,
+    Actor,
+    TeamId,
+) {
+    let repository = Arc::new(FakeRepository::new());
+    let provider = Arc::new(FakeProvider::new());
+    let service = PasswordService {
+        repository: repository.clone(),
+        provider: provider.clone(),
+        availability: Arc::new(FakeAvailability),
+    };
+    let actor = |id: &str| Actor {
+        user_id: MacroUserIdStr::parse_from_str(id)
+            .expect("valid fixture")
+            .into_owned(),
+    };
+    let owner = actor("macro|owner@example.test");
+    let member = actor("macro|member@example.test");
+    let team = TeamId(Uuid::from_u128(1));
+    for user in [&owner, &member] {
+        repository
+            .memberships
+            .lock()
+            .expect("fixture lock")
+            .insert(user.user_id.to_string(), vec![team]);
+    }
+    (service, repository, provider, owner, member, team)
+}
+
+fn shared_login(operation: Uuid) -> WriteItem {
+    WriteItem {
+        private: false,
+        operation_id: operation,
+        name: "Shared".into(),
+        kind: ItemKind::Login,
+        url: None,
+        folder_id: None,
+        favorite: false,
+        expected_version: None,
+        values: SecretValues {
+            username: SecretString(String::new()),
+            password: SecretString("shared".into()),
+            notes: SecretString(String::new()),
+            fields: vec![],
+        },
+    }
+}
+
+#[tokio::test]
+async fn another_members_unfinished_shared_create_reads_as_missing_on_get_and_delete() {
+    let (service, repository, provider, owner, member, team) = two_members();
+    let operation = Uuid::now_v7();
+    // The create is staged with a team Edit grant, but its metadata never
+    // commits, so nobody but the creator and administrators can see it.
+    repository.fail_save.store(true, Ordering::SeqCst);
+    assert!(matches!(
+        service.create(&owner, team, shared_login(operation)).await,
+        Err(Error::Unavailable)
+    ));
+    repository.fail_save.store(false, Ordering::SeqCst);
+
+    assert!(matches!(
+        service.get(&member, team, ItemId(operation)).await,
+        Err(Error::NotFound)
+    ));
+    service
+        .delete(&member, team, ItemId(operation))
+        .await
+        .expect("delete answers as for a missing item, never forbidden");
+    assert!(
+        repository
+            .staged
+            .lock()
+            .expect("fixture lock")
+            .contains_key(&operation)
+    );
+    assert!(repository.records.lock().expect("fixture lock").is_empty());
+    assert_eq!(provider.stored.lock().expect("fixture lock").len(), 1);
+}
+
+#[tokio::test]
+async fn a_shared_item_already_being_deleted_reads_as_missing_to_another_member() {
+    let (service, repository, provider, owner, member, team) = two_members();
+    let operation = Uuid::now_v7();
+    let created = service
+        .create(&owner, team, shared_login(operation))
+        .await
+        .expect("create shared item");
+    // A viewer who may not manage the live item is refused.
+    assert!(matches!(
+        service.delete(&member, team, created.id).await,
+        Err(Error::Forbidden)
+    ));
+    // The owner's deletion stops halfway: the record is retired, values remain.
+    provider.fail_delete.store(true, Ordering::SeqCst);
+    assert!(matches!(
+        service.delete(&owner, team, created.id).await,
+        Err(Error::Unavailable)
+    ));
+    provider.fail_delete.store(false, Ordering::SeqCst);
+    assert!(
+        repository
+            .records
+            .lock()
+            .expect("fixture lock")
+            .get(&operation)
+            .expect("retired record kept")
+            .deleting
+    );
+
+    service
+        .delete(&member, team, created.id)
+        .await
+        .expect("a hidden retired record answers as a missing item");
+    assert!(
+        repository
+            .records
+            .lock()
+            .expect("fixture lock")
+            .contains_key(&operation)
+    );
+    assert_eq!(provider.stored.lock().expect("fixture lock").len(), 1);
 }
 
 #[tokio::test]

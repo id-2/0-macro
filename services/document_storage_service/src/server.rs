@@ -2334,7 +2334,7 @@ async fn run_server() -> anyhow::Result<()> {
             calendar_events::domain::service::CalendarService::new(
                 calendar_events::outbound::pg::PgCalendarRepository::new(db.clone()),
             )
-            .with_team_sharing_enabled(config.calendar_team_sharing_enabled),
+            .with_team_sharing_enabled(config.team_sharing_enabled()),
         ),
         authorization_state.clone(),
     );
