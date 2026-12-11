@@ -209,6 +209,7 @@ class AutomationStore:
                         github_issue_number = COALESCE(?, github_issue_number),
                         pr_number = COALESCE(?, pr_number),
                         branch_name = COALESCE(?, branch_name),
+                        status = CASE WHEN status = 'creating' THEN ? ELSE status END,
                         updated_at = ?
                     WHERE canonical_key = ?
                     """,
@@ -220,6 +221,7 @@ class AutomationStore:
                         github_issue_number,
                         pr_number,
                         branch_name,
+                        status,
                         now,
                         existing.canonical_key,
                     ),
