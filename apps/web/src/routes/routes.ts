@@ -187,6 +187,13 @@ export const welcomeRoute = defineRoute({
   externalSearch: '*',
 });
 
+/** Public open-source license and legal notice page (relocated from sign-in screen, R-08). */
+export const licenseRoute = defineRoute({
+  id: 'license',
+  path: 'license',
+  externalSearch: '*',
+});
+
 /**
  * Mobile-web visitors can't sign up on a phone, so instead of pushing them
  * through Google SSO + onboarding we capture their email and email them a

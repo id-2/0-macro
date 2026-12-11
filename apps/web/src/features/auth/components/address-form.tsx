@@ -24,8 +24,10 @@ export function AddressForm(props: {
         props.onSubmit();
       }}
     >
-      <h2 class="text-base font-medium text-ink">Выберите адрес Rox</h2>
-      <p class="text-xs text-ink-muted leading-snug">
+      <h2 class="font-['Inter',sans-serif] text-base font-light not-italic text-ink">
+        Выберите адрес Rox
+      </h2>
+      <p class="font-['Inter',sans-serif] text-sm font-light not-italic leading-snug text-ink-muted">
         Имя перед @rox.one. Можно использовать буквы, цифры, точки,
         подчёркивания и дефисы.
       </p>
@@ -38,8 +40,12 @@ export function AddressForm(props: {
         onInput={props.onLocalInput}
       />
       <Show when={preview()}>
-        <p class="text-xs text-ink-muted">Ваш адрес</p>
-        <p class="text-sm text-ink">{preview()}</p>
+        <p class="font-['Inter',sans-serif] text-xs font-light not-italic text-ink-muted">
+          Ваш адрес
+        </p>
+        <p class="font-['Inter',sans-serif] text-sm font-light not-italic text-ink">
+          {preview()}
+        </p>
       </Show>
       <FormError message={props.error} />
       <AuthButton type="submit" disabled={props.sending}>

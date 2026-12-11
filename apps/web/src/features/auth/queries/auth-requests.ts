@@ -76,7 +76,7 @@ export async function sendEmailCode(input: {
       message.trim().toLowerCase().includes(HANDLE_REQUIRED)
     )
       return { t: 'handle-required' };
-    return { t: 'failed', message };
+    return { t: 'failed', message, status: response.status };
   }
 
   // 202: the address must sign in through its organization's identity provider.

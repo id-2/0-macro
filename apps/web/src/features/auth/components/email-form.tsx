@@ -1,6 +1,7 @@
 import ArrowLeft from '@icon/system/regular/arrow-left.svg';
 import ArrowRight from '@icon/system/regular/arrow-right.svg';
 import { Show } from 'solid-js';
+import { entryCopy } from './entry-copy';
 import { AuthButton, FormError, FormInput } from './form-fields';
 
 export function EmailForm(props: {
@@ -12,8 +13,9 @@ export function EmailForm(props: {
   onEmailInput: (value: string) => void;
   onPasswordInput: (value: string) => void;
   onSubmit: () => void;
-  onBack: () => void;
+  onBack?: () => void;
 }) {
+  const copy = () => entryCopy();
   return (
     <form
       class="flex flex-col gap-3"
@@ -22,9 +24,6 @@ export function EmailForm(props: {
         props.onSubmit();
       }}
     >
-      <p class="text-xs text-ink-muted leading-snug">
-        Мы отправим одноразовый код для подтверждения.
-      </p>
       <FormInput
         id="email"
         type="email"
@@ -36,20 +35,30 @@ export function EmailForm(props: {
         <FormInput
           id="password"
           type="password"
-          placeholder="Пароль"
+          placeholder={copy().passwordPlaceholder}
           value={props.password}
           onInput={props.onPasswordInput}
         />
       </Show>
       <FormError message={props.error} />
-      <AuthButton type="submit" disabled={props.sending}>
-        Продолжить
-        <ArrowRight class="size-5 shrink-0" />
+      <AuthButton
+        type="submit"
+        disabled={props.sending}
+        aria-label={copy().continue}
+        title={copy().continue}
+      >
+        <ArrowRight class="size-6 shrink-0" aria-hidden="true" />
       </AuthButton>
-      <AuthButton variant="secondary" onClick={props.onBack}>
-        <ArrowLeft class="size-5 shrink-0" />
-        Назад ко входу
-      </AuthButton>
+      <Show when={props.onBack}>
+        <AuthButton
+          variant="secondary"
+          onClick={props.onBack}
+          aria-label={copy().back}
+          title={copy().back}
+        >
+          <ArrowLeft class="size-6 shrink-0" aria-hidden="true" />
+        </AuthButton>
+      </Show>
     </form>
   );
 }

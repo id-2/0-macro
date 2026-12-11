@@ -1,5 +1,6 @@
 import { Login } from '@app/features/auth/auth';
 import { makeEmailAuthComponents } from '@app/features/auth/EmailAuth';
+import { LicenseView } from '@app/features/auth/views/license-page';
 import { MobileAuthWelcome } from '@app/features/mobile-onboarding/MobileAuthWelcome';
 import { MobileOnboarding } from '@app/features/mobile-onboarding/MobileOnboarding';
 import { Onboarding } from '@app/features/onboarding/onboarding';
@@ -51,6 +52,10 @@ export function SignupPage() {
 
 export function WelcomePage() {
   return isNativeMobilePlatform() ? <MobileAuthWelcome /> : <Login />;
+}
+
+export function LicensePage() {
+  return <LicenseView />;
 }
 
 export function OnboardingPage() {

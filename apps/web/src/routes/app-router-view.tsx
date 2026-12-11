@@ -85,6 +85,7 @@ import {
   BookingReceiptRoutePage,
   EmailCallback,
   EmailLinkCallback,
+  LicensePage,
   LoginPage,
   LoginPopupSuccess,
   OnboardingPage,
@@ -158,6 +159,7 @@ import {
   internalSystemStatusRoute,
   inviteRoute,
   legacyContentRoute,
+  licenseRoute,
   loginPopupSuccessRoute,
   loginRoute,
   meetRoute,
@@ -284,6 +286,7 @@ export function appRouteElements(): JSX.Element {
         />
         <Route definition={loginRoute} component={LoginPage} />
         <Route definition={welcomeRoute} component={WelcomePage} />
+        <Route definition={licenseRoute} component={LicensePage} />
         <Route
           definition={mobileEmailSignupRoute}
           component={MobileWebSignup}
