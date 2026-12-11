@@ -91,6 +91,8 @@ inbound = ["axum", "document_create_adapters", "ports"]
 markdown_init = ["dep:lexical_client"]
 outbound = [
   "activity/outbound",
+  "dep:aes-gcm",
+  "dep:async-trait",
   "dep:aws-sdk-s3",
   "dep:base64",
   "dep:entity_access_db_utils",
@@ -99,9 +101,14 @@ outbound = [
   "dep:enterprise",
   "enterprise/outbound",
   "dep:hex",
+  "dep:rand",
   "dep:redis",
+  "dep:reqwest",
+  "dep:sha2",
   "dep:share_permission_db_utils",
   "dep:sqlx",
+  "dep:user_quota",
+  "dep:zeroize",
   "ports",
 ]
 ports = ["dep:shared_entity_registry", "dep:tokio", "dep:tokio-retry"]
@@ -179,6 +186,7 @@ model_user = { path = "../model_user", optional = true }
 utoipa = { workspace = true, optional = true }
 
 # Outbound dependencies
+aes-gcm = { workspace = true, optional = true }
 aws-sdk-s3 = { workspace = true, optional = true }
 base64 = { workspace = true, optional = true }
 cloudfront_sign = { workspace = true }
@@ -192,10 +200,13 @@ model_owner = { path = "../model_owner" }
 futures = { workspace = true }
 share_permission_db_utils = { path = "../share_permission_db_utils", optional = true }
 hex = { workspace = true, optional = true }
+rand = { workspace = true, optional = true }
 redis = { workspace = true, optional = true, features = ["aio", "tokio-rustls-comp"] }
 sqlx = { workspace = true, optional = true }
 sync_service_client = { path = "../sync_service_client" }
 task_dedup = { path = "../task_dedup", optional = true }
+user_quota = { path = "../user_quota", optional = true }
+zeroize = { workspace = true, optional = true }
 
 # AI Tool dependencies
 ai_billing = { path = "../ai_billing", optional = true }
