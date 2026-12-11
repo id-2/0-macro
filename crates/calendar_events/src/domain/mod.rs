@@ -11,6 +11,8 @@ pub mod changes;
 /// Which copy of a meeting held by several of the user's inboxes a change
 /// addresses.
 pub mod copies;
+/// Calendar product capabilities a deployment can switch off.
+pub mod deployment_switch;
 /// Kafka event models for the calendar topic.
 pub mod events;
 /// iCalendar export of calendar events.

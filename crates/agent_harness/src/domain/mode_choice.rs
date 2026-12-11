@@ -21,8 +21,12 @@ const DECISION_TIMEOUT: Duration = Duration::from_secs(3);
 /// Leading characters of the prompt the classifier reads. What a request is
 /// asking for shows up early; the rest only adds latency and cost.
 const MAX_PROMPT_CHARS: usize = 4_000;
-/// PostHog flag gating Auto mode; the web composer reads the same key.
-pub const AUTO_MODE_FLAG: &str = "enable-composer-auto-mode";
+/// PostHog flag for Auto mode; the web composer reads the same key. A
+/// product capability: it reads `enable-composer-auto-mode-v2`, so the
+/// legacy key's staff cohort no longer applies, and is on unless the
+/// provider answers `false` for the owner.
+pub const AUTO_MODE_FLAG: feature_flags::ProductKey =
+    feature_flags::product_key!("enable-composer-auto-mode");
 /// Probability of yes at or above which a prompt goes to a coding agent.
 const CODE_THRESHOLD: f32 = 0.5;
 const NEEDS_CODING_AGENT: &str = "Does this request need a coding agent working in a software \
@@ -46,7 +50,7 @@ pub enum ModeChoiceError {
     /// The prompt has no text.
     #[error("a prompt needs text")]
     EmptyPrompt,
-    /// Auto mode is not enabled for this user, or their flags could not be read.
+    /// The flag provider answered `false` for this user.
     #[error("automatic mode choice is not enabled")]
     NotEnabled,
     /// No classifier is configured on this deployment.
@@ -75,8 +79,8 @@ pub trait ModeChoiceService: Send + Sync + 'static {
     ) -> Result<AgentMode, ModeChoiceError>;
 }
 
-/// [`ModeChoiceService`] over a metered yes/no classifier, for users with
-/// [`AUTO_MODE_FLAG`].
+/// [`ModeChoiceService`] over a metered yes/no classifier, for every user
+/// the provider has not answered `false` for under [`AUTO_MODE_FLAG`].
 pub struct ModeChoiceServiceImpl<C, F> {
     classifier: Option<Arc<C>>,
     flags: Option<F>,
@@ -84,8 +88,10 @@ pub struct ModeChoiceServiceImpl<C, F> {
 }
 
 impl<C: YesNoClassifier, F: FeatureFlags + 'static> ModeChoiceServiceImpl<C, F> {
-    /// Without a classifier every choice fails as [`ModeChoiceError::Unavailable`];
-    /// without flags, as [`ModeChoiceError::NotEnabled`].
+    /// Without a classifier every choice fails as [`ModeChoiceError::Unavailable`].
+    /// Auto mode is a product capability: without flags it is on, and a
+    /// choice fails as [`ModeChoiceError::NotEnabled`] only when the provider
+    /// answers `false` for the owner.
     pub fn new(
         classifier: Option<C>,
         flags: Option<F>,
@@ -98,17 +104,11 @@ impl<C: YesNoClassifier, F: FeatureFlags + 'static> ModeChoiceServiceImpl<C, F> 
         }
     }
 
+    /// The owner's explicit answer, else on: no provider, a failed load and a
+    /// missing key keep Auto mode available. The classifier and the AI
+    /// admission check still decide whether a choice is made.
     async fn enabled(&self, owner: &MacroUserIdStr<'_>) -> bool {
-        let Some(flags) = &self.flags else {
-            return false;
-        };
-        flags
-            .load(owner)
-            .await
-            .inspect_err(|error| {
-                tracing::warn!(?error, "feature flags unavailable; Auto mode stays off");
-            })
-            .is_ok_and(|flags| flags.is_enabled(AUTO_MODE_FLAG))
+        feature_flags::product_enabled_for(self.flags.as_ref(), owner, AUTO_MODE_FLAG).await
     }
 }
 

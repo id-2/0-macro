@@ -108,9 +108,12 @@ impl<CR: CompaniesRepository, R: CompanyMetadataResolver> EmailPrivacyService
                 }
             }
             EmailPrivacyChange::SetThreadExclusion { .. } => {
+                // A product capability: a composition without a rollout gate
+                // keeps thread exclusions available. The gate refuses only
+                // on the provider's explicit `false`.
                 let enabled = match &self.thread_exclusion_gate {
                     Some(gate) => gate.enabled_for(user.clone()).await,
-                    None => false,
+                    None => true,
                 };
                 if !enabled {
                     return Err(CrmError::ThreadExclusionsUnavailable);

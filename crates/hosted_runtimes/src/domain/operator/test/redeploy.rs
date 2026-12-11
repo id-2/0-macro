@@ -285,7 +285,7 @@ async fn daemon_restart_effect_is_ignored_after_reconnection() {
             .state
             .roxd_misses = crate::domain::lifecycle::MAX_ROXD_MISSES;
         if reconnected {
-            operator.roxd_connected(HARNESS).await.unwrap();
+            operator.macrod_connected(HARNESS).await.unwrap();
         }
         operator.fleet.calls.lock().unwrap().clear();
         operator.repo.effects.lock().unwrap().push(PendingEffect {

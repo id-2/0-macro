@@ -173,7 +173,7 @@ async fn computer_route_access(
         flags.set(
             macro_user_id::user_id::MacroUserIdStr::try_from(user.to_owned()).unwrap(),
             Ok(feature_flags::FlagSnapshot::new([(
-                "enable-macro-computers".into(),
+                hosted_runtimes::domain::rollout::ENABLE_MACRO_COMPUTERS.into(),
                 feature_flags::FlagValue::Boolean(enabled),
             )])),
         );
@@ -606,7 +606,7 @@ async fn claude_sign_in_follows_the_computer_teams_admins_not_its_buyer() {
         flags.set(
             macro_user_id::user_id::MacroUserIdStr::try_from(user.to_owned()).unwrap(),
             Ok(feature_flags::FlagSnapshot::new([(
-                "enable-macro-computers".into(),
+                hosted_runtimes::domain::rollout::ENABLE_MACRO_COMPUTERS.into(),
                 feature_flags::FlagValue::Boolean(true),
             )])),
         );

@@ -21,7 +21,7 @@ use tokio::sync::mpsc::Sender;
 use super::appearance::ChangeAppearance;
 use super::code_check::{CodeCheckError, checked_task, named_steps, same_task};
 use super::code_upgrade::{CodeUpgrade, NoCodeUpgrades, UpgradeOutcome};
-use super::event_rollout::{EventRoutineRollout, EventRoutinesOff};
+use super::event_rollout::{EventRoutineRollout, EventRoutinesOn};
 use super::event_runs::ConfigurationRevision;
 use super::event_trigger::ActionTrigger;
 use super::models::{
@@ -50,7 +50,7 @@ pub struct ScheduledActionServiceImpl<
     Github = NoGithubLinks,
     Code = NoRoutineCode,
     Upgrades = NoCodeUpgrades,
-    Rollout = EventRoutinesOff,
+    Rollout = EventRoutinesOn,
 > {
     repo: Arc<Rpo>,
     executor: Arc<Exe>,
@@ -110,7 +110,7 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants> ScheduledActionServiceImpl<Rpo, Exe,
             executor,
             grants,
             dispatcher_tx,
-            rollout: EventRoutinesOff,
+            rollout: EventRoutinesOn,
             conditions_enabled: false,
             targets: ModelOnlyTargets,
             github: NoGithubLinks,
@@ -279,8 +279,9 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
         Ok(())
     }
 
-    /// Event triggers need the owner's rollout; a flag that cannot be read
-    /// counts as off.
+    /// Event triggers need the owner's rollout. A rollout that cannot decide
+    /// counts as off; the PostHog rollout always decides, because it reads a
+    /// failed load and a missing key as on.
     async fn check_event_management(
         &self,
         trigger: &ActionTrigger,
@@ -297,7 +298,10 @@ impl<Rpo: ScheduledActionRepo, Exe, Grants, Targets, Github, Code, Upgrades, Rol
             .enabled_for(owner)
             .await
             .inspect_err(|error| {
-                tracing::warn!(?error, "feature flags unavailable; event triggers stay off");
+                tracing::warn!(
+                    ?error,
+                    "event routine rollout undecided; event triggers stay off"
+                );
             })
             .unwrap_or(false);
         if !enabled {

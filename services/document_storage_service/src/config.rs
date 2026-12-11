@@ -178,12 +178,17 @@ pub struct Config {
     /// deployed environment can carry the code before its calendar index has
     /// been created and backfilled — with this false, calendar events are
     /// dropped from the searched set no matter what a request asks for.
+    /// The web flag `enable-calendar-search-ui` is blocked on this default:
+    /// it hides the calendar search UI until this is set, so turn both on
+    /// together.
     #[macro_config_default(false)]
     pub calendar_search_enabled: bool,
 
-    /// Enable read-only calendar projections shared with current teammates.
-    #[macro_config_default(false)]
-    pub calendar_team_sharing_enabled: bool,
+    /// The raw `CALENDAR_TEAM_SHARING_ENABLED` value. Read it through
+    /// [`Config::team_sharing_enabled`], which resolves it with
+    /// `calendar_events`' one definition, as the calendar service and every
+    /// AI/MCP host do.
+    calendar_team_sharing_enabled: Option<String>,
 
     /// Use the backfilled source_items projection for flat Soup listings.
     /// Keep disabled until projection parity and replica catch-up are verified.
@@ -253,6 +258,13 @@ pub struct Config {
 }
 
 impl Config {
+    /// Read-only calendar projections shared with current teammates: a
+    /// product capability, on unless `CALENDAR_TEAM_SHARING_ENABLED=false`.
+    pub fn team_sharing_enabled(&self) -> bool {
+        calendar_events::domain::deployment_switch::TEAM_CALENDAR_SHARING
+            .resolve(self.calendar_team_sharing_enabled.as_deref())
+    }
+
     /// The AI pricing every billing component is composed with. Every value
     /// is validated when the configuration loads.
     pub fn ai_pricing(&self) -> ai_billing::AiPricing {

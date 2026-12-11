@@ -9,10 +9,13 @@ pub use api_key::AgentApiKey;
 pub use repo_token::{RepoToken, RepoTokenHash};
 pub use rollout::{AgentCreators, FakeAgentCreators, agent_teammates_enabled};
 
-/// The rollout key for agent teammates, evaluated per user and fail-closed
-/// wherever an agent teammate surface is served. For an agent's own calls it
-/// is evaluated for the agent's creator: see [`rollout`].
-pub const AGENT_TEAMMATES_FLAG: &str = "enable-agent-teammates";
+/// The rollout key for agent teammates, evaluated per user wherever an agent
+/// teammate surface is served. A product capability: it reads
+/// `enable-agent-teammates-v2` and is on unless the provider answers `false`.
+/// For an agent's own calls it is evaluated for the agent's creator: see
+/// [`rollout`].
+pub const AGENT_TEAMMATES_FLAG: feature_flags::ProductKey =
+    feature_flags::product_key!("enable-agent-teammates");
 
 /// A credential did not match the service's fixed prefix and random-secret shape.
 /// The error deliberately never includes the supplied credential.

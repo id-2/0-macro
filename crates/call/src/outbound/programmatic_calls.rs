@@ -3,6 +3,11 @@ use macro_user_id::user_id::MacroUserIdStr;
 
 use crate::domain::ports::ProgrammaticCallGate;
 
+/// A switch, off without a server answer (`is_enabled`). It is not a product
+/// capability: it opens a new access path for API keys and agents into live
+/// calls (explicit start, join and leave), and the flag is the only gate that
+/// tells a program from a person there. It stays off until the provider
+/// answers `true` for the caller.
 const ENABLE_PROGRAMMATIC_CALLS: &str = "enable-programmatic-calls";
 
 /// Evaluates the server-side call switch for each authenticated account.
@@ -20,3 +25,6 @@ impl<F: FeatureFlags + Send + Sync + 'static> ProgrammaticCallGate for FlaggedPr
         }
     }
 }
+
+#[cfg(test)]
+mod test;

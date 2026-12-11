@@ -66,9 +66,10 @@ async fn a_check_says_what_saving_would_refuse_and_saves_nothing() {
         tx,
         grants(&repo),
     )
+    .with_event_routines(Rollout(Some(false)))
     .with_code(Arc::new(Checker::default()), Arc::new(NoCodeUpgrades));
     let config = program_configuration(
-        // Event triggers are off on this host.
+        // Event triggers are off for this owner.
         json!({"type": "events", "filters": [{"events": ["email.message_received"]}]}),
         json!([
             { "type": "agent", "model": "m", "instructions": "Research it" },

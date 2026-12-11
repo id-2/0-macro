@@ -754,8 +754,8 @@ async fn run_server() -> anyhow::Result<()> {
         )
         .with_rollout(computer_rollout),
     );
-    // Agent teammates: off for every admin unless `enable-agent-teammates`
-    // is on for them in PostHog.
+    // Agent teammates: on for every admin unless PostHog answers `false` for
+    // them under `enable-agent-teammates`. Without PostHog they are on.
     let team_agents_service = Arc::new(team_agents::domain::service::TeamAgentServiceImpl::new(
         team_agents::outbound::pg_team_agents_repo::PgTeamAgentsRepo::new(db.clone()),
         team_agents::outbound::team_membership::TeamsMembership::new(teams_service.clone()),

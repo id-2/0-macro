@@ -163,23 +163,15 @@ fn acting_user<Permission: RequiredPermission>(
         .ok_or(TeamAgentError::NotEnabled)
 }
 
-/// The agent teammates rollout for `caller`. Fails closed: no flag provider,
-/// a failed load or the flag off all refuse.
+/// The agent teammates rollout for `caller`: a product capability, refused
+/// only when the provider answers `false` for them. No flag provider, a
+/// failed load and a missing key all admit. The team receipt each use case
+/// takes, and the computer purchase checks behind an invite, still authorize.
 pub(crate) async fn ensure_enabled<Flags: FeatureFlags>(
     flags: Option<&Flags>,
     caller: &MacroUserIdStr<'_>,
 ) -> Result<(), TeamAgentError> {
-    let Some(flags) = flags else {
-        return Err(TeamAgentError::NotEnabled);
-    };
-    let enabled = flags
-        .load(caller)
-        .await
-        .inspect_err(|error| {
-            tracing::warn!(error = ?error, "could not load feature flags; agent teammates stay off");
-        })
-        .is_ok_and(|snapshot| snapshot.is_enabled(AGENT_TEAMMATES_FLAG));
-    if enabled {
+    if feature_flags::product_enabled_for(flags, caller, AGENT_TEAMMATES_FLAG).await {
         Ok(())
     } else {
         Err(TeamAgentError::NotEnabled)

@@ -162,7 +162,7 @@ async fn main() -> anyhow::Result<()> {
             reauth_notifier.clone(),
             calendar_watch_config(),
             config.calendar_sync_enabled,
-            config.calendar_team_sharing_enabled,
+            config.team_sharing_enabled(),
         );
         let cancellation_token = worker_cancellation_token.clone();
         worker_tracker.spawn(async move {
@@ -189,7 +189,7 @@ async fn main() -> anyhow::Result<()> {
 
     let calendar_service = Arc::new(
         CalendarService::new(PgCalendarRepository::new(db.clone()))
-            .with_team_sharing_enabled(config.calendar_team_sharing_enabled),
+            .with_team_sharing_enabled(config.team_sharing_enabled()),
     );
     let calendar_team_service = Arc::new(
         calendar_events::domain::team::CalendarTeamServiceImpl::with_notifier(
@@ -197,9 +197,9 @@ async fn main() -> anyhow::Result<()> {
             ConnectionGatewayCalendarRefresh::new(
                 connection_gateway_client.clone(),
                 db.clone(),
-                config.calendar_team_sharing_enabled,
+                config.team_sharing_enabled(),
             ),
-            config.calendar_team_sharing_enabled,
+            config.team_sharing_enabled(),
         ),
     );
     let outlook_provider = email_api_client::OutlookApiClientRepository::with_gate(Arc::new(
@@ -229,7 +229,7 @@ async fn main() -> anyhow::Result<()> {
             ConnectionGatewayCalendarRefresh::new(
                 connection_gateway_client.clone(),
                 db.clone(),
-                config.calendar_team_sharing_enabled,
+                config.team_sharing_enabled(),
             ),
         )
         .with_writes_enabled(config.outlook_writes_enabled);
@@ -262,7 +262,7 @@ async fn main() -> anyhow::Result<()> {
             ConnectionGatewayCalendarRefresh::new(
                 connection_gateway_client.clone(),
                 db.clone(),
-                config.calendar_team_sharing_enabled,
+                config.team_sharing_enabled(),
             ),
         );
         let cancellation = worker_cancellation_token.clone();
@@ -292,7 +292,7 @@ async fn main() -> anyhow::Result<()> {
             ConnectionGatewayCalendarRefresh::new(
                 connection_gateway_client,
                 db.clone(),
-                config.calendar_team_sharing_enabled,
+                config.team_sharing_enabled(),
             ),
         )
         .with_outlook_writes_enabled(config.outlook_writes_enabled),

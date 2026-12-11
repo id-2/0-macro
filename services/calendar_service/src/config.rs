@@ -1,4 +1,5 @@
 use anyhow::Context;
+use calendar_events::domain::deployment_switch::TEAM_CALENDAR_SHARING;
 use calendar_events::domain::models::GoogleWatchConfig;
 use macro_auth::InternalApiKey;
 pub use macro_env::Environment;
@@ -66,9 +67,11 @@ pub struct Config {
     #[macro_config_default(false)]
     pub calendar_sync_enabled: bool,
 
-    /// Enable read-only calendar projections shared with current teammates.
-    #[macro_config_default(false)]
-    pub calendar_team_sharing_enabled: bool,
+    /// The raw `CALENDAR_TEAM_SHARING_ENABLED` value. Read it through
+    /// [`Config::team_sharing_enabled`], which resolves it with
+    /// `calendar_events`' one definition, as document storage and every
+    /// AI/MCP host do.
+    calendar_team_sharing_enabled: Option<String>,
 
     /// Auth service secret key, used for internal access
     pub authentication_service_secret_key: LocalOrRemoteSecret<AuthenticationServiceSecretKey>,
@@ -100,6 +103,12 @@ pub struct Config {
 impl Config {
     pub fn from_env() -> anyhow::Result<Self> {
         macro_config::ConfigLoader::load::<Config>().context("failed to load config")
+    }
+
+    /// Read-only calendar projections shared with current teammates: a
+    /// product capability, on unless `CALENDAR_TEAM_SHARING_ENABLED=false`.
+    pub fn team_sharing_enabled(&self) -> bool {
+        TEAM_CALENDAR_SHARING.resolve(self.calendar_team_sharing_enabled.as_deref())
     }
 
     /// The Outlook background loops this task runs.
