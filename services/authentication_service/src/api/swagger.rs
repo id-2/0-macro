@@ -89,6 +89,7 @@ use model::user::{
 
                 /// /registration
                 registration::handles::handler,
+                registration::complete::handler,
 
                 /// /login
                 login::passwordless::handler,
@@ -285,6 +286,8 @@ use model::user::{
                         crate::api::registration::handles::ReserveHandleRequest,
                         crate::api::registration::handles::ReserveHandleResponse,
                         crate::api::registration::handles::HandleErrorResponse,
+                        crate::api::registration::complete::CompleteRegistrationRequest,
+                        crate::api::registration::complete::CompleteRegistrationResponse,
                         PutUserNameQueryParams,
                         UserName,
                         UserLanguage,

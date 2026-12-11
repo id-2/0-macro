@@ -1386,9 +1386,9 @@ pub async fn find_active_credential_for_email_and_id(
     row.map(row_to_stored_credential).transpose()
 }
 
-/// Stores a newly verified WebAuthn credential (supports adding a 2nd/Nth passkey to an account).
-pub async fn store_verified_credential(
-    db: &PgPool,
+/// Stores a newly verified WebAuthn credential inside an existing PostgreSQL transaction.
+pub async fn store_verified_credential_in_tx(
+    conn: &mut sqlx::PgConnection,
     account_id: Uuid,
     verified: &VerifiedRegistration,
     transports: &[String],
@@ -1415,7 +1415,7 @@ pub async fn store_verified_credential(
     .bind(verified.backup_state)
     .bind(transports)
     .bind(label)
-    .execute(db)
+    .execute(&mut *conn)
     .await;
 
     match insert_result {
@@ -1438,9 +1438,24 @@ pub async fn store_verified_credential(
     }
 }
 
-/// Updates `sign_count`, backup flags, and `last_used_at` after a verified assertion.
-pub async fn update_credential_after_assertion(
+/// Stores a newly verified WebAuthn credential (supports adding a 2nd/Nth passkey to an account).
+pub async fn store_verified_credential(
     db: &PgPool,
+    account_id: Uuid,
+    verified: &VerifiedRegistration,
+    transports: &[String],
+    label: Option<&str>,
+) -> Result<StoredCredential, WebAuthnError> {
+    let mut conn = db
+        .acquire()
+        .await
+        .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+    store_verified_credential_in_tx(&mut conn, account_id, verified, transports, label).await
+}
+
+/// Updates `sign_count`, backup flags, and `last_used_at` inside an existing PostgreSQL transaction.
+pub async fn update_credential_after_assertion_in_tx(
+    conn: &mut sqlx::PgConnection,
     credential_row_id: Uuid,
     verified: &VerifiedAssertion,
 ) -> Result<(), WebAuthnError> {
@@ -1459,11 +1474,24 @@ pub async fn update_credential_after_assertion(
     .bind(verified.backup_eligible)
     .bind(verified.backup_state)
     .bind(credential_row_id)
-    .execute(db)
+    .execute(&mut *conn)
     .await
     .map_err(|e| WebAuthnError::Database(e.to_string()))?;
 
     Ok(())
+}
+
+/// Updates `sign_count`, backup flags, and `last_used_at` after a verified assertion.
+pub async fn update_credential_after_assertion(
+    db: &PgPool,
+    credential_row_id: Uuid,
+    verified: &VerifiedAssertion,
+) -> Result<(), WebAuthnError> {
+    let mut conn = db
+        .acquire()
+        .await
+        .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+    update_credential_after_assertion_in_tx(&mut conn, credential_row_id, verified).await
 }
 
 /// Revokes a passkey credential on `account_id`, refusing to revoke the last active passkey
