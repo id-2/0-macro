@@ -1,4 +1,4 @@
-import IconApple from '@icon/macro-apple.svg';
+import IconApple from '@icon/rox-apple.svg';
 import ArrowRight from '@icon/system/regular/arrow-right.svg';
 import { Show } from 'solid-js';
 import { entryCopy } from './entry-copy';

@@ -8,7 +8,7 @@ import { useEmail } from '@core/context/user';
 import { isMobile } from '@core/mobile/isMobile';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { catchToResult } from '@core/util/result';
-import GoogleIcon from '@icon/macro-google.svg';
+import GoogleIcon from '@icon/rox-google.svg';
 import MicrosoftIcon from '@icon/microsoft-color.svg';
 import CaretUpIcon from '@icon/system/regular/caret-up.svg';
 import { Collapsible } from '@kobalte/core/collapsible';

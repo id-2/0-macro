@@ -3,7 +3,7 @@ import { beginInteraction } from '@app/observability/flow';
 import { writeClipboardData } from '@core/util/dataTransfer';
 import { openExternalUrl } from '@core/util/url';
 import googleMeetLogo from '@icon/google-meet-color.svg?url';
-import RoxLogo from '@icon/macro-logo.svg';
+import RoxLogo from '@icon/rox-logo.svg';
 import microsoftTeamsLogo from '@icon/microsoft-teams-color.svg?url';
 import CopyIcon from '@icon/system/regular/copy.svg';
 import CameraIcon from '@icon/system/regular/video-camera.svg';

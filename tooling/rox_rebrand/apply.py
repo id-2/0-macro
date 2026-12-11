@@ -458,6 +458,8 @@ def rewrite_text_content(rel: str, text: str) -> str:
     for old_s, new_s in IMPORT_STRING_SUBS:
         text = text.replace(old_s, new_s)
     text = re.sub(r"(components/icon/)macro([-\w]*\.svg)", r"\1rox\2", text)
+    if rel.startswith("apps/web/"):
+        text = re.sub(r"(@icon/)macro([-\w]*\.svg)", r"\1rox\2", text)
 
     # 6. Rust-specific crate use/extern/mod rewrites (disambiguates `rox_user_id::` crate vs `.macro_user_id` field!)
     if rel.endswith(".rs"):

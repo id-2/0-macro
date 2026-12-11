@@ -1,8 +1,8 @@
 import { BlockRegistry } from '@core/block';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { LiveIndicators } from '@core/component/LiveIndicators';
-import RoxBrandLoader from '@icon/macro-brand-loader.svg';
-import RoxGridLoader from '@icon/macro-grid-noise-loader.svg';
+import RoxBrandLoader from '@icon/rox-brand-loader.svg';
+import RoxGridLoader from '@icon/rox-grid-noise-loader.svg';
 import Acorn from '@icon/system/regular/acorn.svg?component-solid';
 import CaretDown from '@icon/system/regular/caret-down.svg';
 import Subtract from '@icon/system/regular/subtract.svg?component-solid';
