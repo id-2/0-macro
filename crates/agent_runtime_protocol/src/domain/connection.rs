@@ -1,9 +1,10 @@
 //! Role-oriented logical protocol connections.
 //!
-//! A connection hosts exactly one agent execution, so there is no routing
-//! table: the single [`agent_client_protocol::Channel`] handed back by
-//! [`ServerConnection::connect`] and [`RuntimeConnection::connect`] carries
-//! all of this connection's ACP traffic.
+//! A connection hosts one ACP execution plus session-independent executor
+//! traffic multiplexed over the same stream. Executor frames are dispatched to
+//! an [`ExecutorRequestHandler`] on the runtime side and an
+//! [`ExecutorServerHandler`] on the server side without touching the ACP
+//! channel.
 
 use std::future::Future;
 use std::sync::Arc;
@@ -16,7 +17,8 @@ use tokio::task::JoinSet;
 
 use crate::domain::channel::Channel;
 use crate::domain::schema::v0::{
-    AcpMessage, ModelProbeResult, SystemEvent, ToRuntimeMessage, ToServerMessage,
+    AcpMessage, ExecutorErrorCode, ExecutorEvent, ExecutorRequest, ExecutorResponse,
+    ExecutorResponsePayload, ModelProbeResult, SystemEvent, ToRuntimeMessage, ToServerMessage,
 };
 
 #[cfg(test)]
@@ -41,6 +43,26 @@ impl SystemEventHandler for () {
     }
 }
 
+/// Handles executor responses and events arriving on a server-side connection.
+///
+/// Use `()` when the server connection does not participate in executor leases.
+pub trait ExecutorServerHandler: Send + Sync + 'static {
+    /// Observe a correlated executor response.
+    fn handle_response(&self, response: ExecutorResponse) -> impl Future<Output = ()> + Send;
+    /// Observe an asynchronous executor lease event.
+    fn handle_event(&self, event: ExecutorEvent) -> impl Future<Output = ()> + Send;
+}
+
+impl ExecutorServerHandler for () {
+    fn handle_response(&self, _response: ExecutorResponse) -> impl Future<Output = ()> + Send {
+        std::future::ready(())
+    }
+
+    fn handle_event(&self, _event: ExecutorEvent) -> impl Future<Output = ()> + Send {
+        std::future::ready(())
+    }
+}
+
 /// Handles connection-level requests to inspect a fresh ACP subprocess.
 pub trait ModelProbeHandler: Send + Sync + 'static {
     /// Return the raw `session/new` options or a safe error message.
@@ -50,6 +72,33 @@ pub trait ModelProbeHandler: Send + Sync + 'static {
 impl ModelProbeHandler for () {
     async fn probe(&self) -> Result<Vec<SessionConfigOption>, String> {
         Err("model probing is not configured on this runtime".to_owned())
+    }
+}
+
+/// Handles session-independent executor requests on the runtime side.
+pub trait ExecutorRequestHandler: Send + Sync + 'static {
+    /// Handle one [`ExecutorRequest`] and optionally emit asynchronous events via `events`.
+    fn handle_executor(
+        &self,
+        request: ExecutorRequest,
+        events: UnboundedSender<ToServerMessage>,
+    ) -> impl Future<Output = ExecutorResponse> + Send;
+}
+
+impl ExecutorRequestHandler for () {
+    async fn handle_executor(
+        &self,
+        request: ExecutorRequest,
+        _events: UnboundedSender<ToServerMessage>,
+    ) -> ExecutorResponse {
+        ExecutorResponse {
+            request_id: request.request_id,
+            channel: request.channel,
+            payload: ExecutorResponsePayload::Rejected {
+                code: ExecutorErrorCode::ExecutorUnavailable,
+                detail: "executor handler is not configured on this runtime".to_owned(),
+            },
+        }
     }
 }
 
@@ -64,28 +113,54 @@ pub enum ConnectionError {
 
 /// Agent Service-side access to one logical runtime connection.
 pub struct ServerConnection {
+    outbound: UnboundedSender<ToRuntimeMessage>,
     driver: tokio::task::AbortHandle,
 }
 
 impl ServerConnection {
     /// Attach the service role to a logical message channel.
-    ///
-    /// Returns the connection handle alongside an official ACP
-    /// [`AcpChannel`] for the single agent execution this connection hosts.
     #[must_use]
     pub fn connect<H>(channel: ServerChannel, system_events: H) -> (Self, AcpChannel)
     where
         H: SystemEventHandler,
+    {
+        Self::connect_with_executor(channel, system_events, ())
+    }
+
+    /// Attach the service role with an [`ExecutorServerHandler`] for lease-addressed
+    /// executor responses and events.
+    #[must_use]
+    pub fn connect_with_executor<H, E>(
+        channel: ServerChannel,
+        system_events: H,
+        executor: E,
+    ) -> (Self, AcpChannel)
+    where
+        H: SystemEventHandler,
+        E: ExecutorServerHandler,
     {
         let Channel {
             tx: outbound,
             rx: inbound,
         } = channel;
         let (acp, acp_driver) = AcpChannel::duplex();
-        let driver =
-            tokio::spawn(run_server(inbound, outbound, system_events, acp_driver)).abort_handle();
+        let driver = tokio::spawn(run_server(
+            inbound,
+            outbound.clone(),
+            system_events,
+            executor,
+            acp_driver,
+        ))
+        .abort_handle();
 
-        (Self { driver }, acp)
+        (Self { outbound, driver }, acp)
+    }
+
+    /// Send a session-independent [`ExecutorRequest`] to the runtime.
+    pub fn send_executor_request(&self, request: ExecutorRequest) -> Result<(), ConnectionError> {
+        self.outbound
+            .send(ToRuntimeMessage::ExecutorRequest(Box::new(request)))
+            .map_err(|_| ConnectionError::Closed)
     }
 }
 
@@ -103,16 +178,12 @@ pub struct RuntimeConnection {
 
 impl RuntimeConnection {
     /// Attach the runtime role to a logical message channel.
-    ///
-    /// Returns the connection handle alongside an official ACP
-    /// [`AcpChannel`] for the single agent execution this connection hosts.
     #[must_use]
     pub fn connect(channel: RuntimeChannel) -> (Self, AcpChannel) {
-        Self::connect_with_model_probe_handler(channel, ())
+        Self::connect_with_handlers(channel, (), ())
     }
 
-    /// Attach the runtime role and handle model probes outside the primary ACP
-    /// process. Every request is allowed to run concurrently.
+    /// Attach the runtime role and handle model probes outside the primary ACP process.
     #[must_use]
     pub fn connect_with_model_probe_handler<H>(
         channel: RuntimeChannel,
@@ -120,6 +191,20 @@ impl RuntimeConnection {
     ) -> (Self, AcpChannel)
     where
         H: ModelProbeHandler,
+    {
+        Self::connect_with_handlers(channel, model_probes, ())
+    }
+
+    /// Attach the runtime role with both model probe and executor request handlers.
+    #[must_use]
+    pub fn connect_with_handlers<H, E>(
+        channel: RuntimeChannel,
+        model_probes: H,
+        executor: E,
+    ) -> (Self, AcpChannel)
+    where
+        H: ModelProbeHandler,
+        E: ExecutorRequestHandler,
     {
         let Channel {
             tx: outbound,
@@ -131,12 +216,12 @@ impl RuntimeConnection {
             outbound.clone(),
             acp_driver,
             Arc::new(model_probes),
+            Arc::new(executor),
         ));
         (Self { outbound, driver }, acp)
     }
 
     /// Wait for the service transport to close, independently of the ACP peer.
-    /// Callers can cancel an idle ACP subprocess when the service goes away.
     pub async fn closed(&mut self) {
         if !self.driver.is_finished() {
             let _ = (&mut self.driver).await;
@@ -149,6 +234,13 @@ impl RuntimeConnection {
             .send(ToServerMessage::Event { event })
             .map_err(|_| ConnectionError::Closed)
     }
+
+    /// Push an asynchronous [`ExecutorEvent`] to the Agent Service.
+    pub fn executor_event(&self, event: ExecutorEvent) -> Result<(), ConnectionError> {
+        self.outbound
+            .send(ToServerMessage::ExecutorEvent(Box::new(event)))
+            .map_err(|_| ConnectionError::Closed)
+    }
 }
 
 impl Drop for RuntimeConnection {
@@ -157,18 +249,16 @@ impl Drop for RuntimeConnection {
     }
 }
 
-async fn run_server<H>(
+async fn run_server<H, E>(
     mut inbound: tokio::sync::mpsc::UnboundedReceiver<ToServerMessage>,
     outbound: UnboundedSender<ToRuntimeMessage>,
     system_events: H,
+    executor: E,
     mut acp: AcpChannel,
 ) where
     H: SystemEventHandler,
+    E: ExecutorServerHandler,
 {
-    // Whether the caller's ACP channel is still open. A caller that only
-    // wants events is free to drop its ACP channel immediately; that must
-    // not tear down event handling, so once the ACP side closes we simply
-    // stop selecting on it instead of breaking the loop.
     let mut acp_open = true;
     loop {
         tokio::select! {
@@ -190,6 +280,12 @@ async fn run_server<H>(
                     ToServerMessage::ModelProbeResponse { .. } => {
                         tracing::warn!("dropping a model probe response without a probe waiter");
                     }
+                    ToServerMessage::ExecutorResponse(response) => {
+                        executor.handle_response(*response).await;
+                    }
+                    ToServerMessage::ExecutorEvent(event) => {
+                        executor.handle_event(*event).await;
+                    }
                 }
             }
             message = acp.rx.next(), if acp_open => {
@@ -199,14 +295,6 @@ async fn run_server<H>(
                             break;
                         }
                     }
-                    // This connection carries exactly one `AcpMessage` per
-                    // outer envelope value, so there is no envelope shape to
-                    // relay a batch or a malformed frame as. Neither has ever
-                    // been observed here in practice - batching is opt-in on
-                    // the wire and nothing on either side of this relay asks
-                    // for it - so this keeps the old behaviour: anything that
-                    // is not a single message closes this side, same as a
-                    // stream that ended or a transport error used to.
                     _ => acp_open = false,
                 }
             }
@@ -214,20 +302,18 @@ async fn run_server<H>(
     }
 }
 
-async fn run_runtime<H>(
+async fn run_runtime<H, E>(
     mut inbound: tokio::sync::mpsc::UnboundedReceiver<ToRuntimeMessage>,
     outbound: UnboundedSender<ToServerMessage>,
     mut acp: AcpChannel,
     model_probes: Arc<H>,
+    executor: Arc<E>,
 ) where
     H: ModelProbeHandler,
+    E: ExecutorRequestHandler,
 {
-    // See the matching comment in `run_server`: dropping the ACP channel must
-    // not tear down this connection - only an actual transport failure does.
     let mut acp_open = true;
-    // Owned by the connection driver: dropping the runtime connection aborts
-    // every subprocess-backed probe still in flight.
-    let mut probes = JoinSet::new();
+    let mut background_tasks = JoinSet::new();
     loop {
         tokio::select! {
             message = inbound.recv() => {
@@ -245,7 +331,7 @@ async fn run_runtime<H>(
                     ToRuntimeMessage::ModelProbeRequest => {
                         let model_probes = Arc::clone(&model_probes);
                         let outbound = outbound.clone();
-                        probes.spawn(async move {
+                        background_tasks.spawn(async move {
                             let result = match model_probes.probe().await {
                                 Ok(config_options) => {
                                     ModelProbeResult::Available { config_options }
@@ -255,13 +341,22 @@ async fn run_runtime<H>(
                             let _ = outbound.send(ToServerMessage::ModelProbeResponse { result });
                         });
                     }
-                    // This side serves one agent and no triggers.
                     ToRuntimeMessage::AgentsChanged => {}
+                    ToRuntimeMessage::ExecutorRequest(request) => {
+                        let executor = Arc::clone(&executor);
+                        let outbound = outbound.clone();
+                        background_tasks.spawn(async move {
+                            let response =
+                                executor.handle_executor(*request, outbound.clone()).await;
+                            let _ = outbound
+                                .send(ToServerMessage::ExecutorResponse(Box::new(response)));
+                        });
+                    }
                 }
             }
-            result = probes.join_next(), if !probes.is_empty() => {
+            result = background_tasks.join_next(), if !background_tasks.is_empty() => {
                 if let Some(Err(error)) = result {
-                    tracing::warn!(%error, "model probe task failed");
+                    tracing::warn!(%error, "runtime background task failed");
                 }
             }
             message = acp.rx.next(), if acp_open => {
@@ -271,7 +366,6 @@ async fn run_runtime<H>(
                             break;
                         }
                     }
-                    // See the matching comment in `run_server`.
                     _ => acp_open = false,
                 }
             }

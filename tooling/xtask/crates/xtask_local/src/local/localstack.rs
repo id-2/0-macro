@@ -57,11 +57,8 @@ async fn provision_async(url: &str) -> Result<()> {
 }
 
 fn minio_expected(instance: &Instance) -> bool {
-    let path = instance
-        .artifact_dir()
-        .join("docker-compose.override.yml");
-    std::fs::read_to_string(path)
-        .is_ok_and(|text| text.contains("image: chrislusf/seaweedfs"))
+    let path = instance.artifact_dir().join("docker-compose.override.yml");
+    std::fs::read_to_string(path).is_ok_and(|text| text.contains("image: chrislusf/seaweedfs"))
 }
 
 /// Create [`resources::BUCKETS`] on MinIO. The host cannot resolve `minio`,
@@ -117,14 +114,7 @@ fn localstack_container(instance: &Instance) -> Result<String> {
 }
 
 fn create_minio_bucket(container: &str, bucket: &str) -> Result<()> {
-    let output = minio_aws(
-        container,
-        &[
-            "s3",
-            "mb",
-            &format!("s3://{bucket}"),
-        ],
-    )?;
+    let output = minio_aws(container, &["s3", "mb", &format!("s3://{bucket}")])?;
     if output.status.success() {
         return Ok(());
     }
@@ -158,10 +148,7 @@ fn put_minio_bucket_cors(container: &str, bucket: &str) -> Result<()> {
 }
 
 fn minio_aws(container: &str, args: &[&str]) -> Result<std::process::Output> {
-    let access = format!(
-        "AWS_ACCESS_KEY_ID={}",
-        super::gen_compose::MINIO_ROOT_USER
-    );
+    let access = format!("AWS_ACCESS_KEY_ID={}", super::gen_compose::MINIO_ROOT_USER);
     let secret = format!(
         "AWS_SECRET_ACCESS_KEY={}",
         super::gen_compose::MINIO_ROOT_PASSWORD

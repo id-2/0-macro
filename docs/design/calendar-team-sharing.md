@@ -258,7 +258,7 @@ those hidden fields.
 The server gate is `CALENDAR_TEAM_SHARING_ENABLED`, default `false`. It must be
 configured consistently for document storage, calendar service, and every AI/MCP
 host exposing the availability tool. The web gate is
-`enable-calendar-team-sharing` (local override
+`enable-calendar-team-sharing-v2` (local override
 `VITE_ENABLE_CALENDAR_TEAM_SHARING`). A client gate is not an authorization
 boundary. Keep the existing calendar sync gate enabled for accounts participating
 in the rollout.

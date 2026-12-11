@@ -2,8 +2,8 @@
 
 Await one load for the authenticated Rox user ID, then read the stable snapshot
 synchronously. Consumers depend on `FeatureFlags`; composition roots select an
-outbound adapter. A variant counts as enabled. Missing flags read `false`/`None`;
-a failed load returns `Err`, leaving fallback policy to the caller.
+outbound adapter. A variant counts as enabled. A failed load returns `Err`; the
+read site states the fallback (see "Fallbacks").
 
 ```rust
 use feature_flags::{FeatureFlags, FlagSnapshot, FlagValue};
@@ -29,6 +29,79 @@ Pass the authenticated user identifier used by frontend PostHog identification.
 Do not substitute an email address, derive a new ID, or share one user's snapshot
 with another. Snapshots have no automatic refresh; a new load creates a new one.
 No flag is an authorization grant by itself.
+
+## Fallbacks
+
+A key resolves to the provider's explicit answer, else its fallback. "No
+answer" covers three cases: no provider composed, a failed load, and a key the
+provider does not know. The read site picks the fallback by the kind of key:
+
+| Kind of key | Read with | No answer | Explicit `false` | Explicit `true` |
+|---|---|---|---|---|
+| Product capability (`enable-agent-teammates`) | `product_enabled_for(flags, user, KEY)` with a `ProductKey` | on | off | on |
+| Switch: transport, emergency stop, diagnostics, variant, blocked capability (`macro-connect`, `disable-memory-refresh`, `enable-suggestions`) | `snapshot.is_enabled(KEY)` with a `&str` | off | off | on |
+
+A product capability's key is a `ProductKey`, declared once with
+`product_key!("<legacy key>")`. Product reads consult only its read key, the
+legacy key plus `-v2` (`PRODUCT_KEY_SUFFIX`); `product_key!` derives it at
+compile time, so no call site writes a `-v2` string. The legacy key's remote
+definitions may still target a cohort, and older builds keep reading it, so a
+product read never consults it: an explicit `false` there no longer turns the
+capability off. The provider defines no read key until an operator creates
+one, so the capability resolves to its fallback, on; to stop it remotely,
+create the read key with `false`. Switches, blocked capabilities and
+`enable-agent-vault` keep their `&str` keys and their names.
+
+`product_enabled_for` takes `Option<&Flags>`, so a composition without a
+provider reads product capabilities as on. It logs a failed load with the key
+and returns `true`. A caller that keeps the snapshot, caches the answer or
+reads two keys from one load uses the parts:
+`FlagSnapshot::product_enabled(KEY)` for a successful load and
+`product_enabled_or_fallback(load, KEY)` for a `Result`. A test builds a
+snapshot entry for the read key with `KEY.into()` or `KEY.read_key()`.
+
+```rust
+use feature_flags::{FlagSnapshot, FlagValue, ProductKey, product_enabled_for, product_key};
+use feature_flags::outbound::fake::FakeFeatureFlags;
+use macro_user_id::user_id::MacroUserIdStr;
+
+const EXAMPLE: ProductKey = product_key!("enable-example");
+assert_eq!(EXAMPLE.read_key(), "enable-example-v2");
+
+# async fn example() -> Result<(), rootcause::Report> {
+let user_id = MacroUserIdStr::parse_from_str("macro|person@example.com")?;
+// No provider composed: the product capability is on.
+assert!(product_enabled_for(None::<&FakeFeatureFlags>, &user_id, EXAMPLE).await);
+
+let mut feature_flags = FakeFeatureFlags::default();
+// A failed load: on.
+feature_flags.set(user_id.clone(), Err("provider unavailable".to_owned()));
+assert!(product_enabled_for(Some(&feature_flags), &user_id, EXAMPLE).await);
+// A missing read key: on, even when the legacy key answers `false`.
+feature_flags.set(user_id.clone(), Ok(FlagSnapshot::new([
+    (EXAMPLE.legacy_key().to_owned(), FlagValue::Boolean(false)),
+])));
+assert!(product_enabled_for(Some(&feature_flags), &user_id, EXAMPLE).await);
+// An explicit `false` on the read key is the remote prohibition: off.
+feature_flags.set(user_id.clone(), Ok(FlagSnapshot::new([
+    (EXAMPLE.into(), FlagValue::Boolean(false)),
+])));
+assert!(!product_enabled_for(Some(&feature_flags), &user_id, EXAMPLE).await);
+# Ok(())
+# }
+# tokio::runtime::Builder::new_current_thread().build().unwrap().block_on(example()).unwrap();
+```
+
+A product capability that fails open keeps its real preconditions. The flag
+never replaces identity, team membership, grants, ownership, billing state or a
+configured external provider. A capability whose only gate is the flag (it
+would spend money, send mail or start background work for every user) reads
+`is_enabled` and stays off until the provider answers `true`; record the
+missing precondition at the constant. `PostHogLocalFeatureFlags` consumers use
+`is_enabled` for the same reason.
+
+A switch keeps today's behavior. An emergency stop (`disable-*`) reads
+`is_enabled`, so a missing key or a failed load leaves the capability running.
 
 ## Global service evaluation
 
@@ -92,8 +165,9 @@ request URLs; the adapter logs neither credentials nor user details.
 
 The configured timeout bounds the load, including response-body reading.
 Redirects and retries are disabled. This adapter has no cache, polling, local
-evaluation (see below), legacy-response fallback, or hidden per-key request. Callers choose whether to
-propagate errors or use an explicit fallback, such as `FlagSnapshot::default()`.
+evaluation (see below), legacy-response fallback, or hidden per-key request. Callers resolve a
+failed load at the read site: `product_enabled_or_fallback` for a product
+capability, `is_enabled` on a successful load only for a switch (see "Fallbacks").
 
 Direct HTTP is intentional: the released `posthog-rs` 0.27.0 snapshot API keeps
 computation-error/quota indicators private and may return partial evaluations as

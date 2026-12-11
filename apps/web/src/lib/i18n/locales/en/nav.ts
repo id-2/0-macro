@@ -13,6 +13,7 @@ export default {
   calendar: 'Calendar',
   agents: 'Agents',
   customers: 'Customers',
+  contacts: 'Contacts',
   calls: 'Calls',
   reviews: 'Reviews',
   scheduling: 'Scheduling',

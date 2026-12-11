@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE extension_installs SET active_version = '1.0.0' WHERE id = $1",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "691f2f758f6f8041775249ed5812e1cbd8353617d0c7f9477d39f4372f205769"
+}

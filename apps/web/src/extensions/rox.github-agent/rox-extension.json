@@ -1,0 +1,205 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.github-agent",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "git-pull-request",
+    "categories": ["agents", "development"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "github-items" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extGithubAgent", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "github-items",
+      "titleKey": "panel_items",
+      "placement": "rail",
+      "icon": "git-pull-request",
+      "handler": "githubItemsPanel"
+    },
+    {
+      "kind": "objectAction",
+      "id": "attach-selection",
+      "titleKey": "action_attach_selection",
+      "objectTypes": ["agent-session"],
+      "selection": "single",
+      "icon": "code",
+      "handler": "attachSelection"
+    },
+    {
+      "kind": "command",
+      "id": "pick-item",
+      "titleKey": "command_pick_item",
+      "keywordKeys": ["keyword_github", "keyword_pr"],
+      "handler": "pickItem"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "list-items",
+      "titleKey": "tool_list_items_title",
+      "description": "List cached issues and pull requests from the user's allowed GitHub repositories. Refuses any repository outside the allowlist without making network requests.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "repo": { "type": "string", "maxLength": 120 },
+          "kind": { "enum": ["issue", "pr", "all"] },
+          "query": { "type": "string", "maxLength": 200 }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolListItems"
+    },
+    {
+      "kind": "agentTool",
+      "id": "get-item",
+      "titleKey": "tool_get_item_title",
+      "description": "Fetch a single GitHub issue or pull request with changed files from an allowed repository. Refuses repositories outside the allowlist with repository_not_allowed.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "repo": { "type": "string", "minLength": 3, "maxLength": 120 },
+          "number": { "type": "integer", "minimum": 1 }
+        },
+        "required": ["repo", "number"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolGetItem"
+    },
+    {
+      "kind": "agentTool",
+      "id": "send-diff-fragment",
+      "titleKey": "tool_send_diff_title",
+      "description": "Extract a selected diff fragment (file path and line range) from an allowed GitHub pull request and attach it as structured agent context.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "repo": { "type": "string", "minLength": 3, "maxLength": 120 },
+          "number": { "type": "integer", "minimum": 1 },
+          "filePath": { "type": "string", "minLength": 1, "maxLength": 300 },
+          "startLine": { "type": "integer", "minimum": 1 },
+          "endLine": { "type": "integer", "minimum": 1 },
+          "agentId": { "type": "string", "maxLength": 64 }
+        },
+        "required": ["repo", "number", "filePath", "startLine", "endLine"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read", "sessions.start"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolSendDiffFragment"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "github-sync",
+      "everySeconds": 900,
+      "requires": ["sessions.read"],
+      "handler": "runSync"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "panel-refresh",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": { "kind": "team" }
+    },
+    {
+      "capability": "sessions.start",
+      "reasonKey": "perm_sessions_start_reason",
+      "scope": { "kind": "team" }
+    },
+    {
+      "capability": "connections.use",
+      "reasonKey": "perm_connections_use_reason",
+      "optional": true,
+      "scope": { "kind": "connection" }
+    },
+    {
+      "capability": "network.connect",
+      "reasonKey": "perm_network_connect_reason",
+      "optional": true,
+      "scope": { "kind": "hosts", "patterns": ["api.github.com"] }
+    }
+  ],
+  "settings": [
+    {
+      "type": "json",
+      "key": "allowed-repos",
+      "labelKey": "setting_allowed-repos_label",
+      "descriptionKey": "setting_allowed-repos_help",
+      "schema": {
+        "type": "array",
+        "items": { "type": "string", "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$" }
+      },
+      "default": []
+    },
+    {
+      "type": "boolean",
+      "key": "sync-issues",
+      "labelKey": "setting_sync-issues_label",
+      "default": true
+    },
+    {
+      "type": "boolean",
+      "key": "sync-pull-requests",
+      "labelKey": "setting_sync-pull-requests_label",
+      "default": true
+    },
+    {
+      "type": "number",
+      "key": "max-diff-lines",
+      "labelKey": "setting_max-diff-lines_label",
+      "descriptionKey": "setting_max-diff-lines_help",
+      "min": 20,
+      "max": 500,
+      "default": 200
+    }
+  ],
+  "limits": { "backgroundTaskTimeoutMs": 60000 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/get-bb/bb",
+      "commit": "de268865a1507a54a0e82d00fd9f7da97aa0f4ae",
+      "path": "plugins/github",
+      "license": "MIT"
+    }
+  }
+}

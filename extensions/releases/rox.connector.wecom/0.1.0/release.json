@@ -1,0 +1,57 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "8ba2f2aa9c10dba90e9daa00aceb883a349ce3a1a916b278e7c7a04fafb47701",
+    "size": 4031,
+    "unpackedSize": 10505
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:37700e3f6d514d764d8c812c66e9af31b6ee2311692ee71d9d01cfad76024852",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extConnectorWecom.ts",
+      "sha256": "2aead3e9d560742201b33414769e919c47387080dbcac28523327f99b44a99d9",
+      "size": 2799
+    },
+    {
+      "path": "locale/ru/ext-connector-wecom.json",
+      "sha256": "551406852187c9844ffe55c5d1995591a349233c26296205d2ddfb82591aadc7",
+      "size": 4130
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "2f5cc1bd63d081acd982c82bc94e28e63b16996b45cbdb3947493154123e0ad2",
+      "size": 726
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "7026c86a94a218615212a6c2382ccb4e90d37b87e41d15cca3f70c48686b37ee",
+      "size": 2850
+    }
+  ],
+  "id": "rox.connector.wecom",
+  "permissions": [
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "d3abb0be3a126a4c29847df3d8a66fd3ae633c16212bc043e9642929988426d1",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

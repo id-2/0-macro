@@ -367,19 +367,20 @@ fn an_echoed_credential_never_reaches_the_sandbox() {
     assert_eq!(names(&headers), ["content-type"]);
 }
 
-/// The staff gate is an exact match on the parsed domain part, and the
-/// parser behind `MacroUserIdStr` is what makes the lookalikes
-/// unrepresentable - a suffixed domain is a different domain, a second `@`
-/// or a trailing dot is not an email, and casing normalizes before the
-/// compare rather than defeating it.
+/// The staff gate admits only principals registered in the managed staff registry.
+/// Domain-only matches (`@rox.one`), `+` aliases, and lookalikes are all rejected.
 #[test]
-fn the_staff_gate_admits_exactly_the_macro_domain() {
-    for staff in ["wolf@rox.one", "wolf@ROX.ONE", "wolf+agents@rox.one"] {
+fn the_staff_gate_requires_managed_staff_registry() {
+    let _grant = macro_user_id::staff::ScopedStaffGrant::grant("macro|egress-staff@rox.one");
+
+    for staff in ["egress-staff@rox.one", "EGRESS-STAFF@ROX.ONE"] {
         let owner = MacroUserIdStr::try_from_email(staff).expect(staff);
         assert!(is_macro_staff(&owner), "refused {staff}");
     }
 
     for visitor in [
+        "egress-staff+agents@rox.one",
+        "unregistered@rox.one",
         "visitor@example.com",
         "evil@rox.one.attacker.net",
         "evil@xrox.one",

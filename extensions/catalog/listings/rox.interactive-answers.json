@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.interactive-answers",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "clean-room",
+    "upstream": {
+      "repository": "https://github.com/ComicBit/bb-plugin-genui",
+      "commit": "d8cac8d1781bac336214cc38981aba4a58d9c1c0",
+      "license": "Apache-2.0"
+    }
+  },
+  "license": "AGPL-3.0-only",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Interactive answers",
+        "summary": "Charts and questions with options inside agent replies."
+      },
+      "ru": {
+        "name": "Интерактивные ответы",
+        "summary": "Графики и вопросы с вариантами ответа в сообщениях агентов."
+      }
+    },
+    "icon": "message-square",
+    "categories": [
+      "chat"
+    ]
+  }
+}

@@ -102,7 +102,7 @@ it('keeps native GitHub available during hosted connection failures and offers r
     ).disabled
   ).toBe(true);
   fireEvent.click(
-    screen.getByRole('button', { name: 'Retry connection status' })
+    screen.getByRole('button', { name: 'Повторить проверку подключений' })
   );
   expect(fake.calls()).toContain('retryConnections');
 });
@@ -115,7 +115,7 @@ it('distinguishes a linked GitHub account from repository setup', () => {
     screen.getByRole('button', { name: 'Account linked to GitHub' })
   ).toBeTruthy();
   fireEvent.click(
-    screen.getByRole('button', { name: 'Configure GitHub repositories' })
+    screen.getByRole('button', { name: 'Настроить репозитории GitHub' })
   );
   expect(fake.calls()).toContain('configureGithubRepositories');
 });

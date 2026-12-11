@@ -172,14 +172,10 @@ if (new URLSearchParams(location.search).has('passwordRequests')) {
 const names = { userName: nameOf, senderName: () => undefined };
 
 function Fixture() {
-  const [enabled, setEnabled] = createSignal(true);
   const [teamId, setTeamId] = createSignal('team-1');
-  const passwords = { enabled, teamId };
+  const passwords = { teamId };
   return (
     <main class="flex w-full max-w-[640px] flex-col bg-panel text-ink">
-      <button type="button" onClick={() => setEnabled((value) => !value)}>
-        Toggle vault visibility
-      </button>
       <button type="button" onClick={() => setTeamId('other-team')}>
         Change current team
       </button>

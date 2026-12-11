@@ -1,3 +1,4 @@
+pub mod account;
 pub mod claim_handle;
 pub mod count;
 pub mod create;
@@ -12,6 +13,7 @@ pub mod get_permissions;
 pub mod get_user_email;
 pub mod get_user_name;
 pub mod get_user_organization;
+pub mod handles;
 pub mod mark_agent;
 pub mod onboarding_status;
 pub mod organization;

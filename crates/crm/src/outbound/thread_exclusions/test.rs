@@ -3,13 +3,15 @@ use feature_flags::{FlagSnapshot, FlagValue, outbound::fake::FakeFeatureFlags};
 use macro_user_id::cowlike::CowLike;
 
 #[tokio::test]
-async fn writes_require_an_explicit_enabled_flag_and_fail_closed() {
+async fn thread_exclusions_are_on_unless_the_provider_answers_false() {
     let user = MacroUserIdStr::parse_from_str("macro|user@example.com")
         .unwrap()
         .into_owned();
     for (result, expected) in [
-        (Ok(FlagSnapshot::default()), false),
-        (Err("flag evaluation unavailable".into()), false),
+        // The provider does not know the key.
+        (Ok(FlagSnapshot::default()), true),
+        // The load failed.
+        (Err("flag evaluation unavailable".into()), true),
         (
             Ok(FlagSnapshot::new([(
                 ENABLE_CRM_THREAD_EXCLUSIONS.into(),

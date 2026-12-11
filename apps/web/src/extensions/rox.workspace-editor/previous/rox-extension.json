@@ -1,0 +1,139 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.workspace-editor",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_revision",
+    "icon": "file-code",
+    "categories": ["code", "files"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extWorkspaceEditor", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "workspace-files-panel",
+      "titleKey": "panel_workspace_files",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "file-code",
+      "handler": "workspaceFilesPanel"
+    },
+    {
+      "kind": "panel",
+      "id": "workspace-browser",
+      "titleKey": "panel_workspace_browser",
+      "placement": "rail",
+      "icon": "folder-tree",
+      "handler": "workspaceBrowserPanel"
+    },
+    {
+      "kind": "command",
+      "id": "search-in-files",
+      "titleKey": "command_search_in_files",
+      "handler": "searchInFilesCommand"
+    },
+    {
+      "kind": "command",
+      "id": "go-to-file",
+      "titleKey": "command_go_to_file",
+      "handler": "goToFileCommand"
+    },
+    {
+      "kind": "objectAction",
+      "id": "open-in-editor",
+      "titleKey": "action_open_in_editor",
+      "objectTypes": ["file"],
+      "selection": "single",
+      "handler": "openInEditorAction"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "workspace-files",
+      "titleKey": "tool_workspace_files_title",
+      "description": "Read-only inspection of the active session working copy: return workspace root, list the file tree, search text across files, or read a file with its SHA-256 revision.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "op": { "enum": ["root", "tree", "find", "read"] },
+          "prefix": { "type": "string", "maxLength": 512 },
+          "query": { "type": "string", "maxLength": 256 },
+          "isRegex": { "type": "boolean" },
+          "path": { "type": "string", "maxLength": 512 }
+        },
+        "required": ["op"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolWorkspaceFiles"
+    },
+    {
+      "kind": "executorAdapter",
+      "id": "workspace-files-adapter",
+      "titleKey": "adapter_workspace_files",
+      "scheme": "workspace-files",
+      "handler": "workspaceFilesAdapter"
+    }
+  ],
+  "permissions": [
+    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
+    {
+      "capability": "files.read",
+      "reasonKey": "perm_files_read_reason",
+      "optional": true,
+      "scope": { "kind": "pathPrefix" }
+    },
+    {
+      "capability": "files.write",
+      "reasonKey": "perm_files_write_reason",
+      "optional": true,
+      "scope": { "kind": "pathPrefix" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "json",
+      "key": "excluded-directories",
+      "labelKey": "setting_excluded-directories_label",
+      "schema": {
+        "type": "array",
+        "items": { "type": "string" }
+      },
+      "default": [".git", "node_modules", "vendor"]
+    },
+    {
+      "type": "boolean",
+      "key": "show-hidden",
+      "labelKey": "setting_show-hidden_label",
+      "default": true
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/abdoutelb/bb-plugin-files-editor",
+      "commit": "aa5b5f8fe26ac6ed373ca1e8e3651d7ace210e39",
+      "license": "MIT"
+    }
+  }
+}

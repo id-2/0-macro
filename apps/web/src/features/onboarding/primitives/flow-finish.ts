@@ -1,33 +1,27 @@
-import {
-  billingMessage,
-  type PaidPlanTier,
-  type PlanTier,
-} from '@app/features/paywall/plans';
+import type { PlanTier } from '@app/features/paywall/plans';
 import { type Accessor, createSignal } from 'solid-js';
 import type {
   CompletionResult,
   OnboardingContext,
 } from '../context/onboarding-context';
-import type { CheckoutTerms } from '../core/checkout';
 import { afterOnboardingTarget, sanitizeNext } from '../core/next-target';
 import { clearFlowProgress, readSavedNext, saveNext } from './flow-storage';
 
 type FinishCapabilities = Pick<
   OnboardingContext,
-  'completeOnboarding' | 'startCheckout' | 'track' | 'notifyFailure'
+  'completeOnboarding' | 'track' | 'notifyFailure'
 >;
 
 /**
  * The "leave onboarding" workflow: complete onboarding, then land in the app
- * (the preserved `?next` deep link, or Home).
+ * (the preserved `?next` deep link, or Home). Onboarding always completes on
+ * the free plan; no checkout is part of this flow.
  */
 export function createFlowFinish(
   context: FinishCapabilities,
   options: {
     next: Accessor<string | undefined>;
     onNavigate: (target: string) => void;
-    /** Leaves the app for hosted checkout. */
-    onRedirect: (url: string) => void;
     /** Rollup stamped onto `onboarding_v4_completed`. */
     completionRollup?: () => {
       emails_connected: number;
@@ -69,7 +63,9 @@ export function createFlowFinish(
       .completeOnboarding({ skipped: input.skipped })
       .catch((): CompletionResult => ({ t: 'failed' }));
     if (result.t === 'failed') {
-      context.notifyFailure("Couldn't finish setup — please try again");
+      context.notifyFailure(
+        'Не удалось завершить настройку — попробуйте ещё раз'
+      );
       setFinishing(false);
       return;
     }
@@ -88,40 +84,12 @@ export function createFlowFinish(
       onCompleted: () => trackCompleted(plan, planSkipped),
     });
 
-  /**
-   * Hand the page to Stripe WITHOUT completing the flow: both checkout legs
-   * return to the plan step, which finishes only once payment is confirmed.
-   */
-  const startPremiumCheckout = async (
-    tier: PaidPlanTier,
-    terms: CheckoutTerms = 'trial'
-  ) => {
-    if (finishing()) return;
-    setFinishing(true);
-    try {
-      const url = await context.startCheckout(tier, terms);
-      // Leave `finishing` set: the page is navigating away, and re-enabling
-      // the buttons mid-unload invites a double checkout.
-      options.onRedirect(url);
-    } catch (error) {
-      context.notifyFailure(
-        error instanceof Error
-          ? billingMessage(error.message)
-          : "Couldn't start checkout — please try again"
-      );
-      setFinishing(false);
-    }
-  };
-
   return {
     finishing,
     afterTarget,
     persistNext,
-    /** Finish on Free (or with the plan step skipped) and enter the app. */
+    /** Finish on Free and enter the app. */
     finishFree: (planSkipped = false) => complete('free', planSkipped),
-    startPremiumCheckout,
-    /** Finish after checkout confirmed payment, recording the tier Stripe returned. */
-    finishPremium: (tier: PaidPlanTier = 'premium') => complete(tier, false),
     /** Leave from any step, recorded server-side as skipped. */
     bypass: (step: string) =>
       leave({

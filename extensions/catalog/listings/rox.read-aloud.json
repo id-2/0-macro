@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.read-aloud",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/read-aloud-bundle",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Read aloud",
+        "summary": "Listen to a single assistant reply and stop playback at any moment."
+      },
+      "ru": {
+        "name": "Озвучивание ответов",
+        "summary": "Слушайте один выбранный ответ ассистента и останавливайте чтение в любой момент."
+      }
+    },
+    "icon": "volume-2",
+    "categories": [
+      "audio",
+      "accessibility"
+    ]
+  }
+}

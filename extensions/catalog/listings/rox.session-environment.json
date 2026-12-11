@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.session-environment",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/client-ui-environment",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Session environment",
+        "summary": "Run a session's tool calls on an allowlisted SSH host in a chosen directory."
+      },
+      "ru": {
+        "name": "Среда сессии",
+        "summary": "Вызовы инструментов сессии выполняются на разрешённом SSH-хосте в выбранном каталоге."
+      }
+    },
+    "icon": "server",
+    "categories": [
+      "agents",
+      "development"
+    ]
+  }
+}

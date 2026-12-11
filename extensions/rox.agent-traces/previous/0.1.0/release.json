@@ -1,0 +1,13 @@
+{
+  "id": "rox.agent-traces",
+  "version": "0.1.0",
+  "manifest": "apps/web/src/extensions/rox.agent-traces/previous/rox-extension.json",
+  "web": { "entry": "apps/web/src/extensions/rox.agent-traces/previous/index.ts" },
+  "server": { "module": "crates/extension_packages/src/agent_traces/mod.rs" },
+  "license": "MIT",
+  "notices": [
+    "Portions adapted from charpeni/bb-plugins plugins/agent-traces (MIT, Copyright (c) 2026 Nicolas Charpentier), commit 3857b64acb859ac7d4d3273a753af83d731ba1ce: core/breakdown.ts, core/insights.ts, core/export.ts"
+  ],
+  "archiveSha256": null,
+  "signature": null
+}

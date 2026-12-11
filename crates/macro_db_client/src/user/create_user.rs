@@ -93,6 +93,18 @@ pub async fn create_user(
         .await?;
     }
 
+    // Bind an immutable `account_id` UUID for non-agent human accounts (RX-01).
+    if !is_agent {
+        crate::user::account::ensure_account_link_in_tx(
+            &mut *transaction,
+            macro_user_id,
+            &id,
+            crate::user::account::AccountStatus::Pending,
+            true,
+        )
+        .await?;
+    }
+
     transaction.commit().await?;
 
     Ok(id)
@@ -142,6 +154,15 @@ pub async fn create_user_profile(
         .execute(&mut *transaction)
         .await?;
     }
+
+    crate::user::account::ensure_account_link_in_tx(
+        &mut *transaction,
+        macro_user_id,
+        &user_profile_id,
+        crate::user::account::AccountStatus::Pending,
+        false,
+    )
+    .await?;
 
     transaction.commit().await?;
 

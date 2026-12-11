@@ -158,16 +158,30 @@ async fn classifier_failures_and_missing_configuration_are_errors() {
 }
 
 #[tokio::test]
-async fn users_without_the_flag_are_not_classified() {
+async fn users_the_provider_answers_false_for_are_not_classified() {
+    let (service, inputs) = service_with_flags(Ok(0.9), Ok(()), Some(flags(false)));
+
+    assert_eq!(
+        service.choose(owner(), "Fix the login bug").await,
+        Err(ModeChoiceError::NotEnabled)
+    );
+    assert!(inputs.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn auto_mode_stays_on_without_an_answer_from_the_flag_provider() {
     let mut unreadable = FakeFeatureFlags::default();
     unreadable.set(owner(), Err("posthog is down".to_owned()));
-    for flags in [None, Some(flags(false)), Some(unreadable)] {
+    let mut unknown_key = FakeFeatureFlags::default();
+    unknown_key.set(owner(), Ok(FlagSnapshot::default()));
+    // No provider composed, a failed load, and a key the provider does not know.
+    for flags in [None, Some(unreadable), Some(unknown_key)] {
         let (service, inputs) = service_with_flags(Ok(0.9), Ok(()), flags);
 
         assert_eq!(
             service.choose(owner(), "Fix the login bug").await,
-            Err(ModeChoiceError::NotEnabled)
+            Ok(AgentMode::Code)
         );
-        assert!(inputs.lock().unwrap().is_empty());
+        assert_eq!(inputs.lock().unwrap().len(), 1);
     }
 }

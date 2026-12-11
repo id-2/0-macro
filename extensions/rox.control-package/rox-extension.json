@@ -1,0 +1,93 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.control-package",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "icon": "flask-conical",
+    "categories": ["diagnostics"]
+  },
+  "listing": {
+    "taskKey": "listing_task",
+    "exampleKey": "listing_example",
+    "capabilityKeys": ["cap_command", "cap_panel", "cap_event"],
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "command": "control-ping"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.1.0",
+      "below": "0.2.0"
+    }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": {
+    "namespace": "extControlPackage",
+    "supported": ["en", "ru"]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": false
+  },
+  "contributions": [
+    {
+      "kind": "command",
+      "id": "control-ping",
+      "titleKey": "command_ping",
+      "keywordKeys": ["command_ping_keyword"],
+      "handler": "runControlPing"
+    },
+    {
+      "kind": "panel",
+      "id": "control-panel",
+      "titleKey": "panel_title",
+      "placement": "side-panel",
+      "objectTypes": ["document", "task"],
+      "icon": "flask-conical",
+      "handler": "controlPanel"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "control-events",
+      "events": ["object.opened", "notification.received"],
+      "runsOn": "web",
+      "handler": "onControlEvent"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "tasks.read",
+      "reasonKey": "perm_tasks_read_reason"
+    }
+  ],
+  "settings": [
+    {
+      "type": "string",
+      "key": "marker-prefix",
+      "labelKey": "setting_marker_prefix_label",
+      "descriptionKey": "setting_marker_prefix_help",
+      "maxLength": 64,
+      "default": "ctrl"
+    }
+  ],
+  "limits": {
+    "callsPerMinute": 60
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

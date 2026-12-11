@@ -127,7 +127,7 @@ where
 #[cfg(test)]
 mod test {
     use super::*;
-    use crate::domain::models::FREE_MODEL;
+    use crate::domain::models::{FREE_MODEL, PAID_DEFAULT_MODEL};
 
     fn access(permissions: &[PermissionId]) -> ChatModelAccess<(), ()> {
         let professional = permissions.contains(&PermissionId::ReadProfessionalFeatures);
@@ -165,9 +165,9 @@ mod test {
     }
 
     #[test]
-    fn professional_user_defaults_to_smart_and_has_everything() {
+    fn professional_user_defaults_to_the_paid_default_and_has_everything() {
         let pro = access(&[PermissionId::ReadProfessionalFeatures]);
-        assert_eq!(pro.best_model(), "groq/gpt-oss-120b");
+        assert_eq!(pro.best_model(), PAID_DEFAULT_MODEL);
         assert!(pro.has_access("anthropic/claude-sonnet-5-5"));
         assert!(pro.has_access("anthropic/claude-opus-5-5"));
         assert!(pro.has_access(FREE_MODEL));

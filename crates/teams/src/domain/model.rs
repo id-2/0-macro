@@ -595,6 +595,49 @@ pub struct TeamCheckoutSessionRequest {
 // onboarding flow's team suggestion) share the same judgment.
 pub use generic_email_domains::{GENERIC_EMAIL_DOMAINS, is_generic_email_domain};
 
+/// Public profile visibility for a team (`"private"` by default).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[cfg_attr(feature = "axum", derive(utoipa::ToSchema))]
+#[serde(rename_all = "lowercase")]
+pub enum TeamVisibility {
+    /// Team profile is hidden from the public web.
+    #[default]
+    Private,
+    /// Team profile is publicly visible at `https://rox.one/@{handle}`.
+    Public,
+}
+
+impl TeamVisibility {
+    /// Canonical lowercase string representation persisted in `public_profiles`.
+    pub fn as_str(&self) -> &'static str {
+        match self {
+            Self::Private => "private",
+            Self::Public => "public",
+        }
+    }
+
+    /// Parses `"private"` or `"public"` (trimmed, ASCII case-insensitive).
+    pub fn parse(raw: &str) -> Result<Self, CreateTeamError> {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "private" => Ok(Self::Private),
+            "public" => Ok(Self::Public),
+            _ => Err(CreateTeamError::InvalidVisibility(raw.to_owned())),
+        }
+    }
+}
+
+/// Optional Rox account-system fields supplied when creating a team.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CreateTeamOptions {
+    /// Optional validated public `@handle` (separate from internal `slug`).
+    pub handle: Option<String>,
+    /// Initial profile visibility (defaults to [`TeamVisibility::Private`]).
+    pub visibility: TeamVisibility,
+    /// Explicit creator contribution cap to the team's shared drive in bytes.
+    /// Defaults to `0` until explicitly consented.
+    pub storage_contribution_cap_bytes: i64,
+}
+
 /// The Team struct
 #[derive(Debug, Clone, serde::Serialize)]
 #[cfg_attr(feature = "axum", derive(utoipa::ToSchema))]
@@ -624,6 +667,20 @@ pub struct Team {
     /// The interface language for the team's members, unless a member picks
     /// their own. `None` lets each member's browser decide.
     pub(crate) language: Option<Language>,
+    /// Public `@handle` bound to this team in the unified `handles` registry,
+    /// separate from the internal `slug`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) handle: Option<String>,
+    /// Public profile visibility (`"private"` or `"public"`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) visibility: Option<String>,
+    /// Explicit creator storage contribution cap in bytes, when recorded.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) storage_contribution_cap_bytes: Option<i64>,
+    /// Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`),
+    /// returned on creation when a handle is bound.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) invite_url: Option<String>,
 }
 
 impl Team {
@@ -648,6 +705,10 @@ impl Team {
             allow_non_admin_invites: true,
             default_link_share: Some(LinkShare::Team),
             language: None,
+            handle: None,
+            visibility: None,
+            storage_contribution_cap_bytes: None,
+            invite_url: None,
         }
     }
 }
@@ -703,6 +764,26 @@ impl Team {
     /// member's browser decides.
     pub fn language(&self) -> Option<Language> {
         self.language
+    }
+
+    /// Public `@handle` bound to this team, if any.
+    pub fn handle(&self) -> Option<&str> {
+        self.handle.as_deref()
+    }
+
+    /// Public profile visibility (`"private"` or `"public"`), if known.
+    pub fn visibility(&self) -> Option<&str> {
+        self.visibility.as_deref()
+    }
+
+    /// Explicit creator storage contribution cap in bytes, if recorded.
+    pub fn storage_contribution_cap_bytes(&self) -> Option<i64> {
+        self.storage_contribution_cap_bytes
+    }
+
+    /// Canonical v2 invite URL (`https://rox.one/@{handle}/join/{code}`), if present.
+    pub fn invite_url(&self) -> Option<&str> {
+        self.invite_url.as_deref()
     }
 }
 

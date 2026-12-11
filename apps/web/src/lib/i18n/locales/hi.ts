@@ -1,4 +1,5 @@
 import type { PartialDictionary } from '../dictionary';
+import { extensionNamespaces, settingsNavAdditions } from './extensions/hi';
 
 export default {
   channelLabels: {
@@ -722,6 +723,7 @@ export default {
     updateFailed: 'भाषा अपडेट नहीं की जा सकी',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: 'टीम',
     groupBlocks: 'ब्लॉक',
     groupPersonal: 'निजी',
@@ -911,4 +913,16 @@ export default {
     startedFrom: '{{origin}} से शुरू किया गया',
     personal: 'निजी',
   },
+  passwords: {
+    openTeamSettings: 'टीम सेटिंग्स खोलें',
+    noVaultTitle: 'खोलने के लिए कोई वॉल्ट नहीं है',
+    noVaultBody:
+      'पासवर्ड में ऐसा कोई वॉल्ट नहीं है जिसे यह खाता खोल सके। यदि आपको पहुँच की अपेक्षा है, तो टीम एडमिन से पूछें और फिर से प्रयास करें।',
+    providerUnavailableTitle: 'पासवर्ड स्टोरेज उपलब्ध नहीं है',
+    providerUnavailableBody:
+      'पासवर्ड अपने सुरक्षित स्टोरेज तक नहीं पहुँच पा रहा है। बाद में पुनः प्रयास करें, या यदि समस्या बनी रहे तो अपने कार्यक्षेत्र एडमिन से संपर्क करें।',
+    loadFailedTitle: 'पासवर्ड लोड नहीं हो सके',
+    loadFailedBody: 'वॉल्ट लोड करते समय कुछ गलत हो गया। पुनः प्रयास करें।',
+  },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

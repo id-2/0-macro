@@ -468,7 +468,7 @@ async fn the_first_connection_gives_the_team_a_default_agent_once() {
         operator.macrod_connected(HARNESS).await.unwrap(),
         MacrodConnected::AgentBound
     );
-    operator.macrod_disconnected(HARNESS).await.unwrap();
+    operator.roxd_disconnected(HARNESS).await.unwrap();
     assert_eq!(
         operator.macrod_connected(HARNESS).await.unwrap(),
         MacrodConnected::Computer
@@ -558,7 +558,7 @@ async fn a_failed_default_agent_still_makes_the_computer_ready() {
         vec![format!("clear_enrollment {id}")]
     );
 
-    operator.macrod_disconnected(HARNESS).await.unwrap();
+    operator.roxd_disconnected(HARNESS).await.unwrap();
     assert!(
         operator
             .macrod_connected(HARNESS)
@@ -741,7 +741,7 @@ async fn retry_of_a_lost_guest_reprovisions_the_same_computer_and_harness() {
     .await;
     let id = paid_computer(&operator).await;
     operator.run_fleet_effects().await.unwrap();
-    operator.roxd_connected(HARNESS).await.unwrap();
+    operator.macrod_connected(HARNESS).await.unwrap();
     operator.run_fleet_effects().await.unwrap(); // The ready notice.
     operator
         .repo
@@ -864,7 +864,7 @@ async fn a_lost_guest_is_recreated_with_a_fresh_pairing() {
     let id = paid_computer(&operator).await;
     operator.run_fleet_effects().await.unwrap();
     // Connecting happens after the guest claims its approved pairing.
-    operator.roxd_connected(HARNESS).await.unwrap();
+    operator.macrod_connected(HARNESS).await.unwrap();
     operator.run_fleet_effects().await.unwrap(); // The ready notice.
 
     operator.fleet.created.lock().unwrap().remove(&id);

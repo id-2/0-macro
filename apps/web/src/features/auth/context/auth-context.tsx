@@ -32,13 +32,15 @@ export type SendCodeResult =
 
 export type VerifyCodeResult =
   | { t: 'verified' }
+  /** OTP proved the email, but a passkey ceremony is required before session tokens are issued. */
+  | { t: 'pending-passkey'; mode: 'enroll' | 'assert'; attemptId?: string }
   | { t: 'invalid-code' }
   /** Too many attempts for this address; the code itself may be right. */
   | { t: 'rate-limited' }
   | { t: 'failed' };
 
-/** Whether this email already has a passkey. Enroll is a screen, not a lookup. */
-export type PasskeyLookup = 'assert' | 'none';
+/** Whether this email already has a passkey, or `'error'` when lookup failed (fail closed). */
+export type PasskeyLookup = 'assert' | 'none' | 'error';
 
 export type PasskeyResult =
   | { t: 'registered' }
@@ -75,9 +77,15 @@ export type AuthContext = {
   /** `assert` when a passkey is already stored for this email. */
   passkeyMode(email: string): Promise<PasskeyLookup>;
   /** Creates a passkey from a server challenge. A failure does not sign the person in. */
-  registerPasskey(input: { email: string }): Promise<PasskeyResult>;
+  registerPasskey(input: {
+    email: string;
+    attemptId?: string;
+  }): Promise<PasskeyResult>;
   /** Uses the passkey already stored for this email. */
-  assertPasskey(input: { email: string }): Promise<PasskeyResult>;
+  assertPasskey(input: {
+    email: string;
+    attemptId?: string;
+  }): Promise<PasskeyResult>;
   /** Exchanges the auth service's return-URL code for session cookies. */
   redeemSessionToken(token: string): Promise<boolean>;
   /** Refreshes everything that depends on who is signed in. */

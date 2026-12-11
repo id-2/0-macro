@@ -1,6 +1,7 @@
 use crate::domain::models::messages::ContactsNodes;
 use crate::domain::models::people::{PeopleSearchLimit, PeopleSearchQuery, PersonMatch};
 use crate::domain::ports::{ContactsService, PeopleSearchService};
+pub use crate::social::{SocialAuthResolver, social_router};
 use axum::extract::{FromRef, FromRequestParts, Json, Query, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;

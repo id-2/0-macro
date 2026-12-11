@@ -308,6 +308,21 @@ Address: вы, lowercase.
 | snooze | Отложить уведомления… |
 | archive | Архивировать |
 | settings | Настройки |
+| Passwords (the surface) | Пароли |
+| item (in Passwords) | Новая запись |
+| vault | Хранилище было занято ({{count}}) |
+| login (an item type) | Новый логин |
+| secure note | Защищённая заметка |
+| verification code (TOTP) | Добавить код подтверждения |
+| share / shared | Поделиться / Общие |
+| private (an item) | Личная |
+| remove access | Закрыть доступ |
+| revoke access (an agent) | Отозвать доступ: {{name}} |
+| recipient (of a share) | {{count}} получатель |
+| reveal / hide (a secret) | Показать пароль / Скрыть пароль |
+| passkey | Ключи доступа |
+| master password | Повторный запрос мастер-пароля |
+| import / export (a file) | Импорт паролей / Перетащите сюда файл экспорта |
 
 ## Japanese (`ja`)
 

@@ -21,7 +21,6 @@ const defaultGates = (overrides: Partial<NavItemGates> = {}): NavItemGates => ({
   showCalls: true,
   showReviews: true,
   showActivity: true,
-  showPasswords: false,
   showExternal: true,
   prefs: defaultPrefs(),
   ...overrides,
@@ -64,7 +63,6 @@ describe('sidebar visibility preferences', () => {
 
     const gates = defaultGates({
       showActivity: false,
-      showPasswords: false,
       prefs: defaultPrefs({ hidden: new Set() }),
     });
     for (const items of [
@@ -202,18 +200,72 @@ it('lists For you only when suggestions are on', () => {
 });
 
 describe('Passwords on the rail', () => {
-  it('is absent for accounts without a team and sits between Calendar and Agents by default', () => {
-    expect(
-      visibleNavItems(defaultGates({ showPasswords: false })).map(
-        (item) => item.id
-      )
-    ).not.toContain('passwords');
-    const ids = visibleNavItems(defaultGates({ showPasswords: true })).map(
-      (item) => item.id
-    );
+  it('sits between Calendar and Agents in a new profile', () => {
+    const ids = visibleNavItems(defaultGates()).map((item) => item.id);
     expect(
       ids.slice(ids.indexOf('calendar'), ids.indexOf('calendar') + 3)
     ).toEqual(['calendar', 'passwords', 'agents']);
+  });
+
+  it('stays on the rail when every feature gate is off', () => {
+    const ids = visibleNavItems(
+      defaultGates({
+        showNotifications: false,
+        showForYou: false,
+        showCalls: false,
+        showReviews: false,
+        showActivity: false,
+        showExternal: false,
+      })
+    ).map((item) => item.id);
+    expect(ids).toContain('passwords');
+  });
+
+  it('appears on the rail of a profile whose saved order predates it', () => {
+    const gates = defaultGates({
+      prefs: defaultPrefs({
+        order: ['home', 'agents', 'mail', 'calendar', 'tasks', 'documents'],
+      }),
+    });
+    expect(
+      visibleNavItems(gates)
+        .map((item) => item.id)
+        .slice(0, 7)
+    ).toEqual([
+      'home',
+      'agents',
+      'mail',
+      'calendar',
+      'passwords',
+      'tasks',
+      'documents',
+    ]);
+  });
+
+  it('follows the ordered items when a saved order has no Calendar', () => {
+    const gates = defaultGates({
+      prefs: defaultPrefs({ order: ['home', 'tasks', 'mail'] }),
+    });
+    const ids = visibleNavItems(gates).map((item) => item.id);
+    expect(ids.slice(0, 3)).toEqual(['home', 'tasks', 'mail']);
+    expect(ids).toContain('passwords');
+  });
+
+  it('stays off the rail once the user hid it, and stays in More and Customize', () => {
+    const gates = defaultGates({
+      prefs: defaultPrefs({
+        hidden: new Set([...DEFAULT_HIDDEN_IDS, 'passwords']),
+      }),
+    });
+    expect(visibleNavItems(gates).map((item) => item.id)).not.toContain(
+      'passwords'
+    );
+    expect(moreMenuItems(gates)).toContainEqual(
+      expect.objectContaining({ id: 'passwords', href: '/passwords' })
+    );
+    expect(customizableNavItems(gates).map((item) => item.id)).toContain(
+      'passwords'
+    );
   });
 
   it('joins a saved order right after Calendar and keeps every other position', () => {

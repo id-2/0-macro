@@ -40,63 +40,102 @@ fn tested_inventory_matches_every_registered_public_method_including_head() {
     assert_eq!(tested.len(), 33);
 }
 
+// Without secret storage every route that names a team stops at
+// `vault_unavailable` before any repository work. The team list is the one
+// exception: it holds no vault data, so an account without a team still reads
+// "no team" and never a storage failure.
 #[tokio::test]
-async fn real_rollout_denies_every_method_before_any_vault_work() {
-    use crate::outbound::availability::PASSWORDS_FLAG;
-    use feature_flags::{FlagSnapshot, FlagValue};
+async fn missing_provider_configuration_denies_every_team_route_before_any_vault_work() {
     use std::sync::atomic::Ordering;
-    for (result, configured, expected) in [
-        (
-            Ok(FlagSnapshot::new([(
-                PASSWORDS_FLAG.into(),
-                FlagValue::Boolean(false),
-            )])),
-            true,
-            StatusCode::NOT_FOUND,
-        ),
-        (Ok(FlagSnapshot::default()), true, StatusCode::NOT_FOUND),
-        (
-            Err("remote unavailable".to_owned()),
-            true,
-            StatusCode::SERVICE_UNAVAILABLE,
-        ),
-        (
-            Ok(FlagSnapshot::new([(
-                PASSWORDS_FLAG.into(),
-                FlagValue::Boolean(true),
-            )])),
-            false,
-            StatusCode::SERVICE_UNAVAILABLE,
-        ),
-    ] {
-        let (app, repository, provider) = flagged_app(result, configured);
-        for (method, path, body) in routes() {
-            let response = app
-                .clone()
-                .oneshot(
-                    Request::builder()
-                        .method(method)
-                        .uri(&path)
-                        .header("authorization", "Bearer session")
-                        .header("x-macro-passwords", "1")
-                        .header("content-type", "application/json")
-                        .body(Body::from(body.to_string()))
-                        .unwrap(),
-                )
-                .await
-                .unwrap();
-            assert_eq!(response.status(), expected, "{method} {path}");
-            assert_eq!(response.headers()[CACHE_CONTROL], "private, no-store");
+    let (app, repository, provider) = vault_app(false);
+    for (method, path, body) in routes() {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(&path)
+                    .header("authorization", "Bearer session")
+                    .header("x-macro-passwords", "1")
+                    .header("content-type", "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status();
+        assert_eq!(response.headers()[CACHE_CONTROL], "private, no-store");
+        let bytes = to_bytes(response.into_body(), 262144).await.unwrap();
+        if path == "/teams" {
+            assert_eq!(status, StatusCode::OK, "{method} {path}");
+            if method == "GET" {
+                assert_eq!(bytes, "[]");
+            }
+        } else {
+            assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE, "{method} {path}");
+            if method != "HEAD" {
+                assert_eq!(bytes, r#"{"code":"vault_unavailable"}"#, "{method} {path}");
+            }
         }
-        assert_eq!(repository.calls.load(Ordering::SeqCst), 0);
-        assert_eq!(provider.calls.load(Ordering::SeqCst), 0);
     }
+    // GET and HEAD of the team list each read the account kind and its
+    // memberships: 4 reads. No team route reached the repository.
+    assert_eq!(repository.calls.load(Ordering::SeqCst), 4);
+    assert_eq!(repository.lock_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(provider.calls.load(Ordering::SeqCst), 0);
+    assert!(repository.records.lock().unwrap().is_empty());
+    assert!(repository.staged.lock().unwrap().is_empty());
+    assert!(repository.folders.lock().unwrap().is_empty());
+}
+
+// The rollout flag is gone: `vault_app` panics on any flag load, so a signed-in
+// human with no team is admitted by identity alone and sees no vault data.
+#[tokio::test]
+async fn a_human_without_a_team_gets_an_empty_team_list_and_not_found_elsewhere() {
+    use std::sync::atomic::Ordering;
+    let (app, repository, provider) = vault_app(true);
+    for (method, path, body) in routes() {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(&path)
+                    .header("authorization", "Bearer session")
+                    .header("x-macro-passwords", "1")
+                    .header("content-type", "application/json")
+                    .body(Body::from(body.to_string()))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status();
+        assert_eq!(response.headers()[CACHE_CONTROL], "private, no-store");
+        let bytes = to_bytes(response.into_body(), 262144).await.unwrap();
+        if path == "/teams" {
+            assert_eq!(status, StatusCode::OK, "{method} {path}");
+            if method == "GET" {
+                assert_eq!(bytes, "[]");
+            }
+        } else {
+            assert_eq!(status, StatusCode::NOT_FOUND, "{method} {path}");
+            if method != "HEAD" {
+                assert_eq!(bytes, r#"{"code":"not_found"}"#, "{method} {path}");
+            }
+        }
+    }
+    // No lease, value work, item, intent or folder exists for a user without a team.
+    assert_eq!(repository.lock_calls.load(Ordering::SeqCst), 0);
+    assert_eq!(provider.calls.load(Ordering::SeqCst), 0);
+    assert!(repository.records.lock().unwrap().is_empty());
+    assert!(repository.staged.lock().unwrap().is_empty());
+    assert!(repository.folders.lock().unwrap().is_empty());
 }
 
 #[tokio::test]
-async fn disabled_query_body_path_and_method_variants_never_perform_work() {
+async fn unconfigured_provider_query_body_path_and_method_variants_never_perform_work() {
     use std::sync::atomic::Ordering;
-    let (app, repository, provider) = flagged_app(Ok(feature_flags::FlagSnapshot::default()), true);
+    let (app, repository, provider) = vault_app(false);
     let team = Uuid::from_u128(1);
     let item = format!("/teams/{team}/items/{}", Uuid::from_u128(2));
     for search in [
@@ -116,7 +155,7 @@ async fn disabled_query_body_path_and_method_variants_never_perform_work() {
             )
             .await
             .unwrap();
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
     }
     for version in [
         serde_json::json!({}),
@@ -139,7 +178,7 @@ async fn disabled_query_body_path_and_method_variants_never_perform_work() {
                 )
                 .await
                 .unwrap();
-            assert_eq!(response.status(), StatusCode::NOT_FOUND);
+            assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
         }
     }
     for grants in [
@@ -160,7 +199,7 @@ async fn disabled_query_body_path_and_method_variants_never_perform_work() {
             )
             .await
             .unwrap();
-        assert_eq!(response.status(), StatusCode::NOT_FOUND);
+        assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
     }
     for (method, path, content, body) in [
         (
@@ -234,17 +273,9 @@ async fn disabled_query_body_path_and_method_variants_never_perform_work() {
 
 #[tokio::test]
 async fn session_shaped_agent_account_is_denied_with_team_and_existing_direct_grants() {
-    use crate::outbound::availability::PASSWORDS_FLAG;
-    use feature_flags::{FlagSnapshot, FlagValue};
     use std::sync::atomic::Ordering;
     for kind in ["team", "user"] {
-        let (app, repository, provider) = flagged_app(
-            Ok(FlagSnapshot::new([(
-                PASSWORDS_FLAG.into(),
-                FlagValue::Boolean(true),
-            )])),
-            true,
-        );
+        let (app, repository, provider) = vault_app(true);
         let team = TeamId(Uuid::from_u128(1));
         let item = ItemId(Uuid::from_u128(2));
         let agent = "macro|agent@example.test";
@@ -306,7 +337,7 @@ async fn session_shaped_agent_account_is_denied_with_team_and_existing_direct_gr
         assert_eq!(
             human.status(),
             StatusCode::OK,
-            "both flags, provider configuration and a human admit normal access"
+            "provider configuration and a human account admit normal access"
         );
     }
 }

@@ -1,4 +1,5 @@
 use crate::api::context::{ApiContext, AuthorizationService, EmailSvc};
+use crate::api::email::inbound::InboundEmailError;
 use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -26,6 +27,9 @@ pub enum UpsertScheduledError {
     /// quote the user's approval here.
     #[error("{0}")]
     Program(#[from] SendMessageError),
+    /// Outbound `@rox.one` sender verification failed (suspended/blocked/foreign).
+    #[error("{0}")]
+    RoxSender(#[from] InboundEmailError),
 }
 
 impl IntoResponse for UpsertScheduledError {
@@ -33,6 +37,7 @@ impl IntoResponse for UpsertScheduledError {
         let error = match self {
             UpsertScheduledError::Email(error) => error,
             UpsertScheduledError::Program(refusal) => return refusal.into_response(),
+            UpsertScheduledError::RoxSender(refusal) => return refusal.into_response(),
         };
         let status = match &error {
             EmailErr::MessageNotFound(_) => StatusCode::NOT_FOUND,
@@ -111,6 +116,15 @@ pub async fn handler(
         &headers,
         request.user_confirmation.as_deref(),
     )?;
+    let macro_user_uuid =
+        Uuid::parse_str(&authorization.authorization.user.user_context.fusion_user_id).ok();
+    ctx.rox_inbound
+        .verify_outbound_sender_if_rox(
+            authorization.authorization.user.macro_user_id.as_ref(),
+            macro_user_uuid,
+            link.email_address.0.as_ref(),
+        )
+        .await?;
     ctx.email_service
         .service()
         .change_schedule(

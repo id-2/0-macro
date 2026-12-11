@@ -18,5 +18,8 @@ pub fn build_coding_agent_tool_context(
     Ok(ToolCodingAgentToolContext {
         sessions: Arc::new(client.clone()),
         service: Arc::new(client),
+        // Set per request: `ToolServiceContext::with_actor` and its `FromRef`.
+        actor: None,
+        session: None,
     })
 }

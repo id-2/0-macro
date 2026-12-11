@@ -34,7 +34,7 @@ belong to `features/external-view`. Architecture:
 - `queries/`: generated wire decoding, write-failure classification and
   production source construction (spans live here).
 - `external-chat.tsx`: app host and generic ShareModal.
-- `external-chat-entry.tsx`: flag gate (`enable-whatsapp-linked`) for routed
+- `external-chat-entry.tsx`: flag gate (`enable-whatsapp-linked-v2`) for routed
   and restored panes.
 - `lib/queries/external-chats`: isolated query keys, reads, share permissions
   and the `external_chat_changed` gateway sync (`sync.ts`: `{scope:'chats'}`

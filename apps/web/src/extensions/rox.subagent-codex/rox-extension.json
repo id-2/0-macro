@@ -1,0 +1,151 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.subagent-codex",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "terminal",
+    "categories": ["agents", "developer-tools"]
+  },
+  "listing": {
+    "taskKey": "listing_task",
+    "exampleKey": "listing_example",
+    "capabilityKeys": ["listing_cap_one_shot", "listing_cap_cancel", "listing_cap_isolation"],
+    "keywordKeys": ["kw_codex", "kw_subagent", "kw_delegate"],
+    "firstRun": { "labelKey": "listing_first_run", "command": "cancel-delegation" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extSubagentCodex", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "agentTool",
+      "id": "subagent-codex",
+      "titleKey": "tool_subagent_codex_title",
+      "description": "Delegate one self-contained task to a fresh Codex CLI app-server run in the session working directory. Returns only the final answer or a fixed diagnostic; no follow-up or shared history. Cancelling stops only this delegated run.",
+      "hint": "write",
+      "openWorld": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task": { "type": "string", "minLength": 1, "maxLength": 32768 }
+        },
+        "required": ["task"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 30000, "maxResultBytes": 65536 },
+      "handler": "toolSubagentCodex"
+    },
+    {
+      "kind": "executorAdapter",
+      "id": "codex-cli",
+      "titleKey": "adapter_codex_title",
+      "scheme": "subagent-codex",
+      "handler": "adapterCodex"
+    },
+    {
+      "kind": "chatCard",
+      "id": "delegation-card",
+      "tool": "subagent-codex",
+      "render": "component",
+      "handler": "delegationCard"
+    },
+    {
+      "kind": "command",
+      "id": "cancel-delegation",
+      "titleKey": "command_cancel_delegation",
+      "keywordKeys": ["kw_codex", "kw_cancel"],
+      "handler": "cancelDelegation"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "session-refresh",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "process.launch",
+      "optional": true,
+      "scope": { "kind": "machine" },
+      "reasonKey": "perm_process_launch_reason"
+    },
+    {
+      "capability": "agents.delegate",
+      "optional": true,
+      "scope": { "kind": "team" },
+      "reasonKey": "perm_agents_delegate_reason"
+    }
+  ],
+  "settings": [
+    {
+      "type": "string",
+      "key": "executable-path",
+      "labelKey": "setting_executable-path_label",
+      "descriptionKey": "setting_executable-path_help",
+      "maxLength": 256,
+      "default": "codex"
+    },
+    {
+      "type": "string",
+      "key": "model",
+      "labelKey": "setting_model_label",
+      "descriptionKey": "setting_model_help",
+      "maxLength": 128,
+      "default": ""
+    },
+    {
+      "type": "enum",
+      "key": "permission-mode",
+      "labelKey": "setting_permission-mode_label",
+      "descriptionKey": "setting_permission-mode_help",
+      "options": [
+        { "value": "never", "labelKey": "setting_permission-mode_never" },
+        { "value": "approve-for-me", "labelKey": "setting_permission-mode_approve" },
+        { "value": "bypass-approvals-and-sandbox", "labelKey": "setting_permission-mode_bypass" }
+      ],
+      "default": "never"
+    },
+    {
+      "type": "number",
+      "key": "dispose-grace-ms",
+      "labelKey": "setting_dispose-grace-ms_label",
+      "descriptionKey": "setting_dispose-grace-ms_help",
+      "min": 500,
+      "max": 30000,
+      "default": 3000
+    }
+  ],
+  "limits": { "callsPerMinute": 120, "storageBytes": 2097152 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/subagent/subagent-codex",
+      "license": "MIT"
+    }
+  }
+}

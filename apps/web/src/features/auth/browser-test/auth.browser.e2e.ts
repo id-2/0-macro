@@ -9,7 +9,7 @@ import {
 
 test('a returning user signs in with an emailed code', async ({ page }) => {
   await openFixture(page, '/?page=login');
-  await page.getByRole('button', { name: 'Continue with email' }).click();
+  await page.getByRole('button', { name: 'Продолжить с почтой' }).click();
   await signInWithCode(page, 'returning@acme.com', '424242');
   await expectLanded(page, '/');
 });
@@ -18,14 +18,14 @@ test('email verification retries cleanup without reusing a consumed code', async
   page,
 }) => {
   await openFixture(page, '/?page=login&cleanupFailure=once');
-  await page.getByRole('button', { name: 'Continue with email' }).click();
+  await page.getByRole('button', { name: 'Продолжить с почтой' }).click();
   await signInWithCode(page, 'returning@example.com', '424242');
   await expect(
     page.getByRole('status', { name: 'Notifications' })
   ).toContainText('Local cleanup failed');
-  const verify = page.getByRole('button', { name: 'Verify', exact: true });
+  const verify = page.getByRole('button', { name: 'Подтвердить', exact: true });
   await expect(verify).toBeEnabled();
-  await expect(page.getByLabel('One-time code')).toHaveValue('424242');
+  await expect(page.getByLabel('Одноразовый код')).toHaveValue('424242');
   await verify.click();
   await expect(
     page.getByRole('heading', { level: 1, name: 'Create your workspace' })
@@ -39,12 +39,12 @@ test('changing the email after cleanup failure starts fresh verification', async
   page,
 }) => {
   await openFixture(page, '/?page=login&cleanupFailure=once');
-  await page.getByRole('button', { name: 'Continue with email' }).click();
+  await page.getByRole('button', { name: 'Продолжить с почтой' }).click();
   await signInWithCode(page, 'first@example.com', '424242');
   await expect(
     page.getByRole('status', { name: 'Notifications' })
   ).toContainText('Local cleanup failed');
-  await page.getByRole('button', { name: 'Change email', exact: true }).click();
+  await page.getByRole('button', { name: 'Изменить почту', exact: true }).click();
   await signInWithCode(page, 'second@example.com', '424242');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Create your workspace' })
@@ -62,13 +62,13 @@ test('a wrong code can be corrected without starting over', async ({
   page,
 }) => {
   await openFixture(page, '/?page=login&verifyLatency=300');
-  await page.getByRole('button', { name: 'Continue with email' }).click();
+  await page.getByRole('button', { name: 'Продолжить с почтой' }).click();
   await signInWithCode(page, 'returning@acme.com', '111111');
-  await expect(page.getByRole('alert')).toHaveText('Invalid code.');
-  const code = page.getByLabel('One-time code');
+  await expect(page.getByRole('alert')).toHaveText('Неверный код.');
+  const code = page.getByLabel('Одноразовый код');
   await expect(code).toHaveValue('');
   await expect(code).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Verify' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Подтвердить' })).toBeDisabled();
   await page.keyboard.press('Enter');
   expect(
     (await fakeCalls(page)).filter((call) => call.startsWith('verify:'))
@@ -83,24 +83,26 @@ test('a rate-limited code check says to wait instead of calling the code invalid
   await openFixture(page, '/?page=login', {
     codeAttempts: { 'returning@acme.com': 5 },
   });
-  await page.getByRole('button', { name: 'Continue with email' }).click();
+  await page.getByRole('button', { name: 'Продолжить с почтой' }).click();
   await signInWithCode(page, 'returning@acme.com', '424242');
   await expect(page.getByRole('alert')).toHaveText(
-    'Too many attempts. Wait a minute, then try again.'
+    'Слишком много попыток. Подождите минуту и попробуйте снова.'
   );
-  await expect(page.getByLabel('One-time code')).toHaveValue('424242');
-  await expect(page.getByRole('button', { name: 'Verify' })).toBeEnabled();
+  await expect(page.getByLabel('Одноразовый код')).toHaveValue('424242');
+  await expect(page.getByRole('button', { name: 'Подтвердить' })).toBeEnabled();
 });
 
-test('Google sign-in comes back with a session code the page redeems', async ({
+test('Apple sign-in comes back with a session code the page redeems', async ({
   page,
 }) => {
-  await openFixture(page, '/?page=login', { ssoEmail: 'returning@acme.com' });
-  await page.getByRole('button', { name: 'Continue with Google' }).click();
+  await openFixture(page, '/?page=login&apple=true', {
+    ssoEmail: 'returning@acme.com',
+  });
+  await page.getByRole('button', { name: 'Продолжить с Apple' }).click();
   await expectLanded(page, '/');
   const world = await fakeAuth(page);
   expect(Object.keys(world.sessionTokens)).toEqual([
-    expect.stringMatching(/^google-/),
+    expect.stringMatching(/^apple-/),
   ]);
   expect(world.user?.email).toBe('returning@acme.com');
 });
@@ -110,10 +112,10 @@ test('an expired session code leaves the visitor on sign-in', async ({
 }) => {
   await openFixture(page, '/?page=login&token=expired');
   await expect(page.getByRole('status', { name: 'Notifications' })).toHaveText(
-    'Sign-in failed. Please try again.'
+    'Не удалось войти. Попробуйте ещё раз.'
   );
   await expect(
-    page.getByRole('button', { name: 'Continue with Google' })
+    page.getByRole('button', { name: 'Продолжить с почтой' })
   ).toBeVisible();
 });
 
@@ -122,11 +124,11 @@ test('a password account signs in with its password', async ({ page }) => {
     passwordAccounts: { 'demo@acme.com': 'hunter2' },
     accounts: { 'demo@acme.com': { tutorialComplete: true } },
   });
-  await page.getByRole('button', { name: 'Continue with email' }).click();
-  await page.getByPlaceholder('you@company.com').fill('demo@acme.com');
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
-  await page.getByPlaceholder('Password').fill('hunter2');
-  await page.getByRole('button', { name: 'Continue', exact: true }).click();
+  await page.getByRole('button', { name: 'Продолжить с почтой' }).click();
+  await page.getByPlaceholder('name@company.com').fill('demo@acme.com');
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+  await page.getByPlaceholder('Пароль').fill('hunter2');
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
   await expectLanded(page, '/');
 });
 
@@ -134,7 +136,7 @@ test('a new user who signs in by email continues into onboarding', async ({
   page,
 }) => {
   await openFixture(page, '/?page=login');
-  await page.getByRole('button', { name: 'Continue with email' }).click();
+  await page.getByRole('button', { name: 'Продолжить с почтой' }).click();
   await signInWithCode(page, 'fresh@acme.com', '424242');
   await expect(
     page.getByRole('heading', { level: 1, name: 'Create your workspace' })
@@ -182,9 +184,9 @@ test('a returning visitor on sign-up can switch to sign in', async ({
   ).toBeVisible();
   await page.getByRole('button', { name: 'Sign in instead' }).click();
   await expect(
-    page.getByRole('heading', { level: 1, name: 'Welcome to Rox' })
+    page.getByRole('heading', { level: 1, name: 'Добро пожаловать в Rox' })
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Continue with email' }).click();
+  await page.getByRole('button', { name: 'Продолжить с почтой' }).click();
   await signInWithCode(page, 'returning@acme.com', '424242');
   await expectLanded(page, '/');
 });
@@ -249,10 +251,10 @@ test('a mobile-web visitor gets a desktop link instead of signing up', async ({
   page,
 }) => {
   await openFixture(page, '/?page=mobile-signup');
-  await page.getByLabel('Email address').fill('visitor@acme.com');
-  await page.getByRole('button', { name: 'Sign Up' }).click();
+  await page.getByLabel('Адрес электронной почты').fill('visitor@acme.com');
+  await page.getByRole('button', { name: 'Зарегистрироваться' }).click();
   await expect(
-    page.getByRole('heading', { name: 'Rox is better on desktop.' })
+    page.getByRole('heading', { name: 'Rox лучше на компьютере.' })
   ).toBeVisible();
   expect(await fakeCalls(page)).toContain('lead:visitor@acme.com');
 });
@@ -265,10 +267,10 @@ test('a failed provider sign-up falls back to the email form with the reason', a
   });
   await expect(
     page.getByText(
-      'Your organization needs an admin to approve Rox. Continue with your email instead.'
+      'Вашей организации нужен администратор для подтверждения Rox. Продолжите с электронной почтой.'
     )
   ).toBeVisible();
-  await expect(page.getByPlaceholder(/you@company\.com/)).toBeVisible();
+  await expect(page.getByPlaceholder(/name@company\.com/)).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Continue with Microsoft' })
   ).toHaveCount(0);
@@ -299,7 +301,7 @@ test('the Apple sign-in icon fits its viewport on a phone', async ({
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openFixture(page, '/?page=login&apple=true');
-  const button = page.getByRole('button', { name: 'Continue with Apple' });
+  const button = page.getByRole('button', { name: 'Продолжить с Apple' });
   await expect(button).toBeVisible();
   const icon = button.locator('svg');
   const bounds = await icon.evaluate((svg: SVGSVGElement) => {

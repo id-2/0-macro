@@ -54,7 +54,7 @@ fn templates(actions: &Arc<TestService>) -> Templates {
         flags.set(
             viewer,
             Ok(FlagSnapshot::new([(
-                ROUTINE_SHARING_FLAG.to_owned(),
+                ROUTINE_SHARING_FLAG.into(),
                 FlagValue::Boolean(true),
             )])),
         );
@@ -281,16 +281,50 @@ async fn rejects_an_oversized_description() {
 }
 
 #[tokio::test]
-async fn disabled_missing_or_failed_flags_block_templates_but_preserve_routines_and_unsharing() {
+async fn templates_stay_available_without_an_answer_from_the_flag_provider() {
     for evaluation in [
+        // No provider composed.
         None,
+        // The provider does not know the key.
         Some(Ok(FlagSnapshot::default())),
-        Some(Ok(FlagSnapshot::new([(
-            ROUTINE_SHARING_FLAG.to_owned(),
-            FlagValue::Boolean(false),
-        )]))),
+        // The load failed.
         Some(Err("PostHog unavailable".to_owned())),
     ] {
+        let actions = service(false);
+        let mut templates = templates(&actions);
+        let id = create_routine(&actions).await;
+        templates.flags = evaluation.map(|result| {
+            let mut flags = FakeFeatureFlags::default();
+            flags.set(user(), result.clone());
+            flags.set(other_user(), result);
+            flags
+        });
+
+        templates
+            .share_template(owner_receipt(user(), id), share_input())
+            .await
+            .unwrap();
+        assert!(templates.get_template(&other_user(), id).await.is_ok());
+        let activated = templates
+            .activate_template(
+                &CreationPrincipal::User(other_user()),
+                id,
+                configuration(false),
+                Requester::Person,
+            )
+            .await
+            .unwrap();
+        assert!(activated.owner.is_user(&other_user()));
+    }
+}
+
+#[tokio::test]
+async fn an_explicit_false_blocks_templates_but_preserves_routines_and_unsharing() {
+    let evaluation: Option<Result<FlagSnapshot, String>> = Some(Ok(FlagSnapshot::new([(
+        ROUTINE_SHARING_FLAG.into(),
+        FlagValue::Boolean(false),
+    )])));
+    {
         let actions = service(false);
         let mut templates = templates(&actions);
         let id = create_routine(&actions).await;
@@ -387,11 +421,13 @@ async fn templates_use_the_viewer_and_activating_users_rollout() {
         .share_template(owner_receipt(user(), id), share_input())
         .await
         .unwrap();
-    templates
-        .flags
-        .as_mut()
-        .unwrap()
-        .set(other_user(), Ok(FlagSnapshot::default()));
+    templates.flags.as_mut().unwrap().set(
+        other_user(),
+        Ok(FlagSnapshot::new([(
+            ROUTINE_SHARING_FLAG.into(),
+            FlagValue::Boolean(false),
+        )])),
+    );
 
     assert!(templates.get_template(&user(), id).await.is_ok());
     assert!(templates.get_template(&other_user(), id).await.is_err());

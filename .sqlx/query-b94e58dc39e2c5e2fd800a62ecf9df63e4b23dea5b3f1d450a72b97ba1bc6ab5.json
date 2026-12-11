@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE extension_grants SET revoked_at = $3, revoked_by = $4\n               WHERE install_id = $1 AND revoked_at IS NULL AND consumed_at IS NULL AND NOT (id = ANY($2))\n               RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "Timestamptz",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "b94e58dc39e2c5e2fd800a62ecf9df63e4b23dea5b3f1d450a72b97ba1bc6ab5"
+}

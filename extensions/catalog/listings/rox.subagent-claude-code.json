@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.subagent-claude-code",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/subagent/subagent-claude-code",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Claude Code subagent",
+        "summary": "Delegate one task to Claude Code."
+      },
+      "ru": {
+        "name": "Подагент Claude Code",
+        "summary": "Разовая задача для Claude Code."
+      }
+    },
+    "icon": "terminal",
+    "categories": [
+      "agents",
+      "developer-tools"
+    ]
+  }
+}

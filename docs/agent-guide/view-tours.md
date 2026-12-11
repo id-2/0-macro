@@ -1,7 +1,7 @@
 # In-app feature tours
 
-Tours are behind the `enable-in-app-tours` PostHog flag, including on the
-local dev server; set `VITE_ENABLE_IN_APP_TOURS=true` to turn them on locally. With it on, desktop views show a
+Tours are behind the `enable-in-app-tours-v2` PostHog flag, on by default, including on the
+local dev server; set `VITE_ENABLE_IN_APP_TOURS=false` to turn them off locally. With it on, desktop views show a
 floating feature tour until it is dismissed: Home, Email,
 Documents, Tasks, Channels, Calendar, Customers, Agents, Calls, and Folders. Tours
 are not mounted on narrow screens or primary touch devices, including their videos
@@ -40,7 +40,7 @@ and highlights.
   Agents), then Create for automations.
 - **Channels:** the channel and DM sidebar, then New, threads, @mentions, and
   calls. The same tour works with the tabbed sidebar or the sectioned redesign
-  (`enable-chat-sidebar-sections`). Conversation features wait on the channel
+  (`enable-chat-sidebar-sections-v2`). Conversation features wait on the channel
   list until a conversation is open. No Slack action.
 - **Email:** Signal/Noise tabs beside the Inbox title (beacon on Inbox when
   another mailbox is open), then keyboard shortcuts.
@@ -63,6 +63,6 @@ the server. Got it on the last step (or skipping past it) saves the tour as
 completed; Dismiss, or Escape while focus is inside the card, saves it as
 dismissed.
 Either keeps it hidden. An unfinished tour resumes at the step last reached.
-Other views keep their own tours. On localhost, 127.0.0.1, and IPv6 loopback
-in development, tours start from the first step on every mount and saved
-progress is left alone.
+Other views keep their own tours. With `VITE_ENABLE_IN_APP_TOURS=true` on
+localhost, 127.0.0.1, and IPv6 loopback in development, tours start from the
+first step on every mount and saved progress is left alone.

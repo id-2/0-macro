@@ -1,7 +1,7 @@
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { fetchWithToken } from '@core/util/fetchWithToken';
 import { thrownResultErrorHasCode, throwOnErr } from '@core/util/result';
-import { statusError } from '@core/util/safeFetch';
+import { type ErrorResponseHandler, statusError } from '@core/util/safeFetch';
 import { sleep } from '@core/util/sleep';
 import { Telemetry } from '@macro-inc/observability';
 import type { PasswordActivity as ActivityDto } from '@service-storage/generated/schemas/passwordActivity';
@@ -36,6 +36,7 @@ import type {
   PasswordFolder,
   PasswordGrant,
   PasswordItem,
+  VaultBlock,
 } from '../core/types';
 
 function metadata(item: PasswordItemMetadata): PasswordItem {
@@ -47,9 +48,41 @@ function metadata(item: PasswordItemMetadata): PasswordItem {
   };
 }
 
-/** List and folder reads: an unreachable gateway reads as offline. */
-const readError = async (response: Response) =>
-  gatewayError(response.status) ?? statusError(response.status);
+/** The vault's failure code in an error response body, when it carries one. */
+async function vaultCode(
+  response: Response
+): Promise<PasswordErrorCode | undefined> {
+  const failure: unknown = await response.json().catch(() => undefined);
+  if (!failure || typeof failure !== 'object' || !('code' in failure))
+    return undefined;
+  return Object.values(PasswordErrorCode).find((code) => code === failure.code);
+}
+
+/**
+ * A 503 that the vault itself answered: its body names `vault_unavailable`,
+ * so the secret storage is down and the connection is fine. A gateway's own
+ * 503 carries no vault code and reads as offline.
+ */
+async function storageUnavailable(response: Response) {
+  if (
+    response.status !== 503 ||
+    (await vaultCode(response)) !== PasswordErrorCode.vault_unavailable
+  )
+    return undefined;
+  return {
+    code: PasswordErrorCode.vault_unavailable,
+    message: 'Vault unavailable',
+  };
+}
+
+/**
+ * List and folder reads. Unavailable secret storage keeps its own code; any
+ * other 502-504 is a gateway that could not reach the service.
+ */
+const readError: ErrorResponseHandler<PasswordErrorCode> = async (response) =>
+  (await storageUnavailable(response)) ??
+  gatewayError(response.status) ??
+  statusError(response.status);
 
 /** A read that finished after the viewer's account or session changed. */
 class PasswordScopeChangedError extends Error {
@@ -89,6 +122,25 @@ function gatewayError(status: number) {
 /** A thrown list or folder read that got no answer from Macro. */
 export function isUnreachable(error: unknown): boolean {
   return thrownResultErrorHasCode(error, 'NETWORK_ERROR');
+}
+
+/**
+ * Why a thrown list read failed. A 404 and a 403 are one reason: the vault
+ * answers 404 for a team it has no open vault for and for a team the viewer
+ * does not belong to, and 403 for a sign-in that may not use Passwords. The
+ * viewer sees the same state for all three and learns nothing about a vault
+ * that is not theirs.
+ */
+export function listFailure(error: unknown): Exclude<VaultBlock, 'noTeam'> {
+  if (thrownResultErrorHasCode(error, PasswordErrorCode.vault_unavailable))
+    return 'providerUnavailable';
+  if (isUnreachable(error)) return 'unreachable';
+  if (
+    thrownResultErrorHasCode(error, 'NOT_FOUND') ||
+    thrownResultErrorHasCode(error, 'FORBIDDEN')
+  )
+    return 'noVault';
+  return 'failed';
 }
 
 /** The viewer changed: the request was dropped and must not be retried. */
@@ -161,6 +213,9 @@ export function createPasswordSource(
             retry: { maxTries: 1 },
             trace: { parentSpan: span },
             errorResponseHandler: async (response) => {
+              // Unavailable secret storage is not a lost connection.
+              const unavailable = await storageUnavailable(response);
+              if (unavailable) return unavailable;
               const gateway = gatewayError(response.status);
               if (gateway) return gateway;
               if (response.status >= 500)
@@ -168,18 +223,7 @@ export function createPasswordSource(
               const fallback = statusError(response.status);
               if (response.status !== 403 && response.status !== 409)
                 return fallback;
-              const failure: unknown = await response
-                .json()
-                .catch(() => undefined);
-              if (
-                !failure ||
-                typeof failure !== 'object' ||
-                !('code' in failure)
-              )
-                return fallback;
-              const code = Object.values(PasswordErrorCode).find(
-                (code) => code === failure.code
-              );
+              const code = await vaultCode(response);
               return code ? { code, message: code } : fallback;
             },
           }
@@ -242,10 +286,13 @@ export function createPasswordSource(
     async list() {
       if (!isCurrent()) throw new PasswordScopeChangedError();
       const items = await throwOnErr(() =>
-        fetchWithToken<PasswordItemMetadata[]>(`${root}/items`, {
-          signal: scope.signal,
-          errorResponseHandler: readError,
-        })
+        fetchWithToken<PasswordItemMetadata[], PasswordErrorCode>(
+          `${root}/items`,
+          {
+            signal: scope.signal,
+            errorResponseHandler: readError,
+          }
+        )
       );
       if (!isCurrent()) throw new PasswordScopeChangedError();
       return items.map(metadata);
@@ -261,7 +308,7 @@ export function createPasswordSource(
     async folders() {
       if (!isCurrent()) throw new PasswordScopeChangedError();
       const folders = await throwOnErr(() =>
-        fetchWithToken<FolderDto[]>(`${root}/folders`, {
+        fetchWithToken<FolderDto[], PasswordErrorCode>(`${root}/folders`, {
           signal: scope.signal,
           errorResponseHandler: readError,
         })

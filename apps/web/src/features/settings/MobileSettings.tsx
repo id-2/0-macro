@@ -11,6 +11,7 @@ import { isRealNamePart, useOwnUserName } from '@queries/auth/user-name-self';
 import { Show, Suspense } from 'solid-js';
 import { useMobileSettings } from './context/mobile-settings';
 import { MobileSettingsSheet } from './MobileSettingsSheet';
+import { AccountScopeProvider, ScopeSwitcher } from './rox-account';
 import { SettingsTabContent } from './SettingsTabContent';
 import { useTeamSettingsGroups } from './teamSettingsGroups';
 
@@ -35,35 +36,49 @@ export function MobileSettings() {
   };
 
   return (
-    <MobileSettingsSheet
-      open={settings.open()}
-      page={settings.page()}
-      groups={navGroups()}
-      searchGroups={searchGroups()}
-      emailRowStyle={false}
-      outlook={outlook()}
-      macroComputers={macroComputers().enabled}
-      name={displayName()}
-      email={email() ?? ''}
-      avatar={
-        <Suspense fallback={<span>{displayName().slice(0, 1)}</span>}>
-          <Show
-            when={userId()}
-            keyed
-            fallback={<span>{displayName().slice(0, 1)}</span>}
-          >
-            {(id) => (
-              <UserIcon id={id} size="fill" suppressClick showTooltip={false} />
-            )}
-          </Show>
-        </Suspense>
-      }
-      onClose={settings.close}
-      onNavigate={settings.selectPage}
-      onLogout={() => {
-        fireAndForget(logout(), 'logout');
-      }}
-      renderPage={(page) => <SettingsTabContent tab={page} phone />}
-    />
+    <AccountScopeProvider>
+      <MobileSettingsSheet
+        open={settings.open()}
+        page={settings.page()}
+        groups={navGroups()}
+        searchGroups={searchGroups()}
+        emailRowStyle={false}
+        outlook={outlook()}
+        macroComputers={macroComputers().enabled}
+        name={displayName()}
+        email={email() ?? ''}
+        headerAccessory={
+          <ScopeSwitcher
+            compact
+            onCreateTeam={() => settings.selectPage('Team Workspace')}
+            onJoinTeam={() => settings.selectPage('Team Workspace')}
+          />
+        }
+        avatar={
+          <Suspense fallback={<span>{displayName().slice(0, 1)}</span>}>
+            <Show
+              when={userId()}
+              keyed
+              fallback={<span>{displayName().slice(0, 1)}</span>}
+            >
+              {(id) => (
+                <UserIcon
+                  id={id}
+                  size="fill"
+                  suppressClick
+                  showTooltip={false}
+                />
+              )}
+            </Show>
+          </Suspense>
+        }
+        onClose={settings.close}
+        onNavigate={settings.selectPage}
+        onLogout={() => {
+          fireAndForget(logout(), 'logout');
+        }}
+        renderPage={(page) => <SettingsTabContent tab={page} phone />}
+      />
+    </AccountScopeProvider>
   );
 }

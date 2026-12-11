@@ -33,7 +33,7 @@ the Soup-backed thread list, and saved email views.
   once its own results replace the rows kept on screen.
 - `search/`: recent searches (`recent-searches.ts`, per person in browser
   storage) and the suggestions the header's search field lists
-  (`create-email-search-suggestions.ts`), behind `enable-email-wide-search`.
+  (`create-email-search-suggestions.ts`), behind `enable-email-wide-search-v2`.
 - `filters/email-saved-view.ts`: the `kind: "email"` definition codec: strict
   capture, permissive read with skipped-setting issues, materialization,
   canonical comparison, scope resolution, and each tab's own filters.

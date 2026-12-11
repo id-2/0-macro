@@ -1,26 +1,33 @@
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import settingsNavMessages from '@app/lib/i18n/locales/en/settings-nav';
+import AddressBookIcon from '@icon/system/regular/address-book.svg';
 import BellIcon from '@icon/system/regular/bell-simple.svg';
 import BugIcon from '@icon/system/regular/bug.svg';
 import BuildingsIcon from '@icon/system/regular/buildings.svg';
 import CalendarIcon from '@icon/system/regular/calendar-blank.svg';
+import ChartBarIcon from '@icon/system/regular/chart-bar.svg';
 import RoutineIcon from '@icon/system/regular/clock-clockwise.svg';
+import CloudIcon from '@icon/system/regular/cloud.svg';
 import CpuIcon from '@icon/system/regular/cpu.svg';
 import CreditCardIcon from '@icon/system/regular/credit-card.svg';
 import DesktopIcon from '@icon/system/regular/desktop.svg';
 import DeviceMobileIcon from '@icon/system/regular/device-mobile-speaker.svg';
 import EmailIcon from '@icon/system/regular/envelope-simple.svg';
 import GaugeIcon from '@icon/system/regular/gauge.svg';
+import GlobeIcon from '@icon/system/regular/globe.svg';
 import HardDrivesIcon from '@icon/system/regular/hard-drives.svg';
 import KeyIcon from '@icon/system/regular/key.svg';
 import KeyboardIcon from '@icon/system/regular/keyboard.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
+import PuzzlePieceIcon from '@icon/system/regular/puzzle-piece.svg';
 import BotIcon from '@icon/system/regular/robot.svg';
+import ShieldCheckIcon from '@icon/system/regular/shield-check.svg';
 import AgentIcon from '@icon/system/regular/sparkle.svg';
 import SwatchesIcon from '@icon/system/regular/swatches.svg';
 import TagIcon from '@icon/system/regular/tag-simple.svg';
 import UserIconPhosphor from '@icon/system/regular/user.svg';
+import UserCircleIcon from '@icon/system/regular/user-circle.svg';
 import UserGearIcon from '@icon/system/regular/user-gear.svg';
 import UsersIcon from '@icon/system/regular/users.svg';
 import UsersThreeIcon from '@icon/system/regular/users-three.svg';
@@ -169,10 +176,79 @@ export const SETTINGS_TAB_GROUPS: SettingsTabGroup[] = [
       return t('settingsNav.groupPersonal');
     },
     items: [
+      tabItem('tabRoxOverview', {
+        tab: 'Rox Overview',
+        icon: UserCircleIcon,
+        keywords: [
+          'overview',
+          'account',
+          'rox',
+          'handle',
+          'passkey',
+          'обзор',
+          'личное',
+        ],
+      }),
       tabItem('tabAccount', {
         tab: 'Account',
         icon: UserIconPhosphor,
         keywords: ['profile', 'user', 'email', 'name'],
+      }),
+      tabItem('tabProfilePrivacy', {
+        tab: 'Profile & Privacy',
+        icon: GlobeIcon,
+        keywords: [
+          'profile',
+          'privacy',
+          'handle',
+          'noindex',
+          'dm',
+          'профиль',
+          'приватность',
+        ],
+      }),
+      tabItem('tabSecurityDevices', {
+        tab: 'Security & Devices',
+        icon: ShieldCheckIcon,
+        keywords: [
+          'security',
+          'passkey',
+          'devices',
+          'sessions',
+          'recovery',
+          'вход',
+          'устройства',
+          'безопасность',
+        ],
+      }),
+      tabItem('tabDriveStorage', {
+        tab: 'Drive Storage',
+        icon: CloudIcon,
+        keywords: [
+          'drive',
+          'storage',
+          'quota',
+          '1tb',
+          'trash',
+          'диск',
+          'хранилище',
+          'квота',
+        ],
+      }),
+      tabItem('tabContacts', {
+        tab: 'Contacts',
+        icon: AddressBookIcon,
+        keywords: [
+          'contacts',
+          'friends',
+          'requests',
+          'following',
+          'blocked',
+          'handle',
+          'контакты',
+          'друзья',
+          'заявки',
+        ],
       }),
       tabItem('tabAppearance', {
         tab: 'Appearance',
@@ -216,6 +292,21 @@ export const SETTINGS_TAB_GROUPS: SettingsTabGroup[] = [
       return t('settingsNav.groupWorkspace');
     },
     items: [
+      tabItem('tabTeamWorkspace', {
+        tab: 'Team Workspace',
+        icon: BuildingsIcon,
+        keywords: [
+          'organization',
+          'team',
+          'shared drive',
+          'applications',
+          'invite',
+          'организация',
+          'команда',
+          'общий диск',
+          'заявки',
+        ],
+      }),
       tabItem('tabTags', {
         tab: 'Tags',
         icon: TagIcon,
@@ -235,6 +326,11 @@ export const SETTINGS_TAB_GROUPS: SettingsTabGroup[] = [
           'github',
           'import',
         ],
+      }),
+      tabItem('tabExtensions', {
+        tab: 'Extensions',
+        icon: PuzzlePieceIcon,
+        keywords: ['extensions', 'plugins', 'packages', 'add-ons', 'tools'],
       }),
     ],
   },
@@ -264,7 +360,41 @@ export const SETTINGS_TAB_GROUPS: SettingsTabGroup[] = [
       tabItem('tabApiKeys', {
         tab: 'API Keys',
         icon: KeyIcon,
-        keywords: ['api', 'key', 'token', 'authentication'],
+        keywords: [
+          'api',
+          'key',
+          'token',
+          'authentication',
+          'x-macro-user-api-key',
+          'доступ к приложению',
+        ],
+      }),
+      tabItem('tabInferenceKeys', {
+        tab: 'Inference Keys',
+        icon: KeyIcon,
+        keywords: [
+          'inference',
+          'models',
+          'openai',
+          'bearer',
+          'api.rox.one',
+          'ключи моделей',
+          'модели',
+        ],
+      }),
+      tabItem('tabInferenceUsage', {
+        tab: 'Inference Usage',
+        icon: ChartBarIcon,
+        keywords: [
+          'inference',
+          'models',
+          'tokens',
+          'latency',
+          'spend',
+          'csv',
+          'расход моделей',
+          'модели',
+        ],
       }),
       tabItem('tabAccountManagers', {
         tab: 'Account Managers',
@@ -294,6 +424,14 @@ export const SETTINGS_TAB_GROUPS: SettingsTabGroup[] = [
  */
 const SETTINGS_TAB_SLUGS: Record<SettingsTab, string> = {
   Account: 'account',
+  'Rox Overview': 'overview',
+  'Profile & Privacy': 'profile-privacy',
+  'Security & Devices': 'security-devices',
+  'Drive Storage': 'storage',
+  'Inference Keys': 'inference-keys',
+  'Inference Usage': 'inference-usage',
+  'Team Workspace': 'team-workspace',
+  Contacts: 'contacts',
   'API Keys': 'api-keys',
   'Account Managers': 'account-managers',
   Notifications: 'notifications',
@@ -319,6 +457,7 @@ const SETTINGS_TAB_SLUGS: Record<SettingsTab, string> = {
   Tags: 'tags',
   CRM: 'crm',
   Connected: 'connections',
+  Extensions: 'extensions',
   Email: 'email',
   GitHub: 'github',
   Admin: 'admin',
@@ -361,6 +500,14 @@ export const useSettingsTabAvailable = () => {
     switch (tab) {
       case 'Appearance':
       case 'Account':
+      case 'Rox Overview':
+      case 'Profile & Privacy':
+      case 'Security & Devices':
+      case 'Drive Storage':
+      case 'Inference Keys':
+      case 'Inference Usage':
+      case 'Team Workspace':
+      case 'Contacts':
       case 'Notifications':
       case 'Usage':
       case 'Billing':
@@ -382,6 +529,7 @@ export const useSettingsTabAvailable = () => {
       case 'CRM':
         return true;
       case 'Connected':
+      case 'Extensions':
         return true;
       case 'Shortcuts':
         return !isTouchDevice();

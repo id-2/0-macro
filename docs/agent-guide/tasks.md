@@ -98,8 +98,8 @@ same drawer. Mobile supports List only. Opening a Board or Gantt link, or
 restoring either layout, automatically selects List and replaces that host's
 layout URL parameter without adding history or clearing search, sorting,
 grouping, or filters. Desktop supports List and Board, plus Gantt when the
-PostHog `enable-gantt` flag is enabled, or when running the local hot-reload
-preview. This flag also gates project-task and Projects collection timelines. When the flag is disabled or still loading,
+PostHog `enable-gantt-v2` flag is enabled (on by default in every build).
+This flag also gates project-task and Projects collection timelines. When the flag is disabled,
 saved Gantt layouts and Gantt URLs render List without clearing the selected
 layout, so enabling the flag restores Gantt. The local override is
 `VITE_ENABLE_GANTT=true` (or `false` to force it off).
@@ -689,7 +689,7 @@ without exposing the previous viewer's data or repeatedly retrying a failed read
 
 ## Reviews view
 
-With `enable-tasks-reviews` enabled (on by default in development),
+With `enable-tasks-reviews-v2` enabled (on by default),
 `Reviews` is available in desktop navigation and the mobile bottom dock's
 `More views` drawer (or directly in the dock after Customize dock), not the mobile Tasks tabs.
 It opens a separate `/app/reviews` shell. On wide touch its list stays beside the preview and Show sidebar opens navigation in a sheet; its desktop sidebar lists `Pull requests`,
@@ -971,13 +971,13 @@ tasks** card at the bottom of the Tasks sidebar; see
 
 ### Source experiment
 
-With `enable-task-source-property` enabled, **Create task** from an email thread,
+With `enable-task-source-property-v2` enabled, **Create task** from an email thread,
 a channel message, or a document selection opens the composer with **Source**
 already populated and visible. Source is the existing single-item entity property,
 not description text or an external URL field. Channel sources retain the exact
 message ID, including replies. Existing description mentions remain unchanged.
-The local override is `VITE_ENABLE_TASK_SOURCE_PROPERTY=true`; development builds
-enable the experiment by default, while production defers to PostHog.
+The local override is `VITE_ENABLE_TASK_SOURCE_PROPERTY`; every build
+enables it by default unless PostHog answers off.
 
 Open the linked item from Source, or use its picker to replace or clear the value.
 A task opened without a source preset can add **Source** through **Add property**
@@ -1406,7 +1406,7 @@ the task in a new split instead. While the list is visible, `J` and `K` move
 focus without opening a task until activation. In an open task detail, they
 replace it with the next or previous task in the same filtered order.
 
-When `enable-tasks-reviews` is enabled, `Reviews` appears above `My Tasks` as a
+When `enable-tasks-reviews-v2` is enabled, `Reviews` appears above `My Tasks` as a
 shortcut to the separate Reviews view. It lists accessible GitHub pull requests;
 Open/Closed tabs below search and filters default to Open; Closed includes merged
 PRs. Status also remains in the filter menu. Custom multi-status selections hide

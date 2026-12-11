@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -10,6 +11,9 @@ import { createSignal } from 'solid-js';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { PasswordTypeControls } from '../components/list-controls';
 import type { PasswordGroupBy, PasswordKind } from '../core/types';
+
+// The interface starts in Russian; these tests assert the English copy.
+setInterfaceLanguage('en');
 
 vi.mock('@core/mobile/isTouchDevice', () => ({ isTouchDevice: () => false }));
 vi.mock('@core/mobile/inputModality', () => ({ isModality: () => false }));

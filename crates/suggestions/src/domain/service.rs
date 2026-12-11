@@ -40,6 +40,14 @@ mod runs;
 pub(crate) mod test;
 
 /// The PostHog flag that turns suggestions on for a person.
+///
+/// Off without a server answer (`is_enabled`), not a product capability:
+/// the flag is the only gate before hidden, non-billable model sessions that
+/// read the person's newest mail (`crates/suggestion_generation`).
+/// `ai_billing::AiAdmissionService` cannot stand in for it: those sessions
+/// are `AiFeature::NonBillableAgentSession`, which it admits for everyone,
+/// and it records no consent. Turning the key on by default needs a per-user
+/// consent or a Rox-paid budget for this background spend.
 pub const SUGGESTIONS_FLAG: &str = "enable-suggestions";
 /// Most open suggestions a person may have.
 pub const OPEN_LIMIT: u32 = 30;

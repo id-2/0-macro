@@ -21,32 +21,32 @@ export function OnTeamPanel(props: {
         <span class="flex size-10 items-center justify-center rounded-full bg-success-bg text-success">
           <CheckIcon class="size-5" />
         </span>
-        <p class="text-sm font-medium text-ink">You're on {props.name}</p>
+        <p class="text-sm font-medium text-ink">Вы в команде {props.name}</p>
         {/* Copy must stay true for auto-join, invite-accept, and the
             optimistic mid-create flash alike. */}
         <Show
           when={(props.invited ?? 0) > 0}
           fallback={
             <p class="max-w-xs text-xs text-ink-muted leading-snug">
-              Your team is set up — everything your teammates bring into Rox
-              is shared with you.
+              Команда создана — всё, что добавляют коллеги в Rox,
+              доступно и вам.
             </p>
           }
         >
           <p class="max-w-xs text-xs text-ink-muted leading-snug">
             {props.invited === 1
-              ? 'Invite sent. Give your teammate a heads-up: send them the invite link in Slack or a text so they know to look for the email.'
-              : `Invites sent to ${props.invited} teammates. Give them a heads-up: send the invite link in Slack or a text so they know to look for the email.`}
+              ? 'Приглашение отправлено. Предупредите коллегу: отправьте ему ссылку в Slack или сообщением, чтобы он проверил почту.'
+              : `Приглашения отправлены ${props.invited} коллегам. Предупредите их: отправьте ссылку в Slack или сообщением, чтобы они проверили почту.`}
           </p>
         </Show>
       </div>
       <ContinueButton
-        label={props.finishing ? 'Opening your workspace…' : 'Continue'}
+        label={props.finishing ? 'Открываем рабочее пространство…' : 'Продолжить'}
         disabled={props.finishing}
         onClick={props.onContinue}
         secondary={
           <SecondaryButton
-            label="Copy invite link"
+            label="Скопировать ссылку-приглашение"
             icon={<LinkIcon class="size-5 shrink-0" aria-hidden="true" />}
             disabled={props.copyingLink || props.finishing}
             onClick={props.onCopyLink}

@@ -1,5 +1,3 @@
-use std::sync::LazyLock;
-
 use axum::{RequestPartsExt, extract::FromRequestParts, http::StatusCode};
 use axum_extra::{
     TypedHeader,
@@ -10,7 +8,52 @@ use axum_extra::{
 use cookie::Cookie;
 use macro_env::Environment;
 
-use crate::constant::{MACRO_REFRESH_TOKEN_COOKIE, MACRO_REFRESH_TOKEN_HEADER};
+use crate::constant::{
+    MACRO_REFRESH_TOKEN_HEADER, ROX_HOST_ACCESS_TOKEN_COOKIE, ROX_HOST_REFRESH_TOKEN_COOKIE,
+    ROX_REGISTRATION_SESSION_COOKIE, SessionCookieScope, legacy_access_token_cookie_name,
+    legacy_refresh_token_cookie_name,
+};
+
+/// Picks the active access token cookie from `jar` according to `scope`.
+///
+/// `__Host-rox-access-token` always takes priority over the legacy domain-scoped
+/// cookie. In [`SessionCookieScope::HostOnly`], legacy domain cookies are ignored.
+pub fn extract_access_token_cookie(
+    jar: &CookieJar,
+    env: Environment,
+    scope: SessionCookieScope,
+) -> Option<Cookie<'static>> {
+    if let Some(cookie) = jar.get(ROX_HOST_ACCESS_TOKEN_COOKIE) {
+        return Some(cookie.clone());
+    }
+    if scope == SessionCookieScope::Domain {
+        return jar.get(legacy_access_token_cookie_name(env)).cloned();
+    }
+    None
+}
+
+/// Picks the active refresh token cookie from `jar` according to `scope`.
+///
+/// `__Host-rox-refresh-token` always takes priority over the legacy domain-scoped
+/// cookie. In [`SessionCookieScope::HostOnly`], legacy domain cookies are ignored.
+pub fn extract_refresh_token_cookie(
+    jar: &CookieJar,
+    env: Environment,
+    scope: SessionCookieScope,
+) -> Option<Cookie<'static>> {
+    if let Some(cookie) = jar.get(ROX_HOST_REFRESH_TOKEN_COOKIE) {
+        return Some(cookie.clone());
+    }
+    if scope == SessionCookieScope::Domain {
+        return jar.get(legacy_refresh_token_cookie_name(env)).cloned();
+    }
+    None
+}
+
+/// Extracts the short-lived pre-passkey registration session cookie (`__Host-rox-reg-session`).
+pub fn extract_registration_session_cookie(jar: &CookieJar) -> Option<Cookie<'static>> {
+    jar.get(ROX_REGISTRATION_SESSION_COOKIE).cloned()
+}
 
 /// Extracts the access token from a cookie. Returns `UNAUTHORIZED` if the cookie is missing.
 pub struct AccessTokenCookieExtractor(pub Cookie<'static>);
@@ -26,8 +69,12 @@ where
         _state: &S,
     ) -> Result<Self, Self::Rejection> {
         let jar: CookieJar = parts.extract().await.expect("This extractor is infallible");
-        match jar.get(crate::credential::access_token_cookie_name()) {
-            Some(c) => Ok(Self(c.clone())),
+        match extract_access_token_cookie(
+            &jar,
+            Environment::new_or_prod(),
+            SessionCookieScope::from_env(),
+        ) {
+            Some(c) => Ok(Self(c)),
             None => Err(StatusCode::UNAUTHORIZED),
         }
     }
@@ -46,15 +93,12 @@ where
         _state: &S,
     ) -> Result<Self, Self::Rejection> {
         let jar: CookieJar = parts.extract().await.expect("This extractor is infallible");
-        static REFRESH_COOKIE_NAME: LazyLock<String> =
-            LazyLock::new(|| match Environment::new_or_prod() {
-                Environment::Production => MACRO_REFRESH_TOKEN_COOKIE.to_string(),
-                Environment::Develop => format!("dev-{MACRO_REFRESH_TOKEN_COOKIE}"),
-                Environment::Local => format!("local-{MACRO_REFRESH_TOKEN_COOKIE}"),
-            });
-
-        match jar.get(&REFRESH_COOKIE_NAME) {
-            Some(c) => Ok(Self(c.clone())),
+        match extract_refresh_token_cookie(
+            &jar,
+            Environment::new_or_prod(),
+            SessionCookieScope::from_env(),
+        ) {
+            Some(c) => Ok(Self(c)),
             None => Err(StatusCode::UNAUTHORIZED),
         }
     }
@@ -167,5 +211,77 @@ where
             Either::E1(l) => Self::Header(l),
             Either::E2(r) => Self::Cookie(r),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::{HeaderMap, header};
+
+    fn jar_from_cookie_header(value: &str) -> CookieJar {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::COOKIE, value.parse().unwrap());
+        CookieJar::from_headers(&headers)
+    }
+
+    #[test]
+    fn host_only_extractors_ignore_legacy_domain_cookies() {
+        let jar = jar_from_cookie_header("macro-access-token=old-a; macro-refresh-token=old-r");
+        assert!(
+            extract_access_token_cookie(
+                &jar,
+                Environment::Production,
+                SessionCookieScope::HostOnly
+            )
+            .is_none()
+        );
+        assert!(
+            extract_refresh_token_cookie(
+                &jar,
+                Environment::Production,
+                SessionCookieScope::HostOnly
+            )
+            .is_none()
+        );
+
+        let jar_both = jar_from_cookie_header(
+            "macro-access-token=old-a; __Host-rox-access-token=new-a; macro-refresh-token=old-r; __Host-rox-refresh-token=new-r",
+        );
+        assert_eq!(
+            extract_access_token_cookie(
+                &jar_both,
+                Environment::Production,
+                SessionCookieScope::HostOnly,
+            )
+            .map(|c| c.value().to_owned()),
+            Some("new-a".to_owned())
+        );
+        assert_eq!(
+            extract_refresh_token_cookie(
+                &jar_both,
+                Environment::Production,
+                SessionCookieScope::HostOnly,
+            )
+            .map(|c| c.value().to_owned()),
+            Some("new-r".to_owned())
+        );
+    }
+
+    #[test]
+    fn domain_extractors_prefer_host_cookies_over_legacy() {
+        let jar = jar_from_cookie_header(
+            "__Host-rox-access-token=new-a; macro-access-token=old-a; __Host-rox-refresh-token=new-r; macro-refresh-token=old-r",
+        );
+        assert_eq!(
+            extract_access_token_cookie(&jar, Environment::Production, SessionCookieScope::Domain)
+                .map(|c| c.value().to_owned()),
+            Some("new-a".to_owned())
+        );
+        assert_eq!(
+            extract_refresh_token_cookie(&jar, Environment::Production, SessionCookieScope::Domain)
+                .map(|c| c.value().to_owned()),
+            Some("new-r".to_owned())
+        );
     }
 }

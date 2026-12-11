@@ -60,17 +60,24 @@ impl MacroAuthorizationService for Authorization {
     }
 }
 struct Disabled;
-#[async_trait::async_trait]
 impl Availability for Disabled {
-    async fn require_enabled(&self, _: &Actor) -> Result<(), Error> {
-        self.require_provider()
-    }
     fn require_provider(&self) -> Result<(), Error> {
         Err(Error::Unavailable)
     }
 }
-fn flagged_app(
-    actor_result: Result<feature_flags::FlagSnapshot, String>,
+// Human routes must answer without the flag transport: a load here fails the test.
+struct NoFlagEvaluation;
+impl feature_flags::FeatureFlags for NoFlagEvaluation {
+    async fn load(
+        &self,
+        _: &macro_user_id::user_id::MacroUserIdStr<'_>,
+    ) -> Result<feature_flags::FlagSnapshot, Report> {
+        panic!("human admission must not evaluate rollout flags")
+    }
+}
+/// The production availability adapter over fakes, with or without provider
+/// configuration. The signed-in fixture user starts without a team.
+fn vault_app(
     configured: bool,
 ) -> (
     Router,
@@ -80,29 +87,22 @@ fn flagged_app(
     use crate::{domain::service::test::fakes::*, outbound::availability::*};
     let repository = Arc::new(FakeRepository::new());
     let provider = Arc::new(FakeProvider::new());
-    let mut flags = feature_flags::outbound::fake::FakeFeatureFlags::default();
-    for user in ["macro|synthetic@example.test", "macro|agent@example.test"] {
-        use macro_user_id::{cowlike::CowLike, user_id::MacroUserIdStr};
-        flags.set(
-            MacroUserIdStr::parse_from_str(user).unwrap().into_owned(),
-            actor_result.clone(),
-        );
-    }
     let app = router(PasswordRouterState {
         authorization: MacroAuthorizationState::new(Arc::new(Authorization)),
         service: Arc::new(PasswordService {
             repository: repository.clone(),
             provider: provider.clone(),
             availability: Arc::new(PasswordAvailability {
-                flags,
+                flags: NoFlagEvaluation,
                 provider_configured: configured,
             }),
         }),
     });
     (app, repository, provider)
 }
+/// No provider configuration: an admitted session stops at `vault_unavailable`.
 fn app() -> Router {
-    flagged_app(Err("flag transport failed".into()), true).0
+    vault_app(false).0
 }
 fn routes() -> Vec<(&'static str, String, serde_json::Value)> {
     let team = Uuid::from_u128(1);
@@ -219,7 +219,12 @@ async fn every_route_rejects_non_session_origins_and_keeps_responses_private() {
                 .await
                 .expect("response");
             let expected = if token == "session" {
-                StatusCode::SERVICE_UNAVAILABLE
+                // `app()` has no secret storage. The team list needs none.
+                if path == "/teams" {
+                    StatusCode::OK
+                } else {
+                    StatusCode::SERVICE_UNAVAILABLE
+                }
             } else if matches!(token, "invalid" | "missing") {
                 StatusCode::UNAUTHORIZED
             } else {
@@ -326,11 +331,7 @@ async fn invalid_json_never_reflects_private_input() {
 }
 
 struct Enabled;
-#[async_trait::async_trait]
 impl Availability for Enabled {
-    async fn require_enabled(&self, _: &Actor) -> Result<(), Error> {
-        self.require_provider()
-    }
     fn require_provider(&self) -> Result<(), Error> {
         Ok(())
     }
@@ -811,3 +812,4 @@ async fn lifecycle_routes_reject_human_agent_and_api_credentials_before_any_muta
 
 mod admission;
 mod capabilities;
+mod concealment;

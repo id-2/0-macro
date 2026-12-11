@@ -106,8 +106,9 @@ threads, pins, recents, notifications, folders, activity.
 ## Gotchas
 
 - The REST `/items` routes and `/search` hide Macro's own sign-in emails from a program (`hide_sign_in_emails_from_programs` in `src/api.rs`), so a code-mode run cannot read a sign-in code from workspace previews or search hits. GraphQL (`/items/soup/graphql` and its websocket) refuses programs outright: a query picks its own fields, so no rewrite can find the email. Nothing program-side calls it.
-- Inject the shared PostHog client into CRM's thread-exclusion gate; missing or
-  failed `enable-crm-thread-exclusions` evaluation must refuse API writes.
+- Inject the shared PostHog client into CRM's thread-exclusion gate; only an
+  explicit `false` for `enable-crm-thread-exclusions-v2` refuses API writes, and a
+  missing or failed evaluation admits them.
 - Inject the same client into CRM's selective contribution gate. The owner-only
   policy API stays default-off for grants; GET never initializes identity,
   including when the flag is on. Keep its OpenAPI contract and generated storage
@@ -177,9 +178,14 @@ threads, pins, recents, notifications, folders, activity.
 
 `/passwords` hosts human-only team vault routes, with policy in `passwords`.
 Provision `OPENBAO_ADDRESS`, `PASSWORDS_JWT_ISSUER` and `PASSWORDS_JWT_SIGNING_KEY`
-together. Partial configuration fails startup; absent configuration denies vault work.
-Human requests evaluate `enable-passwords-v1` for their authenticated user only;
-missing, disabled or failed evaluations fail closed. Local explicitly enables it.
+together. Partial configuration fails startup; absent configuration answers every
+human route that names a team with `503 vault_unavailable`. `GET /passwords/teams`
+reads only memberships and answers without it.
+Human requests evaluate no rollout flag: every human session is admitted, and
+membership, grants and policy decide the data. `/passwords/agent` and the agent review
+routes evaluate `enable-agent-vault` for the calling user only; missing, disabled or
+failed evaluations fail closed. Local turns that key on and composes `NoAgents`, so
+every agent call is `403 invalid_agent`.
 Cleanup, reconciliation and internal team purge do not evaluate rollout flags.
 The session-only `/passwords/teams/{team}/imports/{import_id}/items` route accepts
 normalized import batches up to 4 MiB; its domain service reuses ordinary creation

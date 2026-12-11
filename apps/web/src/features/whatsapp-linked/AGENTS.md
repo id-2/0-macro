@@ -5,7 +5,7 @@
 Personal WhatsApp accounts linked as devices (External tab → WhatsApp): link an
 account by QR, list its WhatsApp chats, and add a group or direct chat as its
 own shareable external chat (`POST /external-chats` with `provider:
-'whatsapp'`). Each person sends from their own account. Behind the `enable-whatsapp-linked` flag.
+'whatsapp'`). Each person sends from their own account. Behind the `enable-whatsapp-linked-v2` flag.
 
 ## Start here
 

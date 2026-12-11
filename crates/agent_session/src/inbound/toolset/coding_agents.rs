@@ -2,6 +2,10 @@
 
 use std::sync::Arc;
 
+use bot_id::BotId;
+use macro_user_id::user_id::MacroUserIdStr;
+use trigger_context::origin::{Root, SpawningSession};
+
 use ai_toolset::{
     AsyncTool, AsyncToolCollection, RequestContext, ServiceContext, ToolAnnotated, ToolAnnotations,
     ToolCallError, ToolResult,
@@ -27,6 +31,37 @@ pub struct CodingAgentToolContext {
     pub service: Arc<dyn CodingAgentService>,
     /// Existing-session actions through the owning harness service.
     pub sessions: Arc<dyn crate::domain::tool_actions::SessionActions>,
+    /// The agent the tools run as, set by the host for an agent's session.
+    pub actor: Option<BotId>,
+    /// The session the tools run in, set by the host per request.
+    pub session: Option<Uuid>,
+}
+
+impl CodingAgentToolContext {
+    /// Run as `actor`, so a dispatch records which agent spawned the session.
+    #[must_use]
+    pub fn with_actor(mut self, actor: BotId) -> Self {
+        self.actor = Some(actor);
+        self
+    }
+
+    /// Run inside `session`, so a dispatch records it as the spawning session.
+    #[must_use]
+    pub fn with_acting_session(mut self, session: Option<Uuid>) -> Self {
+        self.session = session;
+        self
+    }
+
+    /// The spawning session of a dispatch made with this context. Both the
+    /// agent and the session come from the host; without either nothing is
+    /// recorded. The root is the person whose authority the work runs under.
+    fn spawned_from(&self, user: &MacroUserIdStr<'static>) -> Option<SpawningSession> {
+        Some(SpawningSession {
+            bot: self.actor?,
+            session: self.session?,
+            root: Root::Person { user: user.clone() },
+        })
+    }
 }
 
 /// Discover the user's available coding personas before selecting one.
@@ -135,6 +170,7 @@ impl AsyncTool<CodingAgentToolContext> for DispatchCodingAgent {
         context
             .service
             .dispatch(DispatchCodingAgentRequest {
+                spawned_from: context.spawned_from(&request.user_id),
                 user_id: request.user_id,
                 agent_id: self.agent_id,
                 prompt: self.prompt.clone(),
@@ -190,6 +226,7 @@ impl AsyncTool<CodingAgentToolContext> for CreateAgentSession {
         context
             .service
             .create(DispatchCodingAgentRequest {
+                spawned_from: context.spawned_from(&request.user_id),
                 user_id: request.user_id,
                 agent_id: self.agent_id,
                 prompt: self.prompt.clone(),

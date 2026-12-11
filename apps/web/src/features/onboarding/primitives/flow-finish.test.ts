@@ -24,67 +24,42 @@ beforeEach(() => {
 function setup(world: Partial<FakeOnboardingWorld> = {}, next?: string) {
   const fake = createFakeOnboarding(world);
   const navigate = vi.fn();
-  const redirect = vi.fn();
   const finish = createRoot((cleanup) => {
     dispose = cleanup;
     return createFlowFinish(fake.context, {
       next: () => next,
       onNavigate: navigate,
-      onRedirect: redirect,
     });
   });
-  return { fake, finish, navigate, redirect };
+  return { fake, finish, navigate };
 }
 
 describe('leaving onboarding', () => {
-  it('keeps setup retryable and shows the reason when a trial is rejected', async () => {
-    const message =
-      'The 30-day trial is only available for your first Premium subscription';
-    saveStep(VIEWER, 'plan');
-    const { fake, finish, navigate, redirect } = setup({
-      failures: { checkout: message },
-    });
-    await finish.startPremiumCheckout('premium');
-    expect(fake.notifications()).toEqual([
-      'The 30-day trial is only available for your first Pro subscription',
-    ]);
-    expect(fake.calls()).not.toContain('completeOnboarding');
-    expect(navigate).not.toHaveBeenCalled();
-    expect(redirect).not.toHaveBeenCalled();
-    expect(readSavedStep(VIEWER)).toBe('plan');
-    expect(finish.finishing()).toBe(false);
-  });
-
-  it('hands the page to checkout and stays busy while it unloads', async () => {
-    const { finish, redirect } = setup();
-    await finish.startPremiumCheckout('premium');
-    expect(redirect).toHaveBeenCalledWith(
-      'https://checkout.stripe.test/premium'
-    );
+  it('finishes on Free and enters the app', async () => {
+    saveNext('/channel/example');
+    saveStep(VIEWER, 'team');
+    const { fake, finish, navigate } = setup();
+    await finish.finishFree();
+    expect(navigate).toHaveBeenCalledWith('/channel/example');
+    expect(readSavedNext()).toBeUndefined();
+    expect(readSavedStep(VIEWER)).toBeUndefined();
     expect(finish.finishing()).toBe(true);
+    expect(fake.events().at(-1)).toEqual({
+      event: 'onboarding_v4_completed',
+      data: expect.objectContaining({
+        plan: 'free',
+        plan_skipped: false,
+      }),
+    });
   });
 
-  it.each(['guest', 'paid'] as const)(
-    'returns to the original deep link when completing as %s',
-    async (plan) => {
-      saveNext('/channel/example');
-      saveStep(VIEWER, 'plan');
-      const { fake, finish, navigate } = setup();
-      if (plan === 'guest') await finish.finishFree();
-      else await finish.finishPremium('max');
-      expect(navigate).toHaveBeenCalledWith('/channel/example');
-      expect(readSavedNext()).toBeUndefined();
-      expect(readSavedStep(VIEWER)).toBeUndefined();
-      expect(finish.finishing()).toBe(true);
-      expect(fake.events().at(-1)).toEqual({
-        event: 'onboarding_v4_completed',
-        data: expect.objectContaining({
-          plan: plan === 'guest' ? 'free' : 'max',
-          plan_skipped: false,
-        }),
-      });
-    }
-  );
+  it('completes free onboarding once, even if finishing is requested twice', async () => {
+    const { fake, finish } = setup();
+    await Promise.all([finish.finishFree(), finish.finishFree()]);
+    expect(
+      fake.calls().filter((call) => call === 'completeOnboarding')
+    ).toHaveLength(1);
+  });
 
   it('prefers the live ?next over the saved one, and remembers it for OAuth returns', async () => {
     saveNext('/md/older');
@@ -100,7 +75,7 @@ describe('leaving onboarding', () => {
     expect(navigate).toHaveBeenCalledWith('/home');
   });
 
-  it('stays on setup with saved progress when completion fails', async () => {
+  it('stays on setup with saved progress and a Russian message when completion fails', async () => {
     saveStep(VIEWER, 'team');
     const { fake, finish, navigate } = setup({
       failures: { completion: 'offline' },
@@ -108,7 +83,9 @@ describe('leaving onboarding', () => {
     await finish.finishFree();
     expect(navigate).not.toHaveBeenCalled();
     expect(readSavedStep(VIEWER)).toBe('team');
-    expect(fake.notifications()).toHaveLength(1);
+    expect(fake.notifications()).toEqual([
+      'Не удалось завершить настройку — попробуйте ещё раз',
+    ]);
     expect(finish.finishing()).toBe(false);
   });
 

@@ -60,6 +60,10 @@ pub enum TriggerOrigin {
     Dispatched {
         /// The user whose authority the work runs under.
         on_behalf_of: MacroUserIdStr<'static>,
+        /// The session that dispatched this one and the agent it ran as, when
+        /// a session spawned it. Stored as `acting_session_id`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        spawned_from: Option<SpawningSession>,
     },
     /// A routine fired. Its owner owns the session, so the owner is not repeated.
     Routine {
@@ -141,6 +145,19 @@ pub enum Root {
         /// The routine.
         routine: Uuid,
     },
+}
+
+/// The session that spawned another, with the agent it ran as. The host
+/// fills it from the running session; no tool argument names it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(utoipa::ToSchema))]
+pub struct SpawningSession {
+    /// The agent of the spawning session.
+    pub bot: BotId,
+    /// The spawning session.
+    pub session: Uuid,
+    /// The first non-agent cause of its work.
+    pub root: Root,
 }
 
 /// What made a routine fire.

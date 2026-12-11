@@ -8,6 +8,12 @@ use crate::domain::{
 };
 
 fn staff() -> MacroUserIdStr<'static> {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(|| {
+        if let Ok(mut guard) = macro_user_id::staff::global_staff_registry().write() {
+            guard.grant_user_id("macro|oncall@rox.one");
+        }
+    });
     MacroUserIdStr::parse_from_str("macro|oncall@rox.one").unwrap()
 }
 

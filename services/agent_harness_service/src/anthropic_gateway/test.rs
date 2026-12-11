@@ -653,7 +653,7 @@ mod brain_route {
     }
 
     #[tokio::test]
-    async fn without_a_flag_provider_the_brain_is_refused() {
+    async fn a_rollout_with_no_agent_directory_refuses_the_brain() {
         let (upstream_url, seen) = fake_anthropic().await;
         let (app, _) = brain_gateway_with(
             &upstream_url,
@@ -666,6 +666,28 @@ mod brain_route {
 
         assert_eq!(response.status(), StatusCode::FORBIDDEN);
         assert!(seen.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn without_a_flag_provider_an_invited_agents_brain_is_served() {
+        let agent = MacroUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
+        let creator = MacroUserIdStr::parse_from_str(CREATOR)
+            .unwrap()
+            .into_owned();
+        let mut creators = agent_credentials::FakeAgentCreators::default();
+        creators.set(agent, creator);
+        let (upstream_url, seen) = fake_anthropic().await;
+        let (app, _) = brain_gateway_with(
+            &upstream_url,
+            Some(Arc::new(OneAgent)),
+            BrainRollout::with_provider(creators, None::<FakeFeatureFlags>),
+        )
+        .await;
+
+        let response = app.oneshot(brain_request("mak_agent")).await.unwrap();
+
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(seen.lock().unwrap().len(), 1);
     }
 
     #[tokio::test]

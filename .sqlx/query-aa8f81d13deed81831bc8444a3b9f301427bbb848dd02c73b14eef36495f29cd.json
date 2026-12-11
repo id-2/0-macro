@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT COALESCE(\n                   (SELECT s.profile_id FROM extension_profile_selections s\n                    JOIN extension_profiles p ON p.id = s.profile_id\n                    WHERE s.user_id = $1 AND p.deleted_at IS NULL),\n                   $2\n               ) AS \"profile_id!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "profile_id!",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "aa8f81d13deed81831bc8444a3b9f301427bbb848dd02c73b14eef36495f29cd"
+}

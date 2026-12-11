@@ -1,6 +1,8 @@
 use super::*;
 use crate::outbound::inbox_connection::grants::has_unrecorded_google_grant;
 use email::domain::mailbox::connection::{CompletedGoogleGrant, GoogleConnectionAttempt};
+use macro_user_id::user_id::MacroUserIdStr;
+use models_email::service::link;
 
 mod ports;
 
@@ -240,12 +242,21 @@ async fn already_initialized_is_a_coded_400() {
 
 #[test]
 fn gmail_import_is_not_primary() {
-    let link = new_gmail_link(
-        Uuid::now_v7().to_string(),
-        MacroUserIdStr::try_from("macro|ada@example.com".to_owned()).unwrap(),
-        "ada@gmail.example".to_owned(),
-    )
-    .unwrap();
+    let now = chrono::Utc::now();
+    let link = link::Link {
+        id: Uuid::now_v7(),
+        fusionauth_user_id: Uuid::now_v7().to_string(),
+        macro_id: MacroUserIdStr::try_from("macro|ada@example.com".to_owned()).unwrap(),
+        email_address: macro_user_id::email::EmailStr::try_from("ada@gmail.example".to_owned())
+            .unwrap(),
+        provider: link::UserProvider::Gmail,
+        is_sync_active: true,
+        is_primary: false,
+        needs_reauth: false,
+        last_sync_error_at: None,
+        created_at: now,
+        updated_at: now,
+    };
     assert!(!link.is_primary);
 }
 

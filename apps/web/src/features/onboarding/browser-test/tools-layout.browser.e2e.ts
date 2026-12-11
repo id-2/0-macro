@@ -30,7 +30,7 @@ for (const viewport of [
       await expect(heading(page, 'Connect your tools.')).toBeVisible();
       const next = page.getByRole('button', { name: 'Continue', exact: true });
       const catalog = page.getByRole('region', {
-        name: 'Available integrations',
+        name: 'Доступные интеграции',
       });
       const scroller = page.locator('[data-onboarding-scroll]');
       await expect(next).toBeInViewport({ ratio: 1 });
@@ -67,7 +67,7 @@ for (const viewport of [
       await expect(catalog.getByRole('button')).toHaveCount(1);
       await expect(next).toBeInViewport({ ratio: 1 });
       await page.getByRole('searchbox').fill('no results');
-      await expect(page.getByText(/No integrations match/)).toBeVisible();
+      await expect(page.getByText(/интеграций не найдено/)).toBeVisible();
       await expect(next).toBeInViewport({ ratio: 1 });
       expect(
         await page.evaluate(

@@ -1,0 +1,329 @@
+import { t } from '@app/lib/i18n';
+import { fireAndForget } from '@core/util/fireAndForget';
+import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
+import { Button, Dropdown, Tabs, TextField } from '@ui';
+import { createEffect, For, Match, Show, Switch } from 'solid-js';
+import { EditorialCollections } from '../components/editorial-collections';
+import {
+  actionLabel,
+  actionName,
+  errorText,
+  secondaryLabel,
+} from '../components/labels';
+import { ProfilePicker } from '../components/profile-picker';
+import { StateBadge } from '../components/state-badge';
+import type { ExtensionsTab } from '../core/route';
+import type { ExtensionsScreen } from '../primitives/screen';
+import { CatalogResults } from './shared/catalog-results';
+import { ChangeDialog } from './shared/change-dialog';
+import { EnabledSwitch } from './shared/enabled-switch';
+import { PackageBanner, PackageSections } from './shared/package-body';
+import { ProfilesList } from './shared/profiles-list';
+import { RevokeConfirm } from './shared/revoke-confirm';
+
+const TAB_KEYS = {
+  browse: 'extensions.tabBrowse',
+  installed: 'extensions.tabInstalled',
+  updates: 'extensions.tabUpdates',
+  profiles: 'extensions.tabProfiles',
+} as const;
+
+function busyPackage(screen: ExtensionsScreen): string | undefined {
+  const phase = screen.change.phase();
+  return phase.t === 'planning' || phase.t === 'applying'
+    ? phase.change.packageId
+    : undefined;
+}
+
+/** Desktop: header with tabs, profile and search; results or the open card below. */
+export function ExtensionsView(props: { screen: ExtensionsScreen }) {
+  const screen = () => props.screen;
+  const tab = () => screen().location.tab();
+  let rootRef: HTMLDivElement | undefined;
+  let listHeading: HTMLHeadingElement | undefined;
+  let heading: HTMLHeadingElement | undefined;
+  let lastOpenedPackageId: string | undefined;
+  let previousPackageId: string | undefined;
+
+  createEffect(() => {
+    const currentId = screen().location.packageId();
+    if (currentId) {
+      lastOpenedPackageId = currentId;
+    } else if (previousPackageId) {
+      const returnId = lastOpenedPackageId ?? previousPackageId;
+      queueMicrotask(() => {
+        const escapedId =
+          typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+            ? CSS.escape(returnId)
+            : returnId.replace(/"/g, '\\"');
+        const tileLink = rootRef?.querySelector<HTMLAnchorElement>(
+          `[data-package="${escapedId}"] a`
+        );
+        if (tileLink) {
+          tileLink.focus();
+        } else {
+          listHeading?.focus();
+        }
+      });
+    }
+    previousPackageId = currentId;
+  });
+
+  createEffect(() => {
+    const section = screen().location.search().section;
+    if (screen().detail().t !== 'ready' || !section) return;
+    queueMicrotask(() => {
+      const target = rootRef?.querySelector<HTMLElement>(
+        `#${section}-title, [data-section="${section}"]`
+      );
+      if (target && typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ block: 'start' });
+      }
+      target?.focus();
+    });
+  });
+
+  return (
+    <div
+      ref={rootRef}
+      class="@container/extensions flex h-full min-h-0 flex-col"
+    >
+      <header class="flex flex-wrap items-center gap-3 border-b border-edge-muted px-4 py-3">
+        {/* One h1 per screen (S1): the open card's name replaces it. */}
+        <Show
+          when={!screen().location.packageId()}
+          fallback={
+            <span class="text-base font-semibold text-ink">
+              {t('extensions.title')}
+            </span>
+          }
+        >
+          <h1
+            ref={listHeading}
+            tabIndex={-1}
+            class="text-base font-semibold text-ink outline-none"
+          >
+            {t('extensions.title')}
+          </h1>
+        </Show>
+        <Tabs
+          aria-label={t('extensions.tabsLabel')}
+          size="md"
+          wrap
+          options={(Object.keys(TAB_KEYS) as ExtensionsTab[]).map((value) => ({
+            value,
+            label: t(TAB_KEYS[value]),
+          }))}
+          value={tab()}
+          onChange={(value) => screen().setTab(value)}
+        />
+        <div class="ml-auto flex min-w-0 flex-wrap items-center gap-3">
+          <ProfilePicker
+            profiles={screen().profile.profiles()}
+            selectedId={screen().profile.selected()?.id}
+            onSelect={(id) => screen().profile.select(id)}
+          />
+          <Show when={tab() !== 'profiles'}>
+            <TextField
+              class="w-64 max-w-full"
+              value={screen().location.search().q ?? ''}
+              onChange={(value: string) => screen().setQuery(value)}
+            >
+              <TextField.Label class="sr-only">
+                {t('extensions.searchLabel')}
+              </TextField.Label>
+              <TextField.Input
+                type="search"
+                placeholder={t('extensions.searchPlaceholder')}
+                onKeyDown={(event: KeyboardEvent) => {
+                  // Escape clears the query before it closes anything (K6).
+                  if (event.key === 'Escape' && screen().location.search().q) {
+                    event.stopPropagation();
+                    screen().setQuery('');
+                  }
+                }}
+              />
+            </TextField>
+          </Show>
+        </div>
+      </header>
+      <main class="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+        <Switch>
+          <Match when={screen().location.packageId()}>
+            <Switch>
+              <Match when={screen().detail().t === 'loading'}>
+                <p role="status" class="text-sm text-ink-muted">
+                  {t('extensions.loading')}
+                </p>
+              </Match>
+              <Match
+                when={(() => {
+                  const view = screen().detail();
+                  return view.t === 'error' ? view : undefined;
+                })()}
+              >
+                {(view) => (
+                  <div role="alert" class="flex flex-col gap-1 text-sm">
+                    <Show
+                      when={view().failure.code !== 'unknown_package'}
+                      fallback={<p>{t('extensions.detailNotFound')}</p>}
+                    >
+                      <p>{t('extensions.detailLoadFailed')}</p>
+                      <p>{errorText(view().failure.code)}</p>
+                    </Show>
+                  </div>
+                )}
+              </Match>
+              <Match
+                when={(() => {
+                  const view = screen().detail();
+                  return view.t === 'ready' ? view : undefined;
+                })()}
+              >
+                {(view) => (
+                  <article class="mx-auto flex max-w-3xl flex-col gap-4">
+                    <div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => screen().back()}
+                      >
+                        <ArrowLeftIcon class="size-4" aria-hidden="true" />
+                        {t('extensions.back')}
+                      </Button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                      <h1
+                        ref={(el) => {
+                          heading = el;
+                          // F3: entering a card puts focus on its heading.
+                          queueMicrotask(() => heading?.focus());
+                        }}
+                        tabIndex={-1}
+                        class="text-lg font-semibold text-ink outline-none"
+                      >
+                        {view().card.name}
+                      </h1>
+                      <span class="text-sm text-ink-muted">
+                        {view().card.version}
+                      </span>
+                      <StateBadge state={view().card.state} />
+                    </div>
+                    <PackageBanner card={view().card} />
+                    <div class="flex flex-wrap items-center gap-2">
+                      <Show when={view().card.primary !== 'none'}>
+                        <Button
+                          type="button"
+                          variant="primary"
+                          disabled={view().card.primaryDisabled}
+                          aria-describedby={
+                            view().card.state === 'unsupported'
+                              ? `unsupported-${view().card.id}`
+                              : undefined
+                          }
+                          aria-label={actionName(
+                            view().card.primary,
+                            view().card.name
+                          )}
+                          onClick={() => screen().runPrimary(view().card)}
+                        >
+                          {actionLabel(view().card.primary)}
+                        </Button>
+                      </Show>
+                      <Show when={view().card.secondary.length > 0}>
+                        <Dropdown>
+                          <Dropdown.Trigger>
+                            {t('extensions.cardActions', {
+                              name: view().card.name,
+                            })}
+                          </Dropdown.Trigger>
+                          <Dropdown.Content>
+                            <For each={view().card.secondary}>
+                              {(action) => (
+                                <Dropdown.Item
+                                  onSelect={() =>
+                                    screen().runSecondary(view().card, action)
+                                  }
+                                >
+                                  {secondaryLabel(action)}
+                                </Dropdown.Item>
+                              )}
+                            </For>
+                          </Dropdown.Content>
+                        </Dropdown>
+                      </Show>
+                      <EnabledSwitch
+                        details={view().details}
+                        name={view().card.name}
+                        busy={busyPackage(screen()) === view().card.id}
+                        onChange={(enabled) =>
+                          screen().setEnabled(view().card.id, enabled)
+                        }
+                      />
+                    </div>
+                    <PackageSections
+                      details={view().details}
+                      card={view().card}
+                      permissions={view().permissions}
+                      language={screen().language()}
+                      revoke={screen().revoke}
+                      checking={screen().checking()}
+                      onRollback={() =>
+                        screen().runSecondary(view().card, 'rollback')
+                      }
+                      onRecheck={() =>
+                        fireAndForget(
+                          screen().recheck(view().card.id),
+                          'extensions'
+                        )
+                      }
+                    />
+                    <RevokeConfirm
+                      flow={screen().revoke}
+                      packageName={view().card.name}
+                    />
+                  </article>
+                )}
+              </Match>
+            </Switch>
+          </Match>
+          <Match when={tab() === 'profiles'}>
+            <ProfilesList
+              profiles={screen().profile.profiles()}
+              selectedId={screen().profile.selected()?.id}
+              inUseId={undefined}
+              onManage={(id) => {
+                screen().profile.select(id);
+                screen().setTab('installed');
+              }}
+            />
+          </Match>
+          <Match when={true}>
+            <Show when={tab() === 'browse'}>
+              <EditorialCollections
+                selected={screen().collection()}
+                onSelect={(id) => screen().setCollection(id)}
+              />
+            </Show>
+            <CatalogResults
+              view={screen().browse.view()}
+              tab={tab()}
+              busyPackageId={busyPackage(screen())}
+              onOpen={(id) => screen().openPackage(id)}
+              onAction={(card) => screen().runPrimary(card)}
+              onRetry={() => screen().browse.retry()}
+              columns="grid"
+            />
+          </Match>
+        </Switch>
+      </main>
+      <ChangeDialog
+        flow={screen().change}
+        packageName={screen().changeName()}
+        profileName={screen().selectedProfile()?.name ?? ''}
+        language={screen().language()}
+      />
+    </div>
+  );
+}

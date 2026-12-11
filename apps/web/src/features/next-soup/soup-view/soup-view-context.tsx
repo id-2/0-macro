@@ -60,6 +60,7 @@ import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
 import {
   ENABLE_FEATURED_SEARCH_RESULTS,
   enableInboxNotifiedSort,
+  enableSoupFilterPersistence,
   enableSupportedSoupForeignEntities,
 } from '@core/constant/featureFlags';
 import { useUserId } from '@core/context/user';
@@ -341,11 +342,14 @@ export const createSoupViewState = (props: SoupViewContextProviderProps) => {
   });
 
   const queryClient = useQueryClient();
+  const soupFilterPersistenceFlag = useFeatureFlag(enableSoupFilterPersistence);
   const [persistFilterPreference] = props.filterPersistence
     ? [props.filterPersistence]
     : useSoupFilterPersistence();
   const filterPersistenceEnabled = () =>
-    config().persistFilters !== false && persistFilterPreference();
+    config().persistFilters !== false &&
+    soupFilterPersistenceFlag().enabled &&
+    persistFilterPreference();
 
   const panel = useSplitPanelOrThrow();
 

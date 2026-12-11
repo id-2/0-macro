@@ -1,0 +1,22 @@
+[package]
+edition = "2024"
+name = "fake_executor"
+publish = false
+version = "0.1.0"
+
+[[bin]]
+name = "fake_executor"
+path = "src/bin/fake_executor.rs"
+
+[dependencies]
+agent_runtime_protocol = { path = "../agent_runtime_protocol" }
+base64 = { workspace = true }
+coding_agent_worker = { path = "../coding_agent_worker" }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+hex = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread", "sync"] }
+
+[dev-dependencies]
+agent_runtime_protocol = { path = "../agent_runtime_protocol", features = ["test-utils"] }
+tempfile = { workspace = true }

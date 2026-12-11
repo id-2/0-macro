@@ -1,0 +1,112 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.russian-glossary",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "languages",
+    "categories": ["localization", "reference"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "glossary-panel" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop", "ios", "android"],
+  "locales": { "namespace": "extRussianGlossary", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "glossary-panel",
+      "titleKey": "panel_glossary",
+      "placement": "split",
+      "icon": "languages",
+      "handler": "glossaryPanel"
+    },
+    {
+      "kind": "chatCard",
+      "id": "compare-card",
+      "tool": "glossary-lookup",
+      "render": "component",
+      "handler": "compareCard"
+    },
+    {
+      "kind": "command",
+      "id": "open-glossary-lookup",
+      "titleKey": "command_lookup",
+      "handler": "openLookup"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "glossary-lookup",
+      "titleKey": "tool_glossary_lookup_title",
+      "description": "Look up a local Russian explanation for a third-party extension command or hint. Never makes network requests.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "packageId": { "type": "string", "minLength": 1, "maxLength": 80 },
+          "stringKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "sourceKind": {
+            "enum": [
+              "extension_description",
+              "command_title",
+              "tool_hint",
+              "setting_label",
+              "log",
+              "field_value",
+              "chat_message",
+              "code_block"
+            ]
+          },
+          "originalText": { "type": "string", "minLength": 1, "maxLength": 2400 }
+        },
+        "required": ["sourceKind", "originalText"],
+        "additionalProperties": false
+      },
+      "requires": [],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 5000, "maxResultBytes": 16384 },
+      "handler": "toolGlossaryLookup"
+    }
+  ],
+  "permissions": [],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "enabled",
+      "labelKey": "setting_enabled_label",
+      "default": true
+    },
+    {
+      "type": "boolean",
+      "key": "show-original-first",
+      "labelKey": "setting_show-original-first_label",
+      "default": false
+    }
+  ],
+  "limits": { "storageBytes": 2097152 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/g94590/bb-plugin-russian",
+      "commit": "ca7f08af5457563211f6957dab65e36d0bf519c0",
+      "license": "MIT"
+    }
+  }
+}

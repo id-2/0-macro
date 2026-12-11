@@ -618,7 +618,7 @@ actionable reason and continue the valid rows. They never create another contact
 for an ambiguous email; select the intended contact by ID when adding it to the
 pipeline. Storage and authorization failures during lookup still fail the import.
 
-CRM lists are currently disabled by `enableCrmLists` (default `false`). The sidebar
+CRM lists are on by default (`enableCrmLists`, PostHog key `enable-crm-lists-v2`). The sidebar
 Lists section, list editor, and company membership controls only mount when enabled.
 Existing list data is preserved; a restored list view returns to All companies while
 disabled. Saved filter views remain available.
@@ -737,10 +737,10 @@ Metadata errors may cancel the detail flow when the outer error panel replaces i
 
 ### Exclude one thread from CRM
 
-These controls require `enable-crm-thread-exclusions`, off by default everywhere.
+These controls require `enable-crm-thread-exclusions-v2`, on by default in the web app.
 The API also refuses set/clear while its rollout flag is unavailable or disabled.
-Keep the flag off until ingestion and Team email reader binaries both support
-thread exceptions; older inlined readers ignore them.
+A deployment needs ingestion and Team email reader binaries that both support
+thread exceptions; older inlined readers ignore them and still show an excluded thread.
 
 Open a thread from your contributed mailbox and choose **Exclude thread from CRM**
 beside sharing in its menu (the title menu on desktop, the thread menu on phone).

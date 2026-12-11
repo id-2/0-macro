@@ -14,6 +14,14 @@ import { settingsTabToSlug } from './settingsTabsConfig';
 export type SettingsTab =
   | 'Calendar'
   | 'Account'
+  | 'Rox Overview'
+  | 'Profile & Privacy'
+  | 'Security & Devices'
+  | 'Drive Storage'
+  | 'Inference Keys'
+  | 'Inference Usage'
+  | 'Team Workspace'
+  | 'Contacts'
   | 'API Keys'
   | 'Account Managers'
   | 'Notifications'
@@ -38,6 +46,7 @@ export type SettingsTab =
   | 'Tags'
   | 'CRM'
   | 'Connected'
+  | 'Extensions'
   | 'Email'
   | 'GitHub'
   | 'Admin';

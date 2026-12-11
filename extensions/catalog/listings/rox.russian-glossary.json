@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.russian-glossary",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/g94590/bb-plugin-russian",
+      "commit": "ca7f08af5457563211f6957dab65e36d0bf519c0",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Russian Explanations",
+        "summary": "Local Russian glossary for third-party extension commands and hints with original vs Russian comparison."
+      },
+      "ru": {
+        "name": "Русские пояснения",
+        "summary": "Локальный русский глоссарий команд и подсказок сторонних пакетов со сравнением оригинала и перевода."
+      }
+    },
+    "icon": "languages",
+    "categories": [
+      "localization",
+      "reference"
+    ]
+  }
+}

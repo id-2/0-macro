@@ -1,0 +1,134 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.ext.notion",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "file-text",
+    "categories": ["connections", "documents"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "command": "attach-page-cmd" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extNotion", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "remoteMcp": [
+    {
+      "connection": "notion",
+      "readTools": ["get_page", "get_block", "get_block_children"],
+      "writeTools": []
+    }
+  ],
+  "contributions": [
+    {
+      "kind": "objectAction",
+      "id": "attach-page",
+      "titleKey": "action_attach_page",
+      "objectTypes": ["agent-session", "document"],
+      "selection": "single",
+      "handler": "attachPageAction"
+    },
+    {
+      "kind": "command",
+      "id": "attach-page-cmd",
+      "titleKey": "action_attach_page",
+      "handler": "attachPageCommand"
+    },
+    {
+      "kind": "agentTool",
+      "id": "read-block",
+      "titleKey": "tool_read_block_title",
+      "description": "Read a live block from a Notion page that the user has attached to this profile via Notion's official MCP server. Refuses unattached or out-of-scope pages and never caches page content.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "pageId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "blockId": { "type": "string", "minLength": 1, "maxLength": 128 }
+        },
+        "required": ["pageId", "blockId"],
+        "additionalProperties": false
+      },
+      "requires": ["connections.use"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolReadBlock"
+    },
+    {
+      "kind": "chatCard",
+      "id": "page-card",
+      "tool": "read-block",
+      "render": "component",
+      "handler": "pageCard"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "page_settings_title",
+      "handler": "notionSettings"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "session-closed",
+      "events": ["session.closed"],
+      "runsOn": "server",
+      "handler": "onSessionClosed"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "session-updated",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "connections.use",
+      "reasonKey": "perm_connections_use_reason",
+      "scope": { "kind": "connection" }
+    },
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "network.connect",
+      "reasonKey": "perm_network_connect_reason",
+      "optional": true,
+      "scope": { "kind": "hosts", "patterns": ["mcp.notion.com"] }
+    }
+  ],
+  "settings": [
+    {
+      "type": "number",
+      "key": "max-block-bytes",
+      "labelKey": "setting_max_block_bytes_label",
+      "descriptionKey": "setting_max_block_bytes_help",
+      "min": 1024,
+      "max": 65536,
+      "default": 65536
+    }
+  ],
+  "limits": { "callsPerMinute": 120, "storageBytes": 524288 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/connector/notion",
+      "license": "MIT"
+    }
+  }
+}

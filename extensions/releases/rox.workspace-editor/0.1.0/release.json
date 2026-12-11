@@ -1,0 +1,58 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "f3691d86070a6ad787e0eb3cc1c78fa729c23028a6bb1e2aa75c841e311ad1c2",
+    "size": 3589,
+    "unpackedSize": 10360
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:7c84618dc2190153f791e7227809d97bf8e1a125c241681ad46b0c15ca7b7c5f",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extWorkspaceEditor.ts",
+      "sha256": "375f5ddb9c96f4b849e98f120e04e524189a969c688b603d0127f9a02f174fbc",
+      "size": 1888
+    },
+    {
+      "path": "locale/ru/ext-workspace-editor.json",
+      "sha256": "208770b1dc5dae02767d7dabd9913651e32aeef3498de5c405ab506cd2280ac0",
+      "size": 3159
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "faf2bb6f6d72c13908f6168fbb81dff72b34d4bf762d05af3a2fe51eb4707ca4",
+      "size": 1248
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "da4a738631eaadefd10e49b057a1d45c155b9dc22a8f1224d1727014ae237ae2",
+      "size": 4065
+    }
+  ],
+  "id": "rox.workspace-editor",
+  "permissions": [
+    "files.read",
+    "files.write",
+    "sessions.read"
+  ],
+  "permissionsSha256": "721acabc2c345a0accb7e88d09024f8810ed3a8a6bc3e541c14e4bb7074bb30c",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

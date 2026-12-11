@@ -11,16 +11,16 @@ import {
 import type { StoryStep } from '../core/steps';
 import type { WorkspaceAccent } from '../core/workspace-accent';
 import { animateSecurityHandoff } from './motion/security-handoff';
-import { SecurityStep, VisionStep } from './story-steps';
+import { SecurityStep } from './story-steps';
 import { WorkspaceIntro } from './workspace-intro';
 
-/** Owns the measured handoffs between the four opening story slides. */
+/** Owns the measured handoffs between the opening story slides. */
 export function StoryStage(props: {
   step: StoryStep;
   accent: WorkspaceAccent;
   githubStars: number | undefined;
   onSelectAccent: (name: string) => void;
-  onNext: (features?: string[]) => void;
+  onNext: () => void;
   onWorkspaceContinue: (color: string) => void;
   children: JSX.Element;
   durationMs?: number;
@@ -32,9 +32,9 @@ export function StoryStage(props: {
   let disposeMotion: (() => void) | undefined;
   onCleanup(() => disposeMotion?.());
 
-  const advance = (features?: string[]) => {
+  const advance = () => {
     if (!moving() && !stage.closest('[inert], [data-security-handoff]'))
-      props.onNext(features);
+      props.onNext();
   };
 
   const transitionTo = (next: StoryStep) => {
@@ -264,16 +264,13 @@ export function StoryStage(props: {
             action={props.welcomeAction}
           />
         </Match>
-        <Match when={shown() === 'vision'}>
-          <VisionStep accent={props.accent.color} onContinue={advance} />
-        </Match>
         <Match when={shown() === 'tools'}>
           <div class="flex flex-col gap-8">
             <h1
               tabindex="-1"
               class="mx-auto max-w-lg text-center font-[Roboto_Slab_Variable] text-4xl font-[315] leading-[1.12] tracking-tight outline-none sm:text-5xl"
             >
-              Connect your tools.
+              Подключите инструменты.
             </h1>
             <div>{props.children}</div>
           </div>

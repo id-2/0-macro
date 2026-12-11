@@ -54,14 +54,14 @@ export function ToolsStep(props: { onContinue: () => void }) {
         <SearchIcon aria-hidden="true" class="size-5 shrink-0 text-ink/35" />
         <input
           type="search"
-          aria-label="Search integrations and MCPs"
-          placeholder="Search integrations and MCPs"
+          aria-label="Поиск интеграций и MCP"
+          placeholder="Поиск интеграций и MCP"
           value={catalog.search()}
           onInput={(event) => catalog.setSearch(event.currentTarget.value)}
           class="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-ink-placeholder"
         />
       </label>
-      <div role="region" aria-label="Available integrations" class="px-1 py-1">
+      <div role="region" aria-label="Доступные интеграции" class="px-1 py-1">
         <div class="grid grid-cols-3 gap-x-2 gap-y-5 sm:grid-cols-4">
           <For each={entries()}>
             {(tool) => (
@@ -84,9 +84,9 @@ export function ToolsStep(props: { onContinue: () => void }) {
           )}
         >
           <p role="alert" class="py-4 text-center text-sm text-ink-muted">
-            Couldn't check some connections.{' '}
+            Не удалось проверить некоторые подключения.{' '}
             <button type="button" class="underline" onClick={connected.retry}>
-              Retry connection status
+              Повторить проверку подключений
             </button>
           </p>
         </Show>
@@ -97,27 +97,27 @@ export function ToolsStep(props: { onContinue: () => void }) {
           }
         >
           <p class="py-4 text-center text-sm text-ink-muted">
-            GitHub account linked. Choose repositories to sync with Rox.{' '}
+            Аккаунт GitHub привязан. Выберите репозитории для синхронизации с Rox.{' '}
             <button
               type="button"
               class="underline"
               onClick={context.configureGithubRepositories}
             >
-              Configure GitHub repositories
+              Настроить репозитории GitHub
             </button>
           </p>
         </Show>
         <Show when={catalog.failed()}>
           <p role="alert" class="py-6 text-center text-sm text-ink-muted">
-            Couldn't load integrations.{' '}
+            Не удалось загрузить интеграции.{' '}
             <button type="button" class="underline" onClick={catalog.retry}>
-              Try again
+              Попробовать снова
             </button>
           </p>
         </Show>
         <Show when={catalog.fetching()}>
           <p role="status" class="py-6 text-center text-sm text-ink-muted">
-            Loading integrations…
+            Загружаем интеграции…
           </p>
         </Show>
         <Show
@@ -129,7 +129,7 @@ export function ToolsStep(props: { onContinue: () => void }) {
           }
         >
           <p class="py-6 text-center text-sm text-ink-muted">
-            No integrations match “{catalog.search()}”. Try another name.
+            По запросу «{catalog.search()}» интеграций не найдено. Попробуйте другое название.
           </p>
         </Show>
         <Show when={catalog.hasMore()}>
@@ -139,7 +139,7 @@ export function ToolsStep(props: { onContinue: () => void }) {
             onClick={catalog.loadMore}
             class="mx-auto block rounded-full border border-edge px-4 py-2 text-sm text-ink-muted disabled:opacity-40"
           >
-            Load more
+            Показать ещё
           </button>
         </Show>
       </div>

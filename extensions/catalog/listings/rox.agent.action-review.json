@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.agent.action-review",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/auto-review",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Action review",
+        "summary": "Model risk recommendation before a tool call."
+      },
+      "ru": {
+        "name": "Проверка действий",
+        "summary": "Рекомендация модели по риску перед вызовом инструмента."
+      }
+    },
+    "icon": "shield-check",
+    "categories": [
+      "agents",
+      "security"
+    ]
+  }
+}

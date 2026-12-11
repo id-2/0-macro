@@ -1,0 +1,39 @@
+# Notices for `rox.agent.action-review`
+
+`rox.agent.action-review` adapts parts of `@deepseek-ai/dsh-experimental-auto-review` 0.2.3-alpha.4 from
+https://github.com/deepseek-ai/deepseek-harness at commit `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`,
+path `packages/experimental/auto-review`.
+
+## Statement of changes
+
+| Rox file | Upstream file | Mode |
+|---|---|---|
+| `crates/extension_packages/src/action_review/policy.rs` | `src/index.ts` (`REVIEW_POLICY`, `parseDecision`, `topLevelMemberCount`) | Ported to Rust under MIT: strict 6-shape risk/decision parser rejecting duplicate JSON keys, `low+deny`, `high+allow`, and `reason` on `allow`; policy wording updated for Rox advisory semantics. |
+| `crates/extension_packages/src/action_review/mod.rs`, `host.rs` | `src/index.ts` | Rewritten as an advisory-only narrowing stage before the Rox host policy gate: `AdvisoryOutcome` has no allow-override variant; `HostVerdict::Refuse` ALWAYS remains refused even when the reviewer model returns `allow`; fail-closed reviewer errors hold for owner confirmation; adds `diagnose`, `on_disable`, `delete_data`. |
+| `apps/web/src/extensions/rox.agent.action-review/*` | `README.md` behaviour | Written in SolidJS for Rox `@macro-inc/extension-sdk`. |
+
+Dropped deliberately:
+- Upstream "Auto" permission preset that executes allowed calls with full host access (violates the Rox D11 security invariant: model recommendation can never weaken host policy).
+- PTC inner-call review, headless CLI flags, `icon.svg`, `docs/preview.svg`, and the name "DeepSeek Harness".
+
+## MIT License
+
+Copyright (c) 2026 DeepSeek
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

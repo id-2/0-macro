@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.agent-browser",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/get-bb/bb",
+      "commit": "de268865a1507a54a0e82d00fd9f7da97aa0f4ae",
+      "path": "plugins/browser-automation",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Agent Browser",
+        "summary": "Let an agent drive an isolated browser and show a live preview in the conversation."
+      },
+      "ru": {
+        "name": "Браузер агента",
+        "summary": "Агент управляет изолированным браузером и показывает живой предпросмотр в диалоге."
+      }
+    },
+    "icon": "globe",
+    "categories": [
+      "agents",
+      "browser"
+    ]
+  }
+}

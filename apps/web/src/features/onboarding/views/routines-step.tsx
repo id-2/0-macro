@@ -65,6 +65,15 @@ function SuggestionItem(props: {
   );
 }
 
+function routineNoun(count: number) {
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 === 1 && mod100 !== 11) return 'рутину';
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14))
+    return 'рутины';
+  return 'рутин';
+}
+
 function StepBody(props: { finishing: boolean; onFinish(): void }) {
   const context = useOnboardingContext();
   const step = createRoutinesStep(context);
@@ -72,10 +81,10 @@ function StepBody(props: { finishing: boolean; onFinish(): void }) {
   const count = () => step.selectedCount();
   const busy = () => step.enabling() || props.finishing;
   const continueLabel = () => {
-    if (props.finishing) return 'Opening your workspace…';
-    if (step.enabling()) return 'Turning on routines…';
-    if (count() === 0) return 'Continue to workspace';
-    return `Turn on ${count()} ${count() === 1 ? 'routine' : 'routines'}`;
+    if (props.finishing) return 'Открываем рабочее пространство…';
+    if (step.enabling()) return 'Включаем рутины…';
+    if (count() === 0) return 'Продолжить в рабочее пространство';
+    return `Включить ${count()} ${routineNoun(count())}`;
   };
   const forYou = () => {
     const view = step.view();
@@ -93,16 +102,16 @@ function StepBody(props: { finishing: boolean; onFinish(): void }) {
           tabindex="-1"
           class="mt-5 font-[Roboto_Slab_Variable] text-[clamp(1.75rem,8vw,3rem)] font-[315] leading-[1.12] tracking-tight outline-none text-balance"
         >
-          Put your busywork on autopilot.
+          Поставьте рутину на автопилот.
         </h1>
         <p class="mx-auto mt-6 max-w-[440px] text-sm leading-6 text-ink-muted text-balance sm:text-[15px]">
           <Show
             when={forYou()}
-            fallback="Routines are AI agents that run on their own. Switch on the ones you want; you can change them any time."
+            fallback="Рутины — это ИИ-агенты, которые работают сами. Включите нужные — их всегда можно изменить."
           >
-            Routines are AI agents that run on their own. We picked these from
-            your inbox and tools. Switch on the ones you want; you can change
-            them any time.
+            Рутины — это ИИ-агенты, которые работают сами. Мы подобрали их по
+            вашей почте и инструментам. Включите нужные — их всегда можно
+            изменить.
           </Show>
         </p>
       </header>
@@ -142,12 +151,9 @@ function StepBody(props: { finishing: boolean; onFinish(): void }) {
                 <Show when={view().arriving}>
                   <div class="flex flex-col gap-2">
                     <p class="px-3 text-xs text-ink-muted" aria-live="polite">
-                      Finding more routines for you…
+                      Ищем ещё рутины для вас…
                     </p>
-                    <SuggestionSkeleton
-                      rows={1}
-                      label="Finding more routines"
-                    />
+                    <SuggestionSkeleton rows={1} label="Ищем рутины" />
                   </div>
                 </Show>
               </>
@@ -156,10 +162,10 @@ function StepBody(props: { finishing: boolean; onFinish(): void }) {
           <Match when={step.view().kind === 'loading'}>
             <div class="flex flex-col gap-3">
               <p class="px-3 text-xs text-ink-muted" aria-live="polite">
-                Studying your workspace to suggest routines that fit how you
-                work…
+                Изучаем ваше рабочее пространство, чтобы предложить подходящие
+                рутины…
               </p>
-              <SuggestionSkeleton rows={3} label="Finding routines for you" />
+              <SuggestionSkeleton rows={3} label="Ищем рутины для вас" />
             </div>
           </Match>
           <Match when={step.view().kind === 'error'}>
@@ -167,29 +173,30 @@ function StepBody(props: { finishing: boolean; onFinish(): void }) {
               role="alert"
               class="flex flex-col items-center gap-3 px-6 py-10 text-center text-sm text-ink-muted"
             >
-              Couldn't load suggestions.
+              Не удалось загрузить предложения.
               <Button
                 variant="secondary"
                 size="sm"
                 onClick={() => fireAndForget(step.refresh(), 'onboarding')}
               >
                 <ArrowsClockwiseIcon class="size-4" aria-hidden="true" />
-                Try again
+                Попробовать снова
               </Button>
             </div>
           </Match>
           <Match when={step.view().kind === 'empty'}>
             <div class="flex flex-col items-center gap-3 px-6 py-10 text-center text-sm text-ink-muted">
               <RoutineSparkGlyph />
-              No routines to suggest yet. As your workspace grows, ideas show up
-              in each sidebar.
+              Пока нечего предложить. Когда рабочее пространство наполнится,
+              идеи появятся в боковых панелях.
             </div>
           </Match>
         </Switch>
       </div>
       <Show when={step.anyFailed()}>
         <p role="alert" class="mt-6 text-center text-sm text-failure">
-          Some routines couldn't be turned on. Try again, or skip them for now.
+          Не удалось включить некоторые рутины. Попробуйте снова или пропустите
+          их.
         </p>
       </Show>
       <ContinueButton
@@ -201,6 +208,7 @@ function StepBody(props: { finishing: boolean; onFinish(): void }) {
       />
       <Show when={count() > 0}>
         <SkipButton
+          label="Пропустить"
           disabled={busy()}
           onClick={() => step.skip(props.onFinish)}
         />

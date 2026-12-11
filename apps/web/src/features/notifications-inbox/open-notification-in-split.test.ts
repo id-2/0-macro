@@ -71,7 +71,7 @@ function teamRow(notifications = [request()]): NotificationInboxRow {
     },
   };
 }
-const passwords = { enabled: () => true, teamId: () => 'team-1' };
+const passwords = { teamId: () => 'team-1' };
 function layout() {
   return createRoot((dispose) => {
     onTestFinished(dispose);
@@ -86,21 +86,15 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-it('admits only the current team after the flag and team become available', () => {
-  const [ready, setReady] = createSignal(false);
+it('admits only the current team, once the team is known', () => {
   const [team, setTeam] = createSignal<string>();
-  const scope = { enabled: ready, teamId: team };
+  const scope = { teamId: team };
   const row = teamRow();
   expect(isVisibleInboxRow(row, undefined)).toBe(false);
-  expect(isVisibleInboxRow(row, scope)).toBe(false);
-  setReady(true);
   expect(isVisibleInboxRow(row, scope)).toBe(false);
   setTeam('team-1');
   expect(isVisibleInboxRow(row, scope)).toBe(true);
   setTeam('team-2');
-  expect(isVisibleInboxRow(row, scope)).toBe(false);
-  setTeam('team-1');
-  setReady(false);
   expect(isVisibleInboxRow(row, scope)).toBe(false);
 });
 
@@ -173,7 +167,7 @@ it('opens the newest or chosen request and never falls back to a Team entity pag
 it('rechecks current scope before opening a retained Team row', () => {
   const { splitHandle } = layout();
   const [team, setTeam] = createSignal('team-1');
-  const scope = { enabled: () => true, teamId: team };
+  const scope = { teamId: team };
   const row = teamRow();
   setTeam('team-2');
   openNotificationInSplit(row, {

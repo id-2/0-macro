@@ -11,6 +11,14 @@ use rootcause::Report;
 mod test;
 
 /// Shows the Focus tab and puts the owner's inboxes in the rollout.
+///
+/// Read with `is_enabled`, so it stays off without an explicit `true`: a
+/// missing key reads "not enrolled" and a failed read is an error. It is not
+/// read as a product capability with an "on" fallback, because this flag is
+/// the only gate between an owner's mail and the classifier. Enrollment sends
+/// every syncing inbox of the owner to the model provider and records the
+/// usage against them; `FocusService` has no per-owner opt-in and no AI
+/// admission check. An "on" fallback needs one of those first.
 pub const EMAIL_FOCUS_FLAG: &str = "enable-email-focus";
 
 /// Reads each owner's flag on every check. The worker evaluates it locally

@@ -40,7 +40,7 @@ Team admins and owners can read the repo with their Rox credential.
 ## Bootstrap
 
 1. **A computer is bought** (the purchase route), or **an agent is invited**
-   (`POST /team_agents`). With `enable-agent-teammates` on, both first prepare
+   (`POST /team_agents`). With `enable-agent-teammates-v2` on, both first prepare
    the agent: its account, team seat and repo, with the buyer or inviter as
    owner. The computer is then bought linked to the agent. Preparation never
    fails a purchase: if it fails, what was made is undone and a plain computer
@@ -144,7 +144,7 @@ The agent's account appears only as a hash.
 
 ## Flags
 
-- `enable-agent-teammates`: every entry point (invite, the purchase default,
+- `enable-agent-teammates-v2`: every entry point (invite, the purchase default,
   enrollment, agent_git routes, the team_agents API, the image choice, the
   web settings, and the brain's `/brain/anthropic` gateway). People's
   requests check the acting person. What the agent itself calls (enrollment,
@@ -152,6 +152,7 @@ The agent's account appears only as a hash.
   creator (`team_agents.created_by`, via `agent_credentials::rollout`), since
   PostHog targeting never matches an agent's own account. A creator who has
   left the team still decides; once the creator's account is deleted, the
-  team's owner decides. A missing row, an unreachable flag service, or the
-  flag off all mean off.
+  team's owner decides. As a product capability, it is on unless PostHog
+  explicitly answers `false` for `enable-agent-teammates-v2` (a missing creator
+  row still fails closed).
 - `enable-agent-vault`: the secrets capability.

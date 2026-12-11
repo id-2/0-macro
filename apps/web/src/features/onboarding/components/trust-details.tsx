@@ -19,47 +19,48 @@ type TrustQuestion = { title: string; answer: JSX.Element };
 
 const GOOGLE_QUESTIONS: TrustQuestion[] = [
   {
-    title: 'Why does Google ask for these permissions?',
+    title: 'Зачем Google запрашивает эти разрешения?',
     answer: (
       <>
-        Gmail access lets Rox read, send, organize, and move messages to trash.
-        Contacts help suggest recipients; mail settings support your signature
-        and filters. When you connect Calendar, its permissions let Rox show
-        your calendars and create or update events. Google shows the exact
-        permissions before you approve.
+        Доступ к Gmail позволяет Rox читать, отправлять и упорядочивать письма, а
+        также перемещать их в корзину. Контакты помогают подбирать получателей;
+        настройки почты поддерживают подпись и фильтры. При подключении
+        Календаря его разрешения позволяют Rox показывать календари и создавать
+        или изменять события. Google показывает точный список разрешений до
+        вашего согласия.
       </>
     ),
   },
   {
-    title: 'Does Rox get my Google password?',
+    title: 'Получает ли Rox мой пароль Google?',
     answer: (
       <>
-        No. You sign in and approve access on Google. Google gives Rox
-        authorization for the permissions you approve; your Google password
-        stays with Google.
+        Нет. Вы входите и подтверждаете доступ в Google. Google выдаёт Rox
+        авторизацию на одобренные разрешения; пароль Google остаётся в Google.
       </>
     ),
   },
   {
-    title: 'Is my email used to train AI?',
+    title: 'Используется ли моя почта для обучения ИИ?',
     answer: (
       <>
-        Data received through Google Workspace APIs is not used to develop or
-        train generalized AI models. Rox also maintains zero data retention
-        agreements with OpenAI and Anthropic for model processing.
+        Данные, полученные через API Google Workspace, не используются для
+        разработки или обучения общих моделей ИИ. Кроме того, Rox соблюдает
+        соглашения о нулевом хранении данных с OpenAI и Anthropic при обработке
+        моделями.
       </>
     ),
   },
   {
-    title: 'How do I revoke access?',
+    title: 'Как отозвать доступ?',
     answer: (
       <>
-        You can disconnect in Rox’s Settings or revoke access from your Google
-        account. Revoking access and deleting data already stored in Rox are
-        separate actions. You can request account and data deletion as described
-        in our{' '}
+        Подключение можно отключить в настройках Rox или отозвать доступ в
+        аккаунте Google. Отзыв доступа и удаление уже сохранённых в Rox данных —
+        разные действия. Запросить удаление аккаунта и данных можно, как описано
+        в нашей{' '}
         <EvidenceLink href="https://rox.one/privacy/">
-          Privacy Policy
+          Политике конфиденциальности
         </EvidenceLink>
         .
       </>
@@ -70,37 +71,39 @@ const GOOGLE_QUESTIONS: TrustQuestion[] = [
 /** Microsoft sign-in is identity-only; Outlook access is its own consent. */
 const MICROSOFT_QUESTIONS: TrustQuestion[] = [
   {
-    title: 'What does Microsoft sign-in share with Rox?',
+    title: 'Что вход через Microsoft передаёт Rox?',
     answer: (
       <>
-        Only your identity: your name, email address, and Microsoft account ID.
-        Microsoft may describe this as signing you in, viewing your basic
-        profile, and keeping that access. Sign-in alone doesn’t give Rox your
-        mail or calendar.
+        Только вашу личность: имя, адрес электронной почты и идентификатор
+        аккаунта Microsoft. Microsoft может описывать это как вход, просмотр
+        базового профиля и сохранение доступа. Сам по себе вход не даёт Rox
+        доступ к вашей почте или календарю.
       </>
     ),
   },
   {
-    title: 'Why does Outlook ask for more permissions?',
+    title: 'Почему Outlook запрашивает больше разрешений?',
     answer: (
       <>
-        After you sign in, Rox asks Microsoft separately for Outlook access.
-        Mail access lets Rox read, send, and organize messages; contacts help
-        suggest recipients; mailbox settings support your inbox rules and time
-        zone; calendar access lets Rox show your calendars and create or update
-        events. Microsoft shows the exact permissions before you approve, and
-        you can skip this step and connect later in Settings.
+        После входа Rox отдельно запрашивает у Microsoft доступ к Outlook. Доступ
+        к почте позволяет Rox читать, отправлять и упорядочивать сообщения;
+        контакты помогают подбирать получателей; настройки ящика поддерживают
+        правила и часовой пояс; доступ к календарю позволяет Rox показывать
+        календари и создавать или изменять события. Microsoft показывает точный
+        список разрешений до вашего согласия, а этот шаг можно пропустить и
+        подключиться позже в настройках.
       </>
     ),
   },
   {
-    title: 'What if my organization needs an admin to approve Rox?',
+    title: 'Что делать, если организации нужен администратор для одобрения Rox?',
     answer: (
       <>
-        Some work and school accounts let only an administrator approve apps. If
-        that stops Microsoft sign-in, continue with your email instead. If it
-        stops the Outlook connection, skip it for now; your Rox account still
-        works, and you can connect once an admin approves.
+        В некоторых рабочих и учебных аккаунтах только администратор может
+        одобрять приложения. Если из-за этого вход через Microsoft недоступен,
+        продолжите с электронной почтой. Если это блокирует подключение Outlook,
+        пропустите его: аккаунт Rox продолжит работать, а подключиться можно
+        после одобрения администратора.
       </>
     ),
   },
@@ -108,52 +111,51 @@ const MICROSOFT_QUESTIONS: TrustQuestion[] = [
 
 const SECURITY_QUESTIONS: TrustQuestion[] = [
   {
-    title: 'What does zero data retention mean?',
+    title: 'Что означает нулевое хранение данных?',
     answer: (
       <>
-        When you use an agent, information needed for your request is processed
-        by its model provider. Our agreements with OpenAI and Anthropic provide
-        zero data retention and no training on that data. This concerns model
-        processing: Rox still stores the workspace content needed to provide the
-        service.
+        Когда вы используете агента, информация, необходимая для запроса,
+        обрабатывается поставщиком модели. Наши соглашения с OpenAI и Anthropic
+        предусматривают нулевое хранение данных и запрет обучения на них. Это
+        касается обработки моделями: Rox по-прежнему хранит содержимое рабочего
+        пространства, необходимое для предоставления сервиса.
       </>
     ),
   },
   {
-    title: 'Who can access production data?',
+    title: 'Кто имеет доступ к продакшен-данным?',
     answer: (
       <>
-        Production access is restricted to authorized engineering staff, and
-        development runs in a separate environment. Personnel who process
-        customer data are bound by confidentiality obligations.
+        Доступ к продакшену ограничен уполномоченными инженерами, а разработка
+        ведётся в отдельной среде. Сотрудники, обрабатывающие данные клиентов,
+        связаны обязательствами о конфиденциальности.
       </>
     ),
   },
   {
-    title: 'Can my team review the security evidence?',
+    title: 'Может ли моя команда ознакомиться с доказательствами безопасности?',
     answer: (
       <>
-        Yes. Our security program includes SOC 2, ISO 27001, and Google CASA
-        Tier 2, with external audits and penetration testing. Visit our{' '}
+        Да. Наша программа безопасности включает SOC 2, ISO 27001 и Google CASA
+        Tier 2, а также внешние аудиты и тесты на проникновение. Посетите наш{' '}
         <EvidenceLink href="https://security.rox.one">
-          Trust Center
-        </EvidenceLink>{' '}
-        for security information. Our{' '}
+          Центр доверия
+        </EvidenceLink>, чтобы узнать о безопасности. Наше{' '}
         <EvidenceLink href="https://rox.one/dpa">
-          Data Processing Agreement
+          Соглашение об обработке данных
         </EvidenceLink>{' '}
-        describes confidentiality, safeguards, subprocessors, and data return or
-        deletion.
+        описывает конфиденциальность, меры защиты, субпроцессоров и возврат или
+        удаление данных.
       </>
     ),
   },
   {
-    title: 'Is Rox open source?',
+    title: 'Rox — открытый исходный код?',
     answer: (
       <>
-        Rox is open source: you can inspect our{' '}
+        Да, Rox имеет открытый исходный код: вы можете изучить наш{' '}
         <EvidenceLink href="https://github.com/macro-inc/macro">
-          code on GitHub
+          код на GitHub
         </EvidenceLink>
         .
       </>
@@ -185,18 +187,18 @@ export function OnboardingTrustDetails(props: {
     <section class="mx-auto w-full max-w-[608px] px-6 pb-20 pt-20 font-[Inter_Variable] text-sm leading-7 text-ink-muted sm:pb-28 sm:pt-24 sm:text-[15px]">
       <div class="mb-10 h-px w-12 bg-edge" aria-hidden="true" />
       <p class="mb-4 text-xs text-ink-extra-muted">
-        <Switch fallback="Security & privacy">
+        <Switch fallback="Безопасность и конфиденциальность">
           <Match when={microsoft()}>
-            Google or Microsoft account connection
+            Подключение аккаунта Google или Microsoft
           </Match>
-          <Match when={google()}>Google account connection</Match>
+          <Match when={google()}>Подключение аккаунта Google</Match>
         </Switch>
       </p>
       <h2
         tabindex="-1"
         class="mb-7 text-2xl font-medium leading-8 tracking-tight text-ink outline-none sm:text-[28px] sm:leading-9"
       >
-        {google() ? 'Email and calendar permissions' : 'Data protection'}
+        {google() ? 'Разрешения для почты и календаря' : 'Защита данных'}
       </h2>
       <div class="space-y-5">
         <Show
@@ -204,63 +206,63 @@ export function OnboardingTrustDetails(props: {
           fallback={
             <>
               <p>
-                Rox stores your workspace content to provide the service. We do
-                not sell your data.
+                Rox хранит содержимое вашего рабочего пространства, чтобы
+                предоставлять сервис. Мы не продаём ваши данные.
               </p>
               <p>
-                Your data is encrypted in transit and at rest. Production access
-                is restricted to authorized engineering staff. Development runs
-                in a separate environment.
+                Ваши данные шифруются при передаче и хранении. Доступ к
+                продакшену ограничен уполномоченными инженерами. Разработка
+                ведётся в отдельной среде.
               </p>
               <p>
-                Rox is open source. Our security program includes independent
-                audits and penetration testing. The FAQs below link to our code,
-                security information, and data policies.
+                Rox — открытый проект. Наша программа безопасности включает
+                независимые аудиты и тесты на проникновение. В FAQ ниже есть
+                ссылки на наш код, информацию о безопасности и политики
+                обработки данных.
               </p>
             </>
           }
         >
           <p>
-            Rox requests Google account access to read, send, and organize email
-            and manage connected calendars. Google lists the permissions before
-            you approve the connection.
+            Rox запрашивает доступ к аккаунту Google, чтобы читать, отправлять и
+            упорядочивать почту и управлять подключёнными календарями. Google
+            перечисляет разрешения до того, как вы одобрите подключение.
           </p>
           <p>
-            Rox’s email agents show you the draft and ask for your approval
-            before sending.
+            Почтовые агенты Rox показывают черновик и спрашивают разрешение перед
+            отправкой.
           </p>
           <p>
-            You sign in through Google. Rox does not receive your Google
-            password. Your Rox sign-in stays the same; adding a personal account
-            is optional. You can disconnect in Rox’s Settings or revoke access
-            from your Google account.
+            Вы входите через Google. Rox не получает ваш пароль Google. Вход в
+            Rox остаётся прежним; личный аккаунт подключается по желанию.
+            Подключение можно отключить в настройках Rox или отозвать доступ в
+            аккаунте Google.
           </p>
         </Show>
       </div>
       <Show when={microsoft()}>
         <h3 class="mb-3 mt-12 text-base font-medium text-ink">
-          Continuing with Microsoft
+          Продолжение с Microsoft
         </h3>
         <div class="space-y-5">
           <p>
-            Signing in with Microsoft asks only for your identity: your name,
-            email address, and Microsoft account ID. It doesn’t give Rox your
-            mail or calendar.
+            Вход через Microsoft запрашивает только вашу личность: имя, адрес
+            электронной почты и идентификатор аккаунта Microsoft. Он не даёт Rox
+            доступ к вашей почте или календарю.
           </p>
           <p>
-            Outlook mail and calendar access is a separate Microsoft consent
-            that follows sign-in. Microsoft lists those permissions before you
-            approve, and you can skip it and connect later.
+            Доступ к почте и календарю Outlook — отдельное согласие Microsoft
+            после входа. Microsoft перечисляет разрешения до вашего одобрения;
+            шаг можно пропустить и подключиться позже.
           </p>
           <p>
-            Rox does not receive your Microsoft password. You can disconnect
-            Outlook in Rox’s Settings or remove Rox’s access from your Microsoft
-            account.
+            Rox не получает ваш пароль Microsoft. Отключить Outlook можно в
+            настройках Rox или убрать доступ Rox в аккаунте Microsoft.
           </p>
         </div>
       </Show>
       <h3 class="mb-3 mt-12 text-base font-medium text-ink">
-        Frequently asked questions
+        Частые вопросы
       </h3>
       <div class="border-t border-edge-muted">
         <For each={questions()}>
@@ -279,13 +281,13 @@ export function OnboardingTrustDetails(props: {
         </For>
       </div>
       <p class="mt-8 text-xs leading-6 text-ink-extra-muted">
-        More detail in our{' '}
+        Подробнее — в нашей{' '}
         <EvidenceLink href="https://rox.one/privacy/">
-          Privacy Policy
+          Политике конфиденциальности
         </EvidenceLink>{' '}
-        and{' '}
+        и{' '}
         <EvidenceLink href="https://security.rox.one">
-          Trust Center
+          Центре доверия
         </EvidenceLink>
         .
       </p>
@@ -311,7 +313,7 @@ export function OnboardingTrustDetails(props: {
           });
         }}
       >
-        Back to setup <ArrowUpIcon class="size-4" aria-hidden="true" />
+        Вернуться к настройке <ArrowUpIcon class="size-4" aria-hidden="true" />
       </button>
     </section>
   );

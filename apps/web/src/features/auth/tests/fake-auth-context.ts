@@ -153,7 +153,7 @@ export function createFakeAuth(
           return {
             t: 'failed',
             message:
-              'Failed to login. Check your email and password then try again.',
+              'Не удалось войти. Проверьте почту и пароль, затем попробуйте снова.',
           };
         signIn(email);
         return { t: 'signed-in' };
@@ -208,7 +208,7 @@ export function createFakeAuth(
     },
     assertPasskey: async ({ email }) => {
       if (!world.passkeys[email])
-        return { t: 'failed', message: 'No passkey was created.' };
+        return { t: 'failed', message: 'Ключ доступа не создан.' };
       return { t: 'asserted' };
     },
     completeLogin: async () => {

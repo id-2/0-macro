@@ -645,7 +645,9 @@ pub async fn build<Ingress: notification::domain::service::NotificationIngress>(
         })
         .transpose()
         .map_err(|error| anyhow::anyhow!("invalid routine feature flag configuration: {error}"))?;
-    // Event routines follow each owner's PostHog flag; without PostHog no one has it.
+    // Event routines are on unless PostHog answers `false` for the owner;
+    // without PostHog every owner has them, so the event intake below starts
+    // on every host.
     let event_routines = routine_flags.clone().map(FlaggedEventRoutines::new);
     let event_dispatch = EventDispatchService::new(
         Arc::clone(&event_repo),
@@ -662,7 +664,6 @@ pub async fn build<Ingress: notification::domain::service::NotificationIngress>(
     let worker_shutdown = lifecycle.stop_workers.clone();
     let executions = lifecycle.executions.clone();
     start_event_tasks(
-        event_routines.is_some(),
         &lifecycle,
         move || {
             let mut ready = ready.clone();
@@ -1189,7 +1190,6 @@ fn spawn_ticker<F, Fut>(
 }
 
 fn start_event_tasks<C, F>(
-    enabled: bool,
     lifecycle: &ServiceLifecycle,
     consumer: C,
     worker: impl Future<Output = ()> + Send + 'static,
@@ -1197,9 +1197,6 @@ fn start_event_tasks<C, F>(
     C: FnMut() -> F + Send + 'static,
     F: Future<Output = Result<(), rootcause::Report>> + Send + 'static,
 {
-    if !enabled {
-        return;
-    }
     lifecycle.consumers.spawn(supervise_consumer(
         consumer,
         lifecycle.stop_consumers.clone(),

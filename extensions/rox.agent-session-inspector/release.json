@@ -1,0 +1,18 @@
+{
+  "id": "rox.agent-session-inspector",
+  "dossierId": "rox.agent.session-inspector",
+  "version": "0.1.1",
+  "previousVersion": "0.1.0",
+  "manifest": "apps/web/src/extensions/rox.agent-session-inspector/rox-extension.json",
+  "web": { "entry": "apps/web/src/extensions/rox.agent-session-inspector/index.ts" },
+  "server": { "module": "crates/extension_packages/src/agent_session_inspector/mod.rs" },
+  "license": "MIT",
+  "notices": [
+    "Rewritten from the design of deepseek-ai/deepseek-harness packages/experimental/inspector-profile (MIT, Copyright (c) 2026 DeepSeek), commit da0d9842537f4ce472691d53ad9467eaa5a0b0a8"
+  ],
+  "changesFromPrevious": [
+    "Added `failuresOnly` filter support on `inspect-session` tool and quick Locate failure action in panel"
+  ],
+  "archiveSha256": null,
+  "signature": null
+}

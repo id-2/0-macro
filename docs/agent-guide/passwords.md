@@ -1,12 +1,23 @@
 # Passwords
 
-Passwords is a Macro-managed team vault: Macro's servers decrypt protected
-values on explicit reveal or copy. The `enable-passwords-v1` feature flag controls
-the `/passwords` route, and the route also needs a team: without the flag it
-redirects to Home, and without a team it shows "Passwords is for teams". The
-rail entry and phone dock entry appear only when both hold. By default the rail
-entry sits below Calendar and above Agents; a saved custom rail order without
-it gets it right after Calendar, and the user can reorder it like any other.
+Passwords is a Rox-managed team vault: Rox's servers decrypt protected
+values on explicit reveal or copy. It is a permanent surface for every
+signed-in account: no feature flag and no team check gate the `/passwords`
+route, the rail entry, or the phone dock entry. By default the rail entry sits
+below Calendar and above Agents; a saved custom rail order without it gets it
+right after Calendar, and the user can reorder it like any other.
+
+`/passwords` never redirects. While the team or password list loads, it shows
+shimmering skeletons. When the account has no team, it sends no Passwords
+requests and shows "Passwords is for teams" with **Create a team** (opens the
+team creation dialog in place; creating a team refreshes the team query and
+opens its vault without reloading) and **Open team settings** (to accept an
+invitation). When the vault answers `404` or `403`, it shows "No vault to open"
+with Retry and Open team settings; when storage is unavailable (`503` with
+`vault_unavailable`), it shows "Passwords storage is unavailable" with Retry;
+when Rox does not answer or a gateway returns 502–504 without
+`vault_unavailable`, it shows "Can't reach Rox. Check your connection." with
+Retry; any other failed first load shows "Could not load Passwords" with Retry.
 
 The view uses the shared view shell and standard shimmering skeletons while
 the team or password list loads. The inner sidebar (Drive's sidebar
@@ -70,10 +81,11 @@ it when it expires; a failed load offers Retry.
 The detail header shows the logo tile, name, folder path and kind, then
 Favorite, Share, Edit and "…" (Activity, Delete item). Usernames load with a
 Copy action and never reveal the password. An empty account identifier or API Key
-shows a dash; lookup failures stay visible. When Macro does not answer (offline,
-or a gateway returning 502-504) the banner, the username row and a notice above
-the list read "Can't reach Macro. Check your connection.", and the notice's Retry
-reloads the list and the selected username. Missing provider username slots read as
+shows a dash; lookup failures stay visible. When Rox does not answer (offline,
+or a gateway returning 502-504 without `vault_unavailable`) the banner, the
+username row and a notice above the list read "Can't reach Rox. Check your
+connection.", and the notice's Retry reloads the list and the selected username.
+Missing provider username slots read as
 empty without requiring a re-import. Any signed-in team member with
 access can reveal and copy the password, notes and verification code; there is
 no separate re-sign-in step. Revealed values and codes clear on Lock
@@ -85,7 +97,7 @@ present, and characters are drawn uniformly with rejection sampling.
 
 When an agent asks to use an item, the item's human creator and the team's
 admins get an inbox row, "<agent> requested access to <item>", grouped under
-the current team while Passwords is enabled. Opening the row or a notification
+the current team. Opening the row or a notification
 in its stack selects the requested item in Passwords; teams have no separate
 inbox page, and requests for another team are hidden. In the detail pane,
 people who can manage the item see Agent access: a pending request offers Allow

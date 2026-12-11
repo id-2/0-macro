@@ -159,9 +159,17 @@ async fn completing_records_how_the_flow_ended() {
 
 #[test]
 fn suggested_team_domain_offers_custom_domains_only() {
-    // Custom domain: worth suggesting a domain team — the same judgment
+    // Corporate custom domain: worth suggesting a domain team — the same judgment
     // the teams service applies when claiming a domain on create.
-    assert_eq!(suggested_team_domain(&user()).as_deref(), Some("rox.one"));
+    let corporate =
+        MacroUserIdStr::try_from("macro|tester@acme.com".to_string()).expect("valid test user id");
+    assert_eq!(
+        suggested_team_domain(&corporate).as_deref(),
+        Some("acme.com")
+    );
+
+    // First-party Rox mailbox domain: must never be suggested as a domain team.
+    assert_eq!(suggested_team_domain(&user()), None);
 
     // Generic consumer provider: no domain team to suggest.
     let gmail =
@@ -176,8 +184,13 @@ async fn get_state_carries_the_suggested_team_domain() {
         Arc::new(MockStore { records: vec![] }),
     );
 
-    let state = service.get_state(user()).await.expect("get_state");
-    assert_eq!(state.suggested_team_domain.as_deref(), Some("rox.one"));
+    let corporate =
+        MacroUserIdStr::try_from("macro|tester@acme.com".to_string()).expect("valid test user id");
+    let state = service.get_state(corporate).await.expect("get_state");
+    assert_eq!(state.suggested_team_domain.as_deref(), Some("acme.com"));
+
+    let rox_state = service.get_state(user()).await.expect("get_state");
+    assert_eq!(rox_state.suggested_team_domain, None);
 }
 
 #[test]

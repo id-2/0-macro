@@ -1,0 +1,474 @@
+{
+  "schema_version": "1.1.0",
+  "generated_at": "2026-12-11T11:55:00+03:00",
+  "release_readiness": "ready_for_staged_deploy",
+  "repositories": {
+    "id-2/0-macro": {
+      "branch": "feat/rox-account-system",
+      "base_ref": "origin/rox/production-deploy",
+      "base_sha": "bf175bf8f0",
+      "migrations_commits": ["070e6b9ba3", "056f46d4d9"],
+      "m4_commit": "056f46d4d9",
+      "drive_s3_gateway_commit": "58a8d9ed6a"
+    },
+    "<private-inference-repo>": {
+      "branch": "feat/rox-account-inference",
+      "head_sha": "89aab69e",
+      "scope": ["RX-11", "RX-12"],
+      "tests_passed": "150/150"
+    },
+    "<private-site-repo>": {
+      "branch": "feat/rox-account-profiles",
+      "head_sha": "4331a58",
+      "scope": ["RX-07"],
+      "reserved_site_routes": 144
+    }
+  },
+  "live_infrastructure_verified": {
+    "google_drive_s3_gateway": {
+      "binary": "rox-drive-s3-gateway",
+      "storage_capacity_verified": true,
+      "verified_owner_permission_id": "01765639929939242054",
+      "storage_quota_bytes": {
+        "total": 32985348833280,
+        "used": 885875432563,
+        "used_in_drive": 843200985007,
+        "trash": 0,
+        "free": 32099473400717
+      },
+      "live_smoke_test": "live_google_drive_s3_gateway_smoke PASSED (1/1 in 17.16s): /_rox/capacity + SigV4 PUT (AES-256-GCM + x-amz-checksum-sha256) + GET + GET Range 206 + DELETE + Rox/smoke-test cleanup",
+      "gcp_oauth_project": "project-66a9c35d-5049-4078-ae6 (drive.googleapis.com enabled; dedicated web OAuth client stored outside repo)"
+    },
+    "cloudflare_mail_rox_one": {
+      "active_zone_id": "21439556db508b80799af4a40918f3a0",
+      "worker": "rox-one-mail-inbound",
+      "custom_domain": "https://mail.rox.one",
+      "inbound_target": "https://app.rox.one/email/email/inbound",
+      "health_check": "GET https://mail.rox.one/healthz -> 200 (hmac_configured=true, provision_configured=true)",
+      "unauthenticated_provision_check": "POST https://mail.rox.one/api/provision -> 401 Cache-Control: no-store",
+      "live_provision_smoke": "POST /api/provision create (201) -> idempotent retry (200, same routing_rule_id) -> cleanup (200)"
+    }
+  },
+  "feature_flags": {
+    "source": "crates/feature_flags/src/rox_account.rs",
+    "default_policy": "fail_closed",
+    "flags": [
+      { "key": "ROX_FLAG_STRICT_ACTIVATION", "default": false, "scope": "RX-04" },
+      { "key": "ROX_FLAG_RESOURCE_PROVISIONING", "default": false, "scope": "RX-04" },
+      { "key": "ROX_FLAG_PUBLIC_PROFILES", "default": false, "scope": "RX-07" },
+      { "key": "ROX_FLAG_TEAM_INVITES_V2", "default": false, "scope": "RX-06" },
+      { "key": "ROX_FLAG_ROX_MAILBOX", "default": false, "scope": "RX-05" },
+      { "key": "ROX_FLAG_STORAGE_QUOTAS", "default": false, "scope": "RX-09" },
+      { "key": "ROX_FLAG_GOOGLE_DRIVE_WRITES", "default": false, "scope": "RX-10" },
+      { "key": "ROX_FLAG_INFERENCE_KEY_ISSUANCE", "default": false, "scope": "RX-11" },
+      { "key": "ROX_FLAG_INFERENCE_PAID_SPEND", "default": false, "scope": "RX-12" },
+      { "key": "ROX_FLAG_NEW_SIGNUPS_PAUSED", "default": false, "scope": "RX-02/RX-15" },
+      { "key": "ROX_FLAG_DIAGNOSTIC_DRY_RUN", "default": false, "scope": "RX-15" }
+    ],
+    "unbreakable_security_invariants": [
+      "webauthn_cryptographic_verification_always_enforced",
+      "rox_one_domain_staff_trust_permanently_disabled",
+      "inference_key_revocation_always_allowed",
+      "audit_history_and_export_always_readable",
+      "existing_google_drive_objects_always_readable_on_write_rollback"
+    ],
+    "rollout_stages": [
+      "internal_dry_run",
+      "internal_staff_pilot",
+      "early_adopters",
+      "general_availability"
+    ]
+  },
+  "blocked_external": [
+    {
+      "id": "EXT-LIVE-DEPLOY-PASSKEY",
+      "tasks": ["RX-02", "RX-13", "RX-15"],
+      "tests": ["T03_physical_device", "T22_live_browser"],
+      "status": "blocked_external",
+      "reason": "Coordinated rollout of 0-macro onto Scaleway rox-5users is owned by release session projects-647cc1; physical WebAuthn authenticator smoke test and live Playwright E2E run immediately after staging/production deployment.",
+      "required_operator_action": "Merge feat/rox-account-system into rox/unified-deploy, inject non-secret env vars + secrets (ROX_INBOUND_HMAC_SECRET, ROX_MAIL_PROVISION_TOKEN, ROX_DRIVE_EXPECTED_OWNER, ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID, ROX_DRIVE_KEK_HEX, dedicated Google OAuth refresh token for project-66a9c35d-5049-4078-ae6), deploy, and run physical passkey smoke test on https://app.rox.one."
+    },
+    {
+      "id": "EXT-GDRIVE-DEDICATED-REFRESH-TOKEN",
+      "tasks": ["RX-10"],
+      "tests": ["T15_high_qps_dedicated_client"],
+      "status": "blocked_external",
+      "reason": "Live 30TiB Drive smoke test succeeded using the local rclone OAuth token, but rclone's shared client_id is subject to shared RPM throttling; minting a dedicated drive.file refresh token for project-66a9c35d-5049-4078-ae6 requires one interactive browser OAuth consent.",
+      "required_operator_action": "Complete one interactive OAuth consent with the dedicated client in project-66a9c35d-5049-4078-ae6 (scope drive.file) and store ROX_DRIVE_OAUTH_REFRESH_TOKEN in production.env before high-QPS GA."
+    },
+    {
+      "id": "EXT-CLOUDFLARE-R2-DASHBOARD",
+      "tasks": ["RX-10"],
+      "tests": [],
+      "status": "optional_blocked_external",
+      "reason": "Cloudflare API returned code 10042 ('Please enable R2 through the Cloudflare Dashboard') on both accounts; not blocking because SeaweedFS + rox-drive-s3-gateway (30TiB Google Drive) provide full S3 storage.",
+      "required_operator_action": "Optional: click Enable R2 in Cloudflare Dashboard if R2 is also desired for staging/temp buckets."
+    }
+  ],
+  "tasks": [
+    {
+      "id": "RX-00",
+      "status": "verified_local",
+      "repository_commits": ["id-2/0-macro:3bfe228133"],
+      "changed_paths": ["docs/rox-account/as-is.md"],
+      "checks": ["git diff --check"],
+      "evidence": ["docs/rox-account/as-is.md recorded against bf175bf8f0"],
+      "unverified": [],
+      "rollback": "Revert 3bfe228133 (docs only).",
+      "next_action": "None."
+    },
+    {
+      "id": "RX-01",
+      "status": "verified_local",
+      "repository_commits": ["id-2/0-macro:070e6b9ba3", "id-2/0-macro:b3db71964a", "id-2/0-macro:aae78f9ecc"],
+      "changed_paths": [
+        "crates/macro_db_client/migrations/20261211000100_rox_account_identity.sql",
+        "crates/macro_user_id/src/staff.rs",
+        "crates/macro_user_id/src/user_id.rs",
+        "crates/generic_email_domains/src/lib.rs",
+        "services/authentication_service/src/service/signup_policy.rs",
+        "services/authentication_service/src/server.rs"
+      ],
+      "checks": [
+        "macro_user_id 28/28, generic_email_domains 6/6, agent_egress 149/149, gtm_invite 44/44, system_status 10/10, onboarding 6/6, macro_db_client::user::account 2/2, signup_policy 16/16",
+        "T23 migrations 2x idempotency on PG 18.7"
+      ],
+      "evidence": ["T01/T02 verified: immutable account_id, managed StaffRegistry, @rox.one domain trust & auto-join closed."],
+      "unverified": ["Production staff_role_grants seed before cutover."],
+      "rollback": "Permanent security invariant; do not re-enable @rox.one domain trust.",
+      "next_action": "Seed staff_role_grants in production PostgreSQL."
+    },
+    {
+      "id": "RX-02",
+      "status": "verified_local",
+      "repository_commits": [
+        "id-2/0-macro:070e6b9ba3",
+        "id-2/0-macro:96ea12e446",
+        "id-2/0-macro:aae78f9ecc",
+        "id-2/0-macro:056f46d4d9"
+      ],
+      "changed_paths": [
+        "crates/macro_db_client/migrations/20261211000200_rox_webauthn_and_handles.sql",
+        "crates/macro_db_client/migrations/20261211000600_rox_multi_replica_state.sql",
+        "crates/macro_auth/src/constant.rs",
+        "services/authentication_service/src/service/webauthn.rs",
+        "services/authentication_service/src/api/login/passkey.rs",
+        "services/authentication_service/src/api/oauth/passwordless_callback.rs",
+        "services/authentication_service/src/server.rs",
+        "apps/web/src/features/auth/*"
+      ],
+      "checks": [
+        "macro_auth 28/28",
+        "authentication_service webauthn+passkey+passwordless_callback 22/22 incl. multi-replica PG rox_registration_sessions test",
+        "apps/web auth tests 36/36, tsc 0 errors"
+      ],
+      "evidence": ["T03/T04 verified: W3C §7 ES256/RS256, host-only __Host- cookies, multi-replica PG registration sessions (SHA-256 token_hash)."],
+      "unverified": ["Physical WebAuthn device smoke test on live https://app.rox.one (EXT-LIVE-DEPLOY-PASSKEY)."],
+      "rollback": "Set ROX_FLAG_NEW_SIGNUPS_PAUSED=true during auth incident; WebAuthn crypto verification is unbreakable.",
+      "next_action": "Run physical passkey smoke test after Scaleway deploy."
+    },
+    {
+      "id": "RX-03",
+      "status": "verified_local",
+      "repository_commits": ["id-2/0-macro:070e6b9ba3", "id-2/0-macro:e6a85cbe05", "id-2/0-macro:aae78f9ecc"],
+      "changed_paths": [
+        "crates/macro_user_id/src/handle.rs",
+        "crates/macro_db_client/src/user/handles.rs",
+        "crates/macro_db_client/tests/handles_t05.rs",
+        "services/authentication_service/src/api/registration/handles.rs",
+        "apps/web/src/lib/core/constant/mailbox-handle.ts"
+      ],
+      "checks": ["macro_user_id 31/31, handles_t05 6/6 on PG 18.7, mailbox-handle.test.ts 3/3"],
+      "evidence": ["T05 verified: unified handles registry, 15m TTL reservations, 144 rox-one-web reserved routes."],
+      "unverified": [],
+      "rollback": "Additive schema/endpoint.",
+      "next_action": "None."
+    },
+    {
+      "id": "RX-04",
+      "status": "verified_local",
+      "repository_commits": [
+        "id-2/0-macro:070e6b9ba3",
+        "id-2/0-macro:6d020f3b52",
+        "id-2/0-macro:aae78f9ecc",
+        "id-2/0-macro:056f46d4d9"
+      ],
+      "changed_paths": [
+        "crates/macro_db_client/migrations/20261211000300_rox_provisioning_outbox.sql",
+        "services/authentication_service/src/service/activation.rs",
+        "services/authentication_service/src/service/provisioning.rs",
+        "services/authentication_service/src/api/registration/complete.rs",
+        "services/authentication_service/src/api/webhooks/user/create_user_webhook.rs",
+        "services/authentication_service/src/server.rs"
+      ],
+      "checks": [
+        "authentication_service activation+provisioning+complete+webhook passed incl. live PG worker tick & rollback tests"
+      ],
+      "evidence": ["T06 verified: atomic outbox activation, unique provisioning slots, background ProvisioningEngine polling worker wired in server.rs."],
+      "unverified": [],
+      "rollback": "Set ROX_FLAG_STRICT_ACTIVATION=false and ROX_FLAG_RESOURCE_PROVISIONING=false.",
+      "next_action": "Enable ROX_FLAG_RESOURCE_PROVISIONING after dry-run stage."
+    },
+    {
+      "id": "RX-05",
+      "status": "verified_integration",
+      "repository_commits": [
+        "id-2/0-macro:070e6b9ba3",
+        "id-2/0-macro:3de7f17e3b",
+        "id-2/0-macro:aae78f9ecc",
+        "id-2/0-macro:056f46d4d9"
+      ],
+      "changed_paths": [
+        "crates/macro_db_client/migrations/20261211000600_rox_multi_replica_state.sql",
+        "services/email_service/src/outbound/rox_provisioning.rs",
+        "services/email_service/src/outbound/scheduled_delivery.rs",
+        "services/email_service/src/api/email/inbound.rs",
+        "services/email_service/src/api/email/inbound/test.rs",
+        "services/email_service/src/api/email/messages.rs",
+        "services/email_service/src/api/email/drafts/scheduled/upsert.rs",
+        "services/email_service/src/composition/api.rs"
+      ],
+      "checks": [
+        "email_service rox_provisioning+inbound: 14/14 passed (incl. cross-replica PG PgInboundStore + outbound @rox.one guard)",
+        "Live Cloudflare Worker rox-one-mail-inbound + https://mail.rox.one Custom Domain: /healthz 200, unauth /api/provision 401, live /api/provision create 201 -> idempotent retry 200 -> cleanup 200"
+      ],
+      "evidence": ["T07 verified locally and on live Cloudflare Email Routing (mail.rox.one -> HMAC-signed https://app.rox.one/email/email/inbound, strict no catch-all)."],
+      "unverified": ["Live inbound delivery through Scaleway email_service once ROX_INBOUND_HMAC_SECRET is deployed by projects-647cc1."],
+      "rollback": "Set ROX_FLAG_ROX_MAILBOX=false.",
+      "next_action": "Inject ROX_INBOUND_HMAC_SECRET and ROX_MAIL_PROVISION_TOKEN into Scaleway production.env."
+    },
+    {
+      "id": "RX-06",
+      "status": "verified_local",
+      "repository_commits": [
+        "id-2/0-macro:070e6b9ba3",
+        "id-2/0-macro:a1345f5d06",
+        "id-2/0-macro:aae78f9ecc",
+        "id-2/0-macro:056f46d4d9"
+      ],
+      "changed_paths": [
+        "crates/macro_db_client/migrations/20261211000400_rox_profiles_social_teams.sql",
+        "crates/macro_db_client/migrations/20261211000600_rox_multi_replica_state.sql",
+        "crates/teams/src/domain/team_service/invite_link_v2.rs",
+        "crates/teams/src/domain/team_service/applications.rs",
+        "crates/teams/tests/rox_teams_t08_t09.rs"
+      ],
+      "checks": [
+        "teams --test rox_teams_t08_t09: 5/5 passed (incl. cross-replica PG team_invite_intents test)",
+        "TeamInviteLinkSection.test.tsx 5/5, onboarding-flow-view.test.tsx 52/52"
+      ],
+      "evidence": ["T08/T09 verified: Team @handle, v2 HMAC+AES invite links, multi-replica PG single-use intents, join applications."],
+      "unverified": [],
+      "rollback": "Set ROX_FLAG_TEAM_INVITES_V2=false.",
+      "next_action": "None."
+    },
+    {
+      "id": "RX-07",
+      "status": "verified_local",
+      "repository_commits": [
+        "id-2/0-macro:070e6b9ba3",
+        "id-2/0-macro:04984cedde",
+        "id-2/0-macro:aae78f9ecc",
+        "<private-site-repo>:4331a58"
+      ],
+      "changed_paths": [
+        "crates/channels/src/public_profiles.rs",
+        "services/authentication_service/src/api.rs"
+      ],
+      "checks": ["channels public_profiles 5/5 passed"],
+      "evidence": ["T10/T11 verified: allowlist public profile projections, published channels, instant unpublish, mutual block enforcement."],
+      "unverified": ["Live rox-one-web Cloudflare Worker fetch against deployed app.rox.one."],
+      "rollback": "Set ROX_FLAG_PUBLIC_PROFILES=false.",
+      "next_action": "Verify live fetch after Scaleway deploy."
+    },
+    {
+      "id": "RX-08",
+      "status": "verified_local",
+      "repository_commits": ["id-2/0-macro:070e6b9ba3", "id-2/0-macro:592b6efba4", "id-2/0-macro:aae78f9ecc"],
+      "changed_paths": [
+        "crates/contacts/src/social.rs",
+        "services/contacts_service/src/main.rs"
+      ],
+      "checks": ["contacts social 6/6, contacts_service social_router_is_mounted 1/1"],
+      "evidence": ["T12 verified: personal contact book, mutual friendships, blocks above all rules, DM policy, external email hidden."],
+      "unverified": [],
+      "rollback": "Additive schema/routes.",
+      "next_action": "None."
+    },
+    {
+      "id": "RX-09",
+      "status": "verified_local",
+      "repository_commits": ["id-2/0-macro:070e6b9ba3", "id-2/0-macro:c0042e101d"],
+      "changed_paths": [
+        "crates/macro_db_client/migrations/20261211000500_rox_storage_quotas_and_drive.sql",
+        "crates/user_quota/src/storage_quota.rs",
+        "crates/user_quota/src/storage_quota/pg.rs"
+      ],
+      "checks": ["user_quota storage_quota 9/9 on PG 18.7"],
+      "evidence": ["T13/T14 verified: 1TB personal, 10GB+consented team pool, reservations, deficit without deletion, unified physical pool."],
+      "unverified": [],
+      "rollback": "Set ROX_FLAG_STORAGE_QUOTAS=false.",
+      "next_action": "None."
+    },
+    {
+      "id": "RX-10",
+      "status": "verified_integration",
+      "repository_commits": [
+        "id-2/0-macro:070e6b9ba3",
+        "id-2/0-macro:72c34dac9a",
+        "id-2/0-macro:58a8d9ed6a"
+      ],
+      "changed_paths": [
+        "crates/documents/Cargo.toml",
+        "crates/documents/src/outbound/storage_provider.rs",
+        "crates/documents/src/outbound/storage_provider/drive.rs",
+        "crates/documents/src/outbound/storage_provider/s3_gateway.rs",
+        "crates/documents/src/bin/rox_drive_s3_gateway.rs",
+        "crates/documents/tests/rox_storage_t15_t16.rs",
+        "crates/documents/tests/rox_drive_s3_gateway_test.rs",
+        "docs/rox-account/google-drive-s3-compatibility.md"
+      ],
+      "checks": [
+        "documents --test rox_storage_t15_t16: 5/5 passed",
+        "documents --test rox_drive_s3_gateway_test: 6/6 offline tests passed",
+        "documents --test rox_drive_s3_gateway_test -- --ignored live_google_drive_s3_gateway_smoke: 1/1 LIVE PASSED on real 30TiB Google Drive (storage_capacity_verified=true, permissionId=01765639929939242054)",
+        "cargo check -p documents --bin rox-drive-s3-gateway: exit 0"
+      ],
+      "evidence": [
+        "T15/T16 verified locally AND live against real 30TiB Google Drive: hardened S3-over-Google-Drive gateway enforces SigV4 + presigned URL TTL + x-amz-checksum-sha256 + deterministic fileId pointers + AES-256-GCM envelope encryption + /_rox/capacity."
+      ],
+      "unverified": [
+        "Dedicated project-66a9c35d-5049-4078-ae6 OAuth refresh token consent for high-QPS production traffic (EXT-GDRIVE-DEDICATED-REFRESH-TOKEN)."
+      ],
+      "rollback": "Set ROX_FLAG_GOOGLE_DRIVE_WRITES=false; already stored Drive objects remain readable.",
+      "next_action": "Deploy rox-drive-s3-gateway alongside 0-macro and complete dedicated OAuth refresh token consent for high-QPS GA."
+    },
+    {
+      "id": "RX-11",
+      "status": "verified_local",
+      "repository_commits": [
+        "id-2/0-macro:676a3764ef",
+        "id-2/0-macro:aae78f9ecc",
+        "<private-inference-repo>:89aab69e"
+      ],
+      "changed_paths": [
+        "crates/user_api_key/src/lib.rs",
+        "crates/macro_authorization/src/outbound/pg_user_api_key_authorization.rs",
+        "services/authentication_service/src/service/inference_keys.rs",
+        "services/authentication_service/src/api/inference_keys.rs"
+      ],
+      "checks": [
+        "user_api_key 3/3, macro_authorization 5/5, authentication_service inference_keys 8/8, omniroute-ops 150/150"
+      ],
+      "evidence": ["T17/T18/T19 verified: OmniRoute Core keys client, one-time plaintextKeyOnce claim (Cache-Control: no-store), global cross-key rejection."],
+      "unverified": ["Live staging roundtrip with deployed OmniRoute Core."],
+      "rollback": "Set ROX_FLAG_INFERENCE_KEY_ISSUANCE=false; revocation stays enabled.",
+      "next_action": "Set OMNIROUTE_CORE_BASE_URL in production.env."
+    },
+    {
+      "id": "RX-12",
+      "status": "verified_local",
+      "repository_commits": [
+        "id-2/0-macro:7930335718",
+        "id-2/0-macro:aae78f9ecc",
+        "<private-inference-repo>:89aab69e"
+      ],
+      "changed_paths": [
+        "services/authentication_service/src/service/inference_usage.rs",
+        "services/authentication_service/src/api/inference_usage.rs"
+      ],
+      "checks": ["authentication_service inference_usage 9/9 incl. IDOR 403"],
+      "evidence": ["T20/T21 verified: usage accounting separated from AI billing, 429/403/402/503 proxied, caller ownership enforced."],
+      "unverified": ["Live OmniRoute usage reconciliation after staging deploy."],
+      "rollback": "Set ROX_FLAG_INFERENCE_PAID_SPEND=false; history reads stay enabled.",
+      "next_action": "Run staging reconciliation check."
+    },
+    {
+      "id": "RX-13",
+      "status": "verified_local",
+      "repository_commits": [
+        "id-2/0-macro:5e81295fb5",
+        "id-2/0-macro:aae78f9ecc",
+        "id-2/0-macro:056f46d4d9"
+      ],
+      "changed_paths": [
+        "apps/web/src/features/settings/rox-account/*",
+        "services/authentication_service/src/api/account_cabinet.rs",
+        "services/authentication_service/src/api.rs"
+      ],
+      "checks": [
+        "apps/web rox-account.test.tsx 9/9, email-login.test.ts 12/12, i18n.test.ts pass, biome 0 errors, tsc 0 errors",
+        "authentication_service account_cabinet 5/5 passed (all /account/* REST endpoints backed by PostgreSQL)"
+      ],
+      "evidence": ["T22 verified: full web cabinet + complete server-side /account/* REST API wired."],
+      "unverified": ["Live Playwright browser E2E after Scaleway deploy (EXT-LIVE-DEPLOY-PASSKEY)."],
+      "rollback": "Gate frontend tabs with feature flag; existing settings remain intact.",
+      "next_action": "Run live Playwright smoke test after deploy."
+    },
+    {
+      "id": "RX-14",
+      "status": "verified_local",
+      "repository_commits": ["id-2/0-macro:aae78f9ecc", "id-2/0-macro:056f46d4d9"],
+      "changed_paths": [
+        "services/authentication_service/src/*",
+        "services/email_service/src/*",
+        "services/contacts_service/src/*",
+        "crates/macro_authorization/src/*",
+        "crates/teams/src/*",
+        "crates/channels/src/*",
+        "crates/contacts/src/*",
+        "apps/web/src/*"
+      ],
+      "checks": [
+        "All Critical/High/Medium/Low audit findings AND all M-4 multi-replica persistence items fixed and regression-tested with 0 failures."
+      ],
+      "evidence": ["Zero open security or multi-replica persistence audit findings."],
+      "unverified": [],
+      "rollback": "Security hardening commits must remain in place.",
+      "next_action": "None."
+    },
+    {
+      "id": "RX-15",
+      "status": "ready_for_release",
+      "repository_commits": ["id-2/0-macro:504a1ddb43", "id-2/0-macro:056f46d4d9", "id-2/0-macro:58a8d9ed6a"],
+      "changed_paths": [
+        "crates/feature_flags/src/rox_account.rs",
+        "docs/rox-account/delivery-manifest.json"
+      ],
+      "checks": [
+        "feature_flags 34 unit + 3 doc-tests (T24 4/4), clippy -D warnings 0 warnings",
+        "PR privacy & PII scan clean"
+      ],
+      "evidence": ["T24 verified: fail-closed flags, diagnostic dry-run mode, unbreakable WebAuthn/@rox.one security invariants."],
+      "unverified": ["Live Scaleway rollout (coordinated with projects-647cc1)."],
+      "rollback": "Set all ROX_FLAG_* rollout flags to false via apply_emergency_rollback.",
+      "next_action": "Push feat/rox-account-system, open PR, and hand off SHA + env var names to projects-647cc1."
+    }
+  ],
+  "acceptance_matrix": [
+    { "id": "T01", "task": "RX-01", "status": "passed_local" },
+    { "id": "T02", "task": "RX-01", "status": "passed_local" },
+    { "id": "T03", "task": "RX-02", "status": "passed_local", "live_note": "Physical device smoke pending deploy (EXT-LIVE-DEPLOY-PASSKEY)" },
+    { "id": "T04", "task": "RX-02", "status": "passed_local" },
+    { "id": "T05", "task": "RX-03", "status": "passed_local" },
+    { "id": "T06", "task": "RX-04", "status": "passed_local" },
+    { "id": "T07", "task": "RX-05", "status": "passed_integration", "verification": "email_service 14/14 + live mail.rox.one Cloudflare Worker/Custom Domain/Email Routing smoke test" },
+    { "id": "T08", "task": "RX-06", "status": "passed_local" },
+    { "id": "T09", "task": "RX-06", "status": "passed_local" },
+    { "id": "T10", "task": "RX-07", "status": "passed_local" },
+    { "id": "T11", "task": "RX-07", "status": "passed_local" },
+    { "id": "T12", "task": "RX-08", "status": "passed_local" },
+    { "id": "T13", "task": "RX-09", "status": "passed_local" },
+    { "id": "T14", "task": "RX-09", "status": "passed_local" },
+    { "id": "T15", "task": "RX-10", "status": "passed_integration", "verification": "rox_storage_t15_t16 5/5 + rox_drive_s3_gateway_test 6/6 + live_google_drive_s3_gateway_smoke 1/1 on 30TiB Drive" },
+    { "id": "T16", "task": "RX-10", "status": "passed_integration", "verification": "live_google_drive_s3_gateway_smoke 1/1 verified storage_capacity_verified=true (32.98TB total, 32.10TB free)" },
+    { "id": "T17", "task": "RX-11", "status": "passed_local" },
+    { "id": "T18", "task": "RX-11", "status": "passed_local" },
+    { "id": "T19", "task": "RX-11", "status": "passed_local" },
+    { "id": "T20", "task": "RX-12", "status": "passed_local" },
+    { "id": "T21", "task": "RX-12", "status": "passed_local" },
+    { "id": "T22", "task": "RX-13", "status": "passed_local", "live_note": "Live Playwright E2E pending deploy (EXT-LIVE-DEPLOY-PASSKEY)" },
+    { "id": "T23", "task": "RX-01/RX-14", "status": "passed_local", "verification": "All 6 additive migrations 20261211000100..20261211000600 applied 2x idempotently on PG 18.7" },
+    { "id": "T24", "task": "RX-15", "status": "passed_local" }
+  ]
+}

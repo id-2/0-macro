@@ -1,0 +1,39 @@
+rox.shared-notes
+Part of Rox, licensed under AGPL-3.0-only (see LICENSE.txt at the repository root).
+
+This package adapts the proposal state machine (pending, accepted, rejected, undone)
+and optimistic expectedVersion concurrency check from:
+
+  bb-plugin-simple-notes (plugins/docs) 0.2.3
+  https://github.com/get-bb/bb (path: plugins/docs)
+  revision de268865a1507a54a0e82d00fd9f7da97aa0f4ae
+  MIT License
+  Copyright (c) 2026 Michael Yong
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+Statement of changes against upstream:
+- Extended from single proposal per document to multiple independent block-scoped
+  proposals keyed by (documentId, proposalId), enabling concurrent acceptance by
+  distinct users and selective undo/redo of an earlier edit without losing other
+  users' accepted changes.
+- Rewritten UI for SolidJS using Rox extension SDK and semantic design tokens.
+- Server-side proposal engine implemented in Rust (crates/extension_packages/src/shared_notes).
+- Dropped: host filesystem vaults, vault-watches, pull/push sync CLI, tiptap editor,
+  ::html sandboxed preview, token-authenticated HTTP API, marketplace screenshots.

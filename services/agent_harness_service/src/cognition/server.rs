@@ -12,6 +12,7 @@ use crate::cognition::{
 use ai_tools::{NoOpCallRtcClient, NoOpConnectionService, NoOpNotificationIngress};
 use anyhow::Context;
 use bots::outbound::pg_bots_repo::PgBotsRepo;
+use calendar_events::domain::deployment_switch::{ADD_SHARED_EVENT, TEAM_CALENDAR_SHARING};
 use call::domain::service::{CallRecordQueryServiceImpl, CallServiceImpl};
 use call::inbound::toolset::CallToolContext;
 use call::outbound::pg_call_repo::PgCallRepo;
@@ -845,9 +846,8 @@ pub async fn build(
         internal_api_key.clone(),
         call_tool_context.service.clone(),
         AppServiceUrl::new()?,
-        macro_env_var::maybe_read_env("ENABLE_CALENDAR_ADD_SHARED_EVENT")
-            .and_then(|value| value.parse::<bool>().ok())
-            .unwrap_or(false),
+        // A product capability: on unless the deployment sets it to `false`.
+        ADD_SHARED_EVENT.resolve(macro_env_var::maybe_read_env(ADD_SHARED_EVENT.env()).as_deref()),
     );
     let forms_tool_context = ai_tools::build_forms_tool_context(
         db.clone(),
@@ -904,9 +904,9 @@ pub async fn build(
         calendar_tool_context,
         team_calendar_tool_context: ai_tools::build_team_calendar_tool_context(
             db.clone(),
-            macro_env_var::maybe_read_env("CALENDAR_TEAM_SHARING_ENABLED")
-                .and_then(|value| value.parse::<bool>().ok())
-                .unwrap_or(false),
+            // A product capability: on unless the deployment sets it to `false`.
+            TEAM_CALENDAR_SHARING
+                .resolve(macro_env_var::maybe_read_env(TEAM_CALENDAR_SHARING.env()).as_deref()),
         ),
         notification_tool_context: notification_tool_context.clone(),
         item_notification_preference_tool_context:
@@ -934,6 +934,7 @@ pub async fn build(
             db.clone(),
             entity_access_service.clone(),
         ),
+        extension_tool_context: ai_tools::ToolExtensionToolContext::unavailable(),
         coding_agent_tool_context: ai_tools::build_coding_agent_tool_context(
             macro_service_urls::AgentHarnessServiceUrl::new()?,
             internal_api_key.clone(),

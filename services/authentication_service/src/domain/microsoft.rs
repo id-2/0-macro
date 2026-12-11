@@ -18,6 +18,10 @@ mod test;
 
 /// PostHog flag that admits a user to new Outlook connections when the
 /// deployment switch is on. Reconnecting an existing inbox never reads it.
+///
+/// Off without a server answer (`is_enabled`), not a product capability:
+/// the Microsoft OAuth configuration a new connection needs is absent, so
+/// the key stays off until it exists and the provider answers `true`.
 pub const OUTLOOK_FLAG: &str = "enable-outlook";
 
 /// The [`OUTLOOK_FLAG`] decision for one user, recorded as `outlook.flag`.

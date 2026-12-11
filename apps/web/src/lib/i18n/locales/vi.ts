@@ -1,4 +1,5 @@
 import type { PartialDictionary } from '../dictionary';
+import { extensionNamespaces, settingsNavAdditions } from './extensions/vi';
 
 export default {
   channelLabels: {
@@ -706,6 +707,7 @@ export default {
     updateFailed: 'Không thể cập nhật ngôn ngữ',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: 'Nhóm',
     groupBlocks: 'Khối',
     groupPersonal: 'Cá nhân',
@@ -894,4 +896,16 @@ export default {
     startedFrom: 'Bắt đầu từ {{origin}}',
     personal: 'Cá nhân',
   },
+  passwords: {
+    openTeamSettings: 'Mở cài đặt nhóm',
+    noVaultTitle: 'Không có kho để mở',
+    noVaultBody:
+      'Mật khẩu không có kho nào mà tài khoản này có thể mở. Nếu bạn cần quyền truy cập, hãy hỏi quản trị viên nhóm rồi thử lại.',
+    providerUnavailableTitle: 'Bộ lưu trữ Mật khẩu hiện không khả dụng',
+    providerUnavailableBody:
+      'Mật khẩu không thể kết nối với bộ lưu trữ bảo mật. Hãy thử lại sau hoặc liên hệ quản trị viên không gian làm việc nếu sự cố vẫn tiếp diễn.',
+    loadFailedTitle: 'Không thể tải Mật khẩu',
+    loadFailedBody: 'Đã xảy ra sự cố khi tải kho. Hãy thử lại.',
+  },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

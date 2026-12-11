@@ -1,20 +1,21 @@
-//! The live runtime connections, one per harness that has dialed in.
+//! The live runtime connections, one per harness that has dialed in, plus
+//! session-independent executor lease channel routing.
 //!
-//! Held here rather than in the domain because a connection is liveness: it
-//! exists while a socket does, so it is never persisted and never survives a
-//! restart. What is durable is each session's `acp_session_id`, which is how a
-//! session re-establishes itself on whatever process dials in next.
-//!
-//! One entry per harness. A harness's runtime dials once and carries every
-//! session of every agent bound to it, so this is what makes many ACP sessions
-//! - across many bots - share one harness process.
+//! Lease channels are addressed by `(lease_id, generation)` + `harness_id` +
+//! `runtime_connection_id`, so executor traffic does not depend on any ACP
+//! session and fails closed (`lease_stale`) whenever a runtime disconnects or
+//! redials under a new `RuntimeConnectionId`.
 
 use std::sync::Arc;
 use std::time::Duration;
 
 use agent_client_protocol::schema::v1::SessionId;
 
-use agent_runtime_protocol::domain::ports::{Transport, TransportSender};
+use agent_runtime_protocol::domain::ports::{Transport, TransportReceiver, TransportSender};
+use agent_runtime_protocol::domain::schema::executor::{
+    ExecutorCapabilities, ExecutorCapability, ExecutorErrorCode, ExecutorRequest,
+    ExecutorRequestPayload, LeaseChannelAddress, LeaseKey, MAX_EXECUTOR_MESSAGE_BYTES,
+};
 use agent_runtime_protocol::domain::schema::v0::{ToRuntimeMessage, ToServerMessage};
 use agent_session::domain::connection::{
     ListedSession, RuntimeAttachment, RuntimeConnection, SessionChannel,
@@ -47,34 +48,97 @@ pub struct LiveRuntimeSessions {
     pub span: tracing::Span,
 }
 
-/// The optional messages a runtime said, when it dialed, that it accepts.
+/// The optional messages and executor capabilities a runtime advertised in
+/// `x-macro-runtime-accepts` when it dialed.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RuntimeAccepts {
     /// `ToRuntimeMessage::AgentsChanged`.
     pub agents_changed: bool,
+    /// Executor protocol capabilities (`leases` plus domain capability tags).
+    pub executor: ExecutorCapabilities,
 }
 
-/// A connection and the identity its presence reports carry.
+/// Session-independent handle for sending executor requests on one bound lease.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoundLeaseChannel {
+    /// Full routing address (`lease_id`, `generation`, `harness_id`, `runtime_connection_id`).
+    pub address: LeaseChannelAddress,
+    /// Capabilities negotiated on this live connection.
+    pub negotiated: ExecutorCapabilities,
+}
+
+/// Failure when opening or dispatching on a session-independent executor lease channel.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ExecutorChannelError {
+    /// No live runtime connection exists for `harness_id`.
+    #[error("runtime {0} is not connected")]
+    NotConnected(HarnessId),
+    /// The runtime did not advertise `leases` and the required capability tag.
+    #[error("runtime does not advertise required executor capability")]
+    CapabilityUnavailable,
+    /// The live connection changed (`runtime_connection_id` mismatch) or lease key is stale.
+    #[error("lease channel connection or generation is stale")]
+    ChannelStale,
+    /// Serialized request exceeds [`MAX_EXECUTOR_MESSAGE_BYTES`].
+    #[error("executor message exceeds wire size limit")]
+    MessageTooLarge,
+    /// Underlying transport send failed.
+    #[error("runtime transport closed while sending executor message")]
+    TransportClosed,
+}
+
+impl ExecutorChannelError {
+    /// Map to the closed Contract §6.6 error code.
+    #[must_use]
+    pub const fn error_code(&self) -> ExecutorErrorCode {
+        match self {
+            Self::NotConnected(_) | Self::TransportClosed => ExecutorErrorCode::HostUnavailable,
+            Self::CapabilityUnavailable => ExecutorErrorCode::ExecutorUnavailable,
+            Self::ChannelStale => ExecutorErrorCode::LeaseStale,
+            Self::MessageTooLarge => ExecutorErrorCode::InvalidInput,
+        }
+    }
+}
+
+/// A connection and the identity its presence reports and lease channels carry.
 struct ListedConnection<Sender> {
     id: RuntimeConnectionId,
     connection: Arc<RuntimeConnection<Sender>>,
+    executor_tx: Sender,
     accepts: RuntimeAccepts,
 }
 
-// Manual Clone impl: the sender itself is behind the Arc.
-impl<Sender> Clone for ListedConnection<Sender> {
+struct ReassembledTransport<S, R>(S, R);
+
+impl<S, R> Transport<ToRuntimeMessage, ToServerMessage> for ReassembledTransport<S, R>
+where
+    S: TransportSender<ToRuntimeMessage>,
+    R: TransportReceiver<ToServerMessage>,
+{
+    type Sender = S;
+    type Receiver = R;
+
+    fn split(self) -> (Self::Sender, Self::Receiver) {
+        (self.0, self.1)
+    }
+}
+
+impl<Sender: Clone> Clone for ListedConnection<Sender> {
     fn clone(&self) -> Self {
         Self {
             id: self.id,
             connection: Arc::clone(&self.connection),
+            executor_tx: self.executor_tx.clone(),
             accepts: self.accepts,
         }
     }
 }
 
-/// Every harness's live runtime connection.
+/// Every harness's live runtime connection and its session-independent lease channels.
 pub struct RuntimeRegistry<Sender> {
     connections: DashMap<HarnessId, ListedConnection<Sender>>,
+    /// Active lease channels indexed by `(lease_id, generation)` -> `(HarnessId, RuntimeConnectionId)`.
+    lease_channels: DashMap<LeaseKey, (HarnessId, RuntimeConnectionId)>,
     presence: Option<Arc<dyn HarnessPresence>>,
     live_sessions: Option<mpsc::UnboundedSender<LiveRuntimeSessions>>,
 }
@@ -83,6 +147,7 @@ impl<Sender> Default for RuntimeRegistry<Sender> {
     fn default() -> Self {
         Self {
             connections: DashMap::new(),
+            lease_channels: DashMap::new(),
             presence: None,
             live_sessions: None,
         }
@@ -91,7 +156,7 @@ impl<Sender> Default for RuntimeRegistry<Sender> {
 
 impl<Sender> RuntimeRegistry<Sender>
 where
-    Sender: TransportSender<ToRuntimeMessage>,
+    Sender: TransportSender<ToRuntimeMessage> + Clone,
 {
     /// An empty registry.
     #[must_use]
@@ -108,6 +173,7 @@ where
     ) -> Arc<Self> {
         Arc::new(Self {
             connections: DashMap::new(),
+            lease_channels: DashMap::new(),
             presence: Some(presence),
             live_sessions: Some(live_sessions),
         })
@@ -131,10 +197,110 @@ where
         self.connections.contains_key(&harness)
     }
 
-    /// Ask a harness's live runtime to probe a fresh ACP process.
+    /// Negotiated executor capabilities for a connected harness, if any.
+    #[must_use]
+    pub fn executor_capabilities(&self, harness: HarnessId) -> Option<ExecutorCapabilities> {
+        self.connections
+            .get(&harness)
+            .map(|entry| entry.accepts.executor)
+    }
+
+    /// Bind a session-independent lease channel to `harness`'s current live
+    /// connection after verifying `required_capability` (or base `leases` if `None`).
+    pub fn bind_lease_channel(
+        &self,
+        harness: HarnessId,
+        lease_id: impl Into<String>,
+        generation: u64,
+        required_capability: Option<ExecutorCapability>,
+    ) -> Result<BoundLeaseChannel, ExecutorChannelError> {
+        let entry = self
+            .connections
+            .get(&harness)
+            .ok_or(ExecutorChannelError::NotConnected(harness))?;
+
+        let supported = match required_capability {
+            Some(cap) => entry.accepts.executor.supports(cap),
+            None => entry.accepts.executor.leases,
+        };
+        if !supported {
+            return Err(ExecutorChannelError::CapabilityUnavailable);
+        }
+
+        let address = LeaseChannelAddress::new(
+            lease_id,
+            generation,
+            harness.to_string(),
+            entry.id.to_string(),
+        );
+        self.lease_channels
+            .insert(address.lease_key(), (harness, entry.id));
+
+        Ok(BoundLeaseChannel {
+            address,
+            negotiated: entry.accepts.executor,
+        })
+    }
+
+    /// Release a lease channel binding from the in-memory routing table.
+    pub fn unbind_lease_channel(&self, key: &LeaseKey) {
+        self.lease_channels.remove(key);
+    }
+
+    /// Send a session-independent [`ExecutorRequest`] on a bound lease channel.
     ///
-    /// Returns `None` when no live connection exists. The caller owns the
-    /// request deadline because timeout is use-case policy.
+    /// Refuses the call before transmitting if:
+    /// - the harness disconnected,
+    /// - the connection was displaced by a redial (`runtime_connection_id` mismatch),
+    /// - the runtime did not advertise `leases` + the payload's capability tag,
+    /// - the serialized envelope exceeds [`MAX_EXECUTOR_MESSAGE_BYTES`].
+    pub async fn send_executor_request(
+        &self,
+        harness: HarnessId,
+        request: ExecutorRequest,
+    ) -> Result<(), ExecutorChannelError> {
+        let entry = self
+            .connections
+            .get(&harness)
+            .map(|e| e.clone())
+            .ok_or(ExecutorChannelError::NotConnected(harness))?;
+
+        if entry.id.to_string() != request.channel.runtime_connection_id
+            || harness.to_string() != request.channel.harness_id
+        {
+            return Err(ExecutorChannelError::ChannelStale);
+        }
+
+        if !entry.accepts.executor.supports_payload(&request.payload) {
+            return Err(ExecutorChannelError::CapabilityUnavailable);
+        }
+
+        // Enforce wire size cap prior to queuing on the WebSocket.
+        let wire_len = serde_json::to_vec(&ToRuntimeMessage::ExecutorRequest(Box::new(
+            request.clone(),
+        )))
+        .map_err(|_| ExecutorChannelError::MessageTooLarge)?
+        .len();
+        if wire_len > MAX_EXECUTOR_MESSAGE_BYTES {
+            return Err(ExecutorChannelError::MessageTooLarge);
+        }
+
+        let is_stop = matches!(request.payload, ExecutorRequestPayload::LeaseStop { .. });
+        let lease_key = request.channel.lease_key();
+
+        entry
+            .executor_tx
+            .send(ToRuntimeMessage::ExecutorRequest(Box::new(request)))
+            .await
+            .map_err(|_| ExecutorChannelError::TransportClosed)?;
+
+        if is_stop {
+            self.lease_channels.remove(&lease_key);
+        }
+        Ok(())
+    }
+
+    /// Ask a harness's live runtime to probe a fresh ACP process.
     pub async fn probe_models(
         &self,
         harness: HarnessId,
@@ -150,18 +316,8 @@ where
             .map(|entry| Arc::clone(&entry.connection))?;
         Some(connection.probe_models().await)
     }
-}
 
-impl<Sender> RuntimeRegistry<Sender>
-where
-    Sender: TransportSender<ToRuntimeMessage>,
-{
     /// Take over as `harness`'s connection, displacing whatever it had.
-    ///
-    /// Last dial wins: a runtime that redials has necessarily lost its old
-    /// socket. Sessions whose agents outlived it are reported to
-    /// `live_sessions` to be loaded again; the rest rebind as they are next
-    /// used.
     pub fn attach<Carrier>(self: &Arc<Self>, harness: HarnessId, carrier: Carrier)
     where
         Carrier: Transport<ToRuntimeMessage, ToServerMessage, Sender = Sender>,
@@ -169,8 +325,8 @@ where
         self.attach_accepting(harness, carrier, RuntimeAccepts::default());
     }
 
-    /// [`Self::attach`] a runtime that accepts the optional messages in
-    /// `accepts`.
+    /// [`Self::attach`] a runtime that accepts the optional messages and
+    /// executor capabilities in `accepts`.
     pub fn attach_accepting<Carrier>(
         self: &Arc<Self>,
         harness: HarnessId,
@@ -179,17 +335,20 @@ where
     ) where
         Carrier: Transport<ToRuntimeMessage, ToServerMessage, Sender = Sender>,
     {
+        let (sender, receiver) = carrier.split();
+        let executor_tx = sender.clone();
         let listed = ListedConnection {
             id: RuntimeConnectionId::generate(),
-            connection: RuntimeConnection::connect(carrier),
+            connection: RuntimeConnection::connect(ReassembledTransport(sender, receiver)),
+            executor_tx,
             accepts,
         };
 
-        // Listed before it is watched: a socket that dies immediately would
-        // otherwise have its eviction run before the entry it is meant to
-        // remove exists, leaving the dead connection listed for good.
         if let Some(displaced) = self.connections.insert(harness, listed.clone()) {
             displaced.connection.evict();
+            // Evict any lease channel bindings pinned to the displaced connection id:
+            // leases never silently re-open on reconnect without explicit reconciliation.
+            self.evict_connection_leases(displaced.id);
             tracing::info!(
                 %harness,
                 connection = %listed.id,
@@ -214,6 +373,12 @@ where
         self.watch_for_close(harness, listed, connected_write);
     }
 
+    /// Drop every lease channel binding associated with a closed or displaced connection.
+    fn evict_connection_leases(&self, connection_id: RuntimeConnectionId) {
+        self.lease_channels
+            .retain(|_, (_, bound_conn)| *bound_conn != connection_id);
+    }
+
     /// Tell presence which connections this process still holds.
     pub async fn renew_presence(&self) {
         let Some(presence) = &self.presence else {
@@ -230,13 +395,6 @@ where
         }
     }
 
-    /// Drop `connection` from the registry once its transport ends.
-    ///
-    /// Without this, a harness whose runtime went away keeps an entry that
-    /// [`RuntimeConnections::bind`] will hand out: sessions attach to a closed
-    /// socket, their handshake writes succeed into nothing, and every prompt
-    /// fails until some later dial happens to displace it. A registry of live
-    /// connections has to stop listing the dead ones.
     fn watch_for_close(
         self: &Arc<Self>,
         harness: HarnessId,
@@ -246,10 +404,6 @@ where
         tokio::spawn(Arc::clone(self).drop_when_closed(harness, listed, connected_write));
     }
 
-    /// The body of that watch: wait for the end, then unlist it.
-    ///
-    /// Separate from the spawn so a test can await the whole thing rather than
-    /// race a task it has no handle on.
     async fn drop_when_closed(
         self: Arc<Self>,
         harness: HarnessId,
@@ -257,16 +411,12 @@ where
         connected_write: Option<JoinHandle<()>>,
     ) {
         listed.connection.closed().await;
-        // Only if it is still this connection: a redial that already replaced
-        // it owns the entry now, and evicting that would take the live socket
-        // down along with the dead one.
+        self.evict_connection_leases(listed.id);
         let removed = self
             .connections
             .remove_if(&harness, |_, current| current.id == listed.id)
             .is_some();
         if let Some(presence) = &self.presence {
-            // A socket that dies immediately must not have its close recorded
-            // before its attach, which would leave the attach standing.
             if let Some(connected_write) = connected_write {
                 let _ = connected_write.await;
             }
@@ -282,14 +432,6 @@ where
     }
 }
 
-/// Record a dial with presence, and when that bound an agent, tell the
-/// runtime to re-read its agents.
-///
-/// A Macro computer gets its first agent on its first connect. Told now
-/// rather than at its next poll, the runtime covers that agent at once, so a
-/// session requested the moment the computer is ready reaches it. Only a
-/// runtime that said it accepts the message gets it: an older one would log
-/// every one it is sent as malformed.
 async fn record_connected<Sender>(
     presence: Arc<dyn HarnessPresence>,
     harness: HarnessId,
@@ -306,10 +448,6 @@ async fn record_connected<Sender>(
     }
 }
 
-/// Initialize a new connection and ask which sessions its runtime serves.
-///
-/// An agent that does not advertise `session/list` lists none; an error
-/// listing is not worth more than a debug line either.
 #[tracing::instrument(
     name = "agent.runtime.live_sessions",
     skip_all,
@@ -346,10 +484,6 @@ async fn report_live_sessions<Sender>(
 }
 
 /// [`RuntimeConnections`] over the harness-keyed registry.
-///
-/// The domain binds sessions by bot; this resolves the bot's *current*
-/// harness binding on every bind, so rebinding an agent to another harness
-/// re-routes its existing sessions without restamping anything.
 pub struct HarnessKeyedConnections<Bindings, Sender> {
     bindings: Bindings,
     registry: Arc<RuntimeRegistry<Sender>>,
@@ -365,7 +499,7 @@ impl<Bindings, Sender> HarnessKeyedConnections<Bindings, Sender> {
 impl<Bindings, Sender> RuntimeConnections for HarnessKeyedConnections<Bindings, Sender>
 where
     Bindings: HarnessBindings,
-    Sender: TransportSender<ToRuntimeMessage>,
+    Sender: TransportSender<ToRuntimeMessage> + Clone,
 {
     type Connector = SessionChannel<Sender>;
 

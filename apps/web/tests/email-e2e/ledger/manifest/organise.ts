@@ -137,7 +137,7 @@ export const organise = {
         'src/features/soup/createSoupEntityActions.ts',
         'src/features/next-soup/actions/make-create-reminder-action.ts',
       ],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'AL-083',
@@ -252,7 +252,7 @@ export const organise = {
       trigger: 'context menu item',
       source: ['src/features/soup/createSoupEntityActions.ts'],
       viewports: ['desktop'],
-      flag: 'enable-desktop-tabs',
+      flag: 'enable-desktop-tabs-v2',
     },
     {
       id: 'AL-091',
@@ -411,7 +411,7 @@ export const organise = {
       action: 'open Remind me',
       trigger: 'header bell button "Remind me"',
       source: ['src/features/reminders/email-reminder-status.tsx'],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'AL-129',
@@ -617,7 +617,7 @@ export const organise = {
       action: 'Remind me',
       trigger: 'title menu',
       source: ['src/components/app/split-layout/components/SplitFileMenu.tsx'],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'AL-613',
@@ -717,7 +717,7 @@ export const organise = {
         'src/features/reminders/components/email-reminder-form.tsx',
         'src/features/reminders/views/email-reminder-composer.tsx',
       ],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'AL-621',
@@ -729,7 +729,7 @@ export const organise = {
         'src/features/reminders/components/email-reminder-form.tsx',
         'src/features/reminders/views/email-reminder-menu.tsx',
       ],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'AL-187',
@@ -738,7 +738,7 @@ export const organise = {
       action: 'choose condition If no reply / Regardless',
       trigger: 'footer "Reminder condition" tabs',
       source: ['src/features/reminders/components/email-reminder-form.tsx'],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'AL-188',
@@ -750,7 +750,7 @@ export const organise = {
         'src/features/reminders/components/email-reminder-form.tsx',
         'src/features/reminders/views/email-reminder-composer.tsx',
       ],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'AL-189',
@@ -759,7 +759,7 @@ export const organise = {
       action: 'close without saving',
       trigger: 'footer "Cancel"',
       source: ['src/features/reminders/components/email-reminder-form.tsx'],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'AL-622',
@@ -771,7 +771,7 @@ export const organise = {
         'src/features/reminders/components/email-reminder-form.tsx',
         'src/features/reminders/views/email-reminder-composer.tsx',
       ],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'AL-903',
@@ -987,7 +987,7 @@ export const organise = {
         'bell labelled "Remind me"; accent bell labelled "Reminder set for <time>" when one is set',
       trigger: 'thread header',
       source: ['src/features/reminders/email-reminder-status.tsx'],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'STL-614',
@@ -1161,7 +1161,7 @@ export const organise = {
         'input label "Remind me when", placeholder "Type a time, like tomorrow 9am", preset options with their times',
       trigger: 'open Remind me',
       source: ['src/features/reminders/components/email-reminder-form.tsx'],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'STL-102',
@@ -1173,7 +1173,7 @@ export const organise = {
         'src/features/reminders/components/email-reminder-form.tsx',
         'src/features/reminders/views/email-reminder-menu.tsx',
       ],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'STL-624',
@@ -1185,7 +1185,7 @@ export const organise = {
         'src/features/reminders/components/email-reminder-form.tsx',
         'src/features/reminders/views/email-reminder-composer.tsx',
       ],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'STL-625',
@@ -1198,7 +1198,7 @@ export const organise = {
         'src/features/reminders/components/email-reminder-form.tsx',
         'src/features/reminders/views/email-reminder-menu.tsx',
       ],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'STL-626',
@@ -1207,7 +1207,7 @@ export const organise = {
       state: 'status "Saving…", input, options and buttons disabled',
       trigger: 'while the reminder request runs',
       source: ['src/features/reminders/components/email-reminder-form.tsx'],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'STL-103',
@@ -1217,7 +1217,7 @@ export const organise = {
         'alert "The reminder was not set. The conversation has been restored."',
       trigger: 'the server answers a set with a state other than pending',
       source: ['src/features/reminders/views/email-reminder-composer.tsx'],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
       note: 'tested with the answer of the service rewritten to a state other than pending: the stack has no way to make the service answer one',
     },
     {
@@ -1228,7 +1228,7 @@ export const organise = {
         'alert "Couldn’t confirm the change. Your time is still here; retrying this request is safe."',
       trigger: 'the reminder request throws',
       source: ['src/features/reminders/views/email-reminder-composer.tsx'],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'STL-628',
@@ -1241,7 +1241,7 @@ export const organise = {
         'src/features/reminders/views/email-reminder-composer.tsx',
         'src/features/reminders/components/email-reminder-form.tsx',
       ],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'STL-942',

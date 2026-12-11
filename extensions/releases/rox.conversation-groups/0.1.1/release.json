@@ -1,0 +1,73 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "ad29a3a3d74caf5bdf59a6a4993b77d64ae06caf369794bf90c1a542aa926bb5",
+    "size": 8598,
+    "unpackedSize": 29753
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:7ff04aee8df578c6602177877801397db517ac2dff3004308c358dccf52d949c",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extConversationGroups.ts",
+      "sha256": "d4596d43c0e484fb96806fa1ae04002d0b511709a005223ff79a4f49cfc3db42",
+      "size": 2193
+    },
+    {
+      "path": "locale/ru/ext-conversation-groups.json",
+      "sha256": "662f3956a0b64f521f4bfb08f8d4d3a56463f04924024c912e5551a015693527",
+      "size": 3381
+    },
+    {
+      "path": "web/conversation-groups.test.tsx",
+      "sha256": "7a2cdd9a40bba991e2f098a408591899f95293a5093545996ad25c7bc7d7f695",
+      "size": 7038
+    },
+    {
+      "path": "web/groups.ts",
+      "sha256": "dd997e2912c012430539390725696336f0c963c095f465378104b605984bb613",
+      "size": 8948
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "eb8a8af45a59ac00539f25d8a5850bfde0060d610cf9b6ea62f22b2115b09868",
+      "size": 2263
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "5080436a5ddd13dc46fae9b63430e0cec3a0f645c449fd8b4e739d1438766427",
+      "size": 3668
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "b18f23856a6d789aae5aee57b447441615318cf0b61bf82f50a54de3eecb596d",
+      "size": 2262
+    }
+  ],
+  "id": "rox.conversation-groups",
+  "permissions": [
+    "profile.read",
+    "sessions.read",
+    "sessions.write"
+  ],
+  "permissionsSha256": "de0996a8e5916ada45fb825cb7c98d88cb24efc48606162ba82d230efb30a368",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.1"
+}

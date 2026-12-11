@@ -1,4 +1,8 @@
 import type { PartialDictionary } from '../dictionary';
+import {
+  extensionNamespaces,
+  settingsNavAdditions,
+} from './extensions/zh-Hans';
 
 export default {
   channelLabels: {
@@ -656,8 +660,7 @@ export default {
       '由于新版本已发布，Rox 的部分内容无法加载。重新加载页面即可使用。',
     updateReload: '重新加载',
     updateReadyTitle: '更新已就绪',
-    updateBundleDescription:
-      'Rox 桌面应用的新版本已下载完成。更新后即可使用。',
+    updateBundleDescription: 'Rox 桌面应用的新版本已下载完成。更新后即可使用。',
     updateAction: '更新',
     updateDesktopReadyTitle: '桌面应用更新已就绪',
     updateNativeDescription:
@@ -684,6 +687,7 @@ export default {
     updateFailed: '无法更新语言',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: '团队',
     groupBlocks: '应用',
     groupPersonal: '个人',
@@ -871,4 +875,16 @@ export default {
     startedFrom: '从 {{origin}} 启动',
     personal: '个人',
   },
+  passwords: {
+    openTeamSettings: '打开团队设置',
+    noVaultTitle: '没有可打开的保险库',
+    noVaultBody:
+      '密码中没有此账号可以打开的保险库。如果您预期拥有访问权限，请联系团队管理员后再试。',
+    providerUnavailableTitle: '密码存储不可用',
+    providerUnavailableBody:
+      '密码无法访问其安全存储。请稍后重试，如果问题持续存在，请联系工作区管理员。',
+    loadFailedTitle: '无法加载密码',
+    loadFailedBody: '加载保险库时出现问题，请重试。',
+  },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

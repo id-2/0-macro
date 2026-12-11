@@ -386,24 +386,20 @@ async fn trace_and_errors_never_contain_item_metadata_or_secrets() {
 }
 
 #[tokio::test]
-async fn disabled_rollout_denies_batch_before_repository_and_provider_work() {
-    struct FlagOff;
-    #[async_trait::async_trait]
-    impl Availability for FlagOff {
-        async fn require_enabled(&self, _: &Actor) -> Result<(), Error> {
-            Err(Error::NotFound)
-        }
+async fn missing_provider_denies_batch_before_repository_and_provider_work() {
+    struct NoProvider;
+    impl Availability for NoProvider {
         fn require_provider(&self) -> Result<(), Error> {
-            Ok(())
+            Err(Error::Unavailable)
         }
     }
     let (mut service, repository, provider, actor, team) = fixture();
-    service.availability = Arc::new(FlagOff);
+    service.availability = Arc::new(NoProvider);
     assert!(matches!(
         service
             .import_batch(&actor, team, Uuid::now_v7(), batch())
             .await,
-        Err(Error::NotFound)
+        Err(Error::Unavailable)
     ));
     assert_eq!(repository.calls.load(Ordering::SeqCst), 0);
     assert_eq!(provider.calls.load(Ordering::SeqCst), 0);

@@ -29,6 +29,7 @@ export type MobileDockNavId =
   | 'booking-links'
   | 'external'
   | 'passwords'
+  | 'extensions'
   | 'settings';
 
 function mobileNavContent(id: Exclude<MobileDockNavId, 'settings'>) {

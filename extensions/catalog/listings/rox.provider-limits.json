@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.provider-limits",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/MateoCerquetella/bb-plugins",
+      "commit": "8a64e1361f77eaf172f6f24376d714f428451d96",
+      "path": "plugins/usage-tracker",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Provider limits",
+        "summary": "Remaining quota, source, and reset time per provider."
+      },
+      "ru": {
+        "name": "Лимиты провайдеров",
+        "summary": "Остаток квот, источник и время сброса по провайдерам."
+      }
+    },
+    "icon": "gauge",
+    "categories": [
+      "agents",
+      "monitoring"
+    ]
+  }
+}

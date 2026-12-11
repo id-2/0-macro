@@ -962,6 +962,15 @@ pub(crate) struct ApiContext {
     pub passwords_state: passwords::inbound::router::PasswordRouterState<AuthorizationService>,
     pub passwords_agent_state:
         passwords::inbound::agent_router::AgentRouterState<AuthorizationService>,
+    /// Extension management API state: lifecycle and authority ports plus the shared credential boundary.
+    pub extensions_state:
+        extensions::inbound::http::router::ExtensionRouterState<AuthorizationService>,
+    /// Extension curator draft queue state (v0.2, D16): isolated from main Marketplace.
+    pub extensions_curator_queue_state:
+        extensions::inbound::http::curator_queue::CuratorQueueRouterState<AuthorizationService>,
+    /// Extension dictation adapter state (v0.2, D21): delegates to `crates/dictation` or stub.
+    pub extensions_dictation_state:
+        extensions::inbound::http::dictation::DictationRouterState<AuthorizationService>,
     pub dictation_state: DssDictationState,
     pub db: PgPool,
     pub readonly_db: ReadOnlyPool,

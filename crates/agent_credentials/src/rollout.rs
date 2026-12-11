@@ -9,8 +9,11 @@
 //! creator's account was deleted (`created_by` is cleared), the team's owner
 //! decides instead.
 //!
-//! Fails closed: no flag provider, no `team_agents` row, no one to follow,
-//! or a failed lookup or load all mean off. A creator who later leaves the
+//! Agent teammates are a product capability: on unless the provider answers
+//! `false` for the creator. No flag provider, a failed load and a missing key
+//! all read on. The identity lookup still fails closed: no `team_agents` row,
+//! no one to follow, or a failed creator lookup all mean off, because then
+//! the account is not a known agent teammate. A creator who later leaves the
 //! team still decides: the flag is a rollout gate, not authorization, and a
 //! team stops an agent by removing it.
 
@@ -43,16 +46,13 @@ pub trait AgentCreators: Send + Sync {
 }
 
 /// Whether agent teammates are on for `agent`: the flag as its creator sees
-/// it. See the [module docs](self).
+/// it, on when the provider gives no answer. An agent without a creator or
+/// team owner is off. See the [module docs](self).
 pub async fn agent_teammates_enabled<Creators: AgentCreators, Flags: FeatureFlags>(
     creators: &Creators,
     flags: Option<&Flags>,
     agent: &MacroUserIdStr<'_>,
 ) -> bool {
-    let Some(flags) = flags else {
-        return false;
-    };
-
     let agent_id = crate::telemetry_id(agent.as_ref());
 
     let creator = match creators.creator_of(agent).await {
@@ -74,17 +74,9 @@ pub async fn agent_teammates_enabled<Creators: AgentCreators, Flags: FeatureFlag
         }
     };
 
-    match flags.load(&creator).await {
-        Ok(snapshot) => snapshot.is_enabled(AGENT_TEAMMATES_FLAG),
-        Err(error) => {
-            tracing::warn!(
-                agent = %agent_id,
-                ?error,
-                "could not load the feature flags of this agent's creator; agent teammates are off for it"
-            );
-            false
-        }
-    }
+    // The creator's explicit answer, else on: no provider, a failed load and
+    // a missing key do not stop a known agent teammate.
+    feature_flags::product_enabled_for(flags, &creator, AGENT_TEAMMATES_FLAG).await
 }
 
 /// An in-memory [`AgentCreators`] for tests. Agents without a creator set

@@ -727,7 +727,7 @@ Authentication does not read a fleet selector. It resolves physical attachment o
 every computer HTTP request from the owning host heartbeat (fresh within five
 minutes); without attachment these routes answer typed 503 before reads, billing
 or queued effects. The operator refreshes its heartbeat at startup and every
-60-second reconcile pass. PostHog `enable-macro-computers` is the only product
+60-second reconcile pass. PostHog `enable-macro-computers-v2` is the only product
 rollout gate. Absent attachment is not a feature switch.
 
 Configure all six

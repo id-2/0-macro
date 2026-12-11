@@ -25,7 +25,7 @@ vi.mock('@core/component/Toast/Toast', () => ({
 }));
 vi.mock('@core/constant/featureFlags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@core/constant/featureFlags')>()),
-  enableReminders: { key: 'enable-reminders' },
+  enableReminders: { key: 'enable-reminders-v2' },
   isFeatureEnabled: () => mocks.remindersEnabled,
 }));
 vi.mock('@core/util/webOrigin', () => ({

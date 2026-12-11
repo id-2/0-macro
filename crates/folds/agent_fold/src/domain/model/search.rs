@@ -360,6 +360,30 @@ impl SearchText {
                     self.push(label);
                 }
             }
+            Widget::Chart {
+                title,
+                labels,
+                series,
+                ..
+            } => {
+                if let Some(title) = title {
+                    self.push(title);
+                }
+                for label in labels {
+                    self.push(label);
+                }
+                for one in series {
+                    self.push(&one.name);
+                }
+            }
+            Widget::Choice {
+                prompt, options, ..
+            } => {
+                self.push(prompt);
+                for option in options {
+                    self.push(&option.label);
+                }
+            }
             // A container lays its children out and renders no title.
             Widget::Container { children, .. } => {
                 for child in children {

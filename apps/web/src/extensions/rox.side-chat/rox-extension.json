@@ -1,0 +1,155 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.side-chat",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "git-branch",
+    "categories": ["agents", "conversations"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "command": "side" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extSideChat", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "command",
+      "id": "side",
+      "titleKey": "command_side",
+      "keywordKeys": ["keyword_side", "keyword_branch"],
+      "handler": "runSideCommand"
+    },
+    {
+      "kind": "objectAction",
+      "id": "branch-here",
+      "titleKey": "action_branch_here",
+      "objectTypes": ["message", "agent-session"],
+      "selection": "single",
+      "icon": "git-branch",
+      "handler": "branchHereAction"
+    },
+    {
+      "kind": "panel",
+      "id": "side-pane",
+      "titleKey": "panel_side_pane",
+      "placement": "split",
+      "icon": "columns-2",
+      "handler": "sidePanePanel"
+    },
+    {
+      "kind": "panel",
+      "id": "side-list",
+      "titleKey": "panel_side_list",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "git-branch",
+      "handler": "sideListPanel"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "side-branch",
+      "titleKey": "tool_side_branch_title",
+      "description": "Branch the current conversation up to a chosen message into a side conversation beside the main dialog. The source conversation is never modified and the new child records a backlink to the source message.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sourceSessionId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "branchMessageId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "operationId": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "required": ["sourceSessionId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read", "sessions.start"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolSideBranch"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-closed",
+      "events": ["session.closed"],
+      "runsOn": "server",
+      "handler": "onSessionClosed"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-updated",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "sessions.start",
+      "reasonKey": "perm_sessions_start_reason",
+      "scope": { "kind": "team" }
+    },
+    {
+      "capability": "sessions.write",
+      "reasonKey": "perm_sessions_write_reason",
+      "scope": { "kind": "entities", "objectTypes": ["agent-session"] }
+    }
+  ],
+  "settings": [
+    {
+      "type": "number",
+      "key": "list-visible-rows",
+      "labelKey": "setting_list-visible-rows_label",
+      "descriptionKey": "setting_list-visible-rows_help",
+      "min": 1,
+      "max": 25,
+      "default": 5
+    },
+    {
+      "type": "boolean",
+      "key": "auto-focus-side",
+      "labelKey": "setting_auto-focus-side_label",
+      "descriptionKey": "setting_auto-focus-side_help",
+      "default": true
+    },
+    {
+      "type": "number",
+      "key": "max-links-per-source",
+      "labelKey": "setting_max-links-per-source_label",
+      "descriptionKey": "setting_max-links-per-source_help",
+      "min": 1,
+      "max": 100,
+      "default": 50
+    }
+  ],
+  "limits": { "callsPerMinute": 120 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/client-ui-sidechat",
+      "license": "MIT"
+    }
+  }
+}

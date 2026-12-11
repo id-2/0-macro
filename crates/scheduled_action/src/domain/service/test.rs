@@ -720,7 +720,7 @@ async fn creates_both_triggers_with_server_owned_state() {
 }
 
 #[tokio::test]
-async fn default_gate_rejects_event_creation_and_transition_but_allows_cron() {
+async fn default_gate_admits_event_creation_without_a_flag_source() {
     let (tx, _rx) = tokio::sync::mpsc::channel(8);
     let repo = Arc::new(FakeRepo::default());
     let svc = ScheduledActionServiceImpl::new(
@@ -729,6 +729,24 @@ async fn default_gate_rejects_event_creation_and_transition_but_allows_cron() {
         tx,
         grants(&repo),
     );
+    let created = svc
+        .create_action(&user_principal(), configuration(true))
+        .await
+        .unwrap();
+    assert!(created.trigger.event_filters().is_some());
+}
+
+#[tokio::test]
+async fn closed_gate_rejects_event_creation_and_transition_but_allows_cron() {
+    let (tx, _rx) = tokio::sync::mpsc::channel(8);
+    let repo = Arc::new(FakeRepo::default());
+    let svc = ScheduledActionServiceImpl::new(
+        repo.clone(),
+        Arc::new(FakeExecutor::default()),
+        tx,
+        grants(&repo),
+    )
+    .with_event_routines(Rollout(Some(false)));
     assert_policy(
         svc.create_action(&user_principal(), configuration(true))
             .await,
@@ -999,7 +1017,8 @@ async fn disabled_manual_runs_work_for_both_variants_even_with_gate_off() {
         enabled.executor.clone(),
         enabled.dispatcher_tx.clone(),
         grants(&enabled.repo),
-    );
+    )
+    .with_event_routines(Rollout(Some(false)));
     for events in [false, true] {
         let mut config = configuration(events);
         config.enabled = false;
@@ -1095,7 +1114,8 @@ async fn active_execution_blocks_replacement_but_allows_disabling_even_with_gate
         enabled.executor.clone(),
         enabled.dispatcher_tx.clone(),
         grants(&enabled.repo),
-    );
+    )
+    .with_event_routines(Rollout(Some(false)));
     assert_policy(
         svc.update_action(edit_receipt(id), update(config.clone()), Requester::Person)
             .await,
@@ -1392,7 +1412,8 @@ async fn gate_off_allows_pausing_an_event_action_but_not_resuming_it() {
         enabled.executor.clone(),
         enabled.dispatcher_tx.clone(),
         grants(&enabled.repo),
-    );
+    )
+    .with_event_routines(Rollout(Some(false)));
     let paused = gated
         .set_enabled(edit_receipt(id), false, Requester::Person)
         .await

@@ -629,7 +629,7 @@ where
     /// [`CrmServiceImpl::enrich_pending_domains`]. The resolver itself is
     /// best-effort — when it is unavailable the entry stays pending.
     metadata_resolver: R,
-    /// Absent means thread-exclusion writes are unavailable.
+    /// Absent means no rollout gate: thread-exclusion writes are available.
     thread_exclusion_gate: Option<std::sync::Arc<dyn super::email_privacy::ThreadExclusionGate>>,
     /// Absent or failed evaluation refuses new policy grants.
     selective_email_gate: Option<std::sync::Arc<dyn super::email_policy_api::SelectiveEmailGate>>,
@@ -674,7 +674,8 @@ where
         self
     }
 
-    /// Supply the rollout gate for thread-exclusion writes; otherwise they stay off.
+    /// Supply the rollout gate for thread-exclusion writes. Without one they
+    /// stay available; the gate refuses only on the provider's explicit `false`.
     pub fn with_thread_exclusion_gate(
         mut self,
         gate: std::sync::Arc<dyn super::email_privacy::ThreadExclusionGate>,

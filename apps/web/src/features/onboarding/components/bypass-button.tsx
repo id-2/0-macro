@@ -14,7 +14,7 @@ export function BypassButton(props: {
         disabled={props.disabled}
         onClick={() => props.onBypass()}
       >
-        Bypass
+        Пропустить
       </Button>
     </div>
   );

@@ -56,6 +56,7 @@ fn posted(sender: channel_sender::ChannelSender<'static>) -> MessagePostedMetada
         root_id: Uuid::from_u128(3),
         sender,
         triggered_by: None,
+        acting_session_id: None,
         content: "can you also fix the tests".to_owned(),
         mentions: vec![],
         attachments: vec![],

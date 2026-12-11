@@ -9,7 +9,7 @@ activity count must stay unchanged. After five minutes without editing, the next
 edit should add one new event. Reconnecting within that window and opening or
 closing a document without edits must not add an event.
 
-Requires authentication and the `enable-activity-feed` flag. Direct navigation and
+Requires authentication and the `enable-activity-feed-v2` flag. Direct navigation and
 restored splits wait for flags to load; when disabled, they redirect to Home
 (`/app/home`) without loading the activity feed.
 

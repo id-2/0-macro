@@ -291,7 +291,7 @@ page should remain stable after the session check returns
 Verify that Continue advances without signing in. Below the color
 picker, "Already have an account? Sign in instead" opens `/app/login`. At the work-email
 step, Continue with Google creates the Rox account and links the primary
-inbox; Continue with Microsoft below it (behind the `enable-microsoft-signup`
+inbox; Continue with Microsoft below it (behind the `enable-microsoft-signup-v2`
 flag, on only in Vite development-mode builds) creates the account through the
 FusionAuth `microsoft` identity provider (work, school, and personal accounts;
 it accepts only an email whose domain Microsoft verified, the `xms_edov` claim),

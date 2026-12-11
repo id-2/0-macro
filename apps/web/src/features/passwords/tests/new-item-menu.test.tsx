@@ -1,7 +1,11 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NewItemMenu } from '../components/new-item-menu';
+
+// The interface starts in Russian; these tests assert the English copy.
+setInterfaceLanguage('en');
 
 beforeEach(() => vi.stubGlobal('scrollTo', vi.fn()));
 afterEach(() => {

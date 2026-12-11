@@ -841,7 +841,7 @@ Browser examples: [desktop](media/database-webhooks/desktop.png) and
 The split header's `Show Side Panel` toggle (or `]`) opens the shared floating details panel,
 closed by default. It overlays the database without resizing its content; click
 outside to dismiss it. **Details** shows the Owner and Created time. **Activity** (behind
-the `enable-entity-activity-section` flag, like documents) lists who created,
+the `enable-entity-activity-section-v2` flag, like documents) lists who created,
 renamed, edited, shared, trashed, or restored the database, with the same glyph rail
 and folding as a document's Activity section. Every write is one entry: a cell edit,
 a SQL statement however many rows it touches, or a schema change such as a new

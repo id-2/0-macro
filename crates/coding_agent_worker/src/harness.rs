@@ -1,14 +1,14 @@
-//! The harness child process and the bridge between its stdio and the
-//! gateway channel.
+//! The harness child process and the bridge between its stdio, the local
+//! executor engine, and the gateway channel.
 //!
-//! The bridge is a line relay: every line the agent writes becomes one ACP
-//! message to the service, and every ACP message from the service becomes
-//! one line on the agent's stdin. Owning the relay (rather than running the
-//! agent through the SDK's client) is what lets a self-update stop it at a
-//! line boundary and hand the still-running agent to the next process image.
+//! Executor traffic (`ToRuntimeMessage::ExecutorRequest` ->
+//! `ToServerMessage::ExecutorResponse` / `ExecutorEvent`) is dispatched
+//! independently of the ACP session channel. On every dial the daemon pushes an
+//! unsolicited `LeaseInventoryPush`; on disconnect every active lease continues
+//! its local TTL countdown and never re-opens after expiry.
 
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use crate::computer::Computer;
@@ -24,6 +24,7 @@ use agent_runtime_protocol::domain::connection::{
 use agent_runtime_protocol::domain::schema::v0::{
     AcpMessage, ModelProbeResult, SystemEvent, ToRuntimeMessage, ToServerMessage,
 };
+use coding_agent_worker::executor::ExecutorEngine;
 use tokio::sync::{Notify, oneshot};
 use tokio::task::JoinSet;
 
@@ -31,9 +32,8 @@ use tokio::task::JoinSet;
 mod test;
 
 const MODEL_PROBE_TIMEOUT: Duration = Duration::from_secs(10);
+const LOCAL_LEASE_SWEEP_INTERVAL: Duration = Duration::from_secs(1);
 
-/// How long the relay may take to settle the agent's pipes and flush the
-/// socket when handing the agent off.
 #[cfg(unix)]
 const HANDOFF_TIMEOUT: Duration = Duration::from_secs(10);
 
@@ -51,8 +51,7 @@ pub enum BridgeError {
 /// Observes every line crossing the harness's stdio.
 pub type LineTap = Arc<dyn Fn(&str, LineDirection) + Send + Sync>;
 
-/// A request to stop relaying and hand the running agent back, answered
-/// once the agent is detached (or with `None` when there is none).
+/// A request to stop relaying and hand the running agent back.
 #[cfg(unix)]
 pub type HandoffRequest = oneshot::Sender<Option<crate::handoff::HandedOffAgent>>;
 
@@ -66,16 +65,12 @@ pub enum BridgeEnd {
     HandedOff,
 }
 
-/// Relay between the harness (spawned in ACP mode, or `adopted` from the
-/// previous process image) and the service until either side ends, tracking
-/// its turns in `turns` and handing every ACP line to `tap` when there is
-/// one. `handoff` asks the bridge to stop at a line boundary and hand the
-/// agent over instead.
-/// `agents_changed` is raised when the service says the agents bound to this
-/// harness may have changed.
+/// Relay between the harness, the local [`ExecutorEngine`], and the service.
 #[expect(clippy::too_many_arguments, reason = "the bridge's whole input")]
 pub async fn bridge(
     harness: &Harness,
+    harness_id: &str,
+    runtime_connection_id: &str,
     cwd: &Path,
     channel: RuntimeChannel,
     tap: Option<LineTap>,
@@ -84,6 +79,7 @@ pub async fn bridge(
     handoff: &mut Handoffs,
     computer: Option<Arc<Computer>>,
     agents_changed: &Notify,
+    executor: Arc<Mutex<ExecutorEngine>>,
 ) -> Result<BridgeEnd, BridgeError> {
     let probes = HarnessModelProbes {
         process: probe_process(harness, cwd),
@@ -95,8 +91,21 @@ pub async fn bridge(
         tx: to_service,
         rx: mut from_service,
     } = channel;
-    // Taken by a handoff, which closes the socket by dropping it.
     let mut to_service = Some(to_service);
+
+    // Contract §17.1: push unsolicited LeaseInventory immediately after every dial.
+    // Closed/expired leases are swept and NEVER reopened on reconnect.
+    {
+        let mut engine = executor.lock().expect("executor lock poisoned");
+        let events = engine.on_reconnect(harness_id, runtime_connection_id);
+        let sender = to_service.as_ref().expect("just set");
+        for event in events {
+            sender
+                .send(ToServerMessage::ExecutorEvent(Box::new(event)))
+                .map_err(|_| BridgeError::Announce(ConnectionError::Closed))?;
+        }
+    }
+
     to_service
         .as_ref()
         .expect("just set")
@@ -106,7 +115,6 @@ pub async fn bridge(
         .map_err(|_| BridgeError::Announce(ConnectionError::Closed))?;
 
     let line_turns = turns.clone();
-    // Observe protocol traffic without logging credentials in session-start env.
     let debug = Arc::new(move |line: &str, direction: LineDirection| {
         tracing::trace!(?direction, bytes = line.len() as i64, "acp line");
         line_turns.observe(line, direction);
@@ -130,6 +138,7 @@ pub async fn bridge(
                 handoff,
                 computer.as_ref(),
                 agents_changed,
+                &executor,
             )
             .await
         }
@@ -137,9 +146,13 @@ pub async fn bridge(
     };
     turns.clear();
 
-    // A handoff already told the service and closed the socket; anything
-    // else announces the end. Best effort: a transport that has already
-    // failed cannot carry news of its own failure.
+    // Mark link disconnected and run an immediate local TTL sweep so expired
+    // leases self-close without needing host contact (Scenario 04).
+    {
+        let mut engine = executor.lock().expect("executor lock poisoned");
+        let _ = engine.on_disconnect();
+    }
+
     if let Some(to_service) = to_service
         && to_service
             .send(ToServerMessage::Event {
@@ -176,7 +189,6 @@ impl Handoffs {
         }
     }
 
-    /// The next request. Never resolves once every sender is gone.
     #[cfg(unix)]
     pub(crate) async fn next(&mut self) -> HandoffRequest {
         match self.requests.recv().await {
@@ -214,19 +226,35 @@ async fn relay(
     handoff: &mut Handoffs,
     computer: Option<&Arc<Computer>>,
     agents_changed: &Notify,
+    executor: &Arc<Mutex<ExecutorEngine>>,
 ) -> Result<Relayed, BridgeError> {
     let to_service = to_service_slot
         .clone()
         .expect("the bridge holds the sender");
-    // Owned by the relay: ending it aborts every probe subprocess.
     let mut probe_tasks = JoinSet::new();
     let mut self_knowledge = SelfKnowledge::default();
+    let mut lease_sweep = tokio::time::interval(LOCAL_LEASE_SWEEP_INTERVAL);
+    lease_sweep.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+
     loop {
         tokio::select! {
+            _ = lease_sweep.tick() => {
+                let expired = {
+                    let mut engine = executor.lock().expect("executor lock poisoned");
+                    engine.sweep_expired_and_cleanup()
+                };
+                for evt in expired {
+                    if to_service
+                        .send(ToServerMessage::ExecutorEvent(Box::new(evt)))
+                        .is_err()
+                    {
+                        return Ok(Relayed::Closed);
+                    }
+                }
+            }
             event = agent.next_event() => match event {
               AgentEvent::Line(line) => {
                 let Some(line) = line else {
-                    // The agent closed its output; report how it ended.
                     let status = tokio::time::timeout(
                         crate::outbound::acp_process::SHUTDOWN_GRACE_PERIOD,
                         agent.exited(),
@@ -243,7 +271,6 @@ async fn relay(
                 }
               }
               AgentEvent::Exited(status) => {
-                // Lines the agent wrote before exiting are still relayed.
                 let flushed = tokio::time::timeout(
                     crate::outbound::acp_process::SHUTDOWN_GRACE_PERIOD,
                     async {
@@ -285,6 +312,26 @@ async fn relay(
                         });
                     }
                     Some(ToRuntimeMessage::AgentsChanged) => agents_changed.notify_one(),
+                    Some(ToRuntimeMessage::ExecutorRequest(request)) => {
+                        let (response, events) = {
+                            let mut engine = executor.lock().expect("executor lock poisoned");
+                            engine.handle_request(*request)
+                        };
+                        for evt in events {
+                            if to_service
+                                .send(ToServerMessage::ExecutorEvent(Box::new(evt)))
+                                .is_err()
+                            {
+                                return Ok(Relayed::Closed);
+                            }
+                        }
+                        if to_service
+                            .send(ToServerMessage::ExecutorResponse(Box::new(response)))
+                            .is_err()
+                        {
+                            return Ok(Relayed::Closed);
+                        }
+                    }
                     Some(other) => tracing::debug!(message = ?other, "ignoring an unknown runtime message"),
                     None => return Ok(Relayed::Closed),
                 }
@@ -294,7 +341,6 @@ async fn relay(
                 #[cfg(unix)]
                 {
                     probe_tasks.shutdown().await;
-                    // Every sender must go for the socket to close.
                     to_service_slot.take();
                     let handed = hand_off(agent, to_service, from_service, turns, &mut self_knowledge, computer).await;
                     let _ = request.send(handed);
@@ -307,10 +353,6 @@ async fn relay(
     }
 }
 
-/// Stop at a line boundary and give the agent up, losing nothing on the way:
-/// lines already read go to the service, messages already sent by the
-/// service go to the agent, and the socket is flushed and closed before the
-/// agent's pipes are returned.
 #[cfg(unix)]
 async fn hand_off(
     mut agent: AttachedAgent,
@@ -326,8 +368,6 @@ async fn hand_off(
     while let Some(line) = agent.next_line().await {
         let _ = forward_to_service(&line, &to_service, self_knowledge);
     }
-    // Closing the sending side lets the socket drain what is queued and shut;
-    // the receiving side ends once it has.
     let _ = to_service.send(ToServerMessage::Event {
         event: SystemEvent::Disconnected,
     });
@@ -362,8 +402,6 @@ async fn hand_off(
     }
 }
 
-/// Relay one agent line, letting `self_knowledge` learn which session a
-/// `session/new` answer created.
 fn forward_to_service(
     line: &str,
     to_service: &tokio::sync::mpsc::UnboundedSender<ToServerMessage>,
@@ -391,8 +429,6 @@ fn encode(frame: &RawJsonRpcMessage) -> Option<String> {
         .ok()
 }
 
-/// Teach a new session's agent about this runtime on its first prompt, and
-/// on a Rox computer give each Claude Code session its account or gateway.
 fn teach(
     self_knowledge: &mut SelfKnowledge,
     message: RawJsonRpcMessage,

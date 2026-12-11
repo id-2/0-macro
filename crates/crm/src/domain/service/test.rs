@@ -1272,9 +1272,53 @@ impl crate::domain::auth::CrmMemberAccess for StubRepo {
 }
 
 #[tokio::test]
-async fn thread_exclusion_writes_are_disabled_without_an_injected_rollout_gate() {
+async fn thread_exclusion_writes_are_available_without_an_injected_rollout_gate() {
     use crate::domain::email_privacy::{EmailPrivacyChange, EmailPrivacyService};
     let service = service();
+    let receipt = receipt_with_role(TeamRole::Owner);
+    let thread = uuid::Uuid::now_v7();
+    for excluded in [true, false] {
+        assert!(
+            service
+                .change_email_privacy(
+                    &receipt,
+                    EmailPrivacyChange::SetThreadExclusion {
+                        thread_id: thread,
+                        excluded,
+                    }
+                )
+                .await
+                .is_ok()
+        );
+    }
+    // Both writes reached storage, for the caller's team, in order.
+    let calls = service.companies_repository.privacy_changes.lock().unwrap();
+    assert_eq!(calls.len(), 2);
+    for ((team, _, change), expected) in calls.iter().zip([true, false]) {
+        assert_eq!(*team, receipt.team_id());
+        assert!(matches!(
+            change,
+            EmailPrivacyChange::SetThreadExclusion { thread_id, excluded }
+                if *thread_id == thread && *excluded == expected
+        ));
+    }
+}
+
+/// A rollout gate the provider answered `false` for.
+#[derive(Debug)]
+struct ClosedThreadExclusions;
+
+#[async_trait::async_trait]
+impl crate::domain::email_privacy::ThreadExclusionGate for ClosedThreadExclusions {
+    async fn enabled_for(&self, _: macro_user_id::user_id::MacroUserIdStr<'_>) -> bool {
+        false
+    }
+}
+
+#[tokio::test]
+async fn thread_exclusion_writes_are_refused_when_the_rollout_gate_is_closed() {
+    use crate::domain::email_privacy::{EmailPrivacyChange, EmailPrivacyService};
+    let service = service().with_thread_exclusion_gate(std::sync::Arc::new(ClosedThreadExclusions));
     let receipt = receipt_with_role(TeamRole::Owner);
     for excluded in [true, false] {
         assert!(matches!(

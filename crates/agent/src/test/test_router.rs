@@ -111,6 +111,23 @@ fn groq_provider_routes_to_chat_completions() {
 }
 
 #[test]
+fn rox_provider_routes_to_chat_completions() {
+    let router = test_router().with_openai_client(
+        "rox",
+        openai::CompletionsClient::builder()
+            .api_key("test-rox-key")
+            .base_url("https://api.rox.one/v1")
+            .build()
+            .unwrap(),
+    );
+
+    let routed = router.route("rox/rox-r1-max").unwrap();
+    assert!(matches!(routed, RoutedModel::OpenAiChatCompletions(_)));
+    assert_eq!(routed.provider(), "rox");
+    assert_eq!(routed.model_name(), "rox-r1-max");
+}
+
+#[test]
 fn google_provider_routes_to_native_gemini() {
     let router = test_router().with_gemini_client(
         gemini::Client::builder()

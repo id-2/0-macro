@@ -1,0 +1,59 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "ea9e884b832cc7a918e488f83164bf05e581adc49c2fabd8a4d541bf7e906966",
+    "size": 3834,
+    "unpackedSize": 10957
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:14d314ef7c1843c8c7f62f8326c5a0cb700b27bbe10c21a4062cfc80b8b6f9af",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extGitWorktrees.ts",
+      "sha256": "ca8daa3386ebd1e863f21eb1722afdcc26c2bfd4187324380c7fbc40e60a02db",
+      "size": 2197
+    },
+    {
+      "path": "locale/ru/ext-git-worktrees.json",
+      "sha256": "9c1ebe2566c1de49e2723a402ec77b0638e160160a90e72fb50df138e3545d80",
+      "size": 3397
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "43d7ec4f99aca91ff07fb51ea43344e9640587c91a2a5d78b3f68211b2c576ef",
+      "size": 1104
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "e33fc1cbab20a79f44b9103f3e63ceb4186ec8f61fc2cb231270d1a50aa909e0",
+      "size": 4259
+    }
+  ],
+  "id": "rox.git-worktrees",
+  "permissions": [
+    "files.write",
+    "process.launch",
+    "sessions.read",
+    "sessions.write"
+  ],
+  "permissionsSha256": "3196b2af1f2c6413bebb8c1995e1ddf4cd133d01880d21cf81d2239f596d0d44",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

@@ -132,9 +132,22 @@ interface PageViewOptions {
 }
 
 const GA_ID = 'G-52HPEL3FTV';
+
+/**
+ * Reads `LOCAL_ONLY` safely even when `featureFlags.ts` imports `analytics`
+ * before `LOCAL_ONLY` finishes initializing in the circular ESM graph.
+ */
+function isLocalOnly(): boolean {
+  try {
+    return LOCAL_ONLY;
+  } catch {
+    return !!import.meta.hot || import.meta.env.VITE_LOCAL_ONLY === 'true';
+  }
+}
+
 /** Local product builds do not load the company Google tag or pixel. */
-const companyPixelsEnabled =
-  !LOCAL_ONLY && import.meta.env.VITE_LOCAL_STACK !== 'true';
+const companyPixelsEnabled = () =>
+  !isLocalOnly() && import.meta.env.VITE_LOCAL_STACK !== 'true';
 
 // Meta Pixel distinguishes standard events (fbq('track', ...)) from custom
 // events (fbq('trackCustom', ...)). Calling `track` with a non-standard name
@@ -180,7 +193,9 @@ function setFlagEnvironment(
 ) {
   instance.setPersonPropertiesForFlags(
     // Local stack bundles say `local`, as local backends do.
-    { [FLAG_ENVIRONMENT_PROPERTY]: LOCAL_ONLY ? 'local' : getEnvironment() },
+    {
+      [FLAG_ENVIRONMENT_PROPERTY]: isLocalOnly() ? 'local' : getEnvironment(),
+    },
     false
   );
 }
@@ -267,7 +282,7 @@ const createAnalytics = () => {
   const initializeProviders = () => {
     if (disabled) return;
 
-    if (!isPrivateCallPage() && companyPixelsEnabled) {
+    if (!isPrivateCallPage() && companyPixelsEnabled()) {
       tryInitialize(initializeGoogleAnalytics);
       if (metaPixelEnabled) tryInitialize(initializeMetaPixel);
     }
@@ -293,11 +308,11 @@ const createAnalytics = () => {
     try {
       match(provider)
         .with('ga', () => {
-          if (!companyPixelsEnabled) return;
+          if (!companyPixelsEnabled()) return;
           gtag('event', event, enriched);
         })
         .with('meta-pixel', () => {
-          if (!companyPixelsEnabled || !metaPixelEnabled) return;
+          if (!companyPixelsEnabled() || !metaPixelEnabled) return;
           const fbqMethod = META_STANDARD_EVENTS.has(event)
             ? 'track'
             : 'trackCustom';
@@ -376,7 +391,7 @@ const createAnalytics = () => {
     action: GoogleConversionAction,
     data?: { value?: number; currency?: string; transaction_id?: string }
   ) => {
-    if (disabled || !companyPixelsEnabled) return;
+    if (disabled || !companyPixelsEnabled()) return;
 
     try {
       gtag('event', 'conversion', {
@@ -436,7 +451,7 @@ const createAnalytics = () => {
     };
 
     try {
-      if (companyPixelsEnabled) {
+      if (companyPixelsEnabled()) {
         gtag('config', GA_ID, {
           user_id: userID,
           ...(email && { email }),
@@ -538,7 +553,7 @@ const createAnalytics = () => {
     if (disabled) return;
 
     try {
-      if (companyPixelsEnabled) gtag('config', GA_ID, { user_id: undefined });
+      if (companyPixelsEnabled()) gtag('config', GA_ID, { user_id: undefined });
 
       // `posthog.reset()` clears the persisted groups.
       syncedTeamGroupKey = undefined;
@@ -565,7 +580,7 @@ const createAnalytics = () => {
     const environment = getEnvironment();
 
     try {
-      if (companyPixelsEnabled) {
+      if (companyPixelsEnabled()) {
         gtag('event', 'page_view', {
           [DEVICE_PROPERTY]: deviceType,
           [ENVIRONMENT_PROPERTY]: environment,

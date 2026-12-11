@@ -18,7 +18,7 @@ const world = vi.hoisted(() => ({
 
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: (flag: { key: string }) => () => ({
-    enabled: flag.key === 'enable-microsoft-signup' && world.microsoftSignup,
+    enabled: flag.key === 'enable-microsoft-signup-v2' && world.microsoftSignup,
   }),
 }));
 

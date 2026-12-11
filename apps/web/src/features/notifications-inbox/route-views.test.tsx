@@ -13,7 +13,7 @@ const state = vi.hoisted(() => ({
 vi.mock('@core/auth', () => ({ useIsAuthenticated: () => () => true }));
 vi.mock('@core/component/LoadingBlock', () => ({ LoadingBlock: () => null }));
 vi.mock('@core/constant/featureFlags', () => ({
-  enableUnifiedNotifications: { key: 'enable-unified-notifications' },
+  enableUnifiedNotifications: { key: 'enable-unified-notifications-v2' },
 }));
 vi.mock('@app/lib/analytics/posthog', () => ({
   usePosthog: () => ({ flagsLoaded: () => state.flagsLoaded() }),

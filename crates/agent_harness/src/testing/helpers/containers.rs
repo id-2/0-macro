@@ -117,6 +117,7 @@ impl ContainerMock {
 
 /// A [`ContainerMock`]'s sending half. Shares the mock's recorded state, so a
 /// test still observes sends through the mock it kept.
+#[derive(Clone)]
 pub struct ContainerSender {
     agent: FakeAgent,
     outbound: Arc<Mutex<Vec<ToRuntimeMessage>>>,

@@ -1,46 +1,66 @@
 import { describe, expect, it } from 'vitest';
-import { restoreOnboardingStep } from './steps';
+import { ONBOARDING_STEPS, restoreOnboardingStep } from './steps';
 
-describe('onboarding resume', () => {
+describe('onboarding steps', () => {
+  it('contains no removed features or paid-plan steps', () => {
+    expect(ONBOARDING_STEPS).not.toContain('vision');
+    expect(ONBOARDING_STEPS).not.toContain('plan');
+  });
+
   it.each([
     ['email', 'handle'],
     ['connect-linear', 'tools'],
-    ['building', 'plan'],
-    ['summary', 'plan'],
+    ['building', 'team'],
+    ['summary', 'team'],
+    ['vision', 'security'],
+    ['plan', 'team'],
     ['personal', 'personal'],
     ['team', 'team'],
   ])('migrates %s to %s', (saved, expected) => {
     expect(restoreOnboardingStep(saved)).toBe(expected);
   });
+
+  it('never restores a removed step', () => {
+    for (const saved of ONBOARDING_STEPS) {
+      expect(restoreOnboardingStep(saved)).toBe(saved);
+    }
+    expect(restoreOnboardingStep('vision')).not.toBe('vision');
+    expect(restoreOnboardingStep('plan')).not.toBe('plan');
+  });
+
+  it('moves a legacy plan past a skipped team step', () => {
+    expect(restoreOnboardingStep('plan', undefined, { teamSkipped: true })).toBe(
+      'routines'
+    );
+    expect(
+      restoreOnboardingStep('building', undefined, { teamSkipped: true })
+    ).toBe('routines');
+  });
+
   it.each([undefined, null, {}, 17, 'unknown'])(
     'starts safely for invalid saved steps',
     (saved) => {
       expect(restoreOnboardingStep(saved)).toBe('welcome');
     }
   );
-  it('restores the checkout step even when session storage was lost', () => {
-    expect(restoreOnboardingStep(undefined, true)).toBe('plan');
-    expect(restoreOnboardingStep('work', true)).toBe('plan');
-  });
 
   it('opens a valid step link when nothing is saved', () => {
-    expect(restoreOnboardingStep(undefined, false, 'plan')).toBe('plan');
-    expect(restoreOnboardingStep(undefined, false, 'work')).toBe('work');
+    expect(restoreOnboardingStep(undefined, 'work')).toBe('work');
+    expect(restoreOnboardingStep(undefined, 'security')).toBe('security');
   });
 
-  it('ignores an unknown step link', () => {
-    expect(restoreOnboardingStep(undefined, false, 'nope')).toBe('welcome');
-    expect(restoreOnboardingStep(undefined, false, 'email')).toBe('welcome');
-    expect(restoreOnboardingStep(undefined, false, 'building')).toBe('welcome');
+  it('migrates removed step links instead of restoring them', () => {
+    expect(restoreOnboardingStep(undefined, 'plan')).toBe('team');
+    expect(restoreOnboardingStep(undefined, 'vision')).toBe('security');
+    expect(restoreOnboardingStep(undefined, 'plan', { teamSkipped: true })).toBe(
+      'routines'
+    );
+    for (const requested of ['building', 'nope', 'email'])
+      expect(restoreOnboardingStep(undefined, requested)).toBe('welcome');
   });
 
   it('prefers saved progress over the step link', () => {
-    expect(restoreOnboardingStep('team', false, 'plan')).toBe('team');
-    expect(restoreOnboardingStep('email', false, 'plan')).toBe('handle');
-  });
-
-  it('lets a checkout return beat saved progress and the step link', () => {
-    expect(restoreOnboardingStep('work', true, 'team')).toBe('plan');
-    expect(restoreOnboardingStep(undefined, true, 'welcome')).toBe('plan');
+    expect(restoreOnboardingStep('team', 'security')).toBe('team');
+    expect(restoreOnboardingStep('email', 'plan')).toBe('handle');
   });
 });

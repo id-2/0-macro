@@ -19,3 +19,8 @@ pub mod inbound;
 /// The outbound module contains the outbound logic for teams
 #[cfg(feature = "outbound")]
 pub mod outbound;
+
+#[cfg(feature = "outbound")]
+pub use outbound::pg_invite_link_v2::PgInviteLinkV2Store;
+#[cfg(feature = "outbound")]
+pub use outbound::pg_team_applications::PgTeamApplicationsRepo;

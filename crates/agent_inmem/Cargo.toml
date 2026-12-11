@@ -27,6 +27,7 @@ bot_id = { path = "../bot_id" }
 chat = { path = "../chat", default-features = false }
 cognition = { path = "../cognition" }
 dashmap = { workspace = true }
+extensions = { path = "../extensions" }
 futures = { workspace = true }
 feature_flags = { path = "../feature_flags" }
 genai_telemetry = { path = "../genai_telemetry" }

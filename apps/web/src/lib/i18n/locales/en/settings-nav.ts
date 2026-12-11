@@ -8,6 +8,14 @@ export default {
   groupAdmin: 'Admin',
 
   // Settings nav tabs
+  tabRoxOverview: 'Overview',
+  tabProfilePrivacy: 'Profile & Privacy',
+  tabSecurityDevices: 'Sign-in & Devices',
+  tabDriveStorage: 'Drive Storage',
+  tabInferenceKeys: 'Model Keys',
+  tabInferenceUsage: 'Model Usage',
+  tabTeamWorkspace: 'Organization',
+  tabContacts: 'Contacts',
   tabTeamGeneral: 'General',
   tabTeamMembers: 'Members',
   tabEmail: 'Email',
@@ -25,6 +33,7 @@ export default {
   tabMobileApp: 'Mobile App',
   tabTags: 'Tags',
   tabIntegrations: 'Integrations',
+  tabExtensions: 'Extensions',
   tabRuntimes: 'Machines',
   tabMcpServer: 'MCP server',
   tabApiKeys: 'API Keys',
@@ -57,4 +66,7 @@ export default {
   createTeam: 'Create a team',
   inviteTeam: 'Invite your team',
   teamActions: 'Team actions',
+  persistListFilters: 'Persist list filters',
+  persistListFiltersDescription:
+    'Keep list filters and the last selected tab across reloads on this device.',
 };

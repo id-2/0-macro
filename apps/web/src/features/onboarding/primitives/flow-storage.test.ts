@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { restoreOnboardingStep } from '../core/steps';
 import { clearFlowProgress, readSavedStep, saveStep } from './flow-storage';
 
 const VIEWER = 'macro|ada@acme.com';
@@ -44,8 +45,17 @@ describe('onboarding step storage', () => {
       if (this === realLocalStorage) throw new DOMException('Full');
       setItem.call(this, key, value);
     });
-    saveStep(VIEWER, 'plan');
-    expect(sessionStorage.getItem('onboarding-flow-step')).toContain('plan');
-    expect(readSavedStep(VIEWER)).toBe('plan');
+    saveStep(VIEWER, 'routines');
+    expect(sessionStorage.getItem('onboarding-flow-step')).toContain('routines');
+    expect(readSavedStep(VIEWER)).toBe('routines');
+    expect(restoreOnboardingStep(readSavedStep(VIEWER))).toBe('routines');
+  });
+
+  it('restores a legacy plan save at the team step', () => {
+    localStorage.setItem(
+      'onboarding-flow-step',
+      JSON.stringify({ user: VIEWER, step: 'plan' })
+    );
+    expect(restoreOnboardingStep(readSavedStep(VIEWER))).toBe('team');
   });
 });

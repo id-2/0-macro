@@ -600,6 +600,64 @@ impl TeamInviteLinkService for FakeTeamService {
     }
 }
 
+impl crate::domain::team_service::applications::TeamJoinApplicationService for FakeTeamService {
+    async fn submit_team_join_application(
+        &self,
+        _applicant_user_id: &MacroUserIdStr<'_>,
+        _team_id: uuid::Uuid,
+        _note: Option<String>,
+    ) -> Result<
+        crate::domain::team_service::applications::TeamJoinApplication,
+        crate::domain::team_service::applications::TeamJoinApplicationError,
+    > {
+        panic!("unexpected submit_team_join_application call")
+    }
+
+    async fn list_team_join_applications(
+        &self,
+        _entity_access_receipt: EntityAccessReceipt<AdminTeamRole>,
+        _status: Option<crate::domain::team_service::applications::TeamJoinApplicationStatus>,
+    ) -> Result<
+        Vec<crate::domain::team_service::applications::TeamJoinApplication>,
+        crate::domain::team_service::applications::TeamJoinApplicationError,
+    > {
+        panic!("unexpected list_team_join_applications call")
+    }
+
+    async fn approve_team_join_application(
+        &self,
+        _entity_access_receipt: EntityAccessReceipt<AdminTeamRole>,
+        _application_id: uuid::Uuid,
+    ) -> Result<
+        crate::domain::team_service::applications::ApproveApplicationResult,
+        crate::domain::team_service::applications::TeamJoinApplicationError,
+    > {
+        panic!("unexpected approve_team_join_application call")
+    }
+
+    async fn reject_team_join_application(
+        &self,
+        _entity_access_receipt: EntityAccessReceipt<AdminTeamRole>,
+        _application_id: uuid::Uuid,
+    ) -> Result<
+        crate::domain::team_service::applications::TeamJoinApplication,
+        crate::domain::team_service::applications::TeamJoinApplicationError,
+    > {
+        panic!("unexpected reject_team_join_application call")
+    }
+
+    async fn withdraw_team_join_application(
+        &self,
+        _applicant_user_id: &MacroUserIdStr<'_>,
+        _application_id: uuid::Uuid,
+    ) -> Result<
+        crate::domain::team_service::applications::TeamJoinApplication,
+        crate::domain::team_service::applications::TeamJoinApplicationError,
+    > {
+        panic!("unexpected withdraw_team_join_application call")
+    }
+}
+
 #[derive(Clone, Default)]
 struct FakeEntityAccessService {
     membership: Option<(String, TeamRole)>,

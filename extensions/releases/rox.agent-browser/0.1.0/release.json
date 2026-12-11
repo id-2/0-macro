@@ -1,0 +1,60 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "25fccb588e38e6bfc43f0fecd70b71cb050e8eae0525a774acb504a53bdb7376",
+    "size": 4407,
+    "unpackedSize": 14678
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:21f482de8c4831771c859bf7be3d8e263f0c1c857d3b767954336b9a3ec40e1e",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extAgentBrowser.ts",
+      "sha256": "0d023c7c329da81a4ed8a3f13b89dd66943eb86312869bb6c3e526638cdf2ad2",
+      "size": 2656
+    },
+    {
+      "path": "locale/ru/ext-agent-browser.json",
+      "sha256": "dd8245cb452676c26348fe86b7f36e441df70621f9520f8816d44c7dc18be008",
+      "size": 4213
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "d6b1d9e96a47b1e5d1a9d25526ef66b642bc8efaf84e5da2a8bbbe47c63b5eab",
+      "size": 517
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "83015a1cff089e555347a4803953eb735ccc3a594312cda67d2180463a971f26",
+      "size": 7292
+    }
+  ],
+  "id": "rox.agent-browser",
+  "permissions": [
+    "computer.control",
+    "files.write",
+    "network.connect",
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "bbe050927722f8854b3689cf1540b300e6d479276da10ae374b4aa3e6cbc81bf",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

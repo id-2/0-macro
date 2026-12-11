@@ -1,0 +1,39 @@
+# Notices for `rox.read-aloud`
+
+`rox.read-aloud` adapts the Markdown-to-speech text reduction rules (skipping
+code blocks, tables, images, HTML, block math, footnotes) and ~30 s segment
+planning of `@deepseek-ai/dsh-read-aloud-bundle` (0.2.3-alpha.4) from
+https://github.com/deepseek-ai/deepseek-harness at commit
+`da0d9842537f4ce472691d53ad9467eaa5a0b0a8`, path
+`packages/experimental/read-aloud-bundle`.
+
+| Rox file | Upstream reference | Mode |
+|---|---|---|
+| `crates/extension_packages/src/read_aloud/mod.rs` | `read-aloud/src/*` | rewritten in Rust with single-message scoping and hidden-field stripping |
+| `apps/web/src/extensions/rox.read-aloud/model.ts` | `read-aloud/src/*`, `client-ui-read-aloud` | rewritten in TypeScript |
+| `apps/web/src/extensions/rox.read-aloud/views.tsx` | `client-ui-read-aloud` | rewritten in SolidJS |
+
+Not reused: DeepSeek TTS `/v1/tools/tts`, DeepSeek voice names (`stella`, `tide`),
+`icon.svg`, `docs/preview.svg`.
+
+## MIT License (deepseek-ai/deepseek-harness)
+
+Copyright (c) 2026 DeepSeek
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

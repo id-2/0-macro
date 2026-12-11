@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO extension_shared_data (profile_id, package_id, key, value, revision)\n            SELECT $1, $2, rows.key, rows.value, rows.revision\n            FROM UNNEST($3::text[], $4::text[], $5::jsonb[], $6::bigint[])\n                AS rows(audience, key, value, revision)\n            WHERE rows.audience = 'shared'\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "TextArray",
+        "TextArray",
+        "JsonbArray",
+        "Int8Array"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "33a50854b987ab644e0bd5c4d0fe79c1b70f3b14be06e79232379995a39b9a6d"
+}

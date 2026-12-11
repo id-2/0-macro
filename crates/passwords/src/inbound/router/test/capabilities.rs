@@ -1,18 +1,10 @@
 use super::*;
 use crate::domain::service::test::fakes::FakeAvailability;
-use crate::outbound::availability::PASSWORDS_FLAG;
-use feature_flags::{FlagSnapshot, FlagValue};
 use macro_user_id::{cowlike::CowLike, user_id::MacroUserIdStr};
 
 #[tokio::test]
 async fn can_edit_matches_http_value_and_totp_write_authorization() {
-    let (app, repository, provider) = flagged_app(
-        Ok(FlagSnapshot::new([(
-            PASSWORDS_FLAG.into(),
-            FlagValue::Boolean(true),
-        )])),
-        true,
-    );
+    let (app, repository, provider) = vault_app(true);
     let seed = PasswordService {
         repository: repository.clone(),
         provider,

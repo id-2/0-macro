@@ -1,0 +1,67 @@
+import { interfaceLanguage, t } from '@app/lib/i18n';
+import { useSettingsState } from '@core/constant/SettingsState';
+import { getPlatform } from '@core/util/platform';
+import { extensionsClient } from '@queries/extensions/client';
+import { type as osType } from '@tauri-apps/plugin-os';
+import { createSignal, Suspense } from 'solid-js';
+import { ExtensionsProvider } from './context/extensions-context';
+import type { ExtensionsSearch, ExtensionsTab } from './core/route';
+import type { ExtensionPlatform } from './core/types';
+import { ExtensionsRoot } from './extensions-root';
+import { createExtensionsSource } from './queries/source';
+
+function devicePlatform(): ExtensionPlatform {
+  const platform = getPlatform();
+  if (platform !== 'desktop') return platform;
+  const os = osType();
+  if (os === 'macos' || os === 'windows' || os === 'linux') return os;
+  return 'linux';
+}
+
+/**
+ * Settings tab entry (`/settings/extensions`): renders the Extensions surface
+ * inside Settings with local tab/search state, matching `ExtensionsRouteView`.
+ */
+export function ExtensionsSettingsTab() {
+  const [tab, setTab] = createSignal<ExtensionsTab>('browse');
+  const [packageId, setPackageId] = createSignal<string | undefined>(undefined);
+  const [search, setSearch] = createSignal<ExtensionsSearch>({});
+  const { selectTab } = useSettingsState();
+
+  const capabilities = {
+    source: createExtensionsSource(extensionsClient),
+    language: interfaceLanguage,
+    device: devicePlatform(),
+    newOperationId: () => crypto.randomUUID(),
+  };
+
+  return (
+    <Suspense
+      fallback={
+        <p role="status" class="p-4 text-sm text-ink-muted">
+          {t('extensions.loading')}
+        </p>
+      }
+    >
+      <ExtensionsProvider value={capabilities}>
+        <ExtensionsRoot
+          location={{ tab, packageId, search }}
+          host={{
+            go: (nextTab, nextPackage) => {
+              setTab(nextTab);
+              setPackageId(nextPackage);
+            },
+            setSearch: (patch) =>
+              setSearch((current) => ({ ...current, ...patch })),
+            openFirstRun: (id) => {
+              setTab('installed');
+              setPackageId(id);
+            },
+            openConnections: () => selectTab('Connected'),
+            restart: () => window.location.reload(),
+          }}
+        />
+      </ExtensionsProvider>
+    </Suspense>
+  );
+}

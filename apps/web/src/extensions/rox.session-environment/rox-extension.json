@@ -1,0 +1,126 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.session-environment",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "server",
+    "categories": ["agents", "development"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "environment-row" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["desktop"],
+  "locales": { "namespace": "extSessionEnvironment", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "executorAdapter",
+      "id": "ssh-env",
+      "titleKey": "adapter_ssh_env",
+      "scheme": "ssh-env",
+      "handler": "sshEnvAdapter"
+    },
+    {
+      "kind": "objectAction",
+      "id": "choose-environment",
+      "titleKey": "action_choose_env",
+      "objectTypes": ["agent-session"],
+      "selection": "single",
+      "icon": "server",
+      "handler": "chooseEnvironment"
+    },
+    {
+      "kind": "panel",
+      "id": "environment-row",
+      "titleKey": "panel_environment",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "server",
+      "handler": "environmentPanel"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "hosts-settings",
+      "titleKey": "panel_settings",
+      "handler": "hostsSettingsPage"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-closed",
+      "events": ["session.closed"],
+      "runsOn": "server",
+      "handler": "onSessionClosed"
+    }
+  ],
+  "permissions": [
+    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
+    {
+      "capability": "sessions.write",
+      "reasonKey": "perm_sessions_write_reason",
+      "scope": { "kind": "entities", "objectTypes": ["agent-session"] }
+    },
+    {
+      "capability": "process.launch",
+      "reasonKey": "perm_process_launch_reason",
+      "optional": true,
+      "scope": { "kind": "machine" }
+    },
+    {
+      "capability": "network.connect",
+      "reasonKey": "perm_network_connect_reason",
+      "optional": true,
+      "scope": { "kind": "hosts", "patterns": ["127.0.0.1", "*.internal.local"] }
+    },
+    {
+      "capability": "files.read",
+      "reasonKey": "perm_files_read_reason",
+      "optional": true,
+      "scope": { "kind": "pathPrefix" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "string",
+      "key": "allowed-hosts",
+      "labelKey": "setting_hosts_label",
+      "descriptionKey": "setting_hosts_help",
+      "maxLength": 1000,
+      "default": ""
+    },
+    {
+      "type": "string",
+      "key": "pinned-host-keys",
+      "labelKey": "setting_host_keys_label",
+      "descriptionKey": "setting_host_keys_help",
+      "maxLength": 2000,
+      "default": ""
+    },
+    {
+      "type": "number",
+      "key": "connect-timeout-ms",
+      "labelKey": "setting_connect_timeout_label",
+      "min": 1000,
+      "max": 60000,
+      "default": 15000
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/client-ui-environment",
+      "license": "MIT"
+    }
+  }
+}

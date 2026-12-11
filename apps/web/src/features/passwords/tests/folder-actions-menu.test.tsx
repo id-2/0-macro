@@ -1,9 +1,13 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { type JSX, splitProps, type ValidComponent } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { FolderActionsMenu } from '../components/folder-actions-menu';
+
+// The interface starts in Russian; these tests assert the English copy.
+setInterfaceLanguage('en');
 
 // Tooltips never open under test, so stand in a marker for each one a button
 // would show.

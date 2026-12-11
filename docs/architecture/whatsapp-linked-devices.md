@@ -250,7 +250,7 @@ deletes are limited to the sender's own messages for ten minutes.
 
 ## Rollout and incidents
 
-The web flag `enable-whatsapp-linked` is the only rollout gate; DSS always
+The web flag `enable-whatsapp-linked-v2` is the only rollout gate; DSS always
 serves `/external-chats` and `/whatsapp`. To stop all WhatsApp traffic (receiving and sending),
 scale the session service to zero tasks: accounts stay `connected`, history and
 access are kept, and sends recorded meanwhile expire unsent after ten minutes.

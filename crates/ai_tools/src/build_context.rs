@@ -11,6 +11,7 @@ use crate::tool_context::{
 use anthropic::toolset::AnthropicToolContext;
 use anyhow::Context;
 use bots::outbound::pg_bots_repo::PgBotsRepo;
+use calendar_events::domain::deployment_switch::{ADD_SHARED_EVENT, TEAM_CALENDAR_SHARING};
 use channels::domain::list_service::ChannelListServiceImpl;
 use channels::outbound::pg_channels_repo::PgChannelsRepo;
 use connection_gateway_client::ConnectionGatewayClient;
@@ -489,9 +490,8 @@ pub async fn build_tool_service_context_from_env(
         env.internal_api_key.to_string(),
         call_tool_context.service.clone(),
         AppServiceUrl::new()?,
-        macro_env_var::maybe_read_env("ENABLE_CALENDAR_ADD_SHARED_EVENT")
-            .and_then(|value| value.parse::<bool>().ok())
-            .unwrap_or(false),
+        // A product capability: on unless the deployment sets it to `false`.
+        ADD_SHARED_EVENT.resolve(macro_env_var::maybe_read_env(ADD_SHARED_EVENT.env()).as_deref()),
     );
 
     let notification_reader_service = NotificationReaderService {
@@ -727,9 +727,9 @@ pub async fn build_tool_service_context_from_env(
         calendar_tool_context,
         team_calendar_tool_context: crate::tool_context::build_team_calendar_tool_context(
             pool.clone(),
-            macro_env_var::maybe_read_env("CALENDAR_TEAM_SHARING_ENABLED")
-                .and_then(|value| value.parse::<bool>().ok())
-                .unwrap_or(false),
+            // A product capability: on unless the deployment sets it to `false`.
+            TEAM_CALENDAR_SHARING
+                .resolve(macro_env_var::maybe_read_env(TEAM_CALENDAR_SHARING.env()).as_deref()),
         ),
         booking_management_tool_context: crate::tool_context::build_booking_management_tool_context(
             CalendarServiceUrl::new()?,
@@ -764,6 +764,7 @@ pub async fn build_tool_service_context_from_env(
             pool.clone(),
             entity_access_service.clone(),
         ),
+        extension_tool_context: crate::ToolExtensionToolContext::unavailable(),
         coding_agent_tool_context: crate::build_coding_agent_tool_context(
             macro_service_urls::AgentHarnessServiceUrl::new()?,
             env.internal_api_key.to_string(),

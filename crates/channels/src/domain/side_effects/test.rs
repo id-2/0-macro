@@ -1266,10 +1266,7 @@ fn macro_ai_user_mention_is_not_a_user_recipient() {
         "user",
         &bot_id::MACRO_AI_BOT_ID.as_uuid().to_string()
     )));
-    assert!(!is_bot_user_mention(&mention(
-        "user",
-        "macro|teo@rox.one"
-    )));
+    assert!(!is_bot_user_mention(&mention("user", "macro|teo@rox.one")));
     assert!(is_bot_principal(
         bot_id::MACRO_AI_BOT_ID.into_storage_id().as_ref()
     ));

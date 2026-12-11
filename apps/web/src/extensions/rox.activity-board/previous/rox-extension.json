@@ -1,0 +1,156 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.activity-board",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "activity",
+    "categories": ["agents", "monitoring"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "activity-board" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extActivityBoard", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "activity-board",
+      "titleKey": "panel_board",
+      "placement": "rail",
+      "icon": "activity",
+      "handler": "activityBoardPanel"
+    },
+    {
+      "kind": "panel",
+      "id": "session-board",
+      "titleKey": "panel_session_board",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "activity",
+      "handler": "sessionBoardPanel"
+    },
+    {
+      "kind": "objectAction",
+      "id": "dismiss-attention",
+      "titleKey": "action_dismiss_attention",
+      "objectTypes": ["agent-session"],
+      "selection": "single",
+      "icon": "eye-off",
+      "handler": "dismissAttention"
+    },
+    {
+      "kind": "command",
+      "id": "open-board",
+      "titleKey": "command_open_board",
+      "keywordKeys": ["keyword_board", "keyword_status"],
+      "handler": "openBoard"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "board-events",
+      "events": ["session.opened", "session.turn-finished", "session.closed"],
+      "runsOn": "server",
+      "handler": "onSessionEvent"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "board-web-refresh",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    },
+    {
+      "kind": "agentTool",
+      "id": "activity-board-show",
+      "titleKey": "tool_show_title",
+      "description": "Return the cross-project activity board snapshot with project groups, executor health, completion summaries, and explicit data freshness/staleness state.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": { "type": "string", "maxLength": 120 },
+          "includeCompleted": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "handler": "toolActivityBoardShow"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": { "kind": "team" }
+    },
+    {
+      "capability": "tasks.read",
+      "reasonKey": "perm_tasks_read_reason",
+      "scope": { "kind": "team" }
+    },
+    {
+      "capability": "profile.read",
+      "reasonKey": "perm_profile_read_reason",
+      "optional": true,
+      "scope": { "kind": "team" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "number",
+      "key": "stale-after-seconds",
+      "labelKey": "setting_stale-after-seconds_label",
+      "descriptionKey": "setting_stale-after-seconds_help",
+      "min": 15,
+      "max": 900,
+      "default": 60
+    },
+    {
+      "type": "enum",
+      "key": "group-by",
+      "labelKey": "setting_group-by_label",
+      "options": [
+        { "value": "project", "labelKey": "setting_group-by_project" },
+        { "value": "executor", "labelKey": "setting_group-by_executor" },
+        { "value": "status", "labelKey": "setting_group-by_status" }
+      ],
+      "default": "project"
+    },
+    {
+      "type": "number",
+      "key": "recent-completed-limit",
+      "labelKey": "setting_recent-completed-limit_label",
+      "min": 0,
+      "max": 50,
+      "default": 6
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/aaronphifer/bb-plugin-agent-board",
+      "commit": "af8e548726f825010debee4f7c55af12bdb1faee",
+      "license": "MIT"
+    }
+  }
+}

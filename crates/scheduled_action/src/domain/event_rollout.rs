@@ -1,4 +1,5 @@
-//! Who may use event triggers, decided per routine owner by a PostHog flag.
+//! Who may use event triggers: a product capability, on for every routine
+//! owner unless the PostHog flag answers `false` for them.
 
 use std::future::Future;
 
@@ -9,25 +10,28 @@ use rootcause::Report;
 #[cfg(test)]
 mod test;
 
-/// PostHog rollout shared with the web app's trigger menu.
-pub const EVENT_ROUTINES_FLAG: &str = "enable-event-routines";
+/// PostHog rollout shared with the web app's trigger menu. A product
+/// capability: it reads `enable-event-routines-v2`.
+pub const EVENT_ROUTINES_FLAG: feature_flags::ProductKey =
+    feature_flags::product_key!("enable-event-routines");
 
 /// Whether a user may save event triggers and have them run.
 pub trait EventRoutineRollout: Send + Sync + 'static {
-    /// A failed flag load is an error; each caller decides its fallback.
+    /// An implementation that cannot decide returns an error; each caller
+    /// decides what an undecided rollout means for it.
     fn enabled_for(
         &self,
         user: &MacroUserIdStr<'_>,
     ) -> impl Future<Output = Result<bool, Report>> + Send;
 }
 
-/// Composition without flags: event triggers are off for everyone.
+/// Composition without a flag source: event triggers are on for everyone.
 #[derive(Debug, Clone, Copy, Default)]
-pub struct EventRoutinesOff;
+pub struct EventRoutinesOn;
 
-impl EventRoutineRollout for EventRoutinesOff {
+impl EventRoutineRollout for EventRoutinesOn {
     async fn enabled_for(&self, _user: &MacroUserIdStr<'_>) -> Result<bool, Report> {
-        Ok(false)
+        Ok(true)
     }
 }
 
@@ -42,18 +46,23 @@ impl<F> FlaggedEventRoutines<F> {
 }
 
 impl<F: FeatureFlags + 'static> EventRoutineRollout for FlaggedEventRoutines<F> {
+    /// The owner's explicit answer, else on: a failed load and a missing key
+    /// keep event triggers available. Only an explicit `false` turns them off.
     #[tracing::instrument(name = "routine.event_routines_flag", err, skip_all)]
     async fn enabled_for(&self, user: &MacroUserIdStr<'_>) -> Result<bool, Report> {
-        Ok(self.0.load(user).await?.is_enabled(EVENT_ROUTINES_FLAG))
+        Ok(feature_flags::product_enabled_or_fallback(
+            self.0.load(user).await,
+            EVENT_ROUTINES_FLAG,
+        ))
     }
 }
 
-/// A deployment without a flag source keeps event triggers off.
+/// A deployment without a flag source keeps event triggers on.
 impl<R: EventRoutineRollout> EventRoutineRollout for Option<R> {
     async fn enabled_for(&self, user: &MacroUserIdStr<'_>) -> Result<bool, Report> {
         match self {
             Some(rollout) => rollout.enabled_for(user).await,
-            None => Ok(false),
+            None => Ok(true),
         }
     }
 }

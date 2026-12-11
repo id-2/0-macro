@@ -5,10 +5,14 @@ mod send_email_smtp;
 use aws_sdk_sesv2 as ses;
 #[allow(unused_imports)]
 use mockall::automock;
+use send_email_smtp::SmtpConfig;
 
 macro_env_var::maybe_env_vars! {
     struct SmtpHost;
     struct SmtpPort;
+    struct SmtpUsername;
+    struct SmtpPassword;
+    struct SmtpTls;
 }
 
 #[cfg(test)]
@@ -16,12 +20,13 @@ pub use MockSesClient as Ses;
 #[cfg(not(test))]
 pub use SesClient as Ses;
 
-/// How outbound mail is delivered. SES in dev/prod; SMTP to a local Mailpit in
-/// local mode (selected by the `SMTP_HOST` env var).
+/// How outbound mail is delivered. SES in dev/prod; SMTP when the `SMTP_HOST`
+/// env var is set — plaintext Mailpit locally, or an authenticated TLS relay
+/// when `SMTP_USERNAME`/`SMTP_PASSWORD`/`SMTP_TLS` are configured.
 #[derive(Clone, Debug)]
 enum Transport {
     Ses(ses::Client),
-    Smtp { host: String, port: u16 },
+    Smtp(SmtpConfig),
 }
 
 #[derive(Clone, Debug)]
@@ -33,16 +38,26 @@ pub struct SesClient {
 
 #[cfg_attr(test, automock)]
 impl SesClient {
-    /// Construct from the environment: route to local SMTP (Mailpit) when
-    /// `SMTP_HOST` is set, otherwise SES. The SES client is still passed in (and
-    /// kept for the SES path) so callers don't branch.
+    /// Construct from the environment: route to SMTP when `SMTP_HOST` is set,
+    /// otherwise SES. `SMTP_USERNAME`/`SMTP_PASSWORD` enable authentication and,
+    /// unless `SMTP_TLS` selects `implicit`/`tls`, STARTTLS. The SES client is
+    /// still passed in (and kept for the SES path) so callers don't branch.
     pub fn from_env(inner: ses::Client, environment: &str) -> Self {
         let transport = match SmtpHost::new().and_then(|host| host.value().map(str::to_string)) {
             Some(host) if !host.is_empty() => {
                 let port = SmtpPort::new()
                     .and_then(|p| p.value().and_then(|p| p.parse().ok()))
                     .unwrap_or(1025);
-                Transport::Smtp { host, port }
+                let username = SmtpUsername::new().and_then(|v| v.value().map(str::to_string));
+                let password = SmtpPassword::new().and_then(|v| v.value().map(str::to_string));
+                let tls = SmtpTls::new().and_then(|v| v.value().map(str::to_string));
+                Transport::Smtp(SmtpConfig::new(
+                    host,
+                    port,
+                    username,
+                    password,
+                    tls.as_deref(),
+                ))
             }
             _ => Transport::Ses(inner),
         };
@@ -101,11 +116,9 @@ impl SesClient {
             Transport::Ses(client) => {
                 send_email::send_email(client, from_email, to_email, subject, content).await
             }
-            Transport::Smtp { host, port } => {
-                send_email_smtp::send_email_smtp(
-                    host, *port, from_email, to_email, subject, content,
-                )
-                .await
+            Transport::Smtp(config) => {
+                send_email_smtp::send_email_smtp(config, from_email, to_email, subject, content)
+                    .await
             }
         }
     }

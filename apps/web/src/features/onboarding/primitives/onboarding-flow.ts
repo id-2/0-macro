@@ -11,7 +11,6 @@ import type {
   OnboardingRecord,
   Viewer,
 } from '../context/onboarding-context';
-import type { CheckoutReturn } from '../core/checkout';
 import type { SignupProvider } from '../core/signup-draft';
 import {
   nextOnboardingStep,
@@ -41,14 +40,13 @@ export type FlowStatus =
   | { t: 'active'; viewer: Viewer; step: OnboardingStep };
 
 /**
- * The step machine: restores progress across OAuth/Stripe round-trips, saves
- * every step, and reports the funnel. Motion between steps belongs to the view,
+ * The step machine: restores progress across OAuth round-trips, saves every
+ * step, and reports the funnel. Motion between steps belongs to the view,
  * which calls `commit` once its transition is ready to swap content.
  */
 export function createOnboardingFlow(
   context: FlowCapabilities,
   options: {
-    checkoutReturn: Accessor<CheckoutReturn | undefined>;
     /** Raw `?step` from the entry link. Unknown values are ignored. */
     requestedStep: Accessor<string | undefined>;
     record: Accessor<Loadable<OnboardingRecord>>;
@@ -56,6 +54,8 @@ export function createOnboardingFlow(
     signupMethod: Accessor<'google' | 'email_code' | undefined>;
     /** While leaving, a completed tutorial is the flow's own doing. */
     finishing: Accessor<boolean>;
+    /** The viewer already belongs to a team, so the team step is skipped. */
+    teamSkipped: Accessor<boolean>;
   }
 ) {
   const [step, setStep] = createSignal<OnboardingStep>();
@@ -73,15 +73,15 @@ export function createOnboardingFlow(
   };
   const needsOnboarding = () => viewer()?.tutorialComplete === false;
 
-  // Restore once per viewer. Checkout, then a Google sign-up return, then
-  // saved progress, then a ?step link, then welcome.
+  // Restore once per viewer. A Google sign-up return, then saved progress,
+  // then a ?step link, then welcome.
   const restore = (userId: string | undefined) => {
     if (!userId || step()) return;
     const draft = readSignupDraft();
     const restored = restoreOnboardingStep(
       draft?.authenticating ? 'handle' : readSavedStep(userId),
-      options.checkoutReturn() !== undefined,
-      options.requestedStep()
+      options.requestedStep(),
+      { teamSkipped: options.teamSkipped() }
     );
     const initial =
       restored === 'handle' && viewer()?.handle ? 'work' : restored;

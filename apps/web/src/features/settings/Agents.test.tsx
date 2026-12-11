@@ -268,6 +268,11 @@ vi.mock('@core/context/channels', () => ({
   }),
 }));
 
+// Messaging an agent is covered by `agent-dms/open-agent-dm.test.ts`.
+vi.mock('@app/features/agent-dms/open-agent-dm', () => ({
+  useOpenAgentDm: () => ({ open: vi.fn(), pending: () => false }),
+}));
+
 const pipedreamMocks = vi.hoisted(() => ({
   connected: [] as string[],
   connect: vi.fn(),

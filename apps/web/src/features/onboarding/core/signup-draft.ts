@@ -1,4 +1,4 @@
-const SIGNUP_STEPS = ['welcome', 'vision', 'security', 'work'] as const;
+const SIGNUP_STEPS = ['welcome', 'security', 'work'] as const;
 export type SignupStep = (typeof SIGNUP_STEPS)[number];
 
 /** The identity providers a new account can sign up with. */
@@ -32,15 +32,23 @@ export function parseSignupDraft(raw: string | null): SignupDraft | undefined {
     return undefined;
   }
   if (!value || typeof value !== 'object' || !('step' in value)) return;
-  if (!isSignupStep(value.step)) return;
+  const rawStep = value.step;
+  // Drafts from the removed features slide resume at the security slide.
+  const step =
+    rawStep === 'vision'
+      ? 'security'
+      : isSignupStep(rawStep)
+        ? rawStep
+        : undefined;
+  if (!step) return;
   return {
-    step: value.step,
+    step,
     accent:
       'accent' in value && isHexColor(value.accent) ? value.accent : undefined,
     authenticating:
       'authenticating' in value &&
       value.authenticating === true &&
-      value.step === 'work',
+      step === 'work',
     provider:
       'provider' in value && isSignupProvider(value.provider)
         ? value.provider

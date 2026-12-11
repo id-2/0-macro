@@ -73,7 +73,7 @@ export const compose = {
       id: 'SC-13',
       name: 'Signature preview bar (collapsible, dismissable)',
       opened:
-        'composer when inbox has a signature and flag enable-email-signatures on (replies: when Add to replies & forwards on)',
+        'composer when inbox has a signature (replies: when Add to replies & forwards on)',
       viewports: BOTH_VIEWPORTS,
     },
     {

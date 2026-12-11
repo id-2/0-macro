@@ -8,8 +8,9 @@ use super::{MAX_KEYS_PER_USER, UserApiKeyServiceImpl};
 use sha2::Digest;
 
 use crate::domain::models::{
-    CreatedUserApiKey, MAX_KEY_NAME_LEN, UserApiKey, UserApiKeyError, UserApiKeyId, UserApiKeyInfo,
-    hash_key,
+    CreatedUserApiKey, KeyDomainKind, KeyDomainViolation, MAX_KEY_NAME_LEN, UserApiKey,
+    UserApiKeyError, UserApiKeyId, UserApiKeyInfo, classify_key_domain, hash_key,
+    validate_app_api_key_not_inference_key, validate_inference_bearer_not_app_api_key,
 };
 use crate::domain::ports::{UserApiKeyService, UserApiKeysRepo};
 
@@ -412,4 +413,78 @@ async fn replace_key_leaves_one_live_key_with_that_name() {
     assert!(live.iter().any(|key| key.id == other.id));
     assert!(live.iter().any(|key| key.id == second.id));
     assert!(!live.iter().any(|key| key.id == first.id));
+}
+
+#[test]
+fn t18_inference_keys_are_rejected_in_app_api_key_header_without_db_lookup() {
+    let inference_keys = [
+        "ROX_aBcDeFgHiJkLmNoPqRsTuVwXyZ012345",
+        "sk-rox-0123456789abcdef0123456789abcdef",
+        "SK-ROX-uppercase-prefix-token",
+        "sk-or-v1-0123456789abcdef0123456789abcdef",
+        "or-0123456789abcdef",
+        "or_0123456789abcdef",
+        "omni-0123456789abcdef",
+        "omni_0123456789abcdef",
+        "  sk-rox-padded-whitespace  ",
+    ];
+
+    for key in inference_keys {
+        assert_eq!(
+            classify_key_domain(key),
+            KeyDomainKind::InferenceKey,
+            "expected inference domain for {key}"
+        );
+        assert_eq!(
+            validate_app_api_key_not_inference_key(key),
+            Err(KeyDomainViolation::InferenceKeyInAppApiHeader),
+            "inference key must be rejected for x-macro-user-api-key: {key}"
+        );
+        assert_eq!(
+            validate_inference_bearer_not_app_api_key(key),
+            Ok(()),
+            "inference key must be allowed on inference bearer boundary: {key}"
+        );
+    }
+}
+
+#[test]
+fn t18_app_api_keys_are_rejected_as_inference_bearer_keys() {
+    let minted = UserApiKey::generate();
+    let minted_bearer = format!("Bearer {}", minted.expose());
+    let app_keys = [
+        minted.expose(),
+        minted_bearer.as_str(),
+        "mak_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        "rox_app_0123456789abcdef",
+        "macro_app_0123456789abcdef",
+        "app_0123456789abcdef",
+        "bearer rox_app_0123456789abcdef",
+    ];
+
+    for key in app_keys {
+        assert_eq!(
+            classify_key_domain(key),
+            KeyDomainKind::AppApiKey,
+            "expected app API domain for {key}"
+        );
+        assert_eq!(
+            validate_inference_bearer_not_app_api_key(key),
+            Err(KeyDomainViolation::AppApiKeyInInferenceBearer),
+            "app API key must be rejected on inference bearer boundary: {key}"
+        );
+        assert_eq!(
+            validate_app_api_key_not_inference_key(key),
+            Ok(()),
+            "app API key must remain accepted on x-macro-user-api-key boundary: {key}"
+        );
+    }
+}
+
+#[test]
+fn t18_legacy_unprefixed_app_keys_stay_allowed_for_app_boundary() {
+    let legacy = "legacy-pre-prefix-user-key";
+    assert_eq!(classify_key_domain(legacy), KeyDomainKind::Unknown);
+    assert_eq!(validate_app_api_key_not_inference_key(legacy), Ok(()));
+    assert_eq!(validate_inference_bearer_not_app_api_key(legacy), Ok(()));
 }

@@ -21,6 +21,9 @@
       "!src/lib/service-clients/service-storage/graphql/generated",
       // Specta output; native diagnostic_wire_types tests check exact drift.
       "!src/observability/generated",
+      // Extension entry/manifest tables; regenerated wholesale by `bun run gen-extension-entries`.
+      "!src/lib/extension-host/entries.generated.ts",
+      "!src/lib/extension-host/manifests.generated.ts",
       "!src/lib/filesystem",
       "!packages/_app-mobile",
       "**/generated/tools",

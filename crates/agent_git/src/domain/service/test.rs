@@ -24,7 +24,7 @@ impl feature_flags::FeatureFlags for Rollout {
         user: &MacroUserIdStr<'_>,
     ) -> Result<feature_flags::FlagSnapshot, rootcause::Report> {
         Ok(feature_flags::FlagSnapshot::new([(
-            agent_credentials::AGENT_TEAMMATES_FLAG.to_owned(),
+            agent_credentials::AGENT_TEAMMATES_FLAG.into(),
             feature_flags::FlagValue::Boolean(self.0 && user.as_ref() == ADMIN),
         )]))
     }

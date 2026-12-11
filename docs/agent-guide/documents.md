@@ -1017,8 +1017,8 @@ neither of which the local stack runs, so verify it against a deployed backend.
 ## Presentations (PowerPoint)
 
 Uploaded `.pptx` files open in the `pptx` block (`/app/pptx/<documentId>`).
-With the `enable-pptx-editor` PostHog flag (on by default in development
-builds; `ENABLE_PPTX_EDITOR` overrides it) the block is a full editor; with the
+With the `enable-pptx-editor-v2` PostHog flag (on by default in every
+build; `ENABLE_PPTX_EDITOR` overrides it) the block is a full editor; with the
 flag off it offers the file for download, as before. The deck is parsed,
 rendered, and edited by the Rust `pptx_engine` compiled to WebAssembly in a
 lazily created module worker, so the first open of a session pays a
@@ -1574,8 +1574,8 @@ installed); `collaboration.browser.e2e.ts` opens several people on one deck. The
 
 Uploaded `.fig` files open in the `fig` block (`/app/fig/<documentId>`), and
 **Design** in the create menu (key **I**, also in project create menus) makes
-a new, empty one. Both are behind the `enable-fig-viewer` PostHog flag (on by
-default in development builds; `ENABLE_FIG_VIEWER` overrides it); with the
+a new, empty one. Both are behind the `enable-fig-viewer-v2` PostHog flag (on by
+default in every build; `ENABLE_FIG_VIEWER` overrides it); with the
 flag off the block offers the file for download. The file is decoded,
 rendered, and edited by the Rust `fig_engine` compiled to WebAssembly, in a
 primary worker plus up to three tile-raster helpers. The canvas composites
@@ -2119,8 +2119,8 @@ its substitute fonts do not verify the appearance of newly edited text.
 Uploaded `.psd` and `.psb` files open in the `psd` block
 (`/app/psd/<documentId>`), and **Photoshop file** in the create menu (key
 **H**, also in project create menus) makes a new 1920 × 1080 document with a
-white Background. Both are behind the `enable-psd-editor` PostHog flag (on
-by default in development builds; `ENABLE_PSD_EDITOR` overrides it); with
+white Background. Both are behind the `enable-psd-editor-v2` PostHog flag (on
+by default in every build; `ENABLE_PSD_EDITOR` overrides it); with
 the flag off the block offers the file for download. The file is read,
 composited, and edited by the Rust `psd_engine` compiled to WebAssembly, in
 one worker. The canvas draws 512 px tiles from a pyramid of scales (the
@@ -2262,7 +2262,7 @@ installed).
 Uploaded `.ai` files open in the `ai` block (`/app/ai/<documentId>`), and
 **Illustrator file** in the create menu (key **V**, also in project create
 menus) makes a new one with a single 1920 × 1080 artboard. Both are behind
-the `enable-ai-editor` PostHog flag (on by default in development builds;
+the `enable-ai-editor-v2` PostHog flag (on by default in every build;
 `ENABLE_AI_EDITOR` overrides it); with the flag off the block offers the
 file for download. The file is read, rendered, and edited by the Rust
 `ai_engine` compiled to WebAssembly, in a primary worker plus up to three
@@ -2995,9 +2995,9 @@ starts with an empty canvas. Cancelling must leave no empty signature box.
 
 ## Word (DOCX) editor
 
-When `enable-docx-editor` is on, uploaded `.docx` files open at
+When `enable-docx-editor-v2` is on, uploaded `.docx` files open at
 `/app/write/<id>` in an editor instead of the PDF preview. The flag is a
-PostHog flag that is on by default in dev mode; set `VITE_ENABLE_DOCX_EDITOR`
+PostHog flag that is on by default in every build; set `VITE_ENABLE_DOCX_EDITOR`
 to override it locally. The header label has a **Beta** badge. Pages are laid
 out and drawn by Rox's own DOCX engine (Rust compiled to wasm, in a worker)
 as `<canvas>` sheets with Word's pagination, so the document's text is not

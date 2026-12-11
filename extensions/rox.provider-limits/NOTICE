@@ -1,0 +1,40 @@
+# Notices for `rox.provider-limits`
+
+`rox.provider-limits` adapts the quota reading model, threshold classification,
+stale-while-error retention, and DeepSeek `/user/balance` response parsing of
+`bb-plugin-usage-tracker` (0.1.17) from
+https://github.com/MateoCerquetella/bb-plugins at commit
+`8a64e1361f77eaf172f6f24376d714f428451d96`, path `plugins/usage-tracker`.
+
+| Rox file | Upstream reference | Mode |
+|---|---|---|
+| `crates/extension_packages/src/provider_limits/mod.rs` | `lib/usage.ts`, `lib/deepseek-balance.ts` | rewritten in Rust |
+| `apps/web/src/extensions/rox.provider-limits/model.ts` | `lib/usage.ts` | rewritten in TypeScript |
+| `apps/web/src/extensions/rox.provider-limits/views.tsx` | `app.tsx` | rewritten in SolidJS |
+
+Not reused: third-party provider logos/trademarks (`lib/provider-marks.ts`),
+macOS Keychain `security` CLI calls, Anthropic OAuth credential scraping,
+`codex app-server` reset consumption, Antigravity CLI probe, Account Pooler,
+trusted DOM content-script injection.
+
+## MIT License (MateoCerquetella/bb-plugins)
+
+Copyright (c) 2026 Mateo Cerquetella
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

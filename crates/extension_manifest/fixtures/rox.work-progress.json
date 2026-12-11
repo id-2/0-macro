@@ -1,0 +1,157 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.work-progress",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "list-tree",
+    "categories": ["agents", "reporting"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "progress" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extWorkProgress", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "parts": [
+    { "id": "reports", "titleKey": "part_reports", "enabledByDefault": false }
+  ],
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "progress",
+      "titleKey": "panel_progress",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "list-tree",
+      "handler": "progressPanel"
+    },
+    {
+      "kind": "chatCard",
+      "id": "progress-card",
+      "tool": "progress-tree",
+      "render": "component",
+      "handler": "progressCard"
+    },
+    {
+      "kind": "command",
+      "id": "open-panel",
+      "titleKey": "command_open_panel",
+      "handler": "openPanel"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "intervals",
+      "titleKey": "panel_intervals",
+      "handler": "intervalsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "progress-tree",
+      "titleKey": "tool_progress_tree_title",
+      "description": "Return the progress tree of the current session: tasks, their status and the last update time.",
+      "hint": "readonly",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "sessionId": { "type": "string" } },
+        "required": ["sessionId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "handler": "toolProgressTree"
+    },
+    {
+      "kind": "agentTool",
+      "id": "update-progress",
+      "titleKey": "tool_update_progress_title",
+      "description": "Set the status of one task of the progress tree. A repeated call with the same arguments changes nothing.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": { "type": "string" },
+          "taskKey": { "type": "string", "maxLength": 200 },
+          "status": { "enum": ["pending", "in-progress", "done", "blocked"] }
+        },
+        "required": ["sessionId", "taskKey", "status"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "handler": "toolUpdateProgress"
+    },
+    {
+      "kind": "agentTool",
+      "id": "report",
+      "part": "reports",
+      "titleKey": "tool_report_title",
+      "description": "Write a short progress report of the session from its progress tree.",
+      "hint": "readonly",
+      "inputSchema": {
+        "type": "object",
+        "properties": { "sessionId": { "type": "string" } },
+        "required": ["sessionId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read", "model.call"],
+      "limits": { "timeoutMs": 20000 },
+      "handler": "toolReport"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "plan-updated",
+      "events": ["session.plan-updated", "session.turn-finished"],
+      "runsOn": "server",
+      "handler": "onPlanUpdated"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "progress-report",
+      "part": "reports",
+      "everySeconds": 900,
+      "requires": ["sessions.read", "model.call"],
+      "handler": "runProgressReport"
+    }
+  ],
+  "permissions": [
+    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
+    {
+      "capability": "model.call",
+      "reasonKey": "perm_model_call_reason",
+      "scope": { "kind": "entities", "objectTypes": ["agent-session"] }
+    }
+  ],
+  "settings": [
+    { "type": "boolean", "key": "show-in-transcript", "labelKey": "setting_show_in_transcript_label", "default": true },
+    {
+      "type": "number",
+      "key": "max-depth",
+      "labelKey": "setting_max_depth_label",
+      "min": 1,
+      "max": 6,
+      "default": 3
+    },
+    {
+      "type": "json",
+      "key": "report-intervals",
+      "labelKey": "setting_report_intervals_label",
+      "descriptionKey": "setting_report_intervals_help",
+      "schema": { "type": "array", "items": { "type": "integer", "minimum": 900 }, "maxItems": 4 },
+      "default": [1800]
+    }
+  ],
+  "dataVersion": 1,
+  "migrations": [{ "toDataVersion": 1, "handler": "migrateToTreePerTask" }],
+  "limits": { "backgroundTaskTimeoutMs": 60000 },
+  "license": "Apache-2.0",
+  "source": { "kind": "clean-room" }
+}

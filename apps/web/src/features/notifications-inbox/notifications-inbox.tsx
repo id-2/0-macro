@@ -1,6 +1,4 @@
-import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
-import { enablePasswords } from '@core/constant/featureFlags';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useUserId } from '@core/context/user';
 import { getDisplayNameParts, tryMacroId } from '@core/user';
@@ -102,11 +100,8 @@ function createAppNotificationsInboxContext(
 /** The Notifications view with the app's feed, notification state and navigation. */
 export function NotificationsInbox() {
   const panel = useSplitPanelOrThrow();
-  const flag = useFeatureFlag(enablePasswords);
-  const enabled = () => !flag().loading && flag().enabled;
-  const team = useCurrentTeamQuery(enabled);
+  const team = useCurrentTeamQuery();
   const passwords = {
-    enabled,
     teamId: () => (team.isSuccess ? team.data?.team.id : undefined),
   };
   const userId = useUserId();

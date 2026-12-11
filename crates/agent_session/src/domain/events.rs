@@ -206,6 +206,18 @@ pub struct TurnEndedMetadata {
     pub queued_remaining: usize,
 }
 
+impl TurnEndedMetadata {
+    /// Returns `true` when `stop_reason` represents an interruption that must also emit
+    /// the extension event `session.turn-interrupted` (v0.2, D12).
+    #[must_use]
+    pub fn is_interrupted(&self) -> bool {
+        matches!(
+            self.stop_reason.trim().to_ascii_lowercase().as_str(),
+            "interrupted" | "cancelled" | "canceled" | "timeout" | "error" | "runtime_disconnected"
+        )
+    }
+}
+
 /// Sanitized public details of a command refused before runtime execution.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "schema", derive(utoipa::ToSchema))]

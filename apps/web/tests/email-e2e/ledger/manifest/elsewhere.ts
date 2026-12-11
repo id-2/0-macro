@@ -155,7 +155,7 @@ export const elsewhere = {
       action: 'Universal input: choose the Email content type',
       trigger: 'select "Content type" > Email',
       source: ['src/features/universal-input/views/universal-composer.tsx'],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'AX-306',
@@ -166,7 +166,7 @@ export const elsewhere = {
       trigger:
         'From selector; recipient inputs ("Cc/Bcc" reveals Cc and Bcc); Subject; body "Outgoing message"',
       source: ['src/features/universal-input/views/email-draft.tsx'],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'AX-049',
@@ -178,7 +178,7 @@ export const elsewhere = {
         'src/features/universal-input/views/universal-composer.tsx',
         'src/features/universal-input/actions.ts',
       ],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'AX-050',
@@ -190,7 +190,7 @@ export const elsewhere = {
         'src/features/universal-input/views/universal-composer.tsx',
         'src/features/universal-input/actions.ts',
       ],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'AX-051',
@@ -202,7 +202,7 @@ export const elsewhere = {
         'src/features/universal-input/views/universal-composer.tsx',
         'src/features/universal-input/actions.ts',
       ],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'AX-307',
@@ -211,7 +211,7 @@ export const elsewhere = {
       action: 'Universal input: open the saved draft or sent thread',
       trigger: 'open action on the "Email draft saved" / "Email sent" result',
       source: ['src/features/universal-input/actions.ts'],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'AX-052',
@@ -549,7 +549,7 @@ export const elsewhere = {
         'src/features/universal-input/actions.ts',
         'src/features/universal-input/core/input.ts',
       ],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'STX-301',
@@ -559,7 +559,7 @@ export const elsewhere = {
         '"Connect Google to send email and create calendar events. Then return here to compose."',
       trigger: 'Email type with no connected inbox',
       source: ['src/features/universal-input/views/universal-composer.tsx'],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
     {
       id: 'STX-302',
@@ -568,7 +568,7 @@ export const elsewhere = {
       state: 'Toast "Could not connect Google. Please try again."',
       trigger: 'Connect Google failed',
       source: ['src/features/universal-input/actions.ts'],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
       note: 'tested: with a consent address the browser refuses to open, which the test answers in place of the auth service',
     },
     {
@@ -578,7 +578,7 @@ export const elsewhere = {
       state: 'Buttons "Saving…" / "Working…" while the save or send is pending',
       trigger: 'save or send pending',
       source: ['src/features/universal-input/views/universal-composer.tsx'],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
       note: 'the result line ("Email draft saved" / "Email sent" and its Open) is never on screen: every host ends the universal input in the step that sets it (the menu closes; on a phone its text clears), and opens what was made (STX-977)',
     },
     {
@@ -914,7 +914,7 @@ export const elsewhere = {
         'src/features/universal-input/universal-input.tsx',
         'src/features/universal-input/actions.ts',
       ],
-      flag: 'enable-universal-input',
+      flag: 'enable-universal-input-v2',
     },
   ],
 } as const satisfies Group;

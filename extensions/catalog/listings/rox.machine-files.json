@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.machine-files",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/xMinor-1/bb-plugins",
+      "commit": "4944f5f9737f20aeccd8e2bb1e6742ca046a3775",
+      "path": "plugins/file-manager",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Machine files",
+        "summary": "Browse, upload and rename files in a directory you grant on a machine."
+      },
+      "ru": {
+        "name": "Файлы машины",
+        "summary": "Просмотр, загрузка и переименование файлов в каталоге машины, к которому вы дали доступ."
+      }
+    },
+    "icon": "folder",
+    "categories": [
+      "files",
+      "agents"
+    ]
+  }
+}

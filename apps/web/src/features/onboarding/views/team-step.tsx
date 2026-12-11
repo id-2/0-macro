@@ -1,12 +1,21 @@
+import { isAllowedHandle } from '@core/constant/mailbox-handle';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import InfoIcon from '@icon/system/regular/info.svg';
 import LinkIcon from '@icon/system/regular/link.svg';
 import { Popover } from '@kobalte/core/popover';
+import {
+  formatTeamProfileUrl,
+  normalizeTeamHandleInput,
+  setPendingTeamCreationOptions,
+  TEAM_STORAGE_CONTRIBUTION_OPTIONS,
+  type TeamVisibility,
+} from '@queries/team/teams';
 import { Button, ToggleSwitch } from '@ui';
 import {
   createMemo,
   createSignal,
+  For,
   type JSX,
   Match,
   Show,
@@ -88,10 +97,10 @@ export function TeamStep(props: {
 
   return (
     <TeamSetup
-      title={referring() ? 'Invite friends.' : undefined}
+      title={referring() ? 'Пригласите друзей.' : undefined}
       subtitle={
         referring()
-          ? 'Get $10 of AI credit for each person who signs up.'
+          ? 'Получите AI-кредиты на $10 за каждого, кто зарегистрируется.'
           : undefined
       }
     >
@@ -100,7 +109,7 @@ export function TeamStep(props: {
           <TeamLoadError onRetry={team.retry} />
         </Match>
         <Match when={team.state().t === 'loading'}>
-          <TeamStatus message="Loading your team…" />
+          <TeamStatus message="Загружаем вашу команду…" />
         </Match>
         <Match when={onTeam(team.state())} keyed>
           {(name) => (
@@ -127,7 +136,7 @@ export function TeamStep(props: {
         <Match when={team.state().t === 'create'}>
           <Show
             when={seed()}
-            fallback={<TeamStatus message="Finding your teammates…" />}
+            fallback={<TeamStatus message="Ищем ваших коллег…" />}
           >
             {(ready) => (
               <Show
@@ -190,7 +199,7 @@ function RecommendedSwitch(props: {
           <span class="text-xs text-ink sm:text-sm">
             {props.children}
             <span class="ml-1 whitespace-nowrap rounded bg-ink/5 px-1 py-0.5 align-middle text-[9px] text-ink-muted opacity-60 sm:ml-2 sm:px-1.5 sm:text-[10px]">
-              recommended
+              рекомендуется
             </span>
           </span>
         }
@@ -268,6 +277,28 @@ function TeamForm(props: {
     ownEmail: props.ownEmail,
     onCreated: (sent) => props.onInvited(sent.length),
   });
+  const [handleInput, setHandleInput] = createSignal('');
+  const [visibility, setVisibility] = createSignal<TeamVisibility>('private');
+  const [storageContributionCapBytes, setStorageContributionCapBytes] =
+    createSignal<number>(0);
+
+  const normalizedHandle = () => normalizeTeamHandleInput(handleInput());
+  const handleInvalid = () =>
+    normalizedHandle().length > 0 && !isAllowedHandle(normalizedHandle());
+  const corporateDomain = () =>
+    form.domain && form.domain.toLowerCase() !== 'rox.one'
+      ? form.domain
+      : undefined;
+
+  const handleCreate = () => {
+    setPendingTeamCreationOptions({
+      handle: normalizedHandle() || undefined,
+      visibility: visibility(),
+      storageContributionCapBytes: storageContributionCapBytes(),
+    });
+    fireAndForget(form.create(), 'onboarding');
+  };
+
   return (
     <div class="flex flex-col gap-3">
       <TeamSetupFields
@@ -275,22 +306,94 @@ function TeamForm(props: {
         name={form.name()}
         emails={form.slots()}
         disabled={form.pending() || props.finishing}
-        hint="Invite teammates now for $10 AI credit each"
+        hint="Пригласите коллег сейчас — по $10 AI-кредитов каждому"
         onNameChange={form.setName}
         onEmailChange={form.setSlot}
         onRemoveEmail={form.removeSlot}
         onAddEmail={form.addSlot}
       >
-        <Show when={form.domain}>
+        <div class="flex w-full flex-col gap-4 border-t border-edge-muted pt-6">
+          <label class="flex flex-col gap-2 text-sm text-ink-muted">
+            Публичный @handle команды
+            <div class="flex items-center gap-1.5">
+              <span class="text-sm text-ink-muted">@</span>
+              <input
+                id="team-handle"
+                type="text"
+                value={handleInput()}
+                disabled={form.pending() || props.finishing}
+                placeholder="acme"
+                aria-invalid={handleInvalid()}
+                onInput={(e) => setHandleInput(e.currentTarget.value)}
+                class="obf-input flex-1 min-w-0 rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-ink"
+              />
+            </div>
+            <Show when={normalizedHandle() && !handleInvalid()}>
+              <span class="font-mono text-xs text-ink-muted">
+                {formatTeamProfileUrl(normalizedHandle())}
+              </span>
+            </Show>
+            <Show when={handleInvalid()}>
+              <span class="text-xs text-failure-ink">
+                Используйте 3–32 символа (a–z, 0–9, ., _, -) без системных имён
+              </span>
+            </Show>
+          </label>
+
+          <div class="flex flex-col gap-2">
+            <span class="text-sm text-ink-muted">Приватность команды</span>
+            <div class="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant={visibility() === 'private' ? 'primary' : 'secondary'}
+                disabled={form.pending() || props.finishing}
+                onClick={() => setVisibility('private')}
+              >
+                Закрытая (по умолчанию)
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={visibility() === 'public' ? 'primary' : 'secondary'}
+                disabled={form.pending() || props.finishing}
+                onClick={() => setVisibility('public')}
+              >
+                Публичная
+              </Button>
+            </div>
+          </div>
+
+          <label class="flex flex-col gap-2 text-sm text-ink-muted">
+            Вклад в общий диск команды
+            <select
+              id="team-storage-contribution"
+              disabled={form.pending() || props.finishing}
+              value={String(storageContributionCapBytes())}
+              onChange={(e) =>
+                setStorageContributionCapBytes(Number(e.currentTarget.value))
+              }
+              class="rounded-lg border border-edge bg-surface px-3 py-2 text-sm text-ink outline-none focus:border-ink"
+            >
+              <For each={TEAM_STORAGE_CONTRIBUTION_OPTIONS}>
+                {(option) => (
+                  <option value={String(option.bytes)}>{option.label}</option>
+                )}
+              </For>
+            </select>
+          </label>
+        </div>
+
+        <Show when={corporateDomain()}>
           {(domain) => (
             <div class="flex w-full flex-col gap-4 border-t border-edge-muted pt-6">
               <RecommendedSwitch
                 checked={form.allowDomainJoin()}
                 onChange={form.setAllowDomainJoin}
-                infoLabel="About domain join"
-                info={`Anyone who signs up with an @${domain()} email joins this team automatically. You can turn this off later in Settings.`}
+                infoLabel="О присоединении по домену"
+                info={`Все, кто зарегистрируется с почтой @${domain()}, автоматически присоединятся к этой команде. Это можно отключить позже в настройках.`}
               >
-                Allow @{domain()} emails to join
+                Разрешить присоединение с почтой @{domain()}
               </RecommendedSwitch>
               {/* The notice invites colleagues to join by domain, so it
                   reads as off and can't be turned on without domain join. */}
@@ -298,10 +401,10 @@ function TeamForm(props: {
                 checked={form.notifyDomain()}
                 disabled={!form.allowDomainJoin()}
                 onChange={form.setNotifyDomain}
-                infoLabel="About the team email"
-                info={`We'll email your @${domain()} contacts who aren't on Rox yet to let them know the team exists. Needs domain join on.`}
+                infoLabel="О письме для команды"
+                info={`Мы напишем вашим контактам @${domain()}, которых ещё нет в Rox, чтобы сообщить о команде. Требуется присоединение по домену.`}
               >
-                Notify your team via email
+                Сообщить команде по почте
               </RecommendedSwitch>
             </div>
           )}
@@ -310,15 +413,15 @@ function TeamForm(props: {
       <ContinueButton
         label={
           props.finishing
-            ? 'Opening your workspace…'
+            ? 'Открываем ваше рабочее пространство…'
             : form.pending()
-              ? 'Creating workspace…'
+              ? 'Создаём рабочее пространство…'
               : form.invites().length > 0
-                ? `Create team & invite ${form.invites().length}`
-                : 'Create team'
+                ? `Создать команду и пригласить ${form.invites().length}`
+                : 'Создать команду'
         }
-        disabled={!form.canCreate() || props.finishing}
-        onClick={() => fireAndForget(form.create(), 'onboarding')}
+        disabled={!form.canCreate() || handleInvalid() || props.finishing}
+        onClick={handleCreate}
       />
     </div>
   );
@@ -345,7 +448,7 @@ function ReferralForm(props: {
         <InviteEmailList
           id="referral"
           emails={form.slots()}
-          person="Friend"
+          person="Друг"
           placeholder="friend@example.com"
           onEmailChange={form.setSlot}
           onRemoveEmail={form.removeSlot}
@@ -355,18 +458,18 @@ function ReferralForm(props: {
       <ContinueButton
         label={
           props.finishing
-            ? 'Opening your workspace…'
+            ? 'Открываем ваше рабочее пространство…'
             : form.sending()
-              ? 'Sending invites…'
+              ? 'Отправляем приглашения…'
               : count() === 0
-                ? 'Send invites'
-                : `Send ${count()} ${count() === 1 ? 'invite' : 'invites'}`
+                ? 'Отправить приглашения'
+                : `Отправить приглашения: ${count()}`
         }
         disabled={count() === 0 || form.sending() || props.finishing}
         onClick={() => fireAndForget(form.send(), 'onboarding')}
         secondary={
           <SecondaryButton
-            label="Copy referral link"
+            label="Скопировать реферальную ссылку"
             icon={<LinkIcon class="size-5 shrink-0" aria-hidden="true" />}
             disabled={form.copying() || props.finishing}
             onClick={() => fireAndForget(form.copyLink(), 'onboarding')}

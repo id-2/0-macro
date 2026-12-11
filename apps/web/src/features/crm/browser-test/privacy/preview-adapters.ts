@@ -121,7 +121,7 @@ export const [lastToast, setLastToast] = createSignal('');
 export const toast = { success: setLastToast, failure: setLastToast };
 export const useFeatureFlag = (flag: { key: string }) => () => ({
   enabled:
-    flag.key === 'enable-crm-thread-exclusions' && !params.has('flag-off'),
+    flag.key === 'enable-crm-thread-exclusions-v2' && !params.has('flag-off'),
   loading: false,
 });
 function response() {

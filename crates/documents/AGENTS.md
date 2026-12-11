@@ -85,6 +85,14 @@ word docs, Illustrator/Photoshop files).
   and runs UploadFile's `DocumentCreator::upload_file`, minting the project
   receipt from the caller like the tool. It exists for clients that cannot PUT
   to presigned storage URLs, such as code mode's sandbox.
+- `src/outbound/storage_provider.rs` (`crypto`, `drive`, `registry`, `s3`):
+  switchable `StorageProvider` (`S3` / server-side `GoogleDriveAdapter` over
+  Drive API v3 `drive.file`) with envelope AES-256-GCM encryption
+  (`EnvelopeCipher` + server-side `OwnerKeyRing`), `ROX_DRIVE_EXPECTED_OWNER` +
+  pinned `permissionId` verification, resumable uploads, dual SHA-256 checks,
+  `storage_object_providers` registry (`PgStorageObjectRegistry`), legacy S3
+  fallback, verified S3 <-> Drive migration, `drive_writes_enabled` kill-switch,
+  and `user_quota::storage_quota` integration (RX-10).
 
 ## Scope
 

@@ -1,13 +1,11 @@
 export const ONBOARDING_STEPS = [
   'welcome',
-  'vision',
   'security',
   'handle',
   'work',
   'personal',
   'tools',
   'team',
-  'plan',
   'routines',
 ] as const;
 export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
@@ -18,14 +16,11 @@ export type StepOutcome = 'completed' | 'skipped';
 /** The opening slides that share the story stage's measured handoffs. */
 export type StoryStep = Extract<
   OnboardingStep,
-  'welcome' | 'vision' | 'security' | 'tools'
+  'welcome' | 'security' | 'tools'
 >;
 
 export const isStoryStep = (step: OnboardingStep): step is StoryStep =>
-  step === 'welcome' ||
-  step === 'vision' ||
-  step === 'security' ||
-  step === 'tools';
+  step === 'welcome' || step === 'security' || step === 'tools';
 
 export function nextOnboardingStep(
   step: OnboardingStep,
@@ -44,36 +39,48 @@ export function previousOnboardingStep(
   return index > 0 ? ONBOARDING_STEPS[index - 1] : undefined;
 }
 
-/** A `?step` value that names a current onboarding step. */
+/** A step name from an earlier flow that may still appear in links. */
+export type LegacyOnboardingStep = 'vision' | 'plan';
+export type OnboardingStepParam = OnboardingStep | LegacyOnboardingStep;
+
+/** A `?step` value that names a current step or a legacy one to migrate. */
 export function parseOnboardingStepParam(
   value: unknown
-): OnboardingStep | undefined {
+): OnboardingStepParam | undefined {
   const raw = Array.isArray(value) ? value[0] : value;
   if (typeof raw !== 'string') return undefined;
+  if (raw === 'vision' || raw === 'plan') return raw;
   return ONBOARDING_STEPS.find((step) => step === raw);
 }
 
 /**
- * Where to open the flow.
- * Checkout return, then saved progress (including legacy names), then a
+ * Where to open the flow: saved progress (including legacy names), then a
  * `?step` link, then welcome. A Google sign-up return is passed in as `work`.
+ * `teamSkipped` is set when the viewer already belongs to a team.
  */
 export function restoreOnboardingStep(
   saved: unknown,
-  checkoutReturn = false,
-  requestedStep?: unknown
+  requestedStep?: unknown,
+  options: { teamSkipped?: boolean } = {}
 ): OnboardingStep {
-  if (checkoutReturn) return 'plan';
-  const resumed = resumeSavedStep(saved);
+  const teamSkipped = options.teamSkipped ?? false;
+  const resumed = resumeSavedStep(saved, teamSkipped);
   if (resumed) return resumed;
-  return parseOnboardingStepParam(requestedStep) ?? 'welcome';
+  const requested = parseOnboardingStepParam(requestedStep);
+  return (requested && resumeSavedStep(requested, teamSkipped)) ?? 'welcome';
 }
 
-/** Migrate in-progress sessions from the previous flow without losing OAuth returns. */
-function resumeSavedStep(saved: unknown): OnboardingStep | undefined {
+/** Migrate in-progress sessions from earlier flows without losing OAuth returns. */
+function resumeSavedStep(
+  saved: unknown,
+  teamSkipped: boolean
+): OnboardingStep | undefined {
   if (typeof saved !== 'string') return undefined;
   if (saved === 'email') return 'handle';
   if (saved.startsWith('connect-')) return 'tools';
-  if (saved === 'building' || saved === 'summary') return 'plan';
+  if (saved === 'vision') return 'security';
+  // The paid-plan step sat after the team step; resume at its successor.
+  if (saved === 'plan' || saved === 'building' || saved === 'summary')
+    return teamSkipped ? 'routines' : 'team';
   return ONBOARDING_STEPS.find((step) => step === saved);
 }

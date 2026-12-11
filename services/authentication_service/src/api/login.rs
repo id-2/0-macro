@@ -43,30 +43,36 @@ pub fn router(state: ApiContext) -> Router<ApiContext> {
         )
         .route(
             "/passwordless/passkey/challenge",
-            post(passkey::challenge).layer(ServiceBuilder::new().layer(
-                axum::middleware::from_fn_with_state(
-                    state.clone(),
-                    middleware::rate_limit::passwordless::handler,
-                ),
-            )),
+            post(passkey::challenge).layer(
+                ServiceBuilder::new()
+                    .layer(CookieManagerLayer::new())
+                    .layer(axum::middleware::from_fn_with_state(
+                        state.clone(),
+                        middleware::rate_limit::passwordless::handler,
+                    )),
+            ),
         )
         .route(
             "/passwordless/passkey",
-            post(passkey::register_passkey).layer(ServiceBuilder::new().layer(
-                axum::middleware::from_fn_with_state(
-                    state.clone(),
-                    middleware::rate_limit::passwordless::handler,
-                ),
-            )),
+            post(passkey::register_passkey).layer(
+                ServiceBuilder::new()
+                    .layer(CookieManagerLayer::new())
+                    .layer(axum::middleware::from_fn_with_state(
+                        state.clone(),
+                        middleware::rate_limit::passwordless::handler,
+                    )),
+            ),
         )
         .route(
             "/passwordless/passkey/assert",
-            post(passkey::assert_passkey).layer(ServiceBuilder::new().layer(
-                axum::middleware::from_fn_with_state(
-                    state.clone(),
-                    middleware::rate_limit::passwordless::handler,
-                ),
-            )),
+            post(passkey::assert_passkey).layer(
+                ServiceBuilder::new()
+                    .layer(CookieManagerLayer::new())
+                    .layer(axum::middleware::from_fn_with_state(
+                        state.clone(),
+                        middleware::rate_limit::passwordless::handler,
+                    )),
+            ),
         )
         .route(
             "/password",

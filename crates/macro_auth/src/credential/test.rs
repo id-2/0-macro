@@ -254,3 +254,70 @@ fn access_token_sources_are_the_first_bearer_and_the_last_cookie() {
         Some("one")
     );
 }
+
+#[test]
+fn host_only_scope_rejects_legacy_domain_cookies_and_accepts_host_prefix() {
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::COOKIE,
+        "macro-access-token=legacy-token".parse().unwrap(),
+    );
+    let parsed = parse_with_scope(
+        &headers,
+        None,
+        Environment::Production,
+        SessionCookieScope::HostOnly,
+    );
+    assert_eq!(parsed.sources.cookie, None);
+    assert_eq!(parsed.credential.unwrap().kind, CredentialKind::None);
+
+    headers.insert(
+        header::COOKIE,
+        "macro-access-token=legacy-token; __Host-rox-access-token=host-token"
+            .parse()
+            .unwrap(),
+    );
+    let parsed = parse_with_scope(
+        &headers,
+        None,
+        Environment::Production,
+        SessionCookieScope::HostOnly,
+    );
+    assert_eq!(parsed.sources.cookie.as_deref(), Some("host-token"));
+    let cred = parsed.credential.unwrap();
+    assert_eq!(
+        cred.kind,
+        CredentialKind::UserToken {
+            token: "host-token".to_owned(),
+            source: TokenSource::Cookie,
+        }
+    );
+    assert_eq!(cred.user_tokens, vec!["host-token"]);
+}
+
+#[test]
+fn domain_scope_prioritizes_host_prefix_cookie_over_legacy_regardless_of_order() {
+    for raw in [
+        "__Host-rox-access-token=host-token; macro-access-token=legacy-token",
+        "macro-access-token=legacy-token; __Host-rox-access-token=host-token",
+    ] {
+        let mut headers = HeaderMap::new();
+        headers.insert(header::COOKIE, raw.parse().unwrap());
+        let parsed = parse_with_scope(
+            &headers,
+            None,
+            Environment::Production,
+            SessionCookieScope::Domain,
+        );
+        assert_eq!(parsed.sources.cookie.as_deref(), Some("host-token"));
+        let cred = parsed.credential.unwrap();
+        assert_eq!(
+            cred.kind,
+            CredentialKind::UserToken {
+                token: "host-token".to_owned(),
+                source: TokenSource::Cookie,
+            }
+        );
+        assert_eq!(cred.user_tokens, vec!["host-token", "legacy-token"]);
+    }
+}

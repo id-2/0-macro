@@ -30,8 +30,11 @@ mod test;
 pub use super::models::MAX_DESCRIPTION_CHARS;
 /// Most variables a template can mark.
 pub const MAX_VARIABLES: usize = 100;
-/// PostHog rollout shared with the web app; missing or failed evaluations stay off.
-pub const ROUTINE_SHARING_FLAG: &str = "enable-routine-sharing";
+/// PostHog rollout shared with the web app. A product capability: it reads
+/// `enable-routine-sharing-v2` and is on unless the provider answers `false`
+/// for the user.
+pub const ROUTINE_SHARING_FLAG: feature_flags::ProductKey =
+    feature_flags::product_key!("enable-routine-sharing");
 
 /// How a variable is filled when someone activates the template.
 #[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, ToSchema)]
@@ -168,20 +171,16 @@ impl<Actions, Templates, Flags: FeatureFlags>
 
     #[tracing::instrument(name = "routine.sharing_flag", err, skip_all)]
     async fn require_sharing(&self, user: Option<&MacroUserIdStr<'_>>) -> Result<()> {
-        let (Some(flags), Some(user)) = (&self.flags, user) else {
+        // Templates belong to people: a principal without a user never
+        // shares, reads or activates one, whatever the rollout says.
+        let Some(user) = user else {
             anyhow::bail!(ActionPolicyError::NotFound);
         };
-        let enabled = flags
-            .load(user)
+        // The user's explicit answer, else on: no provider, a failed load
+        // and a missing key keep sharing available.
+        if !feature_flags::product_enabled_for(self.flags.as_ref(), user, ROUTINE_SHARING_FLAG)
             .await
-            .inspect_err(|error| {
-                tracing::warn!(
-                    ?error,
-                    "feature flags unavailable; routine sharing stays off"
-                );
-            })
-            .is_ok_and(|snapshot| snapshot.is_enabled(ROUTINE_SHARING_FLAG));
-        if !enabled {
+        {
             anyhow::bail!(ActionPolicyError::NotFound);
         }
         Ok(())

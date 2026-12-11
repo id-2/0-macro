@@ -1,0 +1,40 @@
+# Notices for `rox.side-chat`
+
+`rox.side-chat` adapts `@deepseek-ai/dsh-client-ui-sidechat` (0.2.3-alpha.4) from
+https://github.com/deepseek-ai/deepseek-harness at commit
+`da0d9842537f4ce472691d53ad9467eaa5a0b0a8` (short rev `da0d9842`),
+path `packages/experimental/client-ui-sidechat`.
+
+## List of changes
+
+| Rox file | Upstream counterpart | Mode | Summary of change |
+|---|---|---|---|
+| `crates/extension_packages/src/side_chat/title.rs` | `src/client/control.ts:20-37` | Ported to Rust | Ported `incrementedTitle` and `increasedForkTitle` preserving ASCII `(N)` and full-width `（N）` numbering while skipping taken titles. |
+| `crates/extension_packages/src/side_chat/fork.rs` | `src/fork.ts` | Rewritten in Rust | Rewritten for Rox conversations/sessions with explicit cut message id, idempotent `operationId`, `NO_STARTED_TURN` / `SIDE_SOURCE` / `SUBAGENT_SOURCE` refusals, and strict source immutability. |
+| `crates/extension_packages/src/side_chat/projection.rs` | `src/projection.ts` | Rewritten in Rust | Rewritten over Rox extension storage (`links/<source>/<child>`, `child/<child>`) with deduplication and clean delete-data support. |
+| `apps/web/src/extensions/rox.side-chat/views.tsx` | `src/client/*` (React) | Rewritten in SolidJS | Implemented split side pane with source message backlink, reply input, return-to-main action, and source side-panel list. |
+
+Not reused: `IconCompareSplitOutlineRegular`, upstream React/Cordis runtime,
+and synthetic closers for in-flight turns (v1 branches at completed messages).
+
+## MIT License
+
+Copyright (c) 2026 DeepSeek
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

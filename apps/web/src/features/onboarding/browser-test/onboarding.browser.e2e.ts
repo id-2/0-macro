@@ -9,39 +9,35 @@ import {
   openFixture,
 } from './fixture-page';
 
-test('a new user signs up, connects everything, and starts the trial', async ({
+test('a new user signs up, connects everything, and finishes on Free', async ({
   page,
 }) => {
   await openFixture(page, '/?view=signup', { viewer: null });
 
-  await expect(heading(page, 'Create your workspace')).toBeVisible();
-  await accentSwatch(page, 'Coral').click();
-  await expect(page.getByRole('radio', { name: 'Coral' })).toBeChecked();
-  await page.getByRole('button', { name: 'Get started' }).click();
+  await expect(heading(page, 'Создайте рабочее пространство')).toBeVisible();
+  await accentSwatch(page, 'Коралловый').click();
+  await expect(page.getByRole('radio', { name: 'Коралловый' })).toBeChecked();
+  await page.getByRole('button', { name: 'Начать' }).click();
   await expect(
-    heading(page, 'Which features do you want to try first?')
+    heading(page, 'Рабочее пространство, которому можно доверять.')
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(
-    heading(page, 'A workspace built to earn your trust.')
-  ).toBeVisible();
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Продолжить' }).click();
 
   // Google sign-up leaves the page; the account exists when it returns.
-  await page.getByRole('button', { name: 'Continue with Google' }).click();
-  await expect(heading(page, /Connect your work/)).toBeVisible();
+  await page.getByRole('button', { name: 'Продолжить с Google' }).click();
+  await expect(heading(page, /Подключите рабочую/)).toBeVisible();
   expect((await fakeWorld(page)).accent).toBe('#f77d67');
 
   // Inbox OAuth is a full-page round-trip back into the same step.
-  await page.getByRole('button', { name: 'Import work email' }).click();
+  await page.getByRole('button', { name: 'Импортировать рабочую почту' }).click();
   await expect(page.getByText('ada@acme.com')).toBeVisible();
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Продолжить' }).click();
 
-  await expect(heading(page, /Add your personal/)).toBeVisible();
-  await page.getByRole('button', { name: 'Skip for now' }).click();
+  await expect(heading(page, /Добавьте личную/)).toBeVisible();
+  await page.getByRole('button', { name: 'Пропустить пока' }).click();
 
   await expect(heading(page, 'Connect your tools.')).toBeVisible();
-  await page.getByLabel('Search integrations and MCPs').fill('lin');
+  await page.getByLabel('Поиск интеграций и MCP').fill('lin');
   await expect(page.getByRole('button', { name: /Notion/ })).toHaveCount(0);
   await page.getByRole('button', { name: 'Connect Linear' }).click();
   await expect(
@@ -54,7 +50,9 @@ test('a new user signs up, connects everything, and starts the trial', async ({
   await expect(page.getByLabel('Teammate 1 email')).toHaveValue(
     'grace@acme.com'
   );
-  await page.getByRole('button', { name: 'Create team & invite 2' }).click();
+  await page
+    .getByRole('button', { name: 'Создать команду и пригласить 2' })
+    .click();
   await expect(page.getByText("You're on Acme")).toBeVisible();
   await page.getByRole('button', { name: 'Copy invite link' }).click();
   await expect
@@ -62,43 +60,45 @@ test('a new user signs up, connects everything, and starts the trial', async ({
     .toContainEqual({ action: 'invite_link_copied' });
   await page.getByRole('button', { name: 'Continue' }).click();
 
-  await expect(heading(page, 'Free Claude & GPT for 30 days.')).toBeVisible();
-  await expect(page.getByRole('textbox')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Start 30 day trial' }).click();
-
-  // Stripe returns on the success leg; the flow waits for the webhook's license.
+  // No features, trial, or Pro screen: the team step finishes onboarding free.
+  await expect(
+    heading(page, 'Which features do you want to try first?')
+  ).toHaveCount(0);
+  await expect(heading(page, 'Free Claude & GPT for 30 days.')).toHaveCount(0);
   await expectLanded(page, 'Entered Rox at /home');
   const world = await fakeWorld(page);
   expect(world.viewer).toMatchObject({
     tutorialComplete: true,
-    licensed: true,
+    licensed: false,
   });
   expect(world.teams).toEqual([{ name: 'Acme' }]);
   expect(world.connectedTools).toEqual(['linear']);
+  expect(await fakeEvents(page)).toContainEqual({
+    event: 'onboarding_v4_completed',
+    data: expect.objectContaining({ plan: 'free' }),
+  });
 });
 
 test('a deep link survives the inbox OAuth round-trip', async ({ page }) => {
   await openFixture(page, '/?view=flow&next=/channel/launch');
-  await page.getByRole('button', { name: 'Get started' }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('button', { name: 'Начать' }).click();
+  await page.getByRole('button', { name: 'Продолжить' }).click();
 
-  await page.getByRole('button', { name: 'Import work email' }).click();
+  await page.getByRole('button', { name: 'Импортировать рабочую почту' }).click();
   await expect(page.getByText('ada@acme.com')).toBeVisible();
   expect(new URL(page.url()).searchParams.get('next')).toBeNull();
 
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('button', { name: 'Продолжить' }).click();
+  await page.getByRole('button', { name: 'Пропустить пока' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   // A work domain must create its team; there is no Skip on this step.
-  await page.getByRole('button', { name: 'Create team & invite 2' }).click();
+  await page.getByRole('button', { name: 'Создать команду и пригласить 2' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: 'Continue with Free' }).last().click();
 
   await expectLanded(page, 'Entered Rox at /channel/launch');
 });
 
-test('an email link opens the dropped step and a new session keeps later progress', async ({
+test('a removed step link resumes at the team step without a Pro screen', async ({
   page,
 }) => {
   await openFixture(page, '/?view=flow&step=plan', {
@@ -110,20 +110,21 @@ test('an email link opens the dropped step and a new session keeps later progres
       },
     ],
   });
-  await expect(heading(page, 'Free Claude & GPT for 30 days.')).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Start 30 day trial' })
-  ).toBeVisible();
-  expect(await fakeEvents(page)).toContainEqual({
-    event: 'onboarding_v4_started',
-    data: { signup_method: 'google', entry_step: 'plan' },
+  await expect(heading(page, 'Built for teams.')).toBeVisible();
+  await expect(heading(page, 'Free Claude & GPT for 30 days.')).toHaveCount(0);
+  await expect(heading(page, 'Get more with Pro.')).toHaveCount(0);
+
+  await page.evaluate(() => {
+    localStorage.setItem(
+      'onboarding-flow-step',
+      JSON.stringify({ user: 'macro|ada@acme.com', step: 'plan' })
+    );
   });
+  await page.reload();
+  await expect(heading(page, 'Built for teams.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Back to previous step' }).click();
-  await expect(heading(page, 'Built for teams.')).toBeVisible();
-  await page.evaluate(() => sessionStorage.clear());
-  await page.goto('/?view=flow');
-  await expect(heading(page, 'Built for teams.')).toBeVisible();
+  await expect(heading(page, 'Connect your tools.')).toBeVisible();
 });
 
 test('a work-email link shows the inbox that is already connected', async ({
@@ -138,157 +139,27 @@ test('a work-email link shows the inbox that is already connected', async ({
       },
     ],
   });
-  await expect(heading(page, /Connect your work/)).toBeVisible();
-  await expect(page.getByText('Work email connected')).toBeVisible();
+  await expect(heading(page, /Подключите рабочую/)).toBeVisible();
+  await expect(page.getByText('Рабочая почта подключена')).toBeVisible();
   await expect(page.getByText('ada@acme.com')).toBeVisible();
 });
 
 test('an unknown step link starts at welcome', async ({ page }) => {
   await openFixture(page, '/?view=flow&step=not-a-step');
-  await expect(heading(page, 'Create your workspace')).toBeVisible();
+  await expect(heading(page, 'Создайте рабочее пространство')).toBeVisible();
 });
 
-test('Free, Pro, and Max appear below the unchanged trial offer', async ({
+test('a legacy checkout return cannot open a Pro or trial screen', async ({
   page,
 }) => {
-  await openFixture(page, '/?view=flow&next=/md/notes');
-  await page.evaluate(() => {
-    localStorage.setItem(
-      'onboarding-flow-step',
-      JSON.stringify({ user: 'macro|ada@acme.com', step: 'plan' })
-    );
-  });
-  await page.reload();
-
-  await expect(heading(page, 'Free Claude & GPT for 30 days.')).toBeVisible();
-  await expect(
-    page.getByRole('button', { name: 'Start 30 day trial' })
-  ).toBeInViewport();
-  const comparison = page.getByRole('table', {
-    name: 'Compare Free, Pro, and Max plans',
-  });
-  await expect(comparison).not.toBeInViewport();
-  await page.getByRole('button', { name: 'See more' }).click();
-  await expect(comparison).toBeInViewport();
-  for (const name of ['Free', 'Pro', 'Max']) {
-    await expect(
-      comparison.getByRole('columnheader', { name: new RegExp(`^${name}`) })
-    ).toBeVisible();
-  }
-  await expect(comparison).toContainText('10× usage');
-  await expect(comparison).not.toContainText('at cost');
-  await page.getByRole('button', { name: 'Continue with Pro' }).click();
-  await expect(
-    page.getByRole('button', { name: 'Start 30 day trial' })
-  ).toBeInViewport();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'See more' }).click();
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth
-    )
-  ).toBe(true);
-  await page.getByRole('button', { name: 'Continue with Free' }).last().click();
-
-  await expectLanded(page, 'Entered Rox at /md/notes');
-  expect(await fakeEvents(page)).toContainEqual({
-    event: 'onboarding_v4_completed',
-    data: expect.objectContaining({ plan: 'free' }),
-  });
-});
-
-test('Max checkout returns with a licensed account and no trial', async ({
-  page,
-}) => {
-  await openFixture(page, '/?view=flow');
-  await page.evaluate(() => {
-    localStorage.setItem(
-      'onboarding-flow-step',
-      JSON.stringify({ user: 'macro|ada@acme.com', step: 'plan' })
-    );
-  });
-  await page.reload();
-  await page.getByRole('button', { name: 'Continue with Max' }).click();
-  await expectLanded(page, 'Entered Rox at /home');
-  expect((await fakeWorld(page)).viewer).toMatchObject({
-    tutorialComplete: true,
-    licensed: true,
-  });
-  expect(await fakeEvents(page)).toContainEqual({
-    event: 'onboarding_v4_completed',
-    data: expect.objectContaining({ plan: 'max' }),
-  });
-});
-
-test('cancelling checkout returns to a retryable trial offer', async ({
-  page,
-}) => {
-  await openFixture(page, '/?view=flow', { checkoutOutcome: 'cancel' });
-  await page.evaluate(() => {
-    localStorage.setItem(
-      'onboarding-flow-step',
-      JSON.stringify({ user: 'macro|ada@acme.com', step: 'plan' })
-    );
-  });
-  await page.reload();
-  await page.getByRole('button', { name: 'Start 30 day trial' }).click();
-
-  await expect(page).toHaveURL(/subscriptionCancel=true/);
-  await expect(
-    page.getByRole('button', { name: 'Start 30 day trial' })
-  ).toBeEnabled();
-  expect((await fakeWorld(page)).viewer?.tutorialComplete).toBe(false);
-});
-
-test('an ineligible trial explains itself instead of charging', async ({
-  page,
-}) => {
-  const message =
-    'The 30-day trial is only available for your first Premium subscription';
-  await openFixture(page, '/?view=flow', { failures: { checkout: message } });
-  await page.evaluate(() => {
-    localStorage.setItem(
-      'onboarding-flow-step',
-      JSON.stringify({ user: 'macro|ada@acme.com', step: 'plan' })
-    );
-  });
-  await page.reload();
-  await page.getByRole('button', { name: 'Start 30 day trial' }).click();
-
-  await expect(page.getByRole('status', { name: 'Notifications' })).toHaveText(
-    'The 30-day trial is only available for your first Pro subscription'
-  );
-  await expect(
-    page.getByRole('button', { name: 'Start 30 day trial' })
-  ).toBeEnabled();
-  await expect(page).not.toHaveURL(/subscription/);
-});
-
-test('an invite’s free months replace the trial and keep its promotion', async ({
-  page,
-}) => {
-  await openFixture(page, '/?view=flow', {
-    inviteOffer: {
-      firstName: 'Ada',
-      freeMonths: 3,
-      linkId: 'link-1',
-      promoCode: 'ADA3',
-      redeemedAt: '2026-10-01T00:00:00Z',
-    },
-  });
-  await page.evaluate(() => {
-    localStorage.setItem(
-      'onboarding-flow-step',
-      JSON.stringify({ user: 'macro|ada@acme.com', step: 'plan' })
-    );
-  });
-  await page.reload();
+  await openFixture(page, '/?view=flow&subscriptionSuccess=true&type=premium');
+  await expect(heading(page, 'Создайте рабочее пространство')).toBeVisible();
+  await expect(heading(page, 'Your workspace is ready.')).toHaveCount(0);
+  await expect(heading(page, 'Get more with Pro.')).toHaveCount(0);
+  await expect(heading(page, 'Free Claude & GPT for 30 days.')).toHaveCount(0);
   await expect(
     page.getByRole('button', { name: 'Start 30 day trial' })
   ).toHaveCount(0);
-  await page.getByRole('button', { name: 'Claim your free months' }).click();
-  await expectLanded(page, 'Entered Rox at /home');
-  expect((await fakeWorld(page)).viewer?.licensed).toBe(true);
 });
 
 test('an existing team member just confirms and moves on', async ({ page }) => {
@@ -302,7 +173,11 @@ test('an existing team member just confirms and moves on', async ({ page }) => {
   await page.reload();
   await expect(page.getByText("You're on Acme")).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(heading(page, 'Free Claude & GPT for 30 days.')).toBeVisible();
+  await expectLanded(page, 'Entered Rox at /home');
+  expect(await fakeEvents(page)).toContainEqual({
+    event: 'onboarding_v4_completed',
+    data: expect.objectContaining({ plan: 'free' }),
+  });
 });
 
 test('a personal address refers friends instead of creating a team', async ({
@@ -318,12 +193,16 @@ test('a personal address refers friends instead of creating a team', async ({
     );
   });
   await page.reload();
-  await expect(heading(page, 'Invite friends.')).toBeVisible();
+  await expect(heading(page, 'Пригласите друзей.')).toBeVisible();
   await expect(page.getByText('Workspace name')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Copy referral link' }).click();
-  await page.getByLabel('Friend 1 email').fill('grace@example.com');
-  await page.getByRole('button', { name: 'Send 1 invite' }).click();
-  await expect(heading(page, 'Free Claude & GPT for 30 days.')).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Скопировать реферальную ссылку' })
+    .click();
+  await page.getByLabel('Друг 1 email').fill('grace@example.com');
+  await page
+    .getByRole('button', { name: 'Отправить приглашения: 1' })
+    .click();
+  await expectLanded(page, 'Entered Rox at /home');
   const world = await fakeWorld(page);
   expect(world.teams).toEqual([]);
   expect((await fakeEvents(page)).map((e) => e.data)).toEqual(
@@ -343,7 +222,7 @@ test('staff can bypass onboarding from any step', async ({ page }) => {
       licensed: false,
     },
   });
-  await expect(heading(page, 'Create your workspace')).toBeVisible();
+  await expect(heading(page, 'Создайте рабочее пространство')).toBeVisible();
   await page.getByRole('button', { name: 'Bypass' }).click();
   await expectLanded(page, 'Entered Rox at /home');
   expect((await fakeWorld(page)).record.status).toBe('completed');
@@ -369,11 +248,10 @@ test.describe('with motion', () => {
   }) => {
     await openFixture(page, '/?view=signup', { viewer: null });
     const steps: [string, string | RegExp][] = [
-      ['Get started', 'Which features do you want to try first?'],
-      ['Continue', 'A workspace built to earn your trust.'],
-      ['Continue', /Continue with your work/],
+      ['Начать', 'Рабочее пространство, которому можно доверять.'],
+      ['Продолжить', /Продолжите с рабочей/],
     ];
-    await expect(heading(page, 'Create your workspace')).toBeVisible();
+    await expect(heading(page, 'Создайте рабочее пространство')).toBeVisible();
     for (const [button, next] of steps) {
       // A person clicks once the slide is visible, well before its flight ends.
       await page.waitForTimeout(400);
@@ -391,17 +269,13 @@ test.describe('with motion', () => {
     page,
   }) => {
     await openFixture(page, '/?view=flow');
-    await page.getByRole('button', { name: 'Get started' }).click();
+    await page.getByRole('button', { name: 'Начать' }).click();
     await expect(
-      heading(page, 'Which features do you want to try first?')
+      heading(page, 'Рабочее пространство, которому можно доверять.')
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('button', { name: 'Продолжить' }).click();
     await expect(
-      heading(page, 'A workspace built to earn your trust.')
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(
-      page.getByRole('button', { name: 'Import work email' })
+      page.getByRole('button', { name: 'Импортировать рабочую почту' })
     ).toBeEnabled();
     await expect(page.locator('[inert]')).toHaveCount(0);
   });
@@ -412,14 +286,14 @@ test.describe('on a phone-sized screen', () => {
 
   test('the steps fit without horizontal scrolling', async ({ page }) => {
     await openFixture(page, '/?view=flow');
-    for (const next of ['Get started', 'Continue', 'Continue']) {
+    for (const next of ['Начать', 'Продолжить']) {
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth
       );
       expect(overflow).toBeLessThanOrEqual(0);
       await page.getByRole('button', { name: next }).click();
     }
-    await expect(heading(page, /Connect your work/)).toBeVisible();
+    await expect(heading(page, /Подключите рабочую/)).toBeVisible();
   });
 });
 
@@ -435,13 +309,11 @@ for (const width of [1440, 390]) {
       const ink = theme === 'cream' ? 'rgb(0, 0, 0)' : 'rgb(255, 255, 255)';
       for (const step of [
         'welcome',
-        'vision',
         'security',
         'work',
         'personal',
         'tools',
         'team',
-        'plan',
       ]) {
         await page.evaluate((step) => {
           localStorage.setItem(
@@ -473,7 +345,7 @@ for (const width of [1440, 390]) {
         )
       );
       await page.reload();
-      await page.getByRole('button', { name: 'Import work email' }).click();
+      await page.getByRole('button', { name: 'Импортировать рабочую почту' }).click();
       await expect(page.getByText('ada@acme.com')).toBeVisible();
       await expect(page.locator('.onboarding-flow')).toHaveCSS(
         'background-color',
@@ -488,11 +360,11 @@ test('system theme changes keep the current onboarding step and selected accent'
 }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await openFixture(page, '/?view=flow');
-  await accentSwatch(page, 'Coral').click();
-  await page.getByRole('button', { name: 'Get started' }).click();
+  await accentSwatch(page, 'Коралловый').click();
+  await page.getByRole('button', { name: 'Начать' }).click();
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(
-    heading(page, 'Which features do you want to try first?')
+    heading(page, 'Рабочее пространство, которому можно доверять.')
   ).toBeVisible();
   await expect(page.locator('.onboarding-flow')).toHaveCSS(
     'background-color',
@@ -501,7 +373,7 @@ test('system theme changes keep the current onboarding step and selected accent'
   expect((await fakeWorld(page)).accent).toBe('#f77d67');
   await page.emulateMedia({ colorScheme: 'dark' });
   await expect(
-    heading(page, 'Which features do you want to try first?')
+    heading(page, 'Рабочее пространство, которому можно доверять.')
   ).toBeVisible();
   await expect(page.locator('.onboarding-flow')).toHaveCSS(
     'background-color',
@@ -574,7 +446,7 @@ test('tools keep Drive and Sheets, hide excluded Google apps and preserve native
     page.getByRole('button', { name: 'Connect Notion' })
   ).toBeEnabled();
   const cards = page
-    .getByRole('region', { name: 'Available integrations' })
+    .getByRole('region', { name: 'Доступные интеграции' })
     .getByRole('button');
   await expect(cards).toHaveCount(22);
   expect(
@@ -735,7 +607,7 @@ test('connection status failure leaves native GitHub available', async ({
     page.getByRole('button', { name: 'Connect Notion', exact: true })
   ).toBeDisabled();
   await expect(
-    page.getByRole('button', { name: 'Retry connection status' })
+    page.getByRole('button', { name: 'Повторить проверку подключений' })
   ).toBeVisible();
 });
 
@@ -767,78 +639,6 @@ test('enables an existing native tool without reconnecting', async ({
   ).toBeDisabled();
   expect((await fakeWorld(page)).connectedTools).toEqual([]);
   expect((await fakeWorld(page)).nativeTools[0].enabled).toBe(true);
-});
-
-for (const width of [1280, 390]) {
-  test(`returning customer buys Pro without a trial at ${width}px`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 900 });
-    await openFixture(page, '/?view=flow', { trialEligible: false });
-    await page.evaluate(() => {
-      localStorage.setItem(
-        'onboarding-flow-step',
-        JSON.stringify({ user: 'macro|ada@acme.com', step: 'plan' })
-      );
-    });
-    await page.reload();
-    await expect(heading(page, 'Get more with Pro.')).toBeVisible();
-    await expect(page.getByText('Free Claude & GPT for 30 days.')).toHaveCount(
-      0
-    );
-    await expect(
-      page.getByRole('button', { name: 'Start 30 day trial' })
-    ).toHaveCount(0);
-    await expect(
-      page.getByText('30 days free, then', { exact: false })
-    ).toHaveCount(0);
-    await page.getByRole('button', { name: 'Get Pro', exact: true }).click();
-    await expectLanded(page, 'Entered Rox at /home');
-  });
-}
-
-test.describe('subscription recovery', () => {
-  test.use({ hasTouch: true });
-  for (const width of [1280, 390]) {
-    test(`existing subscription opens management without replacement at ${width}px${width === 390 ? ' after eligibility fails' : ''}`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 900 });
-      await openFixture(page, '/?view=flow', {
-        trialEligible: false,
-        existingSubscription: true,
-        failures: width === 390 ? { trialEligibility: 'offline' } : {},
-      });
-      await page.evaluate(() =>
-        localStorage.setItem(
-          'onboarding-flow-step',
-          JSON.stringify({ user: 'macro|ada@acme.com', step: 'plan' })
-        )
-      );
-      await page.reload();
-      await expect(heading(page, 'Manage your subscription.')).toBeVisible();
-      await expect(
-        page.getByText('30 days free, then', { exact: false })
-      ).toHaveCount(0);
-      await expect(
-        page.getByRole('button', { name: 'Continue with Pro', exact: true })
-      ).toBeDisabled();
-      await expect(
-        page.getByRole('button', { name: 'Continue with Max', exact: true })
-      ).toBeDisabled();
-      await page
-        .getByRole('button', { name: 'Manage subscription', exact: true })
-        .tap();
-      const calls = await page.evaluate(() => window.onboardingFixture.calls());
-      expect(calls).toContain('manageSubscription');
-      expect(calls.some((call) => call.startsWith('checkout:'))).toBe(false);
-      expect(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= innerWidth
-        )
-      ).toBe(true);
-    });
-  }
 });
 
 test('connecting an inbox starts the first suggestions generation once, without routine suggestions', async ({

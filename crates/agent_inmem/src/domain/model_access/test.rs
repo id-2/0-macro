@@ -2,6 +2,7 @@ use super::*;
 
 #[test]
 fn free_access_is_exact_and_paid_access_preserves_routed_models() {
+    assert_eq!(FREE_MODEL, "rox/rox-r1-max");
     let models = [
         FREE_MODEL,
         "anthropic/claude-haiku-4-5",

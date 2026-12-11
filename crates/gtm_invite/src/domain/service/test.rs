@@ -29,6 +29,12 @@ fn service(repo: MockGtmInviteRepo) -> GtmInviteServiceImpl<MockGtmInviteRepo> {
 }
 
 fn staff() -> MacroUserIdStr<'static> {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(|| {
+        if let Ok(mut guard) = macro_user_id::staff::global_staff_registry().write() {
+            guard.grant_user_id("macro|valentina@rox.one");
+        }
+    });
     MacroUserIdStr::try_from_email("valentina@rox.one").unwrap()
 }
 

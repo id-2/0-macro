@@ -4,7 +4,7 @@
 //! session of every agent bound to this harness.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tokio::sync::{Notify, watch};
@@ -61,6 +61,7 @@ impl Runtime {
         let agents_changed = Arc::new(Notify::new());
         let task = tokio::spawn(serve(
             macro_api.gateway_url(),
+            credentials.harness_id.to_string(),
             credentials.token.clone(),
             harness,
             cwd.to_owned(),
@@ -116,6 +117,7 @@ impl Runtime {
 #[expect(clippy::too_many_arguments, reason = "the supervisor's whole input")]
 async fn serve(
     gateway_url: String,
+    harness_id: String,
     token: String,
     harness: Harness,
     cwd: PathBuf,
@@ -128,6 +130,13 @@ async fn serve(
     computer: Option<Arc<Computer>>,
 ) {
     let mut backoff = reconnect_strategy();
+    let executor = Arc::new(Mutex::new(
+        coding_agent_worker::executor::ExecutorEngine::with_defaults(format!(
+            "roxd-{}",
+            std::process::id()
+        )),
+    ));
+    let mut dial_seq: u64 = 0;
     loop {
         let mut lasted = None;
         let dialed = tokio::select! {
@@ -139,11 +148,15 @@ async fn serve(
         };
         match dialed {
             Ok(Ok(channel)) => {
+                dial_seq = dial_seq.saturating_add(1);
+                let runtime_connection_id = format!("conn-{dial_seq}");
                 connected.send_replace(true);
                 tracing::info!(adopted = adopted.is_some(), "harness bridge starting");
                 let started = Instant::now();
                 match harness::bridge(
                     &harness,
+                    &harness_id,
+                    &runtime_connection_id,
                     &cwd,
                     channel,
                     tap.clone(),
@@ -152,6 +165,7 @@ async fn serve(
                     &mut handoffs,
                     computer.clone(),
                     &agents_changed,
+                    Arc::clone(&executor),
                 )
                 .await
                 {

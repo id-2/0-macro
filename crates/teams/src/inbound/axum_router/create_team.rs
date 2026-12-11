@@ -3,7 +3,7 @@ use entity_access::domain::ports::EntityAccessService;
 use macro_authorization::{MacroAuthorizationExtractor, MacroAuthorizationService, UserOrInternal};
 
 use crate::domain::{
-    model::{CreateTeamError, Team},
+    model::{CreateTeamError, CreateTeamOptions, Team, TeamVisibility},
     team_repo::TeamService,
 };
 
@@ -15,9 +15,20 @@ pub struct CreateTeamRequest {
     /// The name of the team
     pub name: String,
     /// Whether colleagues who sign up with the owner's work email domain join
-    /// the team automatically. Ignored for generic email providers.
+    /// the team automatically. Ignored for generic email providers (including `rox.one`).
     #[serde(default = "default_allow_domain_join")]
     pub allow_domain_join: bool,
+    /// Optional public `@handle` for the team (validated via `MailboxHandle::parse_normalized`,
+    /// separate from the internal `slug`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub handle: Option<String>,
+    /// Optional initial profile visibility (`"private"` or `"public"`). Defaults to `"private"`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visibility: Option<String>,
+    /// Optional explicit storage contribution cap in bytes toward the team's shared drive.
+    /// Defaults to `0` until explicit consent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage_contribution_cap_bytes: Option<i64>,
 }
 
 fn default_allow_domain_join() -> bool {
@@ -44,6 +55,23 @@ pub async fn handler<T: TeamService, Eas: EntityAccessService, Auth: MacroAuthor
     Json(req): Json<CreateTeamRequest>,
 ) -> Result<Json<Team>, CreateTeamError> {
     let user = &user.authorization.user;
+    let visibility = match req.visibility.as_deref() {
+        Some(raw) => TeamVisibility::parse(raw)?,
+        None => TeamVisibility::Private,
+    };
+    let storage_contribution_cap_bytes = req.storage_contribution_cap_bytes.unwrap_or(0);
+    if storage_contribution_cap_bytes < 0 {
+        return Err(CreateTeamError::InvalidStorageContribution(
+            storage_contribution_cap_bytes,
+        ));
+    }
+
+    let options = CreateTeamOptions {
+        handle: req.handle,
+        visibility,
+        storage_contribution_cap_bytes,
+    };
+
     // Team creation and membership do not require a subscription. Link the
     // owner's existing subscription when present for paid billing/entitlements.
     let subscription_id = state
@@ -54,11 +82,12 @@ pub async fn handler<T: TeamService, Eas: EntityAccessService, Auth: MacroAuthor
 
     let team = state
         .service
-        .create_team(
+        .create_team_with_options(
             &user.macro_user_id,
             &req.name,
             subscription_id.as_ref(),
             req.allow_domain_join,
+            options,
         )
         .await?;
 

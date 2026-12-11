@@ -1,0 +1,110 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO extension_curator_draft_queue (\n                       draft_id, source_catalog_id, source_url, source_sequence, index_sha256,\n                       package_id, version, content_hash, permissions, state, installable,\n                       proposed_by, proposed_at, dismiss_reason\n                   )\n                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'draft', FALSE, $10, $11, NULL)\n                   ON CONFLICT (source_catalog_id, package_id, version, content_hash)\n                       WHERE state = 'draft'\n                   DO NOTHING\n                   RETURNING draft_id, source_catalog_id, source_url, source_sequence,\n                             index_sha256, package_id, version, content_hash, permissions,\n                             state, installable, proposed_by, proposed_at, dismiss_reason",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "draft_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "source_catalog_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "source_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "source_sequence",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 4,
+        "name": "index_sha256",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "package_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "content_hash",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "permissions",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 9,
+        "name": "state",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 10,
+        "name": "installable",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 11,
+        "name": "proposed_by",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 12,
+        "name": "proposed_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 13,
+        "name": "dismiss_reason",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Int8",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "aed96216ab408924435d480e0be0b9df25c41363b7e0366f936927230a01e844"
+}

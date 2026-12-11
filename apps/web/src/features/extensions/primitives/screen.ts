@@ -1,0 +1,250 @@
+import { fireAndForget } from '@core/util/fireAndForget';
+import { type Accessor, createMemo, createSignal } from 'solid-js';
+import { match } from 'ts-pattern';
+import type { ExtensionsCapabilities } from '../context/extensions-context';
+import {
+  changeForAction,
+  type ExtensionCardModel,
+  type PermissionRow,
+  permissionRows,
+  toCardModel,
+} from '../core/card-model';
+import type { PrimaryAction, SecondaryAction } from '../core/card-state';
+import type { EditorialCollectionId } from '../core/collections';
+import type {
+  DetailSection,
+  ExtensionsSearch,
+  ExtensionsTab,
+} from '../core/route';
+import type {
+  ExtensionDetails,
+  ExtensionFailure,
+  ExtensionProfile,
+} from '../core/types';
+import { type BrowseState, createBrowse } from './browse';
+import { type ChangeFlow, createChangeFlow } from './change-flow';
+import {
+  createProfileSelection,
+  type ProfileSelection,
+} from './profile-selection';
+import { createRevoke, type RevokeFlow } from './revoke';
+
+/** Where the surface is: route params and its search namespace, as accessors. */
+export type ExtensionsLocation = {
+  tab: Accessor<ExtensionsTab>;
+  packageId: Accessor<string | undefined>;
+  search: Accessor<ExtensionsSearch>;
+};
+
+/** What the host does for the surface; navigation stays the host's policy. */
+export type ExtensionsHost = {
+  go(tab: ExtensionsTab, packageId?: string): void;
+  setSearch(patch: Partial<ExtensionsSearch>): void;
+  /** Runs the package's first action (its manifest `firstRun`). */
+  openFirstRun(packageId: string): void;
+  /** Opens the app's connection flow for a required connection. */
+  openConnections(packageId: string): void;
+  /** Reloads the client so a pending release activates. */
+  restart(): void;
+};
+
+export type DetailView =
+  | { t: 'none' }
+  | { t: 'loading' }
+  | { t: 'error'; failure: ExtensionFailure }
+  | {
+      t: 'ready';
+      details: ExtensionDetails;
+      card: ExtensionCardModel;
+      permissions: PermissionRow[];
+      /** Refetch failed; the earlier card stays. */
+      failure?: ExtensionFailure;
+    };
+
+export type ExtensionsScreen = {
+  location: ExtensionsLocation;
+  language: Accessor<string>;
+  profile: ProfileSelection;
+  browse: BrowseState;
+  detail: Accessor<DetailView>;
+  change: ChangeFlow;
+  revoke: RevokeFlow;
+  checking: Accessor<boolean>;
+  /** Name of the package the change dialog is about. */
+  changeName: Accessor<string>;
+  selectedProfile: Accessor<ExtensionProfile | undefined>;
+  setTab(tab: ExtensionsTab): void;
+  setQuery(query: string): void;
+  collection: Accessor<EditorialCollectionId | undefined>;
+  setCollection(collection: EditorialCollectionId | undefined): void;
+  openPackage(packageId: string): void;
+  back(): void;
+  showSection(section: DetailSection): void;
+  runPrimary(card: ExtensionCardModel): void;
+  runSecondary(card: ExtensionCardModel, action: SecondaryAction): void;
+  recheck(packageId: string): Promise<void>;
+  /** The on/off switch of an installed package plans enable or disable. */
+  setEnabled(packageId: string, enabled: boolean): void;
+};
+
+/**
+ * The surface's shared state, created once above the desktop/mobile switch.
+ * Views read it and call its actions; they hold layout state only.
+ */
+export function createExtensionsScreen(
+  capabilities: ExtensionsCapabilities,
+  location: ExtensionsLocation,
+  host: ExtensionsHost
+): ExtensionsScreen {
+  const { source, language, device } = capabilities;
+  const profile = createProfileSelection(
+    source.profiles(),
+    () => location.search().profile,
+    (profileId) => host.setSearch({ profile: profileId })
+  );
+  const profileId = () => profile.selected()?.id;
+
+  const [collection, setCollection] = createSignal<
+    EditorialCollectionId | undefined
+  >(undefined);
+
+  const browse = createBrowse(
+    source,
+    {
+      profileId,
+      tab: location.tab,
+      query: () => location.search().q ?? '',
+      collection,
+      filters: () => {
+        const search = location.search();
+        return {
+          category: search.category,
+          compat: search.compat,
+          platform: search.platform,
+          access: search.access,
+        };
+      },
+    },
+    { language, device }
+  );
+
+  const details = source.details(() => {
+    const id = profileId();
+    const packageId = location.packageId();
+    return id && packageId ? { profileId: id, packageId } : undefined;
+  });
+
+  const detail = createMemo((): DetailView => {
+    if (!location.packageId()) return { t: 'none' };
+    const data = details.data();
+    const failure = details.failure();
+    if (!data) return failure ? { t: 'error', failure } : { t: 'loading' };
+    return {
+      t: 'ready',
+      details: data,
+      card: toCardModel(data, language(), device),
+      permissions: permissionRows(
+        data.listing.permissions,
+        data.state?.grants ?? []
+      ),
+      failure,
+    };
+  });
+
+  const change = createChangeFlow(source, profileId);
+  const revoke = createRevoke(
+    source,
+    () => {
+      const id = profileId();
+      const packageId = location.packageId();
+      return id && packageId ? { profileId: id, packageId } : undefined;
+    },
+    capabilities.newOperationId
+  );
+
+  const [checking, setChecking] = createSignal(false);
+  async function recheck(packageId: string) {
+    const id = profileId();
+    if (!id || checking()) return;
+    setChecking(true);
+    await source.checkHealth(id, packageId);
+    setChecking(false);
+  }
+
+  // The name in the dialog title: from the open card, else from the catalog.
+  const changeName = createMemo(() => {
+    const phase = change.phase();
+    if (phase.t === 'closed') return '';
+    const packageId = phase.change.packageId;
+    const open = detail();
+    if (open.t === 'ready' && open.card.id === packageId) return open.card.name;
+    const view = browse.view();
+    if (view.t === 'ready')
+      return view.cards.find((c) => c.id === packageId)?.name ?? packageId;
+    return packageId;
+  });
+
+  function startChange(
+    card: ExtensionCardModel,
+    action: PrimaryAction | SecondaryAction
+  ) {
+    const kind = changeForAction(action);
+    if (!kind) return;
+    fireAndForget(change.start({ kind, packageId: card.id }), 'extensions');
+  }
+
+  return {
+    location,
+    language,
+    profile,
+    browse,
+    detail,
+    change,
+    revoke,
+    checking,
+    changeName,
+    selectedProfile: profile.selected,
+    setTab: (tab) => {
+      if (tab !== 'browse') setCollection(undefined);
+      host.go(tab);
+    },
+    setQuery: (query) => host.setSearch({ q: query || undefined }),
+    collection,
+    setCollection,
+    openPackage: (packageId) => host.go(location.tab(), packageId),
+    back: () => host.go(location.tab()),
+    showSection: (section) => host.setSearch({ section }),
+    runPrimary(card) {
+      if (card.primaryDisabled) return;
+      match(card.primary)
+        .with('open', () => host.openFirstRun(card.id))
+        .with('restart', () => host.restart())
+        .with('connect', () => host.openConnections(card.id))
+        .with('recheck', () => fireAndForget(recheck(card.id), 'extensions'))
+        .with('none', () => undefined)
+        .with('install', 'enable', 'update', 'remove', (action) =>
+          startChange(card, action)
+        )
+        .exhaustive();
+    },
+    runSecondary(card, action) {
+      if (
+        action === 'diagnostics' ||
+        action === 'permissions' ||
+        action === 'versions'
+      ) {
+        if (location.packageId() !== card.id) host.go(location.tab(), card.id);
+        host.setSearch({ section: action });
+        return;
+      }
+      startChange(card, action);
+    },
+    recheck,
+    setEnabled(packageId, enabled) {
+      fireAndForget(
+        change.start({ kind: enabled ? 'enable' : 'disable', packageId }),
+        'extensions'
+      );
+    },
+  };
+}

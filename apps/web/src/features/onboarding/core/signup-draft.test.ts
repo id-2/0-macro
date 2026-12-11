@@ -12,14 +12,14 @@ describe('parseSignupDraft', () => {
     ['not json', undefined],
     ['{"step":"plan"}', undefined],
     ['[]', undefined],
-    ['{"step":"vision"}', { step: 'vision', authenticating: false }],
+    ['{"step":"vision"}', { step: 'security', authenticating: false }],
     [
       '{"step":"work","accent":"#65d8ac","authenticating":true}',
       { step: 'work', accent: '#65d8ac', authenticating: true },
     ],
     [
       '{"step":"vision","accent":"red","authenticating":true}',
-      { step: 'vision', authenticating: false },
+      { step: 'security', authenticating: false },
     ],
   ])('%s → %o', (raw, expected) => {
     expect(parseSignupDraft(raw)).toEqual(expected);
@@ -36,8 +36,8 @@ describe('parseSignupDraft', () => {
 });
 
 describe('signup step order', () => {
-  it('walks welcome → vision → security → work', () => {
-    expect(nextSignupStep('welcome')).toBe('vision');
+  it('walks welcome → security → work', () => {
+    expect(nextSignupStep('welcome')).toBe('security');
     expect(nextSignupStep('security')).toBe('work');
     expect(nextSignupStep('work')).toBe('work');
     expect(previousSignupStep('work')).toBe('security');

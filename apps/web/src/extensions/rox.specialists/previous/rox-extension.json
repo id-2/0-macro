@@ -1,0 +1,157 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.specialists",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "users",
+    "categories": ["agents", "productivity"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "specialists-rail" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extSpecialists", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "specialists-rail",
+      "titleKey": "panel_specialists",
+      "placement": "rail",
+      "icon": "users",
+      "handler": "specialistsRail"
+    },
+    {
+      "kind": "objectAction",
+      "id": "assign-specialist",
+      "titleKey": "action_assign_specialist",
+      "objectTypes": ["agent-session"],
+      "selection": "single",
+      "icon": "user-plus",
+      "handler": "assignSpecialist"
+    },
+    {
+      "kind": "command",
+      "id": "new-specialist",
+      "titleKey": "command_new_specialist",
+      "handler": "newSpecialist"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "specialist-read-state",
+      "titleKey": "tool_read_state_title",
+      "description": "Read the instructions and personal memory of the specialist bound to the calling session.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "includeSettings": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 32768 },
+      "handler": "toolReadState"
+    },
+    {
+      "kind": "agentTool",
+      "id": "specialist-update-state",
+      "titleKey": "tool_update_state_title",
+      "description": "Append to or replace the personal memory of the specialist bound to the calling session.",
+      "hint": "write",
+      "idempotent": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "appendMemory": { "type": "string", "maxLength": 3000 },
+          "replaceMemory": { "type": "string", "maxLength": 3000 },
+          "expectedHash": { "type": "string", "maxLength": 128 },
+          "settingsJson": { "type": "string", "maxLength": 16384 }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 32768 },
+      "handler": "toolUpdateState"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-updated",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-opened",
+      "events": ["session.opened"],
+      "runsOn": "server",
+      "handler": "onSessionOpened"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "auto-complete",
+      "everySeconds": 3600,
+      "requires": ["sessions.read"],
+      "handler": "runAutoComplete"
+    }
+  ],
+  "permissions": [
+    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
+    {
+      "capability": "sessions.write",
+      "reasonKey": "perm_sessions_write_reason",
+      "scope": { "kind": "entities", "objectTypes": ["agent-session"] }
+    },
+    {
+      "capability": "sessions.start",
+      "reasonKey": "perm_sessions_start_reason",
+      "scope": { "kind": "team" }
+    },
+    {
+      "capability": "profile.read",
+      "reasonKey": "perm_profile_read_reason",
+      "optional": true,
+      "scope": { "kind": "team" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "number",
+      "key": "auto-complete-days",
+      "labelKey": "setting_auto-complete-days_label",
+      "min": 0,
+      "max": 365,
+      "default": 3
+    },
+    {
+      "type": "boolean",
+      "key": "auto-archive-enabled",
+      "labelKey": "setting_auto-archive-enabled_label",
+      "default": false
+    }
+  ],
+  "limits": { "storageBytes": 2097152, "backgroundTaskTimeoutMs": 30000 },
+  "license": "AGPL-3.0-only",
+  "source": {
+    "kind": "clean-room"
+  }
+}

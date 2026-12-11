@@ -1,0 +1,64 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT g.install_id, i.package_id, g.capability, g.scope, g.audience, g.granted_for_version,\n                      g.created_at, g.validity\n               FROM extension_grants g\n               JOIN extension_installs i ON i.id = g.install_id\n               WHERE i.profile_id = $1 AND i.removed_at IS NULL\n                 AND g.revoked_at IS NULL AND g.consumed_at IS NULL\n               ORDER BY i.package_id, g.capability, g.created_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "install_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "package_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "capability",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "scope",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 4,
+        "name": "audience",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "granted_for_version",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "validity",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "7059b9b156872fcbbd6477990fd583ca348eec1de33acf2a99c4ebfdd510eca3"
+}

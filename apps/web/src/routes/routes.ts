@@ -39,6 +39,10 @@ import {
 } from '@app/features/drive-view/primitives/drive-route-schema';
 import { URL_PARAMS as EMAIL_URL_PARAMS } from '@app/features/email-thread/core/location';
 import {
+  EXTENSIONS_TABS,
+  extensionsSearch,
+} from '@app/features/extensions/core/route';
+import {
   HOME_PREVIEW_SEARCH_NAMESPACES,
   homeBaseBlockType,
   homePreviewRouteParams,
@@ -595,6 +599,36 @@ export const passwordsRoute = defineRoute({
   id: 'view-passwords',
   path: 'passwords',
   claim: () => ({ namespace: 'component', id: 'passwords' }),
+});
+
+// Closed to agents in v0.1 (lead decision 15): no `info: OPEN_TO_AGENTS`, so an
+// agent cannot navigate a person's pane to install or grant anything.
+export const extensionsRoute = defineRoute({
+  id: 'view-extensions',
+  path: 'extensions/:tab?/:packageId?',
+  params: z.object({
+    tab: z.enum(EXTENSIONS_TABS).default('browse'),
+    packageId: z.string().min(1).optional(),
+  }),
+  search: [extensionsSearch.namespace],
+  claim: () => ({ namespace: 'component', id: 'extensions' }),
+});
+
+// One package view (`panel` with placement `rail` or `split`) as a page. Closed
+// to agents in v0.1 like `extensionsRoute`. The split component of the same
+// view is `extension-view` (componentRegistry).
+export const extensionViewRoute = defineRoute({
+  id: 'view-extension',
+  path: 'ext/:extensionId/:viewId',
+  params: z.object({
+    extensionId: z.string().min(1),
+    viewId: z.string().min(1),
+  }),
+  remountKey: ({ extensionId, viewId }) => `${extensionId}/${viewId}`,
+  claim: ({ extensionId, viewId }) => ({
+    namespace: 'component',
+    id: `extension-view:${extensionId}/${viewId}`,
+  }),
 });
 
 export const activityRoute = defineRoute({

@@ -37,6 +37,7 @@ directory-names = ["dep:macro_db_client", "dep:non_empty", "dep:sqlx", "ports"]
 aws-sdk-sqs = { workspace = true, optional = true }
 axum = { workspace = true, optional = true }
 axum-extra = { workspace = true, optional = true }
+chrono = { workspace = true }
 reqwest = { workspace = true, optional = true }
 macro_authorization = { path = "../macro_authorization", default-features = false, features = [
   "axum",
@@ -59,6 +60,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 sqlx = { workspace = true, optional = true }
 sqs_worker = { path = "../sqs_worker", optional = true }
+thiserror = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 urlencoding = { workspace = true, optional = true }

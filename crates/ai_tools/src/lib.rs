@@ -74,6 +74,7 @@ pub use mcp_app_catalog::{
     pipedream_client_from_env,
 };
 pub use search::search_toolset;
+pub use tool_context::ToolExtensionToolContext;
 pub use tool_context::{
     ChannelSideEffectClients, FormsToolConfig, MaybeToolEventBroker, NoOpCallRtcClient,
     NoOpConnectionService, NoOpNotificationIngress, NoOpNotificationService,
@@ -197,6 +198,9 @@ pub(crate) fn base_toolset() -> AiToolSet {
         .add_subtoolset::<ToolFormsToolContext>(forms::inbound::toolset::authoring_toolset())
         .add_subtoolset::<ToolDatabasesSqlToolContext>(databases_sql_toolset())
         .add_subtoolset::<ToolSkillToolContext>(skill_toolset())
+        .add_subtoolset::<ToolExtensionToolContext>(
+            extensions::inbound::agent_tools::management_toolset(),
+        )
         .add_subtoolset::<AnthropicToolContext>(anthropic_toolset())
         .add_subtoolset::<web_search::inbound::toolset::WebToolContext>(
             web_search::inbound::toolset::web_toolset(),

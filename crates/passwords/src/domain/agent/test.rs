@@ -34,8 +34,8 @@ fn user(id: &str) -> MacroUserIdStr<'static> {
     MacroUserIdStr::parse_from_str(id).unwrap().into_owned()
 }
 
-/// One composed agent service over fakes, with the agent admitted, both
-/// flags on and the provider configured.
+/// One composed agent service over fakes, with the agent admitted, the agent
+/// vault key on and the provider configured.
 pub(crate) struct Vault {
     pub(crate) service: AgentVaultService,
     pub(crate) items: Arc<FakeRepository>,

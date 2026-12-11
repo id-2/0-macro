@@ -1,0 +1,142 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.git-worktrees",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "git-branch",
+    "categories": ["git", "agents"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extGitWorktrees", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "agentTool",
+      "id": "enter-worktree",
+      "titleKey": "tool_enter_title",
+      "description": "Change this session's working directory to a Git worktree of the repository it is in. Enters an existing worktree named name when from is omitted, or creates a new branch and worktree from a local commit, branch, or tag. Uncommitted files stay in the source checkout.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "maxLength": 80 },
+          "from": { "type": "string", "maxLength": 128 }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 30000, "maxResultBytes": 65536 },
+      "handler": "toolEnterWorktree"
+    },
+    {
+      "kind": "agentTool",
+      "id": "exit-worktree",
+      "titleKey": "tool_exit_title",
+      "description": "Change this session's working directory from the worktree it is in back to the source checkout and report the worktree left. The worktree and its branch remain.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 30000, "maxResultBytes": 32768 },
+      "handler": "toolExitWorktree"
+    },
+    {
+      "kind": "chatCard",
+      "id": "worktree-result",
+      "tool": "enter-worktree",
+      "render": "component",
+      "handler": "worktreeCard"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "executorAdapter",
+      "id": "worktree-adapter",
+      "titleKey": "adapter_worktree",
+      "scheme": "git-worktree",
+      "handler": "worktreeAdapter"
+    }
+  ],
+  "permissions": [
+    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
+    { "capability": "sessions.write", "reasonKey": "perm_sessions_write_reason" },
+    {
+      "capability": "process.launch",
+      "reasonKey": "perm_process_launch_reason",
+      "optional": true,
+      "scope": { "kind": "machine" }
+    },
+    {
+      "capability": "files.write",
+      "reasonKey": "perm_files_write_reason",
+      "optional": true,
+      "scope": { "kind": "pathPrefix" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "string",
+      "key": "directory",
+      "labelKey": "setting_directory_label",
+      "maxLength": 120,
+      "default": ".agents/worktrees"
+    },
+    {
+      "type": "string",
+      "key": "name-prefix",
+      "labelKey": "setting_name-prefix_label",
+      "maxLength": 24,
+      "default": "rox-"
+    },
+    {
+      "type": "boolean",
+      "key": "retain-on-archive",
+      "labelKey": "setting_retain-on-archive_label",
+      "default": true
+    },
+    {
+      "type": "number",
+      "key": "timeout-ms",
+      "labelKey": "setting_timeout-ms_label",
+      "min": 5000,
+      "max": 600000,
+      "default": 300000
+    },
+    {
+      "type": "number",
+      "key": "max-output-bytes",
+      "labelKey": "setting_max-output-bytes_label",
+      "min": 4096,
+      "max": 1048576,
+      "default": 65536
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/tool-worktree",
+      "license": "MIT"
+    }
+  }
+}
