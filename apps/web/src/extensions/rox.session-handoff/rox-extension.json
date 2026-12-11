@@ -1,0 +1,176 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.session-handoff",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "arrow-right-left",
+    "categories": ["agents", "collaboration"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "command": "start-handoff" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extSessionHandoff", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "handoff",
+      "titleKey": "panel_handoff",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "arrow-right-left",
+      "handler": "handoffPanel"
+    },
+    {
+      "kind": "objectAction",
+      "id": "hand-off-up-to-here",
+      "titleKey": "action_handoff_up_to_here",
+      "objectTypes": ["message"],
+      "selection": "single",
+      "icon": "arrow-right-left",
+      "handler": "handOffUpToHere"
+    },
+    {
+      "kind": "command",
+      "id": "start-handoff",
+      "titleKey": "command_start_handoff",
+      "keywordKeys": ["keyword_handoff", "keyword_transfer"],
+      "handler": "startHandoff"
+    },
+    {
+      "kind": "chatCard",
+      "id": "handoff-card",
+      "tool": "session-handoff-start",
+      "render": "component",
+      "handler": "handoffCard"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "session-handoff-preview",
+      "titleKey": "tool_preview_title",
+      "description": "Build a redacted preview of the handoff document for a selected turn range, listing included attachments and all excluded credentials or inaccessible files before confirmation.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sourceSessionId": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "fromTurn": { "type": "integer", "minimum": 1 },
+          "toTurn": { "type": "integer", "minimum": 1 },
+          "targetAgent": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "targetMachine": { "type": "string", "maxLength": 120 }
+        },
+        "required": ["sourceSessionId", "fromTurn", "toTurn", "targetAgent"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolHandoffPreview"
+    },
+    {
+      "kind": "agentTool",
+      "id": "session-handoff-start",
+      "titleKey": "tool_start_title",
+      "description": "Execute a confirmed idempotent handoff of a selected turn range to another agent or machine with provenance linking back to the original session. Replaying creates no duplicates.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sourceSessionId": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "fromTurn": { "type": "integer", "minimum": 1 },
+          "toTurn": { "type": "integer", "minimum": 1 },
+          "targetAgent": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "targetMachine": { "type": "string", "maxLength": 120 },
+          "confirmed": { "type": "boolean" }
+        },
+        "required": ["sourceSessionId", "fromTurn", "toTurn", "targetAgent", "confirmed"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read", "sessions.start"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolHandoffStart"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "pickup-tracker",
+      "events": ["session.turn-finished"],
+      "runsOn": "server",
+      "handler": "onTargetTurnFinished"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": { "kind": "team" }
+    },
+    {
+      "capability": "sessions.start",
+      "reasonKey": "perm_sessions_start_reason",
+      "scope": { "kind": "team" }
+    },
+    {
+      "capability": "files.read",
+      "reasonKey": "perm_files_read_reason",
+      "optional": true,
+      "scope": { "kind": "pathPrefix" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "string",
+      "key": "default-target-agent",
+      "labelKey": "setting_default-target-agent_label",
+      "maxLength": 120,
+      "default": ""
+    },
+    {
+      "type": "boolean",
+      "key": "include-tool-output",
+      "labelKey": "setting_include-tool-output_label",
+      "default": false
+    },
+    {
+      "type": "number",
+      "key": "max-document-chars",
+      "labelKey": "setting_max-document-chars_label",
+      "min": 20000,
+      "max": 1000000,
+      "default": 200000
+    },
+    {
+      "type": "boolean",
+      "key": "require-explicit-confirmation",
+      "labelKey": "setting_require-explicit-confirmation_label",
+      "default": true
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/vburojevic/bb-plugin-handoff",
+      "commit": "0b4c9db43a5e93f42d45ffe6e5c20d07ed4235b3",
+      "license": "MIT"
+    }
+  }
+}

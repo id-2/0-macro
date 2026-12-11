@@ -1,0 +1,169 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.ralph-loops",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "icon": "repeat",
+    "categories": ["agents", "automation"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop", "ios", "android"],
+  "locales": { "namespace": "extRalphLoops", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "agentTool",
+      "id": "ralph",
+      "titleKey": "tool_ralph_title",
+      "description": "Run a fresh-agent Ralph loop toward one immutable objective. Use only when explicitly asked by the user.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "objective": { "type": "string", "minLength": 1, "maxLength": 16384 },
+          "maxRounds": { "type": "integer", "minimum": 1, "maximum": 256 }
+        },
+        "required": ["objective"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read", "sessions.start", "sessions.write"],
+      "limits": { "timeoutMs": 30000, "maxResultBytes": 65536 },
+      "handler": "toolRalph"
+    },
+    {
+      "kind": "agentTool",
+      "id": "ralph-report",
+      "titleKey": "tool_ralph_report_title",
+      "description": "Submit the bounded structured report for the current Ralph round.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "runId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "round": { "type": "integer", "minimum": 1, "maximum": 256 },
+          "status": { "enum": ["continue", "complete", "blocked"] },
+          "summary": { "type": "string", "minLength": 1, "maxLength": 4096 },
+          "evidence": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+          "nextSteps": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+          "blocker": { "type": "string", "maxLength": 4096 }
+        },
+        "required": ["runId", "round", "status", "summary", "evidence", "nextSteps", "blocker"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 16384 },
+      "handler": "toolRalphReport"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "ralph-reaper",
+      "everySeconds": 60,
+      "requires": ["sessions.read", "sessions.write"],
+      "handler": "runRalphReaper"
+    },
+    {
+      "kind": "chatCard",
+      "id": "ralph-card",
+      "tool": "ralph",
+      "render": "component",
+      "handler": "ralphCard"
+    },
+    {
+      "kind": "command",
+      "id": "stop-ralph-run",
+      "titleKey": "command_stop_ralph",
+      "handler": "stopRalphRun"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "session-refresh",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "sessions.start",
+      "scope": { "kind": "team" },
+      "reasonKey": "perm_sessions_start_reason"
+    },
+    {
+      "capability": "sessions.write",
+      "scope": { "kind": "entities", "objectTypes": ["agent-session"] },
+      "reasonKey": "perm_sessions_write_reason"
+    },
+    {
+      "capability": "agents.delegate",
+      "optional": true,
+      "scope": { "kind": "team" },
+      "reasonKey": "perm_agents_delegate_reason"
+    }
+  ],
+  "settings": [
+    {
+      "type": "number",
+      "key": "max-rounds",
+      "labelKey": "setting_max-rounds_label",
+      "descriptionKey": "setting_max-rounds_help",
+      "min": 1,
+      "max": 256,
+      "default": 64
+    },
+    {
+      "type": "number",
+      "key": "max-handoff-chars",
+      "labelKey": "setting_max-handoff-chars_label",
+      "descriptionKey": "setting_max-handoff-chars_help",
+      "min": 256,
+      "max": 65536,
+      "default": 16384
+    },
+    {
+      "type": "number",
+      "key": "max-result-chars",
+      "labelKey": "setting_max-result-chars_label",
+      "descriptionKey": "setting_max-result-chars_help",
+      "min": 256,
+      "max": 65536,
+      "default": 16384
+    },
+    {
+      "type": "string",
+      "key": "agent-id",
+      "labelKey": "setting_agent-id_label",
+      "descriptionKey": "setting_agent-id_help",
+      "maxLength": 128,
+      "default": ""
+    }
+  ],
+  "limits": { "callsPerMinute": 120, "storageBytes": 4194304, "backgroundTaskTimeoutMs": 60000 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/ralph-bundle",
+      "license": "MIT"
+    }
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.interactive-answers",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_text_version",
+    "icon": "message-square",
+    "categories": [
+      "chat"
+    ]
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.1.0",
+      "below": "0.2.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extInteractiveAnswers",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "contributions": [
+    {
+      "kind": "agentTool",
+      "id": "present",
+      "titleKey": "tool_present_title",
+      "description": "Answer the person with an interactive card instead of a long text: a view of md, chart, choice and container widgets. Send data only: markdown without HTML, images or non-https links; a chart as labels plus series of numbers, one per label; at most one choice, whose answer arrives once as the next input of this session. At most 24 widgets, 64 KiB. The result holds the card id and the card's text version.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "view": {
+            "type": "object",
+            "description": "{ title?, widgets: Widget[] }. Widget: { type: \"md\", markdown } | { type: \"chart\", chart: \"bar\" | \"line\", title?, labels: string[1..50], series: { name, values: number[] }[1..8], unit? } | { type: \"choice\", choiceId: ^[a-z0-9][a-z0-9-]{0,63}$, prompt, options: { value: ^[A-Za-z0-9_-]{1,64}$, label, description? }[2..12], multiple? } | { type: \"container\", direction?: \"row\" | \"col\", title?, children: Widget[] }",
+            "properties": {
+              "title": {
+                "type": "string",
+                "maxLength": 200
+              },
+              "widgets": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 24,
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "required": [
+              "widgets"
+            ]
+          }
+        },
+        "required": [
+          "view"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "sessions.read"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 2000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolPresent"
+    },
+    {
+      "kind": "chatCard",
+      "id": "answer-card",
+      "tool": "present",
+      "render": "view",
+      "answerSchema": {
+        "type": "object",
+        "properties": {
+          "choiceId": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
+          },
+          "values": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 12,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,64}$"
+            }
+          }
+        },
+        "required": [
+          "choiceId",
+          "values"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": [
+          "agent-session"
+        ]
+      }
+    },
+    {
+      "capability": "sessions.write",
+      "reasonKey": "perm_sessions_write_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": [
+          "agent-session"
+        ]
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "allow-charts",
+      "labelKey": "setting_allow-charts_label",
+      "descriptionKey": "setting_allow-charts_help",
+      "default": true
+    },
+    {
+      "type": "boolean",
+      "key": "allow-choices",
+      "labelKey": "setting_allow-choices_label",
+      "descriptionKey": "setting_allow-choices_help",
+      "default": true
+    }
+  ],
+  "license": "AGPL-3.0-only",
+  "source": {
+    "kind": "clean-room",
+    "upstream": {
+      "repository": "https://github.com/ComicBit/bb-plugin-genui",
+      "commit": "d8cac8d1781bac336214cc38981aba4a58d9c1c0",
+      "license": "Apache-2.0"
+    }
+  }
+}

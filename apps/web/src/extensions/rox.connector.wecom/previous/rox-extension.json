@@ -1,0 +1,107 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.connector.wecom",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_no_revoke",
+    "icon": "users",
+    "categories": ["connectors", "directory"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extConnectorWecom", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "settingsPage",
+      "id": "account",
+      "titleKey": "account_title",
+      "handler": "accountSettingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "run",
+      "titleKey": "tool_run_title",
+      "description": "Search the WeCom directory via wecom-cli.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": { "enum": ["contact.search"] },
+          "query": { "type": "string", "minLength": 1, "maxLength": 128 }
+        },
+        "required": ["action", "query"],
+        "additionalProperties": false
+      },
+      "requires": ["process.launch", "sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 30000, "maxResultBytes": 65536 },
+      "handler": "toolRun"
+    },
+    {
+      "kind": "executorAdapter",
+      "id": "cli",
+      "titleKey": "adapter_cli_title",
+      "scheme": "provider-cli-wecom",
+      "handler": "cliAdapter"
+    },
+    {
+      "kind": "chatCard",
+      "id": "result",
+      "tool": "run",
+      "render": "component",
+      "handler": "resultCard"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-closed",
+      "events": ["session.closed"],
+      "runsOn": "server",
+      "handler": "onSessionClosed"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-updated",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "process.launch",
+      "reasonKey": "perm_launch",
+      "scope": { "kind": "machine" }
+    },
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_read"
+    }
+  ],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "allow-changes",
+      "labelKey": "setting_allow_changes_label",
+      "default": false
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/connector/wecom",
+      "license": "MIT"
+    }
+  }
+}

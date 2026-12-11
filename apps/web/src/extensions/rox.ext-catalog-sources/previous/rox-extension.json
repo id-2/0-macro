@@ -1,0 +1,140 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.ext-catalog-sources",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "package-search",
+    "categories": ["extensions", "governance"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "curator-drafts" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extCatalogSources", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "settingsPage",
+      "id": "sources-settings",
+      "titleKey": "panel_settings",
+      "handler": "sourcesSettingsPage"
+    },
+    {
+      "kind": "panel",
+      "id": "curator-drafts",
+      "titleKey": "panel_drafts",
+      "placement": "rail",
+      "icon": "package-search",
+      "handler": "curatorDraftsPanel"
+    },
+    {
+      "kind": "command",
+      "id": "import-index",
+      "titleKey": "command_import",
+      "handler": "importIndex"
+    },
+    {
+      "kind": "agentTool",
+      "id": "catalog-sources-read",
+      "titleKey": "tool_read_title",
+      "description": "List configured external catalog sources and staged curator drafts (read-only). Never installs or publishes packages.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sourceUrl": { "type": "string", "maxLength": 2048 }
+        },
+        "additionalProperties": false
+      },
+      "requires": [],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolCatalogSourcesRead"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "refresh-sources",
+      "everySeconds": 3600,
+      "requires": [],
+      "handler": "refreshSources"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "network.connect",
+      "reasonKey": "perm_network_connect_reason",
+      "optional": true,
+      "scope": { "kind": "hosts", "patterns": ["127.0.0.1", "*.example.com"] }
+    },
+    {
+      "capability": "profile.read",
+      "reasonKey": "perm_profile_read_reason",
+      "optional": true,
+      "scope": { "kind": "team" }
+    },
+    {
+      "capability": "profile.write",
+      "reasonKey": "perm_profile_write_reason",
+      "optional": true,
+      "scope": { "kind": "team" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "json",
+      "key": "sources",
+      "labelKey": "setting_sources_label",
+      "descriptionKey": "setting_sources_help",
+      "schema": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "url": { "type": "string" },
+            "publicKeyBase64": { "type": "string" },
+            "title": { "type": "string" }
+          },
+          "required": ["url", "publicKeyBase64"],
+          "additionalProperties": false
+        }
+      },
+      "default": []
+    },
+    {
+      "type": "number",
+      "key": "max-index-bytes",
+      "labelKey": "setting_max_bytes_label",
+      "min": 1024,
+      "max": 8388608,
+      "default": 8388608
+    },
+    {
+      "type": "number",
+      "key": "fetch-timeout-ms",
+      "labelKey": "setting_timeout_label",
+      "min": 1000,
+      "max": 60000,
+      "default": 15000
+    }
+  ],
+  "limits": { "backgroundTaskTimeoutMs": 30000 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/plugin-market-bundle",
+      "license": "MIT"
+    }
+  }
+}

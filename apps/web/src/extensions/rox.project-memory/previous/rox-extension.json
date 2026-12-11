@@ -1,0 +1,197 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.project-memory",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "brain",
+    "categories": ["agents", "knowledge"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "project-memory" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extProjectMemory", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "project-memory",
+      "titleKey": "panel_memory",
+      "placement": "side-panel",
+      "objectTypes": ["project"],
+      "icon": "brain",
+      "handler": "memoryPanel"
+    },
+    {
+      "kind": "objectAction",
+      "id": "remember-message",
+      "titleKey": "action_remember",
+      "objectTypes": ["message"],
+      "selection": "single",
+      "icon": "bookmark",
+      "handler": "rememberMessage"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "memory-search",
+      "titleKey": "tool_search_title",
+      "description": "Search persistent project memory records within the host-established project of the current session. Never returns records from other projects or deleted records.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "minLength": 1, "maxLength": 200 },
+          "kind": { "enum": ["fact", "preference", "decision", "procedure", "episode", "reference"] },
+          "limit": { "type": "integer", "minimum": 1, "maximum": 100 }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "handler": "toolMemorySearch"
+    },
+    {
+      "kind": "agentTool",
+      "id": "memory-add",
+      "titleKey": "tool_add_title",
+      "description": "Save a new project-scoped memory record with source provenance and author attribution. Rejects secrets and prompt-injection patterns.",
+      "hint": "write",
+      "idempotent": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "summary": { "type": "string", "minLength": 1, "maxLength": 400 },
+          "details": { "type": "string", "maxLength": 8000 },
+          "kind": { "enum": ["fact", "preference", "decision", "procedure", "episode", "reference"] },
+          "tags": { "type": "array", "maxItems": 20, "items": { "type": "string", "maxLength": 40 } },
+          "importance": { "type": "integer", "minimum": 0, "maximum": 100 },
+          "pinned": { "type": "boolean" },
+          "sourceRef": { "type": "string", "minLength": 1, "maxLength": 200 }
+        },
+        "required": ["name", "summary", "kind", "sourceRef"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "handler": "toolMemoryAdd"
+    },
+    {
+      "kind": "agentTool",
+      "id": "memory-get",
+      "titleKey": "tool_get_title",
+      "description": "Read a single active project memory record by id or name within the current project scope.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "maxLength": 120 },
+          "name": { "type": "string", "maxLength": 120 }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "handler": "toolMemoryGet"
+    },
+    {
+      "kind": "agentTool",
+      "id": "memory-forget",
+      "titleKey": "tool_forget_title",
+      "description": "Soft-delete a project memory record with optimistic version checking so it is excluded from all future retrieval and catalogs.",
+      "hint": "destructive",
+      "idempotent": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "expectedVersion": { "type": "integer", "minimum": 1 }
+        },
+        "required": ["id", "expectedVersion"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "handler": "toolMemoryForget"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "inject-catalog",
+      "events": ["session.turn-started"],
+      "runsOn": "server",
+      "handler": "onTurnStarted"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": { "kind": "team" }
+    },
+    {
+      "capability": "documents.read",
+      "reasonKey": "perm_documents_read_reason",
+      "optional": true,
+      "scope": { "kind": "project" }
+    },
+    {
+      "capability": "messages.read",
+      "reasonKey": "perm_messages_read_reason",
+      "optional": true,
+      "scope": { "kind": "team" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "inject-catalog",
+      "labelKey": "setting_inject-catalog_label",
+      "default": true
+    },
+    {
+      "type": "number",
+      "key": "catalog-max-chars",
+      "labelKey": "setting_catalog-max-chars_label",
+      "descriptionKey": "setting_catalog-max-chars_help",
+      "min": 500,
+      "max": 3900,
+      "default": 3900
+    },
+    {
+      "type": "boolean",
+      "key": "agents-may-write",
+      "labelKey": "setting_agents-may-write_label",
+      "default": true
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/get-bb/bb",
+      "commit": "de268865a1507a54a0e82d00fd9f7da97aa0f4ae",
+      "path": "plugins/memory",
+      "license": "MIT"
+    }
+  }
+}

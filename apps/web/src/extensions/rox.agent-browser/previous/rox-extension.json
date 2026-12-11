@@ -1,0 +1,238 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.agent-browser",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "globe",
+    "categories": ["agents", "browser"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "command": "revoke-all" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extAgentBrowser", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "agentTool",
+      "id": "browser-open",
+      "titleKey": "tool_open_title",
+      "description": "Open an isolated browser session bound to the current agent session on a selected runtime. Only allowlisted hosts can be loaded.",
+      "hint": "write",
+      "openWorld": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "runtimeId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "url": { "type": "string", "minLength": 1, "maxLength": 2048 }
+        },
+        "required": ["url"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 30000, "maxResultBytes": 65536 },
+      "handler": "toolBrowserOpen"
+    },
+    {
+      "kind": "agentTool",
+      "id": "browser-run",
+      "titleKey": "tool_run_title",
+      "description": "Run a browser action (navigate, fill, click, submit, or read) inside an active browser session owned by the current agent session. Refused immediately if the user revoked control.",
+      "hint": "write",
+      "openWorld": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserSessionId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "action": { "enum": ["navigate", "fill", "click", "submit", "script"] },
+          "selector": { "type": "string", "maxLength": 512 },
+          "value": { "type": "string", "maxLength": 128000 },
+          "url": { "type": "string", "maxLength": 2048 }
+        },
+        "required": ["browserSessionId", "action"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 30000, "maxResultBytes": 65536 },
+      "handler": "toolBrowserRun"
+    },
+    {
+      "kind": "agentTool",
+      "id": "browser-preview",
+      "titleKey": "tool_preview_title",
+      "description": "Fetch the latest preview frame metadata and base64 JPEG payload for a browser session owned by the current agent session.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserSessionId": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "required": ["browserSessionId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolBrowserPreview"
+    },
+    {
+      "kind": "agentTool",
+      "id": "browser-close",
+      "titleKey": "tool_close_title",
+      "description": "Close an owned browser session, terminate its process group, and remove temporary capture files. Safe to repeat.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "browserSessionId": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "required": ["browserSessionId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 16384 },
+      "handler": "toolBrowserClose"
+    },
+    {
+      "kind": "chatCard",
+      "id": "browser-preview-card",
+      "tool": "browser-run",
+      "render": "component",
+      "handler": "browserPreviewCard"
+    },
+    {
+      "kind": "objectAction",
+      "id": "revoke-control",
+      "titleKey": "action_revoke",
+      "objectTypes": ["agent-session"],
+      "selection": "single",
+      "destructive": true,
+      "icon": "shield-off",
+      "handler": "revokeControl"
+    },
+    {
+      "kind": "objectAction",
+      "id": "take-over",
+      "titleKey": "action_take_over",
+      "objectTypes": ["agent-session"],
+      "selection": "single",
+      "icon": "hand",
+      "handler": "takeOver"
+    },
+    {
+      "kind": "command",
+      "id": "revoke-all",
+      "titleKey": "command_revoke_all",
+      "handler": "revokeAll"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "executorAdapter",
+      "id": "browser-host",
+      "titleKey": "adapter_browser_host",
+      "scheme": "browser",
+      "handler": "browserAdapter"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "session-reconcile",
+      "everySeconds": 300,
+      "requires": ["sessions.read"],
+      "handler": "reconcileSessions"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "session-cleanup",
+      "events": ["session.closed"],
+      "runsOn": "server",
+      "handler": "onSessionClosed"
+    }
+  ],
+  "permissions": [
+    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
+    {
+      "capability": "computer.control",
+      "reasonKey": "perm_computer_control_reason",
+      "optional": true,
+      "scope": { "kind": "machine" }
+    },
+    {
+      "capability": "process.launch",
+      "reasonKey": "perm_process_launch_reason",
+      "optional": true,
+      "scope": { "kind": "machine" }
+    },
+    {
+      "capability": "network.connect",
+      "reasonKey": "perm_network_connect_reason",
+      "optional": true,
+      "scope": { "kind": "hosts", "patterns": ["127.0.0.1"] }
+    },
+    {
+      "capability": "files.write",
+      "reasonKey": "perm_files_write_reason",
+      "optional": true,
+      "scope": { "kind": "pathPrefix" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "string",
+      "key": "allowed-hosts",
+      "labelKey": "setting_allowed_hosts_label",
+      "descriptionKey": "setting_allowed_hosts_help",
+      "maxLength": 500,
+      "default": "127.0.0.1"
+    },
+    {
+      "type": "number",
+      "key": "idle-timeout-minutes",
+      "labelKey": "setting_idle_timeout_label",
+      "min": 1,
+      "max": 30,
+      "default": 30
+    },
+    {
+      "type": "number",
+      "key": "run-timeout-seconds",
+      "labelKey": "setting_run_timeout_label",
+      "min": 1,
+      "max": 120,
+      "default": 30
+    },
+    {
+      "type": "boolean",
+      "key": "preview-enabled",
+      "labelKey": "setting_preview_enabled_label",
+      "default": true
+    }
+  ],
+  "limits": { "backgroundTaskTimeoutMs": 30000 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/get-bb/bb",
+      "commit": "de268865a1507a54a0e82d00fd9f7da97aa0f4ae",
+      "path": "plugins/browser-automation",
+      "license": "MIT"
+    }
+  }
+}

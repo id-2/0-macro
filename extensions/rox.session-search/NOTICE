@@ -1,0 +1,43 @@
+# Notices for `rox.session-search`
+
+`rox.session-search` adapts the design and query-tool contract of
+`@deepseek-ai/dsh-experimental-session-search` and
+`@deepseek-ai/dsh-tool-session-query` (0.2.3-alpha.4) from
+https://github.com/deepseek-ai/deepseek-harness at commit
+`da0d9842537f4ce472691d53ad9467eaa5a0b0a8` (short rev `da0d9842`),
+paths `packages/experimental/session-search` and
+`packages/experimental/tool-session-query`.
+
+## List of changes
+
+| Rox file | Upstream counterpart | Mode | Summary of change |
+|---|---|---|---|
+| `crates/extension_packages/src/session_search/acl.rs` | `tool-session-query/src/workspace-access.ts` | Rewritten in Rust | Replaced exact-`cwd` matching with host-resolved Rox entity ACL allowlist + optional same-project filter; preserved rule that foreign and missing targets return identical `not_found`. |
+| `crates/extension_packages/src/session_search/query.rs` | `session-query-sqlite` + `tool-session-query/src/operations.ts` | Rewritten in Rust | Dropped in-memory SQLite index in favor of Rox search port; added ACL-filtered autocomplete suggestion builder and goto message locator. |
+| `crates/extension_packages/src/session_search/tools.rs` | `tool-session-query/src/index.ts` | Rewritten in Rust | Exposed 3 readonly tools (`session-search`, `session-event-search`, `session-event-read`); dropped `session_trace` and `session_event_trace`. |
+| `apps/web/src/extensions/rox.session-search/views.tsx` | (new in Rox) | New SolidJS UI | Added split search panel with ACL-filtered suggestions, hit list, jump-to-message action, and settings view. |
+
+Not reused: `icon.svg`, `docs/preview.svg`, the trademark "DeepSeek Harness",
+and `@deepseek-ai/dsh-session-query-sqlite`.
+
+## MIT License
+
+Copyright (c) 2026 DeepSeek
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

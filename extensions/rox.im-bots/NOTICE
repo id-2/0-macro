@@ -1,0 +1,42 @@
+NOTICE — rox.im-bots (D25)
+
+Upstream sources:
+1. DeepSeek Harness:
+   - Repository: https://github.com/deepseek-ai/deepseek-harness
+   - Package: @deepseek-ai/dsh-im-bundle (packages/experimental/im-bundle, im, im-connector)
+   - Pinned revision: da0d9842537f4ce472691d53ad9467eaa5a0b0a8 (short: da0d9842)
+   - Upstream license: MIT License, Copyright (c) 2026 DeepSeek
+
+2. Satori Adapters (payload mapping reference):
+   - Vendored in upstream under vendor/im/adapter-lark and vendor/im/adapter-qq
+   - Upstream license: MIT License, Copyright (c) 2019-present Shigma
+
+MIT License Text:
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Summary of changes in Rox adaptation:
+1. Rewritten in Rust + SolidJS for Rox multi-profile extensions.
+2. Enforced `secrets.use` opaque references (`SecretRef`); plaintext bot secrets never
+   reach package code, browser storage, logs, or model context.
+3. Changed default admission rule from upstream allow-everyone to owner-only.
+4. Preserved composite isolation keys (`${bot}|${chat}` and `${bot}|${event}`) and
+   idempotent `operationId` send receipts with non-retried `uncertain` status.
+5. Dropped arbitrary-path `im_send_file` and QR provisioning; gated live channels off
+   by default (`live-channels: false`) with explicit local simulators for Feishu/Lark and QQ.
+6. Excluded vendor logos and DSH icons; trademarks mentioned as text only.

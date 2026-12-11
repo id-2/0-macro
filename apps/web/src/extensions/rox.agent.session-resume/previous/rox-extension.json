@@ -1,0 +1,159 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.agent.session-resume",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "icon": "rotate-ccw",
+    "categories": ["agents", "reliability"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extSessionResume", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "eventHandler",
+      "id": "turn-interrupted",
+      "events": ["session.turn-interrupted"],
+      "runsOn": "server",
+      "handler": "onTurnInterrupted"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "resume-queue",
+      "everySeconds": 60,
+      "requires": ["sessions.read", "sessions.write"],
+      "handler": "runResumeQueue"
+    },
+    {
+      "kind": "agentTool",
+      "id": "resume-status",
+      "titleKey": "tool_resume_status_title",
+      "description": "Read recovery markers and pending manual resume decisions.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": { "type": "string", "maxLength": 64 }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 32768 },
+      "handler": "toolResumeStatus"
+    },
+    {
+      "kind": "chatCard",
+      "id": "recovery-card",
+      "tool": "resume-status",
+      "render": "component",
+      "handler": "recoveryCard"
+    },
+    {
+      "kind": "panel",
+      "id": "recovery-panel",
+      "titleKey": "panel_recovery",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "rotate-ccw",
+      "handler": "recoveryPanel"
+    },
+    {
+      "kind": "command",
+      "id": "continue-interrupted",
+      "titleKey": "command_continue_interrupted",
+      "handler": "continueInterrupted"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "session-refresh",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "sessions.write",
+      "scope": { "kind": "entities", "objectTypes": ["agent-session"] },
+      "reasonKey": "perm_sessions_write_reason"
+    }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "policy",
+      "labelKey": "setting_policy_label",
+      "descriptionKey": "setting_policy_help",
+      "options": [
+        { "value": "resume", "labelKey": "setting_policy_resume" },
+        { "value": "ask", "labelKey": "setting_policy_ask" },
+        { "value": "off", "labelKey": "setting_policy_off" }
+      ],
+      "default": "resume"
+    },
+    {
+      "type": "enum",
+      "key": "repeat-policy",
+      "labelKey": "setting_repeat-policy_label",
+      "descriptionKey": "setting_repeat-policy_help",
+      "options": [
+        { "value": "ask", "labelKey": "setting_repeat-policy_ask" },
+        { "value": "off", "labelKey": "setting_repeat-policy_off" }
+      ],
+      "default": "ask"
+    },
+    {
+      "type": "number",
+      "key": "concurrency",
+      "labelKey": "setting_concurrency_label",
+      "descriptionKey": "setting_concurrency_help",
+      "min": 1,
+      "max": 4,
+      "default": 2
+    },
+    {
+      "type": "number",
+      "key": "selection-limit",
+      "labelKey": "setting_selection-limit_label",
+      "descriptionKey": "setting_selection-limit_help",
+      "min": 1,
+      "max": 50,
+      "default": 10
+    }
+  ],
+  "limits": {
+    "callsPerMinute": 120,
+    "storageBytes": 2097152,
+    "eventHandlerTimeoutMs": 10000,
+    "backgroundTaskTimeoutMs": 60000
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/session-auto-resume",
+      "license": "MIT"
+    }
+  }
+}

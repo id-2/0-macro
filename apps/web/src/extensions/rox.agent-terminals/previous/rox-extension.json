@@ -1,0 +1,244 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.agent-terminals",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_passwords",
+    "icon": "terminal",
+    "categories": ["agents", "development"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extAgentTerminals", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "terminal-tabs",
+      "titleKey": "panel_terminals",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "terminal",
+      "handler": "terminalTabsPanel"
+    },
+    {
+      "kind": "objectAction",
+      "id": "take-over",
+      "titleKey": "action_take_over",
+      "objectTypes": ["agent-session"],
+      "selection": "single",
+      "handler": "takeOverAction"
+    },
+    {
+      "kind": "objectAction",
+      "id": "stop-terminal",
+      "titleKey": "action_stop",
+      "objectTypes": ["agent-session"],
+      "selection": "single",
+      "destructive": true,
+      "handler": "stopTerminalAction"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "executorAdapter",
+      "id": "terminal-adapter",
+      "titleKey": "adapter_terminal",
+      "scheme": "agent-terminal",
+      "handler": "terminalAdapter"
+    },
+    {
+      "kind": "agentTool",
+      "id": "terminal-open",
+      "titleKey": "tool_open_title",
+      "description": "Open a persistent terminal on the session machine so long-lived commands can run and be observed by the user.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "maxLength": 80 },
+          "cwd": { "type": "string", "maxLength": 512 }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 30000, "maxResultBytes": 65536 },
+      "handler": "toolTerminalOpen"
+    },
+    {
+      "kind": "agentTool",
+      "id": "terminal-send",
+      "titleKey": "tool_send_title",
+      "description": "Send command text to an open terminal owned by this agent. Fails with taken_over if the user took control.",
+      "hint": "write",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "terminalId": { "type": "string", "maxLength": 64 },
+          "text": { "type": "string", "maxLength": 8192 },
+          "submit": { "type": "boolean" }
+        },
+        "required": ["terminalId", "text"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 30000, "maxResultBytes": 65536 },
+      "handler": "toolTerminalSend"
+    },
+    {
+      "kind": "agentTool",
+      "id": "terminal-read",
+      "titleKey": "tool_read_title",
+      "description": "Read recent output lines from a terminal belonging to this profile and session.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "terminalId": { "type": "string", "maxLength": 64 },
+          "sinceSeq": { "type": "integer", "minimum": 0 }
+        },
+        "required": ["terminalId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "handler": "toolTerminalRead"
+    },
+    {
+      "kind": "agentTool",
+      "id": "terminal-signal",
+      "titleKey": "tool_signal_title",
+      "description": "Send SIGINT, SIGTERM or SIGKILL to the process group of an owned terminal.",
+      "hint": "destructive",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "terminalId": { "type": "string", "maxLength": 64 },
+          "signal": { "enum": ["SIGINT", "SIGTERM", "SIGKILL"] }
+        },
+        "required": ["terminalId", "signal"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 16384 },
+      "handler": "toolTerminalSignal"
+    },
+    {
+      "kind": "agentTool",
+      "id": "terminal-close",
+      "titleKey": "tool_close_title",
+      "description": "Stop the process group and close an owned persistent terminal.",
+      "hint": "destructive",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "terminalId": { "type": "string", "maxLength": 64 }
+        },
+        "required": ["terminalId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 16384 },
+      "handler": "toolTerminalClose"
+    },
+    {
+      "kind": "agentTool",
+      "id": "terminal-list",
+      "titleKey": "tool_list_title",
+      "description": "List persistent terminals belonging to this profile and user.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 32768 },
+      "handler": "toolTerminalList"
+    }
+  ],
+  "permissions": [
+    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
+    {
+      "capability": "process.launch",
+      "reasonKey": "perm_process_launch_reason",
+      "optional": true,
+      "scope": { "kind": "machine" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "number",
+      "key": "max-agent-terminals",
+      "labelKey": "setting_max-agent-terminals_label",
+      "min": 1,
+      "max": 16,
+      "default": 4
+    },
+    {
+      "type": "number",
+      "key": "max-read-bytes",
+      "labelKey": "setting_max-read-bytes_label",
+      "min": 4096,
+      "max": 1048576,
+      "default": 262144
+    },
+    {
+      "type": "number",
+      "key": "idle-silence-ms",
+      "labelKey": "setting_idle-silence-ms_label",
+      "min": 500,
+      "max": 30000,
+      "default": 3000
+    },
+    {
+      "type": "number",
+      "key": "timeout-ms",
+      "labelKey": "setting_timeout-ms_label",
+      "min": 1000,
+      "max": 120000,
+      "default": 30000
+    },
+    {
+      "type": "number",
+      "key": "cols",
+      "labelKey": "setting_cols_label",
+      "min": 40,
+      "max": 300,
+      "default": 160
+    },
+    {
+      "type": "number",
+      "key": "rows",
+      "labelKey": "setting_rows_label",
+      "min": 10,
+      "max": 120,
+      "default": 40
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/terminal-bundle",
+      "license": "MIT"
+    }
+  }
+}

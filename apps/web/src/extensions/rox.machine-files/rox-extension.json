@@ -1,0 +1,142 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.machine-files",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_grant",
+    "icon": "folder",
+    "categories": ["files", "agents"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "machine-files" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extMachineFiles", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "machine-files",
+      "titleKey": "panel_machine_files",
+      "placement": "rail",
+      "icon": "folder",
+      "handler": "machineFilesPanel"
+    },
+    {
+      "kind": "panel",
+      "id": "session-files",
+      "titleKey": "panel_session_files",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "folder",
+      "handler": "sessionFilesPanel"
+    },
+    {
+      "kind": "objectAction",
+      "id": "open-file",
+      "titleKey": "action_open",
+      "objectTypes": ["file"],
+      "selection": "single",
+      "handler": "openFileAction"
+    },
+    {
+      "kind": "objectAction",
+      "id": "rename-file",
+      "titleKey": "action_rename",
+      "objectTypes": ["file"],
+      "selection": "single",
+      "handler": "renameFileAction"
+    },
+    {
+      "kind": "objectAction",
+      "id": "send-to-agent",
+      "titleKey": "action_send_to_agent",
+      "objectTypes": ["file"],
+      "selection": "single",
+      "handler": "sendToAgentAction"
+    },
+    {
+      "kind": "command",
+      "id": "open-machine-files",
+      "titleKey": "command_open",
+      "handler": "openMachineFilesCommand"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "executorAdapter",
+      "id": "files-adapter",
+      "titleKey": "adapter_files",
+      "scheme": "machine-files",
+      "handler": "filesAdapter"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "upload-gc",
+      "everySeconds": 3600,
+      "requires": ["sessions.read"],
+      "handler": "runUploadGc"
+    }
+  ],
+  "permissions": [
+    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
+    { "capability": "sessions.write", "reasonKey": "perm_sessions_write_reason" },
+    {
+      "capability": "files.read",
+      "reasonKey": "perm_files_read_reason",
+      "optional": true,
+      "scope": { "kind": "pathPrefix" }
+    },
+    {
+      "capability": "files.write",
+      "reasonKey": "perm_files_write_reason",
+      "optional": true,
+      "scope": { "kind": "pathPrefix" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "show-hidden",
+      "labelKey": "setting_show-hidden_label",
+      "default": false
+    },
+    {
+      "type": "number",
+      "key": "chunk-size-bytes",
+      "labelKey": "setting_chunk-size-bytes_label",
+      "min": 1048576,
+      "max": 33554432,
+      "default": 8388608
+    },
+    {
+      "type": "boolean",
+      "key": "start-in-session-workspace",
+      "labelKey": "setting_start-in-session-workspace_label",
+      "default": true
+    }
+  ],
+  "limits": { "backgroundTaskTimeoutMs": 60000 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/xMinor-1/bb-plugins",
+      "commit": "4944f5f9737f20aeccd8e2bb1e6742ca046a3775",
+      "path": "plugins/file-manager",
+      "license": "MIT"
+    }
+  }
+}

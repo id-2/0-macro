@@ -1,0 +1,129 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.agent.action-review",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "icon": "shield-check",
+    "categories": ["agents", "security"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extActionReview", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "eventHandler",
+      "id": "before-tool-call",
+      "events": ["tool.before-execute"],
+      "runsOn": "server",
+      "handler": "onBeforeToolCall"
+    },
+    {
+      "kind": "agentTool",
+      "id": "review-status",
+      "titleKey": "tool_review_status_title",
+      "description": "Read the latest advisory action-review verdicts for the current session.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": { "type": "string", "maxLength": 64 }
+        },
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 32768 },
+      "handler": "toolReviewStatus"
+    },
+    {
+      "kind": "chatCard",
+      "id": "review-card",
+      "tool": "review-status",
+      "render": "component",
+      "handler": "reviewCard"
+    },
+    {
+      "kind": "panel",
+      "id": "review-panel",
+      "titleKey": "panel_review",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "shield-check",
+      "handler": "reviewPanel"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "session-refresh",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "model.call",
+      "scope": { "kind": "entities", "objectTypes": ["agent-session"] },
+      "reasonKey": "perm_model_call_reason"
+    }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "mode",
+      "labelKey": "setting_mode_label",
+      "descriptionKey": "setting_mode_help",
+      "options": [
+        { "value": "recommend", "labelKey": "setting_mode_recommend" },
+        { "value": "recommend-and-hold", "labelKey": "setting_mode_hold" }
+      ],
+      "default": "recommend"
+    },
+    {
+      "type": "enum",
+      "key": "reviewed-tools",
+      "labelKey": "setting_reviewed-tools_label",
+      "descriptionKey": "setting_reviewed-tools_help",
+      "options": [
+        { "value": "write-and-external", "labelKey": "setting_reviewed-tools_write" },
+        { "value": "all", "labelKey": "setting_reviewed-tools_all" }
+      ],
+      "default": "write-and-external"
+    },
+    {
+      "type": "boolean",
+      "key": "fail-closed",
+      "labelKey": "setting_fail-closed_label",
+      "descriptionKey": "setting_fail-closed_help",
+      "default": true
+    }
+  ],
+  "limits": { "callsPerMinute": 240, "storageBytes": 2097152, "eventHandlerTimeoutMs": 10000 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/auto-review",
+      "license": "MIT"
+    }
+  }
+}

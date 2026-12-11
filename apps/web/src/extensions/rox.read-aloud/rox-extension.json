@@ -1,0 +1,124 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.read-aloud",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "volume-2",
+    "categories": ["audio", "accessibility"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "command": "stop-reading" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extReadAloud", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "objectAction",
+      "id": "read-message",
+      "titleKey": "action_read",
+      "objectTypes": ["message"],
+      "selection": "single",
+      "icon": "volume-2",
+      "handler": "readMessage"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "read-aloud-settings",
+      "titleKey": "panel_settings",
+      "handler": "readAloudSettingsPage"
+    },
+    {
+      "kind": "command",
+      "id": "stop-reading",
+      "titleKey": "action_stop",
+      "handler": "stopReading"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-updated",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    },
+    {
+      "kind": "agentTool",
+      "id": "read-aloud-plan",
+      "titleKey": "tool_plan_title",
+      "description": "Reduce one assistant message to visible speech segments for read-aloud synthesis. Strips code blocks, tables, tool calls, reasoning, and hidden fields.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "messageId": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "required": ["messageId"],
+        "additionalProperties": false
+      },
+      "requires": [],
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 32768 },
+      "handler": "toolReadAloudPlan"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "messages.read",
+      "reasonKey": "perm_messages_read_reason",
+      "optional": true,
+      "scope": { "kind": "entities", "objectTypes": ["message"] }
+    },
+    {
+      "capability": "connections.use",
+      "reasonKey": "perm_connections_use_reason",
+      "optional": true,
+      "scope": { "kind": "connection" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "synthesizer",
+      "labelKey": "setting_synthesizer_label",
+      "options": [
+        { "value": "device", "labelKey": "synth_device" },
+        { "value": "rox-cloud", "labelKey": "synth_cloud" }
+      ],
+      "default": "device"
+    },
+    {
+      "type": "string",
+      "key": "voice",
+      "labelKey": "setting_voice_label",
+      "maxLength": 120,
+      "default": "default"
+    },
+    {
+      "type": "number",
+      "key": "segment-seconds",
+      "labelKey": "setting_segment_seconds_label",
+      "min": 5,
+      "max": 300,
+      "default": 30
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/read-aloud-bundle",
+      "license": "MIT"
+    }
+  }
+}

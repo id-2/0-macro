@@ -1,0 +1,177 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.work-cost",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "coins",
+    "categories": ["agents", "reporting"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "cost-panel" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extWorkCost", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "cost-panel",
+      "titleKey": "panel_cost",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "coins",
+      "handler": "workCostPanel"
+    },
+    {
+      "kind": "chatCard",
+      "id": "cost-chip",
+      "tool": "cost-status",
+      "render": "component",
+      "handler": "workCostCard"
+    },
+    {
+      "kind": "objectAction",
+      "id": "show-cost",
+      "titleKey": "action_show_cost",
+      "objectTypes": ["agent-session"],
+      "selection": "single",
+      "icon": "coins",
+      "handler": "showCost"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "cost-status",
+      "titleKey": "tool_cost_status_title",
+      "description": "Compute read-only cost breakdown per step, session, and deduplicated child tasks with tariff version, currency, cache split, and explicit unpriced markers.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "includeChildren": { "type": "boolean" }
+        },
+        "required": ["sessionId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "handler": "toolCostStatus"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "cost-refresh",
+      "events": ["session.turn-finished"],
+      "runsOn": "server",
+      "handler": "onTurnFinished"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "cost-web-refresh",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": { "kind": "team" }
+    },
+    {
+      "capability": "profile.read",
+      "reasonKey": "perm_profile_read_reason",
+      "optional": true,
+      "scope": { "kind": "team" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "show-chip",
+      "labelKey": "setting_show-chip_label",
+      "default": true
+    },
+    {
+      "type": "enum",
+      "key": "chip-shows",
+      "labelKey": "setting_chip-shows_label",
+      "options": [
+        { "value": "total-and-last-step", "labelKey": "setting_chip-shows_total_step" },
+        { "value": "total", "labelKey": "setting_chip-shows_total" }
+      ],
+      "default": "total-and-last-step"
+    },
+    {
+      "type": "enum",
+      "key": "display-currency",
+      "labelKey": "setting_display-currency_label",
+      "options": [
+        { "value": "usd", "labelKey": "currency_usd" },
+        { "value": "rub", "labelKey": "currency_rub" },
+        { "value": "eur", "labelKey": "currency_eur" }
+      ],
+      "default": "usd"
+    },
+    {
+      "type": "number",
+      "key": "exchange-rate",
+      "labelKey": "setting_exchange-rate_label",
+      "min": 0.0001,
+      "max": 100000,
+      "default": 1
+    },
+    {
+      "type": "number",
+      "key": "session-budget-usd",
+      "labelKey": "setting_session-budget-usd_label",
+      "min": 0,
+      "max": 1000000,
+      "default": 0
+    },
+    {
+      "type": "boolean",
+      "key": "budget-includes-children",
+      "labelKey": "setting_budget-includes-children_label",
+      "default": false
+    },
+    {
+      "type": "boolean",
+      "key": "budget-alerts",
+      "labelKey": "setting_budget-alerts_label",
+      "default": true
+    },
+    {
+      "type": "boolean",
+      "key": "show-cache-split",
+      "labelKey": "setting_show-cache-split_label",
+      "default": true
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/kalindudc/burn",
+      "commit": "1c74805995a8ab758642a57c65b4392f0158be07",
+      "license": "MIT"
+    }
+  }
+}

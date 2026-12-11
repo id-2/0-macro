@@ -1,0 +1,198 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.shared-notes",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "file-text",
+    "categories": ["notes", "collaboration"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "command": "open-notes" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop", "ios", "android"],
+  "locales": { "namespace": "extSharedNotes", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "proposals-panel",
+      "titleKey": "panel_proposals",
+      "placement": "side-panel",
+      "objectTypes": ["document"],
+      "icon": "git-diff",
+      "handler": "proposalsPanel"
+    },
+    {
+      "kind": "chatCard",
+      "id": "note-card",
+      "tool": "notes-propose",
+      "render": "component",
+      "handler": "noteCard"
+    },
+    {
+      "kind": "objectAction",
+      "id": "review-proposals",
+      "titleKey": "action_review_proposals",
+      "objectTypes": ["document"],
+      "selection": "single",
+      "icon": "check",
+      "handler": "reviewProposals"
+    },
+    {
+      "kind": "command",
+      "id": "open-notes",
+      "titleKey": "command_open_notes",
+      "handler": "openNotes"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "notes-read",
+      "titleKey": "tool_notes_read_title",
+      "description": "Read a shared Markdown note and its active block-level edit proposals by document id.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": { "type": "string", "minLength": 1, "maxLength": 128 }
+        },
+        "required": ["documentId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "handler": "toolNotesRead"
+    },
+    {
+      "kind": "agentTool",
+      "id": "notes-propose",
+      "titleKey": "tool_notes_propose_title",
+      "description": "Propose a block-scoped Markdown edit on a shared note without writing the note directly. Users review and accept or reject each proposal independently.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "proposalId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "blockId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "baseRevision": { "type": "integer", "minimum": 0 },
+          "proposedText": { "type": "string", "maxLength": 65536 },
+          "summary": { "type": "string", "maxLength": 300 }
+        },
+        "required": ["documentId", "proposalId", "blockId", "baseRevision", "proposedText"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "handler": "toolNotesPropose"
+    },
+    {
+      "kind": "agentTool",
+      "id": "notes-resolve",
+      "titleKey": "tool_notes_resolve_title",
+      "description": "Accept, reject, undo, or redo a specific proposal on a shared note with optimistic expectedVersion checking.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "proposalId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "action": { "enum": ["accept", "reject", "undo", "redo"] },
+          "expectedVersion": { "type": "integer", "minimum": 1 },
+          "actorId": { "type": "string", "minLength": 1, "maxLength": 128 }
+        },
+        "required": ["documentId", "proposalId", "action", "expectedVersion"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "handler": "toolNotesResolve"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "sync-session-note",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
+    {
+      "capability": "messages.write",
+      "reasonKey": "perm_messages_write_reason",
+      "scope": { "kind": "entities", "objectTypes": ["message"] }
+    },
+    {
+      "capability": "documents.read",
+      "reasonKey": "perm_documents_read_reason",
+      "optional": true,
+      "scope": { "kind": "project" }
+    },
+    {
+      "capability": "documents.write",
+      "reasonKey": "perm_documents_write_reason",
+      "optional": true,
+      "scope": { "kind": "project" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "agent-edits-require-review",
+      "labelKey": "setting_agent-edits-require-review_label",
+      "descriptionKey": "setting_agent-edits-require-review_help",
+      "default": true
+    },
+    {
+      "type": "number",
+      "key": "autosave-delay-ms",
+      "labelKey": "setting_autosave-delay-ms_label",
+      "min": 200,
+      "max": 5000,
+      "default": 800
+    },
+    {
+      "type": "number",
+      "key": "max-proposal-bytes",
+      "labelKey": "setting_max-proposal-bytes_label",
+      "min": 1024,
+      "max": 1048576,
+      "default": 262144
+    }
+  ],
+  "dataVersion": 1,
+  "migrations": [
+    { "toDataVersion": 1, "handler": "migrateToV1" }
+  ],
+  "limits": { "storageBytes": 5242880 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/get-bb/bb",
+      "commit": "de268865a1507a54a0e82d00fd9f7da97aa0f4ae",
+      "path": "plugins/docs",
+      "license": "MIT"
+    }
+  }
+}

@@ -1,0 +1,43 @@
+NOTICE for rox.gitlab-merge-requests
+
+Upstream source:
+  Repository: https://github.com/deepseek-ai/deepseek-harness
+  Path:       packages/experimental/forge-bundle, packages/experimental/forge-gitlab
+  Commit:     da0d9842537f4ce472691d53ad9467eaa5a0b0a8
+  Package:    @deepseek-ai/dsh-experimental-forge-bundle (0.2.3-alpha.4)
+  License:    MIT
+
+Summary of changes in Rox:
+- Ported GitLab MR URL parsing, pipeline job/rollup status mapping, and version-pinned
+  diff validation (stale / too-large checks) to Rust.
+- Replaced upstream `glab` child process execution with a host-side HTTP client backed
+  by `secrets.use` opaque SecretRef handles so the package never sees plaintext tokens.
+- Shared the SINGLE `git-worktree` provider with `rox.git-worktrees` (D06) via
+  SharedWorktreeRegistry without registering a duplicate ExecutorAdapter slot.
+- Excluded `forge-github` (Rox has native GitHub PR integration), write mutations in v1,
+  and GitLab trademarks/logos.
+- Rewrote the panel and settings UI in SolidJS with Rox i18n namespaces.
+
+Upstream MIT License:
+
+MIT License
+
+Copyright (c) 2026 DeepSeek
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

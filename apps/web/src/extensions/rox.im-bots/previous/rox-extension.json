@@ -1,0 +1,131 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.im-bots",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_sessions",
+    "icon": "message-square",
+    "categories": ["agents", "messaging"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "action_check", "command": "check-setup" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extImBots", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "settingsPage",
+      "id": "bots",
+      "titleKey": "page_title",
+      "handler": "botsSettingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "im-reply",
+      "titleKey": "tool_im_reply_title",
+      "description": "Send an idempotent reply into the bound Feishu, Lark or QQ chat.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "botId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "chatId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "operationId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "text": { "type": "string", "minLength": 1, "maxLength": 4000 }
+        },
+        "required": ["botId", "chatId", "operationId", "text"],
+        "additionalProperties": false
+      },
+      "requires": ["secrets.use", "sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 32768 },
+      "handler": "toolImReply"
+    },
+    {
+      "kind": "chatCard",
+      "id": "reply-card",
+      "tool": "im-reply",
+      "render": "component",
+      "handler": "replyCard"
+    },
+    {
+      "kind": "executorAdapter",
+      "id": "platform",
+      "titleKey": "adapter_platform_title",
+      "scheme": "im-bot-channel",
+      "handler": "imPlatformAdapter"
+    },
+    {
+      "kind": "command",
+      "id": "check-setup",
+      "titleKey": "action_check",
+      "handler": "checkBotSetup"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-closed",
+      "events": ["session.closed"],
+      "runsOn": "server",
+      "handler": "onSessionClosed"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-updated",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "connection-watch",
+      "everySeconds": 60,
+      "requires": ["secrets.use", "sessions.read"],
+      "handler": "watchConnections"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "secrets.use",
+      "reasonKey": "perm_secret_store_reason",
+      "scope": { "kind": "secretOperation" }
+    },
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "sessions.start",
+      "reasonKey": "perm_sessions_start_reason",
+      "scope": { "kind": "team" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "live-channels",
+      "labelKey": "setting_live_channels_label",
+      "default": false
+    }
+  ],
+  "limits": { "backgroundTaskTimeoutMs": 30000 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/im-bundle",
+      "license": "MIT"
+    }
+  }
+}

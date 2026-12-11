@@ -1,0 +1,187 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.team-tasks",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "icon": "check-square",
+    "categories": [
+      "tasks",
+      "agents"
+    ]
+  },
+  "listing": {
+    "taskKey": "listing_task",
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "command": "delegate-current-task"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.1.0",
+      "below": "0.2.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extTeamTasks",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": false
+  },
+  "contributions": [
+    {
+      "kind": "objectAction",
+      "id": "delegate-task",
+      "titleKey": "action_delegate_task",
+      "objectTypes": [
+        "task"
+      ],
+      "selection": "single",
+      "handler": "delegateTask"
+    },
+    {
+      "kind": "objectAction",
+      "id": "attach-to-task",
+      "titleKey": "action_attach_to_task",
+      "objectTypes": [
+        "agent-session"
+      ],
+      "selection": "single",
+      "handler": "attachToTask"
+    },
+    {
+      "kind": "objectAction",
+      "id": "open-result-beside",
+      "titleKey": "action_open_result_beside",
+      "objectTypes": [
+        "task"
+      ],
+      "selection": "single",
+      "handler": "openResultBeside"
+    },
+    {
+      "kind": "panel",
+      "id": "task-runs",
+      "titleKey": "panel_task_runs",
+      "placement": "side-panel",
+      "objectTypes": [
+        "task"
+      ],
+      "handler": "taskRunsPanel"
+    },
+    {
+      "kind": "command",
+      "id": "delegate-current-task",
+      "titleKey": "command_delegate_current_task",
+      "handler": "delegateCurrentTask"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "presets",
+      "titleKey": "panel_presets",
+      "handler": "presetsPage"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "session-updated",
+      "events": [
+        "session.updated",
+        "object.opened"
+      ],
+      "runsOn": "web",
+      "handler": "onHostEvent"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "tasks.read",
+      "reasonKey": "perm_tasks_read_reason",
+      "scope": {
+        "kind": "team"
+      }
+    },
+    {
+      "capability": "tasks.write",
+      "reasonKey": "perm_tasks_write_reason",
+      "scope": {
+        "kind": "team"
+      }
+    },
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "sessions.start",
+      "reasonKey": "perm_sessions_start_reason"
+    }
+  ],
+  "settings": [
+    {
+      "type": "json",
+      "key": "delegation-presets",
+      "labelKey": "setting_delegation_presets_label",
+      "descriptionKey": "setting_delegation_presets_help",
+      "schema": {
+        "type": "array",
+        "maxItems": 20,
+        "items": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "agentId": {
+              "type": "string"
+            },
+            "instructions": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          },
+          "required": [
+            "name",
+            "agentId"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "default": []
+    },
+    {
+      "type": "boolean",
+      "key": "advance-status-on-delegate",
+      "labelKey": "setting_advance_status_label",
+      "default": true
+    }
+  ],
+  "limits": {
+    "callsPerMinute": 120
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "original"
+  }
+}

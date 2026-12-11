@@ -1,0 +1,147 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.agent.session-collab",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "users",
+    "categories": ["agents", "collaboration"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "command": "fork-session" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extSessionCollab", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "objectAction",
+      "id": "collaborate",
+      "titleKey": "action_collaborate",
+      "objectTypes": ["agent-session"],
+      "selection": "single",
+      "icon": "users",
+      "handler": "openCollaborate"
+    },
+    {
+      "kind": "panel",
+      "id": "collab-panel",
+      "titleKey": "panel_collab",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "users",
+      "handler": "collabPanel"
+    },
+    {
+      "kind": "command",
+      "id": "fork-session",
+      "titleKey": "command_fork_session",
+      "keywordKeys": ["keyword_fork", "keyword_share"],
+      "handler": "forkSessionCommand"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "collab-status",
+      "titleKey": "tool_collab_status_title",
+      "description": "Inspect sharing tier, fork allowance, active viewers, and audit summary for an agent session the caller owns or can view.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "required": ["sessionId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "handler": "toolCollabStatus"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-closed",
+      "events": ["session.closed"],
+      "runsOn": "server",
+      "handler": "onSessionClosed"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-updated",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "sessions.write",
+      "reasonKey": "perm_sessions_write_reason",
+      "scope": { "kind": "entities", "objectTypes": ["agent-session"] }
+    },
+    {
+      "capability": "sessions.start",
+      "reasonKey": "perm_sessions_start_reason",
+      "scope": { "kind": "team" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "default-tier",
+      "labelKey": "setting_default-tier_label",
+      "descriptionKey": "setting_default-tier_help",
+      "options": [
+        { "value": "view", "labelKey": "tier_view" },
+        { "value": "write", "labelKey": "tier_write" }
+      ],
+      "default": "view"
+    },
+    {
+      "type": "boolean",
+      "key": "allow-fork-by-default",
+      "labelKey": "setting_allow-fork-by-default_label",
+      "descriptionKey": "setting_allow-fork-by-default_help",
+      "default": false
+    },
+    {
+      "type": "number",
+      "key": "share-ttl-hours",
+      "labelKey": "setting_share-ttl-hours_label",
+      "descriptionKey": "setting_share-ttl-hours_help",
+      "min": 0,
+      "max": 720,
+      "default": 0
+    }
+  ],
+  "limits": { "callsPerMinute": 120 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/liveshare",
+      "license": "MIT"
+    }
+  }
+}

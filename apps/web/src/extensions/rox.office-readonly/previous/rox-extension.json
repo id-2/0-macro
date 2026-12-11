@@ -1,0 +1,122 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.office-readonly",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "file-text",
+    "categories": ["documents", "preview"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "command": "open-local-file" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop", "ios", "android"],
+  "locales": { "namespace": "extOfficeReadonly", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "objectAction",
+      "id": "open-readonly",
+      "titleKey": "action_open",
+      "objectTypes": ["document", "file"],
+      "selection": "single",
+      "icon": "eye",
+      "handler": "openReadonly"
+    },
+    {
+      "kind": "panel",
+      "id": "office-viewer",
+      "titleKey": "panel_viewer",
+      "placement": "split",
+      "icon": "file-text",
+      "handler": "officeViewerPanel"
+    },
+    {
+      "kind": "command",
+      "id": "open-local-file",
+      "titleKey": "command_open_file",
+      "handler": "openLocalFile"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "office-settings",
+      "titleKey": "panel_settings",
+      "handler": "officeSettingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "office-inspect-readonly",
+      "titleKey": "tool_inspect_title",
+      "description": "Inspect format, read-only rendering plan, fallback mode, and SHA-256 digest of a DOCX, XLSX, or PPTX document without modifying the source file.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "documentId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "platform": { "enum": ["web", "desktop", "ios", "android"] }
+        },
+        "required": ["documentId"],
+        "additionalProperties": false
+      },
+      "requires": [],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 32768 },
+      "handler": "toolOfficeInspectReadonly"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "documents.read",
+      "reasonKey": "perm_documents_read_reason",
+      "optional": true,
+      "scope": { "kind": "entities", "objectTypes": ["document", "file"] }
+    },
+    {
+      "capability": "files.read",
+      "reasonKey": "perm_files_read_reason",
+      "optional": true,
+      "scope": { "kind": "pathPrefix" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "default-open",
+      "labelKey": "setting_default_open_label",
+      "options": [
+        { "value": "ask", "labelKey": "open_ask" },
+        { "value": "read-only", "labelKey": "open_readonly" },
+        { "value": "editor", "labelKey": "open_editor" }
+      ],
+      "default": "ask"
+    },
+    {
+      "type": "enum",
+      "key": "fallback-mode",
+      "labelKey": "setting_fallback_label",
+      "options": [
+        { "value": "pdf", "labelKey": "fallback_pdf" },
+        { "value": "download", "labelKey": "fallback_download" }
+      ],
+      "default": "pdf"
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/office-frame-forwarding-bundle",
+      "license": "MIT"
+    }
+  }
+}
