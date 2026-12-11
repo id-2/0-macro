@@ -12,16 +12,15 @@ import { pushOnboardingToast } from '../motion/onboarding-toast-stack';
 export type LoginStep = 'choose' | 'email' | 'address' | 'verify' | 'passkey';
 
 const VERIFY_ERRORS = {
-  'invalid-code': 'Неверный код.',
-  'rate-limited': 'Слишком много попыток. Подождите минуту и попробуйте снова.',
-  failed: 'Не удалось выполнить проверку.',
+  'invalid-code': 'Invalid code. Please try again.',
+  'rate-limited': 'Too many attempts. Wait a minute and try again.',
+  failed: 'Could not verify the code. Please try again.',
 } satisfies Record<
   Exclude<VerifyCodeResult['t'], 'verified' | 'pending-passkey'>,
   string
 >;
 
-const PASSKEY_LOOKUP_ERROR =
-  'Не удалось проверить ключ доступа. Попробуйте ещё раз.';
+const PASSKEY_LOOKUP_ERROR = 'Could not check your passkey. Please try again.';
 
 const HANDLE_ERROR =
   'Выберите от 3 до 32 строчных букв, цифр, точек, подчёркиваний или дефисов. Зарезервированные имена и подряд идущие точки не допускаются.';
@@ -316,7 +315,10 @@ export function createEmailLogin(
           setCode('');
           setStep('verify');
           startResendCountdown();
-          pushOnboardingToast('Код отправлен', `Проверьте почту ${address}`);
+          pushOnboardingToast(
+            'Verification code sent',
+            `Check ${address} (including Spam)`
+          );
           if (result.autoCode) {
             setCode(result.autoCode);
             fireAndForget(verify(result.autoCode), 'email-login');

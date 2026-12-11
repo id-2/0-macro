@@ -95,7 +95,7 @@ const typeEmail = async (value: string) => {
   if (handle) fireEvent.input(handle, { target: { value: 'ada' } });
 };
 const typeCode = async (value: string) =>
-  fireEvent.input(await screen.findByLabelText(/код/i), {
+  fireEvent.input(await screen.findByLabelText(/one-time code/i), {
     target: { value },
   });
 
@@ -235,13 +235,13 @@ describe('email sign-in', () => {
     click('Continue');
     await screen.findByText('returning@acme.com');
     await typeCode('000000');
-    await screen.findByText('Неверный код.');
+    await screen.findByText('Invalid code. Please try again.');
     await typeCode('424242');
     await screen.findByTestId('signed-in');
   });
 
   // Every check counts against the auth service's per-address attempt limit.
-  it('checks each entered code once, even when Подтвердить is tapped after a miss', async () => {
+  it('checks each entered code once, even when Verify is tapped after a miss', async () => {
     const { fake } = setup();
     click('Continue with email');
     await typeEmail('returning@acme.com');
@@ -249,9 +249,12 @@ describe('email sign-in', () => {
     await screen.findByText('returning@acme.com');
     for (const wrong of ['000000', '111111', '222222']) {
       await typeCode(wrong);
-      await screen.findByText('Неверный код.');
-      expect(screen.getByLabelText(/код/i)).toHaveProperty('value', '');
-      click(/^Подтвердить/);
+      await screen.findByText('Invalid code. Please try again.');
+      expect(screen.getByLabelText(/one-time code/i)).toHaveProperty(
+        'value',
+        ''
+      );
+      click(/^Verify/);
     }
     await typeCode('424242');
     await screen.findByTestId('signed-in');
@@ -272,16 +275,17 @@ describe('email sign-in', () => {
     click('Continue');
     await screen.findByText('returning@acme.com');
     await typeCode('424242');
-    await screen.findByText(
-      'Слишком много попыток. Подождите минуту и попробуйте снова.'
+    await screen.findByText('Too many attempts. Wait a minute and try again.');
+    expect(screen.queryByText('Invalid code. Please try again.')).toBeNull();
+    expect(screen.getByLabelText(/one-time code/i)).toHaveProperty(
+      'value',
+      '424242'
     );
-    expect(screen.queryByText('Неверный код.')).toBeNull();
-    expect(screen.getByLabelText(/код/i)).toHaveProperty('value', '424242');
 
     fake.update((draft) => {
       draft.codeAttempts = {};
     });
-    click(/^Подтвердить/);
+    click(/^Verify/);
     await screen.findByTestId('signed-in');
   });
 
@@ -307,10 +311,10 @@ describe('email sign-in', () => {
     click('Continue');
     await screen.findByText('returning@acme.com');
     expect(
-      screen.getByRole('button', { name: /Отправить ещё раз \(45\)/ })
+      screen.getByRole('button', { name: /Resend \(45s\)/ })
     ).toHaveProperty('disabled', true);
     await vi.advanceTimersByTimeAsync(45_000);
-    click('Отправить ещё раз');
+    click('Resend');
     await waitFor(() =>
       expect(
         fake.calls().filter((c) => c === 'sendCode:returning@acme.com')
@@ -323,8 +327,14 @@ describe('email sign-in', () => {
     click('Continue with email');
     await typeEmail('returning@acme.com');
     click('Continue');
-    await screen.findByText('returning@acme.com');
-    click('Изменить почту');
+    const emailLine = await screen.findByText('returning@acme.com');
+    expect(emailLine.className).not.toContain('break-all');
+    expect(emailLine.className).toContain('truncate');
+    expect(screen.getByText('Enter the 6-digit code sent to')).toBeTruthy();
+    const changeBtn = screen.getByRole('button', { name: 'Change email' });
+    expect(changeBtn.className).toContain('border-0');
+    expect(changeBtn.className).toContain('bg-transparent');
+    click('Change email');
     await screen.findByPlaceholderText('name@company.com');
     click('Back to sign in');
     await screen.findByRole('button', { name: 'Continue with email' });
@@ -461,15 +471,15 @@ describe('canonical sign-in screen contract (R-00..R-11)', () => {
     expect(kineticWords).toEqual(['Welcome', 'to', 'Rox']);
 
     const toggle = screen.getByRole('button', {
-      name: /Уведомления:/i,
+      name: /Toasts:/i,
     });
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-pressed')).toBe('false');
-    expect(toggle.textContent).toContain('ВЫКЛ');
+    expect(toggle.textContent).toContain('OFF');
     fireEvent.click(toggle);
     expect(toggle.getAttribute('aria-pressed')).toBe('true');
-    expect(toggle.textContent).toContain('ВКЛ');
+    expect(toggle.textContent).toContain('ON');
   });
 });
 

@@ -19,16 +19,24 @@ export function VerifyForm(props: {
 }) {
   return (
     <form
-      class="flex flex-col gap-3"
+      class="flex flex-col gap-3.5"
       onSubmit={(event) => {
         event.preventDefault();
         props.onVerify();
       }}
     >
-      <p class="font-['Inter',sans-serif] text-sm font-light not-italic leading-snug text-ink-muted">
-        Введите 6-значный код, который мы отправили на{' '}
-        <span class="font-light text-ink break-all">{props.email}</span>.
-      </p>
+      <div class="mb-0.5 text-center font-['Inter',sans-serif] not-italic">
+        <p class="text-[13px] font-light leading-relaxed text-ink-muted">
+          Enter the 6-digit code sent to
+        </p>
+        <p
+          translate="no"
+          title={props.email}
+          class="mt-0.5 truncate text-[14px] font-normal tracking-[-0.01em] text-ink"
+        >
+          {props.email}
+        </p>
+      </div>
       <OtpInput
         value={props.code}
         disabled={props.verifying}
@@ -36,29 +44,34 @@ export function VerifyForm(props: {
         onComplete={(code) => props.onVerify(code)}
       />
       <p
-        class="text-center font-['Inter',sans-serif] text-xs font-light not-italic text-ink-muted"
+        class="text-center font-['Inter',sans-serif] text-[12px] font-light not-italic text-ink-muted"
         aria-live="polite"
       >
-        Не получили код?{' '}
+        Didn’t get the code? Check Spam or{' '}
         <button
           type="button"
           onClick={() => props.onResend()}
           disabled={props.resending || props.verifying || props.resendIn > 0}
-          class="font-light text-ink underline underline-offset-2 transition-colors hover:text-ink-muted disabled:text-ink-extra-muted"
+          class="font-normal text-ink underline decoration-ink/30 underline-offset-4 transition-colors hover:decoration-ink disabled:no-underline disabled:text-ink-extra-muted"
         >
-          <Show when={props.resendIn > 0} fallback="Отправить ещё раз">
-            Отправить ещё раз ({props.resendIn})
+          <Show when={props.resendIn > 0} fallback="Resend">
+            Resend ({props.resendIn}s)
           </Show>
         </button>
       </p>
       <FormError message={props.error} />
-      <AuthButton type="submit" disabled={!props.canVerify}>
-        Подтвердить
+      <AuthButton type="submit" disabled={!props.canVerify} aria-label="Verify">
+        <span>{props.verifying ? 'Verifying…' : 'Verify'}</span>
         <ArrowRight class="size-5 shrink-0" />
       </AuthButton>
-      <AuthButton variant="secondary" onClick={props.onBack}>
-        <ArrowLeft class="size-5 shrink-0" />
-        Изменить почту
+      <AuthButton
+        variant="ghost"
+        onClick={props.onBack}
+        aria-label="Change email"
+        class="text-sm"
+      >
+        <ArrowLeft class="size-4 shrink-0" />
+        <span>Change email</span>
       </AuthButton>
     </form>
   );

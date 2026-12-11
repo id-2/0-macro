@@ -81,7 +81,7 @@ export function OtpInput(props: {
         onInput={(e) => handleInput(e.currentTarget)}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        aria-label="Одноразовый код"
+        aria-label="One-time code"
         class="absolute inset-0 z-10 size-full cursor-text opacity-0"
       />
       <div class="flex justify-between gap-2">

@@ -86,8 +86,8 @@ export function OnboardingToastStack() {
     setOnboardingToastsEnabled(next);
     if (next) {
       pushOnboardingToast(
-        'Уведомления настройки включены',
-        'Показываем прогресс регистрации и создания пространства'
+        'Setup notifications enabled',
+        'Showing live sign-up and workspace progress'
       );
     }
   };
@@ -99,20 +99,19 @@ export function OnboardingToastStack() {
         onClick={toggle}
         data-onboarding-toasts-toggle={String(toastsEnabled())}
         aria-pressed={toastsEnabled()}
-        title="Включить или выключить интерактивные уведомления при настройке"
-        class="fixed top-4 right-4 z-50 inline-flex items-center gap-2 rounded-full border border-ink/10 bg-white/70 px-3 py-1.5 font-['Inter',sans-serif] text-[11.5px] font-normal text-ink/75 backdrop-blur-md transition-colors hover:bg-white/90 hover:text-ink"
+        title="Toggle interactive setup notifications"
+        class="fixed top-4 right-4 z-50 inline-flex items-center gap-2 rounded-full border border-ink/10 bg-white/75 px-3 py-1.5 font-['Inter',sans-serif] text-[11.5px] font-normal text-ink/75 backdrop-blur-md transition-colors hover:bg-white/90 hover:text-ink"
       >
         <span
           aria-hidden="true"
-          class={
-            toastsEnabled()
-              ? 'size-2 rounded-full bg-emerald-500'
-              : 'size-2 rounded-full bg-ink/30'
-          }
+          class="size-2 shrink-0 rounded-full transition-colors"
+          style={{
+            'background-color': toastsEnabled()
+              ? '#10b981'
+              : 'rgba(35, 43, 53, 0.3)',
+          }}
         />
-        <span>
-          {toastsEnabled() ? 'Уведомления: ВКЛ' : 'Уведомления: ВЫКЛ'}
-        </span>
+        <span>{toastsEnabled() ? 'Toasts: ON' : 'Toasts: OFF'}</span>
       </button>
 
       <Show when={toastItems().length > 0}>
@@ -146,7 +145,11 @@ export function OnboardingToastStack() {
                 >
                   <span
                     aria-hidden="true"
-                    class="flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/12 text-emerald-700"
+                    class="flex size-7 shrink-0 items-center justify-center rounded-lg"
+                    style={{
+                      'background-color': 'rgba(16, 185, 129, 0.13)',
+                      color: '#059669',
+                    }}
                   >
                     <svg
                       width="14"

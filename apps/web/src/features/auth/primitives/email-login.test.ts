@@ -138,7 +138,7 @@ it.each(['address', 'back', 'resend', 'send', 'choose'] as const)(
       login.verify();
       await pending.at(-1);
       expect(context.verifyEmailCode).toHaveBeenCalledTimes(2);
-      expect(login.verifyError()).toBe('Неверный код.');
+      expect(login.verifyError()).toBe('Invalid code. Please try again.');
       expect(login.verifying()).toBe(false);
       expect(completeLogin).toHaveBeenCalledOnce();
       expect(verified).not.toHaveBeenCalled();
@@ -169,7 +169,7 @@ it('does not carry late verification into a replacement attempt', async () => {
     login.verify();
     await pending.at(-1);
     expect(context.verifyEmailCode).toHaveBeenCalledTimes(2);
-    expect(login.verifyError()).toBe('Неверный код.');
+    expect(login.verifyError()).toBe('Invalid code. Please try again.');
     expect(completeLogin).not.toHaveBeenCalled();
   } finally {
     dispose();
@@ -184,7 +184,7 @@ it('fails closed when passkeyMode returns error instead of bypassing passkey', a
     login.verify();
     await pending.at(-1);
     expect(login.verifyError()).toBe(
-      'Не удалось проверить ключ доступа. Попробуйте ещё раз.'
+      'Could not check your passkey. Please try again.'
     );
     expect(login.verifying()).toBe(false);
     expect(completeLogin).not.toHaveBeenCalled();
