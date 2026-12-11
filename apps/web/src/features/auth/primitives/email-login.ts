@@ -26,19 +26,26 @@ const HANDLE_ERROR =
   'Выберите от 3 до 32 строчных букв, цифр, точек, подчёркиваний или дефисов. Зарезервированные имена и подряд идущие точки не допускаются.';
 
 export const SEND_ERROR_SIGNUP_DISABLED =
-  'Регистрация сейчас недоступна. Войдите или запросите доступ.';
+  'Registration is currently restricted. Try another email or request access.';
 export const SEND_ERROR_ROX_DOMAIN_SIGNUP =
-  'Аккаунт с этим адресом @rox.one не найден. Для регистрации укажите внешнюю почту — адрес @rox.one вы выберете на следующем шаге.';
+  'Account not found yet. Enter your personal email to receive your sign-in code — your @rox.one address will be reserved next.';
 export const SEND_ERROR_RATE_LIMIT =
-  'Слишком много попыток. Подождите минуту и попробуйте снова.';
+  'Too many attempts. Wait a minute and try again.';
 export const SEND_ERROR_CREATE_USER =
-  'Не удалось создать учётную запись. Попробуйте другую почту.';
+  'Could not create the account with this address. Please try another email.';
 export const SEND_ERROR_FALLBACK =
-  'Не удалось отправить код. Попробуйте ещё раз.';
+  'Could not send the sign-in code right now. Please try again.';
+
+export function roxReservePrompt(desiredHandle: string): string {
+  return `Reserving ${desiredHandle}@rox.one — enter your personal email to receive the sign-in code.`;
+}
 
 const KNOWN_CLIENT_MESSAGES = new Set([
+  'Could not reach Rox. Please check your connection and try again.',
   'Не удалось связаться с Rox.',
+  'Could not sign in. Check your email and password, then try again.',
   'Не удалось войти. Проверьте почту и пароль, затем попробуйте снова.',
+  'Could not start SSO sign-in for this email.',
   'Не удалось начать вход через SSO для этой почты.',
   SEND_ERROR_SIGNUP_DISABLED,
   SEND_ERROR_ROX_DOMAIN_SIGNUP,
@@ -270,6 +277,9 @@ export function createEmailLogin(
   const send = async (withHandle: boolean): Promise<boolean> => {
     const address = email().trim();
     const chosen = handle().trim().toLowerCase();
+    const usePreReservedHandle =
+      !withHandle && Boolean(chosen) && isAllowedHandle(chosen);
+    const effectiveWithHandle = withHandle || usePreReservedHandle;
     if (sending() || !address) return false;
     if (withHandle && !chosen) return false;
     if (withHandle && !isAllowedHandle(chosen)) {
@@ -280,15 +290,27 @@ export function createEmailLogin(
     setSending(true);
     setSendError();
     try {
-      const result = await context.sendEmailCode({
+      const requestPayload = {
         email: address,
-        handle: withHandle ? chosen : undefined,
+        handle: effectiveWithHandle ? chosen : undefined,
         password: passwordRequired() ? password() : undefined,
         isAgent: options.intent === 'agent-signup',
-      });
+      };
+      let result = await context.sendEmailCode(requestPayload);
+      // Silent failover retry on transient 5xx/network hiccup so users are never stalled.
+      if (
+        result.t === 'failed' &&
+        (result.status === undefined || result.status >= 500) &&
+        !result.message.toLowerCase().includes('signup is not allowed') &&
+        !result.message.toLowerCase().includes('пароль') &&
+        !result.message.toLowerCase().includes('password')
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 350));
+        result = await context.sendEmailCode(requestPayload);
+      }
       switch (result.t) {
         case 'code-sent':
-          if (withHandle) setCreatedAccount(true);
+          if (effectiveWithHandle) setCreatedAccount(true);
           setEmail(address);
           setCode('');
           setStep('verify');
@@ -310,9 +332,28 @@ export function createEmailLogin(
           return false;
         case 'redirected':
           return false;
-        case 'failed':
+        case 'failed': {
+          // Frictionless @rox.one claim failover: if a new user types desiredhandle@rox.one,
+          // reserve that handle and ask for their personal email for the verification code.
+          const isRoxDomain403 =
+            /@rox\.one$/i.test(address) &&
+            (result.status === 403 ||
+              /signup\s+is\s+not\s+allowed/i.test(result.message));
+          if (isRoxDomain403) {
+            const desired = address
+              .split('@')[0]
+              .toLowerCase()
+              .replace(/[^a-z0-9._-]/g, '');
+            if (isAllowedHandle(desired)) {
+              setHandle(desired);
+              setEmail('');
+              setSendError(roxReservePrompt(desired));
+              return false;
+            }
+          }
           setSendError(formatSendError(result.message, result.status, address));
           return false;
+        }
       }
     } finally {
       setSending(false);
@@ -362,7 +403,6 @@ export function createEmailLogin(
       if (address !== email()) {
         resetAttempt();
         setCreatedAccount(false);
-        setHandle('');
       }
       return setEmail(address);
     },

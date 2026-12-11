@@ -13,6 +13,7 @@ import { publishLoginSuccess } from '@core/auth/login-events';
 import { isMobile } from '@core/mobile/isMobile';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { lazy } from '@core/util/lazy';
+import { isTauri } from '@core/util/platform';
 import { getWebOrigin } from '@core/util/webOrigin';
 import { Button } from '@ui';
 import { onCleanup, onMount } from 'solid-js';
@@ -32,7 +33,25 @@ export const { EmailCallback, EmailLinkCallback } = makeEmailAuthComponents({
   successPath: '/',
 });
 
+/** Keep signed-out web entry on a single clean root URL (`https://app.rox.one/`). */
+function useCanonicalRootEntryUrl() {
+  onMount(() => {
+    if (isTauri() || isNativeMobilePlatform()) return;
+    const { pathname, search, hash } = window.location;
+    const params = new URLSearchParams(search);
+    if (params.has('redirect') || params.has('token')) return;
+    if (/^\/app\/?(welcome|login|signup)?\/?$/i.test(pathname)) {
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `/${search}${hash}`
+      );
+    }
+  });
+}
+
 export function LoginPage() {
+  useCanonicalRootEntryUrl();
   return <Login />;
 }
 
@@ -47,10 +66,12 @@ export function SignupPage() {
     );
     return null;
   }
+  useCanonicalRootEntryUrl();
   return <Login signupMode />;
 }
 
 export function WelcomePage() {
+  useCanonicalRootEntryUrl();
   return isNativeMobilePlatform() ? <MobileAuthWelcome /> : <Login />;
 }
 

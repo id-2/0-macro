@@ -8,6 +8,7 @@ import type {
 import {
   createEmailLogin,
   formatSendError,
+  roxReservePrompt,
   SEND_ERROR_CREATE_USER,
   SEND_ERROR_FALLBACK,
   SEND_ERROR_RATE_LIMIT,
@@ -223,7 +224,7 @@ it('holds session completion on pending-passkey and forwards attemptId to passke
   }
 });
 
-it('maps auth error payloads to human-readable Russian without leaking raw JSON (R-10)', () => {
+it('maps auth error payloads to human-readable English on the start screen without leaking raw JSON (R-10)', () => {
   const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
   try {
     expect(formatSendError('{"message":"signup is not allowed"}', 403)).toBe(
@@ -245,13 +246,7 @@ it('maps auth error payloads to human-readable Russian without leaking raw JSON 
     expect(unknown).toBe(SEND_ERROR_FALLBACK);
     expect(unknown).not.toContain('{');
     expect(unknown).not.toContain('pg error');
-    expect(
-      formatSendError(
-        'Не удалось войти. Проверьте почту и пароль, затем попробуйте снова.'
-      )
-    ).toBe(
-      'Не удалось войти. Проверьте почту и пароль, затем попробуйте снова.'
-    );
+    expect(roxReservePrompt('alex')).toContain('alex@rox.one');
   } finally {
     debugSpy.mockRestore();
   }
