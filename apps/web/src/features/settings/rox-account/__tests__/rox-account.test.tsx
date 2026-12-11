@@ -1455,3 +1455,806 @@ describe('RX-14 audit regressions: HTTP claim contract & least-privilege derived
     ]);
   });
 });
+
+describe('Rust backend wire-contract adapters (inference_keys, inference_usage, social contacts)', () => {
+  const ctx: ScopeRequestContext = {
+    accountId: '01960000-0000-7000-8000-000000000001',
+    scopeKind: 'personal',
+    signal: new AbortController().signal,
+  };
+
+  const jsonResponse = (body: unknown, status = 200) =>
+    new Response(JSON.stringify(body), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+
+  it('maps Rust ListInferenceKeysHttpResponse, InferenceKeyOperationHttpResponse (create & rotate), and ClaimInferenceKeyHttpResponse', async () => {
+    const httpClient = createHttpRoxAccountClient();
+
+    // 1. GET /account/inference/keys (Rust InferenceKeyMetadata)
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse({
+        apiBaseUrl: 'https://api.rox.one/v1',
+        keys: [
+          {
+            id: 'key-rust-1',
+            name: 'Starter Key',
+            slot: 'default',
+            keyPrefix: 'ROX_k01',
+            keyLast4: '9876',
+            status: 'active',
+            claimable: true,
+            expiresAt: null,
+            limits: {
+              rpm: 60,
+              budgetMicroUsd: 25_000_000,
+            },
+            lastUsedAt: null,
+            createdAt: '2026-04-10T08:00:00Z',
+            apiBaseUrl: 'https://api.rox.one/v1',
+          },
+          {
+            id: 'key-rust-2',
+            name: 'CLI Key',
+            keyPrefix: 'ROX_k02',
+            keyLast4: '1234',
+            status: 'active',
+            claimable: false,
+            expiresAt: null,
+            limits: null,
+            lastUsedAt: '2026-04-12T09:15:00Z',
+            createdAt: '2026-04-01T00:00:00Z',
+            apiBaseUrl: 'https://api.rox.one/v1',
+          },
+          {
+            id: 'key-rust-3',
+            name: 'Expired Key',
+            keyPrefix: 'ROX_k03',
+            keyLast4: '0000',
+            status: 'expired',
+            claimable: false,
+            expiresAt: '2026-03-01T00:00:00Z',
+            limits: null,
+            lastUsedAt: null,
+            createdAt: '2026-02-01T00:00:00Z',
+            apiBaseUrl: 'https://api.rox.one/v1',
+          },
+        ],
+      })
+    );
+
+    const listed = await httpClient.fetchInferenceKeys(ctx);
+    expect(listed).toEqual([
+      {
+        id: 'key-rust-1',
+        name: 'Starter Key',
+        prefix: 'ROX_k01',
+        lastFour: '9876',
+        status: 'ready_to_claim',
+        limitLabel: '$25.00 · 60 RPM',
+        lastUsedAt: null,
+        createdAt: '2026-04-10T08:00:00Z',
+      },
+      {
+        id: 'key-rust-2',
+        name: 'CLI Key',
+        prefix: 'ROX_k02',
+        lastFour: '1234',
+        status: 'active',
+        limitLabel: '—',
+        lastUsedAt: '2026-04-12T09:15:00Z',
+        createdAt: '2026-04-01T00:00:00Z',
+      },
+      {
+        id: 'key-rust-3',
+        name: 'Expired Key',
+        prefix: 'ROX_k03',
+        lastFour: '0000',
+        status: 'revoked',
+        limitLabel: '—',
+        lastUsedAt: null,
+        createdAt: '2026-02-01T00:00:00Z',
+      },
+    ]);
+
+    // 2. POST /account/inference/keys (Rust InferenceKeyOperationHttpResponse)
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          apiBaseUrl: 'https://api.rox.one/v1',
+          operation: {
+            operationId: 'op-create-1',
+            userId: 'user-core-1',
+            slot: 'custom-slot',
+            state: 'ready',
+            keyId: 'key-created-42',
+            keyPrefix: 'ROX_new',
+            keyLast4: '4321',
+            envelopeExpiresAt: '2026-04-12T12:00:00Z',
+            claimedAt: null,
+          },
+        },
+        201
+      )
+    );
+
+    const created = await httpClient.createInferenceKey(ctx, 'My Work Key');
+    expect(created).toMatchObject({
+      id: 'key-created-42',
+      name: 'My Work Key',
+      prefix: 'ROX_new',
+      lastFour: '4321',
+      status: 'ready_to_claim',
+      limitLabel: '—',
+      lastUsedAt: null,
+    });
+
+    // 3. POST /account/inference/keys/{id}/rotate (Rust InferenceKeyOperationHttpResponse)
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse({
+        apiBaseUrl: 'https://api.rox.one/v1',
+        operation: {
+          operationId: 'op-rotate-1',
+          userId: 'user-core-1',
+          slot: 'default',
+          state: 'ready',
+          keyId: 'key-rotated-99',
+          keyPrefix: 'ROX_rot',
+          keyLast4: '5555',
+          envelopeExpiresAt: '2026-04-12T13:00:00Z',
+          claimedAt: null,
+        },
+      })
+    );
+
+    const rotated = await httpClient.rotateInferenceKey(ctx, 'key-created-42');
+    expect(rotated).toMatchObject({
+      id: 'key-rotated-99',
+      name: 'default',
+      prefix: 'ROX_rot',
+      lastFour: '5555',
+      status: 'ready_to_claim',
+    });
+    const rotateCall = mockBridge.platformFetch.mock.calls.at(-1);
+    expect(String(rotateCall?.[0])).toContain(
+      '/account/inference/keys/key-created-42/rotate'
+    );
+    expect(rotateCall?.[1]?.method).toBe('POST');
+    expect(rotateCall?.[1]?.body).toBe('{}');
+
+    // 4. POST /account/inference/keys/{id}/claim (Rust ClaimInferenceKeyHttpResponse)
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse({
+        apiBaseUrl: 'https://api.rox.one/v1',
+        plaintextKeyOnce: 'ROX_rot_PLAINTEXT_SECRET_ONCE',
+        key: {
+          id: 'key-rotated-99',
+          name: 'Default Key',
+          slot: 'default',
+          keyPrefix: 'ROX_rot',
+          keyLast4: '5555',
+          status: 'active',
+          claimable: false,
+          expiresAt: null,
+          limits: { tpm: 120000 },
+          lastUsedAt: null,
+          createdAt: '2026-04-12T10:00:00Z',
+          apiBaseUrl: 'https://api.rox.one/v1',
+        },
+      })
+    );
+
+    const claimed = await httpClient.claimInferenceKey(ctx, 'key-rotated-99');
+    expect(claimed).toEqual({
+      secret: 'ROX_rot_PLAINTEXT_SECRET_ONCE',
+      key: {
+        id: 'key-rotated-99',
+        name: 'Default Key',
+        prefix: 'ROX_rot',
+        lastFour: '5555',
+        status: 'active',
+        limitLabel: '120000 TPM',
+        lastUsedAt: null,
+        createdAt: '2026-04-12T10:00:00Z',
+      },
+    });
+  });
+
+  it('maps Rust AccountInferenceUsageReport (ready, disabled, zero) and InferenceReserveAdmission', async () => {
+    const httpClient = createHttpRoxAccountClient();
+
+    // 1. Ready usage report
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse({
+        billingDomain: 'personal_omniroute_api',
+        paidAccessConfigured: true,
+        statusLabel: 'Платный доступ активен',
+        periodStart: '2026-04-01T00:00:00Z',
+        periodEnd: '2026-04-12T00:00:00Z',
+        currency: 'USD',
+        timezone: 'UTC',
+        granularity: 'day',
+        updatedAt: '2026-04-12T10:00:00Z',
+        reportingDelaySeconds: 30,
+        budgetMicroUsd: 50_000_000,
+        chargedMicroUsd: 7_500_000,
+        providerCostMicroUsd: 3_200_000,
+        reservedMicroUsd: 0,
+        remainingMicroUsd: 42_500_000,
+        ledgerSpentMicroUsd: 7_500_000,
+        ledgerReconciled: true,
+        totals: {
+          requests: 120,
+          errors: 2,
+          tokensIn: 120_000,
+          tokensCached: 30_000,
+          tokensOut: 45_000,
+          tokensReasoning: 5_000,
+          medianLatencyMs: null,
+          p95LatencyMs: 640,
+        },
+        byKey: [
+          {
+            keyId: 'key-rust-1',
+            keyName: 'Starter Key',
+            keyPrefix: 'ROX_k01',
+            revoked: false,
+            revokedAt: null,
+            requests: 100,
+            errors: 1,
+            tokensIn: 100_000,
+            tokensCached: 25_000,
+            tokensOut: 40_000,
+            tokensReasoning: 5_000,
+            chargedMicroUsd: 6_500_000,
+            providerCostMicroUsd: 2_800_000,
+          },
+          {
+            keyId: 'key-old',
+            keyName: 'Legacy Key',
+            keyPrefix: 'ROX_old',
+            revoked: true,
+            revokedAt: '2026-04-05T00:00:00Z',
+            requests: 20,
+            errors: 1,
+            tokensIn: 20_000,
+            tokensCached: 5_000,
+            tokensOut: 5_000,
+            tokensReasoning: 0,
+            chargedMicroUsd: 1_000_000,
+            providerCostMicroUsd: 400_000,
+          },
+        ],
+        byModel: [
+          {
+            model: 'gpt-4.1-mini',
+            requests: 120,
+            errors: 2,
+            tokensIn: 120_000,
+            tokensCached: 30_000,
+            tokensOut: 45_000,
+            tokensReasoning: 5_000,
+            chargedMicroUsd: 7_500_000,
+            unpricedRequests: 0,
+            medianLatencyMs: null,
+            p95LatencyMs: 640,
+          },
+        ],
+        series: [
+          {
+            period: '2026-04-11',
+            day: '2026-04-11',
+            keyId: 'key-rust-1',
+            keyName: 'Starter Key',
+            keyPrefix: 'ROX_k01',
+            keyRevokedAt: null,
+            model: 'gpt-4.1-mini',
+            requests: 120,
+            successRequests: 118,
+            errors: 2,
+            clientErrorRequests: 1,
+            serverErrorRequests: 1,
+            tokensIn: 120_000,
+            tokensCached: 30_000,
+            tokensOut: 45_000,
+            tokensReasoning: 5_000,
+            chargedMicroUsd: 7_500_000,
+            unpricedRequests: 0,
+            medianLatencyMs: null,
+            p95LatencyMs: 640,
+          },
+        ],
+      })
+    );
+
+    const readyUsage = await httpClient.fetchInferenceUsage(ctx, {
+      period: '30d',
+      keyId: 'key-rust-1',
+      model: 'gpt-4.1-mini',
+    });
+    expect(readyUsage).toEqual({
+      kind: 'ready',
+      currency: 'USD',
+      timezone: 'UTC',
+      updatedAt: '2026-04-12T10:00:00Z',
+      balanceFormatted: '$42.50',
+      totalCostFormatted: '$7.50',
+      inputTokens: 120_000,
+      cachedTokens: 30_000,
+      outputTokens: 45_000,
+      errorCount: 2,
+      medianLatencyMs: null,
+      p95LatencyMs: 640,
+      keys: [
+        { id: 'key-rust-1', label: 'Starter Key' },
+        { id: 'key-old', label: 'Legacy Key', revoked: true },
+      ],
+      models: ['gpt-4.1-mini'],
+      rows: [
+        {
+          date: '2026-04-11',
+          keyId: 'key-rust-1',
+          keyLabel: 'Starter Key',
+          model: 'gpt-4.1-mini',
+          inputTokens: 120_000,
+          cachedTokens: 30_000,
+          outputTokens: 45_000,
+          cost: '7.50',
+          errors: 2,
+          medianLatencyMs: null,
+          p95LatencyMs: 640,
+        },
+      ],
+    });
+
+    // 2. Disabled report (paidAccessConfigured = false)
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse({
+        billingDomain: 'personal_omniroute_api',
+        paidAccessConfigured: false,
+        statusLabel: 'Ключ создан, платный доступ не настроен',
+        periodStart: '2026-04-05T00:00:00Z',
+        periodEnd: '2026-04-12T00:00:00Z',
+        currency: 'USD',
+        timezone: 'UTC',
+        granularity: 'day',
+        updatedAt: '2026-04-12T10:00:00Z',
+        reportingDelaySeconds: 0,
+        budgetMicroUsd: 0,
+        chargedMicroUsd: 0,
+        providerCostMicroUsd: null,
+        reservedMicroUsd: 0,
+        remainingMicroUsd: 0,
+        ledgerSpentMicroUsd: 0,
+        ledgerReconciled: true,
+        totals: {
+          requests: 0,
+          errors: 0,
+          tokensIn: 0,
+          tokensCached: 0,
+          tokensOut: 0,
+          tokensReasoning: 0,
+          medianLatencyMs: null,
+          p95LatencyMs: null,
+        },
+        byKey: [],
+        byModel: [],
+        series: [],
+      })
+    );
+    expect(await httpClient.fetchInferenceUsage(ctx, { period: '7d' })).toEqual(
+      { kind: 'disabled' }
+    );
+
+    // 3. Zero-balance report
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse({
+        billingDomain: 'personal_omniroute_api',
+        paidAccessConfigured: true,
+        statusLabel: 'Платный доступ активен',
+        periodStart: '2026-04-05T00:00:00Z',
+        periodEnd: '2026-04-12T00:00:00Z',
+        currency: 'USD',
+        timezone: 'UTC',
+        granularity: 'day',
+        updatedAt: '2026-04-12T10:00:00Z',
+        reportingDelaySeconds: 0,
+        budgetMicroUsd: 0,
+        chargedMicroUsd: 0,
+        providerCostMicroUsd: null,
+        reservedMicroUsd: 0,
+        remainingMicroUsd: 0,
+        ledgerSpentMicroUsd: 0,
+        ledgerReconciled: true,
+        totals: {
+          requests: 0,
+          errors: 0,
+          tokensIn: 0,
+          tokensCached: 0,
+          tokensOut: 0,
+          tokensReasoning: 0,
+          medianLatencyMs: null,
+          p95LatencyMs: null,
+        },
+        byKey: [],
+        byModel: [],
+        series: [],
+      })
+    );
+    expect(await httpClient.fetchInferenceUsage(ctx, { period: '7d' })).toEqual(
+      {
+        kind: 'zero',
+        currency: 'USD',
+        timezone: 'UTC',
+        updatedAt: '2026-04-12T10:00:00Z',
+        balanceFormatted: '$0.00',
+        keys: [],
+        models: [],
+      }
+    );
+
+    // 4. POST /account/inference/admission-check -> 200 admitted InferenceReserveAdmission
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse({
+        admitted: true,
+        httpStatus: 200,
+        reason: 'admitted',
+        idempotentReplay: false,
+        reservation: {
+          requestId: 'TEST-1',
+          userId: 'user-core-1',
+          keyId: 'key-rust-1',
+          modelRequested: 'auto',
+          route: '/v1/chat/completions',
+          streaming: false,
+          estimatedInputTokens: 32,
+          maxOutputTokens: 16,
+          reservedMicroUsd: 2500,
+          latencyMs: 42,
+          state: 'reserved',
+          createdAt: '2026-04-12T10:00:00Z',
+          expiresAt: '2026-04-12T10:05:00Z',
+        },
+        remainingAccountMicroUsd: 42_497_500,
+      })
+    );
+    expect(await httpClient.testInferenceConnection(ctx, 'key-rust-1')).toEqual(
+      {
+        kind: 'ok',
+        estimatedCost: '$0.0025',
+        latencyMs: 42,
+      }
+    );
+
+    // 5. POST /account/inference/admission-check -> 402 paid_access_not_configured
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          code: 'paid_access_not_configured',
+          message: 'Paid access is not configured for this account',
+          retryable: false,
+          remainingMicroUsd: 0,
+        },
+        402
+      )
+    );
+    expect(await httpClient.testInferenceConnection(ctx, 'key-rust-1')).toEqual(
+      {
+        kind: 'paid_access_not_configured',
+      }
+    );
+
+    // 6. POST /account/inference/admission-check -> 429 rate_limited
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          code: 'rate_limited',
+          message: 'TPM limit exceeded',
+          retryable: true,
+          retryAfterSeconds: 23,
+        },
+        429
+      )
+    );
+    const rateLimited = await httpClient.testInferenceConnection(
+      ctx,
+      'key-rust-1'
+    );
+    expect(rateLimited).toMatchObject({
+      kind: 'error',
+      message: 'TPM limit exceeded',
+    });
+  });
+
+  it('routes contacts_service social endpoints (/social/contacts, /social/search, PUT /social/contacts/{id}, friends/blocked, /social/reports) and strips external emails', async () => {
+    const httpClient = createHttpRoxAccountClient();
+    const bobId = '01960000-0000-7000-8000-000000000002';
+
+    // 1. fetchContacts('') -> GET /social/contacts (Vec<ContactBookEntryView>)
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse([
+        {
+          target: {
+            accountId: bobId,
+            handle: 'bob',
+            displayName: 'Bob Orlov',
+            avatarUrl: null,
+            roxEmail: 'bob@rox.one',
+            externalLoginEmail: 'bob.private@example.org',
+          },
+          nickname: 'Bobby',
+          privateNote: 'Design partner',
+          tags: ['design', 'vip'],
+          isFavorite: true,
+          isFriend: true,
+          createdAt: '2026-04-01T00:00:00Z',
+          updatedAt: '2026-04-12T00:00:00Z',
+        },
+      ])
+    );
+
+    const contacts = await httpClient.fetchContacts(ctx, '   ');
+    expect(String(mockBridge.platformFetch.mock.calls.at(-1)?.[0])).toMatch(
+      /\/social\/contacts$/
+    );
+    expect(contacts).toEqual([
+      {
+        id: bobId,
+        handle: 'bob',
+        displayName: 'Bob Orlov',
+        roxEmail: 'bob@rox.one',
+        showRoxEmail: true,
+        relationship: 'friend',
+        favorite: true,
+        personalNote: 'Design partner',
+        personalTags: ['design', 'vip'],
+      },
+    ]);
+    expect(JSON.stringify(contacts)).not.toContain('bob.private@example.org');
+
+    // 2. fetchContacts('claire') -> GET /social/search?q=claire (Vec<SocialSearchHit>)
+    const claireId = '01960000-0000-7000-8000-000000000003';
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse([
+        {
+          account: {
+            accountId: claireId,
+            handle: 'claire',
+            displayName: 'Claire Moreau',
+            avatarUrl: null,
+            roxEmail: null,
+            externalLoginEmail: 'claire.private@example.com',
+          },
+          inContactBook: false,
+          nickname: null,
+          isFriend: false,
+        },
+      ])
+    );
+
+    const searchHits = await httpClient.fetchContacts(ctx, 'claire');
+    expect(String(mockBridge.platformFetch.mock.calls.at(-1)?.[0])).toMatch(
+      /\/social\/search\?q=claire$/
+    );
+    expect(searchHits).toEqual([
+      {
+        id: claireId,
+        handle: 'claire',
+        displayName: 'Claire Moreau',
+        roxEmail: undefined,
+        showRoxEmail: false,
+        relationship: 'none',
+        favorite: false,
+        personalNote: '',
+        personalTags: [],
+      },
+    ]);
+    expect(JSON.stringify(searchHits)).not.toContain(
+      'claire.private@example.com'
+    );
+
+    // 3. updateContactPersonalData -> PUT /social/contacts/{id} (UpsertContactBookInput)
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse({
+        target: {
+          accountId: bobId,
+          handle: 'bob',
+          displayName: 'Bob Orlov',
+          avatarUrl: null,
+          roxEmail: 'bob@rox.one',
+        },
+        nickname: null,
+        privateNote: 'Updated private note',
+        tags: ['core'],
+        isFavorite: false,
+        isFriend: true,
+        createdAt: '2026-04-01T00:00:00Z',
+        updatedAt: '2026-04-12T12:00:00Z',
+      })
+    );
+
+    const updated = await httpClient.updateContactPersonalData(ctx, bobId, {
+      personalNote: 'Updated private note',
+      personalTags: ['core'],
+      favorite: false,
+    });
+    const upsertCall = mockBridge.platformFetch.mock.calls.at(-1);
+    expect(String(upsertCall?.[0])).toMatch(
+      new RegExp(`/social/contacts/${bobId}$`)
+    );
+    expect(upsertCall?.[1]?.method).toBe('PUT');
+    expect(JSON.parse(String(upsertCall?.[1]?.body))).toEqual({
+      privateNote: 'Updated private note',
+      tags: ['core'],
+      isFavorite: false,
+    });
+    expect(updated.personalNote).toBe('Updated private note');
+    expect(updated.personalTags).toEqual(['core']);
+    expect(updated.favorite).toBe(false);
+
+    // 4. updateContactRelationship: all 5 actions against real /social/* routes
+    // 4a. add_friend -> POST /social/friends/requests/{id}
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse({
+        accountLow: ctx.accountId,
+        accountHigh: claireId,
+        initiatorAccountId: ctx.accountId,
+        status: 'pending',
+        createdAt: '2026-04-12T10:00:00Z',
+        updatedAt: '2026-04-12T10:00:00Z',
+      })
+    );
+    const added = await httpClient.updateContactRelationship(
+      ctx,
+      claireId,
+      'add_friend'
+    );
+    const addCall = mockBridge.platformFetch.mock.calls.at(-1);
+    expect(String(addCall?.[0])).toMatch(
+      new RegExp(`/social/friends/requests/${claireId}$`)
+    );
+    expect(addCall?.[1]?.method).toBe('POST');
+    expect(added.relationship).toBe('outgoing_request');
+    expect(added.handle).toBe('claire');
+
+    // 4b. accept_friend -> POST /social/friends/requests/{id}/accept
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse({
+        accountLow: ctx.accountId,
+        accountHigh: claireId,
+        initiatorAccountId: claireId,
+        status: 'accepted',
+        createdAt: '2026-04-12T10:00:00Z',
+        updatedAt: '2026-04-12T10:01:00Z',
+      })
+    );
+    const accepted = await httpClient.updateContactRelationship(
+      ctx,
+      claireId,
+      'accept_friend'
+    );
+    const acceptCall = mockBridge.platformFetch.mock.calls.at(-1);
+    expect(String(acceptCall?.[0])).toMatch(
+      new RegExp(`/social/friends/requests/${claireId}/accept$`)
+    );
+    expect(acceptCall?.[1]?.method).toBe('POST');
+    expect(accepted.relationship).toBe('friend');
+
+    // 4c. remove_friend -> DELETE /social/friends/{id}
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse({
+        accountLow: ctx.accountId,
+        accountHigh: claireId,
+        initiatorAccountId: claireId,
+        status: 'removed',
+        createdAt: '2026-04-12T10:00:00Z',
+        updatedAt: '2026-04-12T10:02:00Z',
+      })
+    );
+    const removed = await httpClient.updateContactRelationship(
+      ctx,
+      claireId,
+      'remove_friend'
+    );
+    const removeCall = mockBridge.platformFetch.mock.calls.at(-1);
+    expect(String(removeCall?.[0])).toMatch(
+      new RegExp(`/social/friends/${claireId}$`)
+    );
+    expect(removeCall?.[1]?.method).toBe('DELETE');
+    expect(removed.relationship).toBe('none');
+
+    // 4d. block -> POST /social/blocked/{id}
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse({
+        blockerAccountId: ctx.accountId,
+        blockedAccountId: claireId,
+        reason: null,
+        createdAt: '2026-04-12T10:03:00Z',
+      })
+    );
+    const blocked = await httpClient.updateContactRelationship(
+      ctx,
+      claireId,
+      'block'
+    );
+    const blockCall = mockBridge.platformFetch.mock.calls.at(-1);
+    expect(String(blockCall?.[0])).toMatch(
+      new RegExp(`/social/blocked/${claireId}$`)
+    );
+    expect(blockCall?.[1]?.method).toBe('POST');
+    expect(blocked.relationship).toBe('blocked');
+
+    // 4e. unblock -> DELETE /social/blocked/{id} (204 No Content)
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      new Response(null, { status: 204 })
+    );
+    const unblocked = await httpClient.updateContactRelationship(
+      ctx,
+      claireId,
+      'unblock'
+    );
+    const unblockCall = mockBridge.platformFetch.mock.calls.at(-1);
+    expect(String(unblockCall?.[0])).toMatch(
+      new RegExp(`/social/blocked/${claireId}$`)
+    );
+    expect(unblockCall?.[1]?.method).toBe('DELETE');
+    expect(unblocked.relationship).toBe('none');
+
+    // 5. reportContact -> POST /social/reports (CreateAbuseReportInput)
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          id: '01960000-0000-7000-8000-000000000099',
+          reporterAccountId: ctx.accountId,
+          targetKind: 'account',
+          targetId: claireId,
+          category: 'spam',
+          summary: null,
+          status: 'open',
+          createdAt: '2026-04-12T10:04:00Z',
+        },
+        201
+      )
+    );
+    await httpClient.reportContact(ctx, claireId, 'spam');
+    const reportCall = mockBridge.platformFetch.mock.calls.at(-1);
+    expect(String(reportCall?.[0])).toMatch(/\/social\/reports$/);
+    expect(reportCall?.[1]?.method).toBe('POST');
+    expect(JSON.parse(String(reportCall?.[1]?.body))).toEqual({
+      targetKind: 'account',
+      targetId: claireId,
+      category: 'spam',
+      summary: null,
+    });
+
+    // Free-text reason normalizes to category: 'user_report' + summary
+    mockBridge.platformFetch.mockResolvedValueOnce(
+      jsonResponse(
+        {
+          id: '01960000-0000-7000-8000-000000000100',
+          reporterAccountId: ctx.accountId,
+          targetKind: 'account',
+          targetId: claireId,
+          category: 'user_report',
+          summary: 'Suspicious account activity',
+          status: 'open',
+          createdAt: '2026-04-12T10:05:00Z',
+        },
+        201
+      )
+    );
+    await httpClient.reportContact(
+      ctx,
+      claireId,
+      'Suspicious account activity'
+    );
+    const freeTextReportCall = mockBridge.platformFetch.mock.calls.at(-1);
+    expect(JSON.parse(String(freeTextReportCall?.[1]?.body))).toEqual({
+      targetKind: 'account',
+      targetId: claireId,
+      category: 'user_report',
+      summary: 'Suspicious account activity',
+    });
+  });
+});
