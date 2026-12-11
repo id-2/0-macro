@@ -198,8 +198,8 @@ async fn address_book_names_are_read_through_the_viewers_mailboxes(
         r#"
         INSERT INTO email_links (id, rox_id, fusionauth_user_id, email_address, provider)
         VALUES
-            ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'macro|user_profile_1@macro.com', 'fa_user_1', 'second@example.com', 'GMAIL'),
-            ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'macro|user_profile_1@macro.com', 'fa_user_1', 'third@example.com', 'GMAIL');
+            ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'macro|user_profile_1@rox.one', 'fa_user_1', 'second@example.com', 'GMAIL'),
+            ('dddddddd-dddd-dddd-dddd-dddddddddddd', 'macro|user_profile_1@rox.one', 'fa_user_1', 'third@example.com', 'GMAIL');
         ANALYZE email_links;
         ALTER TABLE email_links SET (autovacuum_enabled = false);
         BEGIN;
@@ -228,7 +228,7 @@ async fn address_book_names_are_read_through_the_viewers_mailboxes(
     .await?;
 
     for (plan_cache_mode, viewer_in_plan) in [
-        ("force_custom_plan", "'macro|user_profile_1@macro.com'"),
+        ("force_custom_plan", "'macro|user_profile_1@rox.one'"),
         ("force_generic_plan", "$1"),
     ] {
         sqlx::raw_sql(&format!("SET plan_cache_mode = {plan_cache_mode}"))
@@ -236,7 +236,7 @@ async fn address_book_names_are_read_through_the_viewers_mailboxes(
             .await?;
         let plan: Vec<String> = sqlx::query_scalar(
             "EXPLAIN (COSTS OFF) EXECUTE names_with_email \
-             ('macro|user_profile_1@macro.com', ARRAY['macro|no_profile_name@example.com'])",
+             ('macro|user_profile_1@rox.one', ARRAY['macro|no_profile_name@example.com'])",
         )
         .persistent(false)
         .fetch_all(&mut *connection)
@@ -266,7 +266,7 @@ async fn test_get_user_names_includes_accounts_without_a_name(
     let mut names = get_user_names(
         &pool,
         &vec![
-            "macro|user_profile_1@macro.com".to_string(),
+            "macro|user_profile_1@rox.one".to_string(),
             "macro|contact@example.com".to_string(),
             "macro|nobody@example.com".to_string(),
         ],
@@ -278,7 +278,7 @@ async fn test_get_user_names_includes_accounts_without_a_name(
     assert_eq!(names[0].id, "macro|contact@example.com");
     assert_eq!(names[0].first_name, None);
     assert_eq!(names[0].last_name, None);
-    assert_eq!(names[1].id, "macro|user_profile_1@macro.com");
+    assert_eq!(names[1].id, "macro|user_profile_1@rox.one");
     assert_eq!(names[1].first_name, Some("JohnMacroContact".to_string()));
 
     Ok(())
@@ -291,18 +291,18 @@ async fn a_deactivated_account_reads_as_deactivated_and_others_as_active(
     use shared_types::user::AccountStatus;
 
     sqlx::query!(
-        r#"UPDATE "User" SET "deactivatedAt" = now() WHERE id = 'macro|user_profile_2@macro.com'"#
+        r#"UPDATE "User" SET "deactivatedAt" = now() WHERE id = 'macro|user_profile_2@rox.one'"#
     )
     .execute(&pool)
     .await?;
     let ids = vec![
-        "macro|user_profile_1@macro.com".to_owned(),
-        "macro|user_profile_2@macro.com".to_owned(),
+        "macro|user_profile_1@rox.one".to_owned(),
+        "macro|user_profile_2@rox.one".to_owned(),
     ];
 
     let mut with_email = get_user_names_with_email(
         &pool,
-        "macro|user_profile_1@macro.com",
+        "macro|user_profile_1@rox.one",
         parse_user_ids(ids.iter().map(String::as_str).collect())?,
     )
     .await?;

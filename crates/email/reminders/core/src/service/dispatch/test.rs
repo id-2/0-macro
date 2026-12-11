@@ -8,7 +8,7 @@ use uuid::Uuid;
 use super::*;
 use crate::ports::RawDispatchMessage;
 
-const OWNER: &str = "macro|reminders-owner@macro.com";
+const OWNER: &str = "macro|reminders-owner@rox.one";
 
 fn now() -> DateTime<Utc> {
     Utc.with_ymd_and_hms(2026, 7, 1, 12, 0, 0)

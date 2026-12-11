@@ -5,9 +5,9 @@ import { extractTemplateVariables, templateShareBody } from './template';
 import { templateDraftFor, templateOpenState } from './template-draft';
 
 const AUTHOR =
-  '<m-user-mention>{"userId":"macro|eric@macro.com","email":"eric@macro.com","displayName":"Eric"}</m-user-mention>';
+  '<m-user-mention>{"userId":"macro|eric@rox.one","email":"eric@rox.one","displayName":"Eric"}</m-user-mention>';
 const TEAMMATE =
-  '<m-user-mention>{"userId":"macro|priya@macro.com","email":"priya@macro.com","displayName":"Priya Shah"}</m-user-mention>';
+  '<m-user-mention>{"userId":"macro|priya@rox.one","email":"priya@rox.one","displayName":"Priya Shah"}</m-user-mention>';
 const CHANNEL =
   '<m-document-mention>{"documentId":"channel-1","documentName":"customer-success","blockName":"channel"}</m-document-mention>';
 const DOC =
@@ -22,8 +22,8 @@ const CRON = {
 };
 
 const ACTIVATOR = {
-  userId: 'macro|jun@macro.com',
-  email: 'jun@macro.com',
+  userId: 'macro|jun@rox.one',
+  email: 'jun@rox.one',
   displayName: 'Jun',
   timezone: 'America/New_York',
 };
@@ -34,7 +34,7 @@ describe('extractTemplateVariables', () => {
       extractTemplateVariables({
         texts: [PROMPT],
         timezone: CRON.timezone,
-        authorId: 'macro|eric@macro.com',
+        authorId: 'macro|eric@rox.one',
       })
     ).toEqual([
       {
@@ -53,13 +53,13 @@ describe('extractTemplateVariables', () => {
       },
       {
         kind: 'user',
-        id: 'macro|priya@macro.com',
+        id: 'macro|priya@rox.one',
         label: 'Priya Shah',
         fill: 'shared',
       },
       {
         kind: 'user',
-        id: 'macro|eric@macro.com',
+        id: 'macro|eric@rox.one',
         label: 'Eric',
         fill: 'activator',
       },
@@ -72,7 +72,7 @@ describe('extractTemplateVariables', () => {
       extractTemplateVariables({
         texts: ['Summarize it'],
         timezone: undefined,
-        authorId: 'macro|eric@macro.com',
+        authorId: 'macro|eric@rox.one',
       })
     ).toEqual([]);
   });
@@ -81,7 +81,7 @@ describe('extractTemplateVariables', () => {
 describe('templateDraftFor', () => {
   const TEMPLATE: RoutineTemplate = {
     id: 'template-1',
-    author: 'macro|eric@macro.com',
+    author: 'macro|eric@rox.one',
     name: 'Weekly digest',
     description: '',
     active_count: 0,
@@ -121,7 +121,7 @@ describe('templateDraftFor', () => {
               name: 'person',
               label: 'Who to tell',
               entity_types: ['user'],
-              value: { type: 'user', id: 'macro|eric@macro.com' },
+              value: { type: 'user', id: 'macro|eric@rox.one' },
             },
             { type: 'text', name: 'label', label: 'Label', value: 'Invoices' },
           ],
@@ -175,7 +175,7 @@ describe('templateDraftFor', () => {
               name: 'person',
               label: 'Who to tell',
               entity_types: ['user'],
-              value: { type: 'user', id: 'macro|jun@macro.com' },
+              value: { type: 'user', id: 'macro|jun@rox.one' },
             },
             { type: 'text', name: 'label', label: 'Label', value: 'Invoices' },
           ],
@@ -183,7 +183,7 @@ describe('templateDraftFor', () => {
         {
           type: 'agent',
           model: 'model',
-          instructions: `Post the digest to ${CHANNEL}. Pull renewal dates from <m-document-mention>{"documentId":"missing-1","documentName":"document","blockName":"missing"}</m-document-mention>. Assign follow-ups to ${TEAMMATE} and DM <m-user-mention>{"userId":"macro|jun@macro.com","email":"jun@macro.com","displayName":"Jun"}</m-user-mention> a summary. Repeat in ${CHANNEL}.`,
+          instructions: `Post the digest to ${CHANNEL}. Pull renewal dates from <m-document-mention>{"documentId":"missing-1","documentName":"document","blockName":"missing"}</m-document-mention>. Assign follow-ups to ${TEAMMATE} and DM <m-user-mention>{"userId":"macro|jun@rox.one","email":"jun@rox.one","displayName":"Jun"}</m-user-mention> a summary. Repeat in ${CHANNEL}.`,
         },
       ],
     });
@@ -409,19 +409,19 @@ describe('templateShareBody', () => {
     expect(
       templateShareBody({
         draft,
-        authorId: 'macro|eric@macro.com',
+        authorId: 'macro|eric@rox.one',
         shared: null,
       }).variables
     ).toEqual([
       {
         kind: 'user',
-        id: 'macro|eric@macro.com',
+        id: 'macro|eric@rox.one',
         label: 'Eric',
         fill: 'activator',
       },
       {
         kind: 'user',
-        id: 'macro|priya@macro.com',
+        id: 'macro|priya@rox.one',
         label: 'Priya Shah',
         fill: 'shared',
       },
@@ -436,11 +436,11 @@ describe('templateShareBody', () => {
     expect(
       templateShareBody({
         draft: { ...draft, prompt: PROMPT, timezone: CRON.timezone },
-        authorId: 'macro|eric@macro.com',
+        authorId: 'macro|eric@rox.one',
         shared: {
           active_count: 2,
           appearance: { icon: null, color: null },
-          author: 'macro|eric@macro.com',
+          author: 'macro|eric@rox.one',
           created_at: '2026-10-01T00:00:00Z',
           description: 'Weekly renewals digest',
           id: 'routine-1',
@@ -485,13 +485,13 @@ describe('templateShareBody', () => {
         },
         {
           kind: 'user',
-          id: 'macro|priya@macro.com',
+          id: 'macro|priya@rox.one',
           label: 'Priya Shah',
           fill: 'shared',
         },
         {
           kind: 'user',
-          id: 'macro|eric@macro.com',
+          id: 'macro|eric@rox.one',
           label: 'Eric',
           fill: 'activator',
         },

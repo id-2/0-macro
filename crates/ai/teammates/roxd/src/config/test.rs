@@ -16,13 +16,13 @@ fn rox_defaults_to_production() {
     let config: Config = toml::from_str(DEFAULT).expect("default config parses");
     assert_eq!(
         config.rox_api.api_url,
-        "https://gateway.macro.com/agent-harness"
+        "https://gateway.rox.one/agent-harness"
     );
     assert_eq!(
         config.rox_api.storage_url,
-        "https://gateway.macro.com/dss"
+        "https://gateway.rox.one/dss"
     );
-    assert_eq!(config.rox_api.web_url, "https://macro.com/app");
+    assert_eq!(config.rox_api.web_url, "https://rox.one/app");
     assert!(config.harness.args.contains(&"acp".to_owned()));
 }
 
@@ -34,7 +34,7 @@ fn a_partial_macro_table_overrides_only_its_keys() {
     .expect("partial macro table parses");
     assert_eq!(
         config.rox_api.api_url,
-        "https://gateway.macro.com/agent-harness"
+        "https://gateway.rox.one/agent-harness"
     );
     assert_eq!(config.rox_api.web_url, "http://localhost:3000/app");
 }
@@ -165,21 +165,21 @@ fn the_gateway_url_is_the_api_base_with_a_websocket_scheme() {
 
     let secure = RoxApi {
         egress_url: None,
-        api_url: "https://gateway.macro.com/agent-harness/".to_owned(),
-        storage_url: "https://gateway.macro.com/dss".to_owned(),
-        web_url: "https://macro.com/app/".to_owned(),
+        api_url: "https://gateway.rox.one/agent-harness/".to_owned(),
+        storage_url: "https://gateway.rox.one/dss".to_owned(),
+        web_url: "https://rox.one/app/".to_owned(),
     };
     assert_eq!(
         secure.gateway_url(),
-        "wss://gateway.macro.com/agent-harness/runtime/ws",
+        "wss://gateway.rox.one/agent-harness/runtime/ws",
     );
     assert_eq!(
         secure.pairing_approval_url("KX7M-4QHD"),
-        "https://macro.com/app/settings/runtimes?pair=KX7M-4QHD",
+        "https://rox.one/app/settings/runtimes?pair=KX7M-4QHD",
     );
     assert_eq!(
         secure.settings_url(),
-        "https://macro.com/app/settings/runtimes"
+        "https://rox.one/app/settings/runtimes"
     );
 }
 

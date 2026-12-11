@@ -64,7 +64,7 @@ function resolveBookingUrl(profileId: string, slug?: string, url?: string) {
   return (
     (url && isAllowedLinkUrl(url) ? url : undefined) ||
     buildBookingUrl(profileId, slug) ||
-    `https://macro.com/app/book/${profileId}`
+    `https://rox.one/app/book/${profileId}`
   );
 }
 
@@ -274,7 +274,7 @@ function buildBookingUrl(profileId: string, slug?: string): string | undefined {
   if (typeof window === 'undefined') return undefined;
   const hostname = window.location.hostname;
   const cleanHost =
-    hostname === 'localhost' ? 'dev.macro.com' : hostname.replace('www.', '');
+    hostname === 'localhost' ? 'dev.rox.one' : hostname.replace('www.', '');
   const path = slug
     ? `/app/book/${encodeURIComponent(profileId)}/${encodeURIComponent(slug)}`
     : `/app/book/${encodeURIComponent(profileId)}`;

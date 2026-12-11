@@ -9,8 +9,8 @@ use channel_labels_core::ports::ChannelLabelsRepo;
 
 mod team_channels;
 
-const USER_A: &str = "macro|labels-a@macro.com";
-const USER_B: &str = "macro|labels-b@macro.com";
+const USER_A: &str = "macro|labels-a@rox.one";
+const USER_B: &str = "macro|labels-b@rox.one";
 
 fn user(id: &str) -> RoxUserIdStr<'_> {
     RoxUserIdStr::parse_from_str(id).expect("valid user id")

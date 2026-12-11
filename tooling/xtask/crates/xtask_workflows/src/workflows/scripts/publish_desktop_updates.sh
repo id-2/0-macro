@@ -85,7 +85,7 @@ else
   release_commit=$(git rev-parse --verify 'HEAD^{commit}')
   gh release create desktop-stable --repo "$RELEASE_REPOSITORY" --target "$release_commit" \
     --prerelease --latest=false --title "Desktop stable update feed" \
-    --notes "Update feed and the current desktop installers. Download Macro at https://macro.com/download."
+    --notes "Update feed and the current desktop installers. Download Macro at https://rox.one/download."
 fi
 gh release upload desktop-stable release-artifacts/latest.json --repo "$RELEASE_REPOSITORY" --clobber
 gh release edit "$RELEASE_TAG" --repo "$RELEASE_REPOSITORY" --latest

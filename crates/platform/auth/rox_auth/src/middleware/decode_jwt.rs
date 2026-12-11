@@ -514,18 +514,18 @@ CwIDAQAB
     fn test_handler_macro_access_token() -> anyhow::Result<()> {
         let jwt_validation_args = JwtValidationArgs {
             audience: Audience::new_testing("test_audience"),
-            issuer: Issuer::new_testing("test.macro.com"),
+            issuer: Issuer::new_testing("test.rox.one"),
             jwt_secret: LocalOrRemoteSecret::Local(JwtSecretKey::new_testing("super_secret_key")),
             rox_api_token_public_key: LocalOrRemoteSecret::Local(
                 RoxApiTokenPublicKey::new_testing(PUBLIC_KEY),
             ),
-            rox_api_token_issuer: RoxApiTokenIssuer::new_testing("test.macro.com"),
+            rox_api_token_issuer: RoxApiTokenIssuer::new_testing("test.rox.one"),
         };
 
         let token = create_test_jwt(
             "test_audience",
-            "test.macro.com",
-            "test@macro.com",
+            "test.rox.one",
+            "test@rox.one",
             "super_secret_key",
             None,
         );
@@ -546,17 +546,17 @@ CwIDAQAB
     fn test_handler_macro_api_token() -> anyhow::Result<()> {
         let jwt_validation_args = JwtValidationArgs {
             audience: Audience::new_testing("test_audience"),
-            issuer: Issuer::new_testing("test.macro.com"),
+            issuer: Issuer::new_testing("test.rox.one"),
             jwt_secret: LocalOrRemoteSecret::Local(JwtSecretKey::new_testing("super_secret_key")),
             rox_api_token_public_key: LocalOrRemoteSecret::Local(
                 RoxApiTokenPublicKey::new_testing(PUBLIC_KEY),
             ),
-            rox_api_token_issuer: RoxApiTokenIssuer::new_testing("test.macro.com"),
+            rox_api_token_issuer: RoxApiTokenIssuer::new_testing("test.rox.one"),
         };
 
         let token = create_test_macro_api_token_jwt(
-            "test.macro.com",
-            "macro|test@macro.com",
+            "test.rox.one",
+            "macro|test@rox.one",
             "fusionauth_user_id",
             None,
             PRIVATE_KEY,
@@ -579,7 +579,7 @@ CwIDAQAB
     fn test_validate_macro_access_token_jwt_token() -> anyhow::Result<()> {
         let jwt_validation_args = JwtValidationArgs {
             audience: Audience::new_testing("test_audience"),
-            issuer: Issuer::new_testing("test.macro.com"),
+            issuer: Issuer::new_testing("test.rox.one"),
             jwt_secret: LocalOrRemoteSecret::Local(JwtSecretKey::new_testing("super_secret_key")),
             rox_api_token_public_key: LocalOrRemoteSecret::Local(
                 RoxApiTokenPublicKey::new_testing(""),
@@ -589,8 +589,8 @@ CwIDAQAB
 
         let token = create_test_jwt(
             "test_audience",
-            "test.macro.com",
-            "test@macro.com",
+            "test.rox.one",
+            "test@rox.one",
             "super_secret_key",
             None,
         );
@@ -603,7 +603,7 @@ CwIDAQAB
             &jwt_validation_args.issuer,
         )?;
 
-        assert_eq!(result.email, "test@macro.com");
+        assert_eq!(result.email, "test@rox.one");
 
         Ok(())
     }
@@ -612,7 +612,7 @@ CwIDAQAB
     fn test_validate_macro_access_token_jwt_token_invalid_audience() -> anyhow::Result<()> {
         let jwt_validation_args = JwtValidationArgs {
             audience: Audience::new_testing("test_audience"),
-            issuer: Issuer::new_testing("test.macro.com"),
+            issuer: Issuer::new_testing("test.rox.one"),
             jwt_secret: LocalOrRemoteSecret::Local(JwtSecretKey::new_testing("super_secret_key")),
             rox_api_token_public_key: LocalOrRemoteSecret::Local(
                 RoxApiTokenPublicKey::new_testing(""),
@@ -622,8 +622,8 @@ CwIDAQAB
 
         let token = create_test_jwt(
             "bad",
-            "test.macro.com",
-            "test@macro.com",
+            "test.rox.one",
+            "test@rox.one",
             "super_secret_key",
             None,
         );
@@ -647,7 +647,7 @@ CwIDAQAB
     fn test_validate_macro_access_token_jwt_token_invalid_issuer() -> anyhow::Result<()> {
         let jwt_validation_args = JwtValidationArgs {
             audience: Audience::new_testing("test_audience"),
-            issuer: Issuer::new_testing("test.macro.com"),
+            issuer: Issuer::new_testing("test.rox.one"),
             jwt_secret: LocalOrRemoteSecret::Local(JwtSecretKey::new_testing("super_secret_key")),
             rox_api_token_public_key: LocalOrRemoteSecret::Local(
                 RoxApiTokenPublicKey::new_testing(""),
@@ -657,8 +657,8 @@ CwIDAQAB
 
         let token = create_test_jwt(
             "test_audience",
-            "bad.macro.com",
-            "test@macro.com",
+            "bad.rox.one",
+            "test@rox.one",
             "super_secret_key",
             None,
         );
@@ -682,7 +682,7 @@ CwIDAQAB
     fn test_validate_macro_access_token_jwt_token_expired() -> anyhow::Result<()> {
         let jwt_validation_args = JwtValidationArgs {
             audience: Audience::new_testing("test_audience"),
-            issuer: Issuer::new_testing("test.macro.com"),
+            issuer: Issuer::new_testing("test.rox.one"),
             jwt_secret: LocalOrRemoteSecret::Local(JwtSecretKey::new_testing("super_secret_key")),
             rox_api_token_public_key: LocalOrRemoteSecret::Local(
                 RoxApiTokenPublicKey::new_testing(""),
@@ -692,8 +692,8 @@ CwIDAQAB
 
         let token = create_test_jwt(
             "test_audience",
-            "bad.macro.com",
-            "test@macro.com",
+            "bad.rox.one",
+            "test@rox.one",
             "super_secret_key",
             Some(
                 SystemTime::now()
@@ -728,12 +728,12 @@ CwIDAQAB
             rox_api_token_public_key: LocalOrRemoteSecret::Local(
                 RoxApiTokenPublicKey::new_testing(PUBLIC_KEY),
             ),
-            rox_api_token_issuer: RoxApiTokenIssuer::new_testing("test.macro.com"),
+            rox_api_token_issuer: RoxApiTokenIssuer::new_testing("test.rox.one"),
         };
 
         let token = create_test_macro_api_token_jwt(
-            "test.macro.com",
-            "macro|test@macro.com",
+            "test.rox.one",
+            "macro|test@rox.one",
             "fusionauth_user_id",
             None,
             PRIVATE_KEY,
@@ -747,7 +747,7 @@ CwIDAQAB
             &jwt_validation_args.rox_api_token_issuer,
         )?;
 
-        assert_eq!(result.rox_user_id, "macro|test@macro.com");
+        assert_eq!(result.rox_user_id, "macro|test@rox.one");
 
         Ok(())
     }
@@ -761,12 +761,12 @@ CwIDAQAB
             rox_api_token_public_key: LocalOrRemoteSecret::Local(
                 RoxApiTokenPublicKey::new_testing(PUBLIC_KEY),
             ),
-            rox_api_token_issuer: RoxApiTokenIssuer::new_testing("test.macro.com"),
+            rox_api_token_issuer: RoxApiTokenIssuer::new_testing("test.rox.one"),
         };
 
         let token = create_test_macro_api_token_jwt(
-            "bad.macro.com",
-            "macro|test@macro.com",
+            "bad.rox.one",
+            "macro|test@rox.one",
             "fusionauth_user_id",
             None,
             PRIVATE_KEY,
@@ -796,12 +796,12 @@ CwIDAQAB
             rox_api_token_public_key: LocalOrRemoteSecret::Local(
                 RoxApiTokenPublicKey::new_testing(PUBLIC_KEY),
             ),
-            rox_api_token_issuer: RoxApiTokenIssuer::new_testing("test.macro.com"),
+            rox_api_token_issuer: RoxApiTokenIssuer::new_testing("test.rox.one"),
         };
 
         let token = create_test_macro_api_token_jwt(
-            "test.macro.com",
-            "macro|test@macro.com",
+            "test.rox.one",
+            "macro|test@rox.one",
             "fusionauth_user_id",
             None,
             PRIVATE_KEY,

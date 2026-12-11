@@ -33,7 +33,7 @@ pub trait ErrorCodes: std::fmt::Debug + Send + Sync + 'static {
         + 'static;
 
     /// `ErrorInfo.domain` of every error the service answers, e.g.
-    /// `firecracker-host.macro.com`: a status from anything else (a proxy,
+    /// `firecracker-host.rox.one`: a status from anything else (a proxy,
     /// another service) is never read as one of its codes.
     const DOMAIN: &'static str;
 

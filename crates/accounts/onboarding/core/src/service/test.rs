@@ -5,14 +5,14 @@ use super::*;
 const CONSUMER_DOMAIN: &str = "gmail.com";
 
 fn user() -> RoxUserIdStr<'static> {
-    RoxUserIdStr::try_from("macro|tester@macro.com".to_string()).expect("valid test user id")
+    RoxUserIdStr::try_from("macro|tester@rox.one".to_string()).expect("valid test user id")
 }
 
 #[test]
 fn suggested_team_domain_offers_custom_domains_only() {
     // Custom domain: worth suggesting a domain team — the same judgment
     // the teams service applies when claiming a domain on create.
-    assert_eq!(suggested_team_domain(&user()).as_deref(), Some("macro.com"));
+    assert_eq!(suggested_team_domain(&user()).as_deref(), Some("rox.one"));
 
     // Generic consumer provider: no domain team to suggest.
     let gmail = RoxUserIdStr::try_from(format!("macro|tester@{CONSUMER_DOMAIN}"))

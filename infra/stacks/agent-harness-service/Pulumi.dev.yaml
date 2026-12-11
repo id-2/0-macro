@@ -9,5 +9,5 @@ config:
   agent-harness-service:connector_client:
     # The connector's dev private API (macro-inc/connect, NLB connector-dev-nlb).
     endpointServiceName: com.amazonaws.vpce.us-east-1.vpce-svc-0b6c81c40e3f98393
-    # api.connect.dev.macro.com is the service's verified private DNS name.
+    # api.connect.dev.rox.one is the service's verified private DNS name.
     privateDns: true

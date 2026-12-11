@@ -136,7 +136,7 @@ export type AppEvents = {
     emails_connected: number;
     connectors_connected: string[];
   };
-  /** A @macro.com account used the staff Bypass button; `step` is where. */
+  /** A @rox.one account used the staff Bypass button; `step` is where. */
   onboarding_v4_bypassed: { step: string };
   /**
    * A phone-browser user reached the last screen, "Macro is better on

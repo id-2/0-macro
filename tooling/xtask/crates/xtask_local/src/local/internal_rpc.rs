@@ -1,6 +1,6 @@
 //! Internal-RPC certificates: every service that serves or calls an
 //! internal gRPC API gets a leaf of the development CA naming it
-//! (`spiffe://macro.com/local/<service>`), issued at stack-up, and trusts
+//! (`spiffe://rox.one/local/<service>`), issued at stack-up, and trusts
 //! the CA. Deployed services get the same from their environment's CA
 //! through Doppler; a container's `environment:` here wins over that and
 //! over the boot stubs.

@@ -440,7 +440,7 @@ async fn validate_config(project: &str, environment: &str, identity: &str) -> Re
         read("INTERNAL_RPC_CERTIFICATE")?,
         read("INTERNAL_RPC_PRIVATE_KEY")?,
         read("INTERNAL_RPC_CA_BUNDLE")?,
-        &format!("spiffe://macro.com/{environment}/{identity}"),
+        &format!("spiffe://rox.one/{environment}/{identity}"),
         UnixTime::now(),
     )
 }

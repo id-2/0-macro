@@ -63,8 +63,8 @@ const CALLBACK_PATH: &str = "/app/connectors/callback";
 /// The switch that makes the connector serve its fake vendor (local only).
 const FAKE_VENDOR_VAR: &str = "CONNECTOR_FAKE_VENDOR";
 /// Dev's public hosts, which a forwarded run poses as.
-const DEV_PUBLIC_URL: &str = "https://connect.dev.macro.com";
-const DEV_LEGACY_PUBLIC_URL: &str = "https://connect-dev.macro.com";
+const DEV_PUBLIC_URL: &str = "https://connect.dev.rox.one";
+const DEV_LEGACY_PUBLIC_URL: &str = "https://connect-dev.rox.one";
 
 /// The env keys the services read; present (blank) in every local env so a
 /// developer's process env can set [`CHECKOUT_VAR`] and friends.

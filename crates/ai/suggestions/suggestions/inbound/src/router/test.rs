@@ -19,7 +19,7 @@ use {
 use super::*;
 use suggestions_core::model::GenerationTrigger;
 
-const USER_ID: &str = "macro|suggestions-router@macro.com";
+const USER_ID: &str = "macro|suggestions-router@rox.one";
 /// The person's own session in the app.
 const SESSION_JWT: &str = "session";
 /// A code-mode credential: a Macro API token carrying the agent.

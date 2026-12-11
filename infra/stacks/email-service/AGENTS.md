@@ -36,12 +36,12 @@ storage and Redis; runtime code is `services/email_service`. See the
 
 ## Attachment CloudFront
 
-- `s3-cloudfront-distribution.ts` aliases `email-attachments[-dev].macro.com`
+- `s3-cloudfront-distribution.ts` aliases `email-attachments[-dev].rox.one`
   (`ROX_SUBDOMAIN_CERT`) with wildcard CORS (`ResponseHeadersPolicy`), so Tauri's
-  `platformFetch` fetches signed URLs in its existing `https://*.macro.com` scope with no
+  `platformFetch` fetches signed URLs in its existing `https://*.rox.one` scope with no
   native release.
 - After deploying the alias, set Doppler `EMAIL_SERVICE_CLOUDFRONT_DISTRIBUTION_URL`
-  (`email-service`) to `https://email-attachments[-dev].macro.com` (no trailing slash) and
+  (`email-service`) to `https://email-attachments[-dev].rox.one` (no trailing slash) and
   roll the ECS tasks so `APP_SECRETS_JSON` picks it up.
 
 ## Checks

@@ -26,7 +26,7 @@ use crate::solver_runs::pg::PgSolverRuns;
 use crate::solver_runs::{RunLimits, RunStart};
 
 use crate::solver_runs::test::AGENT;
-const CREATOR: &str = "macro|admin@macro.com";
+const CREATOR: &str = "macro|admin@rox.one";
 const TEAM: uuid::Uuid = uuid::Uuid::from_u128(0x0193_a1b2_0000_7000_8000_0000_0000_00aa);
 
 const UPSTREAM_JSON: &str = r#"{"id":"cmpl-json","object":"chat.completion","model":"accounts/fireworks/models/kimi-k3","choices":[{"index":0,"message":{"role":"assistant","content":"hi"},"finish_reason":"stop"}],"usage":{"prompt_tokens":120,"completion_tokens":7,"total_tokens":127,"prompt_tokens_details":{"cached_tokens":100}}}"#;

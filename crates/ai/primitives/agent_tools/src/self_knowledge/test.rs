@@ -20,7 +20,7 @@ fn macrod_section_gives_the_current_setup_steps() {
         "**On your machine** under **Where it runs**",
         "dials out to Macro",
         "On a cloud server",
-        "https://macro.com/docs/AI/bring-your-own",
+        "https://rox.one/docs/AI/bring-your-own",
     ] {
         assert!(ABOUT_MACRO.contains(step), "about page is missing {step:?}");
     }
@@ -51,10 +51,10 @@ fn about_page_never_teaches_the_retired_webhook_setup() {
 fn about_page_reads_docs_from_the_canonical_host() {
     let stale_links: Vec<&str> = ABOUT_MACRO
         .split_whitespace()
-        .filter(|word| word.contains("https://docs.macro.com"))
+        .filter(|word| word.contains("https://docs.rox.one"))
         .collect();
     assert!(
         stale_links.is_empty(),
-        "docs.macro.com only redirects to macro.com/docs, and fetched copies of it are stale: {stale_links:?}"
+        "docs.rox.one only redirects to rox.one/docs, and fetched copies of it are stale: {stale_links:?}"
     );
 }

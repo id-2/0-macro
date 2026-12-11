@@ -34,7 +34,7 @@ pub fn admitting_funding() -> agent_api_keys_core::SessionFunding {
 
 /// What tests' turns run on: Macro usage, admitted by disabled admission.
 pub fn rox_funding() -> agent_api_keys_core::TurnFunding {
-    let owner = RoxUserIdStr::try_from_email("owner@macro.com").expect("a valid user id");
+    let owner = RoxUserIdStr::try_from_email("owner@rox.one").expect("a valid user id");
     futures::executor::block_on(admitting_funding().fund_turn(
         None,
         &owner,

@@ -19,10 +19,10 @@ spec:
     metadata:
       annotations:
         checksum/config: a9eaae69fc22b90f8ee41907953730390321b3c85336848c440e51a83b6517d1
-        observability.macro.com/alb-readiness-gate: "true"
+        observability.rox.one/alb-readiness-gate: "true"
       labels:
         app.kubernetes.io/name: edge
-        observability.macro.com/telemetry-write: "true"
+        observability.rox.one/telemetry-write: "true"
     spec:
       affinity:
         nodeAffinity:

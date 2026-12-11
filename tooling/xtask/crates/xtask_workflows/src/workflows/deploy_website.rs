@@ -180,13 +180,13 @@ fn build() -> Step<Run> {
             "VITE_APP_BASE_URL",
             environment()
                 .eq("prod")
-                .then_else("https://macro.com", "https://dev.macro.com"),
+                .then_else("https://rox.one", "https://dev.rox.one"),
         ))
         .add_env(Env::new(
             "VITE_GOOGLE_SSO_URL",
             environment().eq("prod").then_else(
-                "https://gateway.macro.com/auth/login/sso?idp_name=google_gmail",
-                "https://dev-gateway.macro.com/auth/login/sso?idp_name=google_gmail",
+                "https://gateway.rox.one/auth/login/sso?idp_name=google_gmail",
+                "https://dev-gateway.rox.one/auth/login/sso?idp_name=google_gmail",
             ),
         ))
 }

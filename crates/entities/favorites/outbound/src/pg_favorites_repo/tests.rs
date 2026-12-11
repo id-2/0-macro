@@ -9,8 +9,8 @@ use super::PgFavoritesRepo;
 use favorites_core::models::FavoriteFilter;
 use favorites_core::ports::FavoritesRepo;
 
-const USER_A: &str = "macro|user-a@macro.com";
-const USER_B: &str = "macro|user-b@macro.com";
+const USER_A: &str = "macro|user-a@rox.one";
+const USER_B: &str = "macro|user-b@rox.one";
 
 fn user(id: &str) -> RoxUserIdStr<'_> {
     RoxUserIdStr::parse_from_str(id).expect("valid user id")

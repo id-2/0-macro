@@ -26,7 +26,7 @@ spec:
       labels:
         app.kubernetes.io/instance: alloy-sampler
         app.kubernetes.io/name: alloy
-        observability.macro.com/telemetry-write: "true"
+        observability.rox.one/telemetry-write: "true"
     spec:
       containers:
         - args:

@@ -5,7 +5,7 @@ use rox_user_id::cowlike::CowLike;
 use serde_json::json;
 
 fn owner() -> RoxUserIdStr<'static> {
-    RoxUserIdStr::parse_from_str("macro|owner@macro.com")
+    RoxUserIdStr::parse_from_str("macro|owner@rox.one")
         .expect("valid user id")
         .into_owned()
 }

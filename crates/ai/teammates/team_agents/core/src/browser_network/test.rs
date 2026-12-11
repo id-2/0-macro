@@ -3,18 +3,18 @@ use super::*;
 #[test]
 fn the_browser_bypasses_every_macro_host_the_computer_was_given_once_each() {
     let addresses = vec![
-        ("ROX_GATEWAY", "https://api.macro.com".to_owned()),
+        ("ROX_GATEWAY", "https://api.rox.one".to_owned()),
         (
             "OVERRIDE_AGENT_HARNESS_EGRESS_URL",
-            "https://egress.macro.com".to_owned(),
+            "https://egress.rox.one".to_owned(),
         ),
         (
             "ANTHROPIC_BASE_URL",
-            "https://egress.macro.com/brain/anthropic".to_owned(),
+            "https://egress.rox.one/brain/anthropic".to_owned(),
         ),
         (
             "OVERRIDE_CONNECTION_GATEWAY_WEBSOCKET_URL",
-            "wss://connection-gateway.macro.com".to_owned(),
+            "wss://connection-gateway.rox.one".to_owned(),
         ),
         (
             "OVERRIDE_APP_SERVICE_URL",
@@ -26,9 +26,9 @@ fn the_browser_bypasses_every_macro_host_the_computer_was_given_once_each() {
     assert_eq!(
         bypass_hosts(&addresses),
         vec![
-            "api.macro.com",
-            "connection-gateway.macro.com",
-            "egress.macro.com",
+            "api.rox.one",
+            "connection-gateway.rox.one",
+            "egress.rox.one",
             "localhost",
         ]
     );

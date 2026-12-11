@@ -13,7 +13,7 @@ const TINY_PNG: &[u8] = &[
 ];
 
 fn user_id() -> RoxUserIdStr<'static> {
-    RoxUserIdStr::try_from_email("User@macro.com").unwrap()
+    RoxUserIdStr::try_from_email("User@rox.one").unwrap()
 }
 
 fn read_content_markdown(nodes: serde_json::Value) -> serde_json::Value {

@@ -49,8 +49,8 @@ in
 
   clientLabels = {
     # Alloy ingest: the push and OTLP endpoints above.
-    write."observability.macro.com/telemetry-write" = "true";
+    write."observability.rox.one/telemetry-write" = "true";
     # The query gateway: the query bases above.
-    read."observability.macro.com/telemetry-read" = "true";
+    read."observability.rox.one/telemetry-read" = "true";
   };
 }

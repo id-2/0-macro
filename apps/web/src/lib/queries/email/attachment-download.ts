@@ -13,7 +13,7 @@ type DownloadableAttachment = {
 /**
  * An email attachment's bytes under its original name, read from a fresh
  * authorized URL on the attachments CloudFront distribution
- * (`email-attachments[-dev].macro.com`).
+ * (`email-attachments[-dev].rox.one`).
  */
 export function emailAttachmentDownloadSource(
   attachment: DownloadableAttachment

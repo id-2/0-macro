@@ -14,7 +14,7 @@ vi.mock('@core/util/platformFetch', () => ({
 }));
 
 const SIGNED_URL =
-  'https://email-attachments.macro.com/temp/a/b-report.pdf?Signature=s';
+  'https://email-attachments.rox.one/temp/a/b-report.pdf?Signature=s';
 const span = { setAttr: vi.fn() } as unknown as Span;
 const load = (
   attachment: Parameters<typeof emailAttachmentDownloadSource>[0]

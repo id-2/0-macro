@@ -9,7 +9,7 @@ use uuid::Uuid;
 use super::{LinkFailure, failure_response, link_failure};
 use crate::domain::microsoft::MicrosoftAuthError;
 
-const RETURN_URL: &str = "https://macro.com/app/inbox-link-callback?view=all";
+const RETURN_URL: &str = "https://rox.one/app/inbox-link-callback?view=all";
 
 fn link_id() -> Uuid {
     Uuid::parse_str("0192b8a0-6a2e-7c3e-9b1f-4d5e6f708192").unwrap()

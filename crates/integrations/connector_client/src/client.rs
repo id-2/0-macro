@@ -128,7 +128,7 @@ pub(crate) fn http_client(options: &ClientOptions) -> Result<reqwest::Client> {
 
 impl ConnectorClient {
     /// Reads the metadata of the connector `issuer` (its issuer string,
-    /// e.g. `https://connect.macro.com`), from `metadata_url` when given (a
+    /// e.g. `https://connect.rox.one`), from `metadata_url` when given (a
     /// network that reaches the connector at another address), else from
     /// `{issuer}/.well-known/oauth-authorization-server`. The metadata must
     /// name exactly `issuer`.

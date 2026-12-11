@@ -17,7 +17,7 @@ const SECTIONED: &[u8] = include_bytes!(
 
 fn receipt<T: RequiredPermission>(access_level: AccessLevel) -> EntityAccessReceipt<T> {
     EntityAccessReceipt::try_new_authenticated_user(
-        RoxUserIdStr::try_from("macro|slides@macro.com".to_owned()).unwrap(),
+        RoxUserIdStr::try_from("macro|slides@rox.one".to_owned()).unwrap(),
         Entity {
             entity_id: DOCUMENT.to_owned(),
             entity_type: EntityType::Document,
@@ -691,7 +691,7 @@ async fn render_stores_one_image_per_slide_for_two_slides() {
     }
     let saved = images.saved();
     assert_eq!(saved.len(), 2);
-    assert_eq!(saved[0].owner, "macro|slides@macro.com");
+    assert_eq!(saved[0].owner, "macro|slides@rox.one");
     assert_eq!(
         saved[0].name,
         format!("presentation-{DOCUMENT}-slides-2.png")
@@ -849,7 +849,7 @@ async fn deleting_a_slide_previews_nothing() {
 }
 
 fn owner() -> RoxUserIdStr<'static> {
-    RoxUserIdStr::try_from("macro|slides@macro.com".to_owned()).unwrap()
+    RoxUserIdStr::try_from("macro|slides@rox.one".to_owned()).unwrap()
 }
 
 /// An image store that is down.

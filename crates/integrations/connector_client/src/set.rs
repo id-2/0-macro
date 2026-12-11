@@ -14,11 +14,11 @@ use jsonwebtoken::jwk::JwkSet;
 pub const CONTENT_TYPE: &str = "application/secevent+jwt";
 
 /// The event type URIs (the same in every environment).
-pub const NEEDS_REAUTH: &str = "https://connect.macro.com/secevent/grant/needs-reauth";
+pub const NEEDS_REAUTH: &str = "https://connect.rox.one/secevent/grant/needs-reauth";
 /// The grant works again.
-pub const ACTIVE: &str = "https://connect.macro.com/secevent/grant/active";
+pub const ACTIVE: &str = "https://connect.rox.one/secevent/grant/active";
 /// The grant is gone.
-pub const REVOKED: &str = "https://connect.macro.com/secevent/grant/revoked";
+pub const REVOKED: &str = "https://connect.rox.one/secevent/grant/revoked";
 
 /// What happened to a grant.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

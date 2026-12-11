@@ -213,9 +213,7 @@ export function OnboardingFlowView(props: {
         </Show>
       }
       explainer={
-        step() === 'security' ||
-        step() === 'work' ||
-        step() === 'personal' ? (
+        step() === 'security' || step() === 'work' || step() === 'personal' ? (
           <OnboardingTrustDetails
             topic={step() === 'security' ? 'security' : 'google'}
             microsoft={step() === 'work' && outlookAvailable()}

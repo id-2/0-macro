@@ -105,7 +105,7 @@ spec:
               - mountPath: /var/lib/docker
                 name: docker
         nodeSelector:
-          macro.com/pool: ci
+          rox.one/pool: ci
         restartPolicy: Never
         serviceAccountName: forgejo-runner
         terminationGracePeriodSeconds: 60

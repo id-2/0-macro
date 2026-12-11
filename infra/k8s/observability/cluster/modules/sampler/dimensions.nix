@@ -15,7 +15,7 @@
 #   outside HTTP's own is `_OTHER`.
 # - `peer`: who a call or message goes to: `peer.service`, else the database
 #   (system and name), the messaging system, or the host it calls. A
-#   service's host under macro.com is kept whole, a known provider's is its
+#   service's host under rox.one is kept whole, a known provider's is its
 #   domain (`providers`), an IP is `{ip}`, and any other host is `external`,
 #   so a customer's or a tenant's own host never becomes a series. Else the
 #   span's name.
@@ -226,7 +226,7 @@ in
       (unset "peer")
       ''IsMatch(${apm "host"}, "^[a-z][a-z-]*(\\.[a-z][a-z-]*)*\\.macro\\.com$|^localhost$")''
     ])
-    (set "peer" ''"macro.com"'' [
+    (set "peer" ''"rox.one"'' [
       on
       (unset "peer")
       ''IsMatch(${apm "host"}, "(^|\\.)macro\\.com$")''

@@ -638,7 +638,7 @@ async fn an_agent_teammates_computer_gets_no_default_coding_agent() {
     let id = paid_computer(&operator).await;
     operator.repo.agents.lock().unwrap().insert(
         id,
-        rox_user_id::user_id::RoxUserIdStr::try_from("macro|ada-agent@macro.com".to_owned())
+        rox_user_id::user_id::RoxUserIdStr::try_from("macro|ada-agent@rox.one".to_owned())
             .unwrap(),
     );
     operator.run_fleet_effects().await.unwrap();

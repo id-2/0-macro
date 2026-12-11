@@ -33,7 +33,7 @@ use databases_core::models::{
 };
 use databases_core::ports::{CellStore, ColumnDefinitionStore, DatabasesRepo, DatabasesService};
 
-const USER: &str = "macro|apply-ops@macro.com";
+const USER: &str = "macro|apply-ops@rox.one";
 
 pub(super) fn viewer() -> Viewer {
     Viewer {
@@ -901,10 +901,10 @@ async fn a_shared_property_is_editable_by_its_owner_alone(pool: PgPool) {
     use properties_core::ports::PropertiesRepo;
 
     insert_user(&pool).await;
-    insert_named_user(&pool, "macro|someone-else@macro.com").await;
+    insert_named_user(&pool, "macro|someone-else@rox.one").await;
     let properties = PropertiesPgRepo::new(pool.clone());
     let owner = RoxUserIdStr::parse_from_str(USER).unwrap();
-    let someone_else = RoxUserIdStr::parse_from_str("macro|someone-else@macro.com").unwrap();
+    let someone_else = RoxUserIdStr::parse_from_str("macro|someone-else@rox.one").unwrap();
     let mine = properties
         .create_property_definition(
             PropertyDefinitionOwner::User(&owner),

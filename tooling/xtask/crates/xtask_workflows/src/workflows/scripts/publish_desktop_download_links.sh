@@ -1,7 +1,7 @@
 set -euo pipefail
 
 # Fixed-name installer copies on desktop-stable give the website permanent
-# download links (macro.com/download/*). They follow the update feed: publish
+# download links (rox.one/download/*). They follow the update feed: publish
 # them only while desktop-stable serves this release's latest.json, so a
 # rerun of an older tag never replaces a newer installer.
 work_dir=$(mktemp -d)
@@ -86,4 +86,4 @@ for installer in "${installers[@]}"; do
 done
 
 gh release edit desktop-stable --repo "$RELEASE_REPOSITORY" \
-  --notes "Update feed and the current desktop installers. Download Macro at https://macro.com/download."
+  --notes "Update feed and the current desktop installers. Download Macro at https://rox.one/download."

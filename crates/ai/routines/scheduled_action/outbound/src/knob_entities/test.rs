@@ -26,7 +26,7 @@ impl EntityAccessService for AccessService {
         kind: EntityType,
     ) -> Result<EntityAccessReceipt<T>, AccessError> {
         assert_eq!(org, None);
-        assert_eq!(user.as_ref(), "macro|owner@macro.com");
+        assert_eq!(user.as_ref(), "macro|owner@rox.one");
         self.calls.lock().unwrap().push((id.into(), kind));
         if id == "broken" {
             return Err(AccessError::internal("database unavailable"));
@@ -129,7 +129,7 @@ struct People;
 
 impl KnownPeople for People {
     async fn exists(&self, user: &RoxUserIdStr<'_>) -> Result<bool, Report> {
-        Ok(user.as_ref() == "macro|dana@macro.com")
+        Ok(user.as_ref() == "macro|dana@rox.one")
     }
 }
 
@@ -173,7 +173,7 @@ async fn an_item_is_usable_only_when_its_owner_can_open_it_as_its_kind() {
         People,
         Trash(vec!["trashed"]),
     );
-    let owner = RoxUserIdStr::parse_from_str("macro|owner@macro.com").unwrap();
+    let owner = RoxUserIdStr::parse_from_str("macro|owner@rox.one").unwrap();
     for (kind, id, usable) in [
         ("channel", "c1", true),
         ("channel", "c2", false),
@@ -188,9 +188,9 @@ async fn an_item_is_usable_only_when_its_owner_can_open_it_as_its_kind() {
         ("crm_contact", "ct1", true),
         ("initiative", "i1", true),
         ("initiative", "gone", false),
-        ("user", "macro|dana@macro.com", true),
-        ("user", "macro|nobody@macro.com", false),
-        ("user", "dana@macro.com", false),
+        ("user", "macro|dana@rox.one", true),
+        ("user", "macro|nobody@rox.one", false),
+        ("user", "dana@rox.one", false),
     ] {
         assert_eq!(
             access.usable(&owner, &item(kind, id)).await.unwrap(),
@@ -235,7 +235,7 @@ async fn an_item_its_owner_trashed_is_not_usable_though_they_can_still_open_it()
         People,
         Trash(vec!["trashed"]),
     );
-    let owner = RoxUserIdStr::parse_from_str("macro|owner@macro.com").unwrap();
+    let owner = RoxUserIdStr::parse_from_str("macro|owner@rox.one").unwrap();
     for kind in ["document", "task", "project", "chat"] {
         assert!(
             !access.usable(&owner, &item(kind, "trashed")).await.unwrap(),

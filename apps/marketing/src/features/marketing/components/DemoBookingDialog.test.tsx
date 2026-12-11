@@ -1,6 +1,6 @@
 /**
  * @vitest-environment jsdom
- * @vitest-environment-options {"url":"https://macro.com/"}
+ * @vitest-environment-options {"url":"https://rox.one/"}
  */
 import { Route, Router } from '@solidjs/router';
 import {

@@ -89,7 +89,9 @@ test('a wrong code can be corrected without starting over', async ({
   const code = page.getByLabel('Одноразовый код');
   await expect(code).toHaveValue('');
   await expect(code).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Подтвердить' })).toBeDisabled();
+  await expect(
+    page.getByRole('button', { name: 'Подтвердить' })
+  ).toBeDisabled();
   await page.keyboard.press('Enter');
   expect(
     (await fakeCalls(page)).filter((call) => call.startsWith('verify:'))

@@ -7,7 +7,7 @@ use super::NotificationFlags;
 use crate::ping::AGENT_NOTIFICATIONS_FLAG;
 
 async fn enabled(flags: &NotificationFlags) -> bool {
-    let user = RoxUserIdStr::parse_from_str("macro|sender@macro.com")
+    let user = RoxUserIdStr::parse_from_str("macro|sender@rox.one")
         .unwrap()
         .into_owned();
     flags

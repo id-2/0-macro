@@ -40,17 +40,17 @@ describe('detectInAppBrowser', () => {
 });
 
 describe('systemBrowserUrl', () => {
-  const url = 'https://macro.com/app/signup?utm_source=ig&fbclid=abc';
+  const url = 'https://rox.one/app/signup?utm_source=ig&fbclid=abc';
 
   it('asks iOS to open Safari', () => {
     expect(systemBrowserUrl(url, 'ios')).toBe(
-      'x-safari-https://macro.com/app/signup?utm_source=ig&fbclid=abc'
+      'x-safari-https://rox.one/app/signup?utm_source=ig&fbclid=abc'
     );
   });
 
   it('asks Android for the default browser, keeping the query', () => {
     expect(systemBrowserUrl(url, 'android')).toBe(
-      'intent://macro.com/app/signup?utm_source=ig&fbclid=abc#Intent;scheme=https;action=android.intent.action.VIEW;' +
+      'intent://rox.one/app/signup?utm_source=ig&fbclid=abc#Intent;scheme=https;action=android.intent.action.VIEW;' +
         `S.browser_fallback_url=${encodeURIComponent(url)};end`
     );
   });

@@ -1290,7 +1290,7 @@ export default function AgentUiGallery() {
                 body: "Your Cursor account is out of prepaid credit, or too close to its spend limit to start a run. Add credit or raise the limit in Cursor's billing settings, then send the message again.",
                 link: {
                   label: 'How to fix this',
-                  url: 'https://macro.com/docs/AI/cursor#cursor-usage-and-billing',
+                  url: 'https://rox.one/docs/AI/cursor#cursor-usage-and-billing',
                 },
               }}
               onOpenLink={(url) => window.open(url, '_blank', 'noopener')}

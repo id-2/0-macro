@@ -20,7 +20,7 @@ fn backfill(pool: &PgPool) -> DirectoryBackfill<DbContactsRepository, DbContacts
             contact_page_size: 2,
             pause: Duration::ZERO,
             support_roster: HashSet::from([
-                RoxUserIdStr::try_from_email("support@macro.com").unwrap()
+                RoxUserIdStr::try_from_email("support@rox.one").unwrap()
             ]),
         },
     }

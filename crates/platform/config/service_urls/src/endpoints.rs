@@ -6,8 +6,8 @@ service_url! {
     /// under the `/agent-git` gateway prefix.
     pub struct AgentGitServiceUrl {
         local: "http://localhost:8101/agent-git",
-        dev: "https://dev-gateway.macro.com/agent-git",
-        prod: "https://gateway.macro.com/agent-git",
+        dev: "https://dev-gateway.rox.one/agent-git",
+        prod: "https://gateway.rox.one/agent-git",
     }
 }
 
@@ -17,8 +17,8 @@ service_url! {
     /// address or a public tunnel rather than the host's loopback address.
     pub struct AgentHarnessEgressUrl {
         local: "http://localhost:8102",
-        dev: "https://dev-gateway.macro.com/agent-harness-egress",
-        prod: "https://gateway.macro.com/agent-harness-egress",
+        dev: "https://dev-gateway.rox.one/agent-harness-egress",
+        prod: "https://gateway.rox.one/agent-harness-egress",
     }
 }
 
@@ -27,8 +27,8 @@ service_url! {
     /// routes, which run in the process that owns the live sessions.
     pub struct AgentHarnessServiceUrl {
         local: "http://localhost:8101",
-        dev: "https://dev-gateway.macro.com/agent-harness",
-        prod: "https://gateway.macro.com/agent-harness",
+        dev: "https://dev-gateway.rox.one/agent-harness",
+        prod: "https://gateway.rox.one/agent-harness",
     }
 }
 
@@ -48,8 +48,8 @@ service_url! {
     /// proxy, which mirrors the gateway's prefixes.
     pub struct ApiGatewayUrl {
         local: "https://localhost:8090",
-        dev: "https://dev-gateway.macro.com",
-        prod: "https://gateway.macro.com",
+        dev: "https://dev-gateway.rox.one",
+        prod: "https://gateway.rox.one",
     }
 }
 
@@ -57,8 +57,8 @@ service_url! {
     /// Main app URL.
     pub struct AppServiceUrl {
         local: "http://localhost:3000",
-        dev: "https://dev.macro.com",
-        prod: "https://macro.com",
+        dev: "https://dev.rox.one",
+        prod: "https://rox.one",
     }
 }
 
@@ -66,8 +66,8 @@ service_url! {
     /// Authentication service API URL.
     pub struct AuthServiceUrl {
         local: "http://localhost:8080",
-        dev: "https://dev-gateway.macro.com/auth",
-        prod: "https://gateway.macro.com/auth",
+        dev: "https://dev-gateway.rox.one/auth",
+        prod: "https://gateway.rox.one/auth",
     }
 }
 
@@ -77,8 +77,8 @@ service_url! {
     /// the root and under the `/calendar` gateway prefix.
     pub struct CalendarServiceUrl {
         local: "http://localhost:8088",
-        dev: "https://dev-gateway.macro.com/calendar",
-        prod: "https://gateway.macro.com/calendar",
+        dev: "https://dev-gateway.rox.one/calendar",
+        prod: "https://gateway.rox.one/calendar",
     }
 }
 
@@ -97,8 +97,8 @@ service_url! {
     /// Public integration callback base, preserving registered OAuth redirect URIs.
     pub struct CognitionPublicUrl {
         local: "http://localhost:8101/cognition",
-        dev: "https://document-cognition-dev.macro.com",
-        prod: "https://document-cognition.macro.com",
+        dev: "https://document-cognition-dev.rox.one",
+        prod: "https://document-cognition.rox.one",
     }
 }
 
@@ -107,8 +107,8 @@ service_url! {
     /// browser authorizes. Compared exactly, so no trailing slash.
     pub struct ConnectorIssuerUrl {
         local: "http://localhost:18080",
-        dev: "https://connect.dev.macro.com",
-        prod: "https://connect.macro.com",
+        dev: "https://connect.dev.rox.one",
+        prod: "https://connect.rox.one",
     }
 }
 
@@ -117,8 +117,8 @@ service_url! {
     /// the proxy), where Macro reads its OAuth metadata.
     pub struct ConnectorApiUrl {
         local: "http://localhost:8080",
-        dev: "https://api.connect.dev.macro.com",
-        prod: "https://api.connect.macro.com",
+        dev: "https://api.connect.dev.rox.one",
+        prod: "https://api.connect.rox.one",
     }
 }
 
@@ -126,8 +126,8 @@ service_url! {
     /// Connection gateway HTTP API URL.
     pub struct ConnectionGatewayUrl {
         local: "http://localhost:8082",
-        dev: "https://dev-gateway.macro.com/connection-gateway",
-        prod: "https://gateway.macro.com/connection-gateway",
+        dev: "https://dev-gateway.rox.one/connection-gateway",
+        prod: "https://gateway.rox.one/connection-gateway",
     }
 }
 
@@ -135,8 +135,8 @@ service_url! {
     /// Connection gateway WebSocket URL.
     pub struct ConnectionGatewayWebsocketUrl {
         local: "ws://localhost:8082",
-        dev: "wss://dev-gateway.macro.com/connection-gateway",
-        prod: "wss://gateway.macro.com/connection-gateway",
+        dev: "wss://dev-gateway.rox.one/connection-gateway",
+        prod: "wss://gateway.rox.one/connection-gateway",
     }
 }
 
@@ -144,8 +144,8 @@ service_url! {
     /// Contacts service API URL.
     pub struct ContactsServiceUrl {
         local: "http://localhost:8083",
-        dev: "https://dev-gateway.macro.com/contacts",
-        prod: "https://gateway.macro.com/contacts",
+        dev: "https://dev-gateway.rox.one/contacts",
+        prod: "https://gateway.rox.one/contacts",
     }
 }
 
@@ -153,8 +153,8 @@ service_url! {
     /// Convert service API URL.
     pub struct ConvertServiceUrl {
         local: "http://localhost:8080",
-        dev: "https://dev-gateway.macro.com/convert",
-        prod: "https://gateway.macro.com/convert",
+        dev: "https://dev-gateway.rox.one/convert",
+        prod: "https://gateway.rox.one/convert",
     }
 }
 
@@ -173,8 +173,8 @@ service_url! {
     /// Document cognition service API URL.
     pub struct DocumentCognitionServiceUrl {
         local: "http://localhost:8101/cognition",
-        dev: "https://dev-gateway.macro.com/cognition",
-        prod: "https://gateway.macro.com/cognition",
+        dev: "https://dev-gateway.rox.one/cognition",
+        prod: "https://gateway.rox.one/cognition",
     }
 }
 
@@ -182,8 +182,8 @@ service_url! {
     /// Document storage service API URL.
     pub struct DocumentStorageServiceUrl {
         local: "http://localhost:8086",
-        dev: "https://dev-gateway.macro.com/dss",
-        prod: "https://gateway.macro.com/dss",
+        dev: "https://dev-gateway.rox.one/dss",
+        prod: "https://gateway.rox.one/dss",
     }
 }
 
@@ -191,8 +191,8 @@ service_url! {
     /// Email service API URL.
     pub struct EmailServiceUrl {
         local: "http://localhost:8087",
-        dev: "https://dev-gateway.macro.com/email",
-        prod: "https://gateway.macro.com/email",
+        dev: "https://dev-gateway.rox.one/email",
+        prod: "https://gateway.rox.one/email",
     }
 }
 
@@ -295,8 +295,8 @@ service_url! {
     /// Image proxy service API URL.
     pub struct ImageProxyServiceUrl {
         local: "http://localhost:8097",
-        dev: "https://dev-gateway.macro.com/image-proxy",
-        prod: "https://gateway.macro.com/image-proxy",
+        dev: "https://dev-gateway.rox.one/image-proxy",
+        prod: "https://gateway.rox.one/image-proxy",
     }
 }
 
@@ -304,8 +304,8 @@ service_url! {
     /// Lexical conversion service API URL.
     pub struct LexicalServiceUrl {
         local: "http://localhost:8096",
-        dev: "https://dev-gateway.macro.com/lexical",
-        prod: "https://gateway.macro.com/lexical",
+        dev: "https://dev-gateway.rox.one/lexical",
+        prod: "https://gateway.rox.one/lexical",
     }
 }
 
@@ -324,8 +324,8 @@ service_url! {
     /// Public MCP OAuth issuer and callback base, distinct from gateway transport routing.
     pub struct McpPublicUrl {
         local: "http://localhost:8101",
-        dev: "https://mcp-server-dev.macro.com",
-        prod: "https://mcp-server.macro.com",
+        dev: "https://mcp-server-dev.rox.one",
+        prod: "https://mcp-server.rox.one",
     }
 }
 
@@ -333,8 +333,8 @@ service_url! {
     /// Macro MCP service base URL. Append `/mcp` for its transport endpoint.
     pub struct McpServiceUrl {
         local: "http://localhost:8101",
-        dev: "https://dev-gateway.macro.com/mcp",
-        prod: "https://gateway.macro.com/mcp",
+        dev: "https://dev-gateway.rox.one/mcp",
+        prod: "https://gateway.rox.one/mcp",
     }
 }
 
@@ -377,8 +377,8 @@ service_url! {
     /// Notification service API URL.
     pub struct NotificationServiceUrl {
         local: "http://localhost:8089",
-        dev: "https://dev-gateway.macro.com/notification",
-        prod: "https://gateway.macro.com/notification",
+        dev: "https://dev-gateway.rox.one/notification",
+        prod: "https://gateway.rox.one/notification",
     }
 }
 
@@ -405,8 +405,8 @@ service_url! {
     /// Control and internal MCP surface of the live preview service.
     pub struct PreviewGatewayUrl {
         local: "http://localhost:8101/preview",
-        dev: "https://dev-gateway.macro.com/preview",
-        prod: "https://gateway.macro.com/preview",
+        dev: "https://dev-gateway.rox.one/preview",
+        prod: "https://gateway.rox.one/preview",
     }
 }
 
@@ -414,8 +414,8 @@ service_url! {
     /// Scheduled action service API URL.
     pub struct ScheduledActionServiceUrl {
         local: "http://localhost:8101/scheduled-action",
-        dev: "https://dev-gateway.macro.com/scheduled-action",
-        prod: "https://gateway.macro.com/scheduled-action",
+        dev: "https://dev-gateway.rox.one/scheduled-action",
+        prod: "https://gateway.rox.one/scheduled-action",
     }
 }
 
@@ -423,8 +423,8 @@ service_url! {
     /// Search processing service API URL.
     pub struct SearchProcessingServiceUrl {
         local: "http://localhost:8092",
-        dev: "https://dev-gateway.macro.com/search-processing",
-        prod: "https://gateway.macro.com/search-processing",
+        dev: "https://dev-gateway.rox.one/search-processing",
+        prod: "https://gateway.rox.one/search-processing",
     }
 }
 
@@ -435,8 +435,8 @@ service_url! {
     /// in-network while browsers go through the frontend proxy.
     pub struct StaticFilePublicUrl {
         local: "http://localhost:8100",
-        dev: "https://static-file-service-dev.macro.com",
-        prod: "https://static-file-service.macro.com",
+        dev: "https://static-file-service-dev.rox.one",
+        prod: "https://static-file-service.rox.one",
     }
 }
 
@@ -444,8 +444,8 @@ service_url! {
     /// Static file service/CDN URL.
     pub struct StaticFileServiceUrl {
         local: "http://localhost:8100",
-        dev: "https://static-file-service-dev.macro.com",
-        prod: "https://static-file-service.macro.com",
+        dev: "https://static-file-service-dev.rox.one",
+        prod: "https://static-file-service.rox.one",
     }
 }
 
@@ -486,8 +486,8 @@ service_url! {
     /// Link unfurl service API URL.
     pub struct UnfurlServiceUrl {
         local: "http://localhost:8095",
-        dev: "https://dev-gateway.macro.com/unfurl",
-        prod: "https://gateway.macro.com/unfurl",
+        dev: "https://dev-gateway.rox.one/unfurl",
+        prod: "https://gateway.rox.one/unfurl",
     }
 }
 

@@ -72,6 +72,7 @@ PRODUCT_HTML_AND_TEMPLATES: tuple[str, ...] = (
     "crates/email/invite_email/templates/invite_to_team.html",
     "services/authentication_service/src/api/email/_verify_email_template.html",
     "services/authentication_service/src/api/merge/_merge_request_template.html",
+    "services/authentication_service/src/api/mobile_welcome_email.rs",
     "infra/stacks/fusionauth-instance/templates/email_verification_template.html",
     "infra/stacks/fusionauth-instance/templates/passwordless_email_template.html",
 )
@@ -247,6 +248,29 @@ class TestThirdPartyAndLegacyUrlHygiene(unittest.TestCase):
                 if bad in txt.lower():
                     leaks.append(f"{rel} -> {bad}")
         self.assertEqual(leaks, [], f"Legacy domain leaked into product HTML/template: {leaks}")
+
+    def test_zero_legacy_macro_com_emails_in_codebase(self) -> None:
+        check_py = self.root / "checks" / "checks" / "python" / "rox_email_domain.py"
+        self.assertTrue(check_py.is_file(), f"Missing {check_py}")
+        sys.path.insert(0, str(check_py.parent))
+        import importlib
+        rox_email_domain = importlib.import_module("rox_email_domain")
+        self.assertEqual(
+            rox_email_domain.BASELINE,
+            {},
+            f"rox_email_domain.BASELINE must stay empty (0 grandfathered files), got {len(rox_email_domain.BASELINE)} entries",
+        )
+        res = subprocess.run(
+            [sys.executable, str(check_py)],
+            cwd=self.root,
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(
+            res.returncode,
+            0,
+            f"rox_email_domain.py detected legacy @{_M}.com literals:\n{res.stdout}\n{res.stderr}",
+        )
 
 
 class TestMediaAssetsAndLogoIntegrity(unittest.TestCase):

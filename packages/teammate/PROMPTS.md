@@ -1,7 +1,7 @@
 # Teammate prompts
 
 The spec's home is the team-shared Macro document "Spec: Teammate package
-and prompts" (https://macro.com/app/md/01a22e85-6085-7bbd-934a-0de1ed64fbe5);
+and prompts" (https://rox.one/app/md/01a22e85-6085-7bbd-934a-0de1ed64fbe5);
 this copy follows it.
 
 | PR | What | State |

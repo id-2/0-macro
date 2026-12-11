@@ -47,7 +47,7 @@ fn setting() -> BrowserSetting {
         country: "DE".to_owned(),
         time_zone: "Europe/Berlin".to_owned(),
         locale: "de-DE".to_owned(),
-        bypass: vec!["macro.test".to_owned(), "*.macro.com".to_owned()],
+        bypass: vec!["macro.test".to_owned(), "*.rox.one".to_owned()],
         upstream: ProxyUpstream {
             scheme: ProxyScheme::Http,
             host: "pool.example".to_owned(),

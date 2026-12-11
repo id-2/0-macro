@@ -211,7 +211,7 @@ it('links a password request to Passwords', async () => {
   expect(hasNotificationLink(request)).toBe(true);
   expect(await copyNotificationLink(request)).toBe(true);
   expect(mocks.writeText).toHaveBeenCalledWith(
-    'https://macro.com/app/passwords'
+    'https://rox.one/app/passwords'
   );
 });
 

@@ -74,7 +74,7 @@ rec {
     # ran out of memory at 45,000 (the cluster's README).
     # A group with `autoscaled` is sized by the cluster's cluster-autoscaler
     # between `min` and `max` instead of `count`: it finds the group by the
-    # tag `macro.com/cluster-autoscaler = <autoscaled>` on its Auto Scaling
+    # tag `rox.one/cluster-autoscaler = <autoscaled>` on its Auto Scaling
     # group, and scales from zero by the node-template tags made from
     # `labels` and `taints` (modules/eks.nix). Optional per group: `amiType`
     # and `diskGiB` (default `nodes`), `labels`, `taints`, and `role = "ci"`
@@ -95,7 +95,7 @@ rec {
         autoscaled = "ci";
         min = 0;
         max = 4;
-        labels."macro.com/pool" = "ci";
+        labels."rox.one/pool" = "ci";
         taints = [
           {
             key = "ci";

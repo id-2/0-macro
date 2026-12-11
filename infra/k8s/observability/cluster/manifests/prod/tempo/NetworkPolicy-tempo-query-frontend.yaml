@@ -8,7 +8,7 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              observability.macro.com/telemetry-read: "true"
+              observability.rox.one/telemetry-read: "true"
       ports:
         - port: 3200
           protocol: TCP

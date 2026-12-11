@@ -95,7 +95,7 @@ pulumi.runtime.setMocks(
 pulumi.runtime
   .runInPulumiStack(async () => {
     const caArgs = { keyArn, region, commonName: 'RPC test' };
-    const identity = 'spiffe://macro.com/dev/authentication-service';
+    const identity = 'spiffe://rox.one/dev/authentication-service';
     const root = new KmsRootCaCert('rpc-ca', caArgs);
     const leaf = new KmsSignedLeafCert('auth-leaf', {
       keyArn,

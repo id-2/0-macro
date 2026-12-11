@@ -17,7 +17,7 @@ use permissions_types::share_permission::access_level::AccessLevel;
 const DOCUMENT: &str = "019fd3b9-3c6c-7c05-89c2-a27f0121813b";
 
 fn user() -> RoxUserIdStr<'static> {
-    RoxUserIdStr::try_from("macro|author@macro.com".to_owned()).unwrap()
+    RoxUserIdStr::try_from("macro|author@rox.one".to_owned()).unwrap()
 }
 
 fn receipt() -> EntityAccessReceipt<ViewAccessLevel> {
@@ -485,13 +485,13 @@ fn serializes_ids_kind_and_anchor_for_agents() {
             "comments": [
                 {
                     "id": id(1),
-                    "author": "macro|author@macro.com",
+                    "author": "macro|author@rox.one",
                     "content": "Why?",
                     "createdAt": "2026-09-23T12:01:00Z"
                 },
                 {
                     "id": id(2),
-                    "author": "macro|author@macro.com",
+                    "author": "macro|author@rox.one",
                     "authorName": "Macro AI",
                     "content": "On it",
                     "createdAt": "2026-09-23T12:02:00Z"

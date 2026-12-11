@@ -31,7 +31,7 @@ use {
 static MAX_REQUEST_SIZE: usize = 4096;
 
 /// Identity assumed for internal service callers that don't forward an acting user.
-pub const ROX_INTERNAL_USER_ID: &str = "macro|INTERNAL@macro.com";
+pub const ROX_INTERNAL_USER_ID: &str = "macro|INTERNAL@rox.one";
 
 pub async fn setup_and_serve(
     config: Config,

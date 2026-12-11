@@ -4,7 +4,7 @@ use chrono::{NaiveDate, TimeZone, Utc};
 use opensearch_client::search::model::{Highlight, SearchHit};
 use {calendar_events_core::labels::EventLabels, calendar_events_core::labels::EventRole};
 
-const CALL_URL: &str = "https://macro.com/app/meet/join/0123456789abcdef0123456789abcdef";
+const CALL_URL: &str = "https://rox.one/app/meet/join/0123456789abcdef0123456789abcdef";
 
 fn hit(entity_id: Uuid) -> SearchHit {
     SearchHit {

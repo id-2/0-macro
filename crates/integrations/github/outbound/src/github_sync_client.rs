@@ -142,8 +142,8 @@ impl GithubSyncClientImpl {
 impl GithubSyncClient for GithubSyncClientImpl {
     fn task_comment_url(&self) -> String {
         match rox_env::Environment::new_or_prod() {
-            rox_env::Environment::Production => "https://macro.com/app/task".to_string(),
-            rox_env::Environment::Develop => "https://dev.macro.com/app/task".to_string(),
+            rox_env::Environment::Production => "https://rox.one/app/task".to_string(),
+            rox_env::Environment::Develop => "https://dev.rox.one/app/task".to_string(),
             rox_env::Environment::Local => {
                 let port = FrontendPort::new()
                     .map(|port| port.to_string())

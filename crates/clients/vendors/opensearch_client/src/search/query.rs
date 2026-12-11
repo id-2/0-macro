@@ -78,7 +78,7 @@ const MAX_TOKEN_LEN: usize = 255;
 /// tokenizer, which every field these queries search uses, splits words at
 /// the Unicode (UAX #29) boundaries `unicode_words` finds: `con.`, `naïve`,
 /// `o'brien` and `node.js` are one word, `c++` is the word `c`, and `e-mail`,
-/// `東京` and `gab@macro.com` are several. They disagree on what surrounds a
+/// `東京` and `gab@rox.one` are several. They disagree on what surrounds a
 /// word (the tokenizer keeps an emoji as a token, `unicode_words` drops it) and
 /// on scripts written without spaces (a Thai run is one token and many
 /// words), and UAX #29 keeps an emoji joined to a word by a zero-width joiner

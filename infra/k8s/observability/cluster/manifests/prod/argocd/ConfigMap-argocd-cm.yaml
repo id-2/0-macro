@@ -3,7 +3,7 @@ data:
   admin.enabled: "false"
   application.instanceLabelKey: argocd.argoproj.io/instance
   application.sync.impersonation.enabled: "false"
-  dex.config: '{"connectors":[{"config":{"clientID":"$argocd-google:google_client_id","clientSecret":"$argocd-google:google_client_secret","hostedDomains":["macro.com"]},"id":"google","name":"Google","type":"google"}]}'
+  dex.config: '{"connectors":[{"config":{"clientID":"$argocd-google:google_client_id","clientSecret":"$argocd-google:google_client_secret","hostedDomains":["rox.one"]},"id":"google","name":"Google","type":"google"}]}'
   exec.enabled: "false"
   helm.enable: "false"
   kustomize.enable: "false"

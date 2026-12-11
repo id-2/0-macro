@@ -3449,7 +3449,7 @@ jobs:
             release_commit=$(git rev-parse --verify 'HEAD^{commit}')
             gh release create desktop-stable --repo "$RELEASE_REPOSITORY" --target "$release_commit" \
               --prerelease --latest=false --title "Desktop stable update feed" \
-              --notes "Update feed and the current desktop installers. Download Macro at https://macro.com/download."
+              --notes "Update feed and the current desktop installers. Download Macro at https://rox.one/download."
           fi
           gh release upload desktop-stable release-artifacts/latest.json --repo "$RELEASE_REPOSITORY" --clobber
           gh release edit "$RELEASE_TAG" --repo "$RELEASE_REPOSITORY" --latest
@@ -3463,7 +3463,7 @@ jobs:
           set -euo pipefail
 
           # Fixed-name installer copies on desktop-stable give the website permanent
-          # download links (macro.com/download/*). They follow the update feed: publish
+          # download links (rox.one/download/*). They follow the update feed: publish
           # them only while desktop-stable serves this release's latest.json, so a
           # rerun of an older tag never replaces a newer installer.
           work_dir=$(mktemp -d)
@@ -3548,7 +3548,7 @@ jobs:
           done
 
           gh release edit desktop-stable --repo "$RELEASE_REPOSITORY" \
-            --notes "Update feed and the current desktop installers. Download Macro at https://macro.com/download."
+            --notes "Update feed and the current desktop installers. Download Macro at https://rox.one/download."
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

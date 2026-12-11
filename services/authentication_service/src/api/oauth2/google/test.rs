@@ -50,7 +50,7 @@ fn a_refused_consent_returns_to_the_app_with_the_error() {
     let link_id = Uuid::parse_str("0192b8a0-6a2e-7c3e-9b1f-4d5e6f708192").unwrap();
 
     let response = mailbox_not_granted_response(
-        Some("https://macro.com/app/inbox-link-callback?view=all&email_link_error=cancelled"),
+        Some("https://rox.one/app/inbox-link-callback?view=all&email_link_error=cancelled"),
         &link_id,
     );
 
@@ -117,7 +117,7 @@ fn a_link_released_while_its_callback_ran_returns_to_the_app_as_expired() {
     let link_id = Uuid::parse_str("0192b8a0-6a2e-7c3e-9b1f-4d5e6f708192").unwrap();
 
     let response = link_error_response(
-        Some("https://macro.com/app/inbox-link-callback"),
+        Some("https://rox.one/app/inbox-link-callback"),
         &link_id,
         GoogleLinkError::Released,
     );
@@ -137,7 +137,7 @@ fn a_link_that_failed_returns_to_the_app_without_the_error_text() {
     let link_id = Uuid::now_v7();
 
     let response = link_error_response(
-        Some("https://macro.com/app/inbox-link-callback"),
+        Some("https://rox.one/app/inbox-link-callback"),
         &link_id,
         GoogleLinkError::Failed(
             StatusCode::INTERNAL_SERVER_ERROR,

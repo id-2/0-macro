@@ -126,7 +126,7 @@ test.describe('what the recipient gets', () => {
     const editor = replyEditor(page);
     await editor.pressSequentially('Pick a time: ');
     did('AC-081');
-    await paste(editor, 'https://macro.com/app/book/ada/intro');
+    await paste(editor, 'https://rox.one/app/book/ada/intro');
     did('AC-042');
     await page.getByRole('button', { name: 'Send email' }).click();
     did('AC-091');

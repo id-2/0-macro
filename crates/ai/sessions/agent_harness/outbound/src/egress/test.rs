@@ -15,7 +15,7 @@ const WIKI: &str = "https://wiki.example.com/mcp";
 fn provisioner(
     fake: &FakeConnectors,
 ) -> EgressProvisioner<connectors_outbound::composition::Connectors> {
-    EgressProvisioner::new(Arc::new(fake.build()), "https://egress.macro.com")
+    EgressProvisioner::new(Arc::new(fake.build()), "https://egress.rox.one")
 }
 
 fn selected(slugs: &[&str]) -> AgentMcpServers {
@@ -195,7 +195,7 @@ async fn an_aliased_app_is_advertised_once() {
 
 fn egress(slugs: &[&str]) -> SandboxEgress {
     SandboxEgress {
-        base_url: "https://egress.macro.com".to_owned(),
+        base_url: "https://egress.rox.one".to_owned(),
         session_token: "session-token".to_owned(),
         mcp_servers: slugs.iter().map(|name| slug(name)).collect(),
         custom_servers: Vec::new(),
@@ -250,7 +250,7 @@ fn custom_servers_are_advertised_under_unique_sanitized_names() {
             key("https://d.example.com/mcp"),
         ),
     ]
-    .map(|(name, key)| (name, format!("https://egress.macro.com/mcp-custom/{key}")));
+    .map(|(name, key)| (name, format!("https://egress.rox.one/mcp-custom/{key}")));
     assert_eq!(entries[4..], expected_tail);
 
     let mut names: Vec<&String> = entries.iter().map(|(name, _)| name).collect();
@@ -296,27 +296,27 @@ fn points_every_acp_server_at_the_proxy() {
         [
             (
                 "macro".to_owned(),
-                "https://egress.macro.com/mcp-macro".to_owned(),
+                "https://egress.rox.one/mcp-macro".to_owned(),
                 authorization.clone(),
             ),
             (
                 "rox_internal".to_owned(),
-                "https://egress.macro.com/mcp/internal".to_owned(),
+                "https://egress.rox.one/mcp/internal".to_owned(),
                 authorization.clone(),
             ),
             (
                 "macro-preview".to_owned(),
-                "https://egress.macro.com/mcp-preview".to_owned(),
+                "https://egress.rox.one/mcp-preview".to_owned(),
                 authorization.clone(),
             ),
             (
                 "datadog".to_owned(),
-                "https://egress.macro.com/mcp/datadog".to_owned(),
+                "https://egress.rox.one/mcp/datadog".to_owned(),
                 authorization.clone(),
             ),
             (
                 "linear".to_owned(),
-                "https://egress.macro.com/mcp/linear".to_owned(),
+                "https://egress.rox.one/mcp/linear".to_owned(),
                 authorization,
             ),
         ]
@@ -333,15 +333,15 @@ fn an_owner_with_no_connected_apps_still_gets_the_macro_server() {
         [
             (
                 "macro".to_owned(),
-                "https://egress.macro.com/mcp-macro".to_owned()
+                "https://egress.rox.one/mcp-macro".to_owned()
             ),
             (
                 "rox_internal".to_owned(),
-                "https://egress.macro.com/mcp/internal".to_owned()
+                "https://egress.rox.one/mcp/internal".to_owned()
             ),
             (
                 "macro-preview".to_owned(),
-                "https://egress.macro.com/mcp-preview".to_owned()
+                "https://egress.rox.one/mcp-preview".to_owned()
             )
         ]
     );
@@ -355,7 +355,7 @@ fn the_egress_environment_does_not_print_its_secrets() {
 
     let printed = format!("{egress:?}");
     assert!(!printed.contains("session-token"), "{printed}");
-    assert!(printed.contains("https://egress.macro.com"), "{printed}");
+    assert!(printed.contains("https://egress.rox.one"), "{printed}");
 
     let environment: Vec<String> = egress
         .environment()
@@ -399,5 +399,5 @@ fn external_runtime_uses_host_reachable_urls_with_the_existing_session_credentia
         assert_eq!(server.name, name);
         assert_eq!(server.headers[0].value, sandbox.authorization_header());
     }
-    assert_eq!(sandbox.base_url, "https://egress.macro.com");
+    assert_eq!(sandbox.base_url, "https://egress.rox.one");
 }

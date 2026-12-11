@@ -40,7 +40,7 @@ impl EntityPropertyReader for TestReader {
         scope: GraphqlPropertyDefinitionScope,
         for_entity_type: Option<properties_types::EntityType>,
     ) -> Result<Vec<PropertyDefinition>, rootcause::Report> {
-        assert_eq!(user_id.as_ref(), "macro|viewer@macro.com");
+        assert_eq!(user_id.as_ref(), "macro|viewer@rox.one");
         assert_eq!(scope, GraphqlPropertyDefinitionScope::System);
         assert_eq!(
             for_entity_type,
@@ -84,7 +84,7 @@ impl EntityPropertyReader for TestReader {
         user_id: &RoxUserIdStr<'static>,
         property_definition_ids: &[Uuid],
     ) -> Result<HashMap<Uuid, Vec<PropertyOption>>, rootcause::Report> {
-        assert_eq!(user_id.as_ref(), "macro|viewer@macro.com");
+        assert_eq!(user_id.as_ref(), "macro|viewer@rox.one");
         self.0.fetch_add(1, Ordering::Relaxed);
         Ok(property_definition_ids
             .iter()
@@ -147,7 +147,7 @@ impl Query {
 fn schema(calls: Arc<AtomicUsize>) -> Schema<Query, EmptyMutation, EmptySubscription> {
     Schema::build(Query, EmptyMutation, EmptySubscription)
         .data(entity_properties_loader(
-            RoxUserIdStr::parse_from_str("macro|viewer@macro.com").expect("valid user"),
+            RoxUserIdStr::parse_from_str("macro|viewer@rox.one").expect("valid user"),
             TestReader(calls),
         ))
         .finish()
@@ -228,7 +228,7 @@ async fn invisible_definition_error_is_not_returned_as_an_empty_option_list() {
 
 #[tokio::test]
 async fn schema_only_reader_fails_closed_if_executed() {
-    let user = RoxUserIdStr::parse_from_str("macro|viewer@macro.com").expect("valid user");
+    let user = RoxUserIdStr::parse_from_str("macro|viewer@rox.one").expect("valid user");
     assert!(
         NoOpEntityPropertyReader
             .get_definitions(&user, GraphqlPropertyDefinitionScope::All, None)

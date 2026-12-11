@@ -96,7 +96,7 @@ fn has_push(request: &Value) -> bool {
 async fn staff_get_a_push_only_for_signal_mail(provider: Provider) -> Result<(), Report> {
     let stack = Stack::start().await?;
     // Staff are the users whose address is at the company's own domain.
-    let ada = stack.user_at("ada@macro.com").await?;
+    let ada = stack.user_at("ada@rox.one").await?;
     let inbox = ada.link(provider, ada.email()).await?;
     take_new_mail(&stack).await?;
 

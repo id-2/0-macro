@@ -21,7 +21,7 @@ import { TeamAgentMenu } from '../views/team-member-menu';
 const AGENT = { userId: 'macro|ada-1@agents.macro.invalid', name: 'Ada' };
 const TOKEN = 'mct_secret';
 // Built, not written out: a URL with a password reads as an email.
-const URL = `https://x:${TOKEN}@gateway.macro.com/agent-git/ada.git`;
+const URL = `https://x:${TOKEN}@gateway.rox.one/agent-git/ada.git`;
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });

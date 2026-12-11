@@ -72,7 +72,7 @@ fn shared_channel_writes_pair_every_two_members_once_in_bounded_chunks() {
 
 #[test]
 fn dms_and_support_channels_pair_nobody_through_the_channel_pass() {
-    let roster = HashSet::from([mid("macro|support@macro.com")]);
+    let roster = HashSet::from([mid("macro|support@rox.one")]);
     let mut support = channel(2, ChannelType::Private);
     support.support_name = true;
     let mut loader = ChannelLoader::default();
@@ -82,7 +82,7 @@ fn dms_and_support_channels_pair_nobody_through_the_channel_pass() {
             member(1, "macro|a@example.com", 1, None),
             member(1, "macro|b@example.com", 1, None),
             member(2, "macro|new@example.com", 1, None),
-            member(2, "macro|support@macro.com", 1, None),
+            member(2, "macro|support@rox.one", 1, None),
         ],
         &roster,
     );
@@ -92,7 +92,7 @@ fn dms_and_support_channels_pair_nobody_through_the_channel_pass() {
     assert_eq!(
         directory.relation(
             &mid("macro|new@example.com"),
-            &mid("macro|support@macro.com")
+            &mid("macro|support@rox.one")
         ),
         ChannelRelation {
             support_channel: true,
@@ -112,7 +112,7 @@ fn a_support_name_without_a_roster_address_is_an_ordinary_channel() {
             member(1, "macro|a@example.com", 1, None),
             member(1, "macro|b@example.com", 1, None),
         ],
-        &HashSet::from([mid("macro|support@macro.com")]),
+        &HashSet::from([mid("macro|support@rox.one")]),
     );
     let directory = loader.finish();
 

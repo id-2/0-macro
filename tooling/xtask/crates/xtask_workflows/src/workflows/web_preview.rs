@@ -1,8 +1,8 @@
 //! `Web Preview` — opt-in build and preview deploy of the web app for a PR.
 //! Generated into `web_preview.yml`.
 //!
-//! Add the [`LABEL`] label to a PR and this builds the app as dev.macro.com is
-//! built and deploys it to `<branch>-<nanoid>-preview.macro.com`; while the
+//! Add the [`LABEL`] label to a PR and this builds the app as dev.rox.one is
+//! built and deploys it to `<branch>-<nanoid>-preview.rox.one`; while the
 //! label stays on, each push redeploys. The build used to run on every PR in
 //! `Web App / Build`, but Typecheck already catches what fails a build, so a
 //! bundle is built only for someone who will open it. `cleanup_preview`

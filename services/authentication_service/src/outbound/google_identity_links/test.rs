@@ -18,14 +18,14 @@ fn link(display_name: &str, idp_user_id: &str) -> Link {
 #[test]
 fn find_idp_link_selects_secondary_inbox_not_owner_primary() {
     let links = vec![
-        link("gab@macro.com", "google-primary"),
-        link("gabtest1@macro.com", "google-secondary"),
+        link("gab@rox.one", "google-primary"),
+        link("gabtest1@rox.one", "google-secondary"),
     ];
 
     let found =
-        find_idp_link(links, "gabtest1@macro.com").expect("secondary inbox link should be found");
+        find_idp_link(links, "gabtest1@rox.one").expect("secondary inbox link should be found");
 
-    assert_eq!(found.display_name, "gabtest1@macro.com");
+    assert_eq!(found.display_name, "gabtest1@rox.one");
     assert_eq!(found.identity_provider_user_id, "google-secondary");
 }
 
@@ -43,9 +43,9 @@ fn find_idp_link_ignores_email_capitalization() {
 
 #[test]
 fn find_idp_link_returns_none_when_absent() {
-    let links = vec![link("gab@macro.com", "google-primary")];
+    let links = vec![link("gab@rox.one", "google-primary")];
 
-    assert!(find_idp_link(links, "missing@macro.com").is_none());
+    assert!(find_idp_link(links, "missing@rox.one").is_none());
 }
 
 #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]

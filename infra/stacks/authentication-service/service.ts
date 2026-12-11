@@ -170,7 +170,7 @@ export class AuthenticationService extends pulumi.ComponentResource {
                 'ses:SendTemplatedEmail',
               ],
               Resource: [
-                `arn:aws:ses:us-east-1:569036502058:identity/macro.com`,
+                `arn:aws:ses:us-east-1:569036502058:identity/rox.one`,
               ],
               Effect: 'Allow',
             },
@@ -495,8 +495,8 @@ export class AuthenticationService extends pulumi.ComponentResource {
         subnetIds: vpc.privateSubnetIds,
         dnsName:
           stack === 'prod'
-            ? 'auth-rpc.internal.macro.com'
-            : 'auth-rpc.dev.internal.macro.com',
+            ? 'auth-rpc.internal.rox.one'
+            : 'auth-rpc.dev.internal.rox.one',
         port: rpcPort,
         targetSecurityGroupId: this.serviceSg.id,
         callerSecurityGroups: Object.fromEntries(

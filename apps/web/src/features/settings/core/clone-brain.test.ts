@@ -22,7 +22,7 @@ describe('cloneCommand', () => {
   it('clones the URL into the named directory', () => {
     // Built, not written out: a URL with a password reads as an email.
     const token = 'mct_abc';
-    const url = `https://x:${token}@gateway.macro.com/agent-git/ada.git`;
+    const url = `https://x:${token}@gateway.rox.one/agent-git/ada.git`;
     expect(cloneCommand(url, 'Ada')).toBe(`git clone ${url} ada-brain`);
   });
 });

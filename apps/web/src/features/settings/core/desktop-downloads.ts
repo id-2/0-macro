@@ -14,9 +14,9 @@ export type DesktopPlatform = 'macos' | 'macos-intel' | 'linux';
  * (`apps/marketing/seo/download-redirects.json`).
  */
 export const DESKTOP_DOWNLOAD_URLS: Record<DesktopPlatform, string> = {
-  macos: 'https://macro.com/download/mac',
-  'macos-intel': 'https://macro.com/download/mac-intel',
-  linux: 'https://macro.com/download/linux',
+  macos: 'https://rox.one/download/mac',
+  'macos-intel': 'https://rox.one/download/mac-intel',
+  linux: 'https://rox.one/download/linux',
 };
 
 /**

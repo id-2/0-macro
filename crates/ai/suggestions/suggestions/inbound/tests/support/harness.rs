@@ -57,8 +57,8 @@ pub async fn insert_user(pool: &PgPool, id: &str) {
     .unwrap();
 }
 
-pub const OWNER: &str = "macro|suggestions-owner@macro.com";
-pub const OTHER: &str = "macro|suggestions-other@macro.com";
+pub const OWNER: &str = "macro|suggestions-owner@rox.one";
+pub const OTHER: &str = "macro|suggestions-other@rox.one";
 
 pub fn user(id: &'static str) -> RoxUserIdStr<'static> {
     RoxUserIdStr::parse_from_str(id).unwrap()

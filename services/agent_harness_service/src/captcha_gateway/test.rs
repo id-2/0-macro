@@ -28,7 +28,7 @@ use crate::anthropic_gateway::brain::{
 use crate::solver_runs::pg::PgSolverRuns;
 
 use crate::solver_runs::test::{AGENT, OTHER_AGENT};
-const CREATOR: &str = "macro|admin@macro.com";
+const CREATOR: &str = "macro|admin@rox.one";
 const TEAM: Uuid = Uuid::from_u128(0x0193_a1b2_0000_7000_8000_0000_0000_00aa);
 const SOLVE: Uuid = Uuid::from_u128(0x0193_a1b2_0000_4000_8000_0000_0000_0001);
 

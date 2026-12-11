@@ -26,7 +26,7 @@ use databases_core::models::{
 };
 use databases_core::ports::{CellStore, ColumnDefinitionStore, DatabasesService};
 
-const DUPLICATOR: &str = "macro|duplicator@macro.com";
+const DUPLICATOR: &str = "macro|duplicator@rox.one";
 
 fn duplicator() -> RoxUserIdStr<'static> {
     RoxUserIdStr::parse_from_str(DUPLICATOR)

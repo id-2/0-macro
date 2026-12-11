@@ -439,9 +439,9 @@ administrative trust boundary.
 The cluster's Grafana and edge apply this directory's `nixos/grafana.nix` and
 `nixos/ingest.alloy`, with the limits the host's nginx had.
 
-Grafana uses a **Google Workspace OAuth client**. Every member of the `macro.com`
+Grafana uses a **Google Workspace OAuth client**. Every member of the `rox.one`
 Workspace may sign in and receives Grafana server administrator and organization
-administrator access. Google hosted-domain validation and the `macro.com` domain
+administrator access. Google hosted-domain validation and the `rox.one` domain
 restriction reject accounts outside that Workspace, including personal Google
 accounts. ID-token signature validation, PKCE and refresh-token checking are enabled.
 Workspace administrators must enforce MFA. No password login, default admin or
@@ -528,7 +528,7 @@ an explicit migration and recovery plan for its protected storage.
 
 Before relying on it, validate all of these against AWS:
 
-- A `macro.com` Workspace member can sign in to GoAlert with Google; the
+- A `rox.one` Workspace member can sign in to GoAlert with Google; the
   break-glass `admin` login works.
 - `/health`, `/api/v2/generic/incoming`, `/api/v2/heartbeat/` and
   `/api/v2/grafana/incoming` on the on-call name reach GoAlert; other GoAlert
@@ -1000,7 +1000,7 @@ server; see [MCP servers](../../../docs/development/mcp-servers.md#goalert).
   `https://oncall.macro-internal.com/api/v2/identity/providers/oidc/callback`.
   GoAlert cannot restrict OIDC to a domain, so that client must keep the
   Internal audience. The basic-auth `admin` login is the break-glass account.
-- Every `@macro.com` account is a GoAlert admin from its first sign-in:
+- Every `@rox.one` account is a GoAlert admin from its first sign-in:
   `goalert/workspace-admins.sql` installs a trigger on GoAlert's `users` table
   on every start. Other accounts stay plain users.
 - The ALB sends the on-call host to its own target group, health-checked at

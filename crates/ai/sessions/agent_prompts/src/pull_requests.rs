@@ -11,7 +11,7 @@ pub const READY_PULL_REQUEST: &str = "When you open a pull request, open it read
 /// Keeps Macro links out of GitHub: registering the pull request already links
 /// it to the session in Macro, and Macro URLs in public-facing GitHub text leak
 /// internal content.
-pub const NO_MACRO_LINKS: &str = "Registering the pull request links it to this session in Macro, so never put the session_url, or any other Macro link (anything on macro.com: tasks, channels, chats, documents, sessions), in the pull request title, description or commit messages. Name a Macro task by its reference (for example MACRO-7029) or in plain words, never by its URL; link GitHub issues if there are any.";
+pub const NO_MACRO_LINKS: &str = "Registering the pull request links it to this session in Macro, so never put the session_url, or any other Macro link (anything on rox.one: tasks, channels, chats, documents, sessions), in the pull request title, description or commit messages. Name a Macro task by its reference (for example MACRO-7029) or in plain words, never by its URL; link GitHub issues if there are any.";
 
 /// The pull-request section of the instructions for external MCP clients,
 /// which may be coding agents. In-app hosts have no repository to work in.

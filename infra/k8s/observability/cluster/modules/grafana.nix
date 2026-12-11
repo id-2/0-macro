@@ -759,7 +759,7 @@ in
         securityContext = workload.podSecurity 472;
         # The chart's `helm test` pod; Argo CD would run it as a plain Pod.
         testFramework.enabled = false;
-        podLabels."observability.macro.com/aws-apis" = "true";
+        podLabels."observability.rox.one/aws-apis" = "true";
 
         # No admin user: everyone signs in with Google (nixos/grafana.nix).
         # This also keeps the chart from generating a random admin password.

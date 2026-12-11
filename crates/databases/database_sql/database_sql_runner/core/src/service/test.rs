@@ -267,7 +267,7 @@ async fn a_read_answers_typed_cells_with_what_renders_them() {
             rows: vec![vec![
                 Some(Cell::Text("Maria".into())),
                 Some(Cell::Options(vec![GOING])),
-                Some(Cell::Entities(vec!["macro|maria@macro.com".into()])),
+                Some(Cell::Entities(vec!["macro|maria@rox.one".into()])),
             ]],
             row_ids: vec![MARIA],
         }
@@ -357,7 +357,7 @@ async fn people_are_the_viewers_contacts() {
         outcome.result.as_ref().unwrap().rows,
         vec![vec![
             Some(Cell::Text("Maria".into())),
-            Some(Cell::Text("maria@macro.com".into())),
+            Some(Cell::Text("maria@rox.one".into())),
         ]]
     );
 }

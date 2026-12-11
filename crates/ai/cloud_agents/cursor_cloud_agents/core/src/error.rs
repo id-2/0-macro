@@ -111,7 +111,7 @@ impl UsageLimitExceeded {
     /// person's plan (grok.com for The X Subscription, cursor.com for legacy
     /// plans), and the docs say which, so they can follow Cursor's moves
     /// without a deploy.
-    pub const HELP_URL: &'static str = "https://macro.com/docs/AI/cursor#cursor-usage-and-billing";
+    pub const HELP_URL: &'static str = "https://rox.one/docs/AI/cursor#cursor-usage-and-billing";
 
     /// What to show the person who sent the prompt.
     #[must_use]

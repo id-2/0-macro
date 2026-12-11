@@ -492,7 +492,7 @@ where
             // utoipa defaults the title to the package name; keep the
             // published one from before the crate split.
             title = "contacts",
-            terms_of_service = "https://macro.com/terms",
+            terms_of_service = "https://rox.one/terms",
         ),
         paths(
             handler,

@@ -74,7 +74,7 @@ fn rpc_credentials_check_identity_chain_expiry_and_private_key() {
     let ca = ca_params.self_signed(&ca_key).unwrap().pem();
     let issuer = Issuer::new(ca_params, ca_key);
 
-    let identity = "spiffe://macro.com/dev/authentication-service";
+    let identity = "spiffe://rox.one/dev/authentication-service";
     let key = KeyPair::generate().unwrap();
     let mut params = CertificateParams::default();
     params
@@ -99,7 +99,7 @@ fn rpc_credentials_check_identity_chain_expiry_and_private_key() {
             &cert,
             &key,
             &ca,
-            "spiffe://macro.com/prd/authentication-service",
+            "spiffe://rox.one/prd/authentication-service",
             at(1)
         )
         .unwrap_err()

@@ -20,8 +20,8 @@ async fn stand_in_answers_an_error_once() -> Result<(), Report> {
     let refused = http.post(&url).json(&serde_json::json!({})).send().await?;
     assert_eq!(refused.status(), 410);
     assert_eq!(refused.json::<serde_json::Value>().await?, code);
-    let staff = stack.user_at("ada@macro.com").await?;
-    assert_eq!(staff.email(), "ada@macro.com");
+    let staff = stack.user_at("ada@rox.one").await?;
+    assert_eq!(staff.email(), "ada@rox.one");
     let answered = http.post(&url).json(&serde_json::json!({})).send().await?;
     assert_eq!(answered.status(), 200);
     assert_eq!(stack.service_requests().len(), 3);

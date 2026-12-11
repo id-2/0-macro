@@ -127,7 +127,7 @@ pub(crate) async fn fetch_unused_link_ids(
             LEFT JOIN
                 public.email_user_history h ON l.id = h.link_id
             WHERE
-                l.rox_id NOT LIKE '%@macro.com'
+                l.rox_id NOT LIKE '%@rox.one'
                 AND l.created_at < NOW() - (make_interval(days => $1))
                 AND l.provider IN ('GMAIL', 'OUTLOOK', 'IMAP')
             GROUP BY
@@ -155,7 +155,7 @@ pub(crate) async fn fetch_inactive_link_ids(
             JOIN
                 public.email_user_history h ON l.id = h.link_id
             WHERE
-                l.rox_id NOT LIKE '%@macro.com'
+                l.rox_id NOT LIKE '%@rox.one'
                 AND l.provider IN ('GMAIL', 'OUTLOOK', 'IMAP')
             GROUP BY
                 l.id

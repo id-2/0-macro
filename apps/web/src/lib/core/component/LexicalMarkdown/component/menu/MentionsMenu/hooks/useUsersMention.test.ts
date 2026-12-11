@@ -40,29 +40,29 @@ vi.mock('@core/context/quickAccess', () => ({
   }),
 }));
 vi.mock('@core/context/user', () => ({
-  useEmail: () => () => 'gab@macro.com',
-  useUserId: () => () => 'macro|morgan@macro.com',
+  useEmail: () => () => 'gab@rox.one',
+  useUserId: () => () => 'macro|morgan@rox.one',
 }));
 
 const seamus: IUser = {
-  id: 'macro|seamus@macro.com',
+  id: 'macro|seamus@rox.one',
   name: 'Seamus Edson',
-  email: 'seamus@macro.com',
+  email: 'seamus@rox.one',
 };
 const alias: IUser = {
-  id: 'macro|seamus+05@macro.com',
+  id: 'macro|seamus+05@rox.one',
   name: 'seamus+05',
-  email: 'seamus+05@macro.com',
+  email: 'seamus+05@rox.one',
 };
 const sean: IUser = {
-  id: 'macro|sean@macro.com',
+  id: 'macro|sean@rox.one',
   name: 'Sean Aye',
-  email: 'sean@macro.com',
+  email: 'sean@rox.one',
 };
 const viewer: IUser = {
-  id: 'macro|morgan@macro.com',
+  id: 'macro|morgan@rox.one',
   name: 'Morgan Reyes',
-  email: 'morgan@macro.com',
+  email: 'morgan@rox.one',
 };
 const macroAgent: IUser = {
   id: 'bot|00000000-0000-0000-0000-00000000a2a2',
@@ -80,14 +80,14 @@ const releaseCodex: IUser = {
   email: '@release-verifier-codex',
 };
 const esteban: IUser = {
-  id: 'macro|esteban@macro.com',
+  id: 'macro|esteban@rox.one',
   name: 'Esteban Valdez',
-  email: 'esteban.valdez@macro.com',
+  email: 'esteban.valdez@rox.one',
 };
 const eve: IUser = {
-  id: 'macro|eve@macro.com',
+  id: 'macro|eve@rox.one',
   name: 'Eve Hart',
-  email: 'eve@macro.com',
+  email: 'eve@rox.one',
 };
 const userItem = (user: IUser, lastInteraction?: Date): UserItem => ({
   id: user.id,
@@ -413,9 +413,9 @@ it('keeps Macro first while its name starts with the query', () => {
       email: 'mackenzie@example.com',
     };
     const mac: IUser = {
-      id: 'macro|mac@macro.com',
+      id: 'macro|mac@rox.one',
       name: 'Mac Ito',
-      email: 'mac@macro.com',
+      email: 'mac@rox.one',
     };
     const [searchTerm, setSearchTerm] = createSignal('');
     const people = [sean, mackenzie, viewer, mac];
@@ -661,9 +661,9 @@ it('keeps @here out of composers that do not post to a channel', () => {
 it('lists people before @here for a partial alias and @here first once it is typed in full', () => {
   createRoot((dispose) => {
     const helen: IUser = {
-      id: 'macro|helen@macro.com',
+      id: 'macro|helen@rox.one',
       name: 'Helen Park',
-      email: 'helen@macro.com',
+      email: 'helen@rox.one',
     };
     const [searchTerm, setSearchTerm] = createSignal('he');
     const mention = useUsersMention({

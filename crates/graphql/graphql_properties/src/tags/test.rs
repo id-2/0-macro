@@ -17,7 +17,7 @@ use uuid::Uuid;
 use super::*;
 use crate::{GraphqlPropertyDefinitionScope, NoOpEntityPropertyReader, entity_properties_loader};
 
-const VIEWER: &str = "macro|viewer@macro.com";
+const VIEWER: &str = "macro|viewer@rox.one";
 
 /// Reader answering with a provisioned personal set and an unprovisioned team set.
 struct TestReader;

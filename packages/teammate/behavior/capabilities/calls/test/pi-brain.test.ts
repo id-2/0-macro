@@ -292,7 +292,7 @@ test("a tool's start comes out of the turn before its result, and the call's own
   const { brain, faux, posted } = await rig();
   faux.setResponses([
     fauxAssistantMessage('ready'),
-    fauxAssistantMessage(fauxToolCall('post_chat', { text: 'macro.com/x' }), {
+    fauxAssistantMessage(fauxToolCall('post_chat', { text: 'rox.one/x' }), {
       stopReason: 'toolUse',
     }),
     fauxAssistantMessage("It's in the chat."),
@@ -305,7 +305,7 @@ test("a tool's start comes out of the turn before its result, and the call's own
   // The words stream in pieces, after the tool's start.
   expect(said[0]).toEqual({ tool: 'post_chat' });
   expect(said.slice(1).join('')).toBe("It's in the chat.");
-  expect(posted).toEqual([{ callId, text: 'macro.com/x' }]);
+  expect(posted).toEqual([{ callId, text: 'rox.one/x' }]);
 });
 
 test('asked how a job is going, the brain reads its jobs, and every tool it runs is a span', async () => {

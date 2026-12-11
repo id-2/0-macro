@@ -65,7 +65,7 @@
     autoscalerTag = {
       key = mkOption {
         type = types.str;
-        default = "macro.com/cluster-autoscaler";
+        default = "rox.one/cluster-autoscaler";
         description = "Tag on the `ci` Auto Scaling group by which the autoscaler finds it (../aws).";
       };
       value = mkOption {

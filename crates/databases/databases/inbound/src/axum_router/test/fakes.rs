@@ -45,7 +45,7 @@ use databases_core::ports::DatabasesService;
 use databases_core::sharing::DatabaseSharingService;
 use databases_core::transfer::{DatabaseTransferService, ImportTable};
 
-pub(super) const USER: &str = "macro|ops-router@macro.com";
+pub(super) const USER: &str = "macro|ops-router@rox.one";
 pub(super) const AGENT: BotId = bot_id::ROX_AI_BOT_ID;
 
 /// Accepts the bearer token `valid` as [`USER`], and `agent`: [`USER`]'s SDK

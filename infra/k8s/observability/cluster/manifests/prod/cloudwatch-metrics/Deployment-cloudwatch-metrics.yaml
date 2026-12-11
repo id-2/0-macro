@@ -26,8 +26,8 @@ spec:
       labels:
         app.kubernetes.io/instance: cloudwatch-metrics
         app.kubernetes.io/name: alloy
-        observability.macro.com/aws-apis: "true"
-        observability.macro.com/telemetry-write: "true"
+        observability.rox.one/aws-apis: "true"
+        observability.rox.one/telemetry-write: "true"
     spec:
       containers:
         - args:

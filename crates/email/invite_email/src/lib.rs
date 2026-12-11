@@ -95,8 +95,8 @@ const MINUTES_PER_WEEK: u64 = 60 * 24 * 7;
 
 fn frontend_host(env: Environment) -> Url {
     let host = match env {
-        Environment::Production => "https://macro.com".to_string(),
-        Environment::Develop => "https://dev.macro.com".to_string(),
+        Environment::Production => "https://rox.one".to_string(),
+        Environment::Develop => "https://dev.rox.one".to_string(),
         Environment::Local => {
             #[expect(clippy::disallowed_methods, reason = "Only used when running locally")]
             let port = std::env::var("FRONTEND_PORT").unwrap_or_else(|_| "3000".to_string());

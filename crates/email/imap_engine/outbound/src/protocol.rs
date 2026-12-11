@@ -834,7 +834,7 @@ impl ProtocolTransport {
 
 async fn ehlo<S: ResponseReader + AsyncWrite>(stream: &mut S) -> Result<Vec<u8>, Error> {
     stream
-        .write_all(b"EHLO macro.com\r\n")
+        .write_all(b"EHLO rox.one\r\n")
         .await
         .map_err(|_| Error::ConnectionUnavailable)?;
     let (code, lines) = response(stream).await?;

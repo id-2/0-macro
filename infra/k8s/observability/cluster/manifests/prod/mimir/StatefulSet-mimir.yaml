@@ -18,7 +18,7 @@ spec:
       labels:
         app.kubernetes.io/instance: mimir
         app.kubernetes.io/name: mimir
-        observability.macro.com/aws-apis: "true"
+        observability.rox.one/aws-apis: "true"
     spec:
       affinity:
         podAntiAffinity:

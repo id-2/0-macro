@@ -27,9 +27,9 @@ use crate::models::{
 };
 use crate::ports::{InitiativeService, MockInitiativeDescriptionSurfaces, MockInitiativeRepo};
 
-const OWNER: &str = "macro|owner@macro.com";
-const MEMBER: &str = "macro|member@macro.com";
-const OTHER: &str = "macro|other@macro.com";
+const OWNER: &str = "macro|owner@rox.one";
+const MEMBER: &str = "macro|member@rox.one";
+const OTHER: &str = "macro|other@rox.one";
 
 fn user(id: &str) -> RoxUserIdStr<'static> {
     RoxUserIdStr::parse_from_str(id)

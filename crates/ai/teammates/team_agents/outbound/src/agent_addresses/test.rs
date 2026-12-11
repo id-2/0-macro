@@ -3,12 +3,12 @@ use super::*;
 #[test]
 fn a_reachable_https_base_is_accepted_without_its_trailing_slash() {
     assert_eq!(
-        checked("X", "https://dev-gateway.macro.com/dss/", false).unwrap(),
-        "https://dev-gateway.macro.com/dss"
+        checked("X", "https://dev-gateway.rox.one/dss/", false).unwrap(),
+        "https://dev-gateway.rox.one/dss"
     );
     assert_eq!(
-        checked("X", "wss://dev-gateway.macro.com/ws", true).unwrap(),
-        "wss://dev-gateway.macro.com/ws"
+        checked("X", "wss://dev-gateway.rox.one/ws", true).unwrap(),
+        "wss://dev-gateway.rox.one/ws"
     );
 }
 
@@ -17,10 +17,10 @@ fn loopback_credentialed_or_wrong_scheme_addresses_are_refused() {
     for (raw, websocket) in [
         ("http://localhost:8080", false),
         ("http://127.0.0.1:8080", false),
-        ("https://user:pass@macro.com", false),
-        ("https://macro.com/?a=1", false),
-        ("wss://macro.com/ws", false),
-        ("https://macro.com", true),
+        ("https://user:pass@rox.one", false),
+        ("https://rox.one/?a=1", false),
+        ("wss://rox.one/ws", false),
+        ("https://rox.one", true),
     ] {
         assert!(checked("X", raw, websocket).is_err(), "{raw}");
     }
@@ -33,14 +33,14 @@ fn a_browser_url_may_be_local_but_must_be_plain_http() {
         "http://localhost:3000"
     );
     assert_eq!(
-        browser_url("X", "https://macro.com").unwrap(),
-        "https://macro.com"
+        browser_url("X", "https://rox.one").unwrap(),
+        "https://rox.one"
     );
     for raw in [
         "javascript:alert(1)",
-        "https://user:pass@macro.com",
-        "https://macro.com/?a=1",
-        "https://macro.com/#x",
+        "https://user:pass@rox.one",
+        "https://rox.one/?a=1",
+        "https://rox.one/#x",
     ] {
         assert!(browser_url("X", raw).is_err(), "{raw}");
     }

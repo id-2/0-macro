@@ -136,11 +136,11 @@ describe('openExternalUrl', () => {
 
   it('opens explicit external actions without an in-app interceptor', () => {
     register(() => true);
-    openExternalUrl('https://macro.com/meet/abcdefghijklmnop', {
+    openExternalUrl('https://rox.one/meet/abcdefghijklmnop', {
       skipInterceptors: true,
     });
     expect(openSpy).toHaveBeenCalledWith(
-      'https://macro.com/meet/abcdefghijklmnop',
+      'https://rox.one/meet/abcdefghijklmnop',
       '_blank',
       'noopener,noreferrer'
     );

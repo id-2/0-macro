@@ -21,8 +21,8 @@ use crate::pg_databases_repo::PgDatabasesRepo;
 use databases_core::models::{ColumnId, CreateDatabase, DatabaseId, RowId, TableId, Viewer};
 use databases_core::ports::{CellStore, DatabasesRepo, DatabasesService};
 
-pub(crate) const WOLF: &str = "macro|wolf@macro.com";
-pub(crate) const JULIA: &str = "macro|julia@macro.com";
+pub(crate) const WOLF: &str = "macro|wolf@rox.one";
+pub(crate) const JULIA: &str = "macro|julia@rox.one";
 
 pub(crate) fn user(id: &str) -> RoxUserIdStr<'static> {
     RoxUserIdStr::parse_from_str(id).unwrap().into_owned()

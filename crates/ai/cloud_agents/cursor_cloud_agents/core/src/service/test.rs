@@ -2494,7 +2494,7 @@ async fn an_exhausted_cursor_budget_reaches_the_client_as_a_notice() {
     assert_eq!(notice.title, "Cursor billing stopped this message");
     assert_eq!(
         notice.link.as_ref().map(|link| link.url.as_str()),
-        Some("https://macro.com/docs/AI/cursor#cursor-usage-and-billing")
+        Some("https://rox.one/docs/AI/cursor#cursor-usage-and-billing")
     );
     for text in [&refusal.message, &notice.body] {
         assert!(

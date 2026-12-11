@@ -9,7 +9,7 @@ const DOCUMENT: &str = "019fd3b9-3c6c-7c05-89c2-a27f01218141";
 
 fn receipt<T: RequiredPermission>(access_level: AccessLevel) -> EntityAccessReceipt<T> {
     EntityAccessReceipt::try_new_authenticated_user(
-        RoxUserIdStr::try_from("macro|illustrator@macro.com".to_owned()).unwrap(),
+        RoxUserIdStr::try_from("macro|illustrator@rox.one".to_owned()).unwrap(),
         Entity {
             entity_id: DOCUMENT.to_owned(),
             entity_type: EntityType::Document,

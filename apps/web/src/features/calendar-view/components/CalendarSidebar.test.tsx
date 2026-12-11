@@ -145,7 +145,7 @@ vi.mock('@core/context/user', () => ({
 }));
 vi.mock('@core/user', () => {
   const getDisplayName = (id: string) =>
-    id === 'macro|jackson@macro.com'
+    id === 'macro|jackson@rox.one'
       ? 'Jackson Kustec'
       : `Teammate ${id.slice('macro|teammate-'.length, id.indexOf('@'))}`;
   return {
@@ -371,8 +371,8 @@ function teamOooItems(count = 1): TeamOutOfOfficeItem[] {
       occurrenceKey: day,
       ownerId:
         index === 0
-          ? 'macro|jackson@macro.com'
-          : `macro|teammate-${index + 1}@macro.com`,
+          ? 'macro|jackson@rox.one'
+          : `macro|teammate-${index + 1}@rox.one`,
       time: { kind: 'allDay', startDate: day, endDate: nextDay },
     };
   });

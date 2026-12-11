@@ -66,7 +66,7 @@ async fn an_item_is_unusable_when_its_owner_cant_reach_it_and_looked_up_once() {
         usable: vec!["channel:kept"],
         ..Items::default()
     };
-    let owner = RoxUserIdStr::parse_from_str("macro|owner@macro.com").unwrap();
+    let owner = RoxUserIdStr::parse_from_str("macro|owner@rox.one").unwrap();
     let unusable = unusable_items(&items, &owner, &program.code_steps())
         .await
         .unwrap();
@@ -99,7 +99,7 @@ async fn a_failed_lookup_is_an_error_not_a_refusal() {
         broken: true,
         ..Items::default()
     };
-    let owner = RoxUserIdStr::parse_from_str("macro|owner@macro.com").unwrap();
+    let owner = RoxUserIdStr::parse_from_str("macro|owner@rox.one").unwrap();
     assert!(
         unusable_items(&items, &owner, &program.code_steps())
             .await
@@ -113,7 +113,7 @@ async fn an_entity_knob_with_nothing_picked_is_never_usable() {
     step["knobs"][0]["value"] = serde_json::Value::Null;
     let program = RoutineProgram::from_task(&json!({ "steps": [step] })).unwrap();
     let items = Items::default();
-    let owner = RoxUserIdStr::parse_from_str("macro|owner@macro.com").unwrap();
+    let owner = RoxUserIdStr::parse_from_str("macro|owner@rox.one").unwrap();
     let unusable = unusable_items(&items, &owner, &program.code_steps())
         .await
         .unwrap();
@@ -145,7 +145,7 @@ async fn an_unpicked_knob_allowing_several_kinds_asks_for_an_item() {
         ],
     }] }))
     .unwrap();
-    let owner = RoxUserIdStr::parse_from_str("macro|owner@macro.com").unwrap();
+    let owner = RoxUserIdStr::parse_from_str("macro|owner@rox.one").unwrap();
     let unusable = unusable_items(&Items::default(), &owner, &program.code_steps())
         .await
         .unwrap();
@@ -175,7 +175,7 @@ async fn an_unpicked_knob_allowing_several_kinds_asks_for_an_item() {
 
 #[tokio::test]
 async fn every_kind_is_looked_up_and_named_in_its_failure() {
-    let owner = RoxUserIdStr::parse_from_str("macro|owner@macro.com").unwrap();
+    let owner = RoxUserIdStr::parse_from_str("macro|owner@rox.one").unwrap();
     for kind in EntityKind::ALL {
         let name = serde_json::to_value(kind).unwrap();
         let program = RoutineProgram::from_task(&json!({ "steps": [{
@@ -222,7 +222,7 @@ async fn a_saved_routine_lists_its_knobs_needing_a_new_pick_by_step_id() {
         usable: vec!["channel:kept"],
         ..Items::default()
     };
-    let owner = RoxUserIdStr::parse_from_str("macro|owner@macro.com").unwrap();
+    let owner = RoxUserIdStr::parse_from_str("macro|owner@rox.one").unwrap();
     assert_eq!(
         unusable_knobs(&items, &owner, &program).await.unwrap(),
         [

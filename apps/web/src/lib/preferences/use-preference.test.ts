@@ -21,7 +21,7 @@ describe('usePreference', () => {
           key: 'macro:pref:test:sync-tabs',
           newValue: 'false',
           storageArea: localStorage,
-          url: 'https://dev.macro.com/app/settings',
+          url: 'https://dev.rox.one/app/settings',
         })
       );
       expect(value()).toBe(false);

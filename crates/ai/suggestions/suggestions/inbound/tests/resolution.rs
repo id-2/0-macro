@@ -31,8 +31,8 @@ use {
     suggestions_core::ports::SuggestionRepo,
 };
 
-const OWNER: &str = "macro|suggestions-resolve-owner@macro.com";
-const OTHER: &str = "macro|suggestions-resolve-other@macro.com";
+const OWNER: &str = "macro|suggestions-resolve-owner@rox.one";
+const OTHER: &str = "macro|suggestions-resolve-other@rox.one";
 const THREAD: &str = "01900000-0000-7000-8000-0000000000a1";
 const CHANNEL: &str = "01900000-0000-7000-8000-0000000000c1";
 const DOCUMENT: &str = "document-1";

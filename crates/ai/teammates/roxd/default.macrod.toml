@@ -4,9 +4,9 @@
 
 # Development overrides; every key defaults to production.
 # [macro]
-# api_url = "https://gateway.macro.com/agent-harness"
-# storage_url = "https://gateway.macro.com/dss"
-# web_url = "https://macro.com/app"
+# api_url = "https://gateway.rox.one/agent-harness"
+# storage_url = "https://gateway.rox.one/dss"
+# web_url = "https://rox.one/app"
 
 [harness]
 command = "hermes"

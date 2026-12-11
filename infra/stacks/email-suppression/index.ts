@@ -9,7 +9,7 @@ import {
 
 // The SES identity notification emails are sent from
 // (`crates/email/email_utils/src/rox_sender.rs`).
-const ROX_NOTIFICATION_SENDER_DOMAIN = 'notification.macro.com';
+const ROX_NOTIFICATION_SENDER_DOMAIN = 'notification.rox.one';
 
 let emailSuppression: EmailSuppressionLambda | undefined;
 if (stack === 'prod') {

@@ -8,27 +8,27 @@ let
   # its id, and only under "all", until it is added here.
   distributions = {
     E16SFEC07E2FR2 = {
-      name = "api.macro.com";
+      name = "api.rox.one";
       env = "prod";
     };
     E2PUX1FQMHEZWM = {
-      name = "api-dev.macro.com";
+      name = "api-dev.rox.one";
       env = "dev";
     };
     E246Y4MLJMKG2E = {
-      name = "static-file-service.macro.com";
+      name = "static-file-service.rox.one";
       env = "prod";
     };
     E3O2KGFCOC2F4D = {
-      name = "static-file-service-dev.macro.com";
+      name = "static-file-service-dev.rox.one";
       env = "dev";
     };
     E28YWJ01N8J46K = {
-      name = "location.macro.com";
+      name = "location.rox.one";
       env = "prod";
     };
     ESY5H9AWJVIJE = {
-      name = "location-dev.macro.com";
+      name = "location-dev.rox.one";
       env = "dev";
     };
     E11ZHKP825UBP7 = {
@@ -36,27 +36,27 @@ let
       env = "prod";
     };
     E3A72Z7M62WAQK = {
-      name = "*.preview.macro.com";
+      name = "*.preview.rox.one";
       env = "dev";
     };
     EM756NYE9FGYC = {
-      name = "dashboard.macro.com";
+      name = "dashboard.rox.one";
       env = "prod";
     };
     E6W68YOTVMBZB = {
-      name = "dashboarddev.macro.com";
+      name = "dashboarddev.rox.one";
       env = "dev";
     };
     E17BXLF369UBEG = {
-      name = "www.macro.com";
+      name = "www.rox.one";
       env = "prod";
     };
     E1YKU2ZF1GN77R = {
-      name = "dev.macro.com";
+      name = "dev.rox.one";
       env = "dev";
     };
     E38ZCQD668KBCC = {
-      name = "link.macro.com";
+      name = "link.rox.one";
       env = "prod";
     };
     ESKFZMUI7ODD7 = {
@@ -72,11 +72,11 @@ let
       env = "dev";
     };
     EPK8CLYSVSD07 = {
-      name = "www.linksharing-demo-dev.macro.com";
+      name = "www.linksharing-demo-dev.rox.one";
       env = "dev";
     };
     E1PQW26Q8BS6RC = {
-      name = "apollo-testing.macro.com";
+      name = "apollo-testing.rox.one";
       env = "dev";
     };
   };

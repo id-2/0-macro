@@ -264,7 +264,7 @@ export function FeaturePageFaq(props: {
       {props.children}
       <p class="feature-page-reading-links">
         Read our <a href="/privacy">Privacy Policy</a> or visit the{' '}
-        <a href="https://security.macro.com" target="_blank" rel="noreferrer">
+        <a href="https://security.rox.one" target="_blank" rel="noreferrer">
           Trust Center
         </a>
         .

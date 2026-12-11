@@ -8,7 +8,7 @@ use crate::models::{EntityRecord, EntityTypeCount};
 use crate::ports::{EntityRegistryRepository, EntityRegistryService};
 
 fn user_owner() -> Owner {
-    Owner::parse(OwnerType::User, "macro|hutch@macro.com").unwrap()
+    Owner::parse(OwnerType::User, "macro|hutch@rox.one").unwrap()
 }
 
 fn ts() -> DateTime<Utc> {

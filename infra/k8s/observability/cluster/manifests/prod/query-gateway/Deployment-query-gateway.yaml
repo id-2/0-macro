@@ -21,7 +21,7 @@ spec:
         checksum/config: 2531de400d8b6752ba0a6622d995967e136c3076448515cf32a44d7645ae2f84
       labels:
         app.kubernetes.io/name: query-gateway
-        observability.macro.com/telemetry-read: "true"
+        observability.rox.one/telemetry-read: "true"
     spec:
       automountServiceAccountToken: false
       containers:

@@ -82,7 +82,7 @@ pub enum Credentials {
         /// Its PEM private key.
         key_pem: Zeroizing<String>,
         /// The service the server must be: a URI SAN of its leaf, e.g.
-        /// `spiffe://macro.com/prd/authentication-service`. The URL's host
+        /// `spiffe://rox.one/prd/authentication-service`. The URL's host
         /// is not checked.
         server_identity: String,
     },

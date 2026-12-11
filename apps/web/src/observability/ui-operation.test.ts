@@ -193,7 +193,7 @@ describe('UI operation timing', () => {
           duration: 120,
           invoker: 'DIV#composer-01HXYZ.onkeydown',
           sourceURL:
-            'https://macro.com/app/assets/vendor-3-D5GO96IF.js?token=secret',
+            'https://rox.one/app/assets/vendor-3-D5GO96IF.js?token=secret',
           sourceFunctionName: 'onKeyDown',
           sourceCharPosition: 4821,
           forcedStyleAndLayoutDuration: 40,
@@ -202,7 +202,7 @@ describe('UI operation timing', () => {
           startTime: 150,
           duration: 20,
           invoker: 'IMG[src=https://cdn.example/secret.png].onload',
-          sourceURL: 'https://macro.com/app/md/secret-doc#secret-hash',
+          sourceURL: 'https://rox.one/app/md/secret-doc#secret-hash',
         },
         {
           startTime: 171,
@@ -215,7 +215,7 @@ describe('UI operation timing', () => {
           startTime: 182,
           duration: 5,
           invoker: 'FrameRequestCallback',
-          sourceURL: 'https://macro.com/app/assets/init.js',
+          sourceURL: 'https://rox.one/app/assets/init.js',
         },
       ]),
       // Outside the operation's window.
@@ -242,14 +242,14 @@ describe('UI operation timing', () => {
       'ui.long_animation_frame_script_1.invoker': 'DIV.onkeydown',
       'ui.long_animation_frame_script_1.invoker_type': 'event-listener',
       'ui.long_animation_frame_script_1.source_url':
-        'https://macro.com/app/assets/vendor-3-D5GO96IF.js',
+        'https://rox.one/app/assets/vendor-3-D5GO96IF.js',
       'ui.long_animation_frame_script_1.source_function': 'onKeyDown',
       'ui.long_animation_frame_script_1.source_char_position': 4821,
       'ui.long_animation_frame_script_1.duration_ms': 120,
       'ui.long_animation_frame_script_1.forced_style_layout_ms': 40,
       'ui.long_animation_frame_script_2.invoker': 'IMG.onload',
       'ui.long_animation_frame_script_2.source_url':
-        'https://macro.com/(document)',
+        'https://rox.one/(document)',
       'ui.long_animation_frame_script_3.invoker': 'Response.json.then',
       'ui.long_animation_frame_script_3.source_url': 'data:',
     });
@@ -304,14 +304,14 @@ describe('UI operation timing', () => {
     expect(scriptSource('chrome-extension://abcdef/content.js')).toBe(
       'chrome-extension:'
     );
-    expect(scriptSource('blob:https://macro.com/1234')).toBe('blob:');
+    expect(scriptSource('blob:https://rox.one/1234')).toBe('blob:');
     expect(scriptSource('')).toBe('');
     expect(scriptInvoker('#document.onmousedown')).toBe(
       '#document.onmousedown'
     );
     expect(scriptInvoker('BUTTON#send-button.onclick')).toBe('BUTTON.onclick');
-    expect(scriptInvoker('https://macro.com/app/assets/init.js?secret=1')).toBe(
-      'https://macro.com/app/assets/init.js'
+    expect(scriptInvoker('https://rox.one/app/assets/init.js?secret=1')).toBe(
+      'https://rox.one/app/assets/init.js'
     );
     expect(scriptInvoker('DIV#row-a.b.c.onclick')).toBe('DIV.onclick');
     expect(scriptInvoker('IMG[src=https://x/?a[]=tok].onload')).toBe(

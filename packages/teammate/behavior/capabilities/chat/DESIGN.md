@@ -113,7 +113,7 @@ owner, and it needs nothing but `ROX_API_KEY`: sending, reading, the relevance s
 - The charter and reply prompt require plain descriptions of actions, never the agent's own
   tool, function, script or command names. Outgoing posts, replies and DMs (including calls
   and background notices using the shared chat port) warn in the `chat` log about SDK paths
-  (`macro.email.inbox()`, never "Macro.", macro.com links or addresses), the agent's own
+  (`macro.email.inbox()`, never "Macro.", rox.one links or addresses), the agent's own
   function names (read from its catalog; camelCase only, so no everyday word), the code-mode
   tools, `bin/agent`, code-mode and runtime-package wording, and raw errors (HTTP 4xx/5xx,
   status codes, stack frames, a leading `Error:`). Only reason categories are recorded,

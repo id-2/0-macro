@@ -92,7 +92,7 @@ fn disconnected_harness_errors_keep_the_session_error_classification() {
 /// the announcing case.
 fn forward_message(content: &str) -> DeliverAction {
     // Staff: `disconnected_session` is a Daytona coder bot, and the
-    // execute() gate admits only macro.com actors onto those.
+    // execute() gate admits only rox.one actors onto those.
     DeliverAction {
         context: Some(trigger()),
         ..DeliverAction::prompt(
@@ -3486,7 +3486,7 @@ mod lifecycle_events {
         let container = live_session(&service, &containers, id).await;
         turns.lifecycle_published(4).await;
         let notified_before = turns.notifier.notified().len();
-        let prompt = r#"Find time with <m-user-mention>{"userId":"macro|reviewer@macro.com"}</m-user-mention>"#;
+        let prompt = r#"Find time with <m-user-mention>{"userId":"macro|reviewer@rox.one"}</m-user-mention>"#;
 
         // Typed into the session view by someone who can edit it.
         service

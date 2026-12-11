@@ -76,8 +76,8 @@ impl AppEnvironment {
 
     fn auth_service_url(self) -> &'static str {
         match self {
-            Self::Development => "https://dev-gateway.macro.com/auth/",
-            Self::Production => "https://gateway.macro.com/auth/",
+            Self::Development => "https://dev-gateway.rox.one/auth/",
+            Self::Production => "https://gateway.rox.one/auth/",
         }
     }
 
@@ -89,8 +89,8 @@ impl AppEnvironment {
 
     fn web_origin(self) -> &'static str {
         match self {
-            Self::Development => "https://dev.macro.com",
-            Self::Production => "https://macro.com",
+            Self::Development => "https://dev.rox.one",
+            Self::Production => "https://rox.one",
         }
     }
 }
@@ -151,7 +151,7 @@ static ALLOWED_DOMAINS: &[&str] = &[
 /// these are routed through the SPA router instead of loading the remote
 /// site in the webview. Keep in parity with the deep-link hosts in
 /// tauri.conf.json.
-static APP_LINK_HOSTS: &[&str] = &["macro.com", "dev.macro.com", "staging.macro.com"];
+static APP_LINK_HOSTS: &[&str] = &["rox.one", "dev.rox.one", "staging.rox.one"];
 
 /// The navigation policy of every webview the app opens.
 fn navigation_plugin() -> RoxNavigationPlugin {
@@ -744,8 +744,8 @@ fn merge_header_callback<R: Runtime>(url: String, headers: &mut HeaderMap, handl
     // Origin for auth, so set it to our web origin unconditionally — independent of
     // whether cookie state is available.
     match parsed_url.host_str() {
-        Some("services.macro.com")
-        | Some("services-dev.macro.com")
+        Some("services.rox.one")
+        | Some("services-dev.rox.one")
         | Some("macroverse.workers.dev") => {
             headers.insert(
                 ORIGIN,

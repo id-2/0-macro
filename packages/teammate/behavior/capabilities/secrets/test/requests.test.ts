@@ -77,7 +77,7 @@ test('a card is posted in the conversation for a site, once, and polled until so
     status: 'open',
     item: null,
     expiresAt: '2026-11-12T12:00:00Z',
-    link: 'https://macro.com/app/channel/dm-owner',
+    link: 'https://rox.one/app/channel/dm-owner',
   });
   expect(polling.on).toBe(true);
   expect(stub.cards.get(asked.requestId)).toMatchObject({
@@ -112,7 +112,7 @@ test('a card is posted in the conversation for a site, once, and polled until so
   expect(woken).toEqual([
     `Requests you posted for people have ended:
 
-- a login for app.example.com (you asked: "Signing in to Example to export the Q4 report.", in https://macro.com/app/channel/dm-owner): answered with the vault item \`${itemId}\` (team \`${teamId}\`, kind \`login\`, version 1). It is usable now through your vault functions; pass it as \`item\` with that team, id and kind.
+- a login for app.example.com (you asked: "Signing in to Example to export the Q4 report.", in https://rox.one/app/channel/dm-owner): answered with the vault item \`${itemId}\` (team \`${teamId}\`, kind \`login\`, version 1). It is usable now through your vault functions; pass it as \`item\` with that team, id and kind.
 
 Pick up the work you asked for each one for, and tell the people in the conversation each card is in what came of it, with a post or a reply there, before you end: with an item, say you have it and carry on, handing it to any task of yours waiting on it; declined or expired, say what you will do instead. If you post nothing there, a plain notice of the outcome is posted for you. You never see a value: use the item through your vault functions.`,
   ]);
@@ -171,13 +171,13 @@ test('cards answered and declined in quick succession during a wake about someth
   ]);
   expect(woken).toHaveLength(1);
   expect(woken[0]).toContain(
-    '- a payment card for shop.example.com (you asked: "Paying for the team plan.", in https://macro.com/app/channel/c-1): answered with the vault item'
+    '- a payment card for shop.example.com (you asked: "Paying for the team plan.", in https://rox.one/app/channel/c-1): answered with the vault item'
   );
   expect(woken[0]).toContain(
-    '- a login for shop.example.com (you asked: "Signing in to the shop.", in https://macro.com/app/channel/c-1): answered with the vault item'
+    '- a login for shop.example.com (you asked: "Signing in to the shop.", in https://rox.one/app/channel/c-1): answered with the vault item'
   );
   expect(woken[0]).toContain(
-    '- a login for shop.example.com (you asked: "Signing in for the other team.", in https://macro.com/app/channel/c-2): declined.'
+    '- a login for shop.example.com (you asked: "Signing in for the other team.", in https://rox.one/app/channel/c-2): declined.'
   );
   expect(woken.join('')).not.toContain(password);
   expect(await readAsked(context)).toEqual([]);
@@ -205,7 +205,7 @@ test('an expired card, which sends no hint, wakes the agent from the schedule', 
   await pollAccess(firing, handling);
   expect(woken).toHaveLength(1);
   expect(woken[0]).toContain(
-    '- a one-time code (you asked: "The code your bank sent.", in https://macro.com/app/channel/c-1): nobody answered in time, so the card expired.'
+    '- a one-time code (you asked: "The code your bank sent.", in https://rox.one/app/channel/c-1): nobody answered in time, so the card expired.'
   );
 });
 

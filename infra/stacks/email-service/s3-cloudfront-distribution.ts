@@ -91,9 +91,9 @@ export const getCloudfrontDistribution = ({
   // Apparently this is prevents redirects but the pulumi linked AWS forum post is not available
   const bucketRegionalDomainName = pulumi.interpolate`${bucket.bucket}.s3.${bucket.region}.amazonaws.com`;
 
-  // Serve signed attachment URLs under *.macro.com (matching link-sharing's
-  // location[-dev].macro.com) so Tauri's native HTTP client can fetch them
-  // under its existing https://*.macro.com capability scope.
+  // Serve signed attachment URLs under *.rox.one (matching link-sharing's
+  // location[-dev].rox.one) so Tauri's native HTTP client can fetch them
+  // under its existing https://*.rox.one capability scope.
   const subdomain = `email-attachments${stack === 'prod' ? '' : `-${stack}`}`;
   const alias = `${subdomain}.${BASE_DOMAIN}`;
   const distribution = new aws.cloudfront.Distribution(

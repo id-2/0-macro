@@ -73,8 +73,8 @@ fn user(id: &str) -> RoxUserIdStr<'static> {
 #[tokio::test]
 async fn counts_each_recipient_against_the_senders_own_hour() {
     let allowance = HourlyAllowance(CountingBudget::default());
-    let sender = user("macro|sender@macro.com");
-    let other = user("macro|other@macro.com");
+    let sender = user("macro|sender@rox.one");
+    let other = user("macro|other@rox.one");
 
     assert_eq!(
         allowance
@@ -101,7 +101,7 @@ async fn counts_each_recipient_against_the_senders_own_hour() {
 #[tokio::test]
 async fn takes_nothing_when_the_whole_send_does_not_fit() {
     let allowance = HourlyAllowance(CountingBudget::default());
-    let sender = user("macro|sender@macro.com");
+    let sender = user("macro|sender@rox.one");
 
     assert_eq!(
         allowance
@@ -119,8 +119,8 @@ async fn takes_nothing_when_the_whole_send_does_not_fit() {
 async fn caps_what_one_person_receives_from_every_sender_together() {
     let allowance = HourlyAllowance(CountingBudget::default());
     let (recipient, other) = (
-        user("macro|recipient@macro.com"),
-        user("macro|other@macro.com"),
+        user("macro|recipient@rox.one"),
+        user("macro|other@rox.one"),
     );
 
     for _ in 0..RECEIVES_PER_WINDOW {
@@ -138,7 +138,7 @@ async fn caps_what_one_person_receives_from_every_sender_together() {
 #[tokio::test]
 async fn keeps_received_counts_apart_from_the_senders_allowance() {
     let allowance = HourlyAllowance(CountingBudget::default());
-    let person = user("macro|person@macro.com");
+    let person = user("macro|person@rox.one");
 
     for _ in 0..RECEIVES_PER_WINDOW {
         assert!(allowance.take_received(&person).await.unwrap());

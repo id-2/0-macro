@@ -19,10 +19,10 @@ spec:
     - from:
         - podSelector:
             matchLabels:
-              observability.macro.com/telemetry-write: "true"
+              observability.rox.one/telemetry-write: "true"
         - podSelector:
             matchLabels:
-              observability.macro.com/telemetry-read: "true"
+              observability.rox.one/telemetry-read: "true"
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: alloy
