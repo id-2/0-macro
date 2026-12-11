@@ -1569,10 +1569,7 @@ impl InferenceUsageBackend for OmniRouteUsageClient {
     ) -> Result<CoreAccountUsageReport, InferenceUsageError> {
         let mut query: Vec<(&str, String)> = vec![
             ("issuer", self.config.core.issuer.clone()),
-            (
-                "granularity",
-                filter.granularity.as_query_str().to_owned(),
-            ),
+            ("granularity", filter.granularity.as_query_str().to_owned()),
             (
                 "modelSelection",
                 filter.model_selection.as_query_str().to_owned(),
@@ -1887,8 +1884,18 @@ fn validate_request_id(request_id: &str) -> Result<(), InferenceAdmissionError> 
 
 fn validate_reserve_request(req: &ReserveInferenceRequest) -> Result<(), InferenceAdmissionError> {
     validate_request_id(&req.request_id)?;
-    if req.external_key_id.as_deref().map(str::trim).unwrap_or("").is_empty()
-        && req.presented_key.as_deref().map(str::trim).unwrap_or("").is_empty()
+    if req
+        .external_key_id
+        .as_deref()
+        .map(str::trim)
+        .unwrap_or("")
+        .is_empty()
+        && req
+            .presented_key
+            .as_deref()
+            .map(str::trim)
+            .unwrap_or("")
+            .is_empty()
     {
         return Err(InferenceAdmissionError::InvalidInput(
             "either externalKeyId or presentedKey is required".to_owned(),
@@ -1914,7 +1921,11 @@ fn validate_reserve_request(req: &ReserveInferenceRequest) -> Result<(), Inferen
             message: format!("Route is not allowed: {route}"),
         });
     }
-    if req.estimated_input_tokens.saturating_add(req.max_output_tokens) < 1 {
+    if req
+        .estimated_input_tokens
+        .saturating_add(req.max_output_tokens)
+        < 1
+    {
         return Err(InferenceAdmissionError::InvalidInput(
             "estimatedInputTokens + maxOutputTokens must be >= 1".to_owned(),
         ));
@@ -2042,7 +2053,12 @@ pub(crate) mod test_support {
             }
         }
 
-        pub fn register_account(&self, account_id: Uuid, paid_enabled: bool, budget_micro_usd: u64) {
+        pub fn register_account(
+            &self,
+            account_id: Uuid,
+            paid_enabled: bool,
+            budget_micro_usd: u64,
+        ) {
             self.state.lock().expect("mock lock").accounts.insert(
                 account_id.to_string(),
                 MockAccountState {
@@ -2070,16 +2086,20 @@ pub(crate) mod test_support {
             key_prefix: impl Into<String>,
         ) {
             let ext = external_key_id.into();
-            self.state.lock().expect("mock lock").keys_by_external.insert(
-                ext,
-                MockKeyState {
-                    key_id: key_id.into(),
-                    account_id: account_id.to_string(),
-                    name: name.into(),
-                    key_prefix: key_prefix.into(),
-                    revoked_at: None,
-                },
-            );
+            self.state
+                .lock()
+                .expect("mock lock")
+                .keys_by_external
+                .insert(
+                    ext,
+                    MockKeyState {
+                        key_id: key_id.into(),
+                        account_id: account_id.to_string(),
+                        name: name.into(),
+                        key_prefix: key_prefix.into(),
+                        revoked_at: None,
+                    },
+                );
         }
 
         pub fn revoke_key(&self, external_key_id: &str, revoked_at: &str) {
@@ -2135,7 +2155,11 @@ pub(crate) mod test_support {
         }
 
         pub fn last_usage_query(&self) -> Option<String> {
-            self.state.lock().expect("mock lock").last_usage_query.clone()
+            self.state
+                .lock()
+                .expect("mock lock")
+                .last_usage_query
+                .clone()
         }
 
         pub async fn mount_on(&self, server: &MockServer) {
@@ -2247,7 +2271,10 @@ pub(crate) mod test_support {
                     }
 
                     let request_id = body["requestId"].as_str().unwrap_or_default().to_owned();
-                    let ext_key_id = body["externalKeyId"].as_str().unwrap_or_default().to_owned();
+                    let ext_key_id = body["externalKeyId"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_owned();
                     let model = body["model"].as_str().unwrap_or_default().to_owned();
                     let route = body["route"].as_str().unwrap_or_default().to_owned();
                     let est_in = body["estimatedInputTokens"].as_u64().unwrap_or(0);
@@ -2335,7 +2362,8 @@ pub(crate) mod test_support {
                         }));
                     }
 
-                    acct.reserved_micro_usd = acct.reserved_micro_usd.saturating_add(reserve_micro_usd);
+                    acct.reserved_micro_usd =
+                        acct.reserved_micro_usd.saturating_add(reserve_micro_usd);
                     let remaining_after = acct
                         .budget_micro_usd
                         .saturating_sub(acct.spent_micro_usd)
@@ -2580,10 +2608,7 @@ pub(crate) mod test_support {
                         {
                             continue;
                         }
-                        let model = res
-                            .model_served
-                            .as_deref()
-                            .unwrap_or(&res.model_requested);
+                        let model = res.model_served.as_deref().unwrap_or(&res.model_requested);
                         if let Some(m) = filter_model
                             && model != m
                         {
@@ -2710,8 +2735,9 @@ pub(crate) mod test_support {
                         "excludedInvalidTimestamps": 0,
                     }))
                 }
-                _ => ResponseTemplate::new(404)
-                    .set_body_json(json!({ "error": format!("unhandled mock route: {method} {path}") })),
+                _ => ResponseTemplate::new(404).set_body_json(
+                    json!({ "error": format!("unhandled mock route: {method} {path}") }),
+                ),
             }
         }
     }
@@ -2737,11 +2763,9 @@ mod tests {
         let mock = MockUsageCoreResponder::new(TEST_CORE_TOKEN);
         mock.mount_on(&server).await;
 
-        let client = OmniRouteUsageClient::new(OmniRouteUsageConfig::new(
-            server.uri(),
-            TEST_CORE_TOKEN,
-        ))
-        .expect("usage client");
+        let client =
+            OmniRouteUsageClient::new(OmniRouteUsageConfig::new(server.uri(), TEST_CORE_TOKEN))
+                .expect("usage client");
         (InferenceUsageService::new(client), mock, server)
     }
 
@@ -3061,7 +3085,10 @@ mod tests {
             .reserve_inference(base_req("req-503"))
             .await
             .expect_err("expected 503 fail-closed");
-        assert!(matches!(err_503, InferenceAdmissionError::CoreUnavailable(_)));
+        assert!(matches!(
+            err_503,
+            InferenceAdmissionError::CoreUnavailable(_)
+        ));
         assert!(!err_503.is_retryable());
 
         // 5. Network unavailability (closed port) fails closed and never opens paid access.
@@ -3075,13 +3102,16 @@ mod tests {
             .reserve_inference(base_req("req-net-down"))
             .await
             .expect_err("unreachable Core must fail closed");
-        assert!(matches!(err_net, InferenceAdmissionError::CoreUnavailable(_)));
+        assert!(matches!(
+            err_net,
+            InferenceAdmissionError::CoreUnavailable(_)
+        ));
         assert!(!err_net.is_retryable());
     }
 
     #[tokio::test]
     async fn t21_separates_ai_billing_from_personal_omniroute_and_preserves_revoked_key_history_without_prompts()
-    {
+     {
         let account_id = Uuid::now_v7();
         let team_id = Uuid::now_v7();
 
@@ -3197,11 +3227,8 @@ mod tests {
         mock.revoke_key("ext-old", "2026-04-16T12:02:00Z");
 
         // Team owner attempting to view member's personal usage is strictly refused.
-        let team_owner_caller = InferenceKeyCaller::delegated(
-            Uuid::now_v7(),
-            account_id,
-            CallerActorKind::TeamOwner,
-        );
+        let team_owner_caller =
+            InferenceKeyCaller::delegated(Uuid::now_v7(), account_id, CallerActorKind::TeamOwner);
         let delegated_err = service
             .get_account_usage(&team_owner_caller, UsageFilter::default())
             .await
@@ -3234,14 +3261,22 @@ mod tests {
 
         // Safe CSV export contains no prompts, completions, or secrets, and keeps null latency empty.
         let csv_export = service
-            .export_account_usage(&owner_caller, UsageFilter::default(), UsageExportFormat::Csv)
+            .export_account_usage(
+                &owner_caller,
+                UsageFilter::default(),
+                UsageExportFormat::Csv,
+            )
             .await
             .expect("safe csv export");
         assert!(csv_export.body.starts_with(SAFE_USAGE_EXPORT_CSV_HEADER));
         assert!(!csv_export.body.contains("prompt"));
         assert!(!csv_export.body.contains("completion"));
         assert!(!csv_export.body.contains("ROX_secret_"));
-        assert!(csv_export.body.contains("key-old,Old CI,ROX_old1,true,gpt-4.1-mini"));
+        assert!(
+            csv_export
+                .body
+                .contains("key-old,Old CI,ROX_old1,true,gpt-4.1-mini")
+        );
         // Trailing two columns (median_latency_ms, p95_latency_ms) must be empty, not `,0,0`.
         let data_line = csv_export.body.lines().nth(1).expect("csv data line");
         assert!(data_line.ends_with(",3000,,"));

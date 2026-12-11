@@ -1,26 +1,31 @@
 //! Implementation for TeamRepository using RoxDB.
-use crate::domain::{
-    model::{
-        AcceptedTeamInvite, CreateTeamError, CreateTeamOptions, DueInviteReminder,
-        InviteUsersToTeamError, PatchTeamRequest, RemoveTeamInviteError, RemoveUserFromTeamError,
-        RemovedTeamMember, SeatPlan, Team, TeamError, TeamInvite, TeamInviteDetails,
-        TeamInviteLinkTeam, TeamInviteLinkToken, TeamInviteSnapshot, TeamMember, TeamMembers,
-        TeamPlan, TeamRole, TeamWithMembers, ToggleAutoJoinDomainError, is_generic_email_domain,
-        normalize_team_slug,
+use crate::{
+    domain::{
+        model::{
+            AcceptedTeamInvite, CreateTeamError, CreateTeamOptions, DueInviteReminder,
+            InviteUsersToTeamError, PatchTeamRequest, RemoveTeamInviteError,
+            RemoveUserFromTeamError, RemovedTeamMember, SeatPlan, Team, TeamError, TeamInvite,
+            TeamInviteDetails, TeamInviteLinkTeam, TeamInviteLinkToken, TeamInviteSnapshot,
+            TeamMember, TeamMembers, TeamPlan, TeamRole, TeamWithMembers,
+            ToggleAutoJoinDomainError, is_generic_email_domain, normalize_team_slug,
+        },
+        owned_entity_cleanup::ClearedTeam,
+        team_repo::{TeamMembersService, TeamRepository},
+        team_service::{
+            applications::{
+                ApproveApplicationResult, TeamJoinApplication, TeamJoinApplicationError,
+                TeamJoinApplicationStatus,
+            },
+            invite_link_v2::{
+                InviteLinkV2Keyring, MintedInviteLinkV2, TEAM_BASE_QUOTA_BYTES,
+                TEAM_CREATED_OUTBOX_EVENT_TYPE, TEAM_CREATED_OUTBOX_EVENT_VERSION,
+                format_v2_invite_url,
+            },
+            invite_resend_interval,
+        },
     },
-    owned_entity_cleanup::ClearedTeam,
-    team_repo::{TeamMembersService, TeamRepository},
-    team_service::{
-        applications::{
-            ApproveApplicationResult, PgTeamApplicationsRepo, TeamJoinApplication,
-            TeamJoinApplicationError, TeamJoinApplicationStatus,
-        },
-        invite_link_v2::{
-            InviteLinkV2Keyring, MintedInviteLinkV2, PgInviteLinkV2Store, TEAM_BASE_QUOTA_BYTES,
-            TEAM_CREATED_OUTBOX_EVENT_TYPE, TEAM_CREATED_OUTBOX_EVENT_VERSION,
-            format_v2_invite_url,
-        },
-        invite_resend_interval,
+    outbound::{
+        pg_invite_link_v2::PgInviteLinkV2Store, pg_team_applications::PgTeamApplicationsRepo,
     },
 };
 use chrono::{DateTime, Utc};

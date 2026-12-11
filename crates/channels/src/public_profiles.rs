@@ -998,9 +998,9 @@ fn is_private_or_internal_hostname(host: &str) -> bool {
     let looks_like_numeric_ip = host.split('.').all(|label| {
         !label.is_empty()
             && (label.bytes().all(|b| b.is_ascii_digit())
-                || label
-                    .strip_prefix("0x")
-                    .is_some_and(|hex| !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit())))
+                || label.strip_prefix("0x").is_some_and(|hex| {
+                    !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit())
+                }))
     });
     if looks_like_numeric_ip {
         return true;
@@ -1186,8 +1186,8 @@ fn project_channel(
     }
     let slug = parse_channel_slug(&record.slug).ok()?;
     let published_at = record.published_at?.to_rfc3339();
-    let title = sanitize_text(&record.title, MAX_DISPLAY_NAME_LEN, false)
-        .unwrap_or_else(|| slug.clone());
+    let title =
+        sanitize_text(&record.title, MAX_DISPLAY_NAME_LEN, false).unwrap_or_else(|| slug.clone());
     let description = record
         .description
         .as_deref()
@@ -1320,8 +1320,8 @@ impl<S: PublicProfileStore> PublicProfileService<S> {
         raw_handle: &str,
         now: DateTime<Utc>,
     ) -> Result<PublicProfileProjection, PublicProfileError> {
-        let handle =
-            MailboxHandle::parse_normalized(raw_handle).map_err(|_| PublicProfileError::NotFound)?;
+        let handle = MailboxHandle::parse_normalized(raw_handle)
+            .map_err(|_| PublicProfileError::NotFound)?;
         let binding = self
             .store
             .resolve_active_handle(handle.as_str())
@@ -1377,8 +1377,8 @@ impl<S: PublicProfileStore> PublicProfileService<S> {
         raw_slug: &str,
         now: DateTime<Utc>,
     ) -> Result<PublicChannelPageProjection, PublicProfileError> {
-        let handle =
-            MailboxHandle::parse_normalized(raw_handle).map_err(|_| PublicProfileError::NotFound)?;
+        let handle = MailboxHandle::parse_normalized(raw_handle)
+            .map_err(|_| PublicProfileError::NotFound)?;
         let slug = parse_channel_slug(raw_slug).map_err(|_| PublicProfileError::NotFound)?;
 
         let binding = self
@@ -1504,9 +1504,10 @@ impl<S: PublicProfileStore> PublicProfileService<S> {
             let mut validated_links = Vec::with_capacity(links.len());
             for link in links {
                 let url = validate_public_link_url(&link.url)?;
-                let label = sanitize_text(&link.label, MAX_LINK_LABEL_LEN, false).ok_or_else(
-                    || PublicProfileError::InvalidInput("link label must not be empty".to_owned()),
-                )?;
+                let label =
+                    sanitize_text(&link.label, MAX_LINK_LABEL_LEN, false).ok_or_else(|| {
+                        PublicProfileError::InvalidInput("link label must not be empty".to_owned())
+                    })?;
                 validated_links.push(PublicProfileLink { label, url });
             }
             next.links = validated_links;
@@ -1717,8 +1718,8 @@ impl<S: PublicProfileStore> PublicProfileService<S> {
         raw_slug: &str,
     ) -> Result<ChannelSubscriptionRecord, PublicProfileError> {
         let now = Utc::now();
-        let handle =
-            MailboxHandle::parse_normalized(raw_handle).map_err(|_| PublicProfileError::NotFound)?;
+        let handle = MailboxHandle::parse_normalized(raw_handle)
+            .map_err(|_| PublicProfileError::NotFound)?;
         let slug = parse_channel_slug(raw_slug).map_err(|_| PublicProfileError::NotFound)?;
 
         let binding = self
@@ -1856,8 +1857,8 @@ impl<S: PublicProfileStore> PublicProfileService<S> {
             .store
             .list_active_published_posts(channel_record.id, now)
             .await?;
-        let projected_channel = project_channel(&channel_record, &posts, now)
-            .ok_or(PublicProfileError::NotFound)?;
+        let projected_channel =
+            project_channel(&channel_record, &posts, now).ok_or(PublicProfileError::NotFound)?;
 
         Ok(SubscribedChannelFeed {
             subscription,
@@ -2391,8 +2392,7 @@ mod pg {
         let avatar_public_url: Option<String> =
             row.try_get("avatar_public_url").map_err(map_sqlx_err)?;
         let links_json: String = row.try_get("links_json").map_err(map_sqlx_err)?;
-        let links: Vec<PublicProfileLink> =
-            serde_json::from_str(&links_json).unwrap_or_default();
+        let links: Vec<PublicProfileLink> = serde_json::from_str(&links_json).unwrap_or_default();
         let show_rox_email: bool = row.try_get("show_rox_email").map_err(map_sqlx_err)?;
         let allow_indexing: bool = row.try_get("allow_indexing").map_err(map_sqlx_err)?;
         let dm_policy_str: String = row.try_get("dm_policy").map_err(map_sqlx_err)?;
@@ -2429,9 +2429,7 @@ mod pg {
             row.try_get("published_at").map_err(map_sqlx_err)?;
         let unpublished_at: Option<DateTime<Utc>> =
             row.try_get("unpublished_at").map_err(map_sqlx_err)?;
-        let policy_str: String = row
-            .try_get("subscription_policy")
-            .map_err(map_sqlx_err)?;
+        let policy_str: String = row.try_get("subscription_policy").map_err(map_sqlx_err)?;
         let created_at: DateTime<Utc> = row.try_get("created_at").map_err(map_sqlx_err)?;
 
         Ok(PublishedChannelRecord {
@@ -2454,12 +2452,8 @@ mod pg {
     fn row_to_subscription(row: &PgRow) -> Result<ChannelSubscriptionRecord, PublicProfileError> {
         Ok(ChannelSubscriptionRecord {
             account_id: row.try_get("account_id").map_err(map_sqlx_err)?,
-            published_channel_id: row
-                .try_get("published_channel_id")
-                .map_err(map_sqlx_err)?,
-            notifications_enabled: row
-                .try_get("notifications_enabled")
-                .map_err(map_sqlx_err)?,
+            published_channel_id: row.try_get("published_channel_id").map_err(map_sqlx_err)?,
+            notifications_enabled: row.try_get("notifications_enabled").map_err(map_sqlx_err)?,
             read_cursor: row.try_get("read_cursor").map_err(map_sqlx_err)?,
             created_at: row.try_get("created_at").map_err(map_sqlx_err)?,
         })
@@ -2487,10 +2481,8 @@ mod pg {
 
                 match row {
                     Some(row) => {
-                        let normalized: String =
-                            row.try_get("normalized").map_err(map_sqlx_err)?;
-                        let owner_kind: String =
-                            row.try_get("owner_kind").map_err(map_sqlx_err)?;
+                        let normalized: String = row.try_get("normalized").map_err(map_sqlx_err)?;
+                        let owner_kind: String = row.try_get("owner_kind").map_err(map_sqlx_err)?;
                         let owner_id: Uuid = row.try_get("owner_id").map_err(map_sqlx_err)?;
                         Ok(Some(ActiveHandleBinding {
                             handle: normalized,
@@ -2792,8 +2784,7 @@ mod pg {
                 .await
                 .map_err(map_sqlx_err)?;
 
-                let profile_version: i64 =
-                    version_row.try_get("version").map_err(map_sqlx_err)?;
+                let profile_version: i64 = version_row.try_get("version").map_err(map_sqlx_err)?;
 
                 tx.commit().await.map_err(map_sqlx_err)?;
                 Ok(ChannelPublicationOutcome {
@@ -2852,8 +2843,7 @@ mod pg {
                 .await
                 .map_err(map_sqlx_err)?;
 
-                let profile_version: i64 =
-                    version_row.try_get("version").map_err(map_sqlx_err)?;
+                let profile_version: i64 = version_row.try_get("version").map_err(map_sqlx_err)?;
 
                 tx.commit().await.map_err(map_sqlx_err)?;
                 Ok(ChannelPublicationOutcome {
@@ -3181,7 +3171,10 @@ mod http {
         service: Arc<PublicProfileService<S>>,
     ) -> Router {
         Router::new()
-            .route("/public/profiles/{handle}", get(get_public_profile_handler::<S>))
+            .route(
+                "/public/profiles/{handle}",
+                get(get_public_profile_handler::<S>),
+            )
             .route(
                 "/public/profiles/{handle}/channels/{slug}",
                 get(get_public_channel_handler::<S>),
@@ -3214,7 +3207,10 @@ mod http {
     {
         let state = ManagementState { service, auth };
         Router::new()
-            .route("/account/profile", patch(patch_account_profile_handler::<S, A>))
+            .route(
+                "/account/profile",
+                patch(patch_account_profile_handler::<S, A>),
+            )
             .route(
                 "/teams/{team_id}/profile",
                 patch(patch_team_profile_handler::<S, A>),
@@ -3311,7 +3307,11 @@ mod http {
             Err(err) => return error_to_response(err),
         };
         let owner = ProfileOwner::account(actor.account_id);
-        match state.service.update_public_profile(&actor, owner, input).await {
+        match state
+            .service
+            .update_public_profile(&actor, owner, input)
+            .await
+        {
             Ok(record) => (StatusCode::OK, Json(record)).into_response(),
             Err(err) => error_to_response(err),
         }
@@ -3332,7 +3332,11 @@ mod http {
             Err(err) => return error_to_response(err),
         };
         let owner = ProfileOwner::team(team_id);
-        match state.service.update_public_profile(&actor, owner, input).await {
+        match state
+            .service
+            .update_public_profile(&actor, owner, input)
+            .await
+        {
             Ok(record) => (StatusCode::OK, Json(record)).into_response(),
             Err(err) => error_to_response(err),
         }
@@ -3432,7 +3436,11 @@ mod http {
             Ok(actor) => actor,
             Err(err) => return error_to_response(err),
         };
-        match state.service.subscribe_channel(&actor, &handle, &slug).await {
+        match state
+            .service
+            .subscribe_channel(&actor, &handle, &slug)
+            .await
+        {
             Ok(sub) => (StatusCode::OK, Json(sub)).into_response(),
             Err(err) => error_to_response(err),
         }
@@ -3553,7 +3561,10 @@ mod tests {
         store.bind_active_handle("alice", alice_owner).unwrap();
 
         // Hidden by default: missing handle and private handle behave identically.
-        let missing_err = service.get_public_profile("nonexistent_user").await.unwrap_err();
+        let missing_err = service
+            .get_public_profile("nonexistent_user")
+            .await
+            .unwrap_err();
         let private_err = service.get_public_profile("alice").await.unwrap_err();
         assert_eq!(missing_err, PublicProfileError::NotFound);
         assert_eq!(private_err, PublicProfileError::NotFound);
@@ -3695,7 +3706,10 @@ mod tests {
             serde_json::json!(["subscribe", "add_contact", "add_friend", "message"])
         );
 
-        let channel_page = service.get_public_channel("alice", "updates").await.unwrap();
+        let channel_page = service
+            .get_public_channel("alice", "updates")
+            .await
+            .unwrap();
         assert_eq!(channel_page.channel.slug, "updates");
         assert_eq!(channel_page.channel.posts.len(), 1);
 
@@ -3720,7 +3734,10 @@ mod tests {
             PublicProfileError::NotFound
         );
         assert_eq!(
-            service.get_public_channel("alice", "updates").await.unwrap_err(),
+            service
+                .get_public_channel("alice", "updates")
+                .await
+                .unwrap_err(),
             PublicProfileError::NotFound
         );
 
@@ -4111,7 +4128,10 @@ mod tests {
         );
 
         // Both guest and subscriber see ONLY explicitly published posts and NEVER internal history.
-        let guest_page = service.get_public_channel("roxteam", "releases").await.unwrap();
+        let guest_page = service
+            .get_public_channel("roxteam", "releases")
+            .await
+            .unwrap();
         let sub_feed = service
             .read_subscribed_feed(&subscriber, published.channel.id)
             .await
@@ -4487,7 +4507,9 @@ mod tests {
             .clone()
             .oneshot(
                 Request::builder()
-                    .uri(format!("/channel-subscriptions/{published_channel_id}/feed"))
+                    .uri(format!(
+                        "/channel-subscriptions/{published_channel_id}/feed"
+                    ))
                     .header("authorization", "Bearer bob-token")
                     .body(Body::empty())
                     .unwrap(),
@@ -4515,7 +4537,9 @@ mod tests {
             .clone()
             .oneshot(
                 Request::builder()
-                    .uri(format!("/channel-subscriptions/{published_channel_id}/feed"))
+                    .uri(format!(
+                        "/channel-subscriptions/{published_channel_id}/feed"
+                    ))
                     .header("authorization", "Bearer bob-token")
                     .body(Body::empty())
                     .unwrap(),

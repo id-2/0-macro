@@ -91,7 +91,9 @@ impl AccountIdResolver for PgAccountIdResolver {
             .await
             .map_err(|err| {
                 tracing::error!(error = ?err, "failed to resolve account_id for inference keys");
-                InferenceKeyError::UpstreamUnavailable("unable to resolve account identity".to_owned())
+                InferenceKeyError::UpstreamUnavailable(
+                    "unable to resolve account identity".to_owned(),
+                )
             })
     }
 }
@@ -886,7 +888,10 @@ mod tests {
     }
 
     impl MacroAuthorizationService for TestAuthService {
-        async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<MacroAuthorizationError>> {
+        async fn authorize(
+            &self,
+            jwt: &str,
+        ) -> Result<UserContext, Report<MacroAuthorizationError>> {
             self.authorize_identity(jwt).await.map(|cred| UserContext {
                 user_id: cred.identity.user_id,
                 fusion_user_id: cred.identity.fusion_user_id,
@@ -995,9 +1000,8 @@ mod tests {
         let mock = MockCoreResponder::new(CORE_TOKEN);
         mock.mount_on(&server).await;
 
-        let client =
-            OmniRouteCoreClient::new(OmniRouteCoreConfig::new(server.uri(), CORE_TOKEN))
-                .expect("core client");
+        let client = OmniRouteCoreClient::new(OmniRouteCoreConfig::new(server.uri(), CORE_TOKEN))
+            .expect("core client");
         let service = Arc::new(InferenceKeyService::new(client));
         let auth_service = TestAuthService::new();
 
@@ -1048,7 +1052,8 @@ mod tests {
             .body(Body::empty())
             .expect("req 2");
 
-        let (res_1, res_2) = tokio::join!(app.clone().oneshot(claim_req_1), app.oneshot(claim_req_2));
+        let (res_1, res_2) =
+            tokio::join!(app.clone().oneshot(claim_req_1), app.oneshot(claim_req_2));
         let res_1 = res_1.expect("http response 1");
         let res_2 = res_2.expect("http response 2");
 
@@ -1098,8 +1103,7 @@ mod tests {
     async fn t18_http_rejects_cross_key_program_agent_delegation_and_foreign_owner() {
         let account_a = Uuid::now_v7();
         let account_b = Uuid::now_v7();
-        let (app, service, mock, auth, _server) =
-            build_test_app(account_a, account_b, true).await;
+        let (app, service, mock, auth, _server) = build_test_app(account_a, account_b, true).await;
 
         let op = service
             .ensure_default_key(
@@ -1223,8 +1227,7 @@ mod tests {
     async fn t19_http_revoke_keeps_default_key_revoked_and_lists_only_metadata() {
         let account_a = Uuid::now_v7();
         let account_b = Uuid::now_v7();
-        let (app, service, mock, _auth, _server) =
-            build_test_app(account_a, account_b, true).await;
+        let (app, service, mock, _auth, _server) = build_test_app(account_a, account_b, true).await;
 
         let op = service
             .ensure_default_key(

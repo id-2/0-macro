@@ -143,7 +143,11 @@ pub async fn submit_handler<
 ) -> Result<(StatusCode, Json<TeamJoinApplication>), TeamJoinApplicationError> {
     let application = state
         .service
-        .submit_team_join_application(&user.authorization.user.macro_user_id, req.team_id, req.note)
+        .submit_team_join_application(
+            &user.authorization.user.macro_user_id,
+            req.team_id,
+            req.note,
+        )
         .await?;
     Ok((StatusCode::CREATED, Json(application)))
 }

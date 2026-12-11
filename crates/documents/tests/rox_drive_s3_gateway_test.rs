@@ -585,7 +585,10 @@ async fn full_sigv4_lifecycle_put_head_get_range_overwrite_list_delete() {
         .and_then(|v| v.to_str().ok())
         .expect("v2 file id")
         .to_owned();
-    assert_ne!(v1_file_id, v2_file_id, "overwrite must allocate a new immutable Drive fileId");
+    assert_ne!(
+        v1_file_id, v2_file_id,
+        "overwrite must allocate a new immutable Drive fileId"
+    );
     assert_ne!(v1_etag, v2_etag);
     assert_eq!(
         h.drive_transport.file_count(),
@@ -721,7 +724,10 @@ async fn capacity_endpoint_returns_live_quota_and_rejects_wrong_owner() {
     );
     assert_eq!(cap.drive_usage_bytes, 0);
     assert_eq!(cap.trash_bytes, 0);
-    assert_eq!(cap.verified_owner_permission_id, TEST_EXPECTED_PERMISSION_ID);
+    assert_eq!(
+        cap.verified_owner_permission_id,
+        TEST_EXPECTED_PERMISSION_ID
+    );
     assert!(cap.storage_capacity_verified);
 
     // 2. GET /_rox/capacity via admin Bearer token.
@@ -732,7 +738,10 @@ async fn capacity_endpoint_returns_live_quota_and_rejects_wrong_owner() {
             Request::builder()
                 .method(Method::GET)
                 .uri("/_rox/capacity")
-                .header(header::AUTHORIZATION, format!("Bearer {TEST_CAPACITY_BEARER}"))
+                .header(
+                    header::AUTHORIZATION,
+                    format!("Bearer {TEST_CAPACITY_BEARER}"),
+                )
                 .body(Body::empty())
                 .expect("bearer req"),
         )
@@ -753,7 +762,10 @@ async fn capacity_endpoint_returns_live_quota_and_rejects_wrong_owner() {
                 Request::builder()
                     .method(Method::GET)
                     .uri("/_rox/capacity")
-                    .header(header::AUTHORIZATION, format!("Bearer {TEST_CAPACITY_BEARER}"))
+                    .header(
+                        header::AUTHORIZATION,
+                        format!("Bearer {TEST_CAPACITY_BEARER}"),
+                    )
                     .body(Body::empty())
                     .expect("bad owner capacity req"),
             )
@@ -830,12 +842,9 @@ async fn reqwest_drive_client_auto_refreshes_oauth_token_on_401() {
         .mount(&mock_server)
         .await;
 
-    let refresh_cfg = DriveOAuthRefreshConfig::new(
-        "test-client-id",
-        "test-client-secret",
-        "test-refresh-token",
-    )
-    .with_token_url(format!("{}/oauth2/token", mock_server.uri()));
+    let refresh_cfg =
+        DriveOAuthRefreshConfig::new("test-client-id", "test-client-secret", "test-refresh-token")
+            .with_token_url(format!("{}/oauth2/token", mock_server.uri()));
 
     let client = ReqwestDriveClient::with_endpoints(
         reqwest::Client::new(),
@@ -860,8 +869,8 @@ async fn reqwest_drive_client_auto_refreshes_oauth_token_on_401() {
 async fn live_google_drive_s3_gateway_smoke() {
     let token = std::env::var("ROX_DRIVE_LIVE_ACCESS_TOKEN")
         .expect("ROX_DRIVE_LIVE_ACCESS_TOKEN must be set");
-    let expected_owner = std::env::var("ROX_DRIVE_EXPECTED_OWNER")
-        .expect("ROX_DRIVE_EXPECTED_OWNER must be set");
+    let expected_owner =
+        std::env::var("ROX_DRIVE_EXPECTED_OWNER").expect("ROX_DRIVE_EXPECTED_OWNER must be set");
     let expected_perm_id = std::env::var("ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID")
         .expect("ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID must be set");
 

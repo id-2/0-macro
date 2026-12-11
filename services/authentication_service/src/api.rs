@@ -148,7 +148,7 @@ fn api_router(state: ApiContext) -> Router {
         teams::inbound::axum_router::invite_link_v2::public_invites_full_router(
             teams::inbound::axum_router::invite_link_v2::PublicInvitesRouterState {
                 service: Arc::new(
-                    teams::domain::team_service::invite_link_v2::PgInviteLinkV2Store::new(
+                    teams::outbound::pg_invite_link_v2::PgInviteLinkV2Store::new(
                         state.db.clone(),
                         teams::domain::team_service::invite_link_v2::InviteLinkV2Keyring::from_env_or_ephemeral(),
                     ),
@@ -156,13 +156,12 @@ fn api_router(state: ApiContext) -> Router {
             },
         );
 
-    let public_profiles_router: Router = channels::public_profiles::public_profiles_router(
-        Arc::new(channels::public_profiles::PublicProfileService::new(
-            Arc::new(channels::public_profiles::PgPublicProfileStore::new(
-                state.db.clone(),
+    let public_profiles_router: Router =
+        channels::public_profiles::public_profiles_router(Arc::new(
+            channels::public_profiles::PublicProfileService::new(Arc::new(
+                channels::public_profiles::PgPublicProfileStore::new(state.db.clone()),
             )),
-        )),
-    );
+        ));
 
     let inference_keys_state = inference_keys::InferenceKeysRouterState::from_env(
         state.db.clone(),

@@ -422,8 +422,16 @@ async fn t15_two_users_and_one_team_folders_are_isolated_and_encrypted_with_dist
         .expect("team upload");
 
     // Verify deterministic folder paths without `macro|email` anywhere.
-    let folder_a = stored_a.record.parent_folder_id.as_deref().expect("folder A");
-    let folder_b = stored_b.record.parent_folder_id.as_deref().expect("folder B");
+    let folder_a = stored_a
+        .record
+        .parent_folder_id
+        .as_deref()
+        .expect("folder A");
+    let folder_b = stored_b
+        .record
+        .parent_folder_id
+        .as_deref()
+        .expect("folder B");
     let folder_t = stored_team
         .record
         .parent_folder_id
@@ -524,7 +532,8 @@ async fn t16_markdown_docx_pdf_range_copy_trash_legacy_s3_and_write_freeze() {
     h.quota_engine.register_account(user_b_id);
 
     // 1. Markdown document sync snapshot on Google Drive.
-    let markdown_bytes = b"# Rox Architecture\n\n- Switchable storage provider\n- Envelope AES-256-GCM\n".to_vec();
+    let markdown_bytes =
+        b"# Rox Architecture\n\n- Switchable storage provider\n- Envelope AES-256-GCM\n".to_vec();
     let md_stored = h
         .provider
         .put_object(PutObjectRequest::new(
@@ -546,7 +555,8 @@ async fn t16_markdown_docx_pdf_range_copy_trash_legacy_s3_and_write_freeze() {
     assert_eq!(md_read.content_type, "text/markdown");
 
     // 2. DOCX source upload + simulated DOCX -> PDF conversion output on Google Drive.
-    let docx_bytes = b"PK\x03\x04\x14\x00\x00\x00docx-source-payload-with-office-xml-parts".to_vec();
+    let docx_bytes =
+        b"PK\x03\x04\x14\x00\x00\x00docx-source-payload-with-office-xml-parts".to_vec();
     let docx_mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
     let docx_stored = h
         .provider
@@ -559,7 +569,10 @@ async fn t16_markdown_docx_pdf_range_copy_trash_legacy_s3_and_write_freeze() {
         ))
         .await
         .expect("store docx");
-    assert_eq!(docx_stored.record.provider, StorageProviderKind::GoogleDrive);
+    assert_eq!(
+        docx_stored.record.provider,
+        StorageProviderKind::GoogleDrive
+    );
     let docx_read = h
         .provider
         .get_object(GetObjectRequest::new(user_a, "doc-word", "v1"))
@@ -567,7 +580,8 @@ async fn t16_markdown_docx_pdf_range_copy_trash_legacy_s3_and_write_freeze() {
         .expect("read docx before conversion");
     assert_eq!(docx_read.bytes, docx_bytes);
 
-    let pdf_bytes = b"%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n%%EOF\n".to_vec();
+    let pdf_bytes =
+        b"%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n%%EOF\n".to_vec();
     let pdf_stored = h
         .provider
         .put_object(PutObjectRequest::new(
@@ -703,7 +717,13 @@ async fn t16_markdown_docx_pdf_range_copy_trash_legacy_s3_and_write_freeze() {
         Err(StorageError::Trashed { .. })
     ));
     let about_while_trashed = h.drive_transport.about().await.expect("about");
-    assert!(about_while_trashed.storage_quota.usage_in_drive_trash.unwrap_or(0) > 0);
+    assert!(
+        about_while_trashed
+            .storage_quota
+            .usage_in_drive_trash
+            .unwrap_or(0)
+            > 0
+    );
 
     // Restore makes object readable again without changing quota.
     let restored = h
@@ -1045,10 +1065,7 @@ async fn t15_http_drive_transport_about_owner_and_error_classification_via_wirem
     assert_eq!(about.storage_quota.usage_in_drive, Some(40_000));
     assert_eq!(about.storage_quota.usage_in_drive_trash, Some(2_000));
 
-    let err_401 = transport
-        .download_file("file_401")
-        .await
-        .expect_err("401");
+    let err_401 = transport.download_file("file_401").await.expect_err("401");
     assert_eq!(err_401.kind, DriveErrorKind::AuthRevoked);
     assert!(!err_401.is_retryable());
 
@@ -1066,10 +1083,7 @@ async fn t15_http_drive_transport_about_owner_and_error_classification_via_wirem
     assert_eq!(err_perm.kind, DriveErrorKind::PermissionDenied);
     assert!(!err_perm.is_retryable());
 
-    let err_429 = transport
-        .download_file("file_429")
-        .await
-        .expect_err("429");
+    let err_429 = transport.download_file("file_429").await.expect_err("429");
     assert_eq!(
         err_429.kind,
         DriveErrorKind::RateLimited {

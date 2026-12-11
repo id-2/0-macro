@@ -195,11 +195,7 @@ impl WebAuthnConfig {
 pub fn normalize_origin(raw: &str) -> Option<String> {
     let url = url::Url::parse(raw.trim()).ok()?;
     let origin = url.origin().ascii_serialization();
-    if origin == "null" {
-        None
-    } else {
-        Some(origin)
-    }
+    if origin == "null" { None } else { Some(origin) }
 }
 
 /// WebAuthn ceremony type matching `webauthn_challenges.ceremony`.
@@ -501,7 +497,9 @@ pub fn decode_cbor_prefix(bytes: &[u8]) -> Result<(CborValue, usize), WebAuthnEr
 pub fn decode_cbor_exact(bytes: &[u8]) -> Result<CborValue, WebAuthnError> {
     let (value, consumed) = decode_cbor_prefix(bytes)?;
     if consumed != bytes.len() {
-        return Err(WebAuthnError::MalformedCbor("trailing bytes after CBOR item"));
+        return Err(WebAuthnError::MalformedCbor(
+            "trailing bytes after CBOR item",
+        ));
     }
     Ok(value)
 }
@@ -567,7 +565,9 @@ fn decode_cbor_item(
     depth: usize,
 ) -> Result<CborValue, WebAuthnError> {
     if depth > MAX_CBOR_DEPTH {
-        return Err(WebAuthnError::MalformedCbor("max CBOR nesting depth exceeded"));
+        return Err(WebAuthnError::MalformedCbor(
+            "max CBOR nesting depth exceeded",
+        ));
     }
     if *cursor >= bytes.len() {
         return Err(WebAuthnError::MalformedCbor("unexpected EOF"));
@@ -621,7 +621,9 @@ fn decode_cbor_item(
             let count = usize::try_from(read_cbor_arg(bytes, cursor, ai)?)
                 .map_err(|_| WebAuthnError::MalformedCbor("array length overflow"))?;
             if count > bytes.len().saturating_sub(*cursor) {
-                return Err(WebAuthnError::MalformedCbor("array exceeds remaining input"));
+                return Err(WebAuthnError::MalformedCbor(
+                    "array exceeds remaining input",
+                ));
             }
             let mut items = Vec::with_capacity(count);
             for _ in 0..count {
@@ -875,7 +877,9 @@ pub fn verify_registration(
     let auth_data_bytes = attestation
         .map_get_text("authData")
         .and_then(CborValue::as_bytes)
-        .ok_or(WebAuthnError::MalformedAttestationObject("missing authData"))?;
+        .ok_or(WebAuthnError::MalformedAttestationObject(
+            "missing authData",
+        ))?;
     let _att_stmt = attestation
         .map_get_text("attStmt")
         .and_then(CborValue::as_map)
@@ -2449,8 +2453,11 @@ mod tests {
                 &AssertionInput {
                     credential_id: &cred_id_b64,
                     client_data_json: &assert_cd_b64,
-                    authenticator_data: &URL_SAFE_NO_PAD
-                        .encode(build_assertion_auth_data("app.rox.one", FLAG_UP, 3)),
+                    authenticator_data: &URL_SAFE_NO_PAD.encode(build_assertion_auth_data(
+                        "app.rox.one",
+                        FLAG_UP,
+                        3
+                    )),
                     signature: &bad_sig_b64,
                 },
             ),
@@ -2656,13 +2663,8 @@ mod tests {
         let reg_challenge = generate_challenge_b64();
         let (reg_cd_b64, _) =
             build_client_data_b64("webauthn.create", &reg_challenge, "https://app.rox.one");
-        let reg_auth = build_registration_auth_data(
-            "app.rox.one",
-            FLAG_UP | FLAG_AT,
-            0,
-            cred_id,
-            &cose_key,
-        );
+        let reg_auth =
+            build_registration_auth_data("app.rox.one", FLAG_UP | FLAG_AT, 0, cred_id, &cose_key);
         let reg = verify_registration(
             &config,
             &reg_challenge,

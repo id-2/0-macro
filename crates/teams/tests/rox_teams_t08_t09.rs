@@ -19,18 +19,18 @@ use teams::{
         model::{CreateTeamError, TeamRole, TeamVisibility, is_generic_email_domain},
         team_service::{
             applications::{
-                InMemoryTeamApplicationsEngine, TeamJoinApplicationError,
-                TeamJoinApplicationStatus,
+                InMemoryTeamApplicationsEngine, TeamJoinApplicationError, TeamJoinApplicationStatus,
             },
             invite_link_v2::{
                 ExchangeInviteRequest, INVITE_INTENT_TTL_SECS, InMemoryInviteLinkV2Engine,
                 InviteExchangeError, InviteExchangeService, InviteLinkV2CryptoError,
-                InviteLinkV2Keyring, InviteRedeemError, InviteRedeemOutcome, PgInviteLinkV2Store,
-                TEAM_BASE_QUOTA_BYTES, format_v2_invite_url,
+                InviteLinkV2Keyring, InviteRedeemError, InviteRedeemOutcome, TEAM_BASE_QUOTA_BYTES,
+                format_v2_invite_url,
             },
         },
     },
     inbound::axum_router::invite_link_v2::{PublicInvitesRouterState, public_invites_full_router},
+    outbound::pg_invite_link_v2::PgInviteLinkV2Store,
 };
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -43,9 +43,8 @@ async fn send_exchange(
     engine: Arc<InMemoryInviteLinkV2Engine>,
     body: Value,
 ) -> (StatusCode, Value) {
-    let router: axum::Router = public_invites_full_router(PublicInvitesRouterState {
-        service: engine,
-    });
+    let router: axum::Router =
+        public_invites_full_router(PublicInvitesRouterState { service: engine });
     let request = Request::builder()
         .method("POST")
         .uri("/public/invites/exchange")
@@ -84,14 +83,30 @@ fn t08_team_creation_is_idempotent_and_get_preview_never_joins_or_bills() {
     ));
     // Negative storage contribution cap is rejected.
     assert!(matches!(
-        engine.create_team_idempotent("idem-bad-3", owner, "Acme", "acme-team", None, Some(-1), now),
+        engine.create_team_idempotent(
+            "idem-bad-3",
+            owner,
+            "Acme",
+            "acme-team",
+            None,
+            Some(-1),
+            now
+        ),
         Err(CreateTeamError::InvalidStorageContribution(-1))
     ));
 
     // First creation binds normalized `@handle`, private profile, 10 GB base quota,
     // 0 default storage contribution, generation-1 v2 invite, and one outbox event.
     let first = engine
-        .create_team_idempotent("idem-create-1", owner, "Acme Labs", "  Acme.Labs  ", None, None, now)
+        .create_team_idempotent(
+            "idem-create-1",
+            owner,
+            "Acme Labs",
+            "  Acme.Labs  ",
+            None,
+            None,
+            now,
+        )
         .expect("create team");
     assert_eq!(first.handle, "acme.labs");
     assert_eq!(first.visibility, TeamVisibility::Private);
@@ -111,7 +126,15 @@ fn t08_team_creation_is_idempotent_and_get_preview_never_joins_or_bills() {
 
     // Retrying with the same idempotency key is strictly idempotent.
     let retry = engine
-        .create_team_idempotent("idem-create-1", owner, "Acme Labs", "acme.labs", None, None, now)
+        .create_team_idempotent(
+            "idem-create-1",
+            owner,
+            "Acme Labs",
+            "acme.labs",
+            None,
+            None,
+            now,
+        )
         .expect("idempotent retry");
     assert_eq!(retry.team_id, first.team_id);
     assert_eq!(retry.handle, first.handle);
@@ -125,7 +148,15 @@ fn t08_team_creation_is_idempotent_and_get_preview_never_joins_or_bills() {
     // Another account cannot claim the same handle.
     let other_owner = Uuid::now_v7();
     assert!(matches!(
-        engine.create_team_idempotent("idem-other", other_owner, "Other", "ACME.LABS", None, None, now),
+        engine.create_team_idempotent(
+            "idem-other",
+            other_owner,
+            "Other",
+            "ACME.LABS",
+            None,
+            None,
+            now
+        ),
         Err(CreateTeamError::HandleTaken)
     ));
 
@@ -163,7 +194,11 @@ fn t08_team_creation_is_idempotent_and_get_preview_never_joins_or_bills() {
 
     // Only explicit authenticated POST redemption joins and increments uses_count / seats.
     let redeemed = engine
-        .redeem_intent(&exchanged.intent_token, visitor, now + Duration::seconds(30))
+        .redeem_intent(
+            &exchanged.intent_token,
+            visitor,
+            now + Duration::seconds(30),
+        )
         .expect("explicit POST redeem joins");
     assert_eq!(
         redeemed,
@@ -179,7 +214,11 @@ fn t08_team_creation_is_idempotent_and_get_preview_never_joins_or_bills() {
 
     // Single-use intentToken cannot be replayed.
     assert_eq!(
-        engine.redeem_intent(&exchanged.intent_token, Uuid::now_v7(), now + Duration::seconds(31)),
+        engine.redeem_intent(
+            &exchanged.intent_token,
+            Uuid::now_v7(),
+            now + Duration::seconds(31)
+        ),
         Err(InviteRedeemError::IntentAlreadyConsumed)
     );
 }
@@ -420,13 +459,17 @@ async fn t09_revocation_of_both_formats_handle_mismatch_expiry_and_last_use_race
         .iter()
         .filter(|o| matches!(o, Ok(InviteRedeemOutcome::Joined { .. })))
         .count();
-    assert!(race_winners <= 1, "expected at most 1 winner, got {race_winners}");
+    assert!(
+        race_winners <= 1,
+        "expected at most 1 winner, got {race_winners}"
+    );
     assert_eq!(engine.link_uses_count(race_link.id), race_winners as i32);
     assert_eq!(engine.billed_seat_count(team_id), 1 + race_winners);
 }
 
 #[test]
-fn t09_concurrent_application_approvals_create_at_most_one_membership_and_reject_other_team_member() {
+fn t09_concurrent_application_approvals_create_at_most_one_membership_and_reject_other_team_member()
+{
     let engine = Arc::new(InMemoryTeamApplicationsEngine::new());
     let team_a = Uuid::now_v7();
     let team_b = Uuid::now_v7();
@@ -517,7 +560,14 @@ fn t09_concurrent_application_approvals_create_at_most_one_membership_and_reject
         .count();
     let conflict_count = results
         .iter()
-        .filter(|r| matches!(r, Err(TeamJoinApplicationError::NotPending(TeamJoinApplicationStatus::Approved))))
+        .filter(|r| {
+            matches!(
+                r,
+                Err(TeamJoinApplicationError::NotPending(
+                    TeamJoinApplicationStatus::Approved
+                ))
+            )
+        })
         .count();
     assert_eq!(ok_count, 1);
     assert_eq!(conflict_count, 1);
@@ -536,9 +586,15 @@ fn t09_concurrent_application_approvals_create_at_most_one_membership_and_reject
         engine.approve_application(app2.id, owner_a, now),
         Err(TeamJoinApplicationError::AlreadyInAnotherTeam)
     ));
-    assert_eq!(engine.account_team(applicant_who_joins_b_later), Some(team_b));
+    assert_eq!(
+        engine.account_team(applicant_who_joins_b_later),
+        Some(team_b)
+    );
     assert_eq!(engine.billed_seat_count(team_a), 1);
-    assert_eq!(engine.bonus_grant_count(team_a, applicant_who_joins_b_later), 0);
+    assert_eq!(
+        engine.bonus_grant_count(team_a, applicant_who_joins_b_later),
+        0
+    );
 
     // 5. Withdraw and reject lifecycle transitions.
     let withdrawn = engine
@@ -565,7 +621,15 @@ fn t09_aes_256_gcm_and_hmac_index_support_recopy_without_plaintext_in_storage() 
     let now = Utc::now();
 
     let created = engine
-        .create_team_idempotent("idem-crypto", owner, "Vault Team", "vault-team", None, None, now)
+        .create_team_idempotent(
+            "idem-crypto",
+            owner,
+            "Vault Team",
+            "vault-team",
+            None,
+            None,
+            now,
+        )
         .expect("create team");
     let original_code = created.initial_invite.code.clone();
     let original_url = created.initial_invite.url.clone();
@@ -715,7 +779,9 @@ async fn m4_pg_invite_intent_created_on_replica_a_redeems_exactly_once_on_replic
     assert_eq!(pending_status, "pending");
     assert_eq!(
         stored_hash.as_slice(),
-        keyring.compute_intent_hmac(&exchanged.intent_token).as_slice()
+        keyring
+            .compute_intent_hmac(&exchanged.intent_token)
+            .as_slice()
     );
     assert_ne!(stored_hash.as_slice(), exchanged.intent_token.as_bytes());
 
@@ -748,7 +814,11 @@ async fn m4_pg_invite_intent_created_on_replica_a_redeems_exactly_once_on_replic
             WHERE token_hash = $1
             "#,
         )
-        .bind(keyring.compute_intent_hmac(&exchanged.intent_token).as_slice())
+        .bind(
+            keyring
+                .compute_intent_hmac(&exchanged.intent_token)
+                .as_slice(),
+        )
         .fetch_one(&pool)
         .await
         .expect("fetch consumed intent row");

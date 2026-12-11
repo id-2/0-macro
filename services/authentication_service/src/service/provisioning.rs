@@ -1557,9 +1557,7 @@ async fn run_provisioning_worker_tick_scoped(
     }
 
     if flags.diagnostic_dry_run_mode {
-        tracing::debug!(
-            "provisioning worker tick skipped: ROX_FLAG_DIAGNOSTIC_DRY_RUN is enabled"
-        );
+        tracing::debug!("provisioning worker tick skipped: ROX_FLAG_DIAGNOSTIC_DRY_RUN is enabled");
         return Ok(ProvisioningWorkerTickReport {
             skipped_dry_run: true,
             ..Default::default()
@@ -2694,14 +2692,16 @@ mod tests {
         assert_eq!(dry_run_report.outbox_events_processed, 0);
         assert_eq!(dry_run_report.operations_processed, 0);
 
-        let still_unpublished: bool = sqlx::query_scalar(
-            "SELECT published_at IS NULL FROM domain_outbox WHERE id = $1",
-        )
-        .bind(outbox_id)
-        .fetch_one(&pool)
-        .await
-        .unwrap();
-        assert!(still_unpublished, "disabled and dry-run must not mutate domain_outbox");
+        let still_unpublished: bool =
+            sqlx::query_scalar("SELECT published_at IS NULL FROM domain_outbox WHERE id = $1")
+                .bind(outbox_id)
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        assert!(
+            still_unpublished,
+            "disabled and dry-run must not mutate domain_outbox"
+        );
 
         // 3. Enabled live mode: drains domain_outbox, seeds and completes all 4 slots.
         let live_report = run_provisioning_worker_tick_scoped(

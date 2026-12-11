@@ -574,7 +574,8 @@ pub fn evaluate_connection_test_preview(
     let estimated_cost_micro_usd = if estimated_tokens == 0 {
         0
     } else {
-        let product = u128::from(estimated_tokens) * u128::from(PREVIEW_ESTIMATE_MICRO_USD_PER_MTOK);
+        let product =
+            u128::from(estimated_tokens) * u128::from(PREVIEW_ESTIMATE_MICRO_USD_PER_MTOK);
         let rounded_up = product.div_ceil(1_000_000);
         u64::try_from(rounded_up).unwrap_or(u64::MAX)
     };
@@ -656,9 +657,13 @@ pub fn evaluate_connection_test_preview(
 /// Outbound port for talking to OmniRoute Core's `/rox/*` management API.
 #[async_trait]
 pub trait InferenceKeyBackend: Send + Sync {
-    async fn ensure_account(&self, account_id: Uuid) -> Result<CoreAccountResponse, InferenceKeyError>;
+    async fn ensure_account(
+        &self,
+        account_id: Uuid,
+    ) -> Result<CoreAccountResponse, InferenceKeyError>;
 
-    async fn get_account(&self, account_id: Uuid) -> Result<CoreAccountResponse, InferenceKeyError>;
+    async fn get_account(&self, account_id: Uuid)
+    -> Result<CoreAccountResponse, InferenceKeyError>;
 
     async fn ensure_default_key(
         &self,
@@ -894,7 +899,10 @@ fn map_core_http_error(status: reqwest::StatusCode, message: String) -> Inferenc
 
 #[async_trait]
 impl InferenceKeyBackend for OmniRouteCoreClient {
-    async fn ensure_account(&self, account_id: Uuid) -> Result<CoreAccountResponse, InferenceKeyError> {
+    async fn ensure_account(
+        &self,
+        account_id: Uuid,
+    ) -> Result<CoreAccountResponse, InferenceKeyError> {
         let body = CoreEnsureAccountBody {
             issuer: &self.config.issuer,
             account_id: account_id.to_string(),
@@ -906,7 +914,10 @@ impl InferenceKeyBackend for OmniRouteCoreClient {
         self.send_json(req).await
     }
 
-    async fn get_account(&self, account_id: Uuid) -> Result<CoreAccountResponse, InferenceKeyError> {
+    async fn get_account(
+        &self,
+        account_id: Uuid,
+    ) -> Result<CoreAccountResponse, InferenceKeyError> {
         let req = self
             .http
             .get(self.endpoint(&format!("/rox/accounts/{account_id}")))
@@ -1002,9 +1013,7 @@ impl InferenceKeyBackend for OmniRouteCoreClient {
         };
         let http_req = self
             .http
-            .patch(self.endpoint(&format!(
-                "/rox/accounts/{account_id}/keys/{encoded_key_id}"
-            )))
+            .patch(self.endpoint(&format!("/rox/accounts/{account_id}/keys/{encoded_key_id}")))
             .json(&body);
         let envelope: CoreKeyEnvelope = self.send_json(http_req).await?;
         Ok(envelope.key)
@@ -1042,9 +1051,7 @@ impl InferenceKeyBackend for OmniRouteCoreClient {
         let encoded_key_id = urlencoding::encode(key_id);
         let req = self
             .http
-            .delete(self.endpoint(&format!(
-                "/rox/accounts/{account_id}/keys/{encoded_key_id}"
-            )))
+            .delete(self.endpoint(&format!("/rox/accounts/{account_id}/keys/{encoded_key_id}")))
             .query(&[("issuer", self.config.issuer.as_str())]);
         let envelope: CoreKeyEnvelope = self.send_json(req).await?;
         Ok(envelope.key)
@@ -1224,7 +1231,9 @@ where
                     .chars()
                     .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, ':' | '_' | '-'))
             {
-                return Err(InferenceKeyError::InvalidInput("invalid key slot".to_owned()));
+                return Err(InferenceKeyError::InvalidInput(
+                    "invalid key slot".to_owned(),
+                ));
             }
             req.slot = Some(trimmed.to_owned());
         }
@@ -1388,7 +1397,8 @@ pub(crate) mod test_support {
         }
 
         pub fn timeout_once_on_default_issuance(self, delay: Duration) -> Self {
-            self.timeout_first_default_call.store(true, Ordering::SeqCst);
+            self.timeout_first_default_call
+                .store(true, Ordering::SeqCst);
             Self {
                 timeout_delay: delay,
                 ..self
@@ -1553,7 +1563,8 @@ pub(crate) mod test_support {
                         .to_owned();
 
                     // Return existing default slot operation (including revoked!) without minting a second key.
-                    if let Some(existing_key_id) = state.default_op_by_account.get(*account_id).cloned()
+                    if let Some(existing_key_id) =
+                        state.default_op_by_account.get(*account_id).cloned()
                         && let Some(existing) = state.keys_by_id.get(&existing_key_id)
                     {
                         return ResponseTemplate::new(200)
@@ -1597,7 +1608,10 @@ pub(crate) mod test_support {
                     state.keys_by_id.insert(key_id, stored);
 
                     // Simulate provider creating the key then dropping/timing out the response once (T17).
-                    if self.timeout_first_default_call.swap(false, Ordering::SeqCst) {
+                    if self
+                        .timeout_first_default_call
+                        .swap(false, Ordering::SeqCst)
+                    {
                         return ResponseTemplate::new(200)
                             .set_delay(self.timeout_delay)
                             .set_body_json(resp_json);
@@ -1614,8 +1628,9 @@ pub(crate) mod test_support {
                         && let Some(existing) = state.keys_by_id.get(&existing_key_id)
                     {
                         if existing.account_id != *account_id {
-                            return ResponseTemplate::new(409)
-                                .set_body_json(json!({ "error": "operationId belongs to another owner" }));
+                            return ResponseTemplate::new(409).set_body_json(
+                                json!({ "error": "operationId belongs to another owner" }),
+                            );
                         }
                         return ResponseTemplate::new(200)
                             .set_body_json(json!({ "operation": op_status_json(existing) }));
@@ -1727,7 +1742,8 @@ pub(crate) mod test_support {
                             serde_json::from_value(lim.clone()).ok()
                         };
                     }
-                    ResponseTemplate::new(200).set_body_json(json!({ "key": key_view_json(stored) }))
+                    ResponseTemplate::new(200)
+                        .set_body_json(json!({ "key": key_view_json(stored) }))
                 }
                 ("POST", ["rox", "accounts", account_id, "keys", key_id, "rotate"]) => {
                     let op_id = body
@@ -1823,8 +1839,9 @@ pub(crate) mod test_support {
                         }
                     }))
                 }
-                _ => ResponseTemplate::new(404)
-                    .set_body_json(json!({ "error": format!("unhandled mock route {method} {path}") })),
+                _ => ResponseTemplate::new(404).set_body_json(
+                    json!({ "error": format!("unhandled mock route {method} {path}") }),
+                ),
             }
         }
     }
@@ -1887,7 +1904,11 @@ mod tests {
             .expect("retry with same operation_id must succeed");
         assert_eq!(op.state, RoxKeyOperationState::Ready);
         let key_id = op.key_id.expect("default key id must be present");
-        assert_eq!(mock.total_created_keys(), 1, "zero orphan keys may be created");
+        assert_eq!(
+            mock.total_created_keys(),
+            1,
+            "zero orphan keys may be created"
+        );
 
         // 3. Listing keys returns metadata only (never plaintext) and marks key claimable.
         let listed = service.list_keys(&caller).await.expect("list keys");
@@ -1939,9 +1960,8 @@ mod tests {
         let mock = MockCoreResponder::new(CORE_TOKEN);
         mock.mount_on(&server).await;
 
-        let client =
-            OmniRouteCoreClient::new(OmniRouteCoreConfig::new(server.uri(), CORE_TOKEN))
-                .expect("build core client");
+        let client = OmniRouteCoreClient::new(OmniRouteCoreConfig::new(server.uri(), CORE_TOKEN))
+            .expect("build core client");
         let service = InferenceKeyService::new(client);
 
         // 1. Cross-domain rejection between Rox app API keys and OmniRoute inference Bearer keys.
@@ -2044,9 +2064,8 @@ mod tests {
         let mock = MockCoreResponder::new(CORE_TOKEN);
         mock.mount_on(&server).await;
 
-        let client =
-            OmniRouteCoreClient::new(OmniRouteCoreConfig::new(server.uri(), CORE_TOKEN))
-                .expect("build core client");
+        let client = OmniRouteCoreClient::new(OmniRouteCoreConfig::new(server.uri(), CORE_TOKEN))
+            .expect("build core client");
         let service = InferenceKeyService::new(client);
 
         let account_id = Uuid::now_v7();
@@ -2107,7 +2126,11 @@ mod tests {
             .expect("re-login returns revoked status");
         assert_eq!(relogin.state, RoxKeyOperationState::Revoked);
         assert_eq!(relogin.key_id.as_deref(), Some(key_id.as_str()));
-        assert_eq!(mock.total_created_keys(), 1, "no second default key created");
+        assert_eq!(
+            mock.total_created_keys(),
+            1,
+            "no second default key created"
+        );
 
         let listed = service.list_keys(&caller).await.expect("list after revoke");
         assert_eq!(listed.len(), 1);
@@ -2131,9 +2154,8 @@ mod tests {
         let mock = MockCoreResponder::new(CORE_TOKEN);
         mock.mount_on(&server).await;
 
-        let client =
-            OmniRouteCoreClient::new(OmniRouteCoreConfig::new(server.uri(), CORE_TOKEN))
-                .expect("build core client");
+        let client = OmniRouteCoreClient::new(OmniRouteCoreConfig::new(server.uri(), CORE_TOKEN))
+            .expect("build core client");
         let service = InferenceKeyService::new(client);
 
         let account_id = Uuid::now_v7();

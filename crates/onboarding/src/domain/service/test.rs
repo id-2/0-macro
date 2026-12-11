@@ -163,7 +163,10 @@ fn suggested_team_domain_offers_custom_domains_only() {
     // the teams service applies when claiming a domain on create.
     let corporate =
         MacroUserIdStr::try_from("macro|tester@acme.com".to_string()).expect("valid test user id");
-    assert_eq!(suggested_team_domain(&corporate).as_deref(), Some("acme.com"));
+    assert_eq!(
+        suggested_team_domain(&corporate).as_deref(),
+        Some("acme.com")
+    );
 
     // First-party Rox mailbox domain: must never be suggested as a domain team.
     assert_eq!(suggested_team_domain(&user()), None);

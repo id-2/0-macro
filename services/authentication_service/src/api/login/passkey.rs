@@ -6,9 +6,7 @@ use axum::{
 };
 use chrono::Duration;
 use macro_auth::constant::{ROX_REGISTRATION_SESSION_COOKIE, SessionCookieScope};
-use macro_authorization::{
-    MacroUserAuthentication, OptionalMacroAuthorizationExtractor, UserOnly,
-};
+use macro_authorization::{MacroUserAuthentication, OptionalMacroAuthorizationExtractor, UserOnly};
 use macro_db_client::user::account::AccountStatus;
 use tower_cookies::Cookies;
 use uuid::Uuid;
@@ -116,9 +114,7 @@ fn map_webauthn_error(err: WebAuthnError) -> Response {
         WebAuthnError::SignCountRegression { .. } => {
             text(StatusCode::BAD_REQUEST, "cloned authenticator detected")
         }
-        WebAuthnError::CredentialIdMismatch => {
-            text(StatusCode::BAD_REQUEST, "credential mismatch")
-        }
+        WebAuthnError::CredentialIdMismatch => text(StatusCode::BAD_REQUEST, "credential mismatch"),
         WebAuthnError::UnsupportedAlgorithm => {
             text(StatusCode::BAD_REQUEST, "unsupported public key algorithm")
         }
@@ -230,7 +226,11 @@ async fn authorize_passkey_registration_async(
     requested_attempt_id: Option<Uuid>,
 ) -> Result<PasskeyRegistrationAuth, Response> {
     if let Some(tok) = reg_token {
-        let Some(session) = store.validate_async(tok).await.map_err(map_webauthn_error)? else {
+        let Some(session) = store
+            .validate_async(tok)
+            .await
+            .map_err(map_webauthn_error)?
+        else {
             return Err(text(
                 StatusCode::UNAUTHORIZED,
                 "registration session expired",
@@ -340,7 +340,11 @@ pub(in crate::api) async fn lookup(
         .await
         .map_err(map_webauthn_error)?;
 
-    Ok((StatusCode::OK, Json(serde_json::json!({ "stored": stored }))).into_response())
+    Ok((
+        StatusCode::OK,
+        Json(serde_json::json!({ "stored": stored })),
+    )
+        .into_response())
 }
 
 /// Starts a passkey ceremony by persisting a one-time challenge bound to
@@ -644,7 +648,8 @@ pub(in crate::api) async fn assert_passkey(
     .await
     .map_err(map_webauthn_error)?;
 
-    let cred_id_bytes = webauthn::decode_b64_bytes(&req.credential_id).map_err(map_webauthn_error)?;
+    let cred_id_bytes =
+        webauthn::decode_b64_bytes(&req.credential_id).map_err(map_webauthn_error)?;
     let stored = webauthn::find_active_credential_for_email_and_id(&ctx.db, &email, &cred_id_bytes)
         .await
         .map_err(map_webauthn_error)?

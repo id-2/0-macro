@@ -145,9 +145,8 @@ impl MasterKey {
 
     /// Decodes a 64-character hex string into a [`MasterKey`].
     pub fn from_hex(hex_str: &str) -> Result<Self, CryptoError> {
-        let decoded = Zeroizing::new(
-            hex::decode(hex_str.trim()).map_err(|_| CryptoError::InvalidMasterKey)?,
-        );
+        let decoded =
+            Zeroizing::new(hex::decode(hex_str.trim()).map_err(|_| CryptoError::InvalidMasterKey)?);
         let bytes: [u8; AES_KEY_LEN] = decoded
             .as_slice()
             .try_into()
@@ -276,9 +275,10 @@ impl OwnerKeyRing {
             )
             .map_err(|_| CryptoError::EncryptFailed)?;
 
-        guard
-            .wrapped_keks
-            .insert((owner, key_id.clone()), WrappedOwnerKek { nonce, ciphertext });
+        guard.wrapped_keks.insert(
+            (owner, key_id.clone()),
+            WrappedOwnerKek { nonce, ciphertext },
+        );
         guard.active_version.insert(owner, next_version);
         Ok(key_id)
     }

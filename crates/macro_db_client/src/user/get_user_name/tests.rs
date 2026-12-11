@@ -25,8 +25,7 @@ async fn test_get_user_names_with_email_basic(pool: Pool<Postgres>) -> anyhow::R
     ])?;
 
     let mut names =
-        get_user_names_with_email(&pool, "macro|user_profile_1@rox.one", user_profile_ids)
-            .await?;
+        get_user_names_with_email(&pool, "macro|user_profile_1@rox.one", user_profile_ids).await?;
     names.sort_by(|a, b| a.id.cmp(&b.id));
 
     assert_eq!(names.len(), 2);
@@ -51,8 +50,7 @@ async fn test_get_user_names_with_email_fallback_to_contact(
     let user_profile_ids = parse_user_ids(vec!["macro|user_profile_3@rox.one"])?;
 
     let names =
-        get_user_names_with_email(&pool, "macro|user_profile_1@rox.one", user_profile_ids)
-            .await?;
+        get_user_names_with_email(&pool, "macro|user_profile_1@rox.one", user_profile_ids).await?;
 
     assert_eq!(names.len(), 1);
     assert_eq!(names[0].id, "macro|user_profile_3@rox.one");
@@ -68,8 +66,7 @@ async fn test_get_user_names_with_email_contact_only(pool: Pool<Postgres>) -> an
     let user_profile_ids = parse_user_ids(vec!["macro|contact@example.com"])?;
 
     let names =
-        get_user_names_with_email(&pool, "macro|user_profile_1@rox.one", user_profile_ids)
-            .await?;
+        get_user_names_with_email(&pool, "macro|user_profile_1@rox.one", user_profile_ids).await?;
 
     assert_eq!(names.len(), 1);
     assert_eq!(names[0].id, "macro|contact@example.com");
@@ -89,8 +86,7 @@ async fn test_get_user_names_with_email_mixed(pool: Pool<Postgres>) -> anyhow::R
     ])?;
 
     let mut names =
-        get_user_names_with_email(&pool, "macro|user_profile_1@rox.one", user_profile_ids)
-            .await?;
+        get_user_names_with_email(&pool, "macro|user_profile_1@rox.one", user_profile_ids).await?;
     names.sort_by(|a, b| a.id.cmp(&b.id));
 
     assert_eq!(names.len(), 3);
@@ -116,8 +112,7 @@ async fn test_get_user_names_with_email_not_found(pool: Pool<Postgres>) -> anyho
     let user_profile_ids = parse_user_ids(vec!["macro|nonexistent@example.com"])?;
 
     let names =
-        get_user_names_with_email(&pool, "macro|user_profile_1@rox.one", user_profile_ids)
-            .await?;
+        get_user_names_with_email(&pool, "macro|user_profile_1@rox.one", user_profile_ids).await?;
 
     // Should return empty list for users that don't exist
     assert_eq!(names.len(), 0);
@@ -133,8 +128,7 @@ async fn deduplicates_requested_user_ids(pool: Pool<Postgres>) -> anyhow::Result
     ])?;
 
     let names =
-        get_user_names_with_email(&pool, "macro|user_profile_1@rox.one", user_profile_ids)
-            .await?;
+        get_user_names_with_email(&pool, "macro|user_profile_1@rox.one", user_profile_ids).await?;
 
     assert_eq!(names.len(), 1);
     assert_eq!(names[0].id, "macro|user_profile_1@rox.one");
@@ -154,8 +148,7 @@ async fn uses_macro_names_if_either_first_or_last_present(
     ])?;
 
     let mut names =
-        get_user_names_with_email(&pool, "macro|user_profile_1@rox.one", user_profile_ids)
-            .await?;
+        get_user_names_with_email(&pool, "macro|user_profile_1@rox.one", user_profile_ids).await?;
     names.sort_by(|a, b| a.id.cmp(&b.id));
 
     let u4 = names

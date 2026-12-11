@@ -111,7 +111,8 @@ pub async fn claim_handle(
         Err(error) => return Err(ClaimHandleError::Database(error)),
     };
 
-    let account_id = resolve_or_create_account_id_in_tx(&mut tx, fusionauth_user_id, &email).await?;
+    let account_id =
+        resolve_or_create_account_id_in_tx(&mut tx, fusionauth_user_id, &email).await?;
 
     match claim_handle_for_account_in_tx(&mut tx, account_id, handle, None).await {
         Ok(_) => {

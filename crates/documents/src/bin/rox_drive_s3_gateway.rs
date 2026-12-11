@@ -10,12 +10,11 @@ use std::sync::Arc;
 
 use anyhow::Context as _;
 use documents::outbound::storage_provider::{
-    DEFAULT_RESUMABLE_CHUNK_SIZE_BYTES, DriveOAuthRefreshConfig, DriveOwnerPolicy,
-    DriveTransport, EnvelopeCipher, GoogleDriveAdapter, HttpDriveTransport,
-    InMemoryS3PointerIndex, InMemoryStorageObjectRegistry, MasterKey, OwnerKeyRing,
-    ROX_DRIVE_EXPECTED_OWNER_ENV, ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID_ENV,
-    S3GatewayAuthConfig, S3GatewayConfig, S3GatewayState, S3PointerIndex, StorageObjectRegistry,
-    s3_gateway_router,
+    DEFAULT_RESUMABLE_CHUNK_SIZE_BYTES, DriveOAuthRefreshConfig, DriveOwnerPolicy, DriveTransport,
+    EnvelopeCipher, GoogleDriveAdapter, HttpDriveTransport, InMemoryS3PointerIndex,
+    InMemoryStorageObjectRegistry, MasterKey, OwnerKeyRing, ROX_DRIVE_EXPECTED_OWNER_ENV,
+    ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID_ENV, S3GatewayAuthConfig, S3GatewayConfig,
+    S3GatewayState, S3PointerIndex, StorageObjectRegistry, s3_gateway_router,
 };
 use tracing_subscriber::EnvFilter;
 
@@ -41,13 +40,9 @@ fn build_drive_transport() -> anyhow::Result<HttpDriveTransport> {
         optional_env("ROX_DRIVE_OAUTH_CLIENT_SECRET"),
         optional_env("ROX_DRIVE_OAUTH_REFRESH_TOKEN"),
     ) {
-        (Some(client_id), Some(client_secret), Some(refresh_token)) => {
-            Some(DriveOAuthRefreshConfig::new(
-                client_id,
-                client_secret,
-                refresh_token,
-            ))
-        }
+        (Some(client_id), Some(client_secret), Some(refresh_token)) => Some(
+            DriveOAuthRefreshConfig::new(client_id, client_secret, refresh_token),
+        ),
         (None, None, None) => None,
         _ => {
             anyhow::bail!(
@@ -58,7 +53,9 @@ fn build_drive_transport() -> anyhow::Result<HttpDriveTransport> {
     };
 
     match (access_token, refresh_config) {
-        (Some(token), Some(refresh)) => Ok(HttpDriveTransport::new(token).with_oauth_refresh(refresh)),
+        (Some(token), Some(refresh)) => {
+            Ok(HttpDriveTransport::new(token).with_oauth_refresh(refresh))
+        }
         (Some(token), None) => Ok(HttpDriveTransport::new(token)),
         (None, Some(refresh)) => Ok(HttpDriveTransport::from_oauth_refresh(refresh)),
         (None, None) => anyhow::bail!(
@@ -90,11 +87,17 @@ async fn main() -> anyhow::Result<()> {
     let expected_owner_permission_id = required_env(ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID_ENV)?;
     let env_name = optional_env("ROX_DRIVE_ENV").unwrap_or_else(|| "dev".to_owned());
     let safety_margin_bytes = optional_env("ROX_DRIVE_SAFETY_MARGIN_BYTES")
-        .map(|v| v.parse::<i64>().context("invalid ROX_DRIVE_SAFETY_MARGIN_BYTES"))
+        .map(|v| {
+            v.parse::<i64>()
+                .context("invalid ROX_DRIVE_SAFETY_MARGIN_BYTES")
+        })
         .transpose()?
         .unwrap_or(0);
     let chunk_size_bytes = optional_env("ROX_DRIVE_CHUNK_SIZE_BYTES")
-        .map(|v| v.parse::<usize>().context("invalid ROX_DRIVE_CHUNK_SIZE_BYTES"))
+        .map(|v| {
+            v.parse::<usize>()
+                .context("invalid ROX_DRIVE_CHUNK_SIZE_BYTES")
+        })
         .transpose()?
         .unwrap_or(DEFAULT_RESUMABLE_CHUNK_SIZE_BYTES);
 

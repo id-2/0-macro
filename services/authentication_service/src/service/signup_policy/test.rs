@@ -78,10 +78,9 @@ fn allow_all_rejects_issued_rox_mailbox_domain_and_plus_aliases() {
 
 #[test]
 fn allowlist_policy_rejects_unlisted_rox_domain_and_plus_aliases() {
-    let policy = SignupPolicy::from_allowlist_json(
-        r#"["person@example.test", "existing.staff@rox.one"]"#,
-    )
-    .expect("valid allowlist");
+    let policy =
+        SignupPolicy::from_allowlist_json(r#"["person@example.test", "existing.staff@rox.one"]"#)
+            .expect("valid allowlist");
 
     // Existing explicitly listed address still works.
     assert!(

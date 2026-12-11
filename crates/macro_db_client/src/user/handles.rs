@@ -166,8 +166,9 @@ pub struct HandleRecord {
 fn decode_handle_row(row: &sqlx::postgres::PgRow) -> Result<HandleRecord, sqlx::Error> {
     let owner_kind_str: String = row.try_get("owner_kind")?;
     let state_str: String = row.try_get("state")?;
-    let owner_kind = HandleOwnerKind::parse(&owner_kind_str)
-        .ok_or_else(|| sqlx::Error::Decode(format!("unknown owner_kind: {owner_kind_str}").into()))?;
+    let owner_kind = HandleOwnerKind::parse(&owner_kind_str).ok_or_else(|| {
+        sqlx::Error::Decode(format!("unknown owner_kind: {owner_kind_str}").into())
+    })?;
     let state = HandleState::parse(&state_str)
         .ok_or_else(|| sqlx::Error::Decode(format!("unknown handle state: {state_str}").into()))?;
 
@@ -207,8 +208,8 @@ pub async fn reserve_handle(
     reservation_id: Uuid,
     ttl: Duration,
 ) -> Result<HandleReservation, HandleError> {
-    let handle =
-        MailboxHandle::parse_normalized(normalized_handle).map_err(|_| HandleError::InvalidOrReserved)?;
+    let handle = MailboxHandle::parse_normalized(normalized_handle)
+        .map_err(|_| HandleError::InvalidOrReserved)?;
     let ttl_secs = ttl.num_seconds().max(1) as f64;
 
     let mut tx = db.begin().await?;
@@ -307,8 +308,8 @@ pub async fn extend_reservation(
     reservation_id: Uuid,
     ttl: Duration,
 ) -> Result<HandleReservation, HandleError> {
-    let handle =
-        MailboxHandle::parse_normalized(normalized_handle).map_err(|_| HandleError::InvalidOrReserved)?;
+    let handle = MailboxHandle::parse_normalized(normalized_handle)
+        .map_err(|_| HandleError::InvalidOrReserved)?;
     let ttl_secs = ttl.num_seconds().max(1) as f64;
 
     let row = sqlx::query(
@@ -440,7 +441,9 @@ pub async fn claim_handle_for_account_in_tx(
                 .await?;
 
                 return match current_state.as_deref() {
-                    Some("active" | "retired" | "system_reserved") => Err(HandleError::AlreadyTaken),
+                    Some("active" | "retired" | "system_reserved") => {
+                        Err(HandleError::AlreadyTaken)
+                    }
                     _ => Err(HandleError::ReservationExpired),
                 };
             }
@@ -502,10 +505,11 @@ pub async fn claim_handle_for_account(
     normalized_handle: &str,
     reservation_id_opt: Option<Uuid>,
 ) -> Result<HandleRecord, HandleError> {
-    let handle =
-        MailboxHandle::parse_normalized(normalized_handle).map_err(|_| HandleError::InvalidOrReserved)?;
+    let handle = MailboxHandle::parse_normalized(normalized_handle)
+        .map_err(|_| HandleError::InvalidOrReserved)?;
     let mut tx = db.begin().await?;
-    let record = claim_handle_for_account_in_tx(&mut tx, account_id, &handle, reservation_id_opt).await?;
+    let record =
+        claim_handle_for_account_in_tx(&mut tx, account_id, &handle, reservation_id_opt).await?;
     tx.commit().await?;
     Ok(record)
 }
@@ -603,8 +607,8 @@ pub async fn claim_handle_for_team(
     team_id: Uuid,
     normalized_handle: &str,
 ) -> Result<HandleRecord, HandleError> {
-    let handle =
-        MailboxHandle::parse_normalized(normalized_handle).map_err(|_| HandleError::InvalidOrReserved)?;
+    let handle = MailboxHandle::parse_normalized(normalized_handle)
+        .map_err(|_| HandleError::InvalidOrReserved)?;
     let mut tx = db.begin().await?;
     let record = claim_handle_for_team_in_tx(&mut tx, team_id, &handle).await?;
     tx.commit().await?;
@@ -687,8 +691,8 @@ impl HandleRegistryEngine {
         ttl: Duration,
         now: DateTime<Utc>,
     ) -> Result<HandleReservation, HandleError> {
-        let handle =
-            MailboxHandle::parse_normalized(raw_handle).map_err(|_| HandleError::InvalidOrReserved)?;
+        let handle = MailboxHandle::parse_normalized(raw_handle)
+            .map_err(|_| HandleError::InvalidOrReserved)?;
         let normalized = handle.into_string();
         let ttl = Duration::seconds(ttl.num_seconds().max(1));
         let expires_at = now + ttl;
@@ -752,8 +756,8 @@ impl HandleRegistryEngine {
         ttl: Duration,
         now: DateTime<Utc>,
     ) -> Result<HandleReservation, HandleError> {
-        let handle =
-            MailboxHandle::parse_normalized(raw_handle).map_err(|_| HandleError::InvalidOrReserved)?;
+        let handle = MailboxHandle::parse_normalized(raw_handle)
+            .map_err(|_| HandleError::InvalidOrReserved)?;
         let normalized = handle.into_string();
         let ttl = Duration::seconds(ttl.num_seconds().max(1));
 
@@ -788,8 +792,8 @@ impl HandleRegistryEngine {
         reservation_id_opt: Option<Uuid>,
         now: DateTime<Utc>,
     ) -> Result<HandleRecord, HandleError> {
-        let handle =
-            MailboxHandle::parse_normalized(raw_handle).map_err(|_| HandleError::InvalidOrReserved)?;
+        let handle = MailboxHandle::parse_normalized(raw_handle)
+            .map_err(|_| HandleError::InvalidOrReserved)?;
         let normalized = handle.into_string();
 
         if let Some(current_active) = self.active_by_account.get(&account_id) {
@@ -871,8 +875,8 @@ impl HandleRegistryEngine {
         raw_handle: &str,
         now: DateTime<Utc>,
     ) -> Result<HandleRecord, HandleError> {
-        let handle =
-            MailboxHandle::parse_normalized(raw_handle).map_err(|_| HandleError::InvalidOrReserved)?;
+        let handle = MailboxHandle::parse_normalized(raw_handle)
+            .map_err(|_| HandleError::InvalidOrReserved)?;
         let normalized = handle.into_string();
 
         if let Some(current_active) = self.active_by_team.get(&team_id) {
@@ -1033,7 +1037,12 @@ mod tests {
         assert_eq!(reserved.expires_at, now + Duration::minutes(15));
 
         assert!(matches!(
-            engine.reserve_handle("ALICE", res_b, default_reservation_ttl(), now + Duration::seconds(1)),
+            engine.reserve_handle(
+                "ALICE",
+                res_b,
+                default_reservation_ttl(),
+                now + Duration::seconds(1)
+            ),
             Err(HandleError::AlreadyTaken)
         ));
 
@@ -1072,7 +1081,12 @@ mod tests {
 
         // Confirmed progress extends attempt A's reservation by another 15 minutes.
         let extended = engine
-            .extend_reservation("ada", res_a, default_reservation_ttl(), t0 + Duration::minutes(10))
+            .extend_reservation(
+                "ada",
+                res_a,
+                default_reservation_ttl(),
+                t0 + Duration::minutes(10),
+            )
             .expect("extend live reservation");
         assert_eq!(extended.expires_at, t0 + Duration::minutes(25));
 
@@ -1214,7 +1228,12 @@ mod tests {
         // Database-level `system_reserved` rows are also never claimable.
         engine.seed_system_reserved("future-route");
         assert!(matches!(
-            engine.reserve_handle("future-route", Uuid::new_v4(), default_reservation_ttl(), now),
+            engine.reserve_handle(
+                "future-route",
+                Uuid::new_v4(),
+                default_reservation_ttl(),
+                now
+            ),
             Err(HandleError::AlreadyTaken)
         ));
         assert!(matches!(

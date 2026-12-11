@@ -237,8 +237,11 @@ pub trait S3PointerIndex: Send + Sync {
     async fn put(&self, pointer: S3ObjectPointer) -> Result<Option<S3ObjectPointer>, StorageError>;
 
     /// Removes and returns the active pointer for `(bucket, key)`, if present.
-    async fn delete(&self, bucket: &str, key: &str)
-    -> Result<Option<S3ObjectPointer>, StorageError>;
+    async fn delete(
+        &self,
+        bucket: &str,
+        key: &str,
+    ) -> Result<Option<S3ObjectPointer>, StorageError>;
 
     /// Lists all active pointers in `bucket` whose key starts with `prefix`, sorted lexicographically by key.
     async fn list_prefix(
@@ -801,30 +804,22 @@ async fn handle_put_object(
         .await
         .map_err(|err| S3XmlError::from_storage_error(err, &resource))?;
 
-    let drive_file_id = receipt
-        .record
-        .external_file_id
-        .clone()
-        .ok_or_else(|| {
-            S3XmlError::new(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "InternalError",
-                "drive upload succeeded without returning fileId",
-                &resource,
-            )
-        })?;
-    let parent_folder_id = receipt
-        .record
-        .parent_folder_id
-        .clone()
-        .ok_or_else(|| {
-            S3XmlError::new(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "InternalError",
-                "drive upload succeeded without parent_folder_id",
-                &resource,
-            )
-        })?;
+    let drive_file_id = receipt.record.external_file_id.clone().ok_or_else(|| {
+        S3XmlError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "InternalError",
+            "drive upload succeeded without returning fileId",
+            &resource,
+        )
+    })?;
+    let parent_folder_id = receipt.record.parent_folder_id.clone().ok_or_else(|| {
+        S3XmlError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "InternalError",
+            "drive upload succeeded without parent_folder_id",
+            &resource,
+        )
+    })?;
     let key_id = receipt.record.key_id.clone().ok_or_else(|| {
         S3XmlError::new(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -833,18 +828,14 @@ async fn handle_put_object(
             &resource,
         )
     })?;
-    let ciphertext_sha256 = receipt
-        .record
-        .ciphertext_sha256
-        .clone()
-        .ok_or_else(|| {
-            S3XmlError::new(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "InternalError",
-                "drive upload succeeded without ciphertext_sha256",
-                &resource,
-            )
-        })?;
+    let ciphertext_sha256 = receipt.record.ciphertext_sha256.clone().ok_or_else(|| {
+        S3XmlError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "InternalError",
+            "drive upload succeeded without ciphertext_sha256",
+            &resource,
+        )
+    })?;
 
     if let Err(err) = state.registry.upsert(&receipt.record).await {
         let _ = state.drive.delete_permanently(owner, &receipt.record).await;
@@ -998,20 +989,25 @@ async fn handle_get_object(
         .await
         .map_err(|err| S3XmlError::from_storage_error(err, &resource))?;
 
-    if let Some(range_raw) = req.headers().get(header::RANGE).and_then(|v| v.to_str().ok()) {
+    if let Some(range_raw) = req
+        .headers()
+        .get(header::RANGE)
+        .and_then(|v| v.to_str().ok())
+    {
         let total_len = plaintext.len();
-        let (start, end_inclusive) = parse_http_byte_range(range_raw, total_len).ok_or_else(|| {
-            let mut err = S3XmlError::new(
-                StatusCode::RANGE_NOT_SATISFIABLE,
-                "InvalidRange",
-                "The requested range is not satisfiable.",
-                &resource,
-            );
-            if let Ok(cr) = HeaderValue::from_str(&format!("bytes */{total_len}")) {
-                err = err.with_header(header::CONTENT_RANGE, cr);
-            }
-            err
-        })?;
+        let (start, end_inclusive) =
+            parse_http_byte_range(range_raw, total_len).ok_or_else(|| {
+                let mut err = S3XmlError::new(
+                    StatusCode::RANGE_NOT_SATISFIABLE,
+                    "InvalidRange",
+                    "The requested range is not satisfiable.",
+                    &resource,
+                );
+                if let Ok(cr) = HeaderValue::from_str(&format!("bytes */{total_len}")) {
+                    err = err.with_header(header::CONTENT_RANGE, cr);
+                }
+                err
+            })?;
 
         let slice = plaintext[start..=end_inclusive].to_vec();
         let slice_len = slice.len();
@@ -1067,7 +1063,11 @@ async fn handle_delete_object(
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
-fn attach_object_headers(headers: &mut HeaderMap, pointer: &S3ObjectPointer, content_length: usize) {
+fn attach_object_headers(
+    headers: &mut HeaderMap,
+    pointer: &S3ObjectPointer,
+    content_length: usize,
+) {
     if let Ok(v) = HeaderValue::from_str(&content_length.to_string()) {
         headers.insert(header::CONTENT_LENGTH, v);
     }
@@ -1619,7 +1619,10 @@ fn parse_signed_headers(raw: &str, resource: &str) -> Result<Vec<String>, S3XmlE
             resource,
         ));
     }
-    let headers: Vec<String> = raw.split(';').map(|h| h.trim().to_ascii_lowercase()).collect();
+    let headers: Vec<String> = raw
+        .split(';')
+        .map(|h| h.trim().to_ascii_lowercase())
+        .collect();
     if !headers.iter().any(|h| h == "host") {
         return Err(S3XmlError::new(
             StatusCode::FORBIDDEN,
@@ -1681,9 +1684,8 @@ fn compute_sigv4_signature(
         "{}/{}/{}/aws4_request",
         scope.date_stamp, scope.region, scope.service
     );
-    let string_to_sign = format!(
-        "{AWS4_ALGORITHM}\n{amz_date}\n{credential_scope}\n{canonical_request_hash}"
-    );
+    let string_to_sign =
+        format!("{AWS4_ALGORITHM}\n{amz_date}\n{credential_scope}\n{canonical_request_hash}");
 
     let signing_key = derive_sigv4_signing_key(
         secret_access_key,
@@ -1981,8 +1983,12 @@ pub fn sign_sigv4_headers(
         "{AWS4_ALGORITHM}\n{amz_date}\n{credential_scope}\n{}",
         sha256_hex(canonical_request.as_bytes()),
     );
-    let signing_key =
-        derive_sigv4_signing_key(&auth.secret_access_key, &date_stamp, &auth.region, &auth.service);
+    let signing_key = derive_sigv4_signing_key(
+        &auth.secret_access_key,
+        &date_stamp,
+        &auth.region,
+        &auth.service,
+    );
     let signature = hex::encode(hmac_sha256(&signing_key, string_to_sign.as_bytes()));
 
     let authorization = format!(
@@ -2068,8 +2074,12 @@ pub fn presign_sigv4_url(
         "{AWS4_ALGORITHM}\n{amz_date}\n{credential_scope}\n{}",
         sha256_hex(canonical_request.as_bytes()),
     );
-    let signing_key =
-        derive_sigv4_signing_key(&auth.secret_access_key, &date_stamp, &auth.region, &auth.service);
+    let signing_key = derive_sigv4_signing_key(
+        &auth.secret_access_key,
+        &date_stamp,
+        &auth.region,
+        &auth.service,
+    );
     let signature = hex::encode(hmac_sha256(&signing_key, string_to_sign.as_bytes()));
 
     format!("{canonical_uri}?{canonical_query}&X-Amz-Signature={signature}")

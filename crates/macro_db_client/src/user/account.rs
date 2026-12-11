@@ -352,7 +352,11 @@ impl AccountIdentityModel {
         if !self.accounts.contains_key(&account_id) {
             return Err(AccountIdentityError::AccountNotFound);
         }
-        let address = format!("{}@{}", handle.to_ascii_lowercase(), macro_user_id::handle::ROX_MAIL_DOMAIN);
+        let address = format!(
+            "{}@{}",
+            handle.to_ascii_lowercase(),
+            macro_user_id::handle::ROX_MAIL_DOMAIN
+        );
         if let Some(&existing_owner) = self.issued_mailboxes.get(&address)
             && existing_owner != account_id
         {
@@ -388,13 +392,15 @@ impl AccountIdentityModel {
 
         self.profile_to_account.remove(old_profile_id);
         self.profile_to_account.insert(new_profile_id, account_id);
-        self.macro_user_to_account.insert(new_macro_user_id, account_id);
+        self.macro_user_to_account
+            .insert(new_macro_user_id, account_id);
         Ok(())
     }
 
     /// Registers a service agent profile separately from human accounts.
     pub fn register_service_agent(&mut self, agent_profile_id: &str) {
-        self.agent_profiles.insert(agent_profile_id.to_ascii_lowercase());
+        self.agent_profiles
+            .insert(agent_profile_id.to_ascii_lowercase());
     }
 
     /// Grants managed staff role to an immutable account.
@@ -511,10 +517,7 @@ mod tests {
         );
         assert_eq!(
             organization_match_candidates("alice@acme.example"),
-            vec![
-                "alice@acme.example".to_string(),
-                "acme.example".to_string()
-            ]
+            vec!["alice@acme.example".to_string(), "acme.example".to_string()]
         );
     }
 }

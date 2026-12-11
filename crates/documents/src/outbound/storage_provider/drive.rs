@@ -24,7 +24,8 @@ use super::registry::{StorageObjectRecord, StorageObjectRegistry, StorageProvide
 pub const ROX_DRIVE_EXPECTED_OWNER_ENV: &str = "ROX_DRIVE_EXPECTED_OWNER";
 
 /// Environment variable holding the pinned Google Drive `about.user.permissionId`.
-pub const ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID_ENV: &str = "ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID";
+pub const ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID_ENV: &str =
+    "ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID";
 
 /// Google Drive folder MIME type.
 pub const GOOGLE_DRIVE_FOLDER_MIME: &str = "application/vnd.google-apps.folder";
@@ -84,15 +85,17 @@ impl DriveOwnerPolicy {
     /// Loads expected owner email and pinned `permissionId` from process environment / `APP_SECRETS_JSON`.
     pub fn from_env(env_name: impl Into<String>) -> Result<Self, StorageError> {
         let expected_owner_email = macro_env_var::read_env_var(ROX_DRIVE_EXPECTED_OWNER_ENV)
-            .map_err(|_| StorageError::Configuration(format!("missing {ROX_DRIVE_EXPECTED_OWNER_ENV}")))?;
-        let expected_owner_permission_id =
-            macro_env_var::read_env_var(ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID_ENV).map_err(
-                |_| {
-                    StorageError::Configuration(format!(
-                        "missing {ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID_ENV}"
-                    ))
-                },
-            )?;
+            .map_err(|_| {
+                StorageError::Configuration(format!("missing {ROX_DRIVE_EXPECTED_OWNER_ENV}"))
+            })?;
+        let expected_owner_permission_id = macro_env_var::read_env_var(
+            ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID_ENV,
+        )
+        .map_err(|_| {
+            StorageError::Configuration(format!(
+                "missing {ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID_ENV}"
+            ))
+        })?;
         Ok(Self::new(
             expected_owner_email,
             expected_owner_permission_id,
@@ -743,9 +746,9 @@ impl DriveTransport for HttpDriveTransport {
             return Err(response_to_drive_error(resp).await);
         }
 
-        resp.json::<DriveAboutInfo>()
-            .await
-            .map_err(|err| DriveApiError::new(DriveErrorKind::BadRequest { status: 200 }, err.to_string()))
+        resp.json::<DriveAboutInfo>().await.map_err(|err| {
+            DriveApiError::new(DriveErrorKind::BadRequest { status: 200 }, err.to_string())
+        })
     }
 
     async fn find_folder(
@@ -774,10 +777,9 @@ impl DriveTransport for HttpDriveTransport {
             return Err(response_to_drive_error(resp).await);
         }
 
-        let list = resp
-            .json::<DriveFilesListResponse>()
-            .await
-            .map_err(|err| DriveApiError::new(DriveErrorKind::BadRequest { status: 200 }, err.to_string()))?;
+        let list = resp.json::<DriveFilesListResponse>().await.map_err(|err| {
+            DriveApiError::new(DriveErrorKind::BadRequest { status: 200 }, err.to_string())
+        })?;
         Ok(list.files.into_iter().next())
     }
 
@@ -808,9 +810,9 @@ impl DriveTransport for HttpDriveTransport {
             return Err(response_to_drive_error(resp).await);
         }
 
-        resp.json::<DriveFolderInfo>()
-            .await
-            .map_err(|err| DriveApiError::new(DriveErrorKind::BadRequest { status: 200 }, err.to_string()))
+        resp.json::<DriveFolderInfo>().await.map_err(|err| {
+            DriveApiError::new(DriveErrorKind::BadRequest { status: 200 }, err.to_string())
+        })
     }
 
     async fn initiate_resumable_upload(
@@ -974,9 +976,9 @@ impl DriveTransport for HttpDriveTransport {
             return Err(response_to_drive_error(resp).await);
         }
 
-        resp.json::<DriveFileMetadata>()
-            .await
-            .map_err(|err| DriveApiError::new(DriveErrorKind::BadRequest { status: 200 }, err.to_string()))
+        resp.json::<DriveFileMetadata>().await.map_err(|err| {
+            DriveApiError::new(DriveErrorKind::BadRequest { status: 200 }, err.to_string())
+        })
     }
 
     async fn set_trashed(
@@ -998,9 +1000,9 @@ impl DriveTransport for HttpDriveTransport {
             return Err(response_to_drive_error(resp).await);
         }
 
-        resp.json::<DriveFileMetadata>()
-            .await
-            .map_err(|err| DriveApiError::new(DriveErrorKind::BadRequest { status: 200 }, err.to_string()))
+        resp.json::<DriveFileMetadata>().await.map_err(|err| {
+            DriveApiError::new(DriveErrorKind::BadRequest { status: 200 }, err.to_string())
+        })
     }
 
     async fn delete_file(&self, file_id: &str) -> Result<(), DriveApiError> {
@@ -1763,7 +1765,12 @@ impl GoogleDriveAdapter {
 
             match self
                 .transport
-                .upload_resumable_chunk(&session.upload_uri, session.uploaded_offset, total_size, chunk)
+                .upload_resumable_chunk(
+                    &session.upload_uri,
+                    session.uploaded_offset,
+                    total_size,
+                    chunk,
+                )
                 .await
             {
                 Ok(ResumableChunkOutcome::Incomplete {
@@ -2068,7 +2075,8 @@ async fn response_to_drive_error(resp: reqwest::Response) -> DriveApiError {
 fn percent_encode_query_value(input: &str) -> String {
     let mut out = String::with_capacity(input.len() + 16);
     for byte in input.bytes() {
-        let is_unreserved = byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~');
+        let is_unreserved =
+            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'~');
         if is_unreserved {
             out.push(byte as char);
         } else {

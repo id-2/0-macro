@@ -36,7 +36,7 @@ pub use drive::{
     DriveAboutStorageQuota, DriveAboutUser, DriveApiError, DriveErrorKind, DriveFileMetadata,
     DriveFolderInfo, DriveOAuthRefreshConfig, DriveOwnerPolicy, DriveTransport, DriveUploadReceipt,
     GOOGLE_DRIVE_FOLDER_MIME, GoogleDriveAdapter, HttpDriveTransport, InMemoryDriveTransport,
-    InjectedDriveFault, InitiateResumableUploadRequest, ROX_DRIVE_EXPECTED_OWNER_ENV,
+    InitiateResumableUploadRequest, InjectedDriveFault, ROX_DRIVE_EXPECTED_OWNER_ENV,
     ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID_ENV, ReqwestDriveClient, ResumableChunkOutcome,
     ResumableUploadSession, owner_folder_segments, validate_external_file_id_syntax,
     verify_drive_owner,
@@ -200,8 +200,10 @@ pub trait StorageQuotaPort: Send + Sync {
     ) -> Result<StorageAccountState, StorageQuotaError>;
 
     /// Updates observed physical pool telemetry (`about.storageQuota`) in the quota engine.
-    async fn observe_physical_pool(&self, state: &PhysicalPoolState)
-    -> Result<(), StorageQuotaError>;
+    async fn observe_physical_pool(
+        &self,
+        state: &PhysicalPoolState,
+    ) -> Result<(), StorageQuotaError>;
 }
 
 /// In-memory [`StorageQuotaPort`] delegating to `user_quota::storage_quota::StorageQuotaEngine`.
@@ -350,9 +352,13 @@ impl StorageQuotaPort for PgQuotaAdapter {
         reserved_overhead_bytes: i64,
     ) -> Result<StorageReservation, StorageQuotaError> {
         let mut tx = self.pool.begin().await?;
-        let reservation =
-            release_upload_in_tx(&mut tx, &self.policy.pool_id, upload_id, reserved_overhead_bytes)
-                .await?;
+        let reservation = release_upload_in_tx(
+            &mut tx,
+            &self.policy.pool_id,
+            upload_id,
+            reserved_overhead_bytes,
+        )
+        .await?;
         tx.commit().await?;
         Ok(reservation)
     }
@@ -730,10 +736,8 @@ pub trait StorageProvider: Send + Sync {
     ) -> Result<TrashState, StorageError>;
 
     /// Permanently deletes an object and frees its logical + physical overhead quota bytes.
-    async fn purge_object(
-        &self,
-        request: PurgeObjectRequest,
-    ) -> Result<PurgeReceipt, StorageError>;
+    async fn purge_object(&self, request: PurgeObjectRequest)
+    -> Result<PurgeReceipt, StorageError>;
 
     /// Migrates an S3 (or legacy S3) object to Google Drive, deleting the S3 original only after
     /// full SHA-256 verification and atomic registry pointer switch.
@@ -921,10 +925,7 @@ impl RoutedStorageProvider {
                 .commit_upload(req.upload_id, plaintext_size, overhead, overhead)
                 .await
         {
-            let _ = self
-                .registry
-                .delete(&req.object_id, &req.version_id)
-                .await;
+            let _ = self.registry.delete(&req.object_id, &req.version_id).await;
             let _ = drive.delete_permanently(req.owner, &receipt.record).await;
             let _ = self.quota.release_upload(req.upload_id, overhead).await;
             let _ = self.s3.delete_object(&staging_key).await;
@@ -948,7 +949,13 @@ impl RoutedStorageProvider {
             .map_err(|_| StorageError::Crypto(CryptoError::SizeOverflow))?;
         let reserved_quota = if plaintext_size > 0 {
             self.quota
-                .reserve_upload(req.owner, req.upload_id, plaintext_size, 0, req.reservation_ttl)
+                .reserve_upload(
+                    req.owner,
+                    req.upload_id,
+                    plaintext_size,
+                    0,
+                    req.reservation_ttl,
+                )
                 .await?;
             true
         } else {
@@ -958,11 +965,7 @@ impl RoutedStorageProvider {
         let plaintext_sha256 = sha256_hex(&req.bytes);
         let key = default_s3_object_key(&req.object_id, &req.version_id);
 
-        if let Err(err) = self
-            .s3
-            .put_object(&key, &req.content_type, req.bytes)
-            .await
-        {
+        if let Err(err) = self.s3.put_object(&key, &req.content_type, req.bytes).await {
             if reserved_quota {
                 let _ = self.quota.release_upload(req.upload_id, 0).await;
             }
@@ -992,7 +995,10 @@ impl RoutedStorageProvider {
         }
 
         if reserved_quota
-            && let Err(err) = self.quota.commit_upload(req.upload_id, plaintext_size, 0, 0).await
+            && let Err(err) = self
+                .quota
+                .commit_upload(req.upload_id, plaintext_size, 0, 0)
+                .await
         {
             let _ = self.registry.delete(&req.object_id, &req.version_id).await;
             let _ = self.s3.delete_object(&key).await;
@@ -1065,23 +1071,28 @@ impl StorageProvider for RoutedStorageProvider {
                     })
                 }
                 StorageProviderKind::S3 => {
-                    let key = record
-                        .external_file_id
-                        .clone()
-                        .unwrap_or_else(|| default_s3_object_key(&record.object_id, &record.version_id));
-                    let stored = self.s3.get_object(&key).await?.ok_or_else(|| {
-                        StorageError::NotFound {
-                            object_id: request.object_id.clone(),
-                            version_id: request.version_id.clone(),
-                        }
-                    })?;
+                    let key = record.external_file_id.clone().unwrap_or_else(|| {
+                        default_s3_object_key(&record.object_id, &record.version_id)
+                    });
+                    let stored =
+                        self.s3
+                            .get_object(&key)
+                            .await?
+                            .ok_or_else(|| StorageError::NotFound {
+                                object_id: request.object_id.clone(),
+                                version_id: request.version_id.clone(),
+                            })?;
                     if stored.trashed && !request.include_trashed {
                         return Err(StorageError::Trashed {
                             object_id: request.object_id,
                             version_id: request.version_id,
                         });
                     }
-                    verify_sha256_hex(&stored.bytes, &record.plaintext_sha256, DigestKind::Plaintext)?;
+                    verify_sha256_hex(
+                        &stored.bytes,
+                        &record.plaintext_sha256,
+                        DigestKind::Plaintext,
+                    )?;
                     Ok(RetrievedObject {
                         object_id: record.object_id,
                         version_id: record.version_id,
@@ -1100,12 +1111,14 @@ impl StorageProvider for RoutedStorageProvider {
         let legacy_key = request
             .legacy_s3_key
             .unwrap_or_else(|| default_s3_object_key(&request.object_id, &request.version_id));
-        let stored = self.s3.get_object(&legacy_key).await?.ok_or_else(|| {
-            StorageError::NotFound {
-                object_id: request.object_id.clone(),
-                version_id: request.version_id.clone(),
-            }
-        })?;
+        let stored =
+            self.s3
+                .get_object(&legacy_key)
+                .await?
+                .ok_or_else(|| StorageError::NotFound {
+                    object_id: request.object_id.clone(),
+                    version_id: request.version_id.clone(),
+                })?;
         if stored.trashed && !request.include_trashed {
             return Err(StorageError::Trashed {
                 object_id: request.object_id,
@@ -1164,16 +1177,17 @@ impl StorageProvider for RoutedStorageProvider {
                     })
                 }
                 StorageProviderKind::S3 => {
-                    let key = record
-                        .external_file_id
-                        .clone()
-                        .unwrap_or_else(|| default_s3_object_key(&record.object_id, &record.version_id));
-                    let head = self.s3.head_object(&key).await?.ok_or_else(|| {
-                        StorageError::NotFound {
-                            object_id: request.object_id.clone(),
-                            version_id: request.version_id.clone(),
-                        }
-                    })?;
+                    let key = record.external_file_id.clone().unwrap_or_else(|| {
+                        default_s3_object_key(&record.object_id, &record.version_id)
+                    });
+                    let head =
+                        self.s3
+                            .head_object(&key)
+                            .await?
+                            .ok_or_else(|| StorageError::NotFound {
+                                object_id: request.object_id.clone(),
+                                version_id: request.version_id.clone(),
+                            })?;
                     Ok(ObjectHead {
                         object_id: record.object_id,
                         version_id: record.version_id,
@@ -1194,12 +1208,14 @@ impl StorageProvider for RoutedStorageProvider {
         let legacy_key = request
             .legacy_s3_key
             .unwrap_or_else(|| default_s3_object_key(&request.object_id, &request.version_id));
-        let head = self.s3.head_object(&legacy_key).await?.ok_or_else(|| {
-            StorageError::NotFound {
-                object_id: request.object_id.clone(),
-                version_id: request.version_id.clone(),
-            }
-        })?;
+        let head =
+            self.s3
+                .head_object(&legacy_key)
+                .await?
+                .ok_or_else(|| StorageError::NotFound {
+                    object_id: request.object_id.clone(),
+                    version_id: request.version_id.clone(),
+                })?;
         Ok(ObjectHead {
             object_id: request.object_id,
             version_id: request.version_id,
@@ -1246,16 +1262,17 @@ impl StorageProvider for RoutedStorageProvider {
                     slice_inclusive_range(&plaintext, request.start, request.end_inclusive)
                 }
                 StorageProviderKind::S3 => {
-                    let key = record
-                        .external_file_id
-                        .clone()
-                        .unwrap_or_else(|| default_s3_object_key(&record.object_id, &record.version_id));
-                    let head = self.s3.head_object(&key).await?.ok_or_else(|| {
-                        StorageError::NotFound {
-                            object_id: request.object_id.clone(),
-                            version_id: request.version_id.clone(),
-                        }
-                    })?;
+                    let key = record.external_file_id.clone().unwrap_or_else(|| {
+                        default_s3_object_key(&record.object_id, &record.version_id)
+                    });
+                    let head =
+                        self.s3
+                            .head_object(&key)
+                            .await?
+                            .ok_or_else(|| StorageError::NotFound {
+                                object_id: request.object_id.clone(),
+                                version_id: request.version_id.clone(),
+                            })?;
                     if head.trashed {
                         return Err(StorageError::Trashed {
                             object_id: request.object_id,
@@ -1276,12 +1293,14 @@ impl StorageProvider for RoutedStorageProvider {
         let legacy_key = request
             .legacy_s3_key
             .unwrap_or_else(|| default_s3_object_key(&request.object_id, &request.version_id));
-        let head = self.s3.head_object(&legacy_key).await?.ok_or_else(|| {
-            StorageError::NotFound {
-                object_id: request.object_id.clone(),
-                version_id: request.version_id.clone(),
-            }
-        })?;
+        let head =
+            self.s3
+                .head_object(&legacy_key)
+                .await?
+                .ok_or_else(|| StorageError::NotFound {
+                    object_id: request.object_id.clone(),
+                    version_id: request.version_id.clone(),
+                })?;
         if head.trashed {
             return Err(StorageError::Trashed {
                 object_id: request.object_id,
@@ -1347,10 +1366,9 @@ impl StorageProvider for RoutedStorageProvider {
                 let _ = drive.set_trashed(request.owner, &record, true).await?;
             }
             StorageProviderKind::S3 => {
-                let key = record
-                    .external_file_id
-                    .clone()
-                    .unwrap_or_else(|| default_s3_object_key(&record.object_id, &record.version_id));
+                let key = record.external_file_id.clone().unwrap_or_else(|| {
+                    default_s3_object_key(&record.object_id, &record.version_id)
+                });
                 if !self.s3.set_trashed(&key, true).await? {
                     return Err(StorageError::NotFound {
                         object_id: request.object_id,
@@ -1393,10 +1411,9 @@ impl StorageProvider for RoutedStorageProvider {
                 let _ = drive.set_trashed(request.owner, &record, false).await?;
             }
             StorageProviderKind::S3 => {
-                let key = record
-                    .external_file_id
-                    .clone()
-                    .unwrap_or_else(|| default_s3_object_key(&record.object_id, &record.version_id));
+                let key = record.external_file_id.clone().unwrap_or_else(|| {
+                    default_s3_object_key(&record.object_id, &record.version_id)
+                });
                 if !self.s3.set_trashed(&key, false).await? {
                     return Err(StorageError::NotFound {
                         object_id: request.object_id,
@@ -1439,10 +1456,9 @@ impl StorageProvider for RoutedStorageProvider {
                 drive.delete_permanently(request.owner, &record).await?;
             }
             StorageProviderKind::S3 => {
-                let key = record
-                    .external_file_id
-                    .clone()
-                    .unwrap_or_else(|| default_s3_object_key(&record.object_id, &record.version_id));
+                let key = record.external_file_id.clone().unwrap_or_else(|| {
+                    default_s3_object_key(&record.object_id, &record.version_id)
+                });
                 self.s3.delete_object(&key).await?;
             }
         }
@@ -1505,12 +1521,14 @@ impl StorageProvider for RoutedStorageProvider {
             .or(request.legacy_s3_key.clone())
             .unwrap_or_else(|| default_s3_object_key(&request.object_id, &request.version_id));
 
-        let stored = self.s3.get_object(&source_s3_key).await?.ok_or_else(|| {
-            StorageError::NotFound {
-                object_id: request.object_id.clone(),
-                version_id: request.version_id.clone(),
-            }
-        })?;
+        let stored =
+            self.s3
+                .get_object(&source_s3_key)
+                .await?
+                .ok_or_else(|| StorageError::NotFound {
+                    object_id: request.object_id.clone(),
+                    version_id: request.version_id.clone(),
+                })?;
         if let Some(ref existing) = existing_record {
             verify_sha256_hex(
                 &stored.bytes,
@@ -1544,7 +1562,11 @@ impl StorageProvider for RoutedStorageProvider {
         let staging_key = staging_object_key(request.upload_id);
         if let Err(err) = self
             .s3
-            .put_object(&staging_key, "application/octet-stream", stored.bytes.clone())
+            .put_object(
+                &staging_key,
+                "application/octet-stream",
+                stored.bytes.clone(),
+            )
             .await
         {
             if book_legacy_quota {
@@ -1672,7 +1694,9 @@ impl StorageProvider for RoutedStorageProvider {
 
         // Read back and verify S3 payload SHA-256 before switching registry pointer.
         let readback = self.s3.get_object(&dest_s3_key).await?.ok_or_else(|| {
-            StorageError::S3(format!("s3 readback missing after write for `{dest_s3_key}`"))
+            StorageError::S3(format!(
+                "s3 readback missing after write for `{dest_s3_key}`"
+            ))
         })?;
         verify_sha256_hex(
             &readback.bytes,

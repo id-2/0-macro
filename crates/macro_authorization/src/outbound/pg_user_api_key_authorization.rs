@@ -17,15 +17,8 @@ use crate::domain::{
 ///
 /// Keys matching these prefixes must never authenticate against Rox application APIs
 /// (`x-macro-user-api-key`) and are rejected before any database query.
-const INFERENCE_KEY_PREFIXES: &[&str] = &[
-    "sk-rox-",
-    "sk-or-",
-    "rox_",
-    "or-",
-    "or_",
-    "omni-",
-    "omni_",
-];
+const INFERENCE_KEY_PREFIXES: &[&str] =
+    &["sk-rox-", "sk-or-", "rox_", "or-", "or_", "omni-", "omni_"];
 
 /// Returns `true` when `raw_key` matches an OmniRoute inference API key prefix
 /// (case-insensitive), excluding explicit Rox application key prefixes (`rox_app_`).

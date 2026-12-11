@@ -126,7 +126,10 @@ where
     T: Clone + Send + Sync + 'static,
 {
     Router::new()
-        .route("/account/inference/usage", get(get_usage_handler::<B, Auth>))
+        .route(
+            "/account/inference/usage",
+            get(get_usage_handler::<B, Auth>),
+        )
         .route(
             "/account/inference/admission-check",
             post(admission_check_handler::<B, Auth>),
@@ -449,7 +452,10 @@ where
             Ok(exported) => {
                 let mut response = (StatusCode::OK, exported.body).into_response();
                 let resp_headers = response.headers_mut();
-                resp_headers.insert(CONTENT_TYPE, HeaderValue::from_static(exported.content_type));
+                resp_headers.insert(
+                    CONTENT_TYPE,
+                    HeaderValue::from_static(exported.content_type),
+                );
                 if let Ok(disp) = HeaderValue::from_str(&format!(
                     "attachment; filename=\"{}\"",
                     exported.filename
@@ -591,7 +597,10 @@ mod tests {
     }
 
     impl MacroAuthorizationService for TestAuthService {
-        async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<MacroAuthorizationError>> {
+        async fn authorize(
+            &self,
+            jwt: &str,
+        ) -> Result<UserContext, Report<MacroAuthorizationError>> {
             self.authorize_identity(jwt).await.map(|cred| UserContext {
                 user_id: cred.identity.user_id,
                 fusion_user_id: cred.identity.fusion_user_id,
@@ -748,8 +757,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn t21_http_proxies_429_retry_after_403_model_forbidden_402_budget_and_503_fail_closed()
-    {
+    async fn t21_http_proxies_429_retry_after_403_model_forbidden_402_budget_and_503_fail_closed() {
         let alice_id = Uuid::now_v7();
         let team_owner_id = Uuid::now_v7();
         let (app, _service, mock, _auth, _server) = build_test_app(alice_id, team_owner_id).await;
@@ -864,7 +872,7 @@ mod tests {
 
     #[tokio::test]
     async fn t21_http_usage_enforces_personal_owner_rejects_team_owner_delegation_and_sql_injection()
-    {
+     {
         let alice_id = Uuid::now_v7();
         let team_owner_id = Uuid::now_v7();
         let (app, _service, mock, auth, _server) = build_test_app(alice_id, team_owner_id).await;
