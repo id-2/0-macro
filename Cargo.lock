@@ -5305,6 +5305,7 @@ dependencies = [
  "aws-sdk-sqs",
  "axum",
  "axum-extra",
+ "chrono",
  "connection_gateway_client",
  "futures",
  "http-body-util",
@@ -5325,6 +5326,7 @@ dependencies = [
  "sqlx",
  "sqs_worker",
  "subsequence_match",
+ "thiserror 2.0.18",
  "tokio",
  "tower 0.5.3",
  "tracing",
@@ -7040,6 +7042,7 @@ name = "documents"
 version = "0.1.0"
 dependencies = [
  "activity",
+ "aes-gcm 0.10.3",
  "agent_correlation",
  "ai_billing",
  "ai_engine",
@@ -7106,6 +7109,7 @@ dependencies = [
  "non_empty",
  "pptx_engine",
  "psd_engine",
+ "rand 0.9.4",
  "rdkafka",
  "redis",
  "reqwest 0.13.4",
@@ -7129,10 +7133,12 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "unicode-segmentation",
+ "user_quota",
  "utoipa",
  "uuid",
  "wiremock",
  "workspace-hack",
+ "zeroize",
 ]
 
 [[package]]
