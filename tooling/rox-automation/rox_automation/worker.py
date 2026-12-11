@@ -478,3 +478,5 @@ class WorktreeWorker:
         finally:
             if worktree is not None and worktree.exists():
                 _run_cmd(["git", "worktree", "remove", "--force", str(worktree)], cwd=Path(self.config.repo_dir), timeout=60)
+            if branch and branch != self.config.default_branch:
+                _run_cmd(["git", "branch", "-D", branch], cwd=Path(self.config.repo_dir), timeout=30)

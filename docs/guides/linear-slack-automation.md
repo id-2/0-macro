@@ -5,7 +5,7 @@ This guide documents the autonomous intake, triage, execution, and release-track
 ## Architecture
 
 ```text
-Slack #tasks (Socket Mode, outbound WSS)
+Slack #tasks (paginated conversations.history poller with SQLite watermark, optional Socket Mode)
   │
   ▼
 DeepWiki MCP (https://mcp.deepwiki.com/mcp) + live HEAD repo analysis
@@ -60,6 +60,9 @@ SLACK_ROX_BOT_TOKEN=<xoxb-token>
 SLACK_ROX_BOT_USER_ID=<bot-user-id>
 SLACK_INTAKE_CHANNELS=<intake-channel-id>
 SLACK_ALLOWED_USERS=<authorized-user-id>
+SLACK_SOCKET_ENABLED=false
+SLACK_POLL_ENABLED=true
+SLACK_POLL_INTERVAL_SECONDS=10
 DEEPWIKI_MCP_URL=https://mcp.deepwiki.com/mcp
 MAX_CONCURRENT_ISSUES=2
 PAUSE_AUTONOMOUS_DISPATCH=false

@@ -716,6 +716,74 @@ class HttpEndpointTests(unittest.TestCase):
         self.assertEqual(orch.poll_slack_channels_once(), 0)
         self.assertEqual(len(spawned), 2)
 
+    def test_github_origin_deduplicates_opened_labeled_and_linear_create(self) -> None:
+        fake_lin = FakeLinearGraphQL()
+        fake_gh = FakeGitHub()
+        spawned: list[str] = []
+        cfg = Config(
+            db_path=":memory:",
+            repo_dir=".",
+            github_webhook_secret="gh-sec",
+            linear_webhook_secret="lin-sec",
+            slack_socket_enabled=False,
+            slack_poll_enabled=False,
+        )
+        orch = Orchestrator(
+            cfg,
+            store=AutomationStore(":memory:"),
+            linear=LinearClient("k", transport=fake_lin),
+            github=GitHubClient("id-2/0-macro", "t", transport=fake_gh),
+            slack=FakeSlack(),  # type: ignore[arg-type]
+            deepwiki=FakeDeepWiki(),
+            spawn_worker_fn=lambda task, _t, _s, _i: spawned.append(task.canonical_key),
+        )
+        opened_payload = json.dumps(
+            {
+                "action": "opened",
+                "issue": {
+                    "number": 77,
+                    "title": "Fix webhook retry backoff",
+                    "body": "Add exponential backoff to webhook delivery.",
+                    "html_url": "https://github.com/id-2/0-macro/issues/77",
+                    "labels": [{"name": "ready-for-agent"}],
+                    "user": {"login": "id-2"},
+                    "author_association": "OWNER",
+                },
+            }
+        ).encode("utf-8")
+        sig1 = "sha256=" + hmac.new(b"gh-sec", opened_payload, hashlib.sha256).hexdigest()
+        code1, resp1 = orch.handle_github_webhook(opened_payload, sig1, "issues", "deliv-1")
+        self.assertEqual(code1, 200)
+        self.assertEqual(resp1["status"], "dispatched")
+        distinct_ids = {v["id"] for v in fake_lin.issues.values()}
+        self.assertEqual(len(distinct_ids), 1)
+        self.assertEqual(len(spawned), 1)
+
+        # Simultaneous `labeled` webhook for same GitHub issue #77 must NOT create a second Linear issue
+        labeled_payload = opened_payload.replace(b'"opened"', b'"labeled"')
+        sig2 = "sha256=" + hmac.new(b"gh-sec", labeled_payload, hashlib.sha256).hexdigest()
+        code2, resp2 = orch.handle_github_webhook(labeled_payload, sig2, "issues", "deliv-2")
+        self.assertEqual(code2, 200)
+        self.assertEqual(resp2["status"], "ignored")
+        self.assertEqual(len({v["id"] for v in fake_lin.issues.values()}), 1)
+
+        # Linear `create` webhook for the newly mirrored `source:github` issue must NOT create a duplicate GitHub issue
+        lin_issue_id = next(iter(distinct_ids))
+        lin_wh = json.dumps(
+            {
+                "webhookId": "wh-race",
+                "action": "create",
+                "type": "Issue",
+                "data": {"id": lin_issue_id, "projectId": cfg.linear_project_id, "updatedAt": "2026-12-11T20:00:00Z"},
+            }
+        ).encode("utf-8")
+        lin_sig = hmac.new(b"lin-sec", lin_wh, hashlib.sha256).hexdigest()
+        code3, resp3 = orch.handle_linear_webhook(lin_wh, lin_sig)
+        self.assertEqual(code3, 200)
+        self.assertEqual(resp3["status"], "deduplicated_origin_intake")
+        self.assertEqual(len(fake_gh.issues), 0)
+        self.assertEqual(len(spawned), 1)
+
 
 if __name__ == "__main__":
     unittest.main()
