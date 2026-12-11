@@ -125,52 +125,60 @@ class Orchestrator:
             return {"status": "duplicate"}
 
         try:
-            self.slack.add_reaction(channel, ts, "eyes")
-        except Exception:
-            LOG.debug("Could not add eyes reaction on %s/%s", channel, ts)
+            rx = self.slack.add_reaction(channel, ts, "eyes")
+            if not rx.get("ok") and rx.get("error") not in ("already_reacted", "unconfigured"):
+                LOG.warning("Slack add_reaction failed on %s/%s: %s", channel, ts, rx.get("error"))
+        except Exception as exc:
+            LOG.warning("Slack add_reaction raised on %s/%s: %s", channel, ts, exc)
 
         clean_text = html.unescape(text)
         authorized = is_authorized_slack_user(user_id, self.config.slack_allowed_users)
         injection_hits = detect_prompt_injection(clean_text)
         permalink = self.slack.get_permalink(channel, ts)
 
-        spec = synthesize_task_spec(
-            raw_text=clean_text,
-            repo_dir=self.config.repo_dir,
-            github_repo=self.config.github_repo,
-            slack_permalink=permalink,
-            deepwiki=self.deepwiki,
-            extra_privacy_literals=self.config.extra_privacy_patterns,
-        )
+        linear_issue: Optional[LinearIssue] = None
+        try:
+            spec = synthesize_task_spec(
+                raw_text=clean_text,
+                repo_dir=self.config.repo_dir,
+                github_repo=self.config.github_repo,
+                slack_permalink=permalink,
+                deepwiki=self.deepwiki,
+                extra_privacy_literals=self.config.extra_privacy_patterns,
+            )
 
-        team_uuid = self.linear.resolve_team_uuid(self.config.linear_team_key)
-        blocked_trust = (not authorized) or bool(injection_hits)
-        initial_state = self.linear.resolve_state_id(
-            team_uuid,
-            preferred_type="backlog" if blocked_trust else "unstarted",
-            preferred_name="Backlog" if blocked_trust else "Todo",
-        )
+            team_uuid = self.linear.resolve_team_uuid(self.config.linear_team_key)
+            blocked_trust = (not authorized) or bool(injection_hits)
+            initial_state = self.linear.resolve_state_id(
+                team_uuid,
+                preferred_type="backlog" if blocked_trust else "unstarted",
+                preferred_name="Backlog" if blocked_trust else "Todo",
+            )
 
-        desired_labels = list(spec.detected_areas)
-        if blocked_trust:
-            desired_labels.append(self.config.linear_needs_human_label)
-        else:
-            desired_labels.append(self.config.linear_ready_label)
+            desired_labels = list(spec.detected_areas)
+            if blocked_trust:
+                desired_labels.append(self.config.linear_needs_human_label)
+            else:
+                desired_labels.append(self.config.linear_ready_label)
 
-        label_ids = self.linear.resolve_valid_label_ids(
-            team_uuid,
-            desired_labels,
-            group_children={self.config.linear_source_group_name: "source:slack"},
-        )
+            label_ids = self.linear.resolve_valid_label_ids(
+                team_uuid,
+                desired_labels,
+                group_children={self.config.linear_source_group_name: "source:slack"},
+            )
 
-        linear_issue = self.linear.create_issue(
-            team_uuid=team_uuid,
-            title=spec.title,
-            description=spec.markdown_body,
-            project_id=self.config.linear_project_id,
-            state_id=initial_state,
-            label_ids=label_ids,
-        )
+            linear_issue = self.linear.create_issue(
+                team_uuid=team_uuid,
+                title=spec.title,
+                description=spec.markdown_body,
+                project_id=self.config.linear_project_id,
+                state_id=initial_state,
+                label_ids=label_ids,
+            )
+        except Exception:
+            if linear_issue is None:
+                self.store.delete_event(dedup_key)
+            raise
 
         gh_labels = ["origin:slack-intake", "linear-synced"]
         gh_labels.append("needs-human" if blocked_trust else "ready-for-agent")
@@ -440,48 +448,57 @@ class Orchestrator:
                 LOG.exception("Linear reconciler pass failed")
 
     def poll_slack_channels_once(self) -> int:
-        """Poll configured Slack intake channels via conversations.history with persistent watermarks.
-        Guarantees 100% delivery even when another local Socket Mode client shares the Slack App token.
+        """Poll configured Slack intake channels via paginated conversations.history with persistent watermarks.
+        Isolates per-channel errors and only advances each channel's watermark through successfully processed timestamps.
         """
         processed = 0
+        errors: list[str] = []
         for ch in self.config.slack_intake_channels:
-            wm_key = f"slack_watermark:{ch}"
-            watermark = self.store.get_kv(wm_key)
-            if watermark is None:
-                latest_msgs = self.slack.get_channel_history(ch, limit=1)
-                init_ts = str(latest_msgs[0]["ts"]) if latest_msgs and latest_msgs[0].get("ts") else f"{time.time():.6f}"
-                self.store.set_kv(wm_key, init_ts)
-                LOG.info("Initialized Slack poller watermark channel=%s ts=%s", ch, init_ts)
-                continue
-
-            msgs = self.slack.get_channel_history(ch, oldest=watermark, limit=20)
-            if not msgs:
-                continue
             try:
-                wm_float = float(watermark)
-            except ValueError:
-                wm_float = 0.0
-            ordered = sorted(
-                (m for m in msgs if m.get("ts")),
-                key=lambda m: float(m["ts"]),
-            )
-            newest_ts = watermark
-            for msg in ordered:
-                ts = str(msg["ts"])
-                if float(ts) <= wm_float:
+                wm_key = f"slack_watermark:{ch}"
+                watermark = self.store.get_kv(wm_key)
+                if watermark is None:
+                    init_ts = f"{self.started_at:.6f}"
+                    self.store.set_kv(wm_key, init_ts)
+                    LOG.info("Initialized Slack poller watermark channel=%s ts=%s", ch, init_ts)
                     continue
-                newest_ts = ts
-                ev = dict(msg)
-                ev["type"] = "message"
-                ev["channel"] = ch
-                res = self.handle_slack_event(ev)
-                LOG.info("Slack poller channel=%s ts=%s result=%s", ch, ts, res.get("status"))
-                if res.get("status") not in ("ignored", "duplicate"):
-                    processed += 1
-            if newest_ts != watermark:
-                self.store.set_kv(wm_key, newest_ts)
-        self._slack_poll_last_ok_at = time.time()
-        self._slack_poll_last_error = None
+
+                msgs = self.slack.get_channel_history(ch, oldest=watermark, limit=100)
+                if not msgs:
+                    continue
+                try:
+                    wm_float = float(watermark)
+                except ValueError:
+                    wm_float = 0.0
+                ordered = sorted(
+                    (m for m in msgs if m.get("ts")),
+                    key=lambda m: float(m["ts"]),
+                )
+                advanced_ts = watermark
+                try:
+                    for msg in ordered:
+                        ts = str(msg["ts"])
+                        if float(ts) <= wm_float:
+                            continue
+                        ev = dict(msg)
+                        ev["type"] = "message"
+                        ev["channel"] = ch
+                        res = self.handle_slack_event(ev)
+                        LOG.info("Slack poller channel=%s ts=%s result=%s", ch, ts, res.get("status"))
+                        advanced_ts = ts
+                        if res.get("status") not in ("ignored", "duplicate"):
+                            processed += 1
+                finally:
+                    if advanced_ts != watermark:
+                        self.store.set_kv(wm_key, advanced_ts)
+            except Exception as exc:
+                errors.append(f"{ch}: {exc}")
+                LOG.warning("Slack poller failed on channel=%s: %s", ch, exc)
+        if errors:
+            self._slack_poll_last_error = "; ".join(errors)
+        else:
+            self._slack_poll_last_ok_at = time.time()
+            self._slack_poll_last_error = None
         return processed
 
     def _slack_poll_loop(self) -> None:

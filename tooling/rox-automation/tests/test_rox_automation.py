@@ -672,9 +672,6 @@ class HttpEndpointTests(unittest.TestCase):
 
     def test_slack_channel_poller_watermark_and_dedup(self) -> None:
         slack = FakeSlack()
-        slack.history["C0CQKGD4KH6"] = [
-            {"ts": "1700000100.000001", "user": "U0CPU8SS7A8", "text": "Old historical message before boot"},
-        ]
         spawned: list[str] = []
         cfg = Config(
             db_path=":memory:",
@@ -691,18 +688,33 @@ class HttpEndpointTests(unittest.TestCase):
             deepwiki=FakeDeepWiki(),
             spawn_worker_fn=lambda task, _t, _s, _i: spawned.append(task.canonical_key),
         )
-        # First pass only sets watermark on historical message -> 0 tasks created
+        # Pre-boot message older than started_at must be skipped when watermark initializes at started_at
+        old_ts = f"{orch.started_at - 10.0:.6f}"
+        slack.history["C0CQKGD4KH6"] = [
+            {"ts": old_ts, "user": "U0CPU8SS7A8", "text": "Old historical message before boot"},
+        ]
         self.assertEqual(orch.poll_slack_channels_once(), 0)
         self.assertEqual(len(spawned), 0)
 
-        # New message arrives after watermark -> processed once and spawns 1 worker
-        slack.history["C0CQKGD4KH6"].append(
-            {"ts": "1700000200.000002", "user": "U0CPU8SS7A8", "text": "Implement OAuth callback validation"}
-        )
-        self.assertEqual(orch.poll_slack_channels_once(), 1)
+        # Message already ingested via Socket Mode before poller runs must deduplicate cleanly (0 extra workers)
+        dup_ts = f"{orch.started_at + 1.0:.6f}"
+        dup_msg = {"ts": dup_ts, "user": "U0CPU8SS7A8", "text": "Already seen via Socket Mode"}
+        first_res = orch.handle_slack_event({"type": "message", "channel": "C0CQKGD4KH6", **dup_msg})
+        self.assertEqual(first_res["status"], "dispatched")
         self.assertEqual(len(spawned), 1)
+        slack.history["C0CQKGD4KH6"].append(dup_msg)
         self.assertEqual(orch.poll_slack_channels_once(), 0)
         self.assertEqual(len(spawned), 1)
+
+        # Fresh message after watermark -> processed once by poller
+        new_ts = f"{orch.started_at + 2.0:.6f}"
+        slack.history["C0CQKGD4KH6"].append(
+            {"ts": new_ts, "user": "U0CPU8SS7A8", "text": "Implement OAuth callback validation"}
+        )
+        self.assertEqual(orch.poll_slack_channels_once(), 1)
+        self.assertEqual(len(spawned), 2)
+        self.assertEqual(orch.poll_slack_channels_once(), 0)
+        self.assertEqual(len(spawned), 2)
 
 
 if __name__ == "__main__":

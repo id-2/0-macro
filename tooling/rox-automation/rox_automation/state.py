@@ -107,6 +107,12 @@ class AutomationStore:
             self._conn.commit()
             return cur.rowcount == 1
 
+    def delete_event(self, event_key: str) -> None:
+        """Release a previously claimed event_key when transient intake fails before side effects."""
+        with self._lock:
+            self._conn.execute("DELETE FROM processed_events WHERE event_key = ?", (event_key,))
+            self._conn.commit()
+
     def _row_to_task(self, row: sqlite3.Row | None) -> Optional[TaskRecord]:
         if row is None:
             return None
