@@ -36,6 +36,7 @@ export interface StackEnv {
   readonly evidenceDir: string;
   readonly headSha: string;
   readonly seedLinks: Partial<Record<Stage1Persona, string>>;
+  readonly storageStates: Partial<Record<Stage1Persona, string>>;
   readonly userApiKeys: Partial<Record<Stage1Persona, string>>;
 }
 
@@ -66,6 +67,19 @@ export function loadStackEnv(): StackEnv {
     }
   }
 
+  let storageStates: Partial<Record<Stage1Persona, string>> = {};
+  if (process.env.ROX_STORAGE_STATES_JSON) {
+    try {
+      storageStates = JSON.parse(process.env.ROX_STORAGE_STATES_JSON);
+    } catch {
+      if (fs.existsSync(process.env.ROX_STORAGE_STATES_JSON)) {
+        storageStates = JSON.parse(
+          fs.readFileSync(process.env.ROX_STORAGE_STATES_JSON, 'utf8')
+        );
+      }
+    }
+  }
+
   let userApiKeys: Partial<Record<Stage1Persona, string>> = {};
   if (process.env.ROX_USER_API_KEYS_JSON) {
     userApiKeys = JSON.parse(process.env.ROX_USER_API_KEYS_JSON);
@@ -78,21 +92,25 @@ export function loadStackEnv(): StackEnv {
     evidenceDir,
     headSha: process.env.ROX_HEAD_SHA ?? 'unknown',
     seedLinks,
+    storageStates,
     userApiKeys,
   };
 }
 
 /**
- * Builds the persona origin `https://<persona>.localhost:<port>` matching
- * `infra/local/certs/issue-host.sh` and `A24/environment-plan.md` §4.7.
+ * Builds the persona origin: `https://<persona>.localhost:<port>` for local
+ * multi-subdomain stacks, or keeps the single remote origin (e.g. `https://app.rox.one`)
+ * for non-localhost deployments where each Playwright BrowserContext isolates its own cookie jar.
  */
 export function personaOrigin(
   proxyOrigin: string,
   persona: Stage1Persona
 ): string {
   const url = new URL(proxyOrigin);
-  const host = url.hostname === '127.0.0.1' ? 'localhost' : url.hostname;
-  url.hostname = `${persona}.${host}`;
+  if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') {
+    url.hostname = `${persona}.localhost`;
+    return url.origin;
+  }
   return url.origin;
 }
 
@@ -199,15 +217,20 @@ export async function openPersonaSession(
   }
 ): Promise<PersonaSession> {
   const origin = personaOrigin(env.proxyOrigin, persona);
+  const storageStatePath = env.storageStates[persona];
+  const bearerToken = env.userApiKeys[persona];
+  const extraHTTPHeaders: Record<string, string> = {
+    'Accept-Language': 'ru-RU,ru;q=0.9,en;q=0.5',
+    ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
+  };
   const context = await browser.newContext({
     baseURL: `${origin}/app`,
     ignoreHTTPSErrors: true,
     locale: 'ru-RU',
     timezoneId: 'Europe/Moscow',
     viewport: options?.viewport ?? { width: 1440, height: 900 },
-    extraHTTPHeaders: {
-      'Accept-Language': 'ru-RU,ru;q=0.9,en;q=0.5',
-    },
+    extraHTTPHeaders,
+    ...(storageStatePath ? { storageState: storageStatePath } : {}),
     ...(options?.recordHarPath
       ? { recordHar: { path: options.recordHarPath, content: 'embed' } }
       : {}),
@@ -219,9 +242,14 @@ export async function openPersonaSession(
       : [];
 
   const page = await context.newPage();
-  const loginLink =
-    env.seedLinks[persona] ?? defaultPersonaLoginUrl(env.proxyOrigin, persona);
-  await page.goto(loginLink, { waitUntil: 'domcontentloaded' });
+  if (storageStatePath) {
+    await page.goto(`${origin}/app/`, { waitUntil: 'domcontentloaded' });
+  } else {
+    const loginLink =
+      env.seedLinks[persona] ??
+      defaultPersonaLoginUrl(env.proxyOrigin, persona);
+    await page.goto(loginLink, { waitUntil: 'domcontentloaded' });
+  }
   await expect(page).not.toHaveURL(/\/app\/(welcome|signup|login)/, {
     timeout: 45_000,
   });
