@@ -60,21 +60,49 @@ fn plus_aliases_remain_distinct_addresses() {
 }
 
 #[test]
-fn allowlist_policy_accepts_macro_domain_addresses() {
-    let policy =
-        SignupPolicy::from_allowlist_json(r#"["person@example.test"]"#).expect("valid allowlist");
+fn allow_all_rejects_issued_rox_mailbox_domain_and_plus_aliases() {
+    let policy = SignupPolicy::allow_all();
 
-    assert!(policy.authorize_public_email("new.user@rox.one").is_ok());
+    for email in [
+        "new.user@rox.one",
+        " NEW.USER@ROX.ONE ",
+        "new.user+trial@rox.one",
+    ] {
+        assert_eq!(
+            policy.authorize_public_email(email),
+            Err(SignupPolicyDenial::IssuedDomainNotAllowed),
+            "{email}"
+        );
+    }
+}
+
+#[test]
+fn allowlist_policy_rejects_unlisted_rox_domain_and_plus_aliases() {
+    let policy = SignupPolicy::from_allowlist_json(
+        r#"["person@example.test", "existing.staff@rox.one"]"#,
+    )
+    .expect("valid allowlist");
+
+    // Existing explicitly listed address still works.
     assert!(
         policy
-            .authorize_public_email(" NEW.USER@ROX.ONE ")
+            .authorize_public_email("existing.staff@rox.one")
             .is_ok()
     );
-    assert!(
-        policy
-            .authorize_public_email("new.user+trial@rox.one")
-            .is_ok()
-    );
+
+    // Unlisted @rox.one and plus aliases must never bypass closed registration.
+    for email in [
+        "new.user@rox.one",
+        " NEW.USER@ROX.ONE ",
+        "existing.staff+trial@rox.one",
+        "new.user+trial@rox.one",
+    ] {
+        assert_eq!(
+            policy.authorize_public_email(email),
+            Err(SignupPolicyDenial::PublicEmailNotAllowed),
+            "{email}"
+        );
+    }
 }
 
 #[test]

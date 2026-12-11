@@ -31,7 +31,15 @@ struct FakeAuthorizationService;
 impl MacroAuthorizationService for FakeAuthorizationService {
     async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<MacroAuthorizationError>> {
         let user_id = match jwt {
-            STAFF_JWT => STAFF_USER_ID,
+            STAFF_JWT => {
+                static INIT: std::sync::Once = std::sync::Once::new();
+                INIT.call_once(|| {
+                    if let Ok(mut guard) = macro_user_id::staff::global_staff_registry().write() {
+                        guard.grant_user_id(STAFF_USER_ID);
+                    }
+                });
+                STAFF_USER_ID
+            }
             OUTSIDER_JWT => OUTSIDER_USER_ID,
             _ => return Err(Report::new(MacroAuthorizationError::InvalidCredentials)),
         };

@@ -50,20 +50,24 @@ fn skips_unparseable_primaries_keeping_valid_ones() {
 
 #[test]
 fn staff_recipients_are_split_onto_the_apns_path() {
+    let _grant = macro_user_id::staff::ScopedStaffGrant::grant("macro|staff@rox.one");
+
     let (staff, customers) = partition_email_push_recipients(HashSet::from([
         id("macro|staff@rox.one"),
         id("macro|staff+notify@rox.one"),
+        id("macro|unregistered@rox.one"),
         id("macro|user@example.com"),
     ]));
 
+    assert_eq!(staff, HashSet::from([id("macro|staff@rox.one")]));
     assert_eq!(
-        staff,
+        customers,
         HashSet::from([
-            id("macro|staff@rox.one"),
             id("macro|staff+notify@rox.one"),
+            id("macro|unregistered@rox.one"),
+            id("macro|user@example.com"),
         ])
     );
-    assert_eq!(customers, HashSet::from([id("macro|user@example.com")]));
 }
 
 #[test]

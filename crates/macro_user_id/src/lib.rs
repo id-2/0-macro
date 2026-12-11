@@ -8,6 +8,8 @@ pub mod error;
 /// Handle validation for first-party Rox mailbox addresses.
 pub mod handle;
 pub mod lowercased;
+/// Managed staff-role registry (replaces domain-based staff trust).
+pub mod staff;
 pub mod user_id;
 
 pub use cowlike;
