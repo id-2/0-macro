@@ -291,8 +291,8 @@ class Orchestrator:
         existing = self.store.find_task(linear_issue_id=issue.id, linear_identifier=issue.identifier)
         if existing is not None and existing.status == "creating":
             return 200, {"status": "deduplicated_in_flight", "linear": issue.identifier}
-        if action == "create" and any(n.lower() == "source:slack" for n in issue.label_names):
-            return 200, {"status": "deduplicated_slack_origin", "linear": issue.identifier}
+        if action == "create" and any(n.lower() in ("source:slack", "source:github") for n in issue.label_names):
+            return 200, {"status": "deduplicated_origin_intake", "linear": issue.identifier}
         gh_num = existing.github_issue_number if existing else None
         if gh_num is None:
             gh_body = scan_and_redact_public_text(
@@ -382,34 +382,41 @@ class Orchestrator:
         if not has_ready and not (action == "opened" and self.config.auto_execute_owner_issues):
             return 200, {"status": "ignored", "reason": "missing_ready_label"}
 
+        # Atomic per-issue lock prevents concurrent `opened` + `labeled` webhooks from creating duplicate Linear mirrors
+        gh_intake_key = f"github-intake:{gh_num}"
+        if not self.store.record_event_once(gh_intake_key, "github_intake"):
+            return 200, {"status": "ignored", "reason": "github_intake_in_flight", "github": gh_num}
+
         # Enrich & mirror into Linear P-ASI-2 so Linear stays single source of truth
-        spec = synthesize_task_spec(
-            raw_text=f"{title}\n\n{body}",
-            repo_dir=self.config.repo_dir,
-            github_repo=self.config.github_repo,
-            deepwiki=self.deepwiki,
-            extra_privacy_literals=self.config.extra_privacy_patterns,
-        )
-        team_uuid = self.linear.resolve_team_uuid(self.config.linear_team_key)
-        state_id = self.linear.resolve_state_id(team_uuid, preferred_type="unstarted", preferred_name="Todo")
-        label_ids = self.linear.resolve_valid_label_ids(
-            team_uuid,
-            [self.config.linear_ready_label, *spec.detected_areas],
-            group_children={self.config.linear_source_group_name: "source:github"},
-        )
-        gh_url = str(issue_raw.get("html_url") or f"https://github.com/{self.config.github_repo}/issues/{gh_num}")
-        linear_issue = self.linear.create_issue(
-            team_uuid=team_uuid,
-            title=spec.title,
-            description=f"GitHub Issue: {gh_url}\n\n{spec.markdown_body}",
-            project_id=self.config.linear_project_id,
-            state_id=state_id,
-            label_ids=label_ids,
-        )
+        linear_issue: Optional[LinearIssue] = None
         try:
-            self.linear.attach_url(linear_issue.id, f"GitHub Issue #{gh_num}", gh_url)
+            spec = synthesize_task_spec(
+                raw_text=f"{title}\n\n{body}",
+                repo_dir=self.config.repo_dir,
+                github_repo=self.config.github_repo,
+                deepwiki=self.deepwiki,
+                extra_privacy_literals=self.config.extra_privacy_patterns,
+            )
+            team_uuid = self.linear.resolve_team_uuid(self.config.linear_team_key)
+            state_id = self.linear.resolve_state_id(team_uuid, preferred_type="unstarted", preferred_name="Todo")
+            label_ids = self.linear.resolve_valid_label_ids(
+                team_uuid,
+                [self.config.linear_ready_label, *spec.detected_areas],
+                group_children={self.config.linear_source_group_name: "source:github"},
+            )
+            gh_url = str(issue_raw.get("html_url") or f"https://github.com/{self.config.github_repo}/issues/{gh_num}")
+            linear_issue = self.linear.create_issue(
+                team_uuid=team_uuid,
+                title=spec.title,
+                description=f"GitHub Issue: {gh_url}\n\n{spec.markdown_body}",
+                project_id=self.config.linear_project_id,
+                state_id=state_id,
+                label_ids=label_ids,
+            )
         except Exception:
-            pass
+            if linear_issue is None:
+                self.store.delete_event(gh_intake_key)
+            raise
 
         task = self.store.upsert_task(
             canonical_key=f"linear:{linear_issue.id}",
@@ -420,6 +427,18 @@ class Orchestrator:
             branch_name=linear_issue.branch_name,
             status="queued",
         )
+        try:
+            self.linear.attach_url(linear_issue.id, f"GitHub Issue #{gh_num}", gh_url)
+        except Exception:
+            pass
+        try:
+            self.github.add_labels(gh_num, ["linear-synced"])
+            self.github.comment_issue(
+                gh_num,
+                f"Mirrored to Linear: [{linear_issue.identifier}]({linear_issue.url}) — dispatching isolated worktree worker.",
+            )
+        except Exception:
+            LOG.warning("Failed back-linking Linear %s on GitHub #%d", linear_issue.identifier, gh_num)
         dispatched = self._dispatch_worker(task, spec.title, spec.markdown_body, linear_issue)
         return 200, {"status": "dispatched" if dispatched else "queued", "linear": linear_issue.identifier, "github": gh_num}
 
@@ -439,7 +458,7 @@ class Orchestrator:
             if any(n.lower() == self.config.linear_needs_human_label.lower() for n in issue.label_names):
                 continue
             existing = self.store.find_task(linear_issue_id=issue.id, linear_identifier=issue.identifier)
-            if existing is not None and existing.status in ("running", "in_review", "needs_human", "completed"):
+            if existing is not None and existing.status in ("creating", "running", "in_review", "needs_human", "completed"):
                 continue
             task = self.store.upsert_task(
                 canonical_key=f"linear:{issue.id}",
