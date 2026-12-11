@@ -13,3 +13,5 @@ PYTHONPATH=tooling/rox-automation python3 -m rox_automation.server
 ```
 
 See [docs/guides/linear-slack-automation.md](../../docs/guides/linear-slack-automation.md) for architecture, Linear API contracts (Guides 01–03 + `linear-triage`), environment variables, and operations runbook.
+
+Verified end-to-end via Slack/Linear/GitHub -> Isolated Worktree -> Evidence PR pipeline.
