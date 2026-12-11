@@ -14,7 +14,13 @@ const VERIFY_ERRORS = {
   'invalid-code': 'Неверный код.',
   'rate-limited': 'Слишком много попыток. Подождите минуту и попробуйте снова.',
   failed: 'Не удалось выполнить проверку.',
-} satisfies Record<Exclude<VerifyCodeResult['t'], 'verified'>, string>;
+} satisfies Record<
+  Exclude<VerifyCodeResult['t'], 'verified' | 'pending-passkey'>,
+  string
+>;
+
+const PASSKEY_LOOKUP_ERROR =
+  'Не удалось проверить ключ доступа. Попробуйте ещё раз.';
 
 const HANDLE_ERROR =
   'Выберите от 3 до 32 строчных букв, цифр, точек, подчёркиваний или дефисов. Зарезервированные имена и подряд идущие точки не допускаются.';
@@ -62,6 +68,7 @@ export function createEmailLogin(
   const [passkeyKind, setPasskeyKind] = createSignal<'enroll' | 'assert'>(
     'enroll'
   );
+  const [passkeyAttemptId, setPasskeyAttemptId] = createSignal<string>();
   const [passkeyError, setPasskeyError] = createSignal<string>();
   const [passkeyBusy, setPasskeyBusy] = createSignal(false);
   const [sending, setSending] = createSignal(false);
@@ -75,9 +82,12 @@ export function createEmailLogin(
 
   let attempt = 0;
   let verifiedAttempt: number | undefined;
+  let pendingPasskeyFromVerify: 'enroll' | 'assert' | undefined;
   const resetAttempt = () => {
     attempt += 1;
     verifiedAttempt = undefined;
+    pendingPasskeyFromVerify = undefined;
+    setPasskeyAttemptId(undefined);
   };
 
   let countdown: ReturnType<typeof setInterval> | undefined;
@@ -116,6 +126,16 @@ export function createEmailLogin(
         setVerifying(false);
         return;
       }
+      if (result.t === 'pending-passkey') {
+        verifiedAttempt = currentAttempt;
+        pendingPasskeyFromVerify = result.mode;
+        setPasskeyAttemptId(result.attemptId);
+        setPasskeyKind(result.mode);
+        setPasskeyError();
+        setStep('passkey');
+        setVerifying(false);
+        return;
+      }
       if (result.t !== 'verified') {
         setVerifying(false);
         // A rejected code must not spend another attempt on Verify.
@@ -128,6 +148,13 @@ export function createEmailLogin(
       verifiedAttempt = currentAttempt;
     }
     try {
+      if (pendingPasskeyFromVerify) {
+        setPasskeyKind(pendingPasskeyFromVerify);
+        setPasskeyError();
+        setStep('passkey');
+        setVerifying(false);
+        return;
+      }
       if (createdAccount()) {
         setPasskeyKind('enroll');
         setPasskeyError();
@@ -137,6 +164,11 @@ export function createEmailLogin(
       }
       const mode = await context.passkeyMode(address);
       if (attempt !== currentAttempt) {
+        setVerifying(false);
+        return;
+      }
+      if (mode === 'error') {
+        setVerifyError(PASSKEY_LOOKUP_ERROR);
         setVerifying(false);
         return;
       }
@@ -213,8 +245,14 @@ export function createEmailLogin(
     setPasskeyError();
     const outcome =
       passkeyKind() === 'assert'
-        ? await context.assertPasskey({ email: email() })
-        : await context.registerPasskey({ email: email() });
+        ? await context.assertPasskey({
+            email: email(),
+            attemptId: passkeyAttemptId(),
+          })
+        : await context.registerPasskey({
+            email: email(),
+            attemptId: passkeyAttemptId(),
+          });
     if (outcome.t === 'failed') {
       setPasskeyBusy(false);
       setPasskeyError(outcome.message);

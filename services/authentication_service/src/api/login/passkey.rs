@@ -4,14 +4,37 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use base64::{Engine, engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD}};
-use rand::RngCore;
+use chrono::Duration;
+use macro_auth::constant::{ROX_REGISTRATION_SESSION_COOKIE, SessionCookieScope};
+use tower_cookies::Cookies;
+use uuid::Uuid;
 
-use crate::api::context::ApiContext;
+use crate::{
+    api::{
+        context::ApiContext,
+        utils::{
+            clear_legacy_domain_session_cookies, clear_registration_session_cookie,
+            create_access_token_cookie, create_refresh_token_cookie,
+        },
+    },
+    service::webauthn::{
+        self, AssertionInput, CHALLENGE_TTL_SECONDS, ChallengeCeremony, RegistrationInput,
+        RegistrationSessionStore, WebAuthnConfig, WebAuthnError,
+    },
+};
+
+#[derive(serde::Deserialize, utoipa::ToSchema)]
+pub(in crate::api) struct LookupRequest {
+    email: String,
+}
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]
 pub(in crate::api) struct ChallengeRequest {
     email: String,
+    #[serde(default)]
+    ceremony: Option<String>,
+    #[serde(default)]
+    attempt_id: Option<Uuid>,
 }
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]
@@ -20,6 +43,12 @@ pub(in crate::api) struct RegisterPasskeyRequest {
     credential_id: String,
     client_data_json: String,
     attestation_object: String,
+    #[serde(default)]
+    attempt_id: Option<Uuid>,
+    #[serde(default)]
+    transports: Option<Vec<String>>,
+    #[serde(default)]
+    label: Option<String>,
 }
 
 #[derive(serde::Deserialize, utoipa::ToSchema)]
@@ -27,13 +56,114 @@ pub(in crate::api) struct AssertPasskeyRequest {
     email: String,
     credential_id: String,
     client_data_json: String,
+    authenticator_data: String,
+    signature: String,
+    #[serde(default)]
+    attempt_id: Option<Uuid>,
 }
 
 fn text(status: StatusCode, body: &'static str) -> Response {
     (status, body).into_response()
 }
 
-/// Reports whether this email already has a stored passkey.
+fn map_webauthn_error(err: WebAuthnError) -> Response {
+    match err {
+        WebAuthnError::Database(_) => {
+            tracing::error!(error = ?err, "webauthn database error");
+            text(StatusCode::INTERNAL_SERVER_ERROR, "webauthn storage error")
+        }
+        WebAuthnError::CredentialNotFound => text(StatusCode::NOT_FOUND, "no passkey"),
+        WebAuthnError::AccountNotFound => text(StatusCode::NOT_FOUND, "account not found"),
+        WebAuthnError::DuplicateCredential => {
+            text(StatusCode::CONFLICT, "credential already registered")
+        }
+        WebAuthnError::CannotRevokeLastCredential => {
+            text(StatusCode::CONFLICT, "cannot revoke last passkey")
+        }
+        WebAuthnError::ChallengeNotFoundOrExpired => {
+            text(StatusCode::BAD_REQUEST, "challenge expired")
+        }
+        WebAuthnError::RegistrationSessionNotFoundOrExpired => {
+            text(StatusCode::UNAUTHORIZED, "registration session expired")
+        }
+        WebAuthnError::RegistrationSessionMismatch => {
+            text(StatusCode::BAD_REQUEST, "registration session mismatch")
+        }
+        WebAuthnError::UnexpectedClientDataType {
+            expected: "webauthn.create",
+            ..
+        } => text(StatusCode::BAD_REQUEST, "not a registration"),
+        WebAuthnError::UnexpectedClientDataType {
+            expected: "webauthn.get",
+            ..
+        } => text(StatusCode::BAD_REQUEST, "not an assertion"),
+        WebAuthnError::ChallengeMismatch => text(StatusCode::BAD_REQUEST, "challenge mismatch"),
+        WebAuthnError::OriginMismatch { .. } | WebAuthnError::CrossOriginNotAllowed => {
+            text(StatusCode::BAD_REQUEST, "origin mismatch")
+        }
+        WebAuthnError::RpIdHashMismatch => text(StatusCode::BAD_REQUEST, "rpIdHash mismatch"),
+        WebAuthnError::UserPresenceRequired => {
+            text(StatusCode::BAD_REQUEST, "user presence required")
+        }
+        WebAuthnError::UserVerificationRequired => {
+            text(StatusCode::BAD_REQUEST, "user verification required")
+        }
+        WebAuthnError::InvalidSignature => text(StatusCode::BAD_REQUEST, "invalid signature"),
+        WebAuthnError::SignCountRegression { .. } => {
+            text(StatusCode::BAD_REQUEST, "cloned authenticator detected")
+        }
+        WebAuthnError::CredentialIdMismatch => {
+            text(StatusCode::BAD_REQUEST, "credential mismatch")
+        }
+        WebAuthnError::UnsupportedAlgorithm => {
+            text(StatusCode::BAD_REQUEST, "unsupported public key algorithm")
+        }
+        WebAuthnError::MalformedBase64
+        | WebAuthnError::MalformedClientDataJson
+        | WebAuthnError::MalformedCbor(_)
+        | WebAuthnError::MalformedAttestationObject(_)
+        | WebAuthnError::MalformedAuthenticatorData(_)
+        | WebAuthnError::InvalidAuthenticatorFlags
+        | WebAuthnError::MissingAttestedCredentialData
+        | WebAuthnError::InvalidPublicKey(_)
+        | WebAuthnError::UnexpectedClientDataType { .. } => {
+            text(StatusCode::BAD_REQUEST, "invalid webauthn payload")
+        }
+    }
+}
+
+fn registration_session_token(cookies: &Cookies) -> Option<String> {
+    cookies
+        .get(ROX_REGISTRATION_SESSION_COOKIE)
+        .map(|c| c.value().to_owned())
+        .filter(|v| !v.trim().is_empty())
+}
+
+fn upgrade_registration_session(
+    cookies: &Cookies,
+    email: &str,
+    attempt_id: Uuid,
+    ceremony: ChallengeCeremony,
+) -> Result<bool, Response> {
+    let Some(reg_token) = registration_session_token(cookies) else {
+        return Ok(false);
+    };
+    let held = RegistrationSessionStore::global()
+        .consume(&reg_token, email, Some(attempt_id), ceremony)
+        .map_err(map_webauthn_error)?;
+
+    cookies.add(create_access_token_cookie(&held.access_token));
+    cookies.add(create_refresh_token_cookie(&held.refresh_token));
+    if SessionCookieScope::from_env().is_host_only() {
+        for cleared in clear_legacy_domain_session_cookies() {
+            cookies.add(cleared);
+        }
+    }
+    cookies.add(clear_registration_session_cookie());
+    Ok(true)
+}
+
+/// Reports whether this email already has an active passkey in PostgreSQL.
 #[utoipa::path(
     post,
     operation_id = "passkey_lookup",
@@ -47,27 +177,22 @@ fn text(status: StatusCode, body: &'static str) -> Response {
 #[tracing::instrument(skip(ctx, req), err(Debug))]
 pub(in crate::api) async fn lookup(
     State(ctx): State<ApiContext>,
-    extract::Json(req): extract::Json<ChallengeRequest>,
+    extract::Json(req): extract::Json<LookupRequest>,
 ) -> Result<Response, Response> {
-    if req.email.is_empty() {
+    let email = req.email.trim();
+    if email.is_empty() {
         return Err(text(StatusCode::BAD_REQUEST, "email is required"));
     }
 
-    let stored = match ctx.macro_cache_client.get_passkey(&req.email).await {
-        Ok(value) => value.is_some(),
-        Err(_) => {
-            tracing::error!("unable to read passkey");
-            return Err(text(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "unable to read passkey",
-            ));
-        }
-    };
+    let stored = webauthn::has_active_credentials_for_email(&ctx.db, email)
+        .await
+        .map_err(map_webauthn_error)?;
 
     Ok((StatusCode::OK, Json(serde_json::json!({ "stored": stored }))).into_response())
 }
 
-/// Starts a passkey ceremony by issuing a one-time challenge.
+/// Starts a passkey ceremony by persisting a one-time challenge bound to
+/// `(attempt_id, email, ceremony)` in PostgreSQL.
 #[utoipa::path(
     post,
     operation_id = "passkey_challenge",
@@ -78,40 +203,89 @@ pub(in crate::api) async fn lookup(
         (status = 500, body = String),
     )
 )]
-#[tracing::instrument(skip(ctx, req), err(Debug))]
+#[tracing::instrument(skip(ctx, cookies, req), err(Debug))]
 pub(in crate::api) async fn challenge(
     State(ctx): State<ApiContext>,
+    cookies: Cookies,
     extract::Json(req): extract::Json<ChallengeRequest>,
 ) -> Result<Response, Response> {
-    if req.email.is_empty() {
+    let email = req.email.trim().to_ascii_lowercase();
+    if email.is_empty() {
         return Err(text(StatusCode::BAD_REQUEST, "email is required"));
     }
 
-    let mut bytes = [0u8; 32];
-    rand::rng().fill_bytes(&mut bytes);
-    let challenge = URL_SAFE_NO_PAD.encode(bytes);
+    let held_session = registration_session_token(&cookies)
+        .and_then(|tok| RegistrationSessionStore::global().peek(&tok))
+        .filter(|session| session.email == email);
 
-    if ctx
-        .macro_cache_client
-        .set_passkey_challenge(&req.email, &challenge)
+    let ceremony = if let Some(raw_ceremony) = req.ceremony.as_deref() {
+        ChallengeCeremony::parse(raw_ceremony)
+            .ok_or_else(|| text(StatusCode::BAD_REQUEST, "invalid ceremony"))?
+    } else if let Some(session) = &held_session {
+        session.required_ceremony
+    } else if webauthn::has_active_credentials_for_email(&ctx.db, &email)
         .await
-        .is_err()
+        .map_err(map_webauthn_error)?
     {
-        tracing::error!("unable to store passkey challenge");
-        return Err(text(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "unable to store challenge",
-        ));
-    }
+        ChallengeCeremony::Assert
+    } else {
+        ChallengeCeremony::Register
+    };
 
+    let attempt_id = if let Some(session) = &held_session {
+        if let Some(requested_attempt) = req.attempt_id
+            && requested_attempt != session.attempt_id
+        {
+            return Err(text(
+                StatusCode::BAD_REQUEST,
+                "registration session mismatch",
+            ));
+        }
+        session.attempt_id
+    } else {
+        req.attempt_id.unwrap_or_else(Uuid::now_v7)
+    };
+
+    let account_id = webauthn::resolve_account_id_for_email(&ctx.db, &email)
+        .await
+        .map_err(map_webauthn_error)?;
+
+    let stored = webauthn::create_challenge(
+        &ctx.db,
+        attempt_id,
+        account_id,
+        &email,
+        ceremony,
+        Duration::seconds(CHALLENGE_TTL_SECONDS),
+    )
+    .await
+    .map_err(map_webauthn_error)?;
+
+    let allow_credentials = if ceremony == ChallengeCeremony::Assert {
+        webauthn::list_active_credential_ids_for_email(&ctx.db, &email)
+            .await
+            .map_err(map_webauthn_error)?
+    } else {
+        Vec::new()
+    };
+
+    let config = WebAuthnConfig::from_env();
     Ok((
         StatusCode::OK,
-        Json(serde_json::json!({ "challenge": challenge })),
+        Json(serde_json::json!({
+            "challenge": stored.challenge_b64,
+            "attempt_id": stored.attempt_id,
+            "ceremony": ceremony.as_str(),
+            "rp_id": config.rp_id,
+            "allow_credentials": allow_credentials,
+        })),
     )
         .into_response())
 }
 
-/// Stores a passkey after the ceremony challenge matches.
+/// Verifies a WebAuthn registration ceremony per W3C §7.1, stores the verified
+/// COSE public key in PostgreSQL, activates a pending account, and upgrades any
+/// held registration session into real session cookies.
 #[utoipa::path(
     post,
     operation_id = "passkey_register",
@@ -119,57 +293,106 @@ pub(in crate::api) async fn challenge(
     responses(
         (status = 200, body = String),
         (status = 400, body = String),
+        (status = 404, body = String),
         (status = 500, body = String),
     )
 )]
-#[tracing::instrument(skip(ctx, req), err(Debug))]
+#[tracing::instrument(skip(ctx, cookies, req), err(Debug))]
 pub(in crate::api) async fn register_passkey(
     State(ctx): State<ApiContext>,
+    cookies: Cookies,
     extract::Json(req): extract::Json<RegisterPasskeyRequest>,
 ) -> Result<Response, Response> {
-    let expected = match ctx
-        .macro_cache_client
-        .take_passkey_challenge(&req.email)
-        .await
-    {
-        Ok(Some(challenge)) => challenge,
-        Ok(None) => return Err(text(StatusCode::BAD_REQUEST, "challenge expired")),
-        Err(_) => {
-            tracing::error!("unable to read passkey challenge");
+    let email = req.email.trim().to_ascii_lowercase();
+    if email.is_empty() {
+        return Err(text(StatusCode::BAD_REQUEST, "email is required"));
+    }
+
+    let effective_attempt_id = if let Some(tok) = registration_session_token(&cookies) {
+        let session = RegistrationSessionStore::global()
+            .peek(&tok)
+            .ok_or_else(|| text(StatusCode::UNAUTHORIZED, "registration session expired"))?;
+        if session.email != email || session.required_ceremony != ChallengeCeremony::Register {
             return Err(text(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "unable to read challenge",
+                StatusCode::BAD_REQUEST,
+                "registration session mismatch",
             ));
         }
+        if let Some(requested_attempt) = req.attempt_id
+            && requested_attempt != session.attempt_id
+        {
+            return Err(text(
+                StatusCode::BAD_REQUEST,
+                "registration session mismatch",
+            ));
+        }
+        Some(session.attempt_id)
+    } else {
+        req.attempt_id
     };
 
-    if let Err(message) = registration_challenge_matches(&req.client_data_json, &expected) {
-        return Err(text(StatusCode::BAD_REQUEST, message));
-    }
+    let challenge = webauthn::consume_challenge(
+        &ctx.db,
+        effective_attempt_id,
+        &email,
+        ChallengeCeremony::Register,
+    )
+    .await
+    .map_err(map_webauthn_error)?;
 
-    let stored = serde_json::json!({
-        "credential_id": req.credential_id,
-        "client_data_json": req.client_data_json,
-        "attestation_object": req.attestation_object,
-    });
-    // attestation signature is not checked.
-    if ctx
-        .macro_cache_client
-        .set_passkey(&req.email, &stored.to_string())
+    let config = WebAuthnConfig::from_env();
+    let verified = webauthn::verify_registration(
+        &config,
+        &challenge.challenge_b64,
+        &RegistrationInput {
+            credential_id: Some(&req.credential_id),
+            client_data_json: &req.client_data_json,
+            attestation_object: &req.attestation_object,
+        },
+    )
+    .map_err(map_webauthn_error)?;
+
+    let account_id = webauthn::resolve_or_ensure_account_id_for_email(&ctx.db, &email)
         .await
-        .is_err()
-    {
-        tracing::error!("unable to store passkey");
-        return Err(text(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "unable to store passkey",
-        ));
-    }
+        .map_err(map_webauthn_error)?
+        .ok_or_else(|| text(StatusCode::NOT_FOUND, "account not found"))?;
 
-    Ok((StatusCode::OK, Json(serde_json::json!({ "stored": true }))).into_response())
+    let transports = req.transports.unwrap_or_default();
+    webauthn::store_verified_credential(
+        &ctx.db,
+        account_id,
+        &verified,
+        &transports,
+        req.label.as_deref(),
+    )
+    .await
+    .map_err(map_webauthn_error)?;
+
+    webauthn::activate_account_if_pending(&ctx.db, account_id)
+        .await
+        .map_err(map_webauthn_error)?;
+
+    let session_upgraded = upgrade_registration_session(
+        &cookies,
+        &email,
+        challenge.attempt_id,
+        ChallengeCeremony::Register,
+    )?;
+
+    Ok((
+        StatusCode::OK,
+        Json(serde_json::json!({
+            "stored": true,
+            "credential_id": verified.credential_id_b64,
+            "session_upgraded": session_upgraded,
+        })),
+    )
+        .into_response())
 }
 
-/// Checks a passkey assertion against the stored credential id and challenge.
+/// Cryptographically verifies a WebAuthn assertion (W3C §7.2) against the stored
+/// COSE public key in PostgreSQL, updates `sign_count`, and upgrades any held
+/// registration session into real session cookies.
 #[utoipa::path(
     post,
     operation_id = "passkey_assert",
@@ -181,169 +404,141 @@ pub(in crate::api) async fn register_passkey(
         (status = 500, body = String),
     )
 )]
-#[tracing::instrument(skip(ctx, req), err(Debug))]
+#[tracing::instrument(skip(ctx, cookies, req), err(Debug))]
 pub(in crate::api) async fn assert_passkey(
     State(ctx): State<ApiContext>,
+    cookies: Cookies,
     extract::Json(req): extract::Json<AssertPasskeyRequest>,
 ) -> Result<Response, Response> {
-    let expected = match ctx
-        .macro_cache_client
-        .take_passkey_challenge(&req.email)
+    let email = req.email.trim().to_ascii_lowercase();
+    if email.is_empty() {
+        return Err(text(StatusCode::BAD_REQUEST, "email is required"));
+    }
+
+    let effective_attempt_id = if let Some(tok) = registration_session_token(&cookies) {
+        let session = RegistrationSessionStore::global()
+            .peek(&tok)
+            .ok_or_else(|| text(StatusCode::UNAUTHORIZED, "registration session expired"))?;
+        if session.email != email || session.required_ceremony != ChallengeCeremony::Assert {
+            return Err(text(
+                StatusCode::BAD_REQUEST,
+                "registration session mismatch",
+            ));
+        }
+        if let Some(requested_attempt) = req.attempt_id
+            && requested_attempt != session.attempt_id
+        {
+            return Err(text(
+                StatusCode::BAD_REQUEST,
+                "registration session mismatch",
+            ));
+        }
+        Some(session.attempt_id)
+    } else {
+        req.attempt_id
+    };
+
+    let challenge = webauthn::consume_challenge(
+        &ctx.db,
+        effective_attempt_id,
+        &email,
+        ChallengeCeremony::Assert,
+    )
+    .await
+    .map_err(map_webauthn_error)?;
+
+    let cred_id_bytes = webauthn::decode_b64_bytes(&req.credential_id).map_err(map_webauthn_error)?;
+    let stored = webauthn::find_active_credential_for_email_and_id(&ctx.db, &email, &cred_id_bytes)
         .await
-    {
-        Ok(Some(challenge)) => challenge,
-        Ok(None) => return Err(text(StatusCode::BAD_REQUEST, "challenge expired")),
-        Err(_) => {
-            tracing::error!("unable to read passkey challenge");
-            return Err(text(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "unable to read challenge",
-            ));
-        }
-    };
+        .map_err(map_webauthn_error)?
+        .ok_or_else(|| text(StatusCode::NOT_FOUND, "no passkey"))?;
 
-    let stored = match ctx.macro_cache_client.get_passkey(&req.email).await {
-        Ok(Some(value)) => value,
-        Ok(None) => return Err(text(StatusCode::NOT_FOUND, "no passkey")),
-        Err(_) => {
-            tracing::error!("unable to read passkey");
-            return Err(text(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "unable to read passkey",
-            ));
-        }
-    };
+    let config = WebAuthnConfig::from_env();
+    let verified = webauthn::verify_assertion(
+        &config,
+        &challenge.challenge_b64,
+        &stored,
+        &AssertionInput {
+            credential_id: &req.credential_id,
+            client_data_json: &req.client_data_json,
+            authenticator_data: &req.authenticator_data,
+            signature: &req.signature,
+        },
+    )
+    .map_err(map_webauthn_error)?;
 
-    if let Err(message) = assertion_challenge_matches(&req.client_data_json, &expected) {
-        return Err(text(StatusCode::BAD_REQUEST, message));
-    }
+    webauthn::update_credential_after_assertion(&ctx.db, stored.id, &verified)
+        .await
+        .map_err(map_webauthn_error)?;
 
-    let stored_id = serde_json::from_str::<serde_json::Value>(&stored)
-        .ok()
-        .and_then(|value| {
-            value
-                .get("credential_id")
-                .and_then(|id| id.as_str())
-                .map(str::to_owned)
-        });
-    if stored_id.as_deref() != Some(req.credential_id.as_str()) {
-        return Err(text(StatusCode::BAD_REQUEST, "credential mismatch"));
-    }
+    webauthn::activate_account_if_pending(&ctx.db, stored.account_id)
+        .await
+        .map_err(map_webauthn_error)?;
 
-    Ok((StatusCode::OK, Json(serde_json::json!({ "ok": true }))).into_response())
-}
+    let session_upgraded = upgrade_registration_session(
+        &cookies,
+        &email,
+        challenge.attempt_id,
+        ChallengeCeremony::Assert,
+    )?;
 
-pub fn registration_challenge_matches(
-    client_data_json: &str,
-    expected_challenge: &str,
-) -> Result<(), &'static str> {
-    ceremony_matches(client_data_json, expected_challenge, "webauthn.create", "not a registration")
-}
-
-pub fn assertion_challenge_matches(
-    client_data_json: &str,
-    expected_challenge: &str,
-) -> Result<(), &'static str> {
-    ceremony_matches(client_data_json, expected_challenge, "webauthn.get", "not an assertion")
-}
-
-fn ceremony_matches(
-    client_data_json: &str,
-    expected_challenge: &str,
-    expected_type: &str,
-    wrong_type: &'static str,
-) -> Result<(), &'static str> {
-    let value = client_data_value(client_data_json).ok_or("challenge mismatch")?;
-    let object = value.as_object().ok_or("challenge mismatch")?;
-    let parsed_type = object
-        .get("type")
-        .and_then(|field| field.as_str())
-        .ok_or("challenge mismatch")?;
-    let challenge = object
-        .get("challenge")
-        .and_then(|field| field.as_str())
-        .ok_or("challenge mismatch")?;
-    if parsed_type != expected_type {
-        return Err(wrong_type);
-    }
-    if challenge != expected_challenge {
-        return Err("challenge mismatch");
-    }
-    Ok(())
-}
-
-fn client_data_value(raw: &str) -> Option<serde_json::Value> {
-    if let Ok(value) = serde_json::from_str::<serde_json::Value>(raw) {
-        return Some(value);
-    }
-    if let Some(value) = json_from_base64(raw, &URL_SAFE_NO_PAD) {
-        return Some(value);
-    }
-    json_from_base64(raw, &STANDARD)
-}
-
-fn json_from_base64(raw: &str, engine: &impl Engine) -> Option<serde_json::Value> {
-    let bytes = engine.decode(raw).ok()?;
-    serde_json::from_slice(&bytes).ok()
+    Ok((
+        StatusCode::OK,
+        Json(serde_json::json!({
+            "ok": true,
+            "session_upgraded": session_upgraded,
+        })),
+    )
+        .into_response())
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{URL_SAFE_NO_PAD, assertion_challenge_matches, registration_challenge_matches};
-    use base64::Engine;
+    use super::*;
 
-    fn client_data(kind: &str, challenge: &str) -> String {
-        serde_json::json!({
-            "type": kind,
-            "challenge": challenge,
-            "origin": "https://example.test",
-        })
-        .to_string()
+    #[test]
+    fn assert_passkey_request_requires_authenticator_data_and_signature() {
+        let missing_crypto = serde_json::json!({
+            "email": "alice@example.com",
+            "credential_id": "cred-1",
+            "client_data_json": "e30"
+        });
+        assert!(serde_json::from_value::<AssertPasskeyRequest>(missing_crypto).is_err());
+
+        let complete = serde_json::json!({
+            "email": "alice@example.com",
+            "credential_id": "cred-1",
+            "client_data_json": "e30",
+            "authenticator_data": "AAAA",
+            "signature": "BBBB"
+        });
+        let parsed = serde_json::from_value::<AssertPasskeyRequest>(complete)
+            .expect("complete assertion request must deserialize");
+        assert_eq!(parsed.authenticator_data, "AAAA");
+        assert_eq!(parsed.signature, "BBBB");
     }
 
     #[test]
-    fn registration_raw_json_matching_challenge_is_ok() {
-        let challenge = "challenge-value";
-        let raw = client_data("webauthn.create", challenge);
-        assert!(registration_challenge_matches(&raw, challenge).is_ok());
-    }
-
-    #[test]
-    fn registration_base64url_of_that_json_is_ok() {
-        let challenge = "challenge-value";
-        let raw = client_data("webauthn.create", challenge);
-        let encoded = URL_SAFE_NO_PAD.encode(raw.as_bytes());
-        assert!(registration_challenge_matches(&encoded, challenge).is_ok());
-    }
-
-    #[test]
-    fn registration_type_webauthn_get_is_err() {
-        let challenge = "challenge-value";
-        let raw = client_data("webauthn.get", challenge);
+    fn webauthn_error_maps_signature_and_replay_to_400() {
         assert_eq!(
-            registration_challenge_matches(&raw, challenge),
-            Err("not a registration")
+            map_webauthn_error(WebAuthnError::InvalidSignature).status(),
+            StatusCode::BAD_REQUEST
         );
-    }
-
-    #[test]
-    fn registration_wrong_challenge_is_err() {
-        let raw = client_data("webauthn.create", "expected");
         assert_eq!(
-            registration_challenge_matches(&raw, "other"),
-            Err("challenge mismatch")
+            map_webauthn_error(WebAuthnError::SignCountRegression {
+                stored: 5,
+                received: 5
+            })
+            .status(),
+            StatusCode::BAD_REQUEST
         );
-    }
-
-    #[test]
-    fn assertion_accepts_webauthn_get_and_rejects_webauthn_create() {
-        let challenge = "challenge-value";
-        let assertion = client_data("webauthn.get", challenge);
-        let registration = client_data("webauthn.create", challenge);
-        assert!(assertion_challenge_matches(&assertion, challenge).is_ok());
         assert_eq!(
-            assertion_challenge_matches(&registration, challenge),
-            Err("not an assertion")
+            map_webauthn_error(WebAuthnError::ChallengeNotFoundOrExpired).status(),
+            StatusCode::BAD_REQUEST
+        );
+        assert_eq!(
+            map_webauthn_error(WebAuthnError::CannotRevokeLastCredential).status(),
+            StatusCode::CONFLICT
         );
     }
 }

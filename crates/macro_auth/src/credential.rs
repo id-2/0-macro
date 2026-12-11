@@ -15,12 +15,13 @@
 #[cfg(test)]
 mod test;
 
-use std::sync::LazyLock;
-
 use axum::http::{HeaderMap, header, request::Parts};
 use macro_env::Environment;
 
-use crate::constant::MACRO_ACCESS_TOKEN_COOKIE;
+use crate::constant::{
+    ROX_HOST_ACCESS_TOKEN_COOKIE, SessionCookieScope, access_token_cookie_name_for,
+    legacy_access_token_cookie_name,
+};
 
 /// The query parameter a user token may travel in.
 pub const USER_TOKEN_QUERY_KEY: &str = "macro-api-token";
@@ -35,14 +36,9 @@ pub const INTERNAL_API_KEY_HEADER: &str = "x-internal-auth-key";
 /// The document storage service's older header for the internal API key.
 pub const LEGACY_DSS_INTERNAL_API_KEY_HEADER: &str = "x-document-storage-service-auth-key";
 
-/// The access-token cookie's name in this environment.
+/// The access-token cookie's name in this environment and configured cookie scope.
 pub fn access_token_cookie_name() -> &'static str {
-    static NAME: LazyLock<String> = LazyLock::new(|| match Environment::new_or_prod() {
-        Environment::Production => MACRO_ACCESS_TOKEN_COOKIE.to_string(),
-        Environment::Develop => format!("dev-{MACRO_ACCESS_TOKEN_COOKIE}"),
-        Environment::Local => format!("local-{MACRO_ACCESS_TOKEN_COOKIE}"),
-    });
-    &NAME
+    access_token_cookie_name_for(Environment::new_or_prod(), SessionCookieScope::from_env())
 }
 
 /// Where a user token was found.
@@ -199,6 +195,20 @@ pub fn access_token_sources(parts: &mut Parts) -> AccessTokenSources {
 /// access-token cookie (names and values percent-decoded, as cookie jars
 /// read them), and each other credential header.
 fn parse(headers: &HeaderMap, query: Option<&str>) -> Parsed {
+    parse_with_scope(
+        headers,
+        query,
+        Environment::new_or_prod(),
+        SessionCookieScope::from_env(),
+    )
+}
+
+fn parse_with_scope(
+    headers: &HeaderMap,
+    query: Option<&str>,
+    env: Environment,
+    scope: SessionCookieScope,
+) -> Parsed {
     let mut bearers: Vec<String> = Vec::new();
     let mut malformed = false;
     for value in headers.get_all(header::AUTHORIZATION) {
@@ -207,17 +217,27 @@ fn parse(headers: &HeaderMap, query: Option<&str>) -> Parsed {
             None => malformed = true,
         }
     }
-    let mut cookies: Vec<String> = Vec::new();
+    let legacy_name = legacy_access_token_cookie_name(env);
+    let mut legacy_cookies: Vec<String> = Vec::new();
+    let mut host_cookies: Vec<String> = Vec::new();
     for value in headers.get_all(header::COOKIE) {
         let Ok(value) = value.to_str() else {
             continue;
         };
         for cookie in cookie::Cookie::split_parse_encoded(value).flatten() {
-            if cookie.name() == access_token_cookie_name() {
-                cookies.push(cookie.value_trimmed().to_owned());
+            let name = cookie.name();
+            if name == ROX_HOST_ACCESS_TOKEN_COOKIE {
+                host_cookies.push(cookie.value_trimmed().to_owned());
+            } else if scope == SessionCookieScope::Domain && name == legacy_name {
+                legacy_cookies.push(cookie.value_trimmed().to_owned());
             }
         }
     }
+    // In `HostOnly` mode, legacy domain-scoped cookies are never trusted.
+    // In `Domain` mode, `__Host-rox-*` cookies are placed last so they always
+    // take precedence over legacy domain cookies regardless of header order.
+    let mut cookies = legacy_cookies;
+    cookies.extend(host_cookies);
     let sources = AccessTokenSources {
         bearer: bearers.first().cloned(),
         cookie: cookies.last().cloned(),

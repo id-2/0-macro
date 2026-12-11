@@ -160,3 +160,51 @@ it('does not carry late verification into a replacement attempt', async () => {
     dispose();
   }
 });
+
+it('fails closed when passkeyMode returns error instead of bypassing passkey', async () => {
+  const { login, dispose, context, completeLogin, verified } = setup();
+  context.passkeyMode.mockResolvedValue('error');
+  try {
+    login.setCode('424242');
+    login.verify();
+    await pending.at(-1);
+    expect(login.verifyError()).toBe(
+      'Не удалось проверить ключ доступа. Попробуйте ещё раз.'
+    );
+    expect(login.verifying()).toBe(false);
+    expect(completeLogin).not.toHaveBeenCalled();
+    expect(verified).not.toHaveBeenCalled();
+  } finally {
+    dispose();
+  }
+});
+
+it('holds session completion on pending-passkey and forwards attemptId to passkey ceremony', async () => {
+  const { login, dispose, context, completeLogin, verified } = setup();
+  completeLogin.mockReset().mockResolvedValue(undefined);
+  context.verifyEmailCode.mockReset().mockResolvedValueOnce({
+    t: 'pending-passkey',
+    mode: 'assert',
+    attemptId: 'attempt-123',
+  });
+  try {
+    login.setCode('424242');
+    login.verify();
+    await pending.at(-1);
+    expect(login.step()).toBe('passkey');
+    expect(login.passkeyKind()).toBe('assert');
+    expect(completeLogin).not.toHaveBeenCalled();
+    expect(verified).not.toHaveBeenCalled();
+
+    login.submitPasskey();
+    await pending.at(-1);
+    expect(context.assertPasskey).toHaveBeenCalledWith({
+      email: 'user@example.com',
+      attemptId: 'attempt-123',
+    });
+    expect(completeLogin).toHaveBeenCalledOnce();
+    expect(verified).toHaveBeenCalledOnce();
+  } finally {
+    dispose();
+  }
+});
