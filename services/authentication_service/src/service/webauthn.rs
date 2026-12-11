@@ -8,11 +8,19 @@ use std::{
     sync::{Mutex, OnceLock},
 };
 
+use aes_gcm::{
+    Aes256Gcm, Nonce,
+    aead::{Aead, AeadCore, KeyInit, OsRng, Payload},
+};
+use axum::http::{HeaderMap, header};
 use base64::{
     Engine,
     engine::general_purpose::{STANDARD, URL_SAFE, URL_SAFE_NO_PAD},
 };
 use chrono::{DateTime, Duration, Utc};
+use macro_auth::constant::{
+    ROX_HOST_ACCESS_TOKEN_COOKIE, SessionCookieScope, legacy_access_token_cookie_name,
+};
 use macro_db_client::user::account::{AccountStatus, ensure_account_link_in_tx};
 use macro_env::Environment;
 use p256::{
@@ -27,6 +35,7 @@ use rsa::{
 use sha2::{Digest, Sha256};
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
+use zeroize::Zeroizing;
 
 /// Authenticator data flag: User Present (UP, bit 0).
 pub const FLAG_UP: u8 = 0x01;
@@ -45,6 +54,11 @@ pub const FLAG_ED: u8 = 0x80;
 pub const CHALLENGE_TTL_SECONDS: i64 = 5 * 60;
 /// Short pre-passkey registration session TTL (15 minutes).
 pub const REGISTRATION_SESSION_TTL_SECONDS: i64 = 15 * 60;
+/// Default freshness window for session-bound passkey step-up reauthentication (15 minutes).
+pub const SESSION_STEPUP_TTL_SECONDS: i64 = 15 * 60;
+
+const REG_SESSION_AES_GCM_NONCE_BYTES: usize = 12;
+const REG_SESSION_MIN_SEALED_BYTES: usize = REG_SESSION_AES_GCM_NONCE_BYTES + 16;
 
 const MAX_CBOR_DEPTH: usize = 16;
 const MAX_CREDENTIAL_ID_LEN: usize = 1023;
@@ -195,11 +209,7 @@ impl WebAuthnConfig {
 pub fn normalize_origin(raw: &str) -> Option<String> {
     let url = url::Url::parse(raw.trim()).ok()?;
     let origin = url.origin().ascii_serialization();
-    if origin == "null" {
-        None
-    } else {
-        Some(origin)
-    }
+    if origin == "null" { None } else { Some(origin) }
 }
 
 /// WebAuthn ceremony type matching `webauthn_challenges.ceremony`.
@@ -501,7 +511,9 @@ pub fn decode_cbor_prefix(bytes: &[u8]) -> Result<(CborValue, usize), WebAuthnEr
 pub fn decode_cbor_exact(bytes: &[u8]) -> Result<CborValue, WebAuthnError> {
     let (value, consumed) = decode_cbor_prefix(bytes)?;
     if consumed != bytes.len() {
-        return Err(WebAuthnError::MalformedCbor("trailing bytes after CBOR item"));
+        return Err(WebAuthnError::MalformedCbor(
+            "trailing bytes after CBOR item",
+        ));
     }
     Ok(value)
 }
@@ -567,7 +579,9 @@ fn decode_cbor_item(
     depth: usize,
 ) -> Result<CborValue, WebAuthnError> {
     if depth > MAX_CBOR_DEPTH {
-        return Err(WebAuthnError::MalformedCbor("max CBOR nesting depth exceeded"));
+        return Err(WebAuthnError::MalformedCbor(
+            "max CBOR nesting depth exceeded",
+        ));
     }
     if *cursor >= bytes.len() {
         return Err(WebAuthnError::MalformedCbor("unexpected EOF"));
@@ -621,7 +635,9 @@ fn decode_cbor_item(
             let count = usize::try_from(read_cbor_arg(bytes, cursor, ai)?)
                 .map_err(|_| WebAuthnError::MalformedCbor("array length overflow"))?;
             if count > bytes.len().saturating_sub(*cursor) {
-                return Err(WebAuthnError::MalformedCbor("array exceeds remaining input"));
+                return Err(WebAuthnError::MalformedCbor(
+                    "array exceeds remaining input",
+                ));
             }
             let mut items = Vec::with_capacity(count);
             for _ in 0..count {
@@ -875,7 +891,9 @@ pub fn verify_registration(
     let auth_data_bytes = attestation
         .map_get_text("authData")
         .and_then(CborValue::as_bytes)
-        .ok_or(WebAuthnError::MalformedAttestationObject("missing authData"))?;
+        .ok_or(WebAuthnError::MalformedAttestationObject(
+            "missing authData",
+        ))?;
     let _att_stmt = attestation
         .map_get_text("attStmt")
         .and_then(CborValue::as_map)
@@ -1587,9 +1605,313 @@ fn row_to_stored_credential(row: sqlx::postgres::PgRow) -> Result<StoredCredenti
 }
 
 // ---------------------------------------------------------------------------
+// Session-bound passkey step-up freshness (`rox_session_stepups`)
+// ---------------------------------------------------------------------------
+
+/// Computes a domain-separated SHA-256 fingerprint for a session credential token.
+pub fn session_stepup_fingerprint_for_token(token: &str) -> [u8; 32] {
+    let mut hasher = Sha256::new();
+    hasher.update(b"rox:session-stepup:v1:");
+    hasher.update(token.trim().as_bytes());
+    hasher.finalize().into()
+}
+
+fn extract_bearer_token(raw: &str) -> Option<&str> {
+    let trimmed = raw.trim();
+    let (scheme, rest) = trimmed.split_once(char::is_whitespace)?;
+    if !scheme.eq_ignore_ascii_case("bearer") {
+        return None;
+    }
+    let token = rest.trim();
+    (!token.is_empty()).then_some(token)
+}
+
+/// Extracts and hashes the caller's active session credential from `headers` using the
+/// active `Environment` and `SessionCookieScope`.
+///
+/// Precedence mirrors `macro_auth`:
+/// 1. `Authorization: Bearer <token>` header
+/// 2. `__Host-rox-access-token` cookie (and `rox-access-token` fallback)
+/// 3. Legacy domain-scoped access token cookie (`macro-access-token` / `dev-macro-access-token`
+///    / `local-macro-access-token` / `access_token`) only when `scope == SessionCookieScope::Domain`.
+pub fn session_stepup_fingerprint_with_scope(
+    headers: &HeaderMap,
+    env: Environment,
+    scope: SessionCookieScope,
+) -> Option<[u8; 32]> {
+    for value in headers.get_all(header::AUTHORIZATION) {
+        if let Some(token) = value.to_str().ok().and_then(extract_bearer_token) {
+            return Some(session_stepup_fingerprint_for_token(token));
+        }
+    }
+
+    let legacy_name = legacy_access_token_cookie_name(env);
+    let mut host_cookie: Option<String> = None;
+    let mut rox_cookie: Option<String> = None;
+    let mut legacy_cookie: Option<String> = None;
+
+    for value in headers.get_all(header::COOKIE) {
+        let Ok(raw) = value.to_str() else {
+            continue;
+        };
+        for parsed in cookie::Cookie::split_parse_encoded(raw).flatten() {
+            let token = parsed.value_trimmed();
+            if token.is_empty() {
+                continue;
+            }
+            match parsed.name() {
+                name if name == ROX_HOST_ACCESS_TOKEN_COOKIE => {
+                    host_cookie = Some(token.to_owned());
+                }
+                "rox-access-token" => {
+                    rox_cookie = Some(token.to_owned());
+                }
+                name if scope == SessionCookieScope::Domain
+                    && (name == legacy_name || name == "access_token") =>
+                {
+                    legacy_cookie = Some(token.to_owned());
+                }
+                _ => {}
+            }
+        }
+    }
+
+    host_cookie
+        .or(rox_cookie)
+        .or(legacy_cookie)
+        .map(|token| session_stepup_fingerprint_for_token(&token))
+}
+
+/// Extracts and hashes the caller's active session credential from HTTP headers.
+pub fn session_stepup_fingerprint(headers: &HeaderMap) -> Option<[u8; 32]> {
+    session_stepup_fingerprint_with_scope(
+        headers,
+        Environment::new_or_prod(),
+        SessionCookieScope::from_env(),
+    )
+}
+
+/// Records or refreshes a session-bound passkey step-up verification in `rox_session_stepups`.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "runtime query for additive rox_session_stepups table"
+)]
+pub async fn record_session_stepup(
+    db: &PgPool,
+    session_fingerprint: &[u8; 32],
+    account_id: Uuid,
+    ttl: Duration,
+) -> Result<(), WebAuthnError> {
+    let expires_at = Utc::now() + ttl;
+    sqlx::query(
+        r#"
+        INSERT INTO rox_session_stepups (session_fingerprint, account_id, verified_at, expires_at)
+        VALUES ($1, $2, NOW(), $3)
+        ON CONFLICT (session_fingerprint) DO UPDATE
+        SET account_id = EXCLUDED.account_id,
+            verified_at = NOW(),
+            expires_at = EXCLUDED.expires_at
+        "#,
+    )
+    .bind(session_fingerprint.as_slice())
+    .bind(account_id)
+    .bind(expires_at)
+    .execute(db)
+    .await
+    .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+    Ok(())
+}
+
+/// Returns `true` iff `session_fingerprint` has an unexpired passkey step-up bound to `account_id`.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "runtime query for additive rox_session_stepups table"
+)]
+pub async fn has_fresh_session_stepup(
+    db: &PgPool,
+    session_fingerprint: &[u8; 32],
+    account_id: Uuid,
+) -> Result<bool, WebAuthnError> {
+    let valid = sqlx::query_scalar::<_, bool>(
+        r#"
+        SELECT EXISTS (
+            SELECT 1
+            FROM rox_session_stepups
+            WHERE session_fingerprint = $1
+              AND account_id = $2
+              AND expires_at > NOW()
+        )
+        "#,
+    )
+    .bind(session_fingerprint.as_slice())
+    .bind(account_id)
+    .fetch_one(db)
+    .await
+    .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+    Ok(valid)
+}
+
+// ---------------------------------------------------------------------------
 // Short-lived pre-passkey registration session custody (T03)
 // Holds FusionAuth tokens strictly server-side until WebAuthn succeeds.
 // ---------------------------------------------------------------------------
+
+#[derive(serde::Serialize, serde::Deserialize)]
+struct SealedAccessEnvelope {
+    v: u8,
+    attempt_id: Uuid,
+    ceremony: String,
+    token: String,
+}
+
+fn parse_seal_key_material(raw: &str, domain: &str) -> [u8; 32] {
+    let trimmed = raw.trim();
+    if trimmed.len() == 64 && trimmed.bytes().all(|b| b.is_ascii_hexdigit()) {
+        let mut out = [0u8; 32];
+        let mut ok = true;
+        for (idx, chunk) in trimmed.as_bytes().chunks_exact(2).enumerate() {
+            let Ok(s) = std::str::from_utf8(chunk) else {
+                ok = false;
+                break;
+            };
+            match u8::from_str_radix(s, 16) {
+                Ok(byte) => out[idx] = byte,
+                Err(_) => {
+                    ok = false;
+                    break;
+                }
+            }
+        }
+        if ok {
+            return out;
+        }
+    }
+    if let Ok(decoded) = decode_b64_bytes(trimmed)
+        && decoded.len() == 32
+    {
+        let mut out = [0u8; 32];
+        out.copy_from_slice(&decoded);
+        return out;
+    }
+    let mut hasher = Sha256::new();
+    hasher.update(domain.as_bytes());
+    hasher.update(b":");
+    hasher.update(trimmed.as_bytes());
+    hasher.finalize().into()
+}
+
+fn resolve_registration_seal_key_with_lookup<F>(
+    mut lookup: F,
+) -> Result<Zeroizing<[u8; 32]>, WebAuthnError>
+where
+    F: FnMut(&'static str) -> Option<String>,
+{
+    if let Some(raw) = lookup("ROX_REGISTRATION_SESSION_SEAL_KEY").filter(|v| !v.trim().is_empty())
+    {
+        return Ok(Zeroizing::new(parse_seal_key_material(
+            &raw,
+            "rox:reg-session-seal:v1",
+        )));
+    }
+    for fallback_key in ["SESSION_SECRET", "JWT_SECRET", "JWT_SECRET_KEY"] {
+        if let Some(raw) = lookup(fallback_key).filter(|v| !v.trim().is_empty()) {
+            return Ok(Zeroizing::new(parse_seal_key_material(
+                &raw,
+                "rox:reg-session-seal:v1",
+            )));
+        }
+    }
+    if cfg!(test) {
+        let digest: [u8; 32] = Sha256::digest(b"rox:reg-session-seal:test-only:v1").into();
+        return Ok(Zeroizing::new(digest));
+    }
+    Err(WebAuthnError::Database(
+        "ROX_REGISTRATION_SESSION_SEAL_KEY (or SESSION_SECRET / JWT_SECRET) must be configured"
+            .to_owned(),
+    ))
+}
+
+fn resolve_registration_seal_key() -> Result<Zeroizing<[u8; 32]>, WebAuthnError> {
+    resolve_registration_seal_key_with_lookup(|key| {
+        macro_env_var::optional_read_env_var(key).ok().flatten()
+    })
+}
+
+fn seal_registration_blob(
+    key: &[u8; 32],
+    token_hash: &[u8; 32],
+    field_label: &str,
+    plaintext: &[u8],
+) -> Result<Vec<u8>, WebAuthnError> {
+    let cipher = Aes256Gcm::new_from_slice(key)
+        .map_err(|_| WebAuthnError::Database("invalid registration seal key".to_owned()))?;
+    let nonce = Aes256Gcm::generate_nonce(&mut OsRng);
+    let mut aad = Vec::with_capacity(token_hash.len() + field_label.len() + 1);
+    aad.extend_from_slice(token_hash);
+    aad.push(b':');
+    aad.extend_from_slice(field_label.as_bytes());
+    let ciphertext = cipher
+        .encrypt(
+            &nonce,
+            Payload {
+                msg: plaintext,
+                aad: &aad,
+            },
+        )
+        .map_err(|_| WebAuthnError::Database("failed to seal registration token".to_owned()))?;
+    let mut blob = Vec::with_capacity(REG_SESSION_AES_GCM_NONCE_BYTES + ciphertext.len());
+    blob.extend_from_slice(nonce.as_ref());
+    blob.extend_from_slice(&ciphertext);
+    Ok(blob)
+}
+
+fn unseal_registration_blob(
+    key: &[u8; 32],
+    token_hash: &[u8; 32],
+    field_label: &str,
+    blob: &[u8],
+) -> Result<Zeroizing<Vec<u8>>, WebAuthnError> {
+    if blob.len() < REG_SESSION_MIN_SEALED_BYTES {
+        return Err(WebAuthnError::Database(
+            "corrupted sealed registration token".to_owned(),
+        ));
+    }
+    let cipher = Aes256Gcm::new_from_slice(key)
+        .map_err(|_| WebAuthnError::Database("invalid registration seal key".to_owned()))?;
+    let nonce_bytes: [u8; REG_SESSION_AES_GCM_NONCE_BYTES] = blob
+        [..REG_SESSION_AES_GCM_NONCE_BYTES]
+        .try_into()
+        .map_err(|_| WebAuthnError::Database("invalid sealed token nonce".to_owned()))?;
+    let mut aad = Vec::with_capacity(token_hash.len() + field_label.len() + 1);
+    aad.extend_from_slice(token_hash);
+    aad.push(b':');
+    aad.extend_from_slice(field_label.as_bytes());
+    let plaintext = cipher
+        .decrypt(
+            &Nonce::from(nonce_bytes),
+            Payload {
+                msg: &blob[REG_SESSION_AES_GCM_NONCE_BYTES..],
+                aad: &aad,
+            },
+        )
+        .map_err(|_| WebAuthnError::Database("failed to unseal registration token".to_owned()))?;
+    Ok(Zeroizing::new(plaintext))
+}
+
+fn decode_sealed_access_payload(
+    raw: &[u8],
+) -> Result<(String, Uuid, ChallengeCeremony), WebAuthnError> {
+    if let Ok(env) = serde_json::from_slice::<SealedAccessEnvelope>(raw)
+        && env.v == 1
+    {
+        let ceremony =
+            ChallengeCeremony::parse(&env.ceremony).unwrap_or(ChallengeCeremony::Register);
+        return Ok((env.token, env.attempt_id, ceremony));
+    }
+    let token = String::from_utf8(raw.to_vec())
+        .map_err(|_| WebAuthnError::Database("invalid utf-8 in sealed access token".to_owned()))?;
+    Ok((token, Uuid::nil(), ChallengeCeremony::Register))
+}
 
 /// Tokens held server-side while the user completes passkey enrollment or assertion.
 #[derive(Clone)]
@@ -1770,18 +2092,44 @@ impl RegistrationSessionStore {
         let token_hash = Self::hash_token(&token);
 
         if let (Some(pool), Some(acct_id)) = (self.pg_pool.get(), resolved_account_id) {
+            let seal_key = resolve_registration_seal_key()?;
+            let access_envelope = Zeroizing::new(
+                serde_json::to_vec(&SealedAccessEnvelope {
+                    v: 1,
+                    attempt_id,
+                    ceremony: required_ceremony.as_str().to_owned(),
+                    token: access_token.clone(),
+                })
+                .map_err(|e| WebAuthnError::Database(e.to_string()))?,
+            );
+            let held_access_token_enc = seal_registration_blob(
+                &seal_key,
+                &token_hash,
+                "access_token",
+                access_envelope.as_slice(),
+            )?;
+            let held_refresh_token_enc = seal_registration_blob(
+                &seal_key,
+                &token_hash,
+                "refresh_token",
+                refresh_token.as_bytes(),
+            )?;
+
             sqlx::query(
                 r#"
                 INSERT INTO rox_registration_sessions (
-                    token_hash, account_id, email, expires_at
+                    token_hash, account_id, email, expires_at,
+                    held_access_token_enc, held_refresh_token_enc
                 )
-                VALUES ($1, $2, $3, $4)
+                VALUES ($1, $2, $3, $4, $5, $6)
                 "#,
             )
             .bind(token_hash.as_slice())
             .bind(acct_id)
             .bind(&normalized_email)
             .bind(expires_at)
+            .bind(held_access_token_enc.as_slice())
+            .bind(held_refresh_token_enc.as_slice())
             .execute(pool)
             .await
             .map_err(|e| WebAuthnError::Database(e.to_string()))?;
@@ -1818,21 +2166,20 @@ impl RegistrationSessionStore {
         (entry.expires_at > now).then(|| entry.clone())
     }
 
-    /// Validates a registration session without consuming it, checking PostgreSQL
-    /// (`rox_registration_sessions`) when PG-backed so sessions issued on another
-    /// replica are recognized and consumed/expired sessions are rejected.
-    pub async fn validate_async(
+    /// Looks up a non-expired registration session across replicas without consuming it,
+    /// decrypting held tokens from PostgreSQL (`rox_registration_sessions`) when PG-backed.
+    pub async fn peek_async(
         &self,
         token: &str,
     ) -> Result<Option<HeldRegistrationSession>, WebAuthnError> {
-        self.validate_async_at(token, Utc::now()).await
+        self.peek_async_at(token, Utc::now()).await
     }
 
     #[allow(
         clippy::disallowed_methods,
         reason = "runtime query for additive rox_registration_sessions table"
     )]
-    pub async fn validate_async_at(
+    pub async fn peek_async_at(
         &self,
         token: &str,
         now: DateTime<Utc>,
@@ -1845,7 +2192,13 @@ impl RegistrationSessionStore {
 
         let row = sqlx::query(
             r#"
-            SELECT account_id, email, expires_at, consumed_at
+            SELECT
+                account_id,
+                email,
+                expires_at,
+                consumed_at,
+                held_access_token_enc,
+                held_refresh_token_enc
             FROM rox_registration_sessions
             WHERE token_hash = $1
             "#,
@@ -1873,6 +2226,12 @@ impl RegistrationSessionStore {
         let consumed_at: Option<DateTime<Utc>> = row
             .try_get("consumed_at")
             .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+        let held_access_enc: Option<Vec<u8>> = row
+            .try_get("held_access_token_enc")
+            .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+        let held_refresh_enc: Option<Vec<u8>> = row
+            .try_get("held_refresh_token_enc")
+            .map_err(|e| WebAuthnError::Database(e.to_string()))?;
 
         if consumed_at.is_some() || expires_at <= now {
             let mut guard = self.entries.lock().unwrap_or_else(|e| e.into_inner());
@@ -1884,15 +2243,46 @@ impl RegistrationSessionStore {
             return Ok(Some(local));
         }
 
+        let (Some(access_blob), Some(refresh_blob)) = (held_access_enc, held_refresh_enc) else {
+            return Ok(None);
+        };
+        let seal_key = resolve_registration_seal_key()?;
+        let access_raw = unseal_registration_blob(&seal_key, &key, "access_token", &access_blob)?;
+        let (access_token, attempt_id, required_ceremony) =
+            decode_sealed_access_payload(&access_raw)?;
+        let refresh_raw =
+            unseal_registration_blob(&seal_key, &key, "refresh_token", &refresh_blob)?;
+        let refresh_token = String::from_utf8(refresh_raw.to_vec()).map_err(|_| {
+            WebAuthnError::Database("invalid utf-8 in sealed refresh token".to_owned())
+        })?;
+
         Ok(Some(HeldRegistrationSession {
-            attempt_id: Uuid::nil(),
+            attempt_id,
             account_id: Some(account_id),
             email,
-            required_ceremony: ChallengeCeremony::Register,
-            access_token: String::new(),
-            refresh_token: String::new(),
+            required_ceremony,
+            access_token,
+            refresh_token,
             expires_at,
         }))
+    }
+
+    /// Validates a registration session without consuming it, checking PostgreSQL
+    /// (`rox_registration_sessions`) when PG-backed so sessions issued on another
+    /// replica are recognized and consumed/expired sessions are rejected.
+    pub async fn validate_async(
+        &self,
+        token: &str,
+    ) -> Result<Option<HeldRegistrationSession>, WebAuthnError> {
+        self.peek_async(token).await
+    }
+
+    pub async fn validate_async_at(
+        &self,
+        token: &str,
+        now: DateTime<Utc>,
+    ) -> Result<Option<HeldRegistrationSession>, WebAuthnError> {
+        self.peek_async_at(token, now).await
     }
 
     /// Atomically consumes a registration session after passkey verification succeeds.
@@ -1974,7 +2364,13 @@ impl RegistrationSessionStore {
 
         let row = sqlx::query(
             r#"
-            SELECT account_id, email, expires_at, consumed_at
+            SELECT
+                account_id,
+                email,
+                expires_at,
+                consumed_at,
+                held_access_token_enc,
+                held_refresh_token_enc
             FROM rox_registration_sessions
             WHERE token_hash = $1
             "#,
@@ -2008,6 +2404,12 @@ impl RegistrationSessionStore {
         let pg_consumed_at: Option<DateTime<Utc>> = row
             .try_get("consumed_at")
             .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+        let held_access_enc: Option<Vec<u8>> = row
+            .try_get("held_access_token_enc")
+            .map_err(|e| WebAuthnError::Database(e.to_string()))?;
+        let held_refresh_enc: Option<Vec<u8>> = row
+            .try_get("held_refresh_token_enc")
+            .map_err(|e| WebAuthnError::Database(e.to_string()))?;
 
         if pg_consumed_at.is_some() || pg_expires_at <= now {
             let mut guard = self.entries.lock().unwrap_or_else(|e| e.into_inner());
@@ -2019,25 +2421,56 @@ impl RegistrationSessionStore {
             return Err(WebAuthnError::RegistrationSessionMismatch);
         }
 
-        // Validate local ceremony / attempt_id if present on the issuing replica before consuming.
-        {
+        let local_snapshot = {
             let guard = self.entries.lock().unwrap_or_else(|e| e.into_inner());
-            if let Some(local) = guard.get(&key) {
-                if local.required_ceremony != ceremony {
-                    return Err(WebAuthnError::RegistrationSessionMismatch);
-                }
-                if let Some(expected_attempt) = attempt_id
-                    && local.attempt_id != expected_attempt
-                {
-                    return Err(WebAuthnError::RegistrationSessionMismatch);
-                }
-            }
+            guard.get(&key).cloned()
+        };
+
+        let (resolved_access, resolved_refresh, resolved_attempt_id, resolved_ceremony) =
+            if let (Some(access_blob), Some(refresh_blob)) = (held_access_enc, held_refresh_enc) {
+                let seal_key = resolve_registration_seal_key()?;
+                let access_raw =
+                    unseal_registration_blob(&seal_key, &key, "access_token", &access_blob)?;
+                let (access_token, stored_attempt_id, stored_ceremony) =
+                    decode_sealed_access_payload(&access_raw)?;
+                let refresh_raw =
+                    unseal_registration_blob(&seal_key, &key, "refresh_token", &refresh_blob)?;
+                let refresh_token = String::from_utf8(refresh_raw.to_vec()).map_err(|_| {
+                    WebAuthnError::Database("invalid utf-8 in sealed refresh token".to_owned())
+                })?;
+                (
+                    access_token,
+                    refresh_token,
+                    stored_attempt_id,
+                    stored_ceremony,
+                )
+            } else if let Some(local) = local_snapshot.as_ref() {
+                (
+                    local.access_token.clone(),
+                    local.refresh_token.clone(),
+                    local.attempt_id,
+                    local.required_ceremony,
+                )
+            } else {
+                return Err(WebAuthnError::RegistrationSessionNotFoundOrExpired);
+            };
+
+        if resolved_ceremony != ceremony {
+            return Err(WebAuthnError::RegistrationSessionMismatch);
+        }
+        if let Some(expected_attempt) = attempt_id
+            && !resolved_attempt_id.is_nil()
+            && resolved_attempt_id != expected_attempt
+        {
+            return Err(WebAuthnError::RegistrationSessionMismatch);
         }
 
         let update = sqlx::query(
             r#"
             UPDATE rox_registration_sessions
-            SET consumed_at = $2
+            SET consumed_at = $2,
+                held_access_token_enc = NULL,
+                held_refresh_token_enc = NULL
             WHERE token_hash = $1
               AND consumed_at IS NULL
               AND expires_at > $2
@@ -2055,20 +2488,24 @@ impl RegistrationSessionStore {
             return Err(WebAuthnError::RegistrationSessionNotFoundOrExpired);
         }
 
-        let local = {
+        {
             let mut guard = self.entries.lock().unwrap_or_else(|e| e.into_inner());
-            guard.remove(&key)
-        };
+            guard.remove(&key);
+        }
 
-        Ok(local.unwrap_or(HeldRegistrationSession {
-            attempt_id: attempt_id.unwrap_or_else(Uuid::nil),
+        Ok(HeldRegistrationSession {
+            attempt_id: if resolved_attempt_id.is_nil() {
+                attempt_id.unwrap_or_else(Uuid::nil)
+            } else {
+                resolved_attempt_id
+            },
             account_id: Some(pg_account_id),
             email: pg_email,
-            required_ceremony: ceremony,
-            access_token: String::new(),
-            refresh_token: String::new(),
+            required_ceremony: resolved_ceremony,
+            access_token: resolved_access,
+            refresh_token: resolved_refresh,
             expires_at: pg_expires_at,
-        }))
+        })
     }
 }
 
@@ -2449,8 +2886,11 @@ mod tests {
                 &AssertionInput {
                     credential_id: &cred_id_b64,
                     client_data_json: &assert_cd_b64,
-                    authenticator_data: &URL_SAFE_NO_PAD
-                        .encode(build_assertion_auth_data("app.rox.one", FLAG_UP, 3)),
+                    authenticator_data: &URL_SAFE_NO_PAD.encode(build_assertion_auth_data(
+                        "app.rox.one",
+                        FLAG_UP,
+                        3
+                    )),
                     signature: &bad_sig_b64,
                 },
             ),
@@ -2656,13 +3096,8 @@ mod tests {
         let reg_challenge = generate_challenge_b64();
         let (reg_cd_b64, _) =
             build_client_data_b64("webauthn.create", &reg_challenge, "https://app.rox.one");
-        let reg_auth = build_registration_auth_data(
-            "app.rox.one",
-            FLAG_UP | FLAG_AT,
-            0,
-            cred_id,
-            &cose_key,
-        );
+        let reg_auth =
+            build_registration_auth_data("app.rox.one", FLAG_UP | FLAG_AT, 0, cred_id, &cose_key);
         let reg = verify_registration(
             &config,
             &reg_challenge,
@@ -3047,6 +3482,308 @@ mod tests {
             .unwrap();
         sqlx::query("DELETE FROM accounts WHERE id = $1")
             .bind(account_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "integration test reads DATABASE_URL and uses runtime sqlx queries for rox_registration_sessions"
+    )]
+    async fn p1_1_replica_b_peeks_and_consumes_decrypted_held_tokens_once() {
+        let Ok(database_url) = std::env::var("DATABASE_URL") else {
+            return;
+        };
+        let pool = PgPool::connect(&database_url)
+            .await
+            .expect("connect to test PostgreSQL");
+
+        let account_id = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO accounts (id, status, plan_tier) VALUES ($1, 'pending', 'rox_pilot')",
+        )
+        .bind(account_id)
+        .execute(&pool)
+        .await
+        .expect("insert pending test account");
+
+        let replica_a = RegistrationSessionStore::with_pg_pool(pool.clone());
+        let replica_b = RegistrationSessionStore::with_pg_pool(pool.clone());
+
+        let access_secret = "jwt.access.held.across.replicas.secret-value";
+        let refresh_secret = "jwt.refresh.held.across.replicas.secret-value";
+
+        let (token, attempt_id) = replica_a
+            .issue_async(
+                Some(account_id),
+                "CrossReplica@Example.com",
+                ChallengeCeremony::Register,
+                access_secret.to_owned(),
+                refresh_secret.to_owned(),
+            )
+            .await
+            .expect("replica A issues registration session with sealed held tokens");
+
+        // Verify PostgreSQL holds ciphertext only (never plaintext tokens).
+        let row = sqlx::query(
+            "SELECT held_access_token_enc, held_refresh_token_enc FROM rox_registration_sessions WHERE account_id = $1",
+        )
+        .bind(account_id)
+        .fetch_one(&pool)
+        .await
+        .expect("row exists in PostgreSQL");
+        let access_enc: Vec<u8> = row
+            .try_get("held_access_token_enc")
+            .expect("held_access_token_enc present");
+        let refresh_enc: Vec<u8> = row
+            .try_get("held_refresh_token_enc")
+            .expect("held_refresh_token_enc present");
+        assert!(access_enc.len() >= REG_SESSION_MIN_SEALED_BYTES);
+        assert!(refresh_enc.len() >= REG_SESSION_MIN_SEALED_BYTES);
+        assert!(
+            !String::from_utf8_lossy(&access_enc).contains(access_secret),
+            "access token must be encrypted at rest in PostgreSQL"
+        );
+        assert!(
+            !String::from_utf8_lossy(&refresh_enc).contains(refresh_secret),
+            "refresh token must be encrypted at rest in PostgreSQL"
+        );
+
+        // Replica B peeks without consuming and retrieves exact attempt_id, ceremony, and held tokens.
+        let peeked = replica_b
+            .peek_async(&token)
+            .await
+            .expect("replica B peek_async succeeds")
+            .expect("session visible on replica B");
+        assert_eq!(peeked.account_id, Some(account_id));
+        assert_eq!(peeked.attempt_id, attempt_id);
+        assert_eq!(peeked.required_ceremony, ChallengeCeremony::Register);
+        assert_eq!(peeked.access_token, access_secret);
+        assert_eq!(peeked.refresh_token, refresh_secret);
+
+        // Wrong attempt_id or wrong ceremony on Replica B is rejected without consuming.
+        assert_eq!(
+            replica_b
+                .consume_async(
+                    &token,
+                    "crossreplica@example.com",
+                    Some(Uuid::now_v7()),
+                    ChallengeCeremony::Register,
+                )
+                .await
+                .unwrap_err(),
+            WebAuthnError::RegistrationSessionMismatch
+        );
+        assert_eq!(
+            replica_b
+                .consume_async(
+                    &token,
+                    "crossreplica@example.com",
+                    Some(attempt_id),
+                    ChallengeCeremony::Assert,
+                )
+                .await
+                .unwrap_err(),
+            WebAuthnError::RegistrationSessionMismatch
+        );
+
+        // Replica B consumes once and recovers exact held tokens.
+        let consumed = replica_b
+            .consume_async(
+                &token,
+                "crossreplica@example.com",
+                Some(attempt_id),
+                ChallengeCeremony::Register,
+            )
+            .await
+            .expect("replica B consumes once");
+        assert_eq!(consumed.attempt_id, attempt_id);
+        assert_eq!(consumed.access_token, access_secret);
+        assert_eq!(consumed.refresh_token, refresh_secret);
+
+        // Consuming scrubs ciphertext at rest and blocks replay on both replicas.
+        let scrubbed_access: Option<Vec<u8>> = sqlx::query_scalar(
+            "SELECT held_access_token_enc FROM rox_registration_sessions WHERE account_id = $1",
+        )
+        .bind(account_id)
+        .fetch_one(&pool)
+        .await
+        .expect("query scrubbed row");
+        assert!(scrubbed_access.is_none());
+
+        assert_eq!(
+            replica_b
+                .consume_async(
+                    &token,
+                    "crossreplica@example.com",
+                    Some(attempt_id),
+                    ChallengeCeremony::Register,
+                )
+                .await
+                .unwrap_err(),
+            WebAuthnError::RegistrationSessionNotFoundOrExpired
+        );
+        assert!(
+            replica_a
+                .peek_async(&token)
+                .await
+                .expect("post-consume peek")
+                .is_none()
+        );
+
+        // Cleanup.
+        sqlx::query("DELETE FROM rox_registration_sessions WHERE account_id = $1")
+            .bind(account_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("DELETE FROM accounts WHERE id = $1")
+            .bind(account_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+    }
+
+    #[test]
+    fn p1_2_session_stepup_fingerprint_matches_bearer_and_cookie_scope() {
+        let mut bearer_headers = HeaderMap::new();
+        bearer_headers.insert(
+            header::AUTHORIZATION,
+            "Bearer tok-bearer-1".parse().unwrap(),
+        );
+        assert_eq!(
+            session_stepup_fingerprint_with_scope(
+                &bearer_headers,
+                Environment::Production,
+                SessionCookieScope::HostOnly,
+            ),
+            Some(session_stepup_fingerprint_for_token("tok-bearer-1"))
+        );
+
+        let mut host_cookie_headers = HeaderMap::new();
+        host_cookie_headers.insert(
+            header::COOKIE,
+            "macro-access-token=legacy-tok; __Host-rox-access-token=host-tok"
+                .parse()
+                .unwrap(),
+        );
+        assert_eq!(
+            session_stepup_fingerprint_with_scope(
+                &host_cookie_headers,
+                Environment::Production,
+                SessionCookieScope::HostOnly,
+            ),
+            Some(session_stepup_fingerprint_for_token("host-tok"))
+        );
+        assert_eq!(
+            session_stepup_fingerprint_with_scope(
+                &host_cookie_headers,
+                Environment::Production,
+                SessionCookieScope::Domain,
+            ),
+            Some(session_stepup_fingerprint_for_token("host-tok"))
+        );
+
+        let mut legacy_only_headers = HeaderMap::new();
+        legacy_only_headers.insert(
+            header::COOKIE,
+            "macro-access-token=legacy-only-tok".parse().unwrap(),
+        );
+        assert!(
+            session_stepup_fingerprint_with_scope(
+                &legacy_only_headers,
+                Environment::Production,
+                SessionCookieScope::HostOnly,
+            )
+            .is_none(),
+            "HostOnly mode must ignore legacy domain cookies"
+        );
+        assert_eq!(
+            session_stepup_fingerprint_with_scope(
+                &legacy_only_headers,
+                Environment::Production,
+                SessionCookieScope::Domain,
+            ),
+            Some(session_stepup_fingerprint_for_token("legacy-only-tok"))
+        );
+    }
+
+    #[tokio::test]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "integration test reads DATABASE_URL and uses runtime sqlx queries for rox_session_stepups"
+    )]
+    async fn p1_2_pg_session_stepup_is_scoped_to_session_fingerprint_account_and_ttl() {
+        let Ok(database_url) = std::env::var("DATABASE_URL") else {
+            return;
+        };
+        let pool = PgPool::connect(&database_url)
+            .await
+            .expect("connect to test PostgreSQL");
+
+        let account_a = Uuid::now_v7();
+        let account_b = Uuid::now_v7();
+        for acct in [account_a, account_b] {
+            sqlx::query(
+                "INSERT INTO accounts (id, status, plan_tier) VALUES ($1, 'active', 'rox_pilot')",
+            )
+            .bind(acct)
+            .execute(&pool)
+            .await
+            .expect("insert test account");
+        }
+
+        let fp_session_a = session_stepup_fingerprint_for_token(&format!("sess-a-{account_a}"));
+        let fp_session_b = session_stepup_fingerprint_for_token(&format!("sess-b-{account_a}"));
+        let fp_expired = session_stepup_fingerprint_for_token(&format!("sess-exp-{account_a}"));
+
+        record_session_stepup(
+            &pool,
+            &fp_session_a,
+            account_a,
+            Duration::seconds(SESSION_STEPUP_TTL_SECONDS),
+        )
+        .await
+        .expect("record fresh stepup");
+        record_session_stepup(&pool, &fp_expired, account_a, Duration::seconds(-5))
+            .await
+            .expect("record expired stepup");
+
+        assert!(
+            has_fresh_session_stepup(&pool, &fp_session_a, account_a)
+                .await
+                .unwrap()
+        );
+        assert!(
+            !has_fresh_session_stepup(&pool, &fp_session_b, account_a)
+                .await
+                .unwrap(),
+            "different session on same account must not inherit step-up"
+        );
+        assert!(
+            !has_fresh_session_stepup(&pool, &fp_session_a, account_b)
+                .await
+                .unwrap(),
+            "step-up for account A must not satisfy account B"
+        );
+        assert!(
+            !has_fresh_session_stepup(&pool, &fp_expired, account_a)
+                .await
+                .unwrap(),
+            "expired step-up must be rejected"
+        );
+
+        sqlx::query("DELETE FROM rox_session_stepups WHERE account_id IN ($1, $2)")
+            .bind(account_a)
+            .bind(account_b)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("DELETE FROM accounts WHERE id IN ($1, $2)")
+            .bind(account_a)
+            .bind(account_b)
             .execute(&pool)
             .await
             .unwrap();

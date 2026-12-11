@@ -53,14 +53,13 @@ use crate::domain::{
     },
     invite_rewards::{InviteRewardEvent, InviteRewarder, NoOpInviteRewarder},
     model::{
-        CreateTeamError, CreateTeamOptions, CustomerError, DeleteTeamError,
-        InviteUsersToTeamError, JoinTeamDirectlyError, JoinTeamError,
-        PatchTeamCrmSettingsResponse, PatchTeamRequest, RemoveTeamInviteError,
-        RemoveUserFromAllTeamsError, RemoveUserFromTeamError, RemovedTeamMember,
-        RestorePermissionsForTeamMembersError, RevokePermissionsForTeamMembersError, SeatPlan,
-        SetTeamMemberPlanError, Team, TeamError, TeamInvite, TeamInviteDetails, TeamMember,
-        TeamMembers, TeamRole, TeamWithMembers, ToggleAutoJoinDomainError, is_generic_email_domain,
-        team_slug_from_name,
+        CreateTeamError, CreateTeamOptions, CustomerError, DeleteTeamError, InviteUsersToTeamError,
+        JoinTeamDirectlyError, JoinTeamError, PatchTeamCrmSettingsResponse, PatchTeamRequest,
+        RemoveTeamInviteError, RemoveUserFromAllTeamsError, RemoveUserFromTeamError,
+        RemovedTeamMember, RestorePermissionsForTeamMembersError,
+        RevokePermissionsForTeamMembersError, SeatPlan, SetTeamMemberPlanError, Team, TeamError,
+        TeamInvite, TeamInviteDetails, TeamMember, TeamMembers, TeamRole, TeamWithMembers,
+        ToggleAutoJoinDomainError, is_generic_email_domain, team_slug_from_name,
     },
     open_seat_release::{NoOpOpenSeatRelease, OpenSeatRelease, SeatPlanChange, SubscriptionStart},
     owned_entity_cleanup::{
@@ -2948,7 +2947,8 @@ where
         &self,
         entity_access_receipt: EntityAccessReceipt<AdminTeamRole>,
         status: Option<applications::TeamJoinApplicationStatus>,
-    ) -> Result<Vec<applications::TeamJoinApplication>, applications::TeamJoinApplicationError> {
+    ) -> Result<Vec<applications::TeamJoinApplication>, applications::TeamJoinApplicationError>
+    {
         let team_id = macro_uuid::string_to_uuid(&entity_access_receipt.entity().entity_id)
             .map_err(|_| applications::TeamJoinApplicationError::TeamNotFound)?;
         self.team_repository

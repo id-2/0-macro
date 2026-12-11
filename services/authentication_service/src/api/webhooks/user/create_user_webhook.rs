@@ -484,9 +484,9 @@ async fn create_user_webhook(ctx: &ApiContext, req: FusionAuthUserWebhook) -> an
                     )
                     .await
                     .inspect(|_| tracing::info!("tracked PostHog sign_up event"))
-                    .inspect_err(|e| {
-                        tracing::warn!(error=?e, "failed to track PostHog sign_up event")
-                    });
+                    .inspect_err(
+                        |e| tracing::warn!(error=?e, "failed to track PostHog sign_up event"),
+                    );
 
                 let user_data = MetaUserData {
                     email: Some(email),

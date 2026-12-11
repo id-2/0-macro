@@ -789,7 +789,9 @@ pub async fn verify_pg_outbound_sender_if_rox(
     Ok(Some(account_mailbox))
 }
 
-fn decode_mailbox_row(row: &sqlx::postgres::PgRow) -> Result<RoxMailboxStatus, RoxProvisioningError> {
+fn decode_mailbox_row(
+    row: &sqlx::postgres::PgRow,
+) -> Result<RoxMailboxStatus, RoxProvisioningError> {
     let account_id: Uuid = row
         .try_get("account_id")
         .map_err(|_| RoxProvisioningError::StorageUnavailable)?;
@@ -1084,7 +1086,13 @@ impl RoxMailboxProvisioner {
                 let existing = store.get_by_account(account_id).await?;
                 if existing.is_none() {
                     store
-                        .upsert_state(account_id, handle, RoxMailboxState::NeedsSetup, false, false)
+                        .upsert_state(
+                            account_id,
+                            handle,
+                            RoxMailboxState::NeedsSetup,
+                            false,
+                            false,
+                        )
                         .await?;
                 }
                 return Err(RoxProvisioningError::HandleTaken);

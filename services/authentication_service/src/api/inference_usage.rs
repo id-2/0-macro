@@ -20,6 +20,7 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use feature_flags::rox_account::RoxAccountFlags;
 use macro_authorization::{
     CredentialOrigin, MacroAuthorizationExtractor, MacroAuthorizationService,
     MacroAuthorizationState, MacroUserAuthentication, USER_API_KEY_HEADER, UserOnly,
@@ -50,6 +51,7 @@ pub struct InferenceUsageRouterState<B, Auth> {
     pub service: Option<Arc<InferenceUsageService<B>>>,
     pub authorization_state: MacroAuthorizationState<Auth>,
     pub account_resolver: Arc<dyn AccountIdResolver>,
+    pub flags_override: Option<RoxAccountFlags>,
 }
 
 impl<B, Auth> Clone for InferenceUsageRouterState<B, Auth> {
@@ -58,6 +60,7 @@ impl<B, Auth> Clone for InferenceUsageRouterState<B, Auth> {
             service: self.service.clone(),
             authorization_state: self.authorization_state.clone(),
             account_resolver: self.account_resolver.clone(),
+            flags_override: self.flags_override,
         }
     }
 }
@@ -76,7 +79,23 @@ where
             service: Some(service),
             authorization_state,
             account_resolver,
+            flags_override: None,
         }
+    }
+
+    /// Override evaluated [`RoxAccountFlags`] (primarily for deterministic tests).
+    #[must_use]
+    pub fn with_flags_override(mut self, flags: RoxAccountFlags) -> Self {
+        self.flags_override = Some(flags);
+        self
+    }
+
+    fn effective_flags(&self) -> RoxAccountFlags {
+        self.flags_override.unwrap_or_else(|| {
+            RoxAccountFlags::from_env_lookup(|key| {
+                macro_env_var::optional_read_env_var(key).ok().flatten()
+            })
+        })
     }
 }
 
@@ -94,6 +113,7 @@ impl<Auth> InferenceUsageRouterState<OmniRouteUsageClient, Auth> {
             service,
             authorization_state,
             account_resolver: Arc::new(PgAccountIdResolver::new(db)),
+            flags_override: None,
         })
     }
 
@@ -104,6 +124,7 @@ impl<Auth> InferenceUsageRouterState<OmniRouteUsageClient, Auth> {
             service: None,
             authorization_state,
             account_resolver: Arc::new(PgAccountIdResolver::new(db)),
+            flags_override: None,
         }
     }
 }
@@ -126,7 +147,10 @@ where
     T: Clone + Send + Sync + 'static,
 {
     Router::new()
-        .route("/account/inference/usage", get(get_usage_handler::<B, Auth>))
+        .route(
+            "/account/inference/usage",
+            get(get_usage_handler::<B, Auth>),
+        )
         .route(
             "/account/inference/admission-check",
             post(admission_check_handler::<B, Auth>),
@@ -449,7 +473,10 @@ where
             Ok(exported) => {
                 let mut response = (StatusCode::OK, exported.body).into_response();
                 let resp_headers = response.headers_mut();
-                resp_headers.insert(CONTENT_TYPE, HeaderValue::from_static(exported.content_type));
+                resp_headers.insert(
+                    CONTENT_TYPE,
+                    HeaderValue::from_static(exported.content_type),
+                );
                 if let Ok(disp) = HeaderValue::from_str(&format!(
                     "attachment; filename=\"{}\"",
                     exported.filename
@@ -505,6 +532,27 @@ where
     B: InferenceUsageBackend,
     Auth: MacroAuthorizationService,
 {
+    let caller = match authorize_personal_caller(&state, &auth.authorization, &headers).await {
+        Ok(c) => c,
+        Err(err) => return usage_error_response(err),
+    };
+    if !state
+        .effective_flags()
+        .security_posture()
+        .inference_paid_spend_allowed()
+    {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(InferenceAdmissionErrorResponse {
+                code: "inference_paid_spend_disabled".to_owned(),
+                message: "paid inference spend is currently disabled".to_owned(),
+                retryable: false,
+                retry_after_seconds: None,
+                remaining_micro_usd: None,
+            }),
+        )
+            .into_response();
+    }
     let service = match require_service(&state) {
         Ok(s) => s,
         Err(_) => {
@@ -512,10 +560,6 @@ where
                 "inference usage service is not configured".to_owned(),
             ));
         }
-    };
-    let caller = match authorize_personal_caller(&state, &auth.authorization, &headers).await {
-        Ok(c) => c,
-        Err(err) => return usage_error_response(err),
     };
 
     let req = ReserveInferenceRequest {
@@ -591,7 +635,10 @@ mod tests {
     }
 
     impl MacroAuthorizationService for TestAuthService {
-        async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<MacroAuthorizationError>> {
+        async fn authorize(
+            &self,
+            jwt: &str,
+        ) -> Result<UserContext, Report<MacroAuthorizationError>> {
             self.authorize_identity(jwt).await.map(|cred| UserContext {
                 user_id: cred.identity.user_id,
                 fusion_user_id: cred.identity.fusion_user_id,
@@ -659,9 +706,10 @@ mod tests {
         }
     }
 
-    async fn build_test_app(
+    async fn build_test_app_with_flags(
         alice_id: Uuid,
         team_owner_id: Uuid,
+        flags: RoxAccountFlags,
     ) -> (
         Router,
         Arc<InferenceUsageService<OmniRouteUsageClient>>,
@@ -686,10 +734,24 @@ mod tests {
             service.clone(),
             MacroAuthorizationState::new(Arc::new(auth_service.clone())),
             Arc::new(MapAccountResolver { accounts }),
-        );
+        )
+        .with_flags_override(flags);
 
         let app: Router = router(state);
         (app, service, mock, auth_service, server)
+    }
+
+    async fn build_test_app(
+        alice_id: Uuid,
+        team_owner_id: Uuid,
+    ) -> (
+        Router,
+        Arc<InferenceUsageService<OmniRouteUsageClient>>,
+        MockUsageCoreResponder,
+        TestAuthService,
+        MockServer,
+    ) {
+        build_test_app_with_flags(alice_id, team_owner_id, RoxAccountFlags::all_enabled()).await
     }
 
     #[tokio::test]
@@ -748,8 +810,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn t21_http_proxies_429_retry_after_403_model_forbidden_402_budget_and_503_fail_closed()
-    {
+    async fn t21_http_proxies_429_retry_after_403_model_forbidden_402_budget_and_503_fail_closed() {
         let alice_id = Uuid::now_v7();
         let team_owner_id = Uuid::now_v7();
         let (app, _service, mock, _auth, _server) = build_test_app(alice_id, team_owner_id).await;
@@ -857,6 +918,7 @@ mod tests {
             service: None,
             authorization_state: MacroAuthorizationState::new(Arc::new(TestAuthService::new())),
             account_resolver: Arc::new(MapAccountResolver { accounts }),
+            flags_override: Some(RoxAccountFlags::all_enabled()),
         });
         let resp_unconfigured = send_check(unconfigured_app, "http-unconfigured").await;
         assert_eq!(resp_unconfigured.status(), StatusCode::SERVICE_UNAVAILABLE);
@@ -864,7 +926,7 @@ mod tests {
 
     #[tokio::test]
     async fn t21_http_usage_enforces_personal_owner_rejects_team_owner_delegation_and_sql_injection()
-    {
+     {
         let alice_id = Uuid::now_v7();
         let team_owner_id = Uuid::now_v7();
         let (app, _service, mock, auth, _server) = build_test_app(alice_id, team_owner_id).await;
@@ -1117,5 +1179,68 @@ mod tests {
             .await
             .expect("own key response");
         assert_eq!(own_resp.status(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn p1_3_admission_check_rejects_before_core_when_paid_spend_flag_disabled() {
+        let alice_id = Uuid::now_v7();
+        let team_owner_id = Uuid::now_v7();
+        let mut flags = RoxAccountFlags::all_enabled();
+        flags.inference_paid_spend_enabled = false;
+
+        let (app, _service, mock, _auth, _server) =
+            build_test_app_with_flags(alice_id, team_owner_id, flags).await;
+
+        mock.register_account(alice_id, true, 50_000);
+        mock.register_key(alice_id, "key-alice", "ext-alice", "Alice Key", "ROX_ali1");
+
+        let resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::post("/account/inference/admission-check")
+                    .header("authorization", "Bearer session-alice")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({
+                            "requestId": "http-p1-3-disabled",
+                            "externalKeyId": "ext-alice",
+                            "model": "gpt-4.1-mini",
+                            "route": "/v1/chat/completions",
+                            "estimatedInputTokens": 600,
+                            "maxOutputTokens": 400,
+                            "streaming": false,
+                        })
+                        .to_string(),
+                    ))
+                    .expect("admission check request"),
+            )
+            .await
+            .expect("admission check response");
+
+        assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .expect("body bytes");
+        let err: InferenceAdmissionErrorResponse =
+            serde_json::from_slice(&bytes).expect("decode 503 error");
+        assert_eq!(err.code, "inference_paid_spend_disabled");
+        assert!(!err.retryable);
+
+        // Core must NEVER have been called or reserved any budget.
+        let snap = mock.account_snapshot(alice_id);
+        assert_eq!(snap.reserved_micro_usd, 0);
+        assert_eq!(snap.spent_micro_usd, 0);
+
+        // History reads remain allowed even when paid spend is disabled.
+        let usage_resp = app
+            .oneshot(
+                HttpRequest::get("/account/inference/usage")
+                    .header("authorization", "Bearer session-alice")
+                    .body(Body::empty())
+                    .expect("usage req"),
+            )
+            .await
+            .expect("usage resp");
+        assert_eq!(usage_resp.status(), StatusCode::OK);
     }
 }

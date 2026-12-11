@@ -1,13 +1,18 @@
 use crate::api::context::ApiContext;
 use anyhow::Context;
 use axum::Router;
-use axum::http::HeaderName;
+use axum::extract::Request;
+use axum::http::{HeaderName, HeaderValue, StatusCode, header::CACHE_CONTROL};
+use axum::middleware::Next;
+use axum::response::IntoResponse;
+use feature_flags::rox_account::RoxAccountFlags;
 use macro_auth::constant::MACRO_REFRESH_TOKEN_HEADER;
 use macro_tower_layers::MacroRequestIdAndTracingLayer;
 use native_app_service::inbound::RouterState;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use std::time::Duration;
+use teams::domain::team_service::invite_link_v2::{InviteLinkV2Keyring, InviteLinkV2KeyringError};
 use tower_http::compression::CompressionLayer;
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
@@ -134,6 +139,75 @@ fn computer_router_state(
     }
 }
 
+/// Loads the durable Team v2 invite link keyring from environment/secrets.
+///
+/// Fails closed (`Err`) when keys are missing or invalid rather than panicking or
+/// generating ephemeral process-local keys that break across restarts and replicas.
+pub(crate) fn load_invite_link_v2_keyring_from_env()
+-> Result<InviteLinkV2Keyring, InviteLinkV2KeyringError> {
+    InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
+        "TEAM_INVITE_V2_HMAC_KEY" => {
+            macro_env_var::optional_read_env_var("TEAM_INVITE_V2_HMAC_KEY")
+                .ok()
+                .flatten()
+                .or_else(|| {
+                    macro_env_var::optional_read_env_var("ROX_TEAM_INVITE_HMAC_KEY")
+                        .ok()
+                        .flatten()
+                })
+        }
+        "TEAM_INVITE_V2_ENC_KEY" => macro_env_var::optional_read_env_var("TEAM_INVITE_V2_ENC_KEY")
+            .ok()
+            .flatten()
+            .or_else(|| {
+                macro_env_var::optional_read_env_var("ROX_TEAM_INVITE_AES_KEY")
+                    .ok()
+                    .flatten()
+            }),
+        "ROX_TEAM_INVITE_ALLOW_EPHEMERAL_KEYS" => {
+            macro_env_var::optional_read_env_var("ROX_TEAM_INVITE_ALLOW_EPHEMERAL_KEYS")
+                .ok()
+                .flatten()
+        }
+        _ => None,
+    })
+}
+
+fn unavailable_public_invites_router() -> Router {
+    Router::new().route(
+        "/public/invites/exchange",
+        axum::routing::post(|| async {
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                axum::Json(serde_json::json!({
+                    "code": "invite_keyring_unconfigured",
+                    "message": "team invite link service is not configured",
+                })),
+            )
+        }),
+    )
+}
+
+fn gate_public_profiles_router(inner: Router, flags_override: Option<RoxAccountFlags>) -> Router {
+    inner.layer(axum::middleware::from_fn(
+        move |request: Request, next: Next| async move {
+            let flags = flags_override.unwrap_or_else(|| {
+                RoxAccountFlags::from_env_lookup(|key| {
+                    macro_env_var::optional_read_env_var(key).ok().flatten()
+                })
+            });
+            if !flags.security_posture().public_profile_serving_allowed() {
+                let mut response = StatusCode::NOT_FOUND.into_response();
+                response
+                    .headers_mut()
+                    .insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+                return response;
+            }
+            next.run(request).await
+        },
+    ))
+}
+
 fn api_router(state: ApiContext) -> Router {
     // `enterprise_router` applies its own state and returns a `Router`, so it is
     // built up front and merged into the stateful router once it is finished.
@@ -144,24 +218,33 @@ fn api_router(state: ApiContext) -> Router {
             authorization_state: state.authorization_state.clone(),
         });
 
-    let public_invites_router: Router =
-        teams::inbound::axum_router::invite_link_v2::public_invites_full_router(
+    let public_invites_router: Router = match load_invite_link_v2_keyring_from_env() {
+        Ok(keyring) => teams::inbound::axum_router::invite_link_v2::public_invites_full_router(
             teams::inbound::axum_router::invite_link_v2::PublicInvitesRouterState {
                 service: Arc::new(
-                    teams::domain::team_service::invite_link_v2::PgInviteLinkV2Store::new(
+                    teams::outbound::pg_invite_link_v2::PgInviteLinkV2Store::new(
                         state.db.clone(),
-                        teams::domain::team_service::invite_link_v2::InviteLinkV2Keyring::from_env_or_ephemeral(),
+                        keyring,
                     ),
                 ),
             },
-        );
+        ),
+        Err(err) => {
+            tracing::error!(
+                error = %err,
+                "team invite v2 keyring not configured; mounting /public/invites/exchange fail-closed (503)"
+            );
+            unavailable_public_invites_router()
+        }
+    };
 
-    let public_profiles_router: Router = channels::public_profiles::public_profiles_router(
-        Arc::new(channels::public_profiles::PublicProfileService::new(
-            Arc::new(channels::public_profiles::PgPublicProfileStore::new(
-                state.db.clone(),
+    let public_profiles_router: Router = gate_public_profiles_router(
+        channels::public_profiles::public_profiles_router(Arc::new(
+            channels::public_profiles::PublicProfileService::new(Arc::new(
+                channels::public_profiles::PgPublicProfileStore::new(state.db.clone()),
             )),
         )),
+        None,
     );
 
     let inference_keys_state = inference_keys::InferenceKeysRouterState::from_env(
@@ -319,4 +402,104 @@ fn api_router(state: ApiContext) -> Router {
         .merge(public_profiles_router)
         .merge(inference_keys_router)
         .merge(inference_usage_router)
+}
+
+#[cfg(test)]
+mod p2_4_tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use axum::body::Body;
+    use axum::http::Request as HttpRequest;
+    use axum::routing::get;
+    use tower::ServiceExt;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn p2_4_public_profiles_router_returns_404_no_store_when_flag_disabled() {
+        let hits = Arc::new(AtomicUsize::new(0));
+        let hits_clone = Arc::clone(&hits);
+        let inner = Router::new().route(
+            "/public/profiles/{handle}",
+            get(move || {
+                let hits = Arc::clone(&hits_clone);
+                async move {
+                    hits.fetch_add(1, Ordering::SeqCst);
+                    StatusCode::OK
+                }
+            }),
+        );
+
+        let mut disabled_flags = RoxAccountFlags::all_enabled();
+        disabled_flags.public_profiles_enabled = false;
+        let disabled_app = gate_public_profiles_router(inner.clone(), Some(disabled_flags));
+
+        let resp = disabled_app
+            .oneshot(
+                HttpRequest::get("/public/profiles/alice")
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+        assert_eq!(
+            resp.headers()
+                .get(CACHE_CONTROL)
+                .and_then(|v| v.to_str().ok()),
+            Some("no-store")
+        );
+        assert_eq!(
+            hits.load(Ordering::SeqCst),
+            0,
+            "disabled public profiles gate must not hit inner handler or database"
+        );
+
+        let enabled_app = gate_public_profiles_router(inner, Some(RoxAccountFlags::all_enabled()));
+        let ok_resp = enabled_app
+            .oneshot(
+                HttpRequest::get("/public/profiles/alice")
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert_eq!(ok_resp.status(), StatusCode::OK);
+        assert_eq!(hits.load(Ordering::SeqCst), 1);
+    }
+
+    #[tokio::test]
+    async fn p2_4_invite_keyring_fails_closed_when_env_keys_missing() {
+        assert!(InviteLinkV2Keyring::try_from_env_with_lookup(|_| None).is_err());
+        assert!(
+            InviteLinkV2Keyring::try_from_env_with_lookup(|k| {
+                (k == "TEAM_INVITE_V2_HMAC_KEY").then(|| "a".repeat(64))
+            })
+            .is_err()
+        );
+        assert!(
+            InviteLinkV2Keyring::try_from_env_with_lookup(|k| match k {
+                "TEAM_INVITE_V2_HMAC_KEY" => Some("11".repeat(32)),
+                "TEAM_INVITE_V2_ENC_KEY" => Some("22".repeat(32)),
+                _ => None,
+            })
+            .is_ok()
+        );
+
+        let resp = unavailable_public_invites_router()
+            .oneshot(
+                HttpRequest::post("/public/invites/exchange")
+                    .header("content-type", "application/json")
+                    .body(Body::from(r#"{"code":"abc"}"#))
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert_eq!(resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let bytes = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .expect("bytes");
+        let body: serde_json::Value = serde_json::from_slice(&bytes).expect("json");
+        assert_eq!(body["code"], "invite_keyring_unconfigured");
+    }
 }

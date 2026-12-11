@@ -23,13 +23,14 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, patch, post},
 };
+use feature_flags::rox_account::RoxAccountFlags;
 use macro_authorization::{
     CredentialOrigin, MacroAuthorizationExtractor, MacroAuthorizationService,
     MacroAuthorizationState, MacroUserAuthentication, USER_API_KEY_HEADER, UserOnly,
     is_program_run,
 };
 use serde::{Deserialize, Deserializer, Serialize};
-use sqlx::{PgPool, Row};
+use sqlx::PgPool;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
@@ -46,9 +47,6 @@ const FORBIDDEN_DELEGATION_HEADERS: &[&str] = &[
     "x-rox-acting-as-account-id",
     "x-rox-team-delegation",
 ];
-
-/// Default freshness window (seconds) for passkey-based reauthentication on one-time secret reveal.
-const DEFAULT_REAUTH_MAX_AGE_SECS: i32 = 15 * 60;
 
 /// Resolves the immutable server-side Rox `account_id` from a verified caller credential.
 ///
@@ -91,7 +89,9 @@ impl AccountIdResolver for PgAccountIdResolver {
             .await
             .map_err(|err| {
                 tracing::error!(error = ?err, "failed to resolve account_id for inference keys");
-                InferenceKeyError::UpstreamUnavailable("unable to resolve account identity".to_owned())
+                InferenceKeyError::UpstreamUnavailable(
+                    "unable to resolve account identity".to_owned(),
+                )
             })
     }
 }
@@ -109,21 +109,17 @@ pub trait ReauthVerifier: Send + Sync {
 
 /// Default PostgreSQL-backed reauthentication verifier.
 ///
-/// Refuses non-human-session credentials unconditionally. When the account has active passkeys,
-/// requires a passkey registration or assertion within `max_age_secs`; otherwise accepts a direct
-/// human session (`CredentialOrigin::Session` with `CredentialAttribution::Person`).
+/// Refuses non-human-session credentials unconditionally and requires an unexpired
+/// session-bound passkey step-up entry in `rox_session_stepups` scoped strictly to
+/// `(requesting_session_fingerprint, account_id)`.
 #[derive(Clone)]
 pub struct PgReauthVerifier {
     db: PgPool,
-    max_age_secs: i32,
 }
 
 impl PgReauthVerifier {
     pub fn new(db: PgPool) -> Self {
-        Self {
-            db,
-            max_age_secs: DEFAULT_REAUTH_MAX_AGE_SECS,
-        }
+        Self { db }
     }
 }
 
@@ -132,37 +128,32 @@ impl ReauthVerifier for PgReauthVerifier {
     async fn verify_fresh_reauth(
         &self,
         user: &MacroUserAuthentication,
-        _headers: &HeaderMap,
+        headers: &HeaderMap,
         account_id: Uuid,
     ) -> Result<bool, InferenceKeyError> {
         if !user.is_human_session() {
             return Ok(false);
         }
 
-        let row = sqlx::query(
-            r#"
-            SELECT
-                COUNT(*)::bigint AS total_active,
-                COUNT(*) FILTER (
-                    WHERE COALESCE(last_used_at, created_at) >= NOW() - make_interval(secs => $2)
-                )::bigint AS recently_verified
-            FROM webauthn_credentials
-            WHERE account_id = $1
-              AND revoked_at IS NULL
-            "#,
+        let Some(session_fingerprint) =
+            crate::service::webauthn::session_stepup_fingerprint(headers)
+        else {
+            return Ok(false);
+        };
+
+        crate::service::webauthn::has_fresh_session_stepup(
+            &self.db,
+            &session_fingerprint,
+            account_id,
         )
-        .bind(account_id)
-        .bind(f64::from(self.max_age_secs))
-        .fetch_one(&self.db)
         .await
         .map_err(|err| {
-            tracing::error!(error = ?err, "failed to check passkey reauth freshness");
+            tracing::error!(
+                error = ?err,
+                "failed to check session-bound passkey step-up freshness"
+            );
             InferenceKeyError::UpstreamUnavailable("unable to verify reauth status".to_owned())
-        })?;
-
-        let total_active: i64 = row.try_get("total_active").unwrap_or(0);
-        let recently_verified: i64 = row.try_get("recently_verified").unwrap_or(0);
-        Ok(total_active == 0 || recently_verified > 0)
+        })
     }
 }
 
@@ -172,6 +163,7 @@ pub struct InferenceKeysRouterState<B, Auth> {
     pub authorization_state: MacroAuthorizationState<Auth>,
     pub account_resolver: Arc<dyn AccountIdResolver>,
     pub reauth_verifier: Arc<dyn ReauthVerifier>,
+    pub flags_override: Option<RoxAccountFlags>,
 }
 
 impl<B, Auth> Clone for InferenceKeysRouterState<B, Auth> {
@@ -181,6 +173,7 @@ impl<B, Auth> Clone for InferenceKeysRouterState<B, Auth> {
             authorization_state: self.authorization_state.clone(),
             account_resolver: self.account_resolver.clone(),
             reauth_verifier: self.reauth_verifier.clone(),
+            flags_override: self.flags_override,
         }
     }
 }
@@ -201,7 +194,23 @@ where
             authorization_state,
             account_resolver,
             reauth_verifier,
+            flags_override: None,
         }
+    }
+
+    /// Override evaluated [`RoxAccountFlags`] (primarily for deterministic tests).
+    #[must_use]
+    pub fn with_flags_override(mut self, flags: RoxAccountFlags) -> Self {
+        self.flags_override = Some(flags);
+        self
+    }
+
+    fn effective_flags(&self) -> RoxAccountFlags {
+        self.flags_override.unwrap_or_else(|| {
+            RoxAccountFlags::from_env_lookup(|key| {
+                macro_env_var::optional_read_env_var(key).ok().flatten()
+            })
+        })
     }
 }
 
@@ -220,6 +229,7 @@ impl<Auth> InferenceKeysRouterState<OmniRouteCoreClient, Auth> {
             authorization_state,
             account_resolver: Arc::new(PgAccountIdResolver::new(db.clone())),
             reauth_verifier: Arc::new(PgReauthVerifier::new(db)),
+            flags_override: None,
         })
     }
 
@@ -231,6 +241,7 @@ impl<Auth> InferenceKeysRouterState<OmniRouteCoreClient, Auth> {
             authorization_state,
             account_resolver: Arc::new(PgAccountIdResolver::new(db.clone())),
             reauth_verifier: Arc::new(PgReauthVerifier::new(db)),
+            flags_override: None,
         }
     }
 }
@@ -563,12 +574,26 @@ where
     B: InferenceKeyBackend,
     Auth: MacroAuthorizationService,
 {
-    let service = match require_service(&state) {
-        Ok(s) => s,
-        Err(err) => return error_response(err),
-    };
     let caller = match authorize_personal_caller(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
+        Err(err) => return error_response(err),
+    };
+    if !state
+        .effective_flags()
+        .security_posture()
+        .inference_key_issuance_allowed()
+    {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(InferenceKeyErrorResponse {
+                code: "inference_key_issuance_disabled".to_owned(),
+                message: "inference key issuance is currently disabled".to_owned(),
+            }),
+        )
+            .into_response();
+    }
+    let service = match require_service(&state) {
+        Ok(s) => s,
         Err(err) => return error_response(err),
     };
 
@@ -702,12 +727,26 @@ where
     B: InferenceKeyBackend,
     Auth: MacroAuthorizationService,
 {
-    let service = match require_service(&state) {
-        Ok(s) => s,
-        Err(err) => return error_response(err),
-    };
     let caller = match authorize_personal_caller(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
+        Err(err) => return error_response(err),
+    };
+    if !state
+        .effective_flags()
+        .security_posture()
+        .inference_key_issuance_allowed()
+    {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(InferenceKeyErrorResponse {
+                code: "inference_key_issuance_disabled".to_owned(),
+                message: "inference key issuance is currently disabled".to_owned(),
+            }),
+        )
+            .into_response();
+    }
+    let service = match require_service(&state) {
+        Ok(s) => s,
         Err(err) => return error_response(err),
     };
 
@@ -886,7 +925,10 @@ mod tests {
     }
 
     impl MacroAuthorizationService for TestAuthService {
-        async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<MacroAuthorizationError>> {
+        async fn authorize(
+            &self,
+            jwt: &str,
+        ) -> Result<UserContext, Report<MacroAuthorizationError>> {
             self.authorize_identity(jwt).await.map(|cred| UserContext {
                 user_id: cred.identity.user_id,
                 fusion_user_id: cred.identity.fusion_user_id,
@@ -900,7 +942,9 @@ mod tests {
             jwt: &str,
         ) -> Result<ValidatedCredential, Report<MacroAuthorizationError>> {
             match jwt {
-                "session-a" => Ok(ValidatedCredential::session(user_context("alice@rox.one"))),
+                "session-a" | "session-a-device1" | "session-a-device2" => {
+                    Ok(ValidatedCredential::session(user_context("alice@rox.one")))
+                }
                 "session-b" => Ok(ValidatedCredential::session(user_context("bob@rox.one"))),
                 "agent-a" => Ok(ValidatedCredential {
                     origin: CredentialOrigin::MacroApiJwt,
@@ -980,10 +1024,11 @@ mod tests {
         }
     }
 
-    async fn build_test_app(
+    async fn build_test_app_with_options(
         account_a: Uuid,
         account_b: Uuid,
-        reauth_verified: bool,
+        reauth_verifier: Arc<dyn ReauthVerifier>,
+        flags: RoxAccountFlags,
     ) -> (
         Router,
         Arc<InferenceKeyService<OmniRouteCoreClient>>,
@@ -995,9 +1040,8 @@ mod tests {
         let mock = MockCoreResponder::new(CORE_TOKEN);
         mock.mount_on(&server).await;
 
-        let client =
-            OmniRouteCoreClient::new(OmniRouteCoreConfig::new(server.uri(), CORE_TOKEN))
-                .expect("core client");
+        let client = OmniRouteCoreClient::new(OmniRouteCoreConfig::new(server.uri(), CORE_TOKEN))
+            .expect("core client");
         let service = Arc::new(InferenceKeyService::new(client));
         let auth_service = TestAuthService::new();
 
@@ -1009,13 +1053,34 @@ mod tests {
             service.clone(),
             MacroAuthorizationState::new(Arc::new(auth_service.clone())),
             Arc::new(MapAccountResolver { accounts }),
-            Arc::new(StaticReauthVerifier {
-                allow: reauth_verified,
-            }),
-        );
+            reauth_verifier,
+        )
+        .with_flags_override(flags);
 
         let app: Router = router(state);
         (app, service, mock, auth_service, server)
+    }
+
+    async fn build_test_app(
+        account_a: Uuid,
+        account_b: Uuid,
+        reauth_verified: bool,
+    ) -> (
+        Router,
+        Arc<InferenceKeyService<OmniRouteCoreClient>>,
+        MockCoreResponder,
+        TestAuthService,
+        MockServer,
+    ) {
+        build_test_app_with_options(
+            account_a,
+            account_b,
+            Arc::new(StaticReauthVerifier {
+                allow: reauth_verified,
+            }),
+            RoxAccountFlags::all_enabled(),
+        )
+        .await
     }
 
     #[tokio::test]
@@ -1048,7 +1113,8 @@ mod tests {
             .body(Body::empty())
             .expect("req 2");
 
-        let (res_1, res_2) = tokio::join!(app.clone().oneshot(claim_req_1), app.oneshot(claim_req_2));
+        let (res_1, res_2) =
+            tokio::join!(app.clone().oneshot(claim_req_1), app.oneshot(claim_req_2));
         let res_1 = res_1.expect("http response 1");
         let res_2 = res_2.expect("http response 2");
 
@@ -1098,8 +1164,7 @@ mod tests {
     async fn t18_http_rejects_cross_key_program_agent_delegation_and_foreign_owner() {
         let account_a = Uuid::now_v7();
         let account_b = Uuid::now_v7();
-        let (app, service, mock, auth, _server) =
-            build_test_app(account_a, account_b, true).await;
+        let (app, service, mock, auth, _server) = build_test_app(account_a, account_b, true).await;
 
         let op = service
             .ensure_default_key(
@@ -1223,8 +1288,7 @@ mod tests {
     async fn t19_http_revoke_keeps_default_key_revoked_and_lists_only_metadata() {
         let account_a = Uuid::now_v7();
         let account_b = Uuid::now_v7();
-        let (app, service, mock, _auth, _server) =
-            build_test_app(account_a, account_b, true).await;
+        let (app, service, mock, _auth, _server) = build_test_app(account_a, account_b, true).await;
 
         let op = service
             .ensure_default_key(
@@ -1297,5 +1361,232 @@ mod tests {
         assert_eq!(listed.keys.len(), 1);
         assert_eq!(listed.keys[0].status, RoxKeyStatus::Revoked);
         assert!(!listed.keys[0].claimable);
+    }
+
+    #[tokio::test]
+    async fn p2_1_key_issuance_flag_blocks_create_and_rotate_while_allowing_list_and_revoke() {
+        let account_a = Uuid::now_v7();
+        let account_b = Uuid::now_v7();
+        let mut flags = RoxAccountFlags::all_enabled();
+        flags.inference_key_issuance_enabled = false;
+
+        let (app, service, mock, _auth, _server) = build_test_app_with_options(
+            account_a,
+            account_b,
+            Arc::new(StaticReauthVerifier { allow: true }),
+            flags,
+        )
+        .await;
+
+        let op = service
+            .ensure_default_key(
+                &InferenceKeyCaller::account_holder(account_a),
+                EnsureDefaultKeyRequest {
+                    operation_id: "op-p2-1-seed".to_owned(),
+                    name: Some("default".to_owned()),
+                    expires_at: None,
+                    limits: None,
+                },
+            )
+            .await
+            .expect("seed key");
+        let key_id = op.key_id.expect("seeded key id");
+        assert_eq!(mock.total_created_keys(), 1);
+
+        // POST /account/inference/keys must be blocked with 503 before touching Core.
+        let create_resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::post("/account/inference/keys")
+                    .header("authorization", "Bearer session-a")
+                    .header("content-type", "application/json")
+                    .body(Body::from(json!({ "name": "blocked-key" }).to_string()))
+                    .expect("create req"),
+            )
+            .await
+            .expect("create resp");
+        assert_eq!(create_resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let create_err: InferenceKeyErrorResponse = serde_json::from_slice(
+            &axum::body::to_bytes(create_resp.into_body(), usize::MAX)
+                .await
+                .expect("bytes"),
+        )
+        .expect("decode create error");
+        assert_eq!(create_err.code, "inference_key_issuance_disabled");
+        assert_eq!(mock.total_created_keys(), 1);
+
+        // POST /account/inference/keys/{id}/rotate must also be blocked with 503 before touching Core.
+        let rotate_resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::post(format!("/account/inference/keys/{key_id}/rotate"))
+                    .header("authorization", "Bearer session-a")
+                    .header("content-type", "application/json")
+                    .body(Body::from(json!({ "name": "rotated" }).to_string()))
+                    .expect("rotate req"),
+            )
+            .await
+            .expect("rotate resp");
+        assert_eq!(rotate_resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let rotate_err: InferenceKeyErrorResponse = serde_json::from_slice(
+            &axum::body::to_bytes(rotate_resp.into_body(), usize::MAX)
+                .await
+                .expect("bytes"),
+        )
+        .expect("decode rotate error");
+        assert_eq!(rotate_err.code, "inference_key_issuance_disabled");
+        assert_eq!(mock.total_created_keys(), 1);
+
+        // Unbreakable security invariants: GET (list) and DELETE (revoke) remain allowed.
+        let list_resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::get("/account/inference/keys")
+                    .header("authorization", "Bearer session-a")
+                    .body(Body::empty())
+                    .expect("list req"),
+            )
+            .await
+            .expect("list resp");
+        assert_eq!(list_resp.status(), StatusCode::OK);
+
+        let revoke_resp = app
+            .oneshot(
+                HttpRequest::delete(format!("/account/inference/keys/{key_id}"))
+                    .header("authorization", "Bearer session-a")
+                    .body(Body::empty())
+                    .expect("revoke req"),
+            )
+            .await
+            .expect("revoke resp");
+        assert_eq!(revoke_resp.status(), StatusCode::OK);
+        assert!(!mock.is_key_active(&key_id));
+    }
+
+    #[tokio::test]
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "integration test reads DATABASE_URL and uses runtime sqlx queries for rox_session_stepups"
+    )]
+    async fn p1_2_claim_rejects_different_session_even_when_account_passkey_used_now() {
+        let Ok(database_url) = std::env::var("DATABASE_URL") else {
+            return;
+        };
+        let pool = PgPool::connect(&database_url)
+            .await
+            .expect("connect to test PostgreSQL");
+
+        let account_a = Uuid::now_v7();
+        let account_b = Uuid::now_v7();
+        sqlx::query(
+            "INSERT INTO accounts (id, status, plan_tier) VALUES ($1, 'active', 'rox_pilot')",
+        )
+        .bind(account_a)
+        .execute(&pool)
+        .await
+        .expect("insert account");
+
+        // Seed an active passkey with `last_used_at = NOW()` (e.g., from Device 1).
+        let cred_row_id = Uuid::now_v7();
+        sqlx::query(
+            r#"
+            INSERT INTO webauthn_credentials (
+                id, account_id, credential_id, public_key_cose, sign_count,
+                backup_eligible, backup_state, transports, label, last_used_at
+            )
+            VALUES ($1, $2, $3, $4, 1, FALSE, FALSE, ARRAY[]::TEXT[], 'Device 1', NOW())
+            "#,
+        )
+        .bind(cred_row_id)
+        .bind(account_a)
+        .bind(format!("cred-{account_a}").into_bytes())
+        .bind(vec![0xa0u8])
+        .execute(&pool)
+        .await
+        .expect("insert passkey with last_used_at = NOW()");
+
+        // Record session step-up ONLY for Device 1 (`session-a-device1`), NOT for Device 2.
+        let device1_fp =
+            crate::service::webauthn::session_stepup_fingerprint_for_token("session-a-device1");
+        crate::service::webauthn::record_session_stepup(
+            &pool,
+            &device1_fp,
+            account_a,
+            chrono::Duration::seconds(crate::service::webauthn::SESSION_STEPUP_TTL_SECONDS),
+        )
+        .await
+        .expect("record device 1 stepup");
+
+        let (app, service, _mock, _auth, _server) = build_test_app_with_options(
+            account_a,
+            account_b,
+            Arc::new(PgReauthVerifier::new(pool.clone())),
+            RoxAccountFlags::all_enabled(),
+        )
+        .await;
+
+        let op = service
+            .ensure_default_key(
+                &InferenceKeyCaller::account_holder(account_a),
+                EnsureDefaultKeyRequest {
+                    operation_id: "op-p1-2-session-bound".to_owned(),
+                    name: Some("default".to_owned()),
+                    expires_at: None,
+                    limits: None,
+                },
+            )
+            .await
+            .expect("seed default key");
+        let key_id = op.key_id.expect("key id");
+
+        // Device 2 (different session token for the SAME account) MUST be rejected with 403
+        // even though `webauthn_credentials.last_used_at = NOW()`!
+        let device2_resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::post(format!("/account/inference/keys/{key_id}/claim"))
+                    .header("authorization", "Bearer session-a-device2")
+                    .body(Body::empty())
+                    .expect("device 2 claim req"),
+            )
+            .await
+            .expect("device 2 claim resp");
+        assert_eq!(device2_resp.status(), StatusCode::FORBIDDEN);
+        let err_body: InferenceKeyErrorResponse = serde_json::from_slice(
+            &axum::body::to_bytes(device2_resp.into_body(), usize::MAX)
+                .await
+                .expect("bytes"),
+        )
+        .expect("decode 403 body");
+        assert_eq!(err_body.code, "reauth_required");
+
+        // Device 1 (the session that actually completed passkey step-up) succeeds with 200 OK.
+        let device1_resp = app
+            .oneshot(
+                HttpRequest::post(format!("/account/inference/keys/{key_id}/claim"))
+                    .header("authorization", "Bearer session-a-device1")
+                    .body(Body::empty())
+                    .expect("device 1 claim req"),
+            )
+            .await
+            .expect("device 1 claim resp");
+        assert_eq!(device1_resp.status(), StatusCode::OK);
+
+        // Cleanup.
+        sqlx::query("DELETE FROM rox_session_stepups WHERE account_id = $1")
+            .bind(account_a)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("DELETE FROM webauthn_credentials WHERE id = $1")
+            .bind(cred_row_id)
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("DELETE FROM accounts WHERE id = $1")
+            .bind(account_a)
+            .execute(&pool)
+            .await
+            .unwrap();
     }
 }

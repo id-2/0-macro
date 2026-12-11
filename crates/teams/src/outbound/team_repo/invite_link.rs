@@ -4,11 +4,12 @@ use macro_user_id::{cowlike::CowLike, user_id::MacroUserIdStr};
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::domain::{
-    model::{TeamError, TeamInviteLinkTeam, TeamInviteLinkToken},
-    team_service::invite_link_v2::{
-        InviteLinkV2Keyring, MintedInviteLinkV2, PgInviteLinkV2Store,
+use crate::{
+    domain::{
+        model::{TeamError, TeamInviteLinkTeam, TeamInviteLinkToken},
+        team_service::invite_link_v2::{InviteLinkV2Keyring, MintedInviteLinkV2},
     },
+    outbound::pg_invite_link_v2::PgInviteLinkV2Store,
 };
 
 pub(super) async fn get_team_invite_link(
@@ -67,15 +68,8 @@ pub(super) async fn set_team_invite_link(
     let creator_uuid = creator_account_id
         .unwrap_or_else(|| Uuid::new_v5(&Uuid::NAMESPACE_OID, created_by.as_ref().as_bytes()));
 
-    PgInviteLinkV2Store::mint_or_rotate_in_tx(
-        &mut tx,
-        keyring,
-        *team_id,
-        creator_uuid,
-        None,
-        None,
-    )
-    .await?;
+    PgInviteLinkV2Store::mint_or_rotate_in_tx(&mut tx, keyring, *team_id, creator_uuid, None, None)
+        .await?;
 
     tx.commit().await?;
     Ok(())

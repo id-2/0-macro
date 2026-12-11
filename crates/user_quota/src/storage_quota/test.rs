@@ -16,12 +16,7 @@ fn large_healthy_pool(now: DateTime<Utc>) -> PhysicalPoolState {
     PhysicalPoolState::new_healthy(DEFAULT_PHYSICAL_POOL_ID, 100 * TB, 0, 0, now)
 }
 
-fn commit_bytes(
-    engine: &StorageQuotaEngine,
-    owner: StorageOwner,
-    bytes: i64,
-    now: DateTime<Utc>,
-) {
+fn commit_bytes(engine: &StorageQuotaEngine, owner: StorageOwner, bytes: i64, now: DateTime<Utc>) {
     let upload_id = Uuid::now_v7();
     engine
         .reserve_upload_at(owner, upload_id, bytes, 0, Duration::seconds(60), now)
@@ -92,7 +87,10 @@ fn decimal_constants_and_boundary_values_u_and_b() {
     engine
         .commit_upload_at(u_minus_1, PERSONAL_QUOTA_BYTES - 1, now)
         .expect("commit U - 1 must succeed");
-    assert_eq!(engine.personal_summary(account_id).unwrap().available_bytes, 1);
+    assert_eq!(
+        engine.personal_summary(account_id).unwrap().available_bytes,
+        1
+    );
 
     let last_byte = Uuid::now_v7();
     engine
@@ -101,7 +99,10 @@ fn decimal_constants_and_boundary_values_u_and_b() {
     engine
         .commit_upload_at(last_byte, 1, now)
         .expect("commit final byte must succeed");
-    assert_eq!(engine.personal_summary(account_id).unwrap().available_bytes, 0);
+    assert_eq!(
+        engine.personal_summary(account_id).unwrap().available_bytes,
+        0
+    );
 
     let past_u = engine
         .reserve_upload_at(personal, Uuid::now_v7(), 1, 0, Duration::seconds(60), now)
@@ -268,8 +269,14 @@ fn t13_parallel_reserves_only_one_succeeds_for_10gb_remaining() {
         .filter(|r| matches!(r, Err(StorageQuotaError::QuotaExceeded { .. })))
         .count();
 
-    assert_eq!(ok_count, 1, "exactly one 8 GB reserve must succeed out of 10 GB");
-    assert_eq!(quota_err_count, 1, "second 8 GB reserve must fail with QuotaExceeded");
+    assert_eq!(
+        ok_count, 1,
+        "exactly one 8 GB reserve must succeed out of 10 GB"
+    );
+    assert_eq!(
+        quota_err_count, 1,
+        "second 8 GB reserve must fail with QuotaExceeded"
+    );
 
     let team_summary = engine.team_summary(team_id).unwrap();
     assert_eq!(team_summary.reserved_bytes, 8 * GB);
@@ -363,7 +370,10 @@ fn one_funded_team_per_account_across_linked_profiles() {
     ));
 
     // Team B remains at base B = 10 GB; no byte allocated twice.
-    assert_eq!(engine.team_summary(team_b).unwrap().ceiling_bytes, TEAM_BASE_QUOTA_BYTES);
+    assert_eq!(
+        engine.team_summary(team_b).unwrap().ceiling_bytes,
+        TEAM_BASE_QUOTA_BYTES
+    );
 
     // Updating Team A via the second linked profile succeeds because it is the same funded Team.
     let updated = engine
@@ -501,7 +511,11 @@ fn reservation_lifecycle_idempotency_and_actual_exceeds_reserved() {
     engine
         .reserve_upload_at(owner, expire_id, 40 * GB, 0, Duration::seconds(60), t0)
         .unwrap();
-    assert!(engine.expire_stale_reservations(t0 + Duration::seconds(59)).is_empty());
+    assert!(
+        engine
+            .expire_stale_reservations(t0 + Duration::seconds(59))
+            .is_empty()
+    );
 
     let expired = engine.expire_stale_reservations(t0 + Duration::seconds(60));
     assert_eq!(expired.len(), 1);
@@ -550,7 +564,12 @@ fn t14_contributor_exit_triggers_non_destructive_deficit_and_recovery() {
     // Alice has 100 GB personal usage and consents full U = 1 TB.
     // Bob has 1000 GB personal usage (0 free capacity) and consents U.
     commit_bytes(&engine, StorageOwner::account(alice), 100 * GB, now);
-    commit_bytes(&engine, StorageOwner::account(bob), PERSONAL_QUOTA_BYTES, now);
+    commit_bytes(
+        &engine,
+        StorageOwner::account(bob),
+        PERSONAL_QUOTA_BYTES,
+        now,
+    );
     engine
         .set_contribution(alice, team_id, PERSONAL_QUOTA_BYTES)
         .unwrap();
@@ -560,8 +579,17 @@ fn t14_contributor_exit_triggers_non_destructive_deficit_and_recovery() {
 
     // Team writes 510 GB (10 GB base + 500 GB from Alice).
     commit_bytes(&engine, StorageOwner::team(team_id), 510 * GB, now);
-    assert_eq!(engine.personal_summary(alice).unwrap().allocated_to_team_bytes, 500 * GB);
-    assert_eq!(engine.personal_summary(alice).unwrap().available_bytes, 400 * GB);
+    assert_eq!(
+        engine
+            .personal_summary(alice)
+            .unwrap()
+            .allocated_to_team_bytes,
+        500 * GB
+    );
+    assert_eq!(
+        engine.personal_summary(alice).unwrap().available_bytes,
+        400 * GB
+    );
 
     let physical_usage_before_leave = engine.physical_pool_state().usage_bytes;
 
@@ -631,7 +659,10 @@ fn t14_contributor_exit_triggers_non_destructive_deficit_and_recovery() {
     // Team writes succeed again after deficit is resolved.
     commit_bytes(&engine, StorageOwner::team(team_id), 50 * GB, now);
     assert_eq!(engine.team_summary(team_id).unwrap().used_bytes, 360 * GB);
-    assert_eq!(engine.team_summary(team_id).unwrap().available_bytes, 650 * GB);
+    assert_eq!(
+        engine.team_summary(team_id).unwrap().available_bytes,
+        650 * GB
+    );
 
     engine
         .verify_invariants()
@@ -654,15 +685,20 @@ fn transfer_ownership_and_reconciliation_zero_drift() {
     let bob_owner = StorageOwner::account(bob);
     let team_owner = StorageOwner::team(team_id);
 
-    engine
-        .set_contribution(alice, team_id, 500 * GB)
-        .unwrap();
+    engine.set_contribution(alice, team_id, 500 * GB).unwrap();
 
     // Alice uploads 120 GB, holds one 30 GB active reservation.
     commit_bytes(&engine, alice_owner, 120 * GB, now);
     let pending_upload = Uuid::now_v7();
     engine
-        .reserve_upload_at(alice_owner, pending_upload, 30 * GB, 0, Duration::seconds(60), now)
+        .reserve_upload_at(
+            alice_owner,
+            pending_upload,
+            30 * GB,
+            0,
+            Duration::seconds(60),
+            now,
+        )
         .unwrap();
 
     // Transfer 80 GB from Alice -> Team (idempotent on same transfer upload_id).
@@ -681,7 +717,10 @@ fn transfer_ownership_and_reconciliation_zero_drift() {
     let fail_transfer = engine
         .transfer_ownership_at(team_owner, bob_owner, 20 * GB, Uuid::now_v7(), now)
         .expect_err("transfer exceeding receiver quota must fail");
-    assert!(matches!(fail_transfer, StorageQuotaError::QuotaExceeded { .. }));
+    assert!(matches!(
+        fail_transfer,
+        StorageQuotaError::QuotaExceeded { .. }
+    ));
     assert_eq!(engine.team_summary(team_id).unwrap().used_bytes, 80 * GB);
 
     // Reconcile both owners against live object totals: delta MUST be 0.
@@ -710,13 +749,8 @@ fn transfer_ownership_and_reconciliation_zero_drift() {
 fn shared_physical_pool_parallel_race_staleness_and_encryption_overhead() {
     let now = Utc::now();
     // Physical pool: limit 100 GB, usage 85 GB, safety_margin 5 GB => safe_available = 10 GB.
-    let pool = PhysicalPoolState::new_healthy(
-        DEFAULT_PHYSICAL_POOL_ID,
-        100 * GB,
-        85 * GB,
-        5 * GB,
-        now,
-    );
+    let pool =
+        PhysicalPoolState::new_healthy(DEFAULT_PHYSICAL_POOL_ID, 100 * GB, 85 * GB, 5 * GB, now);
     let engine = Arc::new(StorageQuotaEngine::new(pool));
 
     let account_id = Uuid::now_v7();
@@ -760,7 +794,10 @@ fn shared_physical_pool_parallel_race_staleness_and_encryption_overhead() {
     let r1 = t1.join().expect("thread 1 must not panic");
     let r2 = t2.join().expect("thread 2 must not panic");
 
-    let successes = [r1.is_ok(), r2.is_ok()].into_iter().filter(|ok| *ok).count();
+    let successes = [r1.is_ok(), r2.is_ok()]
+        .into_iter()
+        .filter(|ok| *ok)
+        .count();
     let physical_exhausted = [
         matches!(r1, Err(StorageQuotaError::PhysicalPoolExhausted { .. })),
         matches!(r2, Err(StorageQuotaError::PhysicalPoolExhausted { .. })),
@@ -769,8 +806,14 @@ fn shared_physical_pool_parallel_race_staleness_and_encryption_overhead() {
     .filter(|m| *m)
     .count();
 
-    assert_eq!(successes, 1, "only one 6 GB reserve fits inside 10 GB physical pool");
-    assert_eq!(physical_exhausted, 1, "losing reserve must fail with PhysicalPoolExhausted");
+    assert_eq!(
+        successes, 1,
+        "only one 6 GB reserve fits inside 10 GB physical pool"
+    );
+    assert_eq!(
+        physical_exhausted, 1,
+        "losing reserve must fail with PhysicalPoolExhausted"
+    );
 
     let pool_after = engine.physical_pool_state();
     assert_eq!(pool_after.reserved_bytes, 6 * GB);

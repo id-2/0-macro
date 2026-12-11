@@ -75,7 +75,11 @@ pub trait S3ObjectBackend: Send + Sync {
     ) -> Result<Option<Vec<u8>>, StorageError>;
 
     /// Copies an object server-side within the same bucket.
-    async fn copy_object(&self, source_key: &str, destination_key: &str) -> Result<(), StorageError>;
+    async fn copy_object(
+        &self,
+        source_key: &str,
+        destination_key: &str,
+    ) -> Result<(), StorageError>;
 
     /// Marks an S3 object as trashed or restored without freeing bytes. Returns `false` if missing.
     async fn set_trashed(&self, key: &str, trashed: bool) -> Result<bool, StorageError>;
@@ -249,7 +253,11 @@ impl S3ObjectBackend for AwsS3ObjectBackend {
         }
     }
 
-    async fn copy_object(&self, source_key: &str, destination_key: &str) -> Result<(), StorageError> {
+    async fn copy_object(
+        &self,
+        source_key: &str,
+        destination_key: &str,
+    ) -> Result<(), StorageError> {
         self.client
             .copy_object()
             .bucket(&self.bucket)
@@ -431,7 +439,11 @@ impl S3ObjectBackend for InMemoryS3Backend {
         Ok(Some(obj.bytes[start_idx..=end_idx].to_vec()))
     }
 
-    async fn copy_object(&self, source_key: &str, destination_key: &str) -> Result<(), StorageError> {
+    async fn copy_object(
+        &self,
+        source_key: &str,
+        destination_key: &str,
+    ) -> Result<(), StorageError> {
         let mut guard = self
             .objects
             .write()

@@ -227,16 +227,22 @@ mod tests {
 
     #[test]
     fn host_only_extractors_ignore_legacy_domain_cookies() {
-        let jar = jar_from_cookie_header(
-            "macro-access-token=old-a; macro-refresh-token=old-r",
+        let jar = jar_from_cookie_header("macro-access-token=old-a; macro-refresh-token=old-r");
+        assert!(
+            extract_access_token_cookie(
+                &jar,
+                Environment::Production,
+                SessionCookieScope::HostOnly
+            )
+            .is_none()
         );
         assert!(
-            extract_access_token_cookie(&jar, Environment::Production, SessionCookieScope::HostOnly)
-                .is_none()
-        );
-        assert!(
-            extract_refresh_token_cookie(&jar, Environment::Production, SessionCookieScope::HostOnly)
-                .is_none()
+            extract_refresh_token_cookie(
+                &jar,
+                Environment::Production,
+                SessionCookieScope::HostOnly
+            )
+            .is_none()
         );
 
         let jar_both = jar_from_cookie_header(

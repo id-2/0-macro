@@ -25,10 +25,10 @@ use crate::{
     },
     outbound::email_code_signup::EmailCodeSignupEffects,
     service::{
-        user::email_code_signup::{EmailCodeLogin, created_by_email_code, finish_email_code_signup},
-        webauthn::{
-            self, AccountPasskeyState, ChallengeCeremony, RegistrationSessionStore,
+        user::email_code_signup::{
+            EmailCodeLogin, created_by_email_code, finish_email_code_signup,
         },
+        webauthn::{self, AccountPasskeyState, ChallengeCeremony, RegistrationSessionStore},
     },
 };
 
@@ -292,7 +292,8 @@ pub async fn handler(
         })?;
 
     let is_email_signup = created_by_email_code(passwordless_response.user.data.as_ref());
-    let action = determine_post_otp_action(&passkey_state, is_email_signup, passkey_required_by_env());
+    let action =
+        determine_post_otp_action(&passkey_state, is_email_signup, passkey_required_by_env());
     let scope = SessionCookieScope::from_env();
 
     match action {

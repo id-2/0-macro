@@ -26,7 +26,7 @@ use axum::{
     routing::{delete, get, patch, post, put},
 };
 use chrono::{DateTime, Utc};
-use feature_flags::rox_account::RoxAccountFlags;
+use feature_flags::rox_account::{RoxAccountFlags, SideEffectOperation};
 use macro_authorization::{
     CredentialOrigin, MacroAuthorizationExtractor, MacroAuthorizationService,
     MacroAuthorizationState, MacroUserAuthentication, USER_API_KEY_HEADER, UserOnly,
@@ -73,8 +73,9 @@ pub struct AccountCabinetState<Auth> {
     pub db: PgPool,
     pub authorization_state: MacroAuthorizationState<Auth>,
     pub account_resolver: Arc<dyn AccountIdResolver>,
-    pub invite_keyring: InviteLinkV2Keyring,
+    pub invite_keyring: Option<InviteLinkV2Keyring>,
     pub diagnostic_dry_run_override: Option<bool>,
+    pub flags_override: Option<RoxAccountFlags>,
 }
 
 impl<Auth> Clone for AccountCabinetState<Auth> {
@@ -85,6 +86,7 @@ impl<Auth> Clone for AccountCabinetState<Auth> {
             account_resolver: self.account_resolver.clone(),
             invite_keyring: self.invite_keyring.clone(),
             diagnostic_dry_run_override: self.diagnostic_dry_run_override,
+            flags_override: self.flags_override,
         }
     }
 }
@@ -95,23 +97,46 @@ impl<Auth> AccountCabinetState<Auth> {
         authorization_state: MacroAuthorizationState<Auth>,
         account_resolver: Arc<dyn AccountIdResolver>,
     ) -> Self {
+        let invite_keyring = match crate::api::load_invite_link_v2_keyring_from_env() {
+            Ok(keyring) => Some(keyring),
+            Err(err) => {
+                tracing::warn!(
+                    error = %err,
+                    "team invite v2 keyring unavailable for account cabinet; v2 invite creation will fail closed (503)"
+                );
+                None
+            }
+        };
         Self {
             db,
             authorization_state,
             account_resolver,
-            invite_keyring: InviteLinkV2Keyring::from_env_or_ephemeral(),
+            invite_keyring,
             diagnostic_dry_run_override: None,
+            flags_override: None,
         }
     }
 
-    fn is_diagnostic_dry_run(&self) -> bool {
+    fn effective_flags(&self) -> RoxAccountFlags {
+        let mut flags = self.flags_override.unwrap_or_else(|| {
+            RoxAccountFlags::from_env_lookup(|key| {
+                macro_env_var::optional_read_env_var(key).ok().flatten()
+            })
+        });
         if let Some(override_flag) = self.diagnostic_dry_run_override {
-            return override_flag;
+            flags.diagnostic_dry_run_mode = override_flag;
         }
-        RoxAccountFlags::from_env_lookup(|key| {
-            macro_env_var::optional_read_env_var(key).ok().flatten()
-        })
-        .diagnostic_dry_run_mode
+        flags
+    }
+
+    fn is_diagnostic_dry_run(&self) -> bool {
+        self.effective_flags().diagnostic_dry_run_mode
+    }
+
+    fn team_invites_v2_allowed(&self) -> bool {
+        self.effective_flags()
+            .evaluate_side_effect(SideEffectOperation::TeamInviteV2Write, true)
+            .execute_allowed
     }
 }
 
@@ -2764,7 +2789,13 @@ where
         Err(err) => return err.into_response(),
     };
 
-    match load_team_workspace_snapshot(&state.db, &state.invite_keyring, team_id, viewer_role).await
+    match load_team_workspace_snapshot(
+        &state.db,
+        state.invite_keyring.as_ref(),
+        team_id,
+        viewer_role,
+    )
+    .await
     {
         Ok(snapshot) => json_no_store(StatusCode::OK, snapshot),
         Err(err) => err.into_response(),
@@ -2922,32 +2953,44 @@ where
             .into_response();
     }
 
-    let raw_code = InviteLinkV2Keyring::generate_code();
-    let token_hmac = state.invite_keyring.compute_hmac(&raw_code);
-    let token_ciphertext = match state.invite_keyring.encrypt_code(team_id, 1, &raw_code) {
-        Ok(ct) => ct,
-        Err(err) => {
-            return CabinetError::internal("failed to encrypt invite link", err).into_response();
-        }
-    };
+    if state.team_invites_v2_allowed() {
+        let Some(keyring) = state.invite_keyring.as_ref() else {
+            return CabinetError::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "invite_keyring_unconfigured",
+                "team invite link service is not configured",
+            )
+            .into_response();
+        };
+        let raw_code = InviteLinkV2Keyring::generate_code();
+        let token_hmac = keyring.compute_hmac(&raw_code);
+        let token_ciphertext = match keyring.encrypt_code(team_id, 1, &raw_code) {
+            Ok(ct) => ct,
+            Err(err) => {
+                return CabinetError::internal("failed to encrypt invite link", err)
+                    .into_response();
+            }
+        };
 
-    if let Err(err) = sqlx::query(
-        r#"
-        INSERT INTO team_invite_links_v2 (
-            id, team_id, generation, token_hmac, token_ciphertext, created_by
+        if let Err(err) = sqlx::query(
+            r#"
+            INSERT INTO team_invite_links_v2 (
+                id, team_id, generation, token_hmac, token_ciphertext, created_by
+            )
+            VALUES ($1, $2, 1, $3, $4, $5)
+            "#,
         )
-        VALUES ($1, $2, 1, $3, $4, $5)
-        "#,
-    )
-    .bind(Uuid::now_v7())
-    .bind(team_id)
-    .bind(token_hmac.as_slice())
-    .bind(token_ciphertext.as_slice())
-    .bind(caller.account_id)
-    .execute(&mut *tx)
-    .await
-    {
-        return CabinetError::internal("failed to create initial invite link", err).into_response();
+        .bind(Uuid::now_v7())
+        .bind(team_id)
+        .bind(token_hmac.as_slice())
+        .bind(token_ciphertext.as_slice())
+        .bind(caller.account_id)
+        .execute(&mut *tx)
+        .await
+        {
+            return CabinetError::internal("failed to create initial invite link", err)
+                .into_response();
+        }
     }
 
     if let Err(err) =
@@ -2963,7 +3006,7 @@ where
 
     match load_team_workspace_snapshot(
         &state.db,
-        &state.invite_keyring,
+        state.invite_keyring.as_ref(),
         team_id,
         TeamViewerRole::Owner,
     )
@@ -3043,24 +3086,29 @@ where
         Err(err) => return CabinetError::internal("failed to begin tx", err).into_response(),
     };
 
-    let token_hmac = state.invite_keyring.compute_hmac(code);
-    let v2_row = match sqlx::query(
-        r#"
-        SELECT id, team_id, max_uses, uses_count, expires_at
-        FROM team_invite_links_v2
-        WHERE token_hmac = $1
-          AND revoked_at IS NULL
-        FOR UPDATE
-        "#,
-    )
-    .bind(token_hmac.as_slice())
-    .fetch_optional(&mut *tx)
-    .await
-    {
-        Ok(row) => row,
-        Err(err) => {
-            return CabinetError::internal("failed to query v2 invite link", err).into_response();
+    let v2_row = if let Some(keyring) = state.invite_keyring.as_ref() {
+        let token_hmac = keyring.compute_hmac(code);
+        match sqlx::query(
+            r#"
+            SELECT id, team_id, max_uses, uses_count, expires_at
+            FROM team_invite_links_v2
+            WHERE token_hmac = $1
+              AND revoked_at IS NULL
+            FOR UPDATE
+            "#,
+        )
+        .bind(token_hmac.as_slice())
+        .fetch_optional(&mut *tx)
+        .await
+        {
+            Ok(row) => row,
+            Err(err) => {
+                return CabinetError::internal("failed to query v2 invite link", err)
+                    .into_response();
+            }
         }
+    } else {
+        None
     };
 
     let team_id = if let Some(row) = v2_row {
@@ -3158,7 +3206,7 @@ where
 
     match load_team_workspace_snapshot(
         &state.db,
-        &state.invite_keyring,
+        state.invite_keyring.as_ref(),
         team_id,
         TeamViewerRole::Member,
     )
@@ -3371,7 +3419,13 @@ where
             .into_response();
     }
 
-    match load_team_workspace_snapshot(&state.db, &state.invite_keyring, team_id, viewer_role).await
+    match load_team_workspace_snapshot(
+        &state.db,
+        state.invite_keyring.as_ref(),
+        team_id,
+        viewer_role,
+    )
+    .await
     {
         Ok(snapshot) => json_no_store(StatusCode::OK, snapshot),
         Err(err) => err.into_response(),
@@ -3380,7 +3434,7 @@ where
 
 async fn load_team_workspace_snapshot(
     db: &PgPool,
-    keyring: &InviteLinkV2Keyring,
+    keyring: Option<&InviteLinkV2Keyring>,
     team_id: Uuid,
     viewer_role: TeamViewerRole,
 ) -> Result<TeamWorkspaceSnapshot, CabinetError> {
@@ -3587,24 +3641,25 @@ async fn load_team_workspace_snapshot(
 
 async fn load_active_team_invite_code(
     db: &PgPool,
-    keyring: &InviteLinkV2Keyring,
+    keyring: Option<&InviteLinkV2Keyring>,
     team_id: Uuid,
 ) -> Result<String, CabinetError> {
-    if let Some(row) = sqlx::query(
-        r#"
-        SELECT generation, token_ciphertext
-        FROM team_invite_links_v2
-        WHERE team_id = $1
-          AND revoked_at IS NULL
-          AND (expires_at IS NULL OR expires_at > NOW())
-        ORDER BY generation DESC
-        LIMIT 1
-        "#,
-    )
-    .bind(team_id)
-    .fetch_optional(db)
-    .await
-    .map_err(|err| CabinetError::internal("failed to load team invite link", err))?
+    if let Some(keyring) = keyring
+        && let Some(row) = sqlx::query(
+            r#"
+            SELECT generation, token_ciphertext
+            FROM team_invite_links_v2
+            WHERE team_id = $1
+              AND revoked_at IS NULL
+              AND (expires_at IS NULL OR expires_at > NOW())
+            ORDER BY generation DESC
+            LIMIT 1
+            "#,
+        )
+        .bind(team_id)
+        .fetch_optional(db)
+        .await
+        .map_err(|err| CabinetError::internal("failed to load team invite link", err))?
     {
         let generation: i32 = row.try_get("generation").unwrap_or(1);
         let ciphertext: Vec<u8> = row.try_get("token_ciphertext").unwrap_or_default();
@@ -3990,10 +4045,11 @@ mod tests {
         }
     }
 
-    fn build_app(
+    fn build_app_with_flags(
         pool: PgPool,
         fixtures: &[(&str, &AccountFixture)],
         dry_run_override: Option<bool>,
+        flags: RoxAccountFlags,
     ) -> Router {
         let mut tokens = HashMap::new();
         let mut accounts = HashMap::new();
@@ -4008,8 +4064,23 @@ mod tests {
             MacroAuthorizationState::new(Arc::new(auth)),
             Arc::new(MapAccountResolver { accounts }),
         );
+        state.invite_keyring = Some(InviteLinkV2Keyring::ephemeral_for_tests());
         state.diagnostic_dry_run_override = dry_run_override;
+        state.flags_override = Some(flags);
         router_with_state(state)
+    }
+
+    fn build_app(
+        pool: PgPool,
+        fixtures: &[(&str, &AccountFixture)],
+        dry_run_override: Option<bool>,
+    ) -> Router {
+        build_app_with_flags(
+            pool,
+            fixtures,
+            dry_run_override,
+            RoxAccountFlags::all_enabled(),
+        )
     }
 
     async fn read_json(resp: Response) -> Value {
@@ -4662,5 +4733,97 @@ mod tests {
         owner.cleanup(&pool).await;
         outsider.cleanup(&pool).await;
         applicant.cleanup(&pool).await;
+    }
+
+    #[tokio::test]
+    async fn p2_3_create_team_skips_v2_invite_link_when_flag_disabled() {
+        let Some(pool) = connect_test_db().await else {
+            return;
+        };
+
+        let owner = AccountFixture::seed(&pool, "tmv2off").await;
+        let mut flags = RoxAccountFlags::all_enabled();
+        flags.team_invites_v2_enabled = false;
+        let app = build_app_with_flags(pool.clone(), &[("owner", &owner)], Some(false), flags);
+
+        let team_handle = format!("teamnv{}", &owner.account_id.simple().to_string()[..8]);
+        let create_resp = app
+            .oneshot(
+                HttpRequest::post("/account/teams")
+                    .header("authorization", "Bearer owner")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({ "name": "No V2 Invite Team", "handle": team_handle }).to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(create_resp.status(), StatusCode::CREATED);
+        let created: TeamWorkspaceSnapshot =
+            serde_json::from_value(read_json(create_resp).await).unwrap();
+        assert_eq!(created.viewer_role, TeamViewerRole::Owner);
+        assert!(
+            created.invite_code.is_empty(),
+            "team created while ROX_FLAG_TEAM_INVITES_V2 is disabled must not expose a v2 invite code"
+        );
+
+        let team_id = Uuid::parse_str(&created.team_id).expect("valid team id");
+        let v2_count: i64 = sqlx::query_scalar(
+            "SELECT COUNT(*)::bigint FROM team_invite_links_v2 WHERE team_id = $1",
+        )
+        .bind(team_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(
+            v2_count, 0,
+            "create_team must not insert a team_invite_links_v2 row when flag is disabled"
+        );
+
+        owner.cleanup(&pool).await;
+    }
+
+    #[tokio::test]
+    async fn p2_3_create_team_fails_closed_503_when_v2_enabled_but_keyring_unconfigured() {
+        let Some(pool) = connect_test_db().await else {
+            return;
+        };
+
+        let owner = AccountFixture::seed(&pool, "tmv2nokey").await;
+        let mut tokens = HashMap::new();
+        let mut accounts = HashMap::new();
+        tokens.insert("owner".to_owned(), owner.email.clone());
+        accounts.insert(owner.user_id.clone(), owner.account_id);
+
+        let mut state = AccountCabinetState::new(
+            pool.clone(),
+            MacroAuthorizationState::new(Arc::new(TestAuthService::new(tokens))),
+            Arc::new(MapAccountResolver { accounts }),
+        );
+        state.invite_keyring = None;
+        state.diagnostic_dry_run_override = Some(false);
+        state.flags_override = Some(RoxAccountFlags::all_enabled());
+        let app = router_with_state(state);
+
+        let team_handle = format!("teamnk{}", &owner.account_id.simple().to_string()[..8]);
+        let create_resp = app
+            .oneshot(
+                HttpRequest::post("/account/teams")
+                    .header("authorization", "Bearer owner")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({ "name": "Missing Keyring Team", "handle": team_handle })
+                            .to_string(),
+                    ))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(create_resp.status(), StatusCode::SERVICE_UNAVAILABLE);
+        let body = read_json(create_resp).await;
+        assert_eq!(body["code"], "invite_keyring_unconfigured");
+
+        owner.cleanup(&pool).await;
     }
 }

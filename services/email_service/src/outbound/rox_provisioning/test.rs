@@ -108,8 +108,9 @@ async fn t07_handle_conflict_marks_blocked_and_never_attaches_foreign_mailbox() 
     let server = tokio::spawn(axum::serve(listener, app).into_future());
 
     let store = InMemoryRoxMailboxStore::new();
-    let provisioner =
-        RoxMailboxProvisioner::new(reqwest::Url::parse(&format!("{origin}/api/provision")).unwrap());
+    let provisioner = RoxMailboxProvisioner::new(
+        reqwest::Url::parse(&format!("{origin}/api/provision")).unwrap(),
+    );
 
     // 1. 409 Conflict owned by a different account must mark requester blocked and never attach.
     let alice_handle = MailboxHandle::parse("alice").unwrap();
@@ -124,7 +125,10 @@ async fn t07_handle_conflict_marks_blocked_and_never_attaches_foreign_mailbox() 
         .await
         .expect_err("foreign 409 conflict must not attach mailbox");
 
-    assert!(matches!(error, RoxProvisioningError::ForeignMailboxConflict));
+    assert!(matches!(
+        error,
+        RoxProvisioningError::ForeignMailboxConflict
+    ));
     let blocked = store
         .snapshot_by_account(requester_account_id)
         .expect("conflict must record blocked state in rox_mailboxes");
@@ -253,8 +257,9 @@ async fn connecting_rox_mailbox_preserves_existing_primary_gmail_or_outlook() {
     let server = tokio::spawn(axum::serve(listener, app).into_future());
 
     let store = InMemoryRoxMailboxStore::new();
-    let provisioner =
-        RoxMailboxProvisioner::new(reqwest::Url::parse(&format!("{origin}/api/provision")).unwrap());
+    let provisioner = RoxMailboxProvisioner::new(
+        reqwest::Url::parse(&format!("{origin}/api/provision")).unwrap(),
+    );
 
     let gmail_primary = PrimaryMailboxSelection {
         provider: PrimaryMailboxProvider::Gmail,

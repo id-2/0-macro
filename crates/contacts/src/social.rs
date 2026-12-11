@@ -99,11 +99,7 @@ pub fn canonical_account_pair(a: Uuid, b: Uuid) -> Result<(Uuid, Uuid), SocialEr
             "cannot perform social action targeting self".to_owned(),
         ));
     }
-    if a < b {
-        Ok((a, b))
-    } else {
-        Ok((b, a))
-    }
+    if a < b { Ok((a, b)) } else { Ok((b, a)) }
 }
 
 /// Computes the deterministic single DM thread ID for an unordered account pair.
@@ -1082,11 +1078,8 @@ pub trait SocialStore: Send + Sync {
     ) -> SocialFuture<'a, Vec<ContactBookEntry>>;
 
     /// Deletes a single contact book entry for `(owner, target)`, returning true if removed.
-    fn delete_contact_book_entry<'a>(
-        &'a self,
-        owner: Uuid,
-        target: Uuid,
-    ) -> SocialFuture<'a, bool>;
+    fn delete_contact_book_entry<'a>(&'a self, owner: Uuid, target: Uuid)
+    -> SocialFuture<'a, bool>;
 
     /// Fetches the canonical friendship row for `(low, high)` where `low < high`.
     fn get_friendship<'a>(
@@ -1122,8 +1115,10 @@ pub trait SocialStore: Send + Sync {
     fn is_blocked_either_way<'a>(&'a self, a: Uuid, b: Uuid) -> SocialFuture<'a, bool>;
 
     /// Lists all accounts blocked by `blocker`.
-    fn list_blocked_accounts<'a>(&'a self, blocker: Uuid)
-    -> SocialFuture<'a, Vec<AccountBlockRecord>>;
+    fn list_blocked_accounts<'a>(
+        &'a self,
+        blocker: Uuid,
+    ) -> SocialFuture<'a, Vec<AccountBlockRecord>>;
 
     /// Projects an account to its allowlisted [`SocialAccountSummary`] (never leaks external email).
     fn get_account_summary<'a>(
@@ -1815,7 +1810,9 @@ impl<S: SocialStore> SocialService<S> {
         account_id: Uuid,
         policy: DmPolicy,
     ) -> Result<DmPolicy, SocialError> {
-        self.store.set_dm_policy(account_id, policy, Utc::now()).await
+        self.store
+            .set_dm_policy(account_id, policy, Utc::now())
+            .await
     }
 
     /// Evaluates whether `sender` may message `recipient`, enforcing blocks first.
@@ -2609,9 +2606,10 @@ impl SocialStore for InMemorySocialStore {
                 .state
                 .write()
                 .map_err(|_| SocialError::Storage("store lock poisoned".to_owned()))?;
-            guard
-                .contact_book
-                .insert((entry.owner_account_id, entry.target_account_id), entry.clone());
+            guard.contact_book.insert(
+                (entry.owner_account_id, entry.target_account_id),
+                entry.clone(),
+            );
             Ok(entry)
         })
     }
@@ -2719,7 +2717,8 @@ impl SocialStore for InMemorySocialStore {
         block: AccountBlockRecord,
     ) -> SocialFuture<'a, AccountBlockRecord> {
         Box::pin(async move {
-            let (low, high) = canonical_account_pair(block.blocker_account_id, block.blocked_account_id)?;
+            let (low, high) =
+                canonical_account_pair(block.blocker_account_id, block.blocked_account_id)?;
             let mut guard = self
                 .state
                 .write()
@@ -2750,17 +2749,19 @@ impl SocialStore for InMemorySocialStore {
                 .collect();
             let blocker = block.blocker_account_id;
             let blocked = block.blocked_account_id;
-            guard.subscriptions.retain(|(sub_account, channel_id), _| {
-                match channels_owned_by_pair.get(channel_id) {
-                    Some(&owner_id)
-                        if (*sub_account == blocker && owner_id == blocked)
-                            || (*sub_account == blocked && owner_id == blocker) =>
-                    {
-                        false
+            guard
+                .subscriptions
+                .retain(|(sub_account, channel_id), _| {
+                    match channels_owned_by_pair.get(channel_id) {
+                        Some(&owner_id)
+                            if (*sub_account == blocker && owner_id == blocked)
+                                || (*sub_account == blocked && owner_id == blocker) =>
+                        {
+                            false
+                        }
+                        _ => true,
                     }
-                    _ => true,
-                }
-            });
+                });
 
             Ok(block)
         })
@@ -2848,20 +2849,21 @@ impl SocialStore for InMemorySocialStore {
                 .state
                 .write()
                 .map_err(|_| SocialError::Storage("store lock poisoned".to_owned()))?;
-            let entry = guard
-                .accounts
-                .entry(account_id)
-                .or_insert_with(|| AccountDirectoryRecord {
-                    account_id,
-                    handle: None,
-                    display_name: None,
-                    avatar_url: None,
-                    visibility: SocialProfileVisibility::Private,
-                    show_rox_email: false,
-                    dm_policy: policy,
-                    external_login_email: None,
-                    team_memberships: Vec::new(),
-                });
+            let entry =
+                guard
+                    .accounts
+                    .entry(account_id)
+                    .or_insert_with(|| AccountDirectoryRecord {
+                        account_id,
+                        handle: None,
+                        display_name: None,
+                        avatar_url: None,
+                        visibility: SocialProfileVisibility::Private,
+                        show_rox_email: false,
+                        dm_policy: policy,
+                        external_login_email: None,
+                        team_memberships: Vec::new(),
+                    });
             entry.dm_policy = policy;
             Ok(policy)
         })
@@ -4042,11 +4044,9 @@ mod http {
                 Json(ErrorBody { error: "forbidden" }),
             )
                 .into_response(),
-            SocialError::Blocked => (
-                StatusCode::FORBIDDEN,
-                Json(ErrorBody { error: "blocked" }),
-            )
-                .into_response(),
+            SocialError::Blocked => {
+                (StatusCode::FORBIDDEN, Json(ErrorBody { error: "blocked" })).into_response()
+            }
             SocialError::DmNotAllowed(_) => (
                 StatusCode::FORBIDDEN,
                 Json(ErrorBody {
@@ -4530,7 +4530,11 @@ mod http {
             Ok(id) => id,
             Err(err) => return error_to_response(err),
         };
-        match state.service.unblock_account(actor, target_account_id).await {
+        match state
+            .service
+            .unblock_account(actor, target_account_id)
+            .await
+        {
             Ok(_) => StatusCode::NO_CONTENT.into_response(),
             Err(err) => error_to_response(err),
         }
@@ -4574,7 +4578,11 @@ mod http {
             Ok(id) => id,
             Err(err) => return error_to_response(err),
         };
-        match state.service.check_dm_access(actor, target_account_id).await {
+        match state
+            .service
+            .check_dm_access(actor, target_account_id)
+            .await
+        {
             Ok(check) => (StatusCode::OK, Json(check)).into_response(),
             Err(err) => error_to_response(err),
         }
@@ -4780,7 +4788,9 @@ mod tests {
                 bob,
                 UpsertContactBookInput {
                     nickname: Some("Bobby Summit".to_owned()),
-                    private_note: Some("Met at Q4 design summit — strictly confidential".to_owned()),
+                    private_note: Some(
+                        "Met at Q4 design summit — strictly confidential".to_owned(),
+                    ),
                     tags: vec!["vip".to_owned(), "VIP".to_owned(), "design".to_owned()],
                     is_favorite: true,
                 },
@@ -4866,7 +4876,10 @@ mod tests {
             .expect("bob searches public profile alice");
         assert_eq!(bob_hits.len(), 1);
         assert_eq!(bob_hits[0].account.account_id, alice);
-        assert_eq!(bob_hits[0].account.rox_email.as_deref(), Some("alice@rox.one"));
+        assert_eq!(
+            bob_hits[0].account.rox_email.as_deref(),
+            Some("alice@rox.one")
+        );
         assert!(!bob_hits[0].in_contact_book);
         assert_no_external_email_leak(&bob_hits, &forbidden_emails);
 
@@ -4901,7 +4914,10 @@ mod tests {
             .expect("alice accepts");
         let friends = service.list_friends(bob).await.expect("bob friends tab");
         assert_eq!(friends.len(), 1);
-        assert_eq!(friends[0].account.rox_email.as_deref(), Some("alice@rox.one"));
+        assert_eq!(
+            friends[0].account.rox_email.as_deref(),
+            Some("alice@rox.one")
+        );
         assert_no_external_email_leak(&friends, &forbidden_emails);
 
         let notif = service
@@ -5207,11 +5223,15 @@ mod tests {
             Err(SocialError::Blocked)
         );
         assert_eq!(
-            service.send_dm_message(alice, bob, "Still trying to write").await,
+            service
+                .send_dm_message(alice, bob, "Still trying to write")
+                .await,
             Err(SocialError::Blocked)
         );
         assert_eq!(
-            service.send_dm_message(bob, alice, "Blocked either way").await,
+            service
+                .send_dm_message(bob, alice, "Blocked either way")
+                .await,
             Err(SocialError::Blocked)
         );
         let blocked_check = service.check_dm_access(alice, bob).await.unwrap();
@@ -5501,11 +5521,7 @@ mod tests {
         // Because Bob's policy is DmPolicy::Friends and friendship was severed,
         // sending to the old/unblocked DM thread MUST be rejected!
         assert_eq!(
-            service
-                .check_dm_access(alice, bob)
-                .await
-                .unwrap()
-                .decision,
+            service.check_dm_access(alice, bob).await.unwrap().decision,
             DmAccessDecision::Deny(DmDenyReason::FriendsOnly)
         );
         assert_eq!(
@@ -5524,16 +5540,9 @@ mod tests {
             .await
             .expect("re-friended DM succeeds");
 
-        service
-            .set_dm_policy(bob, DmPolicy::Nobody)
-            .await
-            .unwrap();
+        service.set_dm_policy(bob, DmPolicy::Nobody).await.unwrap();
         assert_eq!(
-            service
-                .check_dm_access(alice, bob)
-                .await
-                .unwrap()
-                .decision,
+            service.check_dm_access(alice, bob).await.unwrap().decision,
             DmAccessDecision::Deny(DmDenyReason::Nobody)
         );
         assert_eq!(

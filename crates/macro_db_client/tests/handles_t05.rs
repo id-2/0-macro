@@ -253,7 +253,12 @@ fn t05_rejects_rox_one_web_routes_and_system_reserved_entries() {
 
     engine.seed_system_reserved("future-route");
     assert!(matches!(
-        engine.reserve_handle("future-route", Uuid::new_v4(), default_reservation_ttl(), now),
+        engine.reserve_handle(
+            "future-route",
+            Uuid::new_v4(),
+            default_reservation_ttl(),
+            now
+        ),
         Err(HandleError::AlreadyTaken)
     ));
     assert!(matches!(

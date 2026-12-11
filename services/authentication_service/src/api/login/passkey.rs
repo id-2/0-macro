@@ -1,14 +1,12 @@
 use axum::{
     Json,
     extract::{self, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
 use chrono::Duration;
 use macro_auth::constant::{ROX_REGISTRATION_SESSION_COOKIE, SessionCookieScope};
-use macro_authorization::{
-    MacroUserAuthentication, OptionalMacroAuthorizationExtractor, UserOnly,
-};
+use macro_authorization::{MacroUserAuthentication, OptionalMacroAuthorizationExtractor, UserOnly};
 use macro_db_client::user::account::AccountStatus;
 use tower_cookies::Cookies;
 use uuid::Uuid;
@@ -116,9 +114,7 @@ fn map_webauthn_error(err: WebAuthnError) -> Response {
         WebAuthnError::SignCountRegression { .. } => {
             text(StatusCode::BAD_REQUEST, "cloned authenticator detected")
         }
-        WebAuthnError::CredentialIdMismatch => {
-            text(StatusCode::BAD_REQUEST, "credential mismatch")
-        }
+        WebAuthnError::CredentialIdMismatch => text(StatusCode::BAD_REQUEST, "credential mismatch"),
         WebAuthnError::UnsupportedAlgorithm => {
             text(StatusCode::BAD_REQUEST, "unsupported public key algorithm")
         }
@@ -230,7 +226,11 @@ async fn authorize_passkey_registration_async(
     requested_attempt_id: Option<Uuid>,
 ) -> Result<PasskeyRegistrationAuth, Response> {
     if let Some(tok) = reg_token {
-        let Some(session) = store.validate_async(tok).await.map_err(map_webauthn_error)? else {
+        let Some(session) = store
+            .validate_async(tok)
+            .await
+            .map_err(map_webauthn_error)?
+        else {
             return Err(text(
                 StatusCode::UNAUTHORIZED,
                 "registration session expired",
@@ -295,9 +295,9 @@ async fn upgrade_registration_session(
     email: &str,
     attempt_id: Uuid,
     ceremony: ChallengeCeremony,
-) -> Result<bool, Response> {
+) -> Result<Option<String>, Response> {
     let Some(reg_token) = registration_session_token(cookies) else {
-        return Ok(false);
+        return Ok(None);
     };
     let held = RegistrationSessionStore::global()
         .consume_async(&reg_token, email, Some(attempt_id), ceremony)
@@ -312,7 +312,28 @@ async fn upgrade_registration_session(
         }
     }
     cookies.add(clear_registration_session_cookie());
-    Ok(true)
+    Ok(Some(held.access_token))
+}
+
+async fn record_passkey_stepups(
+    db: &sqlx::PgPool,
+    headers: &HeaderMap,
+    issued_access_token: Option<&str>,
+    account_id: Uuid,
+) -> Result<(), Response> {
+    let ttl = Duration::seconds(webauthn::SESSION_STEPUP_TTL_SECONDS);
+    if let Some(issued) = issued_access_token.filter(|t| !t.trim().is_empty()) {
+        let issued_fp = webauthn::session_stepup_fingerprint_for_token(issued);
+        webauthn::record_session_stepup(db, &issued_fp, account_id, ttl)
+            .await
+            .map_err(map_webauthn_error)?;
+    }
+    if let Some(caller_fp) = webauthn::session_stepup_fingerprint(headers) {
+        webauthn::record_session_stepup(db, &caller_fp, account_id, ttl)
+            .await
+            .map_err(map_webauthn_error)?;
+    }
+    Ok(())
 }
 
 /// Reports whether this email already has an active passkey in PostgreSQL.
@@ -340,7 +361,11 @@ pub(in crate::api) async fn lookup(
         .await
         .map_err(map_webauthn_error)?;
 
-    Ok((StatusCode::OK, Json(serde_json::json!({ "stored": stored }))).into_response())
+    Ok((
+        StatusCode::OK,
+        Json(serde_json::json!({ "stored": stored })),
+    )
+        .into_response())
 }
 
 /// Starts a passkey ceremony by persisting a one-time challenge bound to
@@ -483,11 +508,12 @@ pub(in crate::api) async fn challenge(
         (status = 500, body = String),
     )
 )]
-#[tracing::instrument(skip(ctx, auth, cookies, req), err(Debug))]
+#[tracing::instrument(skip(ctx, auth, cookies, headers, req), err(Debug))]
 pub(in crate::api) async fn register_passkey(
     State(ctx): State<ApiContext>,
     auth: OptionalMacroAuthorizationExtractor<AuthorizationService, UserOnly>,
     cookies: Cookies,
+    headers: HeaderMap,
     extract::Json(req): extract::Json<RegisterPasskeyRequest>,
 ) -> Result<Response, Response> {
     let email = req.email.trim().to_ascii_lowercase();
@@ -561,11 +587,20 @@ pub(in crate::api) async fn register_passkey(
     .await
     .map_err(map_webauthn_error)?;
 
-    let session_upgraded = upgrade_registration_session(
+    let issued_access_token = upgrade_registration_session(
         &cookies,
         &email,
         challenge.attempt_id,
         ChallengeCeremony::Register,
+    )
+    .await?;
+    let session_upgraded = issued_access_token.is_some();
+
+    record_passkey_stepups(
+        &ctx.db,
+        &headers,
+        issued_access_token.as_deref(),
+        account_id,
     )
     .await?;
 
@@ -594,10 +629,11 @@ pub(in crate::api) async fn register_passkey(
         (status = 500, body = String),
     )
 )]
-#[tracing::instrument(skip(ctx, cookies, req), err(Debug))]
+#[tracing::instrument(skip(ctx, cookies, headers, req), err(Debug))]
 pub(in crate::api) async fn assert_passkey(
     State(ctx): State<ApiContext>,
     cookies: Cookies,
+    headers: HeaderMap,
     extract::Json(req): extract::Json<AssertPasskeyRequest>,
 ) -> Result<Response, Response> {
     let email = req.email.trim().to_ascii_lowercase();
@@ -644,7 +680,8 @@ pub(in crate::api) async fn assert_passkey(
     .await
     .map_err(map_webauthn_error)?;
 
-    let cred_id_bytes = webauthn::decode_b64_bytes(&req.credential_id).map_err(map_webauthn_error)?;
+    let cred_id_bytes =
+        webauthn::decode_b64_bytes(&req.credential_id).map_err(map_webauthn_error)?;
     let stored = webauthn::find_active_credential_for_email_and_id(&ctx.db, &email, &cred_id_bytes)
         .await
         .map_err(map_webauthn_error)?
@@ -668,11 +705,20 @@ pub(in crate::api) async fn assert_passkey(
         .await
         .map_err(map_webauthn_error)?;
 
-    let session_upgraded = upgrade_registration_session(
+    let issued_access_token = upgrade_registration_session(
         &cookies,
         &email,
         challenge.attempt_id,
         ChallengeCeremony::Assert,
+    )
+    .await?;
+    let session_upgraded = issued_access_token.is_some();
+
+    record_passkey_stepups(
+        &ctx.db,
+        &headers,
+        issued_access_token.as_deref(),
+        stored.account_id,
     )
     .await?;
 

@@ -404,7 +404,9 @@ pub enum StorageQuotaError {
         max_bytes: i64,
     },
     /// Account already funds a different Team (strict 1-funded-Team-per-account invariant).
-    #[error("account {account_id} is already funding team {existing_team_id}; cannot fund {requested_team_id}")]
+    #[error(
+        "account {account_id} is already funding team {existing_team_id}; cannot fund {requested_team_id}"
+    )]
     AlreadyFundingAnotherTeam {
         /// Account that attempted to fund a second Team.
         account_id: Uuid,
@@ -422,7 +424,9 @@ pub enum StorageQuotaError {
         deficit_bytes: i64,
     },
     /// Logical owner quota is insufficient for the requested bytes.
-    #[error("quota exceeded for {owner:?}: requested {requested_bytes}, available {available_bytes}")]
+    #[error(
+        "quota exceeded for {owner:?}: requested {requested_bytes}, available {available_bytes}"
+    )]
     QuotaExceeded {
         /// Owner whose logical quota was exceeded.
         owner: StorageOwner,
@@ -441,7 +445,9 @@ pub enum StorageQuotaError {
         pool_id: String,
     },
     /// Shared physical pool does not have enough safe available capacity.
-    #[error("physical pool {pool_id} exhausted: requested {requested_bytes}, available {available_bytes}")]
+    #[error(
+        "physical pool {pool_id} exhausted: requested {requested_bytes}, available {available_bytes}"
+    )]
     PhysicalPoolExhausted {
         /// Identifier of the exhausted pool.
         pool_id: String,
@@ -457,7 +463,9 @@ pub enum StorageQuotaError {
     #[error("duplicate upload_id: {0}")]
     DuplicateUploadId(Uuid),
     /// Finalized upload size exceeded the pre-reserved byte budget.
-    #[error("actual bytes {actual_bytes} exceed reserved bytes {reserved_bytes} for upload {upload_id}")]
+    #[error(
+        "actual bytes {actual_bytes} exceed reserved bytes {reserved_bytes} for upload {upload_id}"
+    )]
     ActualExceedsReservation {
         /// Upload identifier.
         upload_id: Uuid,
@@ -668,7 +676,11 @@ impl EngineState {
             .collect()
     }
 
-    fn rebalance_team(&mut self, team_id: Uuid, now: DateTime<Utc>) -> Result<TeamAllocationPlan, StorageQuotaError> {
+    fn rebalance_team(
+        &mut self,
+        team_id: Uuid,
+        now: DateTime<Utc>,
+    ) -> Result<TeamAllocationPlan, StorageQuotaError> {
         let team_owner = StorageOwner::team(team_id);
         let (base_quota, used, reserved) = {
             let team = self
@@ -706,7 +718,10 @@ impl EngineState {
         Ok(plan)
     }
 
-    fn compute_personal_summary(&self, account_id: Uuid) -> Result<PersonalQuotaSummary, StorageQuotaError> {
+    fn compute_personal_summary(
+        &self,
+        account_id: Uuid,
+    ) -> Result<PersonalQuotaSummary, StorageQuotaError> {
         let owner = StorageOwner::account(account_id);
         let account = self
             .accounts
@@ -1055,7 +1070,10 @@ impl StorageQuotaEngine {
     }
 
     /// Returns the effective personal quota summary for an account.
-    pub fn personal_summary(&self, account_id: Uuid) -> Result<PersonalQuotaSummary, StorageQuotaError> {
+    pub fn personal_summary(
+        &self,
+        account_id: Uuid,
+    ) -> Result<PersonalQuotaSummary, StorageQuotaError> {
         self.lock_state().compute_personal_summary(account_id)
     }
 
@@ -1078,7 +1096,14 @@ impl StorageQuotaEngine {
         encryption_overhead_bytes: i64,
         ttl: Duration,
     ) -> Result<StorageReservation, StorageQuotaError> {
-        self.reserve_upload_at(owner, upload_id, bytes, encryption_overhead_bytes, ttl, Utc::now())
+        self.reserve_upload_at(
+            owner,
+            upload_id,
+            bytes,
+            encryption_overhead_bytes,
+            ttl,
+            Utc::now(),
+        )
     }
 
     /// Atomically reserves logical and physical storage bytes for an upload at an explicit timestamp.

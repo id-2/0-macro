@@ -11,8 +11,11 @@ use std::sync::{Arc, RwLock};
 
 use aes_gcm::aead::{Aead, Payload};
 use aes_gcm::{Aes256Gcm, KeyInit, Nonce};
+use hmac::{Hmac, Mac};
 use rand::RngCore;
 use sha2::{Digest, Sha256};
+
+type HmacSha256 = Hmac<Sha256>;
 use thiserror::Error;
 use user_quota::storage_quota::StorageOwner;
 use zeroize::Zeroizing;
@@ -145,9 +148,8 @@ impl MasterKey {
 
     /// Decodes a 64-character hex string into a [`MasterKey`].
     pub fn from_hex(hex_str: &str) -> Result<Self, CryptoError> {
-        let decoded = Zeroizing::new(
-            hex::decode(hex_str.trim()).map_err(|_| CryptoError::InvalidMasterKey)?,
-        );
+        let decoded =
+            Zeroizing::new(hex::decode(hex_str.trim()).map_err(|_| CryptoError::InvalidMasterKey)?);
         let bytes: [u8; AES_KEY_LEN] = decoded
             .as_slice()
             .try_into()
@@ -257,8 +259,7 @@ impl OwnerKeyRing {
             .saturating_add(1);
         let key_id = format_owner_key_id(owner, next_version);
 
-        let mut kek = Zeroizing::new([0u8; AES_KEY_LEN]);
-        rand::rng().fill_bytes(&mut *kek);
+        let kek = self.derive_owner_kek(owner, &key_id)?;
 
         let mut nonce = [0u8; GCM_NONCE_LEN];
         rand::rng().fill_bytes(&mut nonce);
@@ -276,11 +277,25 @@ impl OwnerKeyRing {
             )
             .map_err(|_| CryptoError::EncryptFailed)?;
 
-        guard
-            .wrapped_keks
-            .insert((owner, key_id.clone()), WrappedOwnerKek { nonce, ciphertext });
+        guard.wrapped_keks.insert(
+            (owner, key_id.clone()),
+            WrappedOwnerKek { nonce, ciphertext },
+        );
         guard.active_version.insert(owner, next_version);
         Ok(key_id)
+    }
+
+    fn derive_owner_kek(
+        &self,
+        owner: StorageOwner,
+        key_id: &str,
+    ) -> Result<Zeroizing<[u8; AES_KEY_LEN]>, CryptoError> {
+        let mut mac = <HmacSha256 as Mac>::new_from_slice(self.master_key.0.as_ref())
+            .map_err(|_| CryptoError::InvalidMasterKey)?;
+        mac.update(&owner_kek_aad(owner, key_id));
+        let tag = mac.finalize().into_bytes();
+        let bytes: [u8; AES_KEY_LEN] = tag.into();
+        Ok(Zeroizing::new(bytes))
     }
 
     fn unwrap_owner_kek(
@@ -293,14 +308,20 @@ impl OwnerKeyRing {
                 .state
                 .read()
                 .unwrap_or_else(|poisoned| poisoned.into_inner());
-            guard
-                .wrapped_keks
-                .get(&(owner, key_id.to_owned()))
-                .cloned()
-                .ok_or_else(|| CryptoError::KeyNotFound {
+            guard.wrapped_keks.get(&(owner, key_id.to_owned())).cloned()
+        };
+
+        let Some(wrapped) = wrapped else {
+            // Cross-process / post-restart deterministic KDF recovery:
+            // Only accepts a well-formed `kek:<owner_kind>:<owner_id>:v<n>` belonging
+            // strictly to `owner`, preserving cross-owner cryptographic isolation.
+            if !is_valid_owner_key_id(owner, key_id) {
+                return Err(CryptoError::KeyNotFound {
                     owner,
                     key_id: key_id.to_owned(),
-                })?
+                });
+            }
+            return self.derive_owner_kek(owner, key_id);
         };
 
         let aad = owner_kek_aad(owner, key_id);
@@ -518,6 +539,16 @@ impl EnvelopeCipher {
 
 fn format_owner_key_id(owner: StorageOwner, version: u32) -> String {
     format!("kek:{}:{}:v{version}", owner.kind.as_str(), owner.id)
+}
+
+fn is_valid_owner_key_id(owner: StorageOwner, key_id: &str) -> bool {
+    let prefix = format!("kek:{}:{}:v", owner.kind.as_str(), owner.id);
+    let Some(version_str) = key_id.strip_prefix(&prefix) else {
+        return false;
+    };
+    version_str
+        .parse::<u32>()
+        .is_ok_and(|version| version >= 1 && version_str == version.to_string())
 }
 
 fn push_len_prefixed(buf: &mut Vec<u8>, part: &[u8]) {

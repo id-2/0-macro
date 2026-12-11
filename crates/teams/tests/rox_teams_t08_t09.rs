@@ -19,18 +19,20 @@ use teams::{
         model::{CreateTeamError, TeamRole, TeamVisibility, is_generic_email_domain},
         team_service::{
             applications::{
-                InMemoryTeamApplicationsEngine, TeamJoinApplicationError,
-                TeamJoinApplicationStatus,
+                InMemoryTeamApplicationsEngine, TeamJoinApplicationError, TeamJoinApplicationStatus,
             },
             invite_link_v2::{
                 ExchangeInviteRequest, INVITE_INTENT_TTL_SECS, InMemoryInviteLinkV2Engine,
                 InviteExchangeError, InviteExchangeService, InviteLinkV2CryptoError,
-                InviteLinkV2Keyring, InviteRedeemError, InviteRedeemOutcome, PgInviteLinkV2Store,
-                TEAM_BASE_QUOTA_BYTES, format_v2_invite_url,
+                InviteLinkV2Keyring, InviteLinkV2KeyringError, InviteRedeemError,
+                InviteRedeemOutcome, TEAM_BASE_QUOTA_BYTES,
+                TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV, TEAM_INVITE_V2_ENC_KEY_ENV,
+                TEAM_INVITE_V2_HMAC_KEY_ENV, format_v2_invite_url,
             },
         },
     },
     inbound::axum_router::invite_link_v2::{PublicInvitesRouterState, public_invites_full_router},
+    outbound::pg_invite_link_v2::PgInviteLinkV2Store,
 };
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -43,9 +45,8 @@ async fn send_exchange(
     engine: Arc<InMemoryInviteLinkV2Engine>,
     body: Value,
 ) -> (StatusCode, Value) {
-    let router: axum::Router = public_invites_full_router(PublicInvitesRouterState {
-        service: engine,
-    });
+    let router: axum::Router =
+        public_invites_full_router(PublicInvitesRouterState { service: engine });
     let request = Request::builder()
         .method("POST")
         .uri("/public/invites/exchange")
@@ -84,14 +85,30 @@ fn t08_team_creation_is_idempotent_and_get_preview_never_joins_or_bills() {
     ));
     // Negative storage contribution cap is rejected.
     assert!(matches!(
-        engine.create_team_idempotent("idem-bad-3", owner, "Acme", "acme-team", None, Some(-1), now),
+        engine.create_team_idempotent(
+            "idem-bad-3",
+            owner,
+            "Acme",
+            "acme-team",
+            None,
+            Some(-1),
+            now
+        ),
         Err(CreateTeamError::InvalidStorageContribution(-1))
     ));
 
     // First creation binds normalized `@handle`, private profile, 10 GB base quota,
     // 0 default storage contribution, generation-1 v2 invite, and one outbox event.
     let first = engine
-        .create_team_idempotent("idem-create-1", owner, "Acme Labs", "  Acme.Labs  ", None, None, now)
+        .create_team_idempotent(
+            "idem-create-1",
+            owner,
+            "Acme Labs",
+            "  Acme.Labs  ",
+            None,
+            None,
+            now,
+        )
         .expect("create team");
     assert_eq!(first.handle, "acme.labs");
     assert_eq!(first.visibility, TeamVisibility::Private);
@@ -111,7 +128,15 @@ fn t08_team_creation_is_idempotent_and_get_preview_never_joins_or_bills() {
 
     // Retrying with the same idempotency key is strictly idempotent.
     let retry = engine
-        .create_team_idempotent("idem-create-1", owner, "Acme Labs", "acme.labs", None, None, now)
+        .create_team_idempotent(
+            "idem-create-1",
+            owner,
+            "Acme Labs",
+            "acme.labs",
+            None,
+            None,
+            now,
+        )
         .expect("idempotent retry");
     assert_eq!(retry.team_id, first.team_id);
     assert_eq!(retry.handle, first.handle);
@@ -125,7 +150,15 @@ fn t08_team_creation_is_idempotent_and_get_preview_never_joins_or_bills() {
     // Another account cannot claim the same handle.
     let other_owner = Uuid::now_v7();
     assert!(matches!(
-        engine.create_team_idempotent("idem-other", other_owner, "Other", "ACME.LABS", None, None, now),
+        engine.create_team_idempotent(
+            "idem-other",
+            other_owner,
+            "Other",
+            "ACME.LABS",
+            None,
+            None,
+            now
+        ),
         Err(CreateTeamError::HandleTaken)
     ));
 
@@ -163,7 +196,11 @@ fn t08_team_creation_is_idempotent_and_get_preview_never_joins_or_bills() {
 
     // Only explicit authenticated POST redemption joins and increments uses_count / seats.
     let redeemed = engine
-        .redeem_intent(&exchanged.intent_token, visitor, now + Duration::seconds(30))
+        .redeem_intent(
+            &exchanged.intent_token,
+            visitor,
+            now + Duration::seconds(30),
+        )
         .expect("explicit POST redeem joins");
     assert_eq!(
         redeemed,
@@ -179,7 +216,11 @@ fn t08_team_creation_is_idempotent_and_get_preview_never_joins_or_bills() {
 
     // Single-use intentToken cannot be replayed.
     assert_eq!(
-        engine.redeem_intent(&exchanged.intent_token, Uuid::now_v7(), now + Duration::seconds(31)),
+        engine.redeem_intent(
+            &exchanged.intent_token,
+            Uuid::now_v7(),
+            now + Duration::seconds(31)
+        ),
         Err(InviteRedeemError::IntentAlreadyConsumed)
     );
 }
@@ -420,13 +461,17 @@ async fn t09_revocation_of_both_formats_handle_mismatch_expiry_and_last_use_race
         .iter()
         .filter(|o| matches!(o, Ok(InviteRedeemOutcome::Joined { .. })))
         .count();
-    assert!(race_winners <= 1, "expected at most 1 winner, got {race_winners}");
+    assert!(
+        race_winners <= 1,
+        "expected at most 1 winner, got {race_winners}"
+    );
     assert_eq!(engine.link_uses_count(race_link.id), race_winners as i32);
     assert_eq!(engine.billed_seat_count(team_id), 1 + race_winners);
 }
 
 #[test]
-fn t09_concurrent_application_approvals_create_at_most_one_membership_and_reject_other_team_member() {
+fn t09_concurrent_application_approvals_create_at_most_one_membership_and_reject_other_team_member()
+{
     let engine = Arc::new(InMemoryTeamApplicationsEngine::new());
     let team_a = Uuid::now_v7();
     let team_b = Uuid::now_v7();
@@ -517,7 +562,14 @@ fn t09_concurrent_application_approvals_create_at_most_one_membership_and_reject
         .count();
     let conflict_count = results
         .iter()
-        .filter(|r| matches!(r, Err(TeamJoinApplicationError::NotPending(TeamJoinApplicationStatus::Approved))))
+        .filter(|r| {
+            matches!(
+                r,
+                Err(TeamJoinApplicationError::NotPending(
+                    TeamJoinApplicationStatus::Approved
+                ))
+            )
+        })
         .count();
     assert_eq!(ok_count, 1);
     assert_eq!(conflict_count, 1);
@@ -536,9 +588,15 @@ fn t09_concurrent_application_approvals_create_at_most_one_membership_and_reject
         engine.approve_application(app2.id, owner_a, now),
         Err(TeamJoinApplicationError::AlreadyInAnotherTeam)
     ));
-    assert_eq!(engine.account_team(applicant_who_joins_b_later), Some(team_b));
+    assert_eq!(
+        engine.account_team(applicant_who_joins_b_later),
+        Some(team_b)
+    );
     assert_eq!(engine.billed_seat_count(team_a), 1);
-    assert_eq!(engine.bonus_grant_count(team_a, applicant_who_joins_b_later), 0);
+    assert_eq!(
+        engine.bonus_grant_count(team_a, applicant_who_joins_b_later),
+        0
+    );
 
     // 5. Withdraw and reject lifecycle transitions.
     let withdrawn = engine
@@ -565,7 +623,15 @@ fn t09_aes_256_gcm_and_hmac_index_support_recopy_without_plaintext_in_storage() 
     let now = Utc::now();
 
     let created = engine
-        .create_team_idempotent("idem-crypto", owner, "Vault Team", "vault-team", None, None, now)
+        .create_team_idempotent(
+            "idem-crypto",
+            owner,
+            "Vault Team",
+            "vault-team",
+            None,
+            None,
+            now,
+        )
         .expect("create team");
     let original_code = created.initial_invite.code.clone();
     let original_url = created.initial_invite.url.clone();
@@ -715,7 +781,9 @@ async fn m4_pg_invite_intent_created_on_replica_a_redeems_exactly_once_on_replic
     assert_eq!(pending_status, "pending");
     assert_eq!(
         stored_hash.as_slice(),
-        keyring.compute_intent_hmac(&exchanged.intent_token).as_slice()
+        keyring
+            .compute_intent_hmac(&exchanged.intent_token)
+            .as_slice()
     );
     assert_ne!(stored_hash.as_slice(), exchanged.intent_token.as_bytes());
 
@@ -748,7 +816,11 @@ async fn m4_pg_invite_intent_created_on_replica_a_redeems_exactly_once_on_replic
             WHERE token_hash = $1
             "#,
         )
-        .bind(keyring.compute_intent_hmac(&exchanged.intent_token).as_slice())
+        .bind(
+            keyring
+                .compute_intent_hmac(&exchanged.intent_token)
+                .as_slice(),
+        )
         .fetch_one(&pool)
         .await
         .expect("fetch consumed intent row");
@@ -847,4 +919,212 @@ async fn m4_pg_invite_intent_created_on_replica_a_redeems_exactly_once_on_replic
         .execute(&pool)
         .await
         .unwrap();
+}
+
+#[test]
+fn p2_2_keyring_try_from_env_fails_closed_when_keys_missing_or_malformed() {
+    let valid_hmac = "stable-hmac-secret-material-for-replica-sync-01";
+    let valid_enc = "stable-enc-secret-material-for-replica-sync-02";
+
+    // Both keys unset -> fail closed.
+    let err = InviteLinkV2Keyring::try_from_env_with_lookup(|_| None)
+        .expect_err("unset keys must fail closed");
+    assert_eq!(
+        err,
+        InviteLinkV2KeyringError::MissingEnvVar(TEAM_INVITE_V2_HMAC_KEY_ENV)
+    );
+
+    // Non-truthy ephemeral opt-in values must still fail closed.
+    for opt_in in ["", "0", "false", "no", "yes"] {
+        let err = InviteLinkV2Keyring::try_from_env_with_lookup(|key| {
+            (key == TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV).then(|| opt_in.to_owned())
+        })
+        .expect_err("non-truthy opt-in must fail closed");
+        assert_eq!(
+            err,
+            InviteLinkV2KeyringError::MissingEnvVar(TEAM_INVITE_V2_HMAC_KEY_ENV)
+        );
+    }
+
+    // Missing encryption key -> fail closed even if ephemeral opt-in is set.
+    let err = InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
+        TEAM_INVITE_V2_HMAC_KEY_ENV => Some(valid_hmac.to_owned()),
+        TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV => Some("1".to_owned()),
+        _ => None,
+    })
+    .expect_err("missing enc key must fail closed");
+    assert_eq!(
+        err,
+        InviteLinkV2KeyringError::MissingEnvVar(TEAM_INVITE_V2_ENC_KEY_ENV)
+    );
+
+    // Missing HMAC key -> fail closed even if ephemeral opt-in is set.
+    let err = InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
+        TEAM_INVITE_V2_ENC_KEY_ENV => Some(valid_enc.to_owned()),
+        TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV => Some("1".to_owned()),
+        _ => None,
+    })
+    .expect_err("missing hmac key must fail closed");
+    assert_eq!(
+        err,
+        InviteLinkV2KeyringError::MissingEnvVar(TEAM_INVITE_V2_HMAC_KEY_ENV)
+    );
+
+    // Malformed keys (empty, too short, embedded whitespace, bad prefixed encodings, all-zero).
+    let malformed_values = [
+        "",
+        "   ",
+        "too-short-key",
+        "contains spaces and is longer than thirty-two characters",
+        "contains\nnewline-and-is-longer-than-thirty-two-chars",
+        "base64:not-valid-32-byte-base64-payload-longer-than-32",
+        "hex:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+        "0000000000000000000000000000000000000000000000000000000000000000",
+    ];
+    for bad in malformed_values {
+        let err = InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
+            TEAM_INVITE_V2_HMAC_KEY_ENV => Some(bad.to_owned()),
+            TEAM_INVITE_V2_ENC_KEY_ENV => Some(valid_enc.to_owned()),
+            _ => None,
+        })
+        .expect_err("malformed hmac key must fail closed");
+        assert!(
+            matches!(
+                err,
+                InviteLinkV2KeyringError::InvalidKey {
+                    env_var: TEAM_INVITE_V2_HMAC_KEY_ENV,
+                    ..
+                }
+            ),
+            "expected InvalidKey for HMAC key {bad:?}, got {err:?}"
+        );
+        if !bad.trim().is_empty() {
+            assert!(
+                !err.to_string().contains(bad.trim()),
+                "error message must never echo secret material"
+            );
+        }
+
+        let err = InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
+            TEAM_INVITE_V2_HMAC_KEY_ENV => Some(valid_hmac.to_owned()),
+            TEAM_INVITE_V2_ENC_KEY_ENV => Some(bad.to_owned()),
+            _ => None,
+        })
+        .expect_err("malformed enc key must fail closed");
+        assert!(
+            matches!(
+                err,
+                InviteLinkV2KeyringError::InvalidKey {
+                    env_var: TEAM_INVITE_V2_ENC_KEY_ENV,
+                    ..
+                }
+            ),
+            "expected InvalidKey for ENC key {bad:?}, got {err:?}"
+        );
+    }
+
+    // Identical raw 256-bit keys for HMAC and encryption must be rejected.
+    let same_hex = "11".repeat(32);
+    let err = InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
+        TEAM_INVITE_V2_HMAC_KEY_ENV | TEAM_INVITE_V2_ENC_KEY_ENV => Some(same_hex.clone()),
+        _ => None,
+    })
+    .expect_err("identical raw 256-bit keys must be rejected");
+    assert_eq!(err, InviteLinkV2KeyringError::IdenticalKeys);
+}
+
+#[test]
+fn p2_2_keyring_try_from_env_is_deterministic_across_simulated_processes() {
+    let hex_hmac = "a1".repeat(32);
+    let hex_enc = "b2".repeat(32);
+    let b64_hmac = "ERERERERERERERERERERERERERERERERERERERERERE";
+    let b64_enc = "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI";
+
+    let scenarios = [
+        (
+            "passphrase-derived",
+            "prod-shared-hmac-secret-material-v2-alpha",
+            "prod-shared-aes-secret-material-v2-beta",
+        ),
+        ("hex-32-bytes", hex_hmac.as_str(), hex_enc.as_str()),
+        ("base64url-32-bytes", b64_hmac, b64_enc),
+    ];
+
+    let team_id = Uuid::now_v7();
+    let code = InviteLinkV2Keyring::generate_code();
+    let intent_token = InviteLinkV2Keyring::generate_intent_token();
+
+    for (label, hmac_val, enc_val) in scenarios {
+        // Two independent simulated authentication processes reading the same env vars.
+        let task_a = InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
+            TEAM_INVITE_V2_HMAC_KEY_ENV => Some(hmac_val.to_owned()),
+            TEAM_INVITE_V2_ENC_KEY_ENV => Some(enc_val.to_owned()),
+            _ => None,
+        })
+        .unwrap_or_else(|err| panic!("task_a failed for {label}: {err}"));
+
+        let task_b = InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
+            TEAM_INVITE_V2_HMAC_KEY_ENV => Some(format!("  {hmac_val}  ")),
+            TEAM_INVITE_V2_ENC_KEY_ENV => Some(format!("  {enc_val}  ")),
+            _ => None,
+        })
+        .unwrap_or_else(|err| panic!("task_b failed for {label}: {err}"));
+
+        assert_eq!(
+            task_a.compute_hmac(&code),
+            task_b.compute_hmac(&code),
+            "HMAC digests must match across replicas for {label}"
+        );
+        assert_eq!(
+            task_a.compute_intent_hmac(&intent_token),
+            task_b.compute_intent_hmac(&intent_token),
+            "intent HMAC digests must match across replicas for {label}"
+        );
+        assert!(task_b.verify_hmac(&code, &task_a.compute_hmac(&code)));
+
+        let ciphertext = task_a
+            .encrypt_code(team_id, 1, &code)
+            .expect("task_a encrypts invite code");
+        let decrypted = task_b
+            .decrypt_code(team_id, 1, &ciphertext)
+            .expect("task_b decrypts invite code minted by task_a");
+        assert_eq!(decrypted, code);
+    }
+}
+
+#[test]
+fn p2_2_keyring_explicit_dev_opt_in_and_ephemeral_for_tests() {
+    // Explicit single-node dev opt-in works only when both key vars are unset.
+    let dev_a = InviteLinkV2Keyring::try_from_env_with_lookup(|key| {
+        (key == TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV).then(|| "1".to_owned())
+    })
+    .expect("explicit dev opt-in should succeed");
+    let dev_b = InviteLinkV2Keyring::try_from_env_with_lookup(|key| {
+        (key == TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV).then(|| "true".to_owned())
+    })
+    .expect("explicit dev opt-in ('true') should succeed");
+
+    let code = InviteLinkV2Keyring::generate_code();
+    assert_eq!(
+        dev_a.compute_hmac(&code),
+        dev_b.compute_hmac(&code),
+        "single-node dev opt-in must share one process-local keyring"
+    );
+
+    // Explicit test helper generates independent random keyrings per call.
+    let test_a = InviteLinkV2Keyring::ephemeral_for_tests();
+    let test_b = InviteLinkV2Keyring::ephemeral_for_tests();
+    assert_ne!(test_a.compute_hmac(&code), test_b.compute_hmac(&code));
+    let team_id = Uuid::now_v7();
+    let ciphertext = test_a.encrypt_code(team_id, 1, &code).expect("encrypt");
+    assert_eq!(
+        test_a
+            .decrypt_code(team_id, 1, &ciphertext)
+            .expect("decrypt"),
+        code
+    );
+    assert!(matches!(
+        test_b.decrypt_code(team_id, 1, &ciphertext),
+        Err(InviteLinkV2CryptoError::DecryptionFailed)
+    ));
 }

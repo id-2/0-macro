@@ -35,10 +35,7 @@ fn support_emails_are_distinct_user_ids() {
 fn support_channel_name_uses_email_local_part() {
     let email = Email::parse_from_str("new.user+trial@example.com").expect("valid email");
 
-    assert_eq!(
-        support_channel_name(&email),
-        "Rox Support x new.user+trial"
-    );
+    assert_eq!(support_channel_name(&email), "Rox Support x new.user+trial");
 }
 
 fn webhook_user(
@@ -241,7 +238,7 @@ fn only_explicit_signup_metadata_requests_an_agent() {
 
 #[tokio::test]
 async fn t06_unactivated_pending_account_receives_no_webhook_business_effects_and_outbox_has_no_pii()
-{
+ {
     // Unactivated (pending) accounts never run webhook business effects regardless
     // of agent or email-code flags.
     assert!(!should_run_post_signup_effects(false, false, false));
@@ -323,7 +320,11 @@ async fn t06_unactivated_pending_account_receives_no_webhook_business_effects_an
         .await
         .unwrap();
     assert!(is_active_after);
-    assert!(should_run_post_signup_effects(is_active_after, false, false));
+    assert!(should_run_post_signup_effects(
+        is_active_after,
+        false,
+        false
+    ));
 
     let _ = sqlx::query("DELETE FROM account_user_links WHERE account_id = $1")
         .bind(account_id)

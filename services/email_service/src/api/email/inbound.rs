@@ -330,9 +330,7 @@ impl InMemoryInboundStore {
         state
             .mailboxes_by_handle
             .insert(record.handle.clone(), record.clone());
-        state
-            .mailboxes_by_account
-            .insert(record.account_id, record);
+        state.mailboxes_by_account.insert(record.account_id, record);
     }
 
     /// Registers an identity link from `user_profile_id` / optional `macro_user_id`
@@ -693,7 +691,11 @@ impl InboundEmailProcessor {
             .map(sanitize_attachment_metadata)
             .collect();
         if let Some(mime) = parsed_mime {
-            attachments.extend(mime.attachments.into_iter().map(sanitize_attachment_metadata));
+            attachments.extend(
+                mime.attachments
+                    .into_iter()
+                    .map(sanitize_attachment_metadata),
+            );
         }
 
         let received_at_unix = payload.received_at_unix.unwrap_or(now_unix_secs);
@@ -845,7 +847,11 @@ pub(crate) async fn handler(
 
 /// Computes the lowercase hex RFC 2104 HMAC-SHA256 signature over
 /// `"{timestamp_unix_secs}.{raw_body}"`.
-pub fn compute_inbound_signature(secret: &str, timestamp_unix_secs: i64, raw_body: &[u8]) -> String {
+pub fn compute_inbound_signature(
+    secret: &str,
+    timestamp_unix_secs: i64,
+    raw_body: &[u8],
+) -> String {
     let prefix = format!("{timestamp_unix_secs}.");
     let mut message = Vec::with_capacity(prefix.len() + raw_body.len());
     message.extend_from_slice(prefix.as_bytes());
@@ -999,8 +1005,8 @@ fn strip_single_angle_brackets(raw: &str) -> Option<&str> {
 pub(crate) fn parse_rox_recipient_handle(
     envelope_to: &str,
 ) -> Result<MailboxHandle, InboundEmailError> {
-    let inner = strip_single_angle_brackets(envelope_to)
-        .ok_or(InboundEmailError::CatchAllForbidden)?;
+    let inner =
+        strip_single_angle_brackets(envelope_to).ok_or(InboundEmailError::CatchAllForbidden)?;
 
     let (local, domain) = inner
         .split_once('@')
@@ -1063,10 +1069,8 @@ fn extract_thread_links(
     in_reply_to: Option<&str>,
     references: &[String],
 ) -> (Option<String>, Vec<String>) {
-    let normalized_reply = in_reply_to.and_then(|raw| {
-        raw.split_whitespace()
-            .find_map(normalize_message_id)
-    });
+    let normalized_reply =
+        in_reply_to.and_then(|raw| raw.split_whitespace().find_map(normalize_message_id));
 
     let mut normalized_refs = Vec::new();
     for entry in references {

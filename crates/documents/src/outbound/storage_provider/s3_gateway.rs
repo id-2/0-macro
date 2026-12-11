@@ -30,12 +30,13 @@ use chrono::{DateTime, Duration, NaiveDateTime, Utc};
 use hmac::{Hmac, Mac};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use user_quota::storage_quota::StorageOwner;
+use sqlx::{PgPool, Row};
+use user_quota::storage_quota::{StorageOwner, StorageOwnerKind};
 use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use super::StorageError;
-use super::crypto::sha256_hex;
+use super::crypto::{ENVELOPE_OVERHEAD_BYTES, sha256_hex};
 use super::drive::{DriveErrorKind, GoogleDriveAdapter};
 use super::registry::{StorageObjectRecord, StorageObjectRegistry, StorageProviderKind};
 
@@ -61,6 +62,20 @@ pub const DEFAULT_MAX_OBJECT_BYTES: usize = 128 * 1024 * 1024;
 const ROX_S3_BUCKET_NAMESPACE: Uuid = Uuid::from_bytes([
     0x72, 0x6f, 0x78, 0x2d, 0x64, 0x72, 0x69, 0x76, 0x65, 0x2d, 0x73, 0x33, 0x2d, 0x67, 0x77, 0x31,
 ]);
+
+/// Fixed UUIDv5 namespace for deterministically deriving per-object logical UUIDs (`object_id`)
+/// from `(bucket, key)` so `rox_drive_s3_pointers.object_id` (`UUID`) and
+/// `storage_object_providers.object_id` (`TEXT`) share one stable identifier across overwrites.
+const ROX_S3_OBJECT_NAMESPACE: Uuid = Uuid::from_bytes([
+    0x72, 0x6f, 0x78, 0x2d, 0x64, 0x72, 0x69, 0x76, 0x65, 0x2d, 0x73, 0x33, 0x2d, 0x6f, 0x62, 0x6a,
+]);
+
+fn s3_object_id(bucket: &str, key: &str) -> Uuid {
+    Uuid::new_v5(
+        &ROX_S3_OBJECT_NAMESPACE,
+        format!("s3://{bucket}/{key}").as_bytes(),
+    )
+}
 
 /// Authentication configuration for the hardened S3-over-Google-Drive gateway.
 ///
@@ -179,7 +194,8 @@ pub struct S3ObjectPointer {
     pub bucket: String,
     /// S3 object key (UTF-8, without leading `/`).
     pub key: String,
-    /// Logical object ID stored in `storage_object_providers` (`s3://{bucket}/{key}`).
+    /// Logical object ID stored in `storage_object_providers` and `rox_drive_s3_pointers`
+    /// (deterministic UUIDv5 derived from `s3://{bucket}/{key}`).
     pub object_id: String,
     /// Unique immutable version ID (UUIDv7) for this active write.
     pub version_id: String,
@@ -237,8 +253,11 @@ pub trait S3PointerIndex: Send + Sync {
     async fn put(&self, pointer: S3ObjectPointer) -> Result<Option<S3ObjectPointer>, StorageError>;
 
     /// Removes and returns the active pointer for `(bucket, key)`, if present.
-    async fn delete(&self, bucket: &str, key: &str)
-    -> Result<Option<S3ObjectPointer>, StorageError>;
+    async fn delete(
+        &self,
+        bucket: &str,
+        key: &str,
+    ) -> Result<Option<S3ObjectPointer>, StorageError>;
 
     /// Lists all active pointers in `bucket` whose key starts with `prefix`, sorted lexicographically by key.
     async fn list_prefix(
@@ -320,6 +339,390 @@ impl S3PointerIndex for InMemoryS3PointerIndex {
             .collect();
         Ok(results)
     }
+}
+
+/// PostgreSQL-backed [`S3PointerIndex`] persisting active `(bucket, object_key)` pointers in
+/// `rox_drive_s3_pointers` and joining Drive handle/encryption metadata from
+/// `storage_object_providers`.
+#[derive(Clone, Debug)]
+pub struct PgS3PointerIndex {
+    pool: PgPool,
+}
+
+impl PgS3PointerIndex {
+    /// Creates a PostgreSQL-backed S3 pointer index over `rox_drive_s3_pointers`.
+    pub fn new(pool: PgPool) -> Self {
+        Self { pool }
+    }
+}
+
+#[async_trait::async_trait]
+impl S3PointerIndex for PgS3PointerIndex {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "rox_drive_s3_pointers table is not yet in the offline .sqlx cache"
+    )]
+    async fn get(&self, bucket: &str, key: &str) -> Result<Option<S3ObjectPointer>, StorageError> {
+        let row = sqlx::query(
+            r#"
+            SELECT p.bucket,
+                   p.object_key,
+                   p.object_id,
+                   p.version_id,
+                   p.owner_kind,
+                   p.owner_id,
+                   p.size_bytes,
+                   p.content_type,
+                   p.etag,
+                   p.plaintext_sha256,
+                   p.ciphertext_sha256,
+                   p.updated_at,
+                   r.external_file_id,
+                   r.parent_folder_id,
+                   r.key_id
+            FROM rox_drive_s3_pointers p
+            INNER JOIN storage_object_providers r
+                ON r.object_id = p.object_id::text
+               AND r.version_id = p.version_id::text
+            WHERE p.bucket = $1 AND p.object_key = $2
+            "#,
+        )
+        .bind(bucket)
+        .bind(key)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|err| StorageError::Registry(err.to_string()))?;
+
+        row.as_ref().map(decode_pg_pointer_row).transpose()
+    }
+
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "rox_drive_s3_pointers table is not yet in the offline .sqlx cache"
+    )]
+    async fn put(&self, pointer: S3ObjectPointer) -> Result<Option<S3ObjectPointer>, StorageError> {
+        let object_uuid = Uuid::parse_str(&pointer.object_id).map_err(|err| {
+            StorageError::Registry(format!(
+                "invalid S3 pointer object_id UUID `{}`: {err}",
+                pointer.object_id
+            ))
+        })?;
+        let version_uuid = Uuid::parse_str(&pointer.version_id).map_err(|err| {
+            StorageError::Registry(format!(
+                "invalid S3 pointer version_id UUID `{}`: {err}",
+                pointer.version_id
+            ))
+        })?;
+
+        let mut tx = self
+            .pool
+            .begin()
+            .await
+            .map_err(|err| StorageError::Registry(err.to_string()))?;
+
+        loop {
+            let existing_row = sqlx::query(
+                r#"
+                SELECT p.bucket,
+                       p.object_key,
+                       p.object_id,
+                       p.version_id,
+                       p.owner_kind,
+                       p.owner_id,
+                       p.size_bytes,
+                       p.content_type,
+                       p.etag,
+                       p.plaintext_sha256,
+                       p.ciphertext_sha256,
+                       p.updated_at,
+                       r.external_file_id,
+                       r.parent_folder_id,
+                       r.key_id
+                FROM rox_drive_s3_pointers p
+                LEFT JOIN storage_object_providers r
+                    ON r.object_id = p.object_id::text
+                   AND r.version_id = p.version_id::text
+                WHERE p.bucket = $1 AND p.object_key = $2
+                FOR UPDATE OF p
+                "#,
+            )
+            .bind(&pointer.bucket)
+            .bind(&pointer.key)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|err| StorageError::Registry(err.to_string()))?;
+
+            if let Some(prev_row) = existing_row {
+                let previous = decode_pg_optional_pointer_row(&prev_row)?;
+                sqlx::query(
+                    r#"
+                    UPDATE rox_drive_s3_pointers
+                    SET object_id = $3,
+                        version_id = $4,
+                        owner_kind = $5,
+                        owner_id = $6,
+                        size_bytes = $7,
+                        content_type = $8,
+                        etag = $9,
+                        plaintext_sha256 = $10,
+                        ciphertext_sha256 = $11,
+                        updated_at = $12
+                    WHERE bucket = $1 AND object_key = $2
+                    "#,
+                )
+                .bind(&pointer.bucket)
+                .bind(&pointer.key)
+                .bind(object_uuid)
+                .bind(version_uuid)
+                .bind(pointer.owner.kind.as_str())
+                .bind(pointer.owner.id)
+                .bind(pointer.size_bytes)
+                .bind(&pointer.content_type)
+                .bind(&pointer.etag)
+                .bind(&pointer.plaintext_sha256)
+                .bind(&pointer.ciphertext_sha256)
+                .bind(pointer.last_modified)
+                .execute(&mut *tx)
+                .await
+                .map_err(|err| StorageError::Registry(err.to_string()))?;
+
+                tx.commit()
+                    .await
+                    .map_err(|err| StorageError::Registry(err.to_string()))?;
+                return Ok(previous);
+            }
+
+            let inserted = sqlx::query(
+                r#"
+                INSERT INTO rox_drive_s3_pointers (
+                    bucket,
+                    object_key,
+                    object_id,
+                    version_id,
+                    owner_kind,
+                    owner_id,
+                    size_bytes,
+                    content_type,
+                    etag,
+                    plaintext_sha256,
+                    ciphertext_sha256,
+                    updated_at
+                )
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                ON CONFLICT (bucket, object_key) DO NOTHING
+                "#,
+            )
+            .bind(&pointer.bucket)
+            .bind(&pointer.key)
+            .bind(object_uuid)
+            .bind(version_uuid)
+            .bind(pointer.owner.kind.as_str())
+            .bind(pointer.owner.id)
+            .bind(pointer.size_bytes)
+            .bind(&pointer.content_type)
+            .bind(&pointer.etag)
+            .bind(&pointer.plaintext_sha256)
+            .bind(&pointer.ciphertext_sha256)
+            .bind(pointer.last_modified)
+            .execute(&mut *tx)
+            .await
+            .map_err(|err| StorageError::Registry(err.to_string()))?;
+
+            if inserted.rows_affected() == 1 {
+                tx.commit()
+                    .await
+                    .map_err(|err| StorageError::Registry(err.to_string()))?;
+                return Ok(None);
+            }
+        }
+    }
+
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "rox_drive_s3_pointers table is not yet in the offline .sqlx cache"
+    )]
+    async fn delete(
+        &self,
+        bucket: &str,
+        key: &str,
+    ) -> Result<Option<S3ObjectPointer>, StorageError> {
+        let row = sqlx::query(
+            r#"
+            WITH deleted AS (
+                DELETE FROM rox_drive_s3_pointers
+                WHERE bucket = $1 AND object_key = $2
+                RETURNING bucket,
+                          object_key,
+                          object_id,
+                          version_id,
+                          owner_kind,
+                          owner_id,
+                          size_bytes,
+                          content_type,
+                          etag,
+                          plaintext_sha256,
+                          ciphertext_sha256,
+                          updated_at
+            )
+            SELECT d.bucket,
+                   d.object_key,
+                   d.object_id,
+                   d.version_id,
+                   d.owner_kind,
+                   d.owner_id,
+                   d.size_bytes,
+                   d.content_type,
+                   d.etag,
+                   d.plaintext_sha256,
+                   d.ciphertext_sha256,
+                   d.updated_at,
+                   r.external_file_id,
+                   r.parent_folder_id,
+                   r.key_id
+            FROM deleted d
+            LEFT JOIN storage_object_providers r
+                ON r.object_id = d.object_id::text
+               AND r.version_id = d.version_id::text
+            "#,
+        )
+        .bind(bucket)
+        .bind(key)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(|err| StorageError::Registry(err.to_string()))?;
+
+        match row {
+            Some(ref r) => decode_pg_optional_pointer_row(r),
+            None => Ok(None),
+        }
+    }
+
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "rox_drive_s3_pointers table is not yet in the offline .sqlx cache"
+    )]
+    async fn list_prefix(
+        &self,
+        bucket: &str,
+        prefix: &str,
+    ) -> Result<Vec<S3ObjectPointer>, StorageError> {
+        let rows = sqlx::query(
+            r#"
+            SELECT p.bucket,
+                   p.object_key,
+                   p.object_id,
+                   p.version_id,
+                   p.owner_kind,
+                   p.owner_id,
+                   p.size_bytes,
+                   p.content_type,
+                   p.etag,
+                   p.plaintext_sha256,
+                   p.ciphertext_sha256,
+                   p.updated_at,
+                   r.external_file_id,
+                   r.parent_folder_id,
+                   r.key_id
+            FROM rox_drive_s3_pointers p
+            INNER JOIN storage_object_providers r
+                ON r.object_id = p.object_id::text
+               AND r.version_id = p.version_id::text
+            WHERE p.bucket = $1
+              AND starts_with(p.object_key, $2)
+            ORDER BY p.object_key COLLATE "C" ASC
+            "#,
+        )
+        .bind(bucket)
+        .bind(prefix)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(|err| StorageError::Registry(err.to_string()))?;
+
+        rows.iter().map(decode_pg_pointer_row).collect()
+    }
+}
+
+fn decode_pg_pointer_row(row: &sqlx::postgres::PgRow) -> Result<S3ObjectPointer, StorageError> {
+    decode_pg_optional_pointer_row(row)?.ok_or_else(|| {
+        StorageError::Registry(
+            "rox_drive_s3_pointers row is missing Drive metadata in storage_object_providers"
+                .to_owned(),
+        )
+    })
+}
+
+fn decode_pg_optional_pointer_row(
+    row: &sqlx::postgres::PgRow,
+) -> Result<Option<S3ObjectPointer>, StorageError> {
+    let external_file_id: Option<String> = row
+        .try_get("external_file_id")
+        .map_err(|err| StorageError::Registry(err.to_string()))?;
+    let parent_folder_id: Option<String> = row
+        .try_get("parent_folder_id")
+        .map_err(|err| StorageError::Registry(err.to_string()))?;
+    let key_id: Option<String> = row
+        .try_get("key_id")
+        .map_err(|err| StorageError::Registry(err.to_string()))?;
+
+    let (Some(drive_file_id), Some(parent_folder_id), Some(key_id)) =
+        (external_file_id, parent_folder_id, key_id)
+    else {
+        return Ok(None);
+    };
+
+    let owner_kind_str: String = row
+        .try_get("owner_kind")
+        .map_err(|err| StorageError::Registry(err.to_string()))?;
+    let owner_kind = StorageOwnerKind::parse(&owner_kind_str).ok_or_else(|| {
+        StorageError::Registry(format!("unknown storage owner_kind `{owner_kind_str}`"))
+    })?;
+    let owner_id: Uuid = row
+        .try_get("owner_id")
+        .map_err(|err| StorageError::Registry(err.to_string()))?;
+    let object_id: Uuid = row
+        .try_get("object_id")
+        .map_err(|err| StorageError::Registry(err.to_string()))?;
+    let version_id: Uuid = row
+        .try_get("version_id")
+        .map_err(|err| StorageError::Registry(err.to_string()))?;
+    let size_bytes: i64 = row
+        .try_get("size_bytes")
+        .map_err(|err| StorageError::Registry(err.to_string()))?;
+
+    Ok(Some(S3ObjectPointer {
+        bucket: row
+            .try_get("bucket")
+            .map_err(|err| StorageError::Registry(err.to_string()))?,
+        key: row
+            .try_get("object_key")
+            .map_err(|err| StorageError::Registry(err.to_string()))?,
+        object_id: object_id.to_string(),
+        version_id: version_id.to_string(),
+        drive_file_id,
+        parent_folder_id,
+        key_id,
+        owner: StorageOwner {
+            kind: owner_kind,
+            id: owner_id,
+        },
+        content_type: row
+            .try_get("content_type")
+            .map_err(|err| StorageError::Registry(err.to_string()))?,
+        size_bytes,
+        ciphertext_size_bytes: size_bytes.saturating_add(ENVELOPE_OVERHEAD_BYTES as i64),
+        plaintext_sha256: row
+            .try_get("plaintext_sha256")
+            .map_err(|err| StorageError::Registry(err.to_string()))?,
+        ciphertext_sha256: row
+            .try_get("ciphertext_sha256")
+            .map_err(|err| StorageError::Registry(err.to_string()))?,
+        etag: row
+            .try_get("etag")
+            .map_err(|err| StorageError::Registry(err.to_string()))?,
+        last_modified: row
+            .try_get("updated_at")
+            .map_err(|err| StorageError::Registry(err.to_string()))?,
+    }))
 }
 
 /// JSON payload returned by `GET /healthz`.
@@ -783,7 +1186,7 @@ async fn handle_put_object(
     let upload_id = Uuid::now_v7();
     let operation_id = Uuid::now_v7();
     let version_id = Uuid::now_v7().to_string();
-    let object_id = format!("s3://{bucket}/{key}");
+    let object_id = s3_object_id(&bucket, &key).to_string();
     let staging_key = format!("_rox_s3_gateway/{upload_id}");
 
     let receipt = state
@@ -801,30 +1204,22 @@ async fn handle_put_object(
         .await
         .map_err(|err| S3XmlError::from_storage_error(err, &resource))?;
 
-    let drive_file_id = receipt
-        .record
-        .external_file_id
-        .clone()
-        .ok_or_else(|| {
-            S3XmlError::new(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "InternalError",
-                "drive upload succeeded without returning fileId",
-                &resource,
-            )
-        })?;
-    let parent_folder_id = receipt
-        .record
-        .parent_folder_id
-        .clone()
-        .ok_or_else(|| {
-            S3XmlError::new(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "InternalError",
-                "drive upload succeeded without parent_folder_id",
-                &resource,
-            )
-        })?;
+    let drive_file_id = receipt.record.external_file_id.clone().ok_or_else(|| {
+        S3XmlError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "InternalError",
+            "drive upload succeeded without returning fileId",
+            &resource,
+        )
+    })?;
+    let parent_folder_id = receipt.record.parent_folder_id.clone().ok_or_else(|| {
+        S3XmlError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "InternalError",
+            "drive upload succeeded without parent_folder_id",
+            &resource,
+        )
+    })?;
     let key_id = receipt.record.key_id.clone().ok_or_else(|| {
         S3XmlError::new(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -833,18 +1228,14 @@ async fn handle_put_object(
             &resource,
         )
     })?;
-    let ciphertext_sha256 = receipt
-        .record
-        .ciphertext_sha256
-        .clone()
-        .ok_or_else(|| {
-            S3XmlError::new(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "InternalError",
-                "drive upload succeeded without ciphertext_sha256",
-                &resource,
-            )
-        })?;
+    let ciphertext_sha256 = receipt.record.ciphertext_sha256.clone().ok_or_else(|| {
+        S3XmlError::new(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "InternalError",
+            "drive upload succeeded without ciphertext_sha256",
+            &resource,
+        )
+    })?;
 
     if let Err(err) = state.registry.upsert(&receipt.record).await {
         let _ = state.drive.delete_permanently(owner, &receipt.record).await;
@@ -873,14 +1264,23 @@ async fn handle_put_object(
         last_modified: state.now(),
     };
 
-    let previous = state
-        .pointers
-        .put(pointer)
-        .await
-        .map_err(|err| S3XmlError::from_storage_error(err, &resource))?;
+    let previous = match state.pointers.put(pointer).await {
+        Ok(prev) => prev,
+        Err(err) => {
+            let _ = state.drive.delete_permanently(owner, &receipt.record).await;
+            let _ = state
+                .registry
+                .delete(&receipt.record.object_id, &receipt.record.version_id)
+                .await;
+            return Err(S3XmlError::from_storage_error(err, &resource));
+        }
+    };
 
     // Clean up any superseded version on Drive so overwrites never leak physical quota.
-    if let Some(prev) = previous {
+    if let Some(prev) = previous
+        && (prev.object_id != receipt.record.object_id
+            || prev.version_id != receipt.record.version_id)
+    {
         let prev_record = prev.to_storage_record();
         let _ = state
             .drive
@@ -998,20 +1398,25 @@ async fn handle_get_object(
         .await
         .map_err(|err| S3XmlError::from_storage_error(err, &resource))?;
 
-    if let Some(range_raw) = req.headers().get(header::RANGE).and_then(|v| v.to_str().ok()) {
+    if let Some(range_raw) = req
+        .headers()
+        .get(header::RANGE)
+        .and_then(|v| v.to_str().ok())
+    {
         let total_len = plaintext.len();
-        let (start, end_inclusive) = parse_http_byte_range(range_raw, total_len).ok_or_else(|| {
-            let mut err = S3XmlError::new(
-                StatusCode::RANGE_NOT_SATISFIABLE,
-                "InvalidRange",
-                "The requested range is not satisfiable.",
-                &resource,
-            );
-            if let Ok(cr) = HeaderValue::from_str(&format!("bytes */{total_len}")) {
-                err = err.with_header(header::CONTENT_RANGE, cr);
-            }
-            err
-        })?;
+        let (start, end_inclusive) =
+            parse_http_byte_range(range_raw, total_len).ok_or_else(|| {
+                let mut err = S3XmlError::new(
+                    StatusCode::RANGE_NOT_SATISFIABLE,
+                    "InvalidRange",
+                    "The requested range is not satisfiable.",
+                    &resource,
+                );
+                if let Ok(cr) = HeaderValue::from_str(&format!("bytes */{total_len}")) {
+                    err = err.with_header(header::CONTENT_RANGE, cr);
+                }
+                err
+            })?;
 
         let slice = plaintext[start..=end_inclusive].to_vec();
         let slice_len = slice.len();
@@ -1067,7 +1472,11 @@ async fn handle_delete_object(
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 
-fn attach_object_headers(headers: &mut HeaderMap, pointer: &S3ObjectPointer, content_length: usize) {
+fn attach_object_headers(
+    headers: &mut HeaderMap,
+    pointer: &S3ObjectPointer,
+    content_length: usize,
+) {
     if let Ok(v) = HeaderValue::from_str(&content_length.to_string()) {
         headers.insert(header::CONTENT_LENGTH, v);
     }
@@ -1619,7 +2028,10 @@ fn parse_signed_headers(raw: &str, resource: &str) -> Result<Vec<String>, S3XmlE
             resource,
         ));
     }
-    let headers: Vec<String> = raw.split(';').map(|h| h.trim().to_ascii_lowercase()).collect();
+    let headers: Vec<String> = raw
+        .split(';')
+        .map(|h| h.trim().to_ascii_lowercase())
+        .collect();
     if !headers.iter().any(|h| h == "host") {
         return Err(S3XmlError::new(
             StatusCode::FORBIDDEN,
@@ -1681,9 +2093,8 @@ fn compute_sigv4_signature(
         "{}/{}/{}/aws4_request",
         scope.date_stamp, scope.region, scope.service
     );
-    let string_to_sign = format!(
-        "{AWS4_ALGORITHM}\n{amz_date}\n{credential_scope}\n{canonical_request_hash}"
-    );
+    let string_to_sign =
+        format!("{AWS4_ALGORITHM}\n{amz_date}\n{credential_scope}\n{canonical_request_hash}");
 
     let signing_key = derive_sigv4_signing_key(
         secret_access_key,
@@ -1981,8 +2392,12 @@ pub fn sign_sigv4_headers(
         "{AWS4_ALGORITHM}\n{amz_date}\n{credential_scope}\n{}",
         sha256_hex(canonical_request.as_bytes()),
     );
-    let signing_key =
-        derive_sigv4_signing_key(&auth.secret_access_key, &date_stamp, &auth.region, &auth.service);
+    let signing_key = derive_sigv4_signing_key(
+        &auth.secret_access_key,
+        &date_stamp,
+        &auth.region,
+        &auth.service,
+    );
     let signature = hex::encode(hmac_sha256(&signing_key, string_to_sign.as_bytes()));
 
     let authorization = format!(
@@ -2068,8 +2483,12 @@ pub fn presign_sigv4_url(
         "{AWS4_ALGORITHM}\n{amz_date}\n{credential_scope}\n{}",
         sha256_hex(canonical_request.as_bytes()),
     );
-    let signing_key =
-        derive_sigv4_signing_key(&auth.secret_access_key, &date_stamp, &auth.region, &auth.service);
+    let signing_key = derive_sigv4_signing_key(
+        &auth.secret_access_key,
+        &date_stamp,
+        &auth.region,
+        &auth.service,
+    );
     let signature = hex::encode(hmac_sha256(&signing_key, string_to_sign.as_bytes()));
 
     format!("{canonical_uri}?{canonical_query}&X-Amz-Signature={signature}")

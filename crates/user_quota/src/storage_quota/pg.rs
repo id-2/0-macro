@@ -105,7 +105,10 @@ impl PgStorageQuotaStore {
     }
 
     /// Idempotently ensures a personal account row exists with `PERSONAL_QUOTA_BYTES` (1 TB).
-    pub async fn ensure_account(&self, account_id: Uuid) -> Result<StorageAccountState, StorageQuotaError> {
+    pub async fn ensure_account(
+        &self,
+        account_id: Uuid,
+    ) -> Result<StorageAccountState, StorageQuotaError> {
         let mut tx = self.pool.begin().await?;
         let state = ensure_storage_account_in_tx(
             &mut tx,
@@ -118,7 +121,10 @@ impl PgStorageQuotaStore {
     }
 
     /// Idempotently ensures a Team row exists with `TEAM_BASE_QUOTA_BYTES` (10 GB).
-    pub async fn ensure_team(&self, team_id: Uuid) -> Result<StorageAccountState, StorageQuotaError> {
+    pub async fn ensure_team(
+        &self,
+        team_id: Uuid,
+    ) -> Result<StorageAccountState, StorageQuotaError> {
         let mut tx = self.pool.begin().await?;
         let state = ensure_storage_account_in_tx(
             &mut tx,
@@ -215,8 +221,7 @@ impl PgStorageQuotaStore {
         upload_id: Uuid,
     ) -> Result<StorageReservation, StorageQuotaError> {
         let mut tx = self.pool.begin().await?;
-        let reservation =
-            release_upload_in_tx(&mut tx, &self.policy.pool_id, upload_id, 0).await?;
+        let reservation = release_upload_in_tx(&mut tx, &self.policy.pool_id, upload_id, 0).await?;
         tx.commit().await?;
         Ok(reservation)
     }
@@ -292,10 +297,7 @@ impl PgStorageQuotaStore {
     }
 
     /// Reads the current effective Team quota summary including ceiling and deficit.
-    pub async fn team_summary(
-        &self,
-        team_id: Uuid,
-    ) -> Result<TeamQuotaSummary, StorageQuotaError> {
+    pub async fn team_summary(&self, team_id: Uuid) -> Result<TeamQuotaSummary, StorageQuotaError> {
         let mut tx = self.pool.begin().await?;
         let summary = team_summary_in_tx(&mut tx, team_id).await?;
         tx.commit().await?;
@@ -849,7 +851,8 @@ pub async fn commit_upload_in_tx(
 
     // Read immutable owner without locking reservation yet so lock hierarchy stays strictly ascending.
     let owner = lookup_reservation_owner_in_tx(conn, input.upload_id).await?;
-    let (owner_account, contribs, contributor_accounts) = lock_owner_scope_in_tx(conn, owner).await?;
+    let (owner_account, contribs, contributor_accounts) =
+        lock_owner_scope_in_tx(conn, owner).await?;
     let existing = lock_reservation_in_tx(conn, input.upload_id)
         .await?
         .ok_or(StorageQuotaError::ReservationNotFound(input.upload_id))?;
@@ -895,8 +898,12 @@ pub async fn commit_upload_in_tx(
 
     let new_deficit = if owner.kind == StorageOwnerKind::Team {
         let inputs = build_contributor_inputs(&contribs, &contributor_accounts);
-        let plan =
-            compute_team_allocation_plan(owner_account.quota_bytes, new_used, new_reserved, &inputs);
+        let plan = compute_team_allocation_plan(
+            owner_account.quota_bytes,
+            new_used,
+            new_reserved,
+            &inputs,
+        );
         persist_other_allocations_in_tx(conn, &plan, None, &contribs).await?;
         plan.deficit_bytes
     } else {
@@ -1107,14 +1114,18 @@ pub async fn transfer_ownership_in_tx(
     }
 
     let source_used = match from_owner.kind {
-        StorageOwnerKind::Account => locked_accounts
-            .get(&from_owner.id)
-            .ok_or(StorageQuotaError::OwnerNotFound(from_owner))?
-            .used_bytes,
-        StorageOwnerKind::Team => locked_teams
-            .get(&from_owner.id)
-            .ok_or(StorageQuotaError::OwnerNotFound(from_owner))?
-            .used_bytes,
+        StorageOwnerKind::Account => {
+            locked_accounts
+                .get(&from_owner.id)
+                .ok_or(StorageQuotaError::OwnerNotFound(from_owner))?
+                .used_bytes
+        }
+        StorageOwnerKind::Team => {
+            locked_teams
+                .get(&from_owner.id)
+                .ok_or(StorageQuotaError::OwnerNotFound(from_owner))?
+                .used_bytes
+        }
     };
     if source_used < object_bytes {
         return Err(StorageQuotaError::InsufficientUsedBytes {
@@ -1331,7 +1342,8 @@ pub async fn delete_object_in_tx(
         .ok_or(StorageQuotaError::ArithmeticOverflow)?;
     let now = Utc::now();
 
-    let (owner_account, contribs, contributor_accounts) = lock_owner_scope_in_tx(conn, owner).await?;
+    let (owner_account, contribs, contributor_accounts) =
+        lock_owner_scope_in_tx(conn, owner).await?;
     if owner_account.used_bytes < object_bytes {
         return Err(StorageQuotaError::InsufficientUsedBytes {
             owner,
@@ -1647,7 +1659,8 @@ async fn abort_reservation_in_tx(
     }
 
     let owner = lookup_reservation_owner_in_tx(conn, upload_id).await?;
-    let (owner_account, contribs, contributor_accounts) = lock_owner_scope_in_tx(conn, owner).await?;
+    let (owner_account, contribs, contributor_accounts) =
+        lock_owner_scope_in_tx(conn, owner).await?;
     let existing = lock_reservation_in_tx(conn, upload_id)
         .await?
         .ok_or(StorageQuotaError::ReservationNotFound(upload_id))?;
@@ -1940,9 +1953,7 @@ async fn lock_reservation_in_tx(
     .fetch_optional(&mut *conn)
     .await?;
 
-    row.as_ref()
-        .map(|r| decode_reservation(r, 0))
-        .transpose()
+    row.as_ref().map(|r| decode_reservation(r, 0)).transpose()
 }
 
 #[expect(
@@ -2139,7 +2150,9 @@ fn filter_contribs_for_team(
         .collect()
 }
 
-fn decode_storage_account(row: &sqlx::postgres::PgRow) -> Result<StorageAccountState, StorageQuotaError> {
+fn decode_storage_account(
+    row: &sqlx::postgres::PgRow,
+) -> Result<StorageAccountState, StorageQuotaError> {
     let kind_str: String = row.try_get("owner_kind")?;
     let kind = StorageOwnerKind::parse(&kind_str)
         .ok_or_else(|| StorageQuotaError::InvalidDatabaseState(format!("owner_kind={kind_str}")))?;

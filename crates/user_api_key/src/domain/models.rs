@@ -23,15 +23,8 @@ pub const APP_API_KEY_PREFIXES: &[&str] = &[KEY_PREFIX, "rox_app_", "macro_app_"
 /// Keys matching these prefixes MUST NEVER be accepted in
 /// `x-macro-user-api-key` (application API authentication) and must be
 /// rejected before any database or cache lookup.
-pub const INFERENCE_KEY_PREFIXES: &[&str] = &[
-    "ROX_",
-    "sk-rox-",
-    "sk-or-",
-    "or-",
-    "or_",
-    "omni-",
-    "omni_",
-];
+pub const INFERENCE_KEY_PREFIXES: &[&str] =
+    &["ROX_", "sk-rox-", "sk-or-", "or-", "or_", "omni-", "omni_"];
 
 /// Domain boundary classification for an API key presented by a caller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -48,7 +41,9 @@ pub enum KeyDomainKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum KeyDomainViolation {
     /// A model inference Bearer key was presented in `x-macro-user-api-key`.
-    #[error("model inference API keys cannot be used as Rox application API keys (x-macro-user-api-key)")]
+    #[error(
+        "model inference API keys cannot be used as Rox application API keys (x-macro-user-api-key)"
+    )]
     InferenceKeyInAppApiHeader,
     /// A Rox application API key was presented as a model inference Bearer token.
     #[error("Rox application API keys cannot be used as Bearer keys for the model inference API")]
@@ -117,7 +112,9 @@ pub fn validate_app_api_key_not_inference_key(presented: &str) -> Result<(), Key
 /// Reject Rox application API keys presented as Bearer tokens for the model inference API.
 ///
 /// Accepts either a raw token or a full `Authorization: Bearer <token>` header value.
-pub fn validate_inference_bearer_not_app_api_key(presented: &str) -> Result<(), KeyDomainViolation> {
+pub fn validate_inference_bearer_not_app_api_key(
+    presented: &str,
+) -> Result<(), KeyDomainViolation> {
     if classify_key_domain(presented) == KeyDomainKind::AppApiKey {
         return Err(KeyDomainViolation::AppApiKeyInInferenceBearer);
     }

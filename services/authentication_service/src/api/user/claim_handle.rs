@@ -65,9 +65,11 @@ pub async fn handler(
     )
     .await
     .map_err(|error| match error {
-        ClaimHandleError::InvalidIdentity => {
-            handle_error_response(StatusCode::BAD_REQUEST, "invalid_identity", error.to_string())
-        }
+        ClaimHandleError::InvalidIdentity => handle_error_response(
+            StatusCode::BAD_REQUEST,
+            "invalid_identity",
+            error.to_string(),
+        ),
         ClaimHandleError::Taken => {
             handle_error_response(StatusCode::CONFLICT, "handle_taken", error.to_string())
         }
