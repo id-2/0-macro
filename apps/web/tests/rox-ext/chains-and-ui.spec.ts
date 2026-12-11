@@ -207,9 +207,18 @@ test.describe
         await ada.page.goto('/app/extensions/installed', {
           waitUntil: 'domcontentloaded',
         });
-        await expect(ada.page.getByText('Подключения')).toBeVisible();
-        await expect(ada.page.getByText('Linear')).toBeVisible();
-        await expect(ada.page.getByText('Внешняя доска задач')).toBeVisible();
+        await expect(
+          ada.page.getByRole('link', { name: 'Подключения', exact: true })
+        ).toBeVisible();
+        await expect(
+          ada.page.getByRole('link', { name: 'Linear', exact: true })
+        ).toBeVisible();
+        await expect(
+          ada.page.getByRole('link', {
+            name: 'Внешняя доска задач',
+            exact: true,
+          })
+        ).toBeVisible();
         expect(ada.blockedExternalUrls).toEqual([]);
 
         writeEvidence(env, 'chains/E3.json', {
