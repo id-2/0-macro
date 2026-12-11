@@ -21,8 +21,8 @@ import { ImperativeDialogHost } from '@ui';
 import { Layer } from '@ui/components/Layer';
 import { createSignal, Show } from 'solid-js';
 import { render } from 'solid-js/web';
-import { macroDarkTheme } from '../../../theme/themes/macro-dark';
-import { macroLightTheme } from '../../../theme/themes/macro-light';
+import { macroDarkTheme } from '../../../theme/themes/rox-dark';
+import { macroLightTheme } from '../../../theme/themes/rox-light';
 import { themeCssVars } from '../../../theme/utils/themeCssVars';
 import { TeamMembers } from '../../TeamMembers';
 import {

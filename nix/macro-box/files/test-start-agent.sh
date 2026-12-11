@@ -48,7 +48,7 @@ fresh() {
   git -C "$seed" commit -qm 'template'
   git -C "$seed" push -q "$root/remote.git" HEAD:main
   echo 'lock v1' >"$root/case/runtime/bun.lock"
-  printf 'MACRO_REPO_URL=https://git.test/agent.git\nMACRO_REPO_TOKEN=t\nMACRO_AGENT_USER_ID=macro|agent@example.com\nMACRO_AGENT_NAME=Fox\n' >"$root/case/agent.env"
+  printf 'ROX_REPO_URL=https://git.test/agent.git\nMACRO_REPO_TOKEN=t\nMACRO_AGENT_USER_ID=macro|agent@example.com\nMACRO_AGENT_NAME=Fox\n' >"$root/case/agent.env"
 }
 
 script() { # script <name>: the assembled script, as `_agent.nix` builds it

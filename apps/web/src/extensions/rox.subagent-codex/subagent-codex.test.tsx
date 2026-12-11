@@ -1,10 +1,10 @@
 // Web unit tests for `rox.subagent-codex`: success, negative, diagnose, cleanup.
 
-import type { ExtensionManifest, Host } from '@macro-inc/extension-sdk';
+import type { ExtensionManifest, Host } from '@rox-one/extension-sdk';
 import {
   createTestHost,
   ExtensionError,
-} from '@macro-inc/extension-sdk/testing';
+} from '@rox-one/extension-sdk/testing';
 import { render } from '@solidjs/testing-library';
 import { describe, expect, it } from 'vitest';
 import module from './index';

@@ -105,7 +105,7 @@ fn allowlist_policy_rejects_unlisted_rox_domain_and_plus_aliases() {
 }
 
 #[test]
-fn macro_domain_match_does_not_include_subdomains_or_similar_domains() {
+fn rox_domain_match_does_not_include_subdomains_or_similar_domains() {
     let policy =
         SignupPolicy::from_allowlist_json(r#"["person@example.test"]"#).expect("valid allowlist");
 

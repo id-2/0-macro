@@ -224,8 +224,8 @@ impl DraftTransferRepository for EmailPgRepo {
             source_thread_id,
             mut input,
         ) = source_facts(&mut tx, request).await?;
-        input.db_id = macro_uuid::generate_uuid_v7();
-        input.thread_db_id = macro_uuid::generate_uuid_v7();
+        input.db_id = rox_uuid::generate_uuid_v7();
+        input.thread_db_id = rox_uuid::generate_uuid_v7();
         if let Some(reply) = input.replying_to_id
             && let Some(parent) = sqlx::query!("SELECT thread_id,provider_thread_id FROM email_messages WHERE id=$1 AND link_id=$2",reply,request.destination_link_id).fetch_optional(&mut *tx).await.map_err(db)?
         {
@@ -243,7 +243,7 @@ impl DraftTransferRepository for EmailPgRepo {
         for file in &mut uploads {
             file.content_id
                 .get_or_insert_with(|| format!("{}@attachments.rox.one", file.id));
-            file.id = macro_uuid::generate_uuid_v7();
+            file.id = rox_uuid::generate_uuid_v7();
             file.draft_id = input.db_id;
         }
         let files=sqlx::query_scalar!(r#"SELECT a.id AS "id!" FROM email_attachments a WHERE a.message_id=$1
@@ -251,7 +251,7 @@ impl DraftTransferRepository for EmailPgRepo {
             AND NOT EXISTS(SELECT 1 FROM email_attachments_drafts u WHERE u.draft_id=$1 AND trim(both '<>' from a.content_id)=COALESCE(trim(both '<>' from u.content_id),u.id::text||'@attachments.rox.one'))
             AND NOT EXISTS(SELECT 1 FROM email_attachments_fwd f JOIN email_attachments original ON original.id=f.attachment_id WHERE f.message_id=$1 AND (trim(both '<>' from a.content_id)=trim(both '<>' from original.content_id) OR trim(both '<>' from a.content_id)=f.attachment_id::text||'@attachments.rox.one'))
             UNION SELECT attachment_id FROM email_attachments_fwd WHERE message_id=$1"#,request.source_id).fetch_all(&mut *tx).await.map_err(db)?
-            .into_iter().map(|source_id|TransferFile {source_id,destination_id:macro_uuid::generate_uuid_v7()}).collect();
+            .into_iter().map(|source_id|TransferFile {source_id,destination_id:rox_uuid::generate_uuid_v7()}).collect();
         let plan = DraftTransferPlan {
             request: request.clone(),
             actor: actor.to_owned(),
@@ -429,7 +429,7 @@ impl DraftTransferRepository for EmailPgRepo {
                 .await
                 .map_err(db)?;
             let payload = serde_json::json!({"kind":"organization","thread_id":thread_id});
-            sqlx::query!("INSERT INTO email_projection_outbox(id,link_id,generation,payload) VALUES($1,$2,$3,$4)",macro_uuid::generate_uuid_v7(),mailbox.link_id,mailbox.sync_generation,payload).execute(&mut *tx).await.map_err(db)?;
+            sqlx::query!("INSERT INTO email_projection_outbox(id,link_id,generation,payload) VALUES($1,$2,$3,$4)",rox_uuid::generate_uuid_v7(),mailbox.link_id,mailbox.sync_generation,payload).execute(&mut *tx).await.map_err(db)?;
         }
         thread::upsert_user_history(&mut tx, destination.link_id, plan.input.thread_db_id)
             .await
@@ -525,7 +525,7 @@ impl DraftTransferRepository for EmailPgRepo {
         }
         let payload =
             serde_json::json!({"kind":"organization","thread_id":plan.input.thread_db_id});
-        sqlx::query!("INSERT INTO email_projection_outbox(id,link_id,generation,payload) VALUES($1,$2,$3,$4)",macro_uuid::generate_uuid_v7(),plan.destination_mailbox.link_id,plan.destination_mailbox.sync_generation,payload).execute(&mut *tx).await.map_err(|_|MailboxError::Persistence)?;
+        sqlx::query!("INSERT INTO email_projection_outbox(id,link_id,generation,payload) VALUES($1,$2,$3,$4)",rox_uuid::generate_uuid_v7(),plan.destination_mailbox.link_id,plan.destination_mailbox.sync_generation,payload).execute(&mut *tx).await.map_err(|_|MailboxError::Persistence)?;
         tx.commit().await.map_err(|_| MailboxError::Persistence)
     }
 }

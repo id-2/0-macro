@@ -1,5 +1,5 @@
 use super::*;
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use std::collections::HashSet;
 
 const VIEWER: &str = "macro|viewer@corp.test";
@@ -100,7 +100,7 @@ async fn matching(
         .collect())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn each_state_keeps_only_matching_threads(pool: PgPool) -> anyhow::Result<()> {
     let t = threads(&pool).await;
 
@@ -160,7 +160,7 @@ async fn each_state_keeps_only_matching_threads(pool: PgPool) -> anyhow::Result<
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn notification_states_are_the_viewers_live_ones(pool: PgPool) -> anyhow::Result<()> {
     let t = threads(&pool).await;
     notify(&pool, VIEWER, t.unread, "unseen", false).await;
@@ -195,7 +195,7 @@ async fn notification_states_are_the_viewers_live_ones(pool: PgPool) -> anyhow::
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn calendar_threads_come_from_the_given_inboxes_up_to_the_limit(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -273,7 +273,7 @@ async fn link_of(pool: &PgPool, thread_id: Uuid) -> Uuid {
         .unwrap()
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn sent_keeps_threads_with_a_sent_message(pool: PgPool) -> anyhow::Result<()> {
     let t = threads(&pool).await;
     mark_sent(&pool, t.read).await;
@@ -293,7 +293,7 @@ async fn sent_keeps_threads_with_a_sent_message(pool: PgPool) -> anyhow::Result<
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn drafts_keep_threads_with_a_present_draft_outside_the_trash(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -332,7 +332,7 @@ async fn drafts_keep_threads_with_a_present_draft_outside_the_trash(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn attachment_kinds_match_any_attachment_of_any_message(pool: PgPool) -> anyhow::Result<()> {
     let t = threads(&pool).await;
     insert_message(&pool, t.unread, false, false, None).await;
@@ -380,7 +380,7 @@ async fn attachment_kinds_match_any_attachment_of_any_message(pool: PgPool) -> a
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn sent_threads_come_from_the_given_inboxes_up_to_the_limit(
     pool: PgPool,
 ) -> anyhow::Result<()> {

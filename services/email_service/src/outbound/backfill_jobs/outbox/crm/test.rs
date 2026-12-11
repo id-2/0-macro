@@ -3,7 +3,7 @@ use super::drain;
 use axum::{Json, Router, extract::State, http::StatusCode};
 use crm::domain::email_privacy::{EmailPrivacyChange, EmailPrivacyRepository};
 use crm::outbound::companies_repo::CompaniesRepositoryImpl;
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use models_email::email::service::backfill::{BackfillOperation, BackfillPubsubMessage};
 use serde_json::{Value, json};
 use sqlx::PgPool;
@@ -41,7 +41,7 @@ impl TestQueue {
         let server = tokio::spawn(async move {
             axum::serve(listener, app).await.unwrap();
         });
-        let config = macro_aws_config::local_aws_config(&endpoint).await;
+        let config = rox_aws_config::local_aws_config(&endpoint).await;
         let config = aws_sdk_sqs::config::Builder::from(&config)
             .retry_config(aws_sdk_sqs::config::retry::RetryConfig::disabled())
             .build();
@@ -152,7 +152,7 @@ async fn pending(pool: &PgPool) -> anyhow::Result<i64> {
     )
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn publishes_committed_consent_and_removes_request(pool: PgPool) -> anyhow::Result<()> {
     consent(&pool).await?;
     let queue = TestQueue::start().await?;
@@ -170,7 +170,7 @@ async fn publishes_committed_consent_and_removes_request(pool: PgPool) -> anyhow
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn legacy_history_cannot_adopt_selected_consent_or_a_withdrawn_grant(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -216,7 +216,7 @@ async fn legacy_history_cannot_adopt_selected_consent_or_a_withdrawn_grant(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn failed_publish_remains_pending_and_retries(pool: PgPool) -> anyhow::Result<()> {
     consent(&pool).await?;
     let queue = TestQueue::start().await?;
@@ -236,7 +236,7 @@ async fn failed_publish_remains_pending_and_retries(pool: PgPool) -> anyhow::Res
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn withdrawn_consent_discards_pending_request(pool: PgPool) -> anyhow::Result<()> {
     let (repo, team, _) = consent(&pool).await?;
     repo.change_email_privacy(
@@ -256,7 +256,7 @@ async fn withdrawn_consent_discards_pending_request(pool: PgPool) -> anyhow::Res
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn disconnected_mailbox_discards_pending_request(pool: PgPool) -> anyhow::Result<()> {
     let (_, _, link) = consent(&pool).await?;
     sqlx::query!("DELETE FROM email_links WHERE id = $1", link)
@@ -269,7 +269,7 @@ async fn disconnected_mailbox_discards_pending_request(pool: PgPool) -> anyhow::
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn another_publisher_skips_locked_request(pool: PgPool) -> anyhow::Result<()> {
     let (_, team, _) = consent(&pool).await?;
     let queue = TestQueue::start().await?;
@@ -291,7 +291,7 @@ async fn another_publisher_skips_locked_request(pool: PgPool) -> anyhow::Result<
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn withdrawal_does_not_wait_for_publisher_row_lock(pool: PgPool) -> anyhow::Result<()> {
     let (repo, team, _) = consent(&pool).await?;
     let mut publisher = pool.begin().await?;
@@ -323,7 +323,7 @@ async fn withdrawal_does_not_wait_for_publisher_row_lock(pool: PgPool) -> anyhow
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn consent_trace_survives_outbox_queue_and_deferral_without_payload_fields(
     pool: PgPool,
 ) -> anyhow::Result<()> {

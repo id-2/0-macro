@@ -1,6 +1,6 @@
 import {
   attachmentLimitBytes,
-  MACRO_EMAIL_SIGNATURE,
+  ROX_EMAIL_SIGNATURE,
 } from '@app/features/email-compose/core/constants';
 import { startUiOperation } from '@app/observability/ui-operation';
 import { setEditorStateFromHtml } from '@core/component/LexicalMarkdown/utils/setEditorStateFromHtml';
@@ -9,7 +9,7 @@ import { $generateHtmlFromNodes } from '@lexical/html';
 import {
   $appendWatermarkNodeToLast,
   $removeAllWatermarkNodes,
-} from '@macro-inc/lexical-core';
+} from '@rox-one/lexical-core';
 import * as EmailValidator from 'email-validator';
 import type { LexicalEditor } from 'lexical';
 import {
@@ -610,7 +610,7 @@ export function createEmailComposer(props: EmailComposerOptions) {
     const currentEditor = editor();
     const cleanupWatermark = $appendWatermarkNodeToLast(
       currentEditor,
-      !hasPaidAccess() ? MACRO_EMAIL_SIGNATURE : undefined
+      !hasPaidAccess() ? ROX_EMAIL_SIGNATURE : undefined
     );
     try {
       return persistence.confirmed(
@@ -1093,7 +1093,7 @@ export function createEmailComposer(props: EmailComposerOptions) {
       const restoreMacro = content();
       const cleanupWatermark = $appendWatermarkNodeToLast(
         currentEditor,
-        !hasPaidAccess() ? MACRO_EMAIL_SIGNATURE : undefined
+        !hasPaidAccess() ? ROX_EMAIL_SIGNATURE : undefined
       );
 
       const prepared = prepareEmailBody(currentEditor);

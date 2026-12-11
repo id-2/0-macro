@@ -27,13 +27,13 @@ use axum::{
 };
 use chrono::{DateTime, Utc};
 use feature_flags::rox_account::{RoxAccountFlags, SideEffectOperation};
-use macro_authorization::{
-    CredentialOrigin, MacroAuthorizationExtractor, MacroAuthorizationService,
-    MacroAuthorizationState, MacroUserAuthentication, USER_API_KEY_HEADER, UserOnly,
+use rox_authorization::{
+    CredentialOrigin, RoxAuthorizationExtractor, RoxAuthorizationService,
+    RoxAuthorizationState, RoxUserAuthentication, USER_API_KEY_HEADER, UserOnly,
     is_program_run,
 };
-use macro_db_client::user::handles::{HandleError, claim_handle_for_team_in_tx};
-use macro_user_id::handle::MailboxHandle;
+use rox_db_client::user::handles::{HandleError, claim_handle_for_team_in_tx};
+use rox_user_id::handle::MailboxHandle;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use sqlx::{PgPool, Row};
@@ -71,7 +71,7 @@ const CURRENT_SESSION_ID: &str = "current";
 /// Router state for `/account/*` cabinet endpoints.
 pub struct AccountCabinetState<Auth> {
     pub db: PgPool,
-    pub authorization_state: MacroAuthorizationState<Auth>,
+    pub authorization_state: RoxAuthorizationState<Auth>,
     pub account_resolver: Arc<dyn AccountIdResolver>,
     pub invite_keyring: Option<InviteLinkV2Keyring>,
     pub diagnostic_dry_run_override: Option<bool>,
@@ -94,7 +94,7 @@ impl<Auth> Clone for AccountCabinetState<Auth> {
 impl<Auth> AccountCabinetState<Auth> {
     pub fn new(
         db: PgPool,
-        authorization_state: MacroAuthorizationState<Auth>,
+        authorization_state: RoxAuthorizationState<Auth>,
         account_resolver: Arc<dyn AccountIdResolver>,
     ) -> Self {
         let invite_keyring = match crate::api::load_invite_link_v2_keyring_from_env() {
@@ -120,7 +120,7 @@ impl<Auth> AccountCabinetState<Auth> {
     fn effective_flags(&self) -> RoxAccountFlags {
         let mut flags = self.flags_override.unwrap_or_else(|| {
             RoxAccountFlags::from_env_lookup(|key| {
-                macro_env_var::optional_read_env_var(key).ok().flatten()
+                rox_env_var::optional_read_env_var(key).ok().flatten()
             })
         });
         if let Some(override_flag) = self.diagnostic_dry_run_override {
@@ -150,7 +150,7 @@ impl AccountCabinetState<AuthorizationService> {
     }
 }
 
-impl<Auth> FromRef<AccountCabinetState<Auth>> for MacroAuthorizationState<Auth> {
+impl<Auth> FromRef<AccountCabinetState<Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &AccountCabinetState<Auth>) -> Self {
         state.authorization_state.clone()
     }
@@ -161,10 +161,10 @@ pub(crate) fn router(state: ApiContext) -> Router<ApiContext> {
     router_with_state(AccountCabinetState::from_api_context(&state))
 }
 
-/// Builds the `/account/*` cabinet router for any [`MacroAuthorizationService`].
+/// Builds the `/account/*` cabinet router for any [`RoxAuthorizationService`].
 pub fn router_with_state<Auth, T>(state: AccountCabinetState<Auth>) -> Router<T>
 where
-    Auth: MacroAuthorizationService + 'static,
+    Auth: RoxAuthorizationService + 'static,
     T: Clone + Send + Sync + 'static,
 {
     Router::new()
@@ -330,7 +330,7 @@ struct AuthenticatedAccount {
 
 async fn authorize_account_holder<Auth>(
     state: &AccountCabinetState<Auth>,
-    user: &MacroUserAuthentication,
+    user: &RoxUserAuthentication,
     headers: &HeaderMap,
 ) -> Result<AuthenticatedAccount, CabinetError> {
     if matches!(
@@ -765,11 +765,11 @@ pub struct ReviewApplicationRequest {
 
 async fn get_overview<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -784,11 +784,11 @@ where
 
 async fn retry_provisioning<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -1212,11 +1212,11 @@ fn format_provisioning_delay_reason(resource_kind: &str, error_code: Option<&str
 
 async fn get_profile<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -1231,12 +1231,12 @@ where
 
 async fn patch_profile<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
     Json(body): Json<UpdateProfilePrivacyRequest>,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -1493,11 +1493,11 @@ async fn load_profile_snapshot(
 
 async fn get_security<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -1646,12 +1646,12 @@ fn opaque_registration_session_id(token_hash: &[u8]) -> String {
 
 async fn add_passkey_rejected<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
     Json(_body): Json<PasskeyNameRequest>,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     if let Err(err) = authorize_account_holder(&state, &auth.authorization, &headers).await {
         return err.into_response();
@@ -1667,13 +1667,13 @@ where
 
 async fn rename_passkey<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
     Path(raw_id): Path<String>,
     Json(body): Json<PasskeyNameRequest>,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -1720,12 +1720,12 @@ where
 
 async fn revoke_passkey<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
     Path(raw_id): Path<String>,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -1756,12 +1756,12 @@ where
 
 async fn revoke_session<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
     Path(session_id): Path<String>,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -1827,11 +1827,11 @@ where
 
 async fn revoke_other_sessions<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -1888,11 +1888,11 @@ where
 
 async fn get_mail<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -1907,12 +1907,12 @@ where
 
 async fn put_primary_sender<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
     Json(body): Json<SetPrimarySenderRequest>,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -2021,11 +2021,11 @@ where
 
 async fn retry_mail<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -2295,11 +2295,11 @@ async fn load_mail_snapshot(
 
 async fn get_storage<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -2314,12 +2314,12 @@ where
 
 async fn put_storage_contribution<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
     Json(body): Json<UpdateStorageContributionRequest>,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -2389,11 +2389,11 @@ where
 
 async fn delete_storage_trash<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -2760,12 +2760,12 @@ async fn resolve_caller_team_role(
 
 async fn get_team_workspace<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
     Path(raw_team_id): Path<String>,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -2804,12 +2804,12 @@ where
 
 async fn create_team<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
     Json(body): Json<CreateTeamRequest>,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -3058,12 +3058,12 @@ fn extract_invite_code(raw: &str) -> &str {
 
 async fn join_team<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
     Json(body): Json<JoinTeamRequest>,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -3219,13 +3219,13 @@ where
 
 async fn review_team_application<Auth>(
     State(state): State<AccountCabinetState<Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
     Path((raw_team_id, raw_application_id)): Path<(String, String)>,
     Json(body): Json<ReviewApplicationRequest>,
 ) -> Response
 where
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_account_holder(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -3686,8 +3686,8 @@ mod tests {
     use axum::body::Body;
     use axum::http::Request as HttpRequest;
     use bot_id::BotId;
-    use macro_authorization::{
-        AuthorizedUserApiKey, InternalIdentityClaims, MacroAuthorizationError, ValidatedCredential,
+    use rox_authorization::{
+        AuthorizedUserApiKey, InternalIdentityClaims, RoxAuthorizationError, ValidatedCredential,
         ValidatedIdentity,
     };
     use model::user::UserContext;
@@ -3719,11 +3719,11 @@ mod tests {
         }
     }
 
-    impl MacroAuthorizationService for TestAuthService {
+    impl RoxAuthorizationService for TestAuthService {
         async fn authorize(
             &self,
             jwt: &str,
-        ) -> Result<UserContext, Report<MacroAuthorizationError>> {
+        ) -> Result<UserContext, Report<RoxAuthorizationError>> {
             self.authorize_identity(jwt).await.map(|cred| UserContext {
                 user_id: cred.identity.user_id,
                 fusion_user_id: cred.identity.fusion_user_id,
@@ -3735,10 +3735,10 @@ mod tests {
         async fn authorize_identity(
             &self,
             jwt: &str,
-        ) -> Result<ValidatedCredential, Report<MacroAuthorizationError>> {
+        ) -> Result<ValidatedCredential, Report<RoxAuthorizationError>> {
             if jwt == "agent-token" {
                 return Ok(ValidatedCredential {
-                    origin: CredentialOrigin::MacroApiJwt,
+                    origin: CredentialOrigin::RoxApiJwt,
                     identity: ValidatedIdentity {
                         agent_id: Some(BotId::new_from_uuid(Uuid::now_v7())),
                         agent_via: Some("TestAgent".to_owned()),
@@ -3753,22 +3753,22 @@ mod tests {
             if let Some(email) = self.tokens.get(jwt) {
                 return Ok(ValidatedCredential::session(user_ctx(email)));
             }
-            Err(Report::new(MacroAuthorizationError::InvalidCredentials))
+            Err(Report::new(RoxAuthorizationError::InvalidCredentials))
         }
 
         async fn authorize_internal(
             &self,
             _provided_key: &str,
             _claims: InternalIdentityClaims,
-        ) -> Result<Option<UserContext>, Report<MacroAuthorizationError>> {
-            Err(Report::new(MacroAuthorizationError::InvalidCredentials))
+        ) -> Result<Option<UserContext>, Report<RoxAuthorizationError>> {
+            Err(Report::new(RoxAuthorizationError::InvalidCredentials))
         }
 
         async fn authorize_user_api_key(
             &self,
             _api_key: &str,
-        ) -> Result<AuthorizedUserApiKey, Report<MacroAuthorizationError>> {
-            Err(Report::new(MacroAuthorizationError::InvalidCredentials))
+        ) -> Result<AuthorizedUserApiKey, Report<RoxAuthorizationError>> {
+            Err(Report::new(RoxAuthorizationError::InvalidCredentials))
         }
     }
 
@@ -3780,7 +3780,7 @@ mod tests {
     impl AccountIdResolver for MapAccountResolver {
         async fn resolve_account_id(
             &self,
-            user: &MacroUserAuthentication,
+            user: &RoxUserAuthentication,
         ) -> Result<Option<Uuid>, InferenceKeyError> {
             Ok(self.accounts.get(&user.user_context.user_id).copied())
         }
@@ -4061,7 +4061,7 @@ mod tests {
         let auth = TestAuthService::new(tokens);
         let mut state = AccountCabinetState::new(
             pool,
-            MacroAuthorizationState::new(Arc::new(auth)),
+            RoxAuthorizationState::new(Arc::new(auth)),
             Arc::new(MapAccountResolver { accounts }),
         );
         state.invite_keyring = Some(InviteLinkV2Keyring::ephemeral_for_tests());
@@ -4798,7 +4798,7 @@ mod tests {
 
         let mut state = AccountCabinetState::new(
             pool.clone(),
-            MacroAuthorizationState::new(Arc::new(TestAuthService::new(tokens))),
+            RoxAuthorizationState::new(Arc::new(TestAuthService::new(tokens))),
             Arc::new(MapAccountResolver { accounts }),
         );
         state.invite_keyring = None;

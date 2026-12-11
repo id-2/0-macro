@@ -31,8 +31,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::Utc;
-use macro_authorization::INTERNAL_API_KEY_HEADER;
-use macro_user_id::handle::{MailboxHandle, ROX_MAIL_DOMAIN};
+use rox_authorization::INTERNAL_API_KEY_HEADER;
+use rox_user_id::handle::{MailboxHandle, ROX_MAIL_DOMAIN};
 use model::response::ErrorResponse;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;

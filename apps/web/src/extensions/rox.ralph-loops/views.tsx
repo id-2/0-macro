@@ -1,6 +1,6 @@
 // SolidJS UI contributions for `rox.ralph-loops`.
 
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { createSignal, For, Show } from 'solid-js';
 import {
   isValidMaxRounds,

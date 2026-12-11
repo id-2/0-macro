@@ -148,13 +148,13 @@ fn update_body_asks_the_router_for_a_macro_call() {
 
     let request: UpdateCalendarEventRequest =
         serde_json::from_value(update_body(None, &patch, &CalendarUpdateScope::All, true)).unwrap();
-    assert!(request.macro_call);
+    assert!(request.rox_call);
     assert_eq!(request.title.as_deref(), Some("Renamed"));
 
     let request: UpdateCalendarEventRequest =
         serde_json::from_value(update_body(None, &patch, &CalendarUpdateScope::All, false))
             .unwrap();
-    assert!(!request.macro_call);
+    assert!(!request.rox_call);
 }
 
 #[test]
@@ -312,35 +312,35 @@ fn unrecognized_failures_are_classified_by_status() {
 fn create_body_asks_for_a_macro_call_only_when_requested() {
     let request: CreateCalendarEventRequest =
         serde_json::from_value(create_body(None, None, &sample_draft(), true)).unwrap();
-    assert!(request.macro_call);
+    assert!(request.rox_call);
     let request: CreateCalendarEventRequest =
         serde_json::from_value(create_body(None, None, &sample_draft(), false)).unwrap();
-    assert!(!request.macro_call);
+    assert!(!request.rox_call);
 }
 
 #[test]
-fn macro_call_failures_round_trip_to_the_meeting_link_error() {
-    let api_error = CalendarMutationApiError::from(MacroCallEventError::MeetingLink(
+fn rox_call_failures_round_trip_to_the_meeting_link_error() {
+    let api_error = CalendarMutationApiError::from(RoxCallEventError::MeetingLink(
         MeetingLinkError::Failed("down".to_string()),
     ));
     let body = serde_json::to_string(&api_error).unwrap();
-    let parsed = macro_call_error_from_response(StatusCode::SERVICE_UNAVAILABLE, Some(body));
+    let parsed = rox_call_error_from_response(StatusCode::SERVICE_UNAVAILABLE, Some(body));
     assert!(matches!(
         parsed,
-        MacroCallEventError::MeetingLink(MeetingLinkError::Failed(_))
+        RoxCallEventError::MeetingLink(MeetingLinkError::Failed(_))
     ));
 
     let api_error = CalendarMutationApiError::from(CalendarMutationError::NoWritableCalendar);
     let body = serde_json::to_string(&api_error).unwrap();
-    let parsed = macro_call_error_from_response(StatusCode::CONFLICT, Some(body));
+    let parsed = rox_call_error_from_response(StatusCode::CONFLICT, Some(body));
     assert!(matches!(
         parsed,
-        MacroCallEventError::Calendar(CalendarMutationError::NoWritableCalendar)
+        RoxCallEventError::Calendar(CalendarMutationError::NoWritableCalendar)
     ));
 
-    let parsed = macro_call_error_from_response(StatusCode::SERVICE_UNAVAILABLE, None);
+    let parsed = rox_call_error_from_response(StatusCode::SERVICE_UNAVAILABLE, None);
     assert!(matches!(
         parsed,
-        MacroCallEventError::Calendar(CalendarMutationError::Retryable(_))
+        RoxCallEventError::Calendar(CalendarMutationError::Retryable(_))
     ));
 }

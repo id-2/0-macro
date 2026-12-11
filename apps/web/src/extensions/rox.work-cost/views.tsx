@@ -1,6 +1,6 @@
 // SolidJS views for `rox.work-cost` (B18).
 
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { createResource, type JSX, onCleanup, Show } from 'solid-js';
 import { loadWorkCostReport, type WorkCostReportView } from './model';
 

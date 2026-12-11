@@ -1,6 +1,6 @@
 // SolidJS views for `rox.session-handoff` (B15).
 
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { For, type JSX, Show } from 'solid-js';
 import type { HandoffSummary } from './model';
 

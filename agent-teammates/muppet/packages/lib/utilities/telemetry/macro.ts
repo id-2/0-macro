@@ -1,14 +1,14 @@
 /**
  * Wake telemetry through Rox's own telemetry framework,
- * `@macro-inc/observability` (`packages/observability` in the Macro
+ * `@rox-one/observability` (`packages/observability` in the Macro
  * repository): a wake is one of its spans, and each record one of its logs,
  * so muppet has no exporter, batching or OpenTelemetry dependency of its own.
  *
  * The framework is one object for the whole process, so the agent sets it up
  * at its entrypoint and hands it in:
  *
- *     import { Telemetry } from "@macro-inc/observability";
- *     import { createNodeTracingProvider } from "@macro-inc/observability/node";
+ *     import { Telemetry } from "@rox-one/observability";
+ *     import { createNodeTracingProvider } from "@rox-one/observability/node";
  *
  *     const config = {
  *       serviceName: "pr-factory",                       // the system
@@ -38,8 +38,8 @@ import { attributes, line, type Value } from "./attributes.ts";
 import type {
 	Attribute,
 	Attributes,
-	MacroSpan,
-	MacroTelemetry,
+	RoxSpan,
+	RoxTelemetry,
 } from "./framework.ts";
 import type { Sink, Spans } from "./index.ts";
 import type { WakeRecord } from "./record.ts";
@@ -66,15 +66,15 @@ const logged = (record: WakeRecord): Attributes =>
 export const macroTelemetry = ({
 	telemetry,
 }: {
-	/** `Telemetry` from `@macro-inc/observability`, already initialised. */
-	readonly telemetry: MacroTelemetry;
+	/** `Telemetry` from `@rox-one/observability`, already initialised. */
+	readonly telemetry: RoxTelemetry;
 }): {
 	readonly spans: Spans;
 	readonly sink: Sink;
 	/** Resolves once what is waiting has been sent, or given up on. For a process about to exit. */
 	readonly flush: () => Promise<void>;
 } => {
-	const open = new Map<string, MacroSpan>();
+	const open = new Map<string, RoxSpan>();
 
 	const log = (record: WakeRecord): void => {
 		const message = line(record);
@@ -87,7 +87,7 @@ export const macroTelemetry = ({
 
 	return {
 		spans: ({ wake, name, startedAtMs, parent }) => {
-			const start = (): MacroSpan =>
+			const start = (): RoxSpan =>
 				telemetry.span(name, { startTime: startedAtMs });
 			const span =
 				parent?.traceId === undefined || parent.spanId === undefined

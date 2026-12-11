@@ -29,7 +29,7 @@ use base64::{
 };
 use chrono::{DateTime, Duration, Utc};
 use hmac::{Hmac, Mac};
-use macro_user_id::handle::MailboxHandle;
+use rox_user_id::handle::MailboxHandle;
 use rand::RngCore;
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
@@ -161,7 +161,7 @@ impl InviteLinkV2Keyring {
     /// explicitly set for single-node local development.
     #[allow(
         clippy::disallowed_methods,
-        reason = "domain-layer env loader; callers with macro_env_var can pass a lookup via try_from_env_with_lookup"
+        reason = "domain-layer env loader; callers with rox_env_var can pass a lookup via try_from_env_with_lookup"
     )]
     pub fn try_from_env() -> Result<Self, InviteLinkV2KeyringError> {
         Self::try_from_env_with_lookup(|key| std::env::var(key).ok())
@@ -169,8 +169,8 @@ impl InviteLinkV2Keyring {
 
     /// Loads stable invite keys using a custom environment lookup closure.
     ///
-    /// Composition roots with `macro_env_var` should pass
-    /// `|key| macro_env_var::optional_read_env_var(key).ok().flatten()` so
+    /// Composition roots with `rox_env_var` should pass
+    /// `|key| rox_env_var::optional_read_env_var(key).ok().flatten()` so
     /// `APP_SECRETS_JSON` overrides are honored.
     pub fn try_from_env_with_lookup<F>(mut lookup: F) -> Result<Self, InviteLinkV2KeyringError>
     where

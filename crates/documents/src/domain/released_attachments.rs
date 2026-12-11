@@ -21,7 +21,7 @@
 //! lists drop the trashed ones and nothing else reacts per document.
 
 use super::events::{DocumentMacroEvent, EmailAttachmentsReleasedMetadata};
-use macro_event_broker::MacroEventBroker;
+use rox_event_broker::RoxEventBroker;
 use std::future::Future;
 
 pub mod orphans;
@@ -91,7 +91,7 @@ pub struct ReleasedAttachmentService<R, B> {
     broker: B,
 }
 
-impl<R: ReleasedAttachmentRepo, B: MacroEventBroker> ReleasedAttachmentService<R, B> {
+impl<R: ReleasedAttachmentRepo, B: RoxEventBroker> ReleasedAttachmentService<R, B> {
     /// Build the service over its queue storage and the event broker.
     pub fn new(repo: R, broker: B) -> Self {
         Self { repo, broker }

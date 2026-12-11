@@ -16,17 +16,17 @@ mod test;
 
 /// The name the harness gives Rox's own MCP server in the ACP list.
 ///
-/// Restated from `agent_harness::MACRO_MCP_NAME` rather than imported - this
+/// Restated from `agent_harness::ROX_MCP_NAME` rather than imported - this
 /// crate is a runtime the harness drives, not a dependant of it - and pinned
 /// equal by a test in the composition root, which sees both. Rox's tools are
 /// native here (see [`ai_tools::all_tools`]), so the entry is skipped: dialing
 /// it would give the model every Rox tool twice.
-pub const MACRO_MCP_NAME: &str = "macro";
+pub const ROX_MCP_NAME: &str = "macro";
 
 /// The name the harness gives its internal MCP server (code mode, reviews),
 /// which gates its own tools; every other server (connected apps, custom
 /// servers, previews) is reached through the egress proxy.
-pub const MACRO_INTERNAL_MCP_NAME: &str = "macro_internal";
+pub const ROX_INTERNAL_MCP_NAME: &str = "rox_internal";
 
 /// The servers this runtime should dial out of an ACP server list: HTTP
 /// entries other than Rox's own, each name once. SSE and stdio entries are
@@ -36,13 +36,13 @@ pub const MACRO_INTERNAL_MCP_NAME: &str = "macro_internal";
 /// A name is the first entry's: the harness lists its own servers first, and
 /// a tool's server is told by the name it registered under
 /// ([`mcp_toolset::RemoteMcpToolSet::server_of`]), so an owner's app whose
-/// slug repeats [`MACRO_INTERNAL_MCP_NAME`] must never be dialed under it.
+/// slug repeats [`ROX_INTERNAL_MCP_NAME`] must never be dialed under it.
 pub fn dialable_servers(servers: Vec<AcpMcpServer>) -> Vec<McpServerHttp> {
     let mut names = std::collections::BTreeSet::new();
     servers
         .into_iter()
         .filter_map(|server| match server {
-            AcpMcpServer::Http(http) if http.name == MACRO_MCP_NAME => None,
+            AcpMcpServer::Http(http) if http.name == ROX_MCP_NAME => None,
             AcpMcpServer::Http(http) if !names.insert(http.name.clone()) => {
                 tracing::warn!(server = %http.name, "a second MCP server under one name; skipped");
                 None
@@ -132,6 +132,6 @@ pub fn has_code_mode_tools(tools: Option<&RemoteMcpToolSet>) -> bool {
     tools.is_some_and(|tools| {
         CODE_MODE_MCP_TOOLS
             .iter()
-            .all(|name| tools.server_of(name) == Some(MACRO_INTERNAL_MCP_NAME))
+            .all(|name| tools.server_of(name) == Some(ROX_INTERNAL_MCP_NAME))
     })
 }

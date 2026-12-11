@@ -1,5 +1,5 @@
 // Client-side format router, read-only gate, and resource tracker for `rox.office-readonly` (D23).
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export type OfficeFormat = 'docx' | 'xlsx' | 'pptx';
 export type ViewerPlatform = 'web' | 'desktop' | 'ios' | 'android';

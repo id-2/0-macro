@@ -1,7 +1,7 @@
 import { CellMentionEditor } from '@app/components/cell-text-editor/CellMentionEditor';
 import type { CellTextEditorProps } from '@app/components/cell-text-editor/types';
 import {
-  type MacroMentionLinkResolver,
+  type RoxMentionLinkResolver,
   useMacroMentionLinkResolver,
 } from '@components/app/split-layout/split-router/mention-links';
 import { DocumentMention } from '@core/component/LexicalMarkdown/component/decorator/DocumentMention';
@@ -20,7 +20,7 @@ import {
   type CellDateMention,
   cellTextParts,
   encodeCellMention,
-} from '@macro-inc/spreadsheet/cell-mentions';
+} from '@rox-one/spreadsheet/cell-mentions';
 import { For, Suspense } from 'solid-js';
 import type { SpreadsheetMentions } from './context/spreadsheet-mentions';
 import { SpreadsheetCellLinks } from './spreadsheet-cell-links';
@@ -28,7 +28,7 @@ import { DateMentionMenu } from './views/DateMentionMenu';
 
 export function linkMentions(
   value: string,
-  resolveAppLink?: MacroMentionLinkResolver
+  resolveAppLink?: RoxMentionLinkResolver
 ): string {
   if (value.startsWith('=')) return value;
   return cellTextParts(value)

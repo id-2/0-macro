@@ -409,7 +409,7 @@ export type AppEvents = {
   /**
    * A notification was opened: from the app's lists and stacks (`in_app`), a
    * browser notification, or a native iOS, Android or macOS notification tap
-   * (`native_push`, counted once its navigation applies; `macro_device` tells
+   * (`native_push`, counted once its navigation applies; `rox_device` tells
    * the platforms apart).
    */
   notification_opened: {

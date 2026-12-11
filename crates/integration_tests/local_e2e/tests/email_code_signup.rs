@@ -253,5 +253,5 @@ async fn connect_db(config: &LocalE2eConfig) -> anyhow::Result<PgPool> {
         .max_connections(2)
         .connect(&database_url)
         .await
-        .context("failed to connect to MacroDB for the email code signup E2E")
+        .context("failed to connect to RoxDB for the email code signup E2E")
 }

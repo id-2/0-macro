@@ -1,8 +1,8 @@
 import { ListEntity } from '@app/features/entity/composed/ListEntity';
 import { ListEntityNoopMetadataProvider } from '@app/features/entity/composed/list-entity/list-entity-metadata-provider';
 import type { EntityData } from '@app/features/entity/types/entity';
-import { macroDarkTheme } from '@app/features/theme/themes/macro-dark';
-import { macroLightTheme } from '@app/features/theme/themes/macro-light';
+import { macroDarkTheme } from '@app/features/theme/themes/rox-dark';
+import { macroLightTheme } from '@app/features/theme/themes/rox-light';
 import { AnalyticsContextProvider } from '@app/lib/analytics/analytics-context';
 import { PosthogProvider } from '@app/lib/analytics/posthog';
 import { EmailLinksContextProvider } from '@core/context/emailLinks';

@@ -40,7 +40,7 @@ connection_gateway = []
 default = ["connection_gateway", "delete_document_worker", "location_check"]
 delete_document_worker = []
 local = ["local_auth"]
-local_auth = ["macro_authorization/local_auth"]
+local_auth = ["rox_authorization/local_auth"]
 location_check = []
 
 [dependencies]
@@ -190,32 +190,32 @@ jsonwebtoken = { workspace = true }
 lexical_client = { path = "../../crates/lexical_client" }
 lexical_mention_extractor = { path = "../../crates/lexical_mention_extractor" }
 lru = { workspace = true }
-macro_auth = { path = "../../crates/macro_auth" }
-macro_authorization = { path = "../../crates/macro_authorization", features = [
+rox_auth = { path = "../../crates/rox_auth" }
+rox_authorization = { path = "../../crates/rox_authorization", features = [
   "postgres",
 ] }
-macro_aws_config = { path = "../../crates/macro_aws_config", features = ["s3"] }
-macro_axum_utils = { path = "../../crates/macro_axum_utils" }
-macro_config = { path = "../../crates/macro_config" }
-macro_cors = { path = "../../crates/macro_cors" }
-macro_db_client = { path = "../../crates/macro_db_client" }
-macro_entrypoint = { path = "../../crates/macro_entrypoint" }
-macro_env = { path = "../../crates/macro_env" }
-macro_env_var = { path = "../../crates/macro_env_var" }
-macro_event_broker = { path = "../../crates/macro_event_broker" }
-macro_middleware = { path = "../../crates/macro_middleware", default-features = false, features = [
+rox_aws_config = { path = "../../crates/rox_aws_config", features = ["s3"] }
+rox_axum_utils = { path = "../../crates/rox_axum_utils" }
+rox_config = { path = "../../crates/rox_config" }
+rox_cors = { path = "../../crates/rox_cors" }
+rox_db_client = { path = "../../crates/rox_db_client" }
+rox_entrypoint = { path = "../../crates/rox_entrypoint" }
+rox_env = { path = "../../crates/rox_env" }
+rox_env_var = { path = "../../crates/rox_env_var" }
+rox_event_broker = { path = "../../crates/rox_event_broker" }
+rox_middleware = { path = "../../crates/rox_middleware", default-features = false, features = [
   "cloud_storage",
 ] }
-macro_queues = { path = "../../crates/macro_queues" }
-macro_service_urls = { path = "../../crates/macro_service_urls" }
-macro_sha_count_client = { path = "../../crates/macro_sha_count_client" }
-macro_sync_service_jwt = { path = "../../crates/macro_sync_service_jwt" }
+rox_queues = { path = "../../crates/rox_queues" }
+rox_service_urls = { path = "../../crates/rox_service_urls" }
+rox_sha_count_client = { path = "../../crates/rox_sha_count_client" }
+rox_sync_service_jwt = { path = "../../crates/rox_sync_service_jwt" }
 opentelemetry = { workspace = true }
 tracing-opentelemetry = { workspace = true }
-macro_tower_layers = { path = "../../crates/macro_tower_layers" }
-macro_user_id = { path = "../../crates/macro_user_id" }
+rox_tower_layers = { path = "../../crates/rox_tower_layers" }
+rox_user_id = { path = "../../crates/rox_user_id" }
 mcp_client = { path = "../../crates/mcp_client" }
-macro_uuid = { path = "../../crates/macro_uuid" }
+rox_uuid = { path = "../../crates/rox_uuid" }
 mockall = { workspace = true }
 model = { path = "../../crates/model" }
 model-entity = { path = "../../crates/model-entity" }
@@ -331,8 +331,8 @@ sync_service_bebop_schema = { path = "../sync-service/bebop-schema" }
 tokio-tungstenite = { workspace = true }
 flate2 = "1"
 frecency = { path = "../../crates/frecency", features = ["mock"] }
-macro_auth = { path = "../../crates/macro_auth", features = ["testing"] }
-macro_db_migrator = { path = "../../crates/macro_db_migrator" }
+rox_auth = { path = "../../crates/rox_auth", features = ["testing"] }
+rox_db_migrator = { path = "../../crates/rox_db_migrator" }
 opentelemetry = { workspace = true, features = ["trace"] }
 opentelemetry_sdk = { workspace = true, features = ["testing", "trace"] }
 tracing-opentelemetry = { workspace = true }

@@ -56,7 +56,7 @@ It does not create teams or change Postgres.
 Ordinary container and stack restarts retain namespaces, mounts, auth roles,
 policies, values, versions, and TOTP seeds. Use `docker compose restart` with the
 instance's project and Compose files for a non-destructive restart. Set
-`MACRO_ENV_FILE` to the instance's absolute `local.generated.env` path when
+`ROX_ENV_FILE` to the instance's absolute `local.generated.env` path when
 invoking Compose manually; `--env-file` alone does not select the services'
 environment file. Compose
 `down` followed by `up` also preserves named volumes when `--volumes` is omitted.

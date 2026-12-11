@@ -28,7 +28,7 @@ use ai_toolset::{
     RequestContext, RequestSchema, SearchableTool, ToolCallError, ToolCallFuture, ToolInfo,
     ToolSet, ToolSetError,
 };
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use super::management::tool_error;
@@ -80,7 +80,7 @@ pub fn is_package_tool(tool_name: &str) -> bool {
 pub struct ExtensionToolSet {
     management: Arc<dyn ExtensionManagement>,
     decision: Arc<dyn HostToolDecision>,
-    user_id: MacroUserIdStr<'static>,
+    user_id: RoxUserIdStr<'static>,
     session_id: Option<Uuid>,
     tools: BTreeMap<String, PackageToolRegistration>,
 }
@@ -102,7 +102,7 @@ impl ExtensionToolSet {
     pub async fn for_caller(
         management: Arc<dyn ExtensionManagement>,
         decision: Arc<dyn HostToolDecision>,
-        user_id: MacroUserIdStr<'static>,
+        user_id: RoxUserIdStr<'static>,
         session_id: Option<Uuid>,
     ) -> Result<Self, ManagementError> {
         let caller = Caller::program(user_id.clone(), session_id);
@@ -445,7 +445,7 @@ impl PackageToolSource {
     /// tool and fails no turn.
     pub async fn for_turn(
         &self,
-        user_id: MacroUserIdStr<'static>,
+        user_id: RoxUserIdStr<'static>,
         session_id: Option<Uuid>,
     ) -> Option<ExtensionToolSet> {
         match ExtensionToolSet::for_caller(

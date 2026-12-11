@@ -122,7 +122,7 @@ fn no_invites_projection() -> Option<serde_json::Value> {
     }))
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn an_organizers_policy_reaches_every_macro_held_guest_copy(pool: PgPool) {
     let organizer_id = "macro|policy-organizer@example.com";
     let guest_id = "macro|policy-guest@example.com";
@@ -236,7 +236,7 @@ async fn an_organizers_policy_reaches_every_macro_held_guest_copy(pool: PgPool) 
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_guest_copy_keeps_its_organizers_policy_over_a_stale_one(pool: PgPool) {
     let organizer_id = "macro|stale-organizer@example.com";
     let guest_id = "macro|stale-guest@example.com";
@@ -291,7 +291,7 @@ async fn a_guest_copy_keeps_its_organizers_policy_over_a_stale_one(pool: PgPool)
     assert_eq!(stored_policy(&pool, guest).await.0, NO_INVITES);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_secondary_calendars_copy_decides_the_policy_of_its_meeting(pool: PgPool) {
     let organizer_id = "macro|secondary-organizer@example.com";
     let guest_id = "macro|secondary-guest@example.com";
@@ -352,7 +352,7 @@ async fn a_secondary_calendars_copy_decides_the_policy_of_its_meeting(pool: PgPo
     assert_eq!(stored_policy(&pool, guest).await.0, NO_INVITES);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_calendar_the_inbox_only_reads_decides_nothing(pool: PgPool) {
     let reader_id = "macro|policy-reader@example.com";
     let guest_id = "macro|policy-reader-guest@example.com";

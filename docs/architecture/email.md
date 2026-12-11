@@ -451,7 +451,7 @@ sanitization/color helpers delegate to the package through `@core/email`.
    `email-compose/core/draft-editor-html.ts`. A draft another client wrote
    carries that client's quoted thread as plain markup; it seeds from the
    server's replyless body, so the composer's own appended quote is the only one
-   sent. Bodies with a `.macro_quote` or only editor (`md-quote`) quotes seed
+   sent. Bodies with a `.rox_quote` or only editor (`md-quote`) quotes seed
    unchanged.
 
 ## Shared UI and explicit exceptions
@@ -743,7 +743,7 @@ of these cache files and retains its draft working copies and send attempts.
 
 ## Agent program reads of sign-in mail
 
-A program (`macro_authorization::is_program_run`) never reads one of Macro's
+A program (`rox_authorization::is_program_run`) never reads one of Macro's
 own sign-in emails: a sign-in code or verification link would let it sign in
 as the user. Every email-service response, and the storage service's REST
 `/items` and `/search` responses, pass `rewrite_program_json` with
@@ -756,7 +756,7 @@ message, and GraphQL refuses programs. A person reads the email whole.
 
 An agent's program (a token with agent attribution, or a code-mode request
 marked by `x-macro-code-execution` whose token signs no program;
-`macro_authorization::is_agent_run`) never sends
+`rox_authorization::is_agent_run`) never sends
 an email the user has not seen. The REST send (`POST /email/messages`) and the
 calendar invite forward (`POST /email/calendar-events/{event_id}/forward`)
 answer it 403. It sends through a session review (`execution.reviews.create({kind:

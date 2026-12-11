@@ -1,5 +1,5 @@
 use super::*;
-use macro_user_id::{cowlike::CowLike, user_id::MacroUserIdStr};
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// The key that gated human admission before the rollout completed. Nothing
@@ -11,7 +11,7 @@ struct UnreadFlags {
     loads: AtomicUsize,
 }
 impl FeatureFlags for UnreadFlags {
-    async fn load(&self, _: &MacroUserIdStr<'_>) -> Result<FlagSnapshot, rootcause::Report> {
+    async fn load(&self, _: &RoxUserIdStr<'_>) -> Result<FlagSnapshot, rootcause::Report> {
         self.loads.fetch_add(1, Ordering::SeqCst);
         Err(rootcause::report!("synthetic flag load failure"))
     }
@@ -42,7 +42,7 @@ struct AgentFlags {
     loads: AtomicUsize,
 }
 impl FeatureFlags for AgentFlags {
-    async fn load(&self, user: &MacroUserIdStr<'_>) -> Result<FlagSnapshot, rootcause::Report> {
+    async fn load(&self, user: &RoxUserIdStr<'_>) -> Result<FlagSnapshot, rootcause::Report> {
         assert_eq!(user.as_ref(), "macro|agent@example.test");
         self.loads.fetch_add(1, Ordering::SeqCst);
         self.result
@@ -81,7 +81,7 @@ async fn agent_vault_requires_only_its_own_key_and_fails_closed() {
             },
             provider_configured: true,
         };
-        let agent = MacroUserIdStr::parse_from_str("macro|agent@example.test")
+        let agent = RoxUserIdStr::parse_from_str("macro|agent@example.test")
             .unwrap()
             .into_owned();
         assert_eq!(availability.agent_vault_enabled(&agent).await, expected);
@@ -91,7 +91,7 @@ async fn agent_vault_requires_only_its_own_key_and_fails_closed() {
 
 #[tokio::test]
 async fn local_snapshot_turns_on_the_agent_vault_key_and_nothing_else() {
-    let user = MacroUserIdStr::parse_from_str("macro|human@example.test")
+    let user = RoxUserIdStr::parse_from_str("macro|human@example.test")
         .unwrap()
         .into_owned();
     let snapshot = LocalPasswordsFlags.load(&user).await.unwrap();

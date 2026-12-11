@@ -1,5 +1,5 @@
 import type { MessageData } from '@core/messages/types';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { useLiveBotSender } from '@queries/bots/profiles';
 import {
   getBotDisplayName,
@@ -27,7 +27,7 @@ export function MessageSenderName(props: SenderNameProps) {
 }
 
 export function SenderName(props: { message: MessageData }) {
-  const macroId = () => tryMacroId(props.message.sender_id);
+  const macroId = () => tryRoxId(props.message.sender_id);
   const displayName = () => getDisplayName(macroId());
   const sender = useLiveBotSender(
     () => props.message.sender ?? senderFromStorageId(props.message.sender_id)

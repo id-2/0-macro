@@ -10,7 +10,7 @@ async fn allowed(pool: &PgPool, team: Uuid, threads: &[Uuid]) -> anyhow::Result<
     Ok(sqlx::query_scalar!(r#"SELECT id AS "id!" FROM unnest($2::uuid[]) ids(id) WHERE crm_email_thread_allowed($1,id) ORDER BY id"#,team,threads).fetch_all(pool).await?)
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn previews_are_consent_free_count_only_and_match_committed_eligibility_for_all_selectors(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -111,7 +111,7 @@ async fn previews_are_consent_free_count_only_and_match_committed_eligibility_fo
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn preview_snapshot_is_stable_across_import_and_cannot_publish_after_privacy_change(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -189,7 +189,7 @@ async fn preview_snapshot_is_stable_across_import_and_cannot_publish_after_priva
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn preview_retries_replacement_cancellation_and_expiry_are_bounded(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -233,7 +233,7 @@ async fn preview_retries_replacement_cancellation_and_expiry_are_bounded(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn unmatched_preview_stops_at_raw_thread_budget_instead_of_scanning_until_a_match(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -255,7 +255,7 @@ async fn unmatched_preview_stops_at_raw_thread_budget_instead_of_scanning_until_
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn all_mail_preview_matches_current_eligibility_and_live_target_edits_invalidate_it(
     pool: PgPool,
 ) -> anyhow::Result<()> {

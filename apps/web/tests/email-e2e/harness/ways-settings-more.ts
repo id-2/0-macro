@@ -125,7 +125,7 @@ const MICROSOFT_SCOPES = [
   'Mail.ReadWrite',
 ];
 
-const CLIENT = { client_id: 'macro-e2e', client_secret: 'secret' };
+const CLIENT = { client_id: 'rox-e2e', client_secret: 'secret' };
 
 /** The address of the Google account a consent finished with. */
 async function consentedAddress(

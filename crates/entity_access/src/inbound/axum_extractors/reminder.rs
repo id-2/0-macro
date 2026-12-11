@@ -7,8 +7,8 @@ use axum::{
     extract::{FromRef, FromRequestParts, Path},
     http::request::Parts,
 };
-use macro_authorization::{
-    AnyPrincipal, MacroAuthorization, MacroAuthorizationService, MacroAuthorizationState,
+use rox_authorization::{
+    AnyPrincipal, RoxAuthorization, RoxAuthorizationService, RoxAuthorizationState,
     OptionalMacroAuthorizationExtractor,
 };
 use tracing::Level;
@@ -47,8 +47,8 @@ where
     T: RequiredPermission,
     Arc<Svc>: FromRef<S>,
     Svc: EntityAccessService,
-    MacroAuthorizationState<Auth>: FromRef<S>,
-    Auth: MacroAuthorizationService,
+    RoxAuthorizationState<Auth>: FromRef<S>,
+    Auth: RoxAuthorizationService,
     S: Send + Sync + 'static,
 {
     type Rejection = ExtractorError;
@@ -72,7 +72,7 @@ where
                 })?;
         let reminder_id = id.to_string();
 
-        if let Some(MacroAuthorization::Bot(_)) = authorization.authorization.as_ref() {
+        if let Some(RoxAuthorization::Bot(_)) = authorization.authorization.as_ref() {
             return Err(ExtractorError::UnauthorizedWithMessage(
                 "bots cannot access reminders",
             ));
@@ -89,7 +89,7 @@ where
         let Some(user_id) = authorization
             .authorization
             .as_ref()
-            .and_then(MacroAuthorization::acting_user)
+            .and_then(RoxAuthorization::acting_user)
             .map(|user| user.macro_user_id.clone())
         else {
             return Err(ExtractorError::Unauthorized);

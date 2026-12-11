@@ -4,7 +4,7 @@ const NAMES: Record<string, string> = {
   'macro|open@example.com': 'Olive Open',
 };
 
-export function tryMacroId(id: string) {
+export function tryRoxId(id: string) {
   return id;
 }
 export function idToEmail(id: string) {

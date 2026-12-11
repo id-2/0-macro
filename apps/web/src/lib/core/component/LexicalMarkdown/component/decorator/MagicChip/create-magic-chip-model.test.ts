@@ -1,4 +1,4 @@
-import type { MagicChipDecoratorProps } from '@macro-inc/lexical-core';
+import type { MagicChipDecoratorProps } from '@rox-one/lexical-core';
 import {
   handleAgentSessionUpdated,
   invalidateAgentSessionMetadata,
@@ -66,7 +66,7 @@ vi.mock('@service-agent-harness/client', () => ({
   agentHarnessServiceClient: serviceClient,
 }));
 vi.mock('@core/user', () => ({
-  tryMacroId: (id: string) => (id.startsWith('macro|') ? id : undefined),
+  tryRoxId: (id: string) => (id.startsWith('macro|') ? id : undefined),
   getDisplayName: (id: string) =>
     id === 'macro|alice@rox.one' ? 'Alice Owner' : '',
 }));

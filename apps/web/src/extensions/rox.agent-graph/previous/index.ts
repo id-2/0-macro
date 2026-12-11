@@ -6,7 +6,7 @@ import {
   type Host,
   type HostEvent,
   type ObjectRef,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { closeGraphHub, getGraphHub, openGraphHub } from '../core/store';
 import { AgentGraphPanel, SettingsPage } from '../views';
 import manifestJson from './rox-extension.json';

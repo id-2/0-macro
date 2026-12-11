@@ -1,7 +1,7 @@
 // SolidJS views for `rox.session-search` (D02): split search panel with ACL-filtered
 // autocomplete suggestions + jump-to-message action, and settings view.
 
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import {
   createResource,
   createSignal,

@@ -33,7 +33,7 @@ PROMPT_GROUPS = [
     ("system", ["preamble", "identity", "session_instructions", "session_note", "opener_note", "memory",
                 "model_id", "connected_integrations", "unsectioned"]),
     ("macro prompt + area guides", ["macro_prompt"]),
-    ("<macro_sdk>", ["sdk_docs"]),
+    ("<rox_sdk>", ["sdk_docs"]),
     ("tools", ["tools.eager", "tools.loaded"]),
     ("history", ["history"]),
     ("tool results", ["tool_results"]),
@@ -173,7 +173,7 @@ def flags(turn, context, selections_fetched):
         found.append({
             "id": "no-sdk-index", "level": "warn",
             "text": f"No SDK index loaded: {count(selection['selected'])} entities selected "
-                    f"(status {selection['status']}), <macro_sdk> {count(selection['bytes'])} bytes, catalog only",
+                    f"(status {selection['status']}), <rox_sdk> {count(selection['bytes'])} bytes, catalog only",
         })
     elif selections_fetched and code_runs and not selection:
         found.append({"id": "no-docs-span", "level": "info",

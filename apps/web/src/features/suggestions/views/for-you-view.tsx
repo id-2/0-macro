@@ -20,7 +20,7 @@ import { RefreshSuggestions } from '../components/refresh-suggestions';
 import {
   DismissedSuggestion,
   DoneRow,
-  MacroRow,
+  RoxRow,
   ToDoRow,
 } from '../components/suggestion-row';
 import type { SuggestionItemParts } from '../context/suggestions-source';
@@ -219,7 +219,7 @@ export function ForYouView(props: {
           />
         </Match>
         <Match when={entry().suggestion.kind !== 'entity'}>
-          <MacroRow
+          <RoxRow
             suggestion={entry().suggestion}
             status={entry().status}
             busy={entry().busy}

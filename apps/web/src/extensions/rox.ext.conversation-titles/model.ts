@@ -4,7 +4,7 @@
 // - `model.call` + `sessions.rename` (via host adapter)
 // - Clean `deleteExtensionData`
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 import { publishRefresh } from './refresh';
 
 export const META_PREFIX = 'title-meta/';

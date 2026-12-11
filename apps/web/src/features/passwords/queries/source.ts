@@ -3,7 +3,7 @@ import { fetchWithToken } from '@core/util/fetchWithToken';
 import { thrownResultErrorHasCode, throwOnErr } from '@core/util/result';
 import { type ErrorResponseHandler, statusError } from '@core/util/safeFetch';
 import { sleep } from '@core/util/sleep';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import type { PasswordActivity as ActivityDto } from '@service-storage/generated/schemas/passwordActivity';
 import type { PasswordCreateFolderBody } from '@service-storage/generated/schemas/passwordCreateFolderBody';
 import { PasswordErrorCode } from '@service-storage/generated/schemas/passwordErrorCode';

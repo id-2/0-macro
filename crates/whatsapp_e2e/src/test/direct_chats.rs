@@ -26,7 +26,7 @@ async fn listed_customer_chat(world: &World) -> whatsapp_linked::domain::models:
         .await
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_direct_chat_imports_its_history_and_works_both_ways(pool: PgPool) {
     let world = World::new(pool).await;
     let replica = world.replica().await;

@@ -1,6 +1,6 @@
 use super::*;
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn thread_exclusion_is_retroactive_and_population_cannot_restore_it(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -104,7 +104,7 @@ async fn thread_exclusion_is_retroactive_and_population_cannot_restore_it(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn thread_exclusion_does_not_affect_teammates_copy_and_is_owner_only(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -188,7 +188,7 @@ async fn thread_exclusion_does_not_affect_teammates_copy_and_is_owner_only(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn excluded_threads_are_paged_by_id_and_removed_with_membership(
     pool: PgPool,
 ) -> anyhow::Result<()> {

@@ -1,6 +1,6 @@
 use super::*;
 use crate::domain::{dm::EnsureDmsSummary, ports::ChannelMutationErr};
-use macro_event_broker::{Event, MacroEvent as _, MacroEventCollection as _, MessageParts};
+use rox_event_broker::{Event, RoxEvent as _, RoxEventCollection as _, MessageParts};
 use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Default)]
@@ -43,8 +43,8 @@ impl MessageParts for TestMessage<'_> {
     }
 }
 
-fn user(value: &str) -> MacroUserIdStr<'static> {
-    MacroUserIdStr::try_from(value.to_string()).expect("valid user id")
+fn user(value: &str) -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from(value.to_string()).expect("valid user id")
 }
 
 fn member_joined() -> TeamsTopicForDms {

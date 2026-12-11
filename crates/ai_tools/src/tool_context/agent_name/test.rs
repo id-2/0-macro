@@ -3,12 +3,12 @@ use bots::{
     domain::{models::CreateBotRequest, service::BotServiceImpl},
     outbound::pg_bots_repo::PgBotsRepo,
 };
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
-use macro_event_broker::NoopMacroEventBroker;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
+use rox_event_broker::NoopMacroEventBroker;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn agents_are_named_by_their_own_bot_rows(pool: PgPool) -> anyhow::Result<()> {
     let macro_user_id = uuid::Uuid::now_v7();
     sqlx::query(
@@ -23,7 +23,7 @@ async fn agents_are_named_by_their_own_bot_rows(pool: PgPool) -> anyhow::Result<
     .bind(macro_user_id)
     .execute(&pool)
     .await?;
-    let owner = MacroUserIdStr::try_from("macro|owner@example.com".to_owned())?;
+    let owner = RoxUserIdStr::try_from("macro|owner@example.com".to_owned())?;
 
     let bots = BotServiceImpl::new(
         PgBotsRepo::new(pool.clone()),
@@ -64,7 +64,7 @@ async fn agents_are_named_by_their_own_bot_rows(pool: PgPool) -> anyhow::Result<
         Some("Cursor".to_owned())
     );
     // First-party bots keep their constant names; no lookup.
-    assert_eq!(agent_name(&bots, bot_id::MACRO_AI_BOT_ID).await, None);
+    assert_eq!(agent_name(&bots, bot_id::ROX_AI_BOT_ID).await, None);
     // A deleted or unknown agent has no name to present.
     assert_eq!(
         agent_name(&bots, BotId::new_from_uuid(uuid::Uuid::now_v7())).await,

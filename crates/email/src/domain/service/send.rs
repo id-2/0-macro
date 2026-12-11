@@ -4,7 +4,7 @@ use crate::domain::{
     ports::{EmailMessageEnqueuer, EmailRepo},
 };
 use frecency::domain::ports::FrecencyQueryService;
-use macro_event_broker::MacroEventBroker;
+use rox_event_broker::RoxEventBroker;
 
 use super::EmailServiceImpl;
 
@@ -14,14 +14,14 @@ where
     U: FrecencyQueryService,
     E: EmailMessageEnqueuer,
     CS: crm::domain::service::CrmService,
-    B: MacroEventBroker,
+    B: RoxEventBroker,
     anyhow::Error: From<T::Err>,
     anyhow::Error: From<E::Err>,
 {
     #[tracing::instrument(skip_all, err)]
     pub(crate) async fn send_message_for_user_impl(
         &self,
-        macro_id: macro_user_id::user_id::MacroUserIdStr<'static>,
+        macro_id: rox_user_id::user_id::RoxUserIdStr<'static>,
         link_id: Option<uuid::Uuid>,
         mut input: CreateDraftInput,
     ) -> Result<CreatedDraft, EmailErr> {

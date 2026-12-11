@@ -1,6 +1,6 @@
 use super::*;
 use crate::domain::mailbox::projection::*;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::HashSet;
 
 impl MailboxProjectionRepository for PgMailboxSync {
@@ -68,7 +68,7 @@ impl MailboxProjectionRepository for PgMailboxSync {
         let mut viewers = HashSet::from([link.macro_id.clone()]);
         for delegate in delegates {
             viewers
-                .insert(MacroUserIdStr::try_from(delegate).map_err(|_| MailboxError::Persistence)?);
+                .insert(RoxUserIdStr::try_from(delegate).map_err(|_| MailboxError::Persistence)?);
         }
         let message_id = match &lease.event {
             ProjectionEvent::Message { message_id, .. }

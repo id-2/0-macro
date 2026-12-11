@@ -32,7 +32,7 @@ fn claude_code_reads_its_namespaced_tool_name() {
 }
 
 #[test]
-fn macro_inmem_reads_its_namespaced_tool_name() {
+fn rox_inmem_reads_its_namespaced_tool_name() {
     let frame = Frame::new().meta(json!({"macro": {"toolName": "ReadContent"}}));
     assert_eq!(
         Harness::Macro.reader().reported_tool_name(&frame.view()),

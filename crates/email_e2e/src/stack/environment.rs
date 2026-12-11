@@ -8,7 +8,7 @@ use outlook_emulator::OutlookEmulator;
 use rootcause::prelude::*;
 
 use crate::infra::sqs::Queues;
-use crate::macro_services::{CONNECTION_GATEWAY, DOCUMENT_STORAGE, MacroServices, STATIC_FILES};
+use crate::rox_services::{CONNECTION_GATEWAY, DOCUMENT_STORAGE, RoxServices, STATIC_FILES};
 
 /// The key the scenario's requests and the services' calls to each other
 /// carry.
@@ -20,7 +20,7 @@ const ATTACHMENT_BUCKET: &str = "email-attachments";
 pub(crate) const UPLOADS_BUCKET: &str = "uploads";
 /// The local stack's public key for Macro API tokens. The services only
 /// parse it when such a token arrives.
-const MACRO_API_TOKEN_PUBLIC_KEY: &str = include_str!(
+const ROX_API_TOKEN_PUBLIC_KEY: &str = include_str!(
     "../../../../tooling/xtask/crates/xtask_local/src/local/identity/macro-api-token.local.public.pem"
 );
 /// An RSA key for signing attachment links, which the CDN stand-in does not
@@ -101,7 +101,7 @@ pub(crate) struct Addresses<'a> {
     pub(crate) cdn_url: String,
     pub(crate) gmail: &'a GmailEmulator,
     pub(crate) outlook: &'a OutlookEmulator,
-    pub(crate) macro_services: &'a MacroServices,
+    pub(crate) rox_services: &'a RoxServices,
     pub(crate) queues: &'a Queues,
 }
 
@@ -109,7 +109,7 @@ pub(crate) struct Addresses<'a> {
 pub(crate) fn service_env(addresses: &Addresses<'_>) -> BTreeMap<String, String> {
     let gmail = addresses.gmail.base_url();
     let outlook = addresses.outlook.base_url();
-    let services = addresses.macro_services;
+    let services = addresses.rox_services;
 
     let mut env: BTreeMap<String, String> = [
         ("ENVIRONMENT", "local".to_owned()),
@@ -118,7 +118,7 @@ pub(crate) fn service_env(addresses: &Addresses<'_>) -> BTreeMap<String, String>
         ("RUST_LOG", "info".to_owned()),
         ("NO_COLOR", "1".to_owned()),
         ("PORT", addresses.port.to_string()),
-        ("MACRO_DB_URL", addresses.database_url.clone()),
+        ("ROX_DB_URL", addresses.database_url.clone()),
         ("REDIS_URI", addresses.redis_url.clone()),
         ("KAFKA_BROKERS", addresses.kafka_brokers.clone()),
         ("LOCAL_AWS_URL", addresses.aws_url.clone()),
@@ -147,10 +147,10 @@ pub(crate) fn service_env(addresses: &Addresses<'_>) -> BTreeMap<String, String>
         ("AUDIENCE", "email-e2e".to_owned()),
         ("ISSUER", "email-e2e".to_owned()),
         ("JWT_SECRET_KEY", "email-e2e".to_owned()),
-        ("MACRO_API_TOKEN_ISSUER", "email-e2e".to_owned()),
+        ("ROX_API_TOKEN_ISSUER", "email-e2e".to_owned()),
         (
-            "MACRO_API_TOKEN_PUBLIC_KEY",
-            MACRO_API_TOKEN_PUBLIC_KEY.to_owned(),
+            "ROX_API_TOKEN_PUBLIC_KEY",
+            ROX_API_TOKEN_PUBLIC_KEY.to_owned(),
         ),
         // Production's values, except where a scenario would only wait.
         ("NOTIFICATIONS_ENABLED", "true".to_owned()),

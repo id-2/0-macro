@@ -3,7 +3,7 @@ import {
   type ExtensionManifest,
   type Host,
   type ObjectRef,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { sharedWorktreeRegistry } from '../../rox.git-worktrees/model';
 import { GitLabMrPanel, GitLabSettingsPage } from '../views';
 import previousManifest from './rox-extension.json';

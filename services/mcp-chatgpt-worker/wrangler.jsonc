@@ -2,9 +2,9 @@
  * The MCP server for ChatGPT: SDK-generated tools over Streamable HTTP, an
  * OAuth resource server whose tokens come from the harness's MCP broker.
  *
- * URLs mirror crates/macro_service_urls: RESOURCE_URL is
+ * URLs mirror crates/rox_service_urls: RESOURCE_URL is
  * McpChatgptServiceUrl + "/mcp", AUTHORIZATION_SERVER_URL is McpPublicUrl.
- * Service hosts come from the SDK for MACRO_ENV.
+ * Service hosts come from the SDK for ROX_ENV.
  *
  * Secrets (`wrangler secret put <NAME> --env <env>`):
  *   DD_API_KEY - optional; sent with trace exports to a Datadog intake
@@ -35,7 +35,7 @@
   },
   "vars": {
     "ENVIRONMENT": "local",
-    "MACRO_ENV": "local",
+    "ROX_ENV": "local",
     "RESOURCE_URL": "http://localhost:8103/mcp",
     "AUTHORIZATION_SERVER_URL": "http://localhost:8101",
     "TOOL_GROUPING": "entity",
@@ -45,7 +45,7 @@
     "local": {
       "vars": {
         "ENVIRONMENT": "local",
-        "MACRO_ENV": "local",
+        "ROX_ENV": "local",
         "RESOURCE_URL": "http://localhost:8103/mcp",
         "AUTHORIZATION_SERVER_URL": "http://localhost:8101",
         "TOOL_GROUPING": "entity",
@@ -58,7 +58,7 @@
       "workers_dev": true,
       "vars": {
         "ENVIRONMENT": "development",
-        "MACRO_ENV": "dev",
+        "ROX_ENV": "dev",
         "RESOURCE_URL": "https://mcp-chatgpt-worker-dev.macroverse.workers.dev/mcp",
         "AUTHORIZATION_SERVER_URL": "https://mcp-server-dev.rox.one",
         "TOOL_GROUPING": "entity",
@@ -71,7 +71,7 @@
       "workers_dev": true,
       "vars": {
         "ENVIRONMENT": "production",
-        "MACRO_ENV": "prod",
+        "ROX_ENV": "prod",
         "RESOURCE_URL": "https://mcp-chatgpt-worker.macroverse.workers.dev/mcp",
         "AUTHORIZATION_SERVER_URL": "https://mcp-server.rox.one",
         "TOOL_GROUPING": "entity",

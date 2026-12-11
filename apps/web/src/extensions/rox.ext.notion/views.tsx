@@ -1,6 +1,6 @@
 // SolidJS views for `rox.ext.notion` (D18).
 
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { createResource, For, Show } from 'solid-js';
 import {
   extractBlockCard,

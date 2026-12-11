@@ -4,7 +4,7 @@
 //! check the projection makes no transaction wait on another one it did not wait on before.
 
 use super::{DOC, DOC_2, MEMBER, OWNER, assert_exact, grant, insert_document, row, rows};
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 
 /// The ways two open transactions can reach commit.
@@ -114,7 +114,7 @@ async fn make_task(c: &mut PgConnection) -> Result<(), sqlx::Error> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("triggers"))
 )]
 async fn an_item_insert_and_a_grant_on_it_count_once_in_any_order(
@@ -140,7 +140,7 @@ async fn an_item_insert_and_a_grant_on_it_count_once_in_any_order(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("triggers"))
 )]
 async fn removing_or_moving_a_grant_while_its_item_is_inserted_leaves_no_row(
@@ -167,7 +167,7 @@ async fn removing_or_moving_a_grant_while_its_item_is_inserted_leaves_no_row(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("triggers"))
 )]
 async fn saves_subtypes_and_grants_on_one_item_compose_in_any_order(
@@ -211,7 +211,7 @@ async fn no_wait(c: &mut PgConnection) -> Result<(), sqlx::Error> {
 /// deadlocked writers that touch the grant afterwards: here, a document edit that saves, then
 /// changes the same grant a concurrent share added.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("triggers"))
 )]
 async fn a_share_does_not_wait_for_an_edit_holding_the_item(
@@ -243,7 +243,7 @@ async fn a_share_does_not_wait_for_an_edit_holding_the_item(
 /// The reverse order: a revoke holds the grant row, an edit saves the item and then waits for that
 /// grant. The revoke must commit without waiting for the edit.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("triggers"))
 )]
 async fn a_revoke_does_not_wait_for_an_edit_that_waits_for_it(
@@ -281,7 +281,7 @@ async fn a_revoke_does_not_wait_for_an_edit_that_waits_for_it(
 /// A bulk update that visits items in one order against a bulk share of the same items: the share
 /// commits while the update still holds its rows.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("triggers"))
 )]
 async fn a_bulk_share_does_not_wait_for_a_bulk_update(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -343,7 +343,7 @@ async fn wait_for_lock_waiters(pool: &PgPool) -> Result<(), sqlx::Error> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("triggers"))
 )]
 async fn large_writes_take_no_advisory_locks(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -386,7 +386,7 @@ async fn large_writes_take_no_advisory_locks(pool: PgPool) -> Result<(), sqlx::E
 /// here it waits for a row another transaction holds while that transaction commits a write to the
 /// same item.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("triggers"))
 )]
 async fn deferred_checks_run_before_the_commit_takes_buckets(
@@ -438,7 +438,7 @@ async fn deferred_checks_run_before_the_commit_takes_buckets(
 /// A transaction that truncated an input holds it exclusively until it commits; another commit
 /// must wait for that before taking a bucket the truncating transaction needs.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("triggers"))
 )]
 async fn a_truncate_and_a_commit_on_its_items_do_not_deadlock(
@@ -472,7 +472,7 @@ async fn a_truncate_and_a_commit_on_its_items_do_not_deadlock(
 
 /// Two transactions touching the same two items in opposite statement order commit together.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("triggers"))
 )]
 async fn commits_on_the_same_items_in_opposite_orders_both_finish(
@@ -523,7 +523,7 @@ async fn ids_sharing_a_22_bit_bucket(
 /// must not make a commit on an unrelated item wait. With 2^22 buckets a 200,000-item team share
 /// held about 5% of them for its 10-30 s rewrite.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("triggers"))
 )]
 async fn a_held_bucket_does_not_block_an_unrelated_item(pool: PgPool) -> Result<(), sqlx::Error> {

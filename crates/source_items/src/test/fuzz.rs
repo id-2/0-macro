@@ -4,7 +4,7 @@
 
 use super::assert_exact;
 use crate::audit;
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rand::{Rng, SeedableRng, rngs::StdRng};
 use sqlx::{PgConnection, PgPool, Postgres, Transaction};
 use std::collections::BTreeMap;
@@ -381,7 +381,7 @@ async fn run(pool: PgPool) -> Result<(), sqlx::Error> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../fixtures", scripts("triggers"))
 )]
 async fn random_concurrent_writes_keep_every_snapshot_exact(

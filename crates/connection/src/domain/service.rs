@@ -3,9 +3,9 @@
 use std::sync::Arc;
 
 use entity_access::domain::ports::EntityAccessService;
-use macro_user_id::{
+use rox_user_id::{
     lowercased::Lowercase,
-    user_id::{MacroUserId, MacroUserIdStr},
+    user_id::{RoxUserId, RoxUserIdStr},
 };
 
 use crate::domain::{
@@ -50,17 +50,17 @@ impl<E: EntityAccessService, Cgw: ConnectionGateway> ConnectionService
 
         // Filter out user who made the invalidation
         let users = match &invalidation_event.invalidated_by {
-            entity_access::domain::models::EntityAccessAuth::Authenticated(macro_user_id_str) => {
+            entity_access::domain::models::EntityAccessAuth::Authenticated(rox_user_id_str) => {
                 users
                     .into_iter()
                     .filter_map(|p| {
-                        if p.as_ref() != macro_user_id_str.as_ref() {
+                        if p.as_ref() != rox_user_id_str.as_ref() {
                             Some(p.0)
                         } else {
                             None
                         }
                     })
-                    .collect::<Vec<MacroUserId<Lowercase<'a>>>>()
+                    .collect::<Vec<RoxUserId<Lowercase<'a>>>>()
             }
             entity_access::domain::models::EntityAccessAuth::Bot(_)
             | entity_access::domain::models::EntityAccessAuth::Unauthenticated
@@ -86,7 +86,7 @@ impl<E: EntityAccessService, Cgw: ConnectionGateway> ConnectionService
     #[tracing::instrument(skip(self, message), err)]
     async fn send_channel_message<'a>(
         &self,
-        users: &[MacroUserIdStr<'a>],
+        users: &[RoxUserIdStr<'a>],
         message_type: &str,
         message: serde_json::Value,
     ) -> Result<(), ConnectionError> {

@@ -1,4 +1,4 @@
-import { emailToMacroId, tryMacroId } from '@core/user/macroId';
+import { emailToMacroId, tryRoxId } from '@core/user/macroId';
 import { normalizeNameText } from '@core/util/name-match-score';
 import type { CacheHost } from '@graphql-cache/host/types';
 import {
@@ -11,7 +11,7 @@ import {
   type PeopleReferenceResult,
 } from '@graphql-cache/people/generated';
 import { isStaleHydrationScopeError } from '@graphql-cache/protocol';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import type { GraphqlContactMatching } from '@service-storage/graphql/generated/graphql';
 import { fetchContactReferencePage } from '@service-storage/graphql-contacts';
 import { CombinedError } from '@urql/core';
@@ -96,7 +96,7 @@ export function assertContactReferenceInput(
 export function contactReferenceIdentity(label: string): string | undefined {
   if (label.length > MAX_CONTACT_ID_BYTES) return;
   const value = label.trim().toLowerCase();
-  const id = tryMacroId(value);
+  const id = tryRoxId(value);
   if (id && !id.includes('$') && UTF8.encode(id).length <= MAX_CONTACT_ID_BYTES)
     return id;
   return validEmail(value)
@@ -156,7 +156,7 @@ async function serverReference(
       if (page.user.contacts.nodes.length > MAX_PEOPLE_BATCH)
         throw new Error('Contact reference page exceeds its bound');
       for (const record of page.user.contacts.nodes) {
-        const id = tryMacroId(record.userId.toLowerCase());
+        const id = tryRoxId(record.userId.toLowerCase());
         if (
           !id ||
           UTF8.encode(id).length > MAX_CONTACT_ID_BYTES ||

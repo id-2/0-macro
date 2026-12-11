@@ -791,7 +791,7 @@ fn cards_presented_before_the_marker_are_left_out_of_the_conversation() {
         &[
             AssistantMessagePart::McpToolCall {
                 name: "ExecuteCode".to_owned(),
-                service: "macro_internal".to_owned(),
+                service: "rox_internal".to_owned(),
                 display_name: None,
                 json: code,
                 id: "call-code".to_owned(),

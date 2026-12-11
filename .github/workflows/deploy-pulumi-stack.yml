@@ -2,24 +2,8 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/deploy_pulumi_stack.rs
 name: deploy pulumi service
 on:
-  workflow_dispatch:
-    inputs:
-      environment:
-        type: choice
-        required: true
-        default: dev
-        options:
-        - dev
-        - prod
-        description: The environment we are deploying to.
-      pulumi-service-name:
-        type: string
-        required: true
-        description: The name of the pulumi service to deploy. This will be the exact name of the folder containing your stacks.
-      cloud-storage-service-name:
-        type: string
-        required: false
-        description: Optional service key from .github/services-config.json; set this for Lambda-backed stacks so CI can build Lambda zips before Pulumi runs.
+  workflow_dispatch: {}
+
 jobs:
   setup:
     name: Check whether ${{ inputs.pulumi-service-name }} ships service code

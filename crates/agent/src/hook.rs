@@ -642,8 +642,8 @@ fn record_result_size(bytes: usize, cut_for_model: bool) {
         return;
     }
     let span = tracing::Span::current();
-    span.set_u64(attr::MACRO_TOOL_RESULT_BYTES, bytes as u64);
-    span.set_bool(attr::MACRO_TOOL_RESULT_CUT, cut_for_model);
+    span.set_u64(attr::ROX_TOOL_RESULT_BYTES, bytes as u64);
+    span.set_bool(attr::ROX_TOOL_RESULT_CUT, cut_for_model);
 }
 
 impl AgentHook for StreamBridge {

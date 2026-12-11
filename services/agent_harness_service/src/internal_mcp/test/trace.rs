@@ -23,7 +23,7 @@ impl SessionCodeMode for SpanRecordingCodeMode {
         _: &AgentSession,
         _: ExecutionId,
         _: ai_toolset::actor::ToolActor,
-        _: macro_uuid::Uuid,
+        _: rox_uuid::Uuid,
         _: ExecuteRequest,
         _: tokio_util::sync::CancellationToken,
     ) -> Result<ExecutionReceipt, CodeModeError> {
@@ -115,7 +115,7 @@ async fn an_execution_joins_the_trace_of_the_turn_that_called_it() {
     let tools = connector
         .connect(vec![
             agent_client_protocol::schema::v1::McpServerHttp::new(
-                "macro_internal",
+                "rox_internal",
                 "http://localhost/agent-harness-egress/mcp/internal",
             )
             .headers(vec![agent_client_protocol::schema::v1::HttpHeader::new(

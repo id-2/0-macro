@@ -10,8 +10,8 @@ import {
   type ExtensionManifest,
   type ServerHandlersOf,
   type WebHandlersOf,
-} from '@macro-inc/extension-sdk';
-import { createTestHost, fixtureRef } from '@macro-inc/extension-sdk/testing';
+} from '@rox-one/extension-sdk';
+import { createTestHost, fixtureRef } from '@rox-one/extension-sdk/testing';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createRoot, type JSX } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

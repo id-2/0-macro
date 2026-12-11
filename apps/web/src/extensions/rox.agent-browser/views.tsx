@@ -1,5 +1,5 @@
 // SolidJS UI contributions for `rox.agent-browser` (B01).
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { createSignal, type JSX, Show } from 'solid-js';
 import {
   type BrowserCardResult,

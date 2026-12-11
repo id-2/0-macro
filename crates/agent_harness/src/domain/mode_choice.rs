@@ -7,7 +7,7 @@ use ai_billing::{AiAdmissionError, AiAdmissionService};
 use ai_usage::{AiFeature, UsageContext};
 use feature_flags::FeatureFlags;
 use jev::domain::{JevError, YesNoClassifier, YesNoQuestion};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::Serialize;
 use tracing::Instrument;
 use utoipa::ToSchema;
@@ -74,7 +74,7 @@ pub trait ModeChoiceService: Send + Sync + 'static {
     /// Choose for the authenticated `owner`, who is billed for any usage.
     async fn choose(
         &self,
-        owner: MacroUserIdStr<'static>,
+        owner: RoxUserIdStr<'static>,
         prompt: &str,
     ) -> Result<AgentMode, ModeChoiceError>;
 }
@@ -107,7 +107,7 @@ impl<C: YesNoClassifier, F: FeatureFlags + 'static> ModeChoiceServiceImpl<C, F> 
     /// The owner's explicit answer, else on: no provider, a failed load and a
     /// missing key keep Auto mode available. The classifier and the AI
     /// admission check still decide whether a choice is made.
-    async fn enabled(&self, owner: &MacroUserIdStr<'_>) -> bool {
+    async fn enabled(&self, owner: &RoxUserIdStr<'_>) -> bool {
         feature_flags::product_enabled_for(self.flags.as_ref(), owner, AUTO_MODE_FLAG).await
     }
 }
@@ -128,7 +128,7 @@ impl<C: YesNoClassifier, F: FeatureFlags + 'static> ModeChoiceService
     )]
     async fn choose(
         &self,
-        owner: MacroUserIdStr<'static>,
+        owner: RoxUserIdStr<'static>,
         prompt: &str,
     ) -> Result<AgentMode, ModeChoiceError> {
         let prompt = prompt.trim();

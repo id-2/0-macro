@@ -23,7 +23,7 @@ function populate(jwt, user, _registration) {
     }
 
     if(jsonResponse.organization_id){
-      jwt.macro_organization_id = jsonResponse.organization_id;
+      jwt.rox_organization_id = jsonResponse.organization_id;
     }
   } else {
     throw new Error('unable to get user info for jwt');

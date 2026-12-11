@@ -2,7 +2,7 @@
 // Original code authored for Rox under AGPL-3.0-only.
 // Zero upstream code, text, or assets from `tobi/bb-bots-sidebar`.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export const MAX_INSTRUCTIONS_CHARS = 4096;
 export const MAX_MEMORY_CHARS = 3000;

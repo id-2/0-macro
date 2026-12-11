@@ -20,7 +20,7 @@ use tracing::Instrument;
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
 /// Marks a request as a program's, as the in-realm fetch wrapper does; the
-/// same name as `macro_authorization::CODE_EXECUTION_HEADER`.
+/// same name as `rox_authorization::CODE_EXECUTION_HEADER`.
 const CODE_EXECUTION_HEADER: &str = "x-macro-code-execution";
 
 /// One run's forwarder, listening until it is stopped or dropped.
@@ -180,7 +180,7 @@ async fn forward(State(routes): State<Arc<Routes>>, request: Request) -> Respons
     headers.insert(CODE_EXECUTION_HEADER, HeaderValue::from_static("1"));
     let body = reqwest::Body::wrap_stream(request.into_body().into_data_stream());
     async move {
-        macro_tower_layers::inject_trace_headers(&mut headers);
+        rox_tower_layers::inject_trace_headers(&mut headers);
         let started = Instant::now();
         let answer = routes
             .client

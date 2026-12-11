@@ -1,6 +1,6 @@
 use super::*;
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn source_pages_include_inactive_history_and_deleted_targets_without_skipping(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -70,7 +70,7 @@ async fn source_pages_include_inactive_history_and_deleted_targets_without_skipp
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn source_claims_skip_locked_events_and_rollback_retries_the_same_page(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -106,7 +106,7 @@ async fn source_claims_skip_locked_events_and_rollback_retries_the_same_page(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn coarse_team_event_pages_raw_legacy_owners_before_active_policy_filters(
     pool: PgPool,
 ) -> anyhow::Result<()> {

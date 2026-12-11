@@ -189,7 +189,7 @@ and tags resources and metric datapoints with `host.name` (the machine's name)
 and `deployment.environment="local"`; services add `macro.local.instance`,
 which the forwarder copies onto metric datapoints. Dev
 dashboards and alerts select `dev`/`development`, so this data stays out of
-them. In Loki, `host_name` and `macro_local_instance` are structured metadata,
+them. In Loki, `host_name` and `rox_local_instance` are structured metadata,
 under `deployment_environment="local"`. The `Macro run_local` dashboard's last row
 (`nixos/local-dashboard.nix`, not the shared report spec) shows bring-ups,
 stacks, sampled traces, error logs and logs by machine.
@@ -800,8 +800,8 @@ server; see [MCP servers](../../../docs/development/mcp-servers.md#goalert).
 Doppler `observability/prd` is the source of truth; copy the values into the
 us-east-2 Secrets Manager secret the host reads, under the lowercase names:
 `goalert_encryption_key` (≥32 random characters), `goalert_admin_password`
-(≥32 random characters, the `admin` login), `macro_alerts_webhook_url` (HTTPS)
-and `macro_alerts_bot_token` (the Alerts channel's webhook and bot token).
+(≥32 random characters, the `admin` login), `rox_alerts_webhook_url` (HTTPS)
+and `rox_alerts_bot_token` (the Alerts channel's webhook and bot token).
 `goalert_grafana_integration_key` (the `Grafana critical` Grafana key) and
 `goalert_grafana_notify_integration_key` (the `Notify` Grafana key) are optional
 until GoAlert has created them; without one, GoAlert rejects that contact

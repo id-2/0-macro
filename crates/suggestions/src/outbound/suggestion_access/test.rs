@@ -1,4 +1,4 @@
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 use super::*;
 
@@ -73,7 +73,7 @@ async fn email_link(pool: &PgPool) -> Uuid {
 }
 
 /// A suggestion names a part only together with the item it belongs to.
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_part_counts_only_with_its_own_item(pool: PgPool) {
     let (channel, other_channel) = (channel(&pool).await, Uuid::now_v7());
     let message = channel_message(&pool, channel).await;

@@ -6,7 +6,7 @@ pub const TURN: &str = include_str!("../../fixtures/turn.jsonl");
 /// A hand-shaped Claude Code turn calling Rox tools over MCP - a read, a
 /// user tool (`SendEmail`) the user later edits and sends, and a failed call -
 /// with the MCP `CallToolResult` envelope around every output.
-pub const MACRO_MCP: &str = include_str!("../../fixtures/macro_mcp.jsonl");
+pub const ROX_MCP: &str = include_str!("../../fixtures/rox_mcp.jsonl");
 
 /// A sanitized real resumed session followed by fresh prompts.
 pub const RESUMED_AND_CONTINUED: &str =

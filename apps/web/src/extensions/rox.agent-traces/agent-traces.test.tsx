@@ -1,5 +1,5 @@
-import type { ExtensionManifest, Host } from '@macro-inc/extension-sdk';
-import { createTestHost } from '@macro-inc/extension-sdk/testing';
+import type { ExtensionManifest, Host } from '@rox-one/extension-sdk';
+import { createTestHost } from '@rox-one/extension-sdk/testing';
 import { fireEvent, render } from '@solidjs/testing-library';
 import { describe, expect, it } from 'vitest';
 import { findSlowestCall, type Phase, turnStats } from './core/breakdown';

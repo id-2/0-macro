@@ -9,7 +9,7 @@ import {
   type Handler,
   type Host,
   type HostEvent,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { diagnoseTencentDocs } from './model';
 import manifest from './rox-extension.json';
 import { TencentDocsCard, TencentDocsSettingsPage } from './views';

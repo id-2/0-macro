@@ -10,7 +10,7 @@ import {
 } from '@components/app/split-layout/split-router/app-route-shell';
 import { SplitPanel } from '@components/app/split-panel';
 import { useSettingsState } from '@core/constant/SettingsState';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { idToDisplayName } from '@core/user/util';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { lazy } from '@core/util/lazy';
@@ -207,7 +207,7 @@ function PasswordsTeamView() {
                     writeClipboard: (value) =>
                       navigator.clipboard.writeText(value),
                     displayName: (accountId) =>
-                      getDisplayName(tryMacroId(accountId)),
+                      getDisplayName(tryRoxId(accountId)),
                     // The parser and its worker load only when a file is chosen.
                     parseExport: async (file) =>
                       (

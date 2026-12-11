@@ -33,13 +33,13 @@ listings, and calls all go through Connect, with no Pipedream fallback.
   Pipedream has no such app.
 - `src/outbound/dispatch.rs`: `ConnectorBackends`, the one type hosts wire:
   it holds the host's `ConnectRollout` (the `macro-connect` PostHog flag,
-  read by `ai_tools::macro_connect_rollout`). A user on Connect alone gets
+  read by `ai_tools::rox_connect_rollout`). A user on Connect alone gets
   Connect's directory and tool listings, and their Pipedream rows are
   refused; everyone else stays on Pipedream. A Connect row always reaches
   Connect.
 - `src/domain/service/connect.rs`: `start_connect_session` and
   `complete_connect_connection` record Connect connections; the router only
-  calls them for users on Connect alone (`MacroConnect::connect_only`).
+  calls them for users on Connect alone (`RoxConnect::connect_only`).
 
 ## Scope
 
@@ -51,7 +51,7 @@ listings, and calls all go through Connect, with no Pipedream fallback.
 
 ## Boundaries
 
-- Depends on: `ai_toolset`, `mcp_toolset`, `macro_authorization`,
+- Depends on: `ai_toolset`, `mcp_toolset`, `rox_authorization`,
   `macro_user_id`, `connect_client` (the only Connect crate Rox may use).
 - Used by: `ai_tools`, `import_notion`, `import_tracker`, `import_linear`,
   `import_jira`, `agent_egress`, `agent_harness`,

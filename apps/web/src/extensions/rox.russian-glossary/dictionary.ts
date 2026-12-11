@@ -1,7 +1,7 @@
 // Local bundled glossary and profile-scoped user entry store for `rox.russian-glossary` (B17).
 // Strictly local: zero network calls.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 import {
   isEligibleSourceKind,
   MAX_ENTRY_LENGTH,

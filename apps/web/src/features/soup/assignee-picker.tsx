@@ -3,7 +3,7 @@ import type { SearchableOption } from '@app/features/next-soup/soup-view/filters
 import { t } from '@app/lib/i18n';
 import { UserIcon } from '@core/component/UserIcon';
 import { useUserId } from '@core/context/user';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { peopleBeforeAgents } from '@core/user/people-before-agents';
 import CircleDashedIcon from '@icon/system/regular/circle-dashed.svg';
 import { useAgentAssignees } from '@property/queries/agent-assignees';
@@ -49,7 +49,7 @@ export function useAssigneePicker(
         // assignee) are named from the shared name cache, never shown as an id.
         const person = people.find((user) => user.id === id) ?? {
           id,
-          name: getDisplayName(tryMacroId(id)),
+          name: getDisplayName(tryRoxId(id)),
         };
         result.push({
           id,

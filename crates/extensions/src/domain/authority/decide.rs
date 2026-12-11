@@ -16,7 +16,7 @@ use super::ports::{
     AdapterAvailability, AuthorityAudit, AuthorityStore, CallerRights, Clock, EffectiveInstalls,
 };
 use chrono::{DateTime, DurationRound, TimeDelta, Utc};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 
 /// Lifetime of one [`Authorized`] proof. A longer action asks again at each host effect.
@@ -85,7 +85,7 @@ pub struct Authorized {
     install: InstallId,
     profile: ProfileId,
     package: PackageId,
-    user: MacroUserIdStr<'static>,
+    user: RoxUserIdStr<'static>,
     capability: Capability,
     target: Target,
     authority_epoch: i64,
@@ -120,7 +120,7 @@ impl Authorized {
 
     /// User whose rights the call uses.
     #[must_use]
-    pub fn user(&self) -> &MacroUserIdStr<'static> {
+    pub fn user(&self) -> &RoxUserIdStr<'static> {
         &self.user
     }
 

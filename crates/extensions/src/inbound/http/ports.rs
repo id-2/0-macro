@@ -5,7 +5,7 @@
 //! layer has no dependency on storage or domain internals. Adapters map their domain types into
 //! these and map every failure to one [`ErrorCode`].
 use super::model::*;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -14,14 +14,14 @@ use uuid::Uuid;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Caller {
     /// Rox user id; an email, so it is never recorded on spans.
-    pub user_id: MacroUserIdStr<'static>,
+    pub user_id: RoxUserIdStr<'static>,
 }
 
 /// Who owns a profile. Exactly one of user or team (contract 6.2).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ProfileOwner {
     /// Personal profile: only this user reads or changes it.
-    User(MacroUserIdStr<'static>),
+    User(RoxUserIdStr<'static>),
     /// Team profile: members read it, `Admin` and `Owner` change it.
     Team(Uuid),
 }

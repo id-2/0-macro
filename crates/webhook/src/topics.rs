@@ -15,7 +15,7 @@ use messages::outbound::broker::MessageMacroEvent;
 use password_events::PasswordMacroEvent;
 use user_events::UserMacroEvent;
 
-macro_event_broker::declare_topics!(
+rox_event_broker::declare_topics!(
     DeclaredMacroEvent: DocumentMacroEvent,
     ChannelMacroEvent,
     CallNotificationMacroEvent,

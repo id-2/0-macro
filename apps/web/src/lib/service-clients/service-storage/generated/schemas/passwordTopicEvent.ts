@@ -7,6 +7,6 @@
 import type { PasswordTopicEventOneOf } from './passwordTopicEventOneOf';
 
 /**
- * Events that can be published to [`MacroPasswordsTopic`].
+ * Events that can be published to [`RoxPasswordsTopic`].
  */
 export type PasswordTopicEvent = PasswordTopicEventOneOf;

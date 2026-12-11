@@ -1,11 +1,11 @@
 # Android development
 
-Macro's Android package is `com.macro.workspace.mobile`. Its Gradle project lives in
+Macro's Android package is `com.rox.one.mobile`. Its Gradle project lives in
 `apps/web/tauri/src-tauri/gen/android`. Keep the project and wrapper in source
 control; do not regenerate them to repair a build error.
 
 The Android-specific Tauri config overrides the shared identifier. iOS and desktop
-retain `com.macro.app.prod`. The Android activity package and native certificate
+retain `com.rox.one`. The Android activity package and native certificate
 verifier's JNI symbol must match the Android identifier.
 When switching an existing checkout, remove the obsolete ignored
 `gen/android/app/src/main/java/com/macro/app/prod/generated` directory. Tauri
@@ -115,7 +115,7 @@ key replacement with Play Console; do not generate a new key for routine builds.
 
 `just android-build` preserves existing `gen/android/keystore.properties`
 configuration, including CI-provisioned signing. When it is missing, the launcher
-reuses signing files in `~/.macro-android-signing`, or fetches the existing key
+reuses signing files in `~/.rox-android-signing`, or fetches the existing key
 from Doppler and creates that private directory on the first release build.
 Other worktrees reuse the same directory through their own properties symlink.
 Install the Doppler CLI and authenticate with read access to `android-release/prd`
@@ -391,7 +391,7 @@ In Google Cloud project `macro-435922`, enable `androidpublisher.googleapis.com`
 `iamcredentials.googleapis.com`, and `sts.googleapis.com`. Create a dedicated
 service account named `google-play-publisher`. It does not need a broad
 Google Cloud project role. In **Play Console → Users and permissions**, invite
-its email and grant app access only to `com.macro.workspace.mobile`, with
+its email and grant app access only to `com.rox.one.mobile`, with
 **View app information (read-only)**, **Release apps to testing tracks**, and
 **Release to production, exclude devices, and use Play App Signing**. The last
 permission is required for production promotion. No account-wide or billing
@@ -597,14 +597,14 @@ payload's recipient against the registered account to reject delayed pushes
 from an earlier session.
 
 For verification, test foreground, background, and ordinary process death
-separately. Background the app, then use `adb shell am kill com.macro.workspace.mobile`
+separately. Background the app, then use `adb shell am kill com.rox.one.mobile`
 for the process-dead case. Android force-stop is a different state that prevents
 FCM delivery until the user opens the app again. Also test permission and channel
 revocation, logout/account switching, repeated delivery, notification taps, and
 read/done clearing. Silent clearing uses normal-priority FCM and may be delayed
 by Doze. A local display test alone does not verify backend event delivery.
 
-The launcher requires package **com.macro.workspace.mobile** and validates these projects:
+The launcher requires package **com.rox.one.mobile** and validates these projects:
 
 | Build command | Firebase project |
 | --- | --- |
@@ -653,7 +653,7 @@ just android-build --firebase-config /absolute/path/google-services.json
 ```
 
 An explicit file bypasses the Doppler fetch and checksum pin. It still must
-contain `com.macro.workspace.mobile`, the current Android package. Other Firebase project
+contain `com.rox.one.mobile`, the current Android package. Other Firebase project
 IDs are allowed for forks; Rox's known dev/prod projects are still rejected
 when used with the opposite build command. Forks changing the Android package
 must also update the package validation in `scripts/android-firebase.ts` and
@@ -691,7 +691,7 @@ their own Firebase resources.
 
 ### Production Firebase project setup
 
-The production Android app is registered as `com.macro.workspace.mobile` in
+The production Android app is registered as `com.rox.one.mobile` in
 `macro-app-prod`; development uses `macro-app-dev-12ae0`. The Google services
 Gradle plugin and Firebase Messaging SDK are already integrated. The console's
 generic SDK snippets do not need to be added again.
@@ -819,7 +819,7 @@ physical-device matrix.
 
 ## App Links
 
-App Links require a domain association for `com.macro.workspace.mobile` and the certificate
+App Links require a domain association for `com.rox.one.mobile` and the certificate
 that signed the installed APK. From `apps/web`, generate a candidate association:
 
 ```sh
@@ -840,12 +840,12 @@ re-verifying. Do not force a domain to `approved` or `verified` to claim success
 After installing an APK signed with an associated certificate:
 
 ```sh
-adb shell pm verify-app-links --re-verify com.macro.workspace.mobile
-adb shell pm get-app-links com.macro.workspace.mobile
+adb shell pm verify-app-links --re-verify com.rox.one.mobile
+adb shell pm get-app-links com.rox.one.mobile
 adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.DEFAULT -c android.intent.category.BROWSABLE -d 'https://dev.rox.one/app/task/TASK_ID'
 ```
 
-Adding `-p com.macro.workspace.mobile` tests routing but does not prove domain verification.
+Adding `-p com.rox.one.mobile` tests routing but does not prove domain verification.
 Test cold/warm links, auth cancellation/retry, email-code login, relaunch with a
 session, logout/account switching, and entity links through login. Repeat with
 signed release builds and actual provider sign-in.
@@ -858,7 +858,7 @@ Publication procedure for the hosting owner:
    `/.well-known/*` origin. Confirm the endpoint returns HTTP 200 with JSON
    directly, without a redirect or an HTML fallback.
 2. Obtain the SHA-256 **app-signing** fingerprint from Play Console for
-   `com.macro.workspace.mobile`. The upload certificate is only suitable for testing
+   `com.rox.one.mobile`. The upload certificate is only suitable for testing
    locally signed builds. If staging is used for such a test, explicitly select
    the local-release certificate; keep debug certificates confined to dev.
 3. Download and retain the existing association JSON, S3 ETag and object metadata.
@@ -937,10 +937,10 @@ build, and these results for locally installed release builds:
 | Revocation, apply on resume, unavailable store handler/listing | Embedded fallback; correct generation acknowledgment; dismissible update dialog |
 | Lower-end physical hardware | Cold/warm launch and hydration times, large lists/documents, peak PSS, background CPU/battery and Doze |
 
-Background then use `adb shell am kill com.macro.workspace.mobile` and verify the PID
+Background then use `adb shell am kill com.rox.one.mobile` and verify the PID
 has disappeared for normal process death. Force-stop/relaunch is a separate case.
-Use `adb shell am start -W -n com.macro.workspace.mobile/.MainActivity` for launch timings,
-`adb shell dumpsys meminfo com.macro.workspace.mobile` for PSS, and Perfetto/Android Studio
+Use `adb shell am start -W -n com.rox.one.mobile/.MainActivity` for launch timings,
+`adb shell dumpsys meminfo com.rox.one.mobile` for PSS, and Perfetto/Android Studio
 for rendering/CPU/battery evidence. A VM emulator cannot qualify physical battery,
 cellular handoffs, OEM memory pressure, or lower-end hardware. Do not reset shared
 device statistics or account data. Keep evidence free of credentials/content.
@@ -1009,7 +1009,7 @@ rollback verification. The local-feed APK is a test artifact: its feed override
 must be omitted from a distributed release.
 
 Actual Android OS cache eviction is not qualified: the API 36 emulator's
-`pm clear --cache-only com.macro.app.prod` command hung and did not remove the
+`pm clear --cache-only com.rox.one` command hung and did not remove the
 active OTA cache. Missing-assets/eviction recovery remains covered by updater
 unit tests. Expired-session refresh, all pending-upload and queued-write logout
 paths, actual large-document rendering/hydration, and physical memory-pressure,
@@ -1041,7 +1041,7 @@ ordinary alert.
 Call pushes are data-only, high priority, have a 60-second TTL, and include a recipient-specific
 LiveKit token and HTTPS ring-status URL. The receiver checks the registered
 account and message age. Tokens are kept in memory and never logged or persisted.
-A dropped call push logs its reason under the `MacroCall` logcat tag (another
+A dropped call push logs its reason under the `RoxCall` logcat tag (another
 account, invalid payload, stale, recently ended, or another call active).
 While ringing, the native coordinator polls the existing ring-status endpoint;
 answering rechecks it before connecting. Answered-elsewhere, cancelled, expired,

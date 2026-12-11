@@ -18,7 +18,7 @@ release; see [file exports](../tauri/file_export_plugin/AGENTS.md).
 Play as the source of truth — is described in `docs/development/android.md`.)
 
 Web bundles ship to installed apps over the air (see
-`tauri/macro_bundle_updater_plugin`). On iOS they persist in a backup-excluded
+`tauri/rox_bundle_updater_plugin`). On iOS they persist in a backup-excluded
 Application Support directory so storage pressure cannot purge them; the
 updater ignores legacy cache contents (see
 `tauri/src-tauri/README.md#ota-bundle-storage`). Native code — anything under

@@ -39,7 +39,7 @@ fn main() -> anyhow::Result<()> {
     let expiry_seconds = read_arg("expiry-seconds")
         .or_else(|| {
             config
-                .get("MACRO_API_TOKEN_EXPIRY_SECONDS")
+                .get("ROX_API_TOKEN_EXPIRY_SECONDS")
                 .map(str::to_owned)
         })
         .map(|value| {

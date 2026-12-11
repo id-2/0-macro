@@ -188,7 +188,7 @@ fn entity_ids(page: &ActivityFeedPage) -> Vec<String> {
         .collect()
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn teammate_feed_shows_teammates_rows_on_entities_shared_with_the_viewer(pool: PgPool) {
     use model_entity::EntityType as E;
 
@@ -302,7 +302,7 @@ async fn teammate_feed_shows_teammates_rows_on_entities_shared_with_the_viewer(p
     assert_eq!(teamless.next, None);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn teammate_feed_pages_past_capped_scans_without_skipping_rows(pool: PgPool) {
     for id in [VIEWER, ALICE, BOB] {
         insert_user(&pool, id).await;

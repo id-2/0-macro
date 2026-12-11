@@ -1,5 +1,5 @@
 // Client-side speech reducer & single-response playback controller for `rox.read-aloud` (D22).
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export type MessagePart =
   | { readonly kind: 'visible-text'; readonly text: string }

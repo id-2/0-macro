@@ -1,7 +1,7 @@
 import {
   createTestHost,
   type ExtensionManifest,
-} from '@macro-inc/extension-sdk/testing';
+} from '@rox-one/extension-sdk/testing';
 import { describe, expect, it } from 'vitest';
 import mod, { activeListenerCount, stylingController } from './index';
 import prevMod from './previous/index';
@@ -16,7 +16,7 @@ import {
 } from './styling';
 
 describe('B20 rox.chat-styling', () => {
-  it('acceptance §9: applies Rox token-only styling on macro-light & macro-dark while preserving composer text, focus, caret, and DOM node', () => {
+  it('acceptance §9: applies Rox token-only styling on rox-light & rox-dark while preserving composer text, focus, caret, and DOM node', () => {
     const chatRoot = document.createElement('div');
     const composer = document.createElement('textarea');
     composer.value = 'draft 42';
@@ -29,7 +29,7 @@ describe('B20 rox.chat-styling', () => {
       const originalNode = composer;
 
       const ctrl = new ChatStylingController();
-      for (const theme of ['macro-light', 'macro-dark'] as const) {
+      for (const theme of ['rox-light', 'rox-dark'] as const) {
         chatRoot.setAttribute('data-theme', theme);
         const sOn = normalizeChatStylingSettings({
           'user-bubbles': true,

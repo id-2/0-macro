@@ -6,8 +6,8 @@ import type { StreamPlugin } from './types';
 
 export const MENTION_OPEN = '<m-document-mention>';
 export const MENTION_CLOSE = '</m-document-mention>';
-export const MACRO_XML_PREFIX = '<m-';
-const MACRO_XML_OPEN_TAG = /^<(m-[a-zA-Z0-9_-]+)>/;
+export const ROX_XML_PREFIX = '<m-';
+const ROX_XML_OPEN_TAG = /^<(m-[a-zA-Z0-9_-]+)>/;
 /*
   Most inline Rox XML tags are compact. If a held tag grows past this,
   stop holding so malformed tags and large block payloads do not stay hidden.
@@ -88,7 +88,7 @@ export function createMentionBufferPlugin(
   }
 
   function canBecomeMacroXml(text: string): boolean {
-    if (MACRO_XML_PREFIX.startsWith(text)) return true;
+    if (ROX_XML_PREFIX.startsWith(text)) return true;
     return /^<m-[a-zA-Z0-9_-]*$/.test(text);
   }
 
@@ -112,7 +112,7 @@ export function createMentionBufferPlugin(
         out.push(...release(tagStart));
         continue;
       }
-      const openTag = text.match(MACRO_XML_OPEN_TAG);
+      const openTag = text.match(ROX_XML_OPEN_TAG);
       const viableMacroXml = !!openTag || canBecomeMacroXml(text);
       if (viableMacroXml && !isCodeContext()) {
         if (text.length > MAX_MACRO_XML_LENGTH) {

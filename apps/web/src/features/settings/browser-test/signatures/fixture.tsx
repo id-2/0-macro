@@ -5,8 +5,8 @@ import { isMobile } from '@core/mobile/isMobile';
 import { QueryClientProvider } from '@tanstack/solid-query';
 import { createSignal, For, onMount, Show } from 'solid-js';
 import { render } from 'solid-js/web';
-import { macroDarkTheme } from '../../../theme/themes/macro-dark';
-import { macroLightTheme } from '../../../theme/themes/macro-light';
+import { macroDarkTheme } from '../../../theme/themes/rox-dark';
+import { macroLightTheme } from '../../../theme/themes/rox-light';
 import { themeCssVars } from '../../../theme/utils/themeCssVars';
 import {
   SettingsButton as Button,

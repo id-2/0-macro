@@ -46,7 +46,7 @@ vi.mock('@core/context/user', () => ({
 
 vi.mock('@core/user', () => ({
   isAgentAccount: () => false,
-  tryMacroId: () => undefined,
+  tryRoxId: () => undefined,
   useIsConnectedSecondaryInbox: () => () => false,
 }));
 

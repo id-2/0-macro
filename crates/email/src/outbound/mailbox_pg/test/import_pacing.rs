@@ -6,7 +6,7 @@ use email_api_client::domain::models::{
     EmailApiError, MailFolder, MailboxChangePage, MailboxMessage, ProviderId, StreamPosition,
     StreamToken,
 };
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
@@ -81,7 +81,7 @@ async fn make_due(db: &PgPool, link: Uuid) {
     .unwrap();
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn an_import_round_reads_no_further_while_two_pages_wait_for_import(db: PgPool) {
     let (repo, link) = fixture(&db).await;
     let folder = LargeFolder::default();
@@ -141,7 +141,7 @@ async fn an_import_round_reads_no_further_while_two_pages_wait_for_import(db: Pg
     assert_eq!(folder.pages_read(), 3);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_folder_past_its_import_reads_new_mail_while_the_import_is_queued(db: PgPool) {
     let (repo, link) = fixture(&db).await;
     sqlx::query!(

@@ -183,7 +183,7 @@ def task_definition(span):
 
 def documentation(span):
     """A turn's SDK documentation selection (`select_documentation`): which
-    entity indexes Jev put in the prompt, and the `<macro_sdk>` bytes."""
+    entity indexes Jev put in the prompt, and the `<rox_sdk>` bytes."""
     custom = span.get("custom") or {}
     entities = custom.get("selected_entities") or ""
     return {

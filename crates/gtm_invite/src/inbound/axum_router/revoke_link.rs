@@ -5,7 +5,7 @@ use axum::{
     extract::{Path, State},
 };
 use chrono::Utc;
-use macro_authorization::MacroAuthorizationService;
+use rox_authorization::RoxAuthorizationService;
 use uuid::Uuid;
 
 use super::GtmInviteRouterState;
@@ -31,7 +31,7 @@ use crate::domain::ports::GtmInviteService;
     )
 )]
 #[tracing::instrument(skip_all, fields(link_id = %id), err)]
-pub async fn handler<T: GtmInviteService, R, Auth: MacroAuthorizationService>(
+pub async fn handler<T: GtmInviteService, R, Auth: RoxAuthorizationService>(
     State(state): State<GtmInviteRouterState<T, R, Auth>>,
     staff: GtmMacroStaffExtractor<Auth>,
     Path(id): Path<Uuid>,

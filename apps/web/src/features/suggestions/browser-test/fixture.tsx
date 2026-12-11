@@ -3,8 +3,8 @@ import '../../../index.css';
 import { createSignal, For } from 'solid-js';
 import { render } from 'solid-js/web';
 import { match } from 'ts-pattern';
-import { macroDarkTheme } from '../../theme/themes/macro-dark';
-import { macroLightTheme } from '../../theme/themes/macro-light';
+import { macroDarkTheme } from '../../theme/themes/rox-dark';
+import { macroLightTheme } from '../../theme/themes/rox-light';
 import type {
   SuggestionActions,
   SuggestionItemParts,

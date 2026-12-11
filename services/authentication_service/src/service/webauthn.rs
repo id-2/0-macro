@@ -18,11 +18,11 @@ use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE, URL_SAFE_NO_PAD},
 };
 use chrono::{DateTime, Duration, Utc};
-use macro_auth::constant::{
+use rox_auth::constant::{
     ROX_HOST_ACCESS_TOKEN_COOKIE, SessionCookieScope, legacy_access_token_cookie_name,
 };
-use macro_db_client::user::account::{AccountStatus, ensure_account_link_in_tx};
-use macro_env::Environment;
+use rox_db_client::user::account::{AccountStatus, ensure_account_link_in_tx};
+use rox_env::Environment;
 use p256::{
     EncodedPoint,
     ecdsa::{Signature as P256Signature, VerifyingKey as P256VerifyingKey},
@@ -1629,7 +1629,7 @@ fn extract_bearer_token(raw: &str) -> Option<&str> {
 /// Extracts and hashes the caller's active session credential from `headers` using the
 /// active `Environment` and `SessionCookieScope`.
 ///
-/// Precedence mirrors `macro_auth`:
+/// Precedence mirrors `rox_auth`:
 /// 1. `Authorization: Bearer <token>` header
 /// 2. `__Host-rox-access-token` cookie (and `rox-access-token` fallback)
 /// 3. Legacy domain-scoped access token cookie (`macro-access-token` / `dev-macro-access-token`
@@ -1833,7 +1833,7 @@ where
 
 fn resolve_registration_seal_key() -> Result<Zeroizing<[u8; 32]>, WebAuthnError> {
     resolve_registration_seal_key_with_lookup(|key| {
-        macro_env_var::optional_read_env_var(key).ok().flatten()
+        rox_env_var::optional_read_env_var(key).ok().flatten()
     })
 }
 

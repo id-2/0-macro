@@ -19,7 +19,7 @@ use super::{
 pub trait ThreadExclusionGate: std::fmt::Debug + Send + Sync {
     /// A product capability: only an explicit `false` from the flag provider
     /// returns false. A missing key or an unavailable evaluation returns true.
-    async fn enabled_for(&self, caller: macro_user_id::user_id::MacroUserIdStr<'_>) -> bool;
+    async fn enabled_for(&self, caller: rox_user_id::user_id::RoxUserIdStr<'_>) -> bool;
 }
 
 /// The audience affected by a domain exclusion.

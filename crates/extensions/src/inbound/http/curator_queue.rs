@@ -25,9 +25,9 @@ use axum::{
     routing::post,
 };
 use extension_catalog::queue::CuratorDraftState;
-use macro_authorization::{
-    CredentialAttribution, MacroAuthorizationExtractor, MacroAuthorizationService,
-    MacroAuthorizationState, UserOnly,
+use rox_authorization::{
+    CredentialAttribution, RoxAuthorizationExtractor, RoxAuthorizationService,
+    RoxAuthorizationState, UserOnly,
 };
 use serde::Deserialize;
 use std::sync::Arc;
@@ -41,7 +41,7 @@ pub struct CuratorQueueRouterState<A> {
     /// Draft queue service (isolated from main Marketplace).
     pub queue: Arc<CuratorQueueService>,
     /// Shared Rox authorization boundary.
-    pub authorization: MacroAuthorizationState<A>,
+    pub authorization: RoxAuthorizationState<A>,
 }
 
 impl<A> Clone for CuratorQueueRouterState<A> {
@@ -53,7 +53,7 @@ impl<A> Clone for CuratorQueueRouterState<A> {
     }
 }
 
-impl<A> FromRef<CuratorQueueRouterState<A>> for MacroAuthorizationState<A> {
+impl<A> FromRef<CuratorQueueRouterState<A>> for RoxAuthorizationState<A> {
     fn from_ref(state: &CuratorQueueRouterState<A>) -> Self {
         state.authorization.clone()
     }
@@ -87,7 +87,7 @@ pub struct DismissDraftBody {
 }
 
 /// Build the curator draft queue router. Mounted under `/extensions/curator`.
-pub fn curator_queue_router<A: MacroAuthorizationService, T: Send + Sync + 'static>(
+pub fn curator_queue_router<A: RoxAuthorizationService, T: Send + Sync + 'static>(
     state: CuratorQueueRouterState<A>,
 ) -> Router<T> {
     Router::new()
@@ -106,8 +106,8 @@ async fn add_no_store(mut response: Response) -> Response {
     response
 }
 
-fn require_person<A: MacroAuthorizationService>(
-    user: MacroAuthorizationExtractor<A, UserOnly>,
+fn require_person<A: RoxAuthorizationService>(
+    user: RoxAuthorizationExtractor<A, UserOnly>,
 ) -> Result<Actor, ApiError> {
     if !user.authorization.is_human_session()
         || user.authorization.attribution() != CredentialAttribution::Person
@@ -123,9 +123,9 @@ fn require_person<A: MacroAuthorizationService>(
 }
 
 /// `POST /extensions/curator/drafts`: verify an external signed index and enqueue `Draft` items only.
-pub async fn propose_draft<A: MacroAuthorizationService>(
+pub async fn propose_draft<A: RoxAuthorizationService>(
     State(state): State<CuratorQueueRouterState<A>>,
-    user: MacroAuthorizationExtractor<A, UserOnly>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
     Json(body): Json<ProposeDraftHttpBody>,
 ) -> Result<Json<ProposeExternalDraftOutcome>, ApiError> {
     let actor = require_person(user)?;
@@ -140,9 +140,9 @@ pub async fn propose_draft<A: MacroAuthorizationService>(
 }
 
 /// `GET /extensions/curator/drafts`: list queued drafts (`draft` or `dismissed`).
-pub async fn list_drafts<A: MacroAuthorizationService>(
+pub async fn list_drafts<A: RoxAuthorizationService>(
     State(state): State<CuratorQueueRouterState<A>>,
-    user: MacroAuthorizationExtractor<A, UserOnly>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
     Query(query): Query<ListDraftsQuery>,
 ) -> Result<Json<Vec<CuratorDraftRecord>>, ApiError> {
     let _actor = require_person(user)?;
@@ -155,9 +155,9 @@ pub async fn list_drafts<A: MacroAuthorizationService>(
 }
 
 /// `POST /extensions/curator/drafts/{draft_id}/dismiss`: dismiss a draft entry.
-pub async fn dismiss_draft<A: MacroAuthorizationService>(
+pub async fn dismiss_draft<A: RoxAuthorizationService>(
     State(state): State<CuratorQueueRouterState<A>>,
-    user: MacroAuthorizationExtractor<A, UserOnly>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
     Path(draft_id): Path<Uuid>,
     Json(body): Json<DismissDraftBody>,
 ) -> Result<Json<CuratorDraftRecord>, ApiError> {

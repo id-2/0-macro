@@ -2,7 +2,7 @@
  * Independent acceptance control test package (`rox.control-package`).
  *
  * Proves that a package declaring a command, a side-panel and a host event
- * handler integrates end-to-end through the standard `@macro-inc/extension-sdk`
+ * handler integrates end-to-end through the standard `@rox-one/extension-sdk`
  * contract with zero special-casing in host business logic.
  *
  * Excluded from the 50 curated catalog adaptations (CONTRACT-v0.1 Q12).
@@ -13,7 +13,7 @@ import {
   type ExtensionManifest,
   type Host,
   type HostEvent,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import manifestJson from './rox-extension.json';
 
 export const CONTROL_PACKAGE_ID = 'rox.control-package';

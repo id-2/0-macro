@@ -1,5 +1,5 @@
 use crate::settings::{fetch_settings, patch_settings};
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use models_email::service::settings::SettingsPatch;
 use sqlx::types::Uuid;
 use sqlx::{Pool, Postgres};
@@ -26,7 +26,7 @@ fn patch(link_id: Uuid) -> SettingsPatch {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn read_receipts_default_on_and_patch_independently(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {

@@ -1,6 +1,6 @@
 use super::*;
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn sync_and_billing_changes_preserve_legacy_and_modern_tokens(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -30,7 +30,7 @@ async fn sync_and_billing_changes_preserve_legacy_and_modern_tokens(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn pending_reauth_refuses_a_grant_but_a_cleared_same_grant_preserves_intent(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -82,7 +82,7 @@ async fn pending_reauth_refuses_a_grant_but_a_cleared_same_grant_preserves_inten
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn revoked_enabled_consent_and_changed_grants_or_roles_conflict(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -161,7 +161,7 @@ async fn revoked_enabled_consent_and_changed_grants_or_roles_conflict(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn revision_history_is_owner_only_and_remains_readable_without_authoring_or_crm_viewing(
     pool: PgPool,
 ) -> anyhow::Result<()> {

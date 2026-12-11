@@ -6,10 +6,10 @@ use axum::{
     http::Request,
 };
 use chrono::Utc;
-use macro_authorization::{
-    CredentialOrigin, InternalIdentityClaims, MacroAuthorizationError, ValidatedCredential,
+use rox_authorization::{
+    CredentialOrigin, InternalIdentityClaims, RoxAuthorizationError, ValidatedCredential,
 };
-use macro_user_id::{cowlike::CowLike, user_id::MacroUserIdStr};
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use model_user::UserContext;
 use rootcause::Report;
 use std::{
@@ -24,8 +24,8 @@ const STRANGER: &str = "macro|stranger@example.test";
 const MEMBER: &str = "macro|member@example.test";
 const ADMIN: &str = "macro|admin@example.test";
 
-fn uid(id: &str) -> MacroUserIdStr<'static> {
-    MacroUserIdStr::parse_from_str(id).unwrap().into_owned()
+fn uid(id: &str) -> RoxUserIdStr<'static> {
+    RoxUserIdStr::parse_from_str(id).unwrap().into_owned()
 }
 fn personal() -> Uuid {
     Uuid::from_u128(10)
@@ -41,8 +41,8 @@ fn team() -> Uuid {
 /// `api` and `agent` are programs.
 #[derive(Clone)]
 struct Authorization;
-impl MacroAuthorizationService for Authorization {
-    async fn authorize(&self, token: &str) -> Result<UserContext, Report<MacroAuthorizationError>> {
+impl RoxAuthorizationService for Authorization {
+    async fn authorize(&self, token: &str) -> Result<UserContext, Report<RoxAuthorizationError>> {
         let user = match token {
             "stranger" => STRANGER,
             "member" => MEMBER,
@@ -59,7 +59,7 @@ impl MacroAuthorizationService for Authorization {
     async fn authorize_identity(
         &self,
         token: &str,
-    ) -> Result<ValidatedCredential, Report<MacroAuthorizationError>> {
+    ) -> Result<ValidatedCredential, Report<RoxAuthorizationError>> {
         let mut credential = ValidatedCredential::session(self.authorize(token).await?);
         if token == "routine" {
             // A session signed for a routine: origin `Session`, no agent, a routine id.
@@ -67,17 +67,17 @@ impl MacroAuthorizationService for Authorization {
         }
         credential.origin = match token {
             "owner" | "stranger" | "member" | "admin" | "routine" => CredentialOrigin::Session,
-            "api" => CredentialOrigin::MacroApiJwt,
+            "api" => CredentialOrigin::RoxApiJwt,
             "agent" => CredentialOrigin::Bot,
-            _ => return Err(Report::new(MacroAuthorizationError::InvalidCredentials)),
+            _ => return Err(Report::new(RoxAuthorizationError::InvalidCredentials)),
         };
         Ok(credential)
     }
     async fn authorize_user_api_key(
         &self,
         _: &str,
-    ) -> Result<macro_authorization::AuthorizedUserApiKey, Report<MacroAuthorizationError>> {
-        Ok(macro_authorization::AuthorizedUserApiKey {
+    ) -> Result<rox_authorization::AuthorizedUserApiKey, Report<RoxAuthorizationError>> {
+        Ok(rox_authorization::AuthorizedUserApiKey {
             user_context: self.authorize("owner").await?,
             account_manager: None,
         })
@@ -86,7 +86,7 @@ impl MacroAuthorizationService for Authorization {
         &self,
         _: &str,
         _: InternalIdentityClaims,
-    ) -> Result<Option<UserContext>, Report<MacroAuthorizationError>> {
+    ) -> Result<Option<UserContext>, Report<RoxAuthorizationError>> {
         Ok(Some(self.authorize("owner").await?))
     }
 }
@@ -462,7 +462,7 @@ fn harness() -> Harness {
     let app = router(ExtensionRouterState {
         lifecycle: lifecycle.clone(),
         authority,
-        authorization: MacroAuthorizationState::new(Arc::new(Authorization)),
+        authorization: RoxAuthorizationState::new(Arc::new(Authorization)),
     });
     Harness { app, lifecycle }
 }

@@ -1,6 +1,6 @@
 // SolidJS views for `rox.ext.linear` (D17).
 
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { For, Show } from 'solid-js';
 import { extractIssueData } from './model';
 

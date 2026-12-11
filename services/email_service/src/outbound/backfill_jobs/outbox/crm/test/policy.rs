@@ -26,7 +26,7 @@ async fn schedule(
     Ok((id, generation))
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn publication_keeps_captured_identity_and_a_recovery_signal_until_completion(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -66,7 +66,7 @@ async fn publication_keeps_captured_identity_and_a_recovery_signal_until_complet
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn stale_same_lifetime_work_is_delivered_for_durable_transfer_and_old_ack_cannot_delete_replacement(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -113,7 +113,7 @@ async fn stale_same_lifetime_work_is_delivered_for_durable_transfer_and_old_ack_
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn legacy_outbox_cannot_acquire_an_initialized_lifetime(pool: PgPool) -> anyhow::Result<()> {
     let (repo, team, _) = consent(&pool).await?;
     let tx = repo

@@ -1,5 +1,5 @@
 use super::*;
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 const OWNER_TEAM: &str = "00000000-0000-0000-0000-0000000ea001";
 const OTHER_TEAM: &str = "00000000-0000-0000-0000-0000000ea002";
@@ -7,7 +7,7 @@ const PUBLIC_SESSION: uuid::Uuid = uuid::Uuid::from_u128(0x60000000_0000_0000_00
 const TEAM_SESSION: uuid::Uuid = uuid::Uuid::from_u128(0x60000000_0000_0000_0000_000000000005);
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(
         path = "../../../../../fixtures",
         scripts("user_team", "agent_session_sharing")
@@ -52,7 +52,7 @@ async fn session_links_require_public_consent_or_owner_team_membership(pool: PgP
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(
         path = "../../../../../fixtures",
         scripts("user_team", "agent_session_sharing")
@@ -103,7 +103,7 @@ async fn session_links_preserve_stronger_grants_and_revoke_immediately(pool: PgP
 
 #[cfg(feature = "explain_binary")]
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(
         path = "../../../../../fixtures",
         scripts("user_team", "agent_session_sharing")
@@ -131,7 +131,7 @@ async fn explanation_includes_public_and_team_links(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn session_allowlist_matches_grants_and_respects_requested_ids(pool: PgPool) {
     let session = uuid::Uuid::now_v7();
     let unrelated = uuid::Uuid::now_v7();
@@ -201,7 +201,7 @@ async fn session_allowlist_matches_grants_and_respects_requested_ids(pool: PgPoo
 }
 
 /// Search's allowlist drops an inline session unless the caller names its id.
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn hidden_sessions_leave_the_allowlist_unless_named(pool: PgPool) {
     let session = uuid::Uuid::now_v7();
     let viewer = "macro|agent-session-list-viewer@example.com";

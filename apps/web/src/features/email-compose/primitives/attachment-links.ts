@@ -2,8 +2,8 @@ import { getUploadFileSize } from '@core/mobile/nativeStagedUpload';
 import {
   $createDocumentMentionNode,
   $isClassedBlockNode,
-} from '@macro-inc/lexical-core';
-import { Telemetry } from '@macro-inc/observability';
+} from '@rox-one/lexical-core';
+import { Telemetry } from '@rox-one/observability';
 import {
   $addUpdateTag,
   $createParagraphNode,
@@ -37,7 +37,7 @@ export function appendAttachmentLinks(
         .getChildren()
         .find(
           (node) =>
-            $isClassedBlockNode(node) && node.__classes.includes('macro_quote')
+            $isClassedBlockNode(node) && node.__classes.includes('rox_quote')
         );
       for (const document of documents) {
         const paragraph = $createParagraphNode().append(

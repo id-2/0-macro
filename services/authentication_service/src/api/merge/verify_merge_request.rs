@@ -6,8 +6,8 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use macro_authorization::{AccountHolderOrInternal, MacroAuthorizationExtractor};
-use macro_middleware::tracking::ClientIp;
+use rox_authorization::{AccountHolderOrInternal, RoxAuthorizationExtractor};
+use rox_middleware::tracking::ClientIp;
 
 use crate::api::context::{ApiContext, AuthorizationService};
 use fusionauth::identity_provider::{IdentityProviderLink, LinkUserRequest};
@@ -37,14 +37,14 @@ pub struct Params {
 pub async fn handler(
     State(ctx): State<ApiContext>,
     ip_context: ClientIp,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
     extract::Path(Params { code }): extract::Path<Params>,
 ) -> Result<Response, Response> {
     tracing::info!("verify_merge_request");
     let user_context = &authorization.authorization.user.user_context;
 
     let (account_merge_request_id, to_merge_macro_user_id) =
-        macro_db_client::account_merge_request::get_merge_request_info(
+        rox_db_client::account_merge_request::get_merge_request_info(
             &ctx.db,
             &user_context.fusion_user_id,
             &code,
@@ -85,7 +85,7 @@ pub async fn handler(
 
     // get stripe customer
     let stripe_customer =
-        macro_db_client::macro_user::get_macro_user(&ctx.db, &to_merge_macro_user_id)
+        rox_db_client::rox_user::get_macro_user(&ctx.db, &to_merge_macro_user_id)
             .await
             .map_err(|e| {
                 tracing::error!(error=?e, "unable to get macro user");
@@ -105,7 +105,7 @@ pub async fn handler(
     })?;
 
     // macrodb
-    macro_db_client::account_merge_request::merge_accounts(
+    rox_db_client::account_merge_request::merge_accounts(
         &mut transaction,
         &user_context.fusion_user_id,
         &to_merge_macro_user_id,
@@ -199,7 +199,7 @@ pub async fn handler(
 
     // delete merge request
     // NOTE: this is ok to fail as it will be auto-deleted from cleanup worker
-    let _ = macro_db_client::account_merge_request::delete_account_merge_request(
+    let _ = rox_db_client::account_merge_request::delete_account_merge_request(
         &ctx.db,
         &account_merge_request_id,
     )

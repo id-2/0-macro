@@ -19,7 +19,7 @@
 //!   enabled). External login emails are never serialized, returned, or searched.
 
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
-use macro_user_id::handle::ROX_MAIL_DOMAIN;
+use rox_user_id::handle::ROX_MAIL_DOMAIN;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::future::Future;

@@ -1,6 +1,6 @@
 // SolidJS UI contributions for `rox.agent.session-resume`.
 
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { createResource, createSignal, For, onCleanup, Show } from 'solid-js';
 import {
   confirmResume,

@@ -14,7 +14,7 @@ vi.mock('@core/user', () => ({
     firstName: id === 'macro|peter@rox.one' ? 'Peter' : 'Ana',
     fullName: '',
   }),
-  tryMacroId: (id: string) => id,
+  tryRoxId: (id: string) => id,
 }));
 vi.mock('@core/component/UserIcon', () => ({
   UserIcon: (props: { id: string }) => (

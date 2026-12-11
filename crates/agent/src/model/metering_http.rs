@@ -42,7 +42,7 @@ pub struct MeteredHttpClient<H = http_client::ReqwestClient> {
     protocol: WireProtocol,
     /// Whether the key is Rox's own, so a suspended or out-of-credit
     /// response is a Rox outage worth alerting on.
-    macro_account: bool,
+    rox_account: bool,
 }
 
 /// Puts the tier and effort the provider actually receives on the model-call
@@ -60,7 +60,7 @@ fn record_request_settings(span: &tracing::Span, protocol: WireProtocol, body: &
         span.set_str(attr::OPENAI_REQUEST_SERVICE_TIER, tier);
     }
     if let Some(speed) = body.get("speed").and_then(Value::as_str) {
-        span.set_str(attr::MACRO_REQUEST_SPEED, speed);
+        span.set_str(attr::ROX_REQUEST_SPEED, speed);
     }
     let effort = body
         .pointer("/reasoning/effort")
@@ -68,7 +68,7 @@ fn record_request_settings(span: &tracing::Span, protocol: WireProtocol, body: &
         .or_else(|| body.get("reasoning_effort"))
         .and_then(Value::as_str);
     if let Some(effort) = effort {
-        span.set_str(attr::MACRO_REQUEST_REASONING_EFFORT, effort);
+        span.set_str(attr::ROX_REQUEST_REASONING_EFFORT, effort);
     }
 }
 
@@ -88,21 +88,21 @@ impl<H> MeteredHttpClient<H> {
             inner,
             provider: provider.into(),
             protocol,
-            macro_account: true,
+            rox_account: true,
         }
     }
 
     /// This client authenticating with an agent's own key: its account
     /// failures are the agent owner's billing, not a Rox outage.
     pub fn with_agent_api_key(mut self) -> Self {
-        self.macro_account = false;
+        self.rox_account = false;
         self
     }
 
     /// Log a response that means Rox's account with the provider is
     /// suspended or out of credit (see [`genai_telemetry::provider_account`]).
     fn report_account_failure<T>(&self, result: &http_client::Result<T>) {
-        if !self.macro_account {
+        if !self.rox_account {
             return;
         }
 

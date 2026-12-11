@@ -10,7 +10,7 @@ them for permanent deletion.
 
 - `src/handler.rs`: runs `handle_chats`, `handle_documents`, `handle_projects`
   concurrently via `tokio::join!`, so one kind's failure does not cancel the
-  others; each publishes purge events through `MacroEventBroker`, then queues
+  others; each publishes purge events through `RoxEventBroker`, then queues
   deletion (chats, documents) or deletes directly (projects).
 - `src/context.rs`: DB pool + event broker + queue clients.
 

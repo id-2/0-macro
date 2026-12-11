@@ -100,7 +100,7 @@ jobs:
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
         with:
           serviceAccountJson: ${{ steps.auth.outputs.credentials_file_path }}
-          packageName: com.macro.workspace.mobile
+          packageName: com.rox.one.mobile
           releaseFiles: ${{ steps.artifact.outputs.bundle }}
           mappingFile: ${{ steps.artifact.outputs.mapping }}
           releaseName: ${{ inputs.release_tag }}

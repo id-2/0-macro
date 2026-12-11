@@ -9,8 +9,8 @@ use crate::domain::authority::model::{AuditAction, AuditEntry, AuthorityError};
 use crate::domain::authority::ports::{AuthorityAudit, LeaseStore};
 use chrono::{TimeDelta, TimeZone, Utc};
 use harness_id::HarnessId;
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -26,7 +26,7 @@ fn lease(operation: u128, session: u128) -> LeaseRow {
         package: PackageId::parse("acme.share").expect("package id"),
         package_version: "1.0.0".to_owned(),
         profile: ProfileId(Uuid::from_u128(0x21)),
-        user: MacroUserIdStr::try_from_email("ann@example.com").expect("valid email"),
+        user: RoxUserIdStr::try_from_email("ann@example.com").expect("valid email"),
         team: None,
         origin: LeaseOrigin {
             session: Some(Uuid::from_u128(session)),
@@ -47,7 +47,7 @@ fn lease(operation: u128, session: u128) -> LeaseRow {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn two_threads_cannot_hold_one_resource_key(pool: PgPool) {
     let store = PgAuthority::new(pool.clone());
     let first = lease(0x301, 0x51);
@@ -76,7 +76,7 @@ async fn two_threads_cannot_hold_one_resource_key(pool: PgPool) {
     assert_eq!(rows, 1);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_late_update_for_l1_matches_no_row_of_l2_on_the_same_key(pool: PgPool) {
     let store = PgAuthority::new(pool);
     let first = lease(0x201, 0x51);
@@ -126,7 +126,7 @@ async fn a_late_update_for_l1_matches_no_row_of_l2_on_the_same_key(pool: PgPool)
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn the_live_lease_limit_holds_per_install(pool: PgPool) {
     let store = PgAuthority::new(pool);
     let mut first = lease(0x401, 0x51);
@@ -143,7 +143,7 @@ async fn the_live_lease_limit_holds_per_install(pool: PgPool) {
     assert_eq!(refused, Err(AuthorityError::QuotaExceeded));
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn terminal_rows_are_purged_only_after_retention(pool: PgPool) {
     let store = PgAuthority::new(pool);
     let row = lease(0x501, 0x51);
@@ -168,7 +168,7 @@ async fn terminal_rows_are_purged_only_after_retention(pool: PgPool) {
     assert_eq!(store.get(row.id).await.unwrap(), None);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn one_allow_row_per_install_and_capability_per_hour(pool: PgPool) {
     let store = PgAuthority::new(pool.clone());
     let hour = Utc

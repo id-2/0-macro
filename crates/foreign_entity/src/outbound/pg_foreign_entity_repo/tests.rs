@@ -5,7 +5,7 @@ use std::sync::Arc;
 use chrono::Utc;
 use filter_ast::Expr;
 use item_filters::ast::{LiteralTree, foreign_entity::ForeignEntityLiteral};
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use models_pagination::{Cursor, CursorVal, Query, SimpleSortMethod};
 use serde_json::json;
 use sqlx::PgPool;
@@ -123,7 +123,7 @@ async fn set_timestamps(
         .expect("updated foreign entity should exist")
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn create_inserts_row_and_returns_persisted_fields(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let id = Uuid::now_v7();
@@ -164,7 +164,7 @@ async fn create_inserts_row_and_returns_persisted_fields(pool: PgPool) {
     assert_eq!(row.persisted_count, 1);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_by_id_returns_some_for_existing_and_none_for_missing(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool);
     let entity = insert_foreign_entity(&repo, "external-entity-1", "linear").await;
@@ -182,7 +182,7 @@ async fn get_by_id_returns_some_for_existing_and_none_for_missing(pool: PgPool) 
     assert_eq!(missing, None);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_by_foreign_entity_id_returns_all_matches_and_supports_source_filter(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool);
     let first = insert_foreign_entity(&repo, "shared-external-id", "linear").await;
@@ -216,7 +216,7 @@ async fn get_by_foreign_entity_id_returns_all_matches_and_supports_source_filter
     assert!(missing_source_matches.is_empty());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_for_user_returns_matching_user_and_team_sources(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool);
     let team_id = Uuid::parse_str("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa").unwrap();
@@ -266,7 +266,7 @@ async fn get_for_user_returns_matching_user_and_team_sources(pool: PgPool) {
     assert_eq!(actual_ids, expected_ids);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_for_user_empty_sources_returns_empty(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool);
     insert_foreign_entity_for_source(
@@ -291,7 +291,7 @@ async fn get_for_user_empty_sources_returns_empty(pool: PgPool) {
     assert!(entities.is_empty());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_for_user_dedupes_duplicate_source_grants(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let team_id = Uuid::parse_str("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb").unwrap();
@@ -347,7 +347,7 @@ async fn get_for_user_dedupes_duplicate_source_grants(pool: PgPool) {
     assert_ne!(entities[0].id, older.id);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_for_user_paginates_by_created_at(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let first = insert_foreign_entity_for_source(
@@ -423,7 +423,7 @@ async fn get_for_user_paginates_by_created_at(pool: PgPool) {
     assert_eq!(second_page, vec![third]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_for_user_paginates_by_updated_at(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let first = insert_foreign_entity_for_source(
@@ -499,7 +499,7 @@ async fn get_for_user_paginates_by_updated_at(pool: PgPool) {
     assert_eq!(second_page, vec![third]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_for_user_applies_foreign_entity_filters(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool);
     let github = insert_foreign_entity_for_source(
@@ -625,7 +625,7 @@ fn includes_me_filter() -> LiteralTree<ForeignEntityLiteral> {
     Some(Arc::new(Expr::val(ForeignEntityLiteral::IncludesMe)))
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_for_user_includes_me_matches_nothing(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let macro_id = "macro|user@example.com";
@@ -645,7 +645,7 @@ async fn get_for_user_includes_me_matches_nothing(pool: PgPool) {
     assert!(entities.is_empty());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_for_user_rejects_negated_and_nested_includes_me(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool);
     let macro_id = "macro|user@example.com";
@@ -727,7 +727,7 @@ fn notification_states_filter(
         .map(Arc::new)
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_for_user_notification_done_filters_by_done_state(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let macro_id = "macro|user@example.com";
@@ -785,7 +785,7 @@ async fn get_for_user_notification_done_filters_by_done_state(pool: PgPool) {
     assert_eq!(not_done_matches, vec![not_done]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_for_user_notification_seen_filters_by_seen_state(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let macro_id = "macro|user@example.com";
@@ -834,7 +834,7 @@ async fn get_for_user_notification_seen_filters_by_seen_state(pool: PgPool) {
     assert_eq!(unseen_matches, vec![unseen]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_for_user_notification_done_composes_with_source(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let macro_id = "macro|user@example.com";
@@ -876,7 +876,7 @@ async fn get_for_user_notification_done_composes_with_source(pool: PgPool) {
     assert_eq!(matches, vec![github]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_for_user_notification_done_scopes_to_requesting_user(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let macro_id = "macro|user@example.com";
@@ -908,7 +908,7 @@ async fn get_for_user_notification_done_scopes_to_requesting_user(pool: PgPool) 
     assert!(matches.is_empty());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_for_user_notification_filter_without_requesting_user_returns_empty(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let macro_id = "macro|user@example.com";
@@ -933,7 +933,7 @@ async fn get_for_user_notification_filter_without_requesting_user_returns_empty(
     assert!(matches.is_empty());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_for_user_notification_state_and_requires_each_witness(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let macro_id = "macro|user@example.com";
@@ -985,7 +985,7 @@ async fn get_for_user_notification_state_and_requires_each_witness(pool: PgPool)
     assert!(matches.is_empty());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn patch_updates_selected_fields_preserves_others_and_refreshes_updated_at(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let entity = insert_foreign_entity(&repo, "external-entity-1", "linear").await;
@@ -1034,7 +1034,7 @@ async fn patch_updates_selected_fields_preserves_others_and_refreshes_updated_at
     assert!(patched.updated_at > backdated.updated_at);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn patch_missing_id_returns_none(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool);
 
@@ -1052,7 +1052,7 @@ async fn patch_missing_id_returns_none(pool: PgPool) {
     assert_eq!(result, None);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn delete_returns_true_once_and_false_when_repeated(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool);
     let entity = insert_foreign_entity(&repo, "external-entity-1", "linear").await;

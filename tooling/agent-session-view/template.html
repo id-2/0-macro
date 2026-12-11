@@ -513,7 +513,7 @@ function renderModelCalls(turn) {
 const PROMPT_GROUPS = [
   ['system', 'var(--p-system)', ['preamble', 'identity', 'session_instructions', 'session_note', 'opener_note', 'memory', 'model_id', 'connected_integrations', 'unsectioned']],
   ['macro prompt + area guides', 'var(--p-guides)', ['macro_prompt']],
-  ['<macro_sdk>', 'var(--p-sdk)', ['sdk_docs']],
+  ['<rox_sdk>', 'var(--p-sdk)', ['sdk_docs']],
   ['tools', 'var(--p-tools)', ['tools.eager', 'tools.loaded']],
   ['history', 'var(--p-history)', ['history']],
   ['tool results', 'var(--p-results)', ['tool_results']],
@@ -577,7 +577,7 @@ function renderContext(turn) {
   const docs = context.documentation;
   wrap.append(el('div', { class: 'card' }, docs
     ? `<h5>SDK docs (select_documentation)</h5><div class="big ${docs.selected === 0 || docs.status !== 'selected' ? 'bad' : ''}">${num(docs.selected)} entities selected</div>` +
-      `<div>status <b>${esc(docs.status)}</b> · &lt;macro_sdk&gt; ${kb(docs.bytes)} · guidance ${esc(docs.guidance)}</div>` +
+      `<div>status <b>${esc(docs.status)}</b> · &lt;rox_sdk&gt; ${kb(docs.bytes)} · guidance ${esc(docs.guidance)}</div>` +
       `<div class="muted">trace <code>${esc(docs.trace_id)}</code></div>` +
       (docs.entities.length ? `<div class="names">${docs.entities.map(name => `<span class="chip">${esc(name)}</span>`).join('')}</div>` : `<div class="muted">catalog only: no entity index in the prompt</div>`)
     : `<h5>SDK docs</h5><div class="muted">no select_documentation span for this turn</div>`));

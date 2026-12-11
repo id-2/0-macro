@@ -10,14 +10,14 @@ import { PaywallKey, usePaywallState } from '@core/constant/PaywallState';
 import { useEmail, useUserContext, useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { trackMention } from '@core/signal/mention';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { deviceLooksOffline } from '@core/util/connectivity';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { interceptMailtoLinks } from '@core/util/interceptMailtoLinks';
 import { handleFileFolderDrop } from '@core/util/upload';
 import ArrowCounterClockwise from '@icon/system/regular/arrow-counter-clockwise.svg?component-solid';
 import ExclamationIcon from '@icon/system/regular/exclamation-mark.svg?component-solid';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { queryClient } from '@queries/client';
 import { useContactRecipientSource } from '@queries/contacts/recipient-source';
 import {
@@ -147,7 +147,7 @@ export function createEmailComposeContext(): EmailComposeContext {
   const headerId = (id: string | null | undefined) =>
     nonPrimaryEmailLinkIdHeader(id, primaryId());
   const inboxSource = createEmailInboxSource(viewerEmail, accounts, (email) =>
-    getDisplayName(tryMacroId(`macro|${email}`))
+    getDisplayName(tryRoxId(`macro|${email}`))
   );
   const calendarEvents = useCreateEmailEvent();
   const remove = useDeleteDraftMutation();
@@ -222,7 +222,7 @@ export function createEmailComposeContext(): EmailComposeContext {
     calendarEvents,
     draftLifecycle: emailDraftLifecycleSource,
     operations: createMessageOperationSource,
-    recipientName: (id) => getDisplayName(tryMacroId(id)),
+    recipientName: (id) => getDisplayName(tryRoxId(id)),
     recordMention: (sourceId, targetId) => {
       void trackMention(sourceId, 'document', targetId).catch(reportError);
     },

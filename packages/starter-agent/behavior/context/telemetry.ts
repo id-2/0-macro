@@ -4,8 +4,8 @@
  * dropped. Spans record ids, counts and outcomes, never content.
  */
 import { createHash } from 'node:crypto';
-import { type Span, Telemetry } from '@macro-inc/observability/core';
-import { createServerTracingProvider } from '@macro-inc/observability/server';
+import { type Span, Telemetry } from '@rox-one/observability/core';
+import { createServerTracingProvider } from '@rox-one/observability/server';
 import type { Trace } from '../agent/claude.ts';
 
 type Environment = Readonly<Record<string, string | undefined>>;
@@ -81,7 +81,7 @@ export const trace: Trace = (name, run) =>
   );
 
 /** Where the image puts the computer's setup trace, so the agent's start joins it. */
-export const setupTraceparentVariable = 'MACRO_SETUP_TRACEPARENT';
+export const setupTraceparentVariable = 'ROX_SETUP_TRACEPARENT';
 
 /** Times one step of the agent's start as a child span of it. */
 export type StartPhase = <Value>(

@@ -2,8 +2,8 @@
 
 use axum::{Json, extract::State};
 use entity_access::domain::ports::EntityAccessService;
-use macro_authorization::{
-    MacroAuthorizationService, OptionalMacroAuthorizationExtractor, UserOrInternalService,
+use rox_authorization::{
+    RoxAuthorizationService, OptionalMacroAuthorizationExtractor, UserOrInternalService,
 };
 use model::project::{
     request::GetBatchProjectPreviewRequest, response::GetBatchProjectPreviewResponse,
@@ -37,7 +37,7 @@ pub async fn get_batch_preview_handler<T, Svc, Auth>(
 where
     T: ProjectService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     if let Some(actor) = user.acting_entity() {
         tracing::Span::current().record("actor", tracing::field::display(actor));

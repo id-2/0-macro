@@ -6,8 +6,8 @@ use axum::http::{HeaderName, HeaderValue, StatusCode, header::CACHE_CONTROL};
 use axum::middleware::Next;
 use axum::response::IntoResponse;
 use feature_flags::rox_account::RoxAccountFlags;
-use macro_auth::constant::MACRO_REFRESH_TOKEN_HEADER;
-use macro_tower_layers::MacroRequestIdAndTracingLayer;
+use rox_auth::constant::ROX_REFRESH_TOKEN_HEADER;
+use rox_tower_layers::RoxRequestIdAndTracingLayer;
 use native_app_service::inbound::RouterState;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -68,8 +68,8 @@ pub(crate) mod trace_capture;
 const GATEWAY_PATH_PREFIX: &str = "/auth";
 
 pub(crate) async fn setup_and_serve(state: ApiContext, port: usize) -> anyhow::Result<()> {
-    let cors = macro_cors::cors_layer_with_headers(vec![HeaderName::from_static(
-        MACRO_REFRESH_TOKEN_HEADER,
+    let cors = rox_cors::cors_layer_with_headers(vec![HeaderName::from_static(
+        ROX_REFRESH_TOKEN_HEADER,
     )]);
 
     let env = state.environment;
@@ -81,7 +81,7 @@ pub(crate) async fn setup_and_serve(state: ApiContext, port: usize) -> anyhow::R
             correlation,
             agent_correlation::inbound::propagate,
         ))
-        .layer(MacroRequestIdAndTracingLayer::new(Duration::from_millis(200)).into_inner())
+        .layer(RoxRequestIdAndTracingLayer::new(Duration::from_millis(200)).into_inner())
         // The health router is attached here so we don't attach the logging middleware to it
         .merge(health::router())
         .layer(cors)
@@ -102,7 +102,7 @@ pub(crate) async fn setup_and_serve(state: ApiContext, port: usize) -> anyhow::R
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),
     )
-    .with_graceful_shutdown(macro_entrypoint::shutdown_signal())
+    .with_graceful_shutdown(rox_entrypoint::shutdown_signal())
     .await
     .context("error starting service")
 }
@@ -147,25 +147,25 @@ pub(crate) fn load_invite_link_v2_keyring_from_env()
 -> Result<InviteLinkV2Keyring, InviteLinkV2KeyringError> {
     InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
         "TEAM_INVITE_V2_HMAC_KEY" => {
-            macro_env_var::optional_read_env_var("TEAM_INVITE_V2_HMAC_KEY")
+            rox_env_var::optional_read_env_var("TEAM_INVITE_V2_HMAC_KEY")
                 .ok()
                 .flatten()
                 .or_else(|| {
-                    macro_env_var::optional_read_env_var("ROX_TEAM_INVITE_HMAC_KEY")
+                    rox_env_var::optional_read_env_var("ROX_TEAM_INVITE_HMAC_KEY")
                         .ok()
                         .flatten()
                 })
         }
-        "TEAM_INVITE_V2_ENC_KEY" => macro_env_var::optional_read_env_var("TEAM_INVITE_V2_ENC_KEY")
+        "TEAM_INVITE_V2_ENC_KEY" => rox_env_var::optional_read_env_var("TEAM_INVITE_V2_ENC_KEY")
             .ok()
             .flatten()
             .or_else(|| {
-                macro_env_var::optional_read_env_var("ROX_TEAM_INVITE_AES_KEY")
+                rox_env_var::optional_read_env_var("ROX_TEAM_INVITE_AES_KEY")
                     .ok()
                     .flatten()
             }),
         "ROX_TEAM_INVITE_ALLOW_EPHEMERAL_KEYS" => {
-            macro_env_var::optional_read_env_var("ROX_TEAM_INVITE_ALLOW_EPHEMERAL_KEYS")
+            rox_env_var::optional_read_env_var("ROX_TEAM_INVITE_ALLOW_EPHEMERAL_KEYS")
                 .ok()
                 .flatten()
         }
@@ -193,7 +193,7 @@ fn gate_public_profiles_router(inner: Router, flags_override: Option<RoxAccountF
         move |request: Request, next: Next| async move {
             let flags = flags_override.unwrap_or_else(|| {
                 RoxAccountFlags::from_env_lookup(|key| {
-                    macro_env_var::optional_read_env_var(key).ok().flatten()
+                    rox_env_var::optional_read_env_var(key).ok().flatten()
                 })
             });
             if !flags.security_posture().public_profile_serving_allowed() {
@@ -392,7 +392,7 @@ fn api_router(state: ApiContext) -> Router {
         .nest(
             "/webhooks",
             webhooks::router().layer(axum::middleware::from_fn(
-                macro_middleware::connection_drop_prevention_handler,
+                rox_middleware::connection_drop_prevention_handler,
             )),
         )
         .with_state(state);

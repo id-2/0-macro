@@ -6,8 +6,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use axum_extra::headers::{Authorization, HeaderMapExt, authorization::Basic};
-use macro_authorization::{
-    MacroAuthorizationRejection, MacroAuthorizationService, MacroAuthorizationState,
+use rox_authorization::{
+    RoxAuthorizationRejection, RoxAuthorizationService, RoxAuthorizationState,
     OptionalMacroAuthorizationExtractor, UserOnly,
 };
 
@@ -29,7 +29,7 @@ pub enum GitCredentialRejection {
     /// Nothing presented: challenge so git asks for credentials.
     Missing,
     /// A Rox credential failed.
-    Macro(MacroAuthorizationRejection),
+    Macro(RoxAuthorizationRejection),
 }
 
 impl IntoResponse for GitCredentialRejection {
@@ -48,8 +48,8 @@ impl IntoResponse for GitCredentialRejection {
 
 impl<State, Auth> FromRequestParts<State> for GitCredentialExtractor<Auth>
 where
-    MacroAuthorizationState<Auth>: FromRef<State>,
-    Auth: MacroAuthorizationService,
+    RoxAuthorizationState<Auth>: FromRef<State>,
+    Auth: RoxAuthorizationService,
     State: Send + Sync + 'static,
 {
     type Rejection = GitCredentialRejection;

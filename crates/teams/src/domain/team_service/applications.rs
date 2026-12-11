@@ -11,7 +11,7 @@ use std::{
 
 use chrono::{DateTime, Utc};
 use entity_access::domain::models::{AdminTeamRole, EntityAccessReceipt};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use crate::domain::model::TeamRole;
@@ -134,7 +134,7 @@ pub trait TeamJoinApplicationService: Clone + Send + Sync + 'static {
     /// Never charges a seat or grants membership.
     fn submit_team_join_application(
         &self,
-        applicant_user_id: &MacroUserIdStr<'_>,
+        applicant_user_id: &RoxUserIdStr<'_>,
         team_id: Uuid,
         note: Option<String>,
     ) -> impl Future<Output = Result<TeamJoinApplication, TeamJoinApplicationError>> + Send;
@@ -164,7 +164,7 @@ pub trait TeamJoinApplicationService: Clone + Send + Sync + 'static {
     /// Withdraws a pending application submitted by `applicant_user_id`.
     fn withdraw_team_join_application(
         &self,
-        applicant_user_id: &MacroUserIdStr<'_>,
+        applicant_user_id: &RoxUserIdStr<'_>,
         application_id: Uuid,
     ) -> impl Future<Output = Result<TeamJoinApplication, TeamJoinApplicationError>> + Send;
 }

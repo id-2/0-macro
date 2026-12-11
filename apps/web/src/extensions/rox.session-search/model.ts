@@ -1,7 +1,7 @@
 // Client-side search model, ACL-filtered suggestion builder, jump locator, and data cleanup
 // for `rox.session-search` (D02).
 
-import type { Host, SessionSnapshot } from '@macro-inc/extension-sdk';
+import type { Host, SessionSnapshot } from '@rox-one/extension-sdk';
 import { getCachedSuggestions, setCachedSuggestions } from './refresh';
 
 export type SearchScope = 'same-project' | 'all-accessible';

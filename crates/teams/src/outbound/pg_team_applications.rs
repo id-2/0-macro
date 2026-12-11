@@ -1,6 +1,6 @@
 //! PostgreSQL adapter for Team join applications (`team_join_applications`).
 
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 
@@ -28,7 +28,7 @@ impl PgTeamApplicationsRepo {
     )]
     pub async fn resolve_account_id(
         pool: &PgPool,
-        user_id: &MacroUserIdStr<'_>,
+        user_id: &RoxUserIdStr<'_>,
     ) -> Result<Option<Uuid>, TeamJoinApplicationError> {
         sqlx::query_scalar(
             r#"
@@ -52,7 +52,7 @@ impl PgTeamApplicationsRepo {
     )]
     pub async fn submit_application(
         &self,
-        applicant_user_id: &MacroUserIdStr<'_>,
+        applicant_user_id: &RoxUserIdStr<'_>,
         team_id: Uuid,
         note: Option<String>,
     ) -> Result<TeamJoinApplication, TeamJoinApplicationError> {
@@ -179,7 +179,7 @@ impl PgTeamApplicationsRepo {
     pub async fn approve_application(
         &self,
         expected_team_id: Uuid,
-        reviewer_user_id: &MacroUserIdStr<'_>,
+        reviewer_user_id: &RoxUserIdStr<'_>,
         application_id: Uuid,
     ) -> Result<ApproveApplicationResult, TeamJoinApplicationError> {
         let mut tx = self
@@ -345,7 +345,7 @@ impl PgTeamApplicationsRepo {
     pub async fn reject_application(
         &self,
         expected_team_id: Uuid,
-        reviewer_user_id: &MacroUserIdStr<'_>,
+        reviewer_user_id: &RoxUserIdStr<'_>,
         application_id: Uuid,
     ) -> Result<TeamJoinApplication, TeamJoinApplicationError> {
         let mut tx = self
@@ -438,7 +438,7 @@ impl PgTeamApplicationsRepo {
     )]
     pub async fn withdraw_application(
         &self,
-        applicant_user_id: &MacroUserIdStr<'_>,
+        applicant_user_id: &RoxUserIdStr<'_>,
         application_id: Uuid,
     ) -> Result<TeamJoinApplication, TeamJoinApplicationError> {
         let account_id = Self::resolve_account_id(&self.pool, applicant_user_id)

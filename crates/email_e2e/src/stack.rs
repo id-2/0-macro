@@ -29,7 +29,7 @@ use crate::inbox::{Mail, Provider};
 use crate::infra::postgres::Database;
 use crate::infra::redis::RedisDatabase;
 use crate::infra::sqs::Queues;
-use crate::macro_services::{HeldRequest, MacroServices, ServiceRequest};
+use crate::rox_services::{HeldRequest, RoxServices, ServiceRequest};
 use crate::process::ServiceProcess;
 use crate::recording_proxy::RecordingProxy;
 use crate::tls::TlsFront;
@@ -151,7 +151,7 @@ pub struct Stack {
     redis: Option<RedisDatabase>,
     queues: Option<Queues>,
     aws: Option<Aws>,
-    macro_services: Option<MacroServices>,
+    rox_services: Option<RoxServices>,
     tls: Option<TlsFront>,
     /// What the scenario made the services do.
     recorder: Recorder,
@@ -275,7 +275,7 @@ impl Stack {
         };
         let Booted {
             aws,
-            macro_services,
+            rox_services,
             http,
             api,
             tls,
@@ -293,7 +293,7 @@ impl Stack {
             .cloned()
             .unwrap_or_else(|| environment::INTERNAL_API_KEY.to_owned());
 
-        let app_url = macro_services.url(APP);
+        let app_url = rox_services.url(APP);
         let mut stack = Self {
             gmail,
             outlook,
@@ -301,7 +301,7 @@ impl Stack {
             redis: Some(redis),
             queues: Some(queues),
             aws: Some(aws),
-            macro_services: Some(macro_services),
+            rox_services: Some(rox_services),
             tls: Some(tls),
             recorder,
             api_proxy: Some(api_proxy),
@@ -388,7 +388,7 @@ impl Stack {
             let url = format!("http://127.0.0.1:{port}");
             match wait_for_health(&self.http, &url, &mut service).await {
                 Ok(()) => {
-                    if let Some(services) = &self.macro_services {
+                    if let Some(services) = &self.rox_services {
                         services.route_document_storage(&url);
                     }
                     let proxy =
@@ -562,7 +562,7 @@ impl Stack {
         recorder: &Recorder,
     ) -> Result<Booted, Report> {
         let aws = Aws::start(&servers.sqs, recorder.clone()).await?;
-        let macro_services = MacroServices::start(
+        let rox_services = RoxServices::start(
             &gmail.base_url(),
             &outlook.base_url(),
             &format!("{}/{}", aws.url(), environment::UPLOADS_BUCKET),
@@ -594,7 +594,7 @@ impl Stack {
                 cdn_url: aws.cdn_url(),
                 gmail,
                 outlook,
-                macro_services: &macro_services,
+                rox_services: &rox_services,
                 queues,
             });
             env.extend(options.env.iter().cloned());
@@ -620,7 +620,7 @@ impl Stack {
                     api.stop().await;
                     tls.stop().await;
                     api_proxy.stop().await;
-                    macro_services.stop().await;
+                    rox_services.stop().await;
                     aws.stop().await;
                     return Err(report);
                 }
@@ -631,7 +631,7 @@ impl Stack {
 
         Ok(Booted {
             aws,
-            macro_services,
+            rox_services,
             http,
             api,
             tls,
@@ -717,17 +717,17 @@ impl Stack {
     /// The requests the email services made to the static file service, the
     /// document storage service and the connection gateway, oldest first.
     pub fn service_requests(&self) -> Vec<ServiceRequest> {
-        self.macro_services
+        self.rox_services
             .as_ref()
-            .map(MacroServices::requests)
+            .map(RoxServices::requests)
             .unwrap_or_default()
     }
 
     /// The base URL the email services call a Macro service stand-in at.
     pub fn service_url(&self, service: &str) -> String {
-        self.macro_services
+        self.rox_services
             .as_ref()
-            .map(|macro_services| macro_services.url(service))
+            .map(|rox_services| rox_services.url(service))
             .unwrap_or_default()
     }
 
@@ -873,9 +873,9 @@ impl Stack {
         status: u16,
         body: &serde_json::Value,
     ) -> Result<(), Report> {
-        match &self.macro_services {
-            Some(macro_services) => {
-                macro_services.fail_next(service, method, path_prefix, status, body)
+        match &self.rox_services {
+            Some(rox_services) => {
+                rox_services.fail_next(service, method, path_prefix, status, body)
             }
             None => bail!("the stack was torn down"),
         }
@@ -891,8 +891,8 @@ impl Stack {
         method: &str,
         path_prefix: &str,
     ) -> Result<HeldRequest, Report> {
-        match &self.macro_services {
-            Some(macro_services) => Ok(macro_services.hold_next(service, method, path_prefix)),
+        match &self.rox_services {
+            Some(rox_services) => Ok(rox_services.hold_next(service, method, path_prefix)),
             None => bail!("the stack was torn down"),
         }
     }
@@ -1165,9 +1165,9 @@ impl Stack {
         // Gmail access tokens come from the authentication stand-in, which
         // the Gmail emulator answers outside its request log.
         let gmail_tokens = self
-            .macro_services
+            .rox_services
             .as_ref()
-            .map(MacroServices::gmail_token_requests)
+            .map(RoxServices::gmail_token_requests)
             .unwrap_or_default()
             .into_iter()
             .map(|(method, status)| {
@@ -1366,8 +1366,8 @@ impl Stack {
         {
             proxy.stop().await;
         }
-        if let Some(macro_services) = self.macro_services.take() {
-            macro_services.stop().await;
+        if let Some(rox_services) = self.rox_services.take() {
+            rox_services.stop().await;
         }
         if let Some(aws) = self.aws.take() {
             aws.stop().await;
@@ -1509,7 +1509,7 @@ async fn start_calendar(
 /// What [`Stack::boot`] started.
 struct Booted {
     aws: Aws,
-    macro_services: MacroServices,
+    rox_services: RoxServices,
     http: reqwest::Client,
     api: ServiceProcess,
     tls: TlsFront,

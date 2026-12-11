@@ -7,7 +7,7 @@
 
 use std::time::Duration;
 
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use rootcause::prelude::*;
 use sha2::{Digest, Sha256};
 use sqlx::postgres::{PgConnectOptions, PgPoolOptions};
@@ -124,7 +124,7 @@ async fn ensure_template(
     server: &PgConnectOptions,
 ) -> Result<String, Report> {
     let mut content = Sha256::new();
-    for migration in MACRO_DB_MIGRATIONS.iter() {
+    for migration in ROX_DB_MIGRATIONS.iter() {
         content.update(migration.version.to_be_bytes());
         content.update(&migration.checksum);
     }
@@ -178,7 +178,7 @@ async fn build_template(
     let mut connection = PgConnection::connect_with(&server.clone().database(&building)).await?;
     // A server whose `template1` is already migrated (CI's) hands over the
     // schema with the new database; the migrator then has nothing to apply.
-    MACRO_DB_MIGRATIONS
+    ROX_DB_MIGRATIONS
         .run(&mut connection)
         .await
         .context("could not migrate the template database")?;

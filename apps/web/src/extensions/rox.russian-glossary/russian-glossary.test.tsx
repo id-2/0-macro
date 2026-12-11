@@ -2,7 +2,7 @@ import {
   createTestHost,
   type ExtensionManifest,
   type Host,
-} from '@macro-inc/extension-sdk/testing';
+} from '@rox-one/extension-sdk/testing';
 import { render } from 'solid-js/web';
 import { describe, expect, it, vi } from 'vitest';
 import {

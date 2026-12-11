@@ -4,7 +4,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use macro_middleware::tracking::ClientIp;
+use rox_middleware::tracking::ClientIp;
 use maud::html;
 
 use std::borrow::Cow;
@@ -74,7 +74,7 @@ pub async fn handler(
         .unwrap_or(Cow::Borrowed(lowercase_email.as_str()))
         .to_string();
 
-    let blocked_email = macro_db_client::blocked_email::get_blocked_emails(
+    let blocked_email = rox_db_client::blocked_email::get_blocked_emails(
         &ctx.db,
         &[&lowercase_email, &blocked_email_without_alias],
     )
@@ -120,10 +120,10 @@ pub async fn handler(
                 let handle = req.handle.as_deref().ok_or_else(|| {
                     (StatusCode::BAD_REQUEST, "handle is required for signup").into_response()
                 })?;
-                let handle = macro_user_id::handle::MailboxHandle::parse(handle).map_err(|_| {
+                let handle = rox_user_id::handle::MailboxHandle::parse(handle).map_err(|_| {
                     (StatusCode::BAD_REQUEST, "invalid or reserved handle").into_response()
                 })?;
-                if macro_db_client::macro_user::check_username_exists(&ctx.db, handle.as_str())
+                if rox_db_client::rox_user::check_username_exists(&ctx.db, handle.as_str())
                     .await
                     .map_err(|error| {
                         tracing::error!(?error, "unable to check mailbox handle availability");
@@ -185,7 +185,7 @@ pub async fn handler(
         })?;
 
     // Save the passwordless login code to the users email to tie the code to an account
-    ctx.macro_cache_client
+    ctx.rox_cache_client
         .set_passwordless_login_code(&lowercase_email, &code)
         .await.map_err(|e| {
             tracing::error!(error=?e, email=%lowercase_email, "unable to set passwordless login code");

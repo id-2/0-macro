@@ -1,7 +1,7 @@
 // Web tests for `rox.computer-control` (D24): acceptance, negative, cleanup, previous release.
 
-import type { ExtensionManifest } from '@macro-inc/extension-sdk';
-import { createTestHost } from '@macro-inc/extension-sdk/testing';
+import type { ExtensionManifest } from '@rox-one/extension-sdk';
+import { createTestHost } from '@rox-one/extension-sdk/testing';
 import { fireEvent, render } from '@solidjs/testing-library';
 import { describe, expect, it, vi } from 'vitest';
 import module, { webListenerCount } from './index';

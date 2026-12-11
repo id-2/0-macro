@@ -232,7 +232,7 @@ its color dot: the saved, per-user `calendar_availability_preferences` choice
 and its visible `Busy` label sets it apart from the visibility checkbox on the
 same row; hiding a calendar never changes it. Every calendar counts until the
 user turns Busy off, and one choice governs every reader of busy time: booking
-slots, reschedule slots and the agent's booking tools (`MacroCalendars::busy`),
+slots, reschedule slots and the agent's booking tools (`RoxCalendars::busy`),
 team availability, and the agent and SDK `contributesToAvailability` labels.
 An event still blocks time when another copy sits on a Busy calendar, when its
 calendar is unknown, or when the user is in the meeting and has not declined it

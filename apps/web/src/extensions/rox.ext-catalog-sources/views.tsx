@@ -1,6 +1,6 @@
 // SolidJS UI contributions for `rox.ext-catalog-sources` (D16).
 // Deliberately renders ONLY curator drafts — never exposes an install or publish button.
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import { createResource, For, type JSX, Show } from 'solid-js';
 import {
   type CatalogSourceConfig,

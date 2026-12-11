@@ -16,7 +16,7 @@ use super::ics::{
 use super::join_requests::{CalendarJoinRequest, CalendarJoinRequestStatus};
 use super::labels::{EventCopy, EventLabels};
 use super::meeting_links::{
-    MacroCallEventError, MeetingLink, MeetingLinkError, MeetingLinkRequest,
+    RoxCallEventError, MeetingLink, MeetingLinkError, MeetingLinkRequest,
 };
 use super::models::{
     ActorInboxes, AlignedGuestCopy, AppliedGoogleGrant, AttendeeResponseStatus, CalendarAttendee,
@@ -1213,7 +1213,7 @@ pub trait CalendarMacroCallService: Send + Sync + 'static {
         email_link_id: Option<Uuid>,
         calendar_id: Option<Uuid>,
         draft: CalendarEventDraft,
-    ) -> impl Future<Output = Result<CalendarEvent, MacroCallEventError>> + Send;
+    ) -> impl Future<Output = Result<CalendarEvent, RoxCallEventError>> + Send;
 
     /// Switch an event to a Rox call, applying `patch` in the same write.
     fn update_event_with_macro_call(
@@ -1223,7 +1223,7 @@ pub trait CalendarMacroCallService: Send + Sync + 'static {
         calendar_id: Option<Uuid>,
         patch: CalendarEventPatch,
         scope: CalendarUpdateScope,
-    ) -> impl Future<Output = Result<CalendarEvent, MacroCallEventError>> + Send;
+    ) -> impl Future<Output = Result<CalendarEvent, RoxCallEventError>> + Send;
 }
 
 /// Outbound port minting Rox meetings for calendar events.

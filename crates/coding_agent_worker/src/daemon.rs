@@ -74,8 +74,8 @@ impl Daemon {
         inherited: Option<InheritedAgent>,
     ) -> rootcause::Result<Self> {
         let cancel = CancellationToken::new();
-        let client = EventStreamClient::new(&config.macro_api, &credentials);
-        let api = HarnessApi::new(&config.macro_api, &credentials);
+        let client = EventStreamClient::new(&config.rox_api, &credentials);
+        let api = HarnessApi::new(&config.rox_api, &credentials);
 
         #[cfg(unix)]
         let herdr = start_herdr(&mut config, &credentials);
@@ -106,7 +106,7 @@ impl Daemon {
         let (handoffs, handoff) = Handoffs::channel();
         let computer = crate::computer::is_macro_computer().then(|| {
             std::sync::Arc::new(crate::computer::Computer::new(
-                &config.macro_api,
+                &config.rox_api,
                 &config.workspace.path,
             ))
         });
@@ -121,7 +121,7 @@ impl Daemon {
         // `StreamPosition` drops repeats within this process.
         let mut position = StreamPosition::new(std::time::SystemTime::now());
         let runtime = Runtime::start(
-            &config.macro_api,
+            &config.rox_api,
             &credentials,
             config.harness.clone(),
             &config.workspace.path,
@@ -134,7 +134,7 @@ impl Daemon {
         let runtime_connected = runtime.connection_state();
         let agents_changed = runtime.agents_changed();
         let presence_watch = AbortOnDropHandle::new(tokio::spawn(watch_presence(
-            EventStreamClient::new(&config.macro_api, &credentials),
+            EventStreamClient::new(&config.rox_api, &credentials),
             runtime_connected.clone(),
         )));
         let executor = Dispatcher::new(api, runtime, config.workspace.clone());
@@ -147,8 +147,8 @@ impl Daemon {
         };
 
         tracing::info!(
-            api = %config.macro_api.api_url,
-            storage = %config.macro_api.storage_url,
+            api = %config.rox_api.api_url,
+            storage = %config.rox_api.storage_url,
             harness_id = %credentials.harness_id,
             harness = %config.harness.command,
             workspace = %config.workspace.path.display(),
@@ -319,12 +319,12 @@ fn start_herdr(config: &mut Config, credentials: &HarnessCredentials) -> Option<
         tracing::info!("herdr detected; the harness opens a herdr window per session");
         return None;
     }
-    let api = HarnessApi::new(&config.macro_api, credentials);
+    let api = HarnessApi::new(&config.rox_api, credentials);
     match crate::herdr::Hub::start(
         &herdr,
         api,
         &config.workspace.path,
-        &config.macro_api.web_url,
+        &config.rox_api.web_url,
     ) {
         Ok(hub) => Some(hub),
         Err(error) => {

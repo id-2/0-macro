@@ -7,10 +7,10 @@ use axum::extract::FromRef;
 use axum::http::{Request, StatusCode, header::AUTHORIZATION, header::CONTENT_TYPE};
 use chrono::{TimeZone, Utc};
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
-use macro_auth::middleware::decode_jwt::{JwtValidationArgs, MacroAccessToken};
-use macro_authorization::{
-    InternalAuthConfig, MacroAuthJwtValidator, MacroAuthorizationServiceImpl,
-    MacroAuthorizationState, NoBotAuthorizer, NoUserApiKeyAuthorizer,
+use rox_auth::middleware::decode_jwt::{JwtValidationArgs, RoxAccessToken};
+use rox_authorization::{
+    InternalAuthConfig, RoxAuthJwtValidator, RoxAuthorizationServiceImpl,
+    RoxAuthorizationState, NoBotAuthorizer, NoUserApiKeyAuthorizer,
 };
 use saved_views::View;
 use saved_views::domain::{Cursor, Error, Page, SavedViewApi, ShareChange, Update};
@@ -176,14 +176,14 @@ impl SavedViewApi for FakeSavedViews {
 #[derive(Clone, FromRef)]
 struct TestState {
     definitions: SavedViewDefinitionsState,
-    authorization: MacroAuthorizationState<AuthorizationService>,
+    authorization: RoxAuthorizationState<AuthorizationService>,
 }
 
 fn app(service: Arc<FakeSavedViews>) -> Router {
     let state = TestState {
         definitions: SavedViewDefinitionsState(service),
-        authorization: MacroAuthorizationState::new(Arc::new(MacroAuthorizationServiceImpl::new(
-            MacroAuthJwtValidator::new(JwtValidationArgs::new_testing()),
+        authorization: RoxAuthorizationState::new(Arc::new(RoxAuthorizationServiceImpl::new(
+            RoxAuthJwtValidator::new(JwtValidationArgs::new_testing()),
             InternalAuthConfig {
                 api_key: "test-internal-key".into(),
                 default_user_id: None,
@@ -203,7 +203,7 @@ fn user_access_token() -> String {
         .unwrap()
         .as_secs() as usize
         + 3_600;
-    let claims = MacroAccessToken {
+    let claims = RoxAccessToken {
         aud: String::new(),
         exp: expires_in_an_hour,
         tid: "test-tenant".into(),
@@ -211,7 +211,7 @@ fn user_access_token() -> String {
         email: "member@example.com".into(),
         fusion_user_id: "test-fusion-user".into(),
         macro_user_id: VIEWER.into(),
-        macro_organization_id: None,
+        rox_organization_id: None,
         root_macro_id: None,
     };
     let mut header = Header::new(Algorithm::HS256);

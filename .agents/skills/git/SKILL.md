@@ -98,7 +98,7 @@ just pr-privacy                           # commit messages carry no personal de
 cargo fmt --all -- --check                # any Rust change
 cargo x deps --check                      # Cargo.toml or crate added/removed
 cargo x workflows --check                 # workflow generators changed
-cargo x kafka-topics --check              # macro_event_topics changed
+cargo x kafka-topics --check              # rox_event_topics changed
 ```
 
 GitHub Actions workflows are generated from Rust: edit

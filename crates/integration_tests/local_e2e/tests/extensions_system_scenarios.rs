@@ -57,7 +57,7 @@ use extensions::inbound::http::ports::{
 use extensions::outbound::caller_rights_pg::PgCallerRights;
 use fake_executor::{CrashPoint, FakeClock, FakeExecutor, InFlightCallGate, LocalTargetService};
 use local_e2e_test_support::{LocalE2eConfig, LocalE2eServices};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row, postgres::PgPoolOptions};
 use tokio::sync::Barrier;
@@ -94,7 +94,7 @@ fn deterministic_hash32(input: &str) -> Vec<u8> {
 /// Isolated user + team + personal profile seeded directly in RoxDB for each scenario.
 struct ScenarioFixture {
     pool: PgPool,
-    macro_user_uuid: Uuid,
+    rox_user_uuid: Uuid,
     user_id: String,
     peer_macro_user_uuid: Uuid,
     peer_user_id: String,
@@ -109,9 +109,9 @@ impl ScenarioFixture {
         reason = "local E2E fixture SQL is validated against the runtime stack"
     )]
     async fn seed(pool: PgPool) -> Result<Self> {
-        let macro_user_uuid = Uuid::new_v4();
+        let rox_user_uuid = Uuid::new_v4();
         let peer_macro_user_uuid = Uuid::new_v4();
-        let email = format!("ext-sys-{macro_user_uuid}@macro.local");
+        let email = format!("ext-sys-{rox_user_uuid}@macro.local");
         let peer_email = format!("ext-sys-peer-{peer_macro_user_uuid}@macro.local");
         let user_id = format!("macro|{email}");
         let peer_user_id = format!("macro|{peer_email}");
@@ -122,7 +122,7 @@ impl ScenarioFixture {
         let mut tx = pool.begin().await?;
 
         for (mu, uid, em) in [
-            (macro_user_uuid, &user_id, &email),
+            (rox_user_uuid, &user_id, &email),
             (peer_macro_user_uuid, &peer_user_id, &peer_email),
         ] {
             sqlx::query(
@@ -186,7 +186,7 @@ impl ScenarioFixture {
 
         Ok(Self {
             pool,
-            macro_user_uuid,
+            rox_user_uuid,
             user_id,
             peer_macro_user_uuid,
             peer_user_id,
@@ -285,7 +285,7 @@ impl ScenarioFixture {
             .execute(&mut *tx)
             .await?;
         sqlx::query("DELETE FROM macro_user WHERE id = ANY($1)")
-            .bind([self.macro_user_uuid, self.peer_macro_user_uuid])
+            .bind([self.rox_user_uuid, self.peer_macro_user_uuid])
             .execute(&mut *tx)
             .await?;
         tx.commit().await?;
@@ -1223,7 +1223,7 @@ async fn scenario_08_privilege_escalation_a_calls_privileged_b() -> Result<()> {
         );
         let broker = platform.broker();
         let caller = AuthorityActor {
-            user: MacroUserIdStr::try_from(fx.user_id.clone())
+            user: RoxUserIdStr::try_from(fx.user_id.clone())
                 .map_err(|err| anyhow::anyhow!("invalid macro user id: {err:?}"))?,
             kind: AuthorityActorKind::PersonInSession,
             session: None,
@@ -1693,7 +1693,7 @@ async fn scenario_12_bypass_skill_direct_sdk_http_and_agent_tool_parity() -> Res
             Arc::new(PgCallerRights::new(pool.clone())),
         ));
 
-        let user_macro_id = MacroUserIdStr::try_from(fx.user_id.clone())
+        let user_macro_id = RoxUserIdStr::try_from(fx.user_id.clone())
             .map_err(|err| anyhow::anyhow!("invalid macro user id: {err:?}"))?;
         let auth_person = AuthorityActor {
             user: user_macro_id.clone(),

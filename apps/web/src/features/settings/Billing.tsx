@@ -4,7 +4,7 @@ import { t } from '@app/lib/i18n';
 import { TraceFlow } from '@app/observability/flow';
 import { useHasPaidAccess } from '@core/auth';
 import { toast } from '@core/component/Toast/Toast';
-import { enableMacroComputers, LOCAL_ONLY } from '@core/constant/featureFlags';
+import { enableRoxComputers, LOCAL_ONLY } from '@core/constant/featureFlags';
 import { PERMISSION_IDS } from '@core/constant/permissions';
 import {
   useLicenseStatus,
@@ -63,7 +63,7 @@ function LiveBilling(props: { controls?: JSX.Element }) {
   const userId = useUserId();
   const team = useCurrentTeamQuery();
   const summary = useAiBillingSummaryQuery();
-  const macroComputers = useFeatureFlag(enableMacroComputers);
+  const macroComputers = useFeatureFlag(enableRoxComputers);
   const changePlan = useChangePlanMutation();
   const checkout = useCreateCheckoutSessionMutation();
   const portal = useCreateBillingPortalMutation();

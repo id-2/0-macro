@@ -6,7 +6,7 @@ use email::domain::{
     },
     events::{EmailMacroEvent, LinkConnectedMetadata},
 };
-use macro_event_broker::MacroEventBroker;
+use rox_event_broker::RoxEventBroker;
 use std::sync::Arc;
 
 pub struct InitialConnectionBackfill<R, Q, H, E> {
@@ -72,7 +72,7 @@ impl ConnectedInboxHistory for ConnectionHistory {
 
 pub struct ConnectionEvents<B>(pub B);
 
-impl<B: MacroEventBroker> ConnectedInboxEvents for ConnectionEvents<B> {
+impl<B: RoxEventBroker> ConnectedInboxEvents for ConnectionEvents<B> {
     fn connected(&self, link: &Link) {
         crate::pubsub::publish_email_event(
             &self.0,

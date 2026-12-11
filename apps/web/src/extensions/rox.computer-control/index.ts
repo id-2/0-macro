@@ -8,7 +8,7 @@ import {
   type Handler,
   type Host,
   type HostEvent,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { revokeActiveLease } from './model';
 import manifest from './rox-extension.json';
 import { SettingsPage, WindowRequestCard } from './views';

@@ -25,7 +25,7 @@ and notification decisions.
 ## Boundaries
 
 - Depends on: `macro_user_id`, `redis` (via its own client, not
-  `macro_redis`).
+  `rox_redis`).
 - Used by: `notification`.
 
 ## Checks

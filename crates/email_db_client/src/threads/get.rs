@@ -198,24 +198,24 @@ pub async fn get_outbound_threads_by_thread_ids(
     user_thread_ids: Vec<UserThreadIds>,
 ) -> anyhow::Result<Vec<UserThreadIds>> {
     // Flatten for one query
-    let mut macro_id_and_thread_id_pairs = Vec::new();
+    let mut rox_id_and_thread_id_pairs = Vec::new();
     for user in &user_thread_ids {
         for thread_id in &user.thread_ids {
-            macro_id_and_thread_id_pairs.push((user.macro_user_id.clone(), *thread_id));
+            rox_id_and_thread_id_pairs.push((user.macro_user_id.clone(), *thread_id));
         }
     }
 
     // Early exit if empty
-    if macro_id_and_thread_id_pairs.is_empty() {
+    if rox_id_and_thread_id_pairs.is_empty() {
         return Ok(vec![]);
     }
 
     // Extract for query
-    let macro_ids: Vec<String> = macro_id_and_thread_id_pairs
+    let macro_ids: Vec<String> = rox_id_and_thread_id_pairs
         .iter()
         .map(|x| x.0.clone())
         .collect();
-    let thread_ids: Vec<Uuid> = macro_id_and_thread_id_pairs.iter().map(|x| x.1).collect();
+    let thread_ids: Vec<Uuid> = rox_id_and_thread_id_pairs.iter().map(|x| x.1).collect();
 
     // The trick: Use UNNEST to join pairs in SQL
     let rows = sqlx::query!(
@@ -393,16 +393,16 @@ pub async fn get_thread_ids_by_contact_ids(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use macro_db_migrator::MACRO_DB_MIGRATIONS;
+    use rox_db_migrator::ROX_DB_MIGRATIONS;
     use models_email::email::service::thread::UserThreadIds;
     use sqlx::types::uuid::uuid;
     use sqlx::{Pool, Postgres};
     #[sqlx::test(
-        migrator = "MACRO_DB_MIGRATIONS",
+        migrator = "ROX_DB_MIGRATIONS",
         fixtures(path = "../../fixtures", scripts("links", "threads"))
     )]
     async fn test_get_threads_by_users_with_outbound(pool: Pool<Postgres>) -> anyhow::Result<()> {
-        const _: &sqlx::migrate::Migrator = &MACRO_DB_MIGRATIONS; // Dummy reference for IDE
+        const _: &sqlx::migrate::Migrator = &ROX_DB_MIGRATIONS; // Dummy reference for IDE
         let user1 = "macro|user1@rox.one";
         let user2 = "macro|user2@rox.one";
 
@@ -428,7 +428,7 @@ mod tests {
     }
 
     #[sqlx::test(
-        migrator = "MACRO_DB_MIGRATIONS",
+        migrator = "ROX_DB_MIGRATIONS",
         fixtures(path = "../../fixtures", scripts("links", "threads"))
     )]
     async fn test_get_outbound_threads_by_thread_ids_basic(
@@ -478,7 +478,7 @@ mod tests {
     }
 
     #[sqlx::test(
-        migrator = "MACRO_DB_MIGRATIONS",
+        migrator = "ROX_DB_MIGRATIONS",
         fixtures(path = "../../fixtures", scripts("links", "threads"))
     )]
     async fn test_get_outbound_threads_by_thread_ids_empty_input(
@@ -490,7 +490,7 @@ mod tests {
     }
 
     #[sqlx::test(
-        migrator = "MACRO_DB_MIGRATIONS",
+        migrator = "ROX_DB_MIGRATIONS",
         fixtures(path = "../../fixtures", scripts("links", "threads"))
     )]
     async fn test_get_outbound_threads_by_thread_ids_user_no_outbound(
@@ -513,7 +513,7 @@ mod tests {
     }
 
     #[sqlx::test(
-        migrator = "MACRO_DB_MIGRATIONS",
+        migrator = "ROX_DB_MIGRATIONS",
         fixtures(path = "../../fixtures", scripts("links", "threads"))
     )]
     async fn test_get_outbound_threads_by_thread_ids_partial_match(
@@ -546,11 +546,11 @@ mod tests {
     }
 
     #[sqlx::test(
-        migrator = "MACRO_DB_MIGRATIONS",
+        migrator = "ROX_DB_MIGRATIONS",
         fixtures(path = "../../fixtures", scripts("get_thread_ids_by_contact_ids"))
     )]
     async fn test_get_thread_ids_by_sender_contact(pool: Pool<Postgres>) -> anyhow::Result<()> {
-        const _: &sqlx::migrate::Migrator = &MACRO_DB_MIGRATIONS;
+        const _: &sqlx::migrate::Migrator = &ROX_DB_MIGRATIONS;
 
         // Contact A is sender in Thread 1 and Thread 3
         let sender_id = uuid!("00000000-0000-0000-0000-0000000c9001");
@@ -564,11 +564,11 @@ mod tests {
     }
 
     #[sqlx::test(
-        migrator = "MACRO_DB_MIGRATIONS",
+        migrator = "ROX_DB_MIGRATIONS",
         fixtures(path = "../../fixtures", scripts("get_thread_ids_by_contact_ids"))
     )]
     async fn test_get_thread_ids_by_recipient_contact(pool: Pool<Postgres>) -> anyhow::Result<()> {
-        const _: &sqlx::migrate::Migrator = &MACRO_DB_MIGRATIONS;
+        const _: &sqlx::migrate::Migrator = &ROX_DB_MIGRATIONS;
 
         // Contact B is a recipient in Thread 1 only
         let recipient_id = uuid!("00000000-0000-0000-0000-0000000c9002");
@@ -581,13 +581,13 @@ mod tests {
     }
 
     #[sqlx::test(
-        migrator = "MACRO_DB_MIGRATIONS",
+        migrator = "ROX_DB_MIGRATIONS",
         fixtures(path = "../../fixtures", scripts("get_thread_ids_by_contact_ids"))
     )]
     async fn test_get_thread_ids_by_contact_in_both_roles(
         pool: Pool<Postgres>,
     ) -> anyhow::Result<()> {
-        const _: &sqlx::migrate::Migrator = &MACRO_DB_MIGRATIONS;
+        const _: &sqlx::migrate::Migrator = &ROX_DB_MIGRATIONS;
 
         // Contact C is sender in Thread 2 and recipient in Thread 3
         let both_id = uuid!("00000000-0000-0000-0000-0000000c9003");
@@ -601,11 +601,11 @@ mod tests {
     }
 
     #[sqlx::test(
-        migrator = "MACRO_DB_MIGRATIONS",
+        migrator = "ROX_DB_MIGRATIONS",
         fixtures(path = "../../fixtures", scripts("get_thread_ids_by_contact_ids"))
     )]
     async fn test_get_thread_ids_by_orphan_contact(pool: Pool<Postgres>) -> anyhow::Result<()> {
-        const _: &sqlx::migrate::Migrator = &MACRO_DB_MIGRATIONS;
+        const _: &sqlx::migrate::Migrator = &ROX_DB_MIGRATIONS;
 
         // Contact D has no messages
         let orphan_id = uuid!("00000000-0000-0000-0000-0000000c9004");
@@ -617,13 +617,13 @@ mod tests {
     }
 
     #[sqlx::test(
-        migrator = "MACRO_DB_MIGRATIONS",
+        migrator = "ROX_DB_MIGRATIONS",
         fixtures(path = "../../fixtures", scripts("get_thread_ids_by_contact_ids"))
     )]
     async fn test_get_thread_ids_by_multiple_contacts_dedupes(
         pool: Pool<Postgres>,
     ) -> anyhow::Result<()> {
-        const _: &sqlx::migrate::Migrator = &MACRO_DB_MIGRATIONS;
+        const _: &sqlx::migrate::Migrator = &ROX_DB_MIGRATIONS;
 
         // Contact A (sender in Thread 1,3) + Contact C (sender in Thread 2, recipient in Thread 3)
         // Thread 3 should only appear once
@@ -639,11 +639,11 @@ mod tests {
         Ok(())
     }
 
-    #[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+    #[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
     async fn test_get_thread_ids_by_contact_ids_empty_input(
         pool: Pool<Postgres>,
     ) -> anyhow::Result<()> {
-        const _: &sqlx::migrate::Migrator = &MACRO_DB_MIGRATIONS;
+        const _: &sqlx::migrate::Migrator = &ROX_DB_MIGRATIONS;
 
         let result = get_thread_ids_by_contact_ids(&pool, &[]).await?;
         assert!(result.is_empty());

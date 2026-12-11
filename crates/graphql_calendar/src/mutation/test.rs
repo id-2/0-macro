@@ -6,7 +6,7 @@ use calendar_events::domain::{
         CalendarChangeQueryService, CalendarChangesPage, CalendarEventChange, CalendarWatermark,
         EventOccurrence,
     },
-    meeting_links::{MacroCallEventError, MeetingLinkError},
+    meeting_links::{RoxCallEventError, MeetingLinkError},
     models::{
         AttendeeResponseStatus, CalendarAttendeeInput, CalendarEvent, CalendarEventDraft,
         CalendarEventPatch, ConferenceChange, EventTime, EventVisibility,
@@ -18,7 +18,7 @@ use calendar_events::domain::{
     },
 };
 use chrono::{NaiveDate, TimeZone, Utc};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
 use serde_json::Value;
 use uuid::Uuid;
@@ -183,7 +183,7 @@ impl CalendarMacroCallService for FakeMutations {
         email_link_id: Option<Uuid>,
         calendar_id: Option<Uuid>,
         draft: CalendarEventDraft,
-    ) -> Result<CalendarEvent, MacroCallEventError> {
+    ) -> Result<CalendarEvent, RoxCallEventError> {
         if let Some(error) = self.meeting_failure.lock().unwrap().take() {
             return Err(error.into());
         }
@@ -201,7 +201,7 @@ impl CalendarMacroCallService for FakeMutations {
         _calendar_id: Option<Uuid>,
         _patch: CalendarEventPatch,
         _scope: CalendarUpdateScope,
-    ) -> Result<CalendarEvent, MacroCallEventError> {
+    ) -> Result<CalendarEvent, RoxCallEventError> {
         unreachable!("GraphQL updates carry no Rox call")
     }
 }
@@ -272,7 +272,7 @@ async fn execute(
     authenticated: bool,
 ) -> async_graphql::Response {
     let schema = Schema::build(
-        GraphqlCalendarQuery::new(MacroUserIdStr::parse_from_str(VIEWER).unwrap()),
+        GraphqlCalendarQuery::new(RoxUserIdStr::parse_from_str(VIEWER).unwrap()),
         CalendarMutationRoot,
         EmptySubscription,
     )
@@ -280,7 +280,7 @@ async fn execute(
     .finish();
     let request = async_graphql::Request::new(query);
     let request = if authenticated {
-        request.data(MacroUserIdStr::parse_from_str(VIEWER).unwrap())
+        request.data(RoxUserIdStr::parse_from_str(VIEWER).unwrap())
     } else {
         request
     };
@@ -504,7 +504,7 @@ async fn a_macro_call_that_cannot_be_minted_fails_the_create_as_retryable() {
     .await;
 
     let (message, code, retryable) = error_extensions(&response);
-    assert_eq!(code, Value::from("macro_call_failed"));
+    assert_eq!(code, Value::from("rox_call_failed"));
     assert_eq!(retryable, Value::Bool(true));
     assert!(!message.contains("10.0.0.9"), "{message}");
     assert!(mutations.calls.lock().unwrap().is_empty());

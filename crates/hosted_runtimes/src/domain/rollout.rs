@@ -4,7 +4,7 @@
 use std::{future::Future, pin::Pin, sync::Arc};
 
 use feature_flags::FeatureFlags;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 
 /// Shared web and backend rollout key, a product capability: it reads
 /// `enable-macro-computers-v2` and is on unless the provider answers `false`.
@@ -12,7 +12,7 @@ pub const ENABLE_MACRO_COMPUTERS: feature_flags::ProductKey =
     feature_flags::product_key!("enable-macro-computers");
 
 type Evaluate =
-    dyn Fn(MacroUserIdStr<'static>) -> Pin<Box<dyn Future<Output = bool> + Send>> + Send + Sync;
+    dyn Fn(RoxUserIdStr<'static>) -> Pin<Box<dyn Future<Output = bool> + Send>> + Send + Sync;
 
 /// Computers are on when there is no provider, when the load fails and when
 /// the key is missing. Only an explicit `false` for the caller disables them.
@@ -42,7 +42,7 @@ impl ComputerRollout {
     /// Evaluate the authenticated Rox user, never a team or derived identity.
     /// A composition without a provider ([`Default`]) reads on.
     #[tracing::instrument(skip_all)]
-    pub async fn enabled(&self, user_id: &MacroUserIdStr<'static>) -> bool {
+    pub async fn enabled(&self, user_id: &RoxUserIdStr<'static>) -> bool {
         let Some(evaluate) = &self.evaluate else {
             return true;
         };

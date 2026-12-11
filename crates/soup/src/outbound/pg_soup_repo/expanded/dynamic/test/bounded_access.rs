@@ -103,14 +103,14 @@ fn continuation(
     })
 }
 
-async fn user_id(pool: &PgPool) -> anyhow::Result<MacroUserIdStr<'static>> {
+async fn user_id(pool: &PgPool) -> anyhow::Result<RoxUserIdStr<'static>> {
     let owner = sqlx::query_scalar!(
         r#"SELECT owner FROM "Document" WHERE id = $1"#,
         A.to_string()
     )
     .fetch_one(pool)
     .await?;
-    Ok(MacroUserIdStr::parse_from_str(&owner)?.into_owned())
+    Ok(RoxUserIdStr::parse_from_str(&owner)?.into_owned())
 }
 
 async fn flat(pool: &PgPool, filter: EntityFilterAst) -> anyhow::Result<Vec<Uuid>> {
@@ -259,10 +259,10 @@ fn only_id_bounded_arms_check_access_after_their_filters() {
 
 #[sqlx::test(
     fixtures(
-        path = "../../../../../../../macro_db_client/fixtures",
+        path = "../../../../../../../rox_db_client/fixtures",
         scripts("mixed_items_expanded")
     ),
-    migrator = "MACRO_DB_MIGRATIONS"
+    migrator = "ROX_DB_MIGRATIONS"
 )]
 async fn named_documents_keep_their_access_order_and_pages(pool: PgPool) -> anyhow::Result<()> {
     assert_eq!(flat(&pool, every_document()).await?, VISIBLE);
@@ -291,11 +291,11 @@ async fn named_documents_keep_their_access_order_and_pages(pool: PgPool) -> anyh
 /// A grant to someone else gives the viewer nothing.
 #[sqlx::test(
     fixtures(
-        path = "../../../../../../../macro_db_client/fixtures",
+        path = "../../../../../../../rox_db_client/fixtures",
         scripts("mixed_items_expanded")
     ),
     fixtures(path = ".", scripts("other_user_grant")),
-    migrator = "MACRO_DB_MIGRATIONS"
+    migrator = "ROX_DB_MIGRATIONS"
 )]
 async fn named_documents_ignore_other_sources_grants(pool: PgPool) -> anyhow::Result<()> {
     assert_eq!(flat(&pool, every_document()).await?, VISIBLE);
@@ -307,11 +307,11 @@ async fn named_documents_ignore_other_sources_grants(pool: PgPool) -> anyhow::Re
 /// document.
 #[sqlx::test(
     fixtures(
-        path = "../../../../../../../macro_db_client/fixtures",
+        path = "../../../../../../../rox_db_client/fixtures",
         scripts("mixed_items_expanded")
     ),
     fixtures(path = ".", scripts("chat_typed_grant")),
-    migrator = "MACRO_DB_MIGRATIONS"
+    migrator = "ROX_DB_MIGRATIONS"
 )]
 async fn named_documents_ignore_grants_for_other_entity_types(pool: PgPool) -> anyhow::Result<()> {
     assert_eq!(flat(&pool, every_document()).await?, VISIBLE);
@@ -323,11 +323,11 @@ async fn named_documents_ignore_grants_for_other_entity_types(pool: PgPool) -> a
 /// viewer's own id.
 #[sqlx::test(
     fixtures(
-        path = "../../../../../../../macro_db_client/fixtures",
+        path = "../../../../../../../rox_db_client/fixtures",
         scripts("mixed_items_expanded")
     ),
     fixtures(path = ".", scripts("team_grant")),
-    migrator = "MACRO_DB_MIGRATIONS"
+    migrator = "ROX_DB_MIGRATIONS"
 )]
 async fn named_documents_honor_team_grants(pool: PgPool) -> anyhow::Result<()> {
     let with_isolated = [ISOLATED, STANDALONE, D, C, B, A];
@@ -338,10 +338,10 @@ async fn named_documents_honor_team_grants(pool: PgPool) -> anyhow::Result<()> {
 
 #[sqlx::test(
     fixtures(
-        path = "../../../../../../../macro_db_client/fixtures",
+        path = "../../../../../../../rox_db_client/fixtures",
         scripts("mixed_items_expanded")
     ),
-    migrator = "MACRO_DB_MIGRATIONS"
+    migrator = "ROX_DB_MIGRATIONS"
 )]
 async fn named_documents_page_by_view_time_like_the_semi_join(pool: PgPool) -> anyhow::Result<()> {
     // The fixture viewed B, A, the standalone document and D; never C.
@@ -352,10 +352,10 @@ async fn named_documents_page_by_view_time_like_the_semi_join(pool: PgPool) -> a
 
 #[sqlx::test(
     fixtures(
-        path = "../../../../../../../macro_db_client/fixtures",
+        path = "../../../../../../../rox_db_client/fixtures",
         scripts("mixed_items_expanded")
     ),
-    migrator = "MACRO_DB_MIGRATIONS"
+    migrator = "ROX_DB_MIGRATIONS"
 )]
 async fn named_documents_page_by_view_or_update_time_like_the_semi_join(
     pool: PgPool,
@@ -370,11 +370,11 @@ async fn named_documents_page_by_view_or_update_time_like_the_semi_join(
 /// important documents: non-tasks, and tasks assigned to the viewer.
 #[sqlx::test(
     fixtures(
-        path = "../../../../../../../macro_db_client/fixtures",
+        path = "../../../../../../../rox_db_client/fixtures",
         scripts("mixed_items_expanded")
     ),
     fixtures(path = ".", scripts("fenced_shapes")),
-    migrator = "MACRO_DB_MIGRATIONS"
+    migrator = "ROX_DB_MIGRATIONS"
 )]
 async fn named_important_documents_match_the_semi_join(pool: PgPool) -> anyhow::Result<()> {
     let important = Some(Expr::val(DocumentLiteral::Importance(true)));
@@ -389,11 +389,11 @@ async fn named_important_documents_match_the_semi_join(pool: PgPool) -> anyhow::
 /// a notified document the viewer cannot see stays out.
 #[sqlx::test(
     fixtures(
-        path = "../../../../../../../macro_db_client/fixtures",
+        path = "../../../../../../../rox_db_client/fixtures",
         scripts("mixed_items_expanded")
     ),
     fixtures(path = ".", scripts("fenced_shapes")),
-    migrator = "MACRO_DB_MIGRATIONS"
+    migrator = "ROX_DB_MIGRATIONS"
 )]
 async fn named_notified_documents_match_the_semi_join(pool: PgPool) -> anyhow::Result<()> {
     let unseen = Some(Expr::val(DocumentLiteral::NotificationState(
@@ -421,11 +421,11 @@ async fn named_notified_documents_match_the_semi_join(pool: PgPool) -> anyhow::R
 
 #[sqlx::test(
     fixtures(
-        path = "../../../../../../../macro_db_client/fixtures",
+        path = "../../../../../../../rox_db_client/fixtures",
         scripts("mixed_items_expanded")
     ),
     fixtures(path = ".", scripts("fenced_shapes")),
-    migrator = "MACRO_DB_MIGRATIONS"
+    migrator = "ROX_DB_MIGRATIONS"
 )]
 async fn named_documents_without_frecency_match_the_semi_join(pool: PgPool) -> anyhow::Result<()> {
     assert_eq!(
@@ -437,10 +437,10 @@ async fn named_documents_without_frecency_match_the_semi_join(pool: PgPool) -> a
 
 #[sqlx::test(
     fixtures(
-        path = "../../../../../../../macro_db_client/fixtures",
+        path = "../../../../../../../rox_db_client/fixtures",
         scripts("mixed_items_expanded")
     ),
-    migrator = "MACRO_DB_MIGRATIONS"
+    migrator = "ROX_DB_MIGRATIONS"
 )]
 async fn named_documents_probe_property_filters_per_candidate(pool: PgPool) -> anyhow::Result<()> {
     for (id, option) in [(A, NOT_STARTED), (B, IN_PROGRESS), (ISOLATED, NOT_STARTED)] {

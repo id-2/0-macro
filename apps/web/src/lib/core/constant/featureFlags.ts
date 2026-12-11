@@ -228,7 +228,7 @@ export const enableDesktopTabs = defineFlag({
  * The backend checks the same key, and serves computer routes only in a
  * deployment with a computer fleet attached (`COMPUTERS_FLEET`).
  */
-export const enableMacroComputers = defineFlag({
+export const enableRoxComputers = defineFlag({
   key: 'enable-macro-computers',
   env: 'ENABLE_MACRO_COMPUTERS',
 });

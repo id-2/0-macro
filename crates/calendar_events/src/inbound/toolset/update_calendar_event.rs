@@ -12,7 +12,7 @@ use serde::Deserialize;
 use super::{
     AttendeeInput, CalendarLabels, CalendarToolContext, CopyChange, EventRemindersInput,
     EventTimeInput, OutOfOfficeInput, ToolCalendarEvent, confirm_copy,
-    macro_call_update_tool_error, mutation_tool_error,
+    rox_call_update_tool_error, mutation_tool_error,
 };
 use crate::domain::{
     meeting_links::first_macro_call_url,
@@ -411,7 +411,7 @@ where
                         scope.clone(),
                     )
                     .await
-                    .map_err(macro_call_update_tool_error)?,
+                    .map_err(rox_call_update_tool_error)?,
             )
         } else if patch.is_empty() {
             None
@@ -470,13 +470,13 @@ where
         };
 
         let labels = CalendarLabels::load(&*service_context.mutations, &requester_id).await;
-        let macro_call_url = if self.add_macro_call {
+        let rox_call_url = if self.add_macro_call {
             first_macro_call_url(event.location.as_deref(), event.description.as_deref())
         } else {
             None
         };
         Ok(ToolCalendarEvent {
-            macro_call_url,
+            rox_call_url,
             ..ToolCalendarEvent::from_event(&event, &labels)
         })
     }

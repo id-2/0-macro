@@ -31,7 +31,7 @@ where
     E: BackfillEffects,
     C: BackfillCrm,
 {
-    let macro_id_str = payload.macro_id.0.as_ref();
+    let rox_id_str = payload.macro_id.0.as_ref();
     // Must resolve the same link `populate_crm_for_user` seeded from — the
     // inbox whose address matches the macro_id email — so teardown targets
     // the link that was actually populated.
@@ -39,7 +39,7 @@ where
 
     let link = ctx
         .repository
-        .link_by_email(macro_id_str, email_address)
+        .link_by_email(rox_id_str, email_address)
         .await
         .map_err(|e| {
             ProcessingError::Retryable(DetailedError {

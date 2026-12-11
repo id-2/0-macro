@@ -3,7 +3,7 @@
 // - SideListPanel: source session side-panel section listing branched side conversations
 // - SettingsPage: displays configured visible rows, auto-focus, max links, and permission health
 
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import {
   createResource,
   createSignal,

@@ -1,7 +1,7 @@
 use super::*;
 use crate::domain::changes::CalendarChangeRepository;
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn owner_scope_preserves_link_access_and_half_open_time_windows(pool: PgPool) {
     let owner = "macro|owner-scope@example.com";
     let child = "macro|child-scope@example.com";

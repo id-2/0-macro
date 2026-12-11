@@ -142,7 +142,7 @@ code_files=()
 slug_files=()
 for f in ${tracked[@]+"${tracked[@]}"}; do
   case $f in
-    scripts/check-old-brand.sh|docs/old-brand-allowlist.md) continue ;;
+    scripts/check-old-brand.sh|docs/old-brand-allowlist.md|tooling/rox_rebrand/*|tooling/rox_sync/*) continue ;;
     apps/web/tauri/desktop-cef/Cargo.toml) scan_cef_package_name "$f" ;;
     *.html)
       case ${f%/*} in

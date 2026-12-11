@@ -39,7 +39,7 @@ impl FoldState {
         // detail it opened with and reads into that.
         let detail = match harness::tool_shape(reader, &name, &frame) {
             ToolShape::Harness => tool_detail(reader, &frame),
-            ToolShape::Macro(_) => macro_detail(reader, &frame),
+            ToolShape::Macro(_) => rox_detail(reader, &frame),
             ToolShape::UserTool(tool) => user_tool_detail(reader, tool, &frame),
             ToolShape::View => view_detail(reader, &frame),
             ToolShape::Subagent => subagent_detail(reader, &name, &frame),
@@ -219,7 +219,7 @@ fn tool_output(
 
 /// Build the detail for a Rox tool from its opening frame: its input as
 /// given, its output out of the harness's wrapper.
-pub(super) fn macro_detail(reader: &dyn HarnessReader, frame: &ToolFrame<'_>) -> ToolDetail {
+pub(super) fn rox_detail(reader: &dyn HarnessReader, frame: &ToolFrame<'_>) -> ToolDetail {
     let (output, error) = match frame.raw_output.map(|raw| reader.unwrap_tool_output(raw)) {
         None => (None, None),
         Some((value, error)) => (Some(value), error),

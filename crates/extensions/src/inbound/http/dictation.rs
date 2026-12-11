@@ -23,9 +23,9 @@ use axum::{
     routing::post,
 };
 use base64::Engine as _;
-use macro_authorization::{
-    CredentialAttribution, MacroAuthorizationExtractor, MacroAuthorizationService,
-    MacroAuthorizationState, UserOnly,
+use rox_authorization::{
+    CredentialAttribution, RoxAuthorizationExtractor, RoxAuthorizationService,
+    RoxAuthorizationState, UserOnly,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -116,7 +116,7 @@ pub struct DictationRouterState<A> {
     /// Speech-to-text backend port (or [`UnconfiguredDictationTranscriber`]).
     pub transcriber: Arc<dyn DictationTranscriber>,
     /// Shared Rox authorization boundary.
-    pub authorization: MacroAuthorizationState<A>,
+    pub authorization: RoxAuthorizationState<A>,
 }
 
 impl<A> Clone for DictationRouterState<A> {
@@ -128,14 +128,14 @@ impl<A> Clone for DictationRouterState<A> {
     }
 }
 
-impl<A> FromRef<DictationRouterState<A>> for MacroAuthorizationState<A> {
+impl<A> FromRef<DictationRouterState<A>> for RoxAuthorizationState<A> {
     fn from_ref(state: &DictationRouterState<A>) -> Self {
         state.authorization.clone()
     }
 }
 
 /// Build the `/extensions/dictation/transcribe` router. Host mounts it at `/extensions/dictation`.
-pub fn dictation_router<A: MacroAuthorizationService, T: Send + Sync + 'static>(
+pub fn dictation_router<A: RoxAuthorizationService, T: Send + Sync + 'static>(
     state: DictationRouterState<A>,
 ) -> Router<T> {
     Router::new()
@@ -184,9 +184,9 @@ fn is_valid_language_tag(tag: &str) -> bool {
 
 /// Handle `POST /extensions/dictation/transcribe`.
 #[tracing::instrument(skip_all, err, name = "dictation.transcribe")]
-pub async fn transcribe<A: MacroAuthorizationService>(
+pub async fn transcribe<A: RoxAuthorizationService>(
     State(state): State<DictationRouterState<A>>,
-    user: MacroAuthorizationExtractor<A, UserOnly>,
+    user: RoxAuthorizationExtractor<A, UserOnly>,
     Json(body): Json<DictationTranscribeRequest>,
 ) -> Result<Json<DictationTranscribeResponse>, ApiError> {
     if !user.authorization.is_human_session()
@@ -236,8 +236,8 @@ mod test {
     use super::*;
     use axum::body::{Body, to_bytes};
     use axum::http::{Method, Request, header::CONTENT_TYPE};
-    use macro_authorization::{
-        CredentialOrigin, InternalIdentityClaims, MacroAuthorizationError, MacroAuthorizationState,
+    use rox_authorization::{
+        CredentialOrigin, InternalIdentityClaims, RoxAuthorizationError, RoxAuthorizationState,
         ValidatedCredential,
     };
     use model_user::UserContext;
@@ -246,11 +246,11 @@ mod test {
 
     #[derive(Clone)]
     struct StubAuth;
-    impl MacroAuthorizationService for StubAuth {
+    impl RoxAuthorizationService for StubAuth {
         async fn authorize(
             &self,
             _token: &str,
-        ) -> Result<UserContext, Report<MacroAuthorizationError>> {
+        ) -> Result<UserContext, Report<RoxAuthorizationError>> {
             Ok(UserContext {
                 user_id: "macro|owner@example.test".into(),
                 fusion_user_id: "fixture".into(),
@@ -261,20 +261,20 @@ mod test {
         async fn authorize_identity(
             &self,
             token: &str,
-        ) -> Result<ValidatedCredential, Report<MacroAuthorizationError>> {
+        ) -> Result<ValidatedCredential, Report<RoxAuthorizationError>> {
             let mut cred = ValidatedCredential::session(self.authorize(token).await?);
             cred.origin = match token {
                 "human" => CredentialOrigin::Session,
-                _ => return Err(Report::new(MacroAuthorizationError::InvalidCredentials)),
+                _ => return Err(Report::new(RoxAuthorizationError::InvalidCredentials)),
             };
             Ok(cred)
         }
         async fn authorize_user_api_key(
             &self,
             _: &str,
-        ) -> Result<macro_authorization::AuthorizedUserApiKey, Report<MacroAuthorizationError>>
+        ) -> Result<rox_authorization::AuthorizedUserApiKey, Report<RoxAuthorizationError>>
         {
-            Ok(macro_authorization::AuthorizedUserApiKey {
+            Ok(rox_authorization::AuthorizedUserApiKey {
                 user_context: self.authorize("human").await?,
                 account_manager: None,
             })
@@ -283,7 +283,7 @@ mod test {
             &self,
             _: &str,
             _: InternalIdentityClaims,
-        ) -> Result<Option<UserContext>, Report<MacroAuthorizationError>> {
+        ) -> Result<Option<UserContext>, Report<RoxAuthorizationError>> {
             Ok(Some(self.authorize("human").await?))
         }
     }
@@ -318,7 +318,7 @@ mod test {
     async fn d21_dictation_stub_returns_503_and_rejects_disallowed_mime() {
         let app: Router = dictation_router(DictationRouterState {
             transcriber: Arc::new(UnconfiguredDictationTranscriber),
-            authorization: MacroAuthorizationState::new(Arc::new(StubAuth)),
+            authorization: RoxAuthorizationState::new(Arc::new(StubAuth)),
         });
 
         let bad_mime = app
@@ -350,7 +350,7 @@ mod test {
     async fn d21_dictation_adapter_succeeds_with_configured_transcriber() {
         let app: Router = dictation_router(DictationRouterState {
             transcriber: Arc::new(EchoTranscriber),
-            authorization: MacroAuthorizationState::new(Arc::new(StubAuth)),
+            authorization: RoxAuthorizationState::new(Arc::new(StubAuth)),
         });
         let resp = app
             .oneshot(post_req(serde_json::json!({

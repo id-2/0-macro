@@ -12,8 +12,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use fusionauth::{FusionAuthClient, error::FusionAuthClientError};
-use macro_auth::{
-    error::MacroAuthError,
+use rox_auth::{
+    error::RoxAuthError,
     middleware::decode_jwt::{
         JwtValidationArgs, validate_fusionauth_access_token_allow_expired,
         validate_macro_access_token,
@@ -93,7 +93,7 @@ pub async fn handler(
                 refresh_token: token_context.refresh_token.clone(),
             }));
         }
-        Err(MacroAuthError::JwtExpired) => {}
+        Err(RoxAuthError::JwtExpired) => {}
         // FusionAuth issues the token without the Rox claims when the JWT populate lambda
         // fails; refreshing runs the lambda again.
         Err(e) => {

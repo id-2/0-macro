@@ -17,7 +17,7 @@ class TelecomService : ConnectionService() {
         val id = request.extras?.getString("callId")
         val offer = Calls.offer
         if (offer == null || offer.callId != id) return Connection.createFailedConnection(DisconnectCause(DisconnectCause.CANCELED))
-        return MacroConnection(id).apply {
+        return RoxConnection(id).apply {
             connectionProperties = Connection.PROPERTY_SELF_MANAGED
             connectionCapabilities = Connection.CAPABILITY_SUPPORT_HOLD or Connection.CAPABILITY_HOLD or Connection.CAPABILITY_MUTE
             setAddress(Uri.parse("macro-call:$id"), TelecomManager.PRESENTATION_ALLOWED)
@@ -35,7 +35,7 @@ class TelecomService : ConnectionService() {
     override fun onCreateIncomingConnectionFailed(handle: PhoneAccountHandle, request: ConnectionRequest) { Calls.end(applicationContext, request.extras?.getString("callId")) }
     override fun onCreateOutgoingConnectionFailed(handle: PhoneAccountHandle, request: ConnectionRequest) { Calls.end(applicationContext, request.extras?.getString("callId")) }
 
-    inner class MacroConnection(private val id: String) : Connection() {
+    inner class RoxConnection(private val id: String) : Connection() {
         private var endpoints: List<CallEndpoint> = emptyList()
         private var selectedEndpointId: String? = null
         fun currentEndpointId(): String? = selectedEndpointId

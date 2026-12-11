@@ -6,8 +6,8 @@ use std::sync::Arc;
 
 use anyhow::Context;
 use bots::domain::ports::{BotError, McpAppCatalog};
-use macro_env::Environment;
-use macro_env_var::maybe_env_var;
+use rox_env::Environment;
+use rox_env_var::maybe_env_var;
 use pipedream_mcp::domain::ports::ConnectRollout;
 use pipedream_mcp::outbound::api::{
     DEFAULT_API_URL, DEFAULT_MCP_URL, PipedreamClient, PipedreamConfig,
@@ -48,14 +48,14 @@ pub fn connect_adapter(customer_key: Option<&str>) -> anyhow::Result<Option<Arc<
     let Some(customer_key) = customer_key.filter(|key| !key.is_empty()) else {
         return Ok(None);
     };
-    let public_url = macro_service_urls::CognitionPublicUrl::new()?;
+    let public_url = rox_service_urls::CognitionPublicUrl::new()?;
     let callback_url = url::Url::parse(&format!(
         "{}/pipedream/mcp/connect/callback",
         public_url.as_str().trim_end_matches('/')
     ))
     .context("Connect callback is not a URL")?;
     let adapter = ConnectAdapter::new(ConnectConfig {
-        api_url: macro_service_urls::ConnectApiUrl::new()?.to_string(),
+        api_url: rox_service_urls::ConnectApiUrl::new()?.to_string(),
         customer_key: customer_key.to_owned(),
         callback_url,
     })
@@ -78,7 +78,7 @@ pub fn connector_backends_from_env(
             .and_then(|value| value.value()),
     )?;
     let mut backends = ConnectorBackends::new(pipedream, connect);
-    if let Some(rollout) = macro_connect_rollout(
+    if let Some(rollout) = rox_connect_rollout(
         env.posthog_api_key.as_ref().and_then(|value| value.value()),
         env.posthog_host.as_ref().and_then(|value| value.value()),
         environment,
@@ -90,7 +90,7 @@ pub fn connector_backends_from_env(
 
 /// The PostHog flag that puts a user on Rox Connect alone. Keep in sync
 /// with the web flag of the same key.
-pub const MACRO_CONNECT_FLAG: &str = "macro-connect";
+pub const ROX_CONNECT_FLAG: &str = "macro-connect";
 
 /// How long one user's flag answer is reused: every MCP connection asks.
 const ROLLOUT_TTL: std::time::Duration = std::time::Duration::from_secs(60);
@@ -99,7 +99,7 @@ const ROLLOUT_TTL: std::time::Duration = std::time::Duration::from_secs(60);
 /// PostHog key (nobody on Connect alone). Answers are cached per user for
 /// [`ROLLOUT_TTL`]; a failed read answers `false`, keeping the user on
 /// Pipedream.
-pub fn macro_connect_rollout(
+pub fn rox_connect_rollout(
     api_key: Option<&str>,
     host: Option<&str>,
     environment: Environment,
@@ -114,7 +114,7 @@ pub fn macro_connect_rollout(
         environment,
     )
     .map_err(|error| anyhow::anyhow!("invalid feature flag configuration: {error}"))?;
-    Ok(Some(rollout_from(flags, MACRO_CONNECT_FLAG)))
+    Ok(Some(rollout_from(flags, ROX_CONNECT_FLAG)))
 }
 
 fn rollout_from<F>(flags: F, flag: &'static str) -> ConnectRollout

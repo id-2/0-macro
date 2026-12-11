@@ -31,7 +31,7 @@ key issuance, and account merge/link flows.
   at `/team_agents`, plus its internal enrollment route; computer-facing
   addresses come from `outbound/agent_addresses.rs`).
 - Not here: authorization/permission decisions on other entities →
-  `crates/macro_authorization`; metered AI credits → `crates/ai_billing`;
+  `crates/rox_authorization`; metered AI credits → `crates/ai_billing`;
   team lifecycle and seats → `crates/teams`; a person's interface language
   (`/user/language`) → `crates/user_language`.
 
@@ -228,7 +228,7 @@ inputs cannot select an agent, and ordinary user credentials remain unattributed
   claims it; never allocate a suffix for a taken handle or change `macro|{email}` user ids.
 - `POST /user/agent_setup` refuses an agent's program or a bot (`middleware::refuse_program_agent_setup`, 403): it returns the agent account's lasting API key and replaces the old one. The operator finishes setup in the browser, signed in as the agent.
 - `POST /link/gmail` and `POST /link/github` refuse an agent's program or a bot (`middleware::refuse_program_link`, 403): the consent URL they return works in any browser, and whoever finishes it gets a sign-in on this account. A person links in Settings. The callback is not bound to the browser that started the link; binding it is the deeper fix.
-- `GET /jwt/macro_api_token` refuses a program (`macro_authorization::is_program_run`, 403): it would turn a run's minute-long credential into an hour-long token the model can read. A person's session or API key still exchanges.
+- `GET /jwt/rox_api_token` refuses a program (`rox_authorization::is_program_run`, 403): it would turn a run's minute-long credential into an hour-long token the model can read. A person's session or API key still exchanges.
 - Match Google link email display names without ASCII case sensitivity: FusionAuth preserves Google's capitalization, while Rox normalizes email addresses. Keep refresh, token lookup, removal, and grant relocation consistent.
 - `/mobile-welcome-email` copies allowlisted ad parameters from the capture
   request onto the desktop signup link and always sets

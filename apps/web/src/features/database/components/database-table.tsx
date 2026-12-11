@@ -43,7 +43,7 @@ import {
   getDisplayNameParts,
   getInitials,
   macroIdToEmail,
-  tryMacroId,
+  tryRoxId,
 } from '../../../lib/core/user/index';
 import type {
   DatabaseColumnCastsSource,
@@ -1436,7 +1436,7 @@ function presenceOutline(
 
 /** First name when known, else the email name before its first separator. */
 function presenceName(userId: string) {
-  const macroId = tryMacroId(userId);
+  const macroId = tryRoxId(userId);
   const { firstName, lastName } = getDisplayNameParts(macroId);
   if (firstName) return firstName;
   const email = macroId ? macroIdToEmail(macroId) : userId;

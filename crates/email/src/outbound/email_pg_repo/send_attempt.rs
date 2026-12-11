@@ -2,7 +2,7 @@
 //! message, schedule; provider work never holds these locks.
 use super::{EmailPgRepo, draft, thread};
 use crate::domain::{models::EmailErr, send_attempt::*};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgConnection;
 use uuid::Uuid;
 
@@ -10,7 +10,7 @@ mod inbox_move;
 
 async fn lock_attempt(
     tx: &mut PgConnection,
-    actor: &MacroUserIdStr<'_>,
+    actor: &RoxUserIdStr<'_>,
     link: Uuid,
     attempt: SendAttemptId,
 ) -> Result<(), EmailErr> {
@@ -103,7 +103,7 @@ fn attempt_from_row(row: AttemptRow) -> SendAttempt {
 
 async fn read_attempt(
     tx: &mut PgConnection,
-    actor: &MacroUserIdStr<'_>,
+    actor: &RoxUserIdStr<'_>,
     link: Uuid,
     attempt: SendAttemptId,
     snapshot: Option<&SendSnapshot>,
@@ -138,7 +138,7 @@ async fn read_attempt(
 impl EmailSendRepo for EmailPgRepo {
     async fn pending_send_attempts(
         &self,
-        actor: &MacroUserIdStr<'_>,
+        actor: &RoxUserIdStr<'_>,
         link_ids: &[Uuid],
         after: Option<&SendAttemptCursor>,
     ) -> Result<Vec<(SendAttemptCursor, SendAttempt)>, EmailErr> {
@@ -213,7 +213,7 @@ impl EmailSendRepo for EmailPgRepo {
     }
     async fn read_send_attempt(
         &self,
-        actor: &MacroUserIdStr<'_>,
+        actor: &RoxUserIdStr<'_>,
         link: Uuid,
         attempt: SendAttemptId,
         snapshot: Option<&SendSnapshot>,
@@ -224,7 +224,7 @@ impl EmailSendRepo for EmailPgRepo {
 
     async fn admit_send(
         &self,
-        actor: &MacroUserIdStr<'_>,
+        actor: &RoxUserIdStr<'_>,
         link: Uuid,
         attempt: SendAttemptId,
         mut prepared: PreparedSend,
@@ -344,7 +344,7 @@ impl EmailSendRepo for EmailPgRepo {
 
     async fn cancel_send(
         &self,
-        actor: &MacroUserIdStr<'_>,
+        actor: &RoxUserIdStr<'_>,
         link: Uuid,
         attempt: SendAttemptId,
     ) -> Result<SendAttempt, EmailErr> {

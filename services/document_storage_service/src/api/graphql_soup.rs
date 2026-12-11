@@ -19,11 +19,11 @@ use complete_graph::{GraphqlRequestParts, MAIL_CACHE_PROFILE_HEADER, MailCachePr
 use entity_registry::OwnerGrantPolicy;
 use entity_registry_db_utils::OwnedEntityRegistrar;
 use graphql_soup::email_mutation_thread_loader;
-use macro_authorization::{
-    MacroUserAuthentication, OptionalMacroAuthorizationExtractor, UserOrInternalService,
+use rox_authorization::{
+    RoxUserAuthentication, OptionalMacroAuthorizationExtractor, UserOrInternalService,
     UserOrInternalServiceAuthorization,
 };
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 mod websocket;
@@ -125,13 +125,13 @@ async fn subscription_handler(
 
 /// The viewer's opaque account id (`macro_user.id`, the FusionAuth user id),
 /// logged in place of the email-bearing Rox user id.
-fn opaque_viewer_id(user: &MacroUserAuthentication) -> Option<Uuid> {
+fn opaque_viewer_id(user: &RoxUserAuthentication) -> Option<Uuid> {
     Uuid::parse_str(&user.user_context.fusion_user_id).ok()
 }
 
 fn graphql_subscription_context_data(
     state: &ApiContext,
-    user: MacroUserIdStr<'static>,
+    user: RoxUserIdStr<'static>,
     organization_id: Option<i64>,
     viewer_id: Option<Uuid>,
 ) -> Data {
@@ -143,7 +143,7 @@ fn graphql_subscription_context_data(
 fn graphql_query_context_data(
     mut req: async_graphql::Request,
     state: &ApiContext,
-    macro_user_id: Option<MacroUserIdStr<'static>>,
+    macro_user_id: Option<RoxUserIdStr<'static>>,
     organization_id: Option<i64>,
     viewer_id: Option<Uuid>,
 ) -> async_graphql::Request {
@@ -160,7 +160,7 @@ fn graphql_query_context_data(
 fn insert_graphql_context_data(
     data: &mut Data,
     state: &ApiContext,
-    macro_user_id: Option<MacroUserIdStr<'static>>,
+    macro_user_id: Option<RoxUserIdStr<'static>>,
     organization_id: Option<i64>,
     viewer_id: Option<Uuid>,
 ) {

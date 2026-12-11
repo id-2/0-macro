@@ -13,13 +13,13 @@ use std::{
 use agent::structured_output::{DynamicSchema, dynamic_structured_completion};
 use agent::{Message, PredefinedModel};
 use agent_code_mode::domain::symbol_reference;
-use agent_egress::outbound::macro_mcp::MacroApiTokenSigner;
+use agent_egress::outbound::rox_mcp::RoxApiTokenSigner;
 use code_execution::domain::{
     CheckError, ExecuteRequest, Outcome, ProgramChecker, ProgramExecutor, RunEnvironment,
     SdkEndpoints, SourceFile, Unattended, operations, sdk_declaration_files, sdk_declarations,
 };
-use macro_user_id::user_id::MacroUserIdStr;
-use macro_uuid::Uuid;
+use rox_user_id::user_id::RoxUserIdStr;
+use rox_uuid::Uuid;
 use routine_program::{
     CallRecord, CallStatus, CodeIdentity, CodeStep, MAX_OUTPUT_BYTES, RoutineProgram, STEP_CONTEXT,
     SdkFingerprint, code_version,
@@ -74,17 +74,17 @@ pub trait RoutineCredentials: Send + Sync + 'static {
     /// token can only read: every service that accepts it refuses a write.
     fn mint(
         &self,
-        owner: &MacroUserIdStr<'static>,
+        owner: &RoxUserIdStr<'static>,
         acts_as: CodeIdentity,
         routine_id: Uuid,
         dry_run: bool,
     ) -> impl std::future::Future<Output = anyhow::Result<String>> + Send;
 }
 
-impl RoutineCredentials for MacroApiTokenSigner {
+impl RoutineCredentials for RoxApiTokenSigner {
     async fn mint(
         &self,
-        owner: &MacroUserIdStr<'static>,
+        owner: &RoxUserIdStr<'static>,
         acts_as: CodeIdentity,
         routine_id: Uuid,
         dry_run: bool,
@@ -107,7 +107,7 @@ pub(crate) fn routine_claims(
     dry_run: bool,
 ) -> (Option<Uuid>, Option<agent_correlation::scope::SessionScope>) {
     let agent_id = match acts_as {
-        CodeIdentity::Agent => Some(bot_id::MACRO_NEW_BOT_ID.as_uuid()),
+        CodeIdentity::Agent => Some(bot_id::ROX_NEW_BOT_ID.as_uuid()),
         CodeIdentity::Owner => None,
     };
     (
@@ -121,7 +121,7 @@ pub(crate) fn routine_claims(
 #[async_trait::async_trait]
 pub trait OwnerTimeZones: Send + Sync + 'static {
     /// The IANA zone of `owner`'s primary calendar, when they have one.
-    async fn time_zone(&self, owner: &MacroUserIdStr<'static>) -> Option<String>;
+    async fn time_zone(&self, owner: &RoxUserIdStr<'static>) -> Option<String>;
 }
 
 /// Owners' zones from their primary calendars.
@@ -132,7 +132,7 @@ impl<Calendars> OwnerTimeZones for CalendarTimeZones<Calendars>
 where
     Calendars: calendar_events::domain::ports::CalendarOccurrenceService,
 {
-    async fn time_zone(&self, owner: &MacroUserIdStr<'static>) -> Option<String> {
+    async fn time_zone(&self, owner: &RoxUserIdStr<'static>) -> Option<String> {
         self.0
             .primary_time_zone(owner.as_ref())
             .await
@@ -143,7 +143,7 @@ where
 }
 
 /// Routine code over the harness's own executor and type checker.
-pub struct SdkRoutineCode<Credentials = MacroApiTokenSigner> {
+pub struct SdkRoutineCode<Credentials = RoxApiTokenSigner> {
     executor: Arc<dyn ProgramExecutor>,
     checker: Arc<dyn ProgramChecker>,
     credentials: Credentials,
@@ -260,7 +260,7 @@ impl<Credentials: RoutineCredentials> RoutineCode for SdkRoutineCode<Credentials
         Ok(failing)
     }
 
-    async fn owner_time_zone(&self, owner: &MacroUserIdStr<'static>) -> Option<String> {
+    async fn owner_time_zone(&self, owner: &RoxUserIdStr<'static>) -> Option<String> {
         self.time_zones.time_zone(owner).await
     }
 
@@ -272,7 +272,7 @@ impl<Credentials: RoutineCredentials> RoutineCode for SdkRoutineCode<Credentials
         waited_ms = tracing::field::Empty,
         outcome = tracing::field::Empty,
     ))]
-    async fn run(&self, owner: &MacroUserIdStr<'static>, run: CodeRun<'_>) -> CodeOutcome {
+    async fn run(&self, owner: &RoxUserIdStr<'static>, run: CodeRun<'_>) -> CodeOutcome {
         // Tokio's clock, so the wait follows the runtime's time.
         let queued = tokio::time::Instant::now();
         let slot = tokio::time::timeout(SLOT_WAIT, self.slots.acquire())
@@ -375,7 +375,7 @@ impl<Credentials: RoutineCredentials> RoutineCode for SdkRoutineCode<Credentials
     ))]
     async fn reference(
         &self,
-        user: &MacroUserIdStr<'static>,
+        user: &RoxUserIdStr<'static>,
         task: &str,
     ) -> Result<String, CodeUnavailable> {
         let documentation = agent_code_mode::domain::documentation_for_task(
@@ -426,7 +426,7 @@ impl<Credentials: RoutineCredentials> RoutineCode for SdkRoutineCode<Credentials
 
     async fn rewrite(
         &self,
-        owner: &MacroUserIdStr<'static>,
+        owner: &RoxUserIdStr<'static>,
         step: &CodeStep,
         steps: &str,
         problems: &[String],
@@ -442,7 +442,7 @@ impl<Credentials> SdkRoutineCode<Credentials> {
     #[tracing::instrument(name = "routine.code_rewrite", skip_all, err)]
     async fn rewrite_source(
         &self,
-        owner: &MacroUserIdStr<'static>,
+        owner: &RoxUserIdStr<'static>,
         step: &CodeStep,
         steps: &str,
         problems: &[String],
@@ -490,7 +490,7 @@ fn declarations_for(problems: &[String]) -> String {
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     sdk_declarations(&names, REWRITE_DECLARATION_BYTES)
         .into_iter()
-        .map(|(path, text)| format!("// @macro-inc/sdk/{path}\n{text}\n"))
+        .map(|(path, text)| format!("// @rox-one/sdk/{path}\n{text}\n"))
         .collect()
 }
 
@@ -675,7 +675,7 @@ fn area(name: &str, index: &str, guide: Option<&str>) -> AreaReference {
     files.sort_by_key(|(path, _)| !path.ends_with("/namespace.d.ts"));
     let mut declarations = String::new();
     for (path, file) in files {
-        let mut kept = format!("// @macro-inc/sdk/{path}\n");
+        let mut kept = format!("// @rox-one/sdk/{path}\n");
         let mut names = Vec::new();
         for line in file.lines() {
             if line.starts_with("import ") {
@@ -808,7 +808,7 @@ fn backticked(reference: &str) -> impl Iterator<Item = &str> {
 }
 
 /// The identifiers type-checker messages quote, such as `'TaskNamespace'`
-/// or the `Macro` of `'Macro<MacroOpts>'`, in order and once each.
+/// or the `Macro` of `'Macro<RoxOpts>'`, in order and once each.
 fn quoted_names(problems: &[String]) -> Vec<String> {
     let mut names = Vec::new();
     for problem in problems {

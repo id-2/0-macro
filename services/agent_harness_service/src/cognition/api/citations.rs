@@ -6,10 +6,10 @@ use axum::{
     response::Json,
     routing::get,
 };
-use macro_authorization::{
+use rox_authorization::{
     OptionalMacroAuthorizationExtractor, UserOrInternalService, UserOrInternalServiceAuthorization,
 };
-use macro_db_client::dcs::get_part_by_id::get_part_by_id;
+use rox_db_client::dcs::get_part_by_id::get_part_by_id;
 use model::citations::DocumentTextPart;
 use sqlx::PgPool;
 

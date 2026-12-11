@@ -43,7 +43,7 @@ event contract (schema, sanitization, delivery semantics).
   change set, under the team billing lock, invoiced now with
   `error_if_incomplete` (a decline is `CustomerError::PaymentFailed`) and
   idempotent by key (`subscription_item_change` durable requests/receipts plus
-  an atomic `macro_item_change` provider marker and Stripe's `Idempotency-Key`).
+  an atomic `rox_item_change` provider marker and Stripe's `Idempotency-Key`).
   Replay the receipt before resolving current subscription/prices. A change
   left pending is settled by the next holder of the subscription guard (applied
   iff its provider marker landed, else `abandoned`), so it never wedges seat,
@@ -94,7 +94,7 @@ event contract (schema, sanitization, delivery semantics).
 
 ## Gotchas
 
-- Inviting, creating an invite link, patching the team (roles, CRM access, default share scope), changing a member's plan, and the auto-join-domain and non-admin-invite toggles refuse an agent's program or a bot (`refuse_programs` in `inbound/axum_router.rs`, `macro_authorization::is_program_run`, 403). A person does those in Settings, Team; an agent account's own key counts as a person.
+- Inviting, creating an invite link, patching the team (roles, CRM access, default share scope), changing a member's plan, and the auto-join-domain and non-admin-invite toggles refuse an agent's program or a bot (`refuse_programs` in `inbound/axum_router.rs`, `rox_authorization::is_program_run`, 403). A person does those in Settings, Team; an agent account's own key counts as a person.
 - Carry async-stripe's `stripe::PriceId` through generic item changes; validate
   once at configuration/provider boundaries.
 

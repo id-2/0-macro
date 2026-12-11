@@ -8,13 +8,13 @@ use crate::domain::routines::{
 #[derive(Clone, Default)]
 struct Directory {
     candidates: Arc<Mutex<Vec<CodingAgentCandidate>>>,
-    callers: Arc<Mutex<Vec<MacroUserIdStr<'static>>>>,
+    callers: Arc<Mutex<Vec<RoxUserIdStr<'static>>>>,
 }
 
 impl CodingAgentDirectory for Directory {
     async fn candidates(
         &self,
-        user_id: MacroUserIdStr<'static>,
+        user_id: RoxUserIdStr<'static>,
     ) -> Result<Vec<CodingAgentCandidate>, CodingAgentError> {
         self.callers.lock().unwrap().push(user_id);
         Ok(self.candidates.lock().unwrap().clone())
@@ -88,14 +88,14 @@ impl RoutineSessions for Sessions {
     }
 }
 
-fn user() -> MacroUserIdStr<'static> {
-    MacroUserIdStr::try_from("macro|coder@example.com".to_owned()).unwrap()
+fn user() -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from("macro|coder@example.com".to_owned()).unwrap()
 }
 
 fn candidate(is_coding: bool, available: bool) -> CodingAgentCandidate {
     CodingAgentCandidate {
         agent: CodingAgent {
-            id: macro_uuid::generate_uuid_v7(),
+            id: rox_uuid::generate_uuid_v7(),
             name: "Repository maintainer".into(),
             description: Some("Maintains the web app".into()),
             instructions: "Work in the product repository".into(),
@@ -178,8 +178,8 @@ async fn dispatch_prepares_and_prompts_once_with_the_callers_identity() {
 async fn dispatch_from_a_session_records_the_spawning_session() {
     let (service, _, sessions, agent) = fixture();
     let spawned_from = trigger_context::origin::SpawningSession {
-        bot: BotId::new_from_uuid(macro_uuid::generate_uuid_v7()),
-        session: macro_uuid::generate_uuid_v7(),
+        bot: BotId::new_from_uuid(rox_uuid::generate_uuid_v7()),
+        session: rox_uuid::generate_uuid_v7(),
         root: trigger_context::origin::Root::Person { user: user() },
     };
     let mut request = command(agent.agent.id);

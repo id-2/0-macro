@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use serde_json::json;
 
 use super::*;
@@ -90,7 +90,7 @@ async fn with_profile(store: &PgLifecycleStore, pool: &PgPool) -> (PgTx, Profile
     (tx, profile)
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn default_profile_conflict_returns_the_existing_one(pool: PgPool) {
     let store = PgLifecycleStore::new(pool.clone());
     let (mut tx, first) = with_profile(&store, &pool).await;
@@ -123,7 +123,7 @@ async fn default_profile_conflict_returns_the_existing_one(pool: PgPool) {
     store.commit(tx).await.unwrap();
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn install_rows_round_trip_behind_the_revision_fence(pool: PgPool) {
     let store = PgLifecycleStore::new(pool.clone());
     let (mut tx, profile) = with_profile(&store, &pool).await;
@@ -187,7 +187,7 @@ async fn install_rows_round_trip_behind_the_revision_fence(pool: PgPool) {
     store.commit(tx).await.unwrap();
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn two_live_installs_of_one_package_are_refused(pool: PgPool) {
     let store = PgLifecycleStore::new(pool.clone());
     let (mut tx, profile) = with_profile(&store, &pool).await;
@@ -203,7 +203,7 @@ async fn two_live_installs_of_one_package_are_refused(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn data_and_data_snapshots_round_trip(pool: PgPool) {
     let store = PgLifecycleStore::new(pool.clone());
     let (mut tx, profile) = with_profile(&store, &pool).await;
@@ -293,7 +293,7 @@ async fn data_and_data_snapshots_round_trip(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn snapshots_and_operations_round_trip(pool: PgPool) {
     let store = PgLifecycleStore::new(pool.clone());
     let (mut tx, profile) = with_profile(&store, &pool).await;
@@ -547,7 +547,7 @@ impl ReleaseHost for Host {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn lifecycle_runs_on_postgres(pool: PgPool) {
     insert_user(&pool, ALICE, 1).await;
     let catalog = TwoReleases::default();

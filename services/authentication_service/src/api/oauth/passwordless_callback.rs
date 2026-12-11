@@ -6,9 +6,9 @@ use axum::{
 };
 use cookie::Cookie;
 use fusionauth::error::FusionAuthClientError;
-use macro_auth::constant::SessionCookieScope;
-use macro_db_client::user::account::AccountStatus;
-use macro_env::Environment;
+use rox_auth::constant::SessionCookieScope;
+use rox_db_client::user::account::AccountStatus;
+use rox_env::Environment;
 use model::response::{ErrorResponse, UserTokensResponse};
 use std::collections::HashMap;
 use tower_cookies::Cookies;
@@ -224,7 +224,7 @@ pub async fn handler(
     })?;
 
     let passwordless_code = ctx
-        .macro_cache_client
+        .rox_cache_client
         .get_passwordless_login_code(&email)
         .await
         .map_err(|e| {
@@ -261,7 +261,7 @@ pub async fn handler(
     if !params.contains_key("email") {
         tracing::trace!("no email param provided, performing additional verification");
         let passwordless_code = ctx
-            .macro_cache_client
+            .rox_cache_client
             .get_passwordless_login_code(&normalized_email)
             .await
             .map_err(|e| {
@@ -311,31 +311,31 @@ pub async fn handler(
             // post-signup business effects (`finish_email_code_signup`) before passkey
             // completion / transactional activation.
             tokio::spawn({
-                let macro_cache_client = ctx.macro_cache_client.clone();
+                let rox_cache_client = ctx.rox_cache_client.clone();
                 let email = passwordless_response.user.email.clone();
                 async move {
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_passwordless_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
                             tracing::error!(error=?e, "unable to delete passwordless rate limit");
                         });
 
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_passwordless_daily_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
                             tracing::error!(error=?e, "unable to delete passwordless daily rate limit");
                         });
 
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_code_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
                             tracing::error!(error=?e, "unable to delete login code rate limit");
                         });
 
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_daily_code_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
@@ -394,31 +394,31 @@ pub async fn handler(
 
             // remove the users passwordless login rate limits
             tokio::spawn({
-                let macro_cache_client = ctx.macro_cache_client.clone();
+                let rox_cache_client = ctx.rox_cache_client.clone();
                 let email = passwordless_response.user.email.clone();
                 async move {
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_passwordless_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
                             tracing::error!(error=?e, "unable to delete passwordless rate limit");
                         });
 
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_passwordless_daily_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
                             tracing::error!(error=?e, "unable to delete passwordless daily rate limit");
                         });
 
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_code_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
                             tracing::error!(error=?e, "unable to delete login code rate limit");
                         });
 
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_daily_code_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
@@ -454,7 +454,7 @@ pub async fn handler(
     match url::Url::parse(&redirect_uri) {
         Ok(mut url) => {
             append_signed_up_param_if_new_user(
-                &ctx.macro_cache_client,
+                &ctx.rox_cache_client,
                 &normalized_email,
                 &mut url,
             )
@@ -472,8 +472,8 @@ pub async fn handler(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use macro_auth::constant::{
-        MACRO_ACCESS_TOKEN_COOKIE, MACRO_REFRESH_TOKEN_COOKIE, ROX_HOST_ACCESS_TOKEN_COOKIE,
+    use rox_auth::constant::{
+        ROX_ACCESS_TOKEN_COOKIE, ROX_REFRESH_TOKEN_COOKIE, ROX_HOST_ACCESS_TOKEN_COOKIE,
         ROX_HOST_REFRESH_TOKEN_COOKIE, ROX_REGISTRATION_SESSION_COOKIE,
     };
 
@@ -526,7 +526,7 @@ mod tests {
         );
         // Any legacy domain cookie entries are strictly Max-Age=0 clearing cookies with empty value.
         for c in cookies.iter().filter(|c| {
-            c.name() == MACRO_ACCESS_TOKEN_COOKIE || c.name() == MACRO_REFRESH_TOKEN_COOKIE
+            c.name() == ROX_ACCESS_TOKEN_COOKIE || c.name() == ROX_REFRESH_TOKEN_COOKIE
         }) {
             assert_eq!(c.value(), "");
             assert_eq!(c.max_age(), Some(time::Duration::ZERO));

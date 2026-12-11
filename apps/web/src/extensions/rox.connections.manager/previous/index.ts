@@ -7,7 +7,7 @@ import {
   type Host,
   type HostEvent,
   type ObjectRef,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { diagnoseConnections } from '../model';
 import { ConnectionsPage } from '../views';
 import manifest from './rox-extension.json';

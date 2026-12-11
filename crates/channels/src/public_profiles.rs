@@ -18,7 +18,7 @@
 //!   subscribers, and bumps `public_profiles.version` for edge cache invalidation.
 
 use chrono::{DateTime, Utc};
-use macro_user_id::handle::{MailboxHandle, ROX_MAIL_DOMAIN};
+use rox_user_id::handle::{MailboxHandle, ROX_MAIL_DOMAIN};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::future::Future;

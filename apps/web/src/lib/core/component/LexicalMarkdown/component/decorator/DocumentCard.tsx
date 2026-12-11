@@ -10,7 +10,7 @@ import { resolveBlockAlias, verifyBlockName } from '@core/constant/allBlocks';
 import { ENABLE_BLOCK_IN_BLOCK } from '@core/constant/featureFlags';
 import { canNestBlock, createBlockInstance } from '@core/orchestrator';
 import { blockElementSignal } from '@core/signal/blockElement';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { copyBranchNameToClipboard } from '@core/util/branchName';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { lazyNamed } from '@core/util/lazyNamed';
@@ -33,7 +33,7 @@ import {
   type PreviewBox,
   setDocumentCardPreviewComponent,
   unsetDocumentCardPreviewCache,
-} from '@macro-inc/lexical-core';
+} from '@rox-one/lexical-core';
 import {
   type AccessiblePreviewItem,
   isAccessiblePreviewItem,
@@ -601,7 +601,7 @@ function DocumentCardInner(props: DocumentCardDecoratorProps) {
             <>
               <Show when={props.item.owner}>
                 {(owner) =>
-                  getDisplayName(tryMacroId(owner())) ||
+                  getDisplayName(tryRoxId(owner())) ||
                   owner().replace('macro|', '')
                 }
               </Show>

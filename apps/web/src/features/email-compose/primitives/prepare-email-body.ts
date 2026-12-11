@@ -15,15 +15,15 @@ import { formatEmailDate } from '@core/util/date';
 import { $generateHtmlFromNodes, $generateNodesFromDOM } from '@lexical/html';
 import { $createQuoteNode, $isQuoteNode } from '@lexical/rich-text';
 import { $dfsIterator } from '@lexical/utils';
-import { type ImagePolicy, sanitizeEmailHtml } from '@macro-inc/email-renderer';
-import type { DocumentMentionInfo } from '@macro-inc/lexical-core';
+import { type ImagePolicy, sanitizeEmailHtml } from '@rox-one/email-renderer';
+import type { DocumentMentionInfo } from '@rox-one/lexical-core';
 import {
   $createClassedBlockNode,
   $createDocumentMentionNode,
   $createHtmlRenderNode,
   $isClassedBlockNode,
   type ClassedBlockNode,
-} from '@macro-inc/lexical-core';
+} from '@rox-one/lexical-core';
 import {
   $addUpdateTag,
   $createLineBreakNode,
@@ -183,7 +183,7 @@ const $appendPreviousEmail = (
   if (!replyingTo) return true;
   const wrapper = $createClassedBlockNode({
     tag: 'div',
-    classes: ['macro_quote', 'gmail_quote'],
+    classes: ['rox_quote', 'gmail_quote'],
     attributes: replyingTo.replying_to_id
       ? {
           [REPLYING_TO_ID_ATTRIBUTE]: replyingTo.replying_to_id,
@@ -245,7 +245,7 @@ function* $findPreviousEmailNode(replyingToId: string | undefined) {
       // should be valid. This is probably fine but we might not want to do this.
       // The backend seems to strip the html of data attributes during sanitization
       // so we can't check for the replying id attribute
-      if (node.__classes.includes('macro_quote')) {
+      if (node.__classes.includes('rox_quote')) {
         yield node;
       }
       continue;
@@ -339,7 +339,7 @@ async function _appendItemsAsMacroMentions(
       const candidate = children[i];
       if (
         $isClassedBlockNode(candidate) &&
-        (candidate as any).__classes?.includes('macro_mentions')
+        (candidate as any).__classes?.includes('rox_mentions')
       ) {
         wrapper = candidate as any;
         break;
@@ -352,7 +352,7 @@ async function _appendItemsAsMacroMentions(
       root.append(spacer);
       wrapper = $createClassedBlockNode({
         tag: 'div',
-        classes: ['macro_mentions'],
+        classes: ['rox_mentions'],
       });
       root.append(wrapper);
     }
@@ -383,7 +383,7 @@ function getAppendedReplyElement(
   reopenable = false
 ) {
   const wrapper = document.createElement('div');
-  wrapper.classList.add('macro_quote', 'gmail_quote');
+  wrapper.classList.add('rox_quote', 'gmail_quote');
   // The editor imports only marked blocks as its appended thread; unmarked, a
   // reopened draft would append the thread a second time.
   if (reopenable) wrapper.setAttribute('data-classed-block', 'true');
@@ -502,7 +502,7 @@ export function prepareEmailBodyFromHtml(
     }
   }
 
-  if (appendReply && !parsed.body.querySelector('.macro_quote')) {
+  if (appendReply && !parsed.body.querySelector('.rox_quote')) {
     const appendedReplyElement = getAppendedReplyElement(
       appendReply.replyingTo,
       appendReply.replyType,
@@ -532,7 +532,7 @@ const STANDALONE_MEDIA_SELECTOR = 'img, video, audio, iframe, svg';
 function bodyHasWrittenContent(body: HTMLElement): boolean {
   return Array.from(body.childNodes).some((block) => {
     if (block instanceof Element) {
-      if (block.classList.contains('macro_quote')) return false;
+      if (block.classList.contains('rox_quote')) return false;
 
       const isMedia =
         block.matches(STANDALONE_MEDIA_SELECTOR) ||

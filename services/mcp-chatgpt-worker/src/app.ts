@@ -1,4 +1,4 @@
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import {
   buildTools,
   catalog,
@@ -12,7 +12,7 @@ import {
   runOperation,
   type Tool,
   type ToolGrouping,
-} from '@macro-inc/sdk-mcp';
+} from '@rox-one/sdk-mcp';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import {
@@ -160,7 +160,7 @@ export function createHandler(config: Config) {
   );
   const validators = new InputValidators(catalog);
   const hosts = Object.fromEntries(
-    Object.entries(config.MACRO_HOSTS ?? {}).filter(([name]) =>
+    Object.entries(config.ROX_HOSTS ?? {}).filter(([name]) =>
       isServiceName(name)
     )
   );
@@ -173,7 +173,7 @@ export function createHandler(config: Config) {
   function macroFor(token: string) {
     return new Macro({
       token,
-      env: config.MACRO_ENV,
+      env: config.ROX_ENV,
       ...(Object.keys(hosts).length ? { hosts } : {}),
     });
   }

@@ -2,16 +2,8 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/deploy_fusionauth_instance.rs
 name: Deploy FusionAuth Instance
 on:
-  workflow_dispatch:
-    inputs:
-      environment:
-        type: choice
-        required: true
-        default: dev
-        options:
-        - dev
-        - prod
-        description: The environment to deploy to.
+  workflow_dispatch: {}
+
 jobs:
   deploy:
     name: Deploy fusionauth-instance

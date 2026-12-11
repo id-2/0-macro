@@ -51,10 +51,10 @@ impl Txn<'_> {
 
     /// Sets (or removes) one of Rox's values on node `i`.
     pub(super) fn set_macro_value(&mut self, i: NodeIdx, key: &str, value: Option<&str>) {
-        let current = self.doc.props(i).macro_data.clone();
+        let current = self.doc.props(i).rox_data.clone();
         let next = with_value(current.as_deref(), key, value);
         if next != current {
-            self.edit(i, flags::LIBRARY).macro_data = next;
+            self.edit(i, flags::LIBRARY).rox_data = next;
         }
     }
 

@@ -40,13 +40,13 @@ import {
   itemToBlockName,
   resolveBlockAlias,
 } from '@core/constant/allBlocks';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { copyBranchNameToClipboard } from '@core/util/branchName';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { parseLocalDate } from '@core/util/local-date';
 import { matches } from '@core/util/match';
 import { buildSimpleEntityUrl, openExternalUrl } from '@core/util/url';
-import MacroEmbed from '@icon/macro-embed.svg';
+import RoxEmbed from '@icon/macro-embed.svg';
 import ArrowSquareOutIcon from '@icon/system/regular/arrow-square-out.svg';
 import CollapseInlinePreview from '@icon/system/regular/arrows-in-line-horizontal.svg';
 import ExpandInlinePreview from '@icon/system/regular/arrows-out-line-horizontal.svg';
@@ -880,7 +880,7 @@ export function DocumentPreviewContent(props: DocumentPreviewContentProps) {
               <Dropdown.Item
                 onSelect={() => props.previewInfo?.handlePreviewToggle()}
               >
-                <MacroEmbed class="size-4" />
+                <RoxEmbed class="size-4" />
                 {props.previewInfo?.isPreviewable
                   ? 'Convert to Embed'
                   : 'Convert to Card View'}
@@ -1023,7 +1023,7 @@ export function DocumentPreviewContent(props: DocumentPreviewContentProps) {
                             }
                           >
                             {(owner) =>
-                              getDisplayName(tryMacroId(owner())) ||
+                              getDisplayName(tryRoxId(owner())) ||
                               owner().replace('macro|', '')
                             }
                           </Show>

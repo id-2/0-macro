@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
-use macro_event_broker::{EventBrokerError, MacroEvent, MacroEventBroker};
+use rox_db_migrator::ROX_DB_MIGRATIONS;
+use rox_event_broker::{EventBrokerError, RoxEvent, RoxEventBroker};
 use serde_json::{Value, json};
 use sqlx::{Pool, Postgres};
 use tokio::sync::Semaphore;
@@ -73,8 +73,8 @@ impl FakeEventBroker {
     }
 }
 
-impl MacroEventBroker for FakeEventBroker {
-    fn send_event<E: MacroEvent + ?Sized>(
+impl RoxEventBroker for FakeEventBroker {
+    fn send_event<E: RoxEvent + ?Sized>(
         &self,
         event: &E,
     ) -> Result<tokio::task::JoinHandle<Result<(), EventBrokerError>>, EventBrokerError> {
@@ -538,7 +538,7 @@ async fn drain_delete_queue(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "test/fixtures", scripts("expired_documents"))
 )]
 async fn purge_stops_at_the_cap_and_leaves_the_rest_for_the_next_run(
@@ -596,7 +596,7 @@ async fn purge_stops_at_the_cap_and_leaves_the_rest_for_the_next_run(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "test/fixtures", scripts("expired_documents"))
 )]
 async fn purge_handles_a_page_at_a_time_in_sqs_sized_batches(
@@ -634,7 +634,7 @@ async fn purge_handles_a_page_at_a_time_in_sqs_sized_batches(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "test/fixtures", scripts("expired_documents"))
 )]
 async fn failed_delete_batch_is_retried_next_run(pool: Pool<Postgres>) -> anyhow::Result<()> {
@@ -692,7 +692,7 @@ async fn failed_delete_batch_is_retried_next_run(pool: Pool<Postgres>) -> anyhow
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "test/fixtures", scripts("expired_documents"))
 )]
 async fn document_whose_purge_event_failed_waits_for_the_next_run(
@@ -737,7 +737,7 @@ async fn document_whose_purge_event_failed_waits_for_the_next_run(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "test/fixtures", scripts("expired_documents"))
 )]
 async fn purge_starts_no_page_near_the_lambda_deadline(pool: Pool<Postgres>) -> anyhow::Result<()> {

@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use bot_id::BotId;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use trigger_context::origin::{Root, SpawningSession};
 
 use ai_toolset::{
@@ -55,7 +55,7 @@ impl CodingAgentToolContext {
     /// The spawning session of a dispatch made with this context. Both the
     /// agent and the session come from the host; without either nothing is
     /// recorded. The root is the person whose authority the work runs under.
-    fn spawned_from(&self, user: &MacroUserIdStr<'static>) -> Option<SpawningSession> {
+    fn spawned_from(&self, user: &RoxUserIdStr<'static>) -> Option<SpawningSession> {
         Some(SpawningSession {
             bot: self.actor?,
             session: self.session?,

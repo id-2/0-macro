@@ -9,7 +9,7 @@ import type {
   ObjectRef,
   SidebarGroupProjection,
   SidebarTarget,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 
 export interface RegisteredSidebarGroup {
   readonly key: string;

@@ -15,7 +15,7 @@ use axum::{
     routing,
 };
 use axum_extra::extract::cookie::{Cookie, CookieJar, SameSite};
-use macro_auth::middleware::decode_jwt::JwtValidationArgs;
+use rox_auth::middleware::decode_jwt::JwtValidationArgs;
 use serde::Deserialize;
 use tower_http::cors::{AllowOrigin, CorsLayer};
 
@@ -105,7 +105,7 @@ const EMAIL_SIGN_IN_PATH: &str = "email-sign-in";
 /// Cookie carrying the browser's `BrowserBinding`. The `__Host-` prefix makes
 /// browsers refuse it unless it is `Secure`, host-only and on `/`, so no
 /// sibling domain can plant one.
-const BROWSER_BINDING_COOKIE: &str = "__Host-macro_mcp_oauth";
+const BROWSER_BINDING_COOKIE: &str = "__Host-rox_mcp_oauth";
 
 /// The consent screen loads nothing, runs nothing, and cannot be framed, so a
 /// page that overlays it cannot trick a click onto Allow.
@@ -920,7 +920,7 @@ async fn refuse_programs(
 ) -> Response {
     if request
         .headers()
-        .contains_key(macro_authorization::CODE_EXECUTION_HEADER)
+        .contains_key(rox_authorization::CODE_EXECUTION_HEADER)
     {
         tracing::warn!(
             path = request.uri().path(),
@@ -928,7 +928,7 @@ async fn refuse_programs(
         );
         return (
             axum::http::StatusCode::FORBIDDEN,
-            macro_authorization::PROGRAM_SIGN_IN_REFUSAL,
+            rox_authorization::PROGRAM_SIGN_IN_REFUSAL,
         )
             .into_response();
     }

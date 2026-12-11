@@ -1,7 +1,7 @@
 use super::*;
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../../fixtures", scripts("teams"))
 )]
 async fn crm_access_is_admin_managed_and_cannot_lock_out_admins(
@@ -66,7 +66,7 @@ async fn crm_access_is_admin_managed_and_cannot_lock_out_admins(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../../fixtures", scripts("teams"))
 )]
 async fn removal_compensation_preserves_the_stored_crm_preference(

@@ -11,7 +11,7 @@ use crate::domain::authority::model::{
 use crate::domain::authority::ports::AuthorityStore;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{PgConnection, PgPool};
 
 /// One adapter over the host's pool. Implements `AuthorityStore`, `LeaseStore` and `AuthorityAudit`.
@@ -156,7 +156,7 @@ impl PgAuthority {
         // 4. Derive each target install from `(consent.profile_id, planned_grant.package_id)` inside this
         //    transaction, and verify every caller-supplied `install_id` matches it and belongs to
         //    `consent.profile_id`.
-        let user = MacroUserIdStr::try_from(consent.granted_by).map_err(|_| {
+        let user = RoxUserIdStr::try_from(consent.granted_by).map_err(|_| {
             ConsentRefusal::new(AuthorityError::HostUnavailable, ConsentCheck::NoConsent)
         })?;
         let user_text: &str = user.as_ref();
@@ -309,7 +309,7 @@ impl PgAuthority {
 
     pub(super) async fn policy_in(
         conn: &mut PgConnection,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         profile_team: Option<TeamId>,
         package: &PackageId,
     ) -> Result<Option<TeamPolicy>, AuthorityError> {
@@ -489,7 +489,7 @@ impl AuthorityStore for PgAuthority {
         &self,
         install: InstallId,
         epoch: i64,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         package: &PackageId,
     ) -> Result<Option<GrantSnapshot>, AuthorityError> {
         // Grants and policy come from one snapshot: a read-only repeatable-read transaction.
@@ -550,7 +550,7 @@ impl AuthorityStore for PgAuthority {
             grants.push(Grant {
                 id: GrantId(id),
                 install,
-                user: MacroUserIdStr::try_from(user_id).map_err(|_| corrupt("user_id"))?,
+                user: RoxUserIdStr::try_from(user_id).map_err(|_| corrupt("user_id"))?,
                 audience: match audience {
                     "self" => Audience::OnlyGranter,
                     "team" => Audience::Team,
@@ -573,7 +573,7 @@ impl AuthorityStore for PgAuthority {
 
     async fn policy(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         profile_team: Option<TeamId>,
         package: &PackageId,
     ) -> Result<Option<TeamPolicy>, AuthorityError> {
@@ -610,7 +610,7 @@ impl AuthorityStore for PgAuthority {
         profile: ProfileId,
         package: &PackageId,
         grants: &[GrantRequest],
-        granted_by: &MacroUserIdStr<'_>,
+        granted_by: &RoxUserIdStr<'_>,
         at: DateTime<Utc>,
         expires_at: DateTime<Utc>,
     ) -> Result<ConsentId, AuthorityError> {
@@ -704,7 +704,7 @@ impl AuthorityStore for PgAuthority {
         operation: OperationId,
         install: InstallId,
         capabilities: &[Capability],
-        by: &MacroUserIdStr<'_>,
+        by: &RoxUserIdStr<'_>,
         at: DateTime<Utc>,
     ) -> Result<RevokeCommit, AuthorityError> {
         let mut names: Vec<String> = capabilities

@@ -11,8 +11,8 @@ groma:
 
 | From | To | Action |
 | --- | --- | --- |
-| [Участник](../actors/workspace-member.md) | [AgentComposer](../systems/macro/containers/macro-web/components/agentcomposer.md) | Отправить команду |
-| [AgentComposer](../systems/macro/containers/macro-web/components/agentcomposer.md) | [AgentSession](../systems/macro/containers/macro-web/components/agentsession.md) | Вызвать issue(action) |
-| [AgentSession](../systems/macro/containers/macro-web/components/agentsession.md) | [Harness client](../systems/macro/containers/macro-web/components/service-agent-harness-client.md) | Передать control action |
-| [Harness client](../systems/macro/containers/macro-web/components/service-agent-harness-client.md) | [Harness API](../systems/macro/containers/agent-harness-service/components/agent-harness-service-src-api.md) | Вызвать `/agent-sessions/{id}/control` |
-| [Harness API](../systems/macro/containers/agent-harness-service/components/agent-harness-service-src-api.md) | [ACP session](../systems/macro/containers/agent-harness-service/components/session.md) | Применить действие к сессии |
+| [Участник](../actors/workspace-member.md) | [AgentComposer](../systems/rox/containers/rox-web/components/agentcomposer.md) | Отправить команду |
+| [AgentComposer](../systems/rox/containers/rox-web/components/agentcomposer.md) | [AgentSession](../systems/rox/containers/rox-web/components/agentsession.md) | Вызвать issue(action) |
+| [AgentSession](../systems/rox/containers/rox-web/components/agentsession.md) | [Harness client](../systems/rox/containers/rox-web/components/service-agent-harness-client.md) | Передать control action |
+| [Harness client](../systems/rox/containers/rox-web/components/service-agent-harness-client.md) | [Harness API](../systems/rox/containers/agent-harness-service/components/agent-harness-service-src-api.md) | Вызвать `/agent-sessions/{id}/control` |
+| [Harness API](../systems/rox/containers/agent-harness-service/components/agent-harness-service-src-api.md) | [ACP session](../systems/rox/containers/agent-harness-service/components/session.md) | Применить действие к сессии |

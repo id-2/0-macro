@@ -182,7 +182,7 @@ impl InboxSyncNotificationFacts for Fake {
     async fn previews(
         &self,
         _: PreviewCursorQuery,
-        _: MacroUserIdStr<'static>,
+        _: RoxUserIdStr<'static>,
     ) -> Result<Vec<EmailThreadPreview>, Failure> {
         self.io("previews", ())?;
         let yes = self
@@ -364,8 +364,8 @@ impl InboxSyncUploads for Fake {
 impl InboxSyncContacts for Fake {
     fn connect<'a>(
         &'a self,
-        _: &'a MacroUserIdStr<'static>,
-        contacts: Vec<MacroUserIdStr<'static>>,
+        _: &'a RoxUserIdStr<'static>,
+        contacts: Vec<RoxUserIdStr<'static>>,
     ) -> BoxFuture<'a, anyhow::Result<()>> {
         Box::pin(async move {
             self.io("connect", contacts)

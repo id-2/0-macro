@@ -16,7 +16,7 @@
 import {
   defineExtension,
   type ExtensionManifest,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import manifestJson from './rox-extension.json';
 
 // A JSON import types string fields as `string`; the build validator

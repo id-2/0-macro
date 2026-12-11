@@ -1,5 +1,5 @@
 use super::*;
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{Pool, Postgres};
 
 const OWNER: &str = "macro|owner@example.com";
@@ -133,7 +133,7 @@ async fn trash_marks(pool: &Pool<Postgres>, document_id: &str) -> anyhow::Result
     .await?)
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_batch_trashes_only_unlinked_unadopted_live_documents(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -211,7 +211,7 @@ async fn a_batch_trashes_only_unlinked_unadopted_live_documents(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_batch_claims_the_oldest_rows_up_to_its_limit(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {

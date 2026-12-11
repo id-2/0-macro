@@ -18,7 +18,7 @@ use item_filters::ast::{
         GithubPullRequestLiteral, GithubPullRequestReviewStatus, GithubPullRequestState,
     },
 };
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use models_pagination::{Cursor, CursorVal, Query, SimpleSortMethod};
 use serde_json::json;
 use sqlx::PgPool;
@@ -266,7 +266,7 @@ fn notification_states_filter(
         .map(Arc::new)
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_returns_matching_user_and_team_sources(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -319,7 +319,7 @@ async fn list_returns_matching_user_and_team_sources(pool: PgPool) {
     assert_eq!(actual_ids, expected_ids);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_empty_sources_returns_empty(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -347,7 +347,7 @@ async fn list_empty_sources_returns_empty(pool: PgPool) {
     assert!(entities.is_empty());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_dedupes_duplicate_source_grants(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -406,7 +406,7 @@ async fn list_dedupes_duplicate_source_grants(pool: PgPool) {
     assert_ne!(entities[0].id, older.id);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_paginates_by_created_at(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -487,7 +487,7 @@ async fn list_paginates_by_created_at(pool: PgPool) {
     assert_eq!(second_page, vec![third]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_paginates_ascending_from_the_oldest(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -535,7 +535,7 @@ async fn list_paginates_ascending_from_the_oldest(pool: PgPool) {
     assert_eq!(second_page, vec![newest]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_paginates_by_updated_at(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -616,7 +616,7 @@ async fn list_paginates_by_updated_at(pool: PgPool) {
     assert_eq!(second_page, vec![third]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_applies_foreign_entity_filters(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -671,7 +671,7 @@ async fn list_applies_foreign_entity_filters(pool: PgPool) {
     assert_eq!(not_linear_matches, vec![github]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_includes_me_matches_the_typed_participants(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -699,7 +699,7 @@ async fn list_includes_me_matches_the_typed_participants(pool: PgPool) {
     assert_eq!(entities, vec![involved]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_includes_me_matches_every_linked_github_identity(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -744,7 +744,7 @@ async fn list_includes_me_matches_every_linked_github_identity(pool: PgPool) {
     assert!(ids(&entities).contains(&second.id));
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_includes_me_without_github_link_returns_empty(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -766,7 +766,7 @@ async fn list_includes_me_without_github_link_returns_empty(pool: PgPool) {
     assert!(entities.is_empty());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_includes_me_without_requesting_user_returns_empty(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -789,7 +789,7 @@ async fn list_includes_me_without_requesting_user_returns_empty(pool: PgPool) {
     assert!(entities.is_empty());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_includes_me_composes_with_other_filters(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -822,7 +822,7 @@ async fn list_includes_me_composes_with_other_filters(pool: PgPool) {
     assert_eq!(entities, vec![involved]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_includes_me_composes_with_the_pull_request_filter(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -846,7 +846,7 @@ async fn list_includes_me_composes_with_the_pull_request_filter(pool: PgPool) {
     assert!(list(true).await.unwrap().is_empty());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_includes_me_under_not_fails_closed(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -873,7 +873,7 @@ async fn list_includes_me_under_not_fails_closed(pool: PgPool) {
     assert!(entities.is_empty());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_notification_done_filters_by_done_state(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -936,7 +936,7 @@ async fn list_notification_done_filters_by_done_state(pool: PgPool) {
     assert_eq!(not_done_matches, vec![not_done]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_notification_seen_filters_by_seen_state(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -990,7 +990,7 @@ async fn list_notification_seen_filters_by_seen_state(pool: PgPool) {
     assert_eq!(unseen_matches, vec![unseen]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_notification_done_composes_with_source(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -1035,7 +1035,7 @@ async fn list_notification_done_composes_with_source(pool: PgPool) {
     assert_eq!(matches, vec![github]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_notification_done_scopes_to_requesting_user(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -1070,7 +1070,7 @@ async fn list_notification_done_scopes_to_requesting_user(pool: PgPool) {
     assert!(matches.is_empty());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_notification_filter_without_requesting_user_returns_empty(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -1098,7 +1098,7 @@ async fn list_notification_filter_without_requesting_user_returns_empty(pool: Pg
     assert!(matches.is_empty());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_notification_state_and_requires_each_witness(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -1155,7 +1155,7 @@ async fn list_notification_state_and_requires_each_witness(pool: PgPool) {
     assert!(matches.is_empty());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_excludes_other_foreign_entity_sources(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -1240,7 +1240,7 @@ async fn list_filtered(
         .expect("listing should succeed")
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_pull_request_filters_match_the_typed_columns(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -1384,7 +1384,7 @@ async fn listed(listing: &PgGithubPullRequestRepo, literal: GithubPullRequestLit
     ids(&list_filtered(listing, Some(Arc::new(Expr::val(literal)))).await)
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_pull_request_filters_match_assignees_labels_and_reviews(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -1505,7 +1505,7 @@ async fn list_pull_request_filters_match_assignees_labels_and_reviews(pool: PgPo
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn list_updated_sort_uses_githubs_updated_at_when_known(pool: PgPool) {
     let repo = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool.clone());
@@ -1559,7 +1559,7 @@ async fn list_updated_sort_uses_githubs_updated_at_when_known(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn exact_ids_preserve_both_pr_sources_and_enforce_visibility(pool: PgPool) {
     let records = PgForeignEntityRepo::new(pool.clone());
     let listing = PgGithubPullRequestRepo::new(pool);

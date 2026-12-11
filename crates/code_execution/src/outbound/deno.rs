@@ -137,7 +137,7 @@ const NODE_BUILTINS: &[&str] = &[
 /// as its `node:` form.
 fn import_map(unattended: bool) -> String {
     let mut imports = serde_json::Map::new();
-    imports.insert("@macro-inc/sdk".into(), "./sdk.mjs".into());
+    imports.insert("@rox-one/sdk".into(), "./sdk.mjs".into());
     if !unattended {
         imports.insert("handlebars".into(), "./handlebars.mjs".into());
     }

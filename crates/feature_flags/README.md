@@ -8,10 +8,10 @@ read site states the fallback (see "Fallbacks").
 ```rust
 use feature_flags::{FeatureFlags, FlagSnapshot, FlagValue};
 use feature_flags::outbound::fake::FakeFeatureFlags;
-use macro_user_id::user_id::MacroUserIdStr;
+use macro_user_id::user_id::RoxUserIdStr;
 
 # async fn example() -> Result<(), rootcause::Report> {
-let user_id = MacroUserIdStr::parse_from_str("macro|person@example.com")?;
+let user_id = RoxUserIdStr::parse_from_str("macro|person@example.com")?;
 let mut feature_flags = FakeFeatureFlags::default();
 feature_flags.set(user_id.clone(), Ok(FlagSnapshot::new([
     ("agent-code-mode".into(), FlagValue::Boolean(true)),
@@ -63,13 +63,13 @@ snapshot entry for the read key with `KEY.into()` or `KEY.read_key()`.
 ```rust
 use feature_flags::{FlagSnapshot, FlagValue, ProductKey, product_enabled_for, product_key};
 use feature_flags::outbound::fake::FakeFeatureFlags;
-use macro_user_id::user_id::MacroUserIdStr;
+use macro_user_id::user_id::RoxUserIdStr;
 
 const EXAMPLE: ProductKey = product_key!("enable-example");
 assert_eq!(EXAMPLE.read_key(), "enable-example-v2");
 
 # async fn example() -> Result<(), rootcause::Report> {
-let user_id = MacroUserIdStr::parse_from_str("macro|person@example.com")?;
+let user_id = RoxUserIdStr::parse_from_str("macro|person@example.com")?;
 // No provider composed: the product capability is on.
 assert!(product_enabled_for(None::<&FakeFeatureFlags>, &user_id, EXAMPLE).await);
 
@@ -120,7 +120,7 @@ Construct once at the service composition root and clone to share its HTTP pool:
 
 ```rust
 use feature_flags::outbound::posthog::PostHogFeatureFlags;
-use macro_env::Environment;
+use rox_env::Environment;
 use std::time::Duration;
 
 # fn example() -> Result<(), rootcause::Report> {
@@ -188,7 +188,7 @@ definitions is logged.
 
 ```rust
 use feature_flags::outbound::posthog_local::PostHogLocalFeatureFlags;
-use macro_env::Environment;
+use rox_env::Environment;
 use std::time::Duration;
 
 # fn example() -> Result<(), rootcause::Report> {

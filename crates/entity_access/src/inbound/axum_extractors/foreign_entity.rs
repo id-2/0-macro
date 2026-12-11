@@ -12,8 +12,8 @@ use axum::{
     extract::{FromRef, FromRequestParts, Path},
     http::request::Parts,
 };
-use macro_authorization::{
-    AnyPrincipal, MacroAuthorization, MacroAuthorizationService, MacroAuthorizationState,
+use rox_authorization::{
+    AnyPrincipal, RoxAuthorization, RoxAuthorizationService, RoxAuthorizationState,
     OptionalMacroAuthorizationExtractor,
 };
 use tracing::Level;
@@ -47,8 +47,8 @@ where
     T: RequiredPermission,
     Arc<Svc>: FromRef<S>,
     Svc: EntityAccessService,
-    MacroAuthorizationState<Auth>: FromRef<S>,
-    Auth: MacroAuthorizationService,
+    RoxAuthorizationState<Auth>: FromRef<S>,
+    Auth: RoxAuthorizationService,
     S: Send + Sync + 'static,
 {
     type Rejection = ExtractorError;
@@ -70,7 +70,7 @@ where
             .await
             .map_err(ExtractorError::from)?;
 
-        if let Some(MacroAuthorization::Bot(authentication)) = &authorization.authorization {
+        if let Some(RoxAuthorization::Bot(authentication)) = &authorization.authorization {
             let entity_access_receipt = generate_bot_entity_access_receipt::<T>(
                 service.as_ref(),
                 authentication,
@@ -88,11 +88,11 @@ where
         let is_internal_access = authorization
             .authorization
             .as_ref()
-            .is_some_and(MacroAuthorization::is_internal);
+            .is_some_and(RoxAuthorization::is_internal);
         let macro_user_id = authorization
             .authorization
             .as_ref()
-            .and_then(MacroAuthorization::acting_user)
+            .and_then(RoxAuthorization::acting_user)
             .map(|user| user.macro_user_id.clone());
 
         if macro_user_id.is_none() && is_internal_access {

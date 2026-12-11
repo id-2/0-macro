@@ -17,7 +17,7 @@
 use std::collections::BTreeMap;
 use std::pin::Pin;
 
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -32,7 +32,7 @@ pub struct Caller {
     /// The user whose rights and profile the call uses. For an agent tool call
     /// this is the account the host resolved (`acting_as` through
     /// `NativeToolGate`), never a tool argument.
-    pub user_id: MacroUserIdStr<'static>,
+    pub user_id: RoxUserIdStr<'static>,
     /// Person in a signed-in session, or a program.
     pub kind: CallerKind,
     /// The agent session the call runs in, when the host knows it.
@@ -51,7 +51,7 @@ pub enum CallerKind {
 impl Caller {
     /// The caller of every agent tool: a program acting for `user_id`.
     #[must_use]
-    pub fn program(user_id: MacroUserIdStr<'static>, session_id: Option<Uuid>) -> Self {
+    pub fn program(user_id: RoxUserIdStr<'static>, session_id: Option<Uuid>) -> Self {
         Self {
             user_id,
             kind: CallerKind::Program,
@@ -616,7 +616,7 @@ pub enum ToolHint {
 #[derive(Clone, Debug, PartialEq)]
 pub struct PackageToolRegistration {
     /// User whose effective profile produced this registration.
-    pub user_id: MacroUserIdStr<'static>,
+    pub user_id: RoxUserIdStr<'static>,
     /// Profile of the install.
     pub profile_id: Uuid,
     /// Install id.
@@ -776,7 +776,7 @@ pub struct PackageToolFacts {
     /// Session the call runs in, when known.
     pub session_id: Option<Uuid>,
     /// Account the host resolved.
-    pub user_id: MacroUserIdStr<'static>,
+    pub user_id: RoxUserIdStr<'static>,
     /// Profile of the install.
     pub profile_id: Uuid,
     /// Install id.

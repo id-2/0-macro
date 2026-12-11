@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { $generateNodesFromDOM } from '@lexical/html';
-import { ClassedBlockNode } from '@macro-inc/lexical-core';
+import { ClassedBlockNode } from '@rox-one/lexical-core';
 import { $getRoot, $nodesOfType } from 'lexical';
 import { describe, expect, it } from 'vitest';
 import { message } from '../../email-message/tests/messages';
@@ -34,7 +34,7 @@ function makeEditor() {
 
 function $collectMacroQuotes() {
   return $nodesOfType(ClassedBlockNode).filter((node) =>
-    node.exportJSON().classes.includes('macro_quote')
+    node.exportJSON().classes.includes('rox_quote')
   );
 }
 

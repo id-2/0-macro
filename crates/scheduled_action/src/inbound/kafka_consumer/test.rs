@@ -1,7 +1,7 @@
 use super::*;
 use crate::domain::event_trigger::EventRejection;
-use macro_event_broker::Event;
-use macro_uuid::Uuid;
+use rox_event_broker::Event;
+use rox_uuid::Uuid;
 use rdkafka::message::{OwnedMessage, Timestamp};
 use serde_json::{Value, json};
 use std::collections::{HashSet, VecDeque};

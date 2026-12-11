@@ -8,7 +8,7 @@
 use super::models::{Message, MessageParent, SimpleMention};
 use channel_sender::ChannelSender;
 use chrono::{DateTime, Utc};
-use macro_user_id::{cowlike::CowLike, user_id::MacroUserIdStr};
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -70,9 +70,9 @@ pub struct MessagePostedMetadata {
 impl MessagePostedMetadata {
     /// User authorizing this invocation, including a trusted bot's attribution.
     /// Autonomous bot posts have no invoking user and cannot start paid sessions.
-    pub fn invoking_user(&self) -> Option<MacroUserIdStr<'static>> {
+    pub fn invoking_user(&self) -> Option<RoxUserIdStr<'static>> {
         self.sender.as_user().cloned().or_else(|| {
-            MacroUserIdStr::parse_from_str(self.triggered_by.as_deref()?)
+            RoxUserIdStr::parse_from_str(self.triggered_by.as_deref()?)
                 .ok()
                 .map(CowLike::into_owned)
         })

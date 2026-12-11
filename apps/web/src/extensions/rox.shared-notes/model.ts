@@ -4,7 +4,7 @@
 // Extended for multi-block independent proposals, concurrent multi-user acceptance,
 // and selective inverse-op undo/redo without losing other users' accepted edits.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export type ProposalStatus = 'pending' | 'accepted' | 'rejected' | 'undone';
 export type ProposalAction = 'accept' | 'reject' | 'undo' | 'redo';

@@ -1,6 +1,6 @@
 use super::*;
 use crate::domain::{LoginAttempt, LoginStatus};
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use std::collections::HashMap;
 use tokio::sync::Mutex;
 use uuid::Uuid;
@@ -51,7 +51,7 @@ fn attempt() -> LoginAttempt {
         device: None,
     }
 }
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn owner_transactions_serialize_and_preserve_isolation(pool: PgPool) {
     user(&pool, "owner-a").await;
     user(&pool, "owner-b").await;
@@ -86,7 +86,7 @@ async fn owner_transactions_serialize_and_preserve_isolation(pool: PgPool) {
     let mut fetched = repository.lock("owner-a").await.unwrap();
     assert!(fetched.state().attempt.is_none());
 }
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn dropped_transaction_does_not_publish_state(pool: PgPool) {
     user(&pool, "owner-a").await;
     let repository = PostgresRepository::new(pool, Arc::new(Cipher::default()));
@@ -133,7 +133,7 @@ fn credentials(expires_at: u64) -> codex_cloud_agents::domain::Credentials {
         account_id: "account-a".into(),
     }
 }
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn separate_service_replicas_rotate_one_owner_token_once(pool: PgPool) {
     use crate::domain::{ConnectionService, ConnectionServiceImpl, StoredConnection};
     let owner = "macro|owner@example.com";

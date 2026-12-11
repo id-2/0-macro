@@ -1,4 +1,4 @@
-import { MACRO_SYSTEM_BOT_ID } from '@core/constant/macroSystem';
+import { ROX_SYSTEM_BOT_ID } from '@core/constant/macroSystem';
 import { createRoot } from 'solid-js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -13,7 +13,7 @@ vi.mock('@queries/bots/bots', () => ({
 }));
 vi.mock('@core/context/user', () => ({ useUserId: () => () => 'me' }));
 vi.mock('@core/user', () => ({
-  tryMacroId: () => undefined,
+  tryRoxId: () => undefined,
   useDisplayName: () => [() => ''],
 }));
 vi.mock('@property/editor/hooks/useAllProperties', () => ({
@@ -95,7 +95,7 @@ describe('appActivityContext.botName', () => {
   it('never fetches the bots list for first-party bots', () => {
     createRoot((dispose) => {
       const context = useActivityContext();
-      const name = context.botName(() => MACRO_SYSTEM_BOT_ID);
+      const name = context.botName(() => ROX_SYSTEM_BOT_ID);
 
       expect(name()).toBe('System');
       expect(useBotsQuery).not.toHaveBeenCalled();

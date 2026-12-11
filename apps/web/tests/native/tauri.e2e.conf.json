@@ -1,5 +1,5 @@
 {
-  "identifier": "com.macro.app.e2e",
+  "identifier": "com.rox.one.e2e",
   "productName": "Rox E2E",
   "build": {
     "devUrl": "http://localhost:3009",
@@ -17,5 +17,5 @@
       "backgroundThrottling": "disabled"
     }]
   },
-  "plugins": { "deep-link": { "desktop": { "schemes": ["macro-e2e"] } } }
+  "plugins": { "deep-link": { "desktop": { "schemes": ["rox-e2e"] } } }
 }

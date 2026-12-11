@@ -26,7 +26,7 @@ calls, gaps and failures, for finding out why a session was slow or wrong.
   `repeated-failure`, `failing-code`, ...). The viewer and the markdown both
   show it.
 - `reconstruct.py` and `asv_reconstruct.rs`: `--reconstruct`, the literal
-  text of each turn's reproducible prompt parts (the `<macro_sdk>` docs, the
+  text of each turn's reproducible prompt parts (the `<rox_sdk>` docs, the
   preamble, the Macro prompt with its area guides, the identity and the
   connected-integrations line), rebuilt by the code of the commit that served
   the turn and checked against the span's bytes and hash.

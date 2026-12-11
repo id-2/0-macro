@@ -513,7 +513,7 @@ impl ScenarioSpec {
     }
 
     /// The derived `macro_user` uuid for a user key.
-    pub fn macro_user_uuid(&self, key: &str) -> Uuid {
+    pub fn rox_user_uuid(&self, key: &str) -> Uuid {
         derive_id(&self.scenario, "macro_user", key)
     }
 

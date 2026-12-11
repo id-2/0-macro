@@ -63,7 +63,7 @@ and flags. Read the header's Flags first: `no-sdk-index` with
 `guessed-sdk-methods` is the `invented-api` pattern with its cause.
 
 To read what the model actually read, add `--reconstruct`: each turn's
-`<macro_sdk>` docs, preamble and Macro prompt are rebuilt from source at the
+`<rox_sdk>` docs, preamble and Macro prompt are rebuilt from source at the
 commit that served it and checked against the span's bytes and hash. The
 viewer shows each part's text and its status: verified, mismatch (the
 rebuilt text differs from what the span recorded), unverified (built from

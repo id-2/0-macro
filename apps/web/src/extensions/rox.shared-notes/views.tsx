@@ -1,5 +1,5 @@
 // SolidJS views for `rox.shared-notes`.
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { createResource, For, Show } from 'solid-js';
 import {
   computeBlockDiff,

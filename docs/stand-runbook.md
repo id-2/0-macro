@@ -2,7 +2,7 @@
 
 Короткий справочник для того, кто правит стенд и проверяет правку. Всё ниже
 снято с живой машины 23 ноября 2026: рабочее дерево служб
-`/Users/t/Projects/macro/wt-integration`, ветка
+`$REPO_ROOT/wt-integration`, ветка
 `integration/rox-enterprise-upstream`, проект контейнеров `rox-one`.
 Секретов здесь нет: пароль базы и ключи лежат в
 `infra/local/generated/one/local.generated.env`, в документ и в отчёты они не
@@ -178,7 +178,7 @@ curl -sk -o /dev/null -w '%{http_code}\n' https://localhost:24209/app/
 3. Старое имя не вернулось. Из корня дерева переименования:
 
 ```bash
-cd /Users/t/Projects/macro/wt-rebrand-code
+cd "$REPO_ROOT/wt-rebrand-code"
 bash scripts/check-old-brand.sh
 ```
 

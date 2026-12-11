@@ -5,7 +5,7 @@ import {
   type ExtensionManifest,
   type Handler,
   type Host,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { BotsSettingsPage, ReplyCard } from '../views';
 import manifest from './rox-extension.json';
 

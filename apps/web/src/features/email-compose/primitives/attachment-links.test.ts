@@ -2,7 +2,7 @@ import {
   $createClassedBlockNode,
   $isClassedBlockNode,
   $isDocumentMentionNode,
-} from '@macro-inc/lexical-core';
+} from '@rox-one/lexical-core';
 import { $getRoot, $isElementNode, type LexicalEditor } from 'lexical';
 import { createRoot, createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,7 +57,7 @@ function appendQuotedThread(editor: LexicalEditor) {
       $getRoot().append(
         $createClassedBlockNode({
           tag: 'div',
-          classes: ['macro_quote', 'gmail_quote'],
+          classes: ['rox_quote', 'gmail_quote'],
         })
       ),
     { discrete: true }

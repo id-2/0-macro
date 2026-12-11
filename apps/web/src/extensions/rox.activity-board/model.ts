@@ -1,7 +1,7 @@
 // Client model for `rox.activity-board` (B14): grouping, freshness/staleness,
 // duplicate-free reconnect reconciliation, dismissals and delete-data.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export type BoardColumn = 'working' | 'attention' | 'completed' | 'failed';
 export type ExecutorHealth = 'connected' | 'offline' | 'reconnecting';

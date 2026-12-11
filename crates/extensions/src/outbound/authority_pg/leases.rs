@@ -11,7 +11,7 @@ use crate::domain::authority::ports::LeaseStore;
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use harness_id::HarnessId;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::types::Json;
 use uuid::Uuid;
 
@@ -58,7 +58,7 @@ impl TryFrom<LeaseRecord> for LeaseRow {
                 .map_err(|_| AuthorityError::HostUnavailable)?,
             package_version: record.package_version,
             profile: ProfileId(record.profile_id),
-            user: MacroUserIdStr::try_from(record.user_id).map_err(|_| corrupt("user_id"))?,
+            user: RoxUserIdStr::try_from(record.user_id).map_err(|_| corrupt("user_id"))?,
             team: record.team_id.map(TeamId),
             origin: record.origin.0,
             machine: HarnessId::new_from_uuid(record.machine_id),

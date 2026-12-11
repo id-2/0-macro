@@ -1,5 +1,5 @@
 import { unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import { ExternalChat } from './chat';
 
 /**
@@ -11,7 +11,7 @@ import { ExternalChat } from './chat';
  */
 export class ExternalChatsNamespace {
   /** Bind external chat operations to this authenticated client. */
-  constructor(private readonly client: MacroClient) {}
+  constructor(private readonly client: RoxClient) {}
 
   /**
    * Added chats the caller can view, including without a provider account of their own.

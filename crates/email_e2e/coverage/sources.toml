@@ -48,7 +48,7 @@ rust = "SoupEmailThreadEdges"
 graphql = "GraphqlSoupEmailThread"
 
 # kind `queue`: one row per message type per queue. The generator checks that
-# the `macro_queues` types this file hands to an `SQSWorker` are exactly the
+# the `rox_queues` types this file hands to an `SQSWorker` are exactly the
 # ones listed under `consumes` below, so a new worker cannot go unlisted.
 [queue_workers]
 file = "services/email_service/src/bin/pubsub_workers/pubsub_workers.rs"

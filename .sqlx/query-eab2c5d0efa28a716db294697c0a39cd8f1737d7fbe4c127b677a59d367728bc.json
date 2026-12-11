@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT DISTINCT log.user_id AS \"user_id!: RoxUserIdStr\"\n            FROM agent_session_log AS log\n            WHERE log.agent_session_id = $1\n              AND log.user_id IS NOT NULL\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id!: RoxUserIdStr",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "eab2c5d0efa28a716db294697c0a39cd8f1737d7fbe4c127b677a59d367728bc"
+}

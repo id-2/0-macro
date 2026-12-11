@@ -1,11 +1,7 @@
 name: Deploy analytics proxy dev
 on:
-  push:
-    branches: [main]
-    paths:
-      - services/analytics-proxy/**
-      - .github/workflows/deploy-analytics-proxy-dev.yml
-  workflow_dispatch:
+  workflow_dispatch: {}
+
 permissions:
   contents: read
 concurrency:

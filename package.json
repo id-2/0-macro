@@ -1,5 +1,5 @@
 {
-	"name": "@macro-inc/macro",
+	"name": "@rox-one/rox",
 	"overrides": {
 		"@lexical/clipboard": "0.45.0",
 		"@lexical/code": "0.45.0",

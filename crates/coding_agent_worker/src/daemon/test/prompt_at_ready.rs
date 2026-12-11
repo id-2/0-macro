@@ -16,7 +16,7 @@ use agent_trigger::domain::broker_events::{
 };
 use bot_id::BotId;
 use futures::StreamExt as _;
-use macro_uuid::Uuid;
+use rox_uuid::Uuid;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{Notify, broadcast, mpsc};
@@ -54,7 +54,7 @@ struct ControlPlane {
 impl ControlPlane {
     /// Publish one trigger event: to every open stream, and to the log a
     /// stream resuming with `Last-Event-ID` replays.
-    fn publish(&self, event: &macro_event_broker::Event<AgentTriggerTopicEvent>) {
+    fn publish(&self, event: &rox_event_broker::Event<AgentTriggerTopicEvent>) {
         let mut published = self.published.lock().unwrap();
         let entry = (event.event_id, serde_json::to_string(event).unwrap());
         published.push(entry.clone());
@@ -255,8 +255,8 @@ async fn computer_ready(
     let gateway = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let storage = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let mut config: Config = toml::from_str(include_str!("../../../config.example.toml")).unwrap();
-    config.macro_api.api_url = format!("http://{}", gateway.local_addr().unwrap());
-    config.macro_api.storage_url = format!("http://{}", storage.local_addr().unwrap());
+    config.rox_api.api_url = format!("http://{}", gateway.local_addr().unwrap());
+    config.rox_api.storage_url = format!("http://{}", storage.local_addr().unwrap());
     config.workspace.path = std::env::current_dir().unwrap();
     config.workspace.repo_url = None;
     config.harness.command = "python3".to_owned();
@@ -295,8 +295,8 @@ async fn computer_ready(
 }
 
 /// The composer asking `AGENT` for a new session.
-fn session_request(session: AgentSessionId) -> macro_event_broker::Event<AgentTriggerTopicEvent> {
-    macro_event_broker::Event::new(AgentTriggerTopicEvent::New(
+fn session_request(session: AgentSessionId) -> rox_event_broker::Event<AgentTriggerTopicEvent> {
+    rox_event_broker::Event::new(AgentTriggerTopicEvent::New(
         NewAgentSessionEvent::Requested(AgentSessionRequestedEvent {
             repo_url: None,
             bot_id: AGENT,

@@ -2,7 +2,7 @@ use super::*;
 use email::domain::attachment_access::{AttachmentReadRecord, AttachmentReadRepository};
 use email::domain::mailbox::MailboxError;
 use futures::future::BoxFuture;
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use models_email::service::message;
 use std::sync::{Arc, Mutex};
 
@@ -29,7 +29,7 @@ impl AuthorizedAttachmentBytes for Reader {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn imported_gmail_draft_preserves_native_inline_files_and_honors_removal_and_upload_deduplication(
     db: PgPool,
 ) {
@@ -134,7 +134,7 @@ impl AuthorizedAttachmentBytes for SourceInboxReader {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn forwarding_reads_bytes_with_the_source_inbox_identity(db: PgPool) {
     let sending = Uuid::now_v7();
     let source = Uuid::now_v7();

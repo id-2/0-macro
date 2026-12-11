@@ -43,12 +43,12 @@ use github_pull_requests::{
     domain::service::GithubPullRequestServiceImpl,
     outbound::pg_github_pull_request_repo::PgGithubPullRequestRepo,
 };
-use macro_auth::middleware::decode_jwt::JwtValidationArgs;
-use macro_authorization::{
-    InternalAuthConfig, MacroAuthJwtValidator, MacroAuthorizationServiceImpl,
-    MacroAuthorizationState, PgUserApiKeyAuthorizationRepo, PgUserApiKeyAuthorizer,
+use rox_auth::middleware::decode_jwt::JwtValidationArgs;
+use rox_authorization::{
+    InternalAuthConfig, RoxAuthJwtValidator, RoxAuthorizationServiceImpl,
+    RoxAuthorizationState, PgUserApiKeyAuthorizationRepo, PgUserApiKeyAuthorizer,
 };
-use macro_service_urls::{
+use rox_service_urls::{
     AppServiceUrl, AuthServiceUrl, CalendarServiceUrl, ConnectionGatewayUrl,
     DocumentStorageServiceUrl, EmailServiceUrl, LexicalServiceUrl, StaticFileServiceUrl,
     SyncServiceUrl,
@@ -106,8 +106,8 @@ pub async fn build(
     import_jobs: ai_tools::ImportJobs,
     mcp_http: mcp_client::outbound::guarded_http::McpHttp,
 ) -> anyhow::Result<CognitionRuntime> {
-    let public_url = macro_service_urls::CognitionPublicUrl::new()?;
-    let aws_config = macro_aws_config::get_macro_aws_config().await;
+    let public_url = rox_service_urls::CognitionPublicUrl::new()?;
+    let aws_config = rox_aws_config::get_macro_aws_config().await;
     let secretsmanager_client = secretsmanager_client::SecretsManager::new(
         aws_sdk_secretsmanager::Client::new(&aws_config),
     );
@@ -119,11 +119,11 @@ pub async fn build(
     let dynamodb_client = aws_sdk_dynamodb::Client::new(&aws_config);
     let queue_aws_client = aws_sdk_sqs::Client::new(&aws_config);
 
-    let document_text_extractor_queue = macro_queues::DocumentTextExtractorQueue::new();
-    let chat_delete_queue = macro_queues::ChatDeleteQueue::new();
-    let email_scheduled_queue = macro_queues::EmailScheduledQueue::new();
-    let gmail_ops_queue = macro_queues::GmailOpsQueue::new();
-    let notification_queue = macro_queues::NotificationIngressQueue::new();
+    let document_text_extractor_queue = rox_queues::DocumentTextExtractorQueue::new();
+    let chat_delete_queue = rox_queues::ChatDeleteQueue::new();
+    let email_scheduled_queue = rox_queues::EmailScheduledQueue::new();
+    let gmail_ops_queue = rox_queues::GmailOpsQueue::new();
+    let notification_queue = rox_queues::NotificationIngressQueue::new();
     let sqs_client = sqs_client::SQS::new(queue_aws_client)
         .document_text_extractor_queue(&document_text_extractor_queue)
         .chat_delete_queue(&chat_delete_queue)
@@ -163,13 +163,13 @@ pub async fn build(
             .context("failed to create jwt validation args")?;
 
     let authorization_state =
-        MacroAuthorizationState::new(Arc::new(MacroAuthorizationServiceImpl::new(
-            MacroAuthJwtValidator::new(jwt_args),
+        RoxAuthorizationState::new(Arc::new(RoxAuthorizationServiceImpl::new(
+            RoxAuthJwtValidator::new(jwt_args),
             InternalAuthConfig {
                 api_key: internal_api_key.clone(),
                 default_user_id: None,
             },
-            macro_authorization::NoBotAuthorizer,
+            rox_authorization::NoBotAuthorizer,
             PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db.clone())),
         )));
 
@@ -287,7 +287,7 @@ pub async fn build(
 
     tracing::info!("initialized soup service");
 
-    let s3_client = macro_aws_config::s3_client().await;
+    let s3_client = rox_aws_config::s3_client().await;
     let document_files = documents::outbound::s3_document_files::S3DocumentFiles::new(
         db.clone(),
         s3_client.clone(),
@@ -316,15 +316,15 @@ pub async fn build(
         presigned_url_expiry_seconds: 3600,
         browser_cache_expiry_seconds: 86400,
     };
-    let macro_event_broker = macro_event_broker::MacroEventBrokerService::new(
-        macro_event_broker::KafkaEventPublisher::new(config.kafka_brokers.as_ref())
+    let rox_event_broker = rox_event_broker::RoxEventBrokerService::new(
+        rox_event_broker::KafkaEventPublisher::new(config.kafka_brokers.as_ref())
             .context("failed to create kafka event publisher")?,
         event_broker_tracker.clone(),
     );
     let properties_service = ai_tools::build_properties_service_with_broker(
         db.clone(),
         entity_access_service.clone(),
-        macro_event_broker.clone(),
+        rox_event_broker.clone(),
     );
     let task_properties_service = ai_tools::build_task_properties_adapter(
         db.clone(),
@@ -349,7 +349,7 @@ pub async fn build(
             entity_access_management::outbound::PgRepository::new(db.clone()),
         ),
         ForeignEntityServiceImpl::new(PgForeignEntityRepo::new(db.clone())),
-        macro_event_broker.clone(),
+        rox_event_broker.clone(),
     );
     // Messages sent by AI tools (chat, agents) dispatch the same side effects
     // as the document-storage message API, so mentions, replies and document
@@ -362,7 +362,7 @@ pub async fn build(
     let side_effect_clients = ai_tools::ChannelSideEffectClients {
         connection_gateway: channels_connection_gateway.clone(),
         sqs: aws_sdk_sqs::Client::new(&aws_config),
-        macro_event_broker: macro_event_broker.clone(),
+        rox_event_broker: rox_event_broker.clone(),
     };
     let lexical_client_for_tools = (*lexical_client).clone();
     let document_tool_context = DocumentToolContext::new(
@@ -419,7 +419,7 @@ pub async fn build(
             chat::outbound::postgres::PgChatRepo::new(db.clone(), owned_entity_registrar.clone()),
             attachment_provider,
         )
-        .with_event_broker(macro_event_broker.clone()),
+        .with_event_broker(rox_event_broker.clone()),
     );
 
     tracing::info!("initialized attachment provider");
@@ -465,7 +465,7 @@ pub async fn build(
                 auth_service_client.clone(),
             ),
         ))
-        .with_macro_event_broker(macro_event_broker.clone()),
+        .with_macro_event_broker(rox_event_broker.clone()),
     );
     let email_tool_context = email::inbound::toolset::EmailToolContext::new(
         user_email_service.clone(),
@@ -677,7 +677,7 @@ pub async fn build(
     // Rox Connect beside Pipedream: a user the `macro-connect` rollout is
     // on for is on Connect alone; everyone else stays on Pipedream.
     let connect_adapter = ai_tools::connect_adapter(config.connect_customer_key.value())?;
-    let rollout = ai_tools::macro_connect_rollout(
+    let rollout = ai_tools::rox_connect_rollout(
         config.posthog_api_key.value(),
         config.posthog_host.value(),
         config.environment,
@@ -710,7 +710,7 @@ pub async fn build(
                     call::outbound::pg_imported_call_repo::PgImportedCallRepository::new(
                         db.clone(),
                     ),
-                    macro_event_broker.clone(),
+                    rox_event_broker.clone(),
                 )),
                 public_url: public_url.to_string(),
             }) as Arc<dyn granola_sync::domain::service::SyncService>
@@ -742,7 +742,7 @@ pub async fn build(
         &document_tool_context,
         properties_service.clone(),
         entity_access_service.clone(),
-        macro_event_broker.clone(),
+        rox_event_broker.clone(),
     );
 
     let databases_tool_context = ai_tools::build_databases_tool_context(
@@ -753,11 +753,11 @@ pub async fn build(
                 channels_connection_gateway.as_ref().clone(),
             ),
         ),
-        ai_tools::MaybeToolEventBroker::Real(macro_event_broker.clone()),
+        ai_tools::MaybeToolEventBroker::Real(rox_event_broker.clone()),
     );
     let project_tool_context = ai_tools::build_project_tool_context(
         db.clone(),
-        macro_event_broker.clone(),
+        rox_event_broker.clone(),
         entity_access_service.clone(),
         document_tool_context.service.clone(),
         user_email_service.clone(),
@@ -847,7 +847,7 @@ pub async fn build(
         call_tool_context.service.clone(),
         AppServiceUrl::new()?,
         // A product capability: on unless the deployment sets it to `false`.
-        ADD_SHARED_EVENT.resolve(macro_env_var::maybe_read_env(ADD_SHARED_EVENT.env()).as_deref()),
+        ADD_SHARED_EVENT.resolve(rox_env_var::maybe_read_env(ADD_SHARED_EVENT.env()).as_deref()),
     );
     let forms_tool_context = ai_tools::build_forms_tool_context(
         db.clone(),
@@ -855,13 +855,13 @@ pub async fn build(
         &databases_tool_context,
         &calendar_tool_context,
         Some(channels_connection_gateway.as_ref().clone()),
-        ai_tools::MaybeToolEventBroker::Real(macro_event_broker.clone()),
+        ai_tools::MaybeToolEventBroker::Real(rox_event_broker.clone()),
         ai_tools::FormsToolConfig {
-            app_origin: macro_service_urls::AppServiceUrl::new()?.to_string(),
+            app_origin: rox_service_urls::AppServiceUrl::new()?.to_string(),
             editing_worker_url: config.ai_editing_worker_url.clone(),
             static_files: static_file_service_client::StaticFileServiceClient::new(
                 internal_api_key.clone(),
-                macro_service_urls::StaticFileServiceUrl::new()?.to_string(),
+                rox_service_urls::StaticFileServiceUrl::new()?.to_string(),
             ),
         },
     );
@@ -906,7 +906,7 @@ pub async fn build(
             db.clone(),
             // A product capability: on unless the deployment sets it to `false`.
             TEAM_CALENDAR_SHARING
-                .resolve(macro_env_var::maybe_read_env(TEAM_CALENDAR_SHARING.env()).as_deref()),
+                .resolve(rox_env_var::maybe_read_env(TEAM_CALENDAR_SHARING.env()).as_deref()),
         ),
         notification_tool_context: notification_tool_context.clone(),
         item_notification_preference_tool_context:
@@ -925,7 +925,7 @@ pub async fn build(
         channel_media_upload_tool_context: ai_tools::build_channel_media_upload_tool_context()?,
         bot_tool_context: ai_tools::build_bot_tool_context(
             db.clone(),
-            ai_tools::MaybeToolEventBroker::Real(macro_event_broker.clone()),
+            ai_tools::MaybeToolEventBroker::Real(rox_event_broker.clone()),
             entity_access_service.clone(),
             DocumentStorageServiceUrl::new()?.to_string(),
             pipedream_client.clone(),
@@ -936,7 +936,7 @@ pub async fn build(
         ),
         extension_tool_context: ai_tools::ToolExtensionToolContext::unavailable(),
         coding_agent_tool_context: ai_tools::build_coding_agent_tool_context(
-            macro_service_urls::AgentHarnessServiceUrl::new()?,
+            rox_service_urls::AgentHarnessServiceUrl::new()?,
             internal_api_key.clone(),
         )?,
         project_tool_context,
@@ -1144,7 +1144,7 @@ pub async fn build(
         mcp_selector,
         import_service,
         onboarding_service,
-        macro_event_broker: macro_event_broker.clone(),
+        rox_event_broker: rox_event_broker.clone(),
     });
     let workers = granola_worker
         .into_iter()

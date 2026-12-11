@@ -345,7 +345,7 @@ Webhook receivers should use `X-Rox-Event-Id` (or its legacy
 
 ### Queue configuration and local setup
 
-`macro_queues::WebhookEventQueue` selects these FIFO queue names:
+`rox_queues::WebhookEventQueue` selects these FIFO queue names:
 
 | Environment | Queue name |
 | --- | --- |

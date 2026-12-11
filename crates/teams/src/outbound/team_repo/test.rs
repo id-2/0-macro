@@ -1,5 +1,5 @@
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::{Pool, Postgres, Row};
 
 ///! Tests for the team_repo implementation for teams
@@ -10,7 +10,7 @@ mod crm_member_access;
 async fn migrate_for_test(pool: &Pool<Postgres>) {
     // Apply both real migration bodies while remapping only the colliding
     // mailbox migration version in the isolated test database.
-    let migrations = MACRO_DB_MIGRATIONS
+    let migrations = ROX_DB_MIGRATIONS
         .iter()
         .map(|migration| {
             let mut migration = migration.clone();
@@ -34,14 +34,14 @@ mod delete_team;
 mod invite_link;
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_stripe_customer_id(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
     let stripe_customer_id = team_repo
-        .get_stripe_customer_id(&MacroUserIdStr::parse_from_str("macro|user@user.com")?)
+        .get_stripe_customer_id(&RoxUserIdStr::parse_from_str("macro|user@user.com")?)
         .await?;
 
     let expected_stripe_customer_id = stripe::CustomerId::from_str("cus_1234").unwrap();
@@ -49,7 +49,7 @@ async fn test_get_stripe_customer_id(pool: Pool<Postgres>) -> anyhow::Result<()>
     assert_eq!(stripe_customer_id, Some(expected_stripe_customer_id));
 
     let stripe_customer_id = team_repo
-        .get_stripe_customer_id(&MacroUserIdStr::parse_from_str("macro|user2@user.com")?)
+        .get_stripe_customer_id(&RoxUserIdStr::parse_from_str("macro|user2@user.com")?)
         .await?;
 
     assert!(stripe_customer_id.is_none());
@@ -58,7 +58,7 @@ async fn test_get_stripe_customer_id(pool: Pool<Postgres>) -> anyhow::Result<()>
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_has_user_trialed(pool: Pool<Postgres>) -> anyhow::Result<()> {
@@ -69,13 +69,13 @@ async fn test_has_user_trialed(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
     let has_trialed = team_repo
-        .has_user_trialed(&MacroUserIdStr::parse_from_str("macro|user@user.com")?)
+        .has_user_trialed(&RoxUserIdStr::parse_from_str("macro|user@user.com")?)
         .await?;
 
     assert!(has_trialed);
 
     let has_trialed = team_repo
-        .has_user_trialed(&MacroUserIdStr::parse_from_str("macro|user4@user.com")?)
+        .has_user_trialed(&RoxUserIdStr::parse_from_str("macro|user4@user.com")?)
         .await?;
 
     assert!(!has_trialed);
@@ -84,14 +84,14 @@ async fn test_has_user_trialed(pool: Pool<Postgres>) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_team_subscription_id(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
     let subscription_id = team_repo
-        .get_team_subscription_id(&macro_uuid::string_to_uuid(
+        .get_team_subscription_id(&rox_uuid::string_to_uuid(
             "11111111-1111-1111-1111-111111111111",
         )?)
         .await?;
@@ -102,7 +102,7 @@ async fn test_get_team_subscription_id(pool: Pool<Postgres>) -> anyhow::Result<(
     );
 
     let subscription_id = team_repo
-        .get_team_subscription_id(&macro_uuid::string_to_uuid(
+        .get_team_subscription_id(&rox_uuid::string_to_uuid(
             "22222222-2222-2222-2222-222222222222",
         )?)
         .await?;
@@ -110,7 +110,7 @@ async fn test_get_team_subscription_id(pool: Pool<Postgres>) -> anyhow::Result<(
     assert!(subscription_id.is_none());
 
     let err = team_repo
-        .get_team_subscription_id(&macro_uuid::string_to_uuid(
+        .get_team_subscription_id(&rox_uuid::string_to_uuid(
             "63333333-3333-3333-3333-333333333333",
         )?)
         .await
@@ -123,13 +123,13 @@ async fn test_get_team_subscription_id(pool: Pool<Postgres>) -> anyhow::Result<(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_team_payment_status(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     let paying = team_repo.get_team_payment_status(&team_id).await?;
     assert!(!paying);
@@ -148,7 +148,7 @@ async fn test_get_team_payment_status(pool: Pool<Postgres>) -> anyhow::Result<()
     let paying = team_repo.get_team_payment_status(&team_id).await?;
     assert!(paying);
 
-    let missing_team_id = macro_uuid::string_to_uuid("63333333-3333-3333-3333-333333333333")?;
+    let missing_team_id = rox_uuid::string_to_uuid("63333333-3333-3333-3333-333333333333")?;
     let err = team_repo
         .get_team_payment_status(&missing_team_id)
         .await
@@ -161,12 +161,12 @@ async fn test_get_team_payment_status(pool: Pool<Postgres>) -> anyhow::Result<()
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_team_enterprise_status(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     let enterprise = team_repo.get_team_enterprise_status(&team_id).await?;
     assert!(!enterprise);
@@ -178,7 +178,7 @@ async fn test_get_team_enterprise_status(pool: Pool<Postgres>) -> anyhow::Result
     let enterprise = team_repo.get_team_enterprise_status(&team_id).await?;
     assert!(enterprise);
 
-    let missing_team_id = macro_uuid::string_to_uuid("63333333-3333-3333-3333-333333333333")?;
+    let missing_team_id = rox_uuid::string_to_uuid("63333333-3333-3333-3333-333333333333")?;
     let error = team_repo
         .get_team_enterprise_status(&missing_team_id)
         .await
@@ -190,13 +190,13 @@ async fn test_get_team_enterprise_status(pool: Pool<Postgres>) -> anyhow::Result
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_create_team(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
-    let user_id = MacroUserIdStr::parse_from_str("macro|user3@user.com")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user3@user.com")?;
     let result = team_repo
         .create_team(
             &user_id,
@@ -228,7 +228,7 @@ async fn test_create_team(pool: Pool<Postgres>) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_create_team_rejects_a_user_already_on_a_team(
@@ -249,7 +249,7 @@ async fn test_create_team_rejects_a_user_already_on_a_team(
 
     // A member of team1 who owns no team.
     let member_id = team1_user("member").await?;
-    let member = MacroUserIdStr::parse_from_str(&member_id)?;
+    let member = RoxUserIdStr::parse_from_str(&member_id)?;
     let error = team_repo
         .create_team(
             &member,
@@ -264,7 +264,7 @@ async fn test_create_team_rejects_a_user_already_on_a_team(
     assert!(matches!(error, CreateTeamError::AlreadyOnTeam));
 
     let owner_id = team1_user("owner").await?;
-    let owner = MacroUserIdStr::parse_from_str(&owner_id)?;
+    let owner = RoxUserIdStr::parse_from_str(&owner_id)?;
     let error = team_repo
         .create_team(
             &owner,
@@ -288,14 +288,14 @@ async fn test_create_team_rejects_a_user_already_on_a_team(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_move_github_app_installation_to_team_moves_existing_user_rows(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
-    let user_id = MacroUserIdStr::parse_from_str("macro|user3@user.com")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user3@user.com")?;
     let unrelated_user_id = "macro|user4@user.com";
     let existing_team_id = "22222222-2222-2222-2222-222222222222";
 
@@ -419,14 +419,14 @@ async fn test_move_github_app_installation_to_team_moves_existing_user_rows(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_move_github_app_installation_to_team_noops_when_user_has_no_rows(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
-    let user_id = MacroUserIdStr::parse_from_str("macro|user3@user.com")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user3@user.com")?;
     let unrelated_user_id = "macro|user4@user.com";
 
     sqlx::query(
@@ -495,8 +495,8 @@ async fn invite_persists_one_audit_and_does_not_reaudit_a_duplicate(
         .execute(&pool)
         .await?;
     let team_repo = TeamRepositoryImpl::new(pool.clone());
-    let user_id = MacroUserIdStr::parse_from_str("macro|user@user.com")?;
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user@user.com")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
     let invites = vec![Email::parse_from_str("enterprise-audit@rox.one")?.lowercase()];
     let invites = non_empty::NonEmpty::new(invites.as_slice())?;
 
@@ -528,15 +528,15 @@ async fn invite_persists_one_audit_and_does_not_reaudit_a_duplicate(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_invite_users_to_team(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
-    let user_id = MacroUserIdStr::parse_from_str("macro|user@user.com")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user@user.com")?;
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     let invites = vec![Email::parse_from_str("new@rox.one")?.lowercase()];
     let invites = non_empty::NonEmpty::new(invites.as_slice())?;
@@ -564,12 +564,12 @@ async fn test_invite_users_to_team(pool: Pool<Postgres>) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_new_invites_filters_existing_invites(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     let invites = vec![
         Email::parse_from_str("invite@rox.one")?.lowercase(),
@@ -586,14 +586,14 @@ async fn test_get_new_invites_filters_existing_invites(pool: Pool<Postgres>) -> 
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_new_invites_filters_existing_team_members(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     let invites = vec![
         Email::parse_from_str("user2@user.com")?.lowercase(),
@@ -610,22 +610,22 @@ async fn test_get_new_invites_filters_existing_team_members(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_new_invites_keeps_invites_scoped_to_team(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
-    let other_team_id = macro_uuid::string_to_uuid("22222222-2222-2222-2222-222222222222")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let other_team_id = rox_uuid::string_to_uuid("22222222-2222-2222-2222-222222222222")?;
 
     sqlx::query!(
         r#"
         INSERT INTO team_invite (id, team_id, email, team_role, invited_by, created_at, last_sent_at)
         VALUES ($1, $2, 'other-team-only@rox.one', 'member', 'macro|user4@user.com', NOW(), NOW())
         "#,
-        macro_uuid::generate_uuid_v7(),
+        rox_uuid::generate_uuid_v7(),
         other_team_id,
     )
     .execute(&pool)
@@ -645,13 +645,13 @@ async fn test_get_new_invites_keeps_invites_scoped_to_team(
 /// Re-inviting an already-invited user inside the invite email's rate-limit
 /// window should not return them (rate limited), so the result should be empty.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_invite_existing_user_within_rate_limit(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
-    let user_id = MacroUserIdStr::parse_from_str("macro|user@user.com")?;
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user@user.com")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     // invite@rox.one already has an invite with last_sent_at = NOW() in the fixture
     let invites = vec![Email::parse_from_str("invite@rox.one")?.lowercase()];
@@ -670,15 +670,15 @@ async fn test_invite_existing_user_within_rate_limit(pool: Pool<Postgres>) -> an
 /// A resend minutes after the last email would be dropped by the email's
 /// rate limit, so the repository must not offer it for sending.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_invite_existing_user_inside_email_rate_limit(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
-    let user_id = MacroUserIdStr::parse_from_str("macro|user@user.com")?;
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user@user.com")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     sqlx::query!(
         r#"UPDATE team_invite SET last_sent_at = NOW() - INTERVAL '30 minutes' WHERE team_id = $1 AND email = 'invite@rox.one'"#,
@@ -701,13 +701,13 @@ async fn test_invite_existing_user_inside_email_rate_limit(
 /// Re-inviting an already-invited user after the invite email's rate-limit
 /// window has passed should return them (re-sent).
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_invite_existing_user_after_rate_limit(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
-    let user_id = MacroUserIdStr::parse_from_str("macro|user@user.com")?;
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user@user.com")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     // Push last_sent_at back past the invite email's rate-limit window
     sqlx::query!(
@@ -733,13 +733,13 @@ async fn test_invite_existing_user_after_rate_limit(pool: Pool<Postgres>) -> any
 /// Inviting a mix of new users and existing users (past rate limit) should
 /// return both.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_invite_mix_new_and_existing(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
-    let user_id = MacroUserIdStr::parse_from_str("macro|user@user.com")?;
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user@user.com")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     // Push existing invite past the rate limit window
     sqlx::query!(
@@ -771,13 +771,13 @@ async fn test_invite_mix_new_and_existing(pool: Pool<Postgres>) -> anyhow::Resul
 /// Re-inviting updates last_sent_at (via mark_invites_sent) so a second
 /// immediate re-invite is rate limited.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_reinvite_updates_last_sent_at(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
-    let user_id = MacroUserIdStr::parse_from_str("macro|user@user.com")?;
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user@user.com")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     // Push past rate limit
     sqlx::query!(
@@ -813,13 +813,13 @@ async fn test_reinvite_updates_last_sent_at(pool: Pool<Postgres>) -> anyhow::Res
 /// invite_users_to_team does NOT update last_sent_at by itself; without a
 /// subsequent mark_invites_sent call, the invite remains eligible for resend.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_resend_without_mark_sent_stays_eligible(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
-    let user_id = MacroUserIdStr::parse_from_str("macro|user@user.com")?;
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user@user.com")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     // Push past rate limit
     sqlx::query!(
@@ -852,13 +852,13 @@ async fn test_resend_without_mark_sent_stays_eligible(pool: Pool<Postgres>) -> a
 
 /// mark_invites_sent updates last_sent_at for the specified invite IDs.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_mark_invites_sent(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
-    let invite_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let invite_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     // Push last_sent_at back so it's past the rate limit
     sqlx::query!(
@@ -889,7 +889,7 @@ async fn test_mark_invites_sent(pool: Pool<Postgres>) -> anyhow::Result<()> {
     assert!(after.last_sent_at > before.last_sent_at);
 
     // The invite should now be rate limited
-    let user_id = MacroUserIdStr::parse_from_str("macro|user@user.com")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user@user.com")?;
     let invites = vec![Email::parse_from_str("invite@rox.one")?.lowercase()];
     let invites = non_empty::NonEmpty::new(invites.as_slice())?;
     let invited = team_repo
@@ -901,20 +901,20 @@ async fn test_mark_invites_sent(pool: Pool<Postgres>) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_remove_user_from_team(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
-    let user_id = MacroUserIdStr::parse_from_str("macro|user2@user.com")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user2@user.com")?;
 
     team_repo.remove_user_from_team(&team_id, &user_id).await?;
 
     // Try to remove user that isn't on team
-    let user_id = MacroUserIdStr::parse_from_str("macro|user3@user.com")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user3@user.com")?;
 
     let err = team_repo
         .remove_user_from_team(&team_id, &user_id)
@@ -925,7 +925,7 @@ async fn test_remove_user_from_team(pool: Pool<Postgres>) -> anyhow::Result<()> 
     assert!(err.to_string().contains("not in the team"));
 
     // Try to remove owner
-    let user_id = MacroUserIdStr::parse_from_str("macro|user@user.com")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user@user.com")?;
 
     let err = team_repo
         .remove_user_from_team(&team_id, &user_id)
@@ -939,18 +939,18 @@ async fn test_remove_user_from_team(pool: Pool<Postgres>) -> anyhow::Result<()> 
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_team_invite_by_id(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
-    let invite_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let invite_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
     let team_invite = team_repo.get_team_invite_by_id(&invite_id).await?;
 
     assert_eq!(team_invite.email.as_ref(), "invite@rox.one");
 
-    let invite_id = macro_uuid::string_to_uuid("33333333-3333-3333-3333-333333333333")?;
+    let invite_id = rox_uuid::string_to_uuid("33333333-3333-3333-3333-333333333333")?;
     let err = team_repo
         .get_team_invite_by_id(&invite_id)
         .await
@@ -963,18 +963,18 @@ async fn test_get_team_invite_by_id(pool: Pool<Postgres>) -> anyhow::Result<()> 
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_delete_team_invite(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     // delete invite that exists
     team_repo
         .delete_team_invite(
             &team_id,
-            &macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?,
+            &rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?,
         )
         .await?;
 
@@ -982,7 +982,7 @@ async fn test_delete_team_invite(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let err = team_repo
         .delete_team_invite(
             &team_id,
-            &macro_uuid::string_to_uuid("33333333-3333-3333-3333-333333333333")?,
+            &rox_uuid::string_to_uuid("33333333-3333-3333-3333-333333333333")?,
         )
         .await
         .err()
@@ -995,13 +995,13 @@ async fn test_delete_team_invite(pool: Pool<Postgres>) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_update_team_subscription(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     let subscription_id = stripe::SubscriptionId::from_str("sub_1")?;
 
@@ -1026,13 +1026,13 @@ async fn test_update_team_subscription(pool: Pool<Postgres>) -> anyhow::Result<(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_update_team_payment_status(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     team_repo.update_team_payment_status(&team_id, true).await?;
 
@@ -1066,7 +1066,7 @@ async fn test_update_team_payment_status(pool: Pool<Postgres>) -> anyhow::Result
 
     assert!(!row.paying);
 
-    let missing_team_id = macro_uuid::string_to_uuid("63333333-3333-3333-3333-333333333333")?;
+    let missing_team_id = rox_uuid::string_to_uuid("63333333-3333-3333-3333-333333333333")?;
     let err = team_repo
         .update_team_payment_status(&missing_team_id, true)
         .await
@@ -1079,13 +1079,13 @@ async fn test_update_team_payment_status(pool: Pool<Postgres>) -> anyhow::Result
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_delete_team(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
     let team_source_id = team_id.to_string();
     let other_team_source_id = "22222222-2222-2222-2222-222222222222";
 
@@ -1166,13 +1166,13 @@ async fn test_delete_team(pool: Pool<Postgres>) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_all_team_members(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     let members = team_repo.get_all_team_members(&team_id).await?;
 
@@ -1195,15 +1195,15 @@ async fn test_get_all_team_members(pool: Pool<Postgres>) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_accept_team_invite(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
-    let team_invite_id = macro_uuid::string_to_uuid("22222222-2222-2222-2222-222222222222")?;
+    let team_invite_id = rox_uuid::string_to_uuid("22222222-2222-2222-2222-222222222222")?;
 
-    let user_id = MacroUserIdStr::parse_from_str("macro|user3@user.com")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user3@user.com")?;
 
     let accepted_invite = team_repo
         .accept_team_invite(&team_invite_id, &user_id)
@@ -1213,7 +1213,7 @@ async fn test_accept_team_invite(pool: Pool<Postgres>) -> anyhow::Result<()> {
     assert_eq!(team_member.user_id.as_ref(), "macro|user3@user.com");
     assert_eq!(team_member.role, TeamRole::Member);
 
-    let team_invite_id = macro_uuid::string_to_uuid("33333333-3333-3333-3333-333333333333")?;
+    let team_invite_id = rox_uuid::string_to_uuid("33333333-3333-3333-3333-333333333333")?;
     let err = team_repo
         .accept_team_invite(&team_invite_id, &user_id)
         .await
@@ -1226,15 +1226,15 @@ async fn test_accept_team_invite(pool: Pool<Postgres>) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_rollback_accept_team_invite(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
-    let team_invite_id = macro_uuid::string_to_uuid("22222222-2222-2222-2222-222222222222")?;
-    let user_id = MacroUserIdStr::parse_from_str("macro|user3@user.com")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_invite_id = rox_uuid::string_to_uuid("22222222-2222-2222-2222-222222222222")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user3@user.com")?;
 
     // A rolled-back agent invite must stay one, or the retry never joins.
     sqlx::query!(
@@ -1292,14 +1292,14 @@ async fn test_rollback_accept_team_invite(pool: Pool<Postgres>) -> anyhow::Resul
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_rollback_remove_user_from_team(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
-    let user_id = MacroUserIdStr::parse_from_str("macro|user2@user.com")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user2@user.com")?;
 
     team_repo
         .patch_team_user_role(&team_id, &user_id, TeamRole::Admin)
@@ -1326,24 +1326,24 @@ async fn test_rollback_remove_user_from_team(pool: Pool<Postgres>) -> anyhow::Re
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_is_user_member_of_team(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
     // user@user.com is an owner on team1
-    let user_id = MacroUserIdStr::parse_from_str("macro|user@user.com")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user@user.com")?;
     let is_member = team_repo.is_user_member_of_team(&user_id).await?;
     assert!(is_member);
 
     // user2@user.com is a member of team1
-    let user_id = MacroUserIdStr::parse_from_str("macro|user2@user.com")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user2@user.com")?;
     let is_member = team_repo.is_user_member_of_team(&user_id).await?;
     assert!(is_member);
 
     // user3@user.com is not in any team
-    let user_id = MacroUserIdStr::parse_from_str("macro|user3@user.com")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user3@user.com")?;
     let is_member = team_repo.is_user_member_of_team(&user_id).await?;
     assert!(!is_member);
 
@@ -1351,13 +1351,13 @@ async fn test_is_user_member_of_team(pool: Pool<Postgres>) -> anyhow::Result<()>
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_team_members(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     let members = team_repo.get_team_members(&team_id).await?;
 
@@ -1378,11 +1378,11 @@ async fn test_get_team_members(pool: Pool<Postgres>) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_bump_seat_count_positive(pool: Pool<Postgres>) -> anyhow::Result<()> {
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     let mut transaction = pool.begin().await?;
     TeamRepositoryImpl::bump_seat_count(&mut transaction, &team_id, 2).await?;
@@ -1398,11 +1398,11 @@ async fn test_bump_seat_count_positive(pool: Pool<Postgres>) -> anyhow::Result<(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_bump_seat_count_negative(pool: Pool<Postgres>) -> anyhow::Result<()> {
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     let mut transaction = pool.begin().await?;
     TeamRepositoryImpl::bump_seat_count(&mut transaction, &team_id, -1).await?;
@@ -1418,17 +1418,17 @@ async fn test_bump_seat_count_negative(pool: Pool<Postgres>) -> anyhow::Result<(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_team_seat_count(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
     let seat_count = team_repo.get_team_seat_count(&team_id).await?;
     assert_eq!(seat_count, 3);
 
-    let missing_team_id = macro_uuid::string_to_uuid("63333333-3333-3333-3333-333333333333")?;
+    let missing_team_id = rox_uuid::string_to_uuid("63333333-3333-3333-3333-333333333333")?;
     let err = team_repo
         .get_team_seat_count(&missing_team_id)
         .await
@@ -1440,13 +1440,13 @@ async fn test_get_team_seat_count(pool: Pool<Postgres>) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_team_plan(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     let plan = team_repo.get_team_plan(&team_id).await?;
     assert_eq!(plan, None);
@@ -1458,7 +1458,7 @@ async fn test_get_team_plan(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let plan = team_repo.get_team_plan(&team_id).await?;
     assert_eq!(plan, Some(TeamPlan::SeriesA));
 
-    let missing_team_id = macro_uuid::string_to_uuid("63333333-3333-3333-3333-333333333333")?;
+    let missing_team_id = rox_uuid::string_to_uuid("63333333-3333-3333-3333-333333333333")?;
     let err = team_repo
         .get_team_plan(&missing_team_id)
         .await
@@ -1470,13 +1470,13 @@ async fn test_get_team_plan(pool: Pool<Postgres>) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_patch_team_plan(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     team_repo.patch_team_plan(&team_id, TeamPlan::Seed).await?;
 
@@ -1500,7 +1500,7 @@ async fn test_patch_team_plan(pool: Pool<Postgres>) -> anyhow::Result<()> {
     .await?;
     assert_eq!(row.plan, "growth");
 
-    let missing_team_id = macro_uuid::string_to_uuid("63333333-3333-3333-3333-333333333333")?;
+    let missing_team_id = rox_uuid::string_to_uuid("63333333-3333-3333-3333-333333333333")?;
     let err = team_repo
         .patch_team_plan(&missing_team_id, TeamPlan::Idea)
         .await
@@ -1512,14 +1512,14 @@ async fn test_patch_team_plan(pool: Pool<Postgres>) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_team_by_id_hydrates_enterprise_status(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     sqlx::query!("UPDATE team SET enterprise = TRUE WHERE id = $1", &team_id)
         .execute(&pool)
@@ -1535,15 +1535,15 @@ async fn test_get_team_by_id_hydrates_enterprise_status(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_user_teams_hydrates_enterprise_status(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
-    let user_id = MacroUserIdStr::parse_from_str("macro|user@user.com")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user@user.com")?;
 
     sqlx::query!("UPDATE team SET enterprise = TRUE WHERE id = $1", &team_id)
         .execute(&pool)
@@ -1561,14 +1561,14 @@ async fn test_get_user_teams_hydrates_enterprise_status(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_patch_team_normalizes_slug_to_screaming_snake_case(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
     let req = PatchTeamRequest {
         member_crm_access: None,
         name: Some("New Name".to_string()),
@@ -1592,14 +1592,14 @@ async fn test_patch_team_normalizes_slug_to_screaming_snake_case(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_patch_team_rejects_invalid_slug_without_updating_name(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
     let req = PatchTeamRequest {
         member_crm_access: None,
         name: Some("Should Not Apply".to_string()),
@@ -1624,12 +1624,12 @@ async fn test_patch_team_rejects_invalid_slug_without_updating_name(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_patch_team_rejects_too_long_slug(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
     let req = PatchTeamRequest {
         member_crm_access: None,
         name: None,
@@ -1647,12 +1647,12 @@ async fn test_patch_team_rejects_too_long_slug(pool: Pool<Postgres>) -> anyhow::
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_patch_team_default_link_share_round_trip(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     // Existing teams default to TEAM via the column default.
     let team = team_repo.get_team_by_id(&team_id).await?;
@@ -1701,16 +1701,16 @@ async fn test_patch_team_default_link_share_round_trip(pool: Pool<Postgres>) -> 
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_team_member(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     // Get existing member
-    let user_id = MacroUserIdStr::parse_from_str("macro|user2@user.com")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user2@user.com")?;
     let member = team_repo.get_team_member(&team_id, &user_id).await?;
 
     assert_eq!(member.user_id.as_ref(), "macro|user2@user.com");
@@ -1718,14 +1718,14 @@ async fn test_get_team_member(pool: Pool<Postgres>) -> anyhow::Result<()> {
     assert_eq!(member.role, TeamRole::Member);
 
     // Get owner
-    let owner_id = MacroUserIdStr::parse_from_str("macro|user@user.com")?;
+    let owner_id = RoxUserIdStr::parse_from_str("macro|user@user.com")?;
     let member = team_repo.get_team_member(&team_id, &owner_id).await?;
 
     assert_eq!(member.user_id.as_ref(), "macro|user@user.com");
     assert_eq!(member.role, TeamRole::Owner);
 
     // Get non-existent member
-    let missing_id = MacroUserIdStr::parse_from_str("macro|user3@user.com")?;
+    let missing_id = RoxUserIdStr::parse_from_str("macro|user3@user.com")?;
     let err = team_repo
         .get_team_member(&team_id, &missing_id)
         .await
@@ -1738,14 +1738,14 @@ async fn test_get_team_member(pool: Pool<Postgres>) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_patch_team_user_role(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
-    let user_id = MacroUserIdStr::parse_from_str("macro|user2@user.com")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user2@user.com")?;
 
     // Promote to Admin
     team_repo
@@ -1764,7 +1764,7 @@ async fn test_patch_team_user_role(pool: Pool<Postgres>) -> anyhow::Result<()> {
     assert_eq!(member.role, TeamRole::Member);
 
     // Patch role for non-existent member
-    let missing_id = MacroUserIdStr::parse_from_str("macro|user3@user.com")?;
+    let missing_id = RoxUserIdStr::parse_from_str("macro|user3@user.com")?;
     let err = team_repo
         .patch_team_user_role(&team_id, &missing_id, TeamRole::Admin)
         .await
@@ -1777,13 +1777,13 @@ async fn test_patch_team_user_role(pool: Pool<Postgres>) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_toggle_auto_join_domain(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     // First toggle sets the domain of the team owner (macro|user@user.com).
     let domain = team_repo.toggle_auto_join_domain(&team_id).await?;
@@ -1815,13 +1815,13 @@ async fn test_toggle_auto_join_domain(pool: Pool<Postgres>) -> anyhow::Result<()
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_toggle_auto_join_domain_rejects_generic_domain(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
-    let team_id = macro_uuid::string_to_uuid("33333333-3333-3333-3333-333333333333")?;
+    let team_id = rox_uuid::string_to_uuid("33333333-3333-3333-3333-333333333333")?;
     sqlx::query(
         "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ('a5555555-5555-5555-5555-555555555555', 'owner@gmail.com', 'owner@gmail.com', 'cus_gmail_owner')",
     )
@@ -1864,13 +1864,13 @@ async fn test_toggle_auto_join_domain_rejects_generic_domain(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_toggle_auto_join_domain_missing_team(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool);
 
-    let missing_team_id = macro_uuid::string_to_uuid("63333333-3333-3333-3333-333333333333")?;
+    let missing_team_id = rox_uuid::string_to_uuid("63333333-3333-3333-3333-333333333333")?;
     let err = team_repo
         .toggle_auto_join_domain(&missing_team_id)
         .await
@@ -1883,36 +1883,36 @@ async fn test_toggle_auto_join_domain_missing_team(pool: Pool<Postgres>) -> anyh
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_get_team_id_by_domain(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
 
     // No team has an auto-join domain yet.
     let found = team_repo
-        .get_team_id_by_domain(&MacroUserIdStr::parse_from_str("macro|newuser@user.com")?)
+        .get_team_id_by_domain(&RoxUserIdStr::parse_from_str("macro|newuser@user.com")?)
         .await?;
     assert_eq!(found, None);
 
     team_repo.toggle_auto_join_domain(&team_id).await?;
 
     let found = team_repo
-        .get_team_id_by_domain(&MacroUserIdStr::parse_from_str("macro|newuser@user.com")?)
+        .get_team_id_by_domain(&RoxUserIdStr::parse_from_str("macro|newuser@user.com")?)
         .await?;
     assert_eq!(found, Some(team_id));
 
     // Domain matching is case-insensitive on the user's email domain.
     let found = team_repo
-        .get_team_id_by_domain(&MacroUserIdStr::parse_from_str("macro|newuser@USER.COM")?)
+        .get_team_id_by_domain(&RoxUserIdStr::parse_from_str("macro|newuser@USER.COM")?)
         .await?;
     assert_eq!(found, Some(team_id));
 
     // Unrelated domains do not match.
     let found = team_repo
-        .get_team_id_by_domain(&MacroUserIdStr::parse_from_str("macro|newuser@other.com")?)
+        .get_team_id_by_domain(&RoxUserIdStr::parse_from_str("macro|newuser@other.com")?)
         .await?;
     assert_eq!(found, None);
 
@@ -1920,14 +1920,14 @@ async fn test_get_team_id_by_domain(pool: Pool<Postgres>) -> anyhow::Result<()> 
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_add_user_to_team(pool: Pool<Postgres>) -> anyhow::Result<()> {
     let team_repo = TeamRepositoryImpl::new(pool.clone());
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
-    let user_id = MacroUserIdStr::parse_from_str("macro|user3@user.com")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|user3@user.com")?;
 
     let seat_count_before = team_repo.get_team_seat_count(&team_id).await?;
     let invites_before = team_repo.get_user_team_invites(&user_id).await?;
@@ -1969,7 +1969,7 @@ async fn test_add_user_to_team(pool: Pool<Postgres>) -> anyhow::Result<()> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_included_seat_survives_remove_and_rollback(
@@ -1993,9 +1993,9 @@ async fn test_included_seat_survives_remove_and_rollback(
     .await?;
     let team_repo = TeamRepositoryImpl::new(pool);
 
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
-    let agent_id = MacroUserIdStr::parse_from_str("macro|agent@example.com")?;
-    let billed_member_id = MacroUserIdStr::parse_from_str("macro|not-a-member@example.com")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let agent_id = RoxUserIdStr::parse_from_str("macro|agent@example.com")?;
+    let billed_member_id = RoxUserIdStr::parse_from_str("macro|not-a-member@example.com")?;
 
     assert!(!team_repo.is_seat_included(&team_id, &agent_id).await?);
 
@@ -2024,7 +2024,7 @@ async fn test_included_seat_survives_remove_and_rollback(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn test_allow_non_admin_invites_defaults_true_and_toggles(
@@ -2116,7 +2116,7 @@ async fn claimed_emails(team_repo: &TeamRepositoryImpl) -> anyhow::Result<Vec<(S
 
 /// Three days after the invite email, the first reminder is claimed once.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn first_invite_reminder_is_due_after_three_days(pool: Pool<Postgres>) -> anyhow::Result<()> {
@@ -2146,7 +2146,7 @@ async fn first_invite_reminder_is_due_after_three_days(pool: Pool<Postgres>) -> 
 
 /// Two days after the invite email, nothing is due yet.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn invite_reminder_is_not_due_before_three_days(pool: Pool<Postgres>) -> anyhow::Result<()> {
@@ -2160,7 +2160,7 @@ async fn invite_reminder_is_not_due_before_three_days(pool: Pool<Postgres>) -> a
 
 /// The second reminder waits four days after the first, and there is no third.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn second_invite_reminder_is_the_last(pool: Pool<Postgres>) -> anyhow::Result<()> {
@@ -2184,7 +2184,7 @@ async fn second_invite_reminder_is_the_last(pool: Pool<Postgres>) -> anyhow::Res
 /// Invites older than 14 days are never reminded, so a deploy does not
 /// email people about invites from long ago.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn old_invites_are_not_reminded(pool: Pool<Postgres>) -> anyhow::Result<()> {
@@ -2199,7 +2199,7 @@ async fn old_invites_are_not_reminded(pool: Pool<Postgres>) -> anyhow::Result<()
 /// No reminder for an invitee who already joined, one whose inviter left the
 /// team, or one the invitee could not accept because the team stopped paying.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn invite_reminders_skip_invites_that_cannot_lead_anywhere(
@@ -2245,7 +2245,7 @@ async fn invite_reminders_skip_invites_that_cannot_lead_anywhere(
 
 /// Free teams and enterprise teams get reminders too.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn free_and_enterprise_teams_get_invite_reminders(
@@ -2275,7 +2275,7 @@ async fn free_and_enterprise_teams_get_invite_reminders(
 
 /// A sweep claims at most `limit` invites, oldest first.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn invite_reminder_claims_respect_the_limit(pool: Pool<Postgres>) -> anyhow::Result<()> {
@@ -2299,7 +2299,7 @@ async fn invite_reminder_claims_respect_the_limit(pool: Pool<Postgres>) -> anyho
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("teams"))
 )]
 async fn agent_invites_are_visible_to_the_invitee(pool: Pool<Postgres>) -> anyhow::Result<()> {
@@ -2320,8 +2320,8 @@ async fn agent_invites_are_visible_to_the_invitee(pool: Pool<Postgres>) -> anyho
     .await?;
 
     let team_repo = TeamRepositoryImpl::new(pool);
-    let user_id = MacroUserIdStr::parse_from_str("macro|owner@example.com")?;
-    let team_id = macro_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
+    let user_id = RoxUserIdStr::parse_from_str("macro|owner@example.com")?;
+    let team_id = rox_uuid::string_to_uuid("11111111-1111-1111-1111-111111111111")?;
     let invites = vec![Email::parse_from_str("agent@example.com")?.lowercase()];
     let invites = non_empty::NonEmpty::new(invites.as_slice())?;
 
@@ -2330,7 +2330,7 @@ async fn agent_invites_are_visible_to_the_invitee(pool: Pool<Postgres>) -> anyho
         .await?;
     assert!(invited[0].is_agent);
 
-    let invitee = MacroUserIdStr::parse_from_str("macro|agent@example.com")?;
+    let invitee = RoxUserIdStr::parse_from_str("macro|agent@example.com")?;
     let pending = team_repo.get_user_team_invites(&invitee).await?;
     assert_eq!(pending.len(), 1);
     assert!(pending[0].is_agent);
@@ -2338,7 +2338,7 @@ async fn agent_invites_are_visible_to_the_invitee(pool: Pool<Postgres>) -> anyho
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn get_user_display_name_joins_the_set_name_parts(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -2370,7 +2370,7 @@ async fn get_user_display_name_joins_the_set_name_parts(
         "macro|none@example.com",
         "macro|missing@example.com",
     ] {
-        let user = MacroUserIdStr::parse_from_str(user)?;
+        let user = RoxUserIdStr::parse_from_str(user)?;
         names.push(team_repo.get_user_display_name(&user).await?);
     }
 

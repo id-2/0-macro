@@ -2,7 +2,7 @@
  * Host vocabulary for built-in extensions (contract v0.1, sections 4 and 10).
  *
  * Pure types: no Solid, no JSX, no app imports. Manifest and author types come
- * from `@macro-inc/extension-sdk` (packages/extension-sdk), whose manifest
+ * from `@rox-one/extension-sdk` (packages/extension-sdk), whose manifest
  * types are the specta output of the Rust crate `extension_manifest`. This
  * file restates none of them; it adds only host runtime types.
  */
@@ -16,7 +16,7 @@ import type {
   ObjectType as SdkObjectType,
   PackageId as SdkPackageId,
   Platform as SdkPlatform,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 
 export type {
   Capability,
@@ -24,7 +24,7 @@ export type {
   ComponentProps,
   Host,
   HostEvent,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 
 /** Permanent package id, for example `rox.team-tasks`. */
 export type PackageId = SdkPackageId;

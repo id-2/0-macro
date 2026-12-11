@@ -45,7 +45,7 @@ with no auth, as before. Secrets are only read from the environment
 
 ## Boundaries
 
-- Depends on: `macro_env_var` (the `SMTP_*` env vars).
+- Depends on: `rox_env_var` (the `SMTP_*` env vars).
 - Used by: `authentication_service`.
 
 ## Recipes

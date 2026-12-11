@@ -1,4 +1,4 @@
-import { parseInternalAppLink } from '@core/util/macroAppUrl';
+import { parseInternalAppLink } from '@core/util/roxAppUrl';
 import { isTauri } from '@core/util/platform';
 import { registerExternalUrlInterceptor } from '@core/util/url';
 import { emit } from '@tauri-apps/api/event';

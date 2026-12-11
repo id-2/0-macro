@@ -13,4 +13,4 @@ description: Разворачивает и сопровождает Macro под
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [self-hoster](self-hoster.md) | [macro](../systems/macro/system.md) | Разворачивает собственный экземпляр | AGPLv3 |
+| [self-hoster](self-hoster.md) | [macro](../systems/rox/system.md) | Разворачивает собственный экземпляр | AGPLv3 |

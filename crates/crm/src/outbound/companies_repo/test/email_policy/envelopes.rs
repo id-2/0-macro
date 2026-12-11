@@ -2,7 +2,7 @@ use super::*;
 use chrono::{Duration, Utc};
 use serde_json::json;
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn retries_and_audit_are_stamped_and_atomic_with_consent_identity(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -136,7 +136,7 @@ async fn retries_and_audit_are_stamped_and_atomic_with_consent_identity(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn preview_replacement_context_terminal_state_and_generation_fence_checkpoints(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -282,7 +282,7 @@ async fn preview_replacement_context_terminal_state_and_generation_fence_checkpo
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn expired_preview_refuses_completion(pool: PgPool) -> anyhow::Result<()> {
     let (team, link, repo) = setup(&pool).await?;
     let mut tx = repo
@@ -341,7 +341,7 @@ async fn expired_preview_refuses_completion(pool: PgPool) -> anyhow::Result<()> 
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn replacing_work_fences_old_completion_and_preserves_a_retried_checkpoint(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -434,7 +434,7 @@ async fn replacing_work_fences_old_completion_and_preserves_a_retried_checkpoint
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn modern_work_captures_grants_and_survives_outbox_publication(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -500,7 +500,7 @@ async fn modern_work_captures_grants_and_survives_outbox_publication(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn mailbox_deletion_cleans_private_envelopes(pool: PgPool) -> anyhow::Result<()> {
     let (team, link, repo) = setup(&pool).await?;
     let mut tx = repo

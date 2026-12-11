@@ -1,9 +1,9 @@
 use super::*;
 use email::outbound::EmailPgRepo;
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_write_that_can_be_neither_queued_nor_undone_fails_the_request(pool: PgPool) {
     pool.close().await;
 

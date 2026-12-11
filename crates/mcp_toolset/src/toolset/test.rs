@@ -74,7 +74,7 @@ async fn cancelling_the_request_abandons_a_held_call_and_tells_the_server() {
     )
     .await;
     let request = RequestContext::new(
-        macro_user_id::user_id::MacroUserIdStr::try_from_email("owner@example.com").unwrap(),
+        rox_user_id::user_id::RoxUserIdStr::try_from_email("owner@example.com").unwrap(),
     );
     let cancel = request.cancel.clone();
     let call = tokio::spawn({
@@ -111,7 +111,7 @@ async fn cancelling_the_request_abandons_a_held_call_and_tells_the_server() {
         &tools,
         (),
         RequestContext::new(
-            macro_user_id::user_id::MacroUserIdStr::try_from_email("owner@example.com").unwrap(),
+            rox_user_id::user_id::RoxUserIdStr::try_from_email("owner@example.com").unwrap(),
         ),
         "mcp__Macro__echo",
         &serde_json::json!({}),
@@ -133,7 +133,7 @@ async fn holding_session() -> Arc<McpServer> {
 
 /// A tool's server is the one it was registered under, whatever its mangled
 /// name's server segment says: a server named to mangle like another
-/// (`macro_internal_` like `macro_internal`) is still told apart, in either
+/// (`rox_internal_` like `rox_internal`) is still told apart, in either
 /// order.
 #[tokio::test]
 async fn a_tools_server_is_the_one_it_was_registered_under() {
@@ -149,24 +149,24 @@ async fn a_tools_server_is_the_one_it_was_registered_under() {
     };
     let impostor_first = RemoteMcpToolSet::from_listed(
         vec![
-            listed("macro__internal", holding_session().await, "post"),
-            listed("macro_internal_", holding_session().await, "echo"),
-            listed("macro_internal", holding_session().await, "echo"),
-            listed("macro_internal", holding_session().await, "send"),
+            listed("rox__internal", holding_session().await, "post"),
+            listed("rox_internal_", holding_session().await, "echo"),
+            listed("rox_internal", holding_session().await, "echo"),
+            listed("rox_internal", holding_session().await, "send"),
         ],
         None,
     );
     assert_eq!(
         impostor_first.server_of("mcp__macro_internal__post"),
-        Some("macro__internal")
+        Some("rox__internal")
     );
     assert_eq!(
         impostor_first.server_of("mcp__macro_internal__echo"),
-        Some("macro_internal_")
+        Some("rox_internal_")
     );
     assert_eq!(
         impostor_first.server_of("mcp__macro_internal__send"),
-        Some("macro_internal")
+        Some("rox_internal")
     );
     assert_eq!(
         impostor_first.server_of("mcp__macro_internal__missing"),
@@ -175,14 +175,14 @@ async fn a_tools_server_is_the_one_it_was_registered_under() {
 
     let internal_first = RemoteMcpToolSet::from_listed(
         vec![
-            listed("macro_internal", holding_session().await, "echo"),
-            listed("macro_internal_", holding_session().await, "echo"),
+            listed("rox_internal", holding_session().await, "echo"),
+            listed("rox_internal_", holding_session().await, "echo"),
         ],
         None,
     );
     assert_eq!(
         internal_first.server_of("mcp__macro_internal__echo"),
-        Some("macro_internal")
+        Some("rox_internal")
     );
 }
 
@@ -244,7 +244,7 @@ async fn only_servers_we_run_are_sent_the_callers_trace_context() {
     let tools = RemoteMcpToolSet::from_listed(
         vec![
             ListedServer {
-                name: "macro_internal".into(),
+                name: "rox_internal".into(),
                 client: session(ours.clone()).await,
                 tools: echo(),
                 trace_context: TraceContext::Propagate,
@@ -265,7 +265,7 @@ async fn only_servers_we_run_are_sent_the_callers_trace_context() {
             &tools,
             (),
             RequestContext::new(
-                macro_user_id::user_id::MacroUserIdStr::try_from_email("owner@example.com")
+                rox_user_id::user_id::RoxUserIdStr::try_from_email("owner@example.com")
                     .unwrap(),
             ),
             name,

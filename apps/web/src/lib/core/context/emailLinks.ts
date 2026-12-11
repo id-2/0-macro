@@ -2,7 +2,7 @@ import { useEmailLinksQuery } from '@queries/email/link';
 import { queryReadyGate } from '@queries/gate';
 import type { Link } from '@service-email/generated/schemas';
 import { type Accessor, createMemo } from 'solid-js';
-import { macroIdToEmail, tryMacroId } from '../user/macroId';
+import { macroIdToEmail, tryRoxId } from '../user/macroId';
 import { createAssertedContextProvider } from './createContext';
 import { useIsAuthenticated } from './user';
 
@@ -46,7 +46,7 @@ export const [EmailLinksContextProvider, useEmailLinksContext] =
         id: string | undefined | null
       ): boolean => {
         if (!id) return false;
-        const macroId = tryMacroId(id);
+        const macroId = tryRoxId(id);
         if (!macroId) return false;
         return secondaryInboxEmails().has(
           macroIdToEmail(macroId).toLowerCase()

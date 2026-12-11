@@ -982,7 +982,7 @@ async fn a_reshaped_anthropic_request_is_metered_with_its_cache_usage() {
             {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "toolu_load", "content": "loaded"}]},
         ],
         "cache_control": {"type": "ephemeral"},
-        "macro_prompt_layout": {
+        "rox_prompt_layout": {
             "cache_shared_system": true,
             "tool_references": [{"tool_use_id": "toolu_load", "tool_names": ["EditPresentation"]}],
         },
@@ -1004,7 +1004,7 @@ async fn a_reshaped_anthropic_request_is_metered_with_its_cache_usage() {
     .await;
 
     let sent = transport.bodies.lock().unwrap()[0].clone();
-    assert_eq!(sent.get("macro_prompt_layout"), None);
+    assert_eq!(sent.get("rox_prompt_layout"), None);
     assert_eq!(
         sent["messages"][2]["content"][0]["content"],
         json!([{"type": "tool_reference", "tool_name": "EditPresentation"}])

@@ -1,8 +1,8 @@
 // Web tests for `rox.external-taskboard` (B19): list & kanban rendering, account switch
 // cache purge, diagnose on missing auth/permissions, disable cleanup, and rollback 0.1.0.
 
-import type { ExtensionManifest, Host } from '@macro-inc/extension-sdk';
-import { createTestHost } from '@macro-inc/extension-sdk/testing';
+import type { ExtensionManifest, Host } from '@rox-one/extension-sdk';
+import { createTestHost } from '@rox-one/extension-sdk/testing';
 import { fireEvent, render } from '@solidjs/testing-library';
 import { describe, expect, it } from 'vitest';
 import moduleCurrent from './index';

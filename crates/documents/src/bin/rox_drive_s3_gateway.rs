@@ -24,7 +24,7 @@ const ALLOW_EPHEMERAL_MEMORY_ENV: &str = "ROX_S3_GATEWAY_ALLOW_EPHEMERAL_MEMORY"
 const DEFAULT_DB_MAX_CONNECTIONS: u32 = 10;
 
 fn required_env(name: &'static str) -> anyhow::Result<String> {
-    let val = macro_env_var::optional_read_env_var(name)
+    let val = rox_env_var::optional_read_env_var(name)
         .ok()
         .flatten()
         .map(|s| s.trim().to_owned())
@@ -33,7 +33,7 @@ fn required_env(name: &'static str) -> anyhow::Result<String> {
 }
 
 fn optional_env(name: &'static str) -> Option<String> {
-    macro_env_var::optional_read_env_var(name)
+    rox_env_var::optional_read_env_var(name)
         .ok()
         .flatten()
         .map(|s| s.trim().to_owned())

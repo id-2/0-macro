@@ -5,7 +5,7 @@
  * items: it never types, sends, edits or changes settings.
  *
  *   bun scripts/android-benchmark/run.ts --serial emulator-5580 \
- *     --targets ~/.config/macro-android-benchmark/targets.json
+ *     --targets ~/.config/rox-android-benchmark/targets.json
  *
  * See README.md in this directory.
  */
@@ -27,7 +27,7 @@ const { values: options } = parseArgs({
     scenarios: { type: 'string', default: Object.keys(SCENARIOS).join(',') },
     targets: {
       type: 'string',
-      default: join(homedir(), '.config/macro-android-benchmark/targets.json'),
+      default: join(homedir(), '.config/rox-android-benchmark/targets.json'),
     },
     out: { type: 'string', default: 'android-benchmark-results' },
     port: { type: 'string', default: '9333' },

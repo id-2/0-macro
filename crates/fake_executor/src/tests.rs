@@ -1397,7 +1397,7 @@ async fn adapter_provider_cli_enforces_allowlist_no_auto_install_and_isolated_st
     );
     exec.engine
         .host_env
-        .insert("MACRO_HARNESS_TOKEN".to_owned(), "mhns_secret".to_owned());
+        .insert("ROX_HARNESS_TOKEN".to_owned(), "mhns_secret".to_owned());
 
     // Open lease for `codex`.
     let _ = exec
@@ -1453,7 +1453,7 @@ async fn adapter_provider_cli_enforces_allowlist_no_auto_install_and_isolated_st
         Some("/dev/null")
     );
     assert!(!inv.env.contains_key("OPENAI_API_KEY"));
-    assert!(!inv.env.contains_key("MACRO_HARNESS_TOKEN"));
+    assert!(!inv.env.contains_key("ROX_HARNESS_TOKEN"));
 
     // Open lease for missing tool `claude` -> MUST fail with `executor_unavailable` (no auto-install).
     let _ = exec

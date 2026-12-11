@@ -1,4 +1,4 @@
-import { emailToMacroId, tryMacroId } from '@core/user/macroId';
+import { emailToMacroId, tryRoxId } from '@core/user/macroId';
 import type { IUser } from '@core/user/types';
 import {
   readRecordsByKeys,
@@ -10,7 +10,7 @@ import {
   type HydrationScope,
   isStaleHydrationScopeError,
 } from '@graphql-cache/protocol';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import {
   ContactDirectoryByUserIdsDocument,
   ContactDirectoryFieldsFragmentDoc,
@@ -58,7 +58,7 @@ export function contactLookupIds(lookup: ContactLookup): string[] {
     if (value.length > 1024) throw new Error('Invalid contact lookup');
     const canonical = value.trim().toLowerCase();
     const id =
-      lookup.kind === 'ids' ? tryMacroId(canonical) : emailToMacroId(canonical);
+      lookup.kind === 'ids' ? tryRoxId(canonical) : emailToMacroId(canonical);
     if (!id || id.includes('\0') || id.length > 1024)
       throw new Error('Invalid contact lookup');
     return id;

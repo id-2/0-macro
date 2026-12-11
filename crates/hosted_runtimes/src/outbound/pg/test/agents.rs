@@ -3,7 +3,7 @@ use crate::domain::agent::ComputerAgents;
 use crate::outbound::pg::PgComputerAgents;
 use harnesses::domain::ports::ComputerTeamAgents;
 
-async fn insert_agent(pool: &PgPool) -> MacroUserIdStr<'static> {
+async fn insert_agent(pool: &PgPool) -> RoxUserIdStr<'static> {
     let macro_user_id = Uuid::from_u128(0x0000_0000_0000_7000_8000_0000_0000_0022);
     sqlx::query!(
         r#"
@@ -22,10 +22,10 @@ async fn insert_agent(pool: &PgPool) -> MacroUserIdStr<'static> {
     .execute(pool)
     .await
     .unwrap();
-    MacroUserIdStr::try_from("macro|ada-1@agents.macro.invalid".to_owned()).unwrap()
+    RoxUserIdStr::try_from("macro|ada-1@agents.macro.invalid".to_owned()).unwrap()
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_purchase_for_an_agent_links_it_while_confirming_and_after(pool: PgPool) {
     insert_team(&pool).await;
     let agent = insert_agent(&pool).await;
@@ -109,7 +109,7 @@ async fn a_purchase_for_an_agent_links_it_while_confirming_and_after(pool: PgPoo
     assert!(!repo.has_live_computer(TEAM, &agent).await.unwrap());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn an_agent_gets_only_one_computer(pool: PgPool) {
     insert_team(&pool).await;
     let agent = insert_agent(&pool).await;

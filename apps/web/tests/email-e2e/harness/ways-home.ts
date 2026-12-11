@@ -78,7 +78,7 @@ export type MicrosoftAuth = {
   starts: MicrosoftStart[];
 };
 
-const CLIENT = { client_id: 'macro-e2e', client_secret: 'secret' };
+const CLIENT = { client_id: 'rox-e2e', client_secret: 'secret' };
 const MICROSOFT_SCOPES = [
   'openid',
   'email',

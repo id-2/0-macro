@@ -1,5 +1,5 @@
 use super::*;
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -270,7 +270,7 @@ async fn insert_entity_access(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn returns_none_when_call_does_not_exist(pool: PgPool) -> anyhow::Result<()> {
     let access = get_call_access(
         &pool,
@@ -283,7 +283,7 @@ async fn returns_none_when_call_does_not_exist(pool: PgPool) -> anyhow::Result<(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn enforces_link_access_for_calls_and_call_records(pool: PgPool) -> anyhow::Result<()> {
     insert_user(&pool, OWNER_WITH_TEAM).await?;
     add_owner_to_team(&pool, OWNER_WITH_TEAM, OWNER_TEAM).await?;
@@ -327,7 +327,7 @@ async fn enforces_link_access_for_calls_and_call_records(pool: PgPool) -> anyhow
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn team_link_denies_when_call_owner_has_no_team(pool: PgPool) -> anyhow::Result<()> {
     insert_user(&pool, OWNER_WITHOUT_TEAM).await?;
     let requester = SourceIds(vec![REQUESTER.to_string(), OWNER_TEAM.to_string()]);
@@ -352,7 +352,7 @@ async fn team_link_denies_when_call_owner_has_no_team(pool: PgPool) -> anyhow::R
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn preserves_user_channel_and_team_entity_access(pool: PgPool) -> anyhow::Result<()> {
     insert_user(&pool, OWNER_WITHOUT_TEAM).await?;
     let grants = [
@@ -397,7 +397,7 @@ async fn preserves_user_channel_and_team_entity_access(pool: PgPool) -> anyhow::
 /// A canonical team share: the `entity_access` row
 /// `share_permission_db_utils::team_share` writes for the creator's team on a
 /// call (calls only ever grant `view`).
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn explicit_team_grant_allows_team_members_only(pool: PgPool) -> anyhow::Result<()> {
     insert_user(&pool, OWNER_WITH_TEAM).await?;
     add_owner_to_team(&pool, OWNER_WITH_TEAM, OWNER_TEAM).await?;
@@ -438,7 +438,7 @@ async fn explicit_team_grant_allows_team_members_only(pool: PgPool) -> anyhow::R
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn takes_maximum_of_explicit_team_grant_and_link(pool: PgPool) -> anyhow::Result<()> {
     insert_user(&pool, OWNER_WITH_TEAM).await?;
     add_owner_to_team(&pool, OWNER_WITH_TEAM, OWNER_TEAM).await?;
@@ -490,7 +490,7 @@ async fn takes_maximum_of_explicit_team_grant_and_link(pool: PgPool) -> anyhow::
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn returns_highest_link_or_explicit_access(pool: PgPool) -> anyhow::Result<()> {
     insert_user(&pool, OWNER_WITHOUT_TEAM).await?;
     let requester = SourceIds(vec![DIRECT_SOURCE_ID.to_string()]);

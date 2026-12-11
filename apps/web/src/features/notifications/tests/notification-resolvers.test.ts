@@ -9,7 +9,7 @@ vi.mock('@queries/preview', () => ({
 }));
 
 vi.mock('@core/user', () => ({
-  tryMacroId: () => undefined,
+  tryRoxId: () => undefined,
   macroIdToEmail: () => undefined,
   getDisplayName: () => undefined,
 }));

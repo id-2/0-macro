@@ -255,8 +255,8 @@ fn model_call_span_records_the_tier_and_effort_sent() {
                 .filter(|kv| {
                     [
                         attr::OPENAI_REQUEST_SERVICE_TIER,
-                        attr::MACRO_REQUEST_REASONING_EFFORT,
-                        attr::MACRO_REQUEST_SPEED,
+                        attr::ROX_REQUEST_REASONING_EFFORT,
+                        attr::ROX_REQUEST_SPEED,
                     ]
                     .contains(&kv.key.as_str())
                 })
@@ -271,12 +271,12 @@ fn model_call_span_records_the_tier_and_effort_sent() {
         attributes,
         [
             vec![
-                pair(attr::MACRO_REQUEST_REASONING_EFFORT, "xhigh"),
+                pair(attr::ROX_REQUEST_REASONING_EFFORT, "xhigh"),
                 pair(attr::OPENAI_REQUEST_SERVICE_TIER, "priority"),
             ],
             vec![
-                pair(attr::MACRO_REQUEST_REASONING_EFFORT, "low"),
-                pair(attr::MACRO_REQUEST_SPEED, "fast"),
+                pair(attr::ROX_REQUEST_REASONING_EFFORT, "low"),
+                pair(attr::ROX_REQUEST_SPEED, "fast"),
             ],
             vec![],
         ]

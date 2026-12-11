@@ -5,7 +5,7 @@ import { MarkdownTextarea } from '@core/component/LexicalMarkdown/component/core
 import { keyboardShortcutsPlugin } from '@core/component/LexicalMarkdown/plugins/keyboard-shortcuts';
 import { isInlineMediaFileName } from '@core/component/LexicalMarkdown/utils/fileUploadUtils';
 import { fileFolderDrop } from '@core/directive/fileFolderDrop';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { cn, Scroll } from '@ui';
 import type { LexicalEditor } from 'lexical';
 import {
@@ -20,7 +20,7 @@ import {
   Switch,
 } from 'solid-js';
 import { createAttachmentViewer } from '../components/attachment-viewer';
-import { MacroSignatureButton } from '../components/macro-signature-button';
+import { RoxSignatureButton } from '../components/macro-signature-button';
 import { useCompose } from '../context/compose-context';
 import type { DraftFormAttachment } from '../primitives/email-form-state';
 import { EMAIL_FORMAT_SHORTCUTS } from '../primitives/format-shortcuts';
@@ -153,7 +153,7 @@ export function ComposeBody(props: {
               placeholder="Use `@` to reference files"
               watermark={
                 !ctx.hasPaidAccess() ? (
-                  <MacroSignatureButton
+                  <RoxSignatureButton
                     visible={!ctx.viewerLoading?.()}
                     onUpgrade={ctx.onUpgrade}
                   />

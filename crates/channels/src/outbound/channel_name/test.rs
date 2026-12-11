@@ -1,6 +1,6 @@
 use std::collections::BTreeSet;
 
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 use super::*;
 
@@ -33,7 +33,7 @@ fn unnamed_private_channel_lists_people_and_bots_but_not_the_viewer() {
     ];
     let mut user_names = NameLookup::new();
     user_names.insert(
-        MacroUserIdStr::try_from("macro|gabriel@test.com".to_string()).unwrap(),
+        RoxUserIdStr::try_from("macro|gabriel@test.com".to_string()).unwrap(),
         "Gabriel Birman".to_string(),
     );
     let bot_names = HashMap::from([(bot_id::CODEX_BOT_ID, "Codex".to_string())]);
@@ -54,8 +54,8 @@ fn unnamed_private_channel_lists_people_and_bots_but_not_the_viewer() {
 const VIEWER: &str = "macro|viewer@example.com";
 const MATCH_CHANNEL_NAMES_SQL: &str = include_str!("match_channel_names.sql");
 
-fn viewer() -> MacroUserIdStr<'static> {
-    MacroUserIdStr::try_from(VIEWER.to_string()).unwrap()
+fn viewer() -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from(VIEWER.to_string()).unwrap()
 }
 
 fn channel(suffix: u8) -> Uuid {
@@ -88,7 +88,7 @@ fn ids(matches: &[ChannelNameMatch]) -> BTreeSet<Uuid> {
 /// its name: a channel matches exactly when every term is in the name the
 /// viewer sees, and matches come newest first.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("channel_name_search"))
 )]
 async fn matches_are_the_channels_whose_resolved_name_has_every_term(
@@ -176,7 +176,7 @@ async fn matches_are_the_channels_whose_resolved_name_has_every_term(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("channel_name_search"))
 )]
 async fn exact_patterns_match_whole_words_of_people_and_names(pool: PgPool) -> anyhow::Result<()> {
@@ -200,7 +200,7 @@ async fn exact_patterns_match_whole_words_of_people_and_names(pool: PgPool) -> a
 /// Paging by the last match's `(updated_at, id)` returns every match once, in
 /// order, including two channels updated at the same moment.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("channel_name_search"))
 )]
 async fn pages_return_every_match_once_in_order(pool: PgPool) -> anyhow::Result<()> {
@@ -231,7 +231,7 @@ async fn pages_return_every_match_once_in_order(pool: PgPool) -> anyhow::Result<
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("channel_name_search"))
 )]
 async fn channel_ids_and_types_narrow_the_matches(pool: PgPool) -> anyhow::Result<()> {
@@ -340,7 +340,7 @@ async fn seed_plan_data(pool: &PgPool) -> anyhow::Result<()> {
 /// every match: seconds for a viewer in a few thousand channels. Under custom
 /// and generic plans alike, every table must be read by key and no join may
 /// compare more rows than the viewer's channels times the patterns.
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn every_table_is_read_by_key_and_work_stays_within_the_viewers_channels(
     pool: PgPool,
 ) -> anyhow::Result<()> {

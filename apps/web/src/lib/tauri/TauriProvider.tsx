@@ -10,7 +10,7 @@ import {
   hasAutomaticReloadHolds,
   syncNativeReloadHold,
 } from '@core/util/reloadForNewerBuild';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { PlatformNotificationProvider } from '@notifications';
 import { queryPersistence } from '@queries/client';
 import type { RouteSectionProps } from '@solidjs/router';
@@ -71,7 +71,7 @@ const TauriContext = createContext<TauriContextValue | undefined>(undefined);
 const LOADED_BUNDLE_BUILD = (() => {
   if (typeof document === 'undefined') return undefined;
   const value = document
-    .querySelector<HTMLMetaElement>('meta[name="macro-bundle-build"]')
+    .querySelector<HTMLMetaElement>('meta[name="rox-bundle-build"]')
     ?.getAttribute('content');
   if (value === undefined || value === null || !/^\d+$/.test(value)) {
     return undefined;

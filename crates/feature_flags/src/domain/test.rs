@@ -4,8 +4,8 @@ use crate::outbound::fake::FakeFeatureFlags;
 const KEY: ProductKey = crate::product_key!("enable-example");
 const SWITCH: &str = "enable-example-switch";
 
-fn user() -> MacroUserIdStr<'static> {
-    MacroUserIdStr::try_from("macro|person@example.com".to_owned()).unwrap()
+fn user() -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from("macro|person@example.com".to_owned()).unwrap()
 }
 
 fn answered(key: &str, value: FlagValue) -> FlagSnapshot {
@@ -112,7 +112,7 @@ async fn a_product_capability_resolves_the_same_for_every_kind_of_no_answer() {
 
 #[tokio::test]
 async fn one_users_explicit_false_does_not_turn_another_user_off() {
-    let other = MacroUserIdStr::try_from("macro|other@example.com".to_owned()).unwrap();
+    let other = RoxUserIdStr::try_from("macro|other@example.com".to_owned()).unwrap();
     let mut flags = FakeFeatureFlags::default();
     flags.set(
         user(),

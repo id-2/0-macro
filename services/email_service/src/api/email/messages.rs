@@ -14,7 +14,7 @@ use email::inbound::axum::{
     api_types::SendMessageRequest,
     axum_impls::{EmailLinkExtractor, MultiEmailLinkExtractor},
 };
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
+use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
 use uuid::Uuid;
 
 use crate::api::context::{ApiContext, AuthorizationService, EmailSvc};
@@ -58,7 +58,7 @@ async fn send_message_handler(
         MultiEmailLinkExtractor<EmailSvc, AuthorizationService>,
     >,
     Cached(authorization): Cached<
-        MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+        RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     >,
     headers: HeaderMap,
     Json(body): Json<SendMessageRequest>,
@@ -70,12 +70,12 @@ async fn send_message_handler(
         .map(str::trim)
         .filter(|value| !value.is_empty());
     let effective_from = requested_from.unwrap_or(link.email_address.0.as_ref());
-    let macro_user_uuid =
+    let rox_user_uuid =
         Uuid::parse_str(&authorization.authorization.user.user_context.fusion_user_id).ok();
     ctx.rox_inbound
         .verify_outbound_sender_if_rox(
             authorization.authorization.user.macro_user_id.as_ref(),
-            macro_user_uuid,
+            rox_user_uuid,
             effective_from,
         )
         .await?;

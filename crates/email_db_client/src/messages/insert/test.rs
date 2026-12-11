@@ -1,6 +1,6 @@
 use super::*;
 use chrono::{DateTime, Utc};
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use models_email::email::service::address::ContactInfo;
 use models_email::email::service::attachment::Attachment;
 use models_email::email::service::label::Label;
@@ -85,7 +85,7 @@ fn message_with_oversized_fields(link_id: Uuid, thread_db_id: Uuid) -> message::
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("links", "threads"))
 )]
 async fn oversized_provider_values_do_not_block_the_message_insert(
@@ -365,7 +365,7 @@ fn large_body() -> String {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("links", "threads"))
 )]
 async fn resyncing_an_unchanged_message_writes_nothing(pool: Pool<Postgres>) -> anyhow::Result<()> {
@@ -449,7 +449,7 @@ async fn resyncing_an_unchanged_message_writes_nothing(pool: Pool<Postgres>) -> 
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("links", "threads"))
 )]
 async fn changed_flag_updates_the_row_without_rewriting_body_toast(
@@ -517,7 +517,7 @@ async fn changed_flag_updates_the_row_without_rewriting_body_toast(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("links", "threads"))
 )]
 async fn resync_with_changed_labels_and_recipients_replaces_only_the_changes(
@@ -574,7 +574,7 @@ async fn resync_with_changed_labels_and_recipients_replaces_only_the_changes(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("links", "threads"))
 )]
 async fn resync_without_gmail_labels_removes_stored_labels_except_pending_ones(
@@ -640,7 +640,7 @@ async fn resync_without_gmail_labels_removes_stored_labels_except_pending_ones(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("links", "threads"))
 )]
 async fn resync_keeps_labels_with_a_pending_gmail_write(
@@ -741,7 +741,7 @@ async fn resync_keeps_labels_with_a_pending_gmail_write(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../fixtures", scripts("links", "threads"))
 )]
 async fn resync_keeps_a_write_made_and_confirmed_while_gmail_was_fetched(

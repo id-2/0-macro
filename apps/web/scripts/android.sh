@@ -34,7 +34,7 @@ for arg in "$@"; do
   esac
 done
 if [[ "$action" == "build" && "$release_build" == true ]]; then
-  bun scripts/android-release.ts ensure-signing "$HOME/.macro-android-signing" tauri/src-tauri/gen/android/keystore.properties
+  bun scripts/android-release.ts ensure-signing "$HOME/.rox-android-signing" tauri/src-tauri/gen/android/keystore.properties
 fi
 
 if [[ "$(uname)" == "Darwin" ]]; then

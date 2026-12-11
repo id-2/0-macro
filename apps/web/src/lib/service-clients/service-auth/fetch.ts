@@ -8,7 +8,7 @@ import {
   safeFetch,
   type TextResponse,
 } from '@core/util/safeFetch';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { err, ok, type Result } from 'neverthrow';
 import { authServiceClient, getExpiresAt } from './client';
 
@@ -33,7 +33,7 @@ async function readMacroApiToken(generation: number) {
   const result = await authServiceClient.macroApiToken();
   assertTokenGeneration(generation);
   if (result.isErr()) throw result.error;
-  return result.value.macro_api_token;
+  return result.value.rox_api_token;
 }
 async function releaseFailedToken(promise: Promise<string>) {
   try {

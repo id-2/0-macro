@@ -30,7 +30,7 @@ vi.mock('@core/component/Toast/Toast', () => ({
 }));
 vi.mock('@core/user', () => ({
   getDisplayNameParts: () => ({ firstName: 'Ada', fullName: 'Ada Lovelace' }),
-  tryMacroId: (id: string) => id,
+  tryRoxId: (id: string) => id,
 }));
 vi.mock('@entity', () => ({ formatRelativeTimestamp: () => 'now' }));
 vi.mock('./ItemPreview', () => ({

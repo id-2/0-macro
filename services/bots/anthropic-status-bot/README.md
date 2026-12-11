@@ -14,7 +14,7 @@ lambda used.
 Statuspage webhook ──POST──> /webhook/{WEBHOOK_SECRET}
                                  │ parse + format (incident | component)
                                  ▼
-              @macro-inc/sdk → POST /channels/{CHANNEL_ID}/webhook
+              @rox-one/sdk → POST /channels/{CHANNEL_ID}/webhook
               headers: x-macro-bot-token: BOT_TOKEN, x-macro-bot-scope: user
               body: {"content": "🟡 [Anthropic Status] ..."}
 ```
@@ -67,7 +67,7 @@ Subscribe on status.claude.com with webhook URL:
 | `BOT_TOKEN`      | yes      |         | Bot API key (`mbot_...`, sent as `x-macro-bot-token`) |
 | `CHANNEL_ID`     | yes      |         | Channel UUID to post to                  |
 | `WEBHOOK_SECRET` | yes      |         | Secret path segment for the webhook URL  |
-| `MACRO_ENV`      | no       | `prod`  | SDK environment (`prod`/`dev`/`local`)   |
+| `ROX_ENV`      | no       | `prod`  | SDK environment (`prod`/`dev`/`local`)   |
 | `PORT`           | no       | `8088`  | Listen port (local Bun server only)      |
 
 ## Development

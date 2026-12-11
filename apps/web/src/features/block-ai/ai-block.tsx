@@ -17,7 +17,7 @@ import { blockDataSignal } from '@core/internal/BlockLoader';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { blockMetadataSignal } from '@core/signal/load';
 import { useCanEdit, useGetPermissions } from '@core/signal/permissions';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import {
   useBlockDocumentDownloadName,
   useBlockDocumentName,
@@ -181,7 +181,7 @@ function AiHost(props: {
 }
 
 const displayName = (userId: string | undefined) =>
-  getDisplayName(tryMacroId(userId ?? ''), { emailFallback: 'local-part' }) ||
+  getDisplayName(tryRoxId(userId ?? ''), { emailFallback: 'local-part' }) ||
   'Someone';
 
 /**

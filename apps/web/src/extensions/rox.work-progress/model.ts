@@ -6,7 +6,7 @@
 // Progress math adapted from `src/tasks.ts` of @deepseek-ai/dsh-timeline
 // (MIT, Copyright (c) 2026 Magolor; Copyright (c) 2026 DeepSeek).
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export type TaskStatus = 'pending' | 'active' | 'done' | 'blocked' | 'retired';
 

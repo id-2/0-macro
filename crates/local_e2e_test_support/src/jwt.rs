@@ -1,5 +1,5 @@
 use anyhow::Context;
-use macro_auth::macro_api_token::{EncodeMacroApiTokenArgs, encode_macro_api_token};
+use rox_auth::rox_api_token::{EncodeMacroApiTokenArgs, encode_macro_api_token};
 
 use crate::{LocalE2eConfig, SeedUser};
 
@@ -79,17 +79,17 @@ pub fn encode_local_jwt_claims_with(
 ) -> anyhow::Result<String> {
     let issuer = claims
         .issuer
-        .or_else(|| config.get("MACRO_API_TOKEN_ISSUER"))
+        .or_else(|| config.get("ROX_API_TOKEN_ISSUER"))
         .unwrap_or("local")
         .to_owned();
-    let private_key = normalize_pem(config.required("MACRO_API_TOKEN_PRIVATE_SECRET_KEY")?);
+    let private_key = normalize_pem(config.required("ROX_API_TOKEN_PRIVATE_SECRET_KEY")?);
     let expiry_seconds = match claims.expiry_seconds {
         Some(expiry_seconds) => expiry_seconds,
         None => config
-            .get("MACRO_API_TOKEN_EXPIRY_SECONDS")
+            .get("ROX_API_TOKEN_EXPIRY_SECONDS")
             .map(str::parse::<usize>)
             .transpose()
-            .context("MACRO_API_TOKEN_EXPIRY_SECONDS must be an integer")?
+            .context("ROX_API_TOKEN_EXPIRY_SECONDS must be an integer")?
             .unwrap_or(DEFAULT_EXPIRY_SECONDS),
     };
 

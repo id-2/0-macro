@@ -2,7 +2,7 @@ import type {
   CallError,
   CallErrorCode,
   Capability,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 
 /**
  * The SDK's error shape, thrown by refused host calls. `code` is one of the

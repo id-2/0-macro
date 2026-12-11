@@ -1,7 +1,7 @@
 use super::*;
 use entity_access::domain::ports::AccessRepository;
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn member_crm_revocation_keeps_individual_pipeline_grants(pool: PgPool) {
     let (s, _, a, team, company) = fixture(&pool).await;
     let p = create(&s, team, PipelineRecordType::Company).await;

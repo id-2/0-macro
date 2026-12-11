@@ -5,7 +5,7 @@ import {
   defineExtension,
   type ExtensionManifest,
   type Host,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { type CatalogSourceConfig, isValidHttpsSourceUrl } from './model';
 import manifest from './rox-extension.json';
 import { CuratorDraftsPanel, SourcesSettingsPage } from './views';

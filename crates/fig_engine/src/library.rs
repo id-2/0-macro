@@ -25,10 +25,10 @@ mod package;
 
 pub use package::package;
 
-/// The `macro_data` key of the libraries a file uses (on its document
+/// The `rox_data` key of the libraries a file uses (on its document
 /// node): a [`LibraryRef`] list as JSON.
 pub const LIBRARIES_KEY: &str = "libraries";
-/// The `macro_data` key of what a library last published (on its document
+/// The `rox_data` key of what a library last published (on its document
 /// node): a [`Manifest`] as JSON.
 pub const PUBLISHED_KEY: &str = "library";
 

@@ -76,7 +76,7 @@ uuid_id!(
 
 /// A Rox user id as the host established it (`"User".id`, for example
 /// `macro|someone@example.com`). The inbound adapter builds it from
-/// `MacroUserIdStr`; the domain only compares it. Never logged: it carries an
+/// `RoxUserIdStr`; the domain only compares it. Never logged: it carries an
 /// email.
 #[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -1127,7 +1127,7 @@ pub struct Operation {
 
 closed_enum!(
     /// Who is acting. A program is an agent run, a bot or a runtime
-    /// (`macro_authorization::is_program_run`).
+    /// (`rox_authorization::is_program_run`).
     ActorKind {
         /// A person in a signed-in session.
         Person => "person",

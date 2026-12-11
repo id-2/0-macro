@@ -1,6 +1,6 @@
 use super::*;
-fn id(s: &str) -> MacroUserIdStr<'static> {
-    MacroUserIdStr::try_from(s.to_string()).unwrap()
+fn id(s: &str) -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from(s.to_string()).unwrap()
 }
 #[test]
 fn includes_owner_and_all_delegated_primaries() {
@@ -50,7 +50,7 @@ fn skips_unparseable_primaries_keeping_valid_ones() {
 
 #[test]
 fn staff_recipients_are_split_onto_the_apns_path() {
-    let _grant = macro_user_id::staff::ScopedStaffGrant::grant("macro|staff@rox.one");
+    let _grant = rox_user_id::staff::ScopedStaffGrant::grant("macro|staff@rox.one");
 
     let (staff, customers) = partition_email_push_recipients(HashSet::from([
         id("macro|staff@rox.one"),

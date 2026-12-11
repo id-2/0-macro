@@ -30,7 +30,7 @@ pub(super) async fn forward(
     request
         .headers_mut()
         .insert(FORWARDED, axum::http::HeaderValue::from_static("1"));
-    macro_tower_layers::inject_trace_headers(request.headers_mut());
+    rox_tower_layers::inject_trace_headers(request.headers_mut());
     *request.uri_mut() = request
         .uri()
         .path_and_query()

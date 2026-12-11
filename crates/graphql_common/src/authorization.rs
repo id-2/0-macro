@@ -4,11 +4,11 @@ mod test;
 use async_graphql::Context;
 use axum::extract::FromRef;
 use axum_extra::extract::Cached;
-use macro_authorization::{
-    MacroAuthorizationService, MacroAuthorizationState, OptionalMacroAuthorizationExtractor,
+use rox_authorization::{
+    RoxAuthorizationService, RoxAuthorizationState, OptionalMacroAuthorizationExtractor,
     UserOrInternalService, UserOrInternalServiceAuthorization,
 };
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use crate::extract_part;
 
@@ -16,8 +16,8 @@ use crate::extract_part;
 /// by the mounting inbound HTTP adapter.
 pub fn require_authenticated_user(
     ctx: &Context<'_>,
-) -> async_graphql::Result<MacroUserIdStr<'static>> {
-    ctx.data_opt::<MacroUserIdStr<'static>>()
+) -> async_graphql::Result<RoxUserIdStr<'static>> {
+    ctx.data_opt::<RoxUserIdStr<'static>>()
         .cloned()
         .ok_or_else(|| async_graphql::Error::new("authentication required"))
 }
@@ -26,13 +26,13 @@ pub fn require_authenticated_user(
 /// mounting HTTP handler) and require an authenticated user.
 pub async fn require_authorized_user<Auth, St>(
     ctx: &Context<'_>,
-) -> async_graphql::Result<MacroUserIdStr<'static>>
+) -> async_graphql::Result<RoxUserIdStr<'static>>
 where
-    Auth: MacroAuthorizationService,
-    MacroAuthorizationState<Auth>: FromRef<St>,
+    Auth: RoxAuthorizationService,
+    RoxAuthorizationState<Auth>: FromRef<St>,
     St: Clone + Send + Sync + 'static,
 {
-    if let Some(user_id) = ctx.data_opt::<MacroUserIdStr<'static>>() {
+    if let Some(user_id) = ctx.data_opt::<RoxUserIdStr<'static>>() {
         return Ok(user_id.clone());
     }
 

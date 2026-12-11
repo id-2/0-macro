@@ -18,7 +18,7 @@ export function HomepageResources() {
           Download for iOS
         </a>
         <a
-          href="https://play.google.com/store/apps/details?id=com.macro.workspace.mobile"
+          href="https://play.google.com/store/apps/details?id=com.rox.one.mobile"
           target="_blank"
           rel="noreferrer"
         >

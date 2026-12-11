@@ -33,7 +33,7 @@ vi.mock('@core/user', () => ({
     id === 'macro|jackson@rox.one'
       ? 'Jackson Kustec'
       : `Teammate ${id.slice('macro|teammate-'.length, id.indexOf('@'))}`,
-  tryMacroId: (id: string) => id,
+  tryRoxId: (id: string) => id,
 }));
 vi.mock('@core/component/UserIcon', () => ({
   UserIcon: () => <span />,

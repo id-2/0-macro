@@ -8,7 +8,7 @@ use crate::domain::model::{
 };
 use agent_session::domain::model::TurnPrompter;
 use ai_toolset::actor::{ToolActor, add_actor_schema};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::{Value, json};
 use tracing::Instrument as _;
 
@@ -50,7 +50,7 @@ where
         let public = matches!(destination, McpDestination::Macro)
             && !listing
             && !spends_owner_access(
-                MACRO_SERVER_SLUG,
+                ROX_SERVER_SLUG,
                 request["params"]["name"].as_str().unwrap_or_default(),
             );
         let (actor, user) = if listing || public {
@@ -112,7 +112,7 @@ where
     async fn resolve_upstream(
         &self,
         grant: &SessionGrant,
-        user: &MacroUserIdStr<'static>,
+        user: &RoxUserIdStr<'static>,
         destination: &McpDestination,
         listing: bool,
     ) -> Result<Result<UpstreamCall, String>, EgressError> {
@@ -165,7 +165,7 @@ where
     async fn exchange_as(
         &self,
         grant: &SessionGrant,
-        user: &MacroUserIdStr<'static>,
+        user: &RoxUserIdStr<'static>,
         destination: &McpDestination,
         request: Value,
     ) -> Result<Value, EgressError> {
@@ -233,7 +233,7 @@ where
     async fn hold_owner_call(
         &self,
         grant: &SessionGrant,
-        user: &MacroUserIdStr<'static>,
+        user: &RoxUserIdStr<'static>,
         destination: &McpDestination,
         request: &Value,
     ) -> Result<Option<String>, EgressError> {
@@ -288,7 +288,7 @@ const RATE_LIMITED: &str = "The app is rate limiting the selected account; this 
 async fn traced_exchange(
     transport: &dyn crate::domain::ports::ActorMcpTransport,
     session: crate::domain::model::AgentSessionId,
-    actor: macro_user_id::user_id::MacroUserIdStr<'static>,
+    actor: rox_user_id::user_id::RoxUserIdStr<'static>,
     upstream: UpstreamCall,
     destination: &McpDestination,
     request: Value,
@@ -296,7 +296,7 @@ async fn traced_exchange(
     let (app_kind, app_key) = match destination {
         McpDestination::Connected(slug) => ("connected", slug.as_str()),
         McpDestination::Custom(key) => ("custom", key.as_str()),
-        McpDestination::Macro => ("macro", MACRO_SERVER_SLUG),
+        McpDestination::Macro => ("macro", ROX_SERVER_SLUG),
         McpDestination::Preview => ("preview", "preview"),
     };
     let span = tracing::info_span!(
@@ -371,13 +371,13 @@ const UNKNOWN_OUTCOME: &str = "The selected account's tool could not complete. I
 async fn exchange_result(
     transport: &dyn crate::domain::ports::ActorMcpTransport,
     session: crate::domain::model::AgentSessionId,
-    actor: macro_user_id::user_id::MacroUserIdStr<'static>,
+    actor: rox_user_id::user_id::RoxUserIdStr<'static>,
     upstream: UpstreamCall,
     destination: &McpDestination,
     request: Value,
     listing: bool,
 ) -> Result<ProxyResponse, EgressError> {
-    let macro_tools = matches!(destination, McpDestination::Macro);
+    let rox_tools = matches!(destination, McpDestination::Macro);
     let id = request["id"].clone();
     let mut result =
         match traced_exchange(transport, session, actor, upstream, destination, request).await {
@@ -398,9 +398,9 @@ async fn exchange_result(
                 .is_some_and(|properties| properties.contains_key(ai_toolset::actor::ACTING_AS))
         });
         for tool in tools {
-            if macro_tools
+            if rox_tools
                 && !spends_owner_access(
-                    MACRO_SERVER_SLUG,
+                    ROX_SERVER_SLUG,
                     tool["name"].as_str().unwrap_or_default(),
                 )
             {

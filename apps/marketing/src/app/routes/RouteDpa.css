@@ -170,7 +170,7 @@
 
 /* `.dpa-note` is Rox's notice rather than contract text, but it is set as an
    ordinary paragraph like the rest — the class exists so the page can still be
-   checked against MacroDPA.docx with the notice excluded. */
+   checked against RoxDPA.docx with the notice excluded. */
 .dpa-note,
 .dpa-lede,
 .dpa-para {

@@ -23,7 +23,7 @@ use rmcp::transport::streamable_http_client::{
 };
 use tracing::Instrument as _;
 
-use crate::domain::mcp::{MACRO_INTERNAL_MCP_NAME, McpToolConnector};
+use crate::domain::mcp::{ROX_INTERNAL_MCP_NAME, McpToolConnector};
 
 #[cfg(test)]
 mod test;
@@ -399,7 +399,7 @@ fn listed_from(cached: &CachedServer) -> ListedServer {
         tools: cached.tools.clone(),
         // Only the harness's own server is dialed under this name
         // (`dialable_servers`), so its code executions join the turn's trace.
-        trace_context: if cached.name == MACRO_INTERNAL_MCP_NAME {
+        trace_context: if cached.name == ROX_INTERNAL_MCP_NAME {
             TraceContext::Propagate
         } else {
             TraceContext::Withhold

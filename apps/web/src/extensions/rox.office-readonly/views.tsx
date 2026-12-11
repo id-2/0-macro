@@ -1,6 +1,6 @@
 // SolidJS UI contributions for `rox.office-readonly` (D23).
 // Enforces `canEdit = false`, blocks keyboard/paste/drop edits, and renders fallback banner when active.
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import { createResource, type JSX, Show } from 'solid-js';
 import { loadPreviewState } from './model';
 

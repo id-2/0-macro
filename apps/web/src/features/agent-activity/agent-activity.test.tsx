@@ -1,4 +1,4 @@
-import type { AgentActivityRow } from '@macro-inc/lexical-core';
+import type { AgentActivityRow } from '@rox-one/lexical-core';
 import type {
   ActivityRow,
   FoldedMessage,
@@ -42,7 +42,7 @@ vi.mock('@app/features/dynamic-ui/DashboardToolView.lazy', () => ({
   ),
 }));
 
-import type { AgentActivityData } from '@macro-inc/lexical-core';
+import type { AgentActivityData } from '@rox-one/lexical-core';
 import { AgentActivity as Activity } from './agent-activity';
 
 function AgentActivity(props: AgentActivityData) {
@@ -257,7 +257,7 @@ it('replaces a live code step with observed SDK operations and preserves uncerta
     {
       kind: 'tool_use',
       id: 'code-1',
-      name: { kind: 'mcp', server: 'macro_internal', tool: 'ExecuteCode' },
+      name: { kind: 'mcp', server: 'rox_internal', tool: 'ExecuteCode' },
       status: 'running',
       detail: {
         kind: 'other',

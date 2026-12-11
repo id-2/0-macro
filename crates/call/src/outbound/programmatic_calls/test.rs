@@ -3,7 +3,7 @@ use feature_flags::{FlagSnapshot, FlagValue, outbound::fake::FakeFeatureFlags};
 
 #[tokio::test]
 async fn programmatic_calls_stay_off_until_the_provider_answers_true() {
-    let caller = MacroUserIdStr::try_from("macro|person@example.com".to_owned()).unwrap();
+    let caller = RoxUserIdStr::try_from("macro|person@example.com".to_owned()).unwrap();
     for (result, expected) in [
         // The provider does not know the key.
         (Ok(FlagSnapshot::default()), false),

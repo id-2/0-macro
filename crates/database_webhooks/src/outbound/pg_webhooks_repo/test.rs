@@ -1,4 +1,4 @@
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 use super::*;
 
@@ -62,7 +62,7 @@ fn new_webhook(database_id: DatabaseId, table_id: TableId, token: &str) -> NewWe
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_webhook_is_found_by_its_token_hash_and_listed_with_its_database(pool: PgPool) {
     insert_user(&pool, ALICE).await;
     let (database, table) = insert_database(&pool).await;
@@ -108,7 +108,7 @@ async fn a_webhook_is_found_by_its_token_hash_and_listed_with_its_database(pool:
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_webhook_is_deleted_only_through_its_own_database(pool: PgPool) {
     insert_user(&pool, ALICE).await;
     let (database, table) = insert_database(&pool).await;
@@ -140,7 +140,7 @@ async fn a_webhook_is_deleted_only_through_its_own_database(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_webhook_goes_with_its_table(pool: PgPool) {
     insert_user(&pool, ALICE).await;
     let (database, table) = insert_database(&pool).await;

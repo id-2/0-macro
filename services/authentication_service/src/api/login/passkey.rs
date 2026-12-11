@@ -5,9 +5,9 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::Duration;
-use macro_auth::constant::{ROX_REGISTRATION_SESSION_COOKIE, SessionCookieScope};
-use macro_authorization::{MacroUserAuthentication, OptionalMacroAuthorizationExtractor, UserOnly};
-use macro_db_client::user::account::AccountStatus;
+use rox_auth::constant::{ROX_REGISTRATION_SESSION_COOKIE, SessionCookieScope};
+use rox_authorization::{RoxUserAuthentication, OptionalMacroAuthorizationExtractor, UserOnly};
+use rox_db_client::user::account::AccountStatus;
 use tower_cookies::Cookies;
 use uuid::Uuid;
 
@@ -147,7 +147,7 @@ enum PasskeyRegistrationAuth {
     AuthenticatedHumanSession { attempt_id: Option<Uuid> },
 }
 
-fn authenticated_human_email(user: &MacroUserAuthentication) -> Option<String> {
+fn authenticated_human_email(user: &RoxUserAuthentication) -> Option<String> {
     if !user.is_human_session() || user.routine_id.is_some() {
         return None;
     }
@@ -174,7 +174,7 @@ fn authenticated_human_email(user: &MacroUserAuthentication) -> Option<String> {
 fn authorize_passkey_registration(
     store: &RegistrationSessionStore,
     reg_token: Option<&str>,
-    authenticated_user: Option<&MacroUserAuthentication>,
+    authenticated_user: Option<&RoxUserAuthentication>,
     email: &str,
     requested_attempt_id: Option<Uuid>,
 ) -> Result<PasskeyRegistrationAuth, Response> {
@@ -221,7 +221,7 @@ fn authorize_passkey_registration(
 async fn authorize_passkey_registration_async(
     store: &RegistrationSessionStore,
     reg_token: Option<&str>,
-    authenticated_user: Option<&MacroUserAuthentication>,
+    authenticated_user: Option<&RoxUserAuthentication>,
     email: &str,
     requested_attempt_id: Option<Uuid>,
 ) -> Result<PasskeyRegistrationAuth, Response> {
@@ -784,16 +784,16 @@ mod tests {
 
     fn make_user_auth(
         email: &str,
-        origin: macro_authorization::CredentialOrigin,
+        origin: rox_authorization::CredentialOrigin,
         agent_id: Option<bot_id::BotId>,
-    ) -> MacroUserAuthentication {
+    ) -> RoxUserAuthentication {
         let user_id = format!("macro|{email}");
-        MacroUserAuthentication {
+        RoxUserAuthentication {
             origin,
             agent_id,
             agent_via: None,
             routine_id: None,
-            macro_user_id: macro_user_id::user_id::MacroUserIdStr::try_from(user_id.clone())
+            macro_user_id: rox_user_id::user_id::RoxUserIdStr::try_from(user_id.clone())
                 .expect("valid user id"),
             user_context: model::user::UserContext {
                 user_id,
@@ -824,7 +824,7 @@ mod tests {
         // 2. Authenticated human session for a DIFFERENT email -> 401.
         let other_human = make_user_auth(
             "attacker@example.com",
-            macro_authorization::CredentialOrigin::Session,
+            rox_authorization::CredentialOrigin::Session,
             None,
         );
         let err_wrong_owner = authorize_passkey_registration(
@@ -840,7 +840,7 @@ mod tests {
         // 3. Non-human credential (API key or agent-attributed JWT) for the SAME email -> 401.
         let api_key_user = make_user_auth(
             "victim@example.com",
-            macro_authorization::CredentialOrigin::UserApiKey,
+            rox_authorization::CredentialOrigin::UserApiKey,
             None,
         );
         let err_api_key = authorize_passkey_registration(
@@ -855,7 +855,7 @@ mod tests {
 
         let agent_user = make_user_auth(
             "victim@example.com",
-            macro_authorization::CredentialOrigin::Session,
+            rox_authorization::CredentialOrigin::Session,
             Some(bot_id::BotId::new_from_uuid(Uuid::now_v7())),
         );
         let err_agent = authorize_passkey_registration(
@@ -903,7 +903,7 @@ mod tests {
         // 5. Authenticated human session for the SAME email (enrolling 2nd+ passkey) -> Ok.
         let owner_human = make_user_auth(
             "victim@example.com",
-            macro_authorization::CredentialOrigin::Session,
+            rox_authorization::CredentialOrigin::Session,
             None,
         );
         let human_ok = authorize_passkey_registration(

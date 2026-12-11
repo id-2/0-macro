@@ -210,7 +210,7 @@ The focused native run does not claim full Files matrix or grouped-offline cover
 
 `run.sh` creates unprivileged user/network/PID/mount namespaces with **only
 loopback**, a private D-Bus session and Xvfb display, and a disposable HOME/XDG
-profile. The binary has a separate `com.macro.app.e2e` identifier and `macro-e2e`
+profile. The binary has a separate `com.rox.one.e2e` identifier and `rox-e2e`
 deep-link scheme, with automatic OTA updates compiled out. No real user cache,
 cookies, desktop registration or host network configuration is changed.
 

@@ -567,7 +567,7 @@ mod tests {
 
     use async_graphql::{EmptyMutation, EmptySubscription, Schema};
     use chrono::Utc;
-    use macro_user_id::user_id::MacroUserIdStr;
+    use rox_user_id::user_id::RoxUserIdStr;
     use uuid::Uuid;
 
     use super::*;
@@ -601,7 +601,7 @@ mod tests {
     impl SoupEmailThreadMetadataEdgeReader for ContentReader {
         async fn get_email_thread_metadata(
             &self,
-            _user_id: &MacroUserIdStr<'static>,
+            _user_id: &RoxUserIdStr<'static>,
             thread_ids: Vec<Uuid>,
         ) -> HashMap<Uuid, EmailThreadMetadataLoad> {
             thread_ids
@@ -627,7 +627,7 @@ mod tests {
     impl SoupEmailThreadMailProjectionEdgeReader for ContentReader {
         async fn get_email_thread_mail_projections(
             &self,
-            _user_id: &MacroUserIdStr<'static>,
+            _user_id: &RoxUserIdStr<'static>,
             thread_ids: Vec<Uuid>,
         ) -> HashMap<Uuid, EmailThreadMailProjectionLoad> {
             thread_ids
@@ -645,7 +645,7 @@ mod tests {
     impl SoupEmailContentEdgeReader for ContentReader {
         async fn get_email_content(
             &self,
-            _user_id: &MacroUserIdStr<'static>,
+            _user_id: &RoxUserIdStr<'static>,
             keys: Vec<EmailContentKey>,
         ) -> HashMap<EmailContentKey, EmailContentLoad> {
             keys.into_iter()
@@ -692,7 +692,7 @@ mod tests {
 
     #[tokio::test]
     async fn executes_paginated_messages_with_request_scoped_loader() {
-        let user_id = MacroUserIdStr::try_from_email("reader@example.com").unwrap();
+        let user_id = RoxUserIdStr::try_from_email("reader@example.com").unwrap();
         let schema = Schema::build(ContentQuery, EmptyMutation, EmptySubscription)
             .data(email_content_loader(user_id, ContentReader))
             .finish();
@@ -710,7 +710,7 @@ mod tests {
 
     #[tokio::test]
     async fn executes_content_field_with_request_scoped_loader() {
-        let user_id = MacroUserIdStr::try_from_email("reader@example.com").unwrap();
+        let user_id = RoxUserIdStr::try_from_email("reader@example.com").unwrap();
         let schema = Schema::build(ContentQuery, EmptyMutation, EmptySubscription)
             .data(email_content_loader(user_id, ContentReader))
             .finish();
@@ -745,7 +745,7 @@ impl From<email::domain::models::EmailThreadDraftState> for GraphqlMailDraftStat
                 .into_iter()
                 .map(|entry| GraphqlMailDraftEntry {
                     id: ID(entry.id.to_string()),
-                    macro_draft: entry.macro_draft,
+                    rox_draft: entry.rox_draft,
                     facts: entry.facts.into(),
                 })
                 .collect(),
@@ -759,7 +759,7 @@ pub struct GraphqlMailDraftEntry {
     /// Message identity.
     id: ID,
     /// Whether edits contribute their update time to Mail recency.
-    macro_draft: bool,
+    rox_draft: bool,
     /// Aggregate contributed by this message.
     facts: GraphqlMailDraftAggregate,
 }

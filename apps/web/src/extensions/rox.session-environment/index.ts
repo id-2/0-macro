@@ -7,7 +7,7 @@ import {
   type Handler,
   type Host,
   type ObjectRef,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { parseHostAllowlist, revokeAllSelections } from './model';
 import manifest from './rox-extension.json';
 import { EnvironmentPanel, HostsSettingsPage } from './views';

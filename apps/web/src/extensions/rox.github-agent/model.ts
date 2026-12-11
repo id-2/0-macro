@@ -1,7 +1,7 @@
 // Pure client model for `rox.github-agent` (B04): allowlist filtering, diff
 // fragment formatting, immediate revocation cache purge, and delete-data cleanup.
 
-import type { Host, SettingValue } from '@macro-inc/extension-sdk';
+import type { Host, SettingValue } from '@rox-one/extension-sdk';
 
 export interface CachedGithubItem {
   readonly repo: string;

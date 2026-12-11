@@ -4,7 +4,7 @@
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use super::{PgLifecycleStore, PgTx};
 use crate::domain::authority::ids::{InstallId, OperationId, PackageId, ProfileId, TeamId};
@@ -43,7 +43,7 @@ impl TryFrom<InstallRead> for InstallView {
     fn try_from(row: InstallRead) -> Result<Self, Self::Error> {
         let owner_user = row
             .owner_user
-            .map(|user| MacroUserIdStr::try_from(user).map_err(|_| AuthorityError::HostUnavailable))
+            .map(|user| RoxUserIdStr::try_from(user).map_err(|_| AuthorityError::HostUnavailable))
             .transpose()?;
         Ok(InstallView {
             id: InstallId(row.id),
@@ -64,7 +64,7 @@ impl TryFrom<InstallRead> for InstallView {
 impl EffectiveInstalls for PgLifecycleStore {
     async fn effective_install(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         package: &PackageId,
     ) -> Result<Option<InstallView>, AuthorityError> {
         let user_text: &str = user.as_ref();
@@ -113,7 +113,7 @@ impl EffectiveInstalls for PgLifecycleStore {
 impl ProfileAccess for PgLifecycleStore {
     async fn can_manage(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         profile: ProfileId,
     ) -> Result<bool, AuthorityError> {
         let row = sqlx::query!(
@@ -144,7 +144,7 @@ impl ProfileAccess for PgLifecycleStore {
 
     async fn is_team_admin(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         team: TeamId,
     ) -> Result<bool, AuthorityError> {
         let user_text: &str = user.as_ref();

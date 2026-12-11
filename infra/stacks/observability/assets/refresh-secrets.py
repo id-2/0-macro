@@ -16,7 +16,7 @@ values = json.loads(json.loads(result.stdout)['SecretString'])
 keys = [
     'google_client_id', 'google_client_secret', 'grafana_secret_key', 'otlp_token',
     'goalert_encryption_key', 'goalert_admin_password',
-    'macro_alerts_webhook_url', 'macro_alerts_bot_token',
+    'rox_alerts_webhook_url', 'rox_alerts_bot_token',
 ]
 # Validate the entire bundle before writing any file. Token is at least 32 bytes.
 for key in keys:
@@ -28,8 +28,8 @@ for key in keys:
 for key in ['grafana_secret_key', 'otlp_token', 'goalert_encryption_key', 'goalert_admin_password']:
     if len(values[key]) < 32:
         raise SystemExit(f'Secret too short: {key}')
-if not values['macro_alerts_webhook_url'].startswith('https://'):
-    raise SystemExit('macro_alerts_webhook_url must use HTTPS')
+if not values['rox_alerts_webhook_url'].startswith('https://'):
+    raise SystemExit('rox_alerts_webhook_url must use HTTPS')
 # GoAlert creates its Grafana integration keys, so they can only be added after
 # the first boot. Until then GoAlert rejects Grafana's alerts with 401, and
 # Grafana reports the GoAlert contact points as failing. The paging key belongs

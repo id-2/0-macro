@@ -1,5 +1,5 @@
-use macro_event_broker::{
-    EventBrokerError, MacroEventCollection as _, MessageParts, MessageWrapper,
+use rox_event_broker::{
+    EventBrokerError, RoxEventCollection as _, MessageParts, MessageWrapper,
 };
 
 use super::DeclaredMacroEvent;

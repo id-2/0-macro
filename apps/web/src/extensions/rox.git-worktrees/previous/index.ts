@@ -2,7 +2,7 @@ import {
   defineExtension,
   type ExtensionManifest,
   type Host,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { sharedWorktreeRegistry } from '../model';
 import { GitWorktreesSettingsPage, WorktreeResultCard } from '../views';
 import previousManifest from './rox-extension.json';

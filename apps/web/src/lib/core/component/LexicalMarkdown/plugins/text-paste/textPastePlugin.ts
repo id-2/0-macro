@@ -12,7 +12,7 @@ import {
 } from '@core/block';
 import { shouldUseMobileClipboardImageRecovery } from '@core/mobile/mobileClipboardImageRecovery';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { isValidMacroAppHostname } from '@core/util/macroAppUrl';
+import { isValidMacroAppHostname } from '@core/util/roxAppUrl';
 import { $isCodeNode } from '@lexical/code';
 import { $createLinkNode, $isLinkNode, LinkNode } from '@lexical/link';
 import { $findMatchingParent, mergeRegister } from '@lexical/utils';
@@ -27,7 +27,7 @@ import {
   PasteNode,
   PullRequestMentionNode,
   parseBookingUrl,
-} from '@macro-inc/lexical-core';
+} from '@rox-one/lexical-core';
 import {
   fetchPullRequestByGithubKey,
   getCachedPullRequestByGithubKey,
@@ -62,7 +62,7 @@ import {
  */
 export const LARGE_PASTE_CHAR_THRESHOLD = 1500;
 
-type MacroAppUrlParsed = {
+type RoxAppUrlParsed = {
   isValid: boolean;
   id: string | undefined;
   block: BlockName | BlockAlias | undefined;
@@ -80,7 +80,7 @@ const IgnoredParams = new Set(['referral_code']);
 
 const ValidBlockNames = [...BlockRegistry, ...BlockAliasRegistry];
 
-export function parseMacroAppUrl(text: string): MacroAppUrlParsed {
+export function parseMacroAppUrl(text: string): RoxAppUrlParsed {
   try {
     const url: URL = new URL(text);
     if (

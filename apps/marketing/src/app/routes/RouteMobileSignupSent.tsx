@@ -20,7 +20,7 @@ const STORES: Record<MobileStorePlatform, { url: string; buttonName: string }> =
       buttonName: 'mobile_signup_sent_app_store',
     },
     android: {
-      url: 'https://play.google.com/store/apps/details?id=com.macro.workspace.mobile',
+      url: 'https://play.google.com/store/apps/details?id=com.rox.one.mobile',
       buttonName: 'mobile_signup_sent_google_play',
     },
   };

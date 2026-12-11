@@ -70,7 +70,7 @@ feature.
 
 ```sh
 bash scripts/android-benchmark/build.sh --target x86_64 \
-  --signing ~/.macro-android-test-signing/keystore.properties
+  --signing ~/.rox-android-test-signing/keystore.properties
 adb -s emulator-5580 install -r \
   tauri/src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk
 ```
@@ -102,7 +102,7 @@ toast. Sign in once by hand, dismiss the notification prompt with **Not now**
 ## Targets
 
 The channel and documents to open are named in
-`~/.config/macro-android-benchmark/targets.json` (override with `--targets`),
+`~/.config/rox-android-benchmark/targets.json` (override with `--targets`),
 outside the repository because they name account content:
 
 ```json
@@ -133,7 +133,7 @@ finds rows by title, so the order does not matter.
 | `--scenarios` | all | `cold-start,views,channel,document`. |
 | `--settle` | 1500 | Milliseconds between steps. |
 | `--boot-settle` | 5000 | Milliseconds after the first view before the first tap. |
-| `--targets` | `~/.config/macro-android-benchmark/targets.json` | Items to open. |
+| `--targets` | `~/.config/rox-android-benchmark/targets.json` | Items to open. |
 | `--out` | `android-benchmark-results` | Results directory (git-ignored). |
 | `--label` | | Stored in the results. |
 | `--port` | 9333 | Host port for the DevTools forward. |

@@ -13,7 +13,7 @@ use crate::repo::{Loc, Repo};
 use crate::sources::{QueueSource, QueueWorkers};
 
 /// The crate whose types name the queues.
-const QUEUE_TYPES_CRATE: &str = "macro_queues";
+const QUEUE_TYPES_CRATE: &str = "rox_queues";
 
 /// The type the worker binary builds once per queue it consumes.
 const WORKER_TYPE: &str = "SQSWorker";
@@ -110,7 +110,7 @@ fn check_consumed_queues(
 
 #[derive(Default)]
 struct ConsumedQueues {
-    /// Variable → queue type, from `let x = macro_queues::XQueue::new();`.
+    /// Variable → queue type, from `let x = rox_queues::XQueue::new();`.
     queue_types: BTreeMap<String, String>,
     /// The variable each `SQSWorker::new(client, x.to_string(), ..)` reads
     /// its queue from.

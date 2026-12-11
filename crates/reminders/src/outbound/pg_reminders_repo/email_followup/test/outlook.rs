@@ -85,7 +85,7 @@ async fn pending_mailbox_intents(pool: &PgPool) -> Vec<serde_json::Value> {
     .unwrap()
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn outlook_reminder_archives_then_returns_the_thread_when_due(pool: PgPool) {
     let service = outlook(pool.clone()).await;
     let created = service
@@ -124,7 +124,7 @@ async fn outlook_reminder_archives_then_returns_the_thread_when_due(pool: PgPool
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn stuck_outlook_returning_reminder_reconciles_on_get(pool: PgPool) {
     let service = outlook(pool.clone()).await;
     sqlx::query!(

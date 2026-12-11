@@ -5,7 +5,7 @@ import { FloatRegionHost } from '@components/app/mobile/float-regions/FloatRegio
 import { ToastRegion } from '@core/component/Toast/ToastRegion';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { parseExportFile } from '@core/password-import/client';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { ThrownResultError } from '@core/util/result';
 import type { PasswordAgentAccessRequestState } from '@service-storage/generated/schemas/passwordAgentAccessRequestState';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
@@ -279,7 +279,7 @@ const View = () => (
         writeClipboard: async (value) => {
           document.body.dataset.copied = value;
         },
-        displayName: (accountId) => getDisplayName(tryMacroId(accountId)),
+        displayName: (accountId) => getDisplayName(tryRoxId(accountId)),
         // The real wasm parser in its worker (`just ensure-password-import-wasm`).
         parseExport: parseExportFile,
         importResume: createMemoryImportResume(),

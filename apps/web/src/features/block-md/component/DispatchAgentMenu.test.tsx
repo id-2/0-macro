@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
   success: vi.fn(),
   failure: vi.fn(),
 }));
-vi.mock('@app/features/integrations/mcp-setup/MacroMcpSetupModal', () => ({
+vi.mock('@app/features/integrations/mcp-setup/RoxMcpSetupModal', () => ({
   openMacroMcpSetupModal: vi.fn(),
 }));
 vi.mock('@core/component/LexicalMarkdown/utils', () => ({
@@ -21,7 +21,7 @@ vi.mock('@core/component/Toast/Toast', () => ({
   toast: { success: mocks.success, failure: mocks.failure },
 }));
 vi.mock('@core/user', () => ({
-  tryMacroId: () => undefined,
+  tryRoxId: () => undefined,
   macroIdToEmail: (id: string) => id,
 }));
 vi.mock('@core/util/branchName', () => ({

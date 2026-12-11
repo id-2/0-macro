@@ -16,7 +16,7 @@ vi.mock('@core/user', () => ({
       : id === 'macro|eric.hayes@rox.one'
         ? 'Eric'
         : 'Peter',
-  tryMacroId: (id: string) => id,
+  tryRoxId: (id: string) => id,
 }));
 vi.mock('@components/app/split-panel', () => ({
   SplitPanel: { CloseButton: () => null },

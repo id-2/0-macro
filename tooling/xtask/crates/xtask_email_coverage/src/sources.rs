@@ -168,7 +168,7 @@ pub struct QueueSource {
     /// retry queue.
     #[serde(default)]
     pub aliases: Vec<String>,
-    /// The `macro_queues` types the worker binary consumes for this entry;
+    /// The `rox_queues` types the worker binary consumes for this entry;
     /// empty when another binary consumes the queue.
     #[serde(default)]
     pub consumes: Vec<String>,

@@ -194,7 +194,7 @@ platform change that gives agents their own authority turns this section into
 those tags and a code-mode catalog entry.
 
 - **Prerequisites:** the agent's own user API key (code-mode credentials,
-  `MacroApiJwt` or `ScopedMacroApiJwt`, are refused);
+  `RoxApiJwt` or `ScopedMacroApiJwt`, are refused);
   `enable-agent-vault` on the agent's own account; an `AgentDirectory` that admits
   it (composition wires `NoAgents`, so today nobody is); and a fresh UUIDv7 wake
   per wake, never reused.

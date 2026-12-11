@@ -1,6 +1,6 @@
 use super::*;
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn member_crm_revocation_removes_only_the_requesters_crm_grant(pool: PgPool) {
     let team = setup_shared_team(&pool, true).await;
     let thread = create_thread(&pool, OWNER, "contact@example.com", &[]).await;

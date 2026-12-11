@@ -16,7 +16,7 @@ where
     R: InboxSyncRepository,
     G: InboxSyncGmail,
     Q: InboxSyncQueue,
-    E: MacroEventBroker + InboxSyncRefresher,
+    E: RoxEventBroker + InboxSyncRefresher,
 {
     let mut tx = ctx.repository.begin_delete().await.map_err(|e| {
         ProcessingError::Retryable(DetailedError {

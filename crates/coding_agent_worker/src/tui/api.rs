@@ -67,7 +67,7 @@ impl HarnessSelfApi {
         Self {
             http,
             base: config
-                .macro_api
+                .rox_api
                 .storage_url
                 .trim_end_matches('/')
                 .to_owned(),

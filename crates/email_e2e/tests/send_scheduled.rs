@@ -395,7 +395,7 @@ async fn undo_send_gives_the_draft_back(provider: Provider) -> Result<(), Report
             "body_text": "hello",
             "body_html": html(
                 "<html><body><div>hello</div>\
-                 <div class=\"macro_quote\"><blockquote>Is it ready?</blockquote></div>\
+                 <div class=\"rox_quote\"><blockquote>Is it ready?</blockquote></div>\
                  </body></html>"
             ),
         }))
@@ -464,7 +464,7 @@ async fn undo_send_gives_the_draft_back(provider: Provider) -> Result<(), Report
         !restored["body_html_sanitized"]
             .as_str()
             .unwrap_or_default()
-            .contains("macro_quote"),
+            .contains("rox_quote"),
         "the restored draft still holds the quoted thread: {restored}"
     );
 

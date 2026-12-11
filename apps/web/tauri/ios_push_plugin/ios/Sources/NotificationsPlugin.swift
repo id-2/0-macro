@@ -108,7 +108,7 @@ final class NotificationsPlugin: Plugin, UNUserNotificationCenterDelegate {
 
     private func store() throws -> PendingPushStore {
         if let pendingStore { return pendingStore }
-        throw pendingStoreError ?? NSError(domain: "MacroPush", code: 1)
+        throw pendingStoreError ?? NSError(domain: "RoxPush", code: 1)
     }
 
     /// Hides the page behind a pending tap until its destination has drawn.

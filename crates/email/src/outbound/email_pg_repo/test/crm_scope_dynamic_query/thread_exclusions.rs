@@ -1,7 +1,7 @@
 use super::*;
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(
         path = "../../../../../fixtures",
         scripts("email_dynamic_query_crm_scope")
@@ -78,7 +78,7 @@ async fn private_thread_is_excluded_from_contact_company_and_broad_crm_reads(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(
         path = "../../../../../fixtures",
         scripts("email_dynamic_query_crm_dedupe")

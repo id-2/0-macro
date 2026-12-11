@@ -235,7 +235,7 @@ impl CuratorDraftQueueStore for PgCuratorDraftQueueStore {
 mod test {
     use super::*;
     use chrono::TimeZone;
-    use macro_db_migrator::MACRO_DB_MIGRATIONS;
+    use rox_db_migrator::ROX_DB_MIGRATIONS;
 
     fn sample_record(package_id: &str, version: &str) -> CuratorDraftRecord {
         CuratorDraftRecord {
@@ -262,11 +262,11 @@ mod test {
         }
     }
 
-    #[sqlx::test(migrations = "../macro_db_client/migrations")]
+    #[sqlx::test(migrations = "../rox_db_client/migrations")]
     async fn persists_deduplicates_lists_dismisses_and_enforces_non_installable_check(
         pool: PgPool,
     ) {
-        let _ = &MACRO_DB_MIGRATIONS;
+        let _ = &ROX_DB_MIGRATIONS;
         let store = PgCuratorDraftQueueStore::new(pool.clone());
 
         let first = sample_record("acme.widget", "1.0.0");

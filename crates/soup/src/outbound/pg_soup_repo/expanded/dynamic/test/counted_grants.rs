@@ -331,7 +331,7 @@ fn estimated(_: DocumentGrants) -> DocumentGrants {
     DocumentGrants::Estimated
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn counted_grants_list_the_same_pages_as_estimated_ones(pool: PgPool) -> anyhow::Result<()> {
     seed_callers(&pool).await?;
     let sorts = [
@@ -445,7 +445,7 @@ async fn plan(pool: &PgPool, viewer: &str, grants: Gate) -> anyhow::Result<Strin
 /// A caller in 300 channels, each holding one of 120,000 documents. Postgres
 /// estimates every channel at the table's average grant count, pinned here
 /// to a few hundred as production's statistics put it.
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_caller_in_many_small_channels_looks_documents_up_by_grant(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -494,7 +494,7 @@ async fn a_caller_in_many_small_channels_looks_documents_up_by_grant(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_caller_over_the_counted_limit_keeps_the_estimated_gate(
     pool: PgPool,
 ) -> anyhow::Result<()> {

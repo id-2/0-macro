@@ -1,8 +1,8 @@
 use super::mutations::{IssuedToken, NoOpenClients, OWNER, connected_mailbox, linked_mailbox};
 use super::*;
 use calendar_events::outbound::pg::PgCalendarRepository;
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
-use macro_event_broker::NoopMacroEventBroker;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
+use rox_event_broker::NoopMacroEventBroker;
 use sqlx::PgPool;
 use std::sync::{Arc, Mutex};
 use wiremock::matchers::query_param_is_missing;
@@ -170,7 +170,7 @@ fn the_unreadable_series_is_rejected_at_its_decline_policy() {
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn an_event_macro_cannot_read_is_skipped_and_the_rest_of_the_calendar_syncs(pool: PgPool) {
     let (server, sync) = connected(&pool).await;
     serve_near_window(&server, &[]).await;
@@ -198,7 +198,7 @@ async fn an_event_macro_cannot_read_is_skipped_and_the_rest_of_the_calendar_sync
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_stored_event_that_turns_unreadable_leaves_the_calendar(pool: PgPool) {
     let (server, sync) = connected(&pool).await;
     serve_near_window(&server, &[]).await;
@@ -241,7 +241,7 @@ async fn a_stored_event_that_turns_unreadable_leaves_the_calendar(pool: PgPool) 
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_mailbox_in_a_time_zone_macro_cannot_map_still_discovers_and_syncs(pool: PgPool) {
     let (server, api) = setup().await;
     let repo = linked_mailbox(
@@ -315,7 +315,7 @@ fn unreadable(mut master: Value) -> Value {
     master
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_series_with_a_moved_meeting_is_imported_with_it(pool: PgPool) {
     let (server, sync) = connected(&pool).await;
     serve_near_window(&server, &[]).await;
@@ -349,7 +349,7 @@ async fn a_series_with_a_moved_meeting_is_imported_with_it(pool: PgPool) {
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_series_an_older_build_skipped_is_read_again_once_on_the_next_delta_round(pool: PgPool) {
     let (server, sync) = connected(&pool).await;
     serve_near_window(&server, &[]).await;
@@ -393,7 +393,7 @@ async fn a_series_an_older_build_skipped_is_read_again_once_on_the_next_delta_ro
     assert_eq!(reads_of(&server, "AAMkDaily").await, 0, "it is read once");
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_first_import_brings_this_month_and_next_in_before_last_year(pool: PgPool) {
     let (server, sync) = connected(&pool).await;
     // Last year's meeting sorts first, so a single listing reads it first.
@@ -466,7 +466,7 @@ async fn a_first_import_brings_this_month_and_next_in_before_last_year(pool: PgP
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_first_import_reads_the_events_closest_to_today_first(pool: PgPool) {
     let (server, sync) = connected(&pool).await;
     // In ID order the near window would read next month's meeting first and
@@ -544,7 +544,7 @@ impl crate::domain::ports::MailboxRequestGate for BusyMailbox {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_step_the_request_gate_refuses_waits_without_counting_a_failure(pool: PgPool) {
     // Discovered already, so the first step is the near window's listing.
     let (server, _) = connected(&pool).await;
@@ -643,7 +643,7 @@ async fn delta_round(
     assert_synced(pool).await;
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_regular_meeting_never_clears_teammates_out_of_office_rows(pool: PgPool) {
     let (server, sync) = connected(&pool).await;
     serve_near_window(&server, &[]).await;
@@ -679,7 +679,7 @@ async fn a_regular_meeting_never_clears_teammates_out_of_office_rows(pool: PgPoo
     assert_eq!(published_hints(&pool).await, vec![false], "its deletion");
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn every_change_to_an_out_of_office_event_clears_teammates_rows(pool: PgPool) {
     let (server, sync) = connected(&pool).await;
     let mut away = upcoming("AAMkAway");
@@ -718,7 +718,7 @@ async fn every_change_to_an_out_of_office_event_clears_teammates_rows(pool: PgPo
     assert_eq!(published_hints(&pool).await, vec![true], "its deletion");
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn an_event_that_stops_being_out_of_office_clears_teammates_rows(pool: PgPool) {
     let (server, sync) = connected(&pool).await;
     let mut away = upcoming("AAMkAway");
@@ -748,7 +748,7 @@ async fn an_event_that_stops_being_out_of_office_clears_teammates_rows(pool: PgP
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn rediscovery_refreshes_viewers_only_when_a_calendar_changed(pool: PgPool) {
     let (server, api) = setup().await;
     let repo = linked_mailbox(
@@ -804,7 +804,7 @@ async fn rediscovery_refreshes_viewers_only_when_a_calendar_changed(pool: PgPool
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn viewers_hear_when_a_sync_error_badge_shows_and_when_it_clears(pool: PgPool) {
     let (server, api) = setup().await;
     let repo = linked_mailbox(

@@ -1,4 +1,4 @@
-import type { ResourceLifetime } from '@macro-inc/email-renderer/browser';
+import type { ResourceLifetime } from '@rox-one/email-renderer/browser';
 import { createRoot, createSignal } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { message } from '../tests/messages';
@@ -117,7 +117,7 @@ describe('independent email body', () => {
       const [value, setValue] = createSignal(
         message('one', {
           body_html_sanitized:
-            '<p>Hello <a href="mailto:person@example.com">Person</a></p><div class="macro_quote">Quoted thread</div>',
+            '<p>Hello <a href="mailto:person@example.com">Person</a></p><div class="rox_quote">Quoted thread</div>',
           body_replyless: '<p>Hello Person</p>',
         })
       );

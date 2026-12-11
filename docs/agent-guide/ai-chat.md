@@ -239,7 +239,7 @@ inspect mail is not permission to contribute it.
 
 ### Requesting access the user lacks
 
-A write the user can only view fails in code mode with `MacroForbiddenError`
+A write the user can only view fails in code mode with `RoxForbiddenError`
 (a 403). The agent should say the user can only view the item and offer to
 ask its owner for edit access; only after the user agrees does it call
 `<item>.access.request('edit')`. The owner gets the same request the Share
@@ -1350,7 +1350,7 @@ and settlement tests still require the isolated backend fixtures above.
 
 ## Code mode in agent sessions
 
-When the harness has its local Deno runtime configured, the session's `macro_internal`
+When the harness has its local Deno runtime configured, the session's `rox_internal`
 server exposes `DescribeCodeTools`, `ReadCodeDocs` and `ExecuteCode`. The in-process agent sees
 all three schemas on its first model call, without `SearchTools` or `LoadTools`.
 For Rox's in-process agent, every conversation turn of a user's session runs

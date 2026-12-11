@@ -14,9 +14,9 @@ use axum::{
     routing::{get, post},
 };
 use entity_access::{domain::service::EntityAccessServiceImpl, outbound::PgAccessRepository};
-use macro_authorization::{
-    CredentialOrigin, InternalAuthConfig, JwtValidator, MacroAuthorizationError,
-    MacroAuthorizationServiceImpl, MacroAuthorizationState, NoBotAuthorizer,
+use rox_authorization::{
+    CredentialOrigin, InternalAuthConfig, JwtValidator, RoxAuthorizationError,
+    RoxAuthorizationServiceImpl, RoxAuthorizationState, NoBotAuthorizer,
     NoUserApiKeyAuthorizer, ValidatedCredential, ValidatedIdentity,
 };
 use serde_json::{Value, json};
@@ -31,7 +31,7 @@ const AGENT: Uuid = Uuid::from_u128(42);
 struct Rollout(Arc<AtomicBool>);
 #[async_trait::async_trait]
 impl SelectiveEmailGate for Rollout {
-    async fn enabled_for(&self, _: macro_user_id::user_id::MacroUserIdStr<'_>) -> bool {
+    async fn enabled_for(&self, _: rox_user_id::user_id::RoxUserIdStr<'_>) -> bool {
         self.0.load(Ordering::SeqCst)
     }
 }
@@ -41,15 +41,15 @@ impl JwtValidator for Credential {
     fn validate_credential(
         &self,
         token: &str,
-    ) -> Result<ValidatedCredential, rootcause::Report<MacroAuthorizationError>> {
+    ) -> Result<ValidatedCredential, rootcause::Report<RoxAuthorizationError>> {
         if !matches!(token, "owner" | "agent") {
             return Err(rootcause::Report::new(
-                MacroAuthorizationError::InvalidCredentials,
+                RoxAuthorizationError::InvalidCredentials,
             ));
         }
         Ok(ValidatedCredential {
             origin: if token == "agent" {
-                CredentialOrigin::MacroApiJwt
+                CredentialOrigin::RoxApiJwt
             } else {
                 CredentialOrigin::Session
             },
@@ -78,8 +78,8 @@ fn app(pool: &PgPool, rollout: Arc<AtomicBool>) -> Router {
         entity_access_service: Arc::new(EntityAccessServiceImpl::new(PgAccessRepository::new(
             pool.clone(),
         ))),
-        authorization_state: MacroAuthorizationState::new(Arc::new(
-            MacroAuthorizationServiceImpl::new(
+        authorization_state: RoxAuthorizationState::new(Arc::new(
+            RoxAuthorizationServiceImpl::new(
                 Credential,
                 InternalAuthConfig {
                     api_key: "fixture-only".into(),
@@ -168,7 +168,7 @@ async fn metadata(pool: &PgPool, team: Uuid) -> anyhow::Result<Value> {
     .await?)
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn inspection_is_side_effect_free_with_both_flags_and_absent_or_legacy_consent(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -197,7 +197,7 @@ async fn inspection_is_side_effect_free_with_both_flags_and_absent_or_legacy_con
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn first_write_rejects_stale_legacy_state_and_transfers_inflight_history_once(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -265,7 +265,7 @@ async fn first_write_rejects_stale_legacy_state_and_transfers_inflight_history_o
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn direct_agent_activation_validation_flag_refusal_and_private_withdrawal(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -337,7 +337,7 @@ async fn direct_agent_activation_validation_flag_refusal_and_private_withdrawal(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn invalid_rules_and_scoped_credentials_never_initialize_or_share(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -384,7 +384,7 @@ async fn invalid_rules_and_scoped_credentials_never_initialize_or_share(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn first_activation_between_empty_reference_probe_and_delete_is_reconciled(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -455,7 +455,7 @@ async fn first_activation_between_empty_reference_probe_and_delete_is_reconciled
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn deleted_recreated_consent_and_membership_do_not_accept_an_old_legacy_observation(
     pool: PgPool,
 ) -> anyhow::Result<()> {

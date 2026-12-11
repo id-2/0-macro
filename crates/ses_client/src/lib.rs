@@ -7,7 +7,7 @@ use aws_sdk_sesv2 as ses;
 use mockall::automock;
 use send_email_smtp::SmtpConfig;
 
-macro_env_var::maybe_env_vars! {
+rox_env_var::maybe_env_vars! {
     struct SmtpHost;
     struct SmtpPort;
     struct SmtpUsername;

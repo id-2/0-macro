@@ -1,6 +1,6 @@
 // SolidJS views for `rox.connector.tencent-docs` (D29).
 
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { For, Show } from 'solid-js';
 import { currentAccessMode, extractTableData } from './model';
 

@@ -1,7 +1,7 @@
 //! Handler for `POST /system-status`.
 
 use axum::{Json, extract::State};
-use macro_authorization::{MacroAuthorizationExtractor, MacroAuthorizationService, UserOrInternal};
+use rox_authorization::{RoxAuthorizationExtractor, RoxAuthorizationService, UserOrInternal};
 
 use super::SystemStatusRouterState;
 use crate::domain::models::{StatusUpdate, SystemStatus, SystemStatusError};
@@ -35,9 +35,9 @@ use crate::domain::ports::SystemStatusService;
     )
 )]
 #[tracing::instrument(skip_all, err)]
-pub async fn handler<T: SystemStatusService, Auth: MacroAuthorizationService>(
+pub async fn handler<T: SystemStatusService, Auth: RoxAuthorizationService>(
     State(state): State<SystemStatusRouterState<T, Auth>>,
-    authorization: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Json(status): Json<SystemStatus>,
 ) -> Result<Json<StatusUpdate>, SystemStatusError> {
     let caller = &authorization.authorization.user.macro_user_id;

@@ -306,7 +306,7 @@ fn a_failed_overage_invoice_has_no_subscription_and_keeps_its_purpose() {
     assert!(!failed.paid);
     assert_eq!(failed.subscription, None);
     assert_eq!(
-        failed.metadata.get("macro_purpose").map(String::as_str),
+        failed.metadata.get("rox_purpose").map(String::as_str),
         Some("ai_overage")
     );
 }

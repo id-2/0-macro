@@ -6,7 +6,7 @@
 //! or foreign entities.
 
 use async_trait::async_trait;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use uuid::Uuid;
 
@@ -247,7 +247,7 @@ fn requires_write(capability: Capability) -> bool {
 impl CallerRights for PgCallerRights {
     async fn holds(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         capability: Capability,
         target: &Target,
     ) -> Result<bool, AuthorityError> {
@@ -397,14 +397,14 @@ mod test {
     use super::*;
     use crate::domain::authority::ids::TeamId;
     use harness_id::HarnessId;
-    use macro_db_migrator::MACRO_DB_MIGRATIONS;
+    use rox_db_migrator::ROX_DB_MIGRATIONS;
 
     const ALICE: &str = "macro|alice-rights@example.com";
     const BOB: &str = "macro|bob-rights@example.com";
     const STRANGER: &str = "macro|stranger-rights@example.com";
 
-    fn uid(raw: &str) -> MacroUserIdStr<'static> {
-        MacroUserIdStr::try_from(raw.to_owned()).expect("valid user id")
+    fn uid(raw: &str) -> RoxUserIdStr<'static> {
+        RoxUserIdStr::try_from(raw.to_owned()).expect("valid user id")
     }
 
     async fn insert_user(pool: &PgPool, id: &str, n: u128) {
@@ -476,11 +476,11 @@ mod test {
         .unwrap();
     }
 
-    #[sqlx::test(migrations = "../macro_db_client/migrations")]
+    #[sqlx::test(migrations = "../rox_db_client/migrations")]
     async fn enforces_direct_team_secret_harness_and_fails_closed_on_foreign_entities(
         pool: PgPool,
     ) {
-        let _ = &MACRO_DB_MIGRATIONS;
+        let _ = &ROX_DB_MIGRATIONS;
         insert_user(&pool, ALICE, 1).await;
         insert_user(&pool, BOB, 2).await;
 

@@ -1,6 +1,6 @@
 use crate::domain::email_privacy::ThreadExclusionGate;
 use feature_flags::FeatureFlags;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 
 /// Shared with the web registry. A product capability: it reads
 /// `enable-crm-thread-exclusions-v2` and is on unless the provider answers
@@ -25,7 +25,7 @@ impl<F: FeatureFlags + Send + Sync> ThreadExclusionGate for FlaggedThreadExclusi
     /// keep thread exclusions available. The team receipt and the caller's
     /// own contribution rows still decide what the write can touch.
     #[tracing::instrument(name = "crm.thread_exclusions.availability", skip_all)]
-    async fn enabled_for(&self, caller: MacroUserIdStr<'_>) -> bool {
+    async fn enabled_for(&self, caller: RoxUserIdStr<'_>) -> bool {
         feature_flags::product_enabled_for(Some(&self.0), &caller, ENABLE_CRM_THREAD_EXCLUSIONS)
             .await
     }

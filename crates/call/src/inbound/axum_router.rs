@@ -36,10 +36,10 @@ use entity_access::{
         ChannelAccessLevelExtractor,
     },
 };
-use macro_authorization::{
+use rox_authorization::{
     AnyPrincipal, CODE_EXECUTION_HEADER, CredentialAttribution, CredentialOrigin,
-    MacroAuthorization, MacroAuthorizationExtractor, MacroAuthorizationService,
-    MacroAuthorizationState, OptionalMacroAuthorizationExtractor, UserOrInternal, is_program_run,
+    RoxAuthorization, RoxAuthorizationExtractor, RoxAuthorizationService,
+    RoxAuthorizationState, OptionalMacroAuthorizationExtractor, UserOrInternal, is_program_run,
 };
 use model_error_response::ErrorResponse;
 use rate_limit::{RateLimitConfig, RateLimitKey, RateLimitService};
@@ -62,7 +62,7 @@ use crate::domain::ports::{CallService, CallStartLimiter};
 pub struct CallRouterState<S, Svc, Auth> {
     service: Arc<S>,
     access_service: Arc<Svc>,
-    authorization_state: MacroAuthorizationState<Auth>,
+    authorization_state: RoxAuthorizationState<Auth>,
 }
 
 /// Adapter around the shared rate limit service.
@@ -107,7 +107,7 @@ impl<S: CallService, Svc: EntityAccessService, Auth> CallRouterState<S, Svc, Aut
     pub fn new(
         service: Arc<S>,
         access_service: Arc<Svc>,
-        authorization_state: MacroAuthorizationState<Auth>,
+        authorization_state: RoxAuthorizationState<Auth>,
     ) -> Self {
         Self {
             service,
@@ -123,7 +123,7 @@ impl<S, Svc, Auth> FromRef<CallRouterState<S, Svc, Auth>> for Arc<Svc> {
     }
 }
 
-impl<S, Svc, Auth> FromRef<CallRouterState<S, Svc, Auth>> for MacroAuthorizationState<Auth> {
+impl<S, Svc, Auth> FromRef<CallRouterState<S, Svc, Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &CallRouterState<S, Svc, Auth>) -> Self {
         state.authorization_state.clone()
     }
@@ -147,7 +147,7 @@ pub fn call_router<S, Svc, Auth, T>(state: CallRouterState<S, Svc, Auth>) -> Rou
 where
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
     T: Send + Sync,
 {
     Router::new()
@@ -427,11 +427,11 @@ where
 pub async fn get_or_create_call_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
     access: ChannelAccessLevelExtractor<MemberParticipantRole, Svc, Auth>,
-    user: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     headers: HeaderMap,
 ) -> Result<Json<CallTokenResponse>, CallError> {
     refuse_program_token(user.authorization.user.attribution(), &headers)?;
@@ -487,7 +487,7 @@ fn credential_is_program(origin: &CredentialOrigin) -> bool {
     matches!(
         origin,
         CredentialOrigin::UserApiKey
-            | CredentialOrigin::MacroApiJwt
+            | CredentialOrigin::RoxApiJwt
             | CredentialOrigin::ScopedMacroApiJwt
     )
 }
@@ -496,16 +496,16 @@ fn credential_is_program(origin: &CredentialOrigin) -> bool {
 /// an agent's program (a credential signed for an agent or a routine run, or
 /// the code-mode header) or a bot never mints one; a person shares the call
 /// from Macro. A credential that does not verify is rejected here.
-async fn refuse_program_link<Auth: MacroAuthorizationService>(
-    State(authorization): State<MacroAuthorizationState<Auth>>,
+async fn refuse_program_link<Auth: RoxAuthorizationService>(
+    State(authorization): State<RoxAuthorizationState<Auth>>,
     request: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
     use axum::extract::FromRequestParts as _;
     let (mut parts, body) = request.into_parts();
-    let principal = match macro_authorization::OptionalMacroAuthorizationExtractor::<
+    let principal = match rox_authorization::OptionalMacroAuthorizationExtractor::<
         Auth,
-        macro_authorization::AnyPrincipal,
+        rox_authorization::AnyPrincipal,
     >::from_request_parts(&mut parts, &authorization)
     .await
     {
@@ -513,10 +513,10 @@ async fn refuse_program_link<Auth: MacroAuthorizationService>(
         Err(rejection) => return rejection.into_response(),
     };
     let program = match &principal {
-        Some(macro_authorization::MacroAuthorization::User(user)) => {
-            macro_authorization::is_program_run(user.attribution(), &parts.headers)
+        Some(rox_authorization::RoxAuthorization::User(user)) => {
+            rox_authorization::is_program_run(user.attribution(), &parts.headers)
         }
-        Some(macro_authorization::MacroAuthorization::Bot(_)) => true,
+        Some(rox_authorization::RoxAuthorization::Bot(_)) => true,
         _ => parts.headers.contains_key(CODE_EXECUTION_HEADER),
     };
     if program {
@@ -538,11 +538,11 @@ async fn refuse_program_link<Auth: MacroAuthorizationService>(
 pub async fn start_call_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
     access: ChannelAccessLevelExtractor<MemberParticipantRole, Svc, Auth>,
-    user: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     headers: HeaderMap,
     request: Option<Json<JoinCallRequest>>,
 ) -> Result<Json<CallTokenResponse>, CallError> {
@@ -577,11 +577,11 @@ pub async fn start_call_handler<
 pub async fn join_call_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
     axum::extract::Path(call_id): axum::extract::Path<Uuid>,
-    user: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     headers: HeaderMap,
     request: Option<Json<JoinCallRequest>>,
 ) -> Result<Json<CallTokenResponse>, CallError> {
@@ -615,11 +615,11 @@ pub async fn join_call_handler<
 pub async fn leave_call_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
     axum::extract::Path(call_id): axum::extract::Path<Uuid>,
-    user: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Result<Json<LeaveCallResponse>, CallError> {
     if !state
         .service
@@ -643,11 +643,11 @@ pub async fn leave_call_handler<
 pub async fn get_call_ring_state_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
     axum::extract::Path(call_id): axum::extract::Path<Uuid>,
-    user: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Result<Json<RingStatusResponse>, CallError> {
     Ok(Json(
         state
@@ -664,10 +664,10 @@ pub async fn get_call_ring_state_handler<
 pub async fn get_live_calls_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
-    user: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Result<Json<LiveCallsResponse>, CallError> {
     Ok(Json(
         state
@@ -684,11 +684,11 @@ pub async fn get_live_calls_handler<
 pub async fn get_call_participants_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
     axum::extract::Path(call_id): axum::extract::Path<Uuid>,
-    user: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Result<Json<LiveCallParticipantsResponse>, CallError> {
     Ok(Json(
         state
@@ -719,7 +719,7 @@ pub async fn get_call_participants_handler<
 pub async fn check_active_call_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
     access: ChannelAccessLevelExtractor<MemberParticipantRole, Svc, Auth>,
@@ -752,10 +752,10 @@ pub async fn check_active_call_handler<
 pub async fn get_active_calls_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
-    user: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Result<Json<ActiveCallsResponse>, CallError> {
     let response = state
         .service
@@ -787,7 +787,7 @@ pub async fn get_active_calls_handler<
 pub async fn get_call_record_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
     access: CallAccessLevelExtractor<ViewAccessLevel, Svc, Auth>,
@@ -799,7 +799,7 @@ pub async fn get_call_record_handler<
         .get_call_record(access.entity_access_receipt)
         .await?;
     let attribution = match &authorization.authorization {
-        Some(MacroAuthorization::User(user)) => user.attribution(),
+        Some(RoxAuthorization::User(user)) => user.attribution(),
         _ => CredentialAttribution::Person,
     };
     Ok(Json(without_presigned_urls_for_programs(
@@ -850,7 +850,7 @@ pub struct RecordingBytes(
 pub async fn get_call_recording_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
     access: CallAccessLevelExtractor<ViewAccessLevel, Svc, Auth>,
@@ -893,7 +893,7 @@ pub async fn get_call_recording_handler<
 pub async fn delete_call_record_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
     access: CallAccessLevelExtractor<EditAccessLevel, Svc, Auth>,
@@ -934,7 +934,7 @@ pub async fn delete_call_record_handler<
 pub async fn edit_call_record_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
     access: CallAccessLevelExtractor<EditAccessLevel, Svc, Auth>,
@@ -978,7 +978,7 @@ pub async fn edit_call_record_handler<
 pub async fn edit_call_transcript_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
     access: CallAccessLevelExtractor<EditAccessLevel, Svc, Auth>,
@@ -1016,7 +1016,7 @@ pub async fn edit_call_transcript_handler<
 pub async fn toggle_share_with_team_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
     access: CallAccessLevelExtractor<EditAccessLevel, Svc, Auth>,
@@ -1050,10 +1050,10 @@ pub async fn toggle_share_with_team_handler<
 pub async fn get_batch_call_record_preview_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
-    user: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Json(request): Json<GetBatchCallRecordPreviewRequest>,
 ) -> Result<Json<GetBatchCallRecordPreviewResponse>, CallError> {
     if request.call_ids.len() > MAX_BATCH_CALL_IDS {
@@ -1088,11 +1088,11 @@ pub async fn get_batch_call_record_preview_handler<
 pub async fn leave_or_end_call_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
     access: CallWithChannelIdAccessLevelExtractor<MemberParticipantRole, Svc, Auth>,
-    user: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Result<Json<LeaveCallResponse>, CallError> {
     let channel_id = access.channel_id;
 
@@ -1134,11 +1134,11 @@ pub(crate) type DeclineCallPermission = ViewAccessLevel;
 pub async fn decline_call_handler<
     S: CallService,
     Svc: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<CallRouterState<S, Svc, Auth>>,
     access: CallAccessLevelExtractor<DeclineCallPermission, Svc, Auth>,
-    user: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
 ) -> Result<StatusCode, CallError> {
     let call_id = Uuid::parse_str(&access.entity_access_receipt.entity().entity_id)
         .map_err(|_| CallError::Internal(anyhow::anyhow!("invalid call_id in receipt")))?;

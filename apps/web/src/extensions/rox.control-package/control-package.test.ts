@@ -19,12 +19,12 @@ import type {
   ExtensionManifest,
   Host,
   TaskSnapshot,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import {
   createTestHost,
   ExtensionError,
   fixtureRef,
-} from '@macro-inc/extension-sdk/testing';
+} from '@rox-one/extension-sdk/testing';
 import { describe, expect, it, vi } from 'vitest';
 import enMessages from '../../lib/i18n/locales/en/ext-control-package';
 import controlExtension, {

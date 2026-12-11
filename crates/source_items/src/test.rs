@@ -1,5 +1,5 @@
 use crate::{audit, backfill};
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{Acquire, PgConnection, PgPool};
 
 mod concurrency;
@@ -88,7 +88,7 @@ async fn grant(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn grants_items_and_subtypes_drive_rows(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -206,7 +206,7 @@ async fn grants_items_and_subtypes_drive_rows(pool: PgPool) -> Result<(), sqlx::
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn grants_written_before_their_item_count_once(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -252,7 +252,7 @@ async fn grants_written_before_their_item_count_once(pool: PgPool) -> Result<(),
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn grant_updates_move_rows(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -300,7 +300,7 @@ async fn grant_updates_move_rows(pool: PgPool) -> Result<(), sqlx::Error> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn deletes_and_cascades_remove_rows(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -370,7 +370,7 @@ async fn deletes_and_cascades_remove_rows(pool: PgPool) -> Result<(), sqlx::Erro
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn id_changes_move_rows(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -399,7 +399,7 @@ async fn id_changes_move_rows(pool: PgPool) -> Result<(), sqlx::Error> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn truncates_clear_rows(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -439,7 +439,7 @@ async fn truncates_clear_rows(pool: PgPool) -> Result<(), sqlx::Error> {
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn truncates_in_replica_mode_clear_rows(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -492,7 +492,7 @@ async fn truncates_in_replica_mode_clear_rows(pool: PgPool) -> Result<(), sqlx::
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn rollback_and_other_isolation_levels_change_nothing(
@@ -551,7 +551,7 @@ async fn rollback_and_other_isolation_levels_change_nothing(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn a_grant_change_rewrites_only_its_sources_rows(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -586,7 +586,7 @@ async fn a_grant_change_rewrites_only_its_sources_rows(pool: PgPool) -> Result<(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn backfill_repairs_drift_across_batches_and_reruns(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -638,7 +638,7 @@ async fn backfill_repairs_drift_across_batches_and_reruns(pool: PgPool) -> Resul
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn immediate_constraints_apply_each_statement(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -691,7 +691,7 @@ async fn immediate_constraints_apply_each_statement(pool: PgPool) -> Result<(), 
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn one_apply_is_scheduled_per_transaction(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -722,7 +722,7 @@ async fn one_apply_is_scheduled_per_transaction(pool: PgPool) -> Result<(), sqlx
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn a_callers_search_path_changes_nothing(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -753,7 +753,7 @@ async fn a_callers_search_path_changes_nothing(pool: PgPool) -> Result<(), sqlx:
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn discarding_temporary_tables_mid_transaction_fails_safely(
@@ -783,7 +783,7 @@ async fn discarding_temporary_tables_mid_transaction_fails_safely(
 /// and 5,000 grants took a minute to commit. Ruling out hash and merge joins forces nested loops
 /// here, where that rewrite took 215 s to share 15,000 items and this one well under a second.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn bulk_grant_changes_commit_in_linear_time(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -860,7 +860,7 @@ async fn nested_loops_only(conn: &mut PgConnection) -> Result<(), sqlx::Error> {
 /// A savepoint rolled back undoes what its writes recorded and keeps what came before it, whether
 /// or not the transaction had written before the savepoint.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn savepoints_rolled_back_record_nothing(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -913,7 +913,7 @@ async fn savepoints_rolled_back_record_nothing(pool: PgPool) -> Result<(), sqlx:
 /// and reads do not trust the table. Installing turns maintenance on; reads trust the table only
 /// after a backfill that ran with it on. Removing disables the triggers and withdraws that trust,
 /// and installing again needs another backfill. Install and remove can each run twice.
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn reads_trust_the_table_only_while_maintained_and_backfilled(
     pool: PgPool,
 ) -> Result<(), sqlx::Error> {
@@ -996,7 +996,7 @@ async fn reads_trust_the_table_only_while_maintained_and_backfilled(
 
 /// Turning maintenance off must not wait for readers either.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn removing_does_not_wait_for_readers(pool: PgPool) -> Result<(), sqlx::Error> {
@@ -1020,7 +1020,7 @@ async fn removing_does_not_wait_for_readers(pool: PgPool) -> Result<(), sqlx::Er
 /// the lock writers conflict with, never ACCESS EXCLUSIVE. Checked with a reader holding
 /// `"Document"` open, both with no triggers installed and with them already in place.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../fixtures", scripts("triggers"))
 )]
 async fn installing_does_not_wait_for_readers(pool: PgPool) -> Result<(), sqlx::Error> {

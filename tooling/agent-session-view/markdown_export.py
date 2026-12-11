@@ -391,7 +391,7 @@ def context_lines(context):
         entities = ", ".join(docs["entities"]) or "none"
         lines.append(
             f"- SDK docs: {docs['status']}, {count_text(docs['selected'])} selected ({entities}), "
-            f"<macro_sdk> {count_text(docs['bytes'])} bytes, guidance {docs['guidance']}, trace `{docs['trace_id']}`"
+            f"<rox_sdk> {count_text(docs['bytes'])} bytes, guidance {docs['guidance']}, trace `{docs['trace_id']}`"
         )
     else:
         lines.append("- SDK docs: no select_documentation span")

@@ -2,7 +2,7 @@
 
 Журнал переименования для того, кто выкладывает и откатывает сборку.
 Записи проверены на ветке `rebrand/rox-identifiers` рабочего дерева
-`/Users/t/Projects/macro/wt-rebrand-code` и на живом стенде
+`$REPO_ROOT/wt-rebrand-code` и на живом стенде
 (проект контейнеров `rox-one`, 23 ноября 2026). Старое имя в коде, SQL и
 именах файлов ловит гейт `scripts/check-old-brand.sh`; запускать его из
 корня этого дерева.
@@ -215,11 +215,11 @@ Rox`. Текущее дерево не сбрасывать: сборку отк
 сборку.
 
 ```bash
-git -C /Users/t/Projects/macro/wt-rebrand-code rev-parse HEAD > /tmp/rox-rebrand-head
-git -C /Users/t/Projects/macro/wt-rebrand-code worktree add \
-  /Users/t/Projects/macro/wt-rebrand-rollback \
+git -C $REPO_ROOT/wt-rebrand-code rev-parse HEAD > /tmp/rox-rebrand-head
+git -C $REPO_ROOT/wt-rebrand-code worktree add \
+  $REPO_ROOT/wt-rebrand-rollback \
   2d5c69aafa5b45dd4291c1218c4934d451c1f0e0
-cd /Users/t/Projects/macro/wt-rebrand-rollback
+cd $REPO_ROOT/wt-rebrand-rollback
 cargo x build-services
 docker build -f docker/Dockerfile.dev --target services_bundle \
   -t macro-local-rust-services:dev .
@@ -234,9 +234,9 @@ docker build -f docker/Dockerfile.dev --target services_bundle \
 Пересобранные файлы подставляются явно:
 
 ```bash
-cd /Users/t/Projects/macro/wt-integration
+cd $REPO_ROOT/wt-integration
 just run_local --instance one \
-  --binaries-dir /Users/t/Projects/macro/wt-rebrand-rollback/target/linux-out-roxd
+  --binaries-dir $REPO_ROOT/wt-rebrand-rollback/target/linux-out-roxd
 ```
 
 ## Проверка после отката

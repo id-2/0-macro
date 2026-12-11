@@ -182,8 +182,8 @@ and group conditions ignore this override.
   `distinct_id` or `environment`, a rollout percentage); anything else fails
   every load.
 - **Every backend rollout or feature gate**, per user or for everyone, is a
-  `crates/feature_flags` flag, never a `MacroConfig`/Doppler boolean.
-  `MacroConfig` holds real environment configuration (endpoints, credentials,
+  `crates/feature_flags` flag, never a `RoxConfig`/Doppler boolean.
+  `RoxConfig` holds real environment configuration (endpoints, credentials,
   capacities), not switches that turn features on. Remove the gate once its
   rollout is done.
 - Keep the backend and web flag keys identical when both gate one feature;

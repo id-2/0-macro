@@ -21,7 +21,7 @@ mod host;
 mod inbox;
 mod infra;
 mod lambda;
-mod macro_services;
+mod rox_services;
 mod process;
 mod provider_catalog;
 mod recording_proxy;
@@ -42,7 +42,7 @@ pub use focus::FocusClassifier;
 pub use gmail_emulator;
 pub use host::raise_open_file_limit;
 pub use inbox::{Inbox, Mail, MailAttachment, Provider, ProviderMessage};
-pub use macro_services::{GatewayMessage, HeldRequest, ServiceRequest};
+pub use rox_services::{GatewayMessage, HeldRequest, ServiceRequest};
 /// The Outlook emulator's own API, for what the inbox methods do not cover.
 pub use outlook_emulator;
 /// The Redis client [`Stack::redis`] answers with.

@@ -178,15 +178,15 @@ impl GenAiContext {
         for (tools, count_key, bytes_key, hash_key) in [
             (
                 eager,
-                attr::MACRO_PROMPT_TOOLS_EAGER_COUNT,
-                attr::MACRO_PROMPT_TOOLS_EAGER_BYTES,
-                attr::MACRO_PROMPT_TOOLS_EAGER_HASH,
+                attr::ROX_PROMPT_TOOLS_EAGER_COUNT,
+                attr::ROX_PROMPT_TOOLS_EAGER_BYTES,
+                attr::ROX_PROMPT_TOOLS_EAGER_HASH,
             ),
             (
                 loaded,
-                attr::MACRO_PROMPT_TOOLS_LOADED_COUNT,
-                attr::MACRO_PROMPT_TOOLS_LOADED_BYTES,
-                attr::MACRO_PROMPT_TOOLS_LOADED_HASH,
+                attr::ROX_PROMPT_TOOLS_LOADED_COUNT,
+                attr::ROX_PROMPT_TOOLS_LOADED_BYTES,
+                attr::ROX_PROMPT_TOOLS_LOADED_HASH,
             ),
         ] {
             let schemas = serde_json::to_vec(&tools).unwrap_or_default();
@@ -195,13 +195,13 @@ impl GenAiContext {
             span.set_str(hash_key, short_hash(&schemas));
         }
         let sizes = HistorySizes::of(request.chat_history.iter());
-        span.set_u64(attr::MACRO_PROMPT_MESSAGES, sizes.messages);
-        span.set_u64(attr::MACRO_PROMPT_HISTORY_BYTES, sizes.history_bytes);
+        span.set_u64(attr::ROX_PROMPT_MESSAGES, sizes.messages);
+        span.set_u64(attr::ROX_PROMPT_HISTORY_BYTES, sizes.history_bytes);
         span.set_u64(
-            attr::MACRO_PROMPT_TOOL_RESULTS_BYTES,
+            attr::ROX_PROMPT_TOOL_RESULTS_BYTES,
             sizes.tool_result_bytes,
         );
-        span.set_u64(attr::MACRO_PROMPT_TOOL_RESULTS, sizes.tool_results);
+        span.set_u64(attr::ROX_PROMPT_TOOL_RESULTS, sizes.tool_results);
     }
 
     fn record_request_fields(&self, span: &tracing::Span, request: &CompletionRequest) {
@@ -222,7 +222,7 @@ impl GenAiContext {
             let (json, truncated) = bound_tool_definitions(definitions, &policy.limits);
             span.set_str(attr::TOOL_DEFINITIONS, json);
             if truncated {
-                span.set_bool(attr::MACRO_CONTENT_TRUNCATED, true);
+                span.set_bool(attr::ROX_CONTENT_TRUNCATED, true);
             }
         }
         if policy.capture {
@@ -231,16 +231,16 @@ impl GenAiContext {
                 let bounded = bound_messages(messages::system_instructions(system), &policy.limits);
                 span.set_str(attr::SYSTEM_INSTRUCTIONS, bounded.json);
                 if bounded.truncated {
-                    span.set_bool(attr::MACRO_CONTENT_TRUNCATED, true);
+                    span.set_bool(attr::ROX_CONTENT_TRUNCATED, true);
                 }
             }
             let bounded = bound_messages(input, &policy.limits);
             span.set_str(attr::INPUT_MESSAGES, bounded.json);
             if bounded.omitted > 0 {
-                span.set_u64(attr::MACRO_INPUT_MESSAGES_OMITTED, bounded.omitted as u64);
+                span.set_u64(attr::ROX_INPUT_MESSAGES_OMITTED, bounded.omitted as u64);
             }
             if bounded.truncated {
-                span.set_bool(attr::MACRO_CONTENT_TRUNCATED, true);
+                span.set_bool(attr::ROX_CONTENT_TRUNCATED, true);
             }
         }
     }
@@ -271,10 +271,10 @@ impl GenAiContext {
             .as_ref()
         {
             span.set_i64(
-                attr::MACRO_CHAT_TIME_TO_FIRST_CHUNK_MS,
+                attr::ROX_CHAT_TIME_TO_FIRST_CHUNK_MS,
                 i64::try_from(time_to_first_chunk.as_millis()).unwrap_or(i64::MAX),
             );
-            span.set_str(attr::MACRO_CHAT_FIRST_CHUNK_KIND, kind);
+            span.set_str(attr::ROX_CHAT_FIRST_CHUNK_KIND, kind);
         }
     }
 
@@ -330,7 +330,7 @@ impl GenAiContext {
             let bounded = bound_messages(vec![message], &self.0.policy.limits);
             span.set_str(attr::OUTPUT_MESSAGES, bounded.json);
             if bounded.truncated {
-                span.set_bool(attr::MACRO_CONTENT_TRUNCATED, true);
+                span.set_bool(attr::ROX_CONTENT_TRUNCATED, true);
             }
         }
     }
@@ -420,7 +420,7 @@ impl GenAiContext {
         let bounded = bound_messages(message_json(prompt), &self.0.policy.limits);
         agent_span.set_str(attr::INPUT_MESSAGES, bounded.json);
         if bounded.truncated {
-            agent_span.set_bool(attr::MACRO_CONTENT_TRUNCATED, true);
+            agent_span.set_bool(attr::ROX_CONTENT_TRUNCATED, true);
         }
     }
 
@@ -450,7 +450,7 @@ impl GenAiContext {
         let bounded = bound_messages(vec![message], &self.0.policy.limits);
         agent_span.set_str(attr::OUTPUT_MESSAGES, bounded.json);
         if bounded.truncated {
-            agent_span.set_bool(attr::MACRO_CONTENT_TRUNCATED, true);
+            agent_span.set_bool(attr::ROX_CONTENT_TRUNCATED, true);
         }
     }
 }

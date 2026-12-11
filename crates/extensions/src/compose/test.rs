@@ -13,8 +13,8 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, TimeZone, Utc};
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::json;
 use sqlx::PgPool;
 use tokio::sync::{Notify, watch};
@@ -48,8 +48,8 @@ const BOB: &str = "macro|bob@example.com";
 const PKG_TASKS: &str = "rox.team-tasks";
 const PKG_PROGRESS: &str = "rox.work-progress";
 
-fn uid(raw: &str) -> MacroUserIdStr<'static> {
-    MacroUserIdStr::try_from(raw.to_owned()).expect("valid macro user id")
+fn uid(raw: &str) -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from(raw.to_owned()).expect("valid macro user id")
 }
 
 fn pkg(raw: &str) -> PackageId {
@@ -126,7 +126,7 @@ impl TestCallerRights {
 impl CallerRights for TestCallerRights {
     async fn holds(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         _capability: Capability,
         target: &Target,
     ) -> Result<bool, AuthorityError> {
@@ -408,7 +408,7 @@ async fn setup_grant_plan_with_consent(
 // 1. CRITICAL SECURITY FIX: 4 negative tests + positive derivation on Postgres 17
 // ----------------------------------------------------------------------------
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn consent_redemption_refuses_grant_tampering(pool: PgPool) {
     insert_user(&pool, ALICE, 1).await;
     let now = Utc.with_ymd_and_hms(2027, 2, 1, 10, 0, 0).unwrap();
@@ -485,7 +485,7 @@ async fn consent_redemption_refuses_grant_tampering(pool: PgPool) {
     assert!(!consent_used(&pool, plan.plan_id).await);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn consent_redemption_refuses_install_id_tampering(pool: PgPool) {
     insert_user(&pool, ALICE, 1).await;
     let now = Utc.with_ymd_and_hms(2027, 2, 1, 10, 0, 0).unwrap();
@@ -519,7 +519,7 @@ async fn consent_redemption_refuses_install_id_tampering(pool: PgPool) {
     assert!(!consent_used(&pool, plan.plan_id).await);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn consent_redemption_refuses_foreign_profile(pool: PgPool) {
     insert_user(&pool, ALICE, 1).await;
     insert_user(&pool, BOB, 2).await;
@@ -582,7 +582,7 @@ async fn consent_redemption_refuses_foreign_profile(pool: PgPool) {
     assert!(!consent_used(&pool, plan.plan_id).await);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn consent_redemption_refuses_stale_or_mismatched_plan_digest(pool: PgPool) {
     insert_user(&pool, ALICE, 1).await;
     let now = Utc.with_ymd_and_hms(2027, 2, 1, 10, 0, 0).unwrap();
@@ -639,7 +639,7 @@ async fn consent_redemption_refuses_stale_or_mismatched_plan_digest(pool: PgPool
 // 2. 60-second revocation window on REAL Postgres 17
 // ----------------------------------------------------------------------------
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn revocation_inside_60s_window_stops_old_proof_next_call_and_tool_gate_on_postgres(
     pool: PgPool,
 ) {
@@ -753,7 +753,7 @@ async fn revocation_inside_60s_window_stops_old_proof_next_call_and_tool_gate_on
 // 3. `delete-data` end-to-end on REAL Postgres 17
 // ----------------------------------------------------------------------------
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn delete_data_removes_install_revokes_grants_and_clears_only_target_package_data_on_postgres(
     pool: PgPool,
 ) {
@@ -927,7 +927,7 @@ async fn delete_data_removes_install_revokes_grants_and_clears_only_target_packa
 // 4. `GET /extensions/effective` + R1 release/policy/compatibility/widens/enabled-count fields
 // ----------------------------------------------------------------------------
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn http_effective_and_r1_fields_on_postgres(pool: PgPool) {
     insert_user(&pool, ALICE, 1).await;
     let team_id = Uuid::now_v7();
@@ -1206,7 +1206,7 @@ impl ModelBackend for StubModelBackend {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn c1_c2_c3_c4_model_complete_background_task_team_scope_dedup_and_limits_on_postgres(
     pool: PgPool,
 ) {

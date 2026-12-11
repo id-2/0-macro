@@ -12,15 +12,15 @@
 | `<private-site-repo>` | `main` (`ef857e5`) | `<worktrees>/public-site-feat-rox-account-profiles` | `feat/rox-account-profiles` | Статический сайт `rox.one` (предсобранные страницы + `404.html`). |
 
 ### Ключевые расхождения `origin/rox/production-deploy` vs `origin/deploy/rox-node` (`2a9080e87b`) / `origin/rox/work` (`097d1178f7`)
-- Имена крейтов в `production-deploy` — `macro_*` (`macro_db_client`, `macro_user_id`, `macro_auth`, `macro_cache_client`), а не `rox_*`.
+- Имена крейтов в `production-deploy` — `macro_*` (`rox_db_client`, `macro_user_id`, `rox_auth`, `rox_cache_client`), а не `rox_*`.
 - `new_personal_account_roles` (выдача ролей Premium новым личным аккаунтам) присутствует только в `deploy/rox-node`/`rox/work`; в `production-deploy` новые личные аккаунты получают только `self_serve` (`services/authentication_service/src/service/user/create_user.rs:68-73`).
-- `ROX_SESSION_COOKIE_SCOPE=host-only` (`__Host-*`) присутствует в `deploy/rox-node`/`rox/work`, но отсутствует в `production-deploy` (`crates/macro_auth/src/constant.rs`).
+- `ROX_SESSION_COOKIE_SCOPE=host-only` (`__Host-*`) присутствует в `deploy/rox-node`/`rox/work`, но отсутствует в `production-deploy` (`crates/rox_auth/src/constant.rs`).
 
 ## 2. Фактическая матрица ресурсов (подтверждено по коду и стенду `rox-one-node`)
 
 | Ресурс | Владелец | Плательщик | Фактическое значение | Единица | Период | При превышении | Источник | Где проверено |
 |---|---|---|---|---|---|---|---|---|
-| Учётная запись (`macro_user`, `User`) | Человек (`macro_user.id` UUID, `User.id = macro\|<email>`) | — | 1 `macro_user`, ≥1 `User` | шт. | бессрочно | `User.id` завязан на email; нет неизменяемого `account_id` | `crates/macro_db_client/src/user/create_user.rs` | Код `bf175bf8f0` |
+| Учётная запись (`macro_user`, `User`) | Человек (`macro_user.id` UUID, `User.id = macro\|<email>`) | — | 1 `macro_user`, ≥1 `User` | шт. | бессрочно | `User.id` завязан на email; нет неизменяемого `account_id` | `crates/rox_db_client/src/user/create_user.rs` | Код `bf175bf8f0` |
 | Роли нового личного аккаунта | Профиль (`RolesOnUsers`) | — | Только `self_serve` | роли | бессрочно | Без `read:professional_features` применяются лимиты Free | `services/authentication_service/src/service/user/create_user.rs:68-73` | Код `bf175bf8f0` |
 | Встроенный ИИ — enforcement / billing | Пользователь / место Team | Пользователь / владелец Team | `ENABLE_AI_USAGE_ENFORCEMENT` не задан (`false`); `ENABLE_AI_USAGE_BILLING` не задан (`false`) | флаг | — | Лимиты не блокируют запросы | `crates/ai_usage/src/config.rs`, live `macro-authentication-service-1` | Код + live env |
 | Встроенный ИИ — нормы в env | Пользователь / место Team | Пользователь / владелец Team | Free: 500 ¢ ($5), Premium: 1500 ¢ ($15), Max: 15000 ¢ ($150), overage markup: 25% | центы USD | Free: мес. UTC; платные: период подписки | Не применяется при `enforcement=false` | Live `macro-authentication-service-1` env | Live env (без секретов) |

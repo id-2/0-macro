@@ -18,13 +18,13 @@ claims a credential once. The managed account revokes it from settings.
 ## Scope
 
 - Owns: the `account_manager_grants` table's lifecycle.
-- Not here: authenticating with a manager credential → `macro_authorization`
+- Not here: authenticating with a manager credential → `rox_authorization`
   (`CredentialOrigin::AccountManager`, `AccountHolderOrInternal`). Rendering the
   card → `apps/web/src/features/account-manager`.
 
 ## Boundaries
 
-- Depends on: `channels`, `messages`, `entity_access`, `macro_authorization`,
+- Depends on: `channels`, `messages`, `entity_access`, `rox_authorization`,
   `user_api_key` (credential format and hashing).
 - Used by: `services/document_storage_service`.
 
@@ -34,7 +34,7 @@ claims a credential once. The managed account revokes it from settings.
 
 ## Gotchas
 
-- Asking for, approving (not declining) and claiming a grant refuse an agent's program (`macro_authorization::is_program_run`, 403): approving hands another account a lasting credential, and the claim returns it. An agent account asks and claims with its own API key, which signs no agent; declining and revoking stay open to programs.
+- Asking for, approving (not declining) and claiming a grant refuse an agent's program (`rox_authorization::is_program_run`, 403): approving hands another account a lasting credential, and the claim returns it. An agent account asks and claims with its own API key, which signs no agent; declining and revoking stay open to programs.
 - The manager is always an agent and the managed account is always a person, so
   there are no chains. An agent acts on what it reads, so a message could talk it
   into approving a request and giving up its account. Whichever side didn't ask

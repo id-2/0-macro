@@ -352,8 +352,8 @@ pub fn render_event_ics(event: &CalendarEventExport, purpose: IcsPurpose<'_>) ->
         .and_then(plain_text)
         .unwrap_or_default();
     let location = event.location.clone().unwrap_or_default();
-    let macro_call = first_macro_call_url(event.location.as_deref(), event.description.as_deref());
-    let (description, location) = match (purpose, macro_call) {
+    let rox_call = first_macro_call_url(event.location.as_deref(), event.description.as_deref());
+    let (description, location) = match (purpose, rox_call) {
         (IcsPurpose::Share, Some(url)) => strip_macro_call(&description, &location, &url),
         (IcsPurpose::Share, None) => (description, location),
         // The plain text shows the generated join line's link in brackets,

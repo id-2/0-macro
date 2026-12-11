@@ -1,7 +1,7 @@
 use super::*;
 use crate::outbound::inbox_connection::grants::has_unrecorded_google_grant;
 use email::domain::mailbox::connection::{CompletedGoogleGrant, GoogleConnectionAttempt};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use models_email::service::link;
 
 mod ports;
@@ -10,7 +10,7 @@ fn classify_provider_init_error(error: EmailApiError) -> ConnectionError {
     email::domain::mailbox::connection::classify_provider_init_error(error)
 }
 
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::PgPool;
 
 async fn insert_email_link(pool: &PgPool) -> Uuid {
@@ -40,7 +40,7 @@ async fn body_json(response: Response) -> serde_json::Value {
     serde_json::from_slice(&bytes).unwrap()
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn zero_grant_is_unrecorded(pool: PgPool) {
     let link_id = insert_email_link(&pool).await;
     sqlx::query!(
@@ -54,14 +54,14 @@ async fn zero_grant_is_unrecorded(pool: PgPool) {
     assert!(has_unrecorded_google_grant(&pool, link_id).await);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn missing_side_table_state_is_unrecorded(pool: PgPool) {
     let link_id = insert_email_link(&pool).await;
 
     assert!(has_unrecorded_google_grant(&pool, link_id).await);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn recorded_side_table_grant_is_not_unrecorded(pool: PgPool) {
     let link_id = insert_email_link(&pool).await;
     sqlx::query!(
@@ -75,7 +75,7 @@ async fn recorded_side_table_grant_is_not_unrecorded(pool: PgPool) {
     assert!(!has_unrecorded_google_grant(&pool, link_id).await);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn missing_email_link_is_not_unrecorded(pool: PgPool) {
     assert!(!has_unrecorded_google_grant(&pool, Uuid::now_v7()).await);
 }
@@ -86,7 +86,7 @@ async fn missing_email_link_is_not_unrecorded(pool: PgPool) {
 /// provider client. This module has no fake Gmail client or call counter to
 /// observe the absence directly, so the assertion is its observable footprint —
 /// the returned ROX link plus no GMAIL link and no backfill row for the account.
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn init_without_link_id_returns_the_rox_link_without_gmail_side_effects(pool: PgPool) {
     let fusionauth_user_id = Uuid::now_v7();
     let macro_user_id = format!("macro|init-{fusionauth_user_id}@example.com");
@@ -104,7 +104,7 @@ async fn init_without_link_id_returns_the_rox_link_without_gmail_side_effects(po
     let rox_link = crate::outbound::mailbox_init::ensure_rox_mailbox(
         &pool,
         &fusionauth_user_id.to_string(),
-        MacroUserIdStr::try_from(macro_user_id.clone()).unwrap(),
+        RoxUserIdStr::try_from(macro_user_id.clone()).unwrap(),
         true,
     )
     .await
@@ -113,7 +113,7 @@ async fn init_without_link_id_returns_the_rox_link_without_gmail_side_effects(po
 
     assert_eq!(rox_link.provider, link::UserProvider::Rox);
     assert!(rox_link.is_primary);
-    let expected_address = format!("ada@{}", macro_user_id::handle::ROX_MAIL_DOMAIN);
+    let expected_address = format!("ada@{}", rox_user_id::handle::ROX_MAIL_DOMAIN);
     assert_eq!(rox_link.email_address.0.as_ref(), expected_address);
     assert_eq!(rox_link.macro_id.as_ref(), macro_user_id.as_str());
 
@@ -146,9 +146,9 @@ async fn init_without_link_id_returns_the_rox_link_without_gmail_side_effects(po
 /// from a legacy Gmail row, and an account with no Rox row keeps the legacy row
 /// primary so the pre-deployment value survives. Every insert here omits
 /// `is_primary`, the way old writers do, so the trigger decides the fact.
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn one_primary_link_per_account_after_the_rox_rollout(pool: PgPool) {
-    use macro_user_id::handle::ROX_MAIL_DOMAIN;
+    use rox_user_id::handle::ROX_MAIL_DOMAIN;
 
     // Placeholders are assembled from the domain constant and a local example
     // domain so the source carries no address literals.
@@ -246,8 +246,8 @@ fn gmail_import_is_not_primary() {
     let link = link::Link {
         id: Uuid::now_v7(),
         fusionauth_user_id: Uuid::now_v7().to_string(),
-        macro_id: MacroUserIdStr::try_from("macro|ada@example.com".to_owned()).unwrap(),
-        email_address: macro_user_id::email::EmailStr::try_from("ada@gmail.example".to_owned())
+        macro_id: RoxUserIdStr::try_from("macro|ada@example.com".to_owned()).unwrap(),
+        email_address: rox_user_id::email::EmailStr::try_from("ada@gmail.example".to_owned())
             .unwrap(),
         provider: link::UserProvider::Gmail,
         is_sync_active: true,
@@ -318,7 +318,7 @@ fn only_shared_inbox_conflict_keeps_the_in_progress_link() {
     let should_clean_up_in_progress_link = |error: &InitError| error.should_cleanup_attempt();
     // SharedInboxConflict is held open for the force_share retry, so its row must be kept;
     // every other terminal failure must clean up the row so it stops counting toward the
-    // /link/gmail start cap. The delete itself is covered by macro_db_client's own tests.
+    // /link/gmail start cap. The delete itself is covered by rox_db_client's own tests.
     assert!(
         !should_clean_up_in_progress_link(&InitError::SharedInboxConflict {
             email_address: "shared@example.com".to_string(),

@@ -5,7 +5,7 @@ import type {
   UnifiedSearchResponseItem,
 } from '../../../generated/search/types.gen';
 import { type IterationOptions, iterate, paginate, unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import { AgentSession } from '../agent-sessions/agent-session';
 import { CalendarEvent } from '../calendar/event';
 import { CallRecord } from '../calls/call-record';
@@ -83,7 +83,7 @@ const searchTypes: readonly SearchType[] = [
  * ```
  */
 export class SearchNamespace {
-  constructor(private readonly client: MacroClient) {}
+  constructor(private readonly client: RoxClient) {}
 
   /**
    * One bounded page of matches across every kind of item, most relevant
@@ -250,7 +250,7 @@ function propertiesOf(hit: UnifiedSearchResponseItem) {
 }
 
 function searchResult(
-  client: MacroClient,
+  client: RoxClient,
   hit: UnifiedSearchResponseItem,
   tagMap: Map<string, WorkspaceTag>,
 ): SearchResult {

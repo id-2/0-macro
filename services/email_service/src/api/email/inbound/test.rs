@@ -621,9 +621,9 @@ fn make_test_link(
 ) -> email::domain::models::Link {
     email::domain::models::Link {
         id: Uuid::now_v7(),
-        macro_id: macro_user_id::user_id::MacroUserIdStr::try_from(macro_id.to_owned()).unwrap(),
+        macro_id: rox_user_id::user_id::RoxUserIdStr::try_from(macro_id.to_owned()).unwrap(),
         fusionauth_user_id: fusion_user_id.to_string(),
-        email_address: macro_user_id::email::EmailStr::try_from(email_address.to_owned()).unwrap(),
+        email_address: rox_user_id::email::EmailStr::try_from(email_address.to_owned()).unwrap(),
         provider,
         is_sync_active: true,
         is_primary: true,
@@ -719,7 +719,7 @@ async fn outbound_sender_if_rox_and_provider_wrapper_allow_owner_and_reject_bloc
     let stub = StubSenderProvider {
         addresses: vec![
             SendAsAddress {
-                email_address: macro_user_id::email::EmailStr::try_from(
+                email_address: rox_user_id::email::EmailStr::try_from(
                     "alice@example.com".to_owned(),
                 )
                 .unwrap(),
@@ -727,19 +727,19 @@ async fn outbound_sender_if_rox_and_provider_wrapper_allow_owner_and_reject_bloc
                 verified: true,
             },
             SendAsAddress {
-                email_address: macro_user_id::email::EmailStr::try_from("alice@rox.one".to_owned())
+                email_address: rox_user_id::email::EmailStr::try_from("alice@rox.one".to_owned())
                     .unwrap(),
                 display_name: Some("Alice Rox".to_owned()),
                 verified: true,
             },
             SendAsAddress {
-                email_address: macro_user_id::email::EmailStr::try_from("bob@rox.one".to_owned())
+                email_address: rox_user_id::email::EmailStr::try_from("bob@rox.one".to_owned())
                     .unwrap(),
                 display_name: Some("Bob Spoof".to_owned()),
                 verified: true,
             },
             SendAsAddress {
-                email_address: macro_user_id::email::EmailStr::try_from(
+                email_address: rox_user_id::email::EmailStr::try_from(
                     "suspended-carol@rox.one".to_owned(),
                 )
                 .unwrap(),
@@ -747,7 +747,7 @@ async fn outbound_sender_if_rox_and_provider_wrapper_allow_owner_and_reject_bloc
                 verified: true,
             },
             SendAsAddress {
-                email_address: macro_user_id::email::EmailStr::try_from("ghost@rox.one".to_owned())
+                email_address: rox_user_id::email::EmailStr::try_from("ghost@rox.one".to_owned())
                     .unwrap(),
                 display_name: None,
                 verified: true,
@@ -1263,18 +1263,18 @@ async fn pg_outbound_sender_verification_allows_active_owner_and_rejects_suspend
     let stub = StubSenderProvider {
         addresses: vec![
             SendAsAddress {
-                email_address: macro_user_id::email::EmailStr::try_from(alice_addr.clone())
+                email_address: rox_user_id::email::EmailStr::try_from(alice_addr.clone())
                     .unwrap(),
                 display_name: None,
                 verified: true,
             },
             SendAsAddress {
-                email_address: macro_user_id::email::EmailStr::try_from(bob_addr.clone()).unwrap(),
+                email_address: rox_user_id::email::EmailStr::try_from(bob_addr.clone()).unwrap(),
                 display_name: None,
                 verified: true,
             },
             SendAsAddress {
-                email_address: macro_user_id::email::EmailStr::try_from(carol_addr.clone())
+                email_address: rox_user_id::email::EmailStr::try_from(carol_addr.clone())
                     .unwrap(),
                 display_name: None,
                 verified: true,

@@ -4,7 +4,7 @@ use crate::domain::events::{
 };
 use email_api_client::domain::models::{EmailApiError, MessageWithCalendarParts};
 use email_utils::dedupe_emails;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use models_email::db::address::EmailRecipientType;
 use models_email::gmail::inbox_sync::{InboxSyncOperation, UpsertMessagePayload};
 use models_email::service::attachment::{
@@ -71,7 +71,7 @@ where
     R: InboxSyncImportRepository,
     G: InboxSyncImportGmail,
     Q: InboxSyncQueue,
-    E: MacroEventBroker + InboxSyncRefresher + InboxSyncImportEffects,
+    E: RoxEventBroker + InboxSyncRefresher + InboxSyncImportEffects,
 {
     match ctx
         .gmail
@@ -102,7 +102,7 @@ where
     R: InboxSyncImportRepository,
     G: InboxSyncImportGmail,
     Q: InboxSyncQueue,
-    E: MacroEventBroker + InboxSyncRefresher + InboxSyncImportEffects,
+    E: RoxEventBroker + InboxSyncRefresher + InboxSyncImportEffects,
 {
     // Snapshot the previous draft state before the upsert. Provider drafts are mutable,
     // and this state distinguishes a draft-to-sent transition from an unchanged message.

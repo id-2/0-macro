@@ -1,10 +1,10 @@
 use super::*;
-use crate::scheme::MacroScheme;
+use crate::scheme::RoxScheme;
 
 /// Mirrors the app's real config: the allowlist holds only the SPA's own
 /// origins, and the macro hosts are app-link hosts.
-fn test_plugin() -> MacroNavigationPlugin {
-    MacroNavigationPlugin::new(&[
+fn test_plugin() -> RoxNavigationPlugin {
+    RoxNavigationPlugin::new(&[
         "tauri://localhost",
         "http://tauri.localhost",
         "http://localhost:3000",
@@ -96,7 +96,7 @@ fn get_destination_internal_for_spa_origins() {
 /// in the webview — the app-link check runs before the allowlist.
 #[test]
 fn get_destination_app_link_wins_over_allowlist() {
-    let plugin = MacroNavigationPlugin::new(&["https://rox.one"])
+    let plugin = RoxNavigationPlugin::new(&["https://rox.one"])
         .unwrap()
         .with_app_link_hosts(&["rox.one"]);
     let app_url = Url::parse("https://rox.one/app/component/doc123").unwrap();
@@ -113,7 +113,7 @@ fn get_destination_app_link_wins_over_allowlist() {
 
 #[test]
 fn get_destination_no_app_link_hosts_keeps_old_behavior() {
-    let plugin = MacroNavigationPlugin::new(&["https://rox.one"]).unwrap();
+    let plugin = RoxNavigationPlugin::new(&["https://rox.one"]).unwrap();
     let url = Url::parse("https://rox.one/app/component/doc123").unwrap();
     assert!(matches!(
         plugin.get_destination(&url),
@@ -384,7 +384,7 @@ fn only_the_webviews_own_origins_load_in_the_webview() {
 #[test]
 fn from_url_extracts_correct_path_from_universal_link() {
     let url = Url::parse("https://rox.one/app/component/doc123").unwrap();
-    let result = MacroScheme::from_url(&url).unwrap();
+    let result = RoxScheme::from_url(&url).unwrap();
     assert_eq!(result.path(), "/component/doc123");
     assert_eq!(result.query(), None);
 }
@@ -392,7 +392,7 @@ fn from_url_extracts_correct_path_from_universal_link() {
 #[test]
 fn from_url_extracts_path_and_query_from_universal_link() {
     let url = Url::parse("https://rox.one/app/component/doc123?foo=bar").unwrap();
-    let result = MacroScheme::from_url(&url).unwrap();
+    let result = RoxScheme::from_url(&url).unwrap();
     assert_eq!(result.path(), "/component/doc123");
     assert_eq!(result.query(), Some("foo=bar"));
 }
@@ -400,7 +400,7 @@ fn from_url_extracts_path_and_query_from_universal_link() {
 #[test]
 fn from_url_keeps_the_fragment_of_a_universal_link() {
     let url = Url::parse("https://rox.one/app/booking/id?foo=bar#token").unwrap();
-    let result = MacroScheme::from_url(&url).unwrap();
+    let result = RoxScheme::from_url(&url).unwrap();
     assert_eq!(result.path(), "/booking/id");
     assert_eq!(result.query(), Some("foo=bar"));
     assert_eq!(result.fragment(), Some("token"));
@@ -409,12 +409,12 @@ fn from_url_keeps_the_fragment_of_a_universal_link() {
 #[test]
 fn from_url_reads_the_route_from_a_webview_fragment() {
     let url = Url::parse("tauri://localhost/#/app/booking/id#token").unwrap();
-    let result = MacroScheme::from_url(&url).unwrap();
+    let result = RoxScheme::from_url(&url).unwrap();
     assert_eq!(result.path(), "/booking/id");
     assert_eq!(result.fragment(), Some("token"));
 
     let url = Url::parse("tauri://localhost/#/mail?view=all").unwrap();
-    let result = MacroScheme::from_url(&url).unwrap();
+    let result = RoxScheme::from_url(&url).unwrap();
     assert_eq!(result.path(), "/mail");
     assert_eq!(result.query(), Some("view=all"));
     assert_eq!(result.fragment(), None);
@@ -423,14 +423,14 @@ fn from_url_reads_the_route_from_a_webview_fragment() {
 #[test]
 fn from_url_strips_bare_app_path() {
     let url = Url::parse("https://rox.one/app").unwrap();
-    let result = MacroScheme::from_url(&url).unwrap();
+    let result = RoxScheme::from_url(&url).unwrap();
     assert_eq!(result.path(), "/");
 }
 
 #[test]
 fn from_url_handles_nested_path() {
     let url = Url::parse("https://rox.one/app/component/nested/path/here").unwrap();
-    let result = MacroScheme::from_url(&url).unwrap();
+    let result = RoxScheme::from_url(&url).unwrap();
     assert_eq!(result.path(), "/component/nested/path/here");
 }
 

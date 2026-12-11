@@ -448,7 +448,7 @@ async fn recorded_turn_text_stays_out_of_the_prompt() {
         "anthropic/claude-opus-4-8",
         {
             let mut prompt = split_prompt("task A");
-            prompt.record(PromptSection::SdkDocs, "\n<macro_sdk>docs</macro_sdk>");
+            prompt.record(PromptSection::SdkDocs, "\n<rox_sdk>docs</rox_sdk>");
             prompt
         },
         "hi",
@@ -552,7 +552,7 @@ async fn other_providers_receive_the_prompt_joined_as_before() {
     for anthropic_only in [
         "defer_loading",
         "tool_reference",
-        "macro_prompt_layout",
+        "rox_prompt_layout",
         "cache_control",
     ] {
         assert!(!wire.contains(anthropic_only), "{anthropic_only} in {wire}");

@@ -4,7 +4,7 @@ import {
   useAuthorName,
 } from '@block-md/history/author';
 import { UserIcon } from '@core/component/UserIcon';
-import { getDisplayNameParts, macroIdToEmail, tryMacroId } from '@core/user';
+import { getDisplayNameParts, macroIdToEmail, tryRoxId } from '@core/user';
 import { formatRelativeTimestamp } from '@entity';
 import { useNodeBlameQuery } from '@queries/blame';
 import { createScheduled, debounce } from '@solid-primitives/scheduled';
@@ -26,7 +26,7 @@ function UserLine(props: { authorId: string; editedAt: Date }) {
   const name = useAuthorName(
     () => props.authorId,
     (userId) => {
-      const macroId = tryMacroId(userId);
+      const macroId = tryRoxId(userId);
       return (
         getDisplayNameParts(macroId).firstName ||
         (macroId ? macroIdToEmail(macroId) : userId)

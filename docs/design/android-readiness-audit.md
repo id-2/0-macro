@@ -8,7 +8,7 @@ Scope: parity with the current iPhone app, including sign-in/onboarding, messagi
 
 ## What can be reused
 
-- The checked-in Android Gradle project already uses `com.macro.app.prod`, SDK/target 36, minimum SDK 24, Firebase Messaging, and custom-scheme/HTTP App Link intent filters. See [Android Gradle configuration](../../apps/web/tauri/src-tauri/gen/android/app/build.gradle.kts) and [manifest](../../apps/web/tauri/src-tauri/gen/android/app/src/main/AndroidManifest.xml).
+- The checked-in Android Gradle project already uses `com.rox.one`, SDK/target 36, minimum SDK 24, Firebase Messaging, and custom-scheme/HTTP App Link intent filters. See [Android Gradle configuration](../../apps/web/tauri/src-tauri/gen/android/app/build.gradle.kts) and [manifest](../../apps/web/tauri/src-tauri/gen/android/app/src/main/AndroidManifest.xml).
 - The shared Solid frontend recognizes Android, has mobile layouts, and already routes native HTTP/WebSocket traffic through Tauri. There is Android safe-area initialization.
 - Native GraphQL caching and the bundle updater have cross-platform Rust implementations; the updater already reads Android's native build number.
 - Device registration, Android device models, an SNS FCM transport, and dev/prod FCM infrastructure exist. **Delivery is incomplete**, as detailed below.
@@ -68,9 +68,9 @@ Test Gboard and Samsung Keyboard, composition/non-Latin input, dictation, emoji,
 
 ### 6. Fix App Links and unify the WebView origin — P0, medium
 
-**Confirmed:** [assetlinks.json](../../apps/web/tauri/src-tauri/.well-known/assetlinks.json) names `com.tauri.dev`; the application ID is `com.macro.app.prod`. Intent filters already exist for rox.one, dev.rox.one, and staging.rox.one, but the deployed association files were not verified. The native-app service's dynamic verification model currently supplies iOS association data only.
+**Confirmed:** [assetlinks.json](../../apps/web/tauri/src-tauri/.well-known/assetlinks.json) names `com.tauri.dev`; the application ID is `com.rox.one`. Intent filters already exist for rox.one, dev.rox.one, and staging.rox.one, but the deployed association files were not verified. The native-app service's dynamic verification model currently supplies iOS association data only.
 
-There is also a concrete configuration mismatch to resolve: [lib.rs](../../apps/web/tauri/src-tauri/src/lib.rs) passes `https://tauri.localhost` to the custom protocol on Android, while its navigation allowlist includes only the HTTP form. [tauri.conf.json](../../apps/web/tauri/src-tauri/tauri.conf.json) does not enable `useHttpsScheme` (false by default in the pinned Tauri code), and [backend CORS](../../crates/macro_cors/src/lib.rs) includes HTTP, not HTTPS. This needs an actual device test to identify each failing request, but the inconsistent definitions are visible in source.
+There is also a concrete configuration mismatch to resolve: [lib.rs](../../apps/web/tauri/src-tauri/src/lib.rs) passes `https://tauri.localhost` to the custom protocol on Android, while its navigation allowlist includes only the HTTP form. [tauri.conf.json](../../apps/web/tauri/src-tauri/tauri.conf.json) does not enable `useHttpsScheme` (false by default in the pinned Tauri code), and [backend CORS](../../crates/rox_cors/src/lib.rs) includes HTTP, not HTTPS. This needs an actual device test to identify each failing request, but the inconsistent definitions are visible in source.
 
 **Do:** choose the origin before launch and align protocol rewriting, navigation, browser API requirements, cookies, CORS where applicable, workers, and asset URLs. Changing the origin later changes browser-storage identity. Publish correct association files for the selected hosts and **Play App Signing** certificate, with separate debug/dev associations as needed. [Android's verification guidance](https://developer.android.com/training/app-links/verify-applinks) also covers the stricter multi-host behavior on older versions.
 

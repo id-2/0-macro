@@ -24,7 +24,7 @@ checkout.
 
 ## Boundaries
 
-- Depends on: `macro_authorization` (axum), `rate_limit` (axum).
+- Depends on: `rox_authorization` (axum), `rate_limit` (axum).
 - Used by: `services/authentication_service`, which mounts the router in its
   `src/api.rs` and lists it in `src/api/swagger.rs`.
 

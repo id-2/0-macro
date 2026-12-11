@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use chrono::{DateTime, Utc};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 use super::Platform;
@@ -38,7 +38,7 @@ use crate::inbound::http::ports::{
 // ---------------------------------------------------------------------------- shared mapping
 
 /// A lifecycle actor for a user, person or program, with a fresh correlation id.
-pub(super) fn actor(user: &MacroUserIdStr<'static>, kind: ActorKind) -> Actor {
+pub(super) fn actor(user: &RoxUserIdStr<'static>, kind: ActorKind) -> Actor {
     Actor {
         user_id: UserId::new(user.as_ref()),
         kind,
@@ -48,7 +48,7 @@ pub(super) fn actor(user: &MacroUserIdStr<'static>, kind: ActorKind) -> Actor {
 
 /// An authority actor for a user.
 pub(super) fn authority_actor(
-    user: &MacroUserIdStr<'static>,
+    user: &RoxUserIdStr<'static>,
     kind: ActorKind,
     session: Option<Uuid>,
 ) -> AuthorityActor {
@@ -817,7 +817,7 @@ impl ExtensionLifecycle for HttpLifecycle {
             None => None,
             Some(row) => match (row.user_id, row.team_id) {
                 (Some(user), None) => Some(ProfileOwner::User(
-                    MacroUserIdStr::try_from(user).map_err(|_| ErrorCode::HostUnavailable)?,
+                    RoxUserIdStr::try_from(user).map_err(|_| ErrorCode::HostUnavailable)?,
                 )),
                 (None, Some(team)) => Some(ProfileOwner::Team(team)),
                 _ => return Err(ErrorCode::HostUnavailable.into()),

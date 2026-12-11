@@ -30,7 +30,7 @@ contacts, watch) behind a single public facade; most modules are
 
 ## Boundaries
 
-- Depends on: `models_email` (response/request types), `macro_service_urls`.
+- Depends on: `models_email` (response/request types), `rox_service_urls`.
 - Used by: `email_service`, `email_api_client`.
 
 ## Recipes

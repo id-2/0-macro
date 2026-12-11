@@ -71,7 +71,7 @@ vi.mock('@core/signal/profilePicture', () => ({
 
 vi.mock('@core/user', () => ({
   isAgentAccount: () => true,
-  tryMacroId: (identity: string) => identity,
+  tryRoxId: (identity: string) => identity,
   getDisplayName: (identity: string) =>
     mocks.displayNames.get(identity) ?? identity,
 }));

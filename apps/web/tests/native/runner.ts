@@ -16,7 +16,7 @@ import { startFixtureServer } from './fixtures/server';
 
 assert.equal(process.platform, 'linux', 'Linux is the initial driver target');
 assert.equal(
-  process.env.MACRO_E2E_NETNS,
+  process.env.ROX_E2E_NETNS,
   '1',
   'Use run.sh: native tests must have network isolation'
 );
@@ -138,7 +138,7 @@ try {
     {
       MODE: 'development',
       // The isolated fixture and Tauri dev URL both use loopback HTTP.
-      MACRO_DEV_HTTPS: 'false',
+      ROX_DEV_HTTPS: 'false',
       PORT: '3009',
       VITE_LOCAL_SERVERS: 'ALL',
       VITE_LOCAL_BACKEND_ORIGIN: fixture.origin,
@@ -208,7 +208,7 @@ try {
   await assertNativeRecords(browser);
   const cacheFile = resolve(
     process.env.XDG_DATA_HOME!,
-    'com.macro.app.e2e/graphql-cache/cache.turso'
+    'com.rox.one.e2e/graphql-cache/cache.turso'
   );
   assert(
     (await stat(cacheFile)).size > 0,

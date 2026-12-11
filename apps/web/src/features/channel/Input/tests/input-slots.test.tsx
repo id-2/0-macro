@@ -126,7 +126,7 @@ vi.mock('@core/cursor/flag', () => ({
 // Several service clients in StaticMarkdown's import graph build websocket
 // connections at module scope, which jsdom cannot do. Stub the builder so
 // every module-scope socket is inert.
-vi.mock('@macro-inc/collaboration/websocket', async (importOriginal) => {
+vi.mock('@rox-one/collaboration/websocket', async (importOriginal) => {
   const actual = await importOriginal<object>();
   const socket = {
     addEventListener: () => {},
@@ -363,8 +363,8 @@ vi.mock('@queries/messages/typing', () => ({
   usePostTypingUpdateMutation: () => ({ mutate: vi.fn() }),
 }));
 
-import { MACRO_AGENT_NAME } from '@core/constant/macroAgent';
-import { MACRO_NEW_PRINCIPAL_ID } from '@core/constant/macroNew';
+import { ROX_AGENT_NAME } from '@core/constant/macroAgent';
+import { ROX_NEW_PRINCIPAL_ID } from '@core/constant/macroNew';
 import { codexMentionUser, cursorMentionUser } from '../../macroAi';
 import { ThreadReplyChannelInput } from '../../Thread/ThreadReplyChannelInput';
 import { createInputAttachmentTracker } from '../attachment-tracker';
@@ -540,9 +540,9 @@ describe('Input slots', () => {
     const users = editorMocks.mentionUsers?.() ?? [];
     expect(
       users
-        .filter((user) => user.name === MACRO_AGENT_NAME)
+        .filter((user) => user.name === ROX_AGENT_NAME)
         .map((user) => user.id)
-    ).toEqual([MACRO_NEW_PRINCIPAL_ID]);
+    ).toEqual([ROX_NEW_PRINCIPAL_ID]);
     expect(users.map((user) => user.id)).toEqual(
       expect.arrayContaining(['bot|owned', 'bot|team'])
     );
@@ -553,12 +553,12 @@ describe('Input slots', () => {
     expect(
       editorMocks
         .mentionUsers?.()
-        .filter((user) => user.name === MACRO_AGENT_NAME)
+        .filter((user) => user.name === ROX_AGENT_NAME)
     ).toEqual([
       {
-        id: MACRO_NEW_PRINCIPAL_ID,
-        name: MACRO_AGENT_NAME,
-        email: MACRO_AGENT_NAME,
+        id: ROX_NEW_PRINCIPAL_ID,
+        name: ROX_AGENT_NAME,
+        email: ROX_AGENT_NAME,
       },
     ]);
   });

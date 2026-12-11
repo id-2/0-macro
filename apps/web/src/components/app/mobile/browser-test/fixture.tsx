@@ -24,7 +24,7 @@ import {
 } from '@ui';
 import { createSignal, getOwner, Match, onMount, Show, Switch } from 'solid-js';
 import { render } from 'solid-js/web';
-import { macroLightTheme } from '../../../../features/theme/themes/macro-light';
+import { macroLightTheme } from '../../../../features/theme/themes/rox-light';
 import { ConfirmDrawer } from '../ConfirmDrawer';
 import { MobileDrawer } from '../MobileDrawer';
 import { PickerSheet } from '../PickerSheet';

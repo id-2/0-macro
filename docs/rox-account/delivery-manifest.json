@@ -122,15 +122,15 @@
       "status": "verified_local",
       "repository_commits": ["id-2/0-macro:070e6b9ba3", "id-2/0-macro:b3db71964a", "id-2/0-macro:aae78f9ecc"],
       "changed_paths": [
-        "crates/macro_db_client/migrations/20261211000100_rox_account_identity.sql",
-        "crates/macro_user_id/src/staff.rs",
-        "crates/macro_user_id/src/user_id.rs",
+        "crates/rox_db_client/migrations/20261211000100_rox_account_identity.sql",
+        "crates/rox_user_id/src/staff.rs",
+        "crates/rox_user_id/src/user_id.rs",
         "crates/generic_email_domains/src/lib.rs",
         "services/authentication_service/src/service/signup_policy.rs",
         "services/authentication_service/src/server.rs"
       ],
       "checks": [
-        "macro_user_id 28/28, generic_email_domains 6/6, agent_egress 149/149, gtm_invite 44/44, system_status 10/10, onboarding 6/6, macro_db_client::user::account 2/2, signup_policy 16/16",
+        "macro_user_id 28/28, generic_email_domains 6/6, agent_egress 149/149, gtm_invite 44/44, system_status 10/10, onboarding 6/6, rox_db_client::user::account 2/2, signup_policy 16/16",
         "T23 migrations 2x idempotency on PG 18.7"
       ],
       "evidence": ["T01/T02 verified: immutable account_id, managed StaffRegistry, @rox.one domain trust & auto-join closed."],
@@ -148,9 +148,9 @@
         "id-2/0-macro:056f46d4d9"
       ],
       "changed_paths": [
-        "crates/macro_db_client/migrations/20261211000200_rox_webauthn_and_handles.sql",
-        "crates/macro_db_client/migrations/20261211000600_rox_multi_replica_state.sql",
-        "crates/macro_auth/src/constant.rs",
+        "crates/rox_db_client/migrations/20261211000200_rox_webauthn_and_handles.sql",
+        "crates/rox_db_client/migrations/20261211000600_rox_multi_replica_state.sql",
+        "crates/rox_auth/src/constant.rs",
         "services/authentication_service/src/service/webauthn.rs",
         "services/authentication_service/src/api/login/passkey.rs",
         "services/authentication_service/src/api/oauth/passwordless_callback.rs",
@@ -158,7 +158,7 @@
         "apps/web/src/features/auth/*"
       ],
       "checks": [
-        "macro_auth 28/28",
+        "rox_auth 28/28",
         "authentication_service webauthn+passkey+passwordless_callback 22/22 incl. multi-replica PG rox_registration_sessions test",
         "apps/web auth tests 36/36, tsc 0 errors"
       ],
@@ -172,9 +172,9 @@
       "status": "verified_local",
       "repository_commits": ["id-2/0-macro:070e6b9ba3", "id-2/0-macro:e6a85cbe05", "id-2/0-macro:aae78f9ecc"],
       "changed_paths": [
-        "crates/macro_user_id/src/handle.rs",
-        "crates/macro_db_client/src/user/handles.rs",
-        "crates/macro_db_client/tests/handles_t05.rs",
+        "crates/rox_user_id/src/handle.rs",
+        "crates/rox_db_client/src/user/handles.rs",
+        "crates/rox_db_client/tests/handles_t05.rs",
         "services/authentication_service/src/api/registration/handles.rs",
         "apps/web/src/lib/core/constant/mailbox-handle.ts"
       ],
@@ -194,7 +194,7 @@
         "id-2/0-macro:056f46d4d9"
       ],
       "changed_paths": [
-        "crates/macro_db_client/migrations/20261211000300_rox_provisioning_outbox.sql",
+        "crates/rox_db_client/migrations/20261211000300_rox_provisioning_outbox.sql",
         "services/authentication_service/src/service/activation.rs",
         "services/authentication_service/src/service/provisioning.rs",
         "services/authentication_service/src/api/registration/complete.rs",
@@ -219,7 +219,7 @@
         "id-2/0-macro:056f46d4d9"
       ],
       "changed_paths": [
-        "crates/macro_db_client/migrations/20261211000600_rox_multi_replica_state.sql",
+        "crates/rox_db_client/migrations/20261211000600_rox_multi_replica_state.sql",
         "services/email_service/src/outbound/rox_provisioning.rs",
         "services/email_service/src/outbound/scheduled_delivery.rs",
         "services/email_service/src/api/email/inbound.rs",
@@ -247,8 +247,8 @@
         "id-2/0-macro:056f46d4d9"
       ],
       "changed_paths": [
-        "crates/macro_db_client/migrations/20261211000400_rox_profiles_social_teams.sql",
-        "crates/macro_db_client/migrations/20261211000600_rox_multi_replica_state.sql",
+        "crates/rox_db_client/migrations/20261211000400_rox_profiles_social_teams.sql",
+        "crates/rox_db_client/migrations/20261211000600_rox_multi_replica_state.sql",
         "crates/teams/src/domain/team_service/invite_link_v2.rs",
         "crates/teams/src/domain/team_service/applications.rs",
         "crates/teams/tests/rox_teams_t08_t09.rs"
@@ -300,7 +300,7 @@
       "status": "verified_local",
       "repository_commits": ["id-2/0-macro:070e6b9ba3", "id-2/0-macro:c0042e101d"],
       "changed_paths": [
-        "crates/macro_db_client/migrations/20261211000500_rox_storage_quotas_and_drive.sql",
+        "crates/rox_db_client/migrations/20261211000500_rox_storage_quotas_and_drive.sql",
         "crates/user_quota/src/storage_quota.rs",
         "crates/user_quota/src/storage_quota/pg.rs"
       ],
@@ -353,12 +353,12 @@
       ],
       "changed_paths": [
         "crates/user_api_key/src/lib.rs",
-        "crates/macro_authorization/src/outbound/pg_user_api_key_authorization.rs",
+        "crates/rox_authorization/src/outbound/pg_user_api_key_authorization.rs",
         "services/authentication_service/src/service/inference_keys.rs",
         "services/authentication_service/src/api/inference_keys.rs"
       ],
       "checks": [
-        "user_api_key 3/3, macro_authorization 5/5, authentication_service inference_keys 8/8, omniroute-ops 150/150"
+        "user_api_key 3/3, rox_authorization 5/5, authentication_service inference_keys 8/8, omniroute-ops 150/150"
       ],
       "evidence": ["T17/T18/T19 verified: OmniRoute Core keys client, one-time plaintextKeyOnce claim (Cache-Control: no-store), global cross-key rejection."],
       "unverified": ["Live staging roundtrip with deployed OmniRoute Core."],
@@ -413,7 +413,7 @@
         "services/authentication_service/src/*",
         "services/email_service/src/*",
         "services/contacts_service/src/*",
-        "crates/macro_authorization/src/*",
+        "crates/rox_authorization/src/*",
         "crates/teams/src/*",
         "crates/channels/src/*",
         "crates/contacts/src/*",

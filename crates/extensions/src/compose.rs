@@ -20,8 +20,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use macro_authorization::MacroAuthorizationState;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_authorization::RoxAuthorizationState;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 
 use crate::domain::authority::capability::{Capability, CapabilityStatus, Target};
@@ -334,7 +334,7 @@ pub struct NoCallerRights;
 impl CallerRights for NoCallerRights {
     async fn holds(
         &self,
-        _user: &MacroUserIdStr<'_>,
+        _user: &RoxUserIdStr<'_>,
         _capability: Capability,
         _target: &Target,
     ) -> Result<bool, AuthorityError> {
@@ -477,7 +477,7 @@ impl Platform {
     #[must_use]
     pub fn router_state<A>(
         self: &Arc<Self>,
-        authorization: MacroAuthorizationState<A>,
+        authorization: RoxAuthorizationState<A>,
     ) -> ExtensionRouterState<A> {
         ExtensionRouterState {
             lifecycle: Arc::new(http::HttpLifecycle::new(self.clone())),

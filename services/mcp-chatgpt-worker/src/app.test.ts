@@ -4,11 +4,11 @@ import { parseConfig } from './config';
 
 const BINDINGS = {
   ENVIRONMENT: 'test',
-  MACRO_ENV: 'dev',
+  ROX_ENV: 'dev',
   RESOURCE_URL: 'https://mcp-chatgpt.test/mcp',
   AUTHORIZATION_SERVER_URL: 'https://auth.test',
   TOOL_GROUPING: 'entity',
-  MACRO_HOSTS: JSON.stringify({
+  ROX_HOSTS: JSON.stringify({
     storage: 'https://storage.test',
     auth: 'https://auth-service.test',
   }),
@@ -364,7 +364,7 @@ describe('createHandler', () => {
         parseConfig({ ...withoutKey, PERSON_TOKEN_KEY: 'short' })
       ).toThrow('PERSON_TOKEN_KEY');
       expect(() =>
-        parseConfig({ ...withoutKey, MACRO_ENV: 'local' })
+        parseConfig({ ...withoutKey, ROX_ENV: 'local' })
       ).not.toThrow();
     });
   });

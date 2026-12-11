@@ -2,7 +2,7 @@
 //! single-use invite-to-intent exchange (`team_invite_intents`).
 
 use chrono::{DateTime, Duration, Utc};
-use macro_user_id::handle::MailboxHandle;
+use rox_user_id::handle::MailboxHandle;
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 

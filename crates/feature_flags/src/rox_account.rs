@@ -114,7 +114,7 @@ impl RoxAccountFlags {
 
     /// Read staged account flags from an environment-variable lookup function.
     ///
-    /// Composition roots typically pass `|key| macro_env_var::optional_read_env_var(key).ok().flatten()`
+    /// Composition roots typically pass `|key| rox_env_var::optional_read_env_var(key).ok().flatten()`
     /// so `APP_SECRETS_JSON` overrides are honored. Truthy values are `"1"`, `"true"`, `"yes"`,
     /// and `"on"` (ASCII case-insensitive). Missing or unrecognized values fail closed (`false`).
     pub fn from_env_lookup<F>(mut lookup: F) -> Self

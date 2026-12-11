@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Rox",
   "version": "../../package.json",
-  "identifier": "com.macro.app.prod",
+  "identifier": "com.rox.one",
   "build": {
     "frontendDist": "../../dist",
     "devUrl": "http://localhost:3000",
@@ -59,7 +59,7 @@
       "../src-tauri/icons/32x32.png",
       "../src-tauri/icons/128x128.png",
       "../src-tauri/icons/128x128@2x.png",
-      "../src-tauri/icons/macos/Macro.icns"
+      "../src-tauri/icons/macos/Rox.icns"
     ],
     "macOS": {
       "entitlements": "entitlements.plist",

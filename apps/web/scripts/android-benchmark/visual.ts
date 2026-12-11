@@ -28,7 +28,7 @@ const { values: options } = parseArgs({
     iterations: { type: 'string', default: '5' },
     targets: {
       type: 'string',
-      default: join(homedir(), '.config/macro-android-benchmark/targets.json'),
+      default: join(homedir(), '.config/rox-android-benchmark/targets.json'),
     },
     out: { type: 'string', default: 'android-benchmark-results' },
     port: { type: 'string', default: '9333' },

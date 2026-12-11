@@ -1,5 +1,5 @@
 use super::*;
-use macro_event_broker::{Event, MessageParts};
+use rox_event_broker::{Event, MessageParts};
 use user_events::UserPictureChangedMetadata;
 
 struct TestMessage<'a> {
@@ -23,7 +23,7 @@ impl MessageParts for TestMessage<'_> {
 
 fn picture_changed() -> UserTopicEvent {
     UserTopicEvent::PictureChanged(UserPictureChangedMetadata {
-        user_id: MacroUserIdStr::try_from("macro|owner@example.com".to_string()).unwrap(),
+        user_id: RoxUserIdStr::try_from("macro|owner@example.com".to_string()).unwrap(),
         file_id: Some("file".to_string()),
         url: None,
     })

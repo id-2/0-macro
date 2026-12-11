@@ -10,7 +10,7 @@ use support::{first_message, html, set_signature, wait_for_wire};
 /// The class the server wraps an injected signature in.
 const SIGNATURE_MARKER: &str = "macro-email-signature";
 /// The class of the quoted thread under a reply.
-const QUOTE_MARKER: &str = "macro_quote";
+const QUOTE_MARKER: &str = "rox_quote";
 /// The blank line the server puts between the message and the signature.
 const SPACER: &str = "<div><br></div>";
 /// A three-line signature as the signature editor saves it: every paragraph

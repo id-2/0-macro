@@ -1,6 +1,6 @@
 use super::*;
 
-const CONTEXT: &str = r#"import type { Macro } from '@macro-inc/sdk';
+const CONTEXT: &str = r#"import type { Macro } from '@rox-one/sdk';
 declare global {
   interface StepContext { macro: Macro; trigger: Record<string, unknown> }
 }

@@ -6,15 +6,15 @@ use super::ids::{
     ProfileId, TeamId,
 };
 use chrono::{DateTime, Utc};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-/// The authenticated caller. Built by the inbound adapter from `MacroAuthorization` only.
+/// The authenticated caller. Built by the inbound adapter from `RoxAuthorization` only.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Actor {
     /// The user whose rights the call uses. An agent teammate is a user.
-    pub user: MacroUserIdStr<'static>,
+    pub user: RoxUserIdStr<'static>,
     /// Person in a signed-in session, or a program.
     pub kind: ActorKind,
     /// Agent session the call runs in, from the host credential. Serves `session` grants.
@@ -48,7 +48,7 @@ pub struct InstallView {
     /// Active version.
     pub version: String,
     /// Owner user of a personal profile (`extension_profiles.user_id`); `None` for a team profile.
-    pub owner_user: Option<MacroUserIdStr<'static>>,
+    pub owner_user: Option<RoxUserIdStr<'static>>,
     /// Team that owns the profile; `None` for a personal profile.
     pub team: Option<TeamId>,
     /// Whether the install is enabled.
@@ -78,7 +78,7 @@ pub struct Grant {
     /// Install it belongs to.
     pub install: InstallId,
     /// User it serves (for `Team`, the granter).
-    pub user: MacroUserIdStr<'static>,
+    pub user: RoxUserIdStr<'static>,
     /// Audience.
     pub audience: Audience,
     /// Capability.
@@ -414,7 +414,7 @@ pub struct AuditEntry {
     /// Action.
     pub action: AuditAction,
     /// Caller user, when one exists.
-    pub actor: Option<MacroUserIdStr<'static>>,
+    pub actor: Option<RoxUserIdStr<'static>>,
     /// Install.
     pub install: Option<InstallId>,
     /// Profile.

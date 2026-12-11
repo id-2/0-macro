@@ -5,16 +5,16 @@ Solid, application, thread, block, query, authentication, or transport dependenc
 
 There are two entry points:
 
-- `@macro-inc/email-renderer`: deterministic HTML/CSS preparation, quote and
+- `@rox-one/email-renderer`: deterministic HTML/CSS preparation, quote and
   signature selection, and serializable output. It runs in Node without DOM APIs.
-- `@macro-inc/email-renderer/browser`: Shadow DOM mounting, computed color
+- `@rox-one/email-renderer/browser`: Shadow DOM mounting, computed color
   adaptation, font normalization, wide-content scrolling, image visibility, and
   cleanup.
   It requires a browser, but no framework.
 
 ```ts
-import { prepareEmailBody } from '@macro-inc/email-renderer';
-import { mountEmailBody } from '@macro-inc/email-renderer/browser';
+import { prepareEmailBody } from '@rox-one/email-renderer';
+import { mountEmailBody } from '@rox-one/email-renderer/browser';
 
 const body = prepareEmailBody(
   { html, replylessHtml, text },
@@ -80,7 +80,7 @@ There is no implicit fetch client or native-platform detection in this package.
   literally with preserved line breaks when using this package directly. The
   application's plaintext fallback retains its existing Markdown renderer.
 - Prefer supplied replyless HTML. If absent/empty, derive it by removing the
-  first recognized `.macro_quote`; otherwise show the full body. Missing
+  first recognized `.rox_quote`; otherwise show the full body. Missing
   generated replyless data must never blank a valid HTML message.
 - Collapse recognized Gmail and Rox signatures and trailing breaks by default.
   `showQuotedContent` restores the original body, signature, and trailing breaks.

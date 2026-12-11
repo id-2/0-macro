@@ -41,7 +41,7 @@
 			"database_id": "a040e03d-dacc-4d84-afca-5b34c6a26f81"
 		},
 		{
-			"binding": "macro_cla",
+			"binding": "rox_cla",
 			"database_name": "macro-cla",
 			"database_id": "a040e03d-dacc-4d84-afca-5b34c6a26f81",
 			"remote": true
@@ -54,7 +54,7 @@
 		},
 		{
 			"bucket_name": "macro-cla-exports",
-			"binding": "macro_cla_exports",
+			"binding": "rox_cla_exports",
 			"remote": true
 		}
 	],

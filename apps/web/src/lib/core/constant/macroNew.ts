@@ -1,16 +1,16 @@
 /**
  * Identity for the agent-session half of Rox. Mirrors
- * `bot_id::MACRO_NEW_BOT_ID` on the backend. A distinct bot from the classic
+ * `bot_id::ROX_NEW_BOT_ID` on the backend. A distinct bot from the classic
  * chat reply (see `macroAgent.ts`) because one id cannot mean both, but not a
  * distinct persona: both are "Rox", and a `@macro` mention targets this one.
  */
-export const MACRO_NEW_BOT_ID = '00000000-0000-0000-0000-00000000a2a2';
+export const ROX_NEW_BOT_ID = '00000000-0000-0000-0000-00000000a2a2';
 
 /**
  * Canonical principal id for the agent-session Rox bot, matching the
  * `bot|<uuid>` form used for bot senders and participants everywhere else.
  */
-export const MACRO_NEW_PRINCIPAL_ID = `bot|${MACRO_NEW_BOT_ID}`;
+export const ROX_NEW_PRINCIPAL_ID = `bot|${ROX_NEW_BOT_ID}`;
 
 /**
  * Whether an id refers to the agent-session Rox bot. Accepts both the bare
@@ -19,5 +19,5 @@ export const MACRO_NEW_PRINCIPAL_ID = `bot|${MACRO_NEW_BOT_ID}`;
 export function isMacroNewId(id: string | undefined): boolean {
   if (!id) return false;
   const bare = id.startsWith('bot|') ? id.slice('bot|'.length) : id;
-  return bare === MACRO_NEW_BOT_ID;
+  return bare === ROX_NEW_BOT_ID;
 }

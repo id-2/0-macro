@@ -26,7 +26,7 @@ fn event() -> EventType {
         description: String::new(),
         duration_minutes: 30,
         location: String::new(),
-        macro_call: false,
+        rox_call: false,
         google_meet: false,
         enabled: true,
         schedule_id: Uuid::nil(),
@@ -266,7 +266,7 @@ fn saved_links_without_a_macro_call_keep_google_meet() {
     }))
     .unwrap();
     assert!(event.google_meet);
-    assert!(!event.macro_call);
+    assert!(!event.rox_call);
 }
 
 #[test]
@@ -280,7 +280,7 @@ fn a_link_cannot_request_both_a_macro_call_and_google_meet() {
         event_types: vec![event()],
         revision: 0,
     };
-    profile.event_types[0].macro_call = true;
+    profile.event_types[0].rox_call = true;
     assert!(validate_profile(&profile, true).is_ok());
     profile.event_types[0].google_meet = true;
     assert!(validate_profile(&profile, true).is_err());

@@ -61,7 +61,7 @@ async function searchFindsThread(
   const hit = (text: string) => ({
     message_id: withText(messages, text).db_id,
     highlight: {
-      content: [text.replace('zeppelin', '<macro_em>zeppelin</macro_em>')],
+      content: [text.replace('zeppelin', '<rox_em>zeppelin</rox_em>')],
     },
     pretty_sender: 'Grace',
     sender: 'grace@example.com',

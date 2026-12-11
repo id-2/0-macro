@@ -1,5 +1,5 @@
 // SolidJS views for `rox.chat-styling` (B20).
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import { buildSlotMap, normalizeChatStylingSettings } from './styling';
 
 function readSettingsRecord(props: ComponentProps): Record<string, unknown> {

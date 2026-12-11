@@ -84,11 +84,11 @@ impl DriveOwnerPolicy {
 
     /// Loads expected owner email and pinned `permissionId` from process environment / `APP_SECRETS_JSON`.
     pub fn from_env(env_name: impl Into<String>) -> Result<Self, StorageError> {
-        let expected_owner_email = macro_env_var::read_env_var(ROX_DRIVE_EXPECTED_OWNER_ENV)
+        let expected_owner_email = rox_env_var::read_env_var(ROX_DRIVE_EXPECTED_OWNER_ENV)
             .map_err(|_| {
                 StorageError::Configuration(format!("missing {ROX_DRIVE_EXPECTED_OWNER_ENV}"))
             })?;
-        let expected_owner_permission_id = macro_env_var::read_env_var(
+        let expected_owner_permission_id = rox_env_var::read_env_var(
             ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID_ENV,
         )
         .map_err(|_| {

@@ -1,5 +1,5 @@
 // Client-side model for `rox.ext-catalog-sources` (D16).
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export interface CatalogSourceConfig {
   readonly url: string;

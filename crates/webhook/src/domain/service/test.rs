@@ -8,8 +8,8 @@ use crate::domain::{
     ports::{WebhookError, WebhookRepo, WebhookService, WebhookValidationClient},
 };
 use chrono::Utc;
-use macro_event_broker::{EventBrokerError, MacroEvent, MacroEventBroker, NoopMacroEventBroker};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_event_broker::{EventBrokerError, RoxEvent, RoxEventBroker, NoopMacroEventBroker};
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::json;
 use std::{
     collections::BTreeMap,
@@ -83,7 +83,7 @@ impl WebhookRepo for FakeRepo {
 
     async fn create_webhook(
         &self,
-        created_by_user_id: MacroUserIdStr<'static>,
+        created_by_user_id: RoxUserIdStr<'static>,
         workspace_id: String,
         request: CreateWebhookRequest,
         _signing_secret: String,
@@ -247,7 +247,7 @@ impl WebhookRepo for FakeRepo {
 
     async fn get_user_team_workspace_id(
         &self,
-        _user_id: MacroUserIdStr<'static>,
+        _user_id: RoxUserIdStr<'static>,
     ) -> Result<Option<String>, Self::Err> {
         let state = self.state.lock().await;
         if state.team_lookup_fails {
@@ -283,8 +283,8 @@ impl TestEventBroker {
     }
 }
 
-impl MacroEventBroker for TestEventBroker {
-    fn send_event<E: MacroEvent + ?Sized>(
+impl RoxEventBroker for TestEventBroker {
+    fn send_event<E: RoxEvent + ?Sized>(
         &self,
         event: &E,
     ) -> Result<tokio::task::JoinHandle<Result<(), EventBrokerError>>, EventBrokerError> {
@@ -365,8 +365,8 @@ impl WebhookValidationClient for FakeValidationClient {
     }
 }
 
-fn caller() -> MacroUserIdStr<'static> {
-    MacroUserIdStr::try_from_email("user@example.com").unwrap()
+fn caller() -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from_email("user@example.com").unwrap()
 }
 
 fn valid_filters() -> WebhookFilters {
@@ -401,7 +401,7 @@ fn patch_request() -> PatchWebhookRequest {
 }
 
 fn webhook_from_create(
-    created_by_user_id: MacroUserIdStr<'static>,
+    created_by_user_id: RoxUserIdStr<'static>,
     workspace_id: String,
     request: CreateWebhookRequest,
 ) -> Webhook {

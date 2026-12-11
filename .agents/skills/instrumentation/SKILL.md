@@ -35,7 +35,7 @@ by on the root.
 
 ## Frontend and Cloudflare Workers
 
-Use the `@macro-inc/observability` facade (`packages/observability`); never
+Use the `@rox-one/observability` facade (`packages/observability`); never
 import OpenTelemetry directly.
 
 - `Telemetry.span(name, fn)` for a phase; `span.span(name, fn)` for a child.
@@ -55,7 +55,7 @@ import OpenTelemetry directly.
 - Transports without headers carry `span.traceparent()` another way, such as a
   WebSocket query parameter.
 - Workers wrap their handler with `instrument()` and `createWorkerTraceConfig`
-  from `@macro-inc/observability/worker`, which adopts the incoming
+  from `@rox-one/observability/worker`, which adopts the incoming
   `traceparent`.
 
 ## Frontend view loading
@@ -197,8 +197,8 @@ telemetry with its own volume budget.
 
 ## Rust services
 
-- HTTP handlers already get spans from `macro_tower_layers`; outbound HTTP calls
-  `macro_tower_layers::inject_trace_headers`.
+- HTTP handlers already get spans from `rox_tower_layers`; outbound HTTP calls
+  `rox_tower_layers::inject_trace_headers`.
 - `#[tracing::instrument(skip_all, fields(document_id = %id), err)]` on domain
   operations and outbound adapters (CS-22: `err` only on `Result`, no
   `level = "info"`).

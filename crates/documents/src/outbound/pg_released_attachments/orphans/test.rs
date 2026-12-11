@@ -3,7 +3,7 @@ use crate::domain::released_attachments::ReleasedAttachmentRepo;
 use crate::domain::released_attachments::orphans::{
     OrphanCause, OrphanedAttachmentScan, ScanCounts, ScanOptions, ScanProgress, ScanProgressStore,
 };
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{Pool, Postgres};
 use std::sync::Mutex;
 
@@ -174,7 +174,7 @@ fn options(page_size: u32) -> ScanOptions {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn the_walk_finds_each_live_unlinked_document_with_a_thread_source_and_why(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -240,7 +240,7 @@ async fn the_walk_finds_each_live_unlinked_document_with_a_thread_source_and_why
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_page_checks_every_entity_in_its_window_whole(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -268,7 +268,7 @@ async fn a_page_checks_every_entity_in_its_window_whole(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn the_drain_preview_applies_its_adoption_checks_and_writes_nothing(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -303,7 +303,7 @@ async fn the_drain_preview_applies_its_adoption_checks_and_writes_nothing(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn enqueue_queues_each_document_once_and_notify_wakes_the_drain(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -340,7 +340,7 @@ async fn enqueue_queues_each_document_once_and_notify_wakes_the_drain(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_dry_run_counts_the_orphans_and_writes_nothing(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -376,7 +376,7 @@ async fn a_dry_run_counts_the_orphans_and_writes_nothing(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn an_applied_scan_queues_every_orphan_and_the_drain_settles_them(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {

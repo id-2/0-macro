@@ -7,8 +7,8 @@ use axum::http::Request;
 use axum::http::StatusCode;
 use axum::routing::get;
 use http_body_util::BodyExt;
-use macro_auth::headers::{AccessTokenCookieExtractor, AccessTokenExtractor};
-use macro_auth::middleware::decode_jwt::JwtValidationArgs;
+use rox_auth::headers::{AccessTokenCookieExtractor, AccessTokenExtractor};
+use rox_auth::middleware::decode_jwt::JwtValidationArgs;
 use tower::util::ServiceExt;
 
 use super::*;
@@ -41,7 +41,7 @@ fn create_access_token(
         "email": email,
         "fusion_user_id": "fusion_testing",
         "macro_user_id": format!("macro|{email}"),
-        "macro_organization_id": 1,
+        "rox_organization_id": 1,
     });
 
     let mut header = jsonwebtoken::Header::new(jsonwebtoken::Algorithm::HS256);
@@ -81,7 +81,7 @@ fn expired_token() -> String {
 
 fn no_params() -> Params {
     Params {
-        macro_api_token: None,
+        rox_api_token: None,
     }
 }
 
@@ -104,7 +104,7 @@ fn query_extractor_decodes_percent_encoded_token() {
     let encoded = format!("macro-api-token={}", urlencoding::encode(token));
 
     let params: Params = serde_urlencoded::from_str(&encoded).unwrap();
-    assert_eq!(params.macro_api_token.as_deref(), Some(token));
+    assert_eq!(params.rox_api_token.as_deref(), Some(token));
 }
 
 /// The old code collected into a `HashMap<String, String>` via
@@ -126,7 +126,7 @@ fn query_extractor_matches_form_urlencoded_parse() {
 
     assert_eq!(
         old.get("macro-api-token").unwrap(),
-        new.macro_api_token.as_ref().unwrap()
+        new.rox_api_token.as_ref().unwrap()
     );
 }
 
@@ -142,7 +142,7 @@ fn query_extractor_decodes_special_characters() {
     let new: Params = serde_urlencoded::from_str(query).unwrap();
 
     assert_eq!(old.get("macro-api-token").unwrap(), "a+b=c");
-    assert_eq!(new.macro_api_token.as_deref(), Some("a+b=c"));
+    assert_eq!(new.rox_api_token.as_deref(), Some("a+b=c"));
 }
 
 // ---------------------------------------------------------------------------
@@ -189,7 +189,7 @@ fn valid_token_via_query_param_returns_decoded_jwt() {
     let args = test_args();
     let token = valid_token();
     let params = Params {
-        macro_api_token: Some(token),
+        rox_api_token: Some(token),
     };
     // Even with no header extractor, query param should work
     let jwt = DecodedJwt::new(no_extractor(), params, &args).unwrap();
@@ -202,7 +202,7 @@ fn query_param_takes_precedence_over_header() {
     let args = test_args();
     let good_token = valid_token();
     let params = Params {
-        macro_api_token: Some(good_token),
+        rox_api_token: Some(good_token),
     };
     // Header has garbage, but query param has a valid token — query wins
     let jwt = DecodedJwt::new(extractor_from_token("garbage"), params, &args).unwrap();

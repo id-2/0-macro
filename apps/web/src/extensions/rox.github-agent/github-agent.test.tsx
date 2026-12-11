@@ -1,7 +1,7 @@
 // Web tests for `rox.github-agent` (B04): acceptance, negative, revoke/cleanup, diagnose, rollback.
 
-import type { ExtensionManifest, Host } from '@macro-inc/extension-sdk';
-import { createTestHost } from '@macro-inc/extension-sdk/testing';
+import type { ExtensionManifest, Host } from '@rox-one/extension-sdk';
+import { createTestHost } from '@rox-one/extension-sdk/testing';
 import { render } from '@solidjs/testing-library';
 import { describe, expect, it } from 'vitest';
 import moduleCurrent from './index';

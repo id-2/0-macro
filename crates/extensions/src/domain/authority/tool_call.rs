@@ -14,7 +14,7 @@ use crate::domain::journal::scrub_secrets;
 use crate::domain::models::ErrorCode;
 use async_trait::async_trait;
 use harness_id::HarnessId;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::time::Duration;
@@ -54,7 +54,7 @@ pub struct ToolCallContext {
     /// Agent session id.
     pub session_id: Uuid,
     /// Acting user from host credential (never from tool arguments).
-    pub acting_user: MacroUserIdStr<'static>,
+    pub acting_user: RoxUserIdStr<'static>,
     /// Whether the turn was initiated by the session owner.
     pub turn_started_by_owner: bool,
     /// Active runtime kind.

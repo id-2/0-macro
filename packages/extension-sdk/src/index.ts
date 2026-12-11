@@ -1,4 +1,4 @@
-// Author surface of @macro-inc/extension-sdk, v0.2. Types only, plus
+// Author surface of @rox-one/extension-sdk, v0.2. Types only, plus
 // `defineExtension`, which returns its argument. Manifest types come from
 // ./generated/manifest.ts, the specta output of crates/extension_manifest;
 // nothing here restates them.

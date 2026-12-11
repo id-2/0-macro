@@ -11,16 +11,16 @@ use axum::{
 };
 use entity_access::{domain::service::EntityAccessServiceImpl, outbound::PgAccessRepository};
 use harness_id::HarnessId;
-use macro_authorization::{
+use rox_authorization::{
     AuthorizedUserApiKey, CredentialOrigin, HARNESS_TOKEN_HEADER, HarnessAuthentication,
     HarnessAuthorizationOwner, HarnessAuthorizer, INTERNAL_API_KEY_HEADER,
-    INTERNAL_MACRO_USER_ID_HEADER, InternalAuthConfig, JwtValidator, MacroAuthorizationError,
-    MacroAuthorizationServiceImpl, MacroAuthorizationState, MacroUserAuthentication,
+    INTERNAL_MACRO_USER_ID_HEADER, InternalAuthConfig, JwtValidator, RoxAuthorizationError,
+    RoxAuthorizationServiceImpl, RoxAuthorizationState, RoxUserAuthentication,
     NoBotAuthorizer, USER_API_KEY_HEADER, UserApiKeyAuthorizer, ValidatedCredential,
     ValidatedIdentity,
 };
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
+use rox_user_id::user_id::RoxUserIdStr;
 use model_user::UserContext;
 use rootcause::Report;
 use serde_json::{Value, json};
@@ -51,7 +51,7 @@ impl JwtValidator for FixtureCredential {
     fn validate_credential(
         &self,
         token: &str,
-    ) -> Result<ValidatedCredential, Report<MacroAuthorizationError>> {
+    ) -> Result<ValidatedCredential, Report<RoxAuthorizationError>> {
         Ok(ValidatedCredential {
             origin: CredentialOrigin::Session,
             identity: ValidatedIdentity {
@@ -84,7 +84,7 @@ impl UserApiKeyAuthorizer for FixtureApiKey {
     async fn authorize_user_api_key(
         &self,
         api_key: &str,
-    ) -> Result<AuthorizedUserApiKey, Report<MacroAuthorizationError>> {
+    ) -> Result<AuthorizedUserApiKey, Report<RoxAuthorizationError>> {
         Ok(AuthorizedUserApiKey {
             user_context: user_context(api_key),
             account_manager: None,
@@ -101,21 +101,21 @@ impl HarnessAuthorizer for FixtureHarness {
         &self,
         harness_token: &str,
         _acting_user_claim: Option<String>,
-    ) -> Result<HarnessAuthentication, Report<MacroAuthorizationError>> {
+    ) -> Result<HarnessAuthentication, Report<RoxAuthorizationError>> {
         if harness_token != HARNESS_TOKEN {
-            return Err(Report::new(MacroAuthorizationError::InvalidCredentials));
+            return Err(Report::new(RoxAuthorizationError::InvalidCredentials));
         }
         let harness_id = HarnessId::parse_uuid_str("00000000-0000-0000-0000-0000000000aa")
-            .map_err(|_| Report::new(MacroAuthorizationError::InvalidCredentials))?;
-        let macro_user_id = MacroUserIdStr::try_from(OWNER.to_owned())
-            .map_err(|_| Report::new(MacroAuthorizationError::ActingUserNotAuthorized))?;
+            .map_err(|_| Report::new(RoxAuthorizationError::InvalidCredentials))?;
+        let macro_user_id = RoxUserIdStr::try_from(OWNER.to_owned())
+            .map_err(|_| Report::new(RoxAuthorizationError::ActingUserNotAuthorized))?;
         Ok(HarnessAuthentication {
             harness_id,
             token_id: Uuid::nil(),
             owner: HarnessAuthorizationOwner::User {
                 user_id: OWNER.to_owned(),
             },
-            acting_user: MacroUserAuthentication {
+            acting_user: RoxUserAuthentication {
                 origin: CredentialOrigin::Harness,
                 agent_id: None,
                 agent_via: None,
@@ -137,8 +137,8 @@ fn app(pool: PgPool) -> Router {
         entity_access_service: Arc::new(EntityAccessServiceImpl::new(PgAccessRepository::new(
             pool,
         ))),
-        authorization_state: MacroAuthorizationState::new(Arc::new(
-            MacroAuthorizationServiceImpl::new(
+        authorization_state: RoxAuthorizationState::new(Arc::new(
+            RoxAuthorizationServiceImpl::new(
                 FixtureCredential,
                 InternalAuthConfig {
                     api_key: INTERNAL_KEY.into(),
@@ -263,7 +263,7 @@ async fn single_read_previews(
     )
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
 async fn previews_answer_each_record_as_its_own_read(pool: PgPool) {
     let app = app(pool);
     let companies = ids(&[101, 102, 103, 104, 105, 106, 107, 201, 999]);
@@ -301,7 +301,7 @@ async fn previews_answer_each_record_as_its_own_read(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
 async fn previews_and_contact_pages_follow_current_crm_access(pool: PgPool) {
     let app = app(pool.clone());
     let companies = ids(&[101]);
@@ -360,7 +360,7 @@ async fn previews_and_contact_pages_follow_current_crm_access(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
 async fn previews_preserve_privileged_access_when_the_stored_preference_is_denied(pool: PgPool) {
     sqlx::query!("UPDATE team_user SET crm_access = false")
         .execute(&pool)
@@ -387,7 +387,7 @@ async fn previews_preserve_privileged_access_when_the_stored_preference_is_denie
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
 async fn internal_and_api_key_callers_see_what_their_user_reads(pool: PgPool) {
     let app = app(pool);
     let companies = ids(&[101, 102, 103, 104, 105, 106, 107, 201, 999]);
@@ -423,7 +423,7 @@ async fn internal_and_api_key_callers_see_what_their_user_reads(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
 async fn previews_refuse_callers_the_reads_refuse(pool: PgPool) {
     let app = app(pool);
     let body = json!({ "companyIds": ids(&[101]), "contactIds": ids(&[1001]) });
@@ -447,7 +447,7 @@ async fn previews_refuse_callers_the_reads_refuse(pool: PgPool) {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
 async fn company_titles_fall_back_like_the_company_read(pool: PgPool) {
     let app = app(pool);
     let (_, previews) = send(
@@ -475,7 +475,7 @@ async fn company_titles_fall_back_like_the_company_read(pool: PgPool) {
     assert_eq!(previews["contacts"], json!([]));
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
 async fn domains_created_together_title_the_chip_as_the_company_read(pool: PgPool) {
     let app = app(pool);
     let company = ids(&[107]);
@@ -495,7 +495,7 @@ async fn domains_created_together_title_the_chip_as_the_company_read(pool: PgPoo
     assert_eq!(expected[0]["primaryDomain"], json!("t1.example"));
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
 async fn previews_answer_a_repeated_id_once(pool: PgPool) {
     let app = app(pool);
 
@@ -517,7 +517,7 @@ async fn previews_answer_a_repeated_id_once(pool: PgPool) {
     assert_eq!(returned(&previews, "contacts"), contacts);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
 async fn previews_take_at_most_a_hundred_ids_of_each_kind(pool: PgPool) {
     let app = app(pool);
     let with_unknown = |known: &[u128], count: usize| -> Vec<Uuid> {
@@ -558,7 +558,7 @@ async fn previews_take_at_most_a_hundred_ids_of_each_kind(pool: PgPool) {
     assert_eq!(previews, json!({ "companies": [], "contacts": [] }));
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS", fixtures("fixtures/previews.sql"))]
 async fn previews_refuse_an_id_that_is_not_a_uuid(pool: PgPool) {
     let app = app(pool);
     let valid = Uuid::from_u128(101);

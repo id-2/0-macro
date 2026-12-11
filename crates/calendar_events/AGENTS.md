@@ -314,7 +314,7 @@ reminder dispatch, team availability, and provider/Postgres persistence.
   an inbox the user chose from one the agent picked, so the wording is the
   only guard against a guess. UpdateCalendarEvent and DeleteCalendarEvent check
   every call; the update, invite-guests and delete routes check every program
-  run (`macro_authorization::is_program_run`: a token signed for an agent or a
+  run (`rox_authorization::is_program_run`: a token signed for an agent or a
   routine, owner routine steps included, or a request carrying
   `x-macro-code-execution`, which `code_execution`'s bootstrap sets on every
   code-mode program's SDK requests) and any request naming `inbox` through
@@ -341,7 +341,7 @@ reminder dispatch, team availability, and provider/Postgres persistence.
   `COALESCE(preference.contributes_to_availability, true)`; change them
   together. With meetings they are in, it is their own schedule for agents,
   for `TeamSourceOccurrence::is_personally_busy` and for booking links'
-  busy time (`calendar_scheduling`'s `MacroCalendars::busy`); the last two
+  busy time (`calendar_scheduling`'s `RoxCalendars::busy`); the last two
   decide "in the meeting" with `labels::attends_meeting`, which counts a
   guest row, or an organizer row on a writable copy with other guests.
   `viewer_can.organize` stays a

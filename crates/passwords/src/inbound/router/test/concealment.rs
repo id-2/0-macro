@@ -2,7 +2,7 @@
 //! not exist: same status, same body, no value work and no audit entry.
 use super::*;
 use crate::domain::service::test::fakes::{FakeAvailability, FakeRepository};
-use macro_user_id::{cowlike::CowLike, user_id::MacroUserIdStr};
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 use std::sync::atomic::Ordering;
 
 /// The fixture authorization signs every `session` request in as this user.
@@ -36,7 +36,7 @@ fn values(password: &str) -> SecretValues {
 
 fn creator() -> Actor {
     Actor {
-        user_id: MacroUserIdStr::parse_from_str(CREATOR)
+        user_id: RoxUserIdStr::parse_from_str(CREATOR)
             .unwrap()
             .into_owned(),
     }
@@ -433,7 +433,7 @@ async fn a_failing_provider_answers_vault_unavailable_without_content_or_audit()
         .insert(ITEM.0, record(team_grant));
     // Provider configuration is present; every provider call fails.
     let app: Router = router(PasswordRouterState {
-        authorization: MacroAuthorizationState::new(Arc::new(Authorization)),
+        authorization: RoxAuthorizationState::new(Arc::new(Authorization)),
         service: Arc::new(PasswordService {
             repository: repository.clone(),
             provider: Arc::new(UnavailableProvider),

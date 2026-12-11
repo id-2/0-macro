@@ -20,7 +20,7 @@ import { providerIdentity } from '../external-chat/providers/identity';
 import { externalChatApi } from '../external-chat/queries/production-api';
 import { createOpenSections } from '../whatsapp-linked/primitives/open-sections';
 import { WhatsAppLinked } from '../whatsapp-linked/whatsapp-linked';
-import { InMacroChats, UnreadCount } from './components/in-macro-section';
+import { InMacroChats, UnreadCount } from './components/in-rox-section';
 
 const PROVIDERS = Object.values(ExternalChatProvider);
 

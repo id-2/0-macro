@@ -34,8 +34,8 @@ const REG_EXP_HTML_BLOCKQUOTE_START = /^\s*<blockquote\b[^>]*>\s*(.*)$/i;
 const REG_EXP_HTML_BLOCKQUOTE_END = /^(.*?)\s*<\/blockquote>\s*$/i;
 const REG_EXP_HTML_BLOCKQUOTE_TAG = /<\/?blockquote\b[^>]*>/gi;
 
-// Transformers used inside macro_quote blocks
-const MACRO_QUOTE_TRANSFORMERS = [
+// Transformers used inside rox_quote blocks
+const ROX_QUOTE_TRANSFORMERS = [
   I_HTML_RENDER,
   ...CUSTOM_TRANSFORMERS,
   I_EQUATION_NODE,
@@ -204,7 +204,7 @@ export const I_MACRO_QUOTE: ElementTransformer = {
       return null;
     }
 
-    if (!node.__classes.includes('macro_quote')) {
+    if (!node.__classes.includes('rox_quote')) {
       return null;
     }
 
@@ -217,7 +217,7 @@ export const I_MACRO_QUOTE: ElementTransformer = {
 
     // Serialize children by passing the node itself
     const childrenMarkdown = $convertToMarkdownString(
-      MACRO_QUOTE_TRANSFORMERS,
+      ROX_QUOTE_TRANSFORMERS,
       node
     );
 
@@ -265,7 +265,7 @@ export const I_MACRO_QUOTE: ElementTransformer = {
       // Parse and append children
       $convertFromMarkdownString(
         content.replace(/\\n/g, '\n'),
-        MACRO_QUOTE_TRANSFORMERS,
+        ROX_QUOTE_TRANSFORMERS,
         classedBlockNode
       );
 

@@ -18,7 +18,7 @@ fn prompts_keep_text_and_reference_files() {
 }
 
 #[test]
-fn macro_mcp_servers_become_claude_config() {
+fn rox_mcp_servers_become_claude_config() {
     let servers = [
         json!({"type": "http", "name": "macro", "url": "https://x/mcp",
             "headers": [{"name": "Authorization", "value": "Bearer t"}]}),

@@ -95,7 +95,7 @@ macro_rules! generate_file_types {
             }
 
             /// return the app path for the file type
-            pub fn macro_app_path(&self) -> FileAssociation {
+            pub fn rox_app_path(&self) -> FileAssociation {
                 match self {
                     $(
                         FileType::$variant => FileAssociation::from($app_path),

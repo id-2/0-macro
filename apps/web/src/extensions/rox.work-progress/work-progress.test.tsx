@@ -2,11 +2,11 @@
 // Server tools, events and reports are tested in
 // crates/extension_packages/src/work_progress/test.rs.
 
-import type { ExtensionManifest, Host } from '@macro-inc/extension-sdk';
+import type { ExtensionManifest, Host } from '@rox-one/extension-sdk';
 import {
   createTestHost,
   ExtensionError,
-} from '@macro-inc/extension-sdk/testing';
+} from '@rox-one/extension-sdk/testing';
 import { render } from '@solidjs/testing-library';
 import { describe, expect, it } from 'vitest';
 import module from './index';

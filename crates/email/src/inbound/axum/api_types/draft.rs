@@ -4,7 +4,7 @@ use serde_json::Value as JsonValue;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use macro_user_id::email::EmailStr;
+use rox_user_id::email::EmailStr;
 
 use crate::domain::models::{ContactInfo, CreateDraftInput, CreatedDraft, EmailErr};
 

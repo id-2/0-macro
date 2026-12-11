@@ -25,7 +25,7 @@ type RowState = {
   onDismiss(): void;
 };
 
-export type MacroRowProps = RowState & {
+export type RoxRowProps = RowState & {
   /** Its button: run it, open its chat, or turn its routine on. */
   onAccept(): void;
   /** Pressing its text: look at what it would do before taking it up. */
@@ -231,7 +231,7 @@ function routineSentence(suggestion: Suggestion): string | undefined {
 }
 
 /** What pressing the row's button is called for its kind. */
-function acceptLabel(props: MacroRowProps): string {
+function acceptLabel(props: RoxRowProps): string {
   const suggestion = props.suggestion;
   if (suggestion.kind === 'routine') return t('suggestions.turnOn');
   if (suggestion.kind === 'prompt' && suggestion.runMode === 'composer') {
@@ -247,7 +247,7 @@ function acceptLabel(props: MacroRowProps): string {
  * What looking without taking it up is called, where the row's button does
  * something else: a run's prompt opens in chat, a routine for review.
  */
-function lookLabel(props: MacroRowProps): string | undefined {
+function lookLabel(props: RoxRowProps): string | undefined {
   if (props.status === 'running') return undefined;
 
   const suggestion = props.suggestion;
@@ -260,7 +260,7 @@ function lookLabel(props: MacroRowProps): string | undefined {
 }
 
 /** How long it has waited, or how long ago its run started. */
-function macroTime(props: MacroRowProps): string {
+function macroTime(props: RoxRowProps): string {
   const suggestion = props.suggestion;
   if (
     props.status === 'running' &&
@@ -275,7 +275,7 @@ function macroTime(props: MacroRowProps): string {
 }
 
 /** The mark before the title: its kind, or how its run is going. */
-function MacroLead(props: MacroRowProps) {
+function RoxLead(props: RoxRowProps) {
   return (
     <Switch fallback={<SparkleIcon class="text-violet-ink" />}>
       <Match when={props.status === 'running'}>
@@ -296,7 +296,7 @@ function MacroLead(props: MacroRowProps) {
  * posts or sends something leads with that, so it is read before Run, which
  * is the approval.
  */
-function MacroSentence(props: MacroRowProps) {
+function RoxSentence(props: RoxRowProps) {
   const sends = () => sendsText(props.suggestion);
   // What follows what the run sends: how it stands, else what it will do.
   const rest = () => {
@@ -326,7 +326,7 @@ function MacroSentence(props: MacroRowProps) {
  * do, and one button that starts it. A run stays in its row while it runs
  * and when it fails.
  */
-export function MacroRow(props: MacroRowProps) {
+export function RoxRow(props: RoxRowProps) {
   const titleId = () => `suggestion-title-${props.suggestion.id}`;
 
   return (
@@ -339,7 +339,7 @@ export function MacroRow(props: MacroRowProps) {
       class="group/suggestion border-0 has-focus-visible:bg-hover not-touch:hover:bg-hover"
     >
       <Item.Icon class="[&>svg]:size-3.5" aria-hidden="true">
-        <MacroLead {...props} />
+        <RoxLead {...props} />
       </Item.Icon>
       <Item.Content class="gap-0.5">
         <RowText
@@ -347,7 +347,7 @@ export function MacroRow(props: MacroRowProps) {
           title={props.suggestion.title}
           onPress={props.onLook}
         >
-          <MacroSentence {...props} />
+          <RoxSentence {...props} />
         </RowText>
         <RowNotes failed={props.failed} changed={props.changed} />
       </Item.Content>

@@ -80,11 +80,11 @@ async fn the_tool_span_records_a_result_cut_for_the_model() {
             .map(|kv| kv.value.clone())
     };
     assert_eq!(
-        attribute(attr::MACRO_TOOL_RESULT_BYTES),
+        attribute(attr::ROX_TOOL_RESULT_BYTES),
         Some(Value::I64(huge_result().to_string().len() as i64))
     );
     assert_eq!(
-        attribute(attr::MACRO_TOOL_RESULT_CUT),
+        attribute(attr::ROX_TOOL_RESULT_CUT),
         Some(Value::Bool(true))
     );
 }

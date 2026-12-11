@@ -4,7 +4,7 @@ import {
   type ExtensionManifest,
   type Host,
   type ObjectRef,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import {
   attachFileToSession,
   saveLastFolder,

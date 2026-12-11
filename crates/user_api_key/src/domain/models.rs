@@ -16,7 +16,7 @@ pub const KEY_PREFIX: &str = "mak_";
 ///
 /// Keys matching these prefixes MUST NEVER be accepted as Bearer credentials
 /// on the model inference gateway (`https://api.rox.one/v1`).
-pub const APP_API_KEY_PREFIXES: &[&str] = &[KEY_PREFIX, "rox_app_", "macro_app_", "app_"];
+pub const APP_API_KEY_PREFIXES: &[&str] = &[KEY_PREFIX, "rox_app_", "rox_app_", "app_"];
 
 /// Prefixes reserved for OmniRoute / Rox model inference Bearer keys.
 ///

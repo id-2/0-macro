@@ -8,7 +8,7 @@
 //! - `DATABASE_URL`: The connection string for the PostgreSQL database.
 //! - `SFS_URL`: The URL for the Static File Service.
 //! - `INTERNAL_AUTH_KEY`: An access token for authenticating with internal Rox services.
-//! - `MACRO_IDS`: The Rox IDs of the user accounts to backfill attachments for
+//! - `ROX_IDS`: The Rox IDs of the user accounts to backfill attachments for
 //! - `UPLOAD_CONCURRENCY`: Number of concurrent uploads to process (optional, defaults to 10).
 //! - `FUSIONAUTH_API_KEY`: The API key for authenticating with FusionAuth.
 //! - `FUSIONAUTH_BASE_URL`: The base URL for the FusionAuth service.
@@ -23,12 +23,12 @@ mod process;
 mod upload;
 
 use anyhow::Context;
-use macro_entrypoint::MacroEntrypoint;
+use rox_entrypoint::RoxEntrypoint;
 use sqlx_core::types::chrono;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     println!("Loading configuration...");
-    MacroEntrypoint::default().init();
+    RoxEntrypoint::default().init();
     let config = config::Config::from_env().context("Failed to load configuration")?;
 
     println!("Connecting to the database...");

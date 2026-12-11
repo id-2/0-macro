@@ -16,7 +16,7 @@ import {
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
-import { Macro } from "@macro-inc/sdk";
+import { Macro } from "@rox-one/sdk";
 import type { Clock } from "@muppet/lib/utilities/time";
 import { type Config, config as makeConfig, settingsFile } from "./config.ts";
 import type { Credentials } from "./credentials.ts";
@@ -30,7 +30,7 @@ import { sopsCredentials } from "./sops.ts";
 import { type State, state as makeState } from "./state.ts";
 
 /** The credential holding the key of the agent's own Rox account. */
-export const macroKey = "MACRO_API_KEY";
+export const macroKey = "ROX_API_KEY";
 
 export type Base = {
 	readonly config: Config;

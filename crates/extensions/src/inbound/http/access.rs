@@ -55,10 +55,10 @@ pub(super) async fn require(
 #[cfg(test)]
 mod test {
     use super::*;
-    use macro_user_id::{cowlike::CowLike, user_id::MacroUserIdStr};
+    use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
 
-    fn user(id: &str) -> MacroUserIdStr<'static> {
-        MacroUserIdStr::parse_from_str(id).unwrap().into_owned()
+    fn user(id: &str) -> RoxUserIdStr<'static> {
+        RoxUserIdStr::parse_from_str(id).unwrap().into_owned()
     }
 
     #[test]

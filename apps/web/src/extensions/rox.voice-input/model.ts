@@ -1,5 +1,5 @@
 // Client-side dictation controller & provider resolver for `rox.voice-input` (D21).
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export type ProviderPreference = 'auto' | 'local' | 'rox-cloud';
 export type ResolvedProvider = 'local' | 'rox-cloud';

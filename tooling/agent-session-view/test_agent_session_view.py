@@ -298,7 +298,7 @@ def completed(stdout):
 
 class Reconstruct(unittest.TestCase):
     def test_a_part_is_verified_by_the_harness_hash(self):
-        text = "\n<macro_sdk>\ncatalog</macro_sdk>\n"
+        text = "\n<rox_sdk>\ncatalog</rox_sdk>\n"
         self.assertEqual(reconstruct.short_hash(text), __import__("hashlib").sha256(text.encode()).hexdigest()[:16])
         self.assertEqual(reconstruct.check("sdk_docs", text, len(text), reconstruct.short_hash(text))["status"],
                          "verified")
@@ -351,7 +351,7 @@ class Reconstruct(unittest.TestCase):
         self.assertEqual(reconstruct.inferred("identity", ["Ada", "Bo"], sizes, {}, "inferred")["status"], "verified")
 
     def test_parts_pick_the_routed_prompt_by_guidance_and_flag_a_docs_byte_mismatch(self):
-        docs = "\n<macro_sdk>\ncatalog</macro_sdk>\n"
+        docs = "\n<rox_sdk>\ncatalog</rox_sdk>\n"
         output = {"preamble": "P", "macro_prompt": "inline guides", "routed_macro_prompt": "routed",
                   "identities": [], "integrations": [], "docs": [docs]}
         call_row = {"start_ms": seconds(1) * 1000, "eager_tools": 4,

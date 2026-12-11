@@ -1,5 +1,5 @@
 // Client-side model for `rox.provider-limits` (B10).
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export type WindowKind = 'five-hour' | 'daily' | 'weekly' | 'custom';
 export type QuotaLevel = 'normal' | 'warn' | 'critical' | 'unknown';

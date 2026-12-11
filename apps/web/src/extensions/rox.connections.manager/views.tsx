@@ -1,6 +1,6 @@
 // SolidJS UI for `rox.connections.manager` (D15). All text goes through `host.ui.t`.
 
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import { createResource, createSignal, For, Show } from 'solid-js';
 import { emptyDraft } from './form';
 import {

@@ -17,7 +17,7 @@ vi.mock('@service-storage/client', () => ({
 }));
 vi.mock('@core/user', () => ({
   getDisplayName: () => 'Alice Example',
-  tryMacroId: (id: string) => (id.startsWith('macro|') ? id : undefined),
+  tryRoxId: (id: string) => (id.startsWith('macro|') ? id : undefined),
   getDisplayNameParts: () => ({
     firstName: 'Alice',
     fullName: 'Alice Example',

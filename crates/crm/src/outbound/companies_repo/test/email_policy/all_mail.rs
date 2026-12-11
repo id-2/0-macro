@@ -7,7 +7,7 @@ use crate::domain::{
 };
 use crate::outbound::no_op_resolver::NoOpCompanyMetadataResolver;
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn legacy_history_preserves_all_mail_population(pool: PgPool) -> anyhow::Result<()> {
     let count: usize = std::env::var("CRM_HISTORY_BENCH_CONTACTS")
         .ok()

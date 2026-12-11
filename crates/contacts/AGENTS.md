@@ -33,7 +33,7 @@ and kept in sync via the connection gateway.
 
 ## Boundaries
 
-- Depends on: `macro_authorization` (axum feature), `rate_limit`, `sqs_worker`,
+- Depends on: `rox_authorization` (axum feature), `rate_limit`, `sqs_worker`,
   `macro_user_id`.
 - Used by: `graphql_contacts` (paged directory reads), `contacts_service` (composition root), `teams` (backfill on team
   join), `channels`, `ai_tools`, `databases_sql`; also linked into

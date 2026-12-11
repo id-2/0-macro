@@ -45,8 +45,8 @@ use clap::Parser;
 use futures::StreamExt;
 use lexical_client::LexicalClient;
 use lexical_client::parse_markdown::MarkdownTarget;
-use macro_env_var::env_var;
-use macro_service_urls::LexicalServiceUrl;
+use rox_env_var::env_var;
+use rox_service_urls::LexicalServiceUrl;
 use secretsmanager_client::{SecretManager, SecretsManager};
 use serde_json::json;
 use sqlx::PgPool;
@@ -106,9 +106,9 @@ impl Env {
 
     fn lexical_service_url(self) -> Result<String> {
         let environment = match self {
-            Env::Local => macro_service_urls::macro_env::Environment::Local,
-            Env::Dev => macro_service_urls::macro_env::Environment::Develop,
-            Env::Prod => macro_service_urls::macro_env::Environment::Production,
+            Env::Local => rox_service_urls::rox_env::Environment::Local,
+            Env::Dev => rox_service_urls::rox_env::Environment::Develop,
+            Env::Prod => rox_service_urls::rox_env::Environment::Production,
         };
         Ok(LexicalServiceUrl::new_for_environment(environment)?.to_string())
     }
@@ -603,7 +603,7 @@ async fn resolve_internal_api_secret_key(env: Env) -> Result<String> {
     // SAFETY: runs once at startup before other threads read the env.
     unsafe { std::env::remove_var("LOCAL_AWS_URL") };
     let secrets = SecretsManager::new(aws_sdk_secretsmanager::Client::new(
-        &macro_aws_config::get_macro_aws_config().await,
+        &rox_aws_config::get_macro_aws_config().await,
     ));
     let key = secrets
         .get_secret_value(format!(

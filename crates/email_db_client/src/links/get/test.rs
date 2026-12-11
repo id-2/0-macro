@@ -3,8 +3,8 @@ use crate::links::get::{
     fetch_owned_link_for_message, fetch_owned_link_for_thread, fetch_primary_link_by_macro_id,
     fetch_readable_owned_inboxes,
 };
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
+use rox_user_id::user_id::RoxUserIdStr;
 use models_email::email::db;
 use models_email::service::backfill::BackfillJobStatus;
 use models_email::service::link::UserProvider;
@@ -15,17 +15,17 @@ const CHILD: &str = "macro|sharedbox@corp.test"; // owns the inbox
 const PRIMARY: &str = "macro|primary@corp.test"; // delegate
 const STRANGER: &str = "macro|stranger@corp.test"; // no relationship
 
-fn macro_id(s: &str) -> MacroUserIdStr<'_> {
-    MacroUserIdStr::try_from(s).unwrap()
+fn macro_id(s: &str) -> RoxUserIdStr<'_> {
+    RoxUserIdStr::try_from(s).unwrap()
 }
 
 /// macro_user + "User" rows so macro_user_links FKs resolve.
 async fn insert_user(pool: &Pool<Postgres>, macro_id: &str, email: &str) {
-    let macro_uuid = Uuid::new_v4();
+    let rox_uuid = Uuid::new_v4();
     sqlx::query!(
         r#"INSERT INTO macro_user (id, username, email, stripe_customer_id)
            VALUES ($1, $2, $3, $4)"#,
-        macro_uuid,
+        rox_uuid,
         macro_id,
         email,
         macro_id,
@@ -38,7 +38,7 @@ async fn insert_user(pool: &Pool<Postgres>, macro_id: &str, email: &str) {
         r#"INSERT INTO "User" (id, email, macro_user_id) VALUES ($1, $2, $3)"#,
         macro_id,
         email,
-        macro_uuid,
+        rox_uuid,
     )
     .execute(pool)
     .await
@@ -186,7 +186,7 @@ async fn insert_delegation(pool: &Pool<Postgres>, primary: &str, child: &str, li
     .unwrap();
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn resolves_inbox_for_owner_and_delegate(pool: Pool<Postgres>) -> anyhow::Result<()> {
     insert_user(&pool, CHILD, "sharedbox@corp.test").await;
     insert_user(&pool, PRIMARY, "primary@corp.test").await;
@@ -219,7 +219,7 @@ async fn resolves_inbox_for_owner_and_delegate(pool: Pool<Postgres>) -> anyhow::
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn resolves_nothing_for_unrelated_caller(pool: Pool<Postgres>) -> anyhow::Result<()> {
     insert_user(&pool, CHILD, "sharedbox@corp.test").await;
     insert_user(&pool, PRIMARY, "primary@corp.test").await;
@@ -243,7 +243,7 @@ async fn resolves_nothing_for_unrelated_caller(pool: Pool<Postgres>) -> anyhow::
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn scoped_delegation_sees_only_its_link(pool: Pool<Postgres>) -> anyhow::Result<()> {
     insert_user(&pool, CHILD, "sharedbox@corp.test").await;
     insert_user(&pool, PRIMARY, "primary@corp.test").await;
@@ -288,7 +288,7 @@ async fn scoped_delegation_sees_only_its_link(pool: Pool<Postgres>) -> anyhow::R
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_inbox_details_joins_settings_backfill_and_photo(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -347,7 +347,7 @@ async fn fetch_inbox_details_joins_settings_backfill_and_photo(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_inbox_details_reads_google_scopes_from_side_table(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -407,7 +407,7 @@ async fn fetch_inbox_details_reads_google_scopes_from_side_table(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_inbox_details_includes_delegated_inbox_with_optional_fields_absent(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -432,7 +432,7 @@ async fn fetch_inbox_details_includes_delegated_inbox_with_optional_fields_absen
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_inbox_details_orders_newest_first_and_pairs_rows_per_inbox(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -484,7 +484,7 @@ async fn fetch_inbox_details_orders_newest_first_and_pairs_rows_per_inbox(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_inbox_details_dedupes_inbox_that_is_both_owned_and_delegated(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -506,7 +506,7 @@ async fn fetch_inbox_details_dedupes_inbox_that_is_both_owned_and_delegated(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_inbox_details_photo_ignores_matching_email_on_other_link(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -536,7 +536,7 @@ async fn fetch_inbox_details_photo_ignores_matching_email_on_other_link(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_inbox_details_photo_absent_when_self_contact_has_no_photo(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -555,7 +555,7 @@ async fn fetch_inbox_details_photo_absent_when_self_contact_has_no_photo(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_inbox_details_maps_each_backfill_status(pool: Pool<Postgres>) -> anyhow::Result<()> {
     insert_user(&pool, CHILD, "sharedbox@corp.test").await;
 
@@ -602,7 +602,7 @@ async fn fetch_inbox_details_maps_each_backfill_status(pool: Pool<Postgres>) -> 
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_inbox_details_empty_for_user_without_inboxes(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -614,7 +614,7 @@ async fn fetch_inbox_details_empty_for_user_without_inboxes(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_inbox_details_defaults_settings_when_row_missing(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -635,7 +635,7 @@ async fn fetch_inbox_details_defaults_settings_when_row_missing(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_link_by_email_finds_link_owned_by_another_macro_user(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -655,7 +655,7 @@ async fn fetch_link_by_email_finds_link_owned_by_another_macro_user(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_link_by_email_none_when_mailbox_unconnected(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -666,14 +666,14 @@ async fn fetch_link_by_email_none_when_mailbox_unconnected(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_primary_link_uses_first_party_address_not_legacy_user_id(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
     insert_user(&pool, CHILD, "sharedbox@corp.test").await;
     let (external, _, _) =
         insert_inbox_with_thread_and_message(&pool, CHILD, "sharedbox@corp.test").await;
-    let rox_address = format!("ada@{macro_user_id::handle::ROX_MAIL_DOMAIN}");
+    let rox_address = format!("ada@{rox_user_id::handle::ROX_MAIL_DOMAIN}");
     let (rox, _, _) = insert_inbox_with_thread_and_message(&pool, CHILD, &rox_address).await;
     sqlx::query!(
         "UPDATE email_links SET is_primary = (id = $1), provider = CASE WHEN id = $1 THEN 'ROX' ELSE provider END",
@@ -689,7 +689,7 @@ async fn fetch_primary_link_uses_first_party_address_not_legacy_user_id(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_primary_link_ignores_external_imports(pool: Pool<Postgres>) -> anyhow::Result<()> {
     insert_user(&pool, CHILD, "sharedbox@corp.test").await;
     insert_inbox_with_thread_and_message(&pool, CHILD, "delegated@corp.test").await;
@@ -706,7 +706,7 @@ async fn fetch_primary_link_ignores_external_imports(pool: Pool<Postgres>) -> an
 /// Removing an inbox's calendar data has to stay reachable no matter what the
 /// recorded scopes say, so the flag tracks the account row rather than the
 /// grant: a calendar synced under an older scope set still reads as present.
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn fetch_inbox_details_reports_calendar_data_from_the_account_row(
     pool: Pool<Postgres>,
 ) -> anyhow::Result<()> {
@@ -741,7 +741,7 @@ async fn fetch_inbox_details_reports_calendar_data_from_the_account_row(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn readable_owned_inboxes_skip_delegated_inactive_and_reauth_links(pool: Pool<Postgres>) {
     insert_user(&pool, CHILD, "sharedbox@corp.test").await;
     insert_user(&pool, PRIMARY, "primary@corp.test").await;

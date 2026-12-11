@@ -63,7 +63,7 @@ fn allows_only_the_verbs_mcp_speaks() {
 fn strips_the_sandboxs_own_credentials_from_a_forwarded_request() {
     let mut headers = header_map(&[
         ("authorization", "Bearer session-token"),
-        ("cookie", "macro_session=abc"),
+        ("cookie", "rox_session=abc"),
         ("content-type", "application/json"),
     ]);
 
@@ -371,10 +371,10 @@ fn an_echoed_credential_never_reaches_the_sandbox() {
 /// Domain-only matches (`@rox.one`), `+` aliases, and lookalikes are all rejected.
 #[test]
 fn the_staff_gate_requires_managed_staff_registry() {
-    let _grant = macro_user_id::staff::ScopedStaffGrant::grant("macro|egress-staff@rox.one");
+    let _grant = rox_user_id::staff::ScopedStaffGrant::grant("macro|egress-staff@rox.one");
 
     for staff in ["egress-staff@rox.one", "EGRESS-STAFF@ROX.ONE"] {
-        let owner = MacroUserIdStr::try_from_email(staff).expect(staff);
+        let owner = RoxUserIdStr::try_from_email(staff).expect(staff);
         assert!(is_macro_staff(&owner), "refused {staff}");
     }
 
@@ -386,7 +386,7 @@ fn the_staff_gate_requires_managed_staff_registry() {
         "evil@xrox.one",
         "evil@rox.org",
     ] {
-        let owner = MacroUserIdStr::try_from_email(visitor).expect(visitor);
+        let owner = RoxUserIdStr::try_from_email(visitor).expect(visitor);
         assert!(!is_macro_staff(&owner), "admitted {visitor}");
     }
 
@@ -398,7 +398,7 @@ fn the_staff_gate_requires_managed_staff_registry() {
         "not-an-email",
     ] {
         assert!(
-            MacroUserIdStr::try_from_email(not_an_email).is_err(),
+            RoxUserIdStr::try_from_email(not_an_email).is_err(),
             "parsed {not_an_email}"
         );
     }

@@ -13,7 +13,7 @@ import {
   useGetPermissions,
   useIsDocumentOwner,
 } from '@core/signal/permissions';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { useBlockDocumentName } from '@core/util/currentBlockDocumentName';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { useMessageRootsQuery } from '@queries/messages/document-messages';
@@ -34,7 +34,7 @@ import { DocxHeader } from './views/docx-header';
 import { MobileDocxHeader } from './views/mobile/docx-header';
 
 function displayName(userId: string | undefined) {
-  return getDisplayName(tryMacroId(userId ?? ''), {
+  return getDisplayName(tryRoxId(userId ?? ''), {
     emailFallback: 'local-part',
   });
 }

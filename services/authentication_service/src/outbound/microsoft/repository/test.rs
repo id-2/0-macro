@@ -1,17 +1,17 @@
 use super::*;
 use crate::domain::microsoft::token::MicrosoftRefreshToken;
 use chrono::{Duration, Utc};
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 
 async fn owner(db: &PgPool) -> Uuid {
-    let id = macro_uuid::generate_uuid_v7();
+    let id = rox_uuid::generate_uuid_v7();
     sqlx::query!("INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, 'outlook-tester', 'outlook-owner@example.com', 'cus_outlook_test')",id).execute(db).await.unwrap();
     id
 }
 
 fn pending(owner: Uuid) -> LinkAttempt {
     LinkAttempt {
-        id: macro_uuid::generate_uuid_v7(),
+        id: rox_uuid::generate_uuid_v7(),
         owner,
         identity_provider_id: "microsoft".into(),
         redirect_uri: "https://auth.example.com/callback".into(),
@@ -42,7 +42,7 @@ fn envelope(seed: u8) -> EncryptedMicrosoftToken {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn credential_acquisition_fences_mailbox_custody_and_revocation_preserves_active_or_newer_grants(
     db: PgPool,
 ) {
@@ -51,11 +51,11 @@ async fn credential_acquisition_fences_mailbox_custody_and_revocation_preserves_
     let attempt = pending(owner);
     repo.begin_link(&attempt).await.unwrap();
     let attempt = repo.claim_link(attempt.id).await.unwrap();
-    let grant = macro_uuid::generate_uuid_v7();
+    let grant = rox_uuid::generate_uuid_v7();
     repo.complete_link(&attempt, &identity(), &envelope(1), grant)
         .await
         .unwrap();
-    let link = macro_uuid::generate_uuid_v7();
+    let link = rox_uuid::generate_uuid_v7();
     sqlx::query!("INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider,grant_id,grant_generation) VALUES ($1,'macro|outlook-test@example.com',$2,'outlook-test@example.com','OUTLOOK',$3,1)",link,owner.to_string(),grant).execute(&db).await.unwrap();
     assert!(repo.active_grant(link, 1, 1).await.is_ok());
     assert!(repo.disconnecting_grant(link, 1, 1).await.is_err());
@@ -127,7 +127,7 @@ async fn credential_acquisition_fences_mailbox_custody_and_revocation_preserves_
         .unwrap();
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn callback_claim_is_once_and_rejects_google_attempts(db: PgPool) {
     let repo = PgMicrosoftGrants::new(db.clone());
     let attempt = pending(owner(&db).await);
@@ -152,25 +152,25 @@ async fn callback_claim_is_once_and_rejects_google_attempts(db: PgPool) {
     ));
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn reconnect_stages_exact_attempt_and_fences_rotation_only_after_adoption(db: PgPool) {
     let repo = PgMicrosoftGrants::new(db.clone());
     let owner = owner(&db).await;
     let first = pending(owner);
     repo.begin_link(&first).await.unwrap();
     let first = repo.claim_link(first.id).await.unwrap();
-    let first_id = macro_uuid::generate_uuid_v7();
+    let first_id = rox_uuid::generate_uuid_v7();
     repo.complete_link(&first, &identity(), &envelope(1), first_id)
         .await
         .unwrap();
-    let link = macro_uuid::generate_uuid_v7();
+    let link = rox_uuid::generate_uuid_v7();
     sqlx::query!("INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider,grant_id,grant_generation) VALUES ($1,'macro|outlook-test@example.com',$2,'outlook-test@example.com','OUTLOOK',$3,1)",link,owner.to_string(),first_id).execute(&db).await.unwrap();
     let grant = repo.active_grant(link, 1, 1).await.unwrap();
-    let lease = macro_uuid::generate_uuid_v7();
+    let lease = rox_uuid::generate_uuid_v7();
     assert!(repo.acquire_refresh(&grant, lease).await.unwrap());
     assert!(
         !repo
-            .acquire_refresh(&grant, macro_uuid::generate_uuid_v7())
+            .acquire_refresh(&grant, rox_uuid::generate_uuid_v7())
             .await
             .unwrap()
     );
@@ -178,7 +178,7 @@ async fn reconnect_stages_exact_attempt_and_fences_rotation_only_after_adoption(
     let second = pending(owner);
     repo.begin_link(&second).await.unwrap();
     let second = repo.claim_link(second.id).await.unwrap();
-    let second_id = macro_uuid::generate_uuid_v7();
+    let second_id = rox_uuid::generate_uuid_v7();
     repo.complete_link(&second, &identity(), &envelope(2), second_id)
         .await
         .unwrap();
@@ -205,7 +205,7 @@ async fn reconnect_stages_exact_attempt_and_fences_rotation_only_after_adoption(
             .is_err()
     );
     let refreshed = repo.active_grant(link, 1, 1).await.unwrap();
-    let stale_lease = macro_uuid::generate_uuid_v7();
+    let stale_lease = rox_uuid::generate_uuid_v7();
     assert!(repo.acquire_refresh(&refreshed, stale_lease).await.unwrap());
     // The email initializer adopts the grant only with an authorized link commit.
     sqlx::query!(
@@ -241,7 +241,7 @@ async fn reconnect_stages_exact_attempt_and_fences_rotation_only_after_adoption(
     assert_eq!(adopted.revision, 0);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn reconnect_cannot_replace_a_mailbox_identity_with_same_email(db: PgPool) {
     let repo = PgMicrosoftGrants::new(db.clone());
     let owner = owner(&db).await;
@@ -252,7 +252,7 @@ async fn reconnect_cannot_replace_a_mailbox_identity_with_same_email(db: PgPool)
         &first,
         &identity(),
         &envelope(1),
-        macro_uuid::generate_uuid_v7(),
+        rox_uuid::generate_uuid_v7(),
     )
     .await
     .unwrap();
@@ -266,14 +266,14 @@ async fn reconnect_cannot_replace_a_mailbox_identity_with_same_email(db: PgPool)
             &second,
             &replacement,
             &envelope(2),
-            macro_uuid::generate_uuid_v7()
+            rox_uuid::generate_uuid_v7()
         )
         .await,
         Err(MicrosoftAuthError::OwnershipConflict)
     ));
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn expired_unadopted_grants_are_collected_without_deleting_custodian_credentials(db: PgPool) {
     let repo = PgMicrosoftGrants::new(db.clone());
     let owner = owner(&db).await;
@@ -313,7 +313,7 @@ async fn expired_unadopted_grants_are_collected_without_deleting_custodian_crede
     assert_eq!(retained, vec![grants[1], grants[2]]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn deleted_owner_grants_expire_without_another_sign_in_and_teardown_grants_survive(
     db: PgPool,
 ) {
@@ -324,14 +324,14 @@ async fn deleted_owner_grants_expire_without_another_sign_in_and_teardown_grants
         let attempt = pending(owner);
         repo.begin_link(&attempt).await.unwrap();
         let attempt = repo.claim_link(attempt.id).await.unwrap();
-        let grant = macro_uuid::generate_uuid_v7();
+        let grant = rox_uuid::generate_uuid_v7();
         repo.complete_link(&attempt, &identity(), &envelope(1), grant)
             .await
             .unwrap();
         repo.abandon_link(attempt.id).await.unwrap();
         grants.push(grant);
     }
-    let link = macro_uuid::generate_uuid_v7();
+    let link = rox_uuid::generate_uuid_v7();
     sqlx::query!("INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider,grant_id,grant_generation) VALUES($1,'macro|outlook-test@example.com',$2,'outlook-test@example.com','OUTLOOK',$3,2)",link,owner.to_string(),grants[1]).execute(&db).await.unwrap();
     sqlx::query!("UPDATE email_links SET grant_id=$2,grant_generation=3,is_sync_active=false,disconnect_requested_at=now() WHERE id=$1",link,grants[2]).execute(&db).await.unwrap();
     sqlx::query!("INSERT INTO email_mailbox_custodians(link_id,actor_id,fusionauth_user_id,grant_id,grant_generation,granted_scopes) VALUES($1,'macro|outlook-test@example.com',$2,$3,4,'{}')",link,owner.to_string(),grants[3]).execute(&db).await.unwrap();
@@ -358,14 +358,14 @@ async fn deleted_owner_grants_expire_without_another_sign_in_and_teardown_grants
     assert_eq!(retained, vec![grants[2], grants[3]]);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn grant_expiry_cannot_race_an_in_progress_mailbox_adoption(db: PgPool) {
     let repo = PgMicrosoftGrants::new(db.clone());
     let owner = owner(&db).await;
     let attempt = pending(owner);
     repo.begin_link(&attempt).await.unwrap();
     let attempt = repo.claim_link(attempt.id).await.unwrap();
-    let grant = macro_uuid::generate_uuid_v7();
+    let grant = rox_uuid::generate_uuid_v7();
     repo.complete_link(&attempt, &identity(), &envelope(1), grant)
         .await
         .unwrap();
@@ -388,7 +388,7 @@ async fn grant_expiry_cannot_race_an_in_progress_mailbox_adoption(db: PgPool) {
             .unwrap(),
         0
     );
-    sqlx::query!("INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider,grant_id,grant_generation) VALUES($1,'macro|outlook-test@example.com',$2,'outlook-test@example.com','OUTLOOK',$3,1)",macro_uuid::generate_uuid_v7(),owner.to_string(),grant).execute(&mut *adoption).await.unwrap();
+    sqlx::query!("INSERT INTO email_links(id,macro_id,fusionauth_user_id,email_address,provider,grant_id,grant_generation) VALUES($1,'macro|outlook-test@example.com',$2,'outlook-test@example.com','OUTLOOK',$3,1)",rox_uuid::generate_uuid_v7(),owner.to_string(),grant).execute(&mut *adoption).await.unwrap();
     adoption.commit().await.unwrap();
     assert_eq!(
         crate::domain::microsoft::collect_expired_grants(&repo)

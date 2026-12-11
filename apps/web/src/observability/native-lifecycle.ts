@@ -1,5 +1,5 @@
 import { analytics } from '@app/lib/analytics';
-import { type Attributes, Telemetry } from '@macro-inc/observability';
+import { type Attributes, Telemetry } from '@rox-one/observability';
 import type { DesktopSnapshot } from './desktop';
 import { frontendInstanceId } from './frontend-instance';
 import type { BundleStartup } from './generated/bundle-updater';
@@ -15,7 +15,7 @@ export function recordNativeWebviewStart(
   documentLifecycle?: Attributes
 ) {
   const bundleBuild = document
-    .querySelector('meta[name="macro-bundle-build"]')
+    .querySelector('meta[name="rox-bundle-build"]')
     ?.getAttribute('content');
   const navigation = performance.getEntriesByType('navigation')[0];
   // Native snapshots include this field on every platform, but only the iOS

@@ -46,7 +46,7 @@ code, not in its prompt. The harness also signs the scope into the credential
   (`current_session`), and the scope stored with it, else the one the
   credential signs (`current_scope`)); capture before spawning,
   scope each message. `current_routine()` feeds
-  `macro_event_broker::Event.routine_id`, which keeps routines from starting
+  `rox_event_broker::Event.routine_id`, which keeps routines from starting
   on routine writes. `may_share` says whether the request may change who can
   see an item. `entity_access_db_utils::scoped_grants` checks it wherever
   access grants are written, so creation, filing in a folder, assignment and
@@ -60,7 +60,7 @@ code, not in its prompt. The harness also signs the scope into the credential
   Both record the refusal for `propagate`.
 - `src/verb.rs`: closed SDK display-verb vocabulary.
 - `src/inbound.rs`: optional signed-claim extractor and HTTP propagation.
-  It reads `macro_auth::credential::request_credential`, as authentication
+  It reads `rox_auth::credential::request_credential`, as authentication
   does, and verifies every user token the request carries: the request is
   held to every scope any verified token signs or is stored with, and the
   narrowest is the one handlers see. Verified tokens of different users,
@@ -79,7 +79,7 @@ code, not in its prompt. The harness also signs the scope into the credential
 ## Boundaries
 
 - Owns `agent_correlations`; reads the session's bound agent for validation.
-- Depends on `macro_auth` only for the HTTP adapter.
+- Depends on `rox_auth` only for the HTTP adapter.
 - Used by code-mode credential minting, HTTP services, and the event broker.
 
 ## Checks

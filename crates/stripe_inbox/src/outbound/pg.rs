@@ -801,7 +801,7 @@ impl AuditRepo for PgInbox {
                     .unwrap_or(serde_json::Value::Null)
             })
             .collect();
-        let macro_values: Vec<serde_json::Value> = mismatches
+        let rox_values: Vec<serde_json::Value> = mismatches
             .iter()
             .map(|mismatch| {
                 mismatch
@@ -823,7 +823,7 @@ impl AuditRepo for PgInbox {
             &kinds,
             &objects,
             &stripe_values,
-            &macro_values,
+            &rox_values,
         )
         .execute(&self.pool)
         .await?;

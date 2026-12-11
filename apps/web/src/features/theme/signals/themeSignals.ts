@@ -99,12 +99,12 @@ export const [committedThemeAccent, setCommittedThemeAccent] = createSignal(
 // 'dark' (or 'system' + OS dark).
 export const [lightModeTheme, setLightModeTheme] = makePersisted(
   createSignal<string>(DEFAULT_LIGHT_THEME),
-  { name: 'macro-light-mode-theme' }
+  { name: 'rox-light-mode-theme' }
 );
 
 export const [darkModeTheme, setDarkModeTheme] = makePersisted(
   createSignal<string>(DEFAULT_DARK_THEME),
-  { name: 'macro-dark-mode-theme' }
+  { name: 'rox-dark-mode-theme' }
 );
 
 /** The "Active theme" mode: pin a fixed light or dark theme, or follow the OS

@@ -20,7 +20,7 @@ use super::ports::{
 use async_trait::async_trait;
 use chrono::{DateTime, TimeDelta, TimeZone, Utc};
 use harness_id::HarnessId;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
@@ -63,7 +63,7 @@ pub struct ConsentRow {
     pub operation: OperationId,
     pub digest: PlanDigest,
     pub profile: ProfileId,
-    pub granted_by: MacroUserIdStr<'static>,
+    pub granted_by: RoxUserIdStr<'static>,
     pub expires_at: DateTime<Utc>,
     pub used_at: Option<DateTime<Utc>>,
 }
@@ -94,12 +94,12 @@ pub type RevocationRow = (OperationId, InstallId, Vec<Capability>, RevokeCommit)
 #[derive(Default)]
 pub struct State {
     pub installs: Vec<InstallView>,
-    pub managers: Vec<(MacroUserIdStr<'static>, ProfileId)>,
-    pub team_admins: Vec<(MacroUserIdStr<'static>, TeamId)>,
-    pub user_teams: Vec<(MacroUserIdStr<'static>, TeamId)>,
+    pub managers: Vec<(RoxUserIdStr<'static>, ProfileId)>,
+    pub team_admins: Vec<(RoxUserIdStr<'static>, TeamId)>,
+    pub user_teams: Vec<(RoxUserIdStr<'static>, TeamId)>,
     pub plans: Vec<PlanForConsent>,
     /// Targets on which a user has no right without any extension.
-    pub rights_missing: Vec<(MacroUserIdStr<'static>, Target)>,
+    pub rights_missing: Vec<(RoxUserIdStr<'static>, Target)>,
     pub available: BTreeSet<Capability>,
     pub grants: Vec<Grant>,
     pub policies: Vec<(TeamId, PackageId, TeamPolicy)>,
@@ -152,7 +152,7 @@ impl World {
 impl EffectiveInstalls for World {
     async fn effective_install(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         package: &PackageId,
     ) -> Result<Option<InstallView>, AuthorityError> {
         // A profile is reachable by its managers. Team installs win over personal ones.
@@ -196,7 +196,7 @@ impl EffectiveInstalls for World {
 impl ProfileAccess for World {
     async fn can_manage(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         profile: ProfileId,
     ) -> Result<bool, AuthorityError> {
         Ok(self.with(|state| {
@@ -209,7 +209,7 @@ impl ProfileAccess for World {
 
     async fn is_team_admin(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         team: TeamId,
     ) -> Result<bool, AuthorityError> {
         Ok(self.with(|state| {
@@ -238,7 +238,7 @@ impl PlanReader for World {
 impl CallerRights for World {
     async fn holds(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         _capability: Capability,
         target: &Target,
     ) -> Result<bool, AuthorityError> {
@@ -259,7 +259,7 @@ impl AdapterAvailability for World {
 
 fn merged_policy(
     state: &State,
-    user: &MacroUserIdStr<'_>,
+    user: &RoxUserIdStr<'_>,
     team: Option<TeamId>,
     package: &PackageId,
 ) -> Option<TeamPolicy> {
@@ -285,7 +285,7 @@ impl AuthorityStore for World {
         &self,
         install: InstallId,
         epoch: i64,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         package: &PackageId,
     ) -> Result<Option<GrantSnapshot>, AuthorityError> {
         Ok(self.with(|state| {
@@ -310,7 +310,7 @@ impl AuthorityStore for World {
 
     async fn policy(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         profile_team: Option<TeamId>,
         package: &PackageId,
     ) -> Result<Option<TeamPolicy>, AuthorityError> {
@@ -343,7 +343,7 @@ impl AuthorityStore for World {
         profile: ProfileId,
         _package: &PackageId,
         _grants: &[GrantRequest],
-        granted_by: &MacroUserIdStr<'_>,
+        granted_by: &RoxUserIdStr<'_>,
         _at: DateTime<Utc>,
         expires_at: DateTime<Utc>,
     ) -> Result<ConsentId, AuthorityError> {
@@ -361,7 +361,7 @@ impl AuthorityStore for World {
                 operation,
                 digest,
                 profile,
-                granted_by: MacroUserIdStr::try_from(granted_by.as_ref().to_owned())
+                granted_by: RoxUserIdStr::try_from(granted_by.as_ref().to_owned())
                     .expect("valid user id"),
                 expires_at,
                 used_at: None,
@@ -415,7 +415,7 @@ impl AuthorityStore for World {
         operation: OperationId,
         install: InstallId,
         capabilities: &[Capability],
-        _by: &MacroUserIdStr<'_>,
+        _by: &RoxUserIdStr<'_>,
         at: DateTime<Utc>,
     ) -> Result<RevokeCommit, AuthorityError> {
         self.with(|state| {
@@ -785,13 +785,13 @@ impl ResourceObserver for FakeExecutor {
 }
 
 /// `macro|ann@example.com`.
-pub fn ann() -> MacroUserIdStr<'static> {
-    MacroUserIdStr::try_from_email("ann@example.com").expect("valid email")
+pub fn ann() -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from_email("ann@example.com").expect("valid email")
 }
 
 /// `macro|bob@example.com`.
-pub fn bob() -> MacroUserIdStr<'static> {
-    MacroUserIdStr::try_from_email("bob@example.com").expect("valid email")
+pub fn bob() -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from_email("bob@example.com").expect("valid email")
 }
 
 /// Install `I1`.

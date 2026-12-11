@@ -1,6 +1,6 @@
 import {
   attachmentLimitBytes,
-  MACRO_EMAIL_SIGNATURE,
+  ROX_EMAIL_SIGNATURE,
 } from '@app/features/email-compose/core/constants';
 import type { EmailMessage } from '@app/features/email-message/core/email-message';
 import type { UserMentionRecord } from '@core/component/LexicalMarkdown/utils/mentionsUtils';
@@ -10,7 +10,7 @@ import { $generateHtmlFromNodes } from '@lexical/html';
 import {
   $appendWatermarkNodeToLast,
   $removeAllWatermarkNodes,
-} from '@macro-inc/lexical-core';
+} from '@rox-one/lexical-core';
 import type { LexicalEditor } from 'lexical';
 import { $addUpdateTag, $getRoot } from 'lexical';
 import {
@@ -967,7 +967,7 @@ export function createReplyComposer(
     const currentEditor = editor();
     const cleanupWatermark = $appendWatermarkNodeToLast(
       currentEditor,
-      !hasPaidAccess() ? MACRO_EMAIL_SIGNATURE : undefined
+      !hasPaidAccess() ? ROX_EMAIL_SIGNATURE : undefined
     );
     try {
       return persistence.confirmed(
@@ -1274,7 +1274,7 @@ export function createReplyComposer(
       const restoreMacro = bodyMacro();
       const cleanupWatermark = $appendWatermarkNodeToLast(
         currentEditor,
-        !hasPaidAccess() ? MACRO_EMAIL_SIGNATURE : undefined
+        !hasPaidAccess() ? ROX_EMAIL_SIGNATURE : undefined
       );
 
       const replyingTo = replyTarget;

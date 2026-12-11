@@ -15,7 +15,7 @@ use super::connection::ConnectionSourceError;
 use super::inbox_sync::build_notification_recipients;
 use crate::domain::events::{EmailMacroEvent, LinkReauthRequiredMetadata};
 use anyhow::{Context, anyhow};
-use macro_event_broker::MacroEventBroker;
+use rox_event_broker::RoxEventBroker;
 use models_email::service::link::Link;
 use models_email::service::pubsub::LinkManagerMessage;
 use std::future::Future;
@@ -52,7 +52,7 @@ where
     H: LinkManagerHealth,
     L: LinkManagerLifecycle,
     N: LinkManagerNotifications,
-    B: MacroEventBroker,
+    B: RoxEventBroker,
     D: LinkDeletion,
 {
     /// Decide acknowledgement after decoding and processing one delivery.

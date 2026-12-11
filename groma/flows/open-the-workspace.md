@@ -11,7 +11,7 @@ groma:
 
 | From | To | Action |
 | --- | --- | --- |
-| [Участник](../actors/workspace-member.md) | [Root](../systems/macro/containers/macro-web/components/root.md) | Открыть клиент |
-| [Root](../systems/macro/containers/macro-web/components/root.md) | [Query пользователя](../systems/macro/containers/macro-web/components/user-info.md) | Предзагрузить идентичность |
-| [Query пользователя](../systems/macro/containers/macro-web/components/user-info.md) | [Auth client](../systems/macro/containers/macro-web/components/service-auth-client.md) | Вызвать getLegacyUserPermissions |
-| [Auth client](../systems/macro/containers/macro-web/components/service-auth-client.md) | [User API](../systems/macro/containers/authentication-service/components/user.md) | Получить пользователя и разрешения |
+| [Участник](../actors/workspace-member.md) | [Root](../systems/rox/containers/rox-web/components/root.md) | Открыть клиент |
+| [Root](../systems/rox/containers/rox-web/components/root.md) | [Query пользователя](../systems/rox/containers/rox-web/components/user-info.md) | Предзагрузить идентичность |
+| [Query пользователя](../systems/rox/containers/rox-web/components/user-info.md) | [Auth client](../systems/rox/containers/rox-web/components/service-auth-client.md) | Вызвать getLegacyUserPermissions |
+| [Auth client](../systems/rox/containers/rox-web/components/service-auth-client.md) | [User API](../systems/rox/containers/authentication-service/components/user.md) | Получить пользователя и разрешения |

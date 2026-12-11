@@ -16,7 +16,7 @@ scenarios.
   database cloned from a migrated template, a leased Redis database, the
   production queues with their dead-letter queues, an in-memory S3 and CDN
   (`src/aws.rs`), stand-ins for the other Macro services that record what
-  they were asked (`src/macro_services.rs`), and the two service processes.
+  they were asked (`src/rox_services.rs`), and the two service processes.
 - `Stack::start_with(StackOptions { document_storage: true, .. })` also
   starts the real `document_storage_service` on the same database, Redis
   database, queues and providers: it serves the GraphQL API the web app

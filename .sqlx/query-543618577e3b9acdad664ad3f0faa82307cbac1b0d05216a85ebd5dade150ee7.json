@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            SELECT turn_action_id, turn_prompter_kind, turn_prompter AS \"turn_prompter: RoxUserIdStr<'static>\", turn_prompter_client\n            FROM agent_session\n            WHERE id = $1\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "turn_action_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "turn_prompter_kind",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "turn_prompter: RoxUserIdStr<'static>",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "turn_prompter_client",
+        "type_info": "Uuid"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "543618577e3b9acdad664ad3f0faa82307cbac1b0d05216a85ebd5dade150ee7"
+}

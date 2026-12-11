@@ -16,7 +16,7 @@ options in `voices.ts`.
 
 | Credential         | For                                                                        |
 | ------------------ | -------------------------------------------------------------------------- |
-| `MACRO_API_KEY`    | Everything: the calls list, the seat, the room, chat, `ai.decide`.         |
+| `ROX_API_KEY`    | Everything: the calls list, the seat, the room, chat, `ai.decide`.         |
 | `DEEPGRAM_API_KEY` | Hearing (Nova-3) and the default voice (Aura-2). Calls are off without it. |
 | `INWORLD_API_KEY`  | Only if `voiceSpec` in `voices.ts` names an Inworld voice.                 |
 
@@ -90,7 +90,7 @@ imported function in a script; `bin/agent describe <name>` has its docs.
 ## Rox's calls
 
 `macro.ts` is the only module that knows the SDK's shape, and it uses public
-methods only. Calls use `@macro-inc/sdk/calls/node` (`connectRoom`,
+methods only. Calls use `@rox-one/sdk/calls/node` (`connectRoom`,
 `publishScreen`). The SDK's helper, the agent and LiveKit Agents must all
 resolve the same `@livekit/rtc-node` installation: two native runtimes, even
 at the same version, make incompatible `Room` classes (a test in

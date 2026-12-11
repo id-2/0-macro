@@ -7,10 +7,10 @@ use call::domain::notification_events::{CallNotificationEvent, CallNotificationM
 use channel_sender::ChannelSender;
 use channels::domain::broker_events::{ChannelDeletedMetadata, ChannelTopicEvent};
 use documents::domain::events::{DocumentDeletedMetadata, DocumentTopicEvent};
-use macro_event_broker::{
-    Event, EventBrokerError, MacroEvent as _, MacroEventCollection as _, MessageParts,
+use rox_event_broker::{
+    Event, EventBrokerError, RoxEvent as _, RoxEventCollection as _, MessageParts,
 };
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 use uuid::Uuid;
@@ -53,7 +53,7 @@ fn webhook_event() -> Event<WebhookTopicEvent> {
     Event::new(WebhookTopicEvent::Deleted(WebhookDeletedMetadata {
         webhook_id: "wh_1".to_string(),
         workspace_id: "macro|owner@example.com".to_string(),
-        actor_user_id: MacroUserIdStr::try_from("macro|owner@example.com".to_string())
+        actor_user_id: RoxUserIdStr::try_from("macro|owner@example.com".to_string())
             .expect("valid user id"),
     }))
 }
@@ -189,7 +189,7 @@ impl FlakyIngestionService {
 impl WebhookEventIngestionService for FlakyIngestionService {
     async fn ingest_call_notification_event(
         &self,
-        _event: macro_event_broker::Event<call::domain::notification_events::CallNotificationEvent>,
+        _event: rox_event_broker::Event<call::domain::notification_events::CallNotificationEvent>,
     ) -> Result<(), WebhookEventIngestionError> {
         self.ingest()
     }

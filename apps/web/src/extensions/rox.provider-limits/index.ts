@@ -5,7 +5,7 @@ import {
   defineExtension,
   type ExtensionManifest,
   type Host,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { isValidSecretRef } from './model';
 import manifest from './rox-extension.json';
 import { LimitsPanel, SettingsPage } from './views';

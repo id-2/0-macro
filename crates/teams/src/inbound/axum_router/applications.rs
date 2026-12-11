@@ -13,9 +13,9 @@ use axum::{
 };
 use entity_access::{
     domain::{models::AdminTeamRole, ports::EntityAccessService},
-    inbound::axum_extractors::MacroUserTeamExtractorV2,
+    inbound::axum_extractors::RoxUserTeamExtractorV2,
 };
-use macro_authorization::{MacroAuthorizationExtractor, MacroAuthorizationService, UserOrInternal};
+use rox_authorization::{RoxAuthorizationExtractor, RoxAuthorizationService, UserOrInternal};
 use model_error_response::ErrorResponse;
 use uuid::Uuid;
 
@@ -135,10 +135,10 @@ impl IntoResponse for TeamJoinApplicationError {
 pub async fn submit_handler<
     T: TeamService + TeamJoinApplicationService,
     Eas: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<TeamRouterState<T, Eas, Auth>>,
-    user: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Json(req): Json<SubmitTeamApplicationRequest>,
 ) -> Result<(StatusCode, Json<TeamJoinApplication>), TeamJoinApplicationError> {
     let application = state
@@ -173,9 +173,9 @@ pub async fn submit_handler<
 pub async fn list_handler<
     T: TeamService + TeamJoinApplicationService,
     Eas: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
-    access: MacroUserTeamExtractorV2<AdminTeamRole, Eas, Auth>,
+    access: RoxUserTeamExtractorV2<AdminTeamRole, Eas, Auth>,
     State(state): State<TeamRouterState<T, Eas, Auth>>,
     Path(TeamApplicationsTeamPath { team_id }): Path<TeamApplicationsTeamPath>,
     Query(query): Query<ListTeamApplicationsQuery>,
@@ -212,9 +212,9 @@ pub async fn list_handler<
 pub async fn approve_handler<
     T: TeamService + TeamJoinApplicationService,
     Eas: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
-    access: MacroUserTeamExtractorV2<AdminTeamRole, Eas, Auth>,
+    access: RoxUserTeamExtractorV2<AdminTeamRole, Eas, Auth>,
     State(state): State<TeamRouterState<T, Eas, Auth>>,
     Path(TeamApplicationIdPath { id }): Path<TeamApplicationIdPath>,
 ) -> Result<Json<ApproveApplicationResult>, TeamJoinApplicationError> {
@@ -244,9 +244,9 @@ pub async fn approve_handler<
 pub async fn reject_handler<
     T: TeamService + TeamJoinApplicationService,
     Eas: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
-    access: MacroUserTeamExtractorV2<AdminTeamRole, Eas, Auth>,
+    access: RoxUserTeamExtractorV2<AdminTeamRole, Eas, Auth>,
     State(state): State<TeamRouterState<T, Eas, Auth>>,
     Path(TeamApplicationIdPath { id }): Path<TeamApplicationIdPath>,
 ) -> Result<Json<TeamJoinApplication>, TeamJoinApplicationError> {
@@ -276,10 +276,10 @@ pub async fn reject_handler<
 pub async fn withdraw_handler<
     T: TeamService + TeamJoinApplicationService,
     Eas: EntityAccessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 >(
     State(state): State<TeamRouterState<T, Eas, Auth>>,
-    user: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    user: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Path(TeamApplicationIdPath { id }): Path<TeamApplicationIdPath>,
 ) -> Result<Json<TeamJoinApplication>, TeamJoinApplicationError> {
     let application = state

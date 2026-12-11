@@ -22,8 +22,8 @@ use email::domain::events::{
     ThreadReadMetadata, ThreadSpamChangedMetadata, ThreadTrashedMetadata, ThreadsReindexReason,
     ThreadsReindexRequestedMetadata,
 };
-use macro_event_broker::{Event, EventBrokerError, MacroEventCollection as _, MessageParts};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_event_broker::{Event, EventBrokerError, RoxEventCollection as _, MessageParts};
+use rox_user_id::user_id::RoxUserIdStr;
 use messages::domain::events::{
     MessageAttachmentCreatedMetadata, MessageDeletedMetadata, MessageEventAttachment,
     MessagePostedMetadata,
@@ -63,8 +63,8 @@ fn decode_payload(payload: Vec<u8>) -> Result<DeclaredMacroEvent, EventBrokerErr
 
 const DOCUMENT_ID: &str = "00000000-0000-0000-0000-000000000001";
 
-fn user() -> MacroUserIdStr<'static> {
-    MacroUserIdStr::try_from("macro|owner@example.com".to_string()).expect("valid user id")
+fn user() -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from("macro|owner@example.com".to_string()).expect("valid user id")
 }
 
 fn updated_event() -> Event<DocumentTopicEvent> {

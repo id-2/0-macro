@@ -6,7 +6,7 @@ use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
 use ai_toolset::{RequestContext, ToolAnnotated, ToolKind, ToolSet};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use serde_json::json;
 use uuid::Uuid;
 
@@ -25,22 +25,22 @@ const PACKAGE: &str = "rox.work-progress";
 const TOOL: &str = "progress-tree";
 const TOOL_NAME: &str = "ext__rox_work_progress__progress_tree";
 
-fn user(email: &str) -> MacroUserIdStr<'static> {
-    MacroUserIdStr::try_from(format!("macro|{email}")).unwrap()
+fn user(email: &str) -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from(format!("macro|{email}")).unwrap()
 }
 
-fn owner() -> MacroUserIdStr<'static> {
+fn owner() -> RoxUserIdStr<'static> {
     user("owner@example.com")
 }
 
-fn member() -> MacroUserIdStr<'static> {
+fn member() -> RoxUserIdStr<'static> {
     user("member@example.com")
 }
 
 /// One install of the fake.
 #[derive(Clone)]
 struct Install {
-    user_id: MacroUserIdStr<'static>,
+    user_id: RoxUserIdStr<'static>,
     profile_id: Uuid,
     install_id: Uuid,
     enabled: bool,
@@ -67,7 +67,7 @@ struct State {
 struct Fake(Arc<Mutex<State>>);
 
 impl Fake {
-    fn with_install(user_id: MacroUserIdStr<'static>) -> (Self, Uuid) {
+    fn with_install(user_id: RoxUserIdStr<'static>) -> (Self, Uuid) {
         let fake = Self::default();
         let install_id = Uuid::now_v7();
         fake.0.lock().unwrap().installs.push(Install {
@@ -385,7 +385,7 @@ impl HostToolDecision for Fake {
     }
 }
 
-async fn listing(fake: &Fake, user_id: MacroUserIdStr<'static>) -> ExtensionToolSet {
+async fn listing(fake: &Fake, user_id: RoxUserIdStr<'static>) -> ExtensionToolSet {
     ExtensionToolSet::for_caller(
         fake.management(),
         fake.decision(),
@@ -398,7 +398,7 @@ async fn listing(fake: &Fake, user_id: MacroUserIdStr<'static>) -> ExtensionTool
 
 async fn call_package(
     tools: &ExtensionToolSet,
-    user_id: MacroUserIdStr<'static>,
+    user_id: RoxUserIdStr<'static>,
     arguments: serde_json::Value,
 ) -> Result<ai_toolset::ToolResult<serde_json::Value>, ai_toolset::ToolSetError> {
     ToolSet::<()>::try_tool_call(

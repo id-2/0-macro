@@ -18,7 +18,7 @@ async fn events(pool: &PgPool, team: Uuid) -> anyhow::Result<Vec<(String, Uuid)>
     Ok(sqlx::query!("SELECT source_kind,source_id FROM crm_email_policy_source_events WHERE team_id=$1 ORDER BY source_kind,source_id",team).fetch_all(pool).await?.into_iter().map(|r|(r.source_kind,r.source_id)).collect())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn matching_edits_record_only_referenced_sources_and_noop_or_failed_edits_record_nothing(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -101,7 +101,7 @@ async fn matching_edits_record_only_referenced_sources_and_noop_or_failed_edits_
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn company_hide_cascade_records_the_parent_and_only_referenced_contacts_atomically(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -174,7 +174,7 @@ async fn company_hide_cascade_records_the_parent_and_only_referenced_contacts_at
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn deletion_events_retain_targets_after_single_contact_and_bulk_teardown(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -216,7 +216,7 @@ async fn deletion_events_retain_targets_after_single_contact_and_bulk_teardown(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn legacy_hide_and_link_teardown_preserve_the_callers_statement_timeout(
     pool: PgPool,
 ) -> anyhow::Result<()> {

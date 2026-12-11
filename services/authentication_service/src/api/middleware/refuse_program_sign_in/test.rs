@@ -5,12 +5,12 @@ use axum::{
     http::{Request, StatusCode},
     routing::post,
 };
-use macro_auth::{
-    macro_api_token::{EncodeMacroApiTokenArgs, encode_macro_api_token},
+use rox_auth::{
+    rox_api_token::{EncodeMacroApiTokenArgs, encode_macro_api_token},
     middleware::decode_jwt::JwtValidationArgs,
 };
-use macro_authorization::{
-    InternalAuthConfig, MacroAuthJwtValidator, PgUserApiKeyAuthorizationRepo,
+use rox_authorization::{
+    InternalAuthConfig, RoxAuthJwtValidator, PgUserApiKeyAuthorizationRepo,
     PgUserApiKeyAuthorizer,
 };
 use std::sync::Arc;
@@ -31,13 +31,13 @@ fn router() -> Router {
         .acquire_timeout(std::time::Duration::from_millis(200))
         .connect_lazy("postgres://nobody@127.0.0.1:1/none")
         .unwrap();
-    let authorization = MacroAuthorizationState::new(Arc::new(AuthorizationService::new(
-        MacroAuthJwtValidator::new(JwtValidationArgs::testing_macro_token("fixture", PUBLIC)),
+    let authorization = RoxAuthorizationState::new(Arc::new(AuthorizationService::new(
+        RoxAuthJwtValidator::new(JwtValidationArgs::testing_macro_token("fixture", PUBLIC)),
         InternalAuthConfig {
             api_key: "test-internal-key".to_owned(),
             default_user_id: None,
         },
-        macro_authorization::NoBotAuthorizer,
+        rox_authorization::NoBotAuthorizer,
         PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db)),
     )));
     Router::new()
@@ -81,7 +81,7 @@ async fn sign_in_with(
         request = request.header(*name, *value);
     }
     if code_execution {
-        request = request.header(macro_authorization::CODE_EXECUTION_HEADER, "1");
+        request = request.header(rox_authorization::CODE_EXECUTION_HEADER, "1");
     }
     let response = router()
         .oneshot(request.body(Body::empty()).unwrap())
@@ -147,7 +147,7 @@ async fn a_credential_that_does_not_verify_never_blocks_a_sign_in() {
         ),
         (
             "a user API key the store cannot check",
-            vec![(macro_authorization::USER_API_KEY_HEADER, "mk_unchecked")],
+            vec![(rox_authorization::USER_API_KEY_HEADER, "mk_unchecked")],
             "/login/passwordless",
         ),
     ] {

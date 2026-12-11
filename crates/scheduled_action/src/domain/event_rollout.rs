@@ -4,7 +4,7 @@
 use std::future::Future;
 
 use feature_flags::FeatureFlags;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
 
 #[cfg(test)]
@@ -21,7 +21,7 @@ pub trait EventRoutineRollout: Send + Sync + 'static {
     /// decides what an undecided rollout means for it.
     fn enabled_for(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
     ) -> impl Future<Output = Result<bool, Report>> + Send;
 }
 
@@ -30,7 +30,7 @@ pub trait EventRoutineRollout: Send + Sync + 'static {
 pub struct EventRoutinesOn;
 
 impl EventRoutineRollout for EventRoutinesOn {
-    async fn enabled_for(&self, _user: &MacroUserIdStr<'_>) -> Result<bool, Report> {
+    async fn enabled_for(&self, _user: &RoxUserIdStr<'_>) -> Result<bool, Report> {
         Ok(true)
     }
 }
@@ -49,7 +49,7 @@ impl<F: FeatureFlags + 'static> EventRoutineRollout for FlaggedEventRoutines<F> 
     /// The owner's explicit answer, else on: a failed load and a missing key
     /// keep event triggers available. Only an explicit `false` turns them off.
     #[tracing::instrument(name = "routine.event_routines_flag", err, skip_all)]
-    async fn enabled_for(&self, user: &MacroUserIdStr<'_>) -> Result<bool, Report> {
+    async fn enabled_for(&self, user: &RoxUserIdStr<'_>) -> Result<bool, Report> {
         Ok(feature_flags::product_enabled_or_fallback(
             self.0.load(user).await,
             EVENT_ROUTINES_FLAG,
@@ -59,7 +59,7 @@ impl<F: FeatureFlags + 'static> EventRoutineRollout for FlaggedEventRoutines<F> 
 
 /// A deployment without a flag source keeps event triggers on.
 impl<R: EventRoutineRollout> EventRoutineRollout for Option<R> {
-    async fn enabled_for(&self, user: &MacroUserIdStr<'_>) -> Result<bool, Report> {
+    async fn enabled_for(&self, user: &RoxUserIdStr<'_>) -> Result<bool, Report> {
         match self {
             Some(rollout) => rollout.enabled_for(user).await,
             None => Ok(true),

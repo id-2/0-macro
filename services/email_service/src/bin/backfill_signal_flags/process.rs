@@ -154,7 +154,7 @@ pub async fn process_macro_id(
               AND NOT t.is_signal
             "#,
             link_id,
-            email_utils::MACRO_NOTIFICATION_SENDER_DOMAIN,
+            email_utils::ROX_NOTIFICATION_SENDER_DOMAIN,
         )
         .execute(&mut *tx)
         .await?
@@ -279,7 +279,7 @@ async fn verify_link(pool: &sqlx::PgPool, link_id: Uuid) -> anyhow::Result<u64> 
           )
         "#,
         link_id,
-        email_utils::MACRO_NOTIFICATION_SENDER_DOMAIN,
+        email_utils::ROX_NOTIFICATION_SENDER_DOMAIN,
     )
     .fetch_one(pool)
     .await?;

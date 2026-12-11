@@ -1,5 +1,5 @@
 use super::*;
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use std::collections::HashSet;
 
 const VIEWER: &str = "macro|viewer@corp.test";
@@ -97,7 +97,7 @@ fn sources(fixture: &Fixture) -> SourceIds {
     ])
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn threads_granted_to_any_source_outside_own_inboxes(pool: PgPool) -> anyhow::Result<()> {
     let fixture = fixture(&pool).await;
 
@@ -116,7 +116,7 @@ async fn threads_granted_to_any_source_outside_own_inboxes(pool: PgPool) -> anyh
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn requested_threads_narrow_the_shares(pool: PgPool) -> anyhow::Result<()> {
     let fixture = fixture(&pool).await;
 
@@ -139,7 +139,7 @@ async fn requested_threads_narrow_the_shares(pool: PgPool) -> anyhow::Result<()>
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn the_limit_bounds_the_shares(pool: PgPool) -> anyhow::Result<()> {
     let fixture = fixture(&pool).await;
 
@@ -150,7 +150,7 @@ async fn the_limit_bounds_the_shares(pool: PgPool) -> anyhow::Result<()> {
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn no_sources_share_nothing(pool: PgPool) -> anyhow::Result<()> {
     fixture(&pool).await;
 
@@ -276,7 +276,7 @@ fn ids(threads: Vec<SharedEmailThread>) -> HashSet<Uuid> {
     threads.into_iter().map(|thread| thread.thread_id).collect()
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_teammate_with_the_folder_grant_reaches_every_thread_in_it(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -314,7 +314,7 @@ async fn a_teammate_with_the_folder_grant_reaches_every_thread_in_it(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_viewer_without_the_folder_grant_reaches_none_of_its_threads(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -344,7 +344,7 @@ async fn a_viewer_without_the_folder_grant_reaches_none_of_its_threads(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_revoked_folder_grant_reaches_nothing_beyond_the_viewers_own_threads(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -371,7 +371,7 @@ async fn a_revoked_folder_grant_reaches_nothing_beyond_the_viewers_own_threads(
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn shared_only_leaves_out_own_threads_and_thread_shares_add_granted_threads(
     pool: PgPool,
 ) -> anyhow::Result<()> {
@@ -415,7 +415,7 @@ async fn shared_only_leaves_out_own_threads_and_thread_shares_add_granted_thread
     Ok(())
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn requested_threads_are_kept_however_full_their_folder(pool: PgPool) -> anyhow::Result<()> {
     let f = folder(&pool).await;
     let sources = SourceIds(vec![VIEWER.to_string(), f.channel.clone()]);

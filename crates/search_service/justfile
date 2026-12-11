@@ -7,4 +7,4 @@ check:
   SQLX_OFFLINE=true cargo check
 
 run-local:  
-  cargo run --features macro_middleware/local_auth
+  cargo run --features rox_middleware/local_auth

@@ -12,7 +12,7 @@ extension_catalog = { path = "../../extension_catalog" }
 extensions = { path = "../../extensions" }
 futures = { workspace = true }
 local_e2e_test_support = { path = "../../local_e2e_test_support" }
-macro_user_id = { path = "../../macro_user_id" }
+rox_user_id = { path = "../../rox_user_id" }
 reqwest = { workspace = true }
 rustls = { workspace = true }
 serde = { workspace = true }

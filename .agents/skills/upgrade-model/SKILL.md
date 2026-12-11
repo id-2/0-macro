@@ -43,7 +43,7 @@ a new provider ID needs the corresponding pricing configuration.
 When retiring a model, migrate saved selections as well. Routines
 (`scheduled_action.task->>'model'`) and in-memory agents
 (`agent_configs.default_model`) persist their model. Follow
-`crates/macro_db_client/migrations/20261019221542_upgrade_retired_claude_models.sql`,
+`crates/rox_db_client/migrations/20261019221542_upgrade_retired_claude_models.sql`,
 keep the Macro-runtime scope, and bump the routine's `configuration_revision`.
 Create migrations through the `sqlx-migration` skill.
 

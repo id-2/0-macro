@@ -1,7 +1,7 @@
 // Core sorting, grouping, collapsible sections, and per-item permission-checked
 // bulk action engine for `rox.conversation-groups` (B08).
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export type SortMode = 'manual' | 'recent' | 'waiting-longest' | 'created';
 export type GroupByMode = 'none' | 'status' | 'type' | 'custom';

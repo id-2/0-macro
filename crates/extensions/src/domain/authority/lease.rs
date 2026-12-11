@@ -20,7 +20,7 @@ use super::ports::{
 };
 use chrono::{DateTime, TimeDelta, Utc};
 use harness_id::HarnessId;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -246,7 +246,7 @@ pub struct LeaseRow {
     /// Profile.
     pub profile: ProfileId,
     /// Owner.
-    pub user: MacroUserIdStr<'static>,
+    pub user: RoxUserIdStr<'static>,
     /// Team of the profile.
     pub team: Option<TeamId>,
     /// Session or task that holds it.

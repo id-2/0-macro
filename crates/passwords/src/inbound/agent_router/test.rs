@@ -43,7 +43,7 @@ async fn send(
 fn app(vault: crate::domain::agent::test::Vault) -> Router {
     agent_router(AgentRouterState {
         service: Arc::new(vault.service),
-        authorization: MacroAuthorizationState::new(Arc::new(Authorization)),
+        authorization: RoxAuthorizationState::new(Arc::new(Authorization)),
     })
 }
 
@@ -78,11 +78,11 @@ async fn typed_failures_keep_their_codes() {
     // An admitted key with a bad wake keeps its specific 400 code.
     let admitted = vault();
     *admitted.directory.agent.lock().unwrap() = Some(DirectoryAgent {
-        agent_user_id: macro_user_id::user_id::MacroUserIdStr::parse_from_str(KEY_USER)
+        agent_user_id: rox_user_id::user_id::RoxUserIdStr::parse_from_str(KEY_USER)
             .unwrap()
             .into_owned(),
         team_id: TeamId(Uuid::from_u128(0x7e)),
-        owner_user_id: macro_user_id::user_id::MacroUserIdStr::parse_from_str(KEY_USER)
+        owner_user_id: rox_user_id::user_id::RoxUserIdStr::parse_from_str(KEY_USER)
             .unwrap()
             .into_owned(),
         enabled: true,
@@ -188,7 +188,7 @@ async fn a_failed_flag_load_closes_the_agent_surface_and_keeps_the_human_vault_o
     impl feature_flags::FeatureFlags for FailingFlags {
         async fn load(
             &self,
-            _: &MacroUserIdStr<'_>,
+            _: &RoxUserIdStr<'_>,
         ) -> Result<feature_flags::FlagSnapshot, rootcause::Report> {
             Err(rootcause::report!("synthetic flag load failure"))
         }
@@ -214,7 +214,7 @@ async fn a_failed_flag_load_closes_the_agent_surface_and_keeps_the_human_vault_o
     fixture.service.availability = availability;
     let directory = fixture.directory.clone();
     let service = Arc::new(fixture.service);
-    let authorization = MacroAuthorizationState::new(Arc::new(Authorization));
+    let authorization = RoxAuthorizationState::new(Arc::new(Authorization));
     let humans: Router = router(PasswordRouterState {
         service: human,
         authorization: authorization.clone(),

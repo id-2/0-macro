@@ -21,8 +21,8 @@ import type { EmailFocusQuery } from '@service-storage/graphql/generated/graphql
 import { addDays } from 'date-fns';
 import { createSignal, For } from 'solid-js';
 import { render } from 'solid-js/web';
-import { macroDarkTheme } from '../../theme/themes/macro-dark';
-import { macroLightTheme } from '../../theme/themes/macro-light';
+import { macroDarkTheme } from '../../theme/themes/rox-dark';
+import { macroLightTheme } from '../../theme/themes/rox-light';
 import {
   EMAIL_FOCUS_WIDE_BREAKPOINT,
   EmailFocusPreviewLeading,

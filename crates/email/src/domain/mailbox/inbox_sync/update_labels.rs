@@ -5,7 +5,7 @@ use crate::domain::events::{
     EmailEventOrigin, LabelRef, ThreadArchivedMetadata, ThreadLabelsUpdatedMetadata,
     ThreadReadMetadata, ThreadSpamChangedMetadata, ThreadStarredMetadata, ThreadTrashedMetadata,
 };
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use models_email::gmail::inbox_sync::{UpdateLabelsPayload, UpsertMessagePayload};
 use models_email::service::{self, link};
 use uuid::Uuid;
@@ -25,7 +25,7 @@ where
     R: InboxSyncRepository,
     G: InboxSyncGmail,
     Q: InboxSyncQueue,
-    E: MacroEventBroker + InboxSyncRefresher,
+    E: RoxEventBroker + InboxSyncRefresher,
 {
     let provider_message_id = &payload.provider_message_id;
 
@@ -236,7 +236,7 @@ const NON_USER_LABELS: [&str; 8] = [
 
 fn build_provider_spam_changed_metadata(
     link_id: Uuid,
-    owner: &MacroUserIdStr<'static>,
+    owner: &RoxUserIdStr<'static>,
     thread_id: Uuid,
     labels_to_add: &[String],
     labels_to_delete: &[String],
@@ -287,7 +287,7 @@ async fn publish_label_diff_events<L, R, G, Q, E>(
     R: InboxSyncRepository,
     G: InboxSyncGmail,
     Q: InboxSyncQueue,
-    E: MacroEventBroker + InboxSyncRefresher,
+    E: RoxEventBroker + InboxSyncRefresher,
 {
     let added = |label: &str| labels_to_add.iter().any(|l| l == label);
     let removed = |label: &str| labels_to_delete.iter().any(|l| l == label);

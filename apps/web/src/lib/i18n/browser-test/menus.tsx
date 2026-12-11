@@ -10,7 +10,7 @@ import { For, Show } from 'solid-js';
 import { render } from 'solid-js/web';
 import { SettingsSidebar } from '../../../features/settings/components/settings-sidebar';
 import { LanguageSettings } from '../../../features/settings/LanguageSettings';
-import { macroLightTheme } from '../../../features/theme/themes/macro-light';
+import { macroLightTheme } from '../../../features/theme/themes/rox-light';
 import { themeCssVars } from '../../../features/theme/utils/themeCssVars';
 import { authKeys } from '../../queries/auth/keys';
 import { teamKeys } from '../../queries/team/keys';

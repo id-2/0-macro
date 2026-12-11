@@ -905,7 +905,7 @@ fn build_pg_gateway_instance(
 
 #[tokio::test]
 async fn pg_durable_indexes_survive_gateway_restart_and_multi_replica() {
-    let Some(database_url) = macro_env_var::optional_read_env_var("DATABASE_URL")
+    let Some(database_url) = rox_env_var::optional_read_env_var("DATABASE_URL")
         .ok()
         .flatten()
         .map(|s| s.trim().to_owned())
@@ -1260,11 +1260,11 @@ async fn pg_durable_indexes_survive_gateway_restart_and_multi_replica() {
 #[tokio::test]
 #[ignore = "requires live Google Drive OAuth token in ROX_DRIVE_LIVE_ACCESS_TOKEN, ROX_DRIVE_EXPECTED_OWNER, ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID"]
 async fn live_google_drive_s3_gateway_smoke() {
-    let token = macro_env_var::read_env_var("ROX_DRIVE_LIVE_ACCESS_TOKEN")
+    let token = rox_env_var::read_env_var("ROX_DRIVE_LIVE_ACCESS_TOKEN")
         .expect("ROX_DRIVE_LIVE_ACCESS_TOKEN must be set");
-    let expected_owner = macro_env_var::read_env_var("ROX_DRIVE_EXPECTED_OWNER")
+    let expected_owner = rox_env_var::read_env_var("ROX_DRIVE_EXPECTED_OWNER")
         .expect("ROX_DRIVE_EXPECTED_OWNER must be set");
-    let expected_perm_id = macro_env_var::read_env_var("ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID")
+    let expected_perm_id = rox_env_var::read_env_var("ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID")
         .expect("ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID must be set");
 
     let transport = Arc::new(HttpDriveTransport::new(token));

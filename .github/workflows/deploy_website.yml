@@ -2,42 +2,8 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/deploy_website.rs
 name: Deploy Website
 on:
-  push:
-    branches:
-    - main
-    paths:
-    - .github/workflows/deploy_website.yml
-    - bun.lock
-    - apps/marketing/**
-    - infra/stacks/website/**
-  workflow_call:
-    inputs:
-      environment:
-        required: true
-        type: string
-        description: The environment to deploy to. e.g. (dev, prod, both)
-    secrets:
-      AWS_ACCESS_KEY:
-        required: true
-      AWS_SECRET_ACCESS_KEY:
-        required: true
-      PULUMI_ACCESS_TOKEN:
-        required: true
-  workflow_dispatch:
-    inputs:
-      environment:
-        required: true
-        type: choice
-        default: dev
-        options:
-        - dev
-        - prod
-        - both
-        description: The environment to deploy to (both deploys dev, then prod)
-      preview_only:
-        type: boolean
-        default: false
-        description: Preview resource changes without publishing
+  workflow_dispatch: {}
+
 jobs:
   build-deploy:
     name: Build and Deploy Website

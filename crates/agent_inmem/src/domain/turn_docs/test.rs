@@ -10,7 +10,7 @@ fn each_request_keeps_the_documentation_it_received_in_place() {
     docs.add(
         session,
         &["find my notes".to_owned()],
-        "<macro_sdk>documents</macro_sdk>".to_owned(),
+        "<rox_sdk>documents</rox_sdk>".to_owned(),
     );
     let received = docs.add(
         session,
@@ -18,7 +18,7 @@ fn each_request_keeps_the_documentation_it_received_in_place() {
             "find my notes".to_owned(),
             "make a task for each".to_owned(),
         ],
-        "<macro_sdk>tasks</macro_sdk>".to_owned(),
+        "<rox_sdk>tasks</rox_sdk>".to_owned(),
     );
     let mut messages = vec![
         ChatMessage {
@@ -42,7 +42,7 @@ fn each_request_keeps_the_documentation_it_received_in_place() {
 
     assert_eq!(
         messages[0].content,
-        ChatMessageContent::Text("find my notes\n<macro_sdk>documents</macro_sdk>".to_owned())
+        ChatMessageContent::Text("find my notes\n<rox_sdk>documents</rox_sdk>".to_owned())
     );
     assert_eq!(
         messages[1].content,
@@ -50,7 +50,7 @@ fn each_request_keeps_the_documentation_it_received_in_place() {
     );
     assert_eq!(
         messages[2].content,
-        ChatMessageContent::Text("make a task for each\n<macro_sdk>tasks</macro_sdk>".to_owned())
+        ChatMessageContent::Text("make a task for each\n<rox_sdk>tasks</rox_sdk>".to_owned())
     );
 }
 
@@ -61,18 +61,18 @@ fn documentation_the_previous_request_holds_is_not_sent_again() {
     docs.add(
         session,
         &["find my notes".to_owned()],
-        "<macro_sdk>documents</macro_sdk>".to_owned(),
+        "<rox_sdk>documents</rox_sdk>".to_owned(),
     );
 
     let received = docs.add(
         session,
         &["find my notes".to_owned(), "and the old ones".to_owned()],
-        "<macro_sdk>documents</macro_sdk>".to_owned(),
+        "<rox_sdk>documents</rox_sdk>".to_owned(),
     );
 
     assert_eq!(
         received,
-        vec![(0, "<macro_sdk>documents</macro_sdk>".to_owned())]
+        vec![(0, "<rox_sdk>documents</rox_sdk>".to_owned())]
     );
 }
 
@@ -83,26 +83,26 @@ fn documentation_an_older_request_holds_is_sent_again() {
     docs.add(
         session,
         &["a".to_owned()],
-        "<macro_sdk>documents</macro_sdk>".to_owned(),
+        "<rox_sdk>documents</rox_sdk>".to_owned(),
     );
     docs.add(
         session,
         &["a".to_owned(), "b".to_owned()],
-        "<macro_sdk>tasks</macro_sdk>".to_owned(),
+        "<rox_sdk>tasks</rox_sdk>".to_owned(),
     );
 
     let received = docs.add(
         session,
         &["a".to_owned(), "b".to_owned(), "c".to_owned()],
-        "<macro_sdk>documents</macro_sdk>".to_owned(),
+        "<rox_sdk>documents</rox_sdk>".to_owned(),
     );
 
     assert_eq!(
         received,
         vec![
-            (0, "<macro_sdk>documents</macro_sdk>".to_owned()),
-            (1, "<macro_sdk>tasks</macro_sdk>".to_owned()),
-            (2, "<macro_sdk>documents</macro_sdk>".to_owned()),
+            (0, "<rox_sdk>documents</rox_sdk>".to_owned()),
+            (1, "<rox_sdk>tasks</rox_sdk>".to_owned()),
+            (2, "<rox_sdk>documents</rox_sdk>".to_owned()),
         ]
     );
 }
@@ -114,25 +114,25 @@ fn a_request_that_runs_again_replaces_what_it_received() {
     docs.add(
         session,
         &["a".to_owned()],
-        "<macro_sdk>documents</macro_sdk>".to_owned(),
+        "<rox_sdk>documents</rox_sdk>".to_owned(),
     );
     docs.add(
         session,
         &["a".to_owned(), "b".to_owned()],
-        "<macro_sdk>tasks</macro_sdk>".to_owned(),
+        "<rox_sdk>tasks</rox_sdk>".to_owned(),
     );
 
     let received = docs.add(
         session,
         &["a".to_owned(), "b".to_owned()],
-        "<macro_sdk>emails</macro_sdk>".to_owned(),
+        "<rox_sdk>emails</rox_sdk>".to_owned(),
     );
 
     assert_eq!(
         received,
         vec![
-            (0, "<macro_sdk>documents</macro_sdk>".to_owned()),
-            (1, "<macro_sdk>emails</macro_sdk>".to_owned()),
+            (0, "<rox_sdk>documents</rox_sdk>".to_owned()),
+            (1, "<rox_sdk>emails</rox_sdk>".to_owned()),
         ]
     );
 }
@@ -144,12 +144,12 @@ fn a_summary_that_replaced_earlier_requests_drops_their_documentation() {
     docs.add(
         session,
         &["a".to_owned()],
-        "<macro_sdk>documents</macro_sdk>".to_owned(),
+        "<rox_sdk>documents</rox_sdk>".to_owned(),
     );
     docs.add(
         session,
         &["a".to_owned(), "b".to_owned()],
-        "<macro_sdk>tasks</macro_sdk>".to_owned(),
+        "<rox_sdk>tasks</rox_sdk>".to_owned(),
     );
 
     let received = docs.add(
@@ -159,14 +159,14 @@ fn a_summary_that_replaced_earlier_requests_drops_their_documentation() {
             "b".to_owned(),
             "c".to_owned(),
         ],
-        "<macro_sdk>emails</macro_sdk>".to_owned(),
+        "<rox_sdk>emails</rox_sdk>".to_owned(),
     );
 
     assert_eq!(
         received,
         vec![
-            (1, "<macro_sdk>tasks</macro_sdk>".to_owned()),
-            (2, "<macro_sdk>emails</macro_sdk>".to_owned()),
+            (1, "<rox_sdk>tasks</rox_sdk>".to_owned()),
+            (2, "<rox_sdk>emails</rox_sdk>".to_owned()),
         ]
     );
 }
@@ -186,12 +186,12 @@ fn documentation_past_the_budget_drops_every_earlier_request_at_once() {
     let received = docs.add(
         session,
         &["a".to_owned(), "b".to_owned(), "c".to_owned()],
-        "<macro_sdk>emails</macro_sdk>".to_owned(),
+        "<rox_sdk>emails</rox_sdk>".to_owned(),
     );
 
     assert_eq!(
         received,
-        vec![(2, "<macro_sdk>emails</macro_sdk>".to_owned())]
+        vec![(2, "<rox_sdk>emails</rox_sdk>".to_owned())]
     );
 }
 

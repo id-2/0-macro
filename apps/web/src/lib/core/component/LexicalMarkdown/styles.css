@@ -14,7 +14,7 @@
 }
 
 /* Email composer collapses the appended quoted thread behind an expander pill */
-.quote-collapsed .macro_quote {
+.quote-collapsed .rox_quote {
   display: none;
 }
 

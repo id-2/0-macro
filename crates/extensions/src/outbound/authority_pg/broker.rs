@@ -8,7 +8,7 @@
 
 use std::collections::BTreeSet;
 
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgConnection;
 
 use super::store::{ConsentRefusal, PgAuthority, Redemption};
@@ -201,7 +201,7 @@ impl PgAuthority {
             ProfileOwner::Team { team_id } => Some(AuthorityTeamId(team_id.0)),
             ProfileOwner::Personal { .. } => None,
         };
-        if let Ok(user) = MacroUserIdStr::try_from(review.actor.user_id.as_str().to_owned()) {
+        if let Ok(user) = RoxUserIdStr::try_from(review.actor.user_id.as_str().to_owned()) {
             let policy = Self::policy_in(conn, &user, team, &change.package_id)
                 .await
                 .map_err(authority_port)?;

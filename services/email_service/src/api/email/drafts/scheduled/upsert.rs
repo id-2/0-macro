@@ -12,7 +12,7 @@ use email::domain::{
 use email::inbound::axum::api_types::DraftEditPrecondition;
 use email::inbound::axum::axum_impls::EmailLinkExtractor;
 use email::inbound::axum::send_router::{SendMessageError, refuse_program_send};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
+use rox_authorization::{RoxAuthorizationExtractor, UserOrInternal};
 use model::response::ErrorResponse;
 use sqlx_core::types::chrono::{DateTime, Utc};
 use thiserror::Error;
@@ -104,7 +104,7 @@ pub async fn handler(
     Query(precondition): Query<DraftEditPrecondition>,
     State(ctx): State<ApiContext>,
     Cached(authorization): Cached<
-        MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+        RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     >,
     Cached(EmailLinkExtractor(link, _)): Cached<EmailLinkExtractor<EmailSvc, AuthorizationService>>,
     Path(draft_id): Path<Uuid>,
@@ -116,12 +116,12 @@ pub async fn handler(
         &headers,
         request.user_confirmation.as_deref(),
     )?;
-    let macro_user_uuid =
+    let rox_user_uuid =
         Uuid::parse_str(&authorization.authorization.user.user_context.fusion_user_id).ok();
     ctx.rox_inbound
         .verify_outbound_sender_if_rox(
             authorization.authorization.user.macro_user_id.as_ref(),
-            macro_user_uuid,
+            rox_user_uuid,
             link.email_address.0.as_ref(),
         )
         .await?;

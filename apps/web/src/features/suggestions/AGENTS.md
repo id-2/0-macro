@@ -108,7 +108,7 @@ only, behind `enable-suggestions`.
   Don't give them local surfaces, borders, counts or descriptions beside
   the card's title. `for-you.browser.e2e.ts` holds the row's height and type
   sizes.
-- A Suggestions row (`MacroRow`) leads with its kind's mark (a violet
+- A Suggestions row (`RoxRow`) leads with its kind's mark (a violet
   sparkle, an orange repeat for a routine, a spinner while running, a red
   mark once failed), says what Macro will do, and has one secondary button:
   Run, Open chat, Turn on, Retry, or View while it runs. Running and failed

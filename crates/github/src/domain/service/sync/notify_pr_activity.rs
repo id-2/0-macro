@@ -12,7 +12,7 @@ use std::collections::HashSet;
 
 use documents::domain::ports::DocumentService;
 use github_pull_requests::domain::ports::GithubPullRequestService;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::{
     GithubPrComment, GithubPrCommentKind, GithubPrMention, GithubPrMentionLocation,
     GithubPrNotificationCommon, GithubPrReview, GithubPrReviewState, GithubReviewRequested,
@@ -66,7 +66,7 @@ impl<
         };
 
         let reviewers = self
-            .macro_users_for_github_user_id(&reviewer_github_user_id)
+            .rox_users_for_github_user_id(&reviewer_github_user_id)
             .await;
         if reviewers.is_empty() {
             tracing::trace!(
@@ -338,7 +338,7 @@ impl<
             return;
         }
 
-        let mentioned_users = self.macro_users_for_logins(&logins).await;
+        let mentioned_users = self.rox_users_for_logins(&logins).await;
         if mentioned_users.is_empty() {
             return;
         }
@@ -378,7 +378,7 @@ impl<
     async fn pull_request_author_macro_users(
         &self,
         event: &ValidatedGithubWebhookEvent,
-    ) -> HashSet<MacroUserIdStr<'static>> {
+    ) -> HashSet<RoxUserIdStr<'static>> {
         let Some(author_github_user_id) = event
             .payload
             .get("pull_request")
@@ -391,7 +391,7 @@ impl<
         };
 
         let authors = self
-            .macro_users_for_github_user_id(&author_github_user_id)
+            .rox_users_for_github_user_id(&author_github_user_id)
             .await;
         if authors.is_empty() {
             tracing::trace!(
@@ -406,10 +406,10 @@ impl<
     /// Resolve a single GitHub user ID to the Rox users linked to it via
     /// `github_links`. Unmapped GitHub user IDs and invalid Rox IDs are
     /// skipped. A GitHub account may be linked to several Rox users.
-    async fn macro_users_for_github_user_id(
+    async fn rox_users_for_github_user_id(
         &self,
         github_user_id: &str,
-    ) -> HashSet<MacroUserIdStr<'static>> {
+    ) -> HashSet<RoxUserIdStr<'static>> {
         let links = match self
             .repo
             .get_macro_ids_by_github_user_ids(std::slice::from_ref(&github_user_id.to_string()))
@@ -433,7 +433,7 @@ impl<
         macro_ids
             .iter()
             .filter_map(
-                |macro_id| match MacroUserIdStr::try_from(macro_id.clone()) {
+                |macro_id| match RoxUserIdStr::try_from(macro_id.clone()) {
                     Ok(user_id) => Some(user_id),
                     Err(error) => {
                         tracing::warn!(
@@ -451,14 +451,14 @@ impl<
 
     /// Resolve the Rox users @mentioned in `text` via their `github_links`
     /// login mappings. Unmapped logins and invalid Rox IDs are skipped.
-    async fn mentioned_macro_users(&self, text: &str) -> HashSet<MacroUserIdStr<'static>> {
-        self.macro_users_for_logins(&extract_github_mentions(text))
+    async fn mentioned_macro_users(&self, text: &str) -> HashSet<RoxUserIdStr<'static>> {
+        self.rox_users_for_logins(&extract_github_mentions(text))
             .await
     }
 
     /// Resolve GitHub logins to Rox users via their `github_links` login
     /// mappings. Unmapped logins and invalid Rox IDs are skipped.
-    async fn macro_users_for_logins(&self, logins: &[String]) -> HashSet<MacroUserIdStr<'static>> {
+    async fn rox_users_for_logins(&self, logins: &[String]) -> HashSet<RoxUserIdStr<'static>> {
         if logins.is_empty() {
             return HashSet::new();
         }
@@ -478,7 +478,7 @@ impl<
             .into_values()
             .flatten()
             .filter_map(
-                |macro_id| match MacroUserIdStr::try_from(macro_id.clone()) {
+                |macro_id| match RoxUserIdStr::try_from(macro_id.clone()) {
                     Ok(user_id) => Some(user_id),
                     Err(error) => {
                         tracing::warn!(

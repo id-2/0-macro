@@ -310,7 +310,7 @@ in
     runtime = lib.mkOption {
       type = lib.types.package;
       default = import ./_agent-runtime.nix { inherit pkgs; };
-      description = "node_modules for the starter agent, with @macro-inc/muppet and @macro-inc/sdk.";
+      description = "node_modules for the starter agent, with @rox-one/muppet and @rox-one/sdk.";
     };
     computerUse = {
       package = lib.mkOption {

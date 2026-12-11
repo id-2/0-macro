@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { macroDarkTheme } from '@theme/themes/macro-dark';
-import { macroLightTheme } from '@theme/themes/macro-light';
+import { macroDarkTheme } from '@theme/themes/rox-dark';
+import { macroLightTheme } from '@theme/themes/rox-light';
 import { createSignal } from 'solid-js';
 import { afterEach, expect, it } from 'vitest';
 import { AppearanceModePicker } from './appearance-mode-picker';

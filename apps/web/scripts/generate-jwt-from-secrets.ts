@@ -97,7 +97,7 @@ async function generateAccessToken(params: {
   };
 
   if (organizationId !== undefined) {
-    payload.macro_organization_id = organizationId;
+    payload.rox_organization_id = organizationId;
   }
 
   // Create the secret key for HS256
@@ -131,7 +131,7 @@ async function generateMacroApiToken(params: {
   };
 
   if (organizationId !== undefined) {
-    payload.macro_organization_id = organizationId;
+    payload.rox_organization_id = organizationId;
   }
 
   // Import the RSA private key - handle both PKCS#8 and RSA PRIVATE KEY formats
@@ -251,7 +251,7 @@ async function main() {
   if (output === "json") {
     const result = {
       access_token: accessToken,
-      macro_api_token: macroApiToken,
+      rox_api_token: macroApiToken,
       access_token_cookie_name: config.accessTokenCookie,
       email,
       macro_user_id: macroUserId,
@@ -261,8 +261,8 @@ async function main() {
     };
     console.log(JSON.stringify(result, null, 2));
   } else if (output === "env") {
-    console.log(`export MACRO_ACCESS_TOKEN='${accessToken}'`);
-    console.log(`export MACRO_API_TOKEN='${macroApiToken}'`);
+    console.log(`export ROX_ACCESS_TOKEN='${accessToken}'`);
+    console.log(`export ROX_API_TOKEN='${macroApiToken}'`);
   } else {
     // Default: simple output with browser command and curl
     const serviceSuffix = env === "prod" ? "" : "-dev";

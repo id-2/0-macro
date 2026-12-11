@@ -1,7 +1,7 @@
 use super::*;
 
 fn owner() -> Owner {
-    MacroUserIdStr::try_from_email("owner@example.com").unwrap()
+    RoxUserIdStr::try_from_email("owner@example.com").unwrap()
 }
 
 fn macro_id(n: u128) -> AgentSessionId {
@@ -17,10 +17,10 @@ fn drain(rx: &mut mpsc::UnboundedReceiver<Work>) -> Vec<Work> {
     std::iter::from_fn(|| rx.try_recv().ok()).collect()
 }
 
-fn opened(session: &str, macro_session: Option<AgentSessionId>) -> TapEvent {
+fn opened(session: &str, rox_session: Option<AgentSessionId>) -> TapEvent {
     TapEvent::Opened {
         session: session.to_owned(),
-        macro_session,
+        rox_session,
     }
 }
 

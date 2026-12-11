@@ -1,4 +1,4 @@
-use crate::domain::harness::{self, macro_tools};
+use crate::domain::harness::{self, rox_tools};
 use crate::domain::model::{Harness, ToolName};
 use crate::domain::test::util::Frame;
 use serde_json::json;
@@ -44,14 +44,14 @@ fn display_drops_the_server_namespace() {
 #[test]
 fn only_macro_mcp_names_are_macro_tools() {
     assert_eq!(
-        macro_tools::mcp_tool(&parse("mcp__macro__ReadContent")),
+        rox_tools::mcp_tool(&parse("mcp__macro__ReadContent")),
         Some("ReadContent")
     );
     assert_eq!(
-        macro_tools::mcp_tool(&parse("mcp__deepwiki__ReadContent")),
+        rox_tools::mcp_tool(&parse("mcp__deepwiki__ReadContent")),
         None
     );
-    assert_eq!(macro_tools::mcp_tool(&parse("ReadContent")), None);
+    assert_eq!(rox_tools::mcp_tool(&parse("ReadContent")), None);
 }
 
 #[test]

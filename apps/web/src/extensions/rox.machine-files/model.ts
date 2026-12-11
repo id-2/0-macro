@@ -2,7 +2,7 @@
 // Format and path helpers adapted from xMinor-1/bb-plugins (plugins/file-manager,
 // commit 4944f5f9737f20aeccd8e2bb1e6742ca046a3775, MIT, Copyright (c) 2026 Foma).
 
-import type { Host, ObjectRef } from '@macro-inc/extension-sdk';
+import type { Host, ObjectRef } from '@rox-one/extension-sdk';
 
 export interface MachineFileRow {
   readonly name: string;

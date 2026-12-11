@@ -122,7 +122,7 @@ Reviews persist the immutable acting account. Only that account may edit or
 submit.
 ACP presentation uses the session owner's transcript capability, independently
 of the account that later sends the email or creates the event. Cards require
-direct user authentication; programs (`macro_authorization::is_program_run`:
+direct user authentication; programs (`rox_authorization::is_program_run`:
 agent or routine attribution, or the execution header) cannot edit, submit, or dismiss through the HTTP decision endpoint,
 which refuses them before decoding the decision; `DecideReview` requires a real turn prompted by the
 review's acting account, and its Submit waits for `ReviewActions::approvable`

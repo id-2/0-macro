@@ -69,8 +69,8 @@ import type {
   InviteToTeamRequest,
   JoinTeamByInviteLinkResponse,
   ListGtmInviteLinksParams,
-  MacroApiTokenParams,
-  MacroApiTokenResponse,
+  RoxApiTokenParams,
+  RoxApiTokenResponse,
   MergeGithubPullRequestRequest,
   MergeGithubPullRequestResponse,
   PasswordlessCallbackParams,
@@ -2476,7 +2476,7 @@ Authorization: Bearer <access_token>
 This returns a new macro-api-token
  */
 export type macroApiTokenResponse200 = {
-  data: MacroApiTokenResponse;
+  data: RoxApiTokenResponse;
   status: 200;
 };
 
@@ -2504,7 +2504,7 @@ export type macroApiTokenResponse =
   | macroApiTokenResponseSuccess
   | macroApiTokenResponseError;
 
-export const getMacroApiTokenUrl = (params: MacroApiTokenParams) => {
+export const getMacroApiTokenUrl = (params: RoxApiTokenParams) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -2516,12 +2516,12 @@ export const getMacroApiTokenUrl = (params: MacroApiTokenParams) => {
   const stringifiedParams = normalizedParams.toString();
 
   return stringifiedParams.length > 0
-    ? `/jwt/macro_api_token?${stringifiedParams}`
-    : `/jwt/macro_api_token`;
+    ? `/jwt/rox_api_token?${stringifiedParams}`
+    : `/jwt/rox_api_token`;
 };
 
 export const macroApiToken = async (
-  params: MacroApiTokenParams,
+  params: RoxApiTokenParams,
   options?: RequestInit
 ): Promise<macroApiTokenResponse> => {
   const res = await fetch(getMacroApiTokenUrl(params), {

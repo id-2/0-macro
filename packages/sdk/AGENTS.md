@@ -3,7 +3,7 @@
 ## What it is
 
 The public TypeScript SDK wraps generated service clients in entity handles.
-Authentication and service hosts come from `MacroClient`; permissions remain
+Authentication and service hosts come from `RoxClient`; permissions remain
 enforced by the ordinary backend APIs.
 
 ## Start here
@@ -156,7 +156,7 @@ enforced by the ordinary backend APIs.
   `/initiatives/{id}/activity`. Code mode hides the matching direct tools.
 - `services.ts`, `openapi-ts.config.ts`: generated service contract inputs.
 - `src/calls/`: optional Node and browser LiveKit helpers, exported only as
-  `@macro-inc/sdk/calls/node` and `@macro-inc/sdk/calls/browser`. Keep them out of
+  `@rox-one/sdk/calls/node` and `@rox-one/sdk/calls/browser`. Keep them out of
   `src/macro.ts` and its dependency graph; LiveKit runtimes stay optional peers.
 - `src/entities/calls/`: live and recorded call handles; token-bearing `CallConnection` never serializes its token.
 
@@ -287,7 +287,7 @@ the existing gateway prefixes.
 - CRM records and initiatives share `messages/discussion.ts`: their comments are
   messages under a `crm_company`, `crm_contact` or `initiative` parent.
 - `crm.blockDomain` refuses domains covering a team member's connected primary
-  mailbox; preserve the server's validation message through `MacroApiError`.
+  mailbox; preserve the server's validation message through `RoxApiError`.
 - Meeting list lookup only covers the owner's newest 100 standalone meetings;
   handles seeded from invitations retain their token for refetching after writes.
 - Team routes act on the caller's current team, which the auth service

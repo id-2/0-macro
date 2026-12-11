@@ -50,7 +50,7 @@ vi.mock('@core/constant/SettingsState', () => ({
 }));
 vi.mock('@core/user', () => ({
   getDisplayName: () => '',
-  tryMacroId: () => undefined,
+  tryRoxId: () => undefined,
 }));
 vi.mock('@core/user/util', () => ({ idToDisplayName: () => '' }));
 vi.mock('@core/util/fireAndForget', () => ({ fireAndForget: () => {} }));

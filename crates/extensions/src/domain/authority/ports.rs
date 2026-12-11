@@ -19,7 +19,7 @@ use super::model::{
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use harness_id::HarnessId;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 /// Wall time: the one clock port of the crate, owned by the lifecycle (P3). Tests drive it by hand.
@@ -32,7 +32,7 @@ pub trait EffectiveInstalls: Send + Sync {
     /// profile. `None` when neither holds the package.
     async fn effective_install(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         package: &PackageId,
     ) -> Result<Option<InstallView>, AuthorityError>;
 
@@ -46,14 +46,14 @@ pub trait ProfileAccess: Send + Sync {
     /// Whether `user` may change `profile`: its owner, or a team `Admin` or `Owner` for a team profile.
     async fn can_manage(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         profile: ProfileId,
     ) -> Result<bool, AuthorityError>;
 
     /// Whether `user` is an `Admin` or `Owner` of `team`.
     async fn is_team_admin(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         team: TeamId,
     ) -> Result<bool, AuthorityError>;
 }
@@ -72,7 +72,7 @@ pub trait CallerRights: Send + Sync {
     /// Whether `user` may perform `capability` on `target` without any extension.
     async fn holds(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         capability: Capability,
         target: &Target,
     ) -> Result<bool, AuthorityError>;
@@ -96,14 +96,14 @@ pub trait AuthorityStore: Send + Sync {
         &self,
         install: InstallId,
         epoch: i64,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         package: &PackageId,
     ) -> Result<Option<GrantSnapshot>, AuthorityError>;
 
     /// Merged team policy for `package` over every team of `user` and `profile_team`.
     async fn policy(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
         profile_team: Option<TeamId>,
         package: &PackageId,
     ) -> Result<Option<TeamPolicy>, AuthorityError>;
@@ -129,7 +129,7 @@ pub trait AuthorityStore: Send + Sync {
         profile: ProfileId,
         package: &PackageId,
         grants: &[GrantRequest],
-        granted_by: &MacroUserIdStr<'_>,
+        granted_by: &RoxUserIdStr<'_>,
         at: DateTime<Utc>,
         expires_at: DateTime<Utc>,
     ) -> Result<ConsentId, AuthorityError>;
@@ -158,7 +158,7 @@ pub trait AuthorityStore: Send + Sync {
         operation: OperationId,
         install: InstallId,
         capabilities: &[Capability],
-        by: &MacroUserIdStr<'_>,
+        by: &RoxUserIdStr<'_>,
         at: DateTime<Utc>,
     ) -> Result<RevokeCommit, AuthorityError>;
 }

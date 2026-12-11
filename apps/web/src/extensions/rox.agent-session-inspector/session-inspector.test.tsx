@@ -2,11 +2,11 @@ import type {
   ExtensionManifest,
   Host,
   SessionSnapshot,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import {
   createTestHost,
   ExtensionError,
-} from '@macro-inc/extension-sdk/testing';
+} from '@rox-one/extension-sdk/testing';
 import { fireEvent, render } from '@solidjs/testing-library';
 import { describe, expect, it } from 'vitest';
 import { buildDiagnosticsExport } from './core/export';

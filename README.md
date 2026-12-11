@@ -136,7 +136,7 @@ We wanted everything in a single markdown editor without switching tools.
 - Offline editing and reconciliation.
 - @-linked to everything in your workspace: email, docs, tasks, messages, channels, companies, contacts, etc. Like Notion but multi-modal.
 - Embed a database view or live query result inside your docs.
-- Mobile-friendly, in our [iOS app](https://apps.apple.com/us/app/macro-app/id6743133649), [Android app](https://play.google.com/store/apps/details?id=com.macro.workspace.mobile&pcampaignid=web_share), or on the web.
+- Mobile-friendly, in our [iOS app](https://apps.apple.com/us/app/macro-app/id6743133649), [Android app](https://play.google.com/store/apps/details?id=com.rox.one.mobile&pcampaignid=web_share), or on the web.
 - Agent native editing, powered by swarms of agents operating as peers in the CRDT collaboration system like human collaborators. See [Wolf's tech blog on this](https://404wolf.com/posts/AgentsAttackTheDocument/). Use via MCP or internal agent.
 
 ![The Team Channels PRD in Rox with tags, assignees, and collaborative document content](.github/readme/framed/docs.png)
@@ -246,7 +246,7 @@ Deeper reading: [mentions](https://docs.rox.one/concepts/mentions), [properties]
 
 # Using the hosted app
 
-[Sign up](https://rox.one/app) and connect your Gmail or Outlook account. Rox runs in any modern browser, with an [iOS app](https://apps.apple.com/us/app/macro-app/id6743133649) or [Android app](https://play.google.com/store/apps/details?id=com.macro.workspace.mobile&pcampaignid=web_share) for your phone. The [getting started guide](https://docs.rox.one/getting-started) takes you from a fresh account to a working setup in about 15 minutes. Coming from Notion, Slack, Superhuman, or Linear? See [Switch to Rox](https://docs.rox.one/switch-to-macro).
+[Sign up](https://rox.one/app) and connect your Gmail or Outlook account. Rox runs in any modern browser, with an [iOS app](https://apps.apple.com/us/app/macro-app/id6743133649) or [Android app](https://play.google.com/store/apps/details?id=com.rox.one.mobile&pcampaignid=web_share) for your phone. The [getting started guide](https://docs.rox.one/getting-started) takes you from a fresh account to a working setup in about 15 minutes. Coming from Notion, Slack, Superhuman, or Linear? See [Switch to Rox](https://docs.rox.one/switch-to-macro).
 
 <br />
 

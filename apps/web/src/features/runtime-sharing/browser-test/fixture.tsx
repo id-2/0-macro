@@ -8,7 +8,7 @@ import { createSignal, Show } from 'solid-js';
 import { render } from 'solid-js/web';
 import { PendingRequestsSection } from '../../settings/components/pending-requests-section';
 import { TeammateRuntimesSection } from '../../settings/components/teammate-runtimes-section';
-import { macroLightTheme } from '../../theme/themes/macro-light';
+import { macroLightTheme } from '../../theme/themes/rox-light';
 import { RuntimeShareDialog } from '../views/RuntimeShareDialog';
 import { OWNER_ID } from './preview-adapters';
 

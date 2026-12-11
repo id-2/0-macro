@@ -11,7 +11,7 @@ const SHARED: &[&str] = &[
     "RUST_MIN_STACK",
     "RUST_LOG",
     "NO_COLOR",
-    "MACRO_DB_URL",
+    "ROX_DB_URL",
     "KAFKA_BROKERS",
     "INTERNAL_API_KEY",
     "OVERRIDE_CONNECTION_GATEWAY_URL",

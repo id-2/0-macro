@@ -24,7 +24,7 @@ vi.mock('@app/lib/analytics/posthog', () => ({
 vi.mock('@core/auth', () => ({ useHasPaidAccess: () => () => false }));
 vi.mock('@core/constant/featureFlags', () => ({
   LOCAL_ONLY: false,
-  enableMacroComputers: {},
+  enableRoxComputers: {},
 }));
 vi.mock('@core/context/user', () => ({
   usePermissions: () => () => ['write:stripe_subscription'],

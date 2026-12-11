@@ -2,37 +2,8 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/deploy_ai_editing_worker.rs
 name: Deploy AI Editing Worker
 on:
-  push:
-    branches:
-    - main
-    paths:
-    - .github/workflows/deploy_ai_editing_worker.yml
-    - bun.lock
-    - package.json
-    - services/ai-editing-worker/**
-    - packages/collaboration/**
-    - packages/lexical-core/**
-    - packages/spreadsheet/**
-    - packages/loro-mirror/**
-  workflow_call:
-    inputs:
-      environment:
-        required: true
-        type: string
-        description: The environment to deploy to. e.g. (dev, prod)
-    secrets:
-      CLOUDFLARE_API_TOKEN:
-        required: true
-  workflow_dispatch:
-    inputs:
-      environment:
-        required: true
-        type: choice
-        default: dev
-        options:
-        - dev
-        - prod
-        description: The environment to deploy to
+  workflow_dispatch: {}
+
 jobs:
   deploy:
     name: Deploy to Cloudflare

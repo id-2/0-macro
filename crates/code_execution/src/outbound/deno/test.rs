@@ -141,7 +141,7 @@ async fn real_sdk_nested_calls_are_authenticated_and_concurrent() {
         egress: Egress::Direct,
     };
     let source = r#"
-import { Macro } from '@macro-inc/sdk';
+import { Macro } from '@rox-one/sdk';
 import Handlebars from 'handlebars';
 export async function main({token, hosts, macro: supplied, session, execution}) {
   if (!(supplied instanceof Macro) || session.id !== "00000000-0000-0000-0000-000000000001" || execution.id !== "00000000-0000-0000-0000-000000000002") throw new Error("Missing SDK handles");
@@ -290,7 +290,7 @@ async fn links_point_at_the_deployment_web_app() {
         ..RunEnvironment::default()
     };
     let source = r#"
-import { Macro } from '@macro-inc/sdk';
+import { Macro } from '@rox-one/sdk';
 export async function main({token, hosts, webAppUrl, macro: supplied}) {
   const constructed = new Macro({token, hosts, webAppUrl});
   return {

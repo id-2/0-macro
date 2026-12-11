@@ -1,4 +1,4 @@
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use sqlx::{Pool, Postgres};
 
 use super::super::create;
@@ -12,7 +12,7 @@ use crate::domain::ports::DocumentRepo;
 /// The document a sha-reuse lookup found, moved to the Trash before the link
 /// was written, as the released-attachment drain can do between the two.
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(path = "../../../../fixtures", scripts("documents_test_data"))
 )]
 async fn a_document_trashed_after_the_reuse_lookup_is_not_linked(pool: Pool<Postgres>) {

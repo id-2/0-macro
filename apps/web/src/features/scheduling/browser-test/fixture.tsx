@@ -1,5 +1,5 @@
-import { macroDarkTheme } from '../../theme/themes/macro-dark';
-import { macroLightTheme } from '../../theme/themes/macro-light';
+import { macroDarkTheme } from '../../theme/themes/rox-dark';
+import { macroLightTheme } from '../../theme/themes/rox-light';
 import { themeCssVars } from '../../theme/utils/themeCssVars';
 import { BookingReceiptView } from '../views/booking-receipt-view';
 import { FixtureCalendars } from './calendars';

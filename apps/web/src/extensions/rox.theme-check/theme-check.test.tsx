@@ -1,7 +1,7 @@
 import {
   createTestHost,
   type ExtensionManifest,
-} from '@macro-inc/extension-sdk/testing';
+} from '@rox-one/extension-sdk/testing';
 import { describe, expect, it } from 'vitest';
 import {
   auditThemeContrast,
@@ -62,11 +62,11 @@ describe('B07 rox.theme-check', () => {
 
   it('negative: invalid ThemeV3 fails validation and leaves live tokens unchanged; second owner cannot hijack preview', () => {
     const env: ThemeEnvironment = {
-      currentThemeId: 'macro-dark',
+      currentThemeId: 'rox-dark',
       liveMode: 'dark',
       liveTokens: { 'surface-0': '#111111', 'content-0': '#eeeeee' },
       persisted: {
-        'macro-selected-theme': 'macro-dark',
+        'macro-selected-theme': 'rox-dark',
         'html-color-theme': '#111111',
       },
     };
@@ -93,11 +93,11 @@ describe('B07 rox.theme-check', () => {
 
   it('cleanup & diagnose: closing preview or disabling extension restores exact original settings and leaves 0 registrations', async () => {
     const env: ThemeEnvironment = {
-      currentThemeId: 'macro-dark',
+      currentThemeId: 'rox-dark',
       liveMode: 'dark',
       liveTokens: { 'surface-0': '#111111', 'content-0': '#eeeeee' },
       persisted: {
-        'macro-selected-theme': 'macro-dark',
+        'macro-selected-theme': 'rox-dark',
         'html-color-theme': '#111111',
       },
     };
@@ -111,9 +111,9 @@ describe('B07 rox.theme-check', () => {
 
     previewController.beginPreview('panel-1', paperTheme, env);
     expect(env.liveMode).toBe('light');
-    expect(env.currentThemeId).toBe('macro-dark');
+    expect(env.currentThemeId).toBe('rox-dark');
     expect(env.persisted).toEqual({
-      'macro-selected-theme': 'macro-dark',
+      'macro-selected-theme': 'rox-dark',
       'html-color-theme': '#111111',
     });
 
@@ -130,9 +130,9 @@ describe('B07 rox.theme-check', () => {
       'surface-0': '#111111',
       'content-0': '#eeeeee',
     });
-    expect(env.currentThemeId).toBe('macro-dark');
+    expect(env.currentThemeId).toBe('rox-dark');
     expect(env.persisted).toEqual({
-      'macro-selected-theme': 'macro-dark',
+      'macro-selected-theme': 'rox-dark',
       'html-color-theme': '#111111',
     });
     expect(activeListenerCount()).toBe(0);
