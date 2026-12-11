@@ -2558,6 +2558,11 @@ export const extensionNamespaces = {
     back: 'Takaisin',
     searchPlaceholder: 'Hae nimellä tai tehtävällä',
     searchLabel: 'Hae laajennuksia',
+    collectionsLabel: 'Kokoelmat',
+    collectionAll: 'Kaikki laajennukset',
+    collectionAgents: 'Työskentely agenttien kanssa',
+    collectionDocsAndTasks: 'Asiakirjat ja tehtävät',
+    collectionDevAndDiagnostics: 'Kehitys ja diagnostiikka',
     resultsCount: {
       one: '{{count}} laajennus',
       other: '{{count}} laajennusta',

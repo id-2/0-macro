@@ -12527,8 +12527,12 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "bot_token",
+ "chrono",
+ "extension_catalog",
+ "extensions",
  "futures",
  "local_e2e_test_support",
+ "macro_user_id",
  "reqwest 0.13.4",
  "rustls",
  "serde",

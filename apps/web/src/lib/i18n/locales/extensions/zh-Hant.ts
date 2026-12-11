@@ -2208,6 +2208,11 @@ export const extensionNamespaces = {
     back: '返回',
     searchPlaceholder: '依名稱或任務搜尋',
     searchLabel: '搜尋擴充功能',
+    collectionsLabel: '精選合集',
+    collectionAll: '所有擴充功能',
+    collectionAgents: '與代理協作',
+    collectionDocsAndTasks: '文件與任務',
+    collectionDevAndDiagnostics: '開發與診斷',
     resultsCount: {
       other: '{{count}} 個擴充功能',
     },

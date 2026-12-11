@@ -2433,6 +2433,11 @@ export const extensionNamespaces = {
     back: '뒤로',
     searchPlaceholder: '이름 또는 작업으로 검색',
     searchLabel: '확장 프로그램 검색',
+    collectionsLabel: '컬렉션',
+    collectionAll: '모든 확장 프로그램',
+    collectionAgents: '에이전트와 작업',
+    collectionDocsAndTasks: '문서 및 작업',
+    collectionDevAndDiagnostics: '개발 및 진단',
     resultsCount: {
       other: '확장 프로그램 {{count}}개',
     },

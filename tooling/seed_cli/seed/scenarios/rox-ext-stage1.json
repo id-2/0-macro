@@ -1,0 +1,54 @@
+{
+  "scenario": "rox-ext-stage1",
+  "description": "Personas for the Stage 1 acceptance of flags and Passwords. Team Acme: ada owner, bo admin, cy member who receives a view grant, di member who receives no grant on private items. Team Globex: gil owner, a second team that must never see Acme items. hal collaborates with Acme through a channel without being on the team (the guest case). nel has no team. Vault items are created through the Passwords API by the acceptance script: the scenario schema carries no vault entities.",
+  "users": {
+    "ada": {
+      "email": "ada@stage1.seed.macro.local",
+      "first_name": "Ada",
+      "roles": ["team_subscriber", "sub_opus"]
+    },
+    "bo": {
+      "email": "bo@stage1.seed.macro.local",
+      "first_name": "Bo",
+      "roles": ["team_subscriber", "sub_opus"]
+    },
+    "cy": {
+      "email": "cy@stage1.seed.macro.local",
+      "first_name": "Cy",
+      "roles": ["team_subscriber", "sub_opus"]
+    },
+    "di": {
+      "email": "di@stage1.seed.macro.local",
+      "first_name": "Di",
+      "roles": ["team_subscriber", "sub_opus"]
+    },
+    "gil": {
+      "email": "gil@stage1.seed.macro.local",
+      "first_name": "Gil",
+      "roles": ["team_subscriber", "sub_opus"]
+    },
+    "hal": {
+      "email": "hal@stage1.seed.macro.local",
+      "first_name": "Hal",
+      "roles": ["professional_subscriber"]
+    },
+    "nel": { "email": "nel@stage1.seed.macro.local", "first_name": "Nel" }
+  },
+  "teams": {
+    "acme": {
+      "name": "Acme",
+      "owner": "ada",
+      "members": { "bo": "admin", "cy": "member", "di": "member" }
+    },
+    "globex": {
+      "name": "Globex",
+      "owner": "gil"
+    }
+  },
+  "channels": {
+    "acme-guests": { "type": "private", "owner": "ada", "members": ["bo", "hal"] }
+  },
+  "messages": [
+    { "channel": "acme-guests", "from": "ada", "text": "Guest channel for the Stage 1 acceptance." }
+  ]
+}

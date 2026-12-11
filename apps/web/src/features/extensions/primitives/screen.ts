@@ -10,6 +10,7 @@ import {
   toCardModel,
 } from '../core/card-model';
 import type { PrimaryAction, SecondaryAction } from '../core/card-state';
+import type { EditorialCollectionId } from '../core/collections';
 import type {
   DetailSection,
   ExtensionsSearch,
@@ -74,6 +75,8 @@ export type ExtensionsScreen = {
   selectedProfile: Accessor<ExtensionProfile | undefined>;
   setTab(tab: ExtensionsTab): void;
   setQuery(query: string): void;
+  collection: Accessor<EditorialCollectionId | undefined>;
+  setCollection(collection: EditorialCollectionId | undefined): void;
   openPackage(packageId: string): void;
   back(): void;
   showSection(section: DetailSection): void;
@@ -101,12 +104,17 @@ export function createExtensionsScreen(
   );
   const profileId = () => profile.selected()?.id;
 
+  const [collection, setCollection] = createSignal<
+    EditorialCollectionId | undefined
+  >(undefined);
+
   const browse = createBrowse(
     source,
     {
       profileId,
       tab: location.tab,
       query: () => location.search().q ?? '',
+      collection,
       filters: () => {
         const search = location.search();
         return {
@@ -196,8 +204,13 @@ export function createExtensionsScreen(
     checking,
     changeName,
     selectedProfile: profile.selected,
-    setTab: (tab) => host.go(tab),
+    setTab: (tab) => {
+      if (tab !== 'browse') setCollection(undefined);
+      host.go(tab);
+    },
     setQuery: (query) => host.setSearch({ q: query || undefined }),
+    collection,
+    setCollection,
     openPackage: (packageId) => host.go(location.tab(), packageId),
     back: () => host.go(location.tab()),
     showSection: (section) => host.setSearch({ section }),

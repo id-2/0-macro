@@ -2564,6 +2564,11 @@ export const extensionNamespaces = {
     back: '戻る',
     searchPlaceholder: '名前やタスクで検索',
     searchLabel: '拡張機能を検索',
+    collectionsLabel: 'コレクション',
+    collectionAll: 'すべての拡張機能',
+    collectionAgents: 'エージェントとの作業',
+    collectionDocsAndTasks: 'ドキュメントとタスク',
+    collectionDevAndDiagnostics: '開発と診断',
     resultsCount: {
       other: '{{count}} 件の拡張機能',
     },

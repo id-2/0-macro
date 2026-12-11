@@ -2293,6 +2293,11 @@ export const extensionNamespaces = {
     back: 'กลับ',
     searchPlaceholder: 'ค้นหาตามชื่อหรืองาน',
     searchLabel: 'ค้นหาส่วนขยาย',
+    collectionsLabel: 'คอลเลกชัน',
+    collectionAll: 'ส่วนขยายทั้งหมด',
+    collectionAgents: 'การทำงานกับเอเจนต์',
+    collectionDocsAndTasks: 'เอกสารและงาน',
+    collectionDevAndDiagnostics: 'การพัฒนาและการวินิจฉัย',
     resultsCount: {
       other: '{{count}} ส่วนขยาย',
     },

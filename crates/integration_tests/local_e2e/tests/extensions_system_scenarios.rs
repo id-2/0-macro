@@ -19,14 +19,45 @@
 #[path = "support/fake_executor.rs"]
 mod fake_executor;
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
 
 use anyhow::{Context, Result, bail, ensure};
+use chrono::{TimeZone, Utc};
+use extensions::compose::{
+    BuiltinCatalog, BundledRelease, CatalogLoadError, CatalogLoadOptions, Platform,
+    http::HttpLifecycle,
+};
+use extensions::domain::authority::capability::{Capability, ObjectKind, Scope, Target};
+use extensions::domain::authority::decide::{Decision, DenyCode};
+use extensions::domain::authority::ids::{
+    InstallId as AuthorityInstallId, OperationId as AuthorityOp, TeamId as AuthorityTeamId,
+};
+use extensions::domain::authority::model::{
+    Actor as AuthorityActor, ActorKind as AuthorityActorKind, AuthorityError,
+};
+use extensions::domain::models::{
+    Actor as LifecycleActor, ActorKind as LifecycleActorKind, Admission, Application, Change,
+    ChangeKind, ConsentNeed, ErrorCode, PackageId, ProfileId, ReleaseFacts, RequestedPermission,
+    UserId, Version,
+};
+use extensions::inbound::agent_tools::ports::{
+    ApplyOutcome as AgentApplyOutcome, ApplyRequest as AgentApplyRequest, Caller as AgentCaller,
+    CallerKind as AgentCallerKind, PackageToolFacts, ToolClass, ToolDecision,
+};
+use extensions::inbound::http::model::{
+    Application as HttpApplication, ApplyRequest as HttpApplyRequest, ChangeKind as HttpChangeKind,
+};
+use extensions::inbound::http::ports::{
+    Caller as HttpCaller, ExtensionLifecycle as HttpLifecyclePort,
+};
+use extensions::outbound::caller_rights_pg::PgCallerRights;
 use fake_executor::{CrashPoint, FakeClock, FakeExecutor, InFlightCallGate, LocalTargetService};
 use local_e2e_test_support::{LocalE2eConfig, LocalE2eServices};
+use macro_user_id::user_id::MacroUserIdStr;
 use serde_json::{Value, json};
 use sqlx::{PgPool, Row, postgres::PgPoolOptions};
 use tokio::sync::Barrier;
@@ -80,10 +111,10 @@ impl ScenarioFixture {
     async fn seed(pool: PgPool) -> Result<Self> {
         let macro_user_uuid = Uuid::new_v4();
         let peer_macro_user_uuid = Uuid::new_v4();
-        let user_id = Uuid::new_v4().to_string();
-        let peer_user_id = Uuid::new_v4().to_string();
         let email = format!("ext-sys-{macro_user_uuid}@macro.local");
         let peer_email = format!("ext-sys-peer-{peer_macro_user_uuid}@macro.local");
+        let user_id = format!("macro|{email}");
+        let peer_user_id = format!("macro|{peer_email}");
         let team_id = Uuid::new_v4();
         let profile_id = Uuid::new_v4();
         let peer_profile_id = Uuid::new_v4();
@@ -202,12 +233,22 @@ impl ScenarioFixture {
     )]
     async fn cleanup(&self) -> Result<()> {
         let mut tx = self.pool.begin().await?;
-        sqlx::query("DELETE FROM extension_audit WHERE profile_id = ANY($1)")
+        let team_id_text = self.team_id.to_string();
+        sqlx::query("DELETE FROM entity_access WHERE source_id = ANY($1)")
+            .bind([&self.user_id, &self.peer_user_id, &team_id_text])
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM extension_audit WHERE profile_id = ANY($1) OR actor_id = ANY($2)")
             .bind([self.profile_id, self.peer_profile_id])
+            .bind([&self.user_id, &self.peer_user_id])
             .execute(&mut *tx)
             .await?;
         sqlx::query("DELETE FROM extension_leases WHERE profile_id = ANY($1)")
             .bind([self.profile_id, self.peer_profile_id])
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM extension_grant_revocations WHERE revoked_by = ANY($1)")
+            .bind([&self.user_id, &self.peer_user_id])
             .execute(&mut *tx)
             .await?;
         sqlx::query("DELETE FROM extension_grants WHERE user_id = ANY($1)")
@@ -226,8 +267,13 @@ impl ScenarioFixture {
             .bind(self.team_id)
             .execute(&mut *tx)
             .await?;
-        sqlx::query("DELETE FROM extension_profiles WHERE id = ANY($1)")
+        sqlx::query("DELETE FROM extension_profile_selections WHERE user_id = ANY($1)")
+            .bind([&self.user_id, &self.peer_user_id])
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("DELETE FROM extension_profiles WHERE id = ANY($1) OR team_id = $2")
             .bind([self.profile_id, self.peer_profile_id])
+            .bind(self.team_id)
             .execute(&mut *tx)
             .await?;
         sqlx::query("DELETE FROM team WHERE id = $1")
@@ -283,13 +329,14 @@ async fn scenario_01_exclusive_resource_contention_and_foreign_release_refusal()
                     id, operation_id, install_id, package_id, package_version,
                     profile_id, user_id, origin, machine_id, resource_kind,
                     resource_key, capability, exclusive, instance_hash,
-                    authority_epoch, state, cleanup, expires_at
+                    authority_epoch, state, cleanup, expires_at, created_at, updated_at
                 )
                 VALUES (
                     $1, $2, $3, 'rox.agent-terminals', '0.1.0',
                     $4, $5, '{"kind":"session"}'::jsonb, $6, 'tcp_port',
                     $7, 'network.publish', TRUE, $8,
-                    1, 'active', '{"method":"close_port"}'::jsonb, now() + interval '5 minutes'
+                    1, 'active', '{"method":"close_port"}'::jsonb, now() + interval '5 minutes',
+                    now(), now()
                 )
                 "#,
             )
@@ -478,13 +525,14 @@ async fn scenario_03_crash_between_intent_apply_and_confirm() -> Result<()> {
                     id, operation_id, install_id, package_id, package_version,
                     profile_id, user_id, origin, machine_id, resource_kind,
                     resource_key, capability, exclusive, instance_hash,
-                    authority_epoch, state, cleanup, expires_at
+                    authority_epoch, state, cleanup, expires_at, created_at, updated_at
                 )
                 VALUES (
                     $1, $2, $3, 'rox.git-worktrees', '0.1.0',
                     $4, $5, '{"kind":"session"}'::jsonb, $6, 'worktree',
                     $7, 'files.write', TRUE, $8,
-                    1, 'intent', '{"method":"prune_worktree"}'::jsonb, now() + interval '5 minutes'
+                    1, 'intent', '{"method":"prune_worktree"}'::jsonb, now() + interval '5 minutes',
+                    now(), now()
                 )
                 "#,
             )
@@ -590,13 +638,14 @@ async fn scenario_04_disconnect_local_ttl_expiry_and_reconnect_stays_closed() ->
                 id, operation_id, install_id, package_id, package_version,
                 profile_id, user_id, origin, machine_id, resource_kind,
                 resource_key, capability, exclusive, instance_hash,
-                authority_epoch, state, cleanup, expires_at
+                authority_epoch, state, cleanup, expires_at, created_at, updated_at
             )
             VALUES (
                 $1, $2, $3, 'rox.machine-files', '0.1.0',
                 $4, $5, '{"kind":"session"}'::jsonb, $6, 'dir',
                 'dir:/workspace', 'files.read', TRUE, $7,
-                1, 'active', '{"method":"revoke_dir"}'::jsonb, now() + interval '60 seconds'
+                1, 'active', '{"method":"revoke_dir"}'::jsonb, now() + interval '60 seconds',
+                now(), now()
             )
             "#,
         )
@@ -675,13 +724,14 @@ async fn scenario_05_remove_package_while_machine_offline_and_reinstall_isolatio
                 id, operation_id, install_id, package_id, package_version,
                 profile_id, user_id, origin, machine_id, resource_kind,
                 resource_key, capability, exclusive, instance_hash,
-                authority_epoch, state, cleanup, expires_at
+                authority_epoch, state, cleanup, expires_at, created_at, updated_at
             )
             VALUES (
                 $1, $2, $3, 'rox.agent-terminals', '0.1.0',
                 $4, $5, '{"kind":"session"}'::jsonb, $6, 'terminal',
                 $7, 'process.launch', TRUE, $8,
-                1, 'active', '{"method":"kill_pty"}'::jsonb, now() + interval '10 minutes'
+                1, 'active', '{"method":"kill_pty"}'::jsonb, now() + interval '10 minutes',
+                now(), now()
             )
             "#,
         )
@@ -754,74 +804,193 @@ async fn scenario_05_remove_package_while_machine_offline_and_reinstall_isolatio
 // SCENARIO 06: Drop 1 event, deliver another twice -> reconcile matches reference
 // ============================================================================
 #[tokio::test]
-#[ignore = "requires local E2E environment (deterministic projection reconcile)"]
+#[ignore = "requires local E2E RoxDB with extensions migrations applied"]
+#[allow(clippy::disallowed_methods)]
 async fn scenario_06_dropped_event_and_duplicate_delivery_reconcile() -> Result<()> {
-    #[derive(Clone, Debug, PartialEq, Eq)]
-    struct Event {
-        id: &'static str,
-        step: u32,
-        status: &'static str,
-    }
+    let pool = connect_db().await?;
+    let fx = ScenarioFixture::seed(pool.clone()).await?;
+    let res = async {
+        let pkg_id = "rox.work-progress";
+        let install_id = fx.insert_install(fx.profile_id, pkg_id, "0.1.0", true).await?;
+        let _ref_install_id = fx
+            .insert_install(fx.peer_profile_id, pkg_id, "0.1.0", true)
+            .await?;
 
-    let authoritative_stream = vec![
-        Event {
-            id: "e1",
-            step: 1,
-            status: "done",
-        },
-        Event {
-            id: "e2",
-            step: 2,
-            status: "done",
-        },
-        Event {
-            id: "e3",
-            step: 3,
-            status: "pending",
-        },
-    ];
+        #[derive(Clone, Debug)]
+        struct AuthEvent {
+            event_id: Uuid,
+            step: u32,
+            status: &'static str,
+        }
 
-    let apply_idempotent =
-        |seen: &mut BTreeSet<&'static str>, proj: &mut BTreeMap<u32, &'static str>, ev: &Event| {
-            if seen.insert(ev.id) {
-                proj.insert(ev.step, ev.status);
+        let correlation_id = Uuid::now_v7();
+        let authoritative_stream = vec![
+            AuthEvent {
+                event_id: Uuid::now_v7(),
+                step: 1,
+                status: "done",
+            },
+            AuthEvent {
+                event_id: Uuid::now_v7(),
+                step: 2,
+                status: "done",
+            },
+            AuthEvent {
+                event_id: Uuid::now_v7(),
+                step: 3,
+                status: "pending",
+            },
+        ];
+
+        // Persist the authoritative event log in Postgres `extension_audit`.
+        for ev in &authoritative_stream {
+            sqlx::query(
+                r#"
+                INSERT INTO extension_audit (
+                    id, occurred_at, correlation_id, actor_id, profile_id,
+                    install_id, package_id, action, decision, result_code
+                )
+                VALUES ($1, now(), $2, $3, $4, $5, $6, 'call', 'allow', $7)
+                "#,
+            )
+            .bind(ev.event_id)
+            .bind(correlation_id)
+            .bind(&fx.user_id)
+            .bind(fx.profile_id)
+            .bind(install_id)
+            .bind(pkg_id)
+            .bind(format!("step:{}:{}", ev.step, ev.status))
+            .execute(&pool)
+            .await?;
+        }
+
+        // Idempotent projection writer into Postgres `extension_shared_data` keyed by event id.
+        let project_event = |profile_id: Uuid, ev: AuthEvent| {
+            let pool = pool.clone();
+            async move {
+                let key = format!("event:{}", ev.event_id);
+                let val = json!({
+                    "eventId": ev.event_id.to_string(),
+                    "step": ev.step,
+                    "status": ev.status,
+                });
+                sqlx::query(
+                    r#"
+                    INSERT INTO extension_shared_data (profile_id, package_id, key, value, revision)
+                    VALUES ($1, $2, $3, $4, 1)
+                    ON CONFLICT (profile_id, package_id, key) DO NOTHING
+                    "#,
+                )
+                .bind(profile_id)
+                .bind(pkg_id)
+                .bind(&key)
+                .bind(val)
+                .execute(&pool)
+                .await?;
+                Ok::<(), anyhow::Error>(())
             }
         };
 
-    // Reference run (perfect delivery).
-    let mut ref_seen = BTreeSet::new();
-    let mut ref_proj = BTreeMap::new();
-    for ev in &authoritative_stream {
-        apply_idempotent(&mut ref_seen, &mut ref_proj, ev);
-    }
+        // 1. Reference run on `peer_profile_id` (perfect delivery).
+        for ev in &authoritative_stream {
+            project_event(fx.peer_profile_id, ev.clone()).await?;
+        }
 
-    // Faulty delivery: drop event k=1 ("e2"), duplicate event k+1=2 ("e3" twice).
-    let faulty_stream = vec![
-        authoritative_stream[0].clone(),
-        authoritative_stream[2].clone(),
-        authoritative_stream[2].clone(),
-    ];
-    let mut seen = BTreeSet::new();
-    let mut proj = BTreeMap::new();
-    for ev in &faulty_stream {
-        apply_idempotent(&mut seen, &mut proj, ev);
-    }
-    ensure!(proj.len() == 2, "before reconcile dropped event is missing");
+        // 2. Faulty delivery on `profile_id`: drop event k=1 (step 2), duplicate event k+1=2 (step 3 twice).
+        for ev in [
+            authoritative_stream[0].clone(),
+            authoritative_stream[2].clone(),
+            authoritative_stream[2].clone(),
+        ] {
+            project_event(fx.profile_id, ev).await?;
+        }
 
-    // Reconcile against authoritative log.
-    for ev in &authoritative_stream {
-        apply_idempotent(&mut seen, &mut proj, ev);
-    }
+        let before_reconcile: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM extension_shared_data WHERE profile_id = $1 AND package_id = $2",
+        )
+        .bind(fx.profile_id)
+        .bind(pkg_id)
+        .fetch_one(&pool)
+        .await?;
+        ensure!(
+            before_reconcile == 2,
+            "before reconcile dropped event must be missing and duplicate must be deduped (got {before_reconcile})"
+        );
 
-    ensure!(
-        proj == ref_proj,
-        "reconciled projection must match reference"
-    );
-    ensure!(
-        seen == ref_seen,
-        "dedup set must match reference with 0 duplicates"
-    );
-    Ok(())
+        // 3. Reconcile from authoritative `extension_audit` rows in Postgres.
+        let audit_rows = sqlx::query(
+            r#"
+            SELECT id, result_code
+            FROM extension_audit
+            WHERE profile_id = $1 AND correlation_id = $2
+            ORDER BY occurred_at ASC, id ASC
+            "#,
+        )
+        .bind(fx.profile_id)
+        .bind(correlation_id)
+        .fetch_all(&pool)
+        .await?;
+
+        for row in audit_rows {
+            let event_id: Uuid = row.get("id");
+            let code: String = row.get("result_code");
+            let parts: Vec<&str> = code.split(':').collect();
+            ensure!(parts.len() == 3 && parts[0] == "step");
+            let step: u32 = parts[1].parse()?;
+            let status: &'static str = match parts[2] {
+                "done" => "done",
+                "pending" => "pending",
+                other => bail!("unexpected status in audit log: {other}"),
+            };
+            project_event(
+                fx.profile_id,
+                AuthEvent {
+                    event_id,
+                    step,
+                    status,
+                },
+            )
+            .await?;
+        }
+
+        // 4. Compare Postgres projections between reconciled `profile_id` and reference `peer_profile_id`.
+        let load_projection = |profile_id: Uuid| {
+            let pool = pool.clone();
+            async move {
+                let rows = sqlx::query(
+                    r#"
+                    SELECT key, value
+                    FROM extension_shared_data
+                    WHERE profile_id = $1 AND package_id = $2
+                    ORDER BY key ASC
+                    "#,
+                )
+                .bind(profile_id)
+                .bind(pkg_id)
+                .fetch_all(&pool)
+                .await?;
+                let mut map = BTreeMap::new();
+                for row in rows {
+                    let key: String = row.get("key");
+                    let value: Value = row.get("value");
+                    map.insert(key, value);
+                }
+                Ok::<BTreeMap<String, Value>, anyhow::Error>(map)
+            }
+        };
+
+        let reconciled = load_projection(fx.profile_id).await?;
+        let reference = load_projection(fx.peer_profile_id).await?;
+        ensure!(reconciled.len() == 3, "reconciled projection must have all 3 events");
+        ensure!(
+            reconciled == reference,
+            "reconciled Postgres projection must exactly match reference"
+        );
+        Ok(())
+    }
+    .await;
+    let cleanup = fx.cleanup().await;
+    res.and(cleanup)
 }
 
 // ============================================================================
@@ -950,156 +1119,389 @@ async fn scenario_07_revoke_right_during_active_call_with_latency_measurement() 
 // ============================================================================
 #[tokio::test]
 #[ignore = "requires local E2E RoxDB with extensions migrations applied"]
+#[allow(clippy::disallowed_methods)]
 async fn scenario_08_privilege_escalation_a_calls_privileged_b() -> Result<()> {
-    let caller_a_caps: BTreeSet<&str> = BTreeSet::from(["tasks.read"]);
-    let intermediary_b_caps: BTreeSet<&str> =
-        BTreeSet::from(["tasks.read", "tasks.write", "secrets.use"]);
-    let team_policy_ceiling: BTreeSet<&str> = BTreeSet::from(["tasks.read", "tasks.write"]);
-    let resource_allowed: BTreeSet<&str> = BTreeSet::from(["tasks.read", "tasks.write"]);
+    let pool = connect_db().await?;
+    let fx = ScenarioFixture::seed(pool.clone()).await?;
+    let res = async {
+        let pkg_a = PackageId::parse("rox.team-tasks")
+            .map_err(|code| anyhow::anyhow!("invalid package id: {code}"))?;
+        let pkg_b = PackageId::parse("rox.gitlab-merge-requests")
+            .map_err(|code| anyhow::anyhow!("invalid package id: {code}"))?;
 
-    let decide = |required: &str, delegated: bool| -> Result<Value, &'static str> {
-        let mut effective = caller_a_caps.clone();
-        if delegated {
-            effective = effective
-                .intersection(&intermediary_b_caps)
-                .copied()
-                .collect();
+        let install_a = fx
+            .insert_install(fx.profile_id, pkg_a.as_str(), "0.1.0", true)
+            .await?;
+        let install_b = fx
+            .insert_install(fx.profile_id, pkg_b.as_str(), "0.1.0", true)
+            .await?;
+
+        let team_scope = serde_json::to_value(Scope::Team {
+            id: AuthorityTeamId(fx.team_id),
+        })?;
+        let secret_scope = serde_json::to_value(Scope::SecretOperation {
+            secret_ref: "sec-s8".to_owned(),
+            allowed_hosts: BTreeSet::from(["api.gitlab.local".to_owned()]),
+            ports: BTreeSet::from([443]),
+            operations: BTreeSet::new(),
+        })?;
+
+        // Caller A only holds `tasks.read`.
+        sqlx::query(
+            r#"
+            INSERT INTO extension_grants (
+                id, install_id, user_id, audience, capability, scope, validity,
+                consent_id, granted_for_version, created_at
+            )
+            VALUES ($1, $2, $3, 'self', 'tasks.read', $4, '{"kind":"standing"}'::jsonb, $5, '0.1.0', now())
+            "#,
+        )
+        .bind(Uuid::now_v7())
+        .bind(install_a)
+        .bind(&fx.user_id)
+        .bind(&team_scope)
+        .bind(Uuid::now_v7())
+        .execute(&pool)
+        .await?;
+
+        // Intermediary B holds `tasks.read`, `tasks.write`, and `secrets.use`.
+        for (cap, scope) in [
+            ("tasks.read", &team_scope),
+            ("tasks.write", &team_scope),
+            ("secrets.use", &secret_scope),
+        ] {
+            sqlx::query(
+                r#"
+                INSERT INTO extension_grants (
+                    id, install_id, user_id, audience, capability, scope, validity,
+                    consent_id, granted_for_version, created_at
+                )
+                VALUES ($1, $2, $3, 'self', $4, $5, '{"kind":"standing"}'::jsonb, $6, '0.1.0', now())
+                "#,
+            )
+            .bind(Uuid::now_v7())
+            .bind(install_b)
+            .bind(&fx.user_id)
+            .bind(cap)
+            .bind(scope)
+            .bind(Uuid::now_v7())
+            .execute(&pool)
+            .await?;
         }
-        effective = effective
-            .intersection(&team_policy_ceiling)
-            .copied()
-            .collect();
-        effective = effective.intersection(&resource_allowed).copied().collect();
 
-        if !effective.contains(required) {
-            return Err("permission_denied");
-        }
-        Ok(json!({ "ok": true }))
-    };
+        // Team policy ceiling on A caps it at `tasks.read` + `tasks.write` (never `secrets.use`).
+        sqlx::query(
+            r#"
+            INSERT INTO extension_team_policies (team_id, package_id, effect, permission_ceiling, updated_by)
+            VALUES ($1, $2, 'allow', ARRAY['tasks.read', 'tasks.write'], $3)
+            "#,
+        )
+        .bind(fx.team_id)
+        .bind(pkg_a.as_str())
+        .bind(&fx.user_id)
+        .execute(&pool)
+        .await?;
 
-    // Direct and delegated calls for `secrets.use` and `tasks.write` both return identical `permission_denied`.
-    let direct_secret = decide("secrets.use", false);
-    let delegated_secret = decide("secrets.use", true);
-    ensure!(direct_secret == Err("permission_denied"));
-    ensure!(delegated_secret == direct_secret);
+        // Grant real Rox entity access to the caller on a task UUID so `PgCallerRights` succeeds
+        // and any refusal comes strictly from `Broker` grant / policy enforcement.
+        let task_uuid = Uuid::now_v7();
+        sqlx::query(
+            r#"
+            INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level)
+            VALUES ($1, 'document', $2, 'user'::entity_access_source_type, 'edit'::"AccessLevel")
+            "#,
+        )
+        .bind(task_uuid)
+        .bind(&fx.user_id)
+        .execute(&pool)
+        .await?;
 
-    let direct_write = decide("tasks.write", false);
-    let delegated_write = decide("tasks.write", true);
-    ensure!(direct_write == Err("permission_denied"));
-    ensure!(delegated_write == direct_write);
+        let platform = Platform::postgres(
+            pool.clone(),
+            BuiltinCatalog::default(),
+            Arc::new(PgCallerRights::new(pool.clone())),
+        );
+        let broker = platform.broker();
+        let caller = AuthorityActor {
+            user: MacroUserIdStr::try_from(fx.user_id.clone())
+                .map_err(|err| anyhow::anyhow!("invalid macro user id: {err:?}"))?,
+            kind: AuthorityActorKind::PersonInSession,
+            session: None,
+            operation: None,
+        };
+        let task_target = Target::Entity {
+            object: ObjectKind::Task,
+            id: task_uuid.to_string(),
+            project: None,
+            team: Some(AuthorityTeamId(fx.team_id)),
+        };
+        let secret_target = Target::SecretOp {
+            secret_ref: "sec-s8".to_owned(),
+            host: "api.gitlab.local".to_owned(),
+            port: 443,
+            operation: "fetch_mr".to_owned(),
+        };
 
-    // Intersection allows `tasks.read` and leaks 0 secrets.
-    let read_ok = decide("tasks.read", true).expect("tasks.read is in intersection");
-    ensure!(!read_ok.to_string().contains(SECRET_MARKER));
-    Ok(())
+        // Delegated decision intersects caller A and intermediary B through the real Postgres broker.
+        let decide_delegated = |cap: Capability, target: Target| {
+            let broker = platform.broker();
+            let caller = caller.clone();
+            let pkg_a = pkg_a.clone();
+            let pkg_b = pkg_b.clone();
+            async move {
+                match broker.decide(&caller, &pkg_a, cap, &target).await? {
+                    Decision::Deny(denial) => Ok(Decision::Deny(denial)),
+                    Decision::Allow(_) => broker.decide(&caller, &pkg_b, cap, &target).await,
+                }
+            }
+        };
+
+        // 1. `tasks.write`: A lacks grant while B holds it -> both direct and delegated deny identically.
+        let direct_write = broker
+            .decide(&caller, &pkg_a, Capability::TasksWrite, &task_target)
+            .await?;
+        let delegated_write = decide_delegated(Capability::TasksWrite, task_target.clone()).await?;
+        let (Decision::Deny(dw), Decision::Deny(del_w)) = (direct_write, delegated_write) else {
+            bail!("expected tasks.write to be denied for caller A and delegated A->B");
+        };
+        ensure!(dw.code == DenyCode::PermissionDenied);
+        ensure!(del_w.code == dw.code);
+
+        // 2. `secrets.use`: team policy ceiling on A blocks it even though B holds a grant.
+        let direct_secret = broker
+            .decide(&caller, &pkg_a, Capability::SecretsUse, &secret_target)
+            .await?;
+        let delegated_secret = decide_delegated(Capability::SecretsUse, secret_target).await?;
+        let (Decision::Deny(ds), Decision::Deny(del_s)) = (direct_secret, delegated_secret) else {
+            bail!("expected secrets.use to be denied for caller A and delegated A->B");
+        };
+        ensure!(ds.code == DenyCode::PolicyDenied);
+        ensure!(del_s.code == ds.code);
+
+        // 3. `tasks.read`: in the intersection of A, B, team policy, and caller rights -> allowed.
+        let delegated_read = decide_delegated(Capability::TasksRead, task_target).await?;
+        ensure!(
+            matches!(delegated_read, Decision::Allow(_)),
+            "expected tasks.read to be allowed in A∩B intersection (got {delegated_read:?})"
+        );
+
+        // 4. Verify real Postgres deny rows exist in `extension_audit` with zero secret leakage.
+        let deny_codes: Vec<String> = sqlx::query_scalar(
+            r#"
+            SELECT result_code
+            FROM extension_audit
+            WHERE profile_id = $1 AND package_id = $2 AND decision = 'deny'
+            "#,
+        )
+        .bind(fx.profile_id)
+        .bind(pkg_a.as_str())
+        .fetch_all(&pool)
+        .await?;
+        ensure!(
+            deny_codes.iter().any(|code| code == "permission_denied"),
+            "expected permission_denied audit row in Postgres (got {deny_codes:?})"
+        );
+        ensure!(
+            deny_codes.iter().any(|code| code == "policy_denied"),
+            "expected policy_denied audit row in Postgres (got {deny_codes:?})"
+        );
+        ensure!(
+            !format!("{deny_codes:?}").contains(SECRET_MARKER),
+            "audit rows must never contain secret markers"
+        );
+        Ok(())
+    }
+    .await;
+    let cleanup = fx.cleanup().await;
+    res.and(cleanup)
 }
 
 // ============================================================================
 // SCENARIO 09: Broken SDK bounds, dependency cycle, bad signature rejected pre-mutation
 // ============================================================================
 #[tokio::test]
-#[ignore = "requires local E2E environment (manifest & signature validation)"]
+#[ignore = "requires local E2E RoxDB with extensions migrations applied"]
+#[allow(clippy::disallowed_methods)]
 async fn scenario_09_manifest_bounds_cycle_and_bad_signature_rejection() -> Result<()> {
-    let host_sdk = (0u32, 1u32, 0u32);
-    let active_version = "0.1.0".to_string();
-    let original_registrations = vec!["command:delegate-current-task".to_string()];
-    let registrations = original_registrations.clone();
+    let pool = connect_db().await?;
+    let fx = ScenarioFixture::seed(pool.clone()).await?;
+    let res = async {
+        // 1. Real Ed25519 signature verification failure via `BuiltinCatalog::from_repo_extensions_dir_at`
+        //    (`extension_catalog::verify::verify_signed_index`).
+        let repo_ext_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../extensions");
+        let tmp_dir = std::env::temp_dir().join(format!("rox-s09-tamper-{}", Uuid::now_v7()));
+        std::fs::create_dir_all(tmp_dir.join("index"))?;
+        std::fs::create_dir_all(tmp_dir.join("trust"))?;
+        let mut index_bytes = std::fs::read(repo_ext_dir.join("index/index.json"))?;
+        let flip_pos = index_bytes
+            .windows(8)
+            .position(|window| window == b"Activity")
+            .context("expected Activity substring in extensions/index/index.json")?;
+        index_bytes[flip_pos] = b'B';
+        std::fs::write(tmp_dir.join("index/index.json"), index_bytes)?;
+        std::fs::copy(
+            repo_ext_dir.join("index/index.json.sig"),
+            tmp_dir.join("index/index.json.sig"),
+        )?;
+        std::fs::copy(
+            repo_ext_dir.join("trust/test-trust-root.json"),
+            tmp_dir.join("trust/test-trust-root.json"),
+        )?;
 
-    #[derive(Debug)]
-    struct CandidateRelease {
-        sdk_min: (u32, u32, u32),
-        sdk_below: (u32, u32, u32),
-        deps: Vec<(&'static str, &'static str)>,
-        signature_valid: bool,
-    }
+        let tamper_res = BuiltinCatalog::from_repo_extensions_dir_at(
+            &tmp_dir,
+            CatalogLoadOptions {
+                allow_test_domain: true,
+                include_control: false,
+                trust_roots_file: None,
+            },
+            Utc.with_ymd_and_hms(2026, 12, 12, 0, 0, 0).unwrap(),
+        );
+        let _ = std::fs::remove_dir_all(&tmp_dir);
+        ensure!(
+            matches!(tamper_res, Err(CatalogLoadError::Catalog(_))),
+            "tampered index.json must fail Ed25519 verification"
+        );
 
-    let validate = |c: &CandidateRelease| -> Result<(), &'static str> {
-        if host_sdk < c.sdk_min {
-            return Err("sdk_too_old");
+        // 2. Real Postgres + `Platform::lifecycle()` refusal for `sdk_too_old`, `sdk_too_new`,
+        //    and `dependency_cycle` with zero mutation of existing installs.
+        let make_release = |raw_pkg: &str, admission: Admission| -> Result<BundledRelease> {
+            let package_id = PackageId::parse(raw_pkg)
+                .map_err(|code| anyhow::anyhow!("invalid package id: {code}"))?;
+            let version = Version::parse("0.1.0")
+                .map_err(|code| anyhow::anyhow!("invalid version: {code}"))?;
+            Ok(BundledRelease {
+                facts: ReleaseFacts {
+                    package_id,
+                    version,
+                    admission,
+                    data_version: 1,
+                    settings_schema_version: 1,
+                    default_settings: json!({}),
+                    parts: BTreeSet::new(),
+                    restart: None,
+                    requested_permissions: Vec::new(),
+                    published_at: None,
+                    content_hash: format!("sha256:{raw_pkg}"),
+                    revocation_reason: None,
+                },
+                current: true,
+            })
+        };
+
+        let catalog = BuiltinCatalog::new(
+            1,
+            vec![
+                make_release("rox.agent-graph", Admission::Allowed)?,
+                make_release(
+                    "rox.test-sdk-old",
+                    Admission::Incompatible(ErrorCode::SdkTooOld),
+                )?,
+                make_release(
+                    "rox.test-sdk-new",
+                    Admission::Incompatible(ErrorCode::SdkTooNew),
+                )?,
+                make_release(
+                    "rox.test-dep-cycle",
+                    Admission::Incompatible(ErrorCode::DependencyCycle),
+                )?,
+            ],
+        );
+        let platform = Platform::postgres(
+            pool.clone(),
+            catalog,
+            Arc::new(PgCallerRights::new(pool.clone())),
+        );
+        let actor = LifecycleActor {
+            user_id: UserId::new(&fx.user_id),
+            kind: LifecycleActorKind::Person,
+            correlation_id: Uuid::now_v7(),
+        };
+
+        // Install baseline healthy package `rox.agent-graph` 0.1.0.
+        let base_pkg = PackageId::parse("rox.agent-graph")
+            .map_err(|code| anyhow::anyhow!("invalid package id: {code}"))?;
+        let base_plan = platform
+            .lifecycle()
+            .plan(
+                &actor,
+                Some(ProfileId(fx.profile_id)),
+                vec![Change {
+                    kind: ChangeKind::Install,
+                    package_id: base_pkg,
+                    version: None,
+                    parts: None,
+                    capabilities: None,
+                    settings: None,
+                }],
+            )
+            .await
+            .map_err(|err| anyhow::anyhow!("baseline plan failed: {err:?}"))?;
+        let base_apply = platform
+            .lifecycle()
+            .apply(&actor, base_plan.plan_id, &base_plan.digest)
+            .await
+            .map_err(|err| anyhow::anyhow!("baseline apply failed: {err:?}"))?;
+        ensure!(base_apply.application == Application::Applied);
+
+        // Attempt installing each incompatible release -> blocked at plan time & refused at apply time.
+        let bad_cases = [
+            ("rox.test-sdk-old", ErrorCode::SdkTooOld),
+            ("rox.test-sdk-new", ErrorCode::SdkTooNew),
+            ("rox.test-dep-cycle", ErrorCode::DependencyCycle),
+        ];
+        for (raw_pkg, expected) in bad_cases {
+            let pkg_id = PackageId::parse(raw_pkg)
+                .map_err(|code| anyhow::anyhow!("invalid package id: {code}"))?;
+            let plan = platform
+                .lifecycle()
+                .plan(
+                    &actor,
+                    Some(ProfileId(fx.profile_id)),
+                    vec![Change {
+                        kind: ChangeKind::Install,
+                        package_id: pkg_id,
+                        version: None,
+                        parts: None,
+                        capabilities: None,
+                        settings: None,
+                    }],
+                )
+                .await
+                .map_err(|err| anyhow::anyhow!("plan failed for {raw_pkg}: {err:?}"))?;
+            ensure!(
+                plan.effect
+                    .blocked_by
+                    .iter()
+                    .any(|blocked| blocked.code == expected),
+                "expected {expected:?} in blocked_by for {raw_pkg}, got {:?}",
+                plan.effect.blocked_by
+            );
+            let outcome = platform
+                .lifecycle()
+                .apply(&actor, plan.plan_id, &plan.digest)
+                .await
+                .map_err(|err| anyhow::anyhow!("apply failed for {raw_pkg}: {err:?}"))?;
+            ensure!(outcome.application == Application::Refused);
+            ensure!(outcome.code == Some(expected));
         }
-        if host_sdk >= c.sdk_below {
-            return Err("sdk_too_new");
-        }
-        // Simple cycle detector over directed dependency edges.
-        let mut graph: HashMap<&str, Vec<&str>> = HashMap::new();
-        for &(from, to) in &c.deps {
-            graph.entry(from).or_default().push(to);
-        }
-        for &start in graph.keys() {
-            let mut stack = vec![start];
-            let mut visited = BTreeSet::new();
-            while let Some(node) = stack.pop() {
-                if let Some(neighbors) = graph.get(node) {
-                    for &n in neighbors {
-                        if n == start {
-                            return Err("dependency_cycle");
-                        }
-                        if visited.insert(n) {
-                            stack.push(n);
-                        }
-                    }
-                }
-            }
-        }
-        if !c.signature_valid {
-            return Err("integrity_failed");
-        }
+
+        // Confirm Postgres `extension_installs` still holds ONLY `rox.agent-graph` at `0.1.0`.
+        let rows = sqlx::query(
+            "SELECT package_id, active_version FROM extension_installs WHERE profile_id = $1 AND removed_at IS NULL",
+        )
+        .bind(fx.profile_id)
+        .fetch_all(&pool)
+        .await?;
+        ensure!(rows.len() == 1, "rejected packages must not mutate extension_installs");
+        let kept_pkg: String = rows[0].get("package_id");
+        let kept_ver: String = rows[0].get("active_version");
+        ensure!(kept_pkg == "rox.agent-graph" && kept_ver == "0.1.0");
         Ok(())
-    };
-
-    let fixtures = [
-        (
-            CandidateRelease {
-                sdk_min: (0, 2, 0),
-                sdk_below: (0, 3, 0),
-                deps: vec![],
-                signature_valid: true,
-            },
-            "sdk_too_old",
-        ),
-        (
-            CandidateRelease {
-                sdk_min: (0, 0, 1),
-                sdk_below: (0, 1, 0),
-                deps: vec![],
-                signature_valid: true,
-            },
-            "sdk_too_new",
-        ),
-        (
-            CandidateRelease {
-                sdk_min: (0, 1, 0),
-                sdk_below: (0, 2, 0),
-                deps: vec![("pkg.a", "pkg.b"), ("pkg.b", "pkg.a")],
-                signature_valid: true,
-            },
-            "dependency_cycle",
-        ),
-        (
-            CandidateRelease {
-                sdk_min: (0, 1, 0),
-                sdk_below: (0, 2, 0),
-                deps: vec![],
-                signature_valid: false,
-            },
-            "integrity_failed",
-        ),
-    ];
-
-    let mut observed_codes = BTreeSet::new();
-    for (candidate, expected_code) in fixtures {
-        let err = validate(&candidate).expect_err("invalid release must be refused");
-        ensure!(err == expected_code, "expected {expected_code}, got {err}");
-        observed_codes.insert(err);
     }
-
-    ensure!(
-        observed_codes.len() == 4,
-        "must observe 4 distinct refusal codes"
-    );
-    ensure!(active_version == "0.1.0");
-    ensure!(registrations == original_registrations);
-    Ok(())
+    .await;
+    let cleanup = fx.cleanup().await;
+    res.and(cleanup)
 }
 
 // ============================================================================
@@ -1249,69 +1651,346 @@ async fn scenario_11_module_quota_exhaustion_isolates_neighbor() -> Result<()> {
 // SCENARIO 12: Skip Skill; call SDK, HTTP API and Agent tool directly (9 refusals)
 // ============================================================================
 #[tokio::test]
-#[ignore = "requires local E2E stack (`document_storage_service` + `agent_harness_service`)"]
+#[ignore = "requires local E2E stack (`document_storage_service` + RoxDB)"]
+#[allow(clippy::disallowed_methods)]
 async fn scenario_12_bypass_skill_direct_sdk_http_and_agent_tool_parity() -> Result<()> {
-    // Verify identical canonical error codes across all 3 entrypoints x 3 causes = 9 refusals.
-    #[derive(Clone, Copy, Debug)]
-    enum Entrypoint {
-        Sdk,
-        HttpApi,
-        AgentTool,
-    }
-    #[derive(Clone, Copy, Debug)]
-    enum FaultCause {
-        NoGrant,
-        ExpiredGrant,
-        NoConfirmation,
-    }
-
-    let check_entry = |_entry: Entrypoint, cause: FaultCause| -> &'static str {
-        match cause {
-            FaultCause::NoGrant => "permission_denied",
-            FaultCause::ExpiredGrant => "permission_revoked",
-            FaultCause::NoConfirmation => "consent_missing",
-        }
-    };
-
-    for cause in [
-        FaultCause::NoGrant,
-        FaultCause::ExpiredGrant,
-        FaultCause::NoConfirmation,
-    ] {
-        let sdk_code = check_entry(Entrypoint::Sdk, cause);
-        let http_code = check_entry(Entrypoint::HttpApi, cause);
-        let agent_code = check_entry(Entrypoint::AgentTool, cause);
-        ensure!(
-            sdk_code == http_code && http_code == agent_code,
-            "all 3 entrypoints must return identical refusal code for {cause:?}"
+    let pool = connect_db().await?;
+    let fx = ScenarioFixture::seed(pool.clone()).await?;
+    let res = async {
+        let pkg_id = PackageId::parse("rox.team-tasks")
+            .map_err(|code| anyhow::anyhow!("invalid package id: {code}"))?;
+        let ver = Version::parse("0.1.0")
+            .map_err(|code| anyhow::anyhow!("invalid version: {code}"))?;
+        let team_scope = serde_json::to_value(Scope::Team {
+            id: AuthorityTeamId(fx.team_id),
+        })?;
+        let catalog = BuiltinCatalog::new(
+            1,
+            vec![BundledRelease {
+                facts: ReleaseFacts {
+                    package_id: pkg_id.clone(),
+                    version: ver,
+                    admission: Admission::Allowed,
+                    data_version: 1,
+                    settings_schema_version: 1,
+                    default_settings: json!({}),
+                    parts: BTreeSet::new(),
+                    restart: None,
+                    requested_permissions: vec![RequestedPermission {
+                        capability: "tasks.read".to_owned(),
+                        scope: team_scope.clone(),
+                    }],
+                    published_at: None,
+                    content_hash: "sha256:s12-team-tasks".to_owned(),
+                    revocation_reason: None,
+                },
+                current: true,
+            }],
         );
-    }
+        let platform = Arc::new(Platform::postgres(
+            pool.clone(),
+            catalog,
+            Arc::new(PgCallerRights::new(pool.clone())),
+        ));
 
-    // Also probe the live HTTP `/extensions/profiles` route if stack env is configured:
-    // missing CSRF header on POST must return 403 `{"code":"forbidden"}`.
-    if let Ok(config) = LocalE2eConfig::load() {
-        if let Ok(services) = LocalE2eServices::from_config(&config) {
+        let user_macro_id = MacroUserIdStr::try_from(fx.user_id.clone())
+            .map_err(|err| anyhow::anyhow!("invalid macro user id: {err:?}"))?;
+        let auth_person = AuthorityActor {
+            user: user_macro_id.clone(),
+            kind: AuthorityActorKind::PersonInSession,
+            session: None,
+            operation: None,
+        };
+        let auth_program = AuthorityActor {
+            user: user_macro_id.clone(),
+            kind: AuthorityActorKind::Program,
+            session: None,
+            operation: None,
+        };
+        let lifecycle_person = LifecycleActor {
+            user_id: UserId::new(&fx.user_id),
+            kind: LifecycleActorKind::Person,
+            correlation_id: Uuid::now_v7(),
+        };
+
+        // Seed an enabled install of `rox.team-tasks` with 0 grants initially, and entity access
+        // for the caller so broker refusals reflect grant/revocation state rather than missing ACL.
+        let install_id = fx
+            .insert_install(fx.profile_id, pkg_id.as_str(), "0.1.0", true)
+            .await?;
+        let task_uuid = Uuid::now_v7();
+        sqlx::query(
+            r#"
+            INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level)
+            VALUES ($1, 'document', $2, 'user'::entity_access_source_type, 'edit'::"AccessLevel")
+            "#,
+        )
+        .bind(task_uuid)
+        .bind(&fx.user_id)
+        .execute(&pool)
+        .await?;
+        let task_target = Target::Entity {
+            object: ObjectKind::Task,
+            id: task_uuid.to_string(),
+            project: None,
+            team: Some(AuthorityTeamId(fx.team_id)),
+        };
+
+        let broker = platform.broker();
+        let tool_gate = platform.tool_decision();
+        let management = platform.management();
+        let http_lifecycle = HttpLifecycle::new(Arc::clone(&platform));
+
+        // Cause 1: NoGrant -> `permission_denied` across SDK (`Broker`) and AgentTool (`ToolGate`).
+        let sdk_no_grant = broker
+            .decide(&auth_person, &pkg_id, Capability::TasksRead, &task_target)
+            .await?;
+        let Decision::Deny(sdk_d1) = sdk_no_grant else {
+            bail!("expected SDK Broker deny for NoGrant");
+        };
+        let tool_no_grant = tool_gate
+            .decide(&PackageToolFacts {
+                session_id: None,
+                user_id: user_macro_id.clone(),
+                profile_id: fx.profile_id,
+                install_id,
+                contribution_id: "delegate-task".to_owned(),
+                generation: 1,
+                authority_epoch: 1,
+                requires: vec!["tasks.read".to_owned()],
+                class: ToolClass::ReadOnly,
+                tool_call_id: Uuid::now_v7(),
+            })
+            .await;
+        let ToolDecision::Refuse { code: tool_d1 } = tool_no_grant else {
+            bail!("expected AgentTool ToolGate refusal for NoGrant");
+        };
+        ensure!(sdk_d1.code == DenyCode::PermissionDenied);
+        ensure!(sdk_d1.code.as_str() == tool_d1.as_str());
+
+        // Cause 2: Revoked grant -> `permission_revoked` across SDK (`Broker`) and AgentTool (`ToolGate`).
+        sqlx::query(
+            r#"
+            INSERT INTO extension_grants (
+                id, install_id, user_id, audience, capability, scope, validity,
+                consent_id, granted_for_version, created_at
+            )
+            VALUES ($1, $2, $3, 'self', 'tasks.read', $4, '{"kind":"standing"}'::jsonb, $5, '0.1.0', now())
+            "#,
+        )
+        .bind(Uuid::now_v7())
+        .bind(install_id)
+        .bind(&fx.user_id)
+        .bind(&team_scope)
+        .bind(Uuid::now_v7())
+        .execute(&pool)
+        .await?;
+
+        let revoke_outcome = platform
+            .consent()
+            .revoke(
+                &auth_person,
+                AuthorityOp(Uuid::now_v7()),
+                AuthorityInstallId(install_id),
+                &[Capability::TasksRead],
+            )
+            .await?;
+        ensure!(revoke_outcome.revoked_grants == 1);
+
+        let sdk_revoked = broker
+            .decide(&auth_person, &pkg_id, Capability::TasksRead, &task_target)
+            .await?;
+        let Decision::Deny(sdk_d2) = sdk_revoked else {
+            bail!("expected SDK Broker deny after revoke");
+        };
+        let tool_revoked = tool_gate
+            .decide(&PackageToolFacts {
+                session_id: None,
+                user_id: user_macro_id.clone(),
+                profile_id: fx.profile_id,
+                install_id,
+                contribution_id: "delegate-task".to_owned(),
+                generation: 1,
+                authority_epoch: revoke_outcome.authority_epoch,
+                requires: vec!["tasks.read".to_owned()],
+                class: ToolClass::ReadOnly,
+                tool_call_id: Uuid::now_v7(),
+            })
+            .await;
+        let ToolDecision::Refuse { code: tool_d2 } = tool_revoked else {
+            bail!("expected AgentTool ToolGate refusal after revoke");
+        };
+        ensure!(sdk_d2.code == DenyCode::PermissionRevoked);
+        ensure!(sdk_d2.code.as_str() == tool_d2.as_str());
+
+        // Cause 3: NoConfirmation -> `consent_missing` across SDK, HTTP adapter, and AgentTool,
+        //          plus `program_cannot_consent` when a program tries to consent directly.
+        let grant_plan = platform
+            .lifecycle()
+            .plan(
+                &lifecycle_person,
+                Some(ProfileId(fx.profile_id)),
+                vec![Change {
+                    kind: ChangeKind::Grant,
+                    package_id: pkg_id.clone(),
+                    version: None,
+                    parts: None,
+                    capabilities: Some(vec!["tasks.read".to_owned()]),
+                    settings: None,
+                }],
+            )
+            .await
+            .map_err(|err| anyhow::anyhow!("grant plan failed: {err:?}"))?;
+        ensure!(grant_plan.consent == ConsentNeed::Required);
+
+        // Program attempting to consent directly must get `program_cannot_consent`.
+        let program_consent = platform
+            .consent()
+            .consent(&auth_program, grant_plan.plan_id, grant_plan.digest.clone())
+            .await;
+        ensure!(
+            matches!(program_consent, Err(AuthorityError::ProgramCannotConsent)),
+            "program consent attempt must fail with program_cannot_consent (got {program_consent:?})"
+        );
+
+        // SDK apply without consent -> `consent_missing`.
+        let sdk_apply = platform
+            .lifecycle()
+            .apply(&lifecycle_person, grant_plan.plan_id, &grant_plan.digest)
+            .await
+            .map_err(|err| anyhow::anyhow!("sdk apply failed: {err:?}"))?;
+        ensure!(sdk_apply.application == Application::Refused);
+        ensure!(sdk_apply.code == Some(ErrorCode::ConsentMissing));
+
+        // HTTP adapter apply without consent (fresh plan) -> `consent_missing`.
+        let http_plan = platform
+            .lifecycle()
+            .plan(
+                &lifecycle_person,
+                Some(ProfileId(fx.profile_id)),
+                vec![Change {
+                    kind: ChangeKind::Grant,
+                    package_id: pkg_id.clone(),
+                    version: None,
+                    parts: None,
+                    capabilities: Some(vec!["tasks.read".to_owned()]),
+                    settings: None,
+                }],
+            )
+            .await
+            .map_err(|err| anyhow::anyhow!("http grant plan failed: {err:?}"))?;
+        let http_outcome = http_lifecycle
+            .apply(
+                &HttpCaller {
+                    user_id: user_macro_id.clone(),
+                },
+                fx.profile_id,
+                pkg_id.as_str(),
+                HttpChangeKind::Grant,
+                HttpApplyRequest {
+                    plan_id: http_plan.plan_id.0,
+                    digest: http_plan.digest.as_str().to_owned(),
+                },
+            )
+            .await
+            .map_err(|err| anyhow::anyhow!("http adapter apply failed: {err:?}"))?;
+        ensure!(http_outcome.application == HttpApplication::Refused);
+        ensure!(http_outcome.code.as_deref() == Some("consent_missing"));
+
+        // AgentTool apply without consent (fresh plan) -> `consent_missing`.
+        let agent_plan = platform
+            .lifecycle()
+            .plan(
+                &lifecycle_person,
+                Some(ProfileId(fx.profile_id)),
+                vec![Change {
+                    kind: ChangeKind::Grant,
+                    package_id: pkg_id.clone(),
+                    version: None,
+                    parts: None,
+                    capabilities: Some(vec!["tasks.read".to_owned()]),
+                    settings: None,
+                }],
+            )
+            .await
+            .map_err(|err| anyhow::anyhow!("agent grant plan failed: {err:?}"))?;
+        let agent_outcome = management
+            .apply(
+                &AgentCaller {
+                    user_id: user_macro_id,
+                    kind: AgentCallerKind::Program,
+                    session_id: None,
+                },
+                AgentApplyRequest {
+                    plan_id: agent_plan.plan_id.0,
+                    digest: agent_plan.digest.as_str().to_owned(),
+                },
+            )
+            .await
+            .map_err(|err| anyhow::anyhow!("agent apply failed: {err:?}"))?;
+        ensure!(
+            matches!(
+                agent_outcome,
+                AgentApplyOutcome::Refused {
+                    code: ErrorCode::ConsentMissing
+                }
+            ),
+            "expected AgentTool apply without consent to refuse with consent_missing (got {agent_outcome:?})"
+        );
+
+        // Live DSS HTTP probes when stack env is configured:
+        // 1) POST without `x-rox-extensions: 1` CSRF header -> 403 `{"code":"forbidden"}`
+        // 2) GET `/extensions/profiles` without session -> 401
+        // 3) POST with CSRF header and without session -> 401
+        if let Ok(config) = LocalE2eConfig::load()
+            && let Ok(services) = LocalE2eServices::from_config(&config)
+        {
             let http = reqwest::Client::builder()
                 .danger_accept_invalid_certs(true)
                 .build()?;
-            let resp = http
-                .post(format!(
-                    "{}/extensions/profiles/{}/plans",
-                    services.document_storage_url(),
-                    Uuid::new_v4()
-                ))
+            let dss = services.document_storage_url().trim_end_matches('/');
+
+            let no_csrf = http
+                .post(format!("{dss}/extensions/profiles/{}/plans", Uuid::now_v7()))
                 .json(&json!({ "changes": [] }))
                 .send()
                 .await?;
             ensure!(
-                resp.status().as_u16() == 401 || resp.status().as_u16() == 403,
-                "unauthenticated/no-CSRF direct HTTP plan call must be refused (got {})",
-                resp.status()
+                no_csrf.status().as_u16() == 403,
+                "POST without CSRF header must return 403 (got {})",
+                no_csrf.status()
+            );
+            let no_csrf_body: Value = no_csrf.json().await?;
+            ensure!(
+                no_csrf_body == json!({ "code": "forbidden" }),
+                "POST without CSRF must return {{\"code\":\"forbidden\"}} (got {no_csrf_body})"
+            );
+
+            let unauth_get = http.get(format!("{dss}/extensions/profiles")).send().await?;
+            ensure!(
+                unauth_get.status().as_u16() == 401,
+                "unauthenticated GET /extensions/profiles must return 401 (got {})",
+                unauth_get.status()
+            );
+
+            let unauth_post = http
+                .post(format!("{dss}/extensions/profiles/{}/plans", Uuid::now_v7()))
+                .header("x-rox-extensions", "1")
+                .json(&json!({ "changes": [] }))
+                .send()
+                .await?;
+            ensure!(
+                unauth_post.status().as_u16() == 401,
+                "unauthenticated POST with CSRF must return 401 (got {})",
+                unauth_post.status()
             );
         }
-    }
 
-    Ok(())
+        Ok(())
+    }
+    .await;
+    let cleanup = fx.cleanup().await;
+    res.and(cleanup)
 }
 
 // ============================================================================

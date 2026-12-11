@@ -8,6 +8,11 @@ export default {
   back: 'Back',
   searchPlaceholder: 'Search by name or task',
   searchLabel: 'Search extensions',
+  collectionsLabel: 'Collections',
+  collectionAll: 'All extensions',
+  collectionAgents: 'Working with agents',
+  collectionDocsAndTasks: 'Documents and tasks',
+  collectionDevAndDiagnostics: 'Development and diagnostics',
   resultsCount: { one: '{{count}} extension', other: '{{count}} extensions' },
   cardActions: 'Actions for {{name}}',
 

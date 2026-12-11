@@ -1,4 +1,4 @@
-import { setInterfaceLanguage } from '@app/lib/i18n';
+import { interfaceLanguageReady, setInterfaceLanguage } from '@app/lib/i18n';
 import {
   cleanup,
   fireEvent,
@@ -240,5 +240,40 @@ describe('Extensions: the owner scenario «Граф агентов»', () => {
     const view = renderSurface(service);
     fireEvent.click(profileRadio('Team'));
     expect(view.search().profile).toBe('p-team');
+  });
+
+  it('renders the 3 editorial collections in Russian without inflating tile count and filters on click', async () => {
+    setInterfaceLanguage('ru');
+    await interfaceLanguageReady(5_000);
+
+    const service = createFakeExtensionsService();
+    renderSurface(service);
+
+    expect(tiles()).toHaveLength(2);
+    const agentsChip = screen.getByRole('button', {
+      name: 'Работа с агентами',
+    });
+    const docsChip = screen.getByRole('button', {
+      name: 'Документы и задачи',
+    });
+    const devChip = screen.getByRole('button', {
+      name: 'Разработка и диагностика',
+    });
+    expect(agentsChip).toBeTruthy();
+    expect(docsChip).toBeTruthy();
+    expect(devChip).toBeTruthy();
+
+    fireEvent.click(agentsChip);
+    expect(tiles()).toHaveLength(1);
+    expect(within(tiles()[0]!).getByRole('link', { name: NAME })).toBeTruthy();
+
+    fireEvent.click(docsChip);
+    expect(tiles()).toHaveLength(1);
+    expect(
+      within(tiles()[0]!).getByRole('link', { name: 'Поиск по документам' })
+    ).toBeTruthy();
+
+    fireEvent.click(docsChip);
+    expect(tiles()).toHaveLength(2);
   });
 });

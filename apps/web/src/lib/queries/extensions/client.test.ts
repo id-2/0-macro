@@ -109,7 +109,12 @@ describe('extensions client (P9 routes)', () => {
     const audit = recordingTransport(ok({ entries: [], nextCursor: null }));
     await createExtensionsClient(audit.transport).audit('p1', { limit: 50 });
     expect(audit.sent[0]?.path).toBe('/profiles/p1/audit?limit=50');
-    const eff = recordingTransport(ok({ profileId: 'p1', packages: [] }));
+    const eff = recordingTransport(
+      ok({
+        identity: { userId: 'u1', teamId: null, profileId: 'p1' },
+        packages: [],
+      })
+    );
     const effRes = await createExtensionsClient(eff.transport).effective();
     expect(effRes.isOk()).toBe(true);
     expect(eff.sent[0]?.path).toBe('/effective');
@@ -143,6 +148,12 @@ describe('extensions client (P9 routes)', () => {
     expect((await client.profiles())._unsafeUnwrapErr().code).toBe(
       'invalid_response'
     );
+    const flatEff = recordingTransport(ok({ profileId: 'p1', packages: [] }));
+    expect(
+      (
+        await createExtensionsClient(flatEff.transport).effective()
+      )._unsafeUnwrapErr().code
+    ).toBe('invalid_response');
   });
 });
 

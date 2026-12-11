@@ -11,6 +11,10 @@ import type {
   ExtensionsSource,
 } from '../context/extensions-context';
 import { type ExtensionCardModel, toCardModel } from '../core/card-model';
+import {
+  type EditorialCollectionId,
+  matchesEditorialCollection,
+} from '../core/collections';
 import type { ExtensionsTab } from '../core/route';
 import type { ExtensionFailure, ExtensionPlatform } from '../core/types';
 
@@ -33,6 +37,7 @@ export type BrowseInput = {
   profileId: Accessor<string | undefined>;
   tab: Accessor<ExtensionsTab>;
   query: Accessor<string>;
+  collection?: Accessor<EditorialCollectionId | undefined>;
   filters: Accessor<
     Pick<CatalogInput, 'category' | 'compat' | 'platform' | 'access'>
   >;
@@ -89,13 +94,20 @@ export function createBrowse(
       if (failure) return { t: 'error', failure };
       return { t: 'loading' };
     }
-    if (items.length === 0) {
+    const activeCollection =
+      input.tab() === 'browse' ? input.collection?.() : undefined;
+    const filtered = activeCollection
+      ? items.filter((item) =>
+          matchesEditorialCollection(item.listing.categories, activeCollection)
+        )
+      : items;
+    if (filtered.length === 0) {
       const query = settledQuery();
       return query ? { t: 'no-match', query } : { t: 'empty' };
     }
     return {
       t: 'ready',
-      cards: items.map((item) =>
+      cards: filtered.map((item) =>
         toCardModel(item, display.language(), display.device)
       ),
       failure,

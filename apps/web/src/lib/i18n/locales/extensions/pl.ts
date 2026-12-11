@@ -2596,6 +2596,11 @@ export const extensionNamespaces = {
     back: 'Wstecz',
     searchPlaceholder: 'Szukaj według nazwy lub zadania',
     searchLabel: 'Szukaj rozszerzeń',
+    collectionsLabel: 'Kolekcje',
+    collectionAll: 'Wszystkie rozszerzenia',
+    collectionAgents: 'Praca z agentami',
+    collectionDocsAndTasks: 'Dokumenty i zadania',
+    collectionDevAndDiagnostics: 'Programowanie i diagnostyka',
     resultsCount: {
       one: '{{count}} rozszerzenie',
       few: '{{count}} rozszerzenia',

@@ -110,7 +110,10 @@ const appPackageText: PackageText = (packageId, key) => {
 
 export type SourceDeps = { text: PackageText; manifest: ManifestLookup };
 
-const APP_DEPS: SourceDeps = { text: appPackageText, manifest: appManifest };
+export const APP_DEPS: SourceDeps = {
+  text: appPackageText,
+  manifest: appManifest,
+};
 
 /** Text already in the interface language; `pickText` falls back to `en`. */
 function localized(text: string): LocalizedText {
@@ -190,20 +193,21 @@ function requirementSpecs(
   requirements: readonly PermissionRequirementDto[],
   manifest: HostManifest | undefined
 ): PermissionSpec[] {
-  const optional = new Set<string>(
-    manifest?.permissions.filter((p) => p.optional).map((p) => p.capability) ??
-      []
-  );
-  return requirements.map((r) =>
-    permissionSpec(
+  return requirements.map((r) => {
+    const declared =
+      manifest?.permissions.find(
+        (p) =>
+          p.capability === r.capability && (p.scope?.kind ?? 'team') === r.scope
+      ) ?? manifest?.permissions.find((p) => p.capability === r.capability);
+    return permissionSpec(
       deps,
       packageId,
       r.capability,
       r.scope,
-      r.reasonKey,
-      !optional.has(r.capability)
-    )
-  );
+      declared?.reasonKey ?? r.reasonKey,
+      declared ? !declared.optional : true
+    );
+  });
 }
 
 export function toListing(
@@ -214,14 +218,19 @@ export function toListing(
   const manifest = deps.manifest(item.packageId, item.latestVersion);
   const text = (key: string | undefined) =>
     localized(key ? deps.text(item.packageId, key) : '');
-  const permissions = requirements
-    ? requirementSpecs(deps, item.packageId, requirements, manifest)
-    : manifestPermissions(deps, manifest);
+  const permissions =
+    requirements && requirements.length > 0
+      ? requirementSpecs(deps, item.packageId, requirements, manifest)
+      : manifestPermissions(deps, manifest);
   const upstream = manifest?.source.upstream;
   return {
     id: item.packageId,
-    displayName: text(item.nameKey),
-    task: text(manifest?.listing?.taskKey ?? item.summaryKey),
+    displayName: text(manifest?.display.nameKey ?? item.nameKey),
+    task: text(
+      manifest?.listing?.taskKey ??
+        manifest?.display.summaryKey ??
+        item.summaryKey
+    ),
     example: text(manifest?.listing?.exampleKey),
     version: item.latestVersion,
     categories: item.categories,

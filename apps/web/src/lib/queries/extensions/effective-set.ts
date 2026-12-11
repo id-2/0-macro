@@ -51,7 +51,7 @@ export function mapEffectiveSetDto(
 ): EffectiveSet {
   const packages: EnabledPackage[] = dto.packages
     .map((pkg) => ({
-      id: pkg.packageId,
+      id: pkg.id,
       version: pkg.version,
       installId: pkg.installId,
       grantedCapabilities: pkg.grantedCapabilities as Capability[],
@@ -59,9 +59,9 @@ export function mapEffectiveSetDto(
     .sort((a, b) => a.id.localeCompare(b.id));
   return {
     identity: {
-      userId: dto.userId ?? userId,
-      teamId: dto.teamId ?? undefined,
-      profileId: dto.profileId,
+      userId: dto.identity.userId || userId,
+      teamId: dto.identity.teamId ?? undefined,
+      profileId: dto.identity.profileId,
     },
     packages,
   };

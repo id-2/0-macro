@@ -2177,6 +2177,11 @@ export const extensionNamespaces = {
     back: '返回',
     searchPlaceholder: '按名称或任务搜索',
     searchLabel: '搜索扩展',
+    collectionsLabel: '精选合集',
+    collectionAll: '全部扩展',
+    collectionAgents: '与智能体协作',
+    collectionDocsAndTasks: '文档与任务',
+    collectionDevAndDiagnostics: '开发与诊断',
     resultsCount: {
       other: '{{count}} 个扩展',
     },

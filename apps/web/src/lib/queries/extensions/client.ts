@@ -257,7 +257,12 @@ export function createExtensionsClient(send: ExtensionTransport) {
         { method: 'GET', path: '/effective', signal },
         (value) =>
           isObject(value) &&
-          typeof value.profileId === 'string' &&
+          isObject(value.identity) &&
+          typeof value.identity.userId === 'string' &&
+          (value.identity.teamId === null ||
+            value.identity.teamId === undefined ||
+            typeof value.identity.teamId === 'string') &&
+          typeof value.identity.profileId === 'string' &&
           Array.isArray(value.packages)
       ),
   };

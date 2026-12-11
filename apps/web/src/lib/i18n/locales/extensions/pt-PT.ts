@@ -2604,6 +2604,11 @@ export const extensionNamespaces = {
     back: 'Voltar',
     searchPlaceholder: 'Pesquisar por nome ou tarefa',
     searchLabel: 'Pesquisar extensões',
+    collectionsLabel: 'Coleções',
+    collectionAll: 'Todas as extensões',
+    collectionAgents: 'Trabalho com agentes',
+    collectionDocsAndTasks: 'Documentos e tarefas',
+    collectionDevAndDiagnostics: 'Desenvolvimento e diagnóstico',
     resultsCount: {
       one: '{{count}} extensão',
       many: '{{count}} extensões',

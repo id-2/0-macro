@@ -2611,6 +2611,11 @@ export const extensionNamespaces = {
     back: 'Indietro',
     searchPlaceholder: 'Cerca per nome o attività',
     searchLabel: 'Cerca estensioni',
+    collectionsLabel: 'Raccolte',
+    collectionAll: 'Tutte le estensioni',
+    collectionAgents: 'Lavoro con gli agenti',
+    collectionDocsAndTasks: 'Documenti e attività',
+    collectionDevAndDiagnostics: 'Sviluppo e diagnostica',
     resultsCount: {
       one: '{{count}} estensione',
       many: '{{count}} estensioni',

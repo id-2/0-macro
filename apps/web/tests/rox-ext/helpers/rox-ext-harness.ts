@@ -48,7 +48,7 @@ export function loadStackEnv(): StackEnv {
   const dssOrigin =
     process.env.LOCAL_E2E_DOCUMENT_STORAGE_URL ??
     process.env.ROX_DSS_ORIGIN ??
-    proxyOrigin;
+    proxyDssBaseUrl(proxyOrigin);
   const evidenceDir =
     process.env.ROX_EVIDENCE_DIR ??
     path.resolve(process.cwd(), 'test-results/rox-ext-evidence');
@@ -94,6 +94,55 @@ export function personaOrigin(
   const host = url.hostname === '127.0.0.1' ? 'localhost' : url.hostname;
   url.hostname = `${persona}.${host}`;
   return url.origin;
+}
+
+/**
+ * Builds the unauthenticated DSS base URL (`https://localhost:<port>/dss`)
+ * routed through Caddy's `/dss/*` proxy prefix.
+ */
+export function proxyDssBaseUrl(proxyOrigin: string): string {
+  return `${proxyOrigin.replace(/\/$/, '')}/dss`;
+}
+
+/**
+ * Builds the persona-scoped DSS base URL (`https://<persona>.localhost:<port>/dss`)
+ * so browser/API requests send the host-scoped auth cookies minted for `<persona>`.
+ */
+export function personaDssBaseUrl(
+  proxyOrigin: string,
+  persona: Stage1Persona
+): string {
+  return `${personaOrigin(proxyOrigin, persona)}/dss`;
+}
+
+/** Builds the default seeded login URL for a Stage 1 persona. */
+export function defaultPersonaLoginUrl(
+  proxyOrigin: string,
+  persona: Stage1Persona
+): string {
+  const origin = personaOrigin(proxyOrigin, persona);
+  return `${origin}/app/login?email=${encodeURIComponent(`${persona}@stage1.seed.macro.local`)}`;
+}
+
+/**
+ * Generates an RFC 9562 UUIDv7 (`xxxxxxxx-xxxx-7xxx-[89ab]xxx-xxxxxxxxxxxx`)
+ * required by `WriteItem::validate()` (`operation_id.get_version_num() == 7`).
+ */
+export function generateUuidV7(): string {
+  const bytes = crypto.randomBytes(16);
+  const now = BigInt(Date.now());
+  bytes[0] = Number((now >> 40n) & 0xffn);
+  bytes[1] = Number((now >> 32n) & 0xffn);
+  bytes[2] = Number((now >> 24n) & 0xffn);
+  bytes[3] = Number((now >> 16n) & 0xffn);
+  bytes[4] = Number((now >> 8n) & 0xffn);
+  bytes[5] = Number(now & 0xffn);
+  // Version 7 (0b0111)
+  bytes[6] = (bytes[6]! & 0x0f) | 0x70;
+  // RFC 4122 / 9562 variant (0b10xx)
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = bytes.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
 
 /**
@@ -170,13 +219,12 @@ export async function openPersonaSession(
       : [];
 
   const page = await context.newPage();
-  const loginLink = env.seedLinks[persona];
-  if (loginLink) {
-    await page.goto(loginLink, { waitUntil: 'domcontentloaded' });
-    await page.waitForURL(/\/app/, { timeout: 45_000 });
-  } else {
-    await page.goto(`${origin}/app/`, { waitUntil: 'domcontentloaded' });
-  }
+  const loginLink =
+    env.seedLinks[persona] ?? defaultPersonaLoginUrl(env.proxyOrigin, persona);
+  await page.goto(loginLink, { waitUntil: 'domcontentloaded' });
+  await expect(page).not.toHaveURL(/\/app\/(welcome|signup|login)/, {
+    timeout: 45_000,
+  });
 
   return { persona, context, page, blockedExternalUrls };
 }
@@ -186,6 +234,58 @@ export function expectPrivateNoStore(response: APIResponse): void {
   const cc = response.headers()['cache-control'] ?? '';
   expect(cc.toLowerCase()).toContain('private');
   expect(cc.toLowerCase()).toContain('no-store');
+}
+
+export type PasswordItemKind =
+  | 'login'
+  | 'card'
+  | 'note'
+  | 'identity'
+  | 'api'
+  | 'verification_code';
+
+export interface PasswordWriteItemInput {
+  operationId?: string;
+  name: string;
+  kind: PasswordItemKind;
+  url?: string | null;
+  folderId?: string | null;
+  favorite?: boolean;
+  private?: boolean;
+  expectedVersion?: number | null;
+  values: {
+    username: string;
+    password: string;
+    notes?: string;
+    fields?: Array<{ label: string; value: string }>;
+  };
+}
+
+export interface PasswordShareGrant {
+  kind: 'user' | 'team' | 'agent';
+  id: string;
+  permission: 'view' | 'edit';
+}
+
+function buildWriteItemBody(
+  input: PasswordWriteItemInput
+): Record<string, unknown> {
+  return {
+    operationId: input.operationId ?? generateUuidV7(),
+    name: input.name,
+    kind: input.kind,
+    url: input.url ?? null,
+    folderId: input.folderId ?? null,
+    favorite: input.favorite ?? false,
+    private: input.private ?? false,
+    expectedVersion: input.expectedVersion ?? null,
+    values: {
+      username: input.values.username,
+      password: input.values.password,
+      notes: input.values.notes ?? '',
+      fields: input.values.fields ?? [],
+    },
+  };
 }
 
 /** Helper over the Passwords HTTP routes (`/passwords/*`). */
@@ -231,11 +331,11 @@ export class PasswordsApiClient {
 
   async createItem(
     teamId: string,
-    body: Record<string, unknown>,
+    input: PasswordWriteItemInput,
     csrfHeader: Record<string, string> = { 'x-rox-passwords': '1' }
   ): Promise<APIResponse> {
     const res = await this.request.post(this.url(`/teams/${teamId}/items`), {
-      data: body,
+      data: buildWriteItemBody(input),
       headers: csrfHeader,
     });
     expectPrivateNoStore(res);
@@ -245,13 +345,30 @@ export class PasswordsApiClient {
   async updateItem(
     teamId: string,
     itemId: string,
-    body: Record<string, unknown>,
+    input: PasswordWriteItemInput,
     csrfHeader: Record<string, string> = { 'x-rox-passwords': '1' }
   ): Promise<APIResponse> {
     const res = await this.request.put(
       this.url(`/teams/${teamId}/items/${itemId}`),
       {
-        data: body,
+        data: buildWriteItemBody(input),
+        headers: csrfHeader,
+      }
+    );
+    expectPrivateNoStore(res);
+    return res;
+  }
+
+  async setItemShares(
+    teamId: string,
+    itemId: string,
+    grants: PasswordShareGrant[],
+    csrfHeader: Record<string, string> = { 'x-rox-passwords': '1' }
+  ): Promise<APIResponse> {
+    const res = await this.request.put(
+      this.url(`/teams/${teamId}/items/${itemId}/share`),
+      {
+        data: { grants },
         headers: csrfHeader,
       }
     );
@@ -262,11 +379,15 @@ export class PasswordsApiClient {
   async revealItem(
     teamId: string,
     itemId: string,
-    headers: Record<string, string> = { 'x-rox-passwords': '1' }
+    headers: Record<string, string> = { 'x-rox-passwords': '1' },
+    body: { version?: number } = {}
   ): Promise<APIResponse> {
     const res = await this.request.post(
       this.url(`/teams/${teamId}/items/${itemId}/reveal`),
-      { headers }
+      {
+        data: body,
+        headers,
+      }
     );
     expectPrivateNoStore(res);
     return res;
@@ -555,6 +676,22 @@ export class ExtensionsApiClient {
     return res.json();
   }
 
+  async effective(): Promise<{
+    identity: { userId: string; teamId: string | null; profileId: string };
+    packages: Array<{
+      id: string;
+      version: string;
+      installId: string;
+      profileId: string;
+      grantedCapabilities: string[];
+    }>;
+  }> {
+    const res = await this.request.get(this.url('/effective'));
+    expectPrivateNoStore(res);
+    expect(res.status()).toBe(200);
+    return res.json();
+  }
+
   async audit(
     profileId: string,
     packageId?: string,
@@ -669,6 +806,8 @@ export interface CatalogEntrySpec {
   readonly sourceKind: 'bb' | 'dsh';
   readonly upstreamSlug: string;
   readonly nameRu: string;
+  /** Optional RU search query when `index.json` name is shorter than UI `card_name`. */
+  readonly searchQueryRu?: string;
   readonly chain?: 'E1' | 'E2' | 'E3';
   readonly cleanRoom?: boolean;
   readonly requiresExternalMock?: boolean;
@@ -1193,7 +1332,8 @@ export const CATALOG_50: readonly CatalogEntrySpec[] = [
     roxId: 'rox.office-readonly',
     sourceKind: 'dsh',
     upstreamSlug: '@deepseek-ai/dsh-office-frame-forwarding-bundle',
-    nameRu: 'Документы Office',
+    nameRu: 'Документы Office (только чтение)',
+    searchQueryRu: 'Документы Office',
     acceptanceProbe:
       'render DOCX, XLSX and PPTX fixtures read-only; source hashes unchanged',
     denialProbe:
@@ -1229,7 +1369,7 @@ export const CATALOG_50: readonly CatalogEntrySpec[] = [
     roxId: 'rox.connector.feishu',
     sourceKind: 'dsh',
     upstreamSlug: '@deepseek-ai/dsh-feishu',
-    nameRu: 'Feishu/Lark',
+    nameRu: 'Документы Feishu / Lark',
     requiresExternalMock: true,
     acceptanceProbe: 'open allowed test doc via local lark-cli fake',
     denialProbe:
@@ -1241,7 +1381,7 @@ export const CATALOG_50: readonly CatalogEntrySpec[] = [
     roxId: 'rox.connector.wecom',
     sourceKind: 'dsh',
     upstreamSlug: '@deepseek-ai/dsh-wecom',
-    nameRu: 'WeCom',
+    nameRu: 'Справочник WeCom',
     requiresExternalMock: true,
     acceptanceProbe: 'lookup allowed contact via local wecom-cli fake',
     denialProbe:
@@ -1253,7 +1393,7 @@ export const CATALOG_50: readonly CatalogEntrySpec[] = [
     roxId: 'rox.connector.dingtalk',
     sourceKind: 'dsh',
     upstreamSlug: '@deepseek-ai/dsh-dingtalk',
-    nameRu: 'DingTalk',
+    nameRu: 'Рабочие данные DingTalk',
     requiresExternalMock: true,
     acceptanceProbe: 'read allowed schedule via local dws fake',
     denialProbe:

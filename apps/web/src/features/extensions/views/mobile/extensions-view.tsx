@@ -6,6 +6,7 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import { Button, Tabs, TextField } from '@ui';
 import { createEffect, For, Match, Show, Switch } from 'solid-js';
+import { EditorialCollections } from '../../components/editorial-collections';
 import {
   actionLabel,
   actionName,
@@ -309,6 +310,12 @@ export function MobileExtensionsView(props: { screen: ExtensionsScreen }) {
                 />
               }
             >
+              <Show when={tab() === 'browse'}>
+                <EditorialCollections
+                  selected={screen().collection()}
+                  onSelect={(id) => screen().setCollection(id)}
+                />
+              </Show>
               <CatalogResults
                 view={screen().browse.view()}
                 tab={tab()}

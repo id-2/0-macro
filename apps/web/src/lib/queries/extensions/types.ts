@@ -289,19 +289,25 @@ export type AuditPageDto = {
   nextCursor: string | null;
 };
 
+/** `ExtensionEffectiveIdentity`: identity context of `GET /extensions/effective`. */
+export type EffectiveIdentityDto = {
+  userId: string;
+  teamId: string | null;
+  profileId: string;
+};
+
 /** `ExtensionEffectivePackage`: one active install row of `GET /extensions/effective`. */
 export type EffectivePackageDto = {
-  packageId: string;
+  id: string;
   version: string;
   installId: string;
+  profileId: string;
   grantedCapabilities: string[];
 };
 
 /** `ExtensionEffectiveSet`: `GET /extensions/effective` (contract 6.2 & 6.5). */
 export type EffectiveSetDto = {
-  userId?: string;
-  teamId?: string | null;
-  profileId: string;
+  identity: EffectiveIdentityDto;
   packages: EffectivePackageDto[];
 };
 

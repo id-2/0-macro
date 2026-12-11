@@ -2525,6 +2525,11 @@ export const extensionNamespaces = {
     back: 'Tilbake',
     searchPlaceholder: 'Søk etter navn eller oppgave',
     searchLabel: 'Søk i utvidelser',
+    collectionsLabel: 'Samlinger',
+    collectionAll: 'Alle utvidelser',
+    collectionAgents: 'Arbeid med agenter',
+    collectionDocsAndTasks: 'Dokumenter og oppgaver',
+    collectionDevAndDiagnostics: 'Utvikling og diagnostikk',
     resultsCount: {
       one: '{{count}} utvidelse',
       other: '{{count}} utvidelser',

@@ -2551,6 +2551,11 @@ export const ruExtensionNamespaces = {
     back: 'Назад',
     searchPlaceholder: 'Поиск по названию или задаче',
     searchLabel: 'Поиск расширений',
+    collectionsLabel: 'Подборки',
+    collectionAll: 'Все расширения',
+    collectionAgents: 'Работа с агентами',
+    collectionDocsAndTasks: 'Документы и задачи',
+    collectionDevAndDiagnostics: 'Разработка и диагностика',
     resultsCount: {
       one: '{{count}} расширение',
       few: '{{count}} расширения',

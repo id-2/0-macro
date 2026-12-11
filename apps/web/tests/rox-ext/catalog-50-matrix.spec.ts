@@ -21,6 +21,7 @@ import {
   ExtensionsApiClient,
   loadStackEnv,
   openPersonaSession,
+  personaDssBaseUrl,
   SECRET_MARKER,
   scanBrowserForSecretLeak,
   writeEvidence,
@@ -54,7 +55,10 @@ test.describe
         blockExternal: true,
       });
       try {
-        const api = new ExtensionsApiClient(ada.context.request, env.dssOrigin);
+        const api = new ExtensionsApiClient(
+          ada.context.request,
+          personaDssBaseUrl(env.proxyOrigin, 'ada')
+        );
         const catalogPage = await api.catalog();
 
         const apiIds = catalogPage.items.map((item) => item.packageId);
@@ -125,11 +129,11 @@ test.describe
         try {
           const api = new ExtensionsApiClient(
             ada.context.request,
-            env.dssOrigin
+            personaDssBaseUrl(env.proxyOrigin, 'ada')
           );
           const peerApi = new ExtensionsApiClient(
             bo.context.request,
-            env.dssOrigin
+            personaDssBaseUrl(env.proxyOrigin, 'bo')
           );
 
           const profiles = await api.profiles();
@@ -149,13 +153,14 @@ test.describe
           stepResults.C01 = 'confirmed';
 
           // C02: Search by Russian name AND upstream slug -> exact hit in API & UI.
+          const ruQuery = entry.searchQueryRu ?? entry.nameRu;
           const searchRu = await api.catalog({
-            query: entry.nameRu,
+            query: ruQuery,
             profileId,
           });
           expect(
             searchRu.items.some((item) => item.packageId === entry.roxId),
-            `Search by RU name "${entry.nameRu}" must find ${entry.roxId}`
+            `Search by RU name "${ruQuery}" must find ${entry.roxId}`
           ).toBe(true);
 
           const searchSlug = await api.catalog({
@@ -171,7 +176,7 @@ test.describe
             waitUntil: 'domcontentloaded',
           });
           const searchInput = ada.page.getByRole('searchbox');
-          await searchInput.fill(entry.nameRu);
+          await searchInput.fill(ruQuery);
           const matchingTile = ada.page
             .getByTestId('extension-tile')
             .filter({ hasText: entry.nameRu })
@@ -180,7 +185,7 @@ test.describe
           stepResults.C02 = 'confirmed';
 
           // C03: Open card -> check title, version, source, license, permissions section.
-          await matchingTile.click();
+          await matchingTile.getByRole('link').click();
           await expect(
             ada.page.getByRole('heading', { level: 1, name: entry.nameRu })
           ).toBeVisible();

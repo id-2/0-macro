@@ -2552,6 +2552,11 @@ export const extensionNamespaces = {
     back: 'Quay lại',
     searchPlaceholder: 'Tìm theo tên hoặc công việc',
     searchLabel: 'Tìm tiện ích mở rộng',
+    collectionsLabel: 'Bộ sưu tập',
+    collectionAll: 'Tất cả tiện ích mở rộng',
+    collectionAgents: 'Làm việc với tác nhân',
+    collectionDocsAndTasks: 'Tài liệu và nhiệm vụ',
+    collectionDevAndDiagnostics: 'Phát triển và chẩn đoán',
     resultsCount: {
       other: '{{count}} tiện ích mở rộng',
     },

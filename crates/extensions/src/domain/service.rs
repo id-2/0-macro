@@ -1166,7 +1166,15 @@ where
             None => None,
         };
         let to = match lifecycle::release_target(change.kind) {
-            ReleaseTarget::Current => self.catalog.current(&change.package_id).await?,
+            ReleaseTarget::Current => match (change.kind, change.version.as_ref()) {
+                (ChangeKind::Install, Some(requested)) => {
+                    match self.catalog.release(&change.package_id, requested).await? {
+                        Some(bundled) => Some(bundled),
+                        None => self.catalog.current(&change.package_id).await?,
+                    }
+                }
+                _ => self.catalog.current(&change.package_id).await?,
+            },
             ReleaseTarget::Active => from.clone(),
             ReleaseTarget::Previous => {
                 match install.and_then(|install| install.previous_version.as_ref()) {

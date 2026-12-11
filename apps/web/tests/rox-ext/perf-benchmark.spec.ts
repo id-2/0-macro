@@ -19,6 +19,7 @@ import {
   loadStackEnv,
   openPersonaSession,
   percentile,
+  personaDssBaseUrl,
   writeEvidence,
 } from './helpers/rox-ext-harness';
 
@@ -231,7 +232,7 @@ test.describe
               .first();
             await expect(tile).toBeVisible();
             const start = performance.now();
-            await tile.click();
+            await tile.getByRole('link').click();
             await expect(
               ada.page.getByRole('heading', { level: 1, name: 'Граф агентов' })
             ).toBeVisible();
@@ -299,7 +300,10 @@ test.describe
           return;
         }
 
-        const api = new ExtensionsApiClient(ada.context.request, env.dssOrigin);
+        const api = new ExtensionsApiClient(
+          ada.context.request,
+          personaDssBaseUrl(env.proxyOrigin, 'ada')
+        );
         const profiles = await api.profiles();
         const profileId = profiles.find(
           (p) => p.kind === 'personal'
@@ -416,7 +420,10 @@ test.describe
         blockExternal: true,
       });
       try {
-        const api = new ExtensionsApiClient(ada.context.request, env.dssOrigin);
+        const api = new ExtensionsApiClient(
+          ada.context.request,
+          personaDssBaseUrl(env.proxyOrigin, 'ada')
+        );
         const listSamples: number[] = [];
         const detailSamples: number[] = [];
 

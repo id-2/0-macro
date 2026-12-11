@@ -2533,6 +2533,11 @@ export const extensionNamespaces = {
     back: 'Kembali',
     searchPlaceholder: 'Cari menurut nama atau tugas',
     searchLabel: 'Cari ekstensi',
+    collectionsLabel: 'Koleksi',
+    collectionAll: 'Semua ekstensi',
+    collectionAgents: 'Bekerja dengan agen',
+    collectionDocsAndTasks: 'Dokumen dan tugas',
+    collectionDevAndDiagnostics: 'Pengembangan dan diagnostik',
     resultsCount: {
       other: '{{count}} ekstensi',
     },

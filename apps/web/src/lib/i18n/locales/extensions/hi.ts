@@ -2365,6 +2365,11 @@ export const extensionNamespaces = {
     back: 'वापस',
     searchPlaceholder: 'नाम या टास्क से खोजें',
     searchLabel: 'एक्सटेंशन खोजें',
+    collectionsLabel: 'संग्रह',
+    collectionAll: 'सभी एक्सटेंशन',
+    collectionAgents: 'एजेंटों के साथ काम',
+    collectionDocsAndTasks: 'दस्तावेज़ और कार्य',
+    collectionDevAndDiagnostics: 'विकास और निदान',
     resultsCount: {
       one: '{{count}} एक्सटेंशन',
       other: '{{count}} एक्सटेंशन',

@@ -339,6 +339,43 @@ async fn install_of_unknown_package_or_version_is_blocked() {
 }
 
 #[tokio::test]
+async fn install_explicit_bundled_version_then_update_and_rollback() {
+    let h = Harness::new();
+    let alice = person(ALICE);
+    h.catalog.publish(release(TASKS, "0.1.0", 1));
+    h.catalog.publish(release(TASKS, "0.1.1", 1));
+    h.catalog.publish(release(ANSWERS, "0.1.0", 1));
+    h.catalog.publish(release(ANSWERS, "0.1.1", 1));
+
+    // Default install without explicit version still pins `current` (`0.1.1`).
+    applied(&h.run(&alice, ChangeKind::Install, ANSWERS).await);
+    assert_eq!(h.install_of(ANSWERS).active_version, version("0.1.1"));
+
+    // Explicit bundled version `0.1.0` installs `0.1.0`, updates to `0.1.1`, and rolls back to `0.1.0`.
+    let mut install_prev = change(ChangeKind::Install, TASKS);
+    install_prev.version = Some(version("0.1.0"));
+    let plan = h
+        .service
+        .plan(&alice, None, vec![install_prev])
+        .await
+        .unwrap();
+    assert!(plan.effect.blocked_by.is_empty());
+    assert_eq!(plan.effect.steps[0].to_version, Some(version("0.1.0")));
+    applied(&h.apply_plan(&alice, &plan).await);
+    assert_eq!(h.install_of(TASKS).active_version, version("0.1.0"));
+
+    applied(&h.run(&alice, ChangeKind::Update, TASKS).await);
+    let updated = h.install_of(TASKS);
+    assert_eq!(updated.active_version, version("0.1.1"));
+    assert_eq!(updated.previous_version, Some(version("0.1.0")));
+
+    applied(&h.run(&alice, ChangeKind::Rollback, TASKS).await);
+    let rolled = h.install_of(TASKS);
+    assert_eq!(rolled.active_version, version("0.1.0"));
+    assert_eq!(rolled.previous_version, None);
+}
+
+#[tokio::test]
 async fn cancelled_plan_leaves_no_install() {
     let h = Harness::new();
     let alice = person(ALICE);

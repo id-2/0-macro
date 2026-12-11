@@ -2578,6 +2578,11 @@ export const extensionNamespaces = {
     back: 'Terug',
     searchPlaceholder: 'Zoeken op naam of taak',
     searchLabel: 'Extensies zoeken',
+    collectionsLabel: 'Collecties',
+    collectionAll: 'Alle extensies',
+    collectionAgents: 'Werken met agents',
+    collectionDocsAndTasks: 'Documenten en taken',
+    collectionDevAndDiagnostics: 'Ontwikkeling en diagnostiek',
     resultsCount: {
       one: '{{count}} extensie',
       other: '{{count}} extensies',

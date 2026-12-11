@@ -17,6 +17,7 @@ import {
   ExtensionsApiClient,
   loadStackEnv,
   openPersonaSession,
+  personaDssBaseUrl,
   SECRET_MARKER,
   scanBrowserForSecretLeak,
   writeEvidence,
@@ -83,7 +84,10 @@ test.describe
         blockExternal: true,
       });
       try {
-        const api = new ExtensionsApiClient(ada.context.request, env.dssOrigin);
+        const api = new ExtensionsApiClient(
+          ada.context.request,
+          personaDssBaseUrl(env.proxyOrigin, 'ada')
+        );
         const profiles = await api.profiles();
         const profileId = profiles.find(
           (p) => p.kind === 'personal'
@@ -134,7 +138,7 @@ test.describe
       try {
         const adaApi = new ExtensionsApiClient(
           ada.context.request,
-          env.dssOrigin
+          personaDssBaseUrl(env.proxyOrigin, 'ada')
         );
         const profiles = await adaApi.profiles();
         const profileId = profiles.find(
@@ -158,7 +162,7 @@ test.describe
         // Verify peer `cy` cannot mutate ada's personal profile or D14 shares.
         const cyApi = new ExtensionsApiClient(
           cy.context.request,
-          env.dssOrigin
+          personaDssBaseUrl(env.proxyOrigin, 'cy')
         );
         const cyUnauthorized = await cyApi.createPlan(profileId, [
           { kind: 'disable', packageId: 'rox.agent.session-collab' },
@@ -184,7 +188,10 @@ test.describe
         blockExternal: true,
       });
       try {
-        const api = new ExtensionsApiClient(ada.context.request, env.dssOrigin);
+        const api = new ExtensionsApiClient(
+          ada.context.request,
+          personaDssBaseUrl(env.proxyOrigin, 'ada')
+        );
         const profiles = await api.profiles();
         const profileId = profiles.find(
           (p) => p.kind === 'personal'
@@ -223,7 +230,10 @@ test.describe
         blockExternal: true,
       });
       try {
-        const api = new ExtensionsApiClient(ada.context.request, env.dssOrigin);
+        const api = new ExtensionsApiClient(
+          ada.context.request,
+          personaDssBaseUrl(env.proxyOrigin, 'ada')
+        );
         const profiles = await api.profiles();
         const profileId = profiles.find(
           (p) => p.kind === 'personal'
@@ -270,7 +280,10 @@ test.describe
         blockExternal: true,
       });
       try {
-        const api = new ExtensionsApiClient(ada.context.request, env.dssOrigin);
+        const api = new ExtensionsApiClient(
+          ada.context.request,
+          personaDssBaseUrl(env.proxyOrigin, 'ada')
+        );
         const profiles = await api.profiles();
         const profileId = profiles.find(
           (p) => p.kind === 'personal'
@@ -318,7 +331,12 @@ test.describe
         for (const collectionName of EDITORIAL_COLLECTIONS_RU) {
           await expect(page.getByText(collectionName).first()).toBeVisible();
         }
-        const api = new ExtensionsApiClient(ada.context.request, env.dssOrigin);
+        await expect(page.getByTestId('extension-tile')).toHaveCount(50);
+
+        const api = new ExtensionsApiClient(
+          ada.context.request,
+          personaDssBaseUrl(env.proxyOrigin, 'ada')
+        );
         const catalog = await api.catalog();
         expect(catalog.total).toBe(50);
         expect(
@@ -338,7 +356,8 @@ test.describe
           .getByTestId('extension-tile')
           .filter({ hasText: 'Граф агентов' })
           .first();
-        await tile.click();
+        await expect(tile).toBeVisible();
+        await tile.getByRole('link').click();
         const cardHeading = page.getByRole('heading', {
           level: 1,
           name: 'Граф агентов',

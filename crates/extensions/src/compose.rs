@@ -87,7 +87,7 @@ pub struct PackageCatalogMeta {
     pub publisher_id: String,
     /// Categories from the verified package card.
     pub categories: Vec<String>,
-    /// Lowercase searchable text (`id` plus localized names and summaries).
+    /// Lowercase searchable text (`id`, localized names/summaries, and upstream slug tokens).
     pub search_text: String,
     /// Declared capability names per release version (for display and policy checks).
     pub declared_permissions: BTreeMap<Version, Vec<String>>,
@@ -155,15 +155,16 @@ impl BuiltinCatalog {
             .unwrap_or_else(|| package_id.as_str().split('.').next().unwrap_or_default())
     }
 
-    /// Whether `package_id` matches a lowercase search substring (package id or localized card text).
+    /// Whether `package_id` matches a search substring (package id, localized card text, or upstream slug).
     #[must_use]
-    pub fn matches_query(&self, package_id: &PackageId, lowercase_query: &str) -> bool {
-        if package_id.as_str().contains(lowercase_query) {
+    pub fn matches_query(&self, package_id: &PackageId, query: &str) -> bool {
+        let needle = query.to_lowercase();
+        if package_id.as_str().contains(needle.as_str()) {
             return true;
         }
         self.metadata
             .get(package_id)
-            .is_some_and(|meta| meta.search_text.contains(lowercase_query))
+            .is_some_and(|meta| meta.search_text.contains(needle.as_str()))
     }
 
     /// Declared capability names of `(package_id, version)` from the verified index.

@@ -2557,6 +2557,11 @@ export const extensionNamespaces = {
     back: 'Tillbaka',
     searchPlaceholder: 'Sök efter namn eller uppgift',
     searchLabel: 'Sök tillägg',
+    collectionsLabel: 'Samlingar',
+    collectionAll: 'Alla tillägg',
+    collectionAgents: 'Arbeta med agenter',
+    collectionDocsAndTasks: 'Dokument och uppgifter',
+    collectionDevAndDiagnostics: 'Utveckling och diagnostik',
     resultsCount: {
       one: '{{count}} tillägg',
       other: '{{count}} tillägg',

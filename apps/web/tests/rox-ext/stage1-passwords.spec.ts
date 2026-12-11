@@ -14,10 +14,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 import {
+  defaultPersonaLoginUrl,
+  ExtensionsApiClient,
+  generateUuidV7,
   loadStackEnv,
   openPersonaSession,
   PasswordsApiClient,
+  personaDssBaseUrl,
   personaOrigin,
+  proxyDssBaseUrl,
   SECRET_MARKER,
   scanBrowserForSecretLeak,
   writeEvidence,
@@ -48,68 +53,93 @@ test.describe
     }) => {
       const ada = await openPersonaSession(browser, env, 'ada');
       const gil = await openPersonaSession(browser, env, 'gil');
+      const cy = await openPersonaSession(browser, env, 'cy');
       try {
         const adaApi = new PasswordsApiClient(
           ada.context.request,
-          env.dssOrigin
+          personaDssBaseUrl(env.proxyOrigin, 'ada')
         );
         const gilApi = new PasswordsApiClient(
           gil.context.request,
-          env.dssOrigin
+          personaDssBaseUrl(env.proxyOrigin, 'gil')
+        );
+        const cyExtApi = new ExtensionsApiClient(
+          cy.context.request,
+          personaDssBaseUrl(env.proxyOrigin, 'cy')
         );
 
+        // GET /passwords/teams returns `string[]` (team UUIDs).
+        // In `rox-ext-stage1.json`, `ada` belongs to Acme (1 team) and `gil` belongs to Globex (1 team).
         const adaTeamsRes = await adaApi.getTeams();
         expect(adaTeamsRes.status()).toBe(200);
-        const adaTeams = (await adaTeamsRes.json()) as Array<{
-          id: string;
-          name: string;
-        }>;
-        const acme = adaTeams.find((t) => t.name === 'Acme');
-        expect(acme, 'Seeded team Acme must exist for ada').toBeDefined();
+        const adaTeams = (await adaTeamsRes.json()) as string[];
+        expect(
+          Array.isArray(adaTeams) && adaTeams.length >= 1,
+          'Seeded team Acme must exist for ada'
+        ).toBe(true);
+        const acmeTeamId = adaTeams[0]!;
 
         const gilTeamsRes = await gilApi.getTeams();
         expect(gilTeamsRes.status()).toBe(200);
-        const gilTeams = (await gilTeamsRes.json()) as Array<{
-          id: string;
-          name: string;
-        }>;
-        const globex = gilTeams.find((t) => t.name === 'Globex');
-        expect(globex, 'Seeded team Globex must exist for gil').toBeDefined();
+        const gilTeams = (await gilTeamsRes.json()) as string[];
+        expect(
+          Array.isArray(gilTeams) && gilTeams.length >= 1,
+          'Seeded team Globex must exist for gil'
+        ).toBe(true);
+        const globexTeamId = gilTeams[0]!;
+        expect(globexTeamId).not.toBe(acmeTeamId);
 
-        const i1Res = await adaApi.createItem(acme!.id, {
-          title: 'S1 team login',
+        const cyEffective = await cyExtApi.effective();
+        const cyUserId = cyEffective.identity.userId;
+        expect(
+          cyUserId.length,
+          'cy userId must be resolved from /extensions/effective'
+        ).toBeGreaterThan(0);
+
+        const i1Res = await adaApi.createItem(acmeTeamId, {
+          name: 'S1 team login',
           kind: 'login',
-          visibility: 'team',
-          username: 's1-team@example.invalid',
-          password: `${SECRET_MARKER}-I1`,
+          private: false,
+          values: {
+            username: 's1-team@example.invalid',
+            password: `${SECRET_MARKER}-I1`,
+          },
         });
         expect([200, 201]).toContain(i1Res.status());
         const i1 = (await i1Res.json()) as { id: string };
 
-        const i2Res = await adaApi.createItem(acme!.id, {
-          title: 'S1 private login',
+        const i2Res = await adaApi.createItem(acmeTeamId, {
+          name: 'S1 private login',
           kind: 'login',
-          visibility: 'private',
-          username: 's1-private@example.invalid',
-          password: `${SECRET_MARKER}-I2`,
-          shares: [{ email: 'cy@stage1.seed.macro.local', level: 'view' }],
+          private: true,
+          values: {
+            username: 's1-private@example.invalid',
+            password: `${SECRET_MARKER}-I2`,
+          },
         });
         expect([200, 201]).toContain(i2Res.status());
         const i2 = (await i2Res.json()) as { id: string };
 
-        const i3Res = await gilApi.createItem(globex!.id, {
-          title: 'S1 globex login',
+        const shareI2Res = await adaApi.setItemShares(acmeTeamId, i2.id, [
+          { kind: 'user', id: cyUserId, permission: 'view' },
+        ]);
+        expect(shareI2Res.status()).toBe(204);
+
+        const i3Res = await gilApi.createItem(globexTeamId, {
+          name: 'S1 globex login',
           kind: 'login',
-          visibility: 'team',
-          username: 's1-globex@example.invalid',
-          password: `${SECRET_MARKER}-I3`,
+          private: false,
+          values: {
+            username: 's1-globex@example.invalid',
+            password: `${SECRET_MARKER}-I3`,
+          },
         });
         expect([200, 201]).toContain(i3Res.status());
         const i3 = (await i3Res.json()) as { id: string };
 
         setup = {
-          acmeTeamId: acme!.id,
-          globexTeamId: globex!.id,
+          acmeTeamId,
+          globexTeamId,
           itemI1TeamLoginId: i1.id,
           itemI2PrivateLoginId: i2.id,
           itemI3GlobexLoginId: i3.id,
@@ -123,6 +153,7 @@ test.describe
       } finally {
         await ada.context.close();
         await gil.context.close();
+        await cy.context.close();
       }
     });
 
@@ -145,7 +176,9 @@ test.describe
         await expect(page).toHaveURL(/\/app\/passwords/);
         await expect(
           page
-            .getByRole('button', { name: /Создать команду|Выбрать команду/i })
+            .getByRole('button', {
+              name: /Создать команду|Открыть настройки команды|Выбрать команду/i,
+            })
             .first()
         ).toBeVisible();
 
@@ -169,7 +202,7 @@ test.describe
         // P-02 & P-03: Server returns 200 [] for /teams and conceals Acme items.
         const nelApi = new PasswordsApiClient(
           nel.context.request,
-          env.dssOrigin
+          personaDssBaseUrl(env.proxyOrigin, 'nel')
         );
         const teamsRes = await nelApi.getTeams();
         expect(teamsRes.status()).toBe(200);
@@ -229,18 +262,22 @@ test.describe
         // B-22: Legacy saved rail order without `passwords` still shows «Пароли» after Calendar.
         await page.evaluate(() => {
           const raw = window.localStorage.getItem('macro:sidebar:prefs');
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed.order)) {
-              parsed.order = parsed.order.filter(
-                (id: string) => id !== 'passwords'
-              );
-            }
-            window.localStorage.setItem(
-              'macro:sidebar:prefs',
-              JSON.stringify(parsed)
+          const parsed = raw
+            ? JSON.parse(raw)
+            : {
+                version: 2,
+                hidden: [],
+                order: ['home', 'mail', 'calendar', 'agents'],
+              };
+          if (Array.isArray(parsed.order)) {
+            parsed.order = parsed.order.filter(
+              (id: string) => id !== 'passwords'
             );
           }
+          window.localStorage.setItem(
+            'macro:sidebar:prefs',
+            JSON.stringify(parsed)
+          );
         });
         await page.reload({ waitUntil: 'domcontentloaded' });
         await expect(page.getByText('Пароли').first()).toBeVisible();
@@ -258,7 +295,7 @@ test.describe
         // P-04, P-13..P-15, P-17, P-20: Server API & CSRF checks.
         const adaApi = new PasswordsApiClient(
           ada.context.request,
-          env.dssOrigin
+          personaDssBaseUrl(env.proxyOrigin, 'ada')
         );
 
         const listRes = await adaApi.listItems(setup.acmeTeamId);
@@ -295,7 +332,16 @@ test.describe
         const stalePutRes = await adaApi.updateItem(
           setup.acmeTeamId,
           setup.itemI1TeamLoginId,
-          { title: 'S1 team login stale', version: 0 }
+          {
+            name: 'S1 team login stale',
+            kind: 'login',
+            private: false,
+            expectedVersion: 0,
+            values: {
+              username: 's1-team@example.invalid',
+              password: `${SECRET_MARKER}-I1`,
+            },
+          }
         );
         expect(stalePutRes.status()).toBe(409);
         const staleBody = (await stalePutRes.json()) as { code: string };
@@ -359,10 +405,25 @@ test.describe
         await expect(cy.page.getByText('S1 private login')).toBeVisible();
         await cy.page.getByText('S1 private login').click();
         await expect(
-          cy.page.getByRole('button', { name: /Редактировать|Удалить/i })
+          cy.page.getByRole('button', {
+            name: /Изменить|Редактировать|Удалить/i,
+          })
         ).toHaveCount(0);
+        const moreActionsBtn = cy.page.getByRole('button', {
+          name: 'Другие действия с записью',
+        });
+        if (await moreActionsBtn.isVisible()) {
+          await moreActionsBtn.click();
+          await expect(
+            cy.page.getByRole('menuitem', { name: /Удалить запись/i })
+          ).toHaveCount(0);
+          await cy.page.keyboard.press('Escape');
+        }
 
-        const cyApi = new PasswordsApiClient(cy.context.request, env.dssOrigin);
+        const cyApi = new PasswordsApiClient(
+          cy.context.request,
+          personaDssBaseUrl(env.proxyOrigin, 'cy')
+        );
         const cyReveal = await cyApi.revealItem(
           setup.acmeTeamId,
           setup.itemI2PrivateLoginId
@@ -371,9 +432,19 @@ test.describe
         const cyEdit = await cyApi.updateItem(
           setup.acmeTeamId,
           setup.itemI2PrivateLoginId,
-          { title: 'cy-illegal-edit', version: 1 }
+          {
+            name: 'cy-illegal-edit',
+            kind: 'login',
+            private: true,
+            expectedVersion: 1,
+            values: {
+              username: 's1-private@example.invalid',
+              password: `${SECRET_MARKER}-I2`,
+            },
+          }
         );
-        expect(cyEdit.status()).toBe(403);
+        expect(cyEdit.status()).toBe(404);
+        expect(await cyEdit.json()).toEqual({ code: 'not_found' });
 
         // B-08 & B-09: di sees I1 only; direct focus URL to I2 reveals nothing.
         await di.page.goto(
@@ -384,7 +455,10 @@ test.describe
         await expect(di.page.getByText('S1 private login')).toHaveCount(0);
 
         // P-07, P-08, P-09: di's GET/reveal on foreign I2 is byte-equal to unknown UUID (404 not_found).
-        const diApi = new PasswordsApiClient(di.context.request, env.dssOrigin);
+        const diApi = new PasswordsApiClient(
+          di.context.request,
+          personaDssBaseUrl(env.proxyOrigin, 'di')
+        );
         const randomUuid = crypto.randomUUID();
 
         const foreignGet = await diApi.getItem(
@@ -431,7 +505,7 @@ test.describe
         await expect(hal.page.getByText('S1 team login')).toHaveCount(0);
         const halApi = new PasswordsApiClient(
           hal.context.request,
-          env.dssOrigin
+          personaDssBaseUrl(env.proxyOrigin, 'hal')
         );
         const halAcme = await halApi.listItems(setup.acmeTeamId);
         expect([403, 404]).toContain(halAcme.status());
@@ -445,7 +519,7 @@ test.describe
 
         const gilApi = new PasswordsApiClient(
           gil.context.request,
-          env.dssOrigin
+          personaDssBaseUrl(env.proxyOrigin, 'gil')
         );
         const gilAcme = await gilApi.listItems(setup.acmeTeamId);
         expect(gilAcme.status()).toBe(halAcme.status());
@@ -467,7 +541,7 @@ test.describe
 
         const unauthApi = new PasswordsApiClient(
           unauthContext.request,
-          env.dssOrigin
+          proxyDssBaseUrl(env.proxyOrigin)
         );
         expect((await unauthApi.getTeams()).status()).toBe(401);
         expect(
@@ -476,7 +550,7 @@ test.describe
 
         // Role 8 (agent surface & non-session API key): P-AG-1, P-AG-2, P-16.
         const gilAgentRes = await gilApi.agentListItems(setup.globexTeamId, {
-          'X-Macro-Agent-Session-Id': crypto.randomUUID(),
+          'X-Macro-Agent-Session-Id': generateUuidV7(),
         });
         expect([401, 403]).toContain(gilAgentRes.status());
 
@@ -486,7 +560,7 @@ test.describe
           expect(p16.status()).toBe(403);
           const pag2 = await unauthApi.agentListItems(setup.acmeTeamId, {
             ...keyHeaders,
-            'X-Macro-Agent-Session-Id': crypto.randomUUID(),
+            'X-Macro-Agent-Session-Id': generateUuidV7(),
           });
           expect(pag2.status()).toBe(403);
           const pag2Body = (await pag2.json()) as { code: string };
@@ -499,7 +573,7 @@ test.describe
       }
     });
 
-    test('Account switch (ada -> gil, B-13), Team switch (bo, B-14) and Expired session (B-21)', async ({
+    test('Account switch (ada -> gil, B-13), Admin team boundary (bo, B-14) and Expired session (B-21)', async ({
       browser,
     }) => {
       const ada = await openPersonaSession(browser, env, 'ada');
@@ -510,27 +584,30 @@ test.describe
         await expect(ada.page.getByText('S1 team login')).toBeVisible();
 
         // B-13: Switch account in the same browser context -> vault remounts, 0 Acme rows remain.
-        if (env.seedLinks.gil) {
-          await ada.page.goto(env.seedLinks.gil, {
+        const gilLoginLink =
+          env.seedLinks.gil ?? defaultPersonaLoginUrl(env.proxyOrigin, 'gil');
+        await ada.page.goto(gilLoginLink, {
+          waitUntil: 'domcontentloaded',
+        });
+        await expect(ada.page).not.toHaveURL(/\/app\/(welcome|signup|login)/, {
+          timeout: 45_000,
+        });
+        await ada.page.goto(
+          `${personaOrigin(env.proxyOrigin, 'gil')}/app/passwords`,
+          {
             waitUntil: 'domcontentloaded',
-          });
-          await ada.page.goto(
-            `${personaOrigin(env.proxyOrigin, 'gil')}/app/passwords`,
-            {
-              waitUntil: 'domcontentloaded',
-            }
-          );
-          await expect(ada.page.getByText('S1 globex login')).toBeVisible();
-          await expect(ada.page.getByText('S1 team login')).toHaveCount(0);
-          const leak = await scanBrowserForSecretLeak(ada.page, SECRET_MARKER);
-          expect(leak.domMatches).toBe(0);
-        }
+          }
+        );
+        await expect(ada.page.getByText('S1 globex login')).toBeVisible();
+        await expect(ada.page.getByText('S1 team login')).toHaveCount(0);
+        const leak = await scanBrowserForSecretLeak(ada.page, SECRET_MARKER);
+        expect(leak.domMatches).toBe(0);
 
         // B-21: Clearing cookies expires session -> no secret revealed, API returns 401.
         await ada.context.clearCookies();
         const expiredApi = new PasswordsApiClient(
           ada.context.request,
-          env.dssOrigin
+          personaDssBaseUrl(env.proxyOrigin, 'ada')
         );
         const p22 = await expiredApi.getTeams();
         expect(p22.status()).toBe(401);
@@ -538,25 +615,27 @@ test.describe
         await ada.context.close();
       }
 
-      // B-14: Admin `bo` switches teams cleanly with 0 mixed rows.
+      // B-14: Admin `bo` belongs only to Acme in `rox-ext-stage1.json`; sees Acme rows,
+      // has zero Globex leakage in UI or API, and cannot list foreign team Globex.
       const bo = await openPersonaSession(browser, env, 'bo');
       try {
         await bo.page.goto('/app/passwords', { waitUntil: 'domcontentloaded' });
         await expect(bo.page.getByText('S1 team login')).toBeVisible();
-        const teamSwitcher = bo.page
-          .getByRole('button', { name: /Acme/i })
-          .first();
-        if (await teamSwitcher.isVisible()) {
-          await teamSwitcher.click();
-          const globexOption = bo.page
-            .getByRole('menuitem', { name: 'Globex' })
-            .first();
-          if (await globexOption.isVisible()) {
-            await globexOption.click();
-            await expect(bo.page.getByText('S1 team login')).toHaveCount(0);
-            await expect(bo.page.getByText('S1 globex login')).toBeVisible();
-          }
-        }
+        await expect(bo.page.getByText('S1 globex login')).toHaveCount(0);
+
+        const boApi = new PasswordsApiClient(
+          bo.context.request,
+          personaDssBaseUrl(env.proxyOrigin, 'bo')
+        );
+        const boTeamsRes = await boApi.getTeams();
+        expect(boTeamsRes.status()).toBe(200);
+        const boTeams = (await boTeamsRes.json()) as string[];
+        expect(boTeams).toContain(setup.acmeTeamId);
+        expect(boTeams).not.toContain(setup.globexTeamId);
+
+        const boForeignGlobex = await boApi.listItems(setup.globexTeamId);
+        expect(boForeignGlobex.status()).toBe(404);
+        expect(await boForeignGlobex.json()).toEqual({ code: 'not_found' });
       } finally {
         await bo.context.close();
       }

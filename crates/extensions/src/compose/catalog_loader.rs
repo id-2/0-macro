@@ -19,15 +19,18 @@ use extension_catalog::CatalogError;
 use extension_catalog::canonical::from_json;
 use extension_catalog::digest::Sha256Hex;
 use extension_catalog::model::{
-    Index, ReleaseEntry, ReleaseState, RevocationList, RevocationReason, SignatureEnvelope,
+    Index, ReleaseEntry, ReleaseState, RevocationList, RevocationReason, SignatureEnvelope, Source,
     TrustDomain, TrustRoot, TrustRoots,
 };
 use extension_catalog::signature::TrustAnchor;
 use extension_catalog::verify::{VerifyContext, verify_signed_index, verify_signed_revocations};
 use serde::Deserialize;
+use uuid::Uuid;
 
 use super::{BuiltinCatalog, BundledRelease, PackageCatalogMeta};
-use crate::domain::models::{Admission, PackageId, ReleaseFacts, Version};
+use crate::domain::authority::capability::{Capability, CapabilityStatus, ObjectKind, Scope};
+use crate::domain::authority::ids::TeamId;
+use crate::domain::models::{Admission, PackageId, ReleaseFacts, RequestedPermission, Version};
 
 /// Options controlling how [`BuiltinCatalog::from_repo_extensions_dir`] verifies and loads releases.
 #[derive(Debug, Clone, Default)]
@@ -188,6 +191,167 @@ fn pick_current_release_idx(
         .map_or(0, |(idx, _)| idx)
 }
 
+/// Build a canonical install-time `Scope` for an enforced, standing-grant capability.
+///
+/// Executor-only and reserved capabilities (or non-standing lease capabilities) return `None`
+/// because install-time standing grants only cover enforced standing capabilities.
+fn default_scope_for_capability(package_id: &str, capability: Capability) -> Option<Scope> {
+    if capability.status() != CapabilityStatus::Enforced || !capability.allows_standing() {
+        return None;
+    }
+    let scope = match capability {
+        Capability::TasksRead
+        | Capability::TasksWrite
+        | Capability::DocumentsRead
+        | Capability::DocumentsWrite
+        | Capability::AttachmentsRead
+        | Capability::ProjectsRead
+        | Capability::SessionsRead
+        | Capability::SessionsLink
+        | Capability::UsageRead
+        | Capability::RuntimesRead
+        | Capability::ModelCall
+        | Capability::SessionsStart
+        | Capability::DictationTranscribe
+        | Capability::UiSplit => Scope::Team {
+            id: TeamId(Uuid::nil()),
+        },
+        Capability::MemoryRead | Capability::MemoryWrite => Scope::Project { id: Uuid::nil() },
+        Capability::SessionsWrite | Capability::SessionsShare => Scope::Entities {
+            object: ObjectKind::AgentSession,
+            ids: BTreeSet::new(),
+        },
+        Capability::MessagesWrite => Scope::Entities {
+            object: ObjectKind::Channel,
+            ids: BTreeSet::new(),
+        },
+        Capability::NetworkConnect => Scope::Hosts {
+            patterns: BTreeSet::from(["api.rox.local".to_owned()]),
+            ports: BTreeSet::from([443]),
+        },
+        Capability::ConnectionsUse | Capability::ConnectionsManage => Scope::Connection {
+            slug: package_id.to_owned(),
+        },
+        Capability::SecretsUse => Scope::SecretOperation {
+            secret_ref: format!("{package_id}:default"),
+            allowed_hosts: BTreeSet::from(["api.rox.local".to_owned()]),
+            ports: BTreeSet::from([443]),
+            operations: BTreeSet::new(),
+        },
+        Capability::CatalogPropose => Scope::CuratorQueue,
+        Capability::MessagesRead
+        | Capability::FilesRead
+        | Capability::FilesWrite
+        | Capability::NetworkPublish
+        | Capability::ProcessLaunch
+        | Capability::ComputerControl
+        | Capability::ProfileRead
+        | Capability::ProfileWrite
+        | Capability::AgentsDelegate
+        | Capability::JournalRead => return None,
+    };
+    Some(scope)
+}
+
+#[derive(Deserialize)]
+struct ReleasePermissionsDoc {
+    #[serde(default)]
+    permissions: Vec<String>,
+}
+
+/// Read `releases/<package_id>/<version>/release.json` permissions if present on disk.
+fn load_release_json_permissions(dir: &Path, package_id: &str, version: &str) -> Vec<String> {
+    let path = dir
+        .join("releases")
+        .join(package_id)
+        .join(version)
+        .join("release.json");
+    let Ok(bytes) = std::fs::read(&path) else {
+        return Vec::new();
+    };
+    serde_json::from_slice::<ReleasePermissionsDoc>(&bytes)
+        .map(|doc| doc.permissions)
+        .unwrap_or_default()
+}
+
+/// Convert declared capability strings into valid `RequestedPermission` entries for install plans.
+fn build_requested_permissions(
+    package_id: &str,
+    capabilities: &[String],
+) -> Vec<RequestedPermission> {
+    let mut requested = Vec::new();
+    for raw in capabilities {
+        let Some(capability) = Capability::parse(raw) else {
+            continue;
+        };
+        let Some(scope) = default_scope_for_capability(package_id, capability) else {
+            continue;
+        };
+        if let Ok(scope_json) = serde_json::to_value(&scope) {
+            requested.push(RequestedPermission {
+                capability: capability.as_str().to_owned(),
+                scope: scope_json,
+            });
+        }
+    }
+    requested
+}
+
+/// Index upstream repository, directory path, and derived upstream slug tokens for search.
+fn push_upstream_search_tokens(package_id: &str, source: &Source, search_parts: &mut Vec<String>) {
+    if let Some(upstream) = &source.upstream {
+        let repo_lower = upstream.repository.trim().to_ascii_lowercase();
+        if !repo_lower.is_empty() {
+            search_parts.push(repo_lower.clone());
+            if let Some(repo_name) = repo_lower
+                .trim_end_matches('/')
+                .rsplit('/')
+                .next()
+                .map(|name| name.trim_end_matches(".git"))
+                && !repo_name.is_empty()
+            {
+                search_parts.push(repo_name.to_owned());
+                if let Some(stripped) = repo_name.strip_prefix("bb-plugin-")
+                    && !stripped.is_empty()
+                {
+                    search_parts.push(stripped.to_owned());
+                }
+            }
+        }
+        if let Some(path) = &upstream.path {
+            let path_lower = path.trim().to_ascii_lowercase();
+            if !path_lower.is_empty() {
+                search_parts.push(path_lower.clone());
+                let segments: Vec<&str> = path_lower
+                    .split('/')
+                    .filter(|segment| !segment.is_empty())
+                    .collect();
+                if let Some(leaf) = segments.last().copied() {
+                    search_parts.push(leaf.to_owned());
+                    if repo_lower.contains("deepseek-harness") {
+                        search_parts.push(format!("dsh-{leaf}"));
+                        search_parts.push(format!("@deepseek-ai/dsh-{leaf}"));
+                        if segments.len() >= 2 {
+                            let group = segments[segments.len() - 2];
+                            if group != "packages" {
+                                search_parts.push(format!("dsh-{group}-{leaf}"));
+                                search_parts.push(format!("@deepseek-ai/dsh-{group}-{leaf}"));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Clean-room and renamed BB adaptations whose catalog slug differs from the upstream path/id.
+    match package_id {
+        "rox.shared-notes" => search_parts.push("simple-notes".to_owned()),
+        "rox.specialists" => search_parts.push("bots-sidebar".to_owned()),
+        _ => {}
+    }
+}
+
 struct VerifiedCatalogData {
     sequence: u64,
     releases: Vec<BundledRelease>,
@@ -195,6 +359,7 @@ struct VerifiedCatalogData {
 }
 
 fn catalog_from_verified(
+    dir: &Path,
     index: Index,
     revocations: Option<RevocationList>,
 ) -> Result<VerifiedCatalogData, CatalogLoadError> {
@@ -216,12 +381,13 @@ fn catalog_from_verified(
             .map_err(|_| CatalogLoadError::InvalidPackageId(package.id.clone()))?;
         let current_idx = pick_current_release_idx(&package.id, &package.releases, &revoked_map);
 
-        let mut search_parts = Vec::with_capacity(1 + package.card.locales.len() * 2);
+        let mut search_parts = Vec::with_capacity(4 + package.card.locales.len() * 2);
         search_parts.push(package.id.to_ascii_lowercase());
         for text in package.card.locales.values() {
             search_parts.push(text.name.to_lowercase());
             search_parts.push(text.summary.to_lowercase());
         }
+        push_upstream_search_tokens(&package.id, &package.source, &mut search_parts);
 
         let mut declared_permissions = BTreeMap::new();
         let mut dependencies = BTreeMap::new();
@@ -247,7 +413,15 @@ fn catalog_from_verified(
                 Admission::Allowed
             };
 
-            declared_permissions.insert(version.clone(), entry.permissions.clone());
+            let release_permissions = if entry.permissions.is_empty() {
+                load_release_json_permissions(dir, &package.id, &entry.version)
+            } else {
+                entry.permissions.clone()
+            };
+            let requested_permissions =
+                build_requested_permissions(&package.id, &release_permissions);
+
+            declared_permissions.insert(version.clone(), release_permissions);
             dependencies.insert(
                 version.clone(),
                 entry
@@ -267,7 +441,7 @@ fn catalog_from_verified(
                     default_settings: serde_json::json!({}),
                     parts: BTreeSet::new(),
                     restart: None,
-                    requested_permissions: Vec::new(),
+                    requested_permissions,
                     published_at: Some(entry.published_at),
                     content_hash: entry.content_hash.to_string(),
                     revocation_reason,
@@ -368,6 +542,8 @@ fn load_control_package(
     permissions.sort();
     permissions.dedup();
 
+    let requested_permissions = build_requested_permissions(&manifest.id, &permissions);
+
     let mut declared_permissions = BTreeMap::new();
     declared_permissions.insert(version.clone(), permissions);
     let mut dependencies = BTreeMap::new();
@@ -389,7 +565,7 @@ fn load_control_package(
             default_settings: serde_json::Value::Object(default_settings),
             parts: BTreeSet::new(),
             restart: None,
-            requested_permissions: Vec::new(),
+            requested_permissions,
             published_at: None,
             content_hash,
             revocation_reason: None,
@@ -475,7 +651,7 @@ impl BuiltinCatalog {
             sequence,
             mut releases,
             mut metadata,
-        } = catalog_from_verified(verified_index, verified_revocations)?;
+        } = catalog_from_verified(dir, verified_index, verified_revocations)?;
 
         // Never allow the test-only control package outside a test trust domain.
         if options.allow_test_domain && options.include_control {
@@ -544,6 +720,120 @@ mod test {
                 .any(|cat| cat == "agents")
         );
         assert!(catalog.matches_query(&board, "activity"));
+        assert!(catalog.matches_query(&board, "agent-board"));
+        assert!(
+            !current.requested_permissions.is_empty(),
+            "rox.activity-board must carry enforced requested_permissions"
+        );
+    }
+
+    #[test]
+    fn populates_valid_requested_permissions_for_enforced_capabilities() {
+        let catalog = BuiltinCatalog::from_repo_extensions_dir_at(
+            &repo_extensions_dir(),
+            CatalogLoadOptions {
+                allow_test_domain: true,
+                include_control: false,
+                trust_roots_file: None,
+            },
+            valid_now(),
+        )
+        .expect("signed 50-package catalog must verify cleanly");
+
+        let tasks = PackageId::parse("rox.team-tasks").unwrap();
+        let tasks_current = catalog.current_of(&tasks).expect("rox.team-tasks present");
+        let task_caps: Vec<&str> = tasks_current
+            .requested_permissions
+            .iter()
+            .map(|perm| perm.capability.as_str())
+            .collect();
+        assert!(task_caps.contains(&"tasks.read"));
+        assert!(task_caps.contains(&"tasks.write"));
+        assert!(task_caps.contains(&"sessions.read"));
+        assert!(task_caps.contains(&"sessions.start"));
+
+        let mut packages_with_requested = 0usize;
+        for release in catalog.releases().iter().filter(|rel| rel.current) {
+            if !release.facts.requested_permissions.is_empty() {
+                packages_with_requested += 1;
+            }
+            for perm in &release.facts.requested_permissions {
+                let cap = Capability::parse(&perm.capability).expect("known capability");
+                assert_eq!(cap.status(), CapabilityStatus::Enforced);
+                assert!(cap.allows_standing());
+                let scope: Scope =
+                    serde_json::from_value(perm.scope.clone()).expect("valid scope json");
+                assert!(
+                    cap.allows_scope(&scope),
+                    "invalid default scope for {} on {}",
+                    perm.capability,
+                    release.facts.package_id
+                );
+            }
+        }
+        assert!(
+            packages_with_requested >= 47,
+            "expected at least 47 packages with enforced requested_permissions, got {packages_with_requested}"
+        );
+    }
+
+    #[test]
+    fn search_matches_upstream_slugs_and_russian_titles() {
+        let catalog = BuiltinCatalog::from_repo_extensions_dir_at(
+            &repo_extensions_dir(),
+            CatalogLoadOptions {
+                allow_test_domain: true,
+                include_control: false,
+                trust_roots_file: None,
+            },
+            valid_now(),
+        )
+        .expect("signed 50-package catalog must verify cleanly");
+
+        let cases = [
+            (
+                "rox.team-tasks",
+                &["team-tasks", "tasks", "задачи команды"][..],
+            ),
+            (
+                "rox.side-chat",
+                &[
+                    "side-chat",
+                    "dsh-client-ui-sidechat",
+                    "client-ui-sidechat",
+                    "боковая беседа",
+                ][..],
+            ),
+            (
+                "rox.gitlab-merge-requests",
+                &[
+                    "gitlab-merge-requests",
+                    "dsh-experimental-forge-bundle",
+                    "forge-bundle",
+                    "панель gitlab",
+                ][..],
+            ),
+            (
+                "rox.shared-notes",
+                &["simple-notes", "plugins/docs", "совместные заметки"][..],
+            ),
+            ("rox.specialists", &["bots-sidebar", "специалисты"][..]),
+            (
+                "rox.agent-browser",
+                &["browser-automation", "браузер агента"][..],
+            ),
+            ("rox.work-progress", &["dsh-timeline", "ход работы"][..]),
+        ];
+
+        for (pkg_raw, queries) in cases {
+            let pkg = PackageId::parse(pkg_raw).unwrap();
+            for query in queries {
+                assert!(
+                    catalog.matches_query(&pkg, query),
+                    "expected {pkg_raw} to match query `{query}`"
+                );
+            }
+        }
     }
 
     #[test]

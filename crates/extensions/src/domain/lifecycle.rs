@@ -17,7 +17,8 @@ mod test;
 /// Which release a change pins or reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReleaseTarget {
-    /// The current release of the build (install, update).
+    /// The current release of the build (default install, update), or an explicitly
+    /// requested bundled release for install.
     Current,
     /// The release the install pins now (enable, configure, grant).
     Active,
@@ -256,8 +257,10 @@ pub fn plan_step(
     Ok(step)
 }
 
-/// A requested version must be the current release: a build carries only the
-/// current one for install and update.
+/// A requested version must match the resolved bundled release: `install` may
+/// target any bundled release of the package, while `update` targets the current
+/// release. When a requested version is not bundled, the caller resolves `to` to
+/// the current release and this check returns `release_not_bundled`.
 fn check_requested_version(
     requested: Option<&Version>,
     to: &ReleaseFacts,

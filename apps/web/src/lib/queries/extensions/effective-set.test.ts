@@ -155,19 +155,24 @@ describe('fetchEffectiveSet', () => {
     const client = createExtensionsClient(async (request) => {
       sent.push(request);
       return ok({
-        profileId: 'p-me',
-        teamId: 'team-1',
+        identity: {
+          userId: 'u1',
+          teamId: 'team-1',
+          profileId: 'p-me',
+        },
         packages: [
           {
-            packageId: 'rox.work-progress',
+            id: 'rox.work-progress',
             version: '0.1.0',
             installId: 'i-wp',
+            profileId: 'p-me',
             grantedCapabilities: ['sessions.read'],
           },
           {
-            packageId: 'rox.team-tasks',
+            id: 'rox.team-tasks',
             version: '0.1.0',
             installId: 'i-tt',
+            profileId: 'p-team',
             grantedCapabilities: ['tasks.read', 'tasks.write'],
           },
         ],
