@@ -191,9 +191,15 @@ class FakeGitHub:
 class FakeSlack:
     def __init__(self) -> None:
         self.messages: list[dict[str, Any]] = []
+        self.reactions: list[dict[str, Any]] = []
+        self.history: dict[str, list[dict[str, Any]]] = {}
 
     def post_message(self, channel: str, text: str, *, thread_ts: str | None = None) -> dict[str, Any]:
         self.messages.append({"channel": channel, "text": text, "thread_ts": thread_ts})
+        return {"ok": True}
+
+    def add_reaction(self, channel: str, timestamp: str, name: str) -> dict[str, Any]:
+        self.reactions.append({"channel": channel, "timestamp": timestamp, "name": name})
         return {"ok": True}
 
     def get_permalink(self, channel: str, message_ts: str) -> str:
@@ -201,6 +207,12 @@ class FakeSlack:
 
     def join_channel(self, channel: str) -> dict[str, Any]:
         return {"ok": True}
+
+    def get_channel_history(self, channel: str, *, oldest: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
+        msgs = list(self.history.get(channel, []))
+        if oldest:
+            msgs = [m for m in msgs if float(m["ts"]) > float(oldest)]
+        return sorted(msgs, key=lambda m: float(m["ts"]), reverse=True)[:limit]
 
 
 class FakeDeepWiki(DeepWikiClient):
@@ -657,6 +669,52 @@ class HttpEndpointTests(unittest.TestCase):
         finally:
             httpd.shutdown()
             httpd.server_close()
+
+    def test_slack_channel_poller_watermark_and_dedup(self) -> None:
+        slack = FakeSlack()
+        spawned: list[str] = []
+        cfg = Config(
+            db_path=":memory:",
+            repo_dir=".",
+            slack_socket_enabled=False,
+            slack_poll_enabled=True,
+        )
+        orch = Orchestrator(
+            cfg,
+            store=AutomationStore(":memory:"),
+            linear=LinearClient("k", transport=FakeLinearGraphQL()),
+            github=GitHubClient("id-2/0-macro", "t", transport=FakeGitHub()),
+            slack=slack,  # type: ignore[arg-type]
+            deepwiki=FakeDeepWiki(),
+            spawn_worker_fn=lambda task, _t, _s, _i: spawned.append(task.canonical_key),
+        )
+        # Pre-boot message older than started_at must be skipped when watermark initializes at started_at
+        old_ts = f"{orch.started_at - 10.0:.6f}"
+        slack.history["C0CQKGD4KH6"] = [
+            {"ts": old_ts, "user": "U0CPU8SS7A8", "text": "Old historical message before boot"},
+        ]
+        self.assertEqual(orch.poll_slack_channels_once(), 0)
+        self.assertEqual(len(spawned), 0)
+
+        # Message already ingested via Socket Mode before poller runs must deduplicate cleanly (0 extra workers)
+        dup_ts = f"{orch.started_at + 1.0:.6f}"
+        dup_msg = {"ts": dup_ts, "user": "U0CPU8SS7A8", "text": "Already seen via Socket Mode"}
+        first_res = orch.handle_slack_event({"type": "message", "channel": "C0CQKGD4KH6", **dup_msg})
+        self.assertEqual(first_res["status"], "dispatched")
+        self.assertEqual(len(spawned), 1)
+        slack.history["C0CQKGD4KH6"].append(dup_msg)
+        self.assertEqual(orch.poll_slack_channels_once(), 0)
+        self.assertEqual(len(spawned), 1)
+
+        # Fresh message after watermark -> processed once by poller
+        new_ts = f"{orch.started_at + 2.0:.6f}"
+        slack.history["C0CQKGD4KH6"].append(
+            {"ts": new_ts, "user": "U0CPU8SS7A8", "text": "Implement OAuth callback validation"}
+        )
+        self.assertEqual(orch.poll_slack_channels_once(), 1)
+        self.assertEqual(len(spawned), 2)
+        self.assertEqual(orch.poll_slack_channels_once(), 0)
+        self.assertEqual(len(spawned), 2)
 
 
 if __name__ == "__main__":
