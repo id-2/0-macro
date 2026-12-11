@@ -245,12 +245,15 @@ export type NavItemGates = {
   showReviews: boolean;
   showActivity: boolean;
   showExternal: boolean;
-  showPasswords: boolean;
   /** User preferences for which items are shown and in what order. */
   prefs: SidebarPrefs;
 };
 
-/** Whether a feature-gated item is available for this account. */
+/**
+ * Whether a feature-gated item is available for this account. Passwords has no
+ * gate: every signed-in account gets its entry, with or without a team, and
+ * the Passwords view says what a team-less account needs to start.
+ */
 export const isNavItemAvailable = (
   item: SidebarNextNavItem,
   gates: NavItemGates
@@ -260,7 +263,6 @@ export const isNavItemAvailable = (
   if (item.id === 'calls') return gates.showCalls;
   if (item.id === 'reviews') return gates.showReviews;
   if (item.id === 'activity') return gates.showActivity;
-  if (item.id === 'passwords') return gates.showPasswords;
   if (item.id === 'external') return gates.showExternal;
   return true;
 };

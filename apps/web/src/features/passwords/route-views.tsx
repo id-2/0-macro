@@ -1,25 +1,33 @@
 import { ViewShell } from '@app/components/view-shell';
 import { ViewSkeleton } from '@app/components/view-shell/ViewSkeleton';
-import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import { useBeforeLeave } from '@app/lib/split-router';
 import { usePending } from '@app/observability/flow';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
 import {
-  RedirectSplit,
   usePageViewTracking,
   withAuth,
 } from '@components/app/split-layout/split-router/app-route-shell';
 import { SplitPanel } from '@components/app/split-panel';
-import { enablePasswords } from '@core/constant/featureFlags';
+import { useSettingsState } from '@core/constant/SettingsState';
 import { getDisplayName, tryMacroId } from '@core/user';
 import { idToDisplayName } from '@core/user/util';
-import LockIcon from '@icon/system/regular/lock.svg';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { useUserNames } from '@queries/auth';
 import { isCurrentQueryAccount } from '@queries/auth/account-scope';
 import { useQueryAccount } from '@queries/auth/use-query-account';
 import { useCurrentTeamQuery } from '@queries/team/teams';
-import { createMemo, Match, onCleanup, Show, Suspense, Switch } from 'solid-js';
+import {
+  createMemo,
+  createSignal,
+  lazy,
+  Match,
+  onCleanup,
+  Show,
+  Suspense,
+  Switch,
+} from 'solid-js';
+import { VaultBlockedState } from './components/vault-blocked-state';
 import { PasswordsProvider } from './context/passwords-context';
 import { createAgentRequestSource } from './queries/agent-requests';
 import { createSessionImportResume } from './queries/import-resume';
@@ -30,6 +38,11 @@ import {
   type PasswordsFocus,
   VaultView,
 } from './views/vault-view';
+
+// The team creation dialog of team settings, loaded when it is first opened.
+const CreateTeamDialog = lazy(async () => ({
+  default: (await import('@app/features/settings/Team')).CreateTeamDialog,
+}));
 
 function PasswordsSkeleton() {
   return (
@@ -57,6 +70,37 @@ function PasswordsSkeleton() {
   );
 }
 
+/**
+ * An account without a team: how to start, with both ways to get a team.
+ * "Create a team" opens the dialog team settings uses; a created team
+ * refreshes the team query, and the vault of that team opens. No Passwords
+ * request is sent and no vault is created while this shows.
+ */
+function NoTeamState(props: { onOpenTeamSettings: () => void }) {
+  const [creatingTeam, setCreatingTeam] = createSignal(false);
+  return (
+    <>
+      <VaultBlockedState
+        reason="noTeam"
+        onCreateTeam={() => setCreatingTeam(true)}
+        onOpenTeamSettings={props.onOpenTeamSettings}
+      />
+      {/* Its own boundary: loading the dialog never swaps the panel for the
+          skeleton. */}
+      <Show when={creatingTeam()}>
+        <Suspense>
+          <CreateTeamDialog open onClose={() => setCreatingTeam(false)} />
+        </Suspense>
+      </Show>
+    </>
+  );
+}
+
+/**
+ * Passwords for every signed-in account. The team decides which vault opens,
+ * never whether the view exists: an account without a team is told how to
+ * start, and no vault is created for it.
+ */
 function PasswordsTeamView() {
   const team = useCurrentTeamQuery();
   const names = useUserNames({
@@ -97,6 +141,9 @@ function PasswordsTeamView() {
   );
   let guard: () => Promise<boolean> = async () => true;
   useBeforeLeave(() => guard());
+  // Accepting an invitation lives in team settings.
+  const { openSettings } = useSettingsState();
+  const openTeamSettings = () => openSettings('Team');
   // A notification opens Passwords on one of its items; a request for another
   // team than the viewer's current one opens the vault without a selection.
   const panel = useSplitPanel();
@@ -107,7 +154,7 @@ function PasswordsTeamView() {
     return focusFromParams(content.params, scope()?.teamId, ++focusRequests);
   });
   return (
-    // One panel frame for every state: loading, team failures and the vault.
+    // One panel frame for every state: loading, no team, failure and vault.
     <SplitPanel.Root>
       <SplitPanel.Body>
         <Suspense fallback={<PasswordsSkeleton />}>
@@ -115,25 +162,20 @@ function PasswordsTeamView() {
             when={scope()}
             keyed
             fallback={
+              // A failed team reload keeps what the last answer said, so only
+              // a team that never loaded reads as failed.
               <Switch>
                 <Match when={team.isPending || !account()}>
                   <PasswordsSkeleton />
                 </Match>
-                <Match when={team.isError}>
-                  <p role="alert" class="p-4 text-sm">
-                    {t('passwords.failed')}
-                  </p>
+                <Match when={team.isError && team.data === undefined}>
+                  <VaultBlockedState
+                    reason="failed"
+                    onRetry={() => fireAndForget(team.refetch(), 'passwords')}
+                  />
                 </Match>
                 <Match when={true}>
-                  <div class="flex h-full flex-col items-center justify-center gap-2 p-6 text-center touch:pt-(--mobile-content-inset-top)">
-                    <LockIcon class="size-5 text-ink-extra-muted" />
-                    <h2 class="text-sm font-semibold text-ink">
-                      {t('passwords.noTeamTitle')}
-                    </h2>
-                    <p class="text-sm text-ink-muted">
-                      {t('passwords.noTeamBody')}
-                    </p>
-                  </div>
+                  <NoTeamState onOpenTeamSettings={openTeamSettings} />
                 </Match>
               </Switch>
             }
@@ -182,6 +224,7 @@ function PasswordsTeamView() {
                       signal: viewer.signal,
                     })}
                     focus={focus()}
+                    onOpenTeamSettings={openTeamSettings}
                   />
                 </PasswordsProvider>
               );
@@ -192,18 +235,5 @@ function PasswordsTeamView() {
     </SplitPanel.Root>
   );
 }
-export const PasswordsRouteView = withAuth(() => {
-  const flag = useFeatureFlag(enablePasswords);
-  return (
-    <Show
-      when={flag().enabled}
-      fallback={
-        <Show when={!flag().loading}>
-          <RedirectSplit to={{ type: 'component', id: 'home' }} />
-        </Show>
-      }
-    >
-      <PasswordsTeamView />
-    </Show>
-  );
-});
+
+export const PasswordsRouteView = withAuth(PasswordsTeamView);

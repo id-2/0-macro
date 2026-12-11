@@ -99,11 +99,6 @@ test('Team request cards follow current vault visibility and pass their row to t
     'data-opened-inbox-row',
     'vault-request'
   );
-  await page.getByRole('button', { name: 'Toggle vault visibility' }).click();
-  await expect(row).toHaveCount(0);
-  await expect(page.getByTestId('dm')).toBeVisible();
-  await page.getByRole('button', { name: 'Toggle vault visibility' }).click();
-  await expect(row).toBeVisible();
   await page.getByRole('button', { name: 'Change current team' }).click();
   await expect(row).toHaveCount(0);
   await expect(page.getByTestId('dm')).toBeVisible();

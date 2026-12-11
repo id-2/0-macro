@@ -45,7 +45,6 @@ vi.mock('./use-nav-item-gates', () => ({
     showCalls: true,
     showReviews: false,
     showActivity: false,
-    showPasswords: false,
     prefs: { hidden: new Set(DEFAULT_HIDDEN_IDS), order: [] },
   }),
 }));
@@ -122,6 +121,7 @@ describe('ViewSwitcher', () => {
       'Chat',
       'Tasks',
       'Calendar',
+      'Passwords',
       'Agents',
       'Customers',
       'Calls',

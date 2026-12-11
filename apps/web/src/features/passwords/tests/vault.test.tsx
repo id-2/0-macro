@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render, waitFor } from '@solidjs/testing-library';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { err, ok } from 'neverthrow';
@@ -19,6 +20,9 @@ import { passwordKeys } from '../queries/keys';
 import { createFocusSelection, type PasswordsFocus } from '../views/vault-view';
 import { createFakePasswordSource } from './fake-source';
 import { createFixtureScope, FIXTURE_SCOPE, noImport } from './fixture-scope';
+
+// The interface starts in Russian; these tests assert the English copy.
+setInterfaceLanguage('en');
 
 afterEach(cleanup);
 

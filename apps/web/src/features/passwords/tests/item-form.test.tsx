@@ -1,9 +1,12 @@
-import { t } from '@app/lib/i18n';
+import { setInterfaceLanguage, t } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
 import { afterEach, expect, it } from 'vitest';
 import { ItemForm } from '../components/item-form';
 import type { PasswordDraft } from '../core/types';
+
+// The interface starts in Russian; these tests assert the English copy.
+setInterfaceLanguage('en');
 
 afterEach(cleanup);
 

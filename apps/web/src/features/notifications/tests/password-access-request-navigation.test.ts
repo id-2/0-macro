@@ -20,7 +20,7 @@ import type { UnifiedNotification } from '../types';
 
 const mocks = vi.hoisted(() => ({
   openCalendarView: vi.fn(),
-  passwordsEnabled: true,
+  flagsEnabled: true,
 }));
 
 vi.mock('@app/features/calendar-view/calendar-range', () => ({
@@ -40,10 +40,11 @@ vi.mock('@core/constant/allBlocks', () => ({
   itemToBlockName: (value: { fileType: string }) => value.fileType,
   resolveBlockAlias: (type: string) => type,
 }));
+// No Passwords flag exists: a read of one fails on this mock.
 vi.mock('@core/constant/featureFlags', () => ({
-  enablePasswords: true,
   enableReminders: false,
-  isFeatureEnabled: () => mocks.passwordsEnabled,
+  isFeatureEnabled: () => mocks.flagsEnabled,
+  LOCAL_ONLY: false,
   USE_MACRO_PR_SUMMARY_BLOCK: true,
 }));
 vi.mock('@core/mobile/isTouchDevice', () => ({ isTouchDevice: () => false }));
@@ -77,7 +78,7 @@ const layout = { openWithSplit } as unknown as SplitManager;
 
 beforeEach(() => {
   openWithSplit.mockClear();
-  mocks.passwordsEnabled = true;
+  mocks.flagsEnabled = true;
 });
 
 it('opens Passwords on the requested item of its team, in a new split when asked', async () => {
@@ -119,10 +120,17 @@ it('points an already open Passwords split at the requested item', async () => {
   });
 });
 
-it('opens nothing once Passwords is turned off', async () => {
-  mocks.passwordsEnabled = false;
+it('opens Passwords when every feature flag answers off', async () => {
+  mocks.flagsEnabled = false;
 
-  await openNotification(notification, layout);
+  expect((await openNotification(notification, layout)).isOk()).toBe(true);
 
-  expect(openWithSplit).not.toHaveBeenCalled();
+  expect(openWithSplit).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      type: 'component',
+      id: 'passwords',
+      params: { teamId: 'team-1', itemId: 'item-1', requestId: 'request-1' },
+    }),
+    expect.objectContaining({ preferNewSplit: false })
+  );
 });

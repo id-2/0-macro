@@ -2,7 +2,6 @@ import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import { getIconConfig } from '@core/component/EntityIcon';
 import {
-  enablePasswords,
   enableTasksReviews,
   enableWhatsappLinked,
 } from '@core/constant/featureFlags';
@@ -27,7 +26,6 @@ import FolderSimpleIcon from '@icon/system/regular/folder-simple.svg';
 import GitPullRequestIcon from '@icon/system/regular/git-pull-request.svg';
 import LockIcon from '@icon/system/regular/lock.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
-import { useCurrentTeamQuery } from '@queries/team/teams';
 import { createMemo } from 'solid-js';
 import type { MobileDockIcon } from './MobileDockButton';
 import type { MobileNavViewId } from './mobile-nav-views';
@@ -150,18 +148,16 @@ export const MOBILE_DOCK_VIEWS: readonly MobileDockView[] = [
   },
 ];
 
+/**
+ * The views this account's dock offers. Passwords has no gate: every signed-in
+ * account gets it, with or without a team.
+ */
 export function useMobileDockViews() {
   const reviews = useFeatureFlag(enableTasksReviews);
-  const passwords = useFeatureFlag(enablePasswords);
-  const team = useCurrentTeamQuery(() => passwords().enabled);
-  const passwordsAvailable = () =>
-    passwords().enabled && team.isSuccess && Boolean(team.data?.team);
   const external = useFeatureFlag(enableWhatsappLinked);
   return createMemo(() =>
     MOBILE_DOCK_VIEWS.filter(
       (view) => view.id !== 'reviews' || reviews().enabled
-    )
-      .filter((view) => view.id !== 'passwords' || passwordsAvailable())
-      .filter((view) => view.id !== 'external' || external().enabled)
+    ).filter((view) => view.id !== 'external' || external().enabled)
   );
 }
