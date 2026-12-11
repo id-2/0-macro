@@ -16,12 +16,13 @@ use chrono::{DateTime, Duration, Utc};
 use documents::outbound::storage_provider::{
     DriveCapacityReport, DriveOAuthRefreshConfig, DriveOwnerPolicy, DriveTransport, EnvelopeCipher,
     GatewayHealthResponse, GoogleDriveAdapter, HttpDriveTransport, InMemoryDriveTransport,
-    InMemoryS3PointerIndex, InMemoryStorageObjectRegistry, OwnerKeyRing, ReqwestDriveClient,
-    S3GatewayAuthConfig, S3GatewayConfig, S3GatewayState, S3PointerIndex, StorageObjectRegistry,
-    UNSIGNED_PAYLOAD, presign_sigv4_url, s3_gateway_router, sha256_base64, sha256_hex,
-    sign_sigv4_headers,
+    InMemoryS3PointerIndex, InMemoryStorageObjectRegistry, MasterKey, OwnerKeyRing,
+    PgS3PointerIndex, PgStorageObjectRegistry, ReqwestDriveClient, S3GatewayAuthConfig,
+    S3GatewayConfig, S3GatewayState, S3PointerIndex, StorageObjectRegistry, UNSIGNED_PAYLOAD,
+    presign_sigv4_url, s3_gateway_router, sha256_base64, sha256_hex, sign_sigv4_headers,
 };
 use http_body_util::BodyExt as _;
+use sqlx::postgres::PgPoolOptions;
 use tower::ServiceExt as _;
 use user_quota::storage_quota::StorageOwner;
 use uuid::Uuid;
@@ -864,14 +865,406 @@ async fn reqwest_drive_client_auto_refreshes_oauth_token_on_401() {
     assert_eq!(about.storage_quota.usage_in_drive_trash, Some(48_576));
 }
 
+fn build_pg_gateway_instance(
+    pool: sqlx::PgPool,
+    drive_transport: Arc<InMemoryDriveTransport>,
+    key_ring: Arc<OwnerKeyRing>,
+    auth: S3GatewayAuthConfig,
+    now: DateTime<Utc>,
+) -> (
+    axum::Router,
+    Arc<PgStorageObjectRegistry>,
+    Arc<PgS3PointerIndex>,
+) {
+    let registry = Arc::new(PgStorageObjectRegistry::new(pool.clone()));
+    let pointers = Arc::new(PgS3PointerIndex::new(pool));
+    let cipher = EnvelopeCipher::new(key_ring);
+    let policy = DriveOwnerPolicy::new(
+        TEST_EXPECTED_OWNER_EMAIL,
+        TEST_EXPECTED_PERMISSION_ID,
+        "test",
+    )
+    .with_chunk_size(128);
+    let drive_adapter = Arc::new(GoogleDriveAdapter::new(
+        drive_transport as Arc<dyn DriveTransport>,
+        cipher,
+        Arc::clone(&registry) as Arc<dyn StorageObjectRegistry>,
+        policy,
+    ));
+    let state = Arc::new(
+        S3GatewayState::new(
+            drive_adapter,
+            Arc::clone(&registry) as Arc<dyn StorageObjectRegistry>,
+            Arc::clone(&pointers) as Arc<dyn S3PointerIndex>,
+            S3GatewayConfig::new(auth),
+        )
+        .with_clock(move || now),
+    );
+    (s3_gateway_router(state), registry, pointers)
+}
+
+#[tokio::test]
+async fn pg_durable_indexes_survive_gateway_restart_and_multi_replica() {
+    let Some(database_url) = macro_env_var::optional_read_env_var("DATABASE_URL")
+        .ok()
+        .flatten()
+        .map(|s| s.trim().to_owned())
+        .filter(|s| !s.is_empty())
+    else {
+        eprintln!(
+            "skipping pg_durable_indexes_survive_gateway_restart_and_multi_replica: DATABASE_URL is unset"
+        );
+        return;
+    };
+
+    let bucket = "rox-durable";
+    let key = "docs/report.pdf";
+    let uri = format!("/{bucket}/{key}");
+    let now = Utc::now();
+
+    let auth = S3GatewayAuthConfig::new(TEST_ACCESS_KEY, TEST_SECRET_KEY, TEST_REGION)
+        .with_capacity_bearer_token(TEST_CAPACITY_BEARER);
+    let drive_transport = Arc::new(InMemoryDriveTransport::new(
+        TEST_EXPECTED_OWNER_EMAIL,
+        TEST_EXPECTED_PERMISSION_ID,
+        Some(TEST_POOL_LIMIT_BYTES),
+        TEST_BASE_USAGE_BYTES,
+    ));
+    let key_ring = Arc::new(OwnerKeyRing::new(MasterKey::from_bytes([0x42; 32])));
+
+    // Connect pool A for Gateway instance A and clear any leftover rows from prior runs.
+    let pool_a = PgPoolOptions::new()
+        .max_connections(4)
+        .connect(&database_url)
+        .await
+        .expect("connect pool A to DATABASE_URL");
+    let (app_a, registry_a, pointers_a) = build_pg_gateway_instance(
+        pool_a.clone(),
+        Arc::clone(&drive_transport),
+        Arc::clone(&key_ring),
+        auth.clone(),
+        now,
+    );
+    for stale in pointers_a
+        .list_prefix(bucket, "")
+        .await
+        .expect("list stale pointers")
+    {
+        let _ = pointers_a.delete(&stale.bucket, &stale.key).await;
+        let _ = registry_a.delete(&stale.object_id, &stale.version_id).await;
+    }
+
+    // 1. Gateway instance A executes PUT /rox-durable/docs/report.pdf (+ sibling keys for ListObjectsV2).
+    let v1_bytes = b"%PDF-1.7\nROX-DURABLE-REPORT-V1-PAYLOAD-0123456789\n%%EOF\n".to_vec();
+    let v1_checksum = sha256_base64(&v1_bytes);
+    let put_v1 = signed_request(
+        Method::PUT,
+        &uri,
+        &[
+            ("content-type", "application/pdf"),
+            ("x-amz-checksum-sha256", &v1_checksum),
+        ],
+        v1_bytes.clone(),
+        &auth,
+        now,
+    );
+    let resp_v1 = app_a.clone().oneshot(put_v1).await.expect("put v1 on A");
+    assert_eq!(resp_v1.status(), StatusCode::OK);
+    let v1_etag = resp_v1
+        .headers()
+        .get(header::ETAG)
+        .and_then(|v| v.to_str().ok())
+        .expect("v1 etag")
+        .to_owned();
+    let v1_file_id = resp_v1
+        .headers()
+        .get("x-rox-drive-file-id")
+        .and_then(|v| v.to_str().ok())
+        .expect("v1 file id")
+        .to_owned();
+    let v1_version_id = resp_v1
+        .headers()
+        .get("x-rox-version-id")
+        .and_then(|v| v.to_str().ok())
+        .expect("v1 version id")
+        .to_owned();
+
+    let v1_ptr_from_a = pointers_a
+        .get(bucket, key)
+        .await
+        .expect("get v1 pointer on A")
+        .expect("v1 pointer persisted in PG");
+    let v1_object_id = v1_ptr_from_a.object_id.clone();
+
+    for (extra_key, data) in [
+        ("docs/summary.txt", b"summary-v1".as_slice()),
+        ("other/skip.txt", b"outside-prefix".as_slice()),
+    ] {
+        let extra_resp = app_a
+            .clone()
+            .oneshot(signed_request(
+                Method::PUT,
+                &format!("/{bucket}/{extra_key}"),
+                &[("content-type", "text/plain")],
+                data.to_vec(),
+                &auth,
+                now,
+            ))
+            .await
+            .expect("put sibling key on A");
+        assert_eq!(extra_resp.status(), StatusCode::OK);
+    }
+    assert_eq!(drive_transport.file_count(), 3);
+
+    // Drop Gateway instance A completely to simulate full process restart / separate replica.
+    drop(app_a);
+    drop(registry_a);
+    drop(pointers_a);
+    pool_a.close().await;
+
+    // 2. Construct brand-new Gateway instance B sharing ONLY PostgreSQL + mock Drive store.
+    let pool_b = PgPoolOptions::new()
+        .max_connections(4)
+        .connect(&database_url)
+        .await
+        .expect("connect pool B to DATABASE_URL");
+    let (app_b, registry_b, pointers_b) = build_pg_gateway_instance(
+        pool_b.clone(),
+        Arc::clone(&drive_transport),
+        Arc::clone(&key_ring),
+        auth.clone(),
+        now,
+    );
+
+    // 3. HEAD on Gateway B returns persisted metadata.
+    let head_resp = app_b
+        .clone()
+        .oneshot(signed_request(
+            Method::HEAD,
+            &uri,
+            &[],
+            Vec::new(),
+            &auth,
+            now,
+        ))
+        .await
+        .expect("head on B");
+    assert_eq!(head_resp.status(), StatusCode::OK);
+    assert_eq!(
+        head_resp.headers().get(header::CONTENT_LENGTH).unwrap(),
+        &v1_bytes.len().to_string()
+    );
+    assert_eq!(head_resp.headers().get(header::ETAG).unwrap(), &v1_etag);
+    assert_eq!(
+        head_resp.headers().get(header::CONTENT_TYPE).unwrap(),
+        "application/pdf"
+    );
+    assert_eq!(
+        head_resp.headers().get(header::ACCEPT_RANGES).unwrap(),
+        "bytes"
+    );
+
+    // 4. Full GET on Gateway B decrypts and returns exact v1 bytes.
+    let get_resp = app_b
+        .clone()
+        .oneshot(signed_request(
+            Method::GET,
+            &uri,
+            &[],
+            Vec::new(),
+            &auth,
+            now,
+        ))
+        .await
+        .expect("get on B");
+    assert_eq!(get_resp.status(), StatusCode::OK);
+    assert_eq!(read_body_bytes(get_resp).await, v1_bytes);
+
+    // 5. GET Range on Gateway B serves 206 Partial Content.
+    let range_resp = app_b
+        .clone()
+        .oneshot(signed_request(
+            Method::GET,
+            &uri,
+            &[("range", "bytes=0-7")],
+            Vec::new(),
+            &auth,
+            now,
+        ))
+        .await
+        .expect("get range on B");
+    assert_eq!(range_resp.status(), StatusCode::PARTIAL_CONTENT);
+    assert_eq!(
+        range_resp.headers().get(header::CONTENT_RANGE).unwrap(),
+        &format!("bytes 0-7/{}", v1_bytes.len())
+    );
+    assert_eq!(read_body_bytes(range_resp).await, b"%PDF-1.7");
+
+    // 6. ListObjectsV2 on Gateway B returns persisted keys in lexicographical order under prefix.
+    let list_resp = app_b
+        .clone()
+        .oneshot(signed_request(
+            Method::GET,
+            &format!("/{bucket}?list-type=2&prefix=docs/"),
+            &[],
+            Vec::new(),
+            &auth,
+            now,
+        ))
+        .await
+        .expect("list objects on B");
+    assert_eq!(list_resp.status(), StatusCode::OK);
+    let list_xml = String::from_utf8(read_body_bytes(list_resp).await).expect("list xml");
+    assert!(list_xml.contains("<KeyCount>2</KeyCount>"));
+    let pos_report = list_xml
+        .find("<Key>docs/report.pdf</Key>")
+        .expect("report.pdf listed");
+    let pos_summary = list_xml
+        .find("<Key>docs/summary.txt</Key>")
+        .expect("summary.txt listed");
+    assert!(
+        pos_report < pos_summary,
+        "ListObjectsV2 must order keys lexicographically"
+    );
+    assert!(!list_xml.contains("other/skip.txt"));
+
+    // 7. Overwrite on Gateway B updates PostgreSQL pointer + cleans up superseded Drive fileId & registry row.
+    let v2_bytes = b"%PDF-1.7\nROX-DURABLE-REPORT-V2-OVERWRITTEN-ON-B\n%%EOF\n".to_vec();
+    let v2_checksum = sha256_base64(&v2_bytes);
+    let put_v2 = signed_request(
+        Method::PUT,
+        &uri,
+        &[
+            ("content-type", "application/pdf"),
+            ("x-amz-checksum-sha256", &v2_checksum),
+        ],
+        v2_bytes.clone(),
+        &auth,
+        now,
+    );
+    let resp_v2 = app_b
+        .clone()
+        .oneshot(put_v2)
+        .await
+        .expect("overwrite v2 on B");
+    assert_eq!(resp_v2.status(), StatusCode::OK);
+    let v2_etag = resp_v2
+        .headers()
+        .get(header::ETAG)
+        .and_then(|v| v.to_str().ok())
+        .expect("v2 etag")
+        .to_owned();
+    let v2_file_id = resp_v2
+        .headers()
+        .get("x-rox-drive-file-id")
+        .and_then(|v| v.to_str().ok())
+        .expect("v2 file id")
+        .to_owned();
+    assert_ne!(v1_file_id, v2_file_id);
+    assert_ne!(v1_etag, v2_etag);
+    assert!(
+        drive_transport.raw_file_bytes(&v1_file_id).is_none(),
+        "superseded Drive fileId must be deleted on overwrite"
+    );
+    assert_eq!(drive_transport.file_count(), 3);
+    assert!(
+        registry_b
+            .get(&v1_object_id, &v1_version_id)
+            .await
+            .expect("check old registry row")
+            .is_none(),
+        "superseded storage_object_providers row must be removed on overwrite"
+    );
+
+    let get_v2_resp = app_b
+        .clone()
+        .oneshot(signed_request(
+            Method::GET,
+            &uri,
+            &[],
+            Vec::new(),
+            &auth,
+            now,
+        ))
+        .await
+        .expect("get v2 on B");
+    assert_eq!(get_v2_resp.status(), StatusCode::OK);
+    assert_eq!(read_body_bytes(get_v2_resp).await, v2_bytes);
+
+    // 8. DELETE on Gateway B removes pointer, registry row, and Drive file; subsequent GET/HEAD return 404.
+    let del_resp = app_b
+        .clone()
+        .oneshot(signed_request(
+            Method::DELETE,
+            &uri,
+            &[],
+            Vec::new(),
+            &auth,
+            now,
+        ))
+        .await
+        .expect("delete on B");
+    assert_eq!(del_resp.status(), StatusCode::NO_CONTENT);
+    assert!(
+        pointers_b
+            .get(bucket, key)
+            .await
+            .expect("get pointer after delete")
+            .is_none()
+    );
+    assert!(drive_transport.raw_file_bytes(&v2_file_id).is_none());
+
+    let get_after_del = app_b
+        .clone()
+        .oneshot(signed_request(
+            Method::GET,
+            &uri,
+            &[],
+            Vec::new(),
+            &auth,
+            now,
+        ))
+        .await
+        .expect("get after delete on B");
+    assert_eq!(get_after_del.status(), StatusCode::NOT_FOUND);
+    let err_xml = String::from_utf8(read_body_bytes(get_after_del).await).expect("404 xml");
+    assert!(err_xml.contains("<Code>NoSuchKey</Code>"));
+
+    // Clean up remaining sibling objects so the database and mock Drive store finish empty.
+    for extra_key in ["docs/summary.txt", "other/skip.txt"] {
+        let r = app_b
+            .clone()
+            .oneshot(signed_request(
+                Method::DELETE,
+                &format!("/{bucket}/{extra_key}"),
+                &[],
+                Vec::new(),
+                &auth,
+                now,
+            ))
+            .await
+            .expect("cleanup sibling delete");
+        assert_eq!(r.status(), StatusCode::NO_CONTENT);
+    }
+    assert_eq!(drive_transport.file_count(), 0);
+    assert!(
+        pointers_b
+            .list_prefix(bucket, "")
+            .await
+            .expect("verify bucket empty")
+            .is_empty()
+    );
+    pool_b.close().await;
+}
+
 #[tokio::test]
 #[ignore = "requires live Google Drive OAuth token in ROX_DRIVE_LIVE_ACCESS_TOKEN, ROX_DRIVE_EXPECTED_OWNER, ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID"]
 async fn live_google_drive_s3_gateway_smoke() {
-    let token = std::env::var("ROX_DRIVE_LIVE_ACCESS_TOKEN")
+    let token = macro_env_var::read_env_var("ROX_DRIVE_LIVE_ACCESS_TOKEN")
         .expect("ROX_DRIVE_LIVE_ACCESS_TOKEN must be set");
-    let expected_owner =
-        std::env::var("ROX_DRIVE_EXPECTED_OWNER").expect("ROX_DRIVE_EXPECTED_OWNER must be set");
-    let expected_perm_id = std::env::var("ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID")
+    let expected_owner = macro_env_var::read_env_var("ROX_DRIVE_EXPECTED_OWNER")
+        .expect("ROX_DRIVE_EXPECTED_OWNER must be set");
+    let expected_perm_id = macro_env_var::read_env_var("ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID")
         .expect("ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID must be set");
 
     let transport = Arc::new(HttpDriveTransport::new(token));

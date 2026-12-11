@@ -4,6 +4,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
+use chrono::Duration;
 use macro_auth::constant::{ROX_REGISTRATION_SESSION_COOKIE, SessionCookieScope};
 use macro_db_client::user::handles::HandleError;
 use macro_user_id::handle::MailboxHandle;
@@ -267,9 +268,11 @@ pub async fn handler(
         )
     })?;
 
-    // Peek only: held tokens are never released until PostgreSQL commits activation.
+    // Peek only across PostgreSQL/replicas: held tokens are never released until PostgreSQL commits activation.
     let session = RegistrationSessionStore::global()
-        .peek(&reg_token)
+        .peek_async(&reg_token)
+        .await
+        .map_err(map_webauthn_error)?
         .ok_or_else(|| {
             handle_error_response(
                 StatusCode::UNAUTHORIZED,
@@ -486,16 +489,30 @@ pub async fn handler(
         }
     };
 
-    // Only after the PostgreSQL transaction commits do we consume held tokens,
-    // set working `__Host-rox-*` session cookies, and clear `__Host-rox-reg-session`.
+    // Only after the PostgreSQL transaction commits do we consume held tokens across replicas,
+    // record session-bound step-up freshness, set working `__Host-rox-*` session cookies, and clear
+    // `__Host-rox-reg-session`.
     let held = RegistrationSessionStore::global()
-        .consume(
+        .consume_async(
             &reg_token,
             &session.email,
             Some(session.attempt_id),
             session.required_ceremony,
         )
+        .await
         .map_err(map_webauthn_error)?;
+
+    if !held.access_token.trim().is_empty() {
+        let stepup_fp = webauthn::session_stepup_fingerprint_for_token(&held.access_token);
+        webauthn::record_session_stepup(
+            &ctx.db,
+            &stepup_fp,
+            completed.account_id,
+            Duration::seconds(webauthn::SESSION_STEPUP_TTL_SECONDS),
+        )
+        .await
+        .map_err(map_webauthn_error)?;
+    }
 
     cookies.add(create_access_token_cookie(&held.access_token));
     cookies.add(create_refresh_token_cookie(&held.refresh_token));

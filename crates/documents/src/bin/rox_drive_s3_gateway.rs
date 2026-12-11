@@ -12,25 +12,83 @@ use anyhow::Context as _;
 use documents::outbound::storage_provider::{
     DEFAULT_RESUMABLE_CHUNK_SIZE_BYTES, DriveOAuthRefreshConfig, DriveOwnerPolicy, DriveTransport,
     EnvelopeCipher, GoogleDriveAdapter, HttpDriveTransport, InMemoryS3PointerIndex,
-    InMemoryStorageObjectRegistry, MasterKey, OwnerKeyRing, ROX_DRIVE_EXPECTED_OWNER_ENV,
+    InMemoryStorageObjectRegistry, MasterKey, OwnerKeyRing, PgS3PointerIndex,
+    PgStorageObjectRegistry, ROX_DRIVE_EXPECTED_OWNER_ENV,
     ROX_DRIVE_EXPECTED_OWNER_PERMISSION_ID_ENV, S3GatewayAuthConfig, S3GatewayConfig,
     S3GatewayState, S3PointerIndex, StorageObjectRegistry, s3_gateway_router,
 };
+use sqlx::postgres::PgPoolOptions;
 use tracing_subscriber::EnvFilter;
 
-fn required_env(name: &str) -> anyhow::Result<String> {
-    let val = std::env::var(name)
+const ALLOW_EPHEMERAL_MEMORY_ENV: &str = "ROX_S3_GATEWAY_ALLOW_EPHEMERAL_MEMORY";
+const DEFAULT_DB_MAX_CONNECTIONS: u32 = 10;
+
+fn required_env(name: &'static str) -> anyhow::Result<String> {
+    let val = macro_env_var::optional_read_env_var(name)
         .ok()
+        .flatten()
         .map(|s| s.trim().to_owned())
         .filter(|s| !s.is_empty());
     val.with_context(|| format!("missing required environment variable `{name}`"))
 }
 
-fn optional_env(name: &str) -> Option<String> {
-    std::env::var(name)
+fn optional_env(name: &'static str) -> Option<String> {
+    macro_env_var::optional_read_env_var(name)
         .ok()
+        .flatten()
         .map(|s| s.trim().to_owned())
         .filter(|s| !s.is_empty())
+}
+
+fn env_flag_true(name: &'static str) -> bool {
+    optional_env(name).is_some_and(|v| v.eq_ignore_ascii_case("true"))
+}
+
+async fn build_indexes() -> anyhow::Result<(
+    Arc<dyn StorageObjectRegistry>,
+    Arc<dyn S3PointerIndex>,
+    &'static str,
+)> {
+    if let Some(database_url) = optional_env("DATABASE_URL") {
+        let max_connections = optional_env("ROX_S3_GATEWAY_DB_MAX_CONNECTIONS")
+            .map(|v| {
+                v.parse::<u32>()
+                    .context("invalid ROX_S3_GATEWAY_DB_MAX_CONNECTIONS")
+            })
+            .transpose()?
+            .unwrap_or(DEFAULT_DB_MAX_CONNECTIONS);
+        let pool = PgPoolOptions::new()
+            .max_connections(max_connections)
+            .connect(&database_url)
+            .await
+            .context("failed to connect to PostgreSQL via DATABASE_URL")?;
+        return Ok((
+            Arc::new(PgStorageObjectRegistry::new(pool.clone())),
+            Arc::new(PgS3PointerIndex::new(pool)),
+            "postgres",
+        ));
+    }
+
+    if env_flag_true(ALLOW_EPHEMERAL_MEMORY_ENV) {
+        tracing::warn!(
+            "DATABASE_URL is not set and {ALLOW_EPHEMERAL_MEMORY_ENV}=true is enabled; \
+             starting with EPHEMERAL IN-MEMORY object registry and S3 pointer index — \
+             all object pointers will be lost on restart and replicas will not share state \
+             (local dev/testing only)"
+        );
+        return Ok((
+            Arc::new(InMemoryStorageObjectRegistry::new()),
+            Arc::new(InMemoryS3PointerIndex::new()),
+            "in_memory_ephemeral",
+        ));
+    }
+
+    anyhow::bail!(
+        "missing required environment variable `DATABASE_URL`: rox-drive-s3-gateway requires \
+         PostgreSQL to persist `storage_object_providers` and `rox_drive_s3_pointers` across \
+         restarts and replicas (for local dev/testing only, explicitly set \
+         {ALLOW_EPHEMERAL_MEMORY_ENV}=true to opt into ephemeral in-memory indexes)"
+    )
 }
 
 fn build_drive_transport() -> anyhow::Result<HttpDriveTransport> {
@@ -108,8 +166,7 @@ async fn main() -> anyhow::Result<()> {
     let cipher = EnvelopeCipher::new(key_ring);
 
     let transport = Arc::new(build_drive_transport()?);
-    let registry = Arc::new(InMemoryStorageObjectRegistry::new());
-    let pointers = Arc::new(InMemoryS3PointerIndex::new());
+    let (registry, pointers, index_backend) = build_indexes().await?;
 
     let policy = DriveOwnerPolicy::new(
         expected_owner_email,
@@ -122,7 +179,7 @@ async fn main() -> anyhow::Result<()> {
     let drive_adapter = Arc::new(GoogleDriveAdapter::new(
         transport as Arc<dyn DriveTransport>,
         cipher,
-        Arc::clone(&registry) as Arc<dyn StorageObjectRegistry>,
+        Arc::clone(&registry),
         policy,
     ));
 
@@ -152,8 +209,8 @@ async fn main() -> anyhow::Result<()> {
 
     let state = Arc::new(S3GatewayState::new(
         drive_adapter,
-        registry as Arc<dyn StorageObjectRegistry>,
-        pointers as Arc<dyn S3PointerIndex>,
+        registry,
+        pointers,
         gw_config,
     ));
 
@@ -165,6 +222,7 @@ async fn main() -> anyhow::Result<()> {
         %bind_addr,
         %region,
         drive_env = %env_name,
+        index_backend,
         verified_owner_permission_id = %about.user.permission_id,
         total_bytes = ?about.storage_quota.limit,
         used_bytes = ?about.storage_quota.usage,

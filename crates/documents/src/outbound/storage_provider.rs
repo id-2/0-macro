@@ -53,9 +53,9 @@ pub use s3::{
 pub use s3_gateway::{
     AWS4_ALGORITHM, DEFAULT_MAX_CLOCK_SKEW_SECS, DEFAULT_MAX_OBJECT_BYTES,
     DEFAULT_MAX_PRESIGN_EXPIRES_SECS, DriveCapacityReport, GatewayHealthResponse,
-    InMemoryS3PointerIndex, S3GatewayAuthConfig, S3GatewayConfig, S3GatewayState, S3ObjectPointer,
-    S3PointerIndex, UNSIGNED_PAYLOAD, aws_uri_encode, presign_sigv4_url, s3_gateway_router,
-    sha256_base64, sign_sigv4_headers,
+    InMemoryS3PointerIndex, PgS3PointerIndex, S3GatewayAuthConfig, S3GatewayConfig, S3GatewayState,
+    S3ObjectPointer, S3PointerIndex, UNSIGNED_PAYLOAD, aws_uri_encode, presign_sigv4_url,
+    s3_gateway_router, sha256_base64, sign_sigv4_headers,
 };
 
 /// Default reservation TTL applied to storage uploads when callers do not specify one.

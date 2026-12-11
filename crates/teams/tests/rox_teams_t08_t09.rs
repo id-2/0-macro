@@ -24,8 +24,10 @@ use teams::{
             invite_link_v2::{
                 ExchangeInviteRequest, INVITE_INTENT_TTL_SECS, InMemoryInviteLinkV2Engine,
                 InviteExchangeError, InviteExchangeService, InviteLinkV2CryptoError,
-                InviteLinkV2Keyring, InviteRedeemError, InviteRedeemOutcome, TEAM_BASE_QUOTA_BYTES,
-                format_v2_invite_url,
+                InviteLinkV2Keyring, InviteLinkV2KeyringError, InviteRedeemError,
+                InviteRedeemOutcome, TEAM_BASE_QUOTA_BYTES,
+                TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV, TEAM_INVITE_V2_ENC_KEY_ENV,
+                TEAM_INVITE_V2_HMAC_KEY_ENV, format_v2_invite_url,
             },
         },
     },
@@ -917,4 +919,212 @@ async fn m4_pg_invite_intent_created_on_replica_a_redeems_exactly_once_on_replic
         .execute(&pool)
         .await
         .unwrap();
+}
+
+#[test]
+fn p2_2_keyring_try_from_env_fails_closed_when_keys_missing_or_malformed() {
+    let valid_hmac = "stable-hmac-secret-material-for-replica-sync-01";
+    let valid_enc = "stable-enc-secret-material-for-replica-sync-02";
+
+    // Both keys unset -> fail closed.
+    let err = InviteLinkV2Keyring::try_from_env_with_lookup(|_| None)
+        .expect_err("unset keys must fail closed");
+    assert_eq!(
+        err,
+        InviteLinkV2KeyringError::MissingEnvVar(TEAM_INVITE_V2_HMAC_KEY_ENV)
+    );
+
+    // Non-truthy ephemeral opt-in values must still fail closed.
+    for opt_in in ["", "0", "false", "no", "yes"] {
+        let err = InviteLinkV2Keyring::try_from_env_with_lookup(|key| {
+            (key == TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV).then(|| opt_in.to_owned())
+        })
+        .expect_err("non-truthy opt-in must fail closed");
+        assert_eq!(
+            err,
+            InviteLinkV2KeyringError::MissingEnvVar(TEAM_INVITE_V2_HMAC_KEY_ENV)
+        );
+    }
+
+    // Missing encryption key -> fail closed even if ephemeral opt-in is set.
+    let err = InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
+        TEAM_INVITE_V2_HMAC_KEY_ENV => Some(valid_hmac.to_owned()),
+        TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV => Some("1".to_owned()),
+        _ => None,
+    })
+    .expect_err("missing enc key must fail closed");
+    assert_eq!(
+        err,
+        InviteLinkV2KeyringError::MissingEnvVar(TEAM_INVITE_V2_ENC_KEY_ENV)
+    );
+
+    // Missing HMAC key -> fail closed even if ephemeral opt-in is set.
+    let err = InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
+        TEAM_INVITE_V2_ENC_KEY_ENV => Some(valid_enc.to_owned()),
+        TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV => Some("1".to_owned()),
+        _ => None,
+    })
+    .expect_err("missing hmac key must fail closed");
+    assert_eq!(
+        err,
+        InviteLinkV2KeyringError::MissingEnvVar(TEAM_INVITE_V2_HMAC_KEY_ENV)
+    );
+
+    // Malformed keys (empty, too short, embedded whitespace, bad prefixed encodings, all-zero).
+    let malformed_values = [
+        "",
+        "   ",
+        "too-short-key",
+        "contains spaces and is longer than thirty-two characters",
+        "contains\nnewline-and-is-longer-than-thirty-two-chars",
+        "base64:not-valid-32-byte-base64-payload-longer-than-32",
+        "hex:zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz",
+        "0000000000000000000000000000000000000000000000000000000000000000",
+    ];
+    for bad in malformed_values {
+        let err = InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
+            TEAM_INVITE_V2_HMAC_KEY_ENV => Some(bad.to_owned()),
+            TEAM_INVITE_V2_ENC_KEY_ENV => Some(valid_enc.to_owned()),
+            _ => None,
+        })
+        .expect_err("malformed hmac key must fail closed");
+        assert!(
+            matches!(
+                err,
+                InviteLinkV2KeyringError::InvalidKey {
+                    env_var: TEAM_INVITE_V2_HMAC_KEY_ENV,
+                    ..
+                }
+            ),
+            "expected InvalidKey for HMAC key {bad:?}, got {err:?}"
+        );
+        if !bad.trim().is_empty() {
+            assert!(
+                !err.to_string().contains(bad.trim()),
+                "error message must never echo secret material"
+            );
+        }
+
+        let err = InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
+            TEAM_INVITE_V2_HMAC_KEY_ENV => Some(valid_hmac.to_owned()),
+            TEAM_INVITE_V2_ENC_KEY_ENV => Some(bad.to_owned()),
+            _ => None,
+        })
+        .expect_err("malformed enc key must fail closed");
+        assert!(
+            matches!(
+                err,
+                InviteLinkV2KeyringError::InvalidKey {
+                    env_var: TEAM_INVITE_V2_ENC_KEY_ENV,
+                    ..
+                }
+            ),
+            "expected InvalidKey for ENC key {bad:?}, got {err:?}"
+        );
+    }
+
+    // Identical raw 256-bit keys for HMAC and encryption must be rejected.
+    let same_hex = "11".repeat(32);
+    let err = InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
+        TEAM_INVITE_V2_HMAC_KEY_ENV | TEAM_INVITE_V2_ENC_KEY_ENV => Some(same_hex.clone()),
+        _ => None,
+    })
+    .expect_err("identical raw 256-bit keys must be rejected");
+    assert_eq!(err, InviteLinkV2KeyringError::IdenticalKeys);
+}
+
+#[test]
+fn p2_2_keyring_try_from_env_is_deterministic_across_simulated_processes() {
+    let hex_hmac = "a1".repeat(32);
+    let hex_enc = "b2".repeat(32);
+    let b64_hmac = "ERERERERERERERERERERERERERERERERERERERERERE";
+    let b64_enc = "IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI";
+
+    let scenarios = [
+        (
+            "passphrase-derived",
+            "prod-shared-hmac-secret-material-v2-alpha",
+            "prod-shared-aes-secret-material-v2-beta",
+        ),
+        ("hex-32-bytes", hex_hmac.as_str(), hex_enc.as_str()),
+        ("base64url-32-bytes", b64_hmac, b64_enc),
+    ];
+
+    let team_id = Uuid::now_v7();
+    let code = InviteLinkV2Keyring::generate_code();
+    let intent_token = InviteLinkV2Keyring::generate_intent_token();
+
+    for (label, hmac_val, enc_val) in scenarios {
+        // Two independent simulated authentication processes reading the same env vars.
+        let task_a = InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
+            TEAM_INVITE_V2_HMAC_KEY_ENV => Some(hmac_val.to_owned()),
+            TEAM_INVITE_V2_ENC_KEY_ENV => Some(enc_val.to_owned()),
+            _ => None,
+        })
+        .unwrap_or_else(|err| panic!("task_a failed for {label}: {err}"));
+
+        let task_b = InviteLinkV2Keyring::try_from_env_with_lookup(|key| match key {
+            TEAM_INVITE_V2_HMAC_KEY_ENV => Some(format!("  {hmac_val}  ")),
+            TEAM_INVITE_V2_ENC_KEY_ENV => Some(format!("  {enc_val}  ")),
+            _ => None,
+        })
+        .unwrap_or_else(|err| panic!("task_b failed for {label}: {err}"));
+
+        assert_eq!(
+            task_a.compute_hmac(&code),
+            task_b.compute_hmac(&code),
+            "HMAC digests must match across replicas for {label}"
+        );
+        assert_eq!(
+            task_a.compute_intent_hmac(&intent_token),
+            task_b.compute_intent_hmac(&intent_token),
+            "intent HMAC digests must match across replicas for {label}"
+        );
+        assert!(task_b.verify_hmac(&code, &task_a.compute_hmac(&code)));
+
+        let ciphertext = task_a
+            .encrypt_code(team_id, 1, &code)
+            .expect("task_a encrypts invite code");
+        let decrypted = task_b
+            .decrypt_code(team_id, 1, &ciphertext)
+            .expect("task_b decrypts invite code minted by task_a");
+        assert_eq!(decrypted, code);
+    }
+}
+
+#[test]
+fn p2_2_keyring_explicit_dev_opt_in_and_ephemeral_for_tests() {
+    // Explicit single-node dev opt-in works only when both key vars are unset.
+    let dev_a = InviteLinkV2Keyring::try_from_env_with_lookup(|key| {
+        (key == TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV).then(|| "1".to_owned())
+    })
+    .expect("explicit dev opt-in should succeed");
+    let dev_b = InviteLinkV2Keyring::try_from_env_with_lookup(|key| {
+        (key == TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV).then(|| "true".to_owned())
+    })
+    .expect("explicit dev opt-in ('true') should succeed");
+
+    let code = InviteLinkV2Keyring::generate_code();
+    assert_eq!(
+        dev_a.compute_hmac(&code),
+        dev_b.compute_hmac(&code),
+        "single-node dev opt-in must share one process-local keyring"
+    );
+
+    // Explicit test helper generates independent random keyrings per call.
+    let test_a = InviteLinkV2Keyring::ephemeral_for_tests();
+    let test_b = InviteLinkV2Keyring::ephemeral_for_tests();
+    assert_ne!(test_a.compute_hmac(&code), test_b.compute_hmac(&code));
+    let team_id = Uuid::now_v7();
+    let ciphertext = test_a.encrypt_code(team_id, 1, &code).expect("encrypt");
+    assert_eq!(
+        test_a
+            .decrypt_code(team_id, 1, &ciphertext)
+            .expect("decrypt"),
+        code
+    );
+    assert!(matches!(
+        test_b.decrypt_code(team_id, 1, &ciphertext),
+        Err(InviteLinkV2CryptoError::DecryptionFailed)
+    ));
 }

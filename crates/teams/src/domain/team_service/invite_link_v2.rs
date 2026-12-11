@@ -23,7 +23,10 @@ use aes_gcm::{
     Aes256Gcm, Nonce,
     aead::{Aead, AeadCore, KeyInit, OsRng, Payload},
 };
-use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64::{
+    Engine as _,
+    engine::general_purpose::{STANDARD, STANDARD_NO_PAD, URL_SAFE, URL_SAFE_NO_PAD},
+};
 use chrono::{DateTime, Duration, Utc};
 use hmac::{Hmac, Mac};
 use macro_user_id::handle::MailboxHandle;
@@ -58,13 +61,50 @@ pub const TEAM_CREATED_OUTBOX_EVENT_TYPE: &str = "team.created";
 /// Outbox event schema version for `team.created.v1`.
 pub const TEAM_CREATED_OUTBOX_EVENT_VERSION: i32 = 1;
 
-/// Process-local fallback keyring used when environment keys are not configured.
-static FALLBACK_KEYRING: OnceLock<InviteLinkV2Keyring> = OnceLock::new();
+/// Environment variable supplying the stable 256-bit HMAC key for v2 invite links.
+pub const TEAM_INVITE_V2_HMAC_KEY_ENV: &str = "TEAM_INVITE_V2_HMAC_KEY";
+
+/// Environment variable supplying the stable 256-bit AES-256-GCM key for v2 invite links.
+pub const TEAM_INVITE_V2_ENC_KEY_ENV: &str = "TEAM_INVITE_V2_ENC_KEY";
+
+/// Explicit single-node local-development opt-in (`"1"` or `"true"`) allowing a
+/// process-local ephemeral keyring when BOTH key env vars are unset.
+pub const TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV: &str = "ROX_TEAM_INVITE_ALLOW_EPHEMERAL_KEYS";
+
+/// Minimum accepted length for configured invite key material (256-bit equivalent).
+const MIN_INVITE_KEY_CHARS: usize = 32;
+
+/// Process-local ephemeral keyring used ONLY when explicitly opted into for single-node
+/// local development (`ROX_TEAM_INVITE_ALLOW_EPHEMERAL_KEYS=1`) or in unit tests.
+static EPHEMERAL_DEV_KEYRING: OnceLock<InviteLinkV2Keyring> = OnceLock::new();
 
 /// Formats the canonical public v2 team invite URL: `https://rox.one/@{handle}/join/{code}`.
 pub fn format_v2_invite_url(handle: &str, code: &str) -> String {
     let normalized = handle.trim().trim_start_matches('@').to_ascii_lowercase();
     format!("https://rox.one/@{normalized}/join/{code}")
+}
+
+/// Configuration errors when loading [`InviteLinkV2Keyring`] from environment variables.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum InviteLinkV2KeyringError {
+    /// A required invite key environment variable is unset.
+    #[error(
+        "missing required invite keyring environment variable `{0}`; configure both {TEAM_INVITE_V2_HMAC_KEY_ENV} and {TEAM_INVITE_V2_ENC_KEY_ENV} (or set {TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV}=1 for single-node local dev)"
+    )]
+    MissingEnvVar(&'static str),
+    /// A configured invite key failed validation (empty, too short, malformed, or all-zero).
+    #[error("invalid invite keyring environment variable `{env_var}`: {reason}")]
+    InvalidKey {
+        /// Environment variable name that failed validation.
+        env_var: &'static str,
+        /// Redaction-safe reason describing why the key was rejected.
+        reason: &'static str,
+    },
+    /// HMAC and encryption keys resolved to identical 256-bit key material.
+    #[error(
+        "{TEAM_INVITE_V2_HMAC_KEY_ENV} and {TEAM_INVITE_V2_ENC_KEY_ENV} must not resolve to identical key material"
+    )]
+    IdenticalKeys,
 }
 
 /// Cryptographic failures when encrypting, decrypting, or verifying invite link secrets.
@@ -104,33 +144,95 @@ impl InviteLinkV2Keyring {
         }
     }
 
-    /// Loads keys from `TEAM_INVITE_V2_HMAC_KEY` and `TEAM_INVITE_V2_ENC_KEY`
-    /// when configured, falling back to a shared process-local random keyring.
+    /// Generates a fresh cryptographically random keyring for unit and integration tests.
+    pub fn ephemeral_for_tests() -> Self {
+        let mut hmac_key = [0u8; 32];
+        let mut enc_key = [0u8; 32];
+        rand::rng().fill_bytes(&mut hmac_key);
+        rand::rng().fill_bytes(&mut enc_key);
+        Self::new(hmac_key, enc_key)
+    }
+
+    /// Loads stable invite keys from `TEAM_INVITE_V2_HMAC_KEY` and `TEAM_INVITE_V2_ENC_KEY`.
+    ///
+    /// Fails closed whenever either key is missing or malformed. Never silently falls
+    /// back to process-local random keys; ephemeral keys are only used when BOTH key
+    /// variables are unset AND `ROX_TEAM_INVITE_ALLOW_EPHEMERAL_KEYS=1` (or `true`) is
+    /// explicitly set for single-node local development.
     #[allow(
         clippy::disallowed_methods,
-        reason = "optional env override for invite link v2 keyring with process-local fallback"
+        reason = "domain-layer env loader; callers with macro_env_var can pass a lookup via try_from_env_with_lookup"
     )]
-    pub fn from_env_or_ephemeral() -> Self {
-        let hmac_env = std::env::var("TEAM_INVITE_V2_HMAC_KEY").ok();
-        let enc_env = std::env::var("TEAM_INVITE_V2_ENC_KEY").ok();
-        if let (Some(hmac_raw), Some(enc_raw)) = (hmac_env, enc_env)
-            && !hmac_raw.trim().is_empty()
-            && !enc_raw.trim().is_empty()
-        {
-            return Self::new(
-                derive_key_32("rox:invite_v2:hmac", hmac_raw.trim()),
-                derive_key_32("rox:invite_v2:enc", enc_raw.trim()),
-            );
+    pub fn try_from_env() -> Result<Self, InviteLinkV2KeyringError> {
+        Self::try_from_env_with_lookup(|key| std::env::var(key).ok())
+    }
+
+    /// Loads stable invite keys using a custom environment lookup closure.
+    ///
+    /// Composition roots with `macro_env_var` should pass
+    /// `|key| macro_env_var::optional_read_env_var(key).ok().flatten()` so
+    /// `APP_SECRETS_JSON` overrides are honored.
+    pub fn try_from_env_with_lookup<F>(mut lookup: F) -> Result<Self, InviteLinkV2KeyringError>
+    where
+        F: FnMut(&str) -> Option<String>,
+    {
+        let hmac_env = lookup(TEAM_INVITE_V2_HMAC_KEY_ENV);
+        let enc_env = lookup(TEAM_INVITE_V2_ENC_KEY_ENV);
+
+        match (hmac_env, enc_env) {
+            (Some(hmac_raw), Some(enc_raw)) => {
+                let hmac_key = parse_or_derive_key_32(
+                    TEAM_INVITE_V2_HMAC_KEY_ENV,
+                    "rox:invite_v2:hmac",
+                    &hmac_raw,
+                )?;
+                let enc_key = parse_or_derive_key_32(
+                    TEAM_INVITE_V2_ENC_KEY_ENV,
+                    "rox:invite_v2:enc",
+                    &enc_raw,
+                )?;
+                if bool::from(hmac_key.ct_eq(&enc_key)) {
+                    return Err(InviteLinkV2KeyringError::IdenticalKeys);
+                }
+                Ok(Self::new(hmac_key, enc_key))
+            }
+            (None, None) => {
+                let allow_ephemeral = lookup(TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV)
+                    .as_deref()
+                    .is_some_and(parse_allow_ephemeral_flag);
+                if allow_ephemeral {
+                    Ok(ephemeral_dev_keyring())
+                } else {
+                    Err(InviteLinkV2KeyringError::MissingEnvVar(
+                        TEAM_INVITE_V2_HMAC_KEY_ENV,
+                    ))
+                }
+            }
+            (None, Some(_)) => Err(InviteLinkV2KeyringError::MissingEnvVar(
+                TEAM_INVITE_V2_HMAC_KEY_ENV,
+            )),
+            (Some(_), None) => Err(InviteLinkV2KeyringError::MissingEnvVar(
+                TEAM_INVITE_V2_ENC_KEY_ENV,
+            )),
         }
-        FALLBACK_KEYRING
-            .get_or_init(|| {
-                let mut hmac_key = [0u8; 32];
-                let mut enc_key = [0u8; 32];
-                rand::rng().fill_bytes(&mut hmac_key);
-                rand::rng().fill_bytes(&mut enc_key);
-                Self::new(hmac_key, enc_key)
-            })
-            .clone()
+    }
+
+    /// Startup convenience wrapper around [`Self::try_from_env`].
+    ///
+    /// Prefer [`Self::try_from_env`] (or [`Self::try_from_env_with_lookup`]) in new
+    /// callers so startup can propagate or handle configuration errors explicitly.
+    /// In non-test builds this fails closed (aborts startup) if keys are missing or
+    /// malformed unless `ROX_TEAM_INVITE_ALLOW_EPHEMERAL_KEYS=1` is explicitly set.
+    pub fn from_env_or_ephemeral() -> Self {
+        match Self::try_from_env() {
+            Ok(keyring) => keyring,
+            #[cfg(test)]
+            Err(_) => ephemeral_dev_keyring(),
+            #[cfg(not(test))]
+            Err(err) => {
+                panic!("failed to load InviteLinkV2Keyring from environment: {err}");
+            }
+        }
     }
 
     /// Generates a cryptographically random 256-bit URL-safe invite code.
@@ -237,14 +339,119 @@ impl InviteLinkV2Keyring {
     }
 }
 
-fn derive_key_32(purpose: &str, raw: &str) -> [u8; 32] {
-    if let Ok(decoded) = URL_SAFE_NO_PAD.decode(raw)
-        && decoded.len() == 32
-    {
-        let mut key = [0u8; 32];
-        key.copy_from_slice(&decoded);
-        return key;
+fn ephemeral_dev_keyring() -> InviteLinkV2Keyring {
+    EPHEMERAL_DEV_KEYRING
+        .get_or_init(|| {
+            tracing::warn!(
+                env_var = TEAM_INVITE_V2_ALLOW_EPHEMERAL_KEYS_ENV,
+                "using process-local ephemeral InviteLinkV2Keyring; v2 invite links will not validate across replicas or restarts"
+            );
+            InviteLinkV2Keyring::ephemeral_for_tests()
+        })
+        .clone()
+}
+
+fn parse_allow_ephemeral_flag(raw: &str) -> bool {
+    matches!(raw.trim().to_ascii_lowercase().as_str(), "1" | "true")
+}
+
+fn parse_or_derive_key_32(
+    env_var: &'static str,
+    purpose: &str,
+    raw: &str,
+) -> Result<[u8; 32], InviteLinkV2KeyringError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(InviteLinkV2KeyringError::InvalidKey {
+            env_var,
+            reason: "must not be empty",
+        });
     }
+    if trimmed.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err(InviteLinkV2KeyringError::InvalidKey {
+            env_var,
+            reason: "must not contain whitespace or control characters",
+        });
+    }
+    if trimmed.len() < MIN_INVITE_KEY_CHARS {
+        return Err(InviteLinkV2KeyringError::InvalidKey {
+            env_var,
+            reason: "must be at least 32 characters (256-bit base64/hex key or high-entropy secret)",
+        });
+    }
+
+    let key = if let Some(b64) = trimmed.strip_prefix("base64:") {
+        decode_base64_key_32(b64).ok_or(InviteLinkV2KeyringError::InvalidKey {
+            env_var,
+            reason: "base64-prefixed key must decode to exactly 32 bytes",
+        })?
+    } else if let Some(hex) = trimmed.strip_prefix("hex:") {
+        decode_hex_key_32(hex).ok_or(InviteLinkV2KeyringError::InvalidKey {
+            env_var,
+            reason: "hex-prefixed key must decode to exactly 32 bytes (64 hex chars)",
+        })?
+    } else if let Some(decoded) = decode_base64_key_32(trimmed) {
+        decoded
+    } else if let Some(decoded) = decode_hex_key_32(trimmed) {
+        decoded
+    } else {
+        derive_key_32(purpose, trimmed)
+    };
+
+    if bool::from(key.ct_eq(&[0u8; 32])) {
+        return Err(InviteLinkV2KeyringError::InvalidKey {
+            env_var,
+            reason: "must not be all zeros",
+        });
+    }
+
+    Ok(key)
+}
+
+fn decode_base64_key_32(raw: &str) -> Option<[u8; 32]> {
+    for decoded in [
+        URL_SAFE_NO_PAD.decode(raw),
+        URL_SAFE.decode(raw),
+        STANDARD_NO_PAD.decode(raw),
+        STANDARD.decode(raw),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        let decoded = Zeroizing::new(decoded);
+        if decoded.len() == 32 {
+            let mut key = [0u8; 32];
+            key.copy_from_slice(&decoded);
+            return Some(key);
+        }
+    }
+    None
+}
+
+fn decode_hex_key_32(raw: &str) -> Option<[u8; 32]> {
+    if raw.len() != 64 || !raw.is_ascii() {
+        return None;
+    }
+    let bytes = raw.as_bytes();
+    let mut key = [0u8; 32];
+    for (idx, slot) in key.iter_mut().enumerate() {
+        let hi = decode_hex_nibble(bytes[idx * 2])?;
+        let lo = decode_hex_nibble(bytes[idx * 2 + 1])?;
+        *slot = (hi << 4) | lo;
+    }
+    Some(key)
+}
+
+fn decode_hex_nibble(byte: u8) -> Option<u8> {
+    match byte {
+        b'0'..=b'9' => Some(byte - b'0'),
+        b'a'..=b'f' => Some(byte - b'a' + 10),
+        b'A'..=b'F' => Some(byte - b'A' + 10),
+        _ => None,
+    }
+}
+
+fn derive_key_32(purpose: &str, raw: &str) -> [u8; 32] {
     let mut hasher = Sha256::new();
     hasher.update(purpose.as_bytes());
     hasher.update(b":");

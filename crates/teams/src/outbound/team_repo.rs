@@ -60,22 +60,70 @@ pub struct TeamRepositoryImpl {
     /// The underlying sqlx::PgPool connected to macrodb.
     pool: PgPool,
     /// Key material for v2 team invite link HMAC indexing and AES-256-GCM encryption.
-    invite_v2_keyring: InviteLinkV2Keyring,
+    /// `None` when `TEAM_INVITE_V2_HMAC_KEY` / `TEAM_INVITE_V2_ENC_KEY` are not configured
+    /// (services that do not use v2 invites can still construct `TeamRepositoryImpl`; v2
+    /// invite mutations/reads fail closed when invoked without a configured keyring).
+    invite_v2_keyring: Option<InviteLinkV2Keyring>,
 }
 
 impl TeamRepositoryImpl {
     /// Creates a new instance of TeamRepositoryImpl
     pub fn new(pool: PgPool) -> Self {
+        let invite_v2_keyring = match InviteLinkV2Keyring::try_from_env() {
+            Ok(keyring) => Some(keyring),
+            Err(_) => {
+                #[cfg(test)]
+                {
+                    Some(InviteLinkV2Keyring::ephemeral_for_tests())
+                }
+                #[cfg(not(test))]
+                {
+                    None
+                }
+            }
+        };
         Self {
             pool,
-            invite_v2_keyring: InviteLinkV2Keyring::from_env_or_ephemeral(),
+            invite_v2_keyring,
         }
     }
 
     /// Overrides the keyring used for v2 invite links.
     pub fn with_invite_v2_keyring(mut self, keyring: InviteLinkV2Keyring) -> Self {
-        self.invite_v2_keyring = keyring;
+        self.invite_v2_keyring = Some(keyring);
         self
+    }
+
+    fn require_invite_v2_keyring(&self) -> Result<&InviteLinkV2Keyring, anyhow::Error> {
+        self.invite_v2_keyring.as_ref().ok_or_else(|| {
+            anyhow::anyhow!(
+                "v2 team invite keyring is not configured (set TEAM_INVITE_V2_HMAC_KEY and TEAM_INVITE_V2_ENC_KEY)"
+            )
+        })
+    }
+
+    fn team_invites_v2_flag_enabled() -> bool {
+        #[cfg(test)]
+        {
+            match std::env::var("ROX_FLAG_TEAM_INVITES_V2") {
+                Ok(raw) => matches!(
+                    raw.trim().to_ascii_lowercase().as_str(),
+                    "1" | "true" | "yes" | "on"
+                ),
+                Err(_) => true,
+            }
+        }
+        #[cfg(not(test))]
+        {
+            std::env::var("ROX_FLAG_TEAM_INVITES_V2")
+                .ok()
+                .is_some_and(|raw| {
+                    matches!(
+                        raw.trim().to_ascii_lowercase().as_str(),
+                        "1" | "true" | "yes" | "on"
+                    )
+                })
+        }
     }
 }
 
@@ -323,18 +371,21 @@ impl TeamRepositoryImpl {
         }
         team.storage_contribution_cap_bytes = Some(options.storage_contribution_cap_bytes);
 
-        // 4. Mint generation-1 encrypted v2 invite link (`team_invite_links_v2`).
-        let (_v2_record, v2_code) = PgInviteLinkV2Store::mint_or_rotate_in_tx(
-            &mut transaction,
-            &self.invite_v2_keyring,
-            team.id,
-            owner_uuid,
-            None,
-            None,
-        )
-        .await?;
-        if let Some(handle) = team.handle.as_deref() {
-            team.invite_url = Some(format_v2_invite_url(handle, &v2_code));
+        // 4. Mint generation-1 encrypted v2 invite link (`team_invite_links_v2`) when gated flag is enabled.
+        if Self::team_invites_v2_flag_enabled() {
+            let keyring = self.require_invite_v2_keyring()?;
+            let (_v2_record, v2_code) = PgInviteLinkV2Store::mint_or_rotate_in_tx(
+                &mut transaction,
+                keyring,
+                team.id,
+                owner_uuid,
+                None,
+                None,
+            )
+            .await?;
+            if let Some(handle) = team.handle.as_deref() {
+                team.invite_url = Some(format_v2_invite_url(handle, &v2_code));
+            }
         }
 
         // 5. Idempotently write PII-free `team.created.v1` event to `domain_outbox`.
@@ -2083,14 +2134,10 @@ impl TeamRepository for TeamRepositoryImpl {
         token: &TeamInviteLinkToken,
         created_by: &MacroUserIdStr<'_>,
     ) -> Result<(), TeamError> {
-        invite_link::set_team_invite_link(
-            &self.pool,
-            &self.invite_v2_keyring,
-            team_id,
-            token,
-            created_by,
-        )
-        .await
+        let keyring = self
+            .require_invite_v2_keyring()
+            .map_err(TeamError::StorageLayerError)?;
+        invite_link::set_team_invite_link(&self.pool, keyring, team_id, token, created_by).await
     }
 
     #[tracing::instrument(skip(self, token), err)]
@@ -2119,7 +2166,10 @@ impl TeamRepository for TeamRepositoryImpl {
         &self,
         team_id: &uuid::Uuid,
     ) -> Result<Option<MintedInviteLinkV2>, TeamError> {
-        invite_link::get_team_invite_link_v2(&self.pool, &self.invite_v2_keyring, team_id).await
+        let keyring = self
+            .require_invite_v2_keyring()
+            .map_err(TeamError::StorageLayerError)?;
+        invite_link::get_team_invite_link_v2(&self.pool, keyring, team_id).await
     }
 
     #[tracing::instrument(skip(self), err)]
