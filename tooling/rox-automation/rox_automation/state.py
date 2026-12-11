@@ -83,6 +83,12 @@ class AutomationStore:
             CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_github_issue
                 ON canonical_tasks(github_issue_number)
                 WHERE github_issue_number IS NOT NULL;
+
+            CREATE TABLE IF NOT EXISTS kv_state (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL,
+                updated_at REAL NOT NULL
+            );
             """
         )
         self._conn.commit()
@@ -335,3 +341,21 @@ class AutomationStore:
                 "active_workers": self.active_worker_count(),
                 **{f"status_{k}": v for k, v in by_status.items()},
             }
+
+    def get_kv(self, key: str) -> Optional[str]:
+        with self._lock:
+            row = self._conn.execute("SELECT value FROM kv_state WHERE key = ?", (key,)).fetchone()
+            return str(row[0]) if row is not None else None
+
+    def set_kv(self, key: str, value: str) -> None:
+        now = time.time()
+        with self._lock:
+            self._conn.execute(
+                """
+                INSERT INTO kv_state(key, value, updated_at)
+                VALUES (?, ?, ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+                """,
+                (key, value, now),
+            )
+            self._conn.commit()

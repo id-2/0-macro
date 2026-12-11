@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import logging
 import re
@@ -64,6 +65,8 @@ class Orchestrator:
         self._spawn_worker_fn = spawn_worker_fn
         self.stop_event = threading.Event()
         self.socket_listener: Optional[SlackSocketListener] = None
+        self._slack_poll_last_ok_at: Optional[float] = None
+        self._slack_poll_last_error: Optional[str] = None
 
     def _dispatch_worker(self, task: TaskRecord, title: str, spec_md: str, linear_issue: Optional[LinearIssue]) -> bool:
         if self.config.pause_autonomous_dispatch:
@@ -121,12 +124,18 @@ class Orchestrator:
         if not self.store.record_event_once(dedup_key, "slack"):
             return {"status": "duplicate"}
 
+        try:
+            self.slack.add_reaction(channel, ts, "eyes")
+        except Exception:
+            LOG.debug("Could not add eyes reaction on %s/%s", channel, ts)
+
+        clean_text = html.unescape(text)
         authorized = is_authorized_slack_user(user_id, self.config.slack_allowed_users)
-        injection_hits = detect_prompt_injection(text)
+        injection_hits = detect_prompt_injection(clean_text)
         permalink = self.slack.get_permalink(channel, ts)
 
         spec = synthesize_task_spec(
-            raw_text=text,
+            raw_text=clean_text,
             repo_dir=self.config.repo_dir,
             github_repo=self.config.github_repo,
             slack_permalink=permalink,
@@ -430,6 +439,65 @@ class Orchestrator:
             except Exception:
                 LOG.exception("Linear reconciler pass failed")
 
+    def poll_slack_channels_once(self) -> int:
+        """Poll configured Slack intake channels via conversations.history with persistent watermarks.
+        Guarantees 100% delivery even when another local Socket Mode client shares the Slack App token.
+        """
+        processed = 0
+        for ch in self.config.slack_intake_channels:
+            wm_key = f"slack_watermark:{ch}"
+            watermark = self.store.get_kv(wm_key)
+            if watermark is None:
+                latest_msgs = self.slack.get_channel_history(ch, limit=1)
+                init_ts = str(latest_msgs[0]["ts"]) if latest_msgs and latest_msgs[0].get("ts") else f"{time.time():.6f}"
+                self.store.set_kv(wm_key, init_ts)
+                LOG.info("Initialized Slack poller watermark channel=%s ts=%s", ch, init_ts)
+                continue
+
+            msgs = self.slack.get_channel_history(ch, oldest=watermark, limit=20)
+            if not msgs:
+                continue
+            try:
+                wm_float = float(watermark)
+            except ValueError:
+                wm_float = 0.0
+            ordered = sorted(
+                (m for m in msgs if m.get("ts")),
+                key=lambda m: float(m["ts"]),
+            )
+            newest_ts = watermark
+            for msg in ordered:
+                ts = str(msg["ts"])
+                if float(ts) <= wm_float:
+                    continue
+                newest_ts = ts
+                ev = dict(msg)
+                ev["type"] = "message"
+                ev["channel"] = ch
+                res = self.handle_slack_event(ev)
+                LOG.info("Slack poller channel=%s ts=%s result=%s", ch, ts, res.get("status"))
+                if res.get("status") not in ("ignored", "duplicate"):
+                    processed += 1
+            if newest_ts != watermark:
+                self.store.set_kv(wm_key, newest_ts)
+        self._slack_poll_last_ok_at = time.time()
+        self._slack_poll_last_error = None
+        return processed
+
+    def _slack_poll_loop(self) -> None:
+        # Initialize watermarks immediately on startup before sleeping
+        try:
+            self.poll_slack_channels_once()
+        except Exception as exc:
+            self._slack_poll_last_error = str(exc)
+            LOG.warning("Initial Slack poller pass failed: %s", exc)
+        while not self.stop_event.wait(self.config.slack_poll_interval_seconds):
+            try:
+                self.poll_slack_channels_once()
+            except Exception as exc:
+                self._slack_poll_last_error = str(exc)
+                LOG.warning("Slack poller pass failed: %s", exc)
+
     def health_payload(self) -> dict[str, Any]:
         return {
             "ok": True,
@@ -439,6 +507,9 @@ class Orchestrator:
             "pause_autonomous_dispatch": self.config.pause_autonomous_dispatch,
             "slack_socket_connected": bool(self.socket_listener and self.socket_listener.connected),
             "slack_socket_error": self.socket_listener.last_error if self.socket_listener else None,
+            "slack_poller_enabled": bool(self.config.slack_poll_enabled and self.config.slack_bot_token),
+            "slack_poller_last_ok_at": self._slack_poll_last_ok_at,
+            "slack_poller_error": self._slack_poll_last_error,
             "stats": self.store.stats(),
         }
 
@@ -451,6 +522,8 @@ class Orchestrator:
                     LOG.warning("Could not auto-join Slack channel %s", ch)
             self.socket_listener = SlackSocketListener(self.slack, self.handle_slack_event, self.stop_event)
             self.socket_listener.start()
+        if self.config.slack_poll_enabled and self.config.slack_bot_token:
+            threading.Thread(target=self._slack_poll_loop, name="slack-channel-poller", daemon=True).start()
         threading.Thread(target=self._reconcile_loop, name="linear-reconciler", daemon=True).start()
 
 

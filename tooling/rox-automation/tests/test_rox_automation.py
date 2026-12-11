@@ -191,9 +191,15 @@ class FakeGitHub:
 class FakeSlack:
     def __init__(self) -> None:
         self.messages: list[dict[str, Any]] = []
+        self.reactions: list[dict[str, Any]] = []
+        self.history: dict[str, list[dict[str, Any]]] = {}
 
     def post_message(self, channel: str, text: str, *, thread_ts: str | None = None) -> dict[str, Any]:
         self.messages.append({"channel": channel, "text": text, "thread_ts": thread_ts})
+        return {"ok": True}
+
+    def add_reaction(self, channel: str, timestamp: str, name: str) -> dict[str, Any]:
+        self.reactions.append({"channel": channel, "timestamp": timestamp, "name": name})
         return {"ok": True}
 
     def get_permalink(self, channel: str, message_ts: str) -> str:
@@ -201,6 +207,12 @@ class FakeSlack:
 
     def join_channel(self, channel: str) -> dict[str, Any]:
         return {"ok": True}
+
+    def get_channel_history(self, channel: str, *, oldest: str | None = None, limit: int = 20) -> list[dict[str, Any]]:
+        msgs = list(self.history.get(channel, []))
+        if oldest:
+            msgs = [m for m in msgs if float(m["ts"]) > float(oldest)]
+        return sorted(msgs, key=lambda m: float(m["ts"]), reverse=True)[:limit]
 
 
 class FakeDeepWiki(DeepWikiClient):
@@ -657,6 +669,40 @@ class HttpEndpointTests(unittest.TestCase):
         finally:
             httpd.shutdown()
             httpd.server_close()
+
+    def test_slack_channel_poller_watermark_and_dedup(self) -> None:
+        slack = FakeSlack()
+        slack.history["C0CQKGD4KH6"] = [
+            {"ts": "1700000100.000001", "user": "U0CPU8SS7A8", "text": "Old historical message before boot"},
+        ]
+        spawned: list[str] = []
+        cfg = Config(
+            db_path=":memory:",
+            repo_dir=".",
+            slack_socket_enabled=False,
+            slack_poll_enabled=True,
+        )
+        orch = Orchestrator(
+            cfg,
+            store=AutomationStore(":memory:"),
+            linear=LinearClient("k", transport=FakeLinearGraphQL()),
+            github=GitHubClient("id-2/0-macro", "t", transport=FakeGitHub()),
+            slack=slack,  # type: ignore[arg-type]
+            deepwiki=FakeDeepWiki(),
+            spawn_worker_fn=lambda task, _t, _s, _i: spawned.append(task.canonical_key),
+        )
+        # First pass only sets watermark on historical message -> 0 tasks created
+        self.assertEqual(orch.poll_slack_channels_once(), 0)
+        self.assertEqual(len(spawned), 0)
+
+        # New message arrives after watermark -> processed once and spawns 1 worker
+        slack.history["C0CQKGD4KH6"].append(
+            {"ts": "1700000200.000002", "user": "U0CPU8SS7A8", "text": "Implement OAuth callback validation"}
+        )
+        self.assertEqual(orch.poll_slack_channels_once(), 1)
+        self.assertEqual(len(spawned), 1)
+        self.assertEqual(orch.poll_slack_channels_once(), 0)
+        self.assertEqual(len(spawned), 1)
 
 
 if __name__ == "__main__":
