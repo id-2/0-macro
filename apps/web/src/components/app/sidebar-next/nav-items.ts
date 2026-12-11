@@ -32,8 +32,10 @@ import PasswordIcon from '@icon/system/regular/lock.svg';
 import PhoneCallIcon from '@icon/system/regular/phone-call.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
 import PulseIcon from '@icon/system/regular/pulse.svg';
+import PuzzlePieceIcon from '@icon/system/regular/puzzle-piece.svg';
 import AgentIcon from '@icon/system/regular/sparkle.svg';
 import PulseFillIcon from '@phosphor-fill/pulse-fill.svg';
+import PuzzlePieceFillIcon from '@phosphor-fill/puzzle-piece-fill.svg';
 import type { NavIcon } from './nav-glyph';
 import type { SidebarPrefs } from './use-sidebar-prefs';
 
@@ -161,6 +163,18 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     href: '/passwords',
     icon: PasswordIcon,
     iconActive: LockFillIcon,
+  },
+  {
+    // Ungated: every signed-in person can browse and manage extensions.
+    id: 'extensions',
+    get label() {
+      return t('extensions.title');
+    },
+    href: '/extensions',
+    icon: PuzzlePieceIcon,
+    iconActive: PuzzlePieceFillIcon,
+    hotkey: 'p',
+    hotkeyToken: TOKENS.sidebar.goTo.extensions,
   },
   {
     id: 'agents',

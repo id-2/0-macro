@@ -26,6 +26,8 @@ import FolderSimpleIcon from '@icon/system/regular/folder-simple.svg';
 import GitPullRequestIcon from '@icon/system/regular/git-pull-request.svg';
 import LockIcon from '@icon/system/regular/lock.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
+import PuzzlePieceIcon from '@icon/system/regular/puzzle-piece.svg';
+import PuzzlePieceFillIcon from '@phosphor-fill/puzzle-piece-fill.svg';
 import { createMemo } from 'solid-js';
 import type { MobileDockIcon } from './MobileDockButton';
 import type { MobileNavViewId } from './mobile-nav-views';
@@ -145,6 +147,15 @@ export const MOBILE_DOCK_VIEWS: readonly MobileDockView[] = [
     },
     icon: PlugIcon,
     iconActive: PlugFillIcon,
+  },
+  {
+    // Last, so it lands in More unless the person pins it.
+    id: 'extensions',
+    get label() {
+      return t('extensions.title');
+    },
+    icon: PuzzlePieceIcon,
+    iconActive: PuzzlePieceFillIcon,
   },
 ];
 

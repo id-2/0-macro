@@ -72,6 +72,46 @@ export type CardItemType =
   | 'form'
   | 'initiative';
 
+/**  How a chart draws its series. */
+export type ChartKind = 'bar' | 'line';
+
+/**  One named row of numbers of a chart. */
+export type ChartSeries = {
+  name: string;
+  /**  One number per label. */
+  values: ChartValue[];
+};
+
+/**  A finite number of a chart. */
+export type ChartValue = number | null;
+
+/**  One option of a choice. */
+export type ChoiceOption = ChoiceOption_Serialize | ChoiceOption_Deserialize;
+
+/**  One option of a choice. */
+export type ChoiceOption_Deserialize = {
+  /**
+   *  What the answer carries: letters, digits, "_" and "-", at most 64,
+   *  unique in the choice.
+   */
+  value: string;
+  /**  What the user reads, as plain text. */
+  label: string;
+  description?: string;
+};
+
+/**  One option of a choice. */
+export type ChoiceOption_Serialize = {
+  /**
+   *  What the answer carries: letters, digits, "_" and "-", at most 64,
+   *  unique in the choice.
+   */
+  value: string;
+  /**  What the user reads, as plain text. */
+  label: string;
+  description?: string;
+};
+
 /**  Bounds on a timestamp, as ISO 8601 strings. */
 export type DateRangeFilter =
   | DateRangeFilter_Serialize
@@ -607,7 +647,9 @@ export type Widget_Deserialize =
       align?: never;
       botId?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       events?: never;
       expiresAt?: never;
@@ -616,11 +658,17 @@ export type Widget_Deserialize =
       items?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
       title?: never;
+      unit?: never;
       wrap?: never;
     })
   /**  A chronological sequence of events. Great for "what happened" answers. */
@@ -632,7 +680,9 @@ export type Widget_Deserialize =
       align?: never;
       botId?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       expiresAt?: never;
       gap?: never;
@@ -640,11 +690,17 @@ export type Widget_Deserialize =
       items?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
+      unit?: never;
       wrap?: never;
     })
   /**
@@ -663,7 +719,9 @@ export type Widget_Deserialize =
       align?: never;
       botId?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       events?: never;
       expiresAt?: never;
@@ -671,9 +729,15 @@ export type Widget_Deserialize =
       items?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       tags?: never;
+      unit?: never;
       wrap?: never;
     })
   /**  A single channel message with surrounding context. */
@@ -686,7 +750,9 @@ export type Widget_Deserialize =
     } & {
       align?: never;
       botId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       events?: never;
       expiresAt?: never;
@@ -695,11 +761,17 @@ export type Widget_Deserialize =
       items?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
       title?: never;
+      unit?: never;
       wrap?: never;
     })
   /**
@@ -711,7 +783,9 @@ export type Widget_Deserialize =
       align?: never;
       botId?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       expiresAt?: never;
       gap?: never;
@@ -719,11 +793,17 @@ export type Widget_Deserialize =
       items?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
+      unit?: never;
       wrap?: never;
     })
   /**
@@ -737,7 +817,9 @@ export type Widget_Deserialize =
       align?: never;
       botId?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       events?: never;
       expiresAt?: never;
@@ -745,11 +827,17 @@ export type Widget_Deserialize =
       groupBy?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
+      unit?: never;
       wrap?: never;
     })
   /**
@@ -762,7 +850,9 @@ export type Widget_Deserialize =
       align?: never;
       botId?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       events?: never;
       expiresAt?: never;
@@ -771,10 +861,16 @@ export type Widget_Deserialize =
       items?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
+      unit?: never;
       wrap?: never;
     })
   /**
@@ -787,7 +883,9 @@ export type Widget_Deserialize =
       align?: never;
       botId?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       events?: never;
       expiresAt?: never;
@@ -795,12 +893,18 @@ export type Widget_Deserialize =
       groupBy?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
       title?: never;
+      unit?: never;
       wrap?: never;
     })
   /**
@@ -819,19 +923,106 @@ export type Widget_Deserialize =
     } & {
       align?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       events?: never;
       gap?: never;
       groupBy?: never;
       items?: never;
       justify?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
       title?: never;
+      unit?: never;
+      wrap?: never;
+    })
+  /**
+   *  A bar or line chart of numbers the answer already holds. Each series
+   *  has one value per label, in label order. At most 50 labels and 8
+   *  series; labels and names are plain text.
+   */
+  | ({
+      type: 'chart';
+      title?: string;
+      chart: ChartKind;
+      /**  The categories along the axis. */
+      labels: string[];
+      series: ChartSeries[];
+      /**  The unit of every value, such as "h" or "USD". */
+      unit?: string;
+    } & {
+      align?: never;
+      botId?: never;
+      channelId?: never;
+      children?: never;
+      choiceId?: never;
+      direction?: never;
+      events?: never;
+      expiresAt?: never;
+      gap?: never;
+      groupBy?: never;
+      items?: never;
+      justify?: never;
+      label?: never;
+      limit?: never;
+      markdown?: never;
+      messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      source?: never;
+      tags?: never;
+      wrap?: never;
+    })
+  /**
+   *  One question the user answers by picking options. The answer comes
+   *  back once, as the next input of the session. At most one per view.
+   */
+  | ({
+      type: 'choice';
+      /**
+       *  Names the question in the answer: lower-case letters, digits and
+       *  "-", at most 64.
+       */
+      choiceId: string;
+      /**  The question, as plain text. */
+      prompt: string;
+      options: ChoiceOption_Deserialize[];
+      /**  true lets the user pick several options. */
+      multiple?: boolean;
+    } & {
+      align?: never;
+      botId?: never;
+      channelId?: never;
+      chart?: never;
+      children?: never;
+      direction?: never;
+      events?: never;
+      expiresAt?: never;
+      gap?: never;
+      groupBy?: never;
+      items?: never;
+      justify?: never;
+      label?: never;
+      labels?: never;
+      limit?: never;
+      markdown?: never;
+      messageId?: never;
+      series?: never;
+      source?: never;
+      tags?: never;
+      title?: never;
+      unit?: never;
       wrap?: never;
     })
   /**  A nestable flex container of widgets. */
@@ -848,16 +1039,24 @@ export type Widget_Deserialize =
     } & {
       botId?: never;
       channelId?: never;
+      chart?: never;
+      choiceId?: never;
       events?: never;
       expiresAt?: never;
       groupBy?: never;
       items?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
+      unit?: never;
     });
 
 /**
@@ -873,7 +1072,9 @@ export type Widget_Serialize =
       align?: never;
       botId?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       events?: never;
       expiresAt?: never;
@@ -882,11 +1083,17 @@ export type Widget_Serialize =
       items?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
       title?: never;
+      unit?: never;
       wrap?: never;
     })
   /**  A chronological sequence of events. Great for "what happened" answers. */
@@ -894,7 +1101,9 @@ export type Widget_Serialize =
       align?: never;
       botId?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       expiresAt?: never;
       gap?: never;
@@ -902,11 +1111,17 @@ export type Widget_Serialize =
       items?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
+      unit?: never;
       wrap?: never;
     })
   /**
@@ -925,7 +1140,9 @@ export type Widget_Serialize =
       align?: never;
       botId?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       events?: never;
       expiresAt?: never;
@@ -933,9 +1150,15 @@ export type Widget_Serialize =
       items?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       tags?: never;
+      unit?: never;
       wrap?: never;
     })
   /**  A single channel message with surrounding context. */
@@ -948,7 +1171,9 @@ export type Widget_Serialize =
     } & {
       align?: never;
       botId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       events?: never;
       expiresAt?: never;
@@ -957,11 +1182,17 @@ export type Widget_Serialize =
       items?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
       title?: never;
+      unit?: never;
       wrap?: never;
     })
   /**
@@ -973,7 +1204,9 @@ export type Widget_Serialize =
       align?: never;
       botId?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       expiresAt?: never;
       gap?: never;
@@ -981,11 +1214,17 @@ export type Widget_Serialize =
       items?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
+      unit?: never;
       wrap?: never;
     })
   /**
@@ -999,7 +1238,9 @@ export type Widget_Serialize =
       align?: never;
       botId?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       events?: never;
       expiresAt?: never;
@@ -1007,11 +1248,17 @@ export type Widget_Serialize =
       groupBy?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
+      unit?: never;
       wrap?: never;
     })
   /**
@@ -1024,7 +1271,9 @@ export type Widget_Serialize =
       align?: never;
       botId?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       events?: never;
       expiresAt?: never;
@@ -1033,10 +1282,16 @@ export type Widget_Serialize =
       items?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
+      unit?: never;
       wrap?: never;
     })
   /**
@@ -1049,7 +1304,9 @@ export type Widget_Serialize =
       align?: never;
       botId?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       events?: never;
       expiresAt?: never;
@@ -1057,12 +1314,18 @@ export type Widget_Serialize =
       groupBy?: never;
       justify?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
       title?: never;
+      unit?: never;
       wrap?: never;
     })
   /**
@@ -1081,19 +1344,106 @@ export type Widget_Serialize =
     } & {
       align?: never;
       channelId?: never;
+      chart?: never;
       children?: never;
+      choiceId?: never;
       direction?: never;
       events?: never;
       gap?: never;
       groupBy?: never;
       items?: never;
       justify?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
       title?: never;
+      unit?: never;
+      wrap?: never;
+    })
+  /**
+   *  A bar or line chart of numbers the answer already holds. Each series
+   *  has one value per label, in label order. At most 50 labels and 8
+   *  series; labels and names are plain text.
+   */
+  | ({
+      type: 'chart';
+      title?: string;
+      chart: ChartKind;
+      /**  The categories along the axis. */
+      labels: string[];
+      series: ChartSeries[];
+      /**  The unit of every value, such as "h" or "USD". */
+      unit?: string;
+    } & {
+      align?: never;
+      botId?: never;
+      channelId?: never;
+      children?: never;
+      choiceId?: never;
+      direction?: never;
+      events?: never;
+      expiresAt?: never;
+      gap?: never;
+      groupBy?: never;
+      items?: never;
+      justify?: never;
+      label?: never;
+      limit?: never;
+      markdown?: never;
+      messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      source?: never;
+      tags?: never;
+      wrap?: never;
+    })
+  /**
+   *  One question the user answers by picking options. The answer comes
+   *  back once, as the next input of the session. At most one per view.
+   */
+  | ({
+      type: 'choice';
+      /**
+       *  Names the question in the answer: lower-case letters, digits and
+       *  "-", at most 64.
+       */
+      choiceId: string;
+      /**  The question, as plain text. */
+      prompt: string;
+      options: ChoiceOption_Serialize[];
+      /**  true lets the user pick several options. */
+      multiple?: boolean;
+    } & {
+      align?: never;
+      botId?: never;
+      channelId?: never;
+      chart?: never;
+      children?: never;
+      direction?: never;
+      events?: never;
+      expiresAt?: never;
+      gap?: never;
+      groupBy?: never;
+      items?: never;
+      justify?: never;
+      label?: never;
+      labels?: never;
+      limit?: never;
+      markdown?: never;
+      messageId?: never;
+      series?: never;
+      source?: never;
+      tags?: never;
+      title?: never;
+      unit?: never;
       wrap?: never;
     })
   /**  A nestable flex container of widgets. */
@@ -1110,14 +1460,22 @@ export type Widget_Serialize =
     } & {
       botId?: never;
       channelId?: never;
+      chart?: never;
+      choiceId?: never;
       events?: never;
       expiresAt?: never;
       groupBy?: never;
       items?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      multiple?: never;
+      options?: never;
+      prompt?: never;
+      series?: never;
       source?: never;
       tags?: never;
+      unit?: never;
     });

@@ -29,6 +29,10 @@ const RoutineSettings = lazyNamed(
   () => import('../routines/routine-settings'),
   'RoutineSettings'
 );
+const ExtensionsSettingsTab = lazyNamed(
+  () => import('../extensions/extensions-settings-tab'),
+  'ExtensionsSettingsTab'
+);
 
 /**
  * Shared forms for desktop panels and mobile sheet detail pages. `phone` is
@@ -93,6 +97,9 @@ export function SettingsTabContent(props: {
       </Show>
       <Show when={isCurrentTab('Connected')}>
         <IntegrationsPage />
+      </Show>
+      <Show when={isCurrentTab('Extensions')}>
+        <ExtensionsSettingsTab />
       </Show>
       <Show when={isCurrentTab('Desktop App')}>
         <DesktopApp />

@@ -1,0 +1,354 @@
+import { formatLocale, t } from '@app/lib/i18n';
+import { Badge, Button } from '@ui';
+import { For, type JSX, Show } from 'solid-js';
+import { pickText } from '../core/localized';
+import type {
+  ExtensionDetails,
+  ExtensionListing,
+  ExtensionRelease,
+  InstallState,
+} from '../core/types';
+import { errorText, platformLabel } from './labels';
+
+/** A card section: `h2` heading (S1) and its body. */
+export function Section(props: {
+  id: string;
+  title: string;
+  children: JSX.Element;
+}) {
+  return (
+    <section
+      aria-labelledby={`${props.id}-title`}
+      class="flex flex-col gap-2 border-t border-edge-muted pt-4"
+      data-section={props.id}
+    >
+      <h2 id={`${props.id}-title`} class="text-sm font-semibold text-ink">
+        {props.title}
+      </h2>
+      {props.children}
+    </section>
+  );
+}
+
+function formatDate(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(formatLocale(), {
+    dateStyle: 'medium',
+  }).format(date);
+}
+
+function formatTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat(formatLocale(), {
+    dateStyle: 'short',
+    timeStyle: 'short',
+  }).format(date);
+}
+
+export function WhatItDoes(props: {
+  listing: ExtensionListing;
+  language: string;
+}) {
+  return (
+    <Section id="what" title={t('extensions.sectionWhat')}>
+      <dl class="flex flex-col gap-2 text-sm">
+        <dt class="text-ink-muted">{t('extensions.task')}</dt>
+        <dd class="text-ink">{pickText(props.listing.task, props.language)}</dd>
+        <dt class="text-ink-muted">{t('extensions.example')}</dt>
+        <dd class="text-ink">
+          {pickText(props.listing.example, props.language)}
+        </dd>
+      </dl>
+    </Section>
+  );
+}
+
+const SUPPORT_KEYS = {
+  full: 'extensions.supportFull',
+  partial: 'extensions.supportPartial',
+  none: 'extensions.supportNone',
+} as const;
+
+/** Capabilities and a platform table with `th scope` (S11). */
+export function Capabilities(props: {
+  listing: ExtensionListing;
+  language: string;
+}) {
+  return (
+    <Section id="capabilities" title={t('extensions.sectionCapabilities')}>
+      <ul class="list-disc pl-5 text-sm text-ink">
+        <For each={props.listing.capabilities}>
+          {(capability) => <li>{pickText(capability, props.language)}</li>}
+        </For>
+      </ul>
+      <table class="w-full text-left text-sm">
+        <caption class="sr-only">{t('extensions.platformsCaption')}</caption>
+        <thead>
+          <tr>
+            <th scope="col" class="py-1 font-medium text-ink-muted">
+              {t('extensions.columnPlatform')}
+            </th>
+            <th scope="col" class="py-1 font-medium text-ink-muted">
+              {t('extensions.columnSupport')}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <For each={props.listing.platforms}>
+            {(entry) => (
+              <tr>
+                <th scope="row" class="py-1 font-normal text-ink">
+                  {platformLabel(entry.platform)}
+                </th>
+                <td class="py-1 text-ink">
+                  {t(SUPPORT_KEYS[entry.support])}
+                  <Show when={entry.note}>
+                    {(note) => (
+                      <span class="block text-xs text-ink-muted">
+                        {pickText(note(), props.language)}
+                      </span>
+                    )}
+                  </Show>
+                </td>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+    </Section>
+  );
+}
+
+export function Dependencies(props: {
+  listing: ExtensionListing;
+  language: string;
+}) {
+  const empty = () =>
+    props.listing.dependencies.length === 0 &&
+    props.listing.connections.length === 0;
+  return (
+    <Section id="dependencies" title={t('extensions.sectionDependencies')}>
+      <Show
+        when={!empty()}
+        fallback={
+          <p class="text-sm text-ink-muted">{t('extensions.noDependencies')}</p>
+        }
+      >
+        <ul class="flex flex-col gap-1 text-sm text-ink">
+          <For each={props.listing.connections}>
+            {(connection) => (
+              <li>
+                {connection.required
+                  ? t('extensions.connectionRequired', {
+                      name: pickText(connection.title, props.language),
+                    })
+                  : pickText(connection.title, props.language)}
+              </li>
+            )}
+          </For>
+          <For each={props.listing.dependencies}>
+            {(dependency) => (
+              <li>
+                {dependency.optional
+                  ? t('extensions.dependencyOptional', { name: dependency.id })
+                  : dependency.id}
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+    </Section>
+  );
+}
+
+function changesText(
+  release: ExtensionRelease,
+  language: string,
+  oldest: boolean
+): string {
+  if (release.changes) return pickText(release.changes, language);
+  return oldest ? t('extensions.firstRelease') : '';
+}
+
+/** Releases newest first; "Restore" sits on the previous release when the host allows it. */
+export function VersionList(props: {
+  releases: ExtensionRelease[];
+  activeVersion: string | null;
+  language: string;
+  rollbackVersion?: string;
+  onRollback?: () => void;
+}) {
+  return (
+    <Section id="versions" title={t('extensions.sectionVersions')}>
+      <ul class="flex flex-col gap-3 text-sm">
+        <For each={props.releases}>
+          {(release, index) => (
+            <li class="flex flex-col gap-1" data-version={release.version}>
+              <div class="flex items-center gap-2">
+                <span class="font-medium text-ink">{release.version}</span>
+                <Show when={release.version === props.activeVersion}>
+                  <Badge size="xs" variant="success">
+                    {t('extensions.versionCurrent')}
+                  </Badge>
+                </Show>
+                <Show when={release.revoked}>
+                  <Badge size="xs" variant="outline">
+                    {t('extensions.versionRevoked')}
+                  </Badge>
+                </Show>
+                <span class="text-xs text-ink-muted">
+                  {t('extensions.publishedOn', {
+                    date: formatDate(release.publishedAt),
+                  })}
+                </span>
+              </div>
+              <p class="text-ink-muted">
+                {changesText(
+                  release,
+                  props.language,
+                  index() === props.releases.length - 1
+                )}
+              </p>
+              <Show
+                when={
+                  props.onRollback &&
+                  release.version === props.rollbackVersion &&
+                  !release.revoked
+                }
+              >
+                <div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => props.onRollback?.()}
+                  >
+                    {t('extensions.rollbackTo', { version: release.version })}
+                  </Button>
+                </div>
+              </Show>
+            </li>
+          )}
+        </For>
+      </ul>
+    </Section>
+  );
+}
+
+const SOURCE_KEYS = {
+  adaptation: 'extensions.origin',
+  'clean-room': 'extensions.originCleanRoom',
+  original: 'extensions.originOriginal',
+} as const;
+
+export function SourceInfo(props: { details: ExtensionDetails }) {
+  const listing = () => props.details.listing;
+  const current = () =>
+    props.details.releases.find((r) => r.version === listing().version);
+  return (
+    <Section id="source" title={t('extensions.sectionSource')}>
+      <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+        <dt class="text-ink-muted">{t('extensions.publisher')}</dt>
+        <dd class="text-ink">
+          {listing().publisher.name}
+          <Show when={listing().publisher.verified}>
+            <span class="ml-2 text-xs text-ink-muted">
+              {t('extensions.publisherVerified')}
+            </span>
+          </Show>
+        </dd>
+        <dt class="text-ink-muted">{t(SOURCE_KEYS[listing().source.kind])}</dt>
+        <dd class="text-ink">{listing().source.upstreamName ?? ''}</dd>
+        <dt class="text-ink-muted">{t('extensions.license')}</dt>
+        <dd class="text-ink">{listing().license}</dd>
+        <dt class="text-ink-muted">{t('extensions.version')}</dt>
+        <dd class="text-ink">{listing().version}</dd>
+        <Show when={current()}>
+          {(release) => (
+            <>
+              <dt class="text-ink-muted">{t('extensions.contentHash')}</dt>
+              <dd class="truncate font-mono text-xs text-ink">
+                {release().contentHash}
+              </dd>
+            </>
+          )}
+        </Show>
+      </dl>
+      <p class="text-sm text-ink">
+        {props.details.verification.status === 'verified'
+          ? t('extensions.signatureVerified')
+          : t('extensions.signatureUnverified')}
+      </p>
+    </Section>
+  );
+}
+
+const HEALTH_KEYS = {
+  ok: 'extensions.healthOk',
+  degraded: 'extensions.healthDegraded',
+  failed: 'extensions.healthFailed',
+} as const;
+
+/** Health, last error code and the last operation id, without secrets. */
+export function Diagnostics(props: {
+  state: InstallState;
+  language: string;
+  checking: boolean;
+  onRecheck: () => void;
+}) {
+  const health = () => props.state.health;
+  return (
+    <Section id="diagnostics" title={t('extensions.sectionHealth')}>
+      <div role="status" class="flex flex-col gap-1 text-sm">
+        <p class="text-ink" data-health={health().status}>
+          {t(HEALTH_KEYS[health().status])}
+        </p>
+        <Show when={health().code}>
+          {(code) => (
+            <p class="text-ink-muted">
+              {t('extensions.healthErrorCode', { code: code() })}{' '}
+              {errorText(code())}
+            </p>
+          )}
+        </Show>
+        <Show when={health().message}>
+          {(message) => (
+            <p class="text-ink-muted">{pickText(message(), props.language)}</p>
+          )}
+        </Show>
+        <Show when={health().checkedAt}>
+          {(checkedAt) => (
+            <p class="text-xs text-ink-muted">
+              {t('extensions.healthLastCheck', {
+                time: formatTime(checkedAt()),
+              })}
+            </p>
+          )}
+        </Show>
+        <Show when={props.state.lastOperation}>
+          {(operation) => (
+            <p class="text-xs text-ink-muted">
+              {t('extensions.lastOperation', {
+                id: operation().operationId,
+                status: operation().status,
+              })}
+            </p>
+          )}
+        </Show>
+      </div>
+      <div>
+        <Button
+          type="button"
+          size="sm"
+          variant="secondary"
+          disabled={props.checking}
+          onClick={() => props.onRecheck()}
+        >
+          {t('extensions.recheck')}
+        </Button>
+      </div>
+    </Section>
+  );
+}

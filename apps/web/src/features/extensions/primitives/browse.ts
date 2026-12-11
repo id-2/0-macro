@@ -1,0 +1,106 @@
+import {
+  type Accessor,
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  onCleanup,
+} from 'solid-js';
+import type {
+  CatalogInput,
+  ExtensionsSource,
+} from '../context/extensions-context';
+import { type ExtensionCardModel, toCardModel } from '../core/card-model';
+import type { ExtensionsTab } from '../core/route';
+import type { ExtensionFailure, ExtensionPlatform } from '../core/types';
+
+/** Pause after typing before the query goes to the service (DSH value). */
+export const SEARCH_DEBOUNCE_MS = 250;
+
+export type BrowseView =
+  | { t: 'loading' }
+  | { t: 'error'; failure: ExtensionFailure }
+  | { t: 'empty' }
+  | { t: 'no-match'; query: string }
+  | {
+      t: 'ready';
+      cards: ExtensionCardModel[];
+      /** A refetch failed; the earlier cards stay. */
+      failure?: ExtensionFailure;
+    };
+
+export type BrowseInput = {
+  profileId: Accessor<string | undefined>;
+  tab: Accessor<ExtensionsTab>;
+  query: Accessor<string>;
+  filters: Accessor<
+    Pick<CatalogInput, 'category' | 'compat' | 'platform' | 'access'>
+  >;
+};
+
+export type BrowseState = {
+  view: Accessor<BrowseView>;
+  /** The query the shown results answer, after the pause. */
+  settledQuery: Accessor<string>;
+  retry(): void;
+};
+
+function scopeOf(tab: ExtensionsTab): CatalogInput['scope'] {
+  if (tab === 'installed') return 'installed';
+  if (tab === 'updates') return 'updates';
+  return 'all';
+}
+
+export function createBrowse(
+  source: Pick<ExtensionsSource, 'catalog'>,
+  input: BrowseInput,
+  display: { language: Accessor<string>; device: ExtensionPlatform }
+): BrowseState {
+  const [settledQuery, setSettledQuery] = createSignal(input.query().trim());
+  createEffect(
+    on(
+      () => input.query().trim(),
+      (query) => {
+        const timer = setTimeout(
+          () => setSettledQuery(query),
+          SEARCH_DEBOUNCE_MS
+        );
+        onCleanup(() => clearTimeout(timer));
+      },
+      { defer: true }
+    )
+  );
+
+  const catalog = source.catalog(() => {
+    const profileId = input.profileId();
+    if (!profileId) return undefined;
+    return {
+      profileId,
+      query: settledQuery(),
+      scope: scopeOf(input.tab()),
+      ...input.filters(),
+    };
+  });
+
+  const view = createMemo((): BrowseView => {
+    const items = catalog.data();
+    const failure = catalog.failure();
+    if (items === undefined) {
+      if (failure) return { t: 'error', failure };
+      return { t: 'loading' };
+    }
+    if (items.length === 0) {
+      const query = settledQuery();
+      return query ? { t: 'no-match', query } : { t: 'empty' };
+    }
+    return {
+      t: 'ready',
+      cards: items.map((item) =>
+        toCardModel(item, display.language(), display.device)
+      ),
+      failure,
+    };
+  });
+
+  return { view, settledQuery, retry: catalog.retry };
+}

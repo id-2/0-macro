@@ -12,7 +12,9 @@ import type {
 import { AgentUpdates } from './widgets/AgentUpdates';
 import { BotCredential } from './widgets/BotCredential';
 import { Cards } from './widgets/Cards';
+import { Chart } from './widgets/Chart';
 import { ChannelMessage } from './widgets/ChannelMessage';
+import { Choice } from './widgets/Choice';
 import { Events } from './widgets/Events';
 import { List } from './widgets/List';
 import { Md } from './widgets/Md';
@@ -37,6 +39,8 @@ export function Render(props: { node: Widget }): JSX.Element {
     .with({ type: 'tags' }, (n) => <Tags {...n} />)
     .with({ type: 'agentUpdates' }, (n) => <AgentUpdates {...n} />)
     .with({ type: 'botCredential' }, (n) => <BotCredential {...n} />)
+    .with({ type: 'chart' }, (n) => <Chart {...n} />)
+    .with({ type: 'choice' }, (n) => <Choice {...n} />)
     .with({ type: 'container' }, (n) => <Container node={n} />)
     .exhaustive();
 }

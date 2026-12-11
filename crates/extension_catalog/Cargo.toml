@@ -1,0 +1,36 @@
+[package]
+name = "extension_catalog"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Signed catalog of Rox extensions: index, revocation list, release records, Ed25519 signatures, curator CLI"
+
+[features]
+# The curator CLI (`cargo x extensions`). The library never needs clap, and the
+# management service links only the library.
+cli = ["dep:clap"]
+
+[[bin]]
+name = "extension-catalog"
+path = "src/bin/extension_catalog.rs"
+required-features = ["cli"]
+
+[dependencies]
+base64 = { workspace = true }
+chrono = { workspace = true }
+clap = { workspace = true, optional = true }
+ed25519-dalek = { workspace = true }
+extension_manifest = { path = "../extension_manifest" }
+flate2 = { workspace = true }
+hex = { workspace = true }
+rand = { workspace = true }
+schemars = { workspace = true }
+semver = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+tar = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

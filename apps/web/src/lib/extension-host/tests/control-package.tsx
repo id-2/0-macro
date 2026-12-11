@@ -1,0 +1,310 @@
+/**
+ * Test packages. `test.control` declares one contribution of each of the
+ * twelve kinds (9 v0.1 + 3 v0.2); `test.throwing` fails in `activate`. Neither
+ * is one of the shipped packages, and no host file names them.
+ */
+import { createSignal } from 'solid-js';
+import { vi } from 'vitest';
+import type {
+  CommandRow,
+  EffectiveSetState,
+  NotificationFeed,
+  SessionUpdateFeed,
+} from '../context/contracts';
+import type {
+  EffectiveSet,
+  EnabledPackage,
+  ExtensionEntry,
+  ExtensionModule,
+  HostManifest,
+} from '../core/types';
+
+export const CONTROL_ID = 'test.control';
+export const THROWING_ID = 'test.throwing';
+
+export const CONTROL_MANIFEST: HostManifest = {
+  manifestVersion: '0.2',
+  id: CONTROL_ID,
+  publisher: { id: 'test', name: 'Test' },
+  version: '1.0.0',
+  display: {
+    nameKey: 'name',
+    summaryKey: 'summary',
+    descriptionKey: 'description',
+  },
+  compatibility: {
+    rox: { min: '2026.1.0.0', below: '2027.1.0.0' },
+    sdk: { min: '0.1.0', below: '0.2.0' },
+  },
+  platforms: ['web', 'desktop', 'ios', 'android'],
+  locales: { namespace: 'extTestControl', supported: ['en', 'ru'] },
+  permissions: [
+    { capability: 'tasks.read', reasonKey: 'tasksReason' },
+    {
+      capability: 'tasks.write',
+      reasonKey: 'tasksWriteReason',
+      optional: true,
+    },
+    {
+      capability: 'sessions.read',
+      reasonKey: 'sessionsReadReason',
+      optional: true,
+    },
+    {
+      capability: 'sessions.write',
+      reasonKey: 'sessionsWriteReason',
+      optional: true,
+    },
+  ],
+  settings: [
+    {
+      type: 'string',
+      key: 'note',
+      labelKey: 'settingNote',
+      maxLength: 200,
+      default: 'initial',
+    },
+  ],
+  license: 'MIT',
+  source: { kind: 'original' },
+  contributions: [
+    {
+      kind: 'panel',
+      id: 'control-panel',
+      titleKey: 'panelTitle',
+      placement: 'side-panel',
+      objectTypes: ['document'],
+      handler: 'controlPanel',
+    },
+    {
+      kind: 'objectAction',
+      id: 'control-action',
+      titleKey: 'actionTitle',
+      objectTypes: ['document', 'task'],
+      selection: 'multiple',
+      handler: 'controlAction',
+    },
+    {
+      kind: 'command',
+      id: 'control-command',
+      titleKey: 'commandTitle',
+      handler: 'controlCommand',
+    },
+    {
+      kind: 'settingsPage',
+      id: 'control-settings',
+      titleKey: 'settingsTitle',
+      handler: 'controlSettings',
+    },
+    {
+      kind: 'chatCard',
+      id: 'control-card',
+      tool: 'control-tool',
+      render: 'component',
+      handler: 'controlCard',
+    },
+    {
+      kind: 'eventHandler',
+      id: 'control-events',
+      events: ['notification.received', 'session.updated'],
+      runsOn: 'web',
+      handler: 'onNotification',
+    },
+    {
+      kind: 'agentTool',
+      id: 'control-tool',
+      titleKey: 'toolTitle',
+      description: 'Returns the control value.',
+      hint: 'readonly',
+      inputSchema: { type: 'object', properties: {} },
+      requires: ['tasks.read'],
+      handler: 'controlTool',
+    },
+    {
+      kind: 'backgroundTask',
+      id: 'control-task',
+      everySeconds: 60,
+      requires: ['tasks.read'],
+      handler: 'controlTask',
+    },
+    {
+      kind: 'executorAdapter',
+      id: 'control-adapter',
+      titleKey: 'adapterTitle',
+      scheme: 'control',
+      handler: 'controlAdapter',
+    },
+    {
+      kind: 'beforeToolCallAdvisor',
+      id: 'control-advisor',
+      titleKey: 'advisorTitle',
+      handler: 'controlAdvisor',
+    },
+    {
+      kind: 'styleSlot',
+      id: 'control-style',
+      titleKey: 'styleTitle',
+      slot: 'chat-surface',
+      allowedTokens: ['--rox-chat-bg'],
+      tokens: { '--rox-chat-bg': 'transparent' },
+    },
+    {
+      kind: 'sidebarGroup',
+      id: 'control-sidebar-group',
+      titleKey: 'sidebarGroupTitle',
+      target: 'conversations',
+      handler: 'controlSidebarGroup',
+    },
+  ],
+};
+
+export const THROWING_MANIFEST: HostManifest = {
+  ...CONTROL_MANIFEST,
+  id: THROWING_ID,
+  locales: { namespace: 'extTestThrowing', supported: ['en', 'ru'] },
+  permissions: [],
+  contributions: [
+    {
+      kind: 'command',
+      id: 'throwing-command',
+      titleKey: 'commandTitle',
+      handler: 'throwingCommand',
+    },
+  ],
+};
+
+/** Spies shared by the control module, reset per test. */
+export function createControlSpies() {
+  return {
+    activate: vi.fn(),
+    deactivate: vi.fn(),
+    command: vi.fn(),
+    action: vi.fn(),
+    notification: vi.fn(),
+    renderPanel: vi.fn(),
+  };
+}
+
+export type ControlSpies = ReturnType<typeof createControlSpies>;
+
+export function controlModule(spies: ControlSpies): ExtensionModule {
+  return {
+    activate: spies.activate,
+    deactivate: spies.deactivate,
+    handlers: {
+      controlPanel: () => {
+        spies.renderPanel();
+        return <p data-testid="control-panel">control panel</p>;
+      },
+      controlAction: spies.action,
+      controlCommand: spies.command,
+      controlSettings: () => <p data-testid="control-settings">settings</p>,
+      controlCard: () => <p data-testid="control-card">card</p>,
+      onNotification: (_host: unknown, event: unknown) =>
+        spies.notification(event),
+      controlSidebarGroup: () => [],
+    },
+  };
+}
+
+export const THROWING_MODULE: ExtensionModule = {
+  activate: () => {
+    throw new Error('activate failed on purpose');
+  },
+  handlers: { throwingCommand: () => {} },
+};
+
+export function controlEntries(spies: ControlSpies) {
+  const loadControl = vi.fn(async () => ({ default: controlModule(spies) }));
+  const loadThrowing = vi.fn(async () => ({ default: THROWING_MODULE }));
+  const entries: ExtensionEntry[] = [
+    { id: CONTROL_ID, version: '1.0.0', load: loadControl },
+    { id: THROWING_ID, version: '1.0.0', load: loadThrowing },
+  ];
+  return { entries, loadControl, loadThrowing };
+}
+
+export function profileSet(
+  profileId: string,
+  packages: EffectiveSet['packages']
+): EffectiveSetState {
+  return {
+    status: 'ready',
+    set: {
+      identity: { userId: 'user-1', teamId: undefined, profileId },
+      packages,
+    },
+  };
+}
+
+export const CONTROL_ENABLED: EnabledPackage = {
+  id: CONTROL_ID,
+  version: '1.0.0',
+  installId: 'install-control',
+  grantedCapabilities: ['tasks.read'],
+};
+
+export const THROWING_ENABLED: EnabledPackage = {
+  id: THROWING_ID,
+  version: '1.0.0',
+  installId: 'install-throwing',
+  grantedCapabilities: [],
+};
+
+/** Enablement source the test drives, standing in for P7's query. */
+export function createFakeEnablement(initial: EffectiveSetState) {
+  const [effectiveSet, setEffectiveSet] = createSignal(initial);
+  return { source: { effectiveSet }, setEffectiveSet };
+}
+
+/** Notification feed that counts live subscriptions. */
+export function createFakeNotifications() {
+  const listeners = new Set<(n: { id: string; entityId?: string }) => void>();
+  const feed: NotificationFeed = {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  return {
+    feed,
+    count: () => listeners.size,
+    push: (id: string) => {
+      for (const listener of [...listeners]) listener({ id });
+    },
+  };
+}
+
+/** Session-update feed that counts live subscriptions, for `session.updated`. */
+export function createFakeSessionUpdates() {
+  const listeners = new Set<
+    (u: { sessionId: string; status: string }) => void
+  >();
+  const feed: SessionUpdateFeed = {
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  return {
+    feed,
+    count: () => listeners.size,
+    push: (sessionId: string, status: string) => {
+      for (const listener of [...listeners]) listener({ sessionId, status });
+    },
+  };
+}
+
+/** Command sink that records palette rows, for tests that skip the hotkey tree. */
+export function createFakeCommands() {
+  const rows = new Map<string, CommandRow>();
+  return {
+    sink: {
+      register(row: CommandRow) {
+        rows.set(row.key, row);
+        return () => rows.delete(row.key);
+      },
+    },
+    rows,
+  };
+}

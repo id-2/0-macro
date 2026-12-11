@@ -1,5 +1,7 @@
 import { createCrmEntityActionItems } from '@app/features/crm/crm-action-items';
 import { EntityAppearanceMenu } from '@app/features/entity-appearance/appearance-menu';
+import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
+import { extensionObjectActionGroup } from '@app/lib/extension-host/views/extension-object-actions';
 import {
   type EntityActionListState,
   type EntityActionNavigationHandler,
@@ -158,6 +160,7 @@ export function createSoupEntityActions(
   isFavorited: (entity: EntityData) => boolean;
 } {
   const analytics = useAnalytics();
+  const extensionHost = useOptionalExtensionHost();
   const appearanceFlag = useFeatureFlag(enableEntityAppearance);
   const userId = useUserId();
   const changeIcon = useChangeEntityIcon();
@@ -783,6 +786,7 @@ export function createSoupEntityActions(
       { id: 'middle', items: middleItems },
       { id: 'sender', items: senderItems },
       { id: 'crm', items: crmItems },
+      extensionObjectActionGroup(extensionHost, entities),
       { id: 'delete', items: deleteItems },
     ].filter((group) => group.items.length > 0);
   };

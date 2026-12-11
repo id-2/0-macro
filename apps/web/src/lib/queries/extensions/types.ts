@@ -1,0 +1,317 @@
+/**
+ * Wire shapes of the extension management API that `document_storage_service`
+ * serves under `/extensions` (the router in `crates/extensions/src/inbound/http`,
+ * schemas `Extension*` in its OpenAPI document). JSON fields are camelCase and
+ * enum values snake_case. When the generated `@service-storage` client carries
+ * these schemas, these hand-written types become re-exports of it.
+ *
+ * Identity always comes from the bearer token. Every profile id in a path or
+ * query is access-checked by the service; a foreign or missing profile answers
+ * 404 `not_found`.
+ */
+
+/** `ExtensionErrorCode`: the management subset of contract 6.6. */
+export type ExtensionErrorCode =
+  | 'not_found'
+  | 'forbidden'
+  | 'policy_denied'
+  | 'program_cannot_consent'
+  | 'consent_missing'
+  | 'catalog_stale'
+  | 'catalog_untrusted'
+  | 'unknown_package'
+  | 'release_unknown'
+  | 'release_revoked'
+  | 'release_not_bundled'
+  | 'integrity_failed'
+  | 'plan_stale'
+  | 'plan_expired'
+  | 'idempotency_key_reused'
+  | 'operation_in_progress'
+  | 'too_late'
+  | 'has_dependents'
+  | 'not_installed'
+  | 'no_previous_version'
+  | 'dependency_missing'
+  | 'dependency_version_out_of_range'
+  | 'dependency_cycle'
+  | 'conflict_declared'
+  | 'capability_unknown'
+  | 'capability_unavailable'
+  | 'sdk_too_old'
+  | 'sdk_too_new'
+  | 'rox_too_old'
+  | 'rox_too_new'
+  | 'platform_unsupported'
+  | 'invalid_input'
+  | 'host_unavailable';
+
+/** `ExtensionFailure`: the body of every non-2xx answer. */
+export type ExtensionFailureDto = { code: ExtensionErrorCode };
+
+/** `GET /extensions/catalog` query. */
+export type CatalogQuery = {
+  query?: string;
+  category?: string;
+  profileId?: string;
+};
+
+/** `ExtensionCatalogItem`. Names are message keys of the package namespace. */
+export type CatalogItemDto = {
+  packageId: string;
+  nameKey: string;
+  summaryKey: string;
+  publisher: string;
+  latestVersion: string;
+  categories: string[];
+  installedVersion: string | null;
+};
+
+/** `ExtensionCatalogPage`. */
+export type CatalogPageDto = {
+  items: CatalogItemDto[];
+  total: number;
+  shown: number;
+};
+
+/** `ExtensionPermissionRequirement`. */
+export type PermissionRequirementDto = {
+  capability: string;
+  scope: string;
+  reasonKey: string;
+  granted: boolean;
+};
+
+/** `ExtensionPart`. */
+export type PartDto = { id: string; nameKey: string; enabled: boolean };
+
+/** `ExtensionPackageDetail`: `GET /extensions/catalog/{package}?profileId`. */
+export type PackageDetailDto = {
+  item: CatalogItemDto;
+  /** Newest first, at most two (lead decision 2). */
+  bundledVersions: string[];
+  parts: PartDto[];
+  permissions: PermissionRequirementDto[];
+  dependencies: string[];
+};
+
+/** `ExtensionProfileKind`. */
+export type ProfileKindDto = 'personal' | 'team';
+
+/** `ExtensionProfile`: one row of `GET /extensions/profiles`. */
+export type ProfileDto = {
+  profileId: string;
+  kind: ProfileKindDto;
+  teamId: string | null;
+  name: string;
+  isDefault: boolean;
+  selected: boolean;
+  canManage: boolean;
+  revision: number;
+  installs: number;
+};
+
+/** `ExtensionChangeKind`. */
+export type ChangeKindDto =
+  | 'install'
+  | 'enable'
+  | 'disable'
+  | 'update'
+  | 'rollback'
+  | 'remove'
+  | 'configure'
+  | 'grant';
+
+/** `ExtensionChange`. Unknown fields are refused with 400 `invalid_input`. */
+export type ChangeDto = {
+  kind: ChangeKindDto;
+  packageId: string;
+  version?: string | null;
+  parts?: string[] | null;
+  capabilities?: string[] | null;
+  settings?: Record<string, unknown> | null;
+};
+
+/** `ExtensionPlanRequest`: 1 to 16 changes. */
+export type PlanRequestDto = { changes: ChangeDto[] };
+
+/** `ExtensionRestartScope`. */
+export type RestartScopeDto =
+  | 'none'
+  | 'client_reload'
+  | 'agent_session'
+  | 'computer';
+
+/** `ExtensionPermissionDelta`. */
+export type PermissionDeltaDto = {
+  packageId: string;
+  capability: string;
+  scope: string;
+};
+
+/** `ExtensionPlanEffect` (contract 6.5). */
+export type PlanEffectDto = {
+  newDependencies: string[];
+  dependentsAffected: string[];
+  permissionsAdded: PermissionDeltaDto[];
+  permissionsRemoved: PermissionDeltaDto[];
+  widens: boolean;
+  blastRadius: {
+    profileKind: ProfileKindDto;
+    membersAffected: number;
+    agentsAffected: number;
+    computersAffected: number;
+  };
+  restart: RestartScopeDto;
+  removalConsequences: string[];
+  policyDecisions: string[];
+  blockedBy: { code: string; packageId: string }[];
+};
+
+/** `ExtensionPlan`: `POST /extensions/profiles/{profile}/plans`. */
+export type PlanDto = {
+  planId: string;
+  profileId: string;
+  digest: string;
+  changes: ChangeDto[];
+  effect: PlanEffectDto;
+  consent: 'not_required' | 'required';
+  expiresAt: string;
+};
+
+/** `ExtensionConsentRequest`. */
+export type ConsentRequestDto = { digest: string };
+
+/** `ExtensionConsentReceipt`. */
+export type ConsentReceiptDto = { consentId: string; expiresAt: string };
+
+/** `ExtensionPlanConfirmation`: body of every apply route. */
+export type PlanConfirmationDto = { planId: string; digest: string };
+
+/** `ExtensionApplication`. */
+export type ApplicationDto =
+  | 'applied'
+  | 'restart_pending'
+  | 'confirmation_required'
+  | 'refused'
+  | 'failed'
+  | 'cancelled'
+  | 'unknown';
+
+/** `ExtensionApplyOutcome`. A repeat of the same apply returns the stored one. */
+export type ApplyOutcomeDto = {
+  planId: string;
+  application: ApplicationDto;
+  changed: boolean;
+  code: string | null;
+  restored: boolean | null;
+  restart: RestartScopeDto;
+  activeVersion: string | null;
+};
+
+/** `ExtensionPermission`: one row of `GET /extensions/profiles/{profile}/permissions`. */
+export type PermissionDto = {
+  installId: string;
+  packageId: string;
+  capability: string;
+  scope: string;
+  audience: string;
+  grantedForVersion: string;
+  grantedAt: string;
+  expiresAt: string | null;
+};
+
+/** `ExtensionRevokeRequest`: 1 to 64 capabilities. */
+export type RevokeRequestDto = { operationId: string; capabilities: string[] };
+
+/** `ExtensionRevokeOutcome`. */
+export type RevokeOutcomeDto = {
+  operationId: string;
+  revoked: string[];
+  stoppedLeases: number;
+  deactivatedParts: string[];
+};
+
+/** `ExtensionHealthStatus`. */
+export type HealthStatusDto = 'ok' | 'degraded' | 'failed';
+
+/** `ExtensionInstallHealth`: one row of `GET /extensions/profiles/{profile}/diagnostics`. */
+export type InstallHealthDto = {
+  installId: string;
+  packageId: string;
+  /** `installing`, `installed`, `needs_attention`, `removing`, `removed`. */
+  state: string;
+  enabled: boolean;
+  restartPending: RestartScopeDto;
+  activeVersion: string | null;
+  previousVersion: string | null;
+  status: HealthStatusDto;
+  lastOperation: {
+    operationId: string;
+    phase: string;
+    code: string | null;
+  } | null;
+  lastError: { code: string; at: string } | null;
+  registrations: {
+    agentTools: number;
+    serverEventHandlers: number;
+    backgroundTasks: number;
+    executorAdapters: number;
+  };
+  leases: { active: number; cleanupDue: number };
+};
+
+/** `GET /extensions/profiles/{profile}/audit` query. */
+export type AuditQuery = {
+  cursor?: string;
+  limit?: number;
+  packageId?: string;
+};
+
+/** `ExtensionAuditEntry`. */
+export type AuditEntryDto = {
+  id: string;
+  occurredAt: string;
+  correlationId: string | null;
+  operationId: string | null;
+  actorId: string | null;
+  installId: string | null;
+  packageId: string | null;
+  version: string | null;
+  action: string;
+  decision: string;
+  resultCode: string | null;
+};
+
+/** `ExtensionAuditPage`. */
+export type AuditPageDto = {
+  entries: AuditEntryDto[];
+  nextCursor: string | null;
+};
+
+/** `ExtensionEffectivePackage`: one active install row of `GET /extensions/effective`. */
+export type EffectivePackageDto = {
+  packageId: string;
+  version: string;
+  installId: string;
+  grantedCapabilities: string[];
+};
+
+/** `ExtensionEffectiveSet`: `GET /extensions/effective` (contract 6.2 & 6.5). */
+export type EffectiveSetDto = {
+  userId?: string;
+  teamId?: string | null;
+  profileId: string;
+  packages: EffectivePackageDto[];
+};
+
+/** The six apply routes, one per change kind that has one. */
+export const APPLY_ROUTES = [
+  'install',
+  'enable',
+  'disable',
+  'update',
+  'rollback',
+  'remove',
+] as const;
+export type ApplyRoute = (typeof APPLY_ROUTES)[number];

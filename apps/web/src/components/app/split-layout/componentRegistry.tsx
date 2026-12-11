@@ -31,6 +31,10 @@ const PasswordsRouteView = lazyNamed(
   () => import('@app/features/passwords/route-views'),
   'PasswordsRouteView'
 );
+const ExtensionsRouteView = lazyNamed(
+  () => import('@app/features/extensions/route-views'),
+  'ExtensionsRouteView'
+);
 const ActivityRouteView = lazyNamed(
   () => import('@app/features/activity/route-views'),
   'ActivityRouteView'
@@ -290,6 +294,11 @@ registerComponent('activity', () => <ActivityRouteView />);
 registerComponent(
   'passwords',
   () => <PasswordsRouteView />,
+  () => composableLayout()
+);
+registerComponent(
+  'extensions',
+  () => <ExtensionsRouteView />,
   () => composableLayout()
 );
 registerComponent(
@@ -611,6 +620,23 @@ registerComponent(
   'ui',
   lazy(() => import('@app/features/ui-gallery/UiGallery'))
 );
+
+// Every extension `panel` with placement `rail` or `split` opens in this one
+// component (params `extension`, `view`); route `ext/:extensionId/:viewId`
+// shows the same view as a page. A disabled package's restored pane
+// shows the "extension is off" state; the host registry decides, not this map.
+const ExtensionViewPane = lazyNamed(
+  () => import('@app/lib/extension-host/views/extension-view-pane'),
+  'ExtensionViewPane'
+);
+registerComponent('extension-view', (params) => (
+  <ExtensionViewPane
+    params={{
+      extension: typeof params.extension === 'string' ? params.extension : '',
+      view: typeof params.view === 'string' ? params.view : '',
+    }}
+  />
+));
 
 registerComponent(
   'create-menu-demo',
