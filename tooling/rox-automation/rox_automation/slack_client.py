@@ -39,6 +39,7 @@ class SlackClient:
             headers={
                 "Authorization": f"Bearer {token}",
                 "Content-Type": "application/json; charset=utf-8",
+                "User-Agent": "rox-automation/1.0",
             },
             method="POST",
         )
@@ -69,7 +70,7 @@ class SlackClient:
         qs = urllib.parse.urlencode({"channel": channel, "message_ts": message_ts})
         req = urllib.request.Request(
             f"{self.API_BASE}/chat.getPermalink?{qs}",
-            headers={"Authorization": f"Bearer {self.bot_token}"},
+            headers={"Authorization": f"Bearer {self.bot_token}", "User-Agent": "rox-automation/1.0"},
             method="GET",
         )
         try:
