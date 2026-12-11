@@ -37,6 +37,7 @@ export interface StackEnv {
   readonly headSha: string;
   readonly seedLinks: Partial<Record<Stage1Persona, string>>;
   readonly storageStates: Partial<Record<Stage1Persona, string>>;
+  readonly sessionTokens: Partial<Record<Stage1Persona, string>>;
   readonly userApiKeys: Partial<Record<Stage1Persona, string>>;
 }
 
@@ -80,9 +81,30 @@ export function loadStackEnv(): StackEnv {
     }
   }
 
+  let sessionTokens: Partial<Record<Stage1Persona, string>> = {};
+  if (process.env.ROX_SESSION_TOKENS_JSON) {
+    try {
+      sessionTokens = JSON.parse(process.env.ROX_SESSION_TOKENS_JSON);
+    } catch {
+      if (fs.existsSync(process.env.ROX_SESSION_TOKENS_JSON)) {
+        sessionTokens = JSON.parse(
+          fs.readFileSync(process.env.ROX_SESSION_TOKENS_JSON, 'utf8')
+        );
+      }
+    }
+  }
+
   let userApiKeys: Partial<Record<Stage1Persona, string>> = {};
   if (process.env.ROX_USER_API_KEYS_JSON) {
-    userApiKeys = JSON.parse(process.env.ROX_USER_API_KEYS_JSON);
+    try {
+      userApiKeys = JSON.parse(process.env.ROX_USER_API_KEYS_JSON);
+    } catch {
+      if (fs.existsSync(process.env.ROX_USER_API_KEYS_JSON)) {
+        userApiKeys = JSON.parse(
+          fs.readFileSync(process.env.ROX_USER_API_KEYS_JSON, 'utf8')
+        );
+      }
+    }
   }
 
   return {
@@ -93,6 +115,7 @@ export function loadStackEnv(): StackEnv {
     headSha: process.env.ROX_HEAD_SHA ?? 'unknown',
     seedLinks,
     storageStates,
+    sessionTokens,
     userApiKeys,
   };
 }
@@ -218,7 +241,9 @@ export async function openPersonaSession(
 ): Promise<PersonaSession> {
   const origin = personaOrigin(env.proxyOrigin, persona);
   const storageStatePath = env.storageStates[persona];
-  const bearerToken = env.userApiKeys[persona];
+  const bearerToken =
+    env.sessionTokens[persona] ??
+    (storageStatePath ? env.userApiKeys[persona] : undefined);
   const extraHTTPHeaders: Record<string, string> = {
     'Accept-Language': 'ru-RU,ru;q=0.9,en;q=0.5',
     ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
