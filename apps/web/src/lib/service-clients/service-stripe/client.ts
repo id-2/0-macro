@@ -18,7 +18,7 @@ function getGaClientId(): Promise<string | undefined> {
 
     const timeout = setTimeout(() => resolve(undefined), 500);
 
-    gtag('get', 'G-52HPEL3FTV', 'client_id', (clientId) => {
+    gtag('get', (import.meta.env.VITE_ROX_GA_ID ?? ''), 'client_id', (clientId) => {
       clearTimeout(timeout);
       resolve(typeof clientId === 'string' ? clientId : undefined);
     });

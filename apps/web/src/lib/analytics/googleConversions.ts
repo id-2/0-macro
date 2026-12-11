@@ -14,7 +14,7 @@
  */
 
 /** Google Ads account ID (the `AW-...` prefix). */
-export const GOOGLE_ADS_ID = 'AW-11035820781';
+export const GOOGLE_ADS_ID = (import.meta.env.VITE_ROX_GOOGLE_ADS_ID ?? '');
 
 /**
  * Per-action conversion labels from the Ads UI.
@@ -25,9 +25,9 @@ export const GOOGLE_ADS_ID = 'AW-11035820781';
  */
 export const GOOGLE_CONVERSION_LABELS = {
   /** Mobile web email capture — user submitted email to receive desktop link. */
-  mobile_web_lead: 'lCHSCIntvaccEO2FpY4p',
+  mobile_web_lead: '',
   /** Onboarding completed (post-Stripe for paid tiers, direct for free). */
-  signup: 'Gk2rCI7svaccEO2FpY4p',
+  signup: '',
 } as const;
 
 export type GoogleConversionAction = keyof typeof GOOGLE_CONVERSION_LABELS;

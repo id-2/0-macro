@@ -7,14 +7,14 @@ import { isProductionMetaHost } from './metaHost';
 const siteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
 
 describe('production Meta pixel host', () => {
-  it('allows only the production site', () => {
-    expect(isProductionMetaHost('macro.com')).toBe(true);
-    expect(isProductionMetaHost('www.macro.com')).toBe(true);
+  it('allows only the production Rox site', () => {
+    expect(isProductionMetaHost('rox.one')).toBe(true);
+    expect(isProductionMetaHost('www.rox.one')).toBe(true);
     for (const host of [
-      'dev.macro.com',
-      'staging.macro.com',
-      'branch-abc-preview.macro.com',
-      'macro-dev.zeta.health',
+      'dev.rox.one',
+      'staging.rox.one',
+      'macro.com',
+      'www.macro.com',
       'localhost',
       '127.0.0.1',
     ]) {
@@ -22,13 +22,10 @@ describe('production Meta pixel host', () => {
     }
   });
 
-  it('uses the same allowlist in the pages that load the pixel before the bundle', () => {
-    const allowlist =
-      "location.hostname === 'macro.com' || location.hostname === 'www.macro.com'";
+  it('does not embed third-party ad pixels directly in marketing HTML shells', () => {
     for (const file of ['index.html', 'start.html']) {
       const html = readFileSync(resolve(siteRoot, file), 'utf8');
-      expect(html).toContain(allowlist);
-      expect(html).not.toContain('639142540393286&ev=PageView&noscript=1');
+      expect(html).not.toContain('connect.facebook.net/en_US/fbevents.js');
     }
   });
 });

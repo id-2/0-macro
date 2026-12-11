@@ -18,15 +18,28 @@ SKIP_DIRS: frozenset[str] = frozenset({
 PROTECTED_PATH_PREFIXES: tuple[str, ...] = (
     "LICENSE",
     "apps/web/LICENSE",
-    "postmortems/",
     "checks/checks/python/macro_email_domain.py",
+    "checks/checks/python/rox_email_domain.py",
     "checks/tests/test_macro_email_domain.py",
+    "checks/tests/test_rox_email_domain.py",
     "tooling/rox_rebrand/",
     "tooling/rox_sync/",
+    "tooling/rox_verify/",
     "tooling/scripts/crate_moves/",
     "scripts/check-old-brand.sh",
     "docs/old-brand-allowlist.md",
     "docs/rebrand-migration.md",
+)
+
+# Legacy upstream directories and brand media assets that must be purged in Rox.
+LEGACY_PURGE_PATHS: tuple[str, ...] = (
+    "apps/web/public/macro-favicon.svg",
+    "apps/web/public/dev/macro-favicon.svg",
+    "apps/web/public/local/macro-favicon.svg",
+    "apps/web/public/macro-email-logo.png",
+    "apps/web/public/macro-email-icon.png",
+    "apps/web/public/macro-logo-orange.png",
+    "apps/marketing/public/macro-favicon.svg",
 )
 
 # Exact npm scope and package renames.
@@ -154,7 +167,19 @@ EXPLICIT_FILE_RENAMES: dict[str, str] = {
     "apps/web/tauri/src-tauri/icons/macos/Macro.icns": "apps/web/tauri/src-tauri/icons/macos/Rox.icns",
     "apps/web/tauri/android_push_plugin/android/src/main/res/drawable/ic_macro_notification.xml":
         "apps/web/tauri/android_push_plugin/android/src/main/res/drawable/ic_rox_notification.xml",
+    "checks/checks/python/macro_email_domain.py": "checks/checks/python/rox_email_domain.py",
+    "checks/tests/test_macro_email_domain.py": "checks/tests/test_rox_email_domain.py",
 }
+
+# Third-party Macro Inc. analytics / advertising tracker IDs that must never ship in Rox builds.
+FORBIDDEN_THIRD_PARTY_TRACKER_IDS: tuple[str, ...] = (
+    "G-52HPEL3FTV",
+    "AW-11035820781",
+    "GTM-M58X7PJ8",
+    "639142540393286",
+    "lCHSCIntvaccEO2FpY4p",
+    "Gk2rCI7svaccEO2FpY4p",
+)
 
 # Workflow files belonging to upstream Macro's AWS/Pulumi/Cloudflare deployment and release watchers
 # whose automatic `push:` and `schedule:` triggers must be neutralized in the Rox fork.

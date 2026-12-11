@@ -132,7 +132,7 @@ interface PageViewOptions {
   location?: string;
 }
 
-const GA_ID = 'G-52HPEL3FTV';
+const GA_ID = (import.meta.env.VITE_ROX_GA_ID ?? '');
 
 /**
  * Reads `LOCAL_ONLY` safely even when `featureFlags.ts` imports `analytics`
@@ -467,7 +467,7 @@ const createAnalytics = () => {
         });
 
         if (metaPixelEnabled) {
-          fbq('init', '639142540393286', {
+          fbq('init', (import.meta.env.VITE_ROX_META_PIXEL_ID ?? ''), {
             external_id: userID,
             em: email || undefined,
           });

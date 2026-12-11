@@ -16,7 +16,7 @@ declare const fbq: (
 ) => void;
 
 /** GA4 measurement id. */
-const GA_ID = 'G-52HPEL3FTV';
+const GA_ID = (import.meta.env.VITE_ROX_GA_ID ?? '');
 
 /**
  * Google Ads account id and Conversion Action labels, mirroring the app's
@@ -24,11 +24,11 @@ const GA_ID = 'G-52HPEL3FTV';
  * directly now that mobile email capture happens here instead of in the app —
  * keep the labels in step with that file.
  */
-const GOOGLE_ADS_ID = 'AW-11035820781';
+const GOOGLE_ADS_ID = (import.meta.env.VITE_ROX_GOOGLE_ADS_ID ?? '');
 
 const GOOGLE_CONVERSION_LABELS = {
   /** Mobile web email capture — visitor submitted their email to get a desktop link. */
-  mobile_web_lead: 'lCHSCIntvaccEO2FpY4p',
+  mobile_web_lead: '',
 } as const;
 
 type GoogleConversionAction = keyof typeof GOOGLE_CONVERSION_LABELS;
@@ -36,9 +36,10 @@ type GoogleConversionAction = keyof typeof GOOGLE_CONVERSION_LABELS;
 /** Meta Pixel standard events the site fires. Account creation is not one of them. */
 type MetaStandardEvent = 'Lead';
 
-// The old GTM container (GTM-M58X7PJ8) was removed: it is unpublished and
+// The old GTM container (rox-gtm-disabled) was removed: it is unpublished and
 // both gtm.js and ns.html returned 404 on every production page load.
 const initializeGoogleAnalytics = () => {
+  if (!GA_ID) return;
   // Install the dataLayer stub immediately (no network) so gtag()/page_view
   // calls made before the tag script arrives are queued, not lost.
   const gaInit = document.createElement('script');
