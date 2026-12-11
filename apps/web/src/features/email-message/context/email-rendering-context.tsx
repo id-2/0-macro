@@ -1,8 +1,8 @@
-import type { ImagePolicy } from '@macro-inc/email-renderer';
+import type { ImagePolicy } from '@rox-one/email-renderer';
 import type {
   ResourceLifetime,
   ThemeColorParams,
-} from '@macro-inc/email-renderer/browser';
+} from '@rox-one/email-renderer/browser';
 import { type Accessor, createContext, useContext } from 'solid-js';
 import type { EmailAttachment } from '../core/email-message';
 
@@ -10,7 +10,7 @@ import type { EmailAttachment } from '../core/email-message';
 export interface EmailRenderingContextValue {
   theme: Accessor<ThemeColorParams>;
   images?: ImagePolicy;
-  /** Rox read-receipt pixel URL prefixes, hidden unless a body may count an open. */
+  /** Macro read-receipt pixel URL prefixes, hidden unless a body may count an open. */
   readReceiptPixels?: readonly string[];
   prepareLinks?: (container: HTMLElement) => void;
   resolveImages(

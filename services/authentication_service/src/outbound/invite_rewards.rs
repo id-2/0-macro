@@ -2,12 +2,16 @@
 
 use std::sync::Arc;
 
-use ai_billing::domain::{
-    CreditGrantRepo, FreeAllowanceBonusRepo, InviteReward, InviteRewardService,
-    ports::EntitlementSource,
+use rox_user_id::user_id::RoxUserIdStr;
+use {
+    ai_billing_core::CreditGrantRepo, ai_billing_core::FreeAllowanceBonusRepo,
+    ai_billing_core::InviteReward, ai_billing_core::InviteRewardService,
+    ai_billing_core::ports::EntitlementSource,
 };
-use macro_user_id::user_id::MacroUserIdStr;
-use teams::domain::invite_rewards::{InviteRewardEvent, InviteRewardFuture, InviteRewarder};
+use {
+    teams_core::invite_rewards::InviteRewardEvent, teams_core::invite_rewards::InviteRewardFuture,
+    teams_core::invite_rewards::InviteRewarder,
+};
 
 /// Books invite and referral rewards with [`InviteRewardService`].
 pub(crate) struct BillingInviteRewards<E, G, B> {
@@ -45,8 +49,8 @@ where
 {
     async fn reward(
         &self,
-        beneficiary: MacroUserIdStr<'static>,
-        joined: &MacroUserIdStr<'_>,
+        beneficiary: RoxUserIdStr<'static>,
+        joined: &RoxUserIdStr<'_>,
         event_key: String,
         why: &str,
     ) -> anyhow::Result<()> {
@@ -77,7 +81,7 @@ where
     }
 }
 
-impl<E, G, B> referral::domain::ports::ReferralRewarder for BillingInviteRewards<E, G, B>
+impl<E, G, B> referral_core::ports::ReferralRewarder for BillingInviteRewards<E, G, B>
 where
     E: EntitlementSource,
     G: CreditGrantRepo,
@@ -85,8 +89,8 @@ where
 {
     async fn reward_referrer(
         &self,
-        referrer: MacroUserIdStr<'static>,
-        referred: MacroUserIdStr<'static>,
+        referrer: RoxUserIdStr<'static>,
+        referred: RoxUserIdStr<'static>,
         event_key: String,
     ) -> anyhow::Result<()> {
         self.reward(referrer, &referred, event_key, "referral signup")

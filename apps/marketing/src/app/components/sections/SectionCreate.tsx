@@ -319,7 +319,7 @@ function EmailCard() {
                 color: palette.text,
               }}
             >
-              ROX
+              MACRO
             </div>
           </div>
         </div>

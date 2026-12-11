@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   attachCalendarMacroCall,
+  calendarGeneratedMacroCallUrl,
   calendarMacroCallUrl,
   macroCallUrl,
   removeCalendarMacroCall,
 } from './macro-call-link';
 
-const URL = 'https://rox.one/app/meet/8m8mGwzHqxzYjeIN5-nJRquRbzyTEhGF';
+const URL = 'https://macro.com/app/meet/8m8mGwzHqxzYjeIN5-nJRquRbzyTEhGF';
 const SETUP_URL = URL.replace('/meet/', '/meet/join/');
 
-describe('Rox calendar call links', () => {
+describe('Macro calendar call links', () => {
   it('recognizes shared links in invitations and drops autojoin parameters', () => {
     expect(
       calendarMacroCallUrl({
@@ -26,8 +27,8 @@ describe('Rox calendar call links', () => {
   it('recognizes setup links and UUID links alongside saved legacy invitations', () => {
     for (const url of [
       SETUP_URL,
-      'https://rox.one/app/meet/join/01955c94-2576-7f3a-9d60-173d74b7f812',
-      'https://rox.one/meet/join/01955c94-2576-7f3a-9d60-173d74b7f812',
+      'https://macro.com/app/meet/join/01955c94-2576-7f3a-9d60-173d74b7f812',
+      'https://macro.com/meet/join/01955c94-2576-7f3a-9d60-173d74b7f812',
       URL,
     ]) {
       expect(
@@ -36,17 +37,33 @@ describe('Rox calendar call links', () => {
     }
   });
 
+  it('distinguishes generated invitation content from independently pasted Macro URLs', () => {
+    expect(
+      calendarGeneratedMacroCallUrl({
+        location: URL,
+        description: `<p>Related: ${URL}</p>`,
+      })
+    ).toBeUndefined();
+    expect(
+      calendarGeneratedMacroCallUrl(
+        attachCalendarMacroCall({ description: '<p>Notes</p>' }, URL)
+      )
+    ).toBe(URL);
+    expect(
+      calendarGeneratedMacroCallUrl({ description: `Join Macro call: ${URL}` })
+    ).toBe(URL);
+  });
   it('rejects lookalike sites, credentials, unsafe protocols and malformed routes', () => {
     for (const candidate of [
-      URL.replace('rox.one', 'rox.one.evil.test'),
-      URL.replace('rox.one', 'rox.one@evil.test'),
+      URL.replace('macro.com', 'macro.com.evil.test'),
+      URL.replace('macro.com', 'macro.com@evil.test'),
       URL.replace('https:', 'javascript:'),
       URL.replace('https:', 'http:'),
       `${URL}/extra`,
-      'https://rox.one/app/meet/short',
-      'https://rox.one/app/meet/new',
-      'https://rox.one/app/meet/join',
-      'https://rox.one/app/meet/join/short',
+      'https://macro.com/app/meet/short',
+      'https://macro.com/app/meet/new',
+      'https://macro.com/app/meet/join',
+      'https://macro.com/app/meet/join/short',
       `${SETUP_URL}/extra`,
     ]) {
       expect(macroCallUrl(candidate)).toBeUndefined();
@@ -98,7 +115,7 @@ describe('Rox calendar call links', () => {
     expect(
       removeCalendarMacroCall(
         {
-          description: `<p>Agenda</p><p>Join Rox call: <a href="${trackedUrl}">${trackedUrl}</a></p>`,
+          description: `<p>Agenda</p><p>Join Macro call: <a href="${trackedUrl}">${trackedUrl}</a></p>`,
           location: 'Room 2',
         },
         URL
@@ -106,30 +123,7 @@ describe('Rox calendar call links', () => {
     ).toEqual({ description: '<p>Agenda</p>', location: 'Room 2' });
   });
 
-  it('writes the Rox wording into the invitation', () => {
-    const content = attachCalendarMacroCall({ description: '' }, URL);
-    expect(content.description).toBe(
-      `<p>Join Rox call: <a href="${URL}">${URL}</a></p>`
-    );
-    expect(removeCalendarMacroCall(content, URL)).toEqual({
-      description: '',
-      location: '',
-    });
-  });
-
-  it('hides legacy invitations that say "Join Macro call"', () => {
-    expect(
-      removeCalendarMacroCall(
-        {
-          description: `<p>Join Macro call: <a href="${URL}">${URL}</a></p>`,
-          location: 'Room 2',
-        },
-        URL
-      )
-    ).toEqual({ description: '', location: 'Room 2' });
-  });
-
-  it('hides generated legacy invitations even when the series URL differs', () => {
+  it('hides generated Macro invitations even when the series URL differs', () => {
     expect(
       removeCalendarMacroCall(
         {

@@ -1,6 +1,6 @@
 // Client-side model for `rox.agent.session-resume`.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export type ResumeStatus =
   | 'awaiting-decision'

@@ -54,11 +54,11 @@ fn slack_import_queues_match_deployment_and_have_redrive() {
 
     let main = QUEUES
         .iter()
-        .find(|queue| queue.name == macro_queues::SlackImportQueue::LOCAL)
+        .find(|queue| queue.name == rox_queues::SlackImportQueue::LOCAL)
         .unwrap();
     let dlq = QUEUES
         .iter()
-        .find(|queue| queue.name == macro_queues::SlackImportDlq::LOCAL)
+        .find(|queue| queue.name == rox_queues::SlackImportDlq::LOCAL)
         .unwrap();
     assert_eq!(main.name, "slack-import-queue");
     assert_eq!(dlq.name, "slack-import-dlq");
@@ -84,7 +84,16 @@ fn slack_import_queues_match_deployment_and_have_redrive() {
     assert!(
         QUEUES
             .iter()
-            .filter(|queue| queue.name != main.name && queue.name != dlq.name)
+            .filter(|queue| {
+                ![
+                    main.name,
+                    dlq.name,
+                    rox_queues::EmailCrmPopulationQueue::LOCAL,
+                    rox_queues::LinkManagerQueue::LOCAL,
+                    rox_queues::LinkMaintenanceQueue::LOCAL,
+                ]
+                .contains(&queue.name)
+            })
             .all(|queue| queue.attributes().is_empty())
     );
 }
@@ -93,18 +102,38 @@ fn slack_import_queues_match_deployment_and_have_redrive() {
 fn webhook_fifo_queue_uses_a_full_url_override() {
     let queue = QUEUES
         .iter()
-        .find(|queue| queue.name == macro_queues::WebhookEventQueue::LOCAL)
+        .find(|queue| queue.name == rox_queues::WebhookEventQueue::LOCAL)
         .expect("webhook event queue is cataloged");
 
     assert!(queue.name.ends_with(".fifo"));
     assert_eq!(queue.bindings.len(), 1);
     assert_eq!(
         queue.bindings[0].0,
-        macro_queues::WebhookEventQueue::OVERRIDE_ENV_VAR_NAME
+        rox_queues::WebhookEventQueue::OVERRIDE_ENV_VAR_NAME
     );
     assert!(matches!(queue.bindings[0].1, QueueForm::Url));
     assert_eq!(
         queue.bindings[0].1.value(queue.name),
         "http://localstack:4566/000000000000/webhook-event-queue.fifo"
     );
+}
+
+/// A purge outlasts SQS's 30 s default before its first renewal at 60 s, so a
+/// local link-manager queue without the deployed 300 s runs it twice.
+#[test]
+fn link_manager_queues_keep_the_deployed_visibility_timeout() {
+    for name in [
+        rox_queues::LinkManagerQueue::LOCAL,
+        rox_queues::LinkMaintenanceQueue::LOCAL,
+    ] {
+        let queue = QUEUES
+            .iter()
+            .find(|queue| queue.name == name)
+            .expect("link-manager queue is created locally");
+        assert_eq!(
+            queue.attributes()[&aws_sdk_sqs::types::QueueAttributeName::VisibilityTimeout],
+            "300",
+            "{name}"
+        );
+    }
 }

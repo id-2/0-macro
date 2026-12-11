@@ -28,24 +28,24 @@ const devServerSuffix = import.meta.env.MODE === 'development' ? '-dev' : '';
 
 const gatewayHost =
   import.meta.env.MODE === 'development'
-    ? 'https://dev-gateway.rox.one'
-    : 'https://gateway.rox.one';
+    ? 'https://dev-gateway.macro.com'
+    : 'https://gateway.macro.com';
 
 const authLogoutUrl =
   import.meta.env.MODE === 'development'
-    ? 'https://fusionauth-dev.rox.one/oauth2/logout?client_id=eb75fe7a-0ef1-4186-96d9-cc62cfb1d10c&tenantId=5e13f524-8d32-0454-81f8-061936256aa4'
-    : 'https://auth.rox.one/oauth2/logout?client_id=75409999-7dc4-4241-b73b-a51818c3a71c&tenantId=a3e53c3d-8d6a-3e92-d64c-fa3bf30a60be';
+    ? 'https://fusionauth-dev.macro.com/oauth2/logout?client_id=eb75fe7a-0ef1-4186-96d9-cc62cfb1d10c&tenantId=5e13f524-8d32-0454-81f8-061936256aa4'
+    : 'https://auth.macro.com/oauth2/logout?client_id=75409999-7dc4-4241-b73b-a51818c3a71c&tenantId=a3e53c3d-8d6a-3e92-d64c-fa3bf30a60be';
 
 const directServerHostRemote = {
   'auth-service': `${gatewayHost}/auth`,
   'auth-logout': authLogoutUrl,
-  'pdf-service': `https://pdf-service${devServerSuffix}.rox.one`,
+  'pdf-service': `https://pdf-service${devServerSuffix}.macro.com`,
   'document-storage-service': `${gatewayHost}/dss`,
-  'websocket-service': `wss://services${devServerSuffix}.rox.one`,
+  'websocket-service': `wss://services${devServerSuffix}.macro.com`,
   'cognition-service': `${gatewayHost}/cognition`,
   'connection-gateway': `${gatewayHost.replace(/^http/, 'ws')}/connection-gateway`,
   'notification-service': `${gatewayHost}/notification`,
-  'static-file': `https://static-file-service${devServerSuffix}.rox.one`,
+  'static-file': `https://static-file-service${devServerSuffix}.macro.com`,
   'unfurl-service': `${gatewayHost}/unfurl`,
   contacts: `${gatewayHost}/contacts`,
   'email-service': `${gatewayHost}/email`,
@@ -253,8 +253,8 @@ const nativeSessionServices = {
   'scheduled-action': SERVER_HOSTS['scheduled-action'],
   'agent-harness': SERVER_HOSTS['agent-harness'],
   preview: SERVER_HOSTS['preview'],
-  // Git remotes for agent workspaces; the app sends no requests to it.
-  'agent-git': undefined,
+  // Agent workspaces' git remotes; the app only mints clone tokens there.
+  'agent-git': SERVER_HOSTS['agent-git'],
 } satisfies Record<keyof Servers, string | undefined>;
 
 /**

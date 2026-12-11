@@ -2,12 +2,12 @@
   "version": "2.5.0",
   "bundle": {
     "android": {
-      "versionCode": 27
+      "versionCode": 29
     }
   },
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Rox",
-  "identifier": "com.macro.workspace.mobile",
+  "productName": "Macro",
+  "identifier": "com.rox.one.mobile",
   "plugins": {
     "deep-link": {
       "mobile": [
@@ -51,7 +51,7 @@
   "app": {
     "windows": [
       {
-        "title": "Rox",
+        "title": "Macro",
         "width": 800,
         "height": 600,
         "resizable": true,

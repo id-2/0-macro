@@ -20,7 +20,7 @@ use std::pin::Pin;
 use std::str::FromStr;
 use std::sync::Mutex;
 
-use macro_user_id::handle::{MailboxHandle, RESERVED_HANDLES, ROX_MAIL_DOMAIN};
+use rox_user_id::handle::{MailboxHandle, RESERVED_HANDLES, ROX_MAIL_DOMAIN};
 use sqlx::{PgPool, Row};
 use uuid::Uuid;
 use zeroize::Zeroizing;

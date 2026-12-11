@@ -9,12 +9,14 @@ use anyhow::Result;
 use axum::extract::Json;
 use axum::extract::State;
 use axum::response::{IntoResponse, Response};
-use macro_authorization::{
-    OptionalMacroAuthorizationExtractor, UserOrInternalService, UserOrInternalServiceAuthorization,
-};
-use model::document::{DocumentPreview, DocumentPreviewV2, WithDocumentId};
-use model::response::{GenericErrorResponse, GenericResponse};
 use reqwest::StatusCode;
+use shared_types::document::{DocumentPreview, DocumentPreviewV2, WithDocumentId};
+use shared_types::response::{GenericErrorResponse, GenericResponse};
+use {
+    rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternalService,
+    rox_authorization_inbound::UserOrInternalServiceAuthorization,
+};
 
 #[tracing::instrument(
     skip(ctx, user, req),
@@ -51,7 +53,7 @@ pub async fn get_batch_preview_handler(
         .map(|user| &user.macro_user_id);
 
     let document_preview_results =
-        macro_db_client::document::preview::batch_get_document_preview_v2(
+        rox_db_client::document::preview::batch_get_document_preview_v2(
             &ctx.db,
             &document_ids,
             viewer_id,

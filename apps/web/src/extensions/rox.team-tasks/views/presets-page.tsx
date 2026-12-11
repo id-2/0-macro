@@ -1,5 +1,5 @@
 /** Settings page: lists delegation presets. Editing uses the host's JSON setting editor. */
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import { For, Show } from 'solid-js';
 import { presetsOf } from '../core/delegate';
 

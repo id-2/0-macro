@@ -1,4 +1,4 @@
-use model::response::{EmptyResponse, ErrorResponse};
+use shared_types::response::{EmptyResponse, ErrorResponse};
 use utoipa::OpenApi;
 
 use super::health;
@@ -7,7 +7,7 @@ use super::proxy::{self, ProxyParams};
 #[derive(OpenApi)]
 #[openapi(
     info(
-        terms_of_service = "https://rox.one/terms",
+        terms_of_service = "https://macro.com/terms",
     ),
     paths(
         health::health_handler,

@@ -1,5 +1,5 @@
 import { mergeRegister } from '@lexical/utils';
-import type { PeerIdValidator } from '@macro-inc/lexical-core';
+import type { PeerIdValidator } from '@rox-one/lexical-core';
 import {
   $collapseInlineSearch,
   $createInlineSearchNode,
@@ -9,7 +9,7 @@ import {
   InlineSearchNode,
   InlineSearchNodesType,
   validTriggerPosition,
-} from '@macro-inc/lexical-core';
+} from '@rox-one/lexical-core';
 import {
   $insertNodes,
   COMMAND_PRIORITY_CRITICAL,
@@ -71,9 +71,9 @@ function registerSkillsPlugin(editor: LexicalEditor, props: SkillsPluginProps) {
   }
 
   return mergeRegister(
-    registerInlineMenuTrigger(editor, '/', () => {
-      editor.dispatchCommand(TYPE_SKILL_SYMBOL_COMMAND, undefined);
-    }),
+    registerInlineMenuTrigger(editor, '/', () =>
+      editor.dispatchCommand(TYPE_SKILL_SYMBOL_COMMAND, undefined)
+    ),
     // When you type /
     editor.registerCommand(
       TYPE_SKILL_SYMBOL_COMMAND,

@@ -1,11 +1,11 @@
 import { For, type JSX } from 'solid-js';
-import { MacroMarkIcon } from './MacroMarkIcon';
+import { RoxMarkIcon } from './RoxMarkIcon';
 import { MODULE_LOGOS } from './moduleLogos';
 
 /**
- * The "<tool> → Rox" switch graphic that heads each migration section.
+ * The "<tool> → Macro" switch graphic that heads each migration section.
  *
- * A themed rebuild of the SVGs on docs.rox.one/switch-to-macro, which bake
+ * A themed rebuild of the SVGs on docs.macro.com/switch-to-macro, which bake
  * in the docs site's fixed dark palette. Here the tiles, ink, and arrow come
  * from the theme variables, so the graphic follows whichever palette the
  * visitor has picked.
@@ -96,7 +96,7 @@ const captionStyle: JSX.CSSProperties = {
 
 /**
  * Side-by-side tiles — the tool you are coming from, an accent arrow, then
- * Rox — sized by `compact` (mobile) rather than a media query, so it matches
+ * Macro — sized by `compact` (mobile) rather than a media query, so it matches
  * the rest of the page's `mobile()` breakpoint.
  */
 export function SwitchGraphic(props: {
@@ -109,7 +109,7 @@ export function SwitchGraphic(props: {
 
   return (
     <div
-      aria-label={`${brand().label} to Rox`}
+      aria-label={`${brand().label} to Macro`}
       role="img"
       style={{
         'align-items': 'flex-start',
@@ -156,7 +156,7 @@ export function SwitchGraphic(props: {
             'border-color': 'color-mix(in srgb, var(--a0) 34%, transparent)',
           }}
         >
-          <MacroMarkIcon
+          <RoxMarkIcon
             style={{
               color: 'var(--a0)',
               display: 'block',
@@ -166,7 +166,7 @@ export function SwitchGraphic(props: {
             }}
           />
         </div>
-        <span style={{ ...captionStyle, color: 'var(--a0)' }}>Rox</span>
+        <span style={{ ...captionStyle, color: 'var(--a0)' }}>Macro</span>
       </div>
     </div>
   );

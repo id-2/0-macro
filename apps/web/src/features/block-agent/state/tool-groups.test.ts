@@ -5,6 +5,7 @@ import type {
 } from '@service-agent-fold/generated/types';
 import { describe, expect, it } from 'vitest';
 import { isCodeModeSupportCall } from './code-mode-support';
+import { createCompanyLogoCompletions } from './company-logo-completions';
 import { liveToolSegment, rendersOwnView, segmentParts } from './tool-groups';
 
 const text = (): MessagePart => ({ kind: 'text', text: 'hi' });
@@ -380,11 +381,11 @@ describe('rendersOwnView', () => {
     ]);
   });
 
-  it('is true for a Rox displayResults call', () => {
+  it('is true for a Macro displayResults call', () => {
     expect(rendersOwnView(displayResults())).toBe(true);
   });
 
-  it('recognizes a Rox displayResults call with an MCP namespace', () => {
+  it('recognizes a Macro displayResults call with an MCP namespace', () => {
     const part = displayResults();
     expect(
       rendersOwnView({
@@ -400,10 +401,10 @@ describe('rendersOwnView', () => {
     expect(rendersOwnView(undefined)).toBe(false);
   });
 
-  // A harness tool that happens to share the name is not Rox's: the fold
+  // A harness tool that happens to share the name is not Macro's: the fold
   // decides whose shape a call is in, and only a `macro` detail carries the
   // tool's own arguments.
-  it('is false for a same-named call the fold did not read as a Rox tool', () => {
+  it('is false for a same-named call the fold did not read as a Macro tool', () => {
     expect(
       rendersOwnView({
         kind: 'tool_use',
@@ -485,7 +486,7 @@ describe.each(['GenerateImage', 'DispatchCodingAgent'])(
 
 it('folds code executions into the run around them, so one turn segment is one group', () => {
   const execution = tool({
-    name: { kind: 'mcp', server: 'macro_internal', tool: 'ExecuteCode' },
+    name: { kind: 'mcp', server: 'rox_internal', tool: 'ExecuteCode' },
     detail: {
       kind: 'other',
       input: null,
@@ -510,7 +511,7 @@ it('hides how the agent looks up its tools', () => {
   ]) {
     expect(
       isCodeModeSupportCall(
-        tool({ name: { kind: 'mcp', server: 'macro_internal', tool: name } })
+        tool({ name: { kind: 'mcp', server: 'rox_internal', tool: name } })
       )
     ).toBe(true);
   }
@@ -520,7 +521,7 @@ it('hides how the agent looks up its tools', () => {
 describe('persistent review presentation', () => {
   const id = '019a0000-0000-7000-8000-000000000005';
   const presentation = (
-    server = 'macro_internal',
+    server = 'rox_internal',
     callId = `review_${id}`
   ): ToolUsePart =>
     tool({
@@ -545,7 +546,7 @@ describe('persistent review presentation', () => {
   });
   it('does not turn the native invocation receipt or an external tool into another card', () => {
     expect(
-      rendersOwnView(presentation('macro_internal', 'ordinary-call'))
+      rendersOwnView(presentation('rox_internal', 'ordinary-call'))
     ).toBe(false);
     expect(rendersOwnView(presentation('untrusted'))).toBe(false);
   });
@@ -555,7 +556,7 @@ describe('presented views', () => {
   const presentation = (): ToolUsePart =>
     tool({
       id: 'view_019a0000-0000-7000-8000-000000000006',
-      name: { kind: 'mcp', server: 'macro_internal', tool: 'PresentView' },
+      name: { kind: 'mcp', server: 'rox_internal', tool: 'PresentView' },
       detail: {
         kind: 'view',
         view: { title: 'Launch notes', widgets: [] },
@@ -570,4 +571,73 @@ describe('presented views', () => {
       { kind: 'tools', start: 2, end: 3 },
     ]);
   });
+});
+
+it('refreshes successful live logo changes once across replay, while ignoring history and failures', () => {
+  const companies: string[] = [];
+  const observer = createCompanyLogoCompletions(({ companyId }) =>
+    companies.push(companyId)
+  );
+  const observe = observer.message;
+  const completed = tool({
+    id: 'logo-call',
+    name: { kind: 'native', name: 'SetCompanyLogo' },
+    detail: {
+      kind: 'macro' as const,
+      input: {},
+      output: { companyId: 'company-1' },
+      error: null,
+    },
+  });
+  const message = {
+    agentSessionId: 'session-1',
+    key: '0:agent',
+    parts: [completed],
+  };
+  observe(message, true);
+  observe(message);
+  expect(companies).toEqual([]);
+  const live = { ...message, agentSessionId: 'session-2' };
+  observe({ ...live, parts: [{ ...completed, status: 'running' }] }, true);
+  observe(live, true);
+  observe(live);
+  expect(companies).toEqual(['company-1']);
+  observe({
+    ...message,
+    agentSessionId: 'session-3',
+    parts: [{ ...completed, status: 'failed' }],
+  });
+  observe({
+    ...message,
+    agentSessionId: 'session-4',
+    parts: [
+      {
+        ...completed,
+        detail: { kind: 'macro' as const, input: {}, output: {}, error: null },
+      },
+    ],
+  });
+  observe({
+    ...message,
+    agentSessionId: 'session-5',
+    parts: [
+      {
+        ...completed,
+        name: {
+          kind: 'mcp' as const,
+          server: 'external',
+          tool: 'SetCompanyLogo',
+        },
+      },
+    ],
+  });
+  expect(companies).toEqual(['company-1']);
+  observer.snapshot('session-6', []);
+  observer.snapshot('session-6', [{ ...message, agentSessionId: 'session-6' }]);
+  observer.snapshot('session-6', [{ ...message, agentSessionId: 'session-6' }]);
+  expect(companies).toEqual(['company-1', 'company-1']);
+  observer.beginLive('session-7');
+  observer.snapshot('session-7', [{ ...message, agentSessionId: 'session-7' }]);
+  observer.message({ ...message, agentSessionId: 'session-7' });
+  expect(companies).toEqual(['company-1', 'company-1', 'company-1']);
 });

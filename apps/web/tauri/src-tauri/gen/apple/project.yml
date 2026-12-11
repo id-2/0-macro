@@ -1,6 +1,6 @@
 name: app
 options:
-  bundleIdPrefix: com.macro.app.prod
+  bundleIdPrefix: com.rox.one
   deploymentTarget:
     iOS: 15.0
 packages:
@@ -14,7 +14,7 @@ settingGroups:
   app:
     base:
       PRODUCT_NAME: macro
-      PRODUCT_BUNDLE_IDENTIFIER: com.macro.app.prod
+      PRODUCT_BUNDLE_IDENTIFIER: com.rox.one
       DEVELOPMENT_TEAM: TY74Q77JBD
       CODE_SIGN_STYLE: Automatic
       CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION: YES
@@ -60,8 +60,8 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 2.0.19
-        CFBundleVersion: "200"
+        CFBundleShortVersionString: 2.0.22
+        CFBundleVersion: "205"
         # Exempt encryption only (HTTPS / OS crypto): answers App Store
         # Connect's export-compliance questionnaire for every build. Keep in
         # sync with src-tauri/Info.ios.plist.
@@ -91,13 +91,13 @@ targets:
       properties:
         aps-environment: production
         com.apple.developer.associated-domains:
-          - applinks:rox.one
-          - applinks:dev.rox.one
-          - applinks:staging.rox.one
+          - applinks:macro.com
+          - applinks:dev.macro.com
+          - applinks:staging.macro.com
         com.apple.developer.usernotifications.communication: true
         com.apple.developer.usernotifications.time-sensitive: true
         com.apple.security.application-groups:
-          - group.com.macro.app.prod
+          - group.com.rox.one
     scheme:
       environmentVariables:
         RUST_BACKTRACE: full
@@ -146,9 +146,9 @@ targets:
     info:
       path: ShareExtension/Info.plist
       properties:
-        CFBundleDisplayName: Share to Rox
-        CFBundleShortVersionString: 2.0.19
-        CFBundleVersion: "200"
+        CFBundleDisplayName: Share to Macro
+        CFBundleShortVersionString: 2.0.22
+        CFBundleVersion: "205"
         LSApplicationQueriesSchemes:
           - macro
         NSExtension:
@@ -163,10 +163,10 @@ targets:
       path: ShareExtension/ShareExtension.entitlements
       properties:
         com.apple.security.application-groups:
-          - group.com.macro.app.prod
+          - group.com.rox.one
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.macro.app.prod.ShareExtension
+        PRODUCT_BUNDLE_IDENTIFIER: com.rox.one.ShareExtension
         DEVELOPMENT_TEAM: TY74Q77JBD
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION: YES
@@ -182,14 +182,14 @@ targets:
       path: NotificationServiceExtension/Info.plist
       properties:
         CFBundleDisplayName: NotificationServiceExtension
-        CFBundleShortVersionString: 2.0.19
-        CFBundleVersion: "200"
+        CFBundleShortVersionString: 2.0.22
+        CFBundleVersion: "205"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.macro.app.prod.NotificationServiceExtension
+        PRODUCT_BUNDLE_IDENTIFIER: com.rox.one.NotificationServiceExtension
         DEVELOPMENT_TEAM: TY74Q77JBD
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION: YES

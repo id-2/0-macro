@@ -6,13 +6,15 @@ import {
   getKafkaClusterPolicy,
   getMacroApiToken,
   getServiceUrl,
+  grafanaIngestSecretArn,
+  grafanaTelemetryEnabled,
   ServiceUrl,
   stack,
 } from '../../packages/shared';
 import { get_coparse_api_vpc } from '../../packages/vpc';
 import { PushNotificationEventHandler } from './push';
 import { NotificationRetention } from './retention';
-import { NotificationService } from './service';
+import { NotificationEmailEvents, NotificationService } from './service';
 
 const tags = {
   environment: stack,
@@ -66,7 +68,7 @@ export const coparse_api_vpc = get_coparse_api_vpc();
 
 // Fetch as a secret Pulumi output; never export the database URL.
 const retentionDatabaseUrl = aws.secretsmanager
-  .getSecretVersionOutput({ secretId: config.require('macro_db_secret_key') })
+  .getSecretVersionOutput({ secretId: config.require('rox_db_secret_key') })
   .apply((secret) => pulumi.secret(secret.secretString));
 
 new NotificationRetention('notification-retention', {
@@ -75,6 +77,10 @@ new NotificationRetention('notification-retention', {
   dryRun: config.getBoolean('notification_retention_dry_run') ?? true,
   vpc: coparse_api_vpc,
   tags,
+  // Its spans go to Grafana where the ECS services' do.
+  grafanaIngestSecretArn: grafanaTelemetryEnabled
+    ? grafanaIngestSecretArn
+    : undefined,
 });
 
 const cloudStorageStack = new pulumi.StackReference('cloud-storage-stack', {
@@ -162,7 +168,7 @@ export const notificationSnsPlatformArns = [
 ];
 export const notificationApnsVoipPlatformArn = notificationApnsVoipPlatform.arn;
 
-const MACRO_API_TOKENS = getMacroApiToken();
+const ROX_API_TOKENS = getMacroApiToken();
 
 new NotificationService('notification-service', {
   vpc: coparse_api_vpc,
@@ -171,7 +177,7 @@ new NotificationService('notification-service', {
   cloudStorageClusterName,
   secretKeyArns: [
     jwtSecretKeyArn,
-    MACRO_API_TOKENS.macroApiTokenPublicKeyArn,
+    ROX_API_TOKENS.macroApiTokenPublicKeyArn,
     authenticationServiceInternalApiKeyArn,
     unsubscribeHmacSecretArn,
   ],
@@ -201,3 +207,11 @@ new NotificationService('notification-service', {
 export const notificationServiceUrl = getServiceUrl(
   ServiceUrl.NOTIFICATION_SERVICE_URL
 );
+
+// Set SES_CONFIGURATION_SET in the prd Doppler config to this name once it is
+// deployed; until then notification emails send without a configuration set.
+export const notificationEmailConfigurationSetName =
+  stack === 'prod'
+    ? new NotificationEmailEvents('notification-email-events', { tags })
+        .configurationSetName
+    : undefined;

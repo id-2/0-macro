@@ -4,15 +4,17 @@
  * possessive of the owner whose access the call spends ("your", "Alice's").
  */
 
-import type { ToolName as MacroToolName } from '@service-cognition/generated/tools/tool';
+import type { ToolName as RoxToolName } from '@service-cognition/generated/tools/tool';
 
 type Wording = (whose: string) => string;
 
 /**
- * Every Rox tool, so a new one does not type-check until it is worded.
+ * Every Macro tool, so a new one does not type-check until it is worded.
  * `null` for the tools that use nobody's access and so are never held.
  */
-const MACRO_TOOLS: Record<MacroToolName, Wording | null> = {
+const ROX_TOOLS: Record<RoxToolName, Wording | null> = {
+  SetCompanyLogo: (whose) => `change a company logo in ${whose} CRM`,
+  AddCompanyDomain: (whose) => `add a domain to a company in ${whose} CRM`,
   AddSharedCalendarEvent: (whose) => `add a shared event to ${whose} calendar`,
   AddToPipeline: (whose) => `add deals to ${whose} pipelines`,
   BashCodeExecution: (whose) => `run code with ${whose} access`,
@@ -89,6 +91,13 @@ const MACRO_TOOLS: Record<MacroToolName, Wording | null> = {
   ImportFromLinear: (whose) =>
     `import a Linear workspace into ${whose} workspace`,
   ImportFromJira: (whose) => `import a Jira workspace into ${whose} workspace`,
+  ImportFromAsana: (whose) =>
+    `import an Asana workspace into ${whose} workspace`,
+  ImportFromClickup: (whose) =>
+    `import a ClickUp workspace into ${whose} workspace`,
+  ImportFromHubspot: (whose) => `import a HubSpot CRM into ${whose} CRM`,
+  ImportFromGoogleDrive: (whose) => `import a Google Drive into ${whose} Macro`,
+  ImportFromAttio: (whose) => `import an Attio CRM into ${whose} CRM`,
   ImportFromNotion: (whose) =>
     `import a Notion workspace into ${whose} workspace`,
   ImportNotionPage: (whose) => `import a Notion page into ${whose} workspace`,
@@ -117,16 +126,19 @@ const MACRO_TOOLS: Record<MacroToolName, Wording | null> = {
   ListTags: (whose) => `list tags in ${whose} workspace`,
   ListTeamMembers: (whose) => `look up ${whose} teammates`,
   LoadTools: null,
+  LogTime: (whose) => `log time on ${whose} tasks`,
   ManageBotChannelAccess: (whose) =>
     `change which channels ${whose} bots can use`,
   ManageChannelParticipants: (whose) => `change who is in ${whose} channels`,
   MarkNotificationsDone: (whose) => `mark ${whose} notifications done`,
   MarkNotificationsSeen: (whose) => `mark ${whose} notifications seen`,
+  MergeRecords: (whose) => `merge companies or people in ${whose} CRM`,
   MoveToProject: (whose) => `reorganize ${whose} projects`,
   MoveToTrash: (whose) => `delete items in ${whose} workspace`,
   MuteNotifications: (whose) => `change ${whose} notifications`,
   NameSearch: (whose) => `search ${whose} workspace`,
   OpenDirectMessage: (whose) => `open a direct message from ${whose} account`,
+  PreviewMerge: (whose) => `review merging companies or people in ${whose} CRM`,
   QueryDatabase: (whose) => `query ${whose} databases`,
   ReactToChannelMessage: (whose) => `react to messages from ${whose} account`,
   ReadActivity: (whose) => `read ${whose} recent activity`,
@@ -139,6 +151,7 @@ const MACRO_TOOLS: Record<MacroToolName, Wording | null> = {
   CreateAgentSession: (whose) => `start an agent session with ${whose} access`,
   ManageAgentSession: (whose) => `manage ${whose} agent sessions`,
   ReadAgentSessionSharing: (whose) => `read ${whose} session sharing`,
+  ReadTimeEntries: (whose) => `read time logged on ${whose} tasks`,
   UpdateAgentSessionSharing: (whose) => `change ${whose} session sharing`,
   ReadAgentSession: (whose) => `read ${whose} agent sessions`,
   ReadChat: (whose) => `read ${whose} chats`,
@@ -156,12 +169,15 @@ const MACRO_TOOLS: Record<MacroToolName, Wording | null> = {
   ReadMetadata: (whose) => `look up details in ${whose} workspace`,
   ReadPhotoshopDocument: (whose) => `read ${whose} Photoshop files`,
   ReadPresentation: (whose) => `read ${whose} presentations`,
+  RenderPresentation: (whose) => `view ${whose} presentations`,
   ReadProject: (whose) => `read ${whose} projects`,
   ReadRoutine: (whose) => `read ${whose} routines`,
   ReadSkill: (whose) => `read ${whose} skills`,
   ReadSpreadsheet: (whose) => `read ${whose} spreadsheets`,
   ReadThread: (whose) => `read ${whose} email`,
   ReadWordDocument: (whose) => `read ${whose} documents`,
+  RemoveCompanyDomain: (whose) =>
+    `remove a domain from a company in ${whose} CRM`,
   RemoveFromPipeline: (whose) => `remove deals from ${whose} pipelines`,
   RenameChannel: (whose) => `rename ${whose} channels`,
   RenameDocument: (whose) => `rename ${whose} documents`,
@@ -199,8 +215,8 @@ const MACRO_TOOLS: Record<MacroToolName, Wording | null> = {
   WebSearch: null,
 };
 
-function isMacroTool(tool: string): tool is MacroToolName {
-  return Object.hasOwn(MACRO_TOOLS, tool);
+function isMacroTool(tool: string): tool is RoxToolName {
+  return Object.hasOwn(ROX_TOOLS, tool);
 }
 
 /** `ListEntities` → `list entities`, `linear-create-issue` → `linear create issue`. */
@@ -222,15 +238,15 @@ export function describeToolCall(
     return `use ${whose} ${server.name} account (${toolWords(tool)})`;
   }
   // A tool newer than this build, or one never held, reads by its name.
-  const wording = isMacroTool(tool) ? MACRO_TOOLS[tool] : null;
+  const wording = isMacroTool(tool) ? ROX_TOOLS[tool] : null;
   return wording
     ? wording(whose)
-    : `use ${whose} Rox workspace (${toolWords(tool)})`;
+    : `use ${whose} Macro workspace (${toolWords(tool)})`;
 }
 
 /**
  * What approving a call for good covers, as a verb phrase: the same tool on
- * Rox, whose one server reaches all of the owner's data, or the whole
+ * Macro, whose one server reaches all of the owner's data, or the whole
  * connected app.
  */
 export function describeStandingApproval(

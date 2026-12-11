@@ -4,16 +4,21 @@ use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, patch, post};
 use axum::{Router, routing::get};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::ErrorResponse;
-use saved_views::domain::Error as DomainError;
-use saved_views::{ExcludedDefaultViewStorage, PgViewStorage};
+use saved_views_core::Error as DomainError;
+use shared_types::response::ErrorResponse;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
+use {saved_views_core::ExcludedDefaultViewStorage, saved_views_outbound::PgViewStorage};
 
-pub use saved_views::{ExcludedDefaultView, View, ViewPatch};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 use utoipa::ToSchema;
 use uuid::Uuid;
+pub use {
+    saved_views_core::ExcludedDefaultView, saved_views_core::View, saved_views_core::ViewPatch,
+};
 
 use crate::api::ApiContext;
 use crate::api::context::AuthorizationService;
@@ -108,7 +113,7 @@ pub struct ExcludeDefaultViewRequest {
 #[tracing::instrument(skip_all, err)]
 async fn get_views_handler(
     State(ctx): State<ApiContext>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
 ) -> Result<(StatusCode, Json<ViewsResponse>), SavedViewErr> {
     let pg_view_storage = PgViewStorage::new(ctx.db.clone());
 
@@ -141,7 +146,7 @@ async fn get_views_handler(
 )]
 async fn create_view_handler(
     ctx: State<ApiContext>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Json(create_view_request): Json<CreateViewRequest>,
 ) -> Result<(StatusCode, Json<View>), SavedViewErr> {
     let new_view = ctx
@@ -177,7 +182,7 @@ struct SavedViewParams {
 #[tracing::instrument(skip_all, fields(view_id = %id), err)]
 async fn delete_view_handler(
     State(ctx): State<ApiContext>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Path(SavedViewParams { saved_view_id: id }): Path<SavedViewParams>,
 ) -> Result<StatusCode, SavedViewErr> {
     ctx.saved_views
@@ -203,7 +208,7 @@ async fn delete_view_handler(
 #[tracing::instrument(skip_all, fields(view_id = %id), err)]
 async fn patch_view_handler(
     State(ctx): State<ApiContext>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Path(SavedViewParams { saved_view_id: id }): Path<SavedViewParams>,
     Json(patch): Json<ViewPatch>,
 ) -> Result<StatusCode, SavedViewErr> {
@@ -232,7 +237,7 @@ async fn patch_view_handler(
 #[tracing::instrument(skip_all, err)]
 pub async fn exclude_default_view_handler(
     State(ctx): State<ApiContext>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Json(ExcludeDefaultViewRequest {
         default_view_id: id,
     }): Json<ExcludeDefaultViewRequest>,

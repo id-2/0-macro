@@ -5,10 +5,13 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Json},
 };
-use entity_access::inbound::axum_extractors::DocumentAccessExtractor;
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::{EmptyResponse, GenericErrorResponse, GenericResponse};
-use models_permissions::share_permission::access_level::ViewAccessLevel;
+use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
+use permissions_types::share_permission::access_level::ViewAccessLevel;
+use shared_types::response::{EmptyResponse, GenericErrorResponse, GenericResponse};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(serde::Deserialize)]
 pub struct Params {
@@ -32,10 +35,10 @@ pub struct Params {
 pub async fn handler(
     _document: DocumentAccessExtractor<ViewAccessLevel, EntityAccessService, AuthorizationService>,
     State(ctx): State<ApiContext>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Path(Params { document_id }): Path<Params>,
 ) -> impl IntoResponse {
-    match macro_db_client::user_document_view_location::delete::delete_user_document_view_location(
+    match rox_db_client::user_document_view_location::delete::delete_user_document_view_location(
         &ctx.db,
         user.authorization.user.macro_user_id.as_ref(),
         &document_id,

@@ -27,11 +27,19 @@ import { blockNameToDefaultFile } from '@core/constant/allBlocks';
 import { ENABLE_MARKDOWN_SIDE_PANEL } from '@core/constant/featureFlags';
 import { createMethodRegistration } from '@core/orchestrator';
 import type { DocumentEntity } from '@entity';
-import SpinnerIcon from '@icon/system/regular/spinner.svg';
+import { Telemetry } from '@rox-one/observability';
 import { DocumentNotificationReadMarker } from '@notifications';
 import { useItemRawName } from '@queries/preview';
+import { invalidateDocumentLoadBundle } from '@queries/storage/documentLoad/documentLoadBundle';
 import { Button } from '@ui';
-import { createComputed, type JSX, Match, Show, Switch } from 'solid-js';
+import { Skeleton } from '@ui/components/Skeleton';
+import {
+  createComputed,
+  ErrorBoundary,
+  type JSX,
+  type ParentProps,
+  Show,
+} from 'solid-js';
 import { FileDetailLoadGate } from '../components/FileDetail';
 import type { FileDetailContext } from '../util/file-detail-context';
 
@@ -56,29 +64,48 @@ export function MarkdownDetailBodyState(props: {
   const entityLabel = () => props.entityLabel ?? 'document';
 
   return (
-    <div class="grid size-full place-items-center text-ink-muted">
-      <Switch
-        fallback={
-          <SpinnerIcon
-            aria-hidden={false}
-            aria-label={`Loading ${entityLabel()}`}
-            class="size-5 animate-spin"
+    <Show
+      when={props.error !== undefined}
+      fallback={<Skeleton.DocPage label={`Loading ${entityLabel()}`} />}
+    >
+      <div class="grid size-full place-items-center text-ink-muted">
+        <div class="flex max-w-xl flex-col items-center gap-3 px-6 text-center">
+          <span>This {entityLabel()} couldn’t be displayed.</span>
+          <Button variant="secondary" size="sm" onClick={props.onAction}>
+            {props.actionLabel ?? 'Reset'}
+          </Button>
+        </div>
+      </div>
+    </Show>
+  );
+}
+
+/**
+ * Shows a detail that threw while rendering as a plain message with Try
+ * again, and records the error on telemetry rather than on screen.
+ */
+export function DetailErrorBoundary(
+  props: ParentProps<{ entityType: string; entityId: string }>
+) {
+  return (
+    <ErrorBoundary
+      fallback={(error, reset) => {
+        Telemetry.error(error, {
+          surface: 'drive-detail',
+          'entity.type': props.entityType,
+          'entity.id': props.entityId,
+        });
+        return (
+          <MarkdownDetailBodyState
+            error={error}
+            actionLabel="Try again"
+            onAction={reset}
           />
-        }
-      >
-        <Match when={props.error !== undefined}>
-          <div class="flex max-w-xl flex-col items-center gap-3 px-6 text-center">
-            <span>This {entityLabel()} couldn’t be displayed.</span>
-            <pre class="max-h-48 max-w-full overflow-auto whitespace-pre-wrap text-left text-failure text-xs">
-              {String(props.error)}
-            </pre>
-            <Button variant="secondary" size="sm" onClick={props.onAction}>
-              {props.actionLabel ?? 'Reset'}
-            </Button>
-          </div>
-        </Match>
-      </Switch>
-    </div>
+        );
+      }}
+    >
+      {props.children}
+    </ErrorBoundary>
   );
 }
 
@@ -181,6 +208,7 @@ function MarkdownDetailContent(props: {
 export function MarkdownDetail(props: MarkdownDetailProps) {
   return (
     <FileDetailLoadGate
+      recover={invalidateDocumentLoadBundle}
       documentId={props.documentId}
       entityType="md"
       label={props.kind === 'task' ? 'task' : 'document'}

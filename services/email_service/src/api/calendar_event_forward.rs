@@ -10,15 +10,22 @@ use axum::{
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
 };
-use email::domain::{
-    event_forward::{EventForwardError, EventForwardRequest, forward_event},
-    models::ContactInfo,
-};
-use email::inbound::axum::send_router::{PROGRAM_SEND_REFUSAL, refuse_program_send};
-use macro_authorization::{CredentialAttribution, MacroAuthorizationExtractor, UserOrInternal};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
+use {
+    email_core::event_forward::EventForwardError, email_core::event_forward::EventForwardRequest,
+    email_core::event_forward::forward_event, email_core::models::ContactInfo,
+};
+use {
+    email_inbound::axum::send_router::PROGRAM_SEND_REFUSAL,
+    email_inbound::axum::send_router::refuse_program_send,
+};
+use {
+    rox_authorization_core::models::CredentialAttribution,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// Who a forwarded invitation goes to, and what its email says.
 #[derive(Debug, Deserialize, ToSchema)]
@@ -159,7 +166,7 @@ fn refuse_program_forward(
     ))]
 pub(crate) async fn handler(
     State(state): State<ApiContext>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Path(event_id): Path<Uuid>,
     headers: HeaderMap,
     Json(request): Json<ForwardCalendarEventRequest>,

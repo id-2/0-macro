@@ -1,6 +1,6 @@
 // SolidJS views for `rox.ext.deepseek-chat-import` (D19).
 
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import { createResource, createSignal, Show } from 'solid-js';
 import { loadLastRun, preflightArchive, readLimits } from './model';
 

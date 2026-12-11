@@ -1,11 +1,11 @@
 import { unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import type { User } from '../users/user';
 import { AccountManagerGrant } from './grant';
 
 /** Account managers: an agent account's full access to a person's account. */
 export class AccountManagerNamespace {
-  constructor(private readonly client: MacroClient) {}
+  constructor(private readonly client: RoxClient) {}
 
   /** Construct a lazy grant handle. */
   byId(id: string): AccountManagerGrant {
@@ -21,6 +21,20 @@ export class AccountManagerNamespace {
     return unwrap(await this.client.storage.listAccountManagers()).grants.map(
       (record) => AccountManagerGrant.from(this.client, record),
     );
+  }
+
+  /**
+   * The newest grant between the caller and `user`, whichever side manages, in any status. `undefined` when they have never had one.
+   *
+   * @readonly
+   */
+  async between(user: User): Promise<AccountManagerGrant | undefined> {
+    const { grant } = unwrap(
+      await this.client.storage.getAccountManagerPair({
+        path: { counterparty_id: user.id },
+      }),
+    );
+    return grant ? AccountManagerGrant.from(this.client, grant) : undefined;
   }
 
   /**

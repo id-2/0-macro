@@ -13,8 +13,9 @@ import {
 import { EcrImage } from '../../packages/service';
 import {
   BASE_DOMAIN,
-  MACRO_SUBDOMAIN_CERT,
+  ROX_SUBDOMAIN_CERT,
   DopplerEcsEnvironment,
+  grafanaTelemetryEnabled,
 } from '../../packages/shared';
 import { StaticFileCloudFront } from './distribution';
 
@@ -274,8 +275,8 @@ export class StaticFileService extends pulumi.ComponentResource {
         api: lb,
         stackName: stack,
         customDomain: {
-          aliases: [`${SERVICE_DOMAIN_NAME}.rox.one`],
-          certificateArn: MACRO_SUBDOMAIN_CERT,
+          aliases: [`${SERVICE_DOMAIN_NAME}.macro.com`],
+          certificateArn: ROX_SUBDOMAIN_CERT,
         },
         notFoundPage: notFound,
         tags: this.tags,
@@ -557,6 +558,11 @@ export class StaticFileService extends pulumi.ComponentResource {
           rollback: true,
         },
         taskDefinitionArgs: {
+          // Fargate sizes a task from reservations, which leave Alloy too
+          // little room in 1 GB: the service and Alloy have 512 MiB limits, and
+          // prod's Datadog agent and FireLens have used 217 MiB resident.
+          cpu: '256',
+          memory: grafanaTelemetryEnabled ? '2048' : '1024',
           taskRole: {
             roleArn: this.role.arn,
           },

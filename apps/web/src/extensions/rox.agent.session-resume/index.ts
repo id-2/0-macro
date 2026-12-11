@@ -8,7 +8,7 @@ import {
   type Handler,
   type Host,
   type HostEvent,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { isValidConcurrency } from './model';
 import { closeRefresh, openRefresh, publishRefresh } from './refresh';
 import manifest from './rox-extension.json';

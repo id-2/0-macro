@@ -1,23 +1,23 @@
 use std::future::Future;
 
-use channels::domain::models::Sender;
-use entity_access::domain::{models::EntityType, ports::EntityAccessService};
-use macro_user_id::user_id::MacroUserIdStr;
+use channels_core::models::Sender;
+use rox_user_id::user_id::RoxUserIdStr;
 use mention_utils::serialize::user_mention;
-use messages::domain::{
-    api::MessageCommands,
-    models::{MessageAttribution, PostMessage, PostMessageNotificationPolicy, SimpleMention},
-    service::MessageWrite,
-};
 use rootcause::{Report, prelude::ResultExt};
 use uuid::Uuid;
+use {entity_access_core::models::EntityType, entity_access_core::ports::EntityAccessService};
+use {
+    messages_core::api::MessageCommands, messages_core::models::MessageAttribution,
+    messages_core::models::PostMessage, messages_core::models::PostMessageNotificationPolicy,
+    messages_core::models::SimpleMention, messages_core::service::MessageWrite,
+};
 
 #[cfg(test)]
 mod test;
 
-const JACOB_EMAIL: &str = "jacob@rox.one";
-const JULIA_EMAIL: &str = "julia@rox.one";
-const TEO_EMAIL: &str = "teo@rox.one";
+const JACOB_EMAIL: &str = "jacob@macro.com";
+const JULIA_EMAIL: &str = "julia@macro.com";
+const TEO_EMAIL: &str = "teo@macro.com";
 
 /// The channel operation required to post a new user's welcome messages.
 pub trait SupportChannelMessageGateway: Send + Sync {
@@ -67,21 +67,21 @@ impl<A: EntityAccessService> SupportChannelMessageGateway for AuthorizedSupportC
         self.messages
             .post(access, request)
             .await
-            .context("failed to post Rox support welcome message")?;
+            .context("failed to post Macro support welcome message")?;
         Ok(())
     }
 }
 
-fn support_user(email: &str) -> Result<MacroUserIdStr<'static>, Report> {
-    Ok(MacroUserIdStr::try_from_email(email)
-        .context_with(|| format!("invalid Rox support user email: {email}"))?)
+fn support_user(email: &str) -> Result<RoxUserIdStr<'static>, Report> {
+    Ok(RoxUserIdStr::try_from_email(email)
+        .context_with(|| format!("invalid Macro support user email: {email}"))?)
 }
 
 /// Post Julia's welcome message in a newly created support channel.
 pub async fn post_support_channel_welcome(
     gateway: &impl SupportChannelMessageGateway,
     channel_id: &str,
-    new_user: MacroUserIdStr<'static>,
+    new_user: RoxUserIdStr<'static>,
 ) -> Result<(), Report> {
     let channel_id =
         Uuid::parse_str(channel_id).context("support channel returned an invalid id")?;
@@ -94,7 +94,7 @@ pub async fn post_support_channel_welcome(
     let welcome = format!(
         "Hey {new_user_mention},\n\
 \n\
-Welcome to Rox, we're excited for you to try it out.\n\
+Welcome to Macro, we're excited for you to try it out.\n\
 \n\
 This is your own personal support Channel, with {} (ceo) and {} (cto) and me (julia).\n\
 \n\

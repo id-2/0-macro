@@ -2,29 +2,29 @@ import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { fireAndForget } from '@core/util/fireAndForget';
 import CaretDown from '@icon/system/regular/caret-down.svg';
 import Square from '@icon/system/regular/square.svg';
-import { cellPlainText } from '@macro-inc/spreadsheet/cell-mentions';
+import { cellPlainText } from '@rox-one/spreadsheet/cell-mentions';
 import {
   checkboxChecked,
   selectedCheckboxes,
-} from '@macro-inc/spreadsheet/checkboxes';
-import type { ConditionalAppearance } from '@macro-inc/spreadsheet/conditional-formatting';
+} from '@rox-one/spreadsheet/checkboxes';
+import type { ConditionalAppearance } from '@rox-one/spreadsheet/conditional-formatting';
 import {
   accountingParts,
   literalNumber,
   literalNumberDisplay,
-} from '@macro-inc/spreadsheet/number-display';
+} from '@rox-one/spreadsheet/number-display';
 import type {
   DrawingPlacement,
   SheetChart,
   SheetDrawing,
-} from '@macro-inc/spreadsheet/sheet-drawings';
-import { sqrefBounds } from '@macro-inc/spreadsheet/sheet-rules';
+} from '@rox-one/spreadsheet/sheet-drawings';
+import { sqrefBounds } from '@rox-one/spreadsheet/sheet-rules';
 import {
   type SheetTable,
   tableAt,
   tableBounds,
-} from '@macro-inc/spreadsheet/sheet-tables';
-import { tableCellLook } from '@macro-inc/spreadsheet/table-styles';
+} from '@rox-one/spreadsheet/sheet-tables';
+import { tableCellLook } from '@rox-one/spreadsheet/table-styles';
 import CheckSquare from '@phosphor-fill/check-square-fill.svg';
 import { createElementSize } from '@solid-primitives/resize-observer';
 import {
@@ -227,6 +227,10 @@ export function SpreadsheetGrid(props: {
   hiddenColumns?: number[];
   canChangeStructure?: boolean;
   onCellAction?: (action: Exclude<CellAction, 'comment'>) => void;
+  /** Cell menu actions this host doesn't support (all are offered by default). */
+  hiddenCellActions?: readonly CellAction[];
+  /** Row and column menu actions this host doesn't support. */
+  hiddenHeaderActions?: readonly HeaderAction[];
   onHeaderAction?: (axis: 'row' | 'column', action: HeaderAction) => void;
   zoom?: number;
   showGridlines?: boolean;
@@ -1383,6 +1387,7 @@ export function SpreadsheetGrid(props: {
       hasCheckboxes={() =>
         selectedCheckboxes(props.cells, props.selection).length > 0
       }
+      hiddenActions={props.hiddenCellActions}
       onRestoreFocus={focusGrid}
       onAction={cellAction}
     >
@@ -1561,6 +1566,7 @@ export function SpreadsheetGrid(props: {
                   >
                     <SpreadsheetHeaderMenu
                       canChangeStructure={props.canChangeStructure}
+                      hiddenActions={props.hiddenHeaderActions}
                       axis="column"
                       count={bounds().right - bounds().left + 1}
                       readonly={props.readonly}
@@ -1702,6 +1708,7 @@ export function SpreadsheetGrid(props: {
                   >
                     <SpreadsheetHeaderMenu
                       canChangeStructure={props.canChangeStructure}
+                      hiddenActions={props.hiddenHeaderActions}
                       axis="row"
                       count={bounds().bottom - bounds().top + 1}
                       readonly={props.readonly}
@@ -2120,8 +2127,9 @@ export function SpreadsheetGrid(props: {
                                   when={!pending()}
                                   fallback={
                                     // Results are usually figures, so default to the right.
+                                    // One Root per cell would flood screen readers across thousands of cells.
                                     <div
-                                      class="skeleton-shimmer h-2 w-1/2 max-w-16 rounded-full bg-skeleton"
+                                      class="skeleton h-2 w-1/2 max-w-16 rounded-full"
                                       classList={{
                                         'ml-auto':
                                           cell()?.horizontalAlign !== 'left',

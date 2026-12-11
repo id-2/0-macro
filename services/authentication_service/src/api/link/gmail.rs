@@ -5,29 +5,36 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use calendar_events::domain::models::google_calendar_scope_parameter;
-use macro_authorization::{AccountHolderOrInternal, MacroAuthorizationExtractor};
-use macro_middleware::tracking::ClientIp;
-use model::response::ErrorResponse;
-use roles_and_permissions::domain::model::PermissionId;
+use calendar_events_core::models::google_calendar_scope_parameter;
+use rox_middleware::tracking::ClientIp;
+use roles_and_permissions_core::model::PermissionId;
 use serde_utils::urlencode::UrlEncoded;
+use shared_types::response::ErrorResponse;
 use tracing::Level;
 use url::Url;
+use {
+    rox_authorization_inbound::AccountHolderOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 use crate::{
     account_link_state::{AccountLinkState, LinkProvider, sign_account_link_state},
     api::{
         context::{ApiContext, AuthorizationService},
-        link::github::REAUTHENTICATION_REQUIRED_MESSAGE,
+        link::{
+            github::REAUTHENTICATION_REQUIRED_MESSAGE,
+            pending_links::{TooManyPendingLinksResponse, too_many_pending_links},
+        },
         permissions_extractor::DbPermissionsExtractor,
     },
 };
+use rox_db_client::in_progress_user_link::BeginInboxLinkError;
 
 #[cfg(test)]
 mod test;
 
 const GMAIL_IDENTITY_PROVIDER_NAME: &str = "google_gmail";
-/// The scope that makes a Google account a mailbox Rox can read and send
+/// The scope that makes a Google account a mailbox Macro can read and send
 /// from. A consent that leaves it out cannot provision an inbox, so the
 /// callback refuses it (`api::oauth2::google`).
 pub(crate) const GMAIL_MAILBOX_SCOPE: &str = "https://www.googleapis.com/auth/gmail.modify";
@@ -74,7 +81,9 @@ pub struct InitGmailLinkResponse {
 pub enum InitGmailLinkError {
     /// Too many in-progress links
     #[error("too many in progress links")]
-    TooManyInProgressLinks,
+    TooManyInProgressLinks {
+        retry_at: chrono::DateTime<chrono::Utc>,
+    },
     /// The user lacks the subscription required to link an additional inbox
     #[error("a professional subscription is required to link an additional inbox")]
     PaymentRequired,
@@ -90,7 +99,9 @@ impl IntoResponse for InitGmailLinkError {
     fn into_response(self) -> Response {
         let message = self.to_string();
         let status_code: StatusCode = match &self {
-            InitGmailLinkError::TooManyInProgressLinks => StatusCode::TOO_MANY_REQUESTS,
+            InitGmailLinkError::TooManyInProgressLinks { retry_at } => {
+                return too_many_pending_links(message, *retry_at);
+            }
             InitGmailLinkError::PaymentRequired => StatusCode::PAYMENT_REQUIRED,
             InitGmailLinkError::InternalError(_) | InitGmailLinkError::IdentityProviderNotFound => {
                 tracing::error!(error = ?self, "gmail link initiation failed");
@@ -132,7 +143,7 @@ pub(crate) struct InitGmailLinkQueryParams {
             (status = 200, body=InitGmailLinkResponse),
             (status = 400, body=ErrorResponse),
             (status = 402, body=ErrorResponse),
-            (status = 429, body=ErrorResponse),
+            (status = 429, body=TooManyPendingLinksResponse),
             (status = 401, body=ErrorResponse),
             (status = 500, body=ErrorResponse),
         )
@@ -152,7 +163,7 @@ pub async fn init_gmail_link_handler(
     let authorization = &db_permissions.authorization;
     let fusion_user_id = &authorization.authorization.user.user_context.fusion_user_id;
     let initiator =
-        macro_uuid::string_to_uuid(fusion_user_id).context("fusion user id must be a uuid")?;
+        rox_uuid::string_to_uuid(fusion_user_id).context("fusion user id must be a uuid")?;
 
     if !ctx
         .inbox_connections
@@ -161,7 +172,7 @@ pub async fn init_gmail_link_handler(
             db_permissions
                 .permissions
                 .contains(&PermissionId::ReadProfessionalFeatures.to_string()),
-            email::domain::models::UserProvider::Gmail,
+            email_core::models::UserProvider::Gmail,
             reconnect_link_id,
         )
         .await
@@ -170,28 +181,23 @@ pub async fn init_gmail_link_handler(
         return Err(InitGmailLinkError::PaymentRequired);
     }
 
-    let count =
-        macro_db_client::in_progress_user_link::count_existing_in_progress_user_links_for_user(
-            &ctx.db,
-            fusion_user_id,
-        )
-        .await?;
-
-    if count >= 10 {
-        return Err(InitGmailLinkError::TooManyInProgressLinks);
-    }
-
     let authorization_scopes = gmail_authorization_scopes(ctx.calendar_scope_enabled, scopes);
     let requested_google_scopes: Vec<String> = authorization_scopes
         .split_ascii_whitespace()
         .map(ToOwned::to_owned)
         .collect();
-    let link_id = macro_db_client::in_progress_user_link::create_in_progress_google_link(
+    let link_id = rox_db_client::in_progress_user_link::begin_google_link(
         &ctx.db,
-        fusion_user_id,
+        initiator,
         &requested_google_scopes,
     )
-    .await?;
+    .await
+    .map_err(|error| match error {
+        BeginInboxLinkError::TooManyPending { retry_at } => {
+            InitGmailLinkError::TooManyInProgressLinks { retry_at }
+        }
+        BeginInboxLinkError::Database(error) => InitGmailLinkError::InternalError(error.into()),
+    })?;
 
     let gmail_idp_id = ctx
         .auth_client
@@ -319,10 +325,10 @@ impl IntoResponse for GmailLinkStatusError {
 pub async fn check_gmail_link_status_handler(
     State(ctx): State<ApiContext>,
     ip_context: ClientIp,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
 ) -> Result<Json<GmailLinkStatusResponse>, GmailLinkStatusError> {
     // Check if the user has an email link in db
-    if macro_db_client::email::check_user_email_link(
+    if rox_db_client::email::check_user_email_link(
         &ctx.db,
         &authorization.authorization.user.macro_user_id,
     )

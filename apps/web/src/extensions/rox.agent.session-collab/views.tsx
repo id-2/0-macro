@@ -2,7 +2,7 @@
 // - CollabPanel: share management (view/write tier, allowFork switch, revoke, audit list)
 // - SettingsPage: default tier, allow-fork default, TTL, max shares, and permission health
 
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import {
   createResource,
   createSignal,

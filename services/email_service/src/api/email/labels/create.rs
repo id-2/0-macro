@@ -3,11 +3,14 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::ErrorResponse;
-use models_email::service;
-use models_email::service::link::Link;
+use email_types::service;
+use email_types::service::link::Link;
+use shared_types::response::ErrorResponse;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(Debug, serde::Serialize, serde::Deserialize, ToSchema)]
 pub struct CreateLabelRequest {
@@ -39,10 +42,10 @@ pub struct CreateLabelResponse {
             (status = 500, body=ErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization, link), fields(user_id=authorization.authorization.user.user_context.user_id, fusionauth_user_id=authorization.authorization.user.user_context.fusion_user_id))]
+#[tracing::instrument(skip(ctx, authorization, link, request_body), fields(fusionauth_user_id=authorization.authorization.user.user_context.fusion_user_id))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     link: Extension<Link>,
     Json(request_body): Json<CreateLabelRequest>,
 ) -> Result<Response, Response> {

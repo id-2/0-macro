@@ -1,26 +1,27 @@
-//! Composition-root adapters to existing Rox session, permission and realtime services.
-use agent_egress::domain::model::SessionToken;
-use agent_preview::domain::{
-    AgentIdentity, Preview, PreviewError,
-    ports::{Authority, Events},
-};
-use agent_session::domain::{
-    model::{AgentSession, AgentSessionId},
-    ports::AgentSessionRepo,
-};
+//! Composition-root adapters to existing Macro session, permission and realtime services.
+use agent_egress_core::model::SessionToken;
 use async_trait::async_trait;
-use entity_access::domain::{
-    models::{EntityType, ViewAccessLevel},
-    ports::EntityAccessService,
-};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
+use {
+    agent_preview_core::AgentIdentity, agent_preview_core::Preview,
+    agent_preview_core::PreviewError, agent_preview_core::ports::Authority,
+    agent_preview_core::ports::Events,
+};
+use {
+    agent_session_core::model::AgentSession, agent_session_core::model::AgentSessionId,
+    agent_session_core::ports::AgentSessionRepo,
+};
+use {
+    entity_access_core::models::EntityType, entity_access_core::models::ViewAccessLevel,
+    entity_access_core::ports::EntityAccessService,
+};
 
-pub struct MacroAuthority<Repo, Access> {
+pub struct RoxAuthority<Repo, Access> {
     pub sessions: Repo,
     pub access: Arc<Access>,
 }
-impl<Repo: AgentSessionRepo, Access> MacroAuthority<Repo, Access> {
+impl<Repo: AgentSessionRepo, Access> RoxAuthority<Repo, Access> {
     async fn session(&self, session: AgentSessionId) -> Result<AgentSession, PreviewError> {
         self.sessions
             .get(session)
@@ -30,12 +31,12 @@ impl<Repo: AgentSessionRepo, Access> MacroAuthority<Repo, Access> {
 }
 #[async_trait]
 impl<Repo: AgentSessionRepo, Access: EntityAccessService> Authority
-    for MacroAuthority<Repo, Access>
+    for RoxAuthority<Repo, Access>
 {
     async fn agent(&self, token: &str) -> Result<AgentIdentity, PreviewError> {
         let token = SessionToken::new(token);
         let session =
-            agent_session::domain::credentials::authenticate_session(&self.sessions, &token.hash())
+            agent_session_core::credentials::authenticate_session(&self.sessions, &token.hash())
                 .await
                 .inspect_err(|error| {
                     tracing::warn!(error = %error, "preview mcp session lookup failed");
@@ -57,7 +58,7 @@ impl<Repo: AgentSessionRepo, Access: EntityAccessService> Authority
     async fn viewer(
         &self,
         session: AgentSessionId,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
     ) -> Result<(), PreviewError> {
         self.access
             .generate_entity_access_receipt::<ViewAccessLevel>(
@@ -83,7 +84,7 @@ impl Events for Realtime {
     async fn changed(
         &self,
         preview: &Preview,
-        viewers: &[MacroUserIdStr<'static>],
+        viewers: &[RoxUserIdStr<'static>],
     ) -> Result<(), PreviewError> {
         if viewers.is_empty() {
             return Ok(());
@@ -95,7 +96,7 @@ impl Events for Realtime {
                 serde_json::json!({"agentSessionId": preview.agent_session_id}),
                 viewers
                     .iter()
-                    .map(|user| model_entity::EntityType::User.with_entity_str(user.as_ref()))
+                    .map(|user| entity_kind::EntityType::User.with_entity_str(user.as_ref()))
                     .collect(),
             )
             .await

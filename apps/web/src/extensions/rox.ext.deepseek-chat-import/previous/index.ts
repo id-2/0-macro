@@ -5,7 +5,7 @@ import {
   type ExtensionManifest,
   type Host,
   type ObjectRef,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { diagnoseImport } from '../model';
 import { ImportDialogPanel, ImportSettingsPage } from '../views';
 import manifest from './rox-extension.json';

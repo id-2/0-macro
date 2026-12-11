@@ -1,9 +1,9 @@
 use crate::cognition::api::context::ApiContext;
 use anyhow::Result;
-use entity_access::domain::ports::EntityAccessService;
-use macro_user_id::user_id::MacroUserIdStr;
-use model_entity::EntityType;
-use models_permissions::share_permission::access_level::AccessLevel;
+use entity_access_core::ports::EntityAccessService;
+use entity_kind::EntityType;
+use rox_user_id::user_id::RoxUserIdStr;
+use permissions_types::share_permission::access_level::AccessLevel;
 
 #[tracing::instrument(
     err,
@@ -16,7 +16,7 @@ use models_permissions::share_permission::access_level::AccessLevel;
 )]
 pub async fn chat_access(
     ctx: &ApiContext,
-    user_id: &MacroUserIdStr<'_>,
+    user_id: &RoxUserIdStr<'_>,
     chat_id: &str,
     stream_id: String,
 ) -> Result<AccessLevel> {

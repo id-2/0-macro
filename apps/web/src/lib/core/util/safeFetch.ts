@@ -1,5 +1,5 @@
 import { SERVER_HOSTS, SYNC_SERVICE_HOSTS } from '@core/constant/servers';
-import { Telemetry, type TraceContext } from '@macro-inc/observability';
+import { Telemetry, type TraceContext } from '@rox-one/observability';
 import { err, ok, type Result } from 'neverthrow';
 import { match } from 'ts-pattern';
 import { platformFetch } from './platformFetch';
@@ -211,6 +211,10 @@ export interface SafeFetchTraceOptions {
  * Extended RequestInit interface that includes retry configuration.
  */
 export interface SafeFetchInit extends RequestInit {
+  /** Handle selected closed failures; undefined retains default status/retry behavior. */
+  errorResponseFilter?: (
+    response: Response
+  ) => Promise<ResultError<BaseFetchErrorCode> | undefined>;
   retry?: RetryConfig;
   trace?: SafeFetchTraceOptions;
 }
@@ -300,14 +304,19 @@ export type TextResponse = { contentType: 'text/plain'; body: string };
  * }
  */
 export async function safeFetch<
-  T extends (ObjectLike & (TextResponse | {})) | Uint8Array,
+  T extends (ObjectLike & (TextResponse | {})) | Uint8Array | null,
   CustomErrorCode extends string = never,
 >(
   input: RequestInfo,
   init?: SafeFetchInit,
   errorResponseHandler?: ErrorResponseHandler<CustomErrorCode>
 ): Promise<Result<T, ResultError<BaseFetchErrorCode | CustomErrorCode>[]>> {
-  const { retry, trace: suppliedTrace, ...fetchInit } = init || {};
+  const {
+    retry,
+    trace: suppliedTrace,
+    errorResponseFilter,
+    ...fetchInit
+  } = init || {};
   const trace = {
     ...suppliedTrace,
     parentSpan: suppliedTrace?.parentSpan ?? Telemetry.captureContext(),
@@ -346,6 +355,8 @@ export async function safeFetch<
       responded = true;
 
       if (!response.ok) {
+        const filtered = await errorResponseFilter?.(response);
+        if (filtered) return fetchErr([filtered]);
         if (errorResponseHandler) {
           const customError = await errorResponseHandler(response);
           return fetchErr(customError ? [customError] : []);

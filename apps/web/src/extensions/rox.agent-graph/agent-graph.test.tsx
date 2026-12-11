@@ -4,8 +4,8 @@ import type {
   ObjectRef,
   SessionSnapshot,
   TaskSnapshot,
-} from '@macro-inc/extension-sdk';
-import { createTestHost, fixtureRef } from '@macro-inc/extension-sdk/testing';
+} from '@rox-one/extension-sdk';
+import { createTestHost, fixtureRef } from '@rox-one/extension-sdk/testing';
 import { render } from '@solidjs/testing-library';
 import { describe, expect, it, vi } from 'vitest';
 import { layoutGraph } from './core/layout';

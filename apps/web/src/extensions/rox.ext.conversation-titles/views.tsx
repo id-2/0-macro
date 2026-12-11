@@ -1,6 +1,6 @@
 // SolidJS settings view for `rox.ext.conversation-titles` (D20).
 
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import { type JSX, Show } from 'solid-js';
 
 export function SettingsPage(props: ComponentProps): JSX.Element {

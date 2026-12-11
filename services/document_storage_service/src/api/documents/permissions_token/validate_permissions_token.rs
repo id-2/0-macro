@@ -7,12 +7,14 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
-use macro_authorization::{
-    OptionalMacroAuthorizationExtractor, UserOrInternalService, UserOrInternalServiceAuthorization,
-};
-use macro_sync_service_jwt::ISSUER;
-use model::{document::DocumentPermissionsToken, response::ErrorResponse};
+use rox_sync_service_jwt::ISSUER;
+use shared_types::{document::DocumentPermissionsToken, response::ErrorResponse};
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternalService,
+    rox_authorization_inbound::UserOrInternalServiceAuthorization,
+};
 
 use crate::api::context::AuthorizationService;
 use crate::config::Config;

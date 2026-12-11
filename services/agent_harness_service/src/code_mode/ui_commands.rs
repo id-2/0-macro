@@ -3,18 +3,25 @@
 //! through the connection gateway. `UiCommandService` decides everything;
 //! these only answer and carry.
 
-use agent_code_mode::domain::CodeModeError;
-use agent_code_mode::domain::ui_commands::{
-    UiBudget, UiBudgetScope, UiCommandBudgets, UiCommandDelivery, UiCommandFrame, UiTurn, UiTurns,
-};
-use agent_session::domain::model::AgentSessionId;
-use agent_session::domain::ports::AgentSessionRepo;
+use agent_code_mode_core::CodeModeError;
+use agent_session_core::model::AgentSessionId;
+use agent_session_core::ports::AgentSessionRepo;
 use async_trait::async_trait;
 use connection_gateway_client::ConnectionGatewayClient;
-use macro_user_id::user_id::MacroUserIdStr;
-use model_entity::EntityType;
-use rate_limit::{RateLimitConfig, RateLimitKey, RateLimitService};
+use entity_kind::EntityType;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::sync::Arc;
+use {
+    agent_code_mode_core::ui_commands::UiBudget, agent_code_mode_core::ui_commands::UiBudgetScope,
+    agent_code_mode_core::ui_commands::UiCommandBudgets,
+    agent_code_mode_core::ui_commands::UiCommandDelivery,
+    agent_code_mode_core::ui_commands::UiCommandFrame, agent_code_mode_core::ui_commands::UiTurn,
+    agent_code_mode_core::ui_commands::UiTurns,
+};
+use {
+    rate_limit_core::RateLimitConfig, rate_limit_core::RateLimitKey,
+    rate_limit_core::RateLimitService,
+};
 
 /// The gateway message type the web app handles.
 const UI_COMMAND_MESSAGE: &str = "ui_command";
@@ -105,7 +112,7 @@ impl UiCommandDelivery for GatewayUiDelivery {
     #[tracing::instrument(name = "ui.command.send", skip_all, err)]
     async fn send(
         &self,
-        user: &MacroUserIdStr<'static>,
+        user: &RoxUserIdStr<'static>,
         frame: &UiCommandFrame,
     ) -> Result<u64, CodeModeError> {
         let message = serde_json::to_value(frame).map_err(storage)?;

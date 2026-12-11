@@ -79,7 +79,7 @@ for (const provider of PROVIDERS) {
       expect(draft.body_html_sanitized).not.toContain(
         'Noon at the usual place?'
       );
-      expect(draft.body_html_sanitized).not.toContain('macro_quote');
+      expect(draft.body_html_sanitized).not.toContain('rox_quote');
 
       // Past the time the send was due, with the queue swept and later mail
       // synced, neither inbox has sent anything.

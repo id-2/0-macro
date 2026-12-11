@@ -2,35 +2,44 @@
 
 use std::{sync::Arc, time::Duration};
 
+use contacts_core::ports::ContactListIngress;
 use document_storage_service_client::DocumentStorageServiceClient;
-use macro_authorization::INTERNAL_API_KEY_HEADER;
-use macro_user_id::user_id::MacroUserIdStr;
-use onboarding::domain::ports::OnboardingRepo;
+use rox_authorization_inbound::INTERNAL_API_KEY_HEADER;
+use rox_user_id::user_id::RoxUserIdStr;
+use onboarding_core::ports::OnboardingRepo;
 use rootcause::{
     Report,
     prelude::{IntoRootcause, ResultExt},
 };
 use sqlx::PgPool;
-use teams::domain::team_repo::TeamService;
+use teams_core::team_repo::TeamService;
 use uuid::Uuid;
 
 use crate::service::user::delete_user::UserDeletionGateway;
 
-/// HTTP, in-process team service, onboarding repository, Stripe, and database
-/// adapter composed at authentication-service startup.
-pub struct UserDeletionAdapter<T: TeamService, O: OnboardingRepo> {
+/// HTTP, in-process team service, onboarding repository, contacts queue,
+/// Stripe, and database adapter composed at authentication-service startup.
+pub struct UserDeletionAdapter<
+    T: TeamService<stripe_sdk_types::StripeSdk>,
+    O: OnboardingRepo,
+    C: ContactListIngress,
+> {
     db: PgPool,
     documents: Arc<DocumentStorageServiceClient>,
     teams: Arc<T>,
     onboarding: O,
+    contacts: Arc<C>,
     stripe: Arc<stripe::Client>,
     client: reqwest::Client,
     internal_key: String,
     harness_url: String,
     scheduled_action_url: String,
+    agent_mailboxes: crate::outbound::agent_mailboxes::EmailServiceAgentMailboxes,
 }
 
-impl<T: TeamService, O: OnboardingRepo> UserDeletionAdapter<T, O> {
+impl<T: TeamService<stripe_sdk_types::StripeSdk>, O: OnboardingRepo, C: ContactListIngress>
+    UserDeletionAdapter<T, O, C>
+{
     /// Construct a bounded HTTP client. Redirects must not turn a failed
     /// internal DELETE into an unrelated successful response.
     ///
@@ -46,16 +55,19 @@ impl<T: TeamService, O: OnboardingRepo> UserDeletionAdapter<T, O> {
         documents: Arc<DocumentStorageServiceClient>,
         teams: Arc<T>,
         onboarding: O,
+        contacts: Arc<C>,
         stripe: Arc<stripe::Client>,
         internal_key: String,
         harness_url: String,
         scheduled_action_url: String,
+        agent_mailboxes: crate::outbound::agent_mailboxes::EmailServiceAgentMailboxes,
     ) -> Result<Self, Report> {
         Ok(Self {
             db,
             documents,
             teams,
             onboarding,
+            contacts,
             stripe,
             client: reqwest::Client::builder()
                 .timeout(Duration::from_secs(300))
@@ -64,6 +76,7 @@ impl<T: TeamService, O: OnboardingRepo> UserDeletionAdapter<T, O> {
             internal_key,
             harness_url,
             scheduled_action_url,
+            agent_mailboxes,
         })
     }
 
@@ -72,7 +85,7 @@ impl<T: TeamService, O: OnboardingRepo> UserDeletionAdapter<T, O> {
         &self,
         base: &str,
         resource: &str,
-        user: &MacroUserIdStr<'static>,
+        user: &RoxUserIdStr<'static>,
     ) -> Result<(), Report> {
         let url = format!(
             "{}/{resource}/user/{}",
@@ -96,19 +109,29 @@ impl<T: TeamService, O: OnboardingRepo> UserDeletionAdapter<T, O> {
     }
 }
 
-impl<T: TeamService, O: OnboardingRepo> UserDeletionGateway for UserDeletionAdapter<T, O> {
-    async fn delete_scheduled_actions(&self, user: &MacroUserIdStr<'static>) -> Result<(), Report> {
+impl<T: TeamService<stripe_sdk_types::StripeSdk>, O: OnboardingRepo, C: ContactListIngress>
+    UserDeletionGateway for UserDeletionAdapter<T, O, C>
+{
+    async fn delete_scheduled_actions(&self, user: &RoxUserIdStr<'static>) -> Result<(), Report> {
         self.delete_owned(&self.scheduled_action_url, "scheduled-actions", user)
             .await
     }
 
-    async fn delete_agent_sessions(&self, user: &MacroUserIdStr<'static>) -> Result<(), Report> {
+    async fn delete_agent_sessions(&self, user: &RoxUserIdStr<'static>) -> Result<(), Report> {
         self.delete_owned(&self.harness_url, "agent-sessions", user)
             .await
     }
 
+    async fn delete_agent_mailbox(&self, user: &RoxUserIdStr<'static>) -> Result<(), Report> {
+        self.agent_mailboxes
+            .release(user)
+            .await
+            .context("failed to delete the agent mailbox")?;
+        Ok(())
+    }
+
     #[tracing::instrument(skip(self, user), fields(user = %user), err)]
-    async fn leave_teams(&self, user: &MacroUserIdStr<'static>) -> Result<(), Report> {
+    async fn leave_teams(&self, user: &RoxUserIdStr<'static>) -> Result<(), Report> {
         self.teams
             .remove_user_from_all_teams(user)
             .await
@@ -118,7 +141,7 @@ impl<T: TeamService, O: OnboardingRepo> UserDeletionGateway for UserDeletionAdap
     }
 
     #[tracing::instrument(skip(self, user), fields(user = %user), err)]
-    async fn delete_items(&self, user: &MacroUserIdStr<'static>) -> Result<(), Report> {
+    async fn delete_items(&self, user: &RoxUserIdStr<'static>) -> Result<(), Report> {
         self.documents
             .delete_all_user_items(user.as_ref())
             .await
@@ -128,7 +151,7 @@ impl<T: TeamService, O: OnboardingRepo> UserDeletionGateway for UserDeletionAdap
     }
 
     #[tracing::instrument(skip(self, user), fields(user = %user), err)]
-    async fn delete_onboarding(&self, user: &MacroUserIdStr<'static>) -> Result<(), Report> {
+    async fn delete_onboarding(&self, user: &RoxUserIdStr<'static>) -> Result<(), Report> {
         self.onboarding
             .delete_row(user)
             .await
@@ -137,14 +160,23 @@ impl<T: TeamService, O: OnboardingRepo> UserDeletionGateway for UserDeletionAdap
         Ok(())
     }
 
+    #[tracing::instrument(skip_all, err)]
+    async fn delete_contacts(&self, user: &RoxUserIdStr<'static>) -> Result<(), Report> {
+        self.contacts
+            .user_deleted(user.clone())
+            .await
+            .context("failed to queue contacts deletion")?;
+        Ok(())
+    }
+
     #[tracing::instrument(skip(self, user), fields(user = %user), err)]
     async fn delete_profile(
         &self,
-        user: &MacroUserIdStr<'static>,
+        user: &RoxUserIdStr<'static>,
         account: &Uuid,
     ) -> Result<(), Report> {
         let deleted =
-            macro_db_client::user::delete_user::delete_user(&self.db, user.as_ref(), account)
+            rox_db_client::user::delete_user::delete_user(&self.db, user.as_ref(), account)
                 .await
                 .context("failed to delete user profile")?;
         tracing::info!(organization_id = ?deleted.organization_id, "deleted user profile row");
@@ -154,7 +186,7 @@ impl<T: TeamService, O: OnboardingRepo> UserDeletionGateway for UserDeletionAdap
     #[tracing::instrument(skip(self), err)]
     async fn delete_billing_customer(&self, account: &Uuid) -> Result<(), Report> {
         let customer_id =
-            match macro_db_client::macro_user::get_macro_user(&self.db, &account.to_string()).await
+            match rox_db_client::rox_user::get_macro_user(&self.db, &account.to_string()).await
             {
                 Ok(account) => account.stripe_customer_id,
                 // A retry after the account row is gone has nothing left to delete.
@@ -208,7 +240,7 @@ impl<T: TeamService, O: OnboardingRepo> UserDeletionGateway for UserDeletionAdap
 
     #[tracing::instrument(skip(self), err)]
     async fn delete_account(&self, account: &Uuid) -> Result<(), Report> {
-        macro_db_client::macro_user::delete_macro_user(&self.db, account)
+        rox_db_client::rox_user::delete_macro_user(&self.db, account)
             .await
             .into_rootcause()
             .context("failed to delete macro user")?;

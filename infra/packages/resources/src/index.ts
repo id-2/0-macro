@@ -25,8 +25,12 @@ export {
 export { createImage } from './resources/image';
 export { versionEnvironment } from './resources/image_version';
 export {
+  INTERNAL_RPC_STOP_TIMEOUT_SECONDS,
+  InternalRpcLoadBalancer,
+} from './resources/internal_rpc_load_balancer';
+export {
   serviceLoadBalancer,
-  MacroApplicationLoadBalancer,
+  RoxApplicationLoadBalancer,
 } from './resources/load_balancer';
 export { Queue } from './resources/queue';
 export { QueueAlarms } from './resources/queue_alarms';

@@ -1,14 +1,14 @@
 import {
   cellDateMention,
   cellPlainText,
-} from '@macro-inc/spreadsheet/cell-mentions';
+} from '@rox-one/spreadsheet/cell-mentions';
 import {
   parseChartReference,
   type SheetDrawing,
-} from '@macro-inc/spreadsheet/sheet-drawings';
-import { sheetTableLayouts } from '@macro-inc/spreadsheet/sheet-tables';
-import { qualifyStructuredReferences } from '@macro-inc/spreadsheet/structured-references';
-import { parseWorkbookMetadata } from '@macro-inc/spreadsheet/workbook-metadata';
+} from '@rox-one/spreadsheet/sheet-drawings';
+import { sheetTableLayouts } from '@rox-one/spreadsheet/sheet-tables';
+import { qualifyStructuredReferences } from '@rox-one/spreadsheet/structured-references';
+import { parseWorkbookMetadata } from '@rox-one/spreadsheet/workbook-metadata';
 import { strToU8, zipSync } from 'fflate';
 import type { CalculatedCell } from './calculation';
 import {
@@ -72,7 +72,7 @@ const KNOWN_ERRORS = new Set([
   '#REF!',
   '#VALUE!',
 ]);
-/** Rox's default column width in Excel character units. */
+/** Macro's default column width in Excel character units. */
 const DEFAULT_COLUMN_CHARACTERS =
   Math.round(((DEFAULT_COLUMN_WIDTH - 5) / 7) * 256) / 256;
 
@@ -105,7 +105,7 @@ function writtenValue(
   if (dateSerial !== undefined) return { kind: 'number', value: dateSerial };
   if (cellPlainText(cell.value) !== cell.value) {
     warnings.add(
-      'Rox mentions are exported as their display text; interactive pills remain in Rox.'
+      'Macro mentions are exported as their display text; interactive pills remain in Macro.'
     );
     return { kind: 'string', value: cellPlainText(cell.value) };
   }
@@ -193,7 +193,7 @@ function chartValues(
   };
 }
 
-/** Write Rox sheets as a SpreadsheetML package without an intermediate model. */
+/** Write Macro sheets as a SpreadsheetML package without an intermediate model. */
 export function writeXlsxWorkbook(
   input: Pick<WorkbookFileData, 'sheets' | 'images'>
 ): WorkbookFileExport {
@@ -464,7 +464,7 @@ export function writeXlsxWorkbook(
       .join('');
     if (sheet.rowCount > Math.max(200, maxRow + 1))
       warnings.add(
-        'Extra blank rows beyond the used range are not preserved when importing this Excel file back into Rox.'
+        'Extra blank rows beyond the used range are not preserved when importing this Excel file back into Macro.'
       );
     const hiddenColumns = new Set(metadata.hiddenColumns ?? []);
     const widthColumns = new Set([
@@ -755,11 +755,11 @@ export function writeXlsxWorkbook(
   );
   files['docProps/app.xml'] = strToU8(
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Rox</Application></Properties>`
+<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Macro</Application></Properties>`
   );
   files['docProps/core.xml'] = strToU8(
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:creator>Rox</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</dcterms:created></cp:coreProperties>`
+<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:creator>Macro</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${new Date().toISOString().replace(/\.\d+Z$/, 'Z')}</dcterms:created></cp:coreProperties>`
   );
   files['xl/workbook.xml'] = strToU8(
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

@@ -1,7 +1,7 @@
 // Client model for `rox.external-taskboard` (B19): list & kanban views,
 // sync state, account-fingerprint purge on switch, and delete-data.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export type TrackerKind = 'github' | 'gitlab' | 'gitea' | 'linear' | 'jira';
 export type StatusCategory =

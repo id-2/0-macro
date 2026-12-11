@@ -15,11 +15,12 @@ import type {
   OutOfOfficeProperties,
   UpdateCalendarEventRequest,
 } from '../../../generated/calendar/types.gen';
-import { MacroError, unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import { documentCard, type MentionPart, wrapXml } from '../../mentions';
+import { RoxError, unwrap } from '../../utils';
+import type { RoxClient } from '../../utils/client';
 import type { Channel } from '../channels/channel';
 import { shareWithChannel } from '../channels/share';
-import { MacroEntity } from '../entity';
+import { RoxEntity } from '../entity';
 import { Calendar } from './calendar';
 import { CalendarReplacement } from './replacement';
 
@@ -46,9 +47,9 @@ export interface UpdateEventOptions {
   /** Provider conference change; omit to retain it. Outlook removal requires a
    * separately confirmed replacement via prepareReplacement(). */
   conference?: ConferenceChange;
-  /** Switch the event to a Rox call in this update: create one, write its
+  /** Switch the event to a Macro call in this update: create one, write its
    * join link into the description and location, and remove any Google Meet or
-   * other conference. An event already holding a Rox call keeps it. Cannot be
+   * other conference. An event already holding a Macro call keeps it. Cannot be
    * combined with `conference`. */
   macroCall?: boolean;
   /** Replacement out-of-office properties, applied only to an event that is
@@ -127,7 +128,7 @@ export interface RsvpEventOptions {
 }
 
 /**
- * A Rox calendar event: a handle exposing the event's synced fields and the
+ * A Macro calendar event: a handle exposing the event's synced fields and the
  * mutations that act on it ({@link CalendarEvent.update},
  * {@link CalendarEvent.delete}, {@link CalendarEvent.rsvp}).
  *
@@ -137,9 +138,9 @@ export interface RsvpEventOptions {
  * `calendar.createEvent`. A bare {@link CalendarEvent.byId} handle can drive
  * mutations, but reading a field on it throws.
  */
-export class CalendarEvent extends MacroEntity<CalendarEventRecord> {
+export class CalendarEvent extends RoxEntity<CalendarEventRecord> {
   protected async fetch(): Promise<CalendarEventRecord> {
-    throw new MacroError(
+    throw new RoxError(
       `calendar event ${this.id} has no fetch-by-id endpoint; read the record ` +
         `returned by calendar.createEvent / event.update / event.rsvp instead`,
     );
@@ -147,13 +148,13 @@ export class CalendarEvent extends MacroEntity<CalendarEventRecord> {
 
   /** A handle to a calendar event by id, for driving mutations. Reading a
    * field on it throws (there is no fetch-by-id endpoint). */
-  static byId(client: MacroClient, id: string): CalendarEvent {
+  static byId(client: RoxClient, id: string): CalendarEvent {
     return new CalendarEvent(client, id);
   }
 
   /** A handle seeded with a synced event record; reads resolve without a fetch. */
   static fromRecord(
-    client: MacroClient,
+    client: RoxClient,
     record: CalendarEventRecord,
   ): CalendarEvent {
     return new CalendarEvent(client, record.id, record);
@@ -221,7 +222,7 @@ export class CalendarEvent extends MacroEntity<CalendarEventRecord> {
    * copy and say which inbox you used. Without `inbox` the call is refused
    * with `copy_choice_required`, listing each copy and the question to ask.
    *
-   * To change a meeting's link to a Rox call pass `macroCall: true`; never
+   * To change a meeting's link to a Macro call pass `macroCall: true`; never
    * delete and recreate the event for it. The Teams meeting of an Outlook event
    * cannot be removed this way: use {@link CalendarEvent.prepareReplacement}.
    *
@@ -425,6 +426,35 @@ export class CalendarEvent extends MacroEntity<CalendarEventRecord> {
       }),
     );
     return CalendarEvent.fromRecord(this.client, record);
+  }
+
+  /**
+   * An inline chip linking to this event.
+   *
+   * @readonly
+   */
+  toMention(): MentionPart {
+    return {
+      tag: wrapXml('m-document-mention', {
+        documentId: this.id,
+        documentName: '',
+        blockName: 'calendar',
+        blockParams: {},
+      }),
+      mention: { entity_type: 'calendar_event', entity_id: this.id },
+    };
+  }
+
+  /**
+   * A card for this event: its time, place and guests.
+   *
+   * @readonly
+   */
+  toCard(): MentionPart {
+    return documentCard(
+      { documentId: this.id, documentName: '', blockName: 'calendar' },
+      { entity_type: 'calendar_event', entity_id: this.id },
+    );
   }
 }
 

@@ -5,16 +5,19 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use github::domain::{
-    models::{GithubError, GithubLinkStatus},
-    ports::GithubLinkService,
-};
-use macro_authorization::{AccountHolderOrInternal, MacroAuthorizationExtractor};
-use macro_middleware::tracking::ClientIp;
-use model::response::{EmptyResponse, ErrorResponse};
+use rox_middleware::tracking::ClientIp;
 use serde_utils::urlencode::UrlEncoded;
+use shared_types::response::{EmptyResponse, ErrorResponse};
 use upstream_error::{UpstreamError, UpstreamErrorResponse};
 use url::Url;
+use {
+    github_core::models::GithubError, github_core::models::GithubLinkStatus,
+    github_core::ports::GithubLinkService,
+};
+use {
+    rox_authorization_inbound::AccountHolderOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 use crate::{
     account_link_state::{AccountLinkState, LinkProvider, sign_account_link_state},
@@ -140,7 +143,7 @@ impl IntoResponse for GithubLinkStatusError {
 pub async fn check_github_link_status_handler(
     State(ctx): State<ApiContext>,
     ip_context: ClientIp,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
 ) -> Result<Response, GithubLinkStatusError> {
     let user_id = &authorization.authorization.user.macro_user_id;
     let status = ctx
@@ -198,16 +201,16 @@ pub async fn init_github_link_handler(
     State(ctx): State<ApiContext>,
     query: Query<InitGithubLinkQueryParams>,
     ip_context: ClientIp,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
 ) -> Result<Json<InitGithubLinkResponse>, InitGithubLinkError> {
     let Query(InitGithubLinkQueryParams { original_url }) = query;
     let fusion_user_id = &authorization.authorization.user.user_context.fusion_user_id;
     let initiator =
-        macro_uuid::string_to_uuid(fusion_user_id).context("fusion user id must be a uuid")?;
+        rox_uuid::string_to_uuid(fusion_user_id).context("fusion user id must be a uuid")?;
     // TODO: this should probably be a middleware or extractor
     // Check count of in-progress links
     let count =
-        macro_db_client::in_progress_user_link::count_existing_in_progress_user_links_for_user(
+        rox_db_client::in_progress_user_link::count_existing_in_progress_user_links_for_user(
             &ctx.db,
             fusion_user_id,
         )
@@ -218,7 +221,7 @@ pub async fn init_github_link_handler(
     }
 
     // Create in-progress link
-    let link_id = macro_db_client::in_progress_user_link::create_in_progress_user_link(
+    let link_id = rox_db_client::in_progress_user_link::create_in_progress_user_link(
         &ctx.db,
         fusion_user_id,
     )
@@ -314,7 +317,7 @@ impl IntoResponse for DeleteGithubLinkError {
 pub async fn delete_github_link_handler(
     State(ctx): State<ApiContext>,
     ip_context: ClientIp,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
 ) -> Result<Json<EmptyResponse>, DeleteGithubLinkError> {
     ctx.github_link_service
         .delete_user_link(&authorization.authorization.user.macro_user_id)

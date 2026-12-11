@@ -2,13 +2,14 @@
 
 use std::sync::Arc;
 
-use gtm_invite::domain::{models::GtmInviteError, ports::GtmInviteService};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
-use teams::domain::model::{CustomerError, SeatPlan, SeatPrices};
+use teams_outbound::sdk::SeatPrices;
 use thiserror::Error;
 use tracing::Instrument;
+use {gtm_invite_core::models::GtmInviteError, gtm_invite_core::ports::GtmInviteService};
+use {teams_core::model::CustomerError, teams_core::model::SeatPlan};
 
 use crate::service::subscription_checkout::{
     CheckoutGateway, CheckoutRequest, CheckoutTerms, ONBOARDING_TRIAL_DAYS, SubscriptionHistory,
@@ -195,15 +196,18 @@ impl<I> StripeCheckoutGateway<I> {
         terms: CheckoutTerms,
         promotion: Option<stripe::PromotionCodeId>,
     ) -> Result<String, StripeCheckoutError> {
-        // Trial days are attached only for the Pro price. Max checkout is paid
-        // up front; a Trial term for any other plan is a caller bug.
+        // Trial days are attached only for the Pro price. Business and Max
+        // checkout is paid up front; a Trial term for any other plan is a
+        // caller bug.
         if terms == CheckoutTerms::Trial && request.plan != SeatPlan::Premium {
             return Err(StripeCheckoutError::TrialUnavailable);
         }
         let mut params = checkout_params(
             customer.clone(),
             &request,
-            self.prices.price_id(request.plan)?.as_str(),
+            self.prices
+                .price_id(request.plan, request.interval)?
+                .as_str(),
             terms,
             promotion,
         );
@@ -264,9 +268,9 @@ impl<I: GtmInviteService> CheckoutGateway for StripeCheckoutGateway<I> {
 
     async fn customer(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
     ) -> Result<Option<Self::Customer>, Self::Error> {
-        macro_db_client::user::get::get_stripe_customer_id_by_user_id(&self.db, user)
+        rox_db_client::user::get::get_stripe_customer_id_by_user_id(&self.db, user)
             .await?
             .map(|id| id.parse().map_err(StripeCheckoutError::from))
             .transpose()
@@ -278,7 +282,7 @@ impl<I: GtmInviteService> CheckoutGateway for StripeCheckoutGateway<I> {
 
     async fn invite_promotion(
         &self,
-        user: &MacroUserIdStr<'_>,
+        user: &RoxUserIdStr<'_>,
     ) -> Result<Option<String>, Self::Error> {
         Ok(self
             .invites
@@ -342,7 +346,7 @@ fn checkout_params<'a>(
         }),
         line_items: Some(vec![stripe::CreateCheckoutSessionLineItems {
             price: Some(price.to_owned()),
-            quantity: Some(1),
+            quantity: Some(request.seats.get()),
             ..Default::default()
         }]),
         subscription_data: Some(stripe::CreateCheckoutSessionSubscriptionData {

@@ -2,7 +2,7 @@ import { useEmailLinksQuery } from '@queries/email/link';
 import { queryReadyGate } from '@queries/gate';
 import type { Link } from '@service-email/generated/schemas';
 import { type Accessor, createMemo } from 'solid-js';
-import { macroIdToEmail, tryMacroId } from '../user/macroId';
+import { macroIdToEmail, tryRoxId } from '../user/macroId';
 import { createAssertedContextProvider } from './createContext';
 import { useIsAuthenticated } from './user';
 
@@ -10,6 +10,9 @@ const EMPTY_LINKS: Link[] = [];
 
 type EmailLinksContextValue = {
   links: Accessor<Link[]>;
+  /** The viewer's inbox ids once the links read answers; `undefined` until
+   * then, so a caller can tell inboxes still loading from no inboxes. */
+  linkIds: Accessor<readonly string[] | undefined>;
   isConnectedSecondaryInbox: (id: string | undefined | null) => boolean;
 };
 
@@ -27,10 +30,12 @@ export const [EmailLinksContextProvider, useEmailLinksContext] =
 
       // Inbox attribution is optional. Its REST request must not suspend
       // cached email rows or avatars during a cold offline launch.
-      const links = (): Link[] =>
+      const answered = (): Link[] | undefined =>
         isAuthenticated() === true && queryReadyGate(linksQuery)
           ? linksQuery.data.links
-          : EMPTY_LINKS;
+          : undefined;
+      const links = (): Link[] => answered() ?? EMPTY_LINKS;
+      const linkIds = () => answered()?.map((link) => link.id);
 
       const secondaryInboxEmails = createMemo(() => {
         const emails = new Set<string>();
@@ -46,13 +51,13 @@ export const [EmailLinksContextProvider, useEmailLinksContext] =
         id: string | undefined | null
       ): boolean => {
         if (!id) return false;
-        const macroId = tryMacroId(id);
+        const macroId = tryRoxId(id);
         if (!macroId) return false;
         return secondaryInboxEmails().has(
           macroIdToEmail(macroId).toLowerCase()
         );
       };
 
-      return { links, isConnectedSecondaryInbox };
+      return { links, linkIds, isConnectedSecondaryInbox };
     }
   );

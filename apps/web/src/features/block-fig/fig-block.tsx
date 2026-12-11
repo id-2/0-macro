@@ -22,7 +22,7 @@ import {
   useGetPermissions,
   useIsDocumentOwner,
 } from '@core/signal/permissions';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import {
   useBlockDocumentDownloadName,
   useBlockDocumentName,
@@ -64,7 +64,7 @@ import { createFontSource } from './queries/font-source';
 import { openFigEngine, prepareFigEngine } from './queries/prepare-engine';
 import { FigHeader } from './views/fig-header';
 import { FigViewer } from './views/fig-viewer';
-import { useMacroComments } from './views/macro-comments';
+import { useMacroComments } from './views/rox-comments';
 import { MobileFigHeader } from './views/mobile/fig-header';
 
 /**
@@ -184,6 +184,7 @@ function FigHost(props: {
                     fireAndForget(downloadFile(blob, name), 'fig-viewer'),
                   notifyError: (message) => toast.failure(message),
                   notifyInfo: (message) => toast.success(message),
+                  notifyHint: (message) => toast.alert(message),
                   canEdit,
                   save: (bytes) => saveFigFile(props.documentId, bytes),
                   fileKey: props.documentId,
@@ -212,7 +213,7 @@ function FigHost(props: {
 }
 
 const displayName = (userId: string | undefined) =>
-  getDisplayName(tryMacroId(userId ?? ''), { emailFallback: 'local-part' }) ||
+  getDisplayName(tryRoxId(userId ?? ''), { emailFallback: 'local-part' }) ||
   'Someone';
 
 /**

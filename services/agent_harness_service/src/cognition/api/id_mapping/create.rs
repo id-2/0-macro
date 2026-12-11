@@ -7,9 +7,12 @@ use axum::{
     extract::{Path, State},
     http::StatusCode,
 };
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// Path parameters for the create endpoint.
 #[derive(Deserialize)]
@@ -49,7 +52,7 @@ pub struct CreateIdMappingResponse {
 #[tracing::instrument(skip(db, _user))]
 pub async fn create_id_mapping_handler(
     State(db): State<PgPool>,
-    _user: MacroAuthorizationExtractor<DcsAuthorizationService, UserOrInternal>,
+    _user: RoxAuthorizationExtractor<DcsAuthorizationService, UserOrInternal>,
     Path(Params { source_id }): Path<Params>,
     Json(req): Json<CreateIdMappingRequest>,
 ) -> Result<(StatusCode, Json<CreateIdMappingResponse>), (StatusCode, String)> {

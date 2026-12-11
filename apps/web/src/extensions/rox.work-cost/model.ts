@@ -1,7 +1,7 @@
 // Client model for `rox.work-cost` (B18): formatting currency/tariff/cache split,
 // unpriced detection, and delete-data cleanup.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export interface WorkCostReportView {
   readonly sessionId: string;

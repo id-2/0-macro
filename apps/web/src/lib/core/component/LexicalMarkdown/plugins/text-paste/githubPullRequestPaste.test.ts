@@ -2,7 +2,7 @@ import { $isLinkNode, LinkNode } from '@lexical/link';
 import {
   $isPullRequestMentionNode,
   PullRequestMentionNode,
-} from '@macro-inc/lexical-core';
+} from '@rox-one/lexical-core';
 import {
   fetchPullRequestByGithubKey,
   getCachedPullRequestByGithubKey,
@@ -151,7 +151,7 @@ describe('GitHub pull request smart paste', () => {
     expect(fetchPullRequestByGithubKey).not.toHaveBeenCalled();
   });
 
-  it('keeps the link when Rox has not synced the PR', async () => {
+  it('keeps the link when Macro has not synced the PR', async () => {
     vi.mocked(fetchPullRequestByGithubKey).mockResolvedValue(null);
 
     paste(PR_URL);

@@ -8,11 +8,10 @@ use axum::extract::{Query, State};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use futures::StreamExt;
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use macro_middleware::tracking::ClientIp;
-use model::response::ErrorResponse;
+use rox_middleware::tracking::ClientIp;
 use reqwest::StatusCode;
 use serde::Deserialize;
+use shared_types::response::ErrorResponse;
 use std::error::Error;
 use std::fmt;
 use std::net::IpAddr;
@@ -20,6 +19,10 @@ use std::sync::Arc;
 use tracing::Level;
 use url::Url;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use resolver::PrivateIpFilteringResolver;
 
@@ -41,7 +44,7 @@ const CONNECT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 /// a browser-like string clears those rules. Shaped like Gmail's image proxy —
 /// a real browser string plus a proxy identifier. A minority of hosts do the
 /// reverse, so [`proxy_request_handler`] retries once with no UA on failure.
-const UPSTREAM_USER_AGENT: &str = "Mozilla/5.0 (compatible; MacroImageProxy/1.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
+const UPSTREAM_USER_AGENT: &str = "Mozilla/5.0 (compatible; RoxImageProxy/1.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36";
 
 /// Build the HTTP client used to fetch upstream images.
 ///
@@ -177,7 +180,7 @@ pub struct ProxyParams {
     fields(actor = %user.acting_entity())
 )]
 pub async fn proxy_request_handler(
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Query(params): Query<ProxyParams>,
     State(http_client): State<reqwest::Client>,
     _ip: ClientIp,

@@ -42,8 +42,8 @@ fi
 #
 # Carry the real developer dir in under a name nix has no opinion about, and
 # restore DEVELOPER_DIR once inside the shell.
-MACRO_DEVELOPER_DIR="$(xcode-select -p)"
-export MACRO_DEVELOPER_DIR
+ROX_DEVELOPER_DIR="$(xcode-select -p)"
+export ROX_DEVELOPER_DIR
 
 # cargo-tauri, bun, just, wasm-pack and the pinned toolchain (which carries
 # aarch64-apple-ios-sim, see rust-toolchain.toml) all come from the dev shell.
@@ -67,7 +67,7 @@ nix develop --command bash -euo pipefail -c '
 nix develop --command bash -euo pipefail -c '
   echo "before: DEVELOPER_DIR=$(xcode-select -p 2>&1), xcodebuild=$(command -v xcodebuild || echo none)"
 
-  export DEVELOPER_DIR="$MACRO_DEVELOPER_DIR"
+  export DEVELOPER_DIR="$ROX_DEVELOPER_DIR"
   APPLE_TOOLS="$(mktemp -d)"
   for tool in xcodebuild xcrun xcode-select simctl actool ibtool plutil ditto \
               clang clang++ cc c++ ld ar ranlib libtool lipo strip nm \
@@ -86,10 +86,22 @@ nix develop --command bash -euo pipefail -c '
   cd apps/web
   # Positional: `prebuilt=true` would be passed as the literal argument
   # "prebuilt=true", silently rebuilding the frontend a second time here.
-  just ios-build-sim true
+  #
+  # Xcode cuts long lines from the Rust build phase, so a failed link reaches
+  # the job log without the linker'"'"'s own error after rustc'"'"'s long command
+  # line. Keep the whole build log and Xcode'"'"'s activity logs as artifacts.
+  mkdir -p ../../artifacts
+  if ! just ios-build-sim true 2>&1 | tee ../../artifacts/ios-build.log; then
+    echo "--- linker and compiler errors ---" >&2
+    grep -E "ld: |Undefined symbols|library not found|framework not found|error:" \
+      ../../artifacts/ios-build.log | cut -c1-2000 | tail -40 >&2 || true
+    find "$HOME/Library/Developer/Xcode/DerivedData" -name "*.xcactivitylog" \
+      -exec cp {} ../../artifacts/ \; 2>/dev/null || true
+    exit 1
+  fi
 '
 
-APP="apps/web/tauri/src-tauri/gen/apple/build/arm64-sim/macro.app"
+APP="apps/web/tauri/src-tauri/gen/apple/build/arm64-sim/rox.app"
 if [ ! -d "$APP" ]; then
   echo "Expected a simulator .app at $APP" >&2
   find apps/web/tauri/src-tauri/gen/apple/build -maxdepth 3 -name '*.app' >&2 || true
@@ -130,7 +142,7 @@ xcrun simctl boot "$DEVICE"
 xcrun simctl bootstatus "$DEVICE" -b
 
 xcrun simctl install "$DEVICE" "$ROUNDTRIP_APP"
-xcrun simctl launch "$DEVICE" com.macro.app.prod
+xcrun simctl launch "$DEVICE" com.rox.one
 
 # The webview needs a moment to load and paint before the shot is worth taking.
 sleep 25

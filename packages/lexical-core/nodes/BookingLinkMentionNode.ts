@@ -7,12 +7,14 @@ import {
   type EditorThemeClasses,
   type LexicalEditor,
   type LexicalNode,
+  type LexicalUpdateJSON,
   type NodeKey,
   type SerializedLexicalNode,
   type Spread,
 } from 'lexical';
 import { type DecoratorComponent, getDecorator } from '../decoratorRegistry';
 import { $applyIdFromSerialized } from '../plugins/nodeIdPlugin';
+import { isAllowedLinkUrl } from '../utils/link-url';
 
 const VERSION = 1;
 
@@ -27,20 +29,20 @@ export type BookingLinkMentionInfo = {
   url: string;
 };
 
-/** Pattern to match Rox booking URLs: /app/book/:profile/:slug? */
-const MACRO_BOOKING_URL_PATTERN =
-  /^https?:\/\/(?:www\.)?(?:rox\.one|localhost:\d+|dev\.rox\.one|staging\.rox\.one)\/app\/book\/([^/?#]+)(?:\/([^/?#]+))?(?:[?#].*)?$/;
+/** Pattern to match Macro booking URLs: /app/book/:profile/:slug? */
+const ROX_BOOKING_URL_PATTERN =
+  /^https?:\/\/(?:www\.)?(?:macro\.com|localhost:\d+|dev\.macro\.com|staging\.macro\.com)\/app\/book\/([^/?#]+)(?:\/([^/?#]+))?(?:[?#].*)?$/;
 
-/** Check whether a URL is a valid Rox booking link. */
+/** Check whether a URL is a valid Macro booking link. */
 export function isMacroBookingUrl(url: string): boolean {
-  return MACRO_BOOKING_URL_PATTERN.test(url);
+  return ROX_BOOKING_URL_PATTERN.test(url);
 }
 
 /** Parse a booking URL into its parts. */
 export function parseBookingUrl(
   url: string
 ): { profileId: string; slug?: string } | null {
-  const match = url.match(MACRO_BOOKING_URL_PATTERN);
+  const match = url.match(ROX_BOOKING_URL_PATTERN);
   if (!match) return null;
   const profileId = decodeURIComponent(match[1]);
   const slug = match[2] ? decodeURIComponent(match[2]) : undefined;
@@ -56,6 +58,15 @@ export type BookingLinkMentionDecoratorProps = BookingLinkMentionInfo & {
   key: NodeKey;
   theme: EditorThemeClasses;
 };
+
+function resolveBookingUrl(profileId: string, slug?: string, url?: string) {
+  // Saved state can hold any URL; one a link may not open is rebuilt.
+  return (
+    (url && isAllowedLinkUrl(url) ? url : undefined) ||
+    buildBookingUrl(profileId, slug) ||
+    `https://macro.com/app/book/${profileId}`
+  );
+}
 
 export class BookingLinkMentionNode extends DecoratorNode<
   DecoratorComponent<BookingLinkMentionDecoratorProps> | undefined
@@ -98,10 +109,7 @@ export class BookingLinkMentionNode extends DecoratorNode<
     this.__profileId = profileId;
     this.__slug = slug;
     this.__label = label;
-    this.__url =
-      url ||
-      buildBookingUrl(profileId, slug) ||
-      `https://rox.one/app/book/${profileId}`;
+    this.__url = resolveBookingUrl(profileId, slug, url);
   }
 
   static importJSON(serializedNode: SerializedBookingLinkMentionNode) {
@@ -113,6 +121,18 @@ export class BookingLinkMentionNode extends DecoratorNode<
     });
     $applyIdFromSerialized(node, serializedNode);
     return node;
+  }
+
+  updateFromJSON(
+    serializedNode: LexicalUpdateJSON<SerializedBookingLinkMentionNode>
+  ): this {
+    const self = super.updateFromJSON(serializedNode);
+    const { profileId, slug, url } = serializedNode;
+    self.__profileId = profileId;
+    self.__slug = slug ?? undefined;
+    self.__label = serializedNode.label ?? undefined;
+    self.__url = resolveBookingUrl(profileId, slug, url);
+    return self;
   }
 
   exportJSON(): SerializedBookingLinkMentionNode {
@@ -254,7 +274,7 @@ function buildBookingUrl(profileId: string, slug?: string): string | undefined {
   if (typeof window === 'undefined') return undefined;
   const hostname = window.location.hostname;
   const cleanHost =
-    hostname === 'localhost' ? 'dev.rox.one' : hostname.replace('www.', '');
+    hostname === 'localhost' ? 'dev.macro.com' : hostname.replace('www.', '');
   const path = slug
     ? `/app/book/${encodeURIComponent(profileId)}/${encodeURIComponent(slug)}`
     : `/app/book/${encodeURIComponent(profileId)}`;

@@ -21,7 +21,7 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { chatRuleset, uploadFile } from '@core/util/upload';
 import CheckIcon from '@icon/system/regular/check.svg?component-solid';
 import PaperPlaneTilt from '@icon/system/regular/paper-plane-tilt.svg';
-import { type Span, Telemetry } from '@macro-inc/observability';
+import { type Span, Telemetry } from '@rox-one/observability';
 import { useCombinedRecipientSource } from '@queries/contacts/recipient-source';
 import {
   blockNameToItemType,
@@ -181,6 +181,8 @@ interface ForwardToChannelProps {
     canSubmit: () => boolean;
   }) => void;
   initialAccessLevel?: AccessLevel | null;
+  /** Recipients the form starts with, such as someone invited from a picker. */
+  initialRecipients?: WithCustomUserInput<'user' | 'contact' | 'channel'>[];
   /** Levels the picker offers; all when absent. */
   allowedAccessLevels?: readonly AccessLevel[];
   /** Attach an entity that has no block, instead of `blockId`/`blockName`. */
@@ -208,7 +210,7 @@ export function ForwardToChannel(props: ForwardToChannelProps) {
 
   const [selectedOptions, setSelectedOptions] = createSignal<
     WithCustomUserInput<'user' | 'contact' | 'channel'>[]
-  >([]);
+  >(props.initialRecipients ?? []);
 
   const [containerRef, setContainerRef] = createSignal<HTMLDivElement>();
 

@@ -21,10 +21,12 @@ import { createMethodRegistration } from '@core/orchestrator';
 import { blockElementSignal } from '@core/signal/blockElement';
 import { blockHandleSignal, blockMetadataSignal } from '@core/signal/load';
 import { useCanEdit, useGetPermissions } from '@core/signal/permissions';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { useBlockDocumentName } from '@core/util/currentBlockDocumentName';
 import { downloadFile } from '@filesystem/download';
 import { createSignal, onCleanup, onMount, Show } from 'solid-js';
+import { SpreadsheetSkeleton } from './components/SpreadsheetSkeleton';
+import { SpreadsheetBlockSkeleton } from './components/spreadsheet-block-skeleton';
 import { spreadsheetChatContext } from './core/chat-context';
 import { clipboardTargetInScope } from './core/clipboard-scope';
 import type { SpreadsheetData } from './definition';
@@ -99,7 +101,7 @@ function SpreadsheetBlockContent(props: { share?: string }) {
   };
 
   return (
-    <DocumentBlockContainer>
+    <DocumentBlockContainer loadingFallback={<SpreadsheetBlockSkeleton />}>
       <div class="flex size-full min-h-0 min-w-0 flex-col overflow-hidden">
         <Show
           when={isTouchDevice()}
@@ -121,7 +123,11 @@ function SpreadsheetBlockContent(props: { share?: string }) {
             chatContext={chatContext}
           />
         </Show>
-        <Show when={data()?.syncSource} keyed>
+        <Show
+          when={data()?.syncSource}
+          keyed
+          fallback={<SpreadsheetSkeleton frame="editor" />}
+        >
           {(syncSource) => {
             onCleanup(sheetDownload.clear);
             const source = createSpreadsheetSession({
@@ -137,7 +143,7 @@ function SpreadsheetBlockContent(props: { share?: string }) {
                 peers: () =>
                   source.peers().map((peer) => ({
                     ...peer,
-                    name: getDisplayName(tryMacroId(peer.userId ?? ''), {
+                    name: getDisplayName(tryRoxId(peer.userId ?? ''), {
                       emailFallback: 'local-part',
                     }),
                   })),
@@ -157,7 +163,7 @@ function SpreadsheetBlockContent(props: { share?: string }) {
                     <HeaderActionGroup label="Spreadsheet actions">
                       <ChatWithAgentButton
                         grouped
-                        label="Ask Rox"
+                        label="Ask Macro"
                         disabled={!store.ready()}
                         entity={{
                           type: 'document',

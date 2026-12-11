@@ -26,13 +26,27 @@ horizontally and removal remains available without hover. Composer fixture
 screenshots: [desktop](media/share-images/desktop.png) and
 [phone](media/share-images/mobile.png).
 
+If account or CRM access changes while a document or file is still loading,
+its load retries once with fresh permissions and content in both Drive and
+standalone file views. Check a cold file open
+with local storage delayed: the file should finish opening after recovery. A
+revoked file stays unavailable, and a second interruption leaves the existing
+retry control. An already-open editor does not reload merely because the cache
+finishes starting.
+
 Opening a document or file in a Drive, Home, CRM or Tasks detail view (tasks,
 snippets and skills included) records the open once in the user's history,
 which orders Recents and Cmd+K. On dev, expect one `POST /history/document/<id>`
-per open, none when access changes or a retry reloads the same document. An item
-already in Quick Access's history list is then first in empty Cmd+K; one opened
-for the first time outside that list is recorded but appears there only once the
-tab's cache learns the view.
+per open, none when access changes or a retry reloads the same document. Agent
+sessions opened from the Agents view, Tasks projects, CRM companies and contacts,
+and Drive folders record their opens the same way, as `agent_session`,
+`initiative`, `crm_company`, `crm_contact` and `project` history. An opened
+document, chat or folder is then first in empty Cmd+K, including one opened for
+the first time or last viewed long ago: the open stamps its viewed time on its
+record in the GraphQL cache, which orders cached history. An item the cache does
+not hold yet is loaded by id (one `HistoryViewItem` request) after the history
+POST succeeds. To check that case, open a document that empty Cmd+K does not
+list.
 
 Verify **Public → View** links in a fresh signed-out browser context. The
 `/app/drive/md/<id>` route (including folder/tab document links and legacy
@@ -74,9 +88,11 @@ to request again.
 This workflow also applies to the existing chat, folder, project, database, call,
 and agent-session Share menus, using the access levels that each supports.
 
-Reviewers see a pending count on **Share**. Entering an item with pending requests
+Reviewers see a pending count on **Share**, after its label (after the icon
+where the header hides the label), and its tooltip and accessible name read
+"N pending permission requests". Entering an item with pending requests
 opens Share once for that visit; requests arriving during the visit update the
-badge. On mobile, review requests in the **People** tab. **Permission requests**
+count. On mobile, review requests in the **People** tab. **Permission requests**
 lets a reviewer choose an access level and **Grant access**, or **Deny**. Team
 owners/admins and the human responsible for a bot-owned item review on its behalf.
 Only the first review of a request succeeds. Grants notify the requester; denials
@@ -105,6 +121,15 @@ by documents, tasks, snippets, canvas, and file blocks; unavailable metadata is
 labeled rather than inferred. Canvas and file breadcrumb names follow live
 renames, including the tab title and title menu. Rename an open canvas and confirm
 its header updates immediately without reloading or remounting the editor.
+
+A document title saves 400ms after the last keystroke, and at once when the
+document closes. Create a document, type part of its title, pause, type the
+rest quickly, press Enter and type into the body: the whole title stays and
+survives a reload. The saved name never replaces a title with a save waiting
+or in flight, so delay GraphQL responses by about 1.5s to check it. After the
+title's save succeeds, a rename made elsewhere during it can show once the
+title has no newer edits; if the save reports a failure, the typed title stays
+on screen.
 
 Editable documents show matching **Add tags** and **Add property** pills below
 the title. Once tags are applied, **Add tags** becomes the existing tag name or
@@ -158,7 +183,7 @@ current selection, or all content when nothing is selected. The zoom menu keeps
 **Zoom to fit** for all content and adds **Zoom to fit selection**, disabled with
 no selection. Verify one item and multiple selected items, then deselect and
 check that **.** fits everything again.
-Canvas **Ask Rox**, including the Drive detail header, attaches the open canvas to the existing agent composer on
+Canvas **Ask Macro**, including the Drive detail header, attaches the open canvas to the existing agent composer on
 desktop and mobile. Ask it to create or edit a diagram: `ReadCanvas` reads the
 current live scene and `EditCanvas` applies bounded commands through the same
 collaborative room. Expand the tool result to inspect its outcome; edits appear
@@ -168,11 +193,11 @@ If an edit is cancelled or loses its acknowledgement, inspect the canvas before
 repeating the request because earlier snippets may already have applied.
 
 To verify AI editing, open the same canvas as an owner, a second editor and a
-viewer. Use **Ask Rox** to create two labeled boxes and a bound arrow. Confirm
+viewer. Use **Ask Macro** to create two labeled boxes and a bound arrow. Confirm
 all three see the changes, the viewer's edit request is refused, and a second
 editor's unrelated shape/style edits survive. Move an endpoint shape and check
 the connector follows it. Reload both editing sessions and inspect the tool's
-expandable result. At phone width, tap the document title to open its file menu for Ask Rox; the floating zoom/inspector sits below that header. Use the responsive action
+expandable result. At phone width, tap the document title to open its file menu for Ask Macro; the floating zoom/inspector sits below that header. Use the responsive action
 and verify the composer attachment and result disclosure remain usable.
 
 All canvases open in Canvas Next, including drive details and Markdown embeds;
@@ -220,7 +245,7 @@ its document; selecting the rest of the card leaves the canvas in place.
 Verify the backlink on the target, duplicate cards retaining one reference, and
 removing the final card followed by undo/redo. Reload must preserve tracking.
 Existing untracked cards register on their next content save.
-Pasting a same-host Rox file URL uses the same link resolver as Markdown and
+Pasting a same-host Macro file URL uses the same link resolver as Markdown and
 inserts a reference card at the viewport center, including nested Drive routes
 and copied split layouts (the rightmost pane). Legacy `/app/md/<id>` links still
 work. Verify a `/app/drive/md/<id>` paste becomes a card and registers a backlink;
@@ -231,7 +256,7 @@ finishes. Previews become selectable image nodes after upload and remote loading
 succeed; a failed upload removes its preview and reports the failure. Verify with
 a slow upload, then undo/redo the inserted batch and reopen the canvas. Blob URLs
 must never enter the saved scene. When opening a canvas, image nodes show a
-`skeleton-shimmer bg-skeleton` placeholder at their saved size until the image
+skeleton placeholder at their saved size until the image
 loads; this also applies to read-only embeds. Failed image requests display
 “Media unavailable” instead of an indefinite skeleton.
 
@@ -272,6 +297,11 @@ tags, opens it in an adjacent split, and inserts its mention in the source edito
 An empty title uses **New Note** when expanding.
 **Create → Document** continues to open a document directly.
 
+To verify initial tags, keep a list filtered to one of the selected tags open
+while creating the document. The list reads again after the tag save commits
+and shows the document. If connectivity drops after creation, the tag save can
+queue and finish when connectivity returns.
+
 ## Create a task from a Markdown selection
 
 Select text in a Markdown document and choose **Task** in the selection toolbar
@@ -298,9 +328,7 @@ the image goes under the item above and the caret stays on the empty item;
 pressing Enter again leaves the list, and an image inserted then sits below it.
 Enter at the end of an item's text starts the next item below its images.
 Dropped files target the item under the pointer's lower half, or the item
-above. Markdown saves the image as an indented line under its item. Verify
-with `list-images.browser.e2e.ts` in
-`apps/web/src/lib/core/component/LexicalMarkdown/component/core/browser-test`.
+above. Markdown saves the image as an indented line under its item.
 
 ## Markdown outline
 
@@ -336,9 +364,7 @@ comments stay in their own column beside the text. The Discussion under the
 document keeps the standard column, centered under the text, so it looks the
 same with wide mode on or off. Toggling keeps the reader's place in the
 document. Version history keeps the standard column. The menu item then reads
-**Turn off wide mode**. The backend-free desktop/phone regression mounts the
-real document view, including a signed-in Discussion with a thread:
-`bunx playwright test --config src/features/block-md/browser-test/playwright.config.ts`.
+**Turn off wide mode**.
 
 On a local HTTPS stack, document and image downloads use `/local-storage/`
 on the app's HTTPS origin. A request to HTTP localhost indicates a stale
@@ -362,6 +388,33 @@ clicks, node and location links, and a caret moving into a folded section unfold
 it; folding the section holding the caret moves the caret to the heading. Code:
 `LexicalMarkdown/plugins/heading-folds`, controls in
 `component/misc/HeadingFoldControls.tsx`.
+
+## Prompt blocks
+
+A prompt block is a full-width card holding a prompt anyone who reads it can
+send to an agent. It is a code block in the `prompt` language, saved as a
+```` ```prompt ```` fence. Create one by typing `/prompt` (choose **Prompt**),
+or open a code block's type menu (its language label, top left) and choose
+**Executable prompt**; the same menu turns it back into code. The card's header
+reads **Prompt** with an agent picker and **Run** at the top right; its text
+is plain prose with no line numbers.
+
+The picker starts on **Auto** (Macro where the composer's Auto mode is off) and
+lists the agents and coding agents that can start. Auto picks Chat or Code per
+prompt, as the new chat composer does. **Run** opens a **Run this prompt?**
+confirmation showing the whole prompt and warning that the agent acts on the
+viewer's workspace; **Cancel** does nothing, **Proceed** starts a session with
+the prompt as its first message and opens it in a new split (full screen on a
+phone). Read-only viewers can run a prompt too.
+
+Prompt blocks are offered in documents, collaborative surfaces (task and
+project descriptions), channel and thread composers, comment composers, and
+the task and document composers. Email composers, agent composers, and
+plain-text hosts (a WhatsApp group) do not offer them, and a received email
+renders a prompt fence as ordinary code. Code: `features/prompt-block`, wired
+through `LexicalMarkdown/plugins/code/prompt-blocks.ts` (`withCode({
+promptBlocks: true })` opts an editor in), `CodeBoxAccessory.tsx`, and the
+static renderer's `StaticPromptBlock`.
 
 ## Databases in documents
 
@@ -403,6 +456,11 @@ refresh when referenced tables change. See
 [Databases](databases.md#ai-questions-and-live-answers) for the question box, source
 picker, displays, and editing.
 
+The question box opens, with focus in it, only on the page that inserted the
+answer. Collaborators see the unanswered question closed, so their focus stays
+where they were typing. Check with a second person typing in another split
+while the first inserts **Query**.
+
 ## Spreadsheets
 
 Spreadsheets are available to everyone. Ordinary document permissions control
@@ -413,7 +471,7 @@ From Files the new workbook opens inline in the open folder or tab
 (`/app/drive/.../spreadsheet/<uuid>`) without reloading Drive.
 `/app/spreadsheet/<uuid>` links redirect into Drive on desktop. Native workbooks
 use the normal document
-title bar with **Ask Rox** and **Share** at the top right. The **File actions**
+title bar with **Ask Macro** and **Share** at the top right. The **File actions**
 ellipsis beside the title uses the same menu as documents, including rename,
 favorite, move, copy, and permission-appropriate file actions. Native spreadsheets
 use a green grid icon in file lists and search. The grid fills
@@ -424,7 +482,7 @@ real cell text before reading values. Once it loads, the grid takes keyboard foc
 with A1 selected, so typing immediately edits A1 and arrow keys move the selection;
 it does not take focus from a dialog or control reached while loading, nor in an
 inline preview or when the sheet was opened by J/K list navigation. They have the `.spreadsheet` file type; uploading an
-Excel (`.xlsx`, `.xlsm`) or CSV file in Files or a channel opens a read-only spreadsheet preview, including existing `/app/unknown/<uuid>` links and CSV code routes. Review **Import notes**, then choose **Edit in Rox** to create a collaborative native copy. The original file and its link remain intact. Conversion waits for a durable save before opening the copy; a failed save can be retried without creating another copy. The normal document download action retrieves the original; the spreadsheet footer exports the imported representation.
+Excel (`.xlsx`, `.xlsm`) or CSV file in Files or a channel opens a read-only spreadsheet preview, including existing `/app/unknown/<uuid>` links and CSV code routes. Review **Import notes**, then choose **Edit in Macro** to create a collaborative native copy. The original file and its link remain intact. Conversion waits for a durable save before opening the copy; a failed save can be retried without creating another copy. The normal document download action retrieves the original; the spreadsheet footer exports the imported representation.
 
 You can also open a native spreadsheet and use the bottom-right **Import and export → Import…** menu to import its sheets. A large workbook shows a progress bar on **Import workbook** while it is written; the page stays responsive, and one undo removes the whole import.
 
@@ -602,7 +660,7 @@ with `=` and may refer to cells or ranges, for example `=SUM(B2:B5)`. Check both
 the rendered result and formula bar: a formula's displayed result differs from
 its stored input. Paste a rectangular selection copied from another spreadsheet
 to populate multiple cells. The toolbar offers number formatting, bold, undo,
-and redo; sharing uses the same document permissions as other Rox files.
+and redo; sharing uses the same document permissions as other Macro files.
 
 On a phone, tap once to select and tap the same cell again promptly to edit.
 Swiping the grid scrolls without extending selection. Drag **Move selection start**
@@ -658,7 +716,7 @@ the last row and column.
 Only nearby rows are mounted. Use **Go to cell** or keyboard navigation to reach
 off-screen cells; verify the target is visible below the sticky column header.
 
-Copy within Rox and paste elsewhere to translate relative references: copying
+Copy within Macro and paste elsewhere to translate relative references: copying
 `=B4-C4` down becomes `=B5-C5`, while `$B$4` stays fixed. Drag the small handle
 at the selection's bottom-right corner to fill down/up or right/left. Select a
 range and use **Format and data → Fill down / Fill right** or **Cmd/Ctrl+D** /
@@ -741,7 +799,7 @@ Select data without its header when sorting. A concurrent edit cancels a pending
 sort; references elsewhere in the sheet are not rewritten to follow sorted rows.
 
 The footer's bottom-right **Import and export → Import…** accepts `.csv` and `.xlsx`.
-Right-click a row number or column letter for Rox's contextual menu: clipboard actions,
+Right-click a row number or column letter for Macro's contextual menu: clipboard actions,
 clear, hide/unhide, resize and fit-to-data; columns also offer whole-sheet sorting.
 The menu keeps an existing whole-row/column selection when opened within it.
 Insert/delete shifts cells, references and named ranges in local workbooks and in
@@ -750,16 +808,16 @@ is offline or reconnecting. A collaborator's change that arrives while the cells
 are being moved cancels the insert/delete. Adding blank rows at the bottom
 remains available. Hidden cells are skipped by keyboard navigation.
 
-Cells support Rox mentions without Markdown formatting. Type `@` in a cell or
+Cells support Macro mentions without Markdown formatting. Type `@` in a cell or
 the formula bar to search people, documents, channels, email and dates, then choose an
-item with the pointer or keyboard. Pasting a Rox app link renders a document
+item with the pointer or keyboard. Pasting a Macro app link renders a document
 pill. Legacy links retain navigation parameters. Routed links retain compatible
 block targets, but not workspace paths or pane-local search. Formulas still use
 `@` inside a formula or email address does not start mention search. Other Markdown
 is literal text. Mentions remain attached through copy/fill, undo and collaboration;
 Excel/CSV export uses their display text. Plain URLs and email addresses are clickable;
 web links use the same hover preview as channel messages. Click the surrounding cell
-or use the formula bar to edit link text. AI `set_cells` accepts Rox URLs or the
+or use the formula bar to edit link text. AI `set_cells` accepts Macro URLs or the
 same `<m-user-mention>` / `<m-document-mention>` / `<m-date-mention>` encoding as docs.
 Formula references to mention cells use literal labels, never execute a label as a formula.
 
@@ -798,7 +856,7 @@ protection). Choose
 **Insert new sheets** to keep existing work, or **Replace workbook** to replace it
 in one undoable operation. Names must be unique when inserting sheets. Canceling
 leaves the workbook untouched; a replacement is blocked if the workbook changed
-while the preview was open. Encrypted files are rejected. Rox-enabled `.xlsm`
+while the preview was open. Encrypted files are rejected. Macro-enabled `.xlsm`
 workbooks import like `.xlsx` (here and as uploads), without their macros: VBA
 projects, Excel 4.0 macro sheets and form/ActiveX controls are dropped with an
 import note, and **Download as Excel** writes a macro-free `.xlsx`; an uploaded
@@ -808,7 +866,7 @@ is rejected here with a hint to upload it instead; uploads convert it (see
 
 **Import and export → Download as Excel (.xlsx)** (also the header's "…" file
 menu **Download** submenu, beside **Download as CSV**) exports every sheet with formulas,
-current formula result caches, precise numeric values, custom Excel number formats, fonts, borders, and column widths. Named ranges, named constants, and names defined by formulas are retained and calculate. Imported legacy formulas keep Excel's implicit intersection, shown with `@` as current Excel shows it; 3-D references such as `SUM('Jan:Dec'!B2)` are listed sheet by sheet. Imported merged ranges, hidden sheets/rows/columns, row heights, filters, and frozen panes are retained for export. Rox hides imported rows and columns, shows hidden sheets and individual cells of merged ranges; editing a covered merged cell omits that merge during export with a warning so the edit is preserved. Imported charts, images, shapes, text boxes, pivot tables, conditional formatting, validation and notes are written back. Structured table formulas and rich text are not fully supported; review import notes before conversion.
+current formula result caches, precise numeric values, custom Excel number formats, fonts, borders, and column widths. Named ranges, named constants, and names defined by formulas are retained and calculate. Imported legacy formulas keep Excel's implicit intersection, shown with `@` as current Excel shows it; 3-D references such as `SUM('Jan:Dec'!B2)` are listed sheet by sheet. Imported merged ranges, hidden sheets/rows/columns, row heights, filters, and frozen panes are retained for export. Macro hides imported rows and columns, shows hidden sheets and individual cells of merged ranges; editing a covered merged cell omits that merge during export with a warning so the edit is preserved. Imported charts, images, shapes, text boxes, pivot tables, conditional formatting, validation and notes are written back. Structured table formulas and rich text are not fully supported; review import notes before conversion.
 CSV imports preserve long identifiers and leading zeros as text and never execute formula-like strings.
 **Download as CSV** in the same menu exports only the active sheet's current
 calculated values. Clipboard menu actions use the browser clipboard; if access is
@@ -829,7 +887,7 @@ sheet, to avoid breaking those references; `INDIRECT` text cannot be checked thi
 The 10-sheet limit applies to local additions/imports; concurrent offline additions
 can merge above it without hiding another user's work.
 
-Ribbon dropdowns, the import/export menu, and sheet actions use the shared Rox
+Ribbon dropdowns, the import/export menu, and sheet actions use the shared Macro
 menu styling. Verify keyboard navigation, checkbox toggles, Escape, and restoring
 editor focus after menu actions or Escape and after Find/rename dialogs close.
 Clicking outside a ribbon menu onto the address or formula input should keep
@@ -877,7 +935,7 @@ iPhone WebKit projects. Chromium uses trusted touch drags; WebKit uses native ta
 and mouse-pointer handle drags. A reduced test viewport only checks layout; verify
 actual keyboard resizing and iOS gesture behavior in the simulator or on a device.
 
-Right-click a cell for the Rox cell menu: Cut, Copy, Paste, Paste values only,
+Right-click a cell for the Macro cell menu: Cut, Copy, Paste, Paste values only,
 Clear values, Clear formatting, Fill down/right, and Comment on saved workbooks.
 Right-click inside a selected range to act on that range; outside it targets the
 clicked cell. **Shift + F10** or the keyboard context-menu key opens the same menu
@@ -923,9 +981,9 @@ Comment-only access can post/reply; view-only access can read. Edit/delete appli
 to the author's own comments, and failures retain the input draft. Draft demos
 must be saved before persistent comments are available.
 
-## Ask Rox about a spreadsheet
+## Ask Macro about a spreadsheet
 
-**Ask Rox** sits immediately left of **Share**. Select the relevant cells, then
+**Ask Macro** sits immediately left of **Share**. Select the relevant cells, then
 click it to open the agent composer in a split beside the workbook. The composer starts
 with the workbook mention followed by one space; nothing sends automatically.
 The mention captures the active sheet ID/name and normalized selected range at
@@ -935,7 +993,7 @@ On phones and tablets the header has neither Ask Macro nor Comments: Ask Macro
 is the first row of the title menu, and it attaches the active sheet and
 selection as the button does.
 
-In the local spreadsheet demo, Ask Rox first saves the entire workbook and
+In the local spreadsheet demo, Ask Macro first saves the entire workbook and
 waits for acknowledgement. A failed save leaves the draft editable and supports
 retry, without opening an empty chat. This path needs the updated native-document
 backend, just like Share.
@@ -959,7 +1017,7 @@ engine, and `macro.documents.createSpreadsheet()` creates a blank workbook.
 described change to the editing worker's writer model, which saves one batch;
 it is billed as an AI edit, and the result lists the changes and warnings.
 
-Verify with a saved workbook: select B4:E9, click Ask Rox, check the adjacent
+Verify with a saved workbook: select B4:E9, click Ask Macro, check the adjacent
 chat's mention and trailing space, and ask for a total or a what-if calculation.
 The workbook should stay unchanged for scratch calculations. Ask for an edit and
 check both source/formula and displayed result in the sheet and another connected
@@ -975,6 +1033,13 @@ Check that each drop shows the upload feedback and adds each file once, with
 images rendered inline in Markdown and attachments visible in the composers.
 Try multiple files and a second drop after the first completes. Discard unsent
 drafts after checking. Also check that the file picker still attaches files.
+
+Large files upload from disk in Rust, never through the page. In the CEF build,
+drop a video of 100 MB or more into Drive and into a channel composer, and pick
+one with Drive's Upload and the composer's paperclip (on macOS and Windows the
+system picker opens). Each should show its progress bar moving, finish, and leave
+the app's memory flat. The traces show `file_upload.stage` and
+`file_upload.native_put`. Delete the test uploads afterwards.
 
 Use an actual Finder drag for this check: synthetic browser events bypass
 Tauri's native interception and cannot verify the desktop window configuration.
@@ -1000,7 +1065,7 @@ on the server: `.doc` → `.docx`, `.ppt` → `.pptx`, `.xls` → `.xlsx`. This 
 applies to files inside an uploaded folder. The document keeps its id and name;
 its file type changes and the converted file becomes its latest version.
 Converted Word files then go through the regular DOCX pipeline, and converted
-workbooks open in the uploaded-workbook preview, where **Edit in Rox** imports
+workbooks open in the uploaded-workbook preview, where **Edit in Macro** imports
 them into a native spreadsheet.
 
 While a legacy file uploaded in the last 10 minutes is converting, its view shows
@@ -1017,12 +1082,19 @@ neither of which the local stack runs, so verify it against a deployed backend.
 ## Presentations (PowerPoint)
 
 Uploaded `.pptx` files open in the `pptx` block (`/app/pptx/<documentId>`).
-With the `enable-pptx-editor-v2` PostHog flag (on by default in every
-build; `ENABLE_PPTX_EDITOR` overrides it) the block is a full editor; with the
+With the `enable-pptx-editor` PostHog flag (on by default in development
+builds; `ENABLE_PPTX_EDITOR` overrides it) the block is a full editor; with the
 flag off it offers the file for download, as before. The deck is parsed,
 rendered, and edited by the Rust `pptx_engine` compiled to WebAssembly in a
 lazily created module worker, so the first open of a session pays a
 one-time ~6 MB module download.
+
+**PowerPoint** in the create menu (key **W**, Shift+W in a new split; also
+in project create menus and the mobile create sheet) makes a blank 16:9
+deck through `POST /documents/create_presentation` and opens it. It is
+behind the `enable-pptx-create` PostHog flag, off by default everywhere
+(`VITE_ENABLE_PPTX_CREATE=true` overrides it locally), and also needs
+`enable-pptx-editor`.
 
 Layout and test hooks:
 
@@ -1034,7 +1106,16 @@ Layout and test hooks:
   `pptx-tab-table-layout`, `pptx-tab-chart-design`,
   `pptx-tab-smartart-design`). Undo/Redo sit left of the
   tabs; the save state (`pptx-save-state`), Download, and **Present**
-  (`pptx-present`) sit right. Home: clipboard and **Format Painter**
+  (`pptx-present`) sit right, then **Show tabs only**
+  (`pptx-ribbon-tabs-only`, Ctrl+F1; the body then opens over the slide
+  when a tab is clicked and closes after a command). The body
+  (`pptx-ribbon-row`) is PowerPoint's classic ribbon: named groups
+  (`role="group"`, their name underneath, a corner launcher opening the
+  format pane where PowerPoint has one) of large, small, stacked and split
+  buttons. A tab too wide for the window steps groups down from the right
+  (`data-level` 1 small buttons, 2 icons only, 3 folded into one button that
+  opens the group), so a control may sit inside its folded group's menu at
+  narrow widths. Home: clipboard and **Format Painter**
   (`pptx-format-painter`: click, then click a shape or select text to paint
   the selection's look and text formatting; double-click keeps it armed until
   Escape; the stage carries `data-format-painter` while armed), **New slide**
@@ -1058,7 +1139,9 @@ Layout and test hooks:
   clips up to 50 MB, or 2 MB in a shared presentation because the sync
   service keeps presentations under 4 MB, are embedded with a poster frame
   or speaker icon), Comment (`pptx-insert-comment`), Text
-  box (`pptx-insert-textbox`), and Link (`pptx-insert-link`). A selected
+  box (`pptx-insert-textbox`, pressed while armed: a click on the slide places
+  a 300 pt box there, a drag sets its width, the box opens for editing, and
+  Escape or the button again disarms it), and Link (`pptx-insert-link`). A selected
   video or audio shape shows Play (`pptx-media-play`), which plays it over
   the shape (`pptx-media-player`, with `pptx-media-video` or
   `pptx-media-audio`) until the slide is clicked; in a slide show a click on
@@ -1098,7 +1181,8 @@ Layout and test hooks:
   `pptx-thumbnail` button per slide, labelled `Slide N: <title>`, with
   `aria-current="true"` on the current one. Hovering a thumbnail shows
   **Duplicate slide**, **Hide slide**/**Show slide**, and **Delete slide**;
-  thumbnails reorder by dragging; right-click opens cut/copy/paste, new,
+  thumbnails reorder by dragging (on touch, by holding a thumbnail still
+  until it lifts, then dragging; `pptx-phone.browser.e2e.ts`); right-click opens cut/copy/paste, new,
   duplicate, delete, layout, background, and hide. **New slide** is at the
   bottom. Shift-click selects a range and Cmd/Ctrl-click adds or removes a
   slide (`aria-selected`; the status bar shows `pptx-status-selected`);
@@ -1166,23 +1250,54 @@ Layout and test hooks:
   operation on shapes, text, tables, pictures, and backgrounds with a
   master's or layout's id, and `addLayout`, `renameLayout`, `deleteLayout`,
   `insertPlaceholder`, `setLayoutOptions`, and `setBackgroundStyle`.
-- **Stage** (`pptx-stage`, focusable): click selects a shape
+- **Stage** (`pptx-stage`, focusable; `role="application"` named for the
+  slide, and `pptx-announcer` speaks the selection): click selects a shape
   (`pptx-selection`, handles `pptx-handle-<nw|n|ne|e|se|s|sw|w>` and
   `pptx-rotate-handle`); Shift/Cmd/Ctrl-click adds to the selection, dragging
   on empty slide draws a marquee (`pptx-marquee`), and several selected shapes
   show `pptx-selection-outline` boxes inside one handle box; drag moves,
-  handles resize (several shapes scale together) and rotate. Right-click opens
+  handles resize (several shapes scale together) and rotate. The rotation
+  handle shows a curved-arrow rotate cursor and each resize handle the
+  two-headed arrow along its on-screen direction (turned with the shape); the
+  stage keeps that cursor while the handle is dragged. A middle-button drag,
+  or a left drag while Space is held with the stage focused, pans the zoomed
+  stage (`pptx-stage-host`, grab cursor) without changing the selection. On
+  touch a finger on a shape selects and moves it, handles grow
+  (`pptx-handle-target-<handle>`, up to 44px), two fingers pinch to zoom and
+  pan, one finger dragged outside the shapes pans a zoomed slide or swipes to
+  the next or previous slide, a double tap outside the shapes fits the slide,
+  and a held finger there opens the slide's menu. Right-click opens
   a menu for what is under the pointer (shapes, text being edited, a table, a
   chart, or the empty slide). The stage covers exactly the slide, so slide
   point `(x, y)` is at `stage.left + x × stage.width / slideWidth`.
 - **Text**: double-click (or Enter/F2 on a selected text shape, or just start
-  typing) starts editing; keystrokes go to a hidden textarea
+  typing) starts editing; a double-click starts it with the word under the
+  pointer selected, on its second press, so a drag from there selects by
+  words. Presses made while the text's first layout loads (a Shift-click, a
+  third press, a drag) apply once it lands. Keystrokes go to a hidden textarea
   (`pptx-text-input`, "Slide text"). The caret is `pptx-caret`, an SVG line of
-  zero width, so assert it with `toBeAttached()`, not `toBeVisible()`. Escape
-  stops editing. Vertical text (Text Direction) is edited in place too: the
+  zero width, so assert it with `toBeAttached()`, not `toBeVisible()`; selected
+  text is drawn as `pptx-text-selection` polygons, one per line. While
+  editing, a click places the caret, a double-click selects a word, a
+  triple-click the paragraph, and a drag from any of them grows by characters,
+  words or paragraphs; Shift+click and Shift+arrows extend the selection, and
+  Ctrl/Cmd+A selects all of the box's text. The stage counts clicks itself
+  (`core/click-count.ts`): pointer events carry no click count. Escape
+  stops editing. Ctrl/Cmd+Z and Ctrl+Shift+Z/Ctrl+Y while editing undo and
+  redo that text's own steps in place, keeping the caret in the text; a step
+  that changed anything else ends editing first. Keys typed while editing is
+  still starting (right after a double-click, Insert ▸ Text box, or a click
+  into a table cell) land in that text in order, so tests need not wait for
+  the caret before typing. Vertical text (Text Direction) is edited in place too: the
   caret lies across the rotated line, and arrow keys follow the screen (in
   text rotated 90°, Down is the next character and Left the next line).
   Turning a text box that resizes to fit its text swaps its width and height.
+  On touch, a tap on the selected text shape edits it with the caret at the
+  tap (a first tap only selects), a double tap edits with the word selected, a finger held on the
+  text being edited selects the word there, a selection shows knobs at its
+  ends (`pptx-selection-end-<start|end>`) that a finger drags, and a bar over
+  it (`pptx-text-touch-bar`) has Cut, Copy, Paste and Select all; a text box
+  opened by touch while small on screen is zoomed in on.
 - **Tables**: press a table that isn't selected and drag to move it, or
   release without dragging to type in the clicked cell in place (same
   caret); Tab and
@@ -1195,9 +1310,19 @@ Layout and test hooks:
   vertical cell's row grows to its text). Drag a column or row border of a
   selected table to resize it. To move a table that is already selected,
   drag near the frame's edge, or click outside it first.
-- **Charts**: double-click a chart, or **Edit data** (`pptx-chart-edit-data`)
-  on Chart Design, opens the data grid (`pptx-chart-data`, cells
-  `pptx-chart-cell-<row>-<col>`, **Apply** `pptx-chart-apply`); Chart Design
+- **Charts**: double-click a chart, **Edit data** (`pptx-chart-edit-data`)
+  on Chart Design, or **Edit data…** in its context menu opens its data. A
+  chart whose data lives in its embedded workbook (every inserted chart, and
+  most PowerPoint ones; the outline's `chart.data`) opens that workbook in a
+  spreadsheet grid docked under the slide (`pptx-chart-data`, the grid is
+  `role="grid"`, cells `[data-address="B2"]`, close `pptx-chart-data-close`,
+  errors `pptx-chart-data-error`): cells show their Excel formats, formulas
+  recalculate, the cells the chart reads are outlined (names red, categories
+  purple, values blue), and the chart redraws as each cell is committed, all
+  one undo step per opening. Typing just past the data adds a category or a
+  series; inserting or deleting rows and columns from the headers moves the
+  chart's ranges. Other charts open a simple dialog (cells
+  `pptx-chart-cell-<row>-<col>`, **Apply** `pptx-chart-apply`). Chart Design
   also changes the type (`pptx-chart-type`), title, legend, data labels, and
   colors.
 - **Equations** (Office Math, typeset by the engine): Insert ▸ **Equation**
@@ -1325,17 +1450,49 @@ Layout and test hooks:
   stays a picture with its image in place), replaces the shapes, and is
   selected (Fragment selects every piece); curves stay curves. Engine and
   AI spelling: `mergeShapes` with `shapes` in selection order.
-- **Format pane** (`pptx-format-pane`): Format shape… in menus opens fill and
-  line, size and position (with alt text `pptx-alt-text`), and text box and
-  paragraph settings (Text box's Text direction select is
-  `pptx-pane-text-direction`); Format background… opens the slide background. Its
-  tabs (`pptx-pane-tab-<shape|effects|size|picture|text>`) include
-  **Effects** (shadow, reflection, glow, and soft edge presets and values,
-  such as `pptx-pane-shadow-blur` and `pptx-pane-glow-size`) and, for
-  pictures, **Picture** (`pptx-pane-brightness`, `pptx-pane-contrast`,
+- **Format pane** (`pptx-format-pane`): Format shape… in menus opens it.
+  Icon tabs (a radio group
+  named Format: Fill & line, Effects, Size & position, Picture for pictures,
+  Text box) switch sections. Every control shows the effective value,
+  inherited from the layout, master or theme or not. **Fill & line**: fill
+  and line as segmented choices, then color (`pptx-pane-fill-color`,
+  `pptx-pane-line-color`), `pptx-pane-fill-transparency`, a gradient's
+  start and end colors and `pptx-pane-fill-angle`, `pptx-pane-line-width`, and pickers drawing the dash or arrowhead
+  (`pptx-pane-line-<dash|head|tail>`). **Effects**: shadow, reflection,
+  glow, and soft edges, each switched on from its header and folded while
+  off, with presets and values such as `pptx-pane-shadow-blur` and
+  `pptx-pane-glow-size`. **Size & position** (alt text `pptx-alt-text`).
+  **Picture** (`pptx-pane-brightness`, `pptx-pane-contrast`,
   `pptx-pane-recolor`, `pptx-pane-transparency`, crop edges in percent
   `pptx-pane-crop-<left|top|right|bottom>`, and `pptx-pane-picture-reset`).
-  Sliders apply while dragged, one undo step per drag.
+  **Text box** (`pptx-pane-anchor`, `pptx-pane-text-direction`,
+  `pptx-pane-autofit`, margins, columns, wrap) and paragraph settings.
+  Sliders apply while dragged, one undo step per drag. A fill edit changes
+  only its own setting on each selected shape (a new color keeps the
+  transparency; transparency keeps each shape's color), and a margin edit
+  keeps each shape's other margins. The Animation, Selection,
+  Comments and Spelling panes share the same 320px shell and one slot:
+  opening one replaces whichever is open, and closing it leaves the slot
+  empty (`pptx-panes.browser.e2e.ts`); on phones, and on touch tablets
+  narrower than 900px (upright), every pane opens as a bottom sheet (the
+  fixture's `?phone`), and turning a tablet moves an open pane between the
+  side and the sheet (`pptx-tablet.browser.e2e.ts`).
+- **Phones** (the fixture's `?phone`): a deck opens to view, with Edit (`pptx-phone-edit`) to turn editing on and Done (`pptx-phone-done`) to turn it off; a top bar (`pptx-phone-top-bar`:
+  Undo, Redo, the slide's place `pptx-status-slide`, `pptx-present`), the
+  slide at full width, the filmstrip (`pptx-slide-rail` as one row), and a
+  bottom toolbar (`pptx-phone-toolbar`: `pptx-phone-format`,
+  `pptx-phone-insert`, `pptx-phone-new-slide`, `pptx-phone-comments`,
+  `pptx-phone-more`). Insert and More open the ribbon's tab contents in a
+  sheet (`pptx-phone-ribbon`; pick a tab by its radio,
+  `getByRole('radio', { name: 'Home' })`). A chart's Edit Data opens its
+  grid under the slide. More ▸ View ▸ Slide Sorter shows the sorter in place
+  of the slide. No notes or status bar.
+- **Format background** (right-click the slide or a thumbnail, or Design ▸
+  Format Background): a dialog (`pptx-background-dialog`) with the slide's
+  fill, `pptx-background-reset` to follow the layout's background,
+  `pptx-background-apply-all` and `pptx-background-done`. While nothing is
+  selected, the Format pane shows the same fields inline under "Format
+  background" (`pptx-pane-background`), as PowerPoint's does.
 - **Find and replace** (`pptx-find`, Cmd/Ctrl+F and Cmd/Ctrl+H): find input
   `pptx-find-input`, `pptx-replace-input`, count `pptx-find-count`, and
   `pptx-replace-all`; Enter steps through matches, selecting each in its shape
@@ -1477,6 +1634,10 @@ Layout and test hooks:
   to where the same word sits on the next slide (`data-units` = words
   matched; sprites carry `data-shape`, `data-unit`, and `data-morph` =
   `from`/`to`). A click finishes it.
+  On touch, a swipe turns the slide, and a tap shows or hides the controls
+  (`pptx-slideshow-controls`, `data-shown` while up). The controls hide by
+  themselves after 2.5 s, and their buttons turn the slide
+  (`pptx-present-touch.browser.e2e.ts`).
 - **Presenter View** (Slide Show ▸ Presenter view `pptx-present-presenter`,
   Alt+F5): opens the audience show in a pop-up window (`pptx-audience-canvas`;
   double-click it for full screen) and turns the tab into the speaker
@@ -1494,16 +1655,9 @@ Layout and test hooks:
   `pptx-presenter-media-toggle`, `pptx-presenter-media-stop`, seek
   `pptx-presenter-media-seek`, time `pptx-presenter-media-time`). With the
   audience window closed, the console's copy plays the sound.
-- **Keyboard** on the stage: Cmd/Ctrl+Z, Shift+Cmd/Ctrl+Z (or Ctrl+Y),
-  Cmd/Ctrl+S saves now, Cmd/Ctrl+A selects all, Shift+Cmd/Ctrl+C and V copy
-  and paste formatting, Cmd/Ctrl+C/X/V copy, cut, and
-  paste shapes (and slides from the rail; also across decks), Cmd/Ctrl+D
-  duplicates, Cmd/Ctrl+G and Shift+Cmd/Ctrl+G group and ungroup, Cmd/Ctrl+] and
-  [ (with Shift: to front/back) reorder, Cmd/Ctrl+M adds a slide, arrows nudge
-  (Shift for 10 pt), Delete removes, Tab walks through shapes, PageUp/PageDown
-  change slides, F7 checks spelling, Ctrl+Alt+M adds a comment,
-  Cmd/Ctrl+±/0 and Cmd/Ctrl+wheel zoom. The status bar shows the
-  slide number and a zoom slider (`pptx-zoom` fits the slide).
+- **Keyboard**: PowerPoint's shortcuts, with Cmd for Ctrl on a Mac; see
+  [the table](#presentation-keyboard-shortcuts) below. The status bar shows
+  the slide number and a zoom slider (`pptx-zoom` fits the slide).
 - **Print** (`pptx-print-open` beside Download, or Cmd/Ctrl+P) opens
   `pptx-print`: layout (`pptx-print-layout-slides|notes|handouts3|handouts6`),
   all/current/range slides (`pptx-print-range`, e.g. `1-3, 5`), hidden slides,
@@ -1512,9 +1666,136 @@ Layout and test hooks:
   `pptx-print-summary` shows the page count or progress.
 - **Speaker notes** (`pptx-notes`) sit below the slide.
 
+<a id="presentation-keyboard-shortcuts"></a>
+**Keyboard shortcuts.** Microsoft's "Keyboard shortcuts in PowerPoint", in
+one table (`block-pptx/core/shortcuts.ts`). The app's hotkey system runs it
+(the shortcut sheet lists it); on a touch device, where that system is off,
+the editor runs the same table itself, so an iPad's hardware keyboard keeps
+every shortcut. Where two rows share keys, what is selected decides: with
+nothing selected, Cmd/Ctrl+arrows move slides and Cmd/Ctrl+= zooms; with
+shapes or text, they nudge and set subscript. On a Mac, Cmd+] and [ promote
+and demote a paragraph while typing (Option+Shift+arrows extend the
+selection by a word there) and step the font a point otherwise. Shift+F3
+replaces only the letters that change, so formatting, links and equations
+stay.
+
+| Action | Windows, Linux | macOS |
+| --- | --- | --- |
+| **Slides and files** | | |
+| New slide | Ctrl+M | Cmd+M |
+| Duplicate slide | Ctrl+Shift+D | Cmd+Shift+D |
+| Next slide | Page Down | Page Down |
+| Previous slide | Page Up | Page Up |
+| Move slide up (nothing selected) | Ctrl+Up | Cmd+Up |
+| Move slide down (nothing selected) | Ctrl+Down | Cmd+Down |
+| Move slide to the beginning (nothing selected) | Ctrl+Shift+Up | Cmd+Shift+Up |
+| Move slide to the end (nothing selected) | Ctrl+Shift+Down | Cmd+Shift+Down |
+| Save | Ctrl+S | Cmd+S |
+| Save a copy (download) | Ctrl+Shift+S | Cmd+Shift+S |
+| Print | Ctrl+P | Cmd+P |
+| Undo | Ctrl+Z | Cmd+Z |
+| Redo | Ctrl+Y, Ctrl+Shift+Z | Cmd+Y, Cmd+Shift+Z |
+| Find | Ctrl+F | Cmd+F |
+| Replace | Ctrl+H, Ctrl+Shift+H | Cmd+H, Cmd+Shift+H |
+| **View and review** | | |
+| Slide show from the beginning | F5 | F5 |
+| Slide show from the current slide | Shift+F5 | Shift+F5 |
+| Presenter View | Alt+F5 | Option+F5 |
+| Presenter View from the current slide | Alt+Shift+F5 | Option+Shift+F5 |
+| Zoom in (nothing selected) | Ctrl+=, Ctrl+Shift+=, Ctrl+keypad + | Cmd+=, Cmd+Shift+=, Cmd+keypad + |
+| Zoom out | Ctrl+- | Cmd+- |
+| Fit slide to window | Ctrl+Alt+O, Ctrl+0 | Cmd+Option+O, Cmd+0 |
+| Show guides | Alt+F9 | Option+F9 |
+| Show gridlines | Shift+F9 | Shift+F9 |
+| Selection Pane | Alt+F10 | Option+F10 |
+| Spelling | F7 | F7 |
+| New comment | Ctrl+Alt+M | Cmd+Option+M |
+| **Objects** | | |
+| Insert link | Ctrl+K | Cmd+K |
+| Insert equation | Alt+= | Option+= |
+| Format the selected object | Ctrl+Shift+1 | Cmd+Shift+1 |
+| Format the slide background | Ctrl+Shift+2 | Cmd+Shift+2 |
+| Select all objects, or all text while typing | Ctrl+A | Cmd+A |
+| Duplicate | Ctrl+D | Cmd+D |
+| Group | Ctrl+G | Cmd+G |
+| Ungroup | Ctrl+Shift+G | Cmd+Shift+G |
+| Bring forward | Ctrl+Shift+] | Cmd+Shift+] |
+| Send backward | Ctrl+Shift+[ | Cmd+Shift+[ |
+| Rotate 15° clockwise | Alt+Right | Option+Right |
+| Rotate 15° counterclockwise | Alt+Left | Option+Left |
+| Nudge left half a point | Ctrl+Left | Cmd+Left |
+| Nudge right half a point | Ctrl+Right | Cmd+Right |
+| Nudge up half a point | Ctrl+Up | Cmd+Up |
+| Nudge down half a point | Ctrl+Down | Cmd+Down |
+| Nudge left 10 points | Ctrl+Shift+Left | Cmd+Shift+Left |
+| Nudge right 10 points | Ctrl+Shift+Right | Cmd+Shift+Right |
+| Nudge up 10 points | Ctrl+Shift+Up | Cmd+Shift+Up |
+| Nudge down 10 points | Ctrl+Shift+Down | Cmd+Shift+Down |
+| Make 1 point wider | Shift+Right | Shift+Right |
+| Make 1 point narrower | Shift+Left | Shift+Left |
+| Make 1 point taller | Shift+Up | Shift+Up |
+| Make 1 point shorter | Shift+Down | Shift+Down |
+| Next title or body placeholder | Ctrl+Enter | Cmd+Enter |
+| Copy formatting | Ctrl+Shift+C | Cmd+Shift+C |
+| Paste formatting | Ctrl+Shift+V | Cmd+Shift+V |
+| **Text** | | |
+| Bold | Ctrl+B | Cmd+B |
+| Italic | Ctrl+I | Cmd+I |
+| Underline | Ctrl+U | Cmd+U |
+| Subscript | Ctrl+= | Cmd+= |
+| Superscript | Ctrl+Shift+= | Cmd+Shift+= |
+| Clear character formatting | Ctrl+Space | Control+Space |
+| Change case | Shift+F3 | Shift+F3 |
+| Choose a font | Ctrl+Shift+F | Cmd+Shift+F |
+| Increase font size | Ctrl+Shift+> | Cmd+Shift+> |
+| Decrease font size | Ctrl+Shift+< | Cmd+Shift+< |
+| Increase font size by 1 point | Ctrl+] | Cmd+] |
+| Decrease font size by 1 point | Ctrl+[ | Cmd+[ |
+| Align left | Ctrl+L | Cmd+L |
+| Center | Ctrl+E | Cmd+E |
+| Align right | Ctrl+R | Cmd+R |
+| Justify | Ctrl+J | Cmd+J |
+| Promote paragraph (while typing) | Alt+Shift+Left | Cmd+[ |
+| Demote paragraph (while typing) | Alt+Shift+Right | Cmd+] |
+| **Without modifiers** | | |
+| Nudge 1 point | Arrow keys | Arrow keys |
+| Select the next or previous object (past the last or first, leave the stage) | Tab, Shift+Tab | Tab, Shift+Tab |
+| Move between the ribbon, slide rail, stage, notes and status bar (`data-pptx-region`; the rail's tab stop is the current slide's thumbnail, which the arrows move) | F6, Shift+F6 | F6, Shift+F6 |
+| Edit the selected object's text | Enter, F2 | Return, F2 |
+| Back to the object, then clear the selection | Esc | Esc |
+| Delete the selected objects | Delete, Backspace | Delete |
+| Copy, cut, paste objects or text | Ctrl+C, Ctrl+X, Ctrl+V | Cmd+C, Cmd+X, Cmd+V |
+| Up or down a paragraph (while typing) | Ctrl+Up, Ctrl+Down | Option+Up, Option+Down |
+| Start or end of the text (while typing) | Ctrl+Home, Ctrl+End | Cmd+Up, Cmd+Down |
+| Show tabs only | Ctrl+F1 | Ctrl+F1 |
+
+When a caret shortcut is waiting for typed text to lay out, a later click or
+drag takes precedence.
+
+**KeyTips** (Windows and Linux; PowerPoint for Mac has none, and Option is a
+typing key there). Tap Alt or press F10, and each ribbon tab
+shows its letter (`pptx-keytips`, badges `[data-keytip]`): H Home, N Insert,
+G Design, K Transitions, A Animations, S Slide Show, R Review, W View, M Slide
+Master, and J plus a letter for the contextual tabs (JD Shape Format, JP
+Picture Format, JT and JL for tables, JC Chart Design, JS SmartArt Design, JE
+Equation). Typing one opens the tab and shows its commands' letters; a
+command that opens a menu shows the menu's, and a field (font, size) takes
+the keyboard. Common commands keep PowerPoint's letters (Alt, H, 1 is Bold;
+Alt, H, F, S the font size); the rest are given letters from their names,
+never one that starts another (`core/keytips.ts`). Escape clears a partly
+typed letter, then goes up a level; another Alt tap, a click, or any other
+key puts them away. Keys typed while they show never reach the slide.
+
+Not bound, because the browser keeps them: new presentation (Ctrl+N, and
+the Mac's Cmd+Shift+N for a new slide), the font dialog's Ctrl+T, close and
+quit (Ctrl+W, Ctrl+Q), the Mac's view keys (Cmd+1–4), and Ctrl+Tab in a
+table cell. Not bound yet: Regroup, Paste Special, the animation painter,
+moving paragraphs up and down, and Shift+F4 (press Enter in the Find box).
+
 Changes save automatically 1.5 s after the last edit, when the tab is hidden,
-and when the editor closes; `pptx-save-state` reads **Saved**, **Unsaved
-changes**, **Saving…**, or **Save failed**. Each save stores the whole file as a
+and when the editor closes (Cmd/Ctrl+S saves now). Saving shows no status;
+only a failed save shows `pptx-save-state` (**Save failed**, click to try
+again) beside Print. Each save stores the whole file as a
 new document version through `PUT /documents/{id}/simple_save` (limit
 100 MB). Viewers without edit access get the same view with editing disabled.
 
@@ -1531,9 +1812,9 @@ and as colored dots on the thumbnails of slides they are on. A viewer who opens
 a deck nobody has shared yet, or anyone when the sync service is unreachable,
 gets the stored file read-only.
 
-**Ask Rox**, in the header beside **Share**, opens the agent composer in a
+**Ask Macro**, in the header beside **Share**, opens the agent composer in a
 split with the deck mentioned (nothing sends automatically).
-Rox AI reads decks with `ReadPresentation` (slides, layouts, theme colors,
+Macro AI reads decks with `ReadPresentation` (slides, layouts, theme colors,
 sections, transitions, header and footer, and every shape with its id, kind,
 placeholder role, position in points, text, table cells with merges and style,
 chart type and data, picture crop and adjustments, and shadow, glow, soft edge,
@@ -1547,11 +1828,28 @@ editor of that deck reloads in place and says **Updated with changes made
 elsewhere.** If it holds unsaved edits it keeps them and says the deck also
 changed elsewhere; saving those edits replaces the other version.
 
+Macro AI also looks at slides: `RenderPresentation` renders up to 8 slides
+with the engine into at most two PNGs (one per slide for one or two, two-column
+sheets of four otherwise), and an `EditPresentation` result shows the slides
+it changed the same way (not for `saveAs`). The model sees those images only
+in that turn; the conversation keeps only the stored renders' file ids. Their
+chat tool rows (**Looked at presentation**, **Edit presentation**) expand to
+the rendered slides, loaded from `GET /documents/{id}/presentation/renders/{fileId}`
+with the viewer's access to the deck. SDK programs render with
+`document.renderPresentation({ slides })`.
+
+New decks come from `POST /documents/create_presentation`
+(`{documentName, projectId?}` → `{documentId}`), `CreateDocument` with
+`fileExtension: "pptx"` and empty content, or the SDK's
+`macro.documents.createPresentation({ name })`. Each stores the engine's blank
+deck (16:9, Office theme, the eleven standard layouts, one empty Title Slide)
+as an ordinary `.pptx` that opens at `/app/pptx/<documentId>`.
+
 To exercise the editor without a backend, run the browser fixture from
 `apps/web`:
 
 ```sh
-bunx vite --config src/features/block-pptx/browser-test/vite.config.ts
+bunx vite --config tests/engines/pptx/vite.config.ts
 # http://127.0.0.1:3018/?deck=generated/kitchen-sink-financial.pptx
 ```
 
@@ -1562,10 +1860,10 @@ viewer, `?autosave=0` to save only on demand). `window.pptxFixture` exposes
 engine instance and announces the change the way an AI edit does. With `document`, `user`, `worker`, `socket`, and `token` parameters the
 fixture is one collaborator on the real sync service
 (`browser-test/sync-server.ts` boots the compiled sync Worker in Miniflare;
-build it once with `\cd services/sync-service && just worker-build`), and
+build it once with `\cd services/sync_service && just worker-build`), and
 `window.pptxFixture.collab` exposes the connection status, peers, and shared
 entries. Its Playwright suites run with
-`bunx playwright test --config src/features/block-pptx/browser-test/playwright.config.ts`
+`bunx playwright test --config tests/engines/pptx/playwright.config.ts`
 (set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` when the bundled browser is not
 installed); `collaboration.browser.e2e.ts` opens several people on one deck. The editor sections above were verified on this fixture; the
 `/app/pptx` route itself needs a backend with an uploaded deck.
@@ -1574,8 +1872,8 @@ installed); `collaboration.browser.e2e.ts` opens several people on one deck. The
 
 Uploaded `.fig` files open in the `fig` block (`/app/fig/<documentId>`), and
 **Design** in the create menu (key **I**, also in project create menus) makes
-a new, empty one. Both are behind the `enable-fig-viewer-v2` PostHog flag (on by
-default in every build; `ENABLE_FIG_VIEWER` overrides it); with the
+a new, empty one. Both are behind the `enable-fig-viewer` PostHog flag (on by
+default in development builds; `ENABLE_FIG_VIEWER` overrides it); with the
 flag off the block offers the file for download. The file is decoded,
 rendered, and edited by the Rust `fig_engine` compiled to WebAssembly, in a
 primary worker plus up to three tile-raster helpers. The canvas composites
@@ -1622,7 +1920,7 @@ version from before such a replacement) starts the shared design over on
 it, dropping the changes made on the file it replaced; people still in the
 design get a **Reload** bar and their copy turns read-only.
 
-Rox AI reads designs with `ReadDesign` (`ReadContent` returns the same
+Macro AI reads designs with `ReadDesign` (`ReadContent` returns the same
 description; attaching a design points the agent at it): the pages, numbered
 from 1, each page's top-level frames and sections with ids, sizes and
 positions, the text in each frame in reading order (instances' text
@@ -1638,7 +1936,7 @@ Layout and test hooks:
 
 - **Opening a design**: download, collaboration connection, and decoding use
   the same editor-shaped loading shell (`fig-opening`), without a floating
-  thumbnail or Rox spinner. Its canvas has the same bounds as the editor.
+  thumbnail or Macro spinner. Its canvas has the same bounds as the editor.
   The canvas status (`fig-loading-status`) clears when content is first drawn
   or an empty page is ready; the surrounding controls need not wait for tiles.
 - **Dragging layers with composited effects**: when a layer cannot be moved
@@ -1746,12 +2044,12 @@ Layout and test hooks:
   click elsewhere ends editing; rectangles, ellipses, and the like become
   vectors when their points change. ⌘C also puts the selection on the system
   clipboard as Figma does (HTML whose comments carry `(figmeta)` and the
-  layers as a `(figma)` `.fig` document, plus Rox's `(macroimages)`), so
+  layers as a `(figma)` `.fig` document, plus Macro's `(macroimages)`), so
   layers paste into other designs and tabs, and layers copied in Figma paste
   here (their images arrive as gray placeholders, since Figma's clipboard
   does not carry them). Pasted instances whose component is not in the file
   are detached. In a live design, the others receive pasted layers as the
-  properties Rox models, so fields it does not model (prototype links,
+  properties Macro models, so fields it does not model (prototype links,
   plugin data, and the like) survive only while the person who pasted is
   the one storing the file. Paste places layers by Figma's rules: into a selected frame
   (where they were if that is inside it, else centered), beside a selected
@@ -2077,7 +2375,7 @@ bunx vite --config src/features/block-fig/browser-test/vite.config.ts
 # http://127.0.0.1:3019/?file=showcase.fig
 ```
 
-It opens files from `crates/fig_engine/tests/fixtures` (the synthetic
+It opens files from `crates/engines/fig/fig_engine/tests/fixtures` (the synthetic
 `showcase.fig`, `design-system.fig` with components, a component set,
 properties, and styles, and `prototype.fig`, a clickable prototype), or from any directory named by `FIG_CORPUS_DIR`; the header
 also opens a local `.fig`. `?edit` makes the file editable and `?new` opens a
@@ -2114,18 +2412,80 @@ colors, or absent glows. Wait for the tiles to sharpen after zooming. The
 fixture preserves imported text outlines, but
 its substitute fonts do not verify the appearance of newly edited text.
 
+## Videos
+
+Uploaded video files (`mp4`, `mov`, `webm`, `mkv`, and the other types in
+`block-video/core/video.ts`) open in the `video` block
+(`/app/video/<documentId>`) and in Drive's detail pane, as a review player
+rather than the browser's own controls. There is nothing to create: upload a
+file. A type the browser cannot play shows "This video format can’t be played
+here" in place of the player; Download stays in the header.
+
+- **Player** (`video-player`): the frame (`video-frame`) plays and pauses on
+  click. With the player focused: Space plays and pauses, the left and right
+  arrow keys move five seconds, `,` and `.` step one frame back and forward,
+  and `f` goes full screen. The control row (`video-controls`) has the same
+  actions, the clock, playback speed, mute, and on desktop a volume level
+  (`video-volume`; touch devices use their own volume keys).
+- **Timeline** (`video-timeline`): the scrubber, with a mark
+  (`video-timeline-marker`) at every moment that has open comments. Comments
+  too close together to mark apart share one mark, which shows their count.
+  Hovering a mark names the time, the author, and the comment; clicking it
+  pauses on that moment and opens the thread (`data-open="true"`).
+- **Comments panel** (`video-comments-panel`): a card beside the player, laid
+  out like a saved call's recording and transcript, or under the player in a
+  pane narrower than 1108px and on touch. On desktop **Comments** in the
+  header, after Download (`video-comments-header-toggle`), and the comments
+  button in the control row (`video-comments-toggle`, labelled with the open
+  count) hide and show it; touch always shows it. **Open** and **Resolved**
+  switch the list. Each thread
+  (`video-comment`) shows its moment (`video-comment-time`; clicking it goes
+  there and opens the thread) or **Whole video**, a **Region** tag when it is
+  about part of the frame, and Resolve or Reopen (`video-comment-resolve`),
+  above the shared message thread (replies, reactions, edit, delete, copy
+  link). The open thread, and the one playback is at for a few seconds, are
+  highlighted like the transcript's current line.
+- **Commenting.** The discussion composer at the bottom of the panel (the
+  channel composer every Discussion uses) writes at the playhead: the chip
+  above it (`video-draft-moment`) reads **At 0:42** and follows playback. Typing pauses the video so the comment lands on the frame
+  being described. Press the chip to comment on the **Whole video** instead.
+  Post with Enter.
+- **Regions.** On desktop, pause and drag on the frame to mark the part a
+  comment is about; on touch, press **Mark a region** (`video-draft-region`)
+  first, then drag (`video-region-hint` shows until then, with Cancel).
+  Choosing the tool moves focus to the player, where Escape also cancels; once
+  focus is elsewhere, use Cancel. The chip turns into **Region marked**; pressing it removes
+  the region. The region stays on the frame it was drawn on even if playback
+  moves before posting. Regions (`video-region`) fade in over the two seconds
+  before their thread's moment and out over the two after it, and stay fully
+  shown while the thread is open; clicking one (or Enter on it) opens its
+  thread, once it is at least half shown. Opening a thread from the timeline or the
+  frame shows the comments again if they were hidden.
+- A copied comment link (`?comment_id=`) or a comment notification pauses on
+  the comment's moment and opens its thread, switching to **Resolved** when
+  it is resolved.
+- Viewers without comment access see the comments and the timeline marks but
+  no composer, Resolve, or region drawing.
+
+In the app, a thread at a moment is a document discussion whose root carries a
+`video` thread anchor (`timeMs`, and `region` as fractions of the frame); a
+root with no anchor is a comment on the whole video. Verify a comment was
+saved by reloading: a comment at a moment has its mark back on the timeline,
+and a comment on the whole video is back in the panel under **Whole video**
+(it has no mark).
+
 ## Photoshop editor
 
 Uploaded `.psd` and `.psb` files open in the `psd` block
 (`/app/psd/<documentId>`), and **Photoshop file** in the create menu (key
 **H**, also in project create menus) makes a new 1920 × 1080 document with a
-white Background. Both are behind the `enable-psd-editor-v2` PostHog flag (on
-by default in every build; `ENABLE_PSD_EDITOR` overrides it); with
+white Background. Both are behind the `enable-psd-editor` PostHog flag (on
+by default in development builds; `ENABLE_PSD_EDITOR` overrides it); with
 the flag off the block offers the file for download. The file is read,
 composited, and edited by the Rust `psd_engine` compiled to WebAssembly, in
 one worker. The canvas draws 512 px tiles from a pyramid of scales (the
 nearest one shows while zooming, then it sharpens) and redraws only what an
-edit changed. How Rox AI and search read these files is under
+edit changed. How Macro AI and search read these files is under
 [Photoshop and Illustrator documents](#photoshop-and-illustrator-documents).
 
 People with edit access get the editor; others get the same view read-only
@@ -2237,35 +2597,15 @@ empty is removed. Other shortcuts: ⌘Z / ⇧⌘Z (Ctrl+Y), ⌘A, ⌘D, ⇧⌘I,
 foreground and background, ⌫ clears the selection or deletes the layer,
 and ⌘/ (or the keyboard button) lists them all (`psd-shortcuts`).
 
-To exercise the editor without a backend, run the browser fixture from
-`apps/web` (build the engine first with `just ensure-psd-engine-wasm`):
-
-```sh
-bunx vite --config src/features/block-psd/browser-test/vite.config.ts
-# http://127.0.0.1:3020/?new
-```
-
-`?new` opens a new document (`&size=800x600` for another size), `?file=`
-a file from the directory `PSD_CORPUS_DIR` names, `?readonly` a viewer,
-and `?reload` reopens each save to check it round-trips. `?collab`
-(`&people=alice,bob`) puts several people side by side on one document
-through an in-page sync server; `window.psdFixture` exposes `engine()`,
-`saves()`, `downloads()`, `errors()`, `notices()`, and `collab`. Its
-Playwright suites run with
-`bunx playwright test --config src/features/block-psd/browser-test/playwright.config.ts`
-(`PSD_BROWSER_PORT` picks another port than 3020; set
-`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` when the bundled browser is not
-installed).
-
 ## Illustrator editor
 
 Uploaded `.ai` files open in the `ai` block (`/app/ai/<documentId>`), and
 **Illustrator file** in the create menu (key **V**, also in project create
 menus) makes a new one with a single 1920 × 1080 artboard. Both are behind
-the `enable-ai-editor-v2` PostHog flag (on by default in every build;
+the `enable-ai-editor` PostHog flag (on by default in development builds;
 `ENABLE_AI_EDITOR` overrides it); with the flag off the block offers the
 file for download. The file is read, rendered, and edited by the Rust
-`ai_engine` compiled to WebAssembly, in a primary worker plus up to three
+`illustrator_engine` compiled to WebAssembly, in a primary worker plus up to three
 tile-raster helpers; the canvas composites tiles at the device pixel ratio
 over a gray pasteboard and redraws only what an edit changed.
 
@@ -2276,7 +2616,7 @@ is hidden, and on close, as a new document version through
 `PUT /documents/{id}/simple_save`. Saving writes a standard PDF-based `.ai`
 that Illustrator and PDF readers open; an unedited file is written back
 byte for byte. Names given in the Layers and Artboards panels are saved
-with it (`/MacroName` marked content and a `/MacroArtboard` page key, which
+with it (`/RoxName` marked content and a `/RoxArtboard` page key, which
 other readers ignore). For files Illustrator saved, a dismissible note
 (`ai-illustrator-note`) says that Illustrator-only editing data (live
 effects and the like) is not kept, and what the engine could not read
@@ -2284,7 +2624,7 @@ faithfully is listed in `ai-warnings`.
 
 Everyone with the file open edits it live. Changes go through the sync
 service as the Loro maps `aiMeta`, `aiDoc`, `aiNodes`, and `aiImages`
-(`ai_engine::collab`); the stored `.ai` stays the base everyone opens, and
+(`illustrator_engine::collab`); the stored `.ai` stays the base everyone opens, and
 the first person who can edit seeds the shared copy. Each person creates
 objects in an id session (1–4095) picked at random among those the people
 present do not use, published in their presence. Undo takes back only your
@@ -2368,35 +2708,6 @@ Layout and test hooks (root `ai-editor`, canvas `ai-canvas`):
   come before the app's; keys it does not use, and Escape with nothing to
   deselect, stay the app's.
 
-The editor has a browser fixture that needs no backend. From `apps/web`
-(build the engine first with `just ensure-ai-engine-wasm`):
-
-```sh
-bunx vite --config src/features/block-ai/browser-test/vite.config.ts
-# http://127.0.0.1:3021/?sample
-```
-
-`?new` opens a blank document as the create menu makes it, `?sample` a
-sample built with the engine (an 800 × 600 artboard with a red rectangle,
-a blue circle, and the text "Hello" on "Layer 1", and an empty layer
-"Notes"), and `?file=<name>` a file from the directory named by
-`AI_CORPUS_DIR` (with a trailing slash); the header also opens a local
-`.ai`. Saves stay in memory (`?reload` reopens each one); `?readonly`
-opens it as a viewer would. `window.aiFixture` exposes `engine()`,
-`saves()`, `errors()`, `notices()`, `downloads()`, `fontRequests()`, and
-`rowsOf(bytes)`. `?collab` (with `&people=alice,bob`, the default, and
-`&sample` or `&file=`) shows several people side by side
-(`ai-person-<Name>` holds each editor), each with the real shared-document
-session over an in-page sync server; `window.aiFixture.collab` has
-`people()` (each `engine()`, `session()`, `saves()`, `status()`,
-`peers()`), `storeOutside()`, `reopen(name)`, `setReachable(bool)`, and
-`stored()`. The Playwright suite runs with
-`bunx playwright test --config src/features/block-ai/browser-test/playwright.config.ts`
-(`AI_BROWSER_PORT` picks another port than 3021; set
-`PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` when the bundled browser is not
-installed). The sections above were verified on this fixture; the
-`/app/ai` route itself needs a backend with an uploaded `.ai`.
-
 ## Photoshop and Illustrator documents
 
 Uploaded `.psd` and `.psb` files are Photoshop documents (file types `psd`
@@ -2405,10 +2716,10 @@ Illustrator documents (`ai`). All three are design files in the `vector`
 association, beside Figma designs, so a Photoshop document is never handled
 as a picture, despite its `image/vnd.adobe.photoshop` media type: the image
 block and image attachments for the agent skip it. The backend reads these
-documents with the Rust `psd_engine` and `ai_engine`, the same engines the
+documents with the Rust `psd_engine` and `illustrator_engine`, the same engines the
 browser editors run as WebAssembly.
 
-Rox AI reads them with `ReadPhotoshopDocument` and
+Macro AI reads them with `ReadPhotoshopDocument` and
 `ReadIllustratorDocument` (`ReadContent` returns the same description, and
 attaching one points the agent at its tool):
 
@@ -2420,7 +2731,7 @@ attaching one points the agent at its tool):
 - Illustrator: the artboards with their names, positions, and sizes in
   points, then the layer tree from top to bottom with each object's kind,
   name, id, position, size, fill, and stroke, and the text of text objects
-  with their fonts (`ai_engine::describe::outline`).
+  with their fonts (`illustrator_engine::describe::outline`).
 
 Descriptions stop at about 60,000 characters. The tools open files up to
 300 MB; a Photoshop document whose layers decode to more than 512 MB of
@@ -2435,7 +2746,7 @@ documents beyond 256 MB of decoded pixels) are indexed by name only.
 
 ## Create and type
 
-Pasting a Rox `/app/agents/<uuid>` session URL into a Markdown editor converts
+Pasting a Macro `/app/agents/<uuid>` session URL into a Markdown editor converts
 it to an agent mention, just like the legacy `/app/agent/<uuid>` URL. Link query
 parameters are retained, except for referral codes.
 
@@ -2449,13 +2760,14 @@ and agent chat links also convert to their respective entity mentions.
 
 Pasting a bare GitHub pull request URL (`github.com/<owner>/<repo>/pull/<n>`,
 including subpages such as `/files`) inserts a link that becomes a PR mention
-once Rox finds the synced PR, usually within a moment. Hovering the mention
-shows its status, diff size, comments, and checks; clicking opens the PR on
-GitHub (a new tab, or the system browser in the desktop app). A PR mention
+once Macro finds the synced PR, usually within a moment. Hovering the mention
+shows its status, diff size, comments, and checks, with Copy GitHub link and
+Open on GitHub; clicking opens the PR in Macro (a new split on desktop, the
+PR page in place on a phone). A PR mention
 always stays on one line: a long title truncates with an
 ellipsis before the `#N`, so read the full title from the hover card. In a sent
 message, a mention an agent wrote by URL alone shows `owner/repo#N` until its
-title loads and keeps the same width either way. A PR Rox has not synced
+title loads and keeps the same width either way. A PR Macro has not synced
 stays an ordinary link, and pasting over a selection keeps the default
 behavior.
 
@@ -2467,10 +2779,9 @@ stay text instead of becoming mentions, long pastes do not collapse into a
    focused**.
 2. `type_text` the title, then `submitKey: "Enter"` to drop into the body. Tab
    from the title also moves to the start of the body, without inserting a
-   paragraph. While a document is open, Tab and Shift+Tab never switch the
-   hosting view's tabs (e.g. Drive's My Files / Recent): opened from Drive,
-   focus a non-editable control in the document, press Tab, and the
-   document must stay open.
+   paragraph. While a document is open, Tab, Shift+Tab and the number keys
+   never leave it: opened from Drive, focus a non-editable control in the
+   document, press Tab and `2`, and the document must stay open.
 3. Type paragraphs with plain `type_text`; use Enter between paragraphs. Do NOT use `fill` —
    the editor is contenteditable and `fill` does not work on it.
 4. The document auto-saves continuously (collaborative CRDT; no save button). The tab title
@@ -2551,20 +2862,28 @@ their relative depths and order.
 
 With CRM enabled, type `@` followed by a company name or domain in an editor or
 composer. Companies and contacts appear together under **Contacts & Companies**;
-**People** holds Rox users and groups only. Selecting a CRM contact inserts
-its record link, including when its email matches a Rox user. User-only pickers
+**People** holds Macro users and groups only. Selecting a CRM contact inserts
+its record link, including when its email matches a Macro user. User-only pickers
 exclude CRM records. On mobile, the single list includes both CRM record types, while only
-Rox people and groups are pinned. The PostHog `disable-crm-contact-search`
+Macro people and groups are pinned. The PostHog `disable-crm-contact-search`
 kill switch removes contact results and disables their search while leaving
-companies and Rox users available; existing contact mentions still work.
+companies and Macro users available; existing contact mentions still work.
 Override locally with `VITE_DISABLE_CRM_CONTACT_SEARCH=true`. Results include cached companies even if they are
-absent from the first 500 companies in the REST Quick Access feed; the REST feed
-remains a fallback. Cache search covers synchronized companies, not the entire CRM.
+absent from the first 500 companies of the company suggestion feed, a GraphQL
+Soup page (`QUICK_ACCESS_CRM_COMPANIES_INPUT`); that page remains a fallback. Cache
+search covers synchronized companies, not the entire CRM.
 
-To verify, search for a cached company absent from that REST page, select it, and
+To verify, search for a cached company absent from that GraphQL page, select it, and
 check that the inserted company mention points to the correct company. Also check
 searching by domain and that an open picker updates when companies finish hydrating.
 Discard unsent test drafts rather than sending them.
+
+Agents write CRM records as contact chips (`<m-contact-mention>`) instead.
+Clicking one, or pressing Enter on it, opens the company or the person by its
+CRM id, in a new split on desktop like other mentions. A company without a
+domain shows its name. Pointing at one shows its hover card; a finger's tap,
+on a phone or a touchscreen laptop, opens the record or says why not, with no
+hover card.
 
 ## Project mentions
 
@@ -2577,7 +2896,12 @@ project's icon and current name, like a channel mention. Clicking it or
 pressing Enter on it opens the project the way a task mention opens a task:
 in Tasks, under **Projects** › the project (on touch devices, as the project
 view on its own). A project you cannot read shows **No Access**. Pasting
-`/app/initiative/<id>` or a Tasks project link inserts the same mention.
+`/app/initiative/<id>` or a Tasks project link inserts the same mention. A
+link to a comment in the project's discussion keeps it as `comment_id`: the
+mention reads **Comment** and opens the project's Overview at that comment, as
+a notification does. Shift-click opens it in a new split, and a project already
+open in a split moves to the comment there. Its hover card opens the project at
+the comment too, and its Copy link copies the comment's own link.
 
 The mention is stored as
 `<m-document-mention>{"documentId":"<initiative id>","blockName":"initiative",…}</m-document-mention>`
@@ -2627,6 +2951,27 @@ under **Contacts & Companies** in `@` mentions and under **People** in the
 command menu. Values show the record's name and open the company or contact.
 An entity can carry the property without listing it (set at creation or through
 the API); adding that property pins the existing value rather than clearing it.
+On a document (Markdown or a file, in its panel, the phone Details sheet and
+below the title), only people who can use CRM (signed in, in a team with CRM,
+access proven) see the two properties: anyone else sees neither, set or not,
+and Add property doesn't offer them. The values stay stored and show again once
+access is proven.
+A custom entity property can point at a company or contact too. A task set that
+way is listed on the record's Tasks tab and in its References; no other record
+list and no Sales view reads a custom property.
+**Create property** therefore points at them: a property named `Contact`,
+`Contacts`, `Company`, `Companies`, `Customer` or `Customers` shows a note under
+the name that the built-in property exists and what it links, with **Use
+Contacts** (or **Use Companies**), which leaves creation and opens that
+property's value instead. For every type but **Any Entity** the note adds that
+the type can't link to CRM records. **Create** still creates the property.
+A name that is exactly a built-in property's (`Contacts`, `Status`, `Owner`, in
+any case) cannot be used: the note says the name belongs to a built-in
+property, **Create** is disabled, and **Use <name>** appears when that property
+applies to the item being edited. A name already used by another of your (or
+your team's) properties is refused on **Create** with "A property with that
+name already exists", and repeated option values with "Duplicate values not
+allowed".
 Calls are linked automatically
 when they end, from their participants and the invitees of the calendar event
 carrying the meeting link; verify on a finished call's `Properties`.
@@ -2668,7 +3013,7 @@ The `@` menu includes `Recent agent sessions` after Channels and before
 Companies. Search by session or persona name within the 500 most recently
 updated accessible sessions. Menu rows show the
 session title followed by a muted persona name, including `@Cursor` and
-`@Rox` for built-in personas. Names from the session API take precedence;
+`@Macro` for built-in personas. Names from the session API take precedence;
 older responses use the shared built-in name resolver or cached custom bots.
 Selecting one inserts an
 inline reference showing the shared agent icon and an underlined session title.
@@ -2741,7 +3086,7 @@ Status and detail slots share one TaskPropertiesPreviewProvider per card:
 GraphQL preview data is reused, and REST fallback property/access queries are
 owned once, not separately by each slot. Non-task cards do not load task properties.
 Use the title to open the referenced document and the
-actions menu for the same applicable actions as a mention: Copy Link, Ask Rox
+actions menu for the same applicable actions as a mention: Copy Link, Ask Macro
 for supported document types outside chat, Copy Branch Name for tasks, and
 Open in New Split when the reference is not already open. Editable cards also
 offer Convert to Inline Mention and Delete; these actions update when the editor
@@ -2750,9 +3095,14 @@ and its location parameters. Collapse/Expand Reference is only
 available on mentions; cards (including sent-message cards) never offer collapse.
 Title navigation preserves the reference's block parameters, including message,
 thread, annotation, and document locations.
+A channel message card (in an AI chat or a document) shows Open in channel,
+Copy text and Copy link at the top right of every message in it, parent and
+replies, always visible rather than on hover; clicking a message still opens it.
 Click the card frame to select its editor node; controls and embedded content
 handle their own clicks. Full embeds remain vertically resizable and scroll
-inside the inset preview. When verifying, check a canvas embed, a metadata-only
+inside the inset preview. Panning and zooming a canvas embed are local to the
+open preview. A previously saved canvas view supplies the initial position.
+When verifying, check a canvas embed, a metadata-only
 reference, and an editable task, including resize, menu actions, and keyboard
 access to the title and property controls.
 
@@ -2767,7 +3117,7 @@ access to the title and property controls.
    empty or whitespace-only prompt, black with a white arrow in light mode once
    an instruction is entered (inverted for dark mode), on desktop and mobile.
 3. While running, the button row shows a `Stop` button (a11y text `Stop AI edit`), and the
-   live cursor walking the text is labelled with the editor's name: `Rox (AI)` for an
+   live cursor walking the text is labelled with the editor's name: `Macro (AI)` for an
    inline edit, or the name of the agent or persona whose session asked for the edit
    (e.g. `Grunk (AI)`). Edits stream directly into the document — there is no
    accept/reject step. The editor can insert the same `@` mention chips a person can:
@@ -2776,40 +3126,43 @@ access to the title and property controls.
 4. Completion signal: the `Stop` button disappears. Poll for that with `evaluate_script`;
    do not rely on `wait_for` text.
 
-## Comments (Discussion)
+## Discussion and anchored comments
 
-Below the editor: `Discussion` section with a `Leave a comment...` contenteditable.
+Below the editor, the unanchored `Discussion` uses an `Add to the discussion…`
+composer. Reserve comment wording for annotations anchored to document content.
 Desktop uses the same compact 15px composer as channels and AI chat, with an
 `Attach images` paperclip that opens the image picker directly. Wrapping text or
 Shift+Enter expands the editor above the controls. Lists, blockquotes, and other
 non-paragraph blocks always expand while editing. A single paragraph returns to
-the compact layout once it fits on one line.
-Touch keeps separate `Attach images` and
-`Format` buttons. `Send comment` is disabled until text exists. Click the
-composer, `type_text`, then click `Send comment` (Enter also submits). The comment renders
-above the composer with author + timestamp. `@`-mentions in comments notify the mentioned
-user. Editing a discussion comment keeps the attachment and send controls, with no
-trash button. Deleting a comment's first message deletes the whole discussion —
-the confirmation reads `Delete comment`, the replies under it go too, and an
-anchored comment's highlight clears from the document. Deleting a reply removes
-only that reply. On mobile, the new-comment composer is docked above the navigation bar,
-replacing New when commenting is available in documents and tasks.
-When the comment composer is unavailable, New remains available; these views
-have no floating Ask AI input.
-Tap `Leave a comment...`
-to expand the channel-style input; use Send comment to submit (Enter inserts a
-newline on mobile). Submitting clears and unfocuses the mobile input, returning
-it to its compact state and dismissing the keyboard. The compact input's paperclip
+the compact layout once it fits on one line. Touch keeps separate `Attach images`
+and `Format` buttons. Send a message after text exists; the new message appears
+above the composer with author and timestamp. Mentions notify the mentioned user.
+Editing a message keeps the attachment and send controls. Deleting a root message
+removes its thread; deleting a reply removes only that reply.
+
+On phones, tasks show the shared newest-message card below their full description.
+View discussion opens Discussion at half height; drag its handle or heading to
+full height, half height, or down to dismiss. Empty tasks show Start a discussion,
+opening the sheet with keyboard focus. Typing expands it to full height, retained
+after keyboard dismissal; the thread shrinks and only its pinned input rises. Send appears only with text.
+Closing/reopening retains an unsent draft. Desktop tasks keep inline discussion;
+ordinary documents and tablet tasks retain the docked composer described below.
+On those touch surfaces, the message composer sits above the navigation bar,
+replacing New when discussion posting is available. When the composer is
+unavailable, New remains available; these views have no floating Ask AI input.
+Tap `Add to the discussion…` to expand the channel-style input. Enter inserts a
+newline on mobile. Submitting clears and unfocuses the mobile input, returning it
+to its compact state and dismissing the keyboard. The compact input's paperclip
 opens the native photo library in the iOS app, with a file-picker fallback when
 unavailable; browsers use the file picker. Cancelling adds no images.
-While the main document editor is focused with the virtual keyboard
-open, the floating comment input is hidden; dismissing the keyboard or leaving
-the document editor restores it with any unsent draft intact. Comments remain in the
-Discussion section, and collapsing that section does not hide the docked composer.
-On touch devices, the Discussion section is hidden until it contains a comment;
-the floating **Leave a comment...** input remains available. If the discussion
-becomes empty again, the section disappears. Desktop keeps the empty section
-and inline input.
+While the main document editor is focused with the virtual keyboard open, the
+floating message input is hidden; dismissing the keyboard or leaving the editor
+restores it with any unsent draft intact. Messages remain in the Discussion
+section, and collapsing that section does not hide the docked composer.
+On touch surfaces with a docked composer, Discussion is hidden until it contains a
+message; the floating Add to the discussion… input remains available. If the
+discussion becomes empty again, the section disappears. Desktop keeps the empty
+section and inline input.
 
 Select plain text or text already covered by a comment, then press **Comment**.
 The press keeps the editor selection until the draft opens. Cancel with Escape
@@ -2857,8 +3210,8 @@ bottom clearance above the drawer's curve, including while the keyboard is open,
 and accounts for the home-indicator safe area when the keyboard is closed.
 
 An inline-comment notification or `/app/md/<id>?comment_id=<comment-id>` link
-should scroll to the anchor and open its thread on the first click, including
-when the document has not loaded yet. Verify both comments arriving before the
+should jump to the anchor, without an animated scroll, and open its thread on
+the first click, including when the document has not loaded yet. Verify both comments arriving before the
 editor and comments arriving after it. Once loaded, click elsewhere in the
 document, then click the same notification again: it should revisit the comment,
 while background comment refreshes should leave the user's position alone.
@@ -2867,11 +3220,17 @@ Verify bottom Discussion links from Home too:
 `/app/home/md/<id>?s0.drive.commentId=<comment-id>`. Open a long document from
 another Home item with its caches cold. The first click should reach the comment
 even when its messages arrive before the editor or loading content interrupts
-the initial scroll. Repeat the click after scrolling away. Wheel, touch,
+the initial scroll. A link jumps to its comment without animating, leaves a
+comment that is already in view where it is, and holds it in place for about a
+second while the content above it settles (an image loading in the body), since
+WebKit has no CSS scroll anchoring. Repeat the click after scrolling away. Wheel, touch,
 keyboard input, or dragging the scrollbar during navigation should take control
-immediately; later background refreshes must not pull the reader back. If the
-editor never becomes ready, its pending comment jump expires after ten seconds;
-subsequent recovery must not revive it without a new navigation.
+immediately, from the moment the link opens, even before the page has found the
+comment (a document's Discussion, a project's, and an anchored comment alike);
+later background refreshes must not pull the reader back. A
+comment jump waits for the editor and its messages however long they take: if
+the reader has not scrolled, typed or pressed meanwhile, the page still lands on
+the comment when it renders.
 
 A document row keeps pointing at its newest comment notification until that
 notification is done, so on desktop the row opens the document at that comment.
@@ -2879,8 +3238,20 @@ On touch the thread is a drawer over the whole page rather than a margin card,
 so a row tap opens the document itself: no drawer, with the comment's highlight
 still in the text. Verify this from Home, Inbox, and Files with a comment
 notification that has already been read — the drawer must not reappear on every
-open. Tapping the highlighted text still offers `Show comment`, and opening the
-notification itself still opens the thread.
+open. Tapping the highlighted text still offers `Show comment`.
+
+Opening the notification itself on touch (its row in Notifications, one of its
+unfolded notifications), tapping a comment link's chip in a message, or opening
+a comment link such as `/app/task/<id>?comment_id=<comment-id>` opens the comment: a task's Discussion
+sheet scrolled to it, a document's Discussion at it, an anchored comment's
+thread at its highlight, and a project's Discussion at its message. Back closes
+the sheet or thread first, then leaves the page. A touch page mounts the
+document as a full block that can mount twice while it opens, so the comment
+travels in the pane's `markdown-detail` route search (`commentId`), which every
+mount reads, rather than through the block's handle. The route keeps it, so
+coming back to the page through history opens the comment again, as a desktop
+page lands on it again. Check a task, a document with an unanchored comment, an
+anchored comment and a project at 390px touch.
 
 When checking desktop margin placement, scroll a long document while an embed
 or image above the highlighted text changes height. Scroll anchoring may keep
@@ -2896,22 +3267,20 @@ copy links should retain the document/task route and the selected comment.
 
 ### Document discussions
 
-Document comments are messages read and written through
-`/dss/messages/document/<id>`, and both comment surfaces reuse the channel
-message components, as channels do.
+Document messages and anchored comments are read and written through
+`/dss/messages/document/<id>`, and both surfaces reuse the channel message components.
 
-Below the editor, expand `Discussion` to see comments without a text anchor.
-Its `Leave a comment...` composer is the channel composer: the `+` (`Add`) menu,
+Below the editor, expand `Discussion` to see messages without a text anchor.
+Its `Add to the discussion…` composer is the channel composer: the `+` (`Add`) menu,
 formatting, mentions, and `Send message` (Enter also submits). Confirm
 completion by the new message appearing above the composer; a failed send
 retains the draft. The timeline initially loads a bounded page with up to three
 preview replies per thread. Expand a thread to load its replies;
-`Load earlier comments` pages backward. Live updates preserve unsent replies
+`Load earlier messages` pages backward. Live updates preserve unsent replies
 and edits while updating the surrounding thread.
 
-Discussion and comment headers include the date for older messages (for example,
-`Yesterday at 4:37 PM` or `09/24/26 at 4:37 PM`). Regular channel timelines retain
-their date dividers and time-only message headers.
+Discussion and comment headers show when a message was sent
+[as channels do](channels.md#message-times).
 
 When verifying `@` mentions, compare the same person query in the document body
 and the Discussion composer: shared contacts use the same recent-interaction
@@ -2995,11 +3364,11 @@ starts with an empty canvas. Cancelling must leave no empty signature box.
 
 ## Word (DOCX) editor
 
-When `enable-docx-editor-v2` is on, uploaded `.docx` files open at
+When `enable-docx-editor` is on, uploaded `.docx` files open at
 `/app/write/<id>` in an editor instead of the PDF preview. The flag is a
-PostHog flag that is on by default in every build; set `VITE_ENABLE_DOCX_EDITOR`
+PostHog flag that is on by default in dev mode; set `VITE_ENABLE_DOCX_EDITOR`
 to override it locally. The header label has a **Beta** badge. Pages are laid
-out and drawn by Rox's own DOCX engine (Rust compiled to wasm, in a worker)
+out and drawn by Macro's own DOCX engine (Rust compiled to wasm, in a worker)
 as `<canvas>` sheets with Word's pagination, so the document's text is not
 in the DOM. Edits sync through the sync service as you type: every open copy
 updates live and shows each collaborator's caret with their name
@@ -3012,6 +3381,23 @@ updates live and shows each collaborator's caret with their name
   A first-open sync `/exists` 404 is expected: the editor seeds collaboration
   from the stored upload. The export endpoint returns 409 while parts are
   missing and never publishes an empty archive.
+- A request of the open that gets no response at all (a dropped connection):
+  the original export, its download, or the sync `/exists` check is tried
+  twice more, a second apart, before the view says **Unable to open this
+  document.** Any other error answer, such as a 500, fails the open at once.
+  The `docx.original.wait` span counts dropped attempts
+  (`docx.export.dropped_count`) and `docx.sync.exists` its retries.
+- A Word document whose original is gone (the export answers 404, as for one
+  uploaded before originals were kept once the upload bucket has expired it)
+  says **The original file is no longer available. Upload it again.**, as its
+  **Download** does.
+- Once a DOCX's content is `failed` with a reason (a password-protected or
+  damaged upload), the editor no longer opens it: the `write` block's load
+  reads the location fresh, past its caches, beside its open context and
+  returns `FAILED`, so the view shows the preview's **Can’t preview this
+  file** panel with the reason and **Download** (see "Previews that aren't
+  ready" in `files.md`). An open while the content is still `pending` gets the
+  editor.
 - Pages are `[data-docx-page="<index>"]` elements. Click a page to place the
   caret, drag to select, double-click for a word and triple-click for a
   paragraph. On a touch screen a swipe scrolls, a tap places the caret, and
@@ -3020,8 +3406,9 @@ updates live and shows each collaborator's caret with their name
   gives it. Read text back from another tab or after a download, not from
   the page.
 - Editors get a toolbar labelled `Document formatting`, docked full width
-  under the header (like the spreadsheet toolbar): `Undo`, `Redo`, the
-  `Paragraph style`, `Font` and `Font size` selects, `Bold`, `Italic`,
+  under the header (like the spreadsheet toolbar; on touch below the floating
+  header, as are the open error and the `.docx` PDF preview): `Undo`, `Redo`,
+  the `Paragraph style`, `Font` and `Font size` selects, `Bold`, `Italic`,
   `Underline`, `Strikethrough`, `Superscript`, `Subscript`, the `Text color`
   and `Highlight` menus (`[data-docx-menu="color"]`,
   `[data-docx-menu="highlight"]`), `Clear formatting`, `Bulleted list`,
@@ -3092,7 +3479,7 @@ updates live and shows each collaborator's caret with their name
   read-only cards (`[data-docx-word-comment="<id>"]`): author, date, text and
   replies, marked `In the document` (and `Resolved` when done). Their text is
   highlighted too (`[data-docx-comment-highlight="word:<id>"]`). They stay in
-  the file on download; reply with a Rox comment.
+  the file on download; reply with a Macro comment.
 - Threads whose text was deleted are listed under `Comments on text that has
   changed`, above the `Discussion` composer.
 - AI `CommentOnText` works on DOCX by quote. The editor pins each quote to
@@ -3103,12 +3490,16 @@ updates live and shows each collaborator's caret with their name
   name rather than to the agent. Its comments are written into the file, so
   they appear as `In the document` cards and travel with the download.
 - `Download` exports the current collaborative state with every edit,
-  including headers, footers and tracked changes. Rox comment threads are
+  including headers, footers and tracked changes. Macro comment threads are
   not written into the file; Word comments (including the agent's
   `addComment` ones) are.
-- The stored upload is not rewritten yet. Search, the PDF export and AI
-  `ReadContent` still see the original file.
-- **Ask Rox**, in the header beside **Share**, opens the agent composer in
+- The stored upload is never rewritten. With the document owner's
+  `docx-live-export` flag on, the server reads the live copy instead:
+  `/export` downloads, copies, text (`ReadContent`, `/text-content`, chat
+  attachments), email attachments (as a PDF) and search, whose hits open
+  here at their paragraph. With the flag off they see the original file, and
+  the converted PDF view always does.
+- **Ask Macro**, in the header beside **Share**, opens the agent composer in
   a split with the document mentioned (nothing sends automatically).
 - AI `ReadWordDocument` and `EditWordDocument` read and edit the live copy, so
   open editors patch agent edits in as they land. `ReadWordDocument` lists
@@ -3139,13 +3530,14 @@ edits show the agent's name, and other AI-editor writes show
 
 Right side of a doc (toggle with `Hide/Show Side Panel`):
 
-- `Actions` → `Ask Rox` (opens a doc-scoped AI chat, see ai-chat.md), and on
+- `Actions` → `Ask Macro` (opens a doc-scoped AI chat, see ai-chat.md), and on
   desktop a `Copy as prompt` pill for documents and tasks. Its primary button
   runs the last-used agent action; the `Agent options` caret lists `Copy as
   prompt`, `MCP setup instructions`, and an `Open in` group (Claude Code Web,
   Codex Desktop, Cursor, Zed). Tasks add `Copy branch name`. A document prompt
   wraps the title and markdown in `<document>` / `<document-content>` tags with
-  no branch instructions; the toast reads `Prompt copied to clipboard`. The
+  no branch instructions; the pill's icon turns into a check, and the caret
+  menu closes, with no toast. The
   Files-view title menu (three dots beside the breadcrumb) also lists `Copy as
   prompt` directly above `Download` for plain documents.
 - `Details` → Owner, Created, Last updated.
@@ -3212,14 +3604,22 @@ In a disposable Markdown document, change several paragraphs in one edit, then
 undo and redo. Verify the text, paragraph count, and a second peer agree after
 each operation; wait for saving to finish and reload to check persistence.
 
-Undo timing has a backend-free browser regression over a 4,000-paragraph
-document (about the length of Moby-Dick): undoing typing and undoing the
-deletion of a thousand paragraphs each stay within a time budget.
-`bunx playwright test --config src/lib/core/component/LexicalMarkdown/collaboration/browser-test/playwright.config.ts`
-from `apps/web`. In traces, `editor.undo` / `editor.redo` carry
+In traces, `editor.undo` and `editor.redo` carry
 `document.id` and `editor.node_count`; the `editor.history.loro` child covers
 Loro's undo and the mirror read, and `editor.history.apply` lasts until the
 reconciled editor update commits.
+
+The same suite checks that focusing a collaborative editor with
+`CAN_UNDO_COMMAND`/`CAN_REDO_COMMAND` listeners registered commits once: one
+focus callback, at most two awareness updates and no `Maximum call stack`
+error. Code that runs inside an update listener reads
+`editor.getEditorState().read(fn, { editor })`, never `editor.read()`, which
+commits any pending update and runs every update listener again.
+
+For in-place collaborative edits, open a disposable Markdown document in two
+editors. Change an existing equation in one, then type alongside it in the
+other. Verify both editors show the new equation and the added text, and
+reload one editor to confirm the two edits persisted.
 
 ### Task mention status
 

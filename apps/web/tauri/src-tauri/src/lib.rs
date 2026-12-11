@@ -1,17 +1,17 @@
 use device::{IsIpad, detect_is_ipad, is_ipad};
 use logger::Logger;
-use macro_bundle_updater_plugin::domain::{
+use rox_bundle_updater_plugin::domain::{
     asset_service::BundleAssetResolver, bundle_routes::BundleRoutes,
 };
 #[cfg(feature = "auto_apply_update")]
-use macro_bundle_updater_plugin::inbound::plugin::apply_completed_update_from;
+use rox_bundle_updater_plugin::inbound::plugin::apply_completed_update_from;
 #[cfg(mobile)]
-use macro_bundle_updater_plugin::inbound::plugin::retry_waiting_for_wifi;
+use rox_bundle_updater_plugin::inbound::plugin::retry_waiting_for_wifi;
 #[cfg(all(mobile, feature = "auto_apply_update"))]
-use macro_bundle_updater_plugin::inbound::plugin::{allow_update_reload_retry, start_update_check};
-use macro_bundle_updater_plugin::outbound::fs::FileSystem;
-use navigation_plugin::scheme::MacroScheme;
-use navigation_plugin::{MacroNavigationPlugin, NavigatePayload};
+use rox_bundle_updater_plugin::inbound::plugin::{allow_update_reload_retry, start_update_check};
+use rox_bundle_updater_plugin::outbound::fs::FileSystem;
+use navigation_plugin::scheme::RoxScheme;
+use navigation_plugin::{RoxNavigationPlugin, NavigatePayload};
 use reqwest::cookie::CookieStore;
 use reqwest::header::{COOKIE, ORIGIN};
 use rootcause::{Report, report};
@@ -34,6 +34,8 @@ use tracing_subscriber::util::SubscriberInitExt;
 use url::Url;
 
 #[cfg(desktop)]
+mod crash_reports;
+#[cfg(desktop)]
 mod desktop;
 mod desktop_update;
 mod device;
@@ -43,15 +45,19 @@ mod linux_notification;
 mod logging;
 #[cfg(target_os = "macos")]
 mod macos_notification_permission;
+mod notification_activation;
 #[cfg(feature = "cef")]
 pub mod screen_capture;
 mod share_target;
 mod staged_upload;
+mod sync_stream;
 #[cfg(test)]
 mod test;
 mod whatsapp_passkey;
 #[cfg(desktop)]
 mod window_state;
+#[cfg(target_os = "windows")]
+mod windows_notification;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum AppEnvironment {
@@ -61,30 +67,30 @@ enum AppEnvironment {
 
 impl AppEnvironment {
     fn current() -> Self {
-        match env!("MACRO_TAURI_APP_ENV") {
+        match env!("ROX_TAURI_APP_ENV") {
             "development" => Self::Development,
             "production" => Self::Production,
-            other => unreachable!("invalid MACRO_TAURI_APP_ENV: {other}"),
+            other => unreachable!("invalid ROX_TAURI_APP_ENV: {other}"),
         }
     }
 
     fn auth_service_url(self) -> &'static str {
         match self {
-            Self::Development => "https://dev-gateway.rox.one/auth/",
-            Self::Production => "https://gateway.rox.one/auth/",
+            Self::Development => "https://dev-gateway.macro.com/auth/",
+            Self::Production => "https://gateway.macro.com/auth/",
         }
     }
 
     fn bundle_update_base_url(self) -> &'static str {
-        option_env!("MACRO_BUNDLE_UPDATE_BASE_URL")
+        option_env!("ROX_BUNDLE_UPDATE_BASE_URL")
             .filter(|url| !url.trim().is_empty())
             .unwrap_or_else(|| self.auth_service_url())
     }
 
     fn web_origin(self) -> &'static str {
         match self {
-            Self::Development => "https://dev.rox.one",
-            Self::Production => "https://rox.one",
+            Self::Development => "https://dev.macro.com",
+            Self::Production => "https://macro.com",
         }
     }
 }
@@ -96,25 +102,25 @@ impl AppEnvironment {
 /// are numbered by build time and keep comparing by build number alone.
 fn embedded_bundle_git_sha() -> Option<&'static str> {
     if cfg!(desktop) {
-        Some(env!("MACRO_EMBEDDED_BUNDLE_GIT_SHA")).filter(|sha| !sha.is_empty())
+        Some(env!("ROX_EMBEDDED_BUNDLE_GIT_SHA")).filter(|sha| !sha.is_empty())
     } else {
         None
     }
 }
 
 fn embedded_bundle_build() -> u64 {
-    env!("MACRO_EMBEDDED_BUNDLE_BUILD")
+    env!("ROX_EMBEDDED_BUNDLE_BUILD")
         .parse()
-        .expect("MACRO_EMBEDDED_BUNDLE_BUILD must be an unsigned integer")
+        .expect("ROX_EMBEDDED_BUNDLE_BUILD must be an unsigned integer")
 }
 
 /// When this native binary was compiled, in Unix milliseconds. Unlike the
 /// JavaScript build time, OTA bundle updates do not change it.
 #[tauri::command]
 fn get_native_build_time() -> u64 {
-    env!("MACRO_NATIVE_BUILD_TIME_MS")
+    env!("ROX_NATIVE_BUILD_TIME_MS")
         .parse()
-        .expect("MACRO_NATIVE_BUILD_TIME_MS must be an unsigned integer")
+        .expect("ROX_NATIVE_BUILD_TIME_MS must be an unsigned integer")
 }
 
 /// This module provides debuging utilities and should not be compiled in prodiction builds
@@ -141,15 +147,15 @@ static ALLOWED_DOMAINS: &[&str] = &[
     "http://localhost:3009",
 ];
 
-/// hosts whose `/app` urls are Rox app links. Main-frame navigations to
+/// hosts whose `/app` urls are Macro app links. Main-frame navigations to
 /// these are routed through the SPA router instead of loading the remote
 /// site in the webview. Keep in parity with the deep-link hosts in
 /// tauri.conf.json.
-static APP_LINK_HOSTS: &[&str] = &["rox.one", "dev.rox.one", "staging.rox.one"];
+static APP_LINK_HOSTS: &[&str] = &["macro.com", "dev.macro.com", "staging.macro.com"];
 
 /// The navigation policy of every webview the app opens.
-fn navigation_plugin() -> MacroNavigationPlugin {
-    MacroNavigationPlugin::new(ALLOWED_DOMAINS)
+fn navigation_plugin() -> RoxNavigationPlugin {
+    RoxNavigationPlugin::new(ALLOWED_DOMAINS)
         .expect("Domains must be valid urls")
         .with_app_link_hosts(APP_LINK_HOSTS)
 }
@@ -209,11 +215,15 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
 
     #[cfg(target_os = "ios")]
     let registry = registry.with(tracing_oslog::OsLogger::new(
-        "com.macro.app.prod",
+        "com.rox.one",
         "default",
     ));
 
     registry.init();
+
+    // Before the single-instance plugin hands this launch to a running Macro.
+    #[cfg(target_os = "windows")]
+    windows_notification::allow_activated_instance_to_take_foreground();
 
     // UIKit must be queried on the main thread, and `run()` is called straight
     // from `main()` (`ffi::start_app()` on iOS), so this is it. The idiom never
@@ -276,7 +286,28 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
                 tracing::debug!("single instance callback with argv: {argv:?}");
                 desktop::main_window::reveal(app);
             }))
-            .plugin(window_state::plugin());
+            .plugin(window_state::plugin())
+            // Paths of files dropped on a window, for uploads from disk.
+            .manage(desktop::upload_files::DesktopUploadFiles::default())
+            .on_window_event(|window, event| {
+                if let tauri::WindowEvent::DragDrop(event) = event {
+                    desktop::upload_files::record_drag_drop(window.app_handle(), event);
+                }
+            })
+            .on_webview_event(|webview, event| {
+                if let tauri::WebviewEvent::DragDrop(event) = event {
+                    desktop::upload_files::record_drag_drop(webview.app_handle(), event);
+                }
+            });
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder.on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                desktop::main_window::hide_instead_of_closing(window, api);
+            }
+        });
     }
 
     #[cfg(target_os = "linux")]
@@ -295,6 +326,7 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
     #[cfg(target_os = "ios")]
     {
         builder = builder
+            .plugin(tauri_plugin_app_review::init())
             .plugin(tauri_plugin_auth::init())
             .plugin(tauri_plugin_virtual_keyboard::init())
             .plugin(tauri_plugin_edit_menu::init())
@@ -349,7 +381,7 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
         .plugin(navigation.clone())
         .manage(navigation.clone())
         .plugin(
-            macro_bundle_updater_plugin::inbound::plugin::MacroBundleUpdaterPlugin::new(
+            rox_bundle_updater_plugin::inbound::plugin::RoxBundleUpdaterPlugin::new(
                 AppEnvironment::current()
                     .bundle_update_base_url()
                     .parse()
@@ -412,12 +444,19 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
         .manage(DeepLinkDelivery::default())
         .manage(graphql_cache_plugin::CacheState::default())
         .manage(IsIpad(is_ipad_device))
+        .manage(staged_upload::ActiveUploads::default())
         .invoke_handler(tauri::generate_handler![
             whatsapp_passkey::whatsapp_passkey_authenticate,
             desktop_update::get_native_update_status,
             desktop_update::restart_native_update,
+            desktop_update::take_native_update_reports,
             diagnostics::read_desktop_diagnostics,
             diagnostics::record_frontend_diagnostic,
+            diagnostics::sample_desktop_memory,
+            #[cfg(desktop)]
+            crash_reports::take_native_crash_reports,
+            #[cfg(desktop)]
+            crash_reports::ack_native_crash_reports,
             open_external_url,
             #[cfg(target_os = "linux")]
             linux_notification::send_linux_notification,
@@ -429,6 +468,8 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             macos_notification_permission::request_macos_notification_permission,
             #[cfg(target_os = "macos")]
             macos_notification_permission::send_macos_notification,
+            #[cfg(target_os = "windows")]
+            windows_notification::send_windows_notification,
             #[cfg(feature = "cef")]
             screen_capture::list_screen_capture_sources,
             #[cfg(feature = "cef")]
@@ -439,6 +480,9 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             graphql_cache_plugin::commands::graphql_cache_init_with_schema,
             graphql_cache_plugin::commands::graphql_cache_current_revision,
             graphql_cache_plugin::commands::graphql_cache_current_storage_generation,
+            graphql_cache_plugin::commands::graphql_cache_current_authority,
+            graphql_cache_plugin::commands::graphql_cache_transition_authority,
+            graphql_cache_plugin::commands::graphql_cache_abandon,
             graphql_cache_plugin::commands::graphql_cache_read,
             graphql_cache_plugin::commands::graphql_cache_watch,
             graphql_cache_plugin::commands::graphql_cache_read_records_by_keys,
@@ -451,6 +495,7 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             graphql_cache_plugin::commands::graphql_cache_contact_snapshot,
             graphql_cache_plugin::commands::graphql_cache_contact_reconcile,
             graphql_cache_plugin::commands::graphql_cache_entity_filter,
+            graphql_cache_plugin::commands::graphql_cache_entity_filter_rows,
             graphql_cache_plugin::commands::graphql_cache_entity_filter_resume,
             graphql_cache_plugin::commands::graphql_cache_calendar_range,
             graphql_cache_plugin::commands::graphql_cache_calendar_commit,
@@ -469,14 +514,18 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             graphql_cache_plugin::commands::graphql_cache_delete_records,
             graphql_cache_plugin::commands::graphql_cache_teardown,
             graphql_cache_plugin::commands::graphql_cache_clear,
-            macro_bundle_updater_plugin::inbound::plugin::grant_bundle_update,
-            macro_bundle_updater_plugin::inbound::plugin::perform_update,
-            macro_bundle_updater_plugin::inbound::plugin::ack_bundle_update_reload,
-            macro_bundle_updater_plugin::inbound::plugin::set_bundle_reload_hold,
-            macro_bundle_updater_plugin::inbound::plugin::check_for_update,
-            macro_bundle_updater_plugin::inbound::plugin::get_bundle_debug_info,
-            macro_bundle_updater_plugin::inbound::plugin::get_bundle_update_status,
-            macro_bundle_updater_plugin::inbound::plugin::clear_bundle,
+            graphql_cache_plugin::commands::graphql_cache_sync_start,
+            graphql_cache_plugin::commands::graphql_cache_sync_stop,
+            graphql_cache_plugin::commands::graphql_cache_sync_fence,
+            graphql_cache_plugin::commands::graphql_cache_sync_lanes,
+            rox_bundle_updater_plugin::inbound::plugin::grant_bundle_update,
+            rox_bundle_updater_plugin::inbound::plugin::perform_update,
+            rox_bundle_updater_plugin::inbound::plugin::ack_bundle_update_reload,
+            rox_bundle_updater_plugin::inbound::plugin::set_bundle_reload_hold,
+            rox_bundle_updater_plugin::inbound::plugin::check_for_update,
+            rox_bundle_updater_plugin::inbound::plugin::get_bundle_debug_info,
+            rox_bundle_updater_plugin::inbound::plugin::get_bundle_update_status,
+            rox_bundle_updater_plugin::inbound::plugin::clear_bundle,
             is_ipad,
             get_native_build_time,
             get_pending_share_filenames,
@@ -485,22 +534,33 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             read_shared_file_text,
             flush_launch_deep_link,
             staged_upload::upload_staged_file_to_presigned_url,
+            staged_upload::cancel_staged_upload,
             #[cfg(desktop)]
-            desktop::roxd::roxd_support,
+            desktop::roxd::macrod_support,
             #[cfg(desktop)]
-            desktop::roxd::roxd_detect_agents,
+            desktop::roxd::macrod_detect_agents,
             #[cfg(desktop)]
-            desktop::roxd::roxd_inspect,
+            desktop::roxd::macrod_inspect,
             #[cfg(desktop)]
-            desktop::roxd::roxd_start,
+            desktop::roxd::macrod_start,
             #[cfg(desktop)]
-            desktop::roxd::roxd_stop,
+            desktop::roxd::macrod_stop,
             #[cfg(desktop)]
-            desktop::roxd::roxd_status,
+            desktop::roxd::macrod_status,
             #[cfg(desktop)]
             desktop::pasteboard::stage_desktop_pasteboard_files,
+            #[cfg(desktop)]
+            desktop::upload_files::desktop_upload_support,
+            #[cfg(desktop)]
+            desktop::upload_files::stage_desktop_upload_file,
+            #[cfg(desktop)]
+            desktop::upload_files::hash_desktop_upload_file,
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            desktop::upload_files::pick_desktop_upload_files,
         ])
         .setup(move |app| {
+            #[cfg(desktop)]
+            crash_reports::setup(app);
             #[cfg(desktop)]
             {
                 let windows = desktop::main_window::StartupWindows::new(
@@ -524,10 +584,11 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             }
 
             app.chain(attach_deep_link_handler);
+            install_cache_sync_opener(app.handle());
             cleanup_stale_staged_files(&app.handle());
             #[cfg(desktop)]
             {
-                app.manage(desktop::roxd::RoxdState::default());
+                app.manage(desktop::roxd::MacrodState::default());
                 desktop::roxd::autostart(&app.handle());
             }
 
@@ -612,7 +673,26 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
             if let Some(state) = app_handle.try_state::<diagnostics::Diagnostics>() {
                 state.record_native_event(diagnostics::events::NativeEvent::Background);
             }
+            // A suspended app stops its cache sync; the next run resumes from
+            // the last written page.
+            if let Some(state) = app_handle.try_state::<graphql_cache_plugin::CacheState>() {
+                state.stop_sync();
+            }
         }
+        // A window coming to the front checks for a native update the
+        // six-hourly timer may have missed while the computer slept.
+        #[cfg(desktop)]
+        RunEvent::WindowEvent {
+            event: tauri::WindowEvent::Focused(true),
+            ..
+        } => desktop_update::on_focus(app_handle),
+        // Clicking the Dock icon brings back a window closed while Macro kept
+        // running (`hide_instead_of_closing`).
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen {
+            has_visible_windows: false,
+            ..
+        } => desktop::main_window::reveal(app_handle),
         #[cfg(desktop)]
         RunEvent::ExitRequested { api, .. } => {
             window_state::save(app_handle);
@@ -620,7 +700,7 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
         }
         RunEvent::Exit => {
             #[cfg(desktop)]
-            if let Some(state) = app_handle.try_state::<desktop::roxd::RoxdState>() {
+            if let Some(state) = app_handle.try_state::<desktop::roxd::MacrodState>() {
                 // The daemon also exits on its own when its stdin pipe
                 // closes with this process; the kill is the fast path.
                 desktop::roxd::kill_now(&state);
@@ -638,6 +718,21 @@ pub fn run_with(builder: tauri::Builder<AppRuntime>, configure_window: Configure
     });
 }
 
+/// Gives the native cache its sync stream opener: clients on the HTTP
+/// plugin's cookie jar. Plugins are initialized before setup, so the jar exists.
+fn install_cache_sync_opener<R: Runtime>(handle: &AppHandle<R>) {
+    let (Some(http), Some(cache)) = (
+        handle.try_state::<tauri_plugin_http::Http>(),
+        handle.try_state::<graphql_cache_plugin::CacheState>(),
+    ) else {
+        tracing::error!("graphql cache sync opener needs the HTTP plugin and cache state");
+        return;
+    };
+    cache.install_sync_opener(std::sync::Arc::new(sync_stream::CookieSyncOpener::new(
+        http.cookies_jar.clone(),
+    )));
+}
+
 /// fn to merge the headers from the http cookie store into the initial
 /// GET request to open a websocket
 fn merge_header_callback<R: Runtime>(url: String, headers: &mut HeaderMap, handle: &AppHandle<R>) {
@@ -649,8 +744,8 @@ fn merge_header_callback<R: Runtime>(url: String, headers: &mut HeaderMap, handl
     // Origin for auth, so set it to our web origin unconditionally — independent of
     // whether cookie state is available.
     match parsed_url.host_str() {
-        Some("services.rox.one")
-        | Some("services-dev.rox.one")
+        Some("services.macro.com")
+        | Some("services-dev.macro.com")
         | Some("macroverse.workers.dev") => {
             headers.insert(
                 ORIGIN,
@@ -719,7 +814,7 @@ enum LaunchState {
 #[tauri::command]
 fn open_external_url(
     app: AppHandle<AppRuntime>,
-    navigation: tauri::State<'_, MacroNavigationPlugin>,
+    navigation: tauri::State<'_, RoxNavigationPlugin>,
     url: Url,
 ) -> bool {
     navigation.open_external(&app, &url)
@@ -734,10 +829,10 @@ fn emit_navigate_for_deep_link(url: Url, handle: &AppHandle) -> Result<(), Repor
         return Ok(());
     }
     // Universal/App links come in as https:// URLs, custom scheme links come in as macro://
-    let macro_scheme = match url.scheme() {
-        s if s == APP_SCHEME => MacroScheme::new(url)?,
+    let rox_scheme = match url.scheme() {
+        s if s == APP_SCHEME => RoxScheme::new(url)?,
         "http" | "https" if navigation_plugin::is_app_link(APP_LINK_HOSTS, &url) => {
-            MacroScheme::from_url(&url)?
+            RoxScheme::from_url(&url)?
         }
         scheme => {
             return Err(report!("unexpected deep link scheme: {}", scheme));
@@ -745,14 +840,19 @@ fn emit_navigate_for_deep_link(url: Url, handle: &AppHandle) -> Result<(), Repor
     };
 
     let payload = NavigatePayload {
-        path: macro_scheme.0.path(),
-        query: macro_scheme.0.query().unwrap_or_default(),
-        fragment: macro_scheme.0.fragment(),
+        path: rox_scheme.0.path(),
+        query: rox_scheme.0.query().unwrap_or_default(),
+        fragment: rox_scheme.0.fragment(),
     };
     // we send a navigate event instead of calling navigate directly
     // because navigate performs a full browser navigation
+    handle.emit("navigate", payload)?;
 
-    Ok(handle.emit("navigate", payload)?)
+    // A clicked desktop notification, which the Windows smoke check looks for.
+    if let Some(notification_id) = notification_activation::notification_id(&rox_scheme.0) {
+        tracing::info!(%notification_id, "Opening notification");
+    }
+    Ok(())
 }
 
 fn deliver_deep_link(url: Url, handle: &AppHandle) {

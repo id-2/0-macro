@@ -4,7 +4,7 @@ import { t } from '@app/lib/i18n';
 import { UserIcon } from '@core/component/UserIcon';
 import type { ContactIdFilterSource } from '@queries/contacts/filter-source';
 import { type Accessor, createMemo } from 'solid-js';
-import { macroIdToEmail, tryMacroId } from './macroId';
+import { macroIdToEmail, tryRoxId } from './macroId';
 import type { IUser } from './types';
 
 /** Shared presentation for suggestion rows and independently resolved chips. */
@@ -13,7 +13,7 @@ export function contactFilterRow(
   user: IUser | undefined,
   viewer: string | undefined
 ) {
-  const macroId = tryMacroId(id.toLowerCase());
+  const macroId = tryRoxId(id.toLowerCase());
   const email = user?.email ?? (macroId ? macroIdToEmail(macroId) : id);
   const name = user?.name || email.split('@')[0] || email;
   const label =

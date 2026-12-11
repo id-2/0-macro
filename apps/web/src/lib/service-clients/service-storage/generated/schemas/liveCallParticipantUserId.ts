@@ -6,6 +6,6 @@
  */
 
 /**
- * Rox account identifier, if this is a user.
+ * Macro account identifier, if this is a user.
  */
 export type LiveCallParticipantUserId = string | null;

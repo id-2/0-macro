@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 
+import { setEditorStateFromHtml } from '@core/component/LexicalMarkdown/utils/setEditorStateFromHtml';
 import {
   EMAIL_SERVICE_EMBEDDED_HOSTS,
   staticFileReferenceEndpoint,
 } from '@core/constant/servers';
 import { $generateNodesFromDOM } from '@lexical/html';
-import { DocumentMentionNode } from '@macro-inc/lexical-core';
+import { ListItemNode } from '@lexical/list';
+import { DocumentMentionNode, HtmlRenderNode } from '@rox-one/lexical-core';
 import { $getRoot, $nodesOfType, createEditor } from 'lexical';
 import { describe, expect, it } from 'vitest';
 import { message } from '../../email-message/tests/messages';
@@ -46,19 +48,117 @@ const inlineImageMessage = {
 
 function quotedImageSources(html: string) {
   const body = new DOMParser().parseFromString(html, 'text/html').body;
-  return Array.from(body.querySelectorAll('.macro_quote img')).map((img) =>
+  return Array.from(body.querySelectorAll('.rox_quote img')).map((img) =>
     img.getAttribute('src')
   );
 }
 
 describe('prepareEmailBodyFromHtml', () => {
+  it('preserves checked state through email export, sanitized draft import, and re-export', () => {
+    const editor = createEmailEditor();
+    setEditorStateFromHtml(
+      editor,
+      '<p>Agenda</p><ul __lexicalListType="check"><li aria-checked="true"><b>Done</b></li><li aria-checked="false">Todo</li></ul>'
+    );
+    const first = prepareEmailBody(editor)!;
+    const saved = new DOMParser().parseFromString(
+      decodeBase64Utf8(first.bodyHtml),
+      'text/html'
+    );
+    expect(
+      Array.from(saved.querySelectorAll('li')).map((item) => item.textContent)
+    ).toEqual(['☑ Done', '☐ Todo']);
+    expect(first.bodyText).toContain('☑ Done');
+    expect(first.bodyText).toContain('☐ Todo');
+
+    // The authored sanitizer strips ARIA but preserves data-* export markers.
+    for (const item of saved.querySelectorAll('li')) {
+      item.removeAttribute('aria-checked');
+      item.removeAttribute('role');
+    }
+    setEditorStateFromHtml(editor, saved.body.innerHTML);
+    editor.read(() => {
+      expect(
+        $nodesOfType(ListItemNode).map((item) => [
+          item.getChecked(),
+          item.getTextContent(),
+        ])
+      ).toEqual([
+        [true, 'Done'],
+        [false, 'Todo'],
+      ]);
+    });
+    const second = prepareEmailBody(editor)!;
+    const reopened = new DOMParser().parseFromString(
+      decodeBase64Utf8(second.bodyHtml),
+      'text/html'
+    );
+    expect(
+      Array.from(reopened.querySelectorAll('li')).map(
+        (item) => item.textContent
+      )
+    ).toEqual(['☑ Done', '☐ Todo']);
+    expect(reopened.querySelectorAll('[data-email-checkbox]')).toHaveLength(2);
+    expect(second.bodyText).toBe(first.bodyText);
+  });
+
+  it.each(['reply', 'forward'] as const)(
+    'keeps quoted styles in %s HTML without leaking CSS into plain text',
+    (replyType) => {
+      const prepared = prepareEmailBodyFromHtml(
+        '<p>Agenda</p><ul __lexicalListType="check"><li aria-checked="true">Done</li></ul>',
+        {
+          replyType,
+          replyingTo: {
+            ...replyingTo,
+            body_html_sanitized:
+              '<style>.message{color:red}</style><p class="message">Original text</p>',
+          },
+        }
+      );
+      expect(decodeBase64Utf8(prepared.bodyHtml)).toContain(
+        '<style>.message{color:red}</style>'
+      );
+      expect(prepared.bodyText).toContain('Agenda');
+      expect(prepared.bodyText).toContain('☑ Done');
+      expect(prepared.bodyText).toContain('Original text');
+      expect(prepared.bodyText).not.toContain('.message{color:red}');
+    }
+  );
+
+  it.each([
+    {
+      list: '<ul __lexicalListType="check"><li aria-checked="true">Done</li><li aria-checked="false">Todo</li></ul>',
+      text: '☑ Done\n☐ Todo',
+    },
+    {
+      list: '<ul __lexicalListType="check"><li aria-checked="true">Parent<ul __lexicalListType="check"><li aria-checked="false">Child</li><li aria-checked="true">Sibling</li></ul></li><li aria-checked="false">Todo</li></ul>',
+      text: '☑ Parent\n☐ Child\n☑ Sibling\n☐ Todo',
+    },
+    {
+      list: '<ul __lexicalListType="check"><li aria-checked="true">Parent</li><li><ul __lexicalListType="check"><li aria-checked="false">Child</li></ul></li><li aria-checked="false">Todo</li></ul>',
+      text: '☑ Parent\n☐ Child\n☐ Todo',
+    },
+  ])('separates checklist lines in plain text: $text', ({ list, text }) => {
+    const prepared = prepareEmailBodyFromHtml(`<p>Agenda</p>${list}`);
+    expect(prepared.bodyText).toBe(`Agenda\n${text}`);
+  });
+
+  it('does not count an export marker as authored content', () => {
+    const prepared = prepareEmailBodyFromHtml(
+      '<ul __lexicalListType="check"><li aria-checked="false"></li></ul>'
+    );
+    expect(prepared.hasWrittenContent).toBe(false);
+    expect(prepared.bodyText).toBe('☐ ');
+  });
+
   it.each([
     { body: '<p><br></p><h1>Agenda</h1>', written: true },
     { body: '<p><br></p><ul><li>First point</li></ul>', written: true },
     { body: '<p><img src="https://example.com/chart.png"></p>', written: true },
     { body: '<p><br></p>', written: false },
     {
-      body: '<p><br></p><div class="macro_quote"><p>Shown quote</p></div>',
+      body: '<p><br></p><div class="rox_quote"><p>Shown quote</p></div>',
       written: false,
     },
     {
@@ -80,7 +180,7 @@ describe('prepareEmailBodyFromHtml', () => {
     expect(prepared.hasWrittenContent).toBe(false);
   });
   it.each(['reply', 'forward'] as const)(
-    'keeps quoted Rox document links re-importable as rich mentions in a %s',
+    'keeps quoted Macro document links re-importable as rich mentions in a %s',
     (replyType) => {
       const prepared = prepareEmailBodyFromHtml('<p>My reply</p>', {
         replyType,
@@ -148,6 +248,34 @@ describe('prepareEmailBodyFromHtml', () => {
       ]);
     }
   );
+  it.each(['reply', 'forward'] as const)(
+    'keeps one checked-state marker when a saved checklist is quoted in a %s',
+    (replyType) => {
+      const editor = createEmailEditor('My reply');
+      registerToggleAppendedThread(editor);
+      editor.dispatchCommand(TOGGLE_APPEND_EMAIL_THREAD_COMMAND, {
+        replyingTo: {
+          ...replyingTo,
+          body_html_sanitized:
+            '<ul __lexicallisttype="check" style="list-style-type:none"><li><span data-email-checkbox="checked">☑ </span>Done</li><li><span data-email-checkbox="unchecked">☐ </span>Todo</li></ul>',
+        },
+        replyType,
+        visible: true,
+      });
+      const prepared = prepareEmailBody(editor)!;
+      const dom = new DOMParser().parseFromString(
+        decodeBase64Utf8(prepared.bodyHtml),
+        'text/html'
+      );
+      expect(
+        Array.from(dom.querySelectorAll('.rox_quote li')).map(
+          (item) => item.textContent
+        )
+      ).toEqual(['☑ Done', '☐ Todo']);
+      expect(dom.querySelectorAll('[data-email-checkbox]')).toHaveLength(2);
+    }
+  );
+
   it('links inline cid images in a forward quoted in the editor', () => {
     const editor = createEmailEditor('FYI');
     registerToggleAppendedThread(editor);
@@ -166,8 +294,35 @@ describe('prepareEmailBodyFromHtml', () => {
       'cid:missing',
     ]);
   });
+  it.each([
+    {
+      name: 'a signature table',
+      html: '<p>See you Friday</p><div class="gmail_signature"><table width="470"><tr><td><b>Alex Example</b></td><td><a href="https://example.com">example.com</a></td></tr></table></div>',
+      adaptColors: true,
+    },
+    {
+      name: 'a layout table',
+      html: '<table width="600"><tr><td>Newsletter</td></tr></table>',
+      adaptColors: false,
+    },
+  ])(
+    "sets the quote's adaptColors to $adaptColors for $name",
+    ({ html, adaptColors }) => {
+      const editor = createEmailEditor('My reply');
+      registerToggleAppendedThread(editor);
+      editor.dispatchCommand(TOGGLE_APPEND_EMAIL_THREAD_COMMAND, {
+        replyingTo: { ...replyingTo, body_html_sanitized: html },
+        replyType: 'reply',
+        visible: true,
+      });
+      const quoted = editor
+        .read(() => $nodesOfType(HtmlRenderNode))
+        .map((node) => node.exportComponentProps().adaptColors);
+      expect(quoted).toEqual([adaptColors]);
+    }
+  );
   it.each(['reply', 'forward'] as const)(
-    'drops Rox read-receipt pixels from a quoted %s',
+    'drops Macro read-receipt pixels from a quoted %s',
     (replyType) => {
       const pixel = `${EMAIL_SERVICE_EMBEDDED_HOSTS[0]}/opens/token`;
       const original = {
@@ -200,7 +355,7 @@ describe('prepareEmailBodyFromHtml', () => {
     const prepared = prepareEmailBodyFromHtml('<p>hi there</p>');
     const decoded = decodeBase64Utf8(prepared.bodyHtml);
     expect(decoded).toContain('hi there');
-    expect(decoded).not.toContain('macro_quote');
+    expect(decoded).not.toContain('rox_quote');
   });
 
   it('appends the replied-to message when appendReply is provided', () => {
@@ -210,7 +365,7 @@ describe('prepareEmailBodyFromHtml', () => {
     });
     const decoded = decodeBase64Utf8(prepared.bodyHtml);
     const body = new DOMParser().parseFromString(decoded, 'text/html').body;
-    const quotes = body.querySelectorAll('.macro_quote');
+    const quotes = body.querySelectorAll('.rox_quote');
     expect(quotes).toHaveLength(1);
     expect(quotes[0].textContent).toContain('original message text');
     expect(quotes[0].textContent).toContain('wrote:');
@@ -218,26 +373,26 @@ describe('prepareEmailBodyFromHtml', () => {
 
   it('does not double-append when the quote is already in the body', () => {
     const prepared = prepareEmailBodyFromHtml(
-      '<p>hi there</p><div class="macro_quote gmail_quote">already quoted</div>',
+      '<p>hi there</p><div class="rox_quote gmail_quote">already quoted</div>',
       { replyType: 'reply', replyingTo }
     );
     const decoded = decodeBase64Utf8(prepared.bodyHtml);
     const body = new DOMParser().parseFromString(decoded, 'text/html').body;
-    const quotes = body.querySelectorAll('.macro_quote');
+    const quotes = body.querySelectorAll('.rox_quote');
     expect(quotes).toHaveLength(1);
     expect(quotes[0].textContent).toContain('already quoted');
   });
 
   it('converts booking link mentions to clickable anchor tags', () => {
     const prepared = prepareEmailBodyFromHtml(
-      '<p>Book a meeting: <span data-booking-link-mention="true" data-booking-profile-id="abc123" data-booking-slug="30min" data-booking-label="30 Minute Meeting" data-booking-url="https://rox.one/app/book/abc123/30min">30 Minute Meeting</span></p>'
+      '<p>Book a meeting: <span data-booking-link-mention="true" data-booking-profile-id="abc123" data-booking-slug="30min" data-booking-label="30 Minute Meeting" data-booking-url="https://macro.com/app/book/abc123/30min">30 Minute Meeting</span></p>'
     );
     const decoded = decodeBase64Utf8(prepared.bodyHtml);
     const body = new DOMParser().parseFromString(decoded, 'text/html').body;
     const link = body.querySelector('a[data-booking-link-mention="true"]');
     expect(link).not.toBeNull();
     expect(link?.getAttribute('href')).toBe(
-      'https://rox.one/app/book/abc123/30min'
+      'https://macro.com/app/book/abc123/30min'
     );
     expect(link?.textContent).toBe('30 Minute Meeting');
   });

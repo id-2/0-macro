@@ -1,6 +1,6 @@
 // Client-side model for `rox.agent.action-review`.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export interface ReviewRecordView {
   readonly callId: string;

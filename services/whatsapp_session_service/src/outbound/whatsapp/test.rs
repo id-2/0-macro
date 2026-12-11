@@ -4,21 +4,21 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use external_chat::domain::models::{AttachmentRef, MediaKind, MediaShape};
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
+use rox_kms::{FakeKms, KmsKeyId};
 use sha2::{Digest, Sha256};
 use sqlx::PgPool;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 use whatsapp_fake_server::{FakeWhatsApp, test_signal};
-use whatsapp_linked::domain::events::{
+use whatsapp_linked_core::events::{
     ClaimedSend, InboundEvent, InboundKind, MediaImport, OutboundMedia, OutgoingContent,
     SessionScope,
 };
-use whatsapp_linked::domain::session::SessionService;
-use whatsapp_linked::outbound::pg::PgWhatsAppRepository;
-use whatsapp_store_pg::kms::FakeWhatsAppKms;
+use whatsapp_linked_core::session::SessionService;
+use whatsapp_linked_outbound::pg::PgWhatsAppRepository;
+use whatsapp_store_pg::kms::WhatsAppDataKeys;
 
 use super::WhatsmeowConnector;
 use crate::domain::account::{AccountConfig, AccountSessions};
@@ -26,6 +26,15 @@ use crate::domain::ports::{
     AccountControl, AccountExit, AccountRunner, InboundSink, SessionConnector, SessionError,
     SessionEvent, WhatsAppSession,
 };
+use external_chat_core::models::AttachmentRef;
+use external_chat_core::models::MediaKind;
+use external_chat_core::models::MediaShape;
+
+/// Data keys under `key_id`, over a fake KMS. The fake binds the key id into
+/// what it wraps, so data keys under one key never unwrap under another.
+fn data_keys(key_id: &str) -> WhatsAppDataKeys<FakeKms> {
+    WhatsAppDataKeys::new(FakeKms::new(), KmsKeyId::new(key_id.to_owned()).unwrap())
+}
 
 /// Passes every session event on to the runner and copies it to the test.
 struct Tee<Connector> {
@@ -113,7 +122,7 @@ async fn next_matching(
     .expect("the fake server answers within the timeout")
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_phone_scanning_the_qr_links_the_account_through_the_encrypted_store(pool: PgPool) {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let whatsapp = FakeWhatsApp::start().await.unwrap();
@@ -125,7 +134,7 @@ async fn a_phone_scanning_the_qr_links_the_account_through_the_encrypted_store(p
         Tee {
             inner: WhatsmeowConnector::new(
                 pool.clone(),
-                FakeWhatsAppKms::new("arn:aws:kms:us-east-1:123456789012:key/test"),
+                data_keys("arn:aws:kms:us-east-1:123456789012:key/test"),
                 test_signal(),
                 whatsapp.dialer(),
                 Some(whatsapp.media_base_url()),
@@ -251,7 +260,7 @@ impl InboundSink for RecordingSink {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn attachments_travel_both_ways_with_a_sealed_locator(pool: PgPool) {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let whatsapp = FakeWhatsApp::start().await.unwrap();
@@ -265,7 +274,7 @@ async fn attachments_travel_both_ways_with_a_sealed_locator(pool: PgPool) {
         .scope;
     let connector = WhatsmeowConnector::new(
         pool.clone(),
-        FakeWhatsAppKms::new("arn:aws:kms:us-east-1:123456789012:key/test"),
+        data_keys("arn:aws:kms:us-east-1:123456789012:key/test"),
         test_signal(),
         whatsapp.dialer(),
         Some(whatsapp.media_base_url()),
@@ -330,7 +339,7 @@ async fn attachments_travel_both_ways_with_a_sealed_locator(pool: PgPool) {
     };
     assert_eq!(session.download_media(&import).await.unwrap(), photo);
 
-    let reply = b"a photo sent from Rox".repeat(30);
+    let reply = b"a photo sent from Macro".repeat(30);
     let uploaded = session
         .upload_media(&OutboundMedia {
             kind: MediaKind::Image,
@@ -474,7 +483,7 @@ fn group_metadata_keeps_the_timer_and_tells_a_community_from_its_groups() {
     assert_eq!(turned_off.disappearing_seconds, None);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn a_fresh_device_replaces_one_whose_data_key_kms_lost(pool: PgPool) {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let whatsapp = FakeWhatsApp::start().await.unwrap();
@@ -497,14 +506,15 @@ async fn a_fresh_device_replaces_one_whose_data_key_kms_lost(pool: PgPool) {
     };
     let (sink, _received) = mpsc::unbounded_channel();
     let sink: Arc<dyn InboundSink> = Arc::new(RecordingSink(sink));
-    let (session, _events) = connector(FakeWhatsAppKms::new("arn:aws:kms:test:key/lost"))
+    let (session, _events) = connector(data_keys("arn:aws:kms:test:key/lost"))
         .open(scope, false, Arc::clone(&sink))
         .await
         .unwrap();
     session.disconnect().await;
 
-    // KMS lost the key that wrapped the device's data key.
-    let replaced = connector(FakeWhatsAppKms::new("arn:aws:kms:test:key/lost"));
+    // KMS lost the key that wrapped the device's data key: the replica now
+    // uses another one.
+    let replaced = connector(data_keys("arn:aws:kms:test:key/replacement"));
     let error = replaced
         .open(scope, false, Arc::clone(&sink))
         .await

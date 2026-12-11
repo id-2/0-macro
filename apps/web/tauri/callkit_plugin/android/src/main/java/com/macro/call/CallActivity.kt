@@ -185,7 +185,7 @@ class CallActivity : Activity() {
             background = background(theme!!.edgeMuted, 8)
         }, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.START).apply { bottomMargin = dp(10); leftMargin = dp(10); rightMargin = dp(10) })
         if (participant != null && !large) setOnClickListener { primaryId = participant.id; stripScroll = participantStrip?.scrollX ?: 0; rendered = null; render() }
-        if (participant?.local == true && Calls.video && large) addView(icon(R.drawable.macro_call_camera_rotate, "switch", "Switch camera") { Calls.switchCamera() },
+        if (participant?.local == true && Calls.video && large) addView(icon(R.drawable.rox_call_camera_rotate, "switch", "Switch camera") { Calls.switchCamera() },
             FrameLayout.LayoutParams(dp(48), dp(48), Gravity.TOP or Gravity.END).apply { topMargin = dp(8); rightMargin = dp(8) })
     }
     private fun incoming(call: CallOffer) {
@@ -315,16 +315,16 @@ class CallActivity : Activity() {
                 column.addView(label(name, 12f).apply { gravity = Gravity.CENTER }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
                 controls.addView(column, LinearLayout.LayoutParams(dp(88), -2))
             }
-            val speaker = icon(R.drawable.macro_call_speaker_high, "speaker", "Speaker mode", Calls.audioRoute == "Speakerphone") {
+            val speaker = icon(R.drawable.rox_call_speaker_high, "speaker", "Speaker mode", Calls.audioRoute == "Speakerphone") {
                 Calls.route(if (Calls.audioRoute == "Speakerphone") CallAudioState.ROUTE_EARPIECE else CallAudioState.ROUTE_SPEAKER)
             }
             speaker.setOnLongClickListener { audioRoutes(); true }
             control(speaker, "Speaker")
-            control(icon(if (Calls.muted) R.drawable.macro_call_microphone_slash else R.drawable.macro_call_microphone,
+            control(icon(if (Calls.muted) R.drawable.rox_call_microphone_slash else R.drawable.rox_call_microphone,
                 "mic", if (Calls.muted) "Unmute" else "Mute", Calls.muted) {
                 Calls.scope.launch { runCatching { Calls.microphone(Calls.muted) }.onSuccess { Calls.error = null; render() }.onFailure { Calls.error = "Could not change microphone"; render() } }
             }, if (Calls.muted) "Unmute" else "Mute")
-            control(icon(if (Calls.video) R.drawable.macro_call_video_camera else R.drawable.macro_call_video_camera_slash,
+            control(icon(if (Calls.video) R.drawable.rox_call_video_camera else R.drawable.rox_call_video_camera_slash,
                 "video", if (Calls.video) "Video off" else "Video on", Calls.video) {
                 val cameraRoom = media ?: return@icon
                 val enabled = !Calls.video

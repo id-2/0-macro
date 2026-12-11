@@ -1,7 +1,7 @@
 import {
   type AgentContextPrompt,
   composeAgentContextPrompt,
-} from '@macro-inc/lexical-core/utils/agent-context';
+} from '@rox-one/lexical-core/utils/agent-context';
 import { describe, expect, it } from 'vitest';
 import { agentContextText, promptOrigin } from './prompt-origin';
 
@@ -15,7 +15,7 @@ const teo = {
   name: 'Teo',
   email: 'teo@example.com',
 };
-const agent = { id: 'bot|00000000-0000-0000-0000-00000000c5c5', name: 'Rox' };
+const agent = { id: 'bot|00000000-0000-0000-0000-00000000c5c5', name: 'Macro' };
 
 /** The origin of a prompt the real composer wrote. */
 function originOf(input: AgentContextPrompt) {
@@ -124,7 +124,7 @@ describe('promptOrigin', () => {
         trigger: { kind: 'mentioned', ...discussion },
       })
     ).toEqual({
-      lead: 'Started by Rox for Julia in',
+      lead: 'Started by Macro for Julia in',
       place: '#eng',
       tail: undefined,
       destination,
@@ -135,7 +135,7 @@ describe('promptOrigin', () => {
         trigger: { kind: 'follow_up', addressed_by: 'mention', discussion },
       })
     ).toEqual({
-      lead: 'Asked by Rox for Julia in',
+      lead: 'Asked by Macro for Julia in',
       place: '#eng',
       tail: undefined,
       destination,
@@ -474,6 +474,21 @@ describe('promptOrigin', () => {
       routine({
         type: 'event',
         event: {
+          event: 'task_due',
+          task: { id: 'task-2', title: 'Renew SSL cert', markdown: '' },
+        },
+      })
+    ).toEqual({
+      lead: 'via routine',
+      place: 'Watcher',
+      tail: '· Renew SSL cert is due',
+      destination: { kind: 'task', taskId: 'task-2' },
+    });
+
+    expect(
+      routine({
+        type: 'event',
+        event: {
           event: 'email_received',
           email: {
             thread_id: 'e-1',
@@ -489,6 +504,29 @@ describe('promptOrigin', () => {
       lead: 'via routine',
       place: 'Watcher',
       tail: '· email from Acme Billing',
+      destination: { kind: 'email_thread', threadId: 'e-1' },
+    });
+
+    expect(
+      routine({
+        type: 'event',
+        event: {
+          event: 'email_labeled',
+          labels: ['Finance/Invoices'],
+          email: {
+            thread_id: 'e-1',
+            subject: 'Invoice #42',
+            from: 'Acme Billing <billing@acme.test>',
+            to: ['julia@example.com'],
+            received_at: '2026-10-15T08:15:00Z',
+            body: 'Attached.',
+          },
+        },
+      })
+    ).toEqual({
+      lead: 'via routine',
+      place: 'Watcher',
+      tail: '· labeled email from Acme Billing',
       destination: { kind: 'email_thread', threadId: 'e-1' },
     });
 

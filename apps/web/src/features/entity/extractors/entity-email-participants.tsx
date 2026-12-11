@@ -5,14 +5,16 @@ import { unifiedListMarkdownTheme } from '@core/component/LexicalMarkdown/theme'
 import { toast } from '@core/component/Toast/Toast';
 import { UserTooltip } from '@core/component/UserTooltip';
 import { emailToMacroId, getDisplayName } from '@core/user';
+import { fireAndForget } from '@core/util/fireAndForget';
 import {
   highlightTermsInText,
   mergeAdjacentMacroEmTags,
 } from '@core/util/searchHighlight';
 import CopyIcon from '@icon/system/regular/copy.svg';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { useInboxEmail } from '@queries/email/inbox-email';
-import { Surface } from '@ui';
+import { CopyFeedback, Surface } from '@ui';
+import { createCopyState } from '@ui/utils/create-copy-state';
 import { createSignal, For, Show } from 'solid-js';
 import type { EmailEntity, EmailThreadParticipants } from '../types/entity';
 import { isSearchEntity } from '../types/search';
@@ -32,7 +34,7 @@ function getEmailLocalPart(email: string): string {
  * Priority: participant.name > macroDisplayName > email local part
  *
  * `participant.name` is the From display name of that sender's message in
- * this thread, so it comes first: the Rox lookup is keyed by address alone
+ * this thread, so it comes first: the Macro lookup is keyed by address alone
  * and falls back to the viewer's address book, which pins one person's name
  * onto every message from a shared sender such as notifications@cal.com.
  */
@@ -105,7 +107,7 @@ function ParticipantWithTooltip(props: {
 function resolveParticipants(
   participants: EmailThreadParticipants | undefined,
   viewerEmail: string | undefined,
-  getRoxDisplayName: (email: string) => string | undefined
+  getMacroDisplayName: (email: string) => string | undefined
 ): ResolvedParticipant[] {
   if (!participants || participants.length === 0) return [];
 
@@ -116,12 +118,12 @@ function resolveParticipants(
     if (!participant.email) continue;
     if (isViewerAddress(participant.email, viewerEmail)) continue;
 
-    // A sender's own display name wins, so look up the Rox name only
+    // A sender's own display name wins, so look up the Macro name only
     // when there is none.
     const macroDisplayName =
       participant.name && !isLikelyEmail(participant.name)
         ? undefined
-        : getRoxDisplayName(participant.email);
+        : getMacroDisplayName(participant.email);
     const displayName = resolveParticipantName(participant, macroDisplayName);
 
     if (seen.has(displayName)) continue;
@@ -157,17 +159,37 @@ function abbreviateParticipants(
   return [abbreviated[0], abbreviated[1]];
 }
 
-async function writeEmailToClipboard(email: string) {
-  await navigator.clipboard.writeText(email);
-  toast.success('Email copied');
-}
-
-function copyEmail(email: string, e: MouseEvent) {
-  e.stopPropagation();
-  writeEmailToClipboard(email).catch((error) => {
+async function copyEmail(email: string) {
+  try {
+    await navigator.clipboard.writeText(email);
+    return true;
+  } catch (error) {
     Telemetry.error(error, { surface: 'email-participants' });
     toast.failure('Failed to copy email');
-  });
+    return false;
+  }
+}
+
+/** A hidden participant's address, which copies on click and checks in place. */
+function HiddenParticipantRow(props: { email: string }) {
+  const { copy, copied } = createCopyState();
+  return (
+    <div
+      class="flex items-center gap-2 px-2 py-1 text-xs hover:bg-hover"
+      onClick={(e) => {
+        e.stopPropagation();
+        fireAndForget(
+          copy(() => copyEmail(props.email)),
+          'email-participants'
+        );
+      }}
+    >
+      <span class="truncate">{props.email}</span>
+      <CopyFeedback copied={copied()}>
+        <CopyIcon class="size-3 shrink-0 opacity-60" />
+      </CopyFeedback>
+    </div>
+  );
 }
 
 function HiddenParticipantsTooltip(props: { hidden: ResolvedParticipant[] }) {
@@ -179,15 +201,7 @@ function HiddenParticipantsTooltip(props: { hidden: ResolvedParticipant[] }) {
       content={
         <Surface depth={3} class="py-1 text-ink">
           <For each={props.hidden}>
-            {(r) => (
-              <div
-                class="flex items-center gap-2 px-2 py-1 text-xs hover:bg-hover"
-                onClick={[copyEmail, r.participant.email]}
-              >
-                <span class="truncate">{r.participant.email}</span>
-                <CopyIcon class="size-3 shrink-0 opacity-60" />
-              </div>
-            )}
+            {(r) => <HiddenParticipantRow email={r.participant.email} />}
           </For>
         </Surface>
       }

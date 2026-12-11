@@ -3,7 +3,7 @@ vi.mock('@queries/email/read-state', () => ({ markEmailThreadSeen: vi.fn() }));
 import { withEntityNotifications } from '@app/features/soup/entity-notifications';
 import type { CrmCompanyEntity, CrmContactEntity } from '@entity/types/entity';
 import { unreadFilterFn } from '@entity/utils/filter';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { markRowNotificationsSeenOnOpen } from '@notifications/mark-row-seen';
 import { createRoot } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -50,6 +50,8 @@ vi.mock('@queries/auth/account-scope', () => ({
 }));
 vi.mock('@service-storage/graphql-soup', () => ({
   graphqlCacheEnabled: () => true,
+}));
+vi.mock('@queries/notification/graphql/map-notification', () => ({
   mapGraphqlNotification: (value: unknown) => value,
 }));
 vi.mock('@service-storage/graphql-soup-websocket', () => ({

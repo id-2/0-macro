@@ -5,7 +5,7 @@ import { runnableHarnesses } from './runnable';
 const laptop: Harness = {
   allow_permission_bypass: false,
   id: '0198a805-3e22-75b2-97eb-d9c6b91accb0',
-  kind: 'roxd',
+  kind: 'macrod',
   name: 'erics-macbook',
   owner: { type: 'user', user_id: 'macro|owner@example.com' },
   access: 'owner',
@@ -17,7 +17,7 @@ const laptop: Harness = {
   last_connected_at: '2026-11-13T00:00:00Z',
   computer_id: null,
   team_agent_user_id: null,
-  claude_mode: 'macro_credits',
+  claude_mode: 'rox_credits',
 };
 
 const teamComputer: Harness = {

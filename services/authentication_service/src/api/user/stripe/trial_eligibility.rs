@@ -1,8 +1,11 @@
 //! Authenticated, read-only introductory trial eligibility.
 
 use axum::{Json, extract::State};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::ErrorResponse;
+use shared_types::response::ErrorResponse;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use super::StripeOperationError;
 use crate::api::context::{ApiContext, AuthorizationService};
@@ -23,7 +26,7 @@ use crate::service::subscription_checkout::TrialEligibility;
 #[tracing::instrument(skip_all, err)]
 pub async fn trial_eligibility(
     State(ctx): State<ApiContext>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
 ) -> Result<Json<TrialEligibility>, StripeOperationError> {
     Ok(Json(
         ctx.subscription_checkout

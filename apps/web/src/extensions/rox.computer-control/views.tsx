@@ -1,6 +1,6 @@
 // SolidJS UI components for `rox.computer-control` (D24).
 
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { createSignal, For, Show } from 'solid-js';
 import {
   filterPickableWindows,

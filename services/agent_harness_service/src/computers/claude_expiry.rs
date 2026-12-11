@@ -1,6 +1,6 @@
 //! The ports of the control plane's Claude sign-in watch
-//! (`hosted_runtimes::domain::claude_sign_in`): computers signed in to Claude
-//! through Rox, read from their active Claude login, harness and computer
+//! (`hosted_runtimes_core::claude_sign_in`): computers signed in to Claude
+//! through Macro, read from their active Claude login, harness and computer
 //! rows; the team's
 //! admins; and the `agent_sign_in_expiry` notification.
 
@@ -10,19 +10,21 @@ mod test;
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use hosted_runtimes::domain::claude_sign_in::{
-    ClaudeSignInNotices, ClaudeSignInStage, SignInExpiry,
-};
-use macro_user_id::cowlike::CowLike;
-use macro_user_id::user_id::MacroUserIdStr;
-use model_entity::EntityType;
+use entity_kind::EntityType;
+use rox_user_id::cowlike::CowLike;
+use rox_user_id::user_id::RoxUserIdStr;
 use model_notifications::{AgentProvider, AgentSignInExpiryMetadata, AgentSignInExpiryStage};
-use notification::domain::models::SendNotificationRequestBuilder;
-use notification::domain::service::NotificationIngress;
-use teams::domain::model::{TeamError, TeamRole};
-use teams::domain::team_repo::TeamRepository;
-use teams::outbound::team_repo::TeamRepositoryImpl;
+use notification_core::models::SendNotificationRequestBuilder;
+use notification_core::service::NotificationIngress;
+use teams_core::team_repo::TeamRepository;
+use teams_outbound::team_repo::TeamRepositoryImpl;
 use uuid::Uuid;
+use {
+    hosted_runtimes_core::claude_sign_in::ClaudeSignInNotices,
+    hosted_runtimes_core::claude_sign_in::ClaudeSignInStage,
+    hosted_runtimes_core::claude_sign_in::SignInExpiry,
+};
+use {teams_core::model::TeamError, teams_core::model::TeamRole};
 
 /// The namespace expiry notification ids are derived in, so every replica
 /// and every retry of one notice creates the same notification. Fixed
@@ -59,7 +61,7 @@ impl<Ingress: NotificationIngress> ClaudeSignInNotices for IngressClaudeSignInNo
     async fn team_admins(
         &self,
         team_id: Uuid,
-    ) -> Result<Vec<MacroUserIdStr<'static>>, ClaudeSignInNoticeError> {
+    ) -> Result<Vec<RoxUserIdStr<'static>>, ClaudeSignInNoticeError> {
         Ok(self
             .teams
             .get_all_team_members(&team_id)
@@ -73,7 +75,7 @@ impl<Ingress: NotificationIngress> ClaudeSignInNotices for IngressClaudeSignInNo
     async fn send(
         &self,
         expiry: SignInExpiry,
-        recipients: HashSet<MacroUserIdStr<'static>>,
+        recipients: HashSet<RoxUserIdStr<'static>>,
     ) -> Result<(), ClaudeSignInNoticeError> {
         let notification_id = notification_id(&expiry);
         let request = SendNotificationRequestBuilder {

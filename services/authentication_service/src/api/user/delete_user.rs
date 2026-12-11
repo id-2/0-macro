@@ -4,8 +4,11 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use macro_authorization::{AccountHolderOrInternal, MacroAuthorizationExtractor};
 use tower_cookies::Cookies;
+use {
+    rox_authorization_inbound::AccountHolderOrInternal,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 use crate::api::{
     context::{ApiContext, AuthorizationService},
@@ -13,7 +16,7 @@ use crate::api::{
     utils::{create_access_token_cookie, create_refresh_token_cookie},
 };
 
-use model::response::{ErrorResponse, GenericSuccessResponse};
+use shared_types::response::{ErrorResponse, GenericSuccessResponse};
 
 /// Deletes the user who calls this endpoint
 #[utoipa::path(
@@ -29,7 +32,7 @@ use model::response::{ErrorResponse, GenericSuccessResponse};
 #[tracing::instrument(skip(ctx, authorization, jwt_session, cookies), fields(user_id=%authorization.authorization.user.user_context.user_id))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, AccountHolderOrInternal>,
     JwtSessionContext(jwt_session): JwtSessionContext,
     cookies: Cookies,
 ) -> Result<Response, Response> {
@@ -38,7 +41,7 @@ pub async fn handler(
     // This may seem dumb, but if you delete this account it will delete my fusionauth account and
     // we will then be locked out of fusionauth. So this is a way to prevent any accidental fuck
     // ups from occurring.
-    if user_context.user_id == "macro|hutch@rox.one" {
+    if user_context.user_id == "macro|hutch@macro.com" {
         return Err((StatusCode::FORBIDDEN, "you cannot delete hutch").into_response());
     }
     // Perform a logout for the user

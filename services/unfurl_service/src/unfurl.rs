@@ -10,16 +10,16 @@ use crate::http_safety::{
     redirect_target, send_request, validate_url,
 };
 
-pub use ::unfurl::domain::favicon::append_optimistic_favico;
-pub use ::unfurl::domain::models::{GetUnfurlResponse, GetUnfurlResponseList};
+pub use ::unfurl_core::favicon::append_optimistic_favico;
+pub use {::unfurl_core::models::GetUnfurlResponse, ::unfurl_core::models::GetUnfurlResponseList};
 
 // Re-exported through `crate::unfurl_service::{favico_url, url_parsers}` for
 // external consumers (see `lib.rs`). Not consumed inside this binary itself,
 // so the bin target sees them as unused without the allow.
 #[allow(unused_imports)]
-pub use ::unfurl::domain::favicon::favico_url;
+pub use ::unfurl_core::favicon::favico_url;
 #[allow(unused_imports)]
-pub use ::unfurl::domain::url_parsers;
+pub use ::unfurl_core::url_parsers;
 
 /// 1 MB max HTML response size for meta-tag extraction.
 pub const MAX_HTML_SIZE: u64 = 1024 * 1024;
@@ -485,7 +485,7 @@ mod tests {
         let linear_url2 =
             "https://linear.app/macro-eng/issue/M-3421/add-macro-permissions-to-jwt-token";
         let title2 = GetUnfurlResponse::get_title(linear_url2, &empty_tags);
-        assert_eq!(title2, "Add Rox Permissions To Jwt Token");
+        assert_eq!(title2, "Add Macro Permissions To Jwt Token");
 
         // Test fallback for invalid Linear URL
         let linear_fallback = "https://linear.app";

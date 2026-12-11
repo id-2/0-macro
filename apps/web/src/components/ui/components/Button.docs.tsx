@@ -3,8 +3,8 @@ import { HeaderActionButton } from '@components/app/HeaderActionButton';
 import ArrowRightIcon from '@icon/system/regular/arrow-right.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import { DropdownMenu } from '@kobalte/core/dropdown-menu';
-import { macroDarkTheme } from '@theme/themes/macro-dark';
-import { macroLightTheme } from '@theme/themes/macro-light';
+import { macroDarkTheme } from '@theme/themes/rox-dark';
+import { macroLightTheme } from '@theme/themes/rox-light';
 import { themeCssVars } from '@theme/utils/themeCssVars';
 import { createSignal, For } from 'solid-js';
 import { Button, type ButtonVariant } from './Button';
@@ -14,7 +14,9 @@ const VARIANTS: ButtonVariant[] = [
   'primary',
   'accent',
   'secondary',
+  'value',
   'outline',
+  'row',
   'ghost',
   'danger',
   'danger-ghost',
@@ -236,6 +238,9 @@ function FinishesDemo() {
       <Button variant="secondary" aria-pressed="true">
         Pressed
       </Button>
+      <Button variant="ghost" size="icon-md" finish="island" aria-label="Add">
+        <PlusIcon class="size-6 shrink-0" />
+      </Button>
     </div>
   );
 }
@@ -259,7 +264,7 @@ export default defineDoc({
     { id: 'themes', title: 'Light and dark', render: ThemesDemo, fill: true },
     {
       id: 'finishes',
-      title: 'Automatic and flat finishes',
+      title: 'Automatic, flat and island finishes',
       render: FinishesDemo,
     },
   ],

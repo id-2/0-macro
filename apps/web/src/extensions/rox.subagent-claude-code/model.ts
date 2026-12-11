@@ -1,6 +1,6 @@
 // Client-side model for `rox.subagent-claude-code`.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export interface DelegationView {
   readonly delegationId: string;

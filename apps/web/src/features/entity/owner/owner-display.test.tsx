@@ -21,6 +21,8 @@ vi.mock('@core/user', async () => ({
     (id && mocks.displayNames.get(id)) ?? '',
   getDisplayNameParts: () => ({ firstName: '', lastName: '' }),
   getInitials: () => '',
+  getShownEmailFor: (id: string | undefined, email?: string) =>
+    id?.startsWith('macro|') ? id.slice('macro|'.length) : email || undefined,
   useIsConnectedSecondaryInbox: () => () => false,
 }));
 vi.mock('@queries/bots/profiles', () => ({
@@ -99,7 +101,7 @@ describe('OwnerLabel', () => {
   });
 
   it('names a first-party bot without requesting its profile', () => {
-    expect(textOf('bot|00000000-0000-0000-0000-00000000a1a1')).toBe('Rox');
+    expect(textOf('bot|00000000-0000-0000-0000-00000000a1a1')).toBe('Macro');
     expect(textOf('00000000-0000-0000-0000-00000000c5c5')).toBe('Cursor');
     expect(mocks.requestedBotIds).toEqual([]);
 

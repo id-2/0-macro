@@ -1,6 +1,6 @@
 /**
  * Where a design's comments live and how they are written and shown,
- * injected by the block (Rox comments in the app, an in-memory store in
+ * injected by the block (Macro comments in the app, an in-memory store in
  * the browser fixture), so the viewer's comment tool has no app
  * dependencies. The viewer owns the pins, the thread list, and where a
  * thread opens; the store supplies the thread and composer inside them.
@@ -27,6 +27,8 @@ export interface FigCommentStore {
   threads: Accessor<FigCommentThread[]>;
   /** The person commenting; `undefined` when not signed in. */
   me: Accessor<FigPerson | undefined>;
+  /** Whether the threads are still loading for the first time. */
+  loading?: Accessor<boolean>;
   /** Whether this person may post, reply, and resolve. */
   canComment: Accessor<boolean>;
   /** When this person last read a thread (ms), for unread badges. */

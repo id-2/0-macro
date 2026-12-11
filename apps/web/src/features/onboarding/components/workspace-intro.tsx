@@ -6,15 +6,19 @@ import {
   createUniqueId,
   For,
   type JSX,
+  Match,
   onCleanup,
   onMount,
+  Show,
+  Switch,
 } from 'solid-js';
+import type { Welcome } from '../core/team';
 import {
   WORKSPACE_ACCENTS,
   type WorkspaceAccent,
 } from '../core/workspace-accent';
 import { ContinueButton } from './controls';
-import { MacroMarkIcon } from './macro-mark-icon';
+import { RoxMark } from '@core/component/RoxMark';
 import './workspace-intro.css';
 
 const ACCENT_NAMES: Record<string, string> = {
@@ -27,9 +31,15 @@ const ACCENT_NAMES: Record<string, string> = {
 };
 const accentName = (name: string) => ACCENT_NAMES[name] ?? name;
 
-/** An onboarding-only introduction; the public homepage keeps its own hero. */
+/**
+ * An onboarding-only introduction; the public homepage keeps its own hero.
+ * Someone who already joined a team is welcomed to it instead of being asked
+ * to create a workspace, and has no teammates to invite next. Without a
+ * `welcome`, the step asks the viewer to create their workspace.
+ */
 export function WorkspaceIntro(props: {
   accent: WorkspaceAccent;
+  welcome?: Welcome;
   onSelectAccent: (name: string) => void;
   onContinue: (color: string) => void;
   action?: JSX.Element;
@@ -67,6 +77,10 @@ export function WorkspaceIntro(props: {
     );
   };
   onCleanup(() => burstAnimation?.cancel());
+
+  // The accent swaps in one frame and the burst is the only motion. Easing
+  // `--intro-accent` restyles the slide and repaints the glow, dot grid, icon
+  // and burst on every frame, which made picking a color lag on phones.
   const changeAccent = (color: string) => {
     if (color === accent().name) return;
     props.onSelectAccent(color);
@@ -80,16 +94,28 @@ export function WorkspaceIntro(props: {
     >
       <h1
         tabindex="-1"
-        class="font-[Roboto_Slab_Variable] text-[30px] font-[315] leading-[1.2] tracking-[-.025em] outline-none [text-wrap:balance] sm:text-[36px]"
+        class="w-full font-[Roboto_Slab_Variable] text-[30px] font-[315] leading-[1.2] tracking-[-.025em] outline-none wrap-anywhere [text-wrap:balance] sm:text-[36px]"
       >
-        Создайте рабочее пространство
+        <Switch fallback="Создайте рабочее пространство">
+          <Match when={teamName(props.welcome)}>
+            {(name) => `Добро пожаловать в ${name()}`}
+          </Match>
+          <Match when={props.welcome?.t === 'unknown'}>
+            Добро пожаловать в Rox
+          </Match>
+        </Switch>
       </h1>
       <p class="mt-6 max-w-[460px] font-[Inter_Variable] text-sm leading-6 text-ink-muted sm:text-[15px] [text-wrap:balance]">
-        Выберите цвет рабочего пространства. Дальше вы подключите аккаунты и
-        пригласите коллег.
+        <Show
+          when={props.welcome && props.welcome.t !== 'workspace'}
+          fallback="Выберите цвет рабочего пространства. Дальше вы подключите аккаунты и пригласите коллег."
+        >
+          Выберите акцентный цвет. Дальше вы подключите свои аккаунты и
+          инструменты.
+        </Show>
       </p>
       <div
-        class="relative mt-8 flex h-40 w-full max-w-[400px] items-center justify-center sm:h-44"
+        class="relative mt-6 flex h-32 w-full max-w-[400px] items-center justify-center sm:mt-8 sm:h-44"
         aria-label={`Предпросмотр рабочего пространства: ${accentName(accent().name)}`}
       >
         <div
@@ -145,7 +171,7 @@ export function WorkspaceIntro(props: {
               'var(--onboarding-intro-shadow, inset .5px .5px 1px #ffffff1c, inset -.5px -.5px 1px #0008, 0 1px 1px #131313, 0 4px 10px #0005)',
           }}
         >
-          <MacroMarkIcon fit="cover" class="size-full object-cover" />
+          <RoxMark fit="cover" class="size-full object-cover" />
         </button>
       </div>
       <fieldset class="mt-6 w-full max-w-[270px]">
@@ -203,3 +229,6 @@ export function WorkspaceIntro(props: {
     </div>
   );
 }
+
+const teamName = (welcome: Welcome | undefined) =>
+  welcome?.t === 'team' ? welcome.name : undefined;

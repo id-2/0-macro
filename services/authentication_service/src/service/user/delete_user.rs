@@ -1,6 +1,8 @@
 //! Fail-closed ordering for the durable part of account deletion.
 
-use macro_user_id::user_id::MacroUserIdStr;
+use std::collections::HashSet;
+
+use rox_user_id::user_id::RoxUserIdStr;
 use rootcause::Report;
 use uuid::Uuid;
 
@@ -12,35 +14,48 @@ pub trait UserDeletionGateway: Send + Sync {
     /// Stop future scheduled work before tearing down sessions.
     fn delete_scheduled_actions(
         &self,
-        user: &MacroUserIdStr<'static>,
+        user: &RoxUserIdStr<'static>,
     ) -> impl Future<Output = Result<(), Report>> + Send;
     /// Delete sessions through the harness so live resources are released first.
     fn delete_agent_sessions(
         &self,
-        user: &MacroUserIdStr<'static>,
+        user: &RoxUserIdStr<'static>,
+    ) -> impl Future<Output = Result<(), Report>> + Send;
+    /// Delete an agent teammate's email mailbox and its mail through
+    /// email_service; anyone without one is done.
+    fn delete_agent_mailbox(
+        &self,
+        user: &RoxUserIdStr<'static>,
     ) -> impl Future<Output = Result<(), Report>> + Send;
     /// Delete the teams the user owns and leave the rest through the teams
     /// service, so subscriptions, member roles, and team events are handled
     /// instead of the membership silently cascading away with the profile.
     fn leave_teams(
         &self,
-        user: &MacroUserIdStr<'static>,
+        user: &RoxUserIdStr<'static>,
     ) -> impl Future<Output = Result<(), Report>> + Send;
     /// Delete documents, chats, and projects through their owning service.
     fn delete_items(
         &self,
-        user: &MacroUserIdStr<'static>,
+        user: &RoxUserIdStr<'static>,
     ) -> impl Future<Output = Result<(), Report>> + Send;
     /// Delete the profile's onboarding-flow row. It is keyed by the profile id
     /// with no foreign key to the profile, so it would otherwise outlive it.
     fn delete_onboarding(
         &self,
-        user: &MacroUserIdStr<'static>,
+        user: &RoxUserIdStr<'static>,
+    ) -> impl Future<Output = Result<(), Report>> + Send;
+    /// Drop the user's contact lists and remove them from everyone else's.
+    /// Queued before the profile is deleted, because a retry after that no
+    /// longer lists the profile.
+    fn delete_contacts(
+        &self,
+        user: &RoxUserIdStr<'static>,
     ) -> impl Future<Output = Result<(), Report>> + Send;
     /// Delete the profile only after all owning services have succeeded.
     fn delete_profile(
         &self,
-        user: &MacroUserIdStr<'static>,
+        user: &RoxUserIdStr<'static>,
         account: &Uuid,
     ) -> impl Future<Output = Result<(), Report>> + Send;
     /// Delete the account's billing customer once every profile is gone and
@@ -65,19 +80,29 @@ pub trait UserDeletionGateway: Send + Sync {
 pub async fn delete_user_data(
     gateway: &impl UserDeletionGateway,
     account: &Uuid,
-    users: &[MacroUserIdStr<'static>],
+    users: &[RoxUserIdStr<'static>],
 ) -> Result<(), Report> {
+    // Two stored profiles whose ids differ only in case share one canonical
+    // id, and deleting it removes both rows, so each canonical id runs once.
+    let mut deleted = HashSet::new();
     for user in users {
+        if !deleted.insert(user.as_ref()) {
+            continue;
+        }
         gateway.delete_scheduled_actions(user).await?;
         tracing::info!(%user, "deleted scheduled actions");
         gateway.delete_agent_sessions(user).await?;
         tracing::info!(%user, "deleted agent sessions");
+        gateway.delete_agent_mailbox(user).await?;
+        tracing::info!("deleted agent mailbox");
         gateway.leave_teams(user).await?;
         tracing::info!(%user, "left and cleaned up teams");
         gateway.delete_items(user).await?;
         tracing::info!(%user, "deleted documents, chats, and projects");
         gateway.delete_onboarding(user).await?;
         tracing::info!(%user, "deleted onboarding state");
+        gateway.delete_contacts(user).await?;
+        tracing::info!(%user, "queued contacts deletion");
         gateway.delete_profile(user, account).await?;
         tracing::info!(%user, "deleted user profile");
     }

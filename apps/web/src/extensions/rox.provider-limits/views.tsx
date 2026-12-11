@@ -1,5 +1,5 @@
 // SolidJS UI contributions for `rox.provider-limits` (B10).
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import { createResource, For, type JSX, Show } from 'solid-js';
 import {
   isValidSecretRef,

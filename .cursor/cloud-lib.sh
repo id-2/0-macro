@@ -1,21 +1,21 @@
 WORKSPACE_ROOT='/workspace'
 CACHE_ROOT="${HOME}/.cache/macro-cloud"
 TARGET_CACHE="${CACHE_ROOT}/target"
-export MACRO_STACK_SNAPSHOT_DIR="${CACHE_ROOT}/stack-snapshots"
+export ROX_STACK_SNAPSHOT_DIR="${CACHE_ROOT}/stack-snapshots"
 
 LOG_DIR="${HOME}/.cursor-cloud"
-ROXDB_URL='postgres://user:password@localhost:5432/macrodb'
+MACRODB_URL='postgres://user:password@localhost:5432/macrodb'
 DOCKER_SOCK='/var/run/docker.sock'
 DOCKER_IPTABLES_BACKEND='/usr/sbin/iptables-legacy'
 DOCKER_IP6TABLES_BACKEND='/usr/sbin/ip6tables-legacy'
 NIX_BIN='/nix/var/nix/profiles/default/bin/nix'
 NIX_SOCK='/nix/var/nix/daemon-socket/socket'
 NIX_CACHE_URL='s3://macro-nix-cache?region=us-east-1&compression=zstd'
-NIX_CACHE_PUBLIC_KEY='nix-cache.rox.one-1:UtlRPa6ac+o4IfY+wV8KUS+X0XPU0YMv18lPWEDYN5k='
+NIX_CACHE_PUBLIC_KEY='nix-cache.macro.com-1:UtlRPa6ac+o4IfY+wV8KUS+X0XPU0YMv18lPWEDYN5k='
 LOCAL_STACK_BINS="${CACHE_ROOT}/local-stack-bins"
-export DATABASE_URL="${ROXDB_URL}"
+export DATABASE_URL="${MACRODB_URL}"
 
-mkdir -p "${LOG_DIR}" "${TARGET_CACHE}" "${MACRO_STACK_SNAPSHOT_DIR}"
+mkdir -p "${LOG_DIR}" "${TARGET_CACHE}" "${ROX_STACK_SNAPSHOT_DIR}"
 
 nix_base_conf() {
   echo 'experimental-features = nix-command flakes'
@@ -264,14 +264,14 @@ run_with_bridge_forwarding() {
 }
 
 in_pinned_nix_shell() {
-  [ "${MACRO_CLOUD_PINNED_NIX:-}" = "1" ]
+  [ "${ROX_CLOUD_PINNED_NIX:-}" = "1" ]
 }
 
 reenter_pinned_nix_shell() {
   local script_path="$1"
   shift
   exec "${NIX_BIN}" develop "${WORKSPACE_ROOT}" --command /usr/bin/env \
-    MACRO_CLOUD_PINNED_NIX=1 /usr/bin/bash "${script_path}" "$@"
+    ROX_CLOUD_PINNED_NIX=1 /usr/bin/bash "${script_path}" "$@"
 }
 
 workspace_owner() {
@@ -300,7 +300,7 @@ remove_workspace_target_mounts() {
 }
 
 ensure_persistent_caches() {
-  mkdir -p "${TARGET_CACHE}" "${MACRO_STACK_SNAPSHOT_DIR}"
+  mkdir -p "${TARGET_CACHE}" "${ROX_STACK_SNAPSHOT_DIR}"
   remove_workspace_target_mounts
 
   if [ -e "${WORKSPACE_ROOT}/target" ] && [ ! -L "${WORKSPACE_ROOT}/target" ]; then

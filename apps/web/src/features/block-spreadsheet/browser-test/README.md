@@ -1,7 +1,7 @@
 # Spreadsheet browser fixture
 
 This isolated entry mounts the real `SpreadsheetEditor` with its local Loro
-source, IronCalc calculation worker, Excel import/export worker, and shared Rox
+source, IronCalc calculation worker, Excel import/export worker, and shared Macro
 styles and controls. It does not load authentication, hosted document APIs, or
 product routes. Reloading resets the workbook. This verifies the editor and
 worker integration, not network collaboration or persistence.
@@ -114,7 +114,7 @@ both suites to use the same bundled fixture server.
 `collaboration.browser.e2e.ts` boots the compiled Rust sync Worker in an isolated
 Miniflare instance and connects three independent browser contexts through the
 production sync socket, source, spreadsheet session, and editor. Build
-`services/sync-service/build/worker/shim.mjs` before running it. It uses only local
+`services/sync_service/build/worker/shim.mjs` before running it. It uses only local
 test JWTs and temporary storage; no hosted accounts or documents are touched.
 The test verifies edit delivery, named/color-separated range overlays and their
 geometry, idle presence beyond the ten-second TTL, sheet-local cursors, reconnect

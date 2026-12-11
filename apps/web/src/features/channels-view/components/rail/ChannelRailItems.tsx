@@ -10,8 +10,8 @@ import { inlineWrappingMarkdownTheme } from '@core/component/LexicalMarkdown/the
 import { toast } from '@core/component/Toast/Toast';
 import { useUserId } from '@core/context/user';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
-import { getDisplayName, tryMacroId } from '@core/user';
-import type { MacroId } from '@core/user/macroId';
+import { getDisplayName, tryRoxId } from '@core/user';
+import type { RoxId } from '@core/user/macroId';
 import { type ChannelEntity, Entity } from '@entity';
 import PhoneIncomingIcon from '@icon/system/fill/phone-incoming-fill.svg';
 import ReplyIcon from '@icon/system/regular/arrow-bend-up-left.svg';
@@ -78,6 +78,7 @@ export function ChannelRailItemContextMenu(
       }
       return undefined;
     },
+    restoreFocus: rail.focusList,
   });
 
   return (
@@ -261,7 +262,7 @@ export type ConversationCardProps = ChannelRailItemProps & {
   mentions?: number;
 };
 
-function UserDisplayName(props: { id: MacroId }) {
+function UserDisplayName(props: { id: RoxId }) {
   const displayName = () =>
     getDisplayName(props.id, {
       emailFallback: 'local-part',
@@ -272,7 +273,7 @@ function UserDisplayName(props: { id: MacroId }) {
 
 function MessageSenderName(props: { id?: string }) {
   const currentUserId = useUserId();
-  const macroId = () => (props.id ? tryMacroId(props.id) : undefined);
+  const macroId = () => (props.id ? tryRoxId(props.id) : undefined);
   const botName = () => (props.id ? getBotDisplayName(props.id) : undefined);
   const isCurrentUser = () =>
     props.id?.toLocaleLowerCase() === currentUserId()?.toLocaleLowerCase();
@@ -299,6 +300,7 @@ export function ConversationCard(props: ConversationCardProps) {
     <div
       id={props.id}
       data-channel-conversation
+      data-press-surface
       role="treeitem"
       tabIndex={-1}
       class={cn(

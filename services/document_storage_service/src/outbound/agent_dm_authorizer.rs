@@ -1,13 +1,16 @@
 //! Persona eligibility through the owning bot service.
 
 use bot_id::BotId;
-use bots::domain::ports::BotRepo;
-use bots::domain::ports::{AgentDmEligibility, BotError};
-use channels::domain::agent_dm::{AgentDmProfile, AgentDmProfiles, AgentDmRepo};
-use channels::domain::{agent_dm::AgentDmAuthorizer, ports::ChannelMutationErr};
-use macro_user_id::user_id::MacroUserIdStr;
+use bots_core::ports::BotRepo;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::collections::HashMap;
 use uuid::Uuid;
+use {bots_core::ports::AgentDmEligibility, bots_core::ports::BotError};
+use {channels_core::agent_dm::AgentDmAuthorizer, channels_core::ports::ChannelMutationErr};
+use {
+    channels_core::agent_dm::AgentDmProfile, channels_core::agent_dm::AgentDmProfiles,
+    channels_core::agent_dm::AgentDmRepo,
+};
 
 /// Reads historical persona presentation through its owning domain port.
 pub struct AgentDmProfileReader<C, B> {
@@ -26,7 +29,7 @@ impl<C, B> AgentDmProfileReader<C, B> {
 impl<C: AgentDmRepo, B: BotRepo> AgentDmProfiles for AgentDmProfileReader<C, B> {
     async fn for_channels(
         &self,
-        user_id: MacroUserIdStr<'static>,
+        user_id: RoxUserIdStr<'static>,
         channel_ids: &[Uuid],
     ) -> Result<HashMap<Uuid, AgentDmProfile>, rootcause::Report> {
         if channel_ids.is_empty() {
@@ -71,7 +74,7 @@ pub struct BotServiceDmAuthorizer<B>(pub B);
 impl<B: AgentDmEligibility> AgentDmAuthorizer for BotServiceDmAuthorizer<B> {
     async fn authorize(
         &self,
-        user_id: MacroUserIdStr<'static>,
+        user_id: RoxUserIdStr<'static>,
         bot_id: BotId,
     ) -> Result<(), ChannelMutationErr> {
         self.0

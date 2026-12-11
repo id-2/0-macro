@@ -1,17 +1,19 @@
 use super::*;
 use crate::outbound::backfill_jobs::PgBackfillJobs;
-use email::domain::mailbox::inbox_sync::{
-    ensure_recovery_backfill_job, process_and_insert_message, repair_stale_cursor,
-    upload_claimed_attachments,
-};
-use email_api_client::domain::models::{CalendarPart, RateLimitOrigin};
+use email_api_client_core::models::{CalendarPart, RateLimitOrigin};
 use email_db_client::attachments::provider::upload::new_email_media_atts;
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
-use models_email::service::attachment::{AttachmentUploadArgs, AttachmentUploadDestination};
-use models_email::service::link::UserProvider;
-use models_email::service::message::Message;
-use models_email::service::pubsub::ProcessingError;
+use email_types::service::attachment::{AttachmentUploadArgs, AttachmentUploadDestination};
+use email_types::service::link::UserProvider;
+use email_types::service::message::Message;
+use email_types::service::pubsub::ProcessingError;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use std::time::Duration;
+use {
+    email_core::mailbox::inbox_sync::ensure_recovery_backfill_job,
+    email_core::mailbox::inbox_sync::process_and_insert_message,
+    email_core::mailbox::inbox_sync::repair_stale_cursor,
+    email_core::mailbox::inbox_sync::upload_claimed_attachments,
+};
 
 struct Preparation;
 impl InboxSyncPreparation for Preparation {
@@ -22,7 +24,7 @@ impl InboxSyncPreparation for Preparation {
     }
     fn prepare_threads<'a>(
         &'a self,
-        threads: &'a mut Vec<models_email::service::thread::Thread>,
+        threads: &'a mut Vec<email_types::service::thread::Thread>,
     ) -> BoxFuture<'a, ()> {
         Box::pin(crate::util::process_pre_insert::process_threads_pre_insert(
             threads,
@@ -77,7 +79,7 @@ fn received_message(link_id: Uuid, thread_db_id: Uuid) -> Message {
     }
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn inserting_into_a_concurrently_deleted_thread_is_retryable(pool: PgPool) {
     let link_id = Uuid::now_v7();
     let thread_db_id = Uuid::now_v7();
@@ -128,9 +130,9 @@ async fn inserting_into_a_concurrently_deleted_thread_is_retryable(pool: PgPool)
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(
-        path = "../../../../../../crates/email_db_client/fixtures",
+        path = "../../../../../../crates/email/email_db_client/fixtures",
         scripts("upload_claim_tests")
     )
 )]
@@ -153,15 +155,15 @@ async fn a_refused_attachment_fetch_is_claimed_again_by_the_retry(
     assert_eq!(
         claimed
             .iter()
-            .map(|a| a.attachment_db_id)
+            .map(|a| a.metadata.attachment_db_id)
             .collect::<Vec<_>>(),
         vec![image, video, animation]
     );
     let uploads = claimed
         .into_iter()
-        .map(|attachment_metadata| AttachmentUploadArgs {
+        .map(|claimed| AttachmentUploadArgs {
             recipient_emails: vec![],
-            attachment_metadata,
+            attachment_metadata: claimed.metadata,
             backfill: false,
             upload_destination: AttachmentUploadDestination::Sfs,
         })
@@ -192,7 +194,7 @@ async fn a_refused_attachment_fetch_is_claimed_again_by_the_retry(
     assert_eq!(
         reclaimed
             .iter()
-            .map(|a| a.attachment_db_id)
+            .map(|a| a.metadata.attachment_db_id)
             .collect::<Vec<_>>(),
         vec![video, animation]
     );
@@ -201,9 +203,9 @@ async fn a_refused_attachment_fetch_is_claimed_again_by_the_retry(
 }
 
 #[sqlx::test(
-    migrator = "MACRO_DB_MIGRATIONS",
+    migrator = "ROX_DB_MIGRATIONS",
     fixtures(
-        path = "../../../../../../crates/email_db_client/fixtures",
+        path = "../../../../../../crates/email/email_db_client/fixtures",
         scripts("upload_claim_tests")
     )
 )]
@@ -217,9 +219,9 @@ async fn an_attachment_deleted_mid_run_is_skipped_without_a_retry(
     let claimed = new_email_media_atts(&pool, link_id, "claim-test-media-msg").await?;
     let uploads = claimed
         .into_iter()
-        .map(|attachment_metadata| AttachmentUploadArgs {
+        .map(|claimed| AttachmentUploadArgs {
             recipient_emails: vec![],
-            attachment_metadata,
+            attachment_metadata: claimed.metadata,
             backfill: false,
             upload_destination: AttachmentUploadDestination::Sfs,
         })
@@ -280,7 +282,7 @@ async fn stored_history_id(pool: &PgPool, email_address: &str) -> Option<String>
         .unwrap()
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn recovery_backfill_job_is_created_once_and_then_reused(pool: PgPool) {
     let (link_id, _) = insert_email_link(&pool).await;
 
@@ -312,7 +314,7 @@ async fn recovery_backfill_job_is_created_once_and_then_reused(pool: PgPool) {
     assert!(is_recovery);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn stale_cursor_repair_persists_the_notification_history_id(pool: PgPool) {
     let (link_id, email_address) = insert_email_link(&pool).await;
     email_db_client::histories::upsert_gmail_history(&pool, link_id, "12345")
@@ -330,7 +332,7 @@ async fn stale_cursor_repair_persists_the_notification_history_id(pool: PgPool) 
     );
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn stale_cursor_repair_inserts_a_cursor_when_none_exists(pool: PgPool) {
     let (link_id, email_address) = insert_email_link(&pool).await;
 

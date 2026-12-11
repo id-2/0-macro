@@ -1,9 +1,9 @@
 use anyhow::Context;
-pub use dictation::outbound::OpenaiApiKey;
-use entity_registry::NonUserOwners;
-use macro_auth::InternalApiKey;
-pub use macro_env::Environment;
-use macro_env_var::{env_vars, maybe_env_vars};
+pub use dictation_outbound::OpenaiApiKey;
+use entity_registry_core::NonUserOwners;
+use rox_auth::InternalApiKey;
+pub use rox_env::Environment;
+use rox_env_var::{env_vars, maybe_env_vars};
 use secretsmanager_client::LocalOrRemoteSecret;
 
 #[cfg(test)]
@@ -71,8 +71,9 @@ maybe_env_vars! {
     pub struct OpenbaoAddress;
     /// Issuer accepted by the namespace-scoped OpenBao JWT role.
     pub struct PasswordsJwtIssuer;
-    /// PEM RSA key minting short-lived team-bound OpenBao service JWTs.
-    pub struct PasswordsJwtSigningKey;
+    /// ARN of the asymmetric KMS key (ECC_NIST_P256) that signs the ES256
+    /// OpenBao service JWTs; local stacks may name it by alias. Not a secret.
+    pub struct PasswordsJwtKmsKeyId;
     /// Rollout gate for entities owned by bots or teams.
     pub struct EnableNonUserOwners;
     /// Optional name of the LiveKit agent to dispatch for call transcription.
@@ -99,31 +100,34 @@ maybe_env_vars! {
 }
 
 /// The configuration parameters for the application.
-#[derive(macro_config::MacroConfig)]
+#[derive(rox_config::RoxConfig)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub struct Config {
     pub openbao_address: OpenbaoAddress,
     pub passwords_jwt_issuer: PasswordsJwtIssuer,
-    pub passwords_jwt_signing_key: PasswordsJwtSigningKey,
+    pub passwords_jwt_kms_key_id: PasswordsJwtKmsKeyId,
     /// Required PostHog project key for backend feature flags.
     pub posthog_api_key: PosthogApiKey,
     /// PostHog host (optional)
     pub posthog_host: PosthogHost,
     /// Default-off quota admission and prospective usage counting.
-    #[macro_config_default(ai_usage::AiUsageEnforcement::Disabled)]
-    pub enable_ai_usage_enforcement: ai_usage::AiUsageEnforcement,
+    #[rox_config_default(ai_usage_core::AiUsageEnforcement::Disabled)]
+    pub enable_ai_usage_enforcement: ai_usage_core::AiUsageEnforcement,
     /// The free plan's hard monthly AI cap, in cents at provider cost.
     /// Mandatory; set in Doppler.
-    pub ai_usage_free_included_allowance_cents: ai_billing::IncludedAllowanceCents,
+    pub ai_usage_free_included_allowance_cents: ai_billing_core::IncludedAllowanceCents,
     /// In-plan AI allowance per Premium seat per period, in cents at provider
     /// cost. Mandatory; set in Doppler.
-    pub ai_usage_included_allowance_cents: ai_billing::IncludedAllowanceCents,
+    pub ai_usage_included_allowance_cents: ai_billing_core::IncludedAllowanceCents,
+    /// In-plan AI allowance per Business seat per period, in cents at provider
+    /// cost. Mandatory; set in Doppler.
+    pub ai_usage_business_included_allowance_cents: ai_billing_core::IncludedAllowanceCents,
     /// In-plan AI allowance per Max seat per period, in cents at provider
     /// cost. Mandatory; set in Doppler.
-    pub ai_usage_max_included_allowance_cents: ai_billing::IncludedAllowanceCents,
+    pub ai_usage_max_included_allowance_cents: ai_billing_core::IncludedAllowanceCents,
     /// Markup on paid AI usage past the allowance, as a whole percent of
     /// provider cost. Mandatory; set in Doppler.
-    pub ai_usage_overage_markup_percent: ai_billing::OverageMarkupPercent,
+    pub ai_usage_overage_markup_percent: ai_billing_core::OverageMarkupPercent,
     pub database_url: DatabaseUrl,
     pub database_url_readonly: DatabaseUrlReadonly,
     pub document_storage_bucket: DocumentStorageBucket,
@@ -140,7 +144,7 @@ pub struct Config {
     /// Credential for resolving the selected inbox's Google grant.
     pub authentication_service_secret_key: LocalOrRemoteSecret<AuthenticationServiceSecretKey>,
     /// Match email-service's undo-send window for GraphQL delivery.
-    #[macro_config_default(10)]
+    #[rox_config_default(10)]
     pub sent_undo_delay_secs: u32,
     pub opensearch_url: OpensearchUrl,
     pub opensearch_username: OpensearchUsername,
@@ -167,11 +171,11 @@ pub struct Config {
     pub internal_api_key: InternalApiKey,
 
     /// The port to listen for HTTP requests on.
-    #[macro_config_default(8080)]
+    #[rox_config_default(8080)]
     pub port: usize,
 
     /// The environment we are in
-    #[macro_config_default(Environment::new_or_prod())]
+    #[rox_config_default(Environment::new_or_prod())]
     pub environment: Environment,
 
     /// Whether calendar events participate in search. Off by default so a
@@ -181,7 +185,7 @@ pub struct Config {
     /// The web flag `enable-calendar-search-ui` is blocked on this default:
     /// it hides the calendar search UI until this is set, so turn both on
     /// together.
-    #[macro_config_default(false)]
+    #[rox_config_default(false)]
     pub calendar_search_enabled: bool,
 
     /// The raw `CALENDAR_TEAM_SHARING_ENABLED` value. Read it through
@@ -190,55 +194,50 @@ pub struct Config {
     /// AI/MCP host do.
     calendar_team_sharing_enabled: Option<String>,
 
-    /// Use the backfilled source_items projection for flat Soup listings.
-    /// Keep disabled until projection parity and replica catch-up are verified.
-    #[macro_config_default(false)]
-    pub soup_source_items_enabled: bool,
-
     /// Enable Slack import creation and uploads. Existing receipts remain
     /// readable, finalizable and cancellable when this switch is off.
-    #[macro_config_default(false)]
+    #[rox_config_default(false)]
     pub slack_import_enabled: bool,
 
     /// Send Gmail label writes as `ModifyMessageLabelsBatch` queue messages.
     /// Enable only after every email-service pubsub worker runs a release that
     /// decodes them; older workers delete the batch form. Off, each message is
     /// its own `ModifyMessageLabels`.
-    #[macro_config_default(false)]
+    #[rox_config_default(false)]
     pub gmail_label_write_batches_enabled: bool,
 
     /// Maximum number of SQS messages to receive per poll for the delete document worker
-    #[macro_config_default(10)]
+    #[rox_config_default(10)]
     pub queue_max_messages: i32,
     /// SQS long-poll wait time in seconds for the delete document worker
-    #[macro_config_default(4)]
+    #[rox_config_default(4)]
     pub queue_wait_time_seconds: i32,
 
     /// Maximum number of SQS messages to receive per webhook worker poll
-    #[macro_config_default(10)]
+    #[rox_config_default(10)]
     pub webhook_queue_max_messages: i32,
     /// SQS long-poll wait time in seconds for the webhook worker
-    #[macro_config_default(20)]
+    #[rox_config_default(20)]
     pub webhook_queue_wait_time_seconds: i32,
 
     /// The document limit for free users
-    #[macro_config_default(20)]
+    #[rox_config_default(20)]
     pub document_limit: u64,
 
     /// Master switch for calendar event reminder dispatch. When `false`
     /// (the default) the worker drains its queue without delivering, so
     /// synced reminder schedules produce no notifications until enabled.
-    #[macro_config_default(false)]
+    #[rox_config_default(false)]
     pub calendar_reminder_dispatch_enabled: bool,
 
     /// Lets a team-scoped bot with no acting user own the documents it creates.
     pub enable_non_user_owners: EnableNonUserOwners,
 
     /// The number of seconds a signed document or call recording URL is valid for.
-    #[macro_config_default(DEFAULT_PRESIGNED_URL_EXPIRY_SECONDS)]
+    #[rox_config_default(DEFAULT_PRESIGNED_URL_EXPIRY_SECONDS)]
     pub document_storage_service_presigned_url_expiry_seconds: u64,
     /// The number of seconds a browser cache for a presigned url is valid for
-    #[macro_config_default(DEFAULT_PRESIGNED_URL_BROWSER_CACHE_EXPIRY_SECONDS)]
+    #[rox_config_default(DEFAULT_PRESIGNED_URL_BROWSER_CACHE_EXPIRY_SECONDS)]
     pub document_storage_service_presigned_url_browser_cache_expiry_seconds: u64,
 
     /// The CloudFront private key shared by document content and call recording URL signing.
@@ -261,17 +260,18 @@ impl Config {
     /// Read-only calendar projections shared with current teammates: a
     /// product capability, on unless `CALENDAR_TEAM_SHARING_ENABLED=false`.
     pub fn team_sharing_enabled(&self) -> bool {
-        calendar_events::domain::deployment_switch::TEAM_CALENDAR_SHARING
+        calendar_events_core::deployment_switch::TEAM_CALENDAR_SHARING
             .resolve(self.calendar_team_sharing_enabled.as_deref())
     }
 
     /// The AI pricing every billing component is composed with. Every value
     /// is validated when the configuration loads.
-    pub fn ai_pricing(&self) -> ai_billing::AiPricing {
-        ai_billing::AiPricing::new(
-            ai_billing::PlanAllowances {
+    pub fn ai_pricing(&self) -> ai_billing_core::AiPricing {
+        ai_billing_core::AiPricing::new(
+            ai_billing_core::PlanAllowances {
                 free: self.ai_usage_free_included_allowance_cents,
                 premium: self.ai_usage_included_allowance_cents,
+                business: self.ai_usage_business_included_allowance_cents,
                 max: self.ai_usage_max_included_allowance_cents,
             },
             self.ai_usage_overage_markup_percent,
@@ -279,10 +279,10 @@ impl Config {
     }
 
     pub fn from_env() -> anyhow::Result<Self> {
-        let enforcement = ai_usage::config::load_ai_usage_enforcement()
+        let enforcement = ai_usage_outbound::config::load_ai_usage_enforcement()
             .map_err(|error| anyhow::anyhow!("{error}"))?;
         let mut config =
-            macro_config::ConfigLoader::load::<Config>().context("failed to load config")?;
+            rox_config::ConfigLoader::load::<Config>().context("failed to load config")?;
         config.enable_ai_usage_enforcement = enforcement;
         Ok(config)
     }

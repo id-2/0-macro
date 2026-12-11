@@ -15,6 +15,7 @@ export const MOBILE_NAV_VIEW_IDS = [
   'passwords',
   'extensions',
   'tasks',
+  'projects',
   'reviews',
   'booking-links',
   'external',

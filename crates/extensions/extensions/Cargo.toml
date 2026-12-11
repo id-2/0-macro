@@ -1,0 +1,39 @@
+[package]
+name = "extensions"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+ai_toolset = { workspace = true }
+async-trait = { workspace = true }
+axum = { workspace = true }
+base64 = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+extension_catalog = { workspace = true }
+harness_id = { workspace = true }
+hex = { workspace = true }
+hmac = { workspace = true }
+rox_authorization_core = { workspace = true }
+rox_authorization_inbound = { workspace = true }
+rox_user_id = { workspace = true }
+model_user = { workspace = true }
+rand = { workspace = true }
+schemars = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+sqlx = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["sync", "time"] }
+tracing = { workspace = true }
+url = { workspace = true }
+utoipa = { workspace = true }
+uuid = { workspace = true, features = ["serde", "v7"] }
+workspace-hack = { version = "0.1", path = "../../workspace_hack" }
+
+[dev-dependencies]
+rox_db_migrator = { workspace = true }
+rootcause = { workspace = true }
+tokio = { workspace = true, features = ["macros", "rt", "test-util"] }
+tower = { workspace = true, features = ["util"] }

@@ -4,7 +4,7 @@ import type {
   ChatCardProps,
   ComponentProps,
   Host,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { createResource, Show } from 'solid-js';
 
 export const ACCOUNT_KEY = 'feishu/account';

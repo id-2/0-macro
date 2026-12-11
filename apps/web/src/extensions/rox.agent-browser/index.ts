@@ -7,7 +7,7 @@ import {
   type Handler,
   type Host,
   type ObjectRef,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import {
   type BrowserSessionRecord,
   markSessionControl,

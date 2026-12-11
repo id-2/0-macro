@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { runSplitBack } from '@components/app/split-layout/back-interceptor';
 import { Model } from '@core/component/AI/constant/model';
 import { displayName } from '@core/constant/brand';
 import { useAgentModelsQueries } from '@queries/agents/models';
@@ -36,6 +37,10 @@ import {
   selectOptions,
 } from './tests/select-helpers';
 
+const device = vi.hoisted(() => ({ touch: false }));
+vi.mock('@core/mobile/isTouchDevice', () => ({
+  isTouchDevice: () => device.touch,
+}));
 const agentsPageProps = {
   onCursor: vi.fn(),
   onSetUpRuntime: vi.fn(),
@@ -72,6 +77,9 @@ vi.mock('./components/instructions-editor', () => ({
 // Covered by its own suite; it owns a live query.
 vi.mock('./components/coding-preferences-setting', () => ({
   CodingPreferencesSetting: () => null,
+}));
+vi.mock('./components/conversation-defaults-setting', () => ({
+  ConversationDefaultsSetting: () => null,
 }));
 vi.mock('./components/auto-archive-setting', () => ({
   AutoArchiveSetting: () => null,
@@ -255,83 +263,98 @@ vi.mock('@core/component/Toast/Toast', () => ({
   },
 }));
 
-vi.mock('@core/context/channels', () => ({
-  useChannelsContext: () => ({
-    channels: () => [
-      { id: 'channel-general', name: 'general', channel_type: 'private' },
-      {
-        id: 'channel-engineering',
-        name: 'engineering',
-        channel_type: 'team',
-      },
-    ],
-  }),
-}));
+vi.mock('@core/context/channels', async () => {
+  const { directoryChannel } = await import(
+    '@queries/channel/tests/directory-channel'
+  );
+  const channels = [
+    directoryChannel('channel-general', {
+      name: 'general',
+      channelType: 'private',
+    }),
+    directoryChannel('channel-engineering', {
+      name: 'engineering',
+      channelType: 'team',
+    }),
+  ];
+  return { useChannelDirectory: () => ({ channels: () => channels }) };
+});
 
 // Messaging an agent is covered by `agent-dms/open-agent-dm.test.ts`.
 vi.mock('@app/features/agent-dms/open-agent-dm', () => ({
   useOpenAgentDm: () => ({ open: vi.fn(), pending: () => false }),
 }));
 
-const pipedreamMocks = vi.hoisted(() => ({
+const connectorMocks = vi.hoisted(() => ({
   connected: [] as string[],
   connect: vi.fn(),
   catalog: [
     {
-      app_slug: 'linear',
-      display_name: 'Linear',
+      key: 'app/linear',
+      slug: 'linear',
+      name: 'Linear',
       description: 'Issue tracking',
-      icon_url: null,
+      iconUrl: null,
+      categories: [],
     },
     {
-      app_slug: 'notion',
-      display_name: 'Notion',
+      key: 'app/notion',
+      slug: 'notion',
+      name: 'Notion',
       description: 'Docs and wikis',
-      icon_url: null,
+      iconUrl: null,
+      categories: [],
     },
   ],
 }));
 
-vi.mock('@queries/pipedream-connectors', () => ({
-  usePipedreamConnectedSlugs: () => ({
-    slugs: () => new Set(pipedreamMocks.connected),
-    ready: () => true,
-  }),
-  usePipedreamCatalogIconsQuery: () => ({
-    isPending: false,
-    data: new Map(),
-  }),
-  usePipedreamCatalogQuery: (search: () => string) => ({
-    get data() {
-      const term = search().trim().toLowerCase();
+vi.mock('@queries/connectors', async () => {
+  const { createSignal } = await import('solid-js');
+  return {
+    appConnectorKey: (slug: string) => `app/${slug}`,
+    useConnectors: () => ({
+      connectedApps: () => new Set(connectorMocks.connected),
+      ready: () => true,
+    }),
+    useConnectorCatalogIconsQuery: () => ({
+      isPending: false,
+      data: new Map(),
+    }),
+    createConnectorCatalogSearch: (exclude: () => ReadonlySet<string>) => {
+      const [searchInput, setSearchInput] = createSignal('');
+      const entries = () => {
+        const term = searchInput().trim().toLowerCase();
+        return connectorMocks.catalog.filter(
+          (entry) =>
+            entry.name.toLowerCase().includes(term) &&
+            !exclude().has(entry.slug)
+        );
+      };
       return {
-        pages: [
-          {
-            servers: pipedreamMocks.catalog.filter((entry) =>
-              entry.display_name.toLowerCase().includes(term)
-            ),
-            next_cursor: null,
-          },
-        ],
-        pageParams: [undefined],
+        searchInput,
+        onSearchInput: (value: string) => setSearchInput(value),
+        search: searchInput,
+        entries,
+        query: {
+          isFetching: false,
+          isFetchingNextPage: false,
+          hasNextPage: false,
+          isError: false,
+          fetchNextPage: vi.fn(),
+          refetch: vi.fn(),
+        },
       };
     },
-    isFetching: false,
-    isSuccess: true,
-    isFetchingNextPage: false,
-    hasNextPage: false,
-    isError: false,
-    fetchNextPage: vi.fn(),
-    refetch: vi.fn(),
-  }),
-  connectPipedreamApp: pipedreamMocks.connect,
-}));
+    connectConnector: connectorMocks.connect,
+  };
+});
 
 beforeAll(() => {
   vi.stubGlobal('scrollTo', vi.fn());
 });
 
 beforeEach(() => {
+  device.touch = false;
   avatarMocks.upload.mockReset();
   apiKeyMocks.query.data = undefined;
   apiKeyMocks.save.mockReset();
@@ -353,14 +376,15 @@ beforeEach(() => {
   agentMocks.isTeamOwner = false;
   agentMocks.isTeamAdmin = false;
   harnessMocks.query.data = [];
-  pipedreamMocks.connected = [];
-  pipedreamMocks.connect.mockReset();
-  pipedreamMocks.connect.mockImplementation(
-    async (args: { appSlug: string }) => {
-      pipedreamMocks.connected = [...pipedreamMocks.connected, args.appSlug];
-      return 'connected';
-    }
-  );
+  connectorMocks.connected = [];
+  connectorMocks.connect.mockReset();
+  connectorMocks.connect.mockImplementation(async (args: { key: string }) => {
+    connectorMocks.connected = [
+      ...connectorMocks.connected,
+      args.key.replace(/^app\//, ''),
+    ];
+    return 'connected';
+  });
   modelMocks.queries = {
     'in-memory:': successfulModels([
       { id: Model.sonnet55, name: 'Claude Sonnet 4.5' },
@@ -385,6 +409,16 @@ const ROXD_HARNESS = {
 } satisfies Harness;
 
 describe('Agents', () => {
+  it('returns from a phone agent editor to its list before navigating away', () => {
+    device.touch = true;
+    updateSearchParams({ createAgent: 'true' });
+    render(() => <Agents {...agentsPageProps} />);
+    expect(screen.getByRole('region', { name: 'New agent' })).toBeTruthy();
+    const goBack = vi.fn();
+    expect(runSplitBack({ canGoBack: () => true, goBack })).toBe(true);
+    expect(screen.queryByRole('region', { name: 'New agent' })).toBeNull();
+    expect(goBack).not.toHaveBeenCalled();
+  });
   it('opens the new-agent form from a link and clears the action on cancel', () => {
     updateSearchParams({ createAgent: 'true' });
     render(() => <Agents {...agentsPageProps} />);
@@ -438,10 +472,9 @@ describe('Agents', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Add agent' }));
       fireEvent.click(screen.getByRole('radio', { name: 'In Cursor' }));
       expect(screen.queryByText('Settings suspended')).toBeNull();
-      expect(screen.getByText('Loading models…')).toBeTruthy();
       expect(
-        (screen.getByLabelText('Default model') as HTMLButtonElement).disabled
-      ).toBe(true);
+        screen.getByRole('status', { name: 'Loading models…' })
+      ).toBeTruthy();
 
       if (outcome === 'error') {
         rejectModels(new Error('Cursor is unavailable'));
@@ -705,8 +738,8 @@ describe('Agents', () => {
   });
 
   it("names the model a machine's default choice runs", () => {
-    harnessMocks.query.data = [MACROD_HARNESS];
-    modelMocks.queries[`macrod:${MACROD_HARNESS.id}`] = successfulModels([
+    harnessMocks.query.data = [ROXD_HARNESS];
+    modelMocks.queries[`roxd:${ROXD_HARNESS.id}`] = successfulModels([
       { id: 'default', name: 'Default (recommended)', description: 'Opus 4.8' },
       { id: 'sonnet', name: 'Sonnet', description: 'Sonnet 4.6' },
     ]);
@@ -721,8 +754,8 @@ describe('Agents', () => {
           has_agent: true,
         },
         instructions: '',
-        harness: 'macrod',
-        harness_id: MACROD_HARNESS.id,
+        harness: 'roxd',
+        harness_id: ROXD_HARNESS.id,
         default_model: 'default',
         channel_scope: 'all',
         channel_ids: [],
@@ -966,7 +999,7 @@ describe('Agents', () => {
         mcp: { scope: 'owner_connections' },
         teamId: undefined,
       });
-      expect(agentMocks.toastSuccess).toHaveBeenCalledWith('Agent updated');
+      expect(agentMocks.toastSuccess).not.toHaveBeenCalled();
       expect(screen.queryByRole('dialog')).toBeNull();
     });
   });
@@ -1341,7 +1374,7 @@ describe('Agents', () => {
         mcp: { scope: 'owner_connections' },
         teamId: 'team-1',
       });
-      expect(agentMocks.toastSuccess).toHaveBeenCalledWith('Agent created');
+      expect(agentMocks.toastSuccess).not.toHaveBeenCalled();
       expect(screen.queryByRole('dialog')).toBeNull();
     });
   });
@@ -1901,6 +1934,50 @@ describe('Agents', () => {
     ).toBeTruthy();
   });
 
+  it('shows and saves a Macro agent on a retired model as its replacement', async () => {
+    agentMocks.query.data = [
+      {
+        bot: {
+          id: 'agent-1',
+          kind: 'owned',
+          owner: { type: 'user', user_id: 'macro|user@example.com' },
+          name: 'Bug fixer',
+          handle: 'bug-fixer',
+          has_agent: true,
+          created_at: '2026-08-27T12:00:00Z',
+          updated_at: '2026-08-27T12:00:00Z',
+        },
+        instructions: 'Fix the root cause.',
+        harness: 'in-memory',
+        default_model: 'anthropic/claude-haiku-4-5',
+        channel_scope: 'all',
+        channel_ids: [],
+      },
+    ];
+
+    render(() => <Agents {...agentsPageProps} />);
+    const list = screen.getByRole('region', { name: 'Your agents' });
+    expect(
+      within(list).getByText(`In ${displayName} · Haiku 5.5 · All channels`)
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Bug fixer' }));
+    const dialog = screen.getByRole('region', { name: /^(New|Edit) agent$/ });
+    expect(within(dialog).getByLabelText('Default model')).toHaveProperty(
+      'textContent',
+      'Haiku 5.5'
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Save changes' })
+    );
+
+    await waitFor(() =>
+      expect(agentMocks.update).toHaveBeenCalledWith(
+        expect.objectContaining({ defaultModel: Model.haiku55 })
+      )
+    );
+  });
+
   it('preselects the bound roxd harness when editing', () => {
     harnessMocks.query.data = [ROXD_HARNESS];
     modelMocks.queries[`roxd:${ROXD_HARNESS.id}`] = successfulModels([
@@ -2072,8 +2149,8 @@ describe('Agents', () => {
     );
 
     await waitFor(() => {
-      expect(pipedreamMocks.connect).toHaveBeenCalledWith(
-        expect.objectContaining({ appSlug: 'linear', serverName: 'Linear' })
+      expect(connectorMocks.connect).toHaveBeenCalledWith(
+        expect.objectContaining({ key: 'app/linear' })
       );
     });
     expect(agentMocks.update).not.toHaveBeenCalled();

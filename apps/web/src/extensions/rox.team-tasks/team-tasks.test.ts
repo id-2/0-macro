@@ -3,8 +3,8 @@ import type {
   ObjectRef,
   SessionSnapshot,
   TaskSnapshot,
-} from '@macro-inc/extension-sdk';
-import { createTestHost, fixtureRef } from '@macro-inc/extension-sdk/testing';
+} from '@rox-one/extension-sdk';
+import { createTestHost, fixtureRef } from '@rox-one/extension-sdk/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { runStore } from './core/run-store';
 import module from './index';

@@ -1,7 +1,7 @@
 // Side-chat web model: ported title numbering (MIT DeepSeek), link projection,
 // `/side` branching orchestration, side reply, and delete-data cleanup.
 
-import type { Host, ObjectRef } from '@macro-inc/extension-sdk';
+import type { Host, ObjectRef } from '@rox-one/extension-sdk';
 import { setActiveSidePane } from './refresh';
 
 export const LINKS_PREFIX = 'links/';

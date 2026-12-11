@@ -6,19 +6,21 @@ pub(crate) use deletion::{DeletionAuth, DeletionGmail, DeletionRefresh, PgLinkDe
 use crate::composition::workers::NotificationIngressType;
 use crate::outbound::message_labels::gmail_ops::PgGmailOps;
 use crate::outbound::persistence_error::InboxPersistenceError;
-use email::domain::mailbox::link_manager::{
-    LinkManagerNotifications, LinkManagerRepository, ReauthNotification,
-};
-use model_entity::EntityType;
+use entity_kind::EntityType;
 use model_notifications::InboxReauthRequiredMetadata;
-use notification::domain::models::SendNotificationRequestBuilder;
-use notification::domain::service::NotificationIngress;
+use notification_core::models::SendNotificationRequestBuilder;
+use notification_core::service::NotificationIngress;
 use std::sync::Arc;
 use uuid::Uuid;
+use {
+    email_core::mailbox::link_manager::LinkManagerNotifications,
+    email_core::mailbox::link_manager::LinkManagerRepository,
+    email_core::mailbox::link_manager::ReauthNotification,
+};
 
 impl LinkManagerRepository for PgGmailOps {
     async fn primaries(&self, owner: &str, link: Uuid) -> Result<Vec<String>, Self::Err> {
-        macro_db_client::macro_user_links::get_primaries_for_link(&self.0, owner, link)
+        rox_db_client::rox_user_links::get_primaries_for_link(&self.0, owner, link)
             .await
             .map_err(Into::into)
     }

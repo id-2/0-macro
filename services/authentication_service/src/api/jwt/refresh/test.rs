@@ -12,8 +12,8 @@ use axum::{
 };
 use fusionauth::FusionAuthClient;
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
-use macro_auth::{constant::MACRO_REFRESH_TOKEN_HEADER, middleware::decode_jwt::JwtValidationArgs};
-use model::response::UserTokensResponse;
+use rox_auth::{constant::ROX_REFRESH_TOKEN_HEADER, middleware::decode_jwt::JwtValidationArgs};
+use shared_types::response::UserTokensResponse;
 use tower::{ServiceBuilder, ServiceExt};
 use tower_cookies::CookieManagerLayer;
 use wiremock::{
@@ -112,7 +112,7 @@ async fn post_refresh(fusionauth: &MockServer, access_token: &str) -> (StatusCod
                 .method("POST")
                 .uri("/jwt/refresh")
                 .header(AUTHORIZATION, format!("Bearer {access_token}"))
-                .header(MACRO_REFRESH_TOKEN_HEADER, REFRESH_TOKEN)
+                .header(ROX_REFRESH_TOKEN_HEADER, REFRESH_TOKEN)
                 .body(Body::empty())
                 .unwrap(),
         )

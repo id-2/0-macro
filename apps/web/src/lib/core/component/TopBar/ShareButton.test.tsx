@@ -1,3 +1,4 @@
+import { PosthogProvider } from '@app/lib/analytics/posthog';
 import { ForwardToChannel } from '@core/component/ForwardToChannel';
 import {
   render as baseRender,
@@ -44,7 +45,7 @@ vi.mock(
     >()),
     useShareRequestTrigger: (props: { open(): void }) => ({
       ref: () => {},
-      count: () => 0,
+      count: () => mocks.pendingRequests,
       open: props.open,
     }),
   })
@@ -55,9 +56,11 @@ let queryClient = new QueryClient();
 const render = (ui: () => JSX.Element) =>
   baseRender(ui, {
     wrapper: (props) => (
-      <QueryClientProvider client={queryClient}>
-        {props.children}
-      </QueryClientProvider>
+      <PosthogProvider>
+        <QueryClientProvider client={queryClient}>
+          {props.children}
+        </QueryClientProvider>
+      </PosthogProvider>
     ),
   });
 
@@ -69,12 +72,15 @@ const mocks = vi.hoisted(() => ({
   sendToUsers: vi.fn(),
   graphqlShare: vi.fn(),
   mobile: false,
+  touch: false,
   hasTeam: false,
   getAgentPermissions: vi.fn(),
   updateAgentPermissions: vi.fn(),
   getInitiativePermissions: vi.fn(),
   updateInitiativePermissions: vi.fn(),
   getExternalChatPermissions: vi.fn(),
+  dssFetch: vi.fn(),
+  getBatchChannelPreviews: vi.fn(),
   updateExternalChatPermissions: vi.fn(),
   getDocumentPermissions: vi.fn(),
   getDatabasePermissions: vi.fn(),
@@ -97,6 +103,7 @@ const mocks = vi.hoisted(() => ({
   blockEditPermissionEnabled: true,
   inBlock: true,
   blockId: 'launcher-placeholder',
+  pendingRequests: 0,
 }));
 vi.mock('@app/features/crm/sharing-adapter', () => ({
   fetchPipelineSharePermissions: mocks.getPipelinePermissions,
@@ -113,7 +120,15 @@ vi.mock('@queries/storage/databases', () => ({
   updateDatabaseSharePermissions: mocks.updateDatabasePermissions,
 }));
 vi.mock('@app/lib/analytics/analytics-context', () => ({
-  useAnalytics: () => ({ track: vi.fn() }),
+  useAnalytics: () => ({
+    track: vi.fn(),
+    posthog: {
+      __loaded: false,
+      featureFlags: { getFlags: () => [] },
+      onFeatureFlags: () => () => {},
+      getFeatureFlagResult: () => undefined,
+    },
+  }),
 }));
 vi.mock('@core/component/ForwardMessageComposer', () => ({
   createForwardMessageComposer: () => ({
@@ -171,10 +186,14 @@ vi.mock('@core/hotkey/hotkeys', () => ({
   useHotkeyDOMScope: () => [vi.fn(), 'share-scope'],
 }));
 vi.mock('@core/mobile/isMobile', () => ({ isMobile: () => mocks.mobile }));
+vi.mock('@core/mobile/isTouchDevice', () => ({
+  isTouchDevice: () => mocks.touch,
+}));
 vi.mock('@core/util/channels', () => ({ useSendMessageToPeople: () => mocks }));
 vi.mock('@service-storage/client', () => ({
+  dssFetch: mocks.dssFetch,
   storageServiceClient: {
-    getBatchChannelPreviews: async () => ok({ previews: [] }),
+    getBatchChannelPreviews: mocks.getBatchChannelPreviews,
     getDocumentPermissions: mocks.getDocumentPermissions,
     editDocument: mocks.editDocument,
     projects: {
@@ -263,7 +282,7 @@ vi.mock('@core/util/currentBlockDocumentName', () => ({
 }));
 vi.mock('@core/util/url', () => ({
   buildSimpleEntityUrl: ({ type, id }: { type: string; id: string }) =>
-    `https://rox.one/app/${type}/${id}`,
+    `https://macro.com/app/${type}/${id}`,
 }));
 vi.mock('@service-cognition/client', () => ({
   cognitionApiServiceClient: {
@@ -271,6 +290,10 @@ vi.mock('@service-cognition/client', () => ({
   },
 }));
 vi.mock('@queries/call/call', () => ({
+  isCallTeamShareable: (record: {
+    channelId?: string | null;
+    source?: unknown;
+  }) => record.channelId != null || record.source != null,
   fetchCallSharePermission: (...args: unknown[]) =>
     mocks.fetchCallSharePermission(...args),
   updateCallTeamShare: (...args: unknown[]) =>
@@ -303,7 +326,7 @@ vi.mock('@queries/call/call', () => ({
 vi.mock('@queries/team/teams', () => ({
   useCurrentTeamQuery: () => ({
     isSuccess: mocks.hasTeam,
-    data: mocks.hasTeam ? { team: { id: 'team-1', name: 'Rox' } } : undefined,
+    data: mocks.hasTeam ? { team: { id: 'team-1', name: 'Macro' } } : undefined,
   }),
 }));
 vi.mock('@solidjs/router', () => ({ useNavigate: () => vi.fn() }));
@@ -317,6 +340,8 @@ vi.mock('@kobalte/core/dialog', () => {
       Content: Container,
       Title: Container,
     }),
+    // Read by `DialogClosesOnNavigation` in the Share dialog's frame.
+    useDialogContext: () => ({ isOpen: () => true, close: () => {} }),
   };
 });
 vi.mock('@components/app/mobile/MobileDrawer', () => {
@@ -331,6 +356,9 @@ vi.mock('@components/app/mobile/MobileDrawer', () => {
 });
 vi.mock('@ui', async () => {
   const { createContext, useContext } = await import('solid-js');
+  const { CountBadge } = await vi.importActual<
+    typeof import('@ui/components/Badge')
+  >('@ui/components/Badge');
   const RadioContext = createContext<{
     label: string;
     onChange?: (value: string) => void;
@@ -339,21 +367,31 @@ vi.mock('@ui', async () => {
   const Button = (props: {
     children?: JSX.Element;
     disabled?: boolean;
-    tooltip?: string;
+    tooltip?: string | { content: JSX.Element };
     'aria-label'?: string;
     onClick?: () => void;
   }) => (
     <button
       disabled={props.disabled}
       onClick={props.onClick}
-      aria-label={props['aria-label'] ?? props.tooltip}
+      aria-label={
+        props['aria-label'] ??
+        (typeof props.tooltip === 'string' ? props.tooltip : undefined)
+      }
     >
       {props.children}
+      {/* Rich tooltip content, readable by tests but not part of the name. */}
+      {typeof props.tooltip === 'object' && (
+        <span hidden data-tooltip>
+          {props.tooltip.content}
+        </span>
+      )}
     </button>
   );
   return {
     Button,
     CopyButton: Button,
+    CountBadge,
     Panel: Object.assign(Container, { Header: Container, Body: Container }),
     // The owner row draws an unknown owner's avatar.
     Avatar: Object.assign(Container, { Fallback: Container }),
@@ -418,13 +456,26 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.inBlock = true;
   mocks.blockId = 'launcher-placeholder';
+  mocks.pendingRequests = 0;
+  mocks.getBatchChannelPreviews.mockResolvedValue(ok({ previews: [] }));
   mocks.getDocumentPermissions.mockResolvedValue(
     ok({ channelSharePermissions: [] })
   );
   mocks.blockEditPermissionEnabled = true;
   mocks.mobile = false;
+  mocks.touch = false;
   mocks.hasTeam = false;
   mocks.graphqlShare.mockResolvedValue(ok(undefined));
+  mocks.fetchCallSharePermission.mockResolvedValue(
+    ok({
+      id: 'perm-call',
+      owner: ME,
+      linkShare: null,
+      linkShareAccessLevel: null,
+      teamShareAccessLevel: null,
+      channelSharePermissions: [],
+    })
+  );
   mocks.callRecordShared = true;
   mocks.callRecordChannelId = 'channel-1';
   mocks.callRecordQuerySuccess = true;
@@ -454,6 +505,52 @@ beforeEach(() => {
   });
 });
 afterEach(cleanup);
+
+it.each([false, true])(
+  'uses the thread roster and removes its channel grant (mobile: %s)',
+  async (mobile) => {
+    mocks.mobile = mobile;
+    mocks.blockId = 'thread-1';
+    mocks.dssFetch
+      .mockResolvedValueOnce(
+        ok([
+          {
+            channel_id: 'channel-1',
+            channel_type: 'private',
+            channel_name: 'Project updates',
+            access_level: 'edit',
+          },
+        ])
+      )
+      .mockResolvedValueOnce(ok([]));
+    render(() => (
+      <ShareModal
+        id="thread-1"
+        name="Agenda"
+        itemType="email"
+        blockAlias="email"
+        userPermissions={Permissions.OWNER}
+        open
+        onOpenChange={vi.fn()}
+      />
+    ));
+    if (mobile) {
+      fireEvent.click(await screen.findByRole('tab', { name: 'People' }));
+    }
+    expect(await screen.findByText('Project updates')).toBeTruthy();
+    expect(mocks.getBatchChannelPreviews).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Set option none' }));
+    await vi.waitFor(() => {
+      expect(mocks.graphqlShare).toHaveBeenCalledWith('email', 'thread-1', {
+        channelSharePermissions: [
+          { operation: 'remove', channelId: 'channel-1' },
+        ],
+      });
+      expect(screen.queryByText('Project updates')).toBeNull();
+    });
+  }
+);
 
 describe('document permissions source', () => {
   it('loads a document’s own permissions instead of its enclosing block’s', async () => {
@@ -734,6 +831,24 @@ describe('agent session sharing', () => {
     );
   });
 
+  it('blocks sharing, copy, and permission warmup while disabled', () => {
+    mocks.inBlock = false;
+    const open = vi.fn();
+    render(() => (
+      <ShareTrigger onClick={open} id="disabled-item" blockType="md" disabled />
+    ));
+    const share = screen.getByRole('button', { name: 'Share' });
+    const copy = screen.getByRole('button', { name: 'Copy Share Link' });
+    expect(share).toHaveProperty('disabled', true);
+    expect(copy).toHaveProperty('disabled', true);
+    fireEvent.focusIn(share);
+    fireEvent.pointerEnter(share.parentElement!);
+    fireEvent.click(share);
+    fireEvent.click(copy);
+    expect(open).not.toHaveBeenCalled();
+    expect(mocks.copyLink).not.toHaveBeenCalled();
+    expect(mocks.getDocumentPermissions).not.toHaveBeenCalled();
+  });
   it('uses explicit identity outside a block', () => {
     mocks.inBlock = false;
     render(() => (
@@ -741,7 +856,7 @@ describe('agent session sharing', () => {
     ));
     fireEvent.click(screen.getByRole('button', { name: 'Copy Share Link' }));
     expect(mocks.copyLink).toHaveBeenCalledWith(
-      'https://rox.one/app/task/task-1'
+      'https://macro.com/app/task/task-1'
     );
   });
 
@@ -752,6 +867,25 @@ describe('agent session sharing', () => {
       <ShareTrigger onClick={onClick} id="task-1" blockType="task" />
     ));
 
+    fireEvent.click(screen.getByRole('button', { name: 'Share' }));
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  it('keeps sharing available when a compact header omits the copy shortcut', () => {
+    mocks.inBlock = false;
+    const onClick = vi.fn();
+    render(() => (
+      <ShareTrigger
+        onClick={onClick}
+        id="initiative-1"
+        blockType="initiative"
+        showCopyLink={false}
+      />
+    ));
+
+    expect(
+      screen.queryByRole('button', { name: 'Copy Share Link' })
+    ).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Share' }));
     expect(onClick).toHaveBeenCalledOnce();
   });
@@ -800,7 +934,7 @@ describe('agent session sharing', () => {
     setId('current-session');
     fireEvent.click(screen.getByRole('button', { name: 'Copy Share Link' }));
     expect(mocks.copyLink).toHaveBeenCalledWith(
-      'https://rox.one/app/agent/current-session'
+      'https://macro.com/app/agent/current-session'
     );
   });
   it('shares the persisted session instead of its enclosing launcher identity', async () => {
@@ -848,7 +982,7 @@ describe('agent session sharing', () => {
       expect(screen.queryByRole('tab', { name: 'Link' })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Copy Link' }));
       expect(onCopyLink).toHaveBeenCalledWith(
-        'https://rox.one/app/agent/persisted-session'
+        'https://macro.com/app/agent/persisted-session'
       );
       expect(mocks.sendToChannel).not.toHaveBeenCalled();
       expect(mocks.updateAgentPermissions).not.toHaveBeenCalled();
@@ -1041,7 +1175,7 @@ describe('call team sharing', () => {
     mocks.hasTeam = true;
     mountCallShare();
 
-    expect(screen.getByText('Team access')).toBeTruthy();
+    expect(await screen.findByText('Team access')).toBeTruthy();
     expect(
       screen.getByText("Share this call directly with the owner's team.")
     ).toBeTruthy();
@@ -1071,7 +1205,7 @@ describe('call team sharing', () => {
     mountCallShare();
 
     fireEvent.click(
-      screen.getByRole('button', { name: 'Set Team access level NONE' })
+      await screen.findByRole('button', { name: 'Set Team access level NONE' })
     );
 
     await vi.waitFor(() =>
@@ -1083,15 +1217,15 @@ describe('call team sharing', () => {
     );
   });
 
-  it('shows team access from the call record cache after the checkbox writes it', () => {
+  it('shows team access from the call record cache after the checkbox writes it', async () => {
     mocks.hasTeam = true;
     mocks.callRecordShared = false;
     mountCallShare();
 
     expect(
-      screen
-        .getByRole('group', { name: 'Team access level' })
-        .getAttribute('data-value')
+      (
+        await screen.findByRole('group', { name: 'Team access level' })
+      ).getAttribute('data-value')
     ).toBe('NONE');
   });
 
@@ -1116,7 +1250,7 @@ describe('call team sharing', () => {
         await screen.findByRole('group', { name: 'Team access level' })
       ).getAttribute('data-value')
     ).toBe('view');
-    expect(mocks.fetchCallSharePermission).not.toHaveBeenCalled();
+    expect(mocks.fetchCallSharePermission).toHaveBeenCalledWith('call-1');
   });
 });
 
@@ -1501,6 +1635,22 @@ describe('native project sharing', () => {
     );
   });
 
+  it('names the pending permission requests its count shows', () => {
+    mocks.inBlock = false;
+    mocks.pendingRequests = 2;
+    render(() => (
+      <ShareTrigger
+        onClick={vi.fn()}
+        id="initiative-1"
+        blockType="initiative"
+      />
+    ));
+    const share = screen.getByRole('button', {
+      name: 'Share, 2 pending permission requests',
+    });
+    expect(share.textContent).toBe('Share2');
+  });
+
   it('copies the project link that pastes as a mention', () => {
     mocks.inBlock = false;
     render(() => (
@@ -1512,8 +1662,36 @@ describe('native project sharing', () => {
     ));
     fireEvent.click(screen.getByRole('button', { name: 'Copy Share Link' }));
     expect(mocks.copyLink).toHaveBeenCalledWith(
-      'https://rox.one/app/initiative/initiative-1'
+      'https://macro.com/app/initiative/initiative-1'
     );
+  });
+
+  it('explains what sending the link does in the copy tooltip on desktop only', () => {
+    mocks.inBlock = false;
+    const tooltip = () =>
+      screen
+        .getByRole('button', { name: 'Copy Share Link' })
+        .querySelector('[data-tooltip]')?.textContent;
+    const view = render(() => (
+      <ShareTrigger onClick={vi.fn()} id="task-1" blockType="task" />
+    ));
+    expect(tooltip()).toContain(
+      'Sending this link in a Macro message will automatically update permissions'
+    );
+    view.unmount();
+
+    // A restricted item's link grants no access, so it makes no such promise.
+    const chat = render(() => (
+      <ShareTrigger onClick={vi.fn()} id="chat-1" blockType="external_chat" />
+    ));
+    expect(tooltip() ?? '').not.toContain('Sending this link');
+    chat.unmount();
+
+    mocks.touch = true;
+    render(() => (
+      <ShareTrigger onClick={vi.fn()} id="task-1" blockType="task" />
+    ));
+    expect(tooltip() ?? '').not.toContain('Sending this link');
   });
 });
 
@@ -1840,7 +2018,7 @@ describe('form share roles', () => {
     ));
     fireEvent.click(screen.getByRole('button', { name: 'Copy Share Link' }));
     expect(mocks.copyLink).toHaveBeenCalledWith(
-      'https://rox.one/app/form/form-id'
+      'https://macro.com/app/form/form-id'
     );
   });
 

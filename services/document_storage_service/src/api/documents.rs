@@ -21,6 +21,7 @@ pub(in crate::api) mod get_document_version;
 pub(in crate::api) mod get_document_views;
 pub(in crate::api) mod get_documents_metadata;
 pub(in crate::api) mod get_full_pdf_modification_data;
+pub(in crate::api) mod get_live_word_blocks;
 pub(in crate::api) mod get_starter_docs;
 pub(in crate::api) mod get_user_documents;
 pub(in crate::api) mod initialize_starter_docs;
@@ -39,7 +40,7 @@ mod utils;
 pub fn router(state: ApiContext) -> Router<ApiContext> {
     let ensure_document_exists_middleware = axum::middleware::from_fn_with_state(
         state.clone(),
-        macro_middleware::cloud_storage::document::ensure_document_exists::handler,
+        rox_middleware::cloud_storage::document::ensure_document_exists::handler,
     );
 
     Router::new()

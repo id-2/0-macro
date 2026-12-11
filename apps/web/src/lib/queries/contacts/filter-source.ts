@@ -1,4 +1,4 @@
-import { tryMacroId } from '@core/user/macroId';
+import { tryRoxId } from '@core/user/macroId';
 import { validate as isEmail } from 'email-validator';
 import type { Accessor } from 'solid-js';
 import { readContactDirectory } from './directory';
@@ -13,10 +13,14 @@ export function createContactFilterSource(
   selectedEmails: Accessor<string[]>,
   enabled: Accessor<boolean>,
   read = readContactDirectory,
-  resolve = resolveContactDirectory
+  resolve = resolveContactDirectory,
+  /** Members of the viewer's team, to rank a page the server did not. */
+  teammates?: Accessor<ReadonlySet<string>>
 ) {
   return {
-    suggestions: createContactDirectoryList(scope, read, enabled),
+    suggestions: createContactDirectoryList(scope, read, enabled, {
+      teammates,
+    }),
     selection: createContactResolution(
       scope,
       () => ({
@@ -35,15 +39,19 @@ export function createContactIdFilterSource(
   selectedIds: Accessor<readonly string[]>,
   enabled: Accessor<boolean>,
   read = readContactDirectory,
-  resolve = resolveContactDirectory
+  resolve = resolveContactDirectory,
+  /** Members of the viewer's team, to rank a page the server did not. */
+  teammates?: Accessor<ReadonlySet<string>>
 ) {
   return {
     viewer: () => scope().userId,
-    suggestions: createContactDirectoryList(scope, read, enabled),
+    suggestions: createContactDirectoryList(scope, read, enabled, {
+      teammates,
+    }),
     selection: createContactResolution(
       scope,
       () => {
-        const ids = selectedIds().filter((id) => tryMacroId(id.toLowerCase()));
+        const ids = selectedIds().filter((id) => tryRoxId(id.toLowerCase()));
         const viewer = scope().userId;
         if (
           viewer &&

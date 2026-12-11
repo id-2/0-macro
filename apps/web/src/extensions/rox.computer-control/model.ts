@@ -1,6 +1,6 @@
 // Client state & protected-surface pre-filter for `rox.computer-control` (D24).
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export const LEASE_STORAGE_KEY = 'cua/active-lease';
 export const REVOCATION_GEN_KEY = 'cua/revocation-generation';

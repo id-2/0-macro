@@ -5,12 +5,17 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Json, Response},
 };
-use email::domain::backfill_jobs::{BackfillCancelError, BackfillJobAccess};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::{EmptyResponse, ErrorResponse};
-use models_email::email::service::link::Link;
+use email_types::email::service::link::Link;
+use shared_types::response::{EmptyResponse, ErrorResponse};
 use sqlx::types::Uuid;
 use utoipa::ToSchema;
+use {
+    email_core::backfill_jobs::BackfillCancelError, email_core::backfill_jobs::BackfillJobAccess,
+};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, ToSchema)]
 pub struct CancelBackfillParams {
@@ -31,10 +36,10 @@ pub struct CancelBackfillParams {
             (status = 500, body=ErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization, link), fields(user_id=authorization.authorization.user.user_context.user_id, fusionauth_user_id=authorization.authorization.user.user_context.fusion_user_id))]
+#[tracing::instrument(skip(ctx, authorization, link), fields(fusionauth_user_id=authorization.authorization.user.user_context.fusion_user_id))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     link: Extension<Link>,
     Json(req_body): Json<CancelBackfillParams>,
 ) -> Result<Response, Response> {

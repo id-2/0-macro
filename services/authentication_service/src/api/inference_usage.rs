@@ -20,11 +20,13 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
-use feature_flags::rox_account::RoxAccountFlags;
-use macro_authorization::{
-    CredentialOrigin, MacroAuthorizationExtractor, MacroAuthorizationService,
-    MacroAuthorizationState, MacroUserAuthentication, USER_API_KEY_HEADER, UserOnly,
-    is_program_run,
+use feature_flags_core::rox_account::RoxAccountFlags;
+use rox_authorization_core::{
+    models::{CredentialOrigin, RoxUserAuthentication},
+    ports::RoxAuthorizationService,
+};
+use rox_authorization_inbound::{
+    RoxAuthorizationExtractor, RoxAuthorizationState, USER_API_KEY_HEADER, UserOnly, is_program_run,
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
@@ -49,7 +51,7 @@ const FORBIDDEN_DELEGATION_HEADERS: &[&str] = &[
 /// Router state for `/account/inference/usage` and `/account/inference/admission-check`.
 pub struct InferenceUsageRouterState<B, Auth> {
     pub service: Option<Arc<InferenceUsageService<B>>>,
-    pub authorization_state: MacroAuthorizationState<Auth>,
+    pub authorization_state: RoxAuthorizationState<Auth>,
     pub account_resolver: Arc<dyn AccountIdResolver>,
     pub flags_override: Option<RoxAccountFlags>,
 }
@@ -72,7 +74,7 @@ where
     /// Construct router state with an active [`InferenceUsageService`].
     pub fn new(
         service: Arc<InferenceUsageService<B>>,
-        authorization_state: MacroAuthorizationState<Auth>,
+        authorization_state: RoxAuthorizationState<Auth>,
         account_resolver: Arc<dyn AccountIdResolver>,
     ) -> Self {
         Self {
@@ -93,7 +95,7 @@ where
     fn effective_flags(&self) -> RoxAccountFlags {
         self.flags_override.unwrap_or_else(|| {
             RoxAccountFlags::from_env_lookup(|key| {
-                macro_env_var::optional_read_env_var(key).ok().flatten()
+                rox_env_var::optional_read_env_var(key).ok().flatten()
             })
         })
     }
@@ -105,7 +107,7 @@ impl<Auth> InferenceUsageRouterState<OmniRouteUsageClient, Auth> {
     /// When `ROX_OMNIROUTE_CORE_URL` is unset, routes remain mounted and fail closed with `503`.
     pub fn from_env(
         db: PgPool,
-        authorization_state: MacroAuthorizationState<Auth>,
+        authorization_state: RoxAuthorizationState<Auth>,
     ) -> Result<Self, InferenceUsageError> {
         let service = OmniRouteUsageClient::from_env()?
             .map(|client| Arc::new(InferenceUsageService::new(client)));
@@ -119,7 +121,7 @@ impl<Auth> InferenceUsageRouterState<OmniRouteUsageClient, Auth> {
 
     /// Construct a fail-closed router state (`service = None`) so all routes remain mounted
     /// and return `503 Service Unavailable` instead of `404 Not Found`.
-    pub fn unavailable(db: PgPool, authorization_state: MacroAuthorizationState<Auth>) -> Self {
+    pub fn unavailable(db: PgPool, authorization_state: RoxAuthorizationState<Auth>) -> Self {
         Self {
             service: None,
             authorization_state,
@@ -129,7 +131,7 @@ impl<Auth> InferenceUsageRouterState<OmniRouteUsageClient, Auth> {
     }
 }
 
-impl<B, Auth> FromRef<InferenceUsageRouterState<B, Auth>> for MacroAuthorizationState<Auth> {
+impl<B, Auth> FromRef<InferenceUsageRouterState<B, Auth>> for RoxAuthorizationState<Auth> {
     fn from_ref(state: &InferenceUsageRouterState<B, Auth>) -> Self {
         state.authorization_state.clone()
     }
@@ -143,7 +145,7 @@ impl<B, Auth> FromRef<InferenceUsageRouterState<B, Auth>> for MacroAuthorization
 pub fn router<B, Auth, T>(state: InferenceUsageRouterState<B, Auth>) -> Router<T>
 where
     B: InferenceUsageBackend + 'static,
-    Auth: MacroAuthorizationService + 'static,
+    Auth: RoxAuthorizationService + 'static,
     T: Clone + Send + Sync + 'static,
 {
     Router::new()
@@ -373,7 +375,7 @@ fn require_service<B, Auth>(
 
 async fn authorize_personal_caller<B, Auth>(
     state: &InferenceUsageRouterState<B, Auth>,
-    user: &MacroUserAuthentication,
+    user: &RoxUserAuthentication,
     headers: &HeaderMap,
 ) -> Result<InferenceKeyCaller, InferenceUsageError> {
     // Reject account managers, scoped agent runs, bots, harnesses, and internal service tokens.
@@ -439,13 +441,13 @@ async fn authorize_personal_caller<B, Auth>(
 #[tracing::instrument(skip_all)]
 pub async fn get_usage_handler<B, Auth>(
     State(state): State<InferenceUsageRouterState<B, Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
     Query(params): Query<UsageQueryParams>,
 ) -> Response
 where
     B: InferenceUsageBackend,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let service = match require_service(&state) {
         Ok(s) => s,
@@ -524,13 +526,13 @@ where
 #[tracing::instrument(skip_all)]
 pub async fn admission_check_handler<B, Auth>(
     State(state): State<InferenceUsageRouterState<B, Auth>>,
-    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    auth: RoxAuthorizationExtractor<Auth, UserOnly>,
     headers: HeaderMap,
     Json(body): Json<AdmissionCheckHttpRequest>,
 ) -> Response
 where
     B: InferenceUsageBackend,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let caller = match authorize_personal_caller(&state, &auth.authorization, &headers).await {
         Ok(c) => c,
@@ -590,11 +592,11 @@ mod tests {
     use axum::body::Body;
     use axum::http::Request as HttpRequest;
     use bot_id::BotId;
-    use macro_authorization::{
-        AuthorizedUserApiKey, InternalIdentityClaims, MacroAuthorizationError, ValidatedCredential,
+    use rox_authorization_core::models::{
+        AuthorizedUserApiKey, InternalIdentityClaims, RoxAuthorizationError, ValidatedCredential,
         ValidatedIdentity,
     };
-    use model::user::UserContext;
+    use shared_types::user::UserContext;
     use rootcause::Report;
     use serde_json::json;
     use tower::ServiceExt;
@@ -634,11 +636,11 @@ mod tests {
         }
     }
 
-    impl MacroAuthorizationService for TestAuthService {
+    impl RoxAuthorizationService for TestAuthService {
         async fn authorize(
             &self,
             jwt: &str,
-        ) -> Result<UserContext, Report<MacroAuthorizationError>> {
+        ) -> Result<UserContext, Report<RoxAuthorizationError>> {
             self.authorize_identity(jwt).await.map(|cred| UserContext {
                 user_id: cred.identity.user_id,
                 fusion_user_id: cred.identity.fusion_user_id,
@@ -650,25 +652,26 @@ mod tests {
         async fn authorize_identity(
             &self,
             jwt: &str,
-        ) -> Result<ValidatedCredential, Report<MacroAuthorizationError>> {
+        ) -> Result<ValidatedCredential, Report<RoxAuthorizationError>> {
             match jwt {
                 "session-alice" => Ok(ValidatedCredential::session(user_context("alice@rox.one"))),
                 "session-team-owner" => Ok(ValidatedCredential::session(user_context(
                     "team-owner@rox.one",
                 ))),
                 "agent-alice" => Ok(ValidatedCredential {
-                    origin: CredentialOrigin::MacroApiJwt,
+                    origin: CredentialOrigin::RoxApiJwt,
                     identity: ValidatedIdentity {
                         agent_id: Some(BotId::new_from_uuid(Uuid::now_v7())),
                         agent_via: Some("TestAgent".to_owned()),
                         routine_id: None,
+                        artifact_id: None,
                         user_id: "macro|alice@rox.one".to_owned(),
                         fusion_user_id: "fa-alice@rox.one".to_owned(),
                         organization_id: None,
                         permissions: None,
                     },
                 }),
-                _ => Err(Report::new(MacroAuthorizationError::InvalidCredentials)),
+                _ => Err(Report::new(RoxAuthorizationError::InvalidCredentials)),
             }
         }
 
@@ -676,14 +679,14 @@ mod tests {
             &self,
             _provided_key: &str,
             _claims: InternalIdentityClaims,
-        ) -> Result<Option<UserContext>, Report<MacroAuthorizationError>> {
-            Err(Report::new(MacroAuthorizationError::InvalidCredentials))
+        ) -> Result<Option<UserContext>, Report<RoxAuthorizationError>> {
+            Err(Report::new(RoxAuthorizationError::InvalidCredentials))
         }
 
         async fn authorize_user_api_key(
             &self,
             _api_key: &str,
-        ) -> Result<AuthorizedUserApiKey, Report<MacroAuthorizationError>> {
+        ) -> Result<AuthorizedUserApiKey, Report<RoxAuthorizationError>> {
             self.api_key_lookups.fetch_add(1, Ordering::SeqCst);
             Ok(AuthorizedUserApiKey {
                 user_context: user_context("alice@rox.one"),
@@ -700,7 +703,7 @@ mod tests {
     impl AccountIdResolver for MapAccountResolver {
         async fn resolve_account_id(
             &self,
-            user: &MacroUserAuthentication,
+            user: &RoxUserAuthentication,
         ) -> Result<Option<Uuid>, InferenceKeyError> {
             Ok(self.accounts.get(&user.user_context.user_id).copied())
         }
@@ -732,7 +735,7 @@ mod tests {
 
         let state = InferenceUsageRouterState::new(
             service.clone(),
-            MacroAuthorizationState::new(Arc::new(auth_service.clone())),
+            RoxAuthorizationState::new(Arc::new(auth_service.clone())),
             Arc::new(MapAccountResolver { accounts }),
         )
         .with_flags_override(flags);
@@ -916,7 +919,7 @@ mod tests {
             TestAuthService,
         > {
             service: None,
-            authorization_state: MacroAuthorizationState::new(Arc::new(TestAuthService::new())),
+            authorization_state: RoxAuthorizationState::new(Arc::new(TestAuthService::new())),
             account_resolver: Arc::new(MapAccountResolver { accounts }),
             flags_override: Some(RoxAccountFlags::all_enabled()),
         });

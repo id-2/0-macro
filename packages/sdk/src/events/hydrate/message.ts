@@ -7,13 +7,14 @@ import { Message } from '../../entities/channels/message';
 import { Thread } from '../../entities/channels/thread';
 import { Comment } from '../../entities/documents/comment';
 import { Document } from '../../entities/documents/document';
+import { DiscussionComment } from '../../entities/messages/discussion';
 import type { SimpleMention } from '../../mentions';
-import type { MacroClient } from '../../utils/client';
-import type { MacroEvent } from '../types';
+import type { RoxClient } from '../../utils/client';
+import type { RoxEvent } from '../types';
 import { userFromPrincipal } from './channel';
 
 export type MessageEvent = Extract<
-  MacroEvent,
+  RoxEvent,
   { event_type: `message.${string}` }
 >;
 
@@ -21,7 +22,8 @@ export type MessageEvent = Extract<
  * The entity a message event belongs to. Channel messages hydrate a `Channel`,
  * a `Message`, and the `Thread` for replies; document comments hydrate a
  * `Document` and a `Comment`. Call chat hydrates a `CallRecord` and a
- * `CallMessage`. The message handles share `reply`, `edit`, `delete`,
+ * `CallMessage`. Comments on a CRM company, CRM contact or initiative hydrate
+ * a `DiscussionComment`. The message handles share `reply`, `edit`, `delete`,
  * `author`, and `content`/`text` reads.
  */
 export type MessageEventTarget =
@@ -45,10 +47,17 @@ export type MessageEventTarget =
       comment: Comment;
       /** The root of the comment's thread. */
       threadId: string;
+    }
+  | {
+      type: 'discussion';
+      /** A CRM company, CRM contact or initiative comment; its `parent` names the record. */
+      comment: DiscussionComment;
+      /** The root of the comment's thread. */
+      threadId: string;
     };
 
 function target(
-  client: MacroClient,
+  client: RoxClient,
   metadata: {
     parent: MessageParent;
     message_id: string;
@@ -76,6 +85,21 @@ function target(
         : undefined,
     };
   }
+  if (
+    parent.type === 'crm_company' ||
+    parent.type === 'crm_contact' ||
+    parent.type === 'initiative'
+  ) {
+    return {
+      type: 'discussion',
+      comment: DiscussionComment.byId(
+        client,
+        { type: parent.type, id: parent.id },
+        metadata.message_id,
+      ),
+      threadId: metadata.root_id,
+    };
+  }
   return {
     type: 'document',
     document: Document.byId(client, parent.id),
@@ -85,7 +109,7 @@ function target(
 }
 
 /** Attach SDK entity handles to a message webhook event. */
-export function hydrateMessageEvent(client: MacroClient, event: MessageEvent) {
+export function hydrateMessageEvent(client: RoxClient, event: MessageEvent) {
   return match(event)
     .with({ event_type: 'message.posted' }, ({ metadata }) => ({
       event_type: 'message.posted' as const,
@@ -119,6 +143,18 @@ export function hydrateMessageEvent(client: MacroClient, event: MessageEvent) {
     }))
     .with({ event_type: 'message.attachment_removed' }, ({ metadata }) => ({
       event_type: 'message.attachment_removed' as const,
+      metadata,
+      target: target(client, metadata),
+      actor: userFromPrincipal(client, metadata.actor),
+    }))
+    .with({ event_type: 'message.reaction_added' }, ({ metadata }) => ({
+      event_type: 'message.reaction_added' as const,
+      metadata,
+      target: target(client, metadata),
+      actor: userFromPrincipal(client, metadata.actor),
+    }))
+    .with({ event_type: 'message.reaction_removed' }, ({ metadata }) => ({
+      event_type: 'message.reaction_removed' as const,
       metadata,
       target: target(client, metadata),
       actor: userFromPrincipal(client, metadata.actor),

@@ -21,7 +21,7 @@ class IncomingCallTest {
     private val context = instrumentation.targetContext
 
     @Before fun registerRecipient() {
-        context.getSharedPreferences("macro_push", Context.MODE_PRIVATE).edit().putString("recipient", "call-test-user").commit()
+        context.getSharedPreferences("rox_push", Context.MODE_PRIVATE).edit().putString("recipient", "call-test-user").commit()
         if (Build.VERSION.SDK_INT >= 33) {
             instrumentation.uiAutomation.executeShellCommand("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS").close()
         }
@@ -30,7 +30,7 @@ class IncomingCallTest {
 
     @After fun cleanup() {
         instrumentation.runOnMainSync { Calls.end(context) }
-        context.getSharedPreferences("macro_push", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("rox_push", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
     @Test fun unchangedParticipantsAreNotReemittedToJs() {
@@ -59,7 +59,7 @@ class IncomingCallTest {
             put("livekitServerUrl", "wss://unused.invalid")
             put("livekitToken", "test-token")
             // An unavailable status endpoint must never authorize an answer.
-            put("ringStatusUrl", "https://unavailable-call-test.rox.one/status")
+            put("ringStatusUrl", "https://unavailable-call-test.macro.com/status")
         }.toString(),
     )
 
@@ -320,7 +320,7 @@ class IncomingCallTest {
 
     @Test fun nullAccountResetPreservesUnassignedJoinAndCall() {
         instrumentation.runOnMainSync {
-            context.getSharedPreferences("macro_push", Context.MODE_PRIVATE).edit().remove("recipient").commit()
+            context.getSharedPreferences("rox_push", Context.MODE_PRIVATE).edit().remove("recipient").commit()
             val lease = Calls.prepareJoin(context, "call-test-channel")
             val id = UUID.randomUUID().toString()
             try {
@@ -344,7 +344,7 @@ class IncomingCallTest {
             assertThrows(IllegalStateException::class.java) {
                 Calls.outgoing(context, CallOffer(UUID.randomUUID().toString(), "call-test-channel", "Old account", "wss://unused.invalid", "token"), oldLease)
             }
-            context.getSharedPreferences("macro_push", Context.MODE_PRIVATE).edit().putString("recipient", "new-account").commit()
+            context.getSharedPreferences("rox_push", Context.MODE_PRIVATE).edit().putString("recipient", "new-account").commit()
             val newLease = Calls.prepareJoin(context, "call-test-channel")
             Calls.resetRecipient(context, "call-test-user")
             Calls.receive(context, data(UUID.randomUUID().toString(), "new-account"), System.currentTimeMillis())

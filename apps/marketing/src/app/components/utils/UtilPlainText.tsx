@@ -80,7 +80,7 @@ function parseContent(content: string, lists: boolean): ParsedContent {
       flushList();
     }
 
-    if (!eyebrow && line === 'Rox') {
+    if (!eyebrow && line === 'Macro') {
       eyebrow = line;
       continue;
     }

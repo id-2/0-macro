@@ -24,7 +24,7 @@ vi.mock('@service-storage/crm-contact-edit', () => ({
 vi.mock('@queries/soup/graphql/active-queries', () => ({
   refreshActiveGraphqlSoupQueries: mocks.refresh,
 }));
-vi.mock('@macro-inc/observability', () => {
+vi.mock('@rox-one/observability', () => {
   const span = {
     setAttr() {},
     span: (_name: string, run: () => unknown) => run(),
@@ -213,3 +213,23 @@ it("names the company from the primary read's summary when recovering", async ()
   );
   client.clear();
 });
+
+it.each(['email', 'company'] as const)(
+  'after a confirmed %s edit, reads maintained contact lists again',
+  async (field) => {
+    const client = new QueryClient();
+    const after = {
+      ...before,
+      email: 'second@example.com',
+      updatedAt: '2026-10-02',
+    };
+    client.setQueryData(crmKeys.contact(before.id).queryKey, after);
+    const deps = { client, storage: {} } as unknown as CrmRecordDependencies;
+    await editContact(deps, before, field, async () => ok(after));
+    expect(mocks.invalidate).not.toHaveBeenCalled();
+    expect(mocks.refresh).toHaveBeenCalledWith(
+      expect.objectContaining({ unmaintainedOnly: false })
+    );
+    client.clear();
+  }
+);

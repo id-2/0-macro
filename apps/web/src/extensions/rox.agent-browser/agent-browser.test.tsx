@@ -1,6 +1,6 @@
 // Web tests for `rox.agent-browser` (B01): acceptance success, negative, cleanup.
-import type { ExtensionManifest, Host } from '@macro-inc/extension-sdk';
-import { createTestHost, fixtureRef } from '@macro-inc/extension-sdk/testing';
+import type { ExtensionManifest, Host } from '@rox-one/extension-sdk';
+import { createTestHost, fixtureRef } from '@rox-one/extension-sdk/testing';
 import { fireEvent, render } from '@solidjs/testing-library';
 import { describe, expect, it } from 'vitest';
 import module, { activeListenerCount } from './index';

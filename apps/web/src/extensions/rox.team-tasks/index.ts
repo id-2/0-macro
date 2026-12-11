@@ -8,7 +8,7 @@ import {
   type Host,
   type HostEvent,
   type ObjectRef,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { delegate, latestRun, presetsOf } from './core/delegate';
 import { ExtensionHostError, teamTasksHost } from './core/host-ports';
 import { runStatusOf } from './core/lifecycle';

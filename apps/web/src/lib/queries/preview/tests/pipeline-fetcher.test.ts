@@ -19,7 +19,7 @@ import { fetchRestPreviewBatch } from '../fetchers';
 const pipeline = {
   id: 'sales',
   name: 'Sales',
-  userId: 'macro|owner@rox.one',
+  userId: 'macro|owner@macro.com',
   trashedAt: null,
 };
 
@@ -36,7 +36,7 @@ it('previews a pipeline by name, and a trashed or missing one as deleted', async
     loading: false,
     rawName: 'Sales',
     name: 'Sales',
-    owner: 'macro|owner@rox.one',
+    owner: 'macro|owner@macro.com',
   });
 
   getCrmPipeline.mockResolvedValueOnce(

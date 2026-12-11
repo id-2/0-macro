@@ -1,5 +1,5 @@
 import { registerHotkey } from '@core/hotkey/hotkeys';
-import { type Span, Telemetry } from '@macro-inc/observability';
+import { type Span, Telemetry } from '@rox-one/observability';
 import {
   cleanup,
   fireEvent,
@@ -533,6 +533,51 @@ describe('forwarding with selected access', () => {
       ['channel-2', 'view'],
     ]);
     expect(onSubmit).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a form started with a recipient', () => {
+  it('sends a task to an address that has no account and grants it edit', async () => {
+    mocks.sendToUsers.mockResolvedValue({
+      channelId: 'dm-1',
+      navigateToChannel: vi.fn(),
+    });
+    const setChannelPermissions = vi.fn().mockResolvedValue(true);
+    const onSubmit = vi.fn();
+    let submit: (() => void) | undefined;
+    render(() => (
+      <ForwardToChannel
+        name="Launch plan"
+        blockName="task"
+        blockId="task-1"
+        onSubmit={onSubmit}
+        initialRecipients={[
+          {
+            kind: 'custom',
+            id: 'macro|new@example.com',
+            data: {
+              id: 'macro|new@example.com',
+              email: 'new@example.com',
+              invalid: false,
+            },
+          },
+        ]}
+        ref={(controls) => {
+          submit = controls.handleSubmit;
+        }}
+        submitPermissionInfo={{
+          userPermissions: Permissions.OWNER,
+          setChannelPermissions,
+        }}
+      />
+    ));
+
+    submit?.();
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledOnce());
+    expect(mocks.sendToUsers).toHaveBeenCalledWith(
+      expect.objectContaining({ users: ['macro|new@example.com'] })
+    );
+    expect(setChannelPermissions).toHaveBeenCalledWith('dm-1', 'edit');
   });
 });
 

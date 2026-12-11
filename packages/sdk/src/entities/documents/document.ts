@@ -1,4 +1,5 @@
 import type { PropertyTargetEntityType as PropertyEntityType } from '../../../generated/properties/types.gen';
+import type { DocumentSearchResponseItem } from '../../../generated/search/types.gen';
 import type {
   DocumentTeamShareResponse,
   EntityAppearance,
@@ -21,18 +22,19 @@ import {
 } from '../../mentions';
 import {
   iterate,
-  MacroApiError,
-  MacroError,
+  RoxApiError,
+  RoxError,
   mapConcurrently,
   paginate,
   unwrap,
 } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import { rejectUnknownOptions } from '../../utils/options';
 import { Canvas } from '../canvases/canvas';
 import type { Channel } from '../channels/channel';
 import { shareWithChannel } from '../channels/share';
 import { PropertiedEntity } from '../entity';
+import { StaticImage } from '../images/image';
 import {
   MessageThread,
   type TimelineOptions,
@@ -64,6 +66,7 @@ import type {
   PresentationCopy,
   PresentationEditOperation,
   PresentationEditResult,
+  PresentationRender,
   WordEditOperation,
   WordEditOptions,
 } from './office-files';
@@ -76,10 +79,24 @@ import { DocumentVersion } from './version';
 
 type DocumentDetail = GetDocumentResponses[200]['data']['documentMetadata'];
 
+/**
+ * The detail fields a document search hit carries, for seeding its handle:
+ * the name it matched on, its owner and its file type.
+ */
+export function searchHitDetail(
+  hit: DocumentSearchResponseItem,
+): Partial<DocumentDetail> {
+  return {
+    documentName: hit.document_name,
+    owner: hit.owner_id,
+    fileType: hit.file_type,
+  };
+}
+
 /** Thread reads in flight at once while `comments()` expands a document's roots. */
 const THREAD_FETCH_CONCURRENCY = 8;
 
-/** File types whose content lives in Rox's editors, not in a stored file. */
+/** File types whose content lives in Macro's editors, not in a stored file. */
 const NATIVE_FILE_TYPES = new Set(['md', 'canvas', 'spreadsheet']);
 
 /** One of a document's comment threads: its state and its comments. */
@@ -91,7 +108,7 @@ export interface CommentThread {
 }
 
 /**
- * A Rox document. Can be dropped into a {@link msg} template to render an
+ * A Macro document. Can be dropped into a {@link msg} template to render an
  * inline link to the document.
  */
 export class Document
@@ -266,13 +283,13 @@ export class Document
   }
 
   /** A handle to a document by id. Details load on first access. */
-  static byId(client: MacroClient, id: string): Document {
+  static byId(client: RoxClient, id: string): Document {
     return new Document(client, id);
   }
 
   /** Create a markdown document. */
   static async create(
-    client: MacroClient,
+    client: RoxClient,
     opts: { name: string; markdown?: string; project?: Project },
   ): Promise<Document> {
     rejectUnknownOptions('documents.create', opts, {
@@ -298,7 +315,7 @@ export class Document
    * any markdown area.
    */
   static async createSnippet(
-    client: MacroClient,
+    client: RoxClient,
     opts: { name: string; markdown?: string; project?: Project },
   ): Promise<Document> {
     rejectUnknownOptions('documents.createSnippet', opts, {
@@ -320,12 +337,12 @@ export class Document
   }
 
   /**
-   * Create a skill: a markdown document containing instructions that AI reads
-   * and follows when the skill is referenced in an AI input, or when a request
-   * matches its `description`.
+   * Create a skill: markdown instructions that AI reads and follows. AI
+   * follows them when the skill is referenced in an AI input, or when a
+   * request matches its `description`.
    */
   static async createSkill(
-    client: MacroClient,
+    client: RoxClient,
     opts: {
       name: string;
       description: string;
@@ -355,7 +372,7 @@ export class Document
 
   /** The user's recent documents, most recent first, auto-paginated; `maxItems` caps the total. */
   static recent(
-    client: MacroClient,
+    client: RoxClient,
     opts?: { pageSize?: number; fileType?: string; maxItems?: number },
   ): AsyncGenerator<Document> {
     const limit = opts?.pageSize ?? 50;
@@ -394,7 +411,7 @@ export class Document
    * filtered out here. Page through the whole trash with
    * {@link Document.trashed}.
    */
-  static async recentlyDeleted(client: MacroClient): Promise<Document[]> {
+  static async recentlyDeleted(client: RoxClient): Promise<Document[]> {
     const { data } = unwrap(await client.storage.recentlyDeleted({}));
     return data.items
       .filter((i) => i.type === 'document')
@@ -407,7 +424,7 @@ export class Document
    * are filtered out, so a page can yield fewer documents.
    */
   static trashed(
-    client: MacroClient,
+    client: RoxClient,
     opts?: { pageSize?: number; maxItems?: number },
   ): AsyncGenerator<Document> {
     return iterate('documents.trashed', opts, { pageSize: true }, () =>
@@ -592,7 +609,7 @@ export class Document
   async bytes(): Promise<Uint8Array<ArrayBuffer>> {
     const fileType = await this.fileType();
     if (fileType && NATIVE_FILE_TYPES.has(fileType))
-      throw new MacroError(
+      throw new RoxError(
         `a native ${fileType} document has no stored file; read it with content()`,
       );
     return new Uint8Array(await (await this.download()).arrayBuffer());
@@ -607,7 +624,7 @@ export class Document
     );
     const res = await fetch(presigned_url);
     if (!res.ok)
-      throw new MacroApiError(res.status, {
+      throw new RoxApiError(res.status, {
         message: 'failed to download document content',
       });
     return res;
@@ -703,8 +720,10 @@ export class Document
   }
 
   /**
-   * Read a PowerPoint (.pptx) deck as text: slide size, layouts, theme
-   * colors, and every slide's id, layout and shapes (ids, kinds, positions
+   * Read a PowerPoint (.pptx) deck as text.
+   *
+   * The text has the slide size, layouts, theme colors, and every slide's
+   * id, layout and shapes (ids, kinds, positions
    * and sizes in points, text by paragraph, tables, charts, pictures,
    * effects, links, animations), plus sections, masters and layouts, SmartArt,
    * equations, comment threads and speaker notes.
@@ -727,9 +746,10 @@ export class Document
   }
 
   /**
-   * Edit a PowerPoint (.pptx) deck with an ordered batch of 1 to 100
-   * operations, applied atomically and saved as a new version: if any
-   * operation fails, nothing is saved.
+   * Edit a PowerPoint (.pptx) deck with a batch of operations.
+   *
+   * The 1 to 100 operations apply in order, atomically, and are saved as a
+   * new version: if any operation fails, nothing is saved.
    *
    * Call {@link readPresentation} first and address slides and shapes by its
    * ids. Positions and sizes are in points from the slide's top-left corner;
@@ -767,8 +787,10 @@ export class Document
   }
 
   /**
-   * Create a new presentation from this deck with `operations` (at most 100,
-   * none for a plain copy) applied to the copy; this deck is left unchanged.
+   * Copy this deck as a new presentation, optionally edited.
+   *
+   * `operations` (at most 100, none for a plain copy) apply to the copy;
+   * this deck is left unchanged.
    * Use it for a translation, a variant or a copy to rework: when
    * translating, cover every text shape, table cell, chart title and speaker
    * note.
@@ -801,6 +823,48 @@ export class Document
       created,
       structureChanged,
       changedSlides,
+    };
+  }
+
+  /**
+   * Render slides of a PowerPoint (.pptx) deck as PNGs.
+   *
+   * The same engine as the editor draws them, to check layout, overflowing
+   * or overlapping text, alignment and contrast, which
+   * {@link readPresentation} cannot show.
+   *
+   * Pass 1-based `slides` (at most 8 are rendered; omit for the first 8).
+   * One or two slides get an image each; three to eight share sheets of up
+   * to four slides in two columns, left to right then top to bottom. The
+   * images are the caller's static files.
+   *
+   * @example Look at the slides you just edited, in an agent session's ExecuteCode.
+   * ```js
+   * const { images } = await document.renderPresentation({ slides: [2, 3] });
+   * return {
+   *   data: { slides: images.map(({ slides }) => slides) },
+   *   images: images.map(({ image }) => image),
+   * };
+   * ```
+   *
+   * @write
+   */
+  async renderPresentation(
+    options: { slides?: number[] } = {},
+  ): Promise<PresentationRender> {
+    const { slideCount, images, omitted } = unwrap(
+      await this.client.storage.renderPresentation({
+        path: { document_id: this.id },
+        body: { slides: options.slides },
+      }),
+    );
+    return {
+      slideCount,
+      images: images.map(({ fileId, width, height, slides }) => ({
+        image: StaticImage.byId(this.client, fileId, { width, height }),
+        slides,
+      })),
+      omitted,
     };
   }
 
@@ -1046,22 +1110,35 @@ export class Document
   }
 
   /**
-   * Add a comment. Starts a new unanchored thread, or replies to an existing
-   * one when `threadId` (the thread's root comment id) is given.
+   * Add a comment; `silent: true` notifies nobody. Starts a new unanchored
+   * thread, or replies to an existing one when `threadId` (the thread's root
+   * comment id) is given.
    *
    * @param body - Plain text, or a rich body composed with {@link msg}.
+   * @param opts.silent - Send no push, email or inbox entry to anyone, owner,
+   *   assignees and mentioned people included; the comment still appears in
+   *   the discussion. Needs the same access as any comment.
    * @returns The created comment.
+   *
+   * @example Link a worker session from its task without notifying anyone.
+   * ```js
+   * await task.comment(msg`Worker session: ${session}`, { silent: true });
+   * ```
    *
    * @write
    */
   async comment(
     body: string | RichMessage,
-    opts?: { threadId?: string },
+    opts?: { threadId?: string; silent?: boolean },
   ): Promise<Comment> {
     const created = await this.mutate((c) =>
       c.storage.entityMessageCreate({
         path: { parent_type: 'document', parent_id: this.id },
-        body: { ...toBody(body), thread_id: opts?.threadId ?? null },
+        body: {
+          ...toBody(body),
+          thread_id: opts?.threadId ?? null,
+          notification_policy: opts?.silent ? 'Silent' : 'Default',
+        },
       }),
     );
     return Comment.from(this.client, this.id, created);
@@ -1078,7 +1155,7 @@ export class Document
    * quote is placed. Needs comment access. Reply in the thread with
    * `comment.reply()`.
    *
-   * Comments stay in Rox and are not written into a Word file.
+   * Comments stay in Macro and are not written into a Word file.
    *
    * @param body - Plain text, or a rich body composed with {@link msg}.
    * @returns The comment and the text it is anchored to.
@@ -1208,9 +1285,10 @@ export class Document
   }
 
   /**
-   * The document's URL in the Rox web app. A native canvas or spreadsheet
-   * whose detail has loaded links to its own editor; use `canvas().webUrl()`
-   * or `documents.spreadsheet()` when it has not.
+   * The document's URL in the Macro web app. A native canvas or spreadsheet
+   * whose detail has loaded, or whose listing or search hit gave its file
+   * type, links to its own editor; use `canvas().webUrl()` or
+   * `documents.spreadsheet()` otherwise.
    *
    * @readonly
    */
@@ -1230,7 +1308,8 @@ export class Document
   static search = entitySearch({
     filters: { document_filters: {} },
     type: 'document',
-    make: (client, hit) => new Document(client, hit.document_id),
+    make: (client, hit) =>
+      new Document(client, hit.document_id).withListed(searchHitDetail(hit)),
   });
 
   /**

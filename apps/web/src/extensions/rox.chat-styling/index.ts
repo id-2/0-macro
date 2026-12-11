@@ -4,7 +4,7 @@ import {
   defineExtension,
   type ExtensionManifest,
   type Host,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import manifest from './rox-extension.json';
 import { ChatStylingController } from './styling';
 import { SettingsPage, StylePreviewPanel } from './views';

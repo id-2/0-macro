@@ -7,8 +7,10 @@
 
 import type { AccessLevel } from './accessLevel';
 import type { InitiativeDetailAppearance } from './initiativeDetailAppearance';
+import type { InitiativeDetailFolderId } from './initiativeDetailFolderId';
+import type { InitiativeDetailParentFolderId } from './initiativeDetailParentFolderId';
 import type { InitiativeId } from './initiativeId';
-import type { MacroUserIdStr } from './macroUserIdStr';
+import type { RoxUserIdStr } from './macroUserIdStr';
 import type { SharePermissionV2 } from './sharePermissionV2';
 
 /**
@@ -18,14 +20,18 @@ export interface InitiativeDetail {
   appearance?: InitiativeDetailAppearance;
   /** When the initiative was created. */
   createdAt: string;
+  /** Backing folder (`"Project".id`) storing files and subfolders for this project. */
+  folderId?: InitiativeDetailFolderId;
   /** Opaque identifier. */
   id: InitiativeId;
   /** Member user ids. The owner is never stored here. */
-  memberIds: MacroUserIdStr[];
+  memberIds: RoxUserIdStr[];
   /** Display name. */
   name: string;
   /** Owner of the initiative. */
-  ownerId: MacroUserIdStr;
+  ownerId: RoxUserIdStr;
+  /** Parent Drive folder (`"Project".id`) containing this project, if nested. */
+  parentFolderId?: InitiativeDetailParentFolderId;
   /** Current share permission. */
   sharePermission: SharePermissionV2;
   /** Task ids currently assigned to the initiative. */

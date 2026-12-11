@@ -3,8 +3,8 @@
 ## 1. What Already Existed in Rox (`0-macro` at `6d6de5ef`)
 
 - **Web & Desktop**: SolidJS + Bun + Tauri (`apps/web`, `apps/web/tauri`), shared routes, split panels (`globalSplitManager`), command palette, settings tabs, `dynamic_ui` widgets, 21-language i18n (`t()`), and Passwords team vault (`crates/passwords` + OpenBao).
-- **Backend**: Rust workspace (`crates/`, `services/document_storage_service`, `services/agent_harness_service`), PostgreSQL migrations (`crates/macro_db_client/migrations/`), `macro_authorization` (human sessions, bot/routine attribution), `entity_access`, `ai_usage` billing (`SessionBilling`).
-- **Agent runtime**: `coding_agent_worker` (`roxd`), `agent_runtime_protocol`, `hosted_runtimes`, `ai_toolset`, `macro_internal` MCP, `agent_session_source` (with unused `acting_session_id` column), `agent_session.task_id`.
+- **Backend**: Rust workspace (`crates/`, `services/document_storage_service`, `services/agent_harness_service`), PostgreSQL migrations (`crates/rox_db_client/migrations/`), `rox_authorization` (human sessions, bot/routine attribution), `entity_access`, `ai_usage` billing (`SessionBilling`).
+- **Agent runtime**: `coding_agent_worker` (`roxd`), `agent_runtime_protocol`, `hosted_runtimes`, `ai_toolset`, `rox_internal` MCP, `agent_session_source` (with unused `acting_session_id` column), `agent_session.task_id`.
 
 ## 2. Behavior Adapted from DeepSeek Harness and bb
 
@@ -21,6 +21,6 @@
 
 ## 4. Authoring & Curator Workflow
 
-- **SDK & validation**: `@macro-inc/extension-sdk` (`packages/extension-sdk/`) generated from `crates/extension_manifest`; test host via `createTestHost`; entry table via `bun --cwd apps/web run gen-extension-entries`.
+- **SDK & validation**: `@rox-one/extension-sdk` (`packages/extension-sdk/`) generated from `crates/extension_manifest`; test host via `createTestHost`; entry table via `bun --cwd apps/web run gen-extension-entries`.
 - **Control package**: `rox.control-package` (`apps/web/src/extensions/rox.control-package/`) proves a package with command, panel, and event handler connects without modifying host business logic and is excluded from the 50-package catalog index.
 - **Curator CLI**: `cargo run -p extension_catalog --bin extension-catalog -- <build|publish|sign|verify|revoke|check>` manages deterministic release packaging, Ed25519 signing, verification, and revocation; `node scripts/verify-50-catalog.mjs --strict` verifies exact 50-ID parity across inputs, release artifacts, signed index, API, and UI.

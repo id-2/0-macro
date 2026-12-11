@@ -4,8 +4,8 @@ import { MarkdownShell } from '@core/component/LexicalMarkdown/builder/MarkdownS
 import { NotificationRenderer } from '@core/component/NotificationRenderer';
 import { formatDate } from '@core/util/date';
 import { NotificationRow } from '@entity';
-import { Telemetry } from '@macro-inc/observability';
-import { Button } from '@ui';
+import { Telemetry } from '@rox-one/observability';
+import { Button, Skeleton } from '@ui';
 import {
   type Component,
   createEffect,
@@ -173,7 +173,9 @@ function BrowserFormat(props: { notification: UnifiedNotification }) {
       <Show
         when={browserNotif()}
         fallback={
-          <div class="text-ink-muted text-sm animate-pulse">Loading...</div>
+          <Skeleton.Root label="Loading notification">
+            <Skeleton.Text lines={3} />
+          </Skeleton.Root>
         }
       >
         <div class="space-y-6">
@@ -608,13 +610,12 @@ function PlaygroundContent() {
     <Show
       when={!isLoading()}
       fallback={
-        <div class="h-screen flex items-center justify-center bg-surface">
-          <div class="text-center">
-            <div class="text-lg text-ink-muted animate-pulse mb-2">
-              Loading notifications...
-            </div>
-            <div class="text-xs text-ink-extra-muted">Fetching from server</div>
-          </div>
+        <div class="h-screen bg-surface">
+          <Skeleton.List
+            label="Loading notifications"
+            variant="entity"
+            count={10}
+          />
         </div>
       }
     >

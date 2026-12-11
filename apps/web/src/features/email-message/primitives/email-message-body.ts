@@ -1,6 +1,6 @@
 import { deepEqual } from '@core/util/compareUtils';
-import { prepareEmailBody } from '@macro-inc/email-renderer';
-import { mountEmailBody } from '@macro-inc/email-renderer/browser';
+import { prepareEmailBody } from '@rox-one/email-renderer';
+import { mountEmailBody } from '@rox-one/email-renderer/browser';
 import {
   type Accessor,
   createEffect,
@@ -20,7 +20,7 @@ export interface EmailMessageBodyProps {
   setFocusedMessageId: (messageId: string | undefined) => void;
   showFullContent?: boolean;
   isFocused: boolean;
-  /** Load Rox read-receipt pixels, so viewing this copy counts as an open. */
+  /** Load Macro read-receipt pixels, so viewing this copy counts as an open. */
   showReadReceiptPixel?: boolean;
 }
 
@@ -55,7 +55,7 @@ export function createEmailMessageBody(
       showFullContent: props.showFullContent,
       normalizeFonts:
         props.isPersonal &&
-        !props.message.from?.email?.toLowerCase().endsWith('@rox.one'),
+        !props.message.from?.email?.toLowerCase().endsWith('@macro.com'),
       hiddenPixels: hiddenPixels(),
     }),
     undefined,

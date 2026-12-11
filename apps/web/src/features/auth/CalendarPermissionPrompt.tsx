@@ -2,7 +2,7 @@ import { t } from '@app/lib/i18n';
 import { useKeyedPersistentToasts } from '@core/component/Toast/useKeyedPersistentToasts';
 import { useUserId } from '@core/context/user';
 import { useAddInboxFlow } from '@core/email-link';
-import { isExternalEmailLink } from '@core/email-link/consent';
+import { calendarStoppedSyncing } from '@core/email-link/consent';
 import { fireAndForget } from '@core/util/fireAndForget';
 import CalendarIcon from '@icon/system/regular/calendar.svg';
 import { useEmailLinksQuery } from '@queries/email/link';
@@ -15,7 +15,7 @@ import { useEmailLinksQuery } from '@queries/email/link';
  * grant to the existing link, which kicks off the calendar backfill.
  *
  * Only the viewer's own inboxes are prompted. The links list also carries
- * inboxes another Rox user delegated to the viewer; whether that user's
+ * inboxes another Macro user delegated to the viewer; whether that user's
  * calendar syncs is theirs to decide, as in the calendar settings.
  *
  * Inboxes that also need a full reconnect are skipped so the two prompts don't
@@ -24,6 +24,10 @@ import { useEmailLinksQuery } from '@queries/email/link';
  * Inboxes whose calendar the user turned off are also skipped — that reads as
  * missing calendar permission too, and nagging someone to re-enable what they
  * just removed is the one thing this prompt must never do.
+ *
+ * An inbox whose calendar used to sync and lost its capability
+ * ({@link calendarStoppedSyncing}) is asked to reconnect instead, under its own
+ * dismissal, since its events are gone.
  *
  * Closing the prompt sticks across reloads. Nothing is broken while calendar
  * is off, so re-asking every load is just nagging — Settings › Email keeps a
@@ -36,32 +40,48 @@ export function CalendarPermissionPrompt() {
 
   useKeyedPersistentToasts({
     items: () =>
-      (linksQuery.isSuccess ? linksQuery.data.links : [])
-        .filter(isExternalEmailLink)
-        .filter(
-          (link) =>
-            link.macro_id === userId() &&
-            link.needs_calendar_permission &&
-            !link.needs_reauth &&
-            !link.calendar_disabled
-        ),
-    key: (link) => link.id,
+      (linksQuery.isSuccess ? linksQuery.data.links : []).filter(
+        (link) =>
+          link.macro_id === userId() &&
+          link.provider !== 'IMAP' &&
+          link.needs_calendar_permission &&
+          !link.needs_reauth &&
+          !link.calendar_disabled
+      ),
+    // A calendar that stopped syncing is a new ask: an "Enable calendar"
+    // dismissed months ago must not hide it.
+    key: (link) =>
+      calendarStoppedSyncing(link) ? `stopped:${link.id}` : link.id,
     persistKey: 'macro:calendar-prompt:dismissed',
     // Until the links and the viewer's id resolve, the empty list
     // above means "don't know yet", not "no inbox needs this" — stored
     // dismissals must survive that window.
     itemsLoaded: () => linksQuery.isSuccess && userId() !== undefined,
+    // Read as the toast renders, so a language that arrives or changes
+    // after the prompt opens reaches its title and buttons too.
     toast: (link, dismiss) => ({
-      title: 'Enable calendar',
+      get title() {
+        return calendarStoppedSyncing(link)
+          ? t('calendarPrompt.stoppedTitle')
+          : t('calendarPrompt.enableTitle');
+      },
       icon: CalendarIcon,
       color: 'var(--color-accent)',
-      dismissLabel: t('common.notNow'),
+      get dismissLabel() {
+        return t('calendarPrompt.notNow');
+      },
       content(): string {
-        return `Rox can now sync your calendar. Grant calendar access for ${link.email_address} to turn it on.`;
+        return calendarStoppedSyncing(link)
+          ? t('calendarPrompt.stoppedContent', { email: link.email_address })
+          : t('calendarPrompt.enableContent', { email: link.email_address });
       },
       actions: [
         {
-          label: 'Grant access',
+          get label() {
+            return calendarStoppedSyncing(link)
+              ? t('calendarPrompt.stoppedAction')
+              : t('calendarPrompt.enableAction');
+          },
           onClick: () => {
             // Suppress re-prompting until the grant upgrades; on native the
             // page stays mounted while the OAuth flow runs.

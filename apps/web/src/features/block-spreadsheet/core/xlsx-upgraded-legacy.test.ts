@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { initSync } from '@ironcalc/wasm';
-import { createInitializedSpreadsheetCalculator } from '@macro-inc/spreadsheet/calculation';
+import { createInitializedSpreadsheetCalculator } from '@rox-one/spreadsheet/calculation';
 import {
   importSpreadsheetSheets,
   readSpreadsheetWorkbook,
-} from '@macro-inc/spreadsheet/workbook-document';
+} from '@rox-one/spreadsheet/workbook-document';
 import ExcelJS from 'exceljs';
 import { LoroDoc } from 'loro-crdt';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -64,11 +64,11 @@ describe('workbook upgraded from a legacy .xls', () => {
       bold: true,
       fillColor: '#DDEBF7',
     });
-    // `#,##0.00` imports as Rox's thousands-separated number format.
+    // `#,##0.00` imports as Macro's thousands-separated number format.
     expect(budget.cells.B15).toMatchObject({ format: 'number', decimals: 2 });
     expect(budget.metadata?.merges).toEqual(['F1:H1']);
     expect(imported.warnings).toEqual([
-      'Merged ranges are shown as individual cells in Rox and restored on Excel export when their covered cells remain empty.',
+      'Merged ranges are shown as individual cells in Macro and restored on Excel export when their covered cells remain empty.',
     ]);
   });
 

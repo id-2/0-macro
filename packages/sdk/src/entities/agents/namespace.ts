@@ -1,6 +1,11 @@
 import { unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import { Agent, type AgentOptions, agentBody } from './agent';
+import {
+  type ConversationDefaults,
+  readConversationDefaults,
+  writeConversationDefaults,
+} from './conversation-defaults';
 
 /**
  * A coding agent the caller can start a session as right now: a built-in
@@ -16,19 +21,19 @@ export type CodingAgent = {
   description: string | undefined;
   /** Saved guidance on its repositories and specialties; empty for built-ins. */
   instructions: string;
-  /** Runtime its sessions run on, e.g. `cursor` or `roxd`. */
+  /** Runtime its sessions run on, e.g. `cursor` or `macrod`. */
   harness: string;
   /** Default model, absent when the runtime chooses. */
   model: string | undefined;
 };
 
 /**
- * Agent personas: the built-in ones Rox ships and the agents the user configures.
+ * Agent personas: the built-in ones Macro ships and the agents the user configures.
  *
- * @routing Use when the user wants to pick, read or change one of their Rox agent personas: its instructions, model, runtime, channels, apps or hosts; not any request the user asks you, the agent, to carry out.
+ * @routing Use when the user wants to pick, read or change one of their Macro agent personas: its instructions, model, runtime, channels, apps or hosts; not any request the user asks you, the agent, to carry out.
  */
 export class AgentNamespace {
-  constructor(private readonly client: MacroClient) {}
+  constructor(private readonly client: RoxClient) {}
 
   /**
    * A lazy handle to a configurable agent. Get handles from
@@ -93,5 +98,28 @@ export class AgentNamespace {
         await this.client.storage.createAgent({ body: agentBody(options) }),
       ),
     );
+  }
+
+  /**
+   * Where the caller's new chat and coding conversations start. A mode is
+   * `undefined` until chosen; an `undefined` agent is Macro's own agent, and
+   * an `undefined` model follows the agent's own default.
+   *
+   * @readonly
+   */
+  conversationDefaults(): Promise<ConversationDefaults> {
+    return readConversationDefaults(this.client);
+  }
+
+  /**
+   * Replace where new chat and coding conversations start; `undefined` clears a mode.
+   *
+   * @write
+   * @idempotent
+   */
+  setConversationDefaults(
+    defaults: ConversationDefaults,
+  ): Promise<ConversationDefaults> {
+    return writeConversationDefaults(this.client, defaults);
   }
 }

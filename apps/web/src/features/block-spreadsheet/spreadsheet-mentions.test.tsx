@@ -1,7 +1,7 @@
 import {
   cellTextParts,
   encodeCellMention,
-} from '@macro-inc/spreadsheet/cell-mentions';
+} from '@rox-one/spreadsheet/cell-mentions';
 import { cleanup, render, screen } from '@solidjs/testing-library';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -35,7 +35,7 @@ afterEach(cleanup);
 
 it('turns a routine link into a rendered mention chip instead of exposing its encoding', () => {
   const value = linkMentions(
-    'https://rox.one/app/routines/routine-1',
+    'https://macro.com/app/routines/routine-1',
     () => ({
       block: 'routine',
       id: 'routine-1',

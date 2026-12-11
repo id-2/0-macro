@@ -1,11 +1,11 @@
 import type { CompletionContext } from '@ironcalc/wasm';
-import { escapedColumnName } from '@macro-inc/spreadsheet/structured-references';
+import { escapedColumnName } from '@rox-one/spreadsheet/structured-references';
 import catalog from './formula-functions.json';
 
 // Adapted from IronCalc's function catalog at the vendored engine's upstream
 // commit (vendor/ironcalc/upstream.json). See the adjacent MIT license.
-// HYPERLINK is left out (Rox shows its text); AGGREGATE and GETPIVOTDATA are
-// Rox's additions.
+// HYPERLINK is left out (Macro shows its text); AGGREGATE and GETPIVOTDATA are
+// Macro's additions.
 export type FormulaFunction = {
   args: string[][];
   description: string;

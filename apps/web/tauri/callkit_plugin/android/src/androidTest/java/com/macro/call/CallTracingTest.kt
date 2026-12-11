@@ -86,7 +86,7 @@ class CallTracingTest {
         try {
             val id = UUID.randomUUID().toString()
             val microphoneGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-            context.getSharedPreferences("macro_push", Context.MODE_PRIVATE).edit().putString("recipient", "trace-test-recipient").commit()
+            context.getSharedPreferences("rox_push", Context.MODE_PRIVATE).edit().putString("recipient", "trace-test-recipient").commit()
             if (Build.VERSION.SDK_INT >= 33) shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
             if (Build.VERSION.SDK_INT >= 34) shell("appops set ${context.packageName} USE_FULL_SCREEN_INTENT deny")
             instrumentation.runOnMainSync {
@@ -96,7 +96,7 @@ class CallTracingTest {
                     put("callId", id); put("channelId", "trace-test-channel")
                     put("channelName", "Private channel marker"); put("callerName", "Private caller marker")
                     put("livekitServerUrl", "wss://unused.invalid"); put("livekitToken", "secret-token-marker")
-                    put("ringStatusUrl", "https://unavailable-call-test.rox.one/status")
+                    put("ringStatusUrl", "https://unavailable-call-test.macro.com/status")
                     headers.forEach { (key, value) -> put(key, value) }
                 }
                 Calls.receive(context, mapOf("recipientId" to "trace-test-recipient", "payload" to payload.toString()), System.currentTimeMillis())
@@ -150,7 +150,7 @@ class CallTracingTest {
                 val nextPayload = JSONObject().apply {
                     put("callId", nextId); put("channelId", "trace-test-channel")
                     put("channelName", "Private channel marker"); put("livekitServerUrl", "wss://unused.invalid")
-                    put("livekitToken", "secret-token-marker"); put("ringStatusUrl", "https://unavailable-call-test.rox.one/status")
+                    put("livekitToken", "secret-token-marker"); put("ringStatusUrl", "https://unavailable-call-test.macro.com/status")
                     headers.forEach { (key, value) -> put(key, value) }
                 }
                 Calls.receive(context, mapOf("recipientId" to "trace-test-recipient", "payload" to nextPayload.toString()), System.currentTimeMillis())
@@ -171,7 +171,7 @@ class CallTracingTest {
                 val nextPayload = JSONObject().apply {
                     put("callId", UUID.randomUUID().toString()); put("channelId", "trace-test-channel")
                     put("livekitServerUrl", "wss://unused.invalid"); put("livekitToken", "secret-token-marker")
-                    put("ringStatusUrl", "https://unavailable-call-test.rox.one/status")
+                    put("ringStatusUrl", "https://unavailable-call-test.macro.com/status")
                     headers.forEach { (key, value) -> put(key, value) }
                 }
                 Calls.receive(context, mapOf("recipientId" to "trace-test-recipient", "payload" to nextPayload.toString()), System.currentTimeMillis())
@@ -197,7 +197,7 @@ class CallTracingTest {
         } finally {
             instrumentation.runOnMainSync { Calls.end(context); CallTracing.configure(context, null, "test") }
             if (Build.VERSION.SDK_INT >= 34) shell("appops set ${context.packageName} USE_FULL_SCREEN_INTENT default")
-            context.getSharedPreferences("macro_push", Context.MODE_PRIVATE).edit().clear().commit()
+            context.getSharedPreferences("rox_push", Context.MODE_PRIVATE).edit().clear().commit()
             status.close(); backend.close(); collector.close()
         }
     }

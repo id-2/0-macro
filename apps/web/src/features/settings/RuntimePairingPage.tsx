@@ -8,6 +8,7 @@ import {
 } from '@queries/harnesses/harnesses';
 import { useCurrentTeamQuery } from '@queries/team/teams';
 import { Button, Checkbox } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
 import { createEffect, createSignal, Match, Show, Switch } from 'solid-js';
 import { RuntimeSetupSteps } from './components/runtime-setup-steps';
 import { ChoiceRow, SettingsPage, SettingsSurface } from './primitives';
@@ -29,7 +30,7 @@ function expiresInMinutes(expiresAt: string): number {
 }
 
 /**
- * Page that walks the user through approving a roxd pairing request:
+ * Page that walks the user through approving a macrod pairing request:
  * enter the printed code, review the request, and approve it as a private or
  * team runtime.
  */
@@ -131,7 +132,7 @@ export function RuntimePairingPage(props: {
           <Switch>
             <Match when={approved()}>
               <p class="text-sm leading-5 text-ink-muted">
-                Machine connected. roxd will finish pairing automatically.
+                Machine connected. macrod will finish pairing automatically.
               </p>
             </Match>
 
@@ -161,7 +162,7 @@ export function RuntimePairingPage(props: {
                       {pairing().code}
                     </div>
                     <p class="text-xs text-ink-muted">
-                      Confirm this matches the code roxd printed.
+                      Confirm this matches the code macrod printed.
                     </p>
                   </div>
 
@@ -247,7 +248,9 @@ export function RuntimePairingPage(props: {
             </Match>
 
             <Match when={committedCode()}>
-              <p class="text-sm text-ink-muted">Looking up pairing code…</p>
+              <Skeleton.Root label="Looking up pairing code">
+                <Skeleton.Text lines={2} size="sm" widths={['1/2', '1/3']} />
+              </Skeleton.Root>
             </Match>
 
             <Match when>
@@ -280,7 +283,7 @@ export function RuntimePairingPage(props: {
                     id="harness-pairing-code-help"
                     class="text-xs text-ink-extra-muted"
                   >
-                    Already configured? Press <kbd>p</kbd> in roxd to get a
+                    Already configured? Press <kbd>p</kbd> in macrod to get a
                     new code.
                   </p>
                 </div>

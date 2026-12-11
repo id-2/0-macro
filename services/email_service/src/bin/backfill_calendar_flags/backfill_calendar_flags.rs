@@ -11,7 +11,7 @@
 //! - `DATABASE_URL`: The connection string for the PostgreSQL database.
 //!
 //! ## Optional Environment Variables:
-//! - `MACRO_IDS`: Comma-separated macro IDs to backfill. When unset, every
+//! - `ROX_IDS`: Comma-separated macro IDs to backfill. When unset, every
 //!   user with an email link is processed.
 //! - `CONCURRENCY`: Number of users processed concurrently (defaults to 10).
 
@@ -20,13 +20,13 @@ mod process;
 
 use anyhow::Context;
 use futures::stream::{self, StreamExt};
-use macro_entrypoint::MacroEntrypoint;
+use rox_entrypoint::RoxEntrypoint;
 use sqlx::postgres::PgPoolOptions;
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     println!("Loading configuration...");
-    MacroEntrypoint::default().init();
+    RoxEntrypoint::default().init();
     let config = config::Config::from_env().context("Failed to load configuration")?;
 
     println!("Connecting to the database...");

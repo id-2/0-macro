@@ -1,15 +1,15 @@
-use email::domain::{
-    mailbox::{MailboxError, catalog::*},
-    models::EmailBackfillStatus,
+use email_types::service::backfill::BackfillJobStatus;
+use rox_user_id::user_id::RoxUserIdStr;
+use {
+    email_core::mailbox::MailboxError, email_core::mailbox::catalog::*,
+    email_core::models::EmailBackfillStatus,
 };
-use macro_user_id::user_id::MacroUserIdStr;
-use models_email::service::backfill::BackfillJobStatus;
 
 pub struct PgInboxCatalog(pub sqlx::PgPool);
 impl InboxCatalogRepository for PgInboxCatalog {
     async fn accessible_details(
         &self,
-        actor: &MacroUserIdStr<'_>,
+        actor: &RoxUserIdStr<'_>,
     ) -> Result<Vec<InboxCatalogFacts>, MailboxError> {
         Ok(
             email_db_client::links::get::fetch_inbox_details_for_macro_id(&self.0, actor)
@@ -18,6 +18,8 @@ impl InboxCatalogRepository for PgInboxCatalog {
                 .into_iter()
                 .map(|inbox| InboxCatalogFacts {
                     link: inbox.link,
+                    mailbox_issue: inbox.mailbox_issue,
+                    unreadable_messages: inbox.unreadable_messages,
                     settings: inbox.settings,
                     latest_backfill_status: inbox.latest_backfill_status.map(
                         |status| match status {
@@ -32,6 +34,8 @@ impl InboxCatalogRepository for PgInboxCatalog {
                     granted_scopes: inbox.provider_granted_scopes,
                     calendar_disabled: inbox.calendar_disabled,
                     has_calendar_data: inbox.has_calendar_data,
+                    mailbox_unavailable: inbox.mailbox_unavailable,
+                    removing: inbox.removing,
                 })
                 .collect(),
         )

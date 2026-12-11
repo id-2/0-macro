@@ -2,7 +2,7 @@ import { t } from '@app/lib/i18n';
 import { FloatRegion } from '@components/app/mobile/float-regions/FloatRegion';
 import { isMobile } from '@core/mobile/isMobile';
 import { virtualKeyboardVisible } from '@core/mobile/virtualKeyboard';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { useLiveCallRecordQuery } from '@queries/call/call';
 import { Button, cn } from '@ui';
@@ -19,6 +19,7 @@ export function MobileCallIsland() {
     isMobile() &&
     !!call?.isInCall() &&
     !companion.inCallView() &&
+    !companion.inChannel() &&
     !virtualKeyboardVisible();
   const record = useLiveCallRecordQuery(() =>
     visible() ? (call?.activeCallId() ?? '') : ''
@@ -36,7 +37,7 @@ export function MobileCallIsland() {
     const participant = speaker();
     return (
       participant?.name?.trim() ||
-      getDisplayName(tryMacroId(participant?.identity ?? '')) ||
+      getDisplayName(tryRoxId(participant?.identity ?? '')) ||
       t('calls.you')
     );
   };
@@ -52,7 +53,7 @@ export function MobileCallIsland() {
             <Button
               variant="ghost"
               size="md"
-              class="min-w-0 flex-1 justify-start"
+              class="min-w-0 flex-1 self-stretch justify-start py-2.5"
               aria-label={t('nav.returnToCall')}
               onClick={open}
             >

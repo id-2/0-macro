@@ -162,12 +162,12 @@ export function StepRevision(props: {
           {(problems) => (
             <div role="alert" class="grid min-w-0 gap-1.5">
               <span class="text-sm text-failure">
-                Rewritten, but it doesn’t type-check against Rox’s SDK, so it
+                Rewritten, but it doesn’t type-check against Macro’s SDK, so it
                 can’t be kept. Undo and try saying it differently.
               </span>
               <For each={problems()}>
                 {(problem) => (
-                  <pre class="min-w-0 overflow-auto whitespace-pre-wrap font-mono text-xs text-ink-muted">
+                  <pre class="min-w-0 select-text select-children overflow-auto whitespace-pre-wrap font-mono text-xs text-ink-muted">
                     {problem}
                   </pre>
                 )}
@@ -255,7 +255,7 @@ function CodeChanges(props: { before: string; after: string }) {
   return (
     <pre
       aria-label="Code changes"
-      class="max-h-80 min-w-0 overflow-auto rounded-xl border border-edge-frame bg-control py-2 font-mono text-xs leading-relaxed"
+      class="max-h-80 min-w-0 select-text select-children overflow-auto rounded-xl border border-edge-frame bg-control py-2 font-mono text-xs leading-relaxed"
     >
       <For each={lines()}>
         {(line) => (

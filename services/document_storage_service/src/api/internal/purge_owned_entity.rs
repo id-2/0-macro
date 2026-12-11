@@ -15,9 +15,15 @@ use axum::{
     extract::{Path, Query, State},
     http::StatusCode,
 };
-use entity_registry::{OwnedPurgeOutcome, Owner, PurgeOwnedEntity, RegisteredEntityType};
-use macro_authorization::{InternalOnly, MacroAuthorizationExtractor};
 use uuid::Uuid;
+use {
+    entity_registry_core::OwnedPurgeOutcome, entity_registry_core::Owner,
+    entity_registry_core::PurgeOwnedEntity, entity_registry_core::RegisteredEntityType,
+};
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 use crate::api::context::AuthorizationService;
 
@@ -65,7 +71,7 @@ pub(super) struct OwnerQuery {
 #[tracing::instrument(skip(state, _auth, owner), fields(owner.kind = ?owner.owner_type()))]
 pub(super) async fn handler<D, C, P>(
     State(state): State<OwnedPurgeState<D, C, P>>,
-    _auth: MacroAuthorizationExtractor<AuthorizationService, InternalOnly>,
+    _auth: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     Path((entity_type, entity_id)): Path<(RegisteredEntityType, Uuid)>,
     Query(OwnerQuery { owner }): Query<OwnerQuery>,
 ) -> StatusCode

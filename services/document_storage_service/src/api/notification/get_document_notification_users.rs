@@ -3,9 +3,12 @@ use axum::Json;
 use axum::extract::State;
 use axum::response::Response;
 use axum::{extract::Path, http::StatusCode, response::IntoResponse};
-use macro_authorization::{InternalOnly, MacroAuthorizationExtractor};
-use model::response::GenericErrorResponse;
+use shared_types::response::GenericErrorResponse;
 use sqlx::PgPool;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[derive(serde::Deserialize)]
 pub struct Params {
@@ -30,11 +33,11 @@ pub struct Params {
 #[tracing::instrument(skip(db, _auth))]
 pub async fn handler(
     State(db): State<PgPool>,
-    _auth: MacroAuthorizationExtractor<AuthorizationService, InternalOnly>,
+    _auth: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     Path(Params { document_id }): Path<Params>,
 ) -> Result<Response, Response> {
     let users =
-        macro_db_client::notification::document::get_document_notification_users(&db, &document_id)
+        rox_db_client::notification::document::get_document_notification_users(&db, &document_id)
             .await
             .map_err(|e| {
                 tracing::error!(error=?e, "unable to get document notification users");

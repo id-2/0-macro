@@ -24,7 +24,7 @@ import { PresentedReviewPart } from '../../views/PresentedReviewPart';
 import { DisplayResultsToolCall } from './DisplayResultsToolCall';
 import { EditToolCall } from './EditToolCall';
 import { ExchangeToolCall } from './ExchangeToolCall';
-import { MacroToolCall } from './MacroToolCall';
+import { RoxToolCall } from './RoxToolCall';
 import { OutputToolCall } from './OutputToolCall';
 import { PathsToolCall } from './PathsToolCall';
 import { SearchToolCall } from './SearchToolCall';
@@ -62,8 +62,8 @@ export function ToolCallPart(props: {
   // (see `settledToolStatus`).
   const status = () =>
     settledToolStatus(props.part.status, props.context.inFlight);
-  // The chat block's failed-tool treatment: the same row, faded, with a quiet
-  // trailing label — not a separate error card.
+  // A failed call's row looks like any other; the agent explains what went
+  // wrong in its reply.
   const stopped = () =>
     (props.part.status === 'pending' || props.part.status === 'running') &&
     status() === 'completed';
@@ -71,9 +71,9 @@ export function ToolCallPart(props: {
     id: props.part.id,
     label: toolLabel(props.part.name),
     status: status(),
-    muted: failed(),
+    unsuccessful: failed(),
     stopped: stopped(),
-    trailing: failed() ? 'Failed' : stopped() ? 'Stopped' : undefined,
+    trailing: stopped() ? 'Stopped' : undefined,
   });
 
   // Non-keyed matches preserve the disclosure when a streamed update replaces
@@ -160,7 +160,7 @@ export function ToolCallPart(props: {
               />
             }
           >
-            <MacroToolCall
+            <RoxToolCall
               detail={{
                 kind: 'macro',
                 input: detail().input,
@@ -176,7 +176,7 @@ export function ToolCallPart(props: {
       </Match>
       <Match when={props.part.detail.kind === 'macro' && props.part.detail}>
         {(detail) => (
-          <MacroToolCall
+          <RoxToolCall
             detail={detail()}
             common={common()}
             grouped={!rendersOwnView(props.part)}

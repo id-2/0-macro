@@ -89,7 +89,7 @@ test.describe('connecting a Microsoft account', () => {
         `${stack.info.outlookUrl}/common/oauth2/v2.0/authorize`
       );
       authorization.search = new URLSearchParams({
-        client_id: 'macro-e2e',
+        client_id: 'rox-e2e',
         redirect_uri: back.toString(),
         response_type: 'code',
         scope: 'openid email offline_access Mail.ReadWrite',

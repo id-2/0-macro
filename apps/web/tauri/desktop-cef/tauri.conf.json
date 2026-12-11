@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Rox",
+  "productName": "Macro",
   "version": "../../package.json",
-  "identifier": "com.macro.app.prod",
+  "identifier": "com.rox.one",
   "build": {
     "frontendDist": "../../dist",
     "devUrl": "http://localhost:3000",
@@ -18,11 +18,11 @@
   "app": {
     "windows": [
       {
-        "title": "Rox",
+        "title": "Macro",
         "width": 800,
         "height": 600,
         "resizable": true,
-        "dragDropEnabled": false,
+        "dragDropEnabled": true,
         "decorations": true,
         "titleBarStyle": "Overlay",
         "trafficLightPosition": {
@@ -59,12 +59,14 @@
       "../src-tauri/icons/32x32.png",
       "../src-tauri/icons/128x128.png",
       "../src-tauri/icons/128x128@2x.png",
-      "../src-tauri/icons/macos/Macro.icns"
+      "../src-tauri/icons/macos/Rox.icns"
     ],
     "macOS": {
+      "minimumSystemVersion": "14.0",
       "entitlements": "entitlements.plist",
       "files": {
-        "Resources/Assets.car": "../src-tauri/icons/macos/Assets.car"
+        "Resources/Assets.car": "../src-tauri/icons/macos/Assets.car",
+        "Resources/crash_reporter.cfg": "crash_reporter.cfg"
       },
       "infoPlist": "../src-tauri/icons/macos/Info.plist"
     }

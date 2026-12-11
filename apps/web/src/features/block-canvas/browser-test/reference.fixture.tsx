@@ -1,7 +1,7 @@
 import '../../../index.css';
 import { AnalyticsContextProvider } from '@app/lib/analytics/analytics-context';
 import { PosthogProvider } from '@app/lib/analytics/posthog';
-import { createScene, type ShapeItem, translation } from '@macro-inc/graphics';
+import { createScene, type ShapeItem, translation } from '@rox-one/graphics';
 import { queryClient } from '@queries/client';
 import { QueryClientProvider } from '@tanstack/solid-query';
 import { DragDropProvider } from '@thisbeyond/solid-dnd';
@@ -46,6 +46,7 @@ render(
                 documentId="canvas"
                 file={file}
                 canEdit={editable}
+                decks
                 isNested={!editable}
                 view={editable ? { x: 0, y: 0, scale: 100 } : undefined}
               />

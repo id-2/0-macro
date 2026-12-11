@@ -4,7 +4,7 @@ import {
   type ExtensionManifest,
   type Host,
   type ObjectRef,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { sharedWorktreeRegistry } from '../rox.git-worktrees/model';
 import { parseGitLabMrUrl } from './model';
 import manifest from './rox-extension.json';

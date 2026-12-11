@@ -9,7 +9,7 @@ import {
   type Host,
   type HostEvent,
   type ObjectRef,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { deleteExtensionData, pinTitle } from './model';
 import { closeRefresh, openRefresh, publishRefresh } from './refresh';
 import manifest from './rox-extension.json';

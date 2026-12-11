@@ -8,8 +8,8 @@
 //! inside a single PostgreSQL transaction without waiting on external providers.
 
 use chrono::{DateTime, Utc};
-use macro_db_client::user::handles::{HandleError, claim_handle_for_account_in_tx};
-use macro_user_id::handle::MailboxHandle;
+use rox_db_client::user::handles::{HandleError, claim_handle_for_account_in_tx};
+use rox_user_id::handle::MailboxHandle;
 use sqlx::{PgConnection, PgPool, Row};
 use uuid::Uuid;
 
@@ -460,7 +460,7 @@ pub async fn record_team_created_outbox_in_tx(
 mod tests {
     use std::collections::{BTreeSet, HashMap};
 
-    use macro_db_client::user::handles::{default_reservation_ttl, reserve_handle};
+    use rox_db_client::user::handles::{default_reservation_ttl, reserve_handle};
 
     use super::*;
     use crate::service::provisioning::{ProvisioningState, ResourceKind};

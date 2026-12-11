@@ -1,5 +1,5 @@
 // Client-side model for `rox.agent-browser` (B01).
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export type BrowserSessionState = 'ready' | 'stopped' | 'closed';
 export type BrowserControlState = 'agent' | 'user' | 'revoked';

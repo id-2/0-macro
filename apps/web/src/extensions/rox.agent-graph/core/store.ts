@@ -4,7 +4,7 @@
 // discarded on deactivate. View preferences live in `host.storage` under
 // `prefs/view` so they survive disable/re-enable and are cleared by `deletePackageData`.
 
-import type { Host, ObjectRef } from '@macro-inc/extension-sdk';
+import type { Host, ObjectRef } from '@rox-one/extension-sdk';
 import type { GraphNode } from './layout';
 import {
   applyGraphEvent,

@@ -1,11 +1,14 @@
 use axum::{Json, extract::State};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
 use serde::Deserialize;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use super::{StripeOperationError, StripeSessionResponse};
 use crate::api::context::{ApiContext, AuthorizationService};
-use model::response::ErrorResponse;
+use shared_types::response::ErrorResponse;
 
 /// Request body for creating a Stripe portal session
 #[derive(Debug, Deserialize, ToSchema)]
@@ -30,11 +33,11 @@ pub struct CreatePortalSessionRequest {
 #[tracing::instrument(skip(ctx, authorization), err, fields(user_id = %authorization.authorization.user.macro_user_id))]
 pub async fn create_portal_session(
     State(ctx): State<ApiContext>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Json(req): Json<CreatePortalSessionRequest>,
 ) -> Result<Json<StripeSessionResponse>, StripeOperationError> {
     // Get the stripe customer ID from the database
-    let stripe_customer_id = macro_db_client::user::get::get_stripe_customer_id_by_user_id(
+    let stripe_customer_id = rox_db_client::user::get::get_stripe_customer_id_by_user_id(
         &ctx.db,
         &authorization.authorization.user.macro_user_id,
     )

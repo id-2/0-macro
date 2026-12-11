@@ -1,5 +1,5 @@
 /**
- * Verify a Rox webhook signature.
+ * Verify a Macro webhook signature.
  *
  * Macro signs deliveries as `X-Macro-Signature: v1=<hex>` where the digest is
  * HMAC-SHA256 over `"{timestamp}.{rawBody}"` keyed by the webhook's signing

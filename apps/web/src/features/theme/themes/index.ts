@@ -3,9 +3,9 @@ import { decepticonTheme } from './decepticon';
 import { emberTheme } from './ember';
 import { floraTheme } from './flora';
 import { lapisTheme } from './lapis';
-import { macroDarkTheme } from './macro-dark';
-import { macroGruvboxTheme } from './macro-gruvbox';
-import { macroLightTheme } from './macro-light';
+import { macroDarkTheme } from './rox-dark';
+import { macroGruvboxTheme } from './rox-gruvbox';
+import { macroLightTheme } from './rox-light';
 import { moonTheme } from './moon';
 import { paperTheme } from './paper';
 import { rainTheme } from './rain';
@@ -13,8 +13,8 @@ import { satsumaTheme } from './satsuma';
 import { spiritTheme } from './spirit';
 import { voidTheme } from './void';
 
-// Ordered for the theme picker: dark themes first (led by Rox Dark), then
-// light themes (led by Rox Light).
+// Ordered for the theme picker: dark themes first (led by Macro Dark), then
+// light themes (led by Macro Light).
 export const DEFAULT_THEMES = [
   macroDarkTheme,
   macroGruvboxTheme,

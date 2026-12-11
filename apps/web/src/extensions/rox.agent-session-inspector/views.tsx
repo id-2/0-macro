@@ -2,7 +2,7 @@
 // Statistics tabs, type filter, failure locator, scrubbed JSON export, and settings page.
 // Every user-visible string (including aria-label and errors) goes through `host.ui.t(...)`.
 
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import {
   createEffect,
   createMemo,

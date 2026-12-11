@@ -2,6 +2,8 @@ pub mod chat_history;
 pub mod chat_history_batch_messages;
 
 use super::context::{ApiContext, DcsAuthorizationService};
+use ai_chat_core::service::ChatServiceImpl;
+use ai_chat_outbound::postgres::PgChatRepo;
 use axum::{
     Router,
     extract::Request,
@@ -9,18 +11,21 @@ use axum::{
     response::Response,
     routing::{get, post},
 };
-use bots::outbound::pg_bots_repo::PgBotsRepo;
-use chat::domain::service::ChatServiceImpl;
-use chat::inbound::http::router::{
-    ChatRouterState, chat_create_router, chat_id_router, chat_view_router,
-};
-use chat::outbound::postgres::PgChatRepo;
-use entity_access::domain::service::EntityAccessServiceImpl;
-use entity_access::outbound::PgAccessRepository;
-use entity_registry::OwnerGrantPolicy;
+use bots_outbound::pg_bots_repo::PgBotsRepo;
+use entity_access_core::service::EntityAccessServiceImpl;
+use entity_access_outbound::PgAccessRepository;
+use entity_registry_core::OwnerGrantPolicy;
 use entity_registry_db_utils::OwnedEntityRegistrar;
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
 use tower::ServiceBuilder;
+use {
+    ai_chat_inbound::http::router::ChatRouterState,
+    ai_chat_inbound::http::router::chat_create_router,
+    ai_chat_inbound::http::router::chat_id_router, ai_chat_inbound::http::router::chat_view_router,
+};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// Requires an authenticated acting user before the request proceeds.
 ///
@@ -33,7 +38,7 @@ use tower::ServiceBuilder;
 /// enabled, and that route's own `ChatAccessLevelExtractor` already grants
 /// anonymous callers `ViewAccessLevel` access in that case.
 async fn require_authenticated_user(
-    _user: MacroAuthorizationExtractor<DcsAuthorizationService, UserOrInternal>,
+    _user: RoxAuthorizationExtractor<DcsAuthorizationService, UserOrInternal>,
     req: Request,
     next: Next,
 ) -> Response {
@@ -52,11 +57,11 @@ pub fn router(state: ApiContext) -> Router<ApiContext> {
         chat_repo,
         state.all_tools.clone(),
         state.tool_service_context.clone(),
-        entity_access_management::domain::service::EntityAccessManagementServiceImpl::new(
-            entity_access_management::outbound::PgRepository::new(state.db.clone()),
+        entity_access_management_core::service::EntityAccessManagementServiceImpl::new(
+            entity_access_management_outbound::PgRepository::new(state.db.clone()),
         ),
     )
-    .with_event_broker(state.macro_event_broker.clone());
+    .with_event_broker(state.rox_event_broker.clone());
     let chat_state = ChatRouterState::new(
         chat_service,
         access_service,
@@ -67,7 +72,7 @@ pub fn router(state: ApiContext) -> Router<ApiContext> {
 
     let ensure_chat_exists = axum::middleware::from_fn_with_state(
         state.clone(),
-        macro_middleware::cloud_storage::chat::ensure_chat_exists::handler,
+        rox_middleware::cloud_storage::chat::ensure_chat_exists::handler,
     );
     let require_user =
         axum::middleware::from_fn_with_state(state.clone(), require_authenticated_user);

@@ -1,4 +1,4 @@
-import { $createImageNode } from '@macro-inc/lexical-core';
+import { $createImageNode } from '@rox-one/lexical-core';
 import { $getRoot } from 'lexical';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { message } from '../../email-message/tests/messages';
@@ -27,7 +27,10 @@ function providerContext(provider: (typeof providers)[number]) {
   ];
   return composeContext;
 }
-beforeEach(() => vi.useFakeTimers());
+// The clock stands before every scheduled time below, so a schedule is never
+// already past whatever the wall clock says.
+const NOW = new Date('2026-11-01T09:00:00Z');
+beforeEach(() => vi.useFakeTimers({ now: NOW }));
 afterEach(() => {
   vi.useRealTimers();
   resetScheduledNoticesForTests();
@@ -233,14 +236,14 @@ it('sends a reloaded reply without appending its quoted thread again', async () 
       replying_to_id: 'parent',
       thread_db_id: 'thread',
       body_html_sanitized:
-        '<p>Reply</p><div class="macro_quote gmail_quote"><blockquote>Earlier</blockquote></div>',
+        '<p>Reply</p><div class="rox_quote gmail_quote"><blockquote>Earlier</blockquote></div>',
     }),
   });
   await root.sendEmail();
   root.dispose();
   const sent = vi.mocked(composeContext.delivery.sendMessage).mock.calls[0][0];
   expect(decodeBase64Utf8(sent.message.body_html ?? '')).not.toContain(
-    'macro_quote'
+    'rox_quote'
   );
 });
 
@@ -526,6 +529,34 @@ it('uses the captured inbox for attachment upload when a sender switch queues be
     })
   );
   root.dispose();
+});
+
+it('finishes scheduling without opening the thread after the composer closes', async () => {
+  const saved = Promise.withResolvers<PersistedEmailIdentity>();
+  const composeContext = createComposeContext();
+  vi.mocked(composeContext.drafts.saveDraft).mockReturnValueOnce(saved.promise);
+  const showThread = vi.fn();
+  const root = mountEmailComposer(composeContext, { showThread });
+  const sendTime = new Date('2026-12-01T12:00:00Z');
+  root.edit('Schedule this');
+  root.state.context.schedule.onSelect(sendTime);
+  root.state.context.onSend();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(composeContext.drafts.saveDraft).toHaveBeenCalledOnce();
+  expect(composeContext.delivery.schedule).not.toHaveBeenCalled();
+
+  root.dispose();
+  saved.resolve(response);
+  await vi.advanceTimersByTimeAsync(1);
+
+  expect(composeContext.delivery.schedule).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      draftId: response.draftId,
+      sendTime: sendTime.toISOString(),
+    }),
+    response.inboxId
+  );
+  expect(showThread).not.toHaveBeenCalled();
 });
 
 it('keeps a selected or cleared time inert while ordinary autosave continues', async () => {
@@ -1200,7 +1231,7 @@ it('does not mistake its own in-flight send for a delivery elsewhere', async () 
 
   expect(composeContext.notices.feedback.alert).not.toHaveBeenCalled();
   expect(composeContext.drafts.saveDraft).toHaveBeenCalledTimes(2);
-  expect(composeContext.notices.feedback.success).toHaveBeenCalledWith(
+  expect(composeContext.notices.feedback.loading).toHaveBeenCalledWith(
     expect.any(String),
     expect.objectContaining({
       actions: [expect.objectContaining({ label: 'Undo' })],
@@ -1236,7 +1267,7 @@ it('does not announce a plain send as a scheduled one', async () => {
     'Scheduled email sent'
   );
   expect(composeContext.notices.feedback.alert).not.toHaveBeenCalled();
-  expect(composeContext.notices.feedback.success).toHaveBeenCalledWith(
+  expect(composeContext.notices.feedback.loading).toHaveBeenCalledWith(
     expect.any(String),
     expect.objectContaining({
       actions: [expect.objectContaining({ label: 'Undo' })],

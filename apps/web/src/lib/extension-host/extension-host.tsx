@@ -15,7 +15,7 @@ import { SERVER_HOSTS } from '@core/constant/servers';
 import { fetchWithToken } from '@core/util/fetchWithToken';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { getPlatform } from '@core/util/platform';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import type { NotificationSource } from '@notifications';
 import { subscribeAgentSessionUpdated } from '@queries/agent-session/session-metadata-sync';
 import { EXTENSIONS_CSRF_HEADER } from '@queries/extensions/client';

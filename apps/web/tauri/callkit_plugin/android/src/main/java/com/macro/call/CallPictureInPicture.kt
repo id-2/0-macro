@@ -26,9 +26,9 @@ internal object CallPictureInPicture {
         val id = Calls.offer?.callId.orEmpty()
         val mute = if (Calls.muted) "Unmute" else "Mute"
         val actions = listOf(
-            RemoteAction(Icon.createWithResource(ctx, if (Calls.muted) R.drawable.macro_call_microphone_slash else R.drawable.macro_call_microphone),
+            RemoteAction(Icon.createWithResource(ctx, if (Calls.muted) R.drawable.rox_call_microphone_slash else R.drawable.rox_call_microphone),
                 mute, mute, CallService.action(ctx, "mute", id)),
-            RemoteAction(Icon.createWithResource(ctx, R.drawable.macro_call_phone_disconnect), "Leave", "Leave call", CallService.action(ctx, "end", id)),
+            RemoteAction(Icon.createWithResource(ctx, R.drawable.rox_call_phone_disconnect), "Leave", "Leave call", CallService.action(ctx, "end", id)),
         )
         val builder = PictureInPictureParams.Builder().setAspectRatio(Rational(32, 15)).setActions(actions).setSourceRectHint(sourceRect)
         if (Build.VERSION.SDK_INT >= 31) builder.setAutoEnterEnabled(autoEnter)

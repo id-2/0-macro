@@ -1,34 +1,39 @@
 use crate::outbound::email_api::GmailApi;
+use crate::outbound::inbox_source::inbox_source;
 use crate::pubsub::util::publish_email_event;
 use anyhow::{Context, anyhow};
-use contacts::domain::{models::messages::ContactConnection, ports::ContactsIngress};
-use email::domain::events::{
-    EmailMacroEvent, ThreadsReindexReason, ThreadsReindexRequestedMetadata,
-};
-use email_api_client::domain::models::EmailApiError;
+use email_api_client_core::models::EmailApiError;
+use email_types::service::contact::{Contact, ContactList};
+use email_types::service::link::Link;
+use email_types::service::pubsub::SFSUploaderMessage;
+use email_types::service::sync_token::SyncTokens;
 use futures::{StreamExt, stream};
-use macro_event_broker::MacroEventBroker;
-use macro_user_id::user_id::MacroUserIdStr;
-use models_email::service::contact::{Contact, ContactList};
-use models_email::service::link::Link;
-use models_email::service::pubsub::SFSUploaderMessage;
-use models_email::service::sync_token::SyncTokens;
+use rox_event_broker_core::RoxEventBroker;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
 use sqs_client::SQS;
 use std::collections::HashSet;
 use std::time::Instant;
 use uuid::Uuid;
+use {
+    contacts_core::models::messages::ContactConnection, contacts_core::ports::ContactListIngress,
+    contacts_core::ports::ContactsIngress,
+};
+use {
+    email_core::events::EmailMacroEvent, email_core::events::ThreadsReindexReason,
+    email_core::events::ThreadsReindexRequestedMetadata,
+};
 
 #[cfg(test)]
 mod test;
 
 /// Syncs user's contacts with gmail
-pub async fn sync_contacts<B: MacroEventBroker, I: ContactsIngress>(
+pub async fn sync_contacts<B: RoxEventBroker, I: ContactsIngress + ContactListIngress>(
     link: &Link,
     db: &PgPool,
     email_api: &GmailApi,
     sqs_client: &SQS,
-    macro_event_broker: &B,
+    rox_event_broker: &B,
     contacts_ingress: &I,
 ) -> anyhow::Result<()> {
     // 1. Get existing sync tokens from our DB
@@ -52,7 +57,7 @@ pub async fn sync_contacts<B: MacroEventBroker, I: ContactsIngress>(
         Box::pin(process_and_store_contacts(
             db,
             sqs_client,
-            macro_event_broker,
+            rox_event_broker,
             link,
             new_contacts,
         ))
@@ -67,9 +72,8 @@ pub async fn sync_contacts<B: MacroEventBroker, I: ContactsIngress>(
     Ok(())
 }
 
-/// The connections from the link's owner to each distinct, non-automated
-/// address in `contacts`.
-fn address_book_connections(link: &Link, contacts: &[Contact]) -> Vec<ContactConnection> {
+/// Each distinct, non-automated address in `contacts` other than the link's own.
+fn address_book_contacts(link: &Link, contacts: &[Contact]) -> Vec<RoxUserIdStr<'static>> {
     let own_email = link.email_address.0.as_ref().to_ascii_lowercase();
     let mut seen: HashSet<String> = HashSet::new();
     contacts
@@ -82,11 +86,12 @@ fn address_book_connections(link: &Link, contacts: &[Contact]) -> Vec<ContactCon
                 && !email_utils::is_generic_email(email)
                 && seen.insert(email.clone())
         })
-        .filter_map(|email| match MacroUserIdStr::try_from_email(&email) {
-            Ok(contact) => Some(ContactConnection::new(link.macro_id.clone(), contact)),
-            Err(error) => {
-                // One malformed address must not drop the rest of the address book.
-                tracing::warn!(error = ?error, "skipping invalid address-book email");
+        .filter_map(|email| match RoxUserIdStr::try_from_email(&email) {
+            Ok(contact) => Some(contact),
+            // One malformed address must not drop the rest of the address book.
+            // The parse error quotes its input, an address, so it stays out of the log.
+            Err(_) => {
+                tracing::warn!("skipping invalid address-book email");
                 None
             }
         })
@@ -95,8 +100,9 @@ fn address_book_connections(link: &Link, contacts: &[Contact]) -> Vec<ContactCon
 
 /// Connects the link's owner to everyone in their synced address book, so the
 /// people they know, not only the people they have emailed, show up wherever
-/// Rox suggests or @mentions a contact.
-async fn connect_address_book<I: ContactsIngress>(
+/// Macro suggests or @mentions a contact: the legacy connections, and the
+/// owner's Gmail list for this inbox once list writes are on.
+async fn connect_address_book<I: ContactsIngress + ContactListIngress>(
     contacts_ingress: &I,
     link: &Link,
     contacts: &[Contact],
@@ -104,15 +110,31 @@ async fn connect_address_book<I: ContactsIngress>(
     if cfg!(not(feature = "contacts_sync")) {
         return Ok(());
     }
+    let contacts = address_book_contacts(link, contacts);
+    if contacts.is_empty() {
+        return Ok(());
+    }
+    let failed = |error: rootcause::Report| {
+        anyhow!("{error:?}").context(format!(
+            "Unable to connect address book contacts for link_id: {}",
+            link.id
+        ))
+    };
+    let connections = contacts
+        .iter()
+        .map(|contact| ContactConnection::new(link.macro_id.clone(), contact.clone()))
+        .collect();
     contacts_ingress
-        .enqueue_contact_connections(address_book_connections(link, contacts))
+        .enqueue_contact_connections(connections)
         .await
-        .map_err(|error| {
-            anyhow!("{error:?}").context(format!(
-                "Unable to connect address book contacts for link_id: {}",
-                link.id
-            ))
-        })
+        .map_err(failed)?;
+    if let Some(source) = inbox_source(link) {
+        contacts_ingress
+            .record_inbox_contacts(source, contacts)
+            .await
+            .map_err(failed)?;
+    }
+    Ok(())
 }
 
 /// Retrieves the current contact and other_contact sync tokens from the database for a given link.
@@ -256,10 +278,10 @@ async fn list_contacts_once(
 }
 
 /// Handles processing (SFS uploads) and database storage for a list of contacts.
-async fn process_and_store_contacts<B: MacroEventBroker>(
+async fn process_and_store_contacts<B: RoxEventBroker>(
     db: &PgPool,
     sqs_client: &SQS,
-    macro_event_broker: &B,
+    rox_event_broker: &B,
     link: &Link,
     contacts: Vec<Contact>,
 ) -> anyhow::Result<()> {
@@ -305,7 +327,7 @@ async fn process_and_store_contacts<B: MacroEventBroker>(
     );
 
     if !changed_contact_ids.is_empty() {
-        reindex_threads_for_changed_contacts(db, macro_event_broker, link, &changed_contact_ids)
+        reindex_threads_for_changed_contacts(db, rox_event_broker, link, &changed_contact_ids)
             .await;
     }
 
@@ -344,10 +366,10 @@ async fn process_and_store_contacts<B: MacroEventBroker>(
 
 const REINDEX_BATCH_SIZE: usize = 50;
 
-#[tracing::instrument(skip(db, macro_event_broker, link, changed_contact_ids))]
-async fn reindex_threads_for_changed_contacts<B: MacroEventBroker>(
+#[tracing::instrument(skip(db, rox_event_broker, link, changed_contact_ids))]
+async fn reindex_threads_for_changed_contacts<B: RoxEventBroker>(
     db: &PgPool,
-    macro_event_broker: &B,
+    rox_event_broker: &B,
     link: &Link,
     changed_contact_ids: &[Uuid],
 ) {
@@ -375,18 +397,18 @@ async fn reindex_threads_for_changed_contacts<B: MacroEventBroker>(
         "Re-indexing threads for contacts with name changes"
     );
 
-    publish_thread_reindex_batches(macro_event_broker, link.id, &link.macro_id, &thread_ids);
+    publish_thread_reindex_batches(rox_event_broker, link.id, &link.macro_id, &thread_ids);
 }
 
-fn publish_thread_reindex_batches<B: MacroEventBroker>(
-    macro_event_broker: &B,
+fn publish_thread_reindex_batches<B: RoxEventBroker>(
+    rox_event_broker: &B,
     link_id: Uuid,
-    owner: &MacroUserIdStr<'static>,
+    owner: &RoxUserIdStr<'static>,
     thread_ids: &[Uuid],
 ) {
     for thread_ids in thread_ids.chunks(REINDEX_BATCH_SIZE) {
         publish_email_event(
-            macro_event_broker,
+            rox_event_broker,
             &EmailMacroEvent::threads_reindex_requested(ThreadsReindexRequestedMetadata {
                 link_id,
                 owner: owner.clone(),

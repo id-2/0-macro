@@ -1,3 +1,4 @@
+import downloadRedirects from '../seo/download-redirects.json';
 import redirects from '../seo/page-redirects.json';
 /**
  * Build-time Solid SSR for the homepage and public feature pages.
@@ -11,7 +12,7 @@ import redirects from '../seo/page-redirects.json';
  *
  * Usage: bun scripts/prerender.ts
  * Env:   VITE_APP_BASE_URL — public origin used for sitemap/robots/JSON-LD
- *        (defaults to https://rox.one, matching src/app/utils/utilBaseUrl.ts).
+ *        (defaults to https://macro.com, matching src/app/utils/utilBaseUrl.ts).
  */
 
 import fs from 'node:fs';
@@ -41,7 +42,7 @@ const {
 )) as typeof import('./prerenderEntry');
 
 const DIST_DIR = path.resolve(import.meta.dirname, '../dist');
-const BASE_URL = (process.env.VITE_APP_BASE_URL || 'https://rox.one').replace(
+const BASE_URL = (process.env.VITE_APP_BASE_URL || 'https://macro.com').replace(
   /\/$/,
   ''
 );
@@ -51,10 +52,10 @@ const BASE_URL = (process.env.VITE_APP_BASE_URL || 'https://rox.one').replace(
 const BUILD_DATE = new Date().toISOString().slice(0, 10);
 
 // /test (internal playground) is intentionally not prerendered or listed.
-// The /mobile-signup* pages are prerendered because a direct hit has to resolve
+// The /mobile-signup* paths are prerendered because a direct hit has to resolve
 // to real HTML (CloudFront rewrites extensionless paths to <route>/index.html,
-// so an unbuilt route 404s), but they set `noindex` and are kept out of the
-// sitemap — they are steps inside the signup flow, not landing pages.
+// so an unbuilt route 404s). They only forward old links to app signup, set
+// `noindex`, and are kept out of the sitemap.
 const STATIC_ROUTES = [
   '/wall-of-love',
   '/replace-apps',
@@ -130,8 +131,7 @@ const ROUTE_MODULES: Array<[RegExp, string]> = [
   [/^\/tour$/, 'src/features/marketing/views/SalesPage.tsx'],
   [/^\/partners$/, 'src/app/routes/RoutePartners.tsx'],
   [/^\/partners\/terms$/, 'src/app/routes/RoutePartnerTerms.tsx'],
-  [/^\/mobile-signup$/, 'src/app/routes/RouteMobileSignup.tsx'],
-  [/^\/mobile-signup-sent$/, 'src/app/routes/RouteMobileSignupSent.tsx'],
+  [/^\/mobile-signup(-sent)?$/, 'src/app/routes/RouteMobileSignupRedirect.tsx'],
   [/^\/posts$/, 'src/routes/posts/index.tsx'],
   [/^\/posts\/.+$/, 'src/routes/posts/PostPage.tsx'],
 ];
@@ -191,7 +191,7 @@ const ROUTE_LABELS: Record<string, string> = {
   '/dpa': 'Data Processing Agreement',
   '/posts': 'Blog',
   '/tasks': 'Tasks',
-  '/email': 'Rox Mail',
+  '/email': 'Macro Mail',
   '/documents': 'Documents',
   '/channels': 'Channels',
   '/calls': 'Calls',
@@ -200,25 +200,25 @@ const ROUTE_LABELS: Record<string, string> = {
   '/github': 'GitHub',
   '/pricing': 'Pricing',
   '/download': 'Download',
-  '/tour': 'Rox tour',
+  '/tour': 'Macro tour',
   '/partners': 'Partner Program',
   '/partners/terms': 'Partner Program Terms',
   '/mobile-signup': 'Start for free',
-  '/mobile-signup-sent': 'Check your email',
+  '/mobile-signup-sent': 'Start for free',
 };
 
-// Product/feature pages, each describing one part of the Rox app. Used to
+// Product/feature pages, each describing one part of the Macro app. Used to
 // emit a SoftwareApplication block per page so the product pages carry their own
 // structured data (not just the site-wide one on the homepage). Names are the
 // product names used in copy, independent of the marketing <title>.
 const FEATURE_APPS: Record<string, string> = {
-  '/tasks': 'Rox Tasks',
-  '/email': 'Rox Mail',
-  '/documents': 'Rox Docs',
-  '/channels': 'Rox Chat',
-  '/calls': 'Rox Calls',
-  '/crm': 'Rox CRM',
-  '/github': 'Rox Reviews',
+  '/tasks': 'Macro Tasks',
+  '/email': 'Macro Mail',
+  '/documents': 'Macro Docs',
+  '/channels': 'Macro Chat',
+  '/calls': 'Macro Calls',
+  '/crm': 'Macro CRM',
+  '/github': 'Macro Reviews',
 };
 
 // Sitemap importance/freshness hints, by route. Higher priority and more
@@ -328,27 +328,27 @@ function buildJsonLd(route: string, seo: PageSeo, rootHtml: string): string[] {
     blocks.push({
       '@context': 'https://schema.org',
       '@type': 'Organization',
-      name: 'Rox',
+      name: 'Macro',
       url: `${BASE_URL}/`,
       logo: `${BASE_URL}/logo.png`,
       sameAs: [
-        'https://x.com/roxdotone',
+        'https://x.com/macrodotcom',
         'https://github.com/macro-inc/macro',
-        'https://www.linkedin.com/company/roxdotone',
-        'https://www.instagram.com/roxdotone/',
+        'https://www.linkedin.com/company/macrocom',
+        'https://www.instagram.com/macrodotcom/',
         'https://www.youtube.com/channel/UCcn-1WTGff0X_RscGVtwljQ',
       ],
     });
     blocks.push({
       '@context': 'https://schema.org',
       '@type': 'WebSite',
-      name: 'Rox',
+      name: 'Macro',
       url: `${BASE_URL}/`,
     });
     blocks.push({
       '@context': 'https://schema.org',
       '@type': 'SoftwareApplication',
-      name: 'Rox',
+      name: 'Macro',
       url: `${BASE_URL}/`,
       applicationCategory: 'BusinessApplication',
       operatingSystem: 'macOS, Windows, Web',
@@ -360,7 +360,7 @@ function buildJsonLd(route: string, seo: PageSeo, rootHtml: string): string[] {
       },
       publisher: {
         '@type': 'Organization',
-        name: 'Rox',
+        name: 'Macro',
         url: `${BASE_URL}/`,
       },
     });
@@ -385,7 +385,7 @@ function buildJsonLd(route: string, seo: PageSeo, rootHtml: string): string[] {
         : {}),
       publisher: {
         '@type': 'Organization',
-        name: 'Rox',
+        name: 'Macro',
         url: `${BASE_URL}/`,
       },
     });
@@ -403,12 +403,12 @@ function buildJsonLd(route: string, seo: PageSeo, rootHtml: string): string[] {
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
       isPartOf: {
         '@type': 'SoftwareApplication',
-        name: 'Rox',
+        name: 'Macro',
         url: `${BASE_URL}/`,
       },
       publisher: {
         '@type': 'Organization',
-        name: 'Rox',
+        name: 'Macro',
         url: `${BASE_URL}/`,
       },
     });
@@ -523,9 +523,9 @@ function writeSitemapAndRobots(
     path.join(DIST_DIR, 'sitemap.xml'),
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`
   );
-  // Keep non-production deployments (dev.rox.one) out of search indexes.
+  // Keep non-production deployments (dev.macro.com) out of search indexes.
   const rules =
-    BASE_URL === 'https://rox.one'
+    BASE_URL === 'https://macro.com'
       ? 'User-agent: *\nAllow: /\nDisallow: /test\nDisallow: /app'
       : 'User-agent: *\nDisallow: /';
   fs.writeFileSync(
@@ -535,7 +535,7 @@ function writeSitemapAndRobots(
 }
 
 const JOURNEY_SEO: PageSeo = {
-  title: 'Rox — The unified workspace for your company.',
+  title: 'Macro — The unified workspace for your company.',
   description:
     'Email, messages, tasks, and agents in one inbox. CRDT documents with live agent edits, workspace search and memory, and a CRM built from your email.',
   path: '/',
@@ -585,6 +585,15 @@ async function main(): Promise<void> {
       `<!doctype html><html><head><meta name="robots" content="noindex"><link rel="canonical" href="${BASE_URL}${destination}"><title>Page moved</title><script>location.replace(${JSON.stringify(destination)}+location.search+location.hash)</script></head><body><a href="${destination}">Continue to the page</a></body></html>`
     );
   }
+  // Static-host fallback for installer links; the CDN issues a 302.
+  for (const [source, destination] of Object.entries(downloadRedirects)) {
+    const out = outputPathFor(source);
+    fs.mkdirSync(path.dirname(out), { recursive: true });
+    fs.writeFileSync(
+      out,
+      `<!doctype html><html><head><meta name="robots" content="noindex"><title>Downloading Macro</title><script>location.replace(${JSON.stringify(destination)})</script></head><body><a href="${destination}">Download Macro</a></body></html>`
+    );
+  }
   const homepage = await renderHomepage();
   fs.writeFileSync(
     path.join(DIST_DIR, 'index.html'),
@@ -614,7 +623,7 @@ function journeyHtml(seo: PageSeo, structuredData: string[] = []): string {
 const start = journeyHtml({
   ...JOURNEY_SEO,
   path: '/start',
-  title: 'Get started with Rox',
+  title: 'Get started with Macro',
   noindex: true,
 });
 fs.mkdirSync(path.join(DIST_DIR, 'start'), { recursive: true });

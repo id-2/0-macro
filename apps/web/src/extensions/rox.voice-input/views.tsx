@@ -1,5 +1,5 @@
 // SolidJS UI contributions for `rox.voice-input` (D21).
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import type { JSX } from 'solid-js';
 
 export function VoiceSettingsPage(props: ComponentProps): JSX.Element {

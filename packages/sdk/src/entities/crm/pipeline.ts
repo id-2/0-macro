@@ -7,6 +7,7 @@ import type {
   DatabaseView as DatabaseViewRecord,
   EditPipelineRequest,
   OpBatch,
+  PipelineSortField,
   StorageRow,
   StorageRowsQuery,
   TableDetail,
@@ -15,13 +16,13 @@ import {
   type IterationOptions,
   iterate,
   Lazy,
-  MacroNotFoundError,
+  RoxNotFoundError,
   paginate,
   unwrap,
 } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import { Document } from '../documents/document';
-import { MacroEntity } from '../entity';
+import { RoxEntity } from '../entity';
 import { PropertyOption } from '../properties/property-option';
 import {
   type SharePermissionOptions,
@@ -53,7 +54,7 @@ export type PipelineStageRequirement = {
 };
 
 /** A CRM pipeline with its own sharing boundary and backing table. */
-export class CrmPipeline extends MacroEntity<AccessiblePipeline> {
+export class CrmPipeline extends RoxEntity<AccessiblePipeline> {
   private readonly tableDetail = new Lazy(async () =>
     unwrap(
       await this.client.storage.getCrmPipelineTable({ path: { id: this.id } }),
@@ -61,12 +62,12 @@ export class CrmPipeline extends MacroEntity<AccessiblePipeline> {
   );
 
   /** Construct a lazy pipeline handle. */
-  static byId(client: MacroClient, id: string): CrmPipeline {
+  static byId(client: RoxClient, id: string): CrmPipeline {
     return new CrmPipeline(client, id);
   }
 
   /** Seed from a server record. */
-  static from(client: MacroClient, record: AccessiblePipeline): CrmPipeline {
+  static from(client: RoxClient, record: AccessiblePipeline): CrmPipeline {
     return new CrmPipeline(client, record.id, record);
   }
 
@@ -181,7 +182,7 @@ export class CrmPipeline extends MacroEntity<AccessiblePipeline> {
     const column = (id: string) => {
       const record = detail.columns.find((entry) => entry.column.id === id);
       if (!record)
-        throw new MacroNotFoundError(
+        throw new RoxNotFoundError(
           'A required field was deleted; reload the pipeline',
         );
       return PipelineColumn.from(this.client, table, record);
@@ -194,7 +195,7 @@ export class CrmPipeline extends MacroEntity<AccessiblePipeline> {
         (entry) => entry.id === rule.stageId,
       );
       if (!record || !option)
-        throw new MacroNotFoundError(
+        throw new RoxNotFoundError(
           'A required stage was deleted; reload the pipeline',
         );
       return {
@@ -210,7 +211,7 @@ export class CrmPipeline extends MacroEntity<AccessiblePipeline> {
   }
 
   /**
-   * Require fields when entering a stage; an empty list removes that stage's rule.
+   * Require editable fields when entering a stage (not the stage, formula, relation or read-only fields); an empty list removes the rule.
    *
    * @write
    * @idempotent
@@ -246,7 +247,7 @@ export class CrmPipeline extends MacroEntity<AccessiblePipeline> {
   }
 
   /**
-   * Read the backing table through the pipeline's authorization boundary.
+   * Read the authorized pipeline table.
    *
    * @readonly
    */
@@ -303,7 +304,7 @@ export class CrmPipeline extends MacroEntity<AccessiblePipeline> {
   }
 
   /**
-   * Query pipeline rows, optionally restricting the query to typed row handles; `maxItems` caps the total.
+   * Query pipeline rows; `maxItems` caps the total.
    *
    * @readonly
    */
@@ -341,7 +342,9 @@ export class CrmPipeline extends MacroEntity<AccessiblePipeline> {
   }
 
   /**
-   * Add companies or contacts as entries (deals), filling fields by name: a
+   * Add companies or contacts as entries, filling fields by name.
+   *
+   * Values include a
    * stage by its label, a person as `'me'` or an email. A generic pipeline's
    * entries name no record, only fields. A record already in the pipeline is
    * not added again unless `allowDuplicates` (a separate second deal); its
@@ -382,7 +385,9 @@ export class CrmPipeline extends MacroEntity<AccessiblePipeline> {
   }
 
   /**
-   * Set fields of entries by name, all or nothing: a stage by its label, a
+   * Set entry fields by name, all or nothing.
+   *
+   * Values include a stage by its label, a
    * person as `'me'` or an email, `null` to empty. Name an entry, or a company
    * or contact with exactly one entry here. Pass `baseVersion` (from
    * {@link CrmPipeline.find}) to refuse the change if the pipeline changed
@@ -436,6 +441,8 @@ export class CrmPipeline extends MacroEntity<AccessiblePipeline> {
   }
 
   /**
+   * Delete entries by entry, company or contact.
+   *
    * Delete entries: each entry given, and every entry of each company or
    * contact given. The companies and contacts stay in the CRM. Returns the
    * deleted entries as they were.
@@ -543,13 +550,40 @@ export class CrmPipeline extends MacroEntity<AccessiblePipeline> {
    * @destructive
    */
   async edit(
-    changes: EditPipelineRequest,
+    changes: Omit<EditPipelineRequest, 'viewSort'>,
   ): Promise<{ fields: PipelineField[]; version: number }> {
     const edited = await this.mutate((client) =>
       client.storage.editCrmPipeline({ path: { id: this.id }, body: changes }),
     );
     this.tableDetail.clear();
     return { fields: edited.fields, version: edited.version };
+  }
+
+  /**
+   * Sort a saved view by existing field names for everyone using it; All records is browser-local.
+   *
+   * Find the view through `(await pipeline.table()).views()`. Replaces its
+   * complete sort (`[]` clears it), preserving its filters and layout. A
+   * concurrent edit is refused; reread before retrying. Reopen the named view
+   * in the app, or read its detail afterwards, to confirm the saved order.
+   *
+   * @destructive
+   * @mcp-exclude Takes a view handle built from a pipeline table listing.
+   */
+  async setViewSort(
+    view: PipelineView,
+    sort: PipelineSortField[],
+  ): Promise<void> {
+    if (view.table.pipeline.id !== this.id)
+      throw new Error('View belongs to another pipeline');
+    await this.mutate((client) =>
+      client.storage.editCrmPipeline({
+        path: { id: this.id },
+        body: { viewSort: { viewId: view.id, sort } },
+      }),
+    );
+    this.tableDetail.clear();
+    view.table.pipeline.tableDetail.clear();
   }
 
   /**
@@ -599,7 +633,7 @@ export class CrmPipeline extends MacroEntity<AccessiblePipeline> {
   /**
    * Save up to 5000 entries as a CSV file; check `complete` before treating it as a full export.
    *
-   * Saved in the caller's Rox files, laid out as {@link CrmPipeline.exportCsv} returns it.
+   * Saved in the caller's Macro files, laid out as {@link CrmPipeline.exportCsv} returns it.
    *
    * @write
    */
@@ -681,14 +715,14 @@ function entryTarget(
  *
  * @mcp-exclude Built from a listing record; no id-only reference an MCP call can pass.
  */
-export class PipelineTable extends MacroEntity<TableDetail> {
+export class PipelineTable extends RoxEntity<TableDetail> {
   /** Serialize identity within its pipeline. */
   override toJSON() {
     return { ...super.toJSON(), pipelineId: this.pipeline.id };
   }
 
   private constructor(
-    client: MacroClient,
+    client: RoxClient,
     /** Parent pipeline. */
     readonly pipeline: CrmPipeline,
     record: TableDetail,
@@ -698,7 +732,7 @@ export class PipelineTable extends MacroEntity<TableDetail> {
 
   /** Seed a table from a pipeline table response. */
   static from(
-    client: MacroClient,
+    client: RoxClient,
     pipeline: CrmPipeline,
     record: TableDetail,
   ): PipelineTable {
@@ -787,7 +821,7 @@ export class PipelineView {
       (view) => view.id === this.id,
     );
     if (!found)
-      throw new MacroNotFoundError(
+      throw new RoxNotFoundError(
         `view ${this.id} is not on table ${this.table.id}`,
       );
     return found;
@@ -815,14 +849,14 @@ export class PipelineView {
 }
 
 /** One pipeline row. */
-export class PipelineRow extends MacroEntity<StorageRow> {
+export class PipelineRow extends RoxEntity<StorageRow> {
   /** Serialize identity within its pipeline. */
   override toJSON() {
     return { ...super.toJSON(), pipelineId: this.pipeline.id };
   }
 
   private constructor(
-    client: MacroClient,
+    client: RoxClient,
     /** Parent pipeline. */
     readonly pipeline: CrmPipeline,
     id: string,
@@ -833,7 +867,7 @@ export class PipelineRow extends MacroEntity<StorageRow> {
 
   /** Construct a scoped row handle. */
   static byId(
-    client: MacroClient,
+    client: RoxClient,
     pipeline: CrmPipeline,
     id: string,
   ): PipelineRow {
@@ -842,7 +876,7 @@ export class PipelineRow extends MacroEntity<StorageRow> {
 
   /** Seed a listed row. */
   static from(
-    client: MacroClient,
+    client: RoxClient,
     pipeline: CrmPipeline,
     record: StorageRow,
   ): PipelineRow {
@@ -852,7 +886,7 @@ export class PipelineRow extends MacroEntity<StorageRow> {
   protected async fetch(): Promise<StorageRow> {
     for await (const row of this.pipeline.queryRows({ rows: [this] }))
       if (row.id === this.id) return row.detail.get();
-    throw new MacroNotFoundError(`Pipeline row ${this.id} is unavailable`);
+    throw new RoxNotFoundError(`Pipeline row ${this.id} is unavailable`);
   }
 
   /** Values keyed by property definition. */
@@ -874,7 +908,7 @@ export class PipelineRow extends MacroEntity<StorageRow> {
  *
  * @mcp-exclude Built from a listing record; no id-only reference an MCP call can pass.
  */
-export class PipelineColumn extends MacroEntity<ColumnDetail> {
+export class PipelineColumn extends RoxEntity<ColumnDetail> {
   /** Serialize identity within its pipeline. */
   override toJSON() {
     return {
@@ -885,7 +919,7 @@ export class PipelineColumn extends MacroEntity<ColumnDetail> {
   }
 
   private constructor(
-    client: MacroClient,
+    client: RoxClient,
     /** Parent table. */
     readonly table: PipelineTable,
     record: ColumnDetail,
@@ -895,7 +929,7 @@ export class PipelineColumn extends MacroEntity<ColumnDetail> {
 
   /** Seed a column handle. */
   static from(
-    client: MacroClient,
+    client: RoxClient,
     table: PipelineTable,
     record: ColumnDetail,
   ): PipelineColumn {
@@ -907,7 +941,7 @@ export class PipelineColumn extends MacroEntity<ColumnDetail> {
       (c) => c.column.id === this.id,
     );
     if (!record)
-      throw new MacroNotFoundError(`Pipeline column ${this.id} is unavailable`);
+      throw new RoxNotFoundError(`Pipeline column ${this.id} is unavailable`);
     return record;
   }
 

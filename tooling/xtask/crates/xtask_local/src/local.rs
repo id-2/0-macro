@@ -14,12 +14,15 @@
 
 use std::path::PathBuf;
 
+pub mod agent_mailbox_fake_vendor;
 pub mod allocator;
 pub mod arch;
 pub mod build;
+pub mod capsolver_emulator;
 pub mod cf_tunnel;
 pub mod cli;
 pub mod computers;
+pub mod connector;
 pub mod content_key;
 pub mod db;
 pub mod docker;
@@ -33,6 +36,7 @@ pub mod google_emulator;
 mod grafana_forwarder;
 pub mod identity;
 pub mod instance;
+pub mod internal_rpc;
 pub mod inventory;
 pub mod kafka;
 pub mod kickstart;
@@ -42,6 +46,7 @@ pub mod mailpit;
 pub mod microsoft_emulator;
 pub mod model_emulator;
 pub mod opensearch;
+pub mod passwords_vault;
 pub mod portmap;
 pub mod proxy;
 pub mod resources;
@@ -55,6 +60,7 @@ pub mod staleness;
 pub mod status;
 pub mod summary;
 pub mod supervisor;
+pub mod teammate_runtime;
 mod telemetry;
 pub mod tls;
 pub mod validate;
@@ -142,14 +148,14 @@ impl Mode {
         self.spec().label
     }
 
-    /// The value of the `ENVIRONMENT` variable services read (`macro_env`).
-    /// Always `local`, including dev. In the `dev`/`prod` macro_env environments
+    /// The value of the `ENVIRONMENT` variable services read (`rox_env`).
+    /// Always `local`, including dev. In the `dev`/`prod` rox_env environments
     /// the `remote_env_var` layer treats each config var's env value as the NAME
     /// of a Secrets Manager secret to fetch; only `local` reads the env value as
     /// the value itself. The Doppler `dev_personal` config ships real values (a
     /// postgres URL, keys), not secret names, so `run_dev` must run as `local`
     /// and gets its "dev-ness" from those values (dev DB + real AWS), not from
-    /// switching macro_env to `dev`.
+    /// switching rox_env to `dev`.
     pub fn environment_var(self) -> &'static str {
         "local"
     }
@@ -297,6 +303,26 @@ pub(crate) fn bring_up(
         })
     });
 
+    // The computer images, in the background from here to the end of the
+    // bring-up: only the harness uses them, and only when it creates a
+    // computer, so infra and services start while Nix builds and Docker loads
+    // them. The run is ready once they are. Dry run: synchronously, so the
+    // command preview prints in order.
+    let computers = computers::Computers::new(mode, plan.computers, instance);
+    let no_build = args.build.no_build;
+    let computers_lane = if plan.infra_only {
+        None
+    } else if stage.is_dry_run() {
+        computers.ensure_image(stage, no_build)?;
+        None
+    } else {
+        let computers = computers.clone();
+        let stage = stage.background(telemetry::COMPUTERS_LANE);
+        Some(std::thread::spawn(move || {
+            computers.ensure_image(&stage, no_build)
+        }))
+    };
+
     // Run the teardown in the BACKGROUND: tearing the old stack down is
     // independent of the host-side build, so the two overlap instead of summing
     // (stopping ~20 containers is otherwise the slow part of a re-run).
@@ -437,7 +463,7 @@ pub(crate) fn bring_up(
     // Both modes run at least Redis + LocalStack locally, and those reference the
     // instance's `external` volumes/networks — which must exist before compose
     // `up`. Unconditional + idempotent, mirroring the unconditional teardown (dev
-    // was tearing `macro_redis_data` down each run but never recreating it).
+    // was tearing `rox_redis_data` down each run but never recreating it).
     ensure_external_resources(stage, instance)?;
 
     // Bring the backend infra up and fully ready — DB created + migrated,
@@ -493,6 +519,13 @@ pub(crate) fn bring_up(
         });
     }
 
+    // LocalStack and the database are up: release the runtime built beside
+    // the images, before the harness's first rollout pass.
+    teammate_runtime::publish(
+        stage,
+        &computers::Computers::new(mode, plan.computers, instance),
+    )?;
+
     // Pin a Nix binary set before anything mounts it. Dry runs may have no
     // binaries at all.
     let active_binaries = if stage.is_dry_run() {
@@ -529,6 +562,16 @@ pub(crate) fn bring_up(
     }
     if let Some(handle) = frontend_lane {
         join_frontend("Preparing frontend dependencies (background)", handle)?;
+    }
+    if mode.spec().runs_local_infra && !stage.is_dry_run() {
+        passwords_vault::provision_teams(stage, instance)?;
+    }
+    if let Some(handle) = computers_lane {
+        stage.run_step("Building the computer images (background)", move || {
+            handle
+                .join()
+                .map_err(|_| anyhow::anyhow!("computer image build panicked"))?
+        })?;
     }
 
     if !stage.is_dry_run() {
@@ -964,36 +1007,21 @@ fn prepare(
     )?;
     stage.note(&format!("env: {}", env_layer::summarize(&env.merged)));
     sandbox_image::ensure(stage, &env.merged, args.build.no_build)?;
-    if !infra_only {
-        computers.ensure_image(stage, args.build.no_build)?;
-    }
 
     // Build the runtime image (idempotent) and the service binaries.
     let target = arch::detect()?;
     build::ensure_runtime_image(stage, target, false)?;
-    let binaries = if infra_only {
-        // Compose still emits `/app/out` mounts, but infra-only never starts
-        // those services. Bake runs this in parallel with the service build.
-        build::BinariesDir::TargetDir(workspace_root().join(target.debug_dir()))
-    } else {
-        let mark = staleness::BuildMark::now(&repo_root());
-        let binaries = build::resolve(
-            stage,
-            target,
-            &build::BuildOptions {
-                no_build: args.build.no_build,
-                binaries_dir: args.build.binaries_dir.clone(),
-                only: None,
-            },
-        )?;
-        if args.build.no_build || args.build.binaries_dir.is_some() {
-            // Not built here, so nothing to compare a later partial rebuild to.
-            staleness::clear(instance);
-        } else {
-            record_builds(stage, instance, mode, mark, None);
+    let binaries = std::thread::scope(|scope| {
+        let runtime = (!infra_only).then(|| {
+            scope.spawn(|| teammate_runtime::build(stage, computers, args.build.no_build))
+        });
+        let binaries = build_service_binaries(stage, mode, instance, args, target, infra_only);
+        if let Some(lane) = runtime {
+            lane.join()
+                .map_err(|_| anyhow::anyhow!("teammate runtime build panicked"))??;
         }
         binaries
-    };
+    })?;
 
     // Generate the override + the Caddyfile (the frontend reaches the services
     // through the proxy in every mode), and — for the self-contained local
@@ -1028,6 +1056,42 @@ fn prepare(
         pull_app_service_images(stage, instance, &env)?;
     }
     Ok((env, target))
+}
+
+/// The service binaries [`prepare`] hands to compose: the cargo lane, or the
+/// target dir unbuilt for `infra_only`.
+fn build_service_binaries(
+    stage: &Stage,
+    mode: Mode,
+    instance: &Instance,
+    args: &cli::RunArgs,
+    target: arch::Target,
+    infra_only: bool,
+) -> Result<build::BinariesDir> {
+    if infra_only {
+        // Compose still emits `/app/out` mounts, but infra-only never starts
+        // those services. Bake runs this in parallel with the service build.
+        return Ok(build::BinariesDir::TargetDir(
+            workspace_root().join(target.debug_dir()),
+        ));
+    }
+    let mark = staleness::BuildMark::now(&repo_root());
+    let binaries = build::resolve(
+        stage,
+        target,
+        &build::BuildOptions {
+            no_build: args.build.no_build,
+            binaries_dir: args.build.binaries_dir.clone(),
+            only: None,
+        },
+    )?;
+    if args.build.no_build || args.build.binaries_dir.is_some() {
+        // Not built here, so nothing to compare a later partial rebuild to.
+        staleness::clear(instance);
+    } else {
+        record_builds(stage, instance, mode, mark, None);
+    }
+    Ok(binaries)
 }
 
 /// [`prepare`], then make sure the port window survived the build. A tool that
@@ -1226,7 +1290,7 @@ fn bring_up_infra(
     }
     if spec.runs_local_infra {
         // Kafka is healthy (`--wait` gates on its broker healthcheck); create
-        // the event topics declared in `macro_event_topics` — the local
+        // the event topics declared in `rox_event_topics` — the local
         // equivalent of the MSK topic provisioning driven by the generated
         // `.github/kafka-cluster-topics.json`. Restored volumes already carry
         // the topics (they live in the broker's data dir), so only a full init
@@ -1295,14 +1359,14 @@ fn ensure_tracing_backend(stage: &Stage, backend: cli::TracesBackend) -> Result<
     // every payload at the vendor intake (403), which looks like "traces are
     // broken" rather than "key is missing" — so fail loud up front.
     if let Some(var) = backend.required_env()
-        && macro_env_var::maybe_read_env(var).is_none_or(|v| v.is_empty())
+        && rox_env_var::maybe_read_env(var).is_none_or(|v| v.is_empty())
     {
         anyhow::bail!(
             "--traces {profile} requires the {var} env var to be set (export it in \
              the shell you run this from)"
         );
     }
-    // Launch-timing export stays off unless `MACRO_LOCAL_TELEMETRY` is explicitly
+    // Launch-timing export stays off unless `ROX_LOCAL_TELEMETRY` is explicitly
     // on. Unset means off (`xtask_local_telemetry::config::Switch::from_env`).
     // The foreign Grafana copy is a separate switch and stays off: this runner
     // does not start the forwarder and does not set a copy endpoint. Nothing
@@ -1829,17 +1893,20 @@ pub fn runtime_image_only(force: bool) -> Result<()> {
 /// `cargo x gen-compose`.
 pub fn gen_compose_only(args: &cli::ComposeArgs) -> Result<()> {
     let instance = Instance::resolve(args.instance.instance.as_deref(), args.instance.port_base)?;
-    let computers = computers::Computers::new(
-        Mode::Local,
-        args.computers.fleet(computers::Fleet::Docker),
-        &instance,
-    );
+    let computers = computers::Computers::new(Mode::Local, args.computers.fleet(), &instance);
     let target = arch::detect()?;
     let binaries = build::BinariesDir::TargetDir(workspace_root().join(target.debug_dir()));
     // No env is resolved here, so the sidecars are those of a stack without
     // integration secrets: the Gmail and Outlook emulators, and no Gmail
-    // forwarder.
-    let sidecars = gen_compose::Sidecars::from_env(Mode::Local, &std::collections::BTreeMap::new());
+    // forwarder; and the connector when the instance's last env ran it.
+    let mut env = std::collections::BTreeMap::new();
+    if let Ok(last) = dotenvy::from_path_iter(instance.artifact_dir().join("local.generated.env")) {
+        env.extend(
+            last.filter_map(Result::ok)
+                .filter(|(key, _)| key == connector::CHECKOUT_VAR),
+        );
+    }
+    let sidecars = gen_compose::Sidecars::from_env(Mode::Local, &env);
     let path = gen_compose::generate(
         Mode::Local,
         &instance,

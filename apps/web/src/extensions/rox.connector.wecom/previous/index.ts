@@ -4,7 +4,7 @@ import {
   defineExtension,
   type ExtensionManifest,
   type Handler,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { AccountSettingsPage, ResultCard } from '../views';
 import manifest from './rox-extension.json';
 

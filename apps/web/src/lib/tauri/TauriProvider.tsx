@@ -1,7 +1,9 @@
+import { useNativeMeetingReturn } from '@app/features/meetings/native-meeting-return';
 import { NativeCallProvider } from '@channel/Call/native-call-state';
 import { useCallKitSetup } from '@channel/Call/use-callkit';
 import { useAndroidBack } from '@core/mobile/androidBack';
 import { useAndroidWindowInsets } from '@core/mobile/androidWindowInsets';
+import { startAppReviewTracking } from '@core/mobile/appReview';
 import { NativeAppUpdateRequiredDialog } from '@core/mobile/NativeAppUpdateRequiredDialog';
 import { nativeUpdateRequired } from '@core/mobile/nativeUpdateRequired';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -10,7 +12,7 @@ import {
   hasAutomaticReloadHolds,
   syncNativeReloadHold,
 } from '@core/util/reloadForNewerBuild';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { PlatformNotificationProvider } from '@notifications';
 import { queryPersistence } from '@queries/client';
 import type { RouteSectionProps } from '@solidjs/router';
@@ -28,6 +30,12 @@ import {
   onMount,
   useContext,
 } from 'solid-js';
+import {
+  consumeBundleAutoApplied,
+  showBundleAppliedToast,
+  useDesktopBundleAutoApply,
+} from './bundle-auto-apply';
+import { useDesktopBundleUpdateChecks } from './bundle-update-checks';
 import {
   createNativeUpdates,
   type NativeUpdateStatus,
@@ -71,7 +79,7 @@ const TauriContext = createContext<TauriContextValue | undefined>(undefined);
 const LOADED_BUNDLE_BUILD = (() => {
   if (typeof document === 'undefined') return undefined;
   const value = document
-    .querySelector<HTMLMetaElement>('meta[name="macro-bundle-build"]')
+    .querySelector<HTMLMetaElement>('meta[name="rox-bundle-build"]')
     ?.getAttribute('content');
   if (value === undefined || value === null || !/^\d+$/.test(value)) {
     return undefined;
@@ -79,6 +87,25 @@ const LOADED_BUNDLE_BUILD = (() => {
   const bundleBuild = Number(value);
   return Number.isSafeInteger(bundleBuild) ? bundleBuild : undefined;
 })();
+
+/**
+ * Tells the updater this document loaded, and on desktop says why the app
+ * reloaded when this is the reload a downloaded bundle started by itself.
+ */
+async function acknowledgeBundleReload(
+  loadedBundleBuild: number,
+  desktop: boolean
+) {
+  let landed = false;
+  try {
+    landed = await invoke<boolean>('ack_bundle_update_reload', {
+      loadedBundleBuild,
+    });
+  } catch (error) {
+    console.error('[bundle-update] ack_bundle_update_reload failed', error);
+  }
+  if (desktop && consumeBundleAutoApplied(landed)) showBundleAppliedToast();
+}
 
 function shouldShowNativeAppUpdateRequiredDialog(status: BundleUpdateStatus) {
   return (
@@ -94,9 +121,24 @@ function TauriProvider(props: { children: JSX.Element }) {
   const [bundleUpdateStatus, setBundleUpdateStatus] =
     createSignal<BundleUpdateStatus>({ status: 'Idle' });
   const waitingForWifiPrompt = createWaitingForWifiPrompt(bundleUpdateStatus);
+  const desktop = isPlatform('desktop');
+  // Mobile checks and applies when the app returns to the foreground,
+  // natively; desktop does both from here.
+  const observeBundleChecks = desktop
+    ? useDesktopBundleUpdateChecks(bundleUpdateStatus, nativeUpdates.preparing)
+    : undefined;
+  const observeBundleAutoApply = desktop
+    ? useDesktopBundleAutoApply({
+        status: bundleUpdateStatus,
+        paused: nativeUpdates.preparing,
+        prepare: nativeUpdates.prepare,
+      })
+    : undefined;
   function receiveBundleUpdateStatus(status: BundleUpdateStatus) {
     setBundleUpdateStatus(status);
     waitingForWifiPrompt.observe(status);
+    observeBundleChecks?.(status);
+    observeBundleAutoApply?.(status);
   }
   const [
     nativeAppUpdateRequiredDialogOpen,
@@ -112,6 +154,9 @@ function TauriProvider(props: { children: JSX.Element }) {
   }
 
   createEffect(() => {
+    // Staging the next launch's bundle during a desktop restart can find one
+    // that needs the update being installed; the restart answers it.
+    if (nativeUpdates.preparing()) return;
     const reason = nativeUpdateRequired();
     // A missing cache command opens the dialog once with its reason, even
     // after the bundle updater's request was dismissed: it replaces a toast.
@@ -147,10 +192,9 @@ function TauriProvider(props: { children: JSX.Element }) {
       }
     );
     if (LOADED_BUNDLE_BUILD !== undefined) {
-      invoke<boolean>('ack_bundle_update_reload', {
-        loadedBundleBuild: LOADED_BUNDLE_BUILD,
-      }).catch((e) =>
-        console.error('[bundle-update] ack_bundle_update_reload failed', e)
+      fireAndForget(
+        acknowledgeBundleReload(LOADED_BUNDLE_BUILD, desktop),
+        'bundle-update'
       );
     }
     fireAndForget(syncNativeReloadHold(), 'bundle-update');
@@ -166,16 +210,27 @@ function TauriProvider(props: { children: JSX.Element }) {
         .catch((error) => Telemetry.error(error, { surface: 'bundle-update' }));
     });
 
+    const stopAppReviewTracking = startAppReviewTracking();
+    if (stopAppReviewTracking) onCleanup(stopAppReviewTracking);
+
     document.body.classList.add('tauri');
     document.body.classList.add(`tauri-${value.os}`);
 
     const onBundleUpdateVisibilityChange = () => {
+      // Desktop applies through useDesktopBundleAutoApply.
+      if (desktop) return;
       // iOS gives us a short JS execution window after the app is backgrounded.
       // Use it to ask Rust to apply a completed bundle before suspension;
       // native Ready/Resumed handlers cover cases where this window is missed.
       // Leaving the app does not mean nothing is running: switching to Gmail
       // for a sign-in code hides the page while its auth sheet is still open.
-      if (document.hidden && !hasAutomaticReloadHolds()) {
+      // A desktop restart may be downloading the bundle for the next launch;
+      // a reload now would drop the restart.
+      if (
+        document.hidden &&
+        !hasAutomaticReloadHolds() &&
+        !nativeUpdates.preparing()
+      ) {
         performBundleUpdate();
       }
     };
@@ -203,7 +258,7 @@ function TauriProvider(props: { children: JSX.Element }) {
         <Surface depth={2}>
           <div class="flex flex-col gap-2 px-4 py-5">
             <Dialog.Title class="text-lg font-semibold text-ink">
-              Restarting Rox
+              Restarting Macro
             </Dialog.Title>
             <Dialog.Description class="text-sm text-ink-extra-muted">
               Saving your changes before installing the app update…
@@ -275,6 +330,7 @@ export function useExpectTauri() {
 export function TauriRouteListener(props: RouteSectionProps) {
   if (isTauri()) {
     useTauriNavigationEffect();
+    useNativeMeetingReturn();
   }
 
   return props.children;

@@ -8,7 +8,7 @@ import { isTauri } from '@core/util/platform';
 import { platformFetch } from '@core/util/platformFetch';
 import type { ObjectLike, ResultError } from '@core/util/result';
 import type { SafeFetchInit } from '@core/util/safeFetch';
-import { InitializeFromSnapshotRequest } from '@macro-inc/collaboration/sync-service/generated/schema';
+import { InitializeFromSnapshotRequest } from '@rox-one/collaboration/sync-service/generated/schema';
 import type { SerializedEditorState } from 'lexical';
 import { err, ok, type Result } from 'neverthrow';
 import type { BlameRow, DocumentMetadata } from './generated/http/schemas';
@@ -17,8 +17,8 @@ const SYNC_SERVICE_WORKER_URL = `${SYNC_SERVICE_HOSTS['worker']}`;
 
 const SYNC_ORIGIN =
   import.meta.env.MODE === 'development'
-    ? 'https://dev.rox.one'
-    : 'https://rox.one';
+    ? 'https://dev.macro.com'
+    : 'https://macro.com';
 
 const WAKEUP_TTL = 55 * 1000;
 const WAKEUP_DEBOUNCE_MS = 200;
@@ -189,7 +189,7 @@ export const syncServiceClient = {
   },
   /**
    * Look up who last edited a given Lexical node and when. `user_id` is a
-   * MacroId resolved server-side; `null` if the peer has no recorded user
+   * RoxId resolved server-side; `null` if the peer has no recorded user
    * (anonymous edits or legacy data not yet mirrored locally). `actor` is the
    * signed agent actor (`bot|<uuid>`) the peer edited as, null for humans.
    */

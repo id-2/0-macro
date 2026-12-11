@@ -1,4 +1,4 @@
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { initializeBrowserObservability } from './browser';
 import { readDesktopDiagnostics } from './desktop';
@@ -19,7 +19,7 @@ vi.mock('@core/util/platform', () => ({
 vi.mock('@graphql-cache/rollout-observability', () => ({
   recordBrowserTursoCacheNavigation: vi.fn(),
 }));
-vi.mock('@macro-inc/observability', () => ({
+vi.mock('@rox-one/observability', () => ({
   Telemetry: {
     init: vi.fn(),
     info: vi.fn(),
@@ -28,7 +28,7 @@ vi.mock('@macro-inc/observability', () => ({
     span: vi.fn(() => startupSpan),
   },
 }));
-vi.mock('@macro-inc/observability/web', () => ({
+vi.mock('@rox-one/observability/web', () => ({
   createWebTracingProvider: vi.fn(),
   StackContextManager: class {},
 }));
@@ -40,12 +40,18 @@ vi.mock('./runtime-resources', () => ({
   startRuntimeResourceSampling: vi.fn(() => vi.fn()),
 }));
 vi.mock('./boot', () => ({ startBootTrace: vi.fn() }));
+vi.mock('./native-crashes', () => ({ reportNativeCrashes: vi.fn() }));
 vi.mock('./os-type', () => ({ osType: () => 'linux' }));
 vi.mock('./ui-operation', () => ({
   initializeUiOperationTelemetry: vi.fn(() => vi.fn()),
 }));
 vi.mock('./desktop', () => ({
   readDesktopDiagnostics: vi.fn(),
+  readNativeBuildAttribute: () => Promise.resolve(27),
+  nativeMemoryReader: (
+    _snapshot: unknown,
+    recording?: { attributes: () => object }
+  ) => recording?.attributes,
   desktopResourceAttributes: () => ({
     'service.instance.id': 'launch-1',
     'macro.recording.id': 'recording-1',
@@ -99,6 +105,7 @@ it('explicit native recording overrides the normal enablement gate and exporter 
     'service.instance.id': 'launch-1',
     'macro.recording.id': 'recording-1',
   });
+  expect(await config.resourceAttributes?.['macro.native.build']).toBe(27);
   expect(config.spanAttributes?.()).toMatchObject({
     frontend_instance_id: frontendInstanceId,
     native_instance_id: 'launch-1',
@@ -136,7 +143,7 @@ it('drops browser and extension noise from window errors but reports app errors'
   onError(
     new ErrorEvent('error', {
       message: 'boom',
-      filename: 'https://rox.one/app/app-gifhAVYj.js',
+      filename: 'https://macro.com/app/app-gifhAVYj.js',
       error: appError,
     })
   );

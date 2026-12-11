@@ -1,7 +1,7 @@
 // SolidJS UI contributions for `rox.subagent-codex`.
 // All agent and diagnostic strings render strictly as text nodes.
 
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { createSignal, Show } from 'solid-js';
 import {
   type DelegationView,

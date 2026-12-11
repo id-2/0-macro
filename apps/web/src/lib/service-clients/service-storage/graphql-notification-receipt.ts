@@ -1,5 +1,5 @@
 import { setSubscriptionCacheTrace } from '@graphql-cache/exchange/subscription-cache-trace';
-import { type Span, Telemetry } from '@macro-inc/observability';
+import { type Span, Telemetry } from '@rox-one/observability';
 import { createRequest, type Exchange } from '@urql/core';
 import { pipe, tap } from 'wonka';
 import {
@@ -19,7 +19,10 @@ const NOTIFICATION_UPDATES_KEY = createRequest(
  * browser tab is hidden. Cache-dependent subscribers still await ordered writes.
  */
 export function notificationReceiptExchange(
-  onPatch: (patch: GraphqlNotificationPatch, span: Pick<Span, 'error'>) => void
+  onPatch: (
+    patch: GraphqlNotificationPatch,
+    span: Pick<Span, 'error' | 'setAttr'>
+  ) => void
 ): Exchange {
   return ({ forward }) =>
     (operations) =>

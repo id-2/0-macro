@@ -1,6 +1,6 @@
 // SolidJS UI contributions for `rox.agent.action-review`.
 
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { createResource, For, onCleanup, Show } from 'solid-js';
 import { loadReviews, type ReviewStatusResult } from './model';
 import { subscribeRefresh } from './refresh';

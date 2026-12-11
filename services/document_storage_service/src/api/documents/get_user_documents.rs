@@ -8,10 +8,13 @@ use axum::{
     http::StatusCode,
     response::IntoResponse,
 };
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use macro_db_client::document::get_user_documents;
-use model::response::{GenericErrorResponse, GenericResponse};
+use rox_db_client::document::get_user_documents;
+use shared_types::response::{GenericErrorResponse, GenericResponse};
 use sqlx::PgPool;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// Gets the users documents to populate their recent document list
 #[utoipa::path(
@@ -34,7 +37,7 @@ use sqlx::PgPool;
 #[axum::debug_handler(state = crate::api::context::ApiContext)]
 pub async fn get_user_documents_handler(
     State(db): State<PgPool>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Query(params): Query<GetUserDocumentsQueryParams>,
 ) -> impl IntoResponse {
     if let Some(limit) = params.limit

@@ -53,7 +53,7 @@ pub async fn process_macro_id(
 
         // Mirrors sync_thread_signal_flag (email_db_client/threads/update.rs)
         // and the Importance(true) predicate in the dynamic query builder,
-        // including the exclusion of Rox's own notification sender ($2).
+        // including the exclusion of Macro's own notification sender ($2).
         let flagged = sqlx::query!(
             r#"
             UPDATE email_threads t
@@ -154,7 +154,7 @@ pub async fn process_macro_id(
               AND NOT t.is_signal
             "#,
             link_id,
-            email_utils::MACRO_NOTIFICATION_SENDER_DOMAIN,
+            email_utils::ROX_NOTIFICATION_SENDER_DOMAIN,
         )
         .execute(&mut *tx)
         .await?
@@ -279,7 +279,7 @@ async fn verify_link(pool: &sqlx::PgPool, link_id: Uuid) -> anyhow::Result<u64> 
           )
         "#,
         link_id,
-        email_utils::MACRO_NOTIFICATION_SENDER_DOMAIN,
+        email_utils::ROX_NOTIFICATION_SENDER_DOMAIN,
     )
     .fetch_one(pool)
     .await?;

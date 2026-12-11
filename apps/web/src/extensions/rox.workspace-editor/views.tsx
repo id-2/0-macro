@@ -1,4 +1,4 @@
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import { createSignal, For, Show } from 'solid-js';
 import {
   applyReload,

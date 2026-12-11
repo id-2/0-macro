@@ -66,13 +66,14 @@ const passwordlessEmailTemplate = new FusionAuthEMail(
   'passwordless-email-template',
   {
     name: 'Passwordless Login',
-    defaultSubject: 'Log into Rox - ${code}',
+    defaultSubject: 'Log into Macro - ${code}',
     defaultHtmlTemplate: fs.readFileSync(
       './templates/passwordless_email_template.html',
       'utf-8'
     ),
-    defaultTextTemplate: 'Here is your temporary login code: ${code}',
-    defaultFromName: 'Rox',
+    defaultTextTemplate:
+      'Enter this case-sensitive code to finish logging in: ${code}',
+    defaultFromName: 'Macro',
   },
   { provider: fusionAuthProvider }
 );
@@ -82,24 +83,27 @@ const emailVerificationTemplate = new FusionAuthEMail(
   'email-verification-template',
   {
     name: 'Email Verification',
-    defaultSubject: 'Verify your Rox email',
+    defaultSubject: 'Verify your Macro email',
     defaultHtmlTemplate: fs
       .readFileSync('./templates/email_verification_template.html', 'utf-8')
       .replaceAll('{{AUTH_SERVICE_URL}}', AUTHENTICATION_SERVICE_DOMAIN),
     defaultTextTemplate:
       'Please verify your email by visiting: ${verificationId}',
-    defaultFromName: 'Rox',
+    defaultFromName: 'Macro',
   },
   { provider: fusionAuthProvider }
 );
 
 // Webhooks
+// `user.create` is transactional and runs Stripe customer creation + RoxDB
+// writes synchronously; a 2 s read timeout caused FusionAuth to roll back slow
+// sign-ups while the webhook kept running and committed RoxDB rows.
 new FusionAuthWebhook(
   'create-user-webhook',
   {
     description: 'Create User Webhook',
-    connectTimeout: 1000,
-    readTimeout: 2000,
+    connectTimeout: 5000,
+    readTimeout: 15000,
     url: `${AUTHENTICATION_SERVICE_DOMAIN}/webhooks/user`,
     global: true,
     eventsEnabled: {
@@ -114,12 +118,14 @@ new FusionAuthWebhook(
   { provider: fusionAuthProvider }
 );
 
+// `user.delete.complete` is non-transactional and cleans up owning services,
+// teams, Stripe, and RoxDB synchronously; 30 s fits its normal runtime.
 new FusionAuthWebhook(
   'delete-user-webhook',
   {
     description: 'Delete User Webhook',
-    connectTimeout: 1000,
-    readTimeout: 2000,
+    connectTimeout: 5000,
+    readTimeout: 30000,
     url: `${AUTHENTICATION_SERVICE_DOMAIN}/webhooks/user/delete`,
     global: true,
     eventsEnabled: {
@@ -147,7 +153,7 @@ const defaultTenant = new FusionAuthTenant(
       password: SMTP_CREDENTIALS.password,
       security: 'TLS',
       defaultFromEmail: config.require('default-from-email'),
-      defaultFromName: 'Rox',
+      defaultFromName: 'Macro',
       implicitEmailVerificationAllowed: true,
       passwordlessEmailTemplateId: passwordlessEmailTemplate.id,
       // Email Verification
@@ -156,7 +162,7 @@ const defaultTenant = new FusionAuthTenant(
       verificationEmailTemplateId: emailVerificationTemplate.id,
       verificationStrategy: 'ClickableLink',
     },
-    logoutUrl: `https://${stack === 'prod' ? '' : `${stack}.`}rox.one`,
+    logoutUrl: `https://${stack === 'prod' ? '' : `${stack}.`}macro.com`,
     // Delete unverified users
     userDeletePolicy: {
       unverifiedEnabled: true,
@@ -187,8 +193,8 @@ const defaultTenant = new FusionAuthTenant(
     externalIdentifierConfiguration: {
       passwordlessLoginTimeToLiveInSeconds: 600, // 10 minutes for email codes
       passwordlessLoginGenerator: {
-        length: 6,
-        type: 'randomDigits',
+        length: 8,
+        type: 'randomAlphaNumeric',
       },
     },
   },
@@ -260,7 +266,7 @@ export const signingKeyId = signingKey.keyId;
 const macroApplication = new FusionAuthApplication(
   'macro-application',
   {
-    name: 'Rox',
+    name: 'Macro',
     tenantId: defaultTenant.tenantId,
     applicationId: FUSIONAUTH_APPLICATION_CLIENT_ID,
     authenticationTokenConfigurationEnabled: false,
@@ -302,7 +308,7 @@ const macroApplication = new FusionAuthApplication(
               `${getServiceUrl(ServiceUrl.AUTHENTICATION_SERVICE_URL)}/oauth/redirect`,
             ]
           : []),
-        `https://mcp-server${stack === 'prod' ? '' : `-${stack}`}.rox.one/oauth/callback`,
+        `https://mcp-server${stack === 'prod' ? '' : `-${stack}`}.macro.com/oauth/callback`,
         ...(stack === 'dev' || stack === 'prod'
           ? [`${getServiceUrl(ServiceUrl.MCP_SERVER_URL)}/oauth/callback`]
           : []),
@@ -531,7 +537,7 @@ if (config.get('microsoft-idp-secret-key')) {
   }
 
   // Refuses a Microsoft sign-in unless its verified id_token says Microsoft
-  // verified the email's domain (`xms_edov`); see the template.
+  // verified the email's domain (`xms_edov`, or the consumer tenant); see the template.
   const reconcileMicrosoftSigninLambda = new FusionAuthLambda(
     'reconcile-microsoft-signin-lambda',
     {

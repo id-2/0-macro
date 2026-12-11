@@ -1,5 +1,5 @@
 import type { UserProfilePicture } from '../../../generated/auth/types.gen';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import { StaticImage } from '../images/image';
 
 /**
@@ -21,7 +21,7 @@ export class ExternalProfilePicture {
 }
 
 /**
- * A user's profile picture. Pictures set through Rox are a
+ * A user's profile picture. Pictures set through Macro are a
  * {@link StaticImage}; older pictures stored as a bare URL are an
  * {@link ExternalProfilePicture}. Narrow with `instanceof StaticImage`; both
  * have a `url`.
@@ -38,7 +38,7 @@ const STATIC_FILE_PATH =
 
 /** Read a picture row; an empty URL means the user has no picture. */
 export function toProfilePicture(
-  client: MacroClient,
+  client: RoxClient,
   row: UserProfilePicture | undefined,
 ): ProfilePicture | undefined {
   const url = row?.url?.trim();

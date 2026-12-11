@@ -1,9 +1,9 @@
-import { projectHostedContent } from '@app/features/projects/open-project';
+import { projectHostedContent } from '@app/features/projects/project-content';
 import { MessageReferenceNavigation } from '@core/messages/message-reference-navigation';
 import type {
   ReplyTargetDecoratorProps,
   ReplyTargetParent,
-} from '@macro-inc/lexical-core';
+} from '@rox-one/lexical-core';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ReplyTarget } from './ReplyTarget';
@@ -22,7 +22,7 @@ vi.mock('@core/constant/featureFlags', async (importOriginal) => ({
 }));
 vi.mock('@core/user', () => ({
   getDisplayName: () => 'Eric',
-  tryMacroId: (id: string) => id,
+  tryRoxId: (id: string) => id,
 }));
 vi.mock('@core/util/openInNewSplit', () => ({
   openInNewSplitForMention: () => true,

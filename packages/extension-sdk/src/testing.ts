@@ -1,4 +1,4 @@
-// @macro-inc/extension-sdk/testing, v0.1. An in-memory host for package unit
+// @rox-one/extension-sdk/testing, v0.1. An in-memory host for package unit
 // tests under vitest. It registers contributions from the manifest the way the
 // web and server hosts do, checks capabilities before every host call and tool
 // run, and counts registrations so a test can assert that disable leaves zero.

@@ -6,9 +6,9 @@ fn callback_original_url_allows_trusted_destinations() {
         "macro://login",
         "tauri://localhost/app/login",
         "http://localhost/app/login",
-        "https://dev.rox.one/app/login",
-        "https://rox.one/app/login",
-        "https://www.rox.one/app/inbox-link-callback",
+        "https://dev.macro.com/app/login",
+        "https://macro.com/app/login",
+        "https://www.macro.com/app/inbox-link-callback",
     ] {
         assert!(
             validate_original_url(Some(original_url)).is_ok(),
@@ -21,10 +21,10 @@ fn callback_original_url_allows_trusted_destinations() {
 fn callback_original_url_rejects_untrusted_destinations() {
     for original_url in [
         "https://evil.example.com/phish",
-        "https://rox.one.example.com/phish",
-        "https://www.rox.one.example.com/phish",
-        "http://rox.one/phish",
-        "http://www.rox.one/phish",
+        "https://macro.com.example.com/phish",
+        "https://www.macro.com.example.com/phish",
+        "http://macro.com/phish",
+        "http://www.macro.com/phish",
         "javascript:alert('redirected')",
     ] {
         assert!(
@@ -39,7 +39,7 @@ fn callback_original_url_rejects_untrusted_destinations() {
 
 #[test]
 fn callback_original_url_validates_decoded_destination() {
-    let trusted_url = urlencoding::encode("https://www.rox.one/app/inbox-link-callback");
+    let trusted_url = urlencoding::encode("https://www.macro.com/app/inbox-link-callback");
     assert!(validate_original_url(Some(&trusted_url)).is_ok());
 
     let encoded_url = urlencoding::encode("https://evil.example.com/phish");
@@ -77,7 +77,7 @@ fn link_state(provider: LinkProvider, exp: i64) -> AccountLinkState {
         identity_provider_id: "idp-for-linking".into(),
         link_id: Uuid::parse_str("0192b8a0-6a2e-7c3e-9b1f-4d5e6f708192").unwrap(),
         fusion_user_id: Uuid::parse_str("8c06ab3e-693c-45a7-8f92-1b5a5bf876ac").unwrap(),
-        original_url: Some("https://rox.one/app/inbox-link-callback".into()),
+        original_url: Some("https://macro.com/app/inbox-link-callback".into()),
         exp,
     }
 }
@@ -115,7 +115,7 @@ fn outlook_authorization_state_round_trips_through_callback_with_pkce_and_nonce(
         "client-id".into(),
         "client-secret".into(),
         "https://auth.example.com".into(),
-        "https://rox.one/app".into(),
+        "https://macro.com/app".into(),
         "google-client-id".into(),
         "google-client-secret".into(),
     )
@@ -168,9 +168,7 @@ fn outlook_authorization_state_round_trips_through_callback_with_pkce_and_nonce(
         );
         assert_eq!(
             parse_callback_state(token, "microsoft", &key(), expected.exp).unwrap_err(),
-            CallbackStateError::Signed(AccountLinkStateError::Expired {
-                link_id: attempt.id
-            })
+            CallbackStateError::Signed(AccountLinkStateError::Expired(Box::new(expected.clone())))
         );
         assert_eq!(
             parse_callback_state(&format!("A{token}"), "microsoft", &key(), NOW).unwrap_err(),
@@ -202,9 +200,7 @@ fn callback_rejects_expired_foreign_and_garbage_tokens() {
 
     assert_eq!(
         parse_callback_state(&expired, "google", &key(), NOW).unwrap_err(),
-        CallbackStateError::Signed(AccountLinkStateError::Expired {
-            link_id: state.link_id
-        })
+        CallbackStateError::Signed(AccountLinkStateError::Expired(Box::new(state.clone())))
     );
     assert_eq!(
         parse_callback_state(&foreign, "google", &key(), NOW).unwrap_err(),
@@ -237,7 +233,7 @@ fn callback_accepts_unsigned_state_only_for_sign_in() {
 
     // The pre-signing wire format: an attacker-chosen link_id in plain JSON.
     let forged = format!(
-        r#"{{"identity_provider_id":"google-gmail","link_id":"{}","original_url":"https://rox.one/app"}}"#,
+        r#"{{"identity_provider_id":"google-gmail","link_id":"{}","original_url":"https://macro.com/app"}}"#,
         Uuid::now_v7()
     );
     assert_eq!(
@@ -318,7 +314,7 @@ fn callback_accepts_signed_admin_consent_state_for_its_provider() {
     let consent = AdminConsentState {
         kind: AdminConsentKind::AdminConsent,
         provider: LinkProvider::Microsoft,
-        original_url: "https://rox.one/app/inbox-link-callback".into(),
+        original_url: "https://macro.com/app/inbox-link-callback".into(),
     };
     let token = sign_admin_consent_state(&consent, &key()).unwrap();
 
@@ -356,7 +352,7 @@ fn admin_consent_return_redirects_to_the_app_with_the_outcome() {
     let consent = AdminConsentState {
         kind: AdminConsentKind::AdminConsent,
         provider: LinkProvider::Microsoft,
-        original_url: "https://rox.one/app/inbox-link-callback?view=all".into(),
+        original_url: "https://macro.com/app/inbox-link-callback?view=all".into(),
     };
 
     let granted = admin_consent_outcome(
@@ -410,6 +406,67 @@ fn consent_failure_sends_a_link_flow_back_to_the_app() {
 }
 
 #[test]
+fn a_lapsed_inbox_link_returns_to_the_app() {
+    for (provider, query_value) in [
+        (LinkProvider::Google, "gmail"),
+        (LinkProvider::Microsoft, "outlook"),
+    ] {
+        let link = link_state(provider, NOW);
+
+        let response = lapsed_link_response(&link).expect("an inbox link returns to the app");
+
+        assert_eq!(
+            redirect_query(response),
+            vec![
+                ("link_id".into(), link.link_id.to_string()),
+                ("email_link_error".into(), "expired".into()),
+                ("provider".into(), query_value.into()),
+            ]
+        );
+    }
+}
+
+#[test]
+fn a_lapsed_link_keeps_the_error_body_without_an_inbox_return() {
+    let github = link_state(LinkProvider::Github, NOW);
+    let no_return = AccountLinkState {
+        original_url: None,
+        ..link_state(LinkProvider::Google, NOW)
+    };
+    let foreign_return = AccountLinkState {
+        original_url: Some("https://evil.example.com/phish".into()),
+        ..link_state(LinkProvider::Microsoft, NOW)
+    };
+
+    for state in [github, no_return, foreign_return] {
+        assert!(lapsed_link_response(&state).is_none(), "{state:?}");
+    }
+}
+
+#[test]
+fn an_unreadable_pending_link_returns_to_the_app_as_failed() {
+    let link = link_state(LinkProvider::Microsoft, NOW);
+
+    let response = pending_link_unavailable_response(&link);
+
+    assert_eq!(
+        redirect_query(response),
+        vec![
+            ("link_id".into(), link.link_id.to_string()),
+            ("email_link_error".into(), "failed".into()),
+            ("provider".into(), "outlook".into()),
+        ]
+    );
+}
+
+#[test]
+fn an_unreadable_pending_link_without_an_inbox_return_keeps_the_error_body() {
+    let response = pending_link_unavailable_response(&link_state(LinkProvider::Github, NOW));
+
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+}
+
+#[test]
 fn consent_failure_during_sign_in_keeps_the_error_body() {
     let response = consent_failure_response(None, &params("state=s&error=access_denied"));
 
@@ -430,7 +487,7 @@ fn verified_link_state_converts_to_provider_handler_state() {
 
 #[test]
 fn a_github_outage_while_finishing_a_link_is_service_unavailable() {
-    use ::github::domain::models::GithubError;
+    use ::github_core::models::GithubError;
     use axum::response::IntoResponse;
     use upstream_error::{UpstreamError, UpstreamFailure};
 

@@ -8,9 +8,12 @@ use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::response::Response;
 use chrono::Utc;
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::document::FileType;
+use shared_types::document::FileType;
 use uuid::Uuid;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[utoipa::path(
   put,
@@ -26,7 +29,7 @@ use uuid::Uuid;
 #[tracing::instrument(skip(ctx, user), fields(actor = %user.acting_entity()))]
 pub async fn put_presigned_url(
     State(ctx): State<AppState>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Json(request): Json<PutFileRequest>,
 ) -> Result<Response, Response> {
     // Checked before any metadata is written, so a rejected request leaves no row.

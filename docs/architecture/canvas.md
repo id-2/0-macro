@@ -2,7 +2,7 @@
 
 ## AI editing
 
-Ask Rox in the Drive header and standalone title menu attaches the canvas to the agent composer.
+Ask Macro in the Drive header and standalone title menu attaches the canvas to the agent composer.
 Documents owns `ReadCanvas` and `EditCanvas`, checked view/edit receipts, native
 file-type validation, scoped actor-bearing document tokens, AI admission and
 usage metering. Its existing tool context registers them for chat, agent
@@ -35,8 +35,8 @@ server-selected migration seed; tools report legacy migration requirements
 separately from transport and authorization failures. The scene overview is bounded to 300 items, with stable-ID filters
 for inspecting items beyond that overview.
 
-Canvas Next is the Rox host for a reusable graphics engine. The host owns
-product UI and services; `@macro-inc/graphics` owns the portable scene and editing
+Canvas Next is the Macro host for a reusable graphics engine. The host owns
+product UI and services; `@rox-one/graphics` owns the portable scene and editing
 model.
 
 ## Artifacts
@@ -45,6 +45,17 @@ An `artifact` node holds a self-contained HTML document. Graphics stores it as o
 runs it in an opaque-origin sandboxed iframe, without a separate domain. See the
 [Canvas Next README](../../apps/web/src/features/block-canvas/README.md#artifacts)
 for the security model and its limits.
+
+The host composes three kinds of artifact source: slides (a `<section>` on the
+deck's page, under its deck's library style), design components (`.dc.html`
+boards whose logic fills their holes and which import other boards by name), and
+plain pages. A slide deck is not a separate document type: the Slides view is a
+second, desktop-only view of the same canvas, over its slide artifacts in
+`presentOrder`, so every slide edit is a canvas edit with the canvas's undo and
+collaboration. Claude slide decks and design canvases import into a canvas as
+these artifacts, with each deck's style and each design's titles and sticky
+notes as native text and rectangles, in one history step. PowerPoint files keep
+their own block and are unaffected.
 
 AI edits artifacts through the same CanvasEditor SDK, QuickJS validation and guarded
 commit as other items: `createArtifact`, `artifactSource`, `artifactEdit`,
@@ -60,7 +71,7 @@ library edits share one Loro commit with its scene change.
 
 | Layer | Responsibility |
 | --- | --- |
-| Canvas Next | Toolbars, inspectors, Lexical, assets, permissions, persistence, migration, and Rox embeds |
+| Canvas Next | Toolbars, inspectors, Lexical, assets, permissions, persistence, migration, and Macro embeds |
 | Graphics core | Immutable document tree, affine geometry, queries, commands, selection, and local history |
 | Browser adapter | Pointer, keyboard, clipboard, drag/drop, and capture behavior |
 | Solid adapter | Read-only rendering and editor overlays with stable component identity |
@@ -75,7 +86,7 @@ library edits share one Loro commit with its scene change.
 - Gestures preview transient state and commit one validated command when complete.
 
 Graphics treats rich text as opaque content and assets as stable references. It
-must not depend on Rox services, Lexical, the DOM, Solid, object URLs, or theme
+must not depend on Macro services, Lexical, the DOM, Solid, object URLs, or theme
 variables. Canvas adapters resolve those concerns at the edge.
 
 JSON is the import/export boundary and original migration seed. Once initialized,
@@ -224,7 +235,7 @@ Benchmark disposable copies; never run mutation benchmarks on a user's source.
 
 ### Reproduce local Canvas timing
 
-Run `services/ai-editing-worker/scripts/benchmark-canvas.mjs` against a named
+Run `services/ai_editing_service/scripts/benchmark-canvas.mjs` against a named
 local stack and dedicated app/CDP renderer browsers. It copies its source before
 **every** case and edits only those copies. The four prompts expect the Quicksort
 fixture: a `QUICKSORT` title, three `FIXED PIVOT…` labels and unused space at
@@ -241,9 +252,9 @@ export CANVAS_BENCH_RENDER_CDP_URL=http://<own-renderer-cdp>
 export CANVAS_BENCH_STORAGE_STATE=/tmp/private-local-storage.json
 export CANVAS_BENCH_MODE=execution # repeat with main
 export CANVAS_BENCH_OUTPUT=/tmp/canvas-execution.json
-node services/ai-editing-worker/scripts/benchmark-canvas.mjs
+node services/ai_editing_service/scripts/benchmark-canvas.mjs
 CANVAS_BENCH_TEMPO_URL=http://<own-tempo> \
-  node services/ai-editing-worker/scripts/collect-canvas-benchmark-traces.mjs \
+  node services/ai_editing_service/scripts/collect-canvas-benchmark-traces.mjs \
   /tmp/canvas-execution.json /tmp/canvas-execution-traces.json
 ```
 

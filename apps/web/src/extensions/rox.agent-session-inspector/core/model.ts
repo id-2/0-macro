@@ -1,7 +1,7 @@
 // Session log grouping, failure locator, per-turn statistics, and access check
 // for `rox.agent-session-inspector` (dossier D13).
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 import { redactString, sanitizePayload } from './redact';
 
 export interface RawSessionEvent {

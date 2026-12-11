@@ -3,7 +3,7 @@
  * production adapters live in `../extension-host.tsx`, tests pass fakes.
  */
 
-import type { SettingValue } from '@macro-inc/extension-sdk';
+import type { SettingValue } from '@rox-one/extension-sdk';
 import type { Accessor } from 'solid-js';
 import type { Disposer } from '../core/disposal-scope';
 import type {

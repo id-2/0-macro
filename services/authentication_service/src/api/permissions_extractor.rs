@@ -6,15 +6,19 @@ use axum::{
     http::{StatusCode, request::Parts},
     response::{IntoResponse, Response},
 };
-use macro_authorization::{MacroAuthorizationExtractor, MacroAuthorizationState, UserOrInternal};
-use model::response::ErrorResponse;
+use shared_types::response::ErrorResponse;
 use sqlx::PgPool;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use crate::api::context::AuthorizationService;
 
 /// An authorized user and their current database-backed permissions.
 pub(crate) struct DbPermissionsExtractor {
-    pub(crate) authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    pub(crate) authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     pub(crate) permissions: HashSet<String>,
 }
 
@@ -22,19 +26,19 @@ impl<S> FromRequestParts<S> for DbPermissionsExtractor
 where
     S: Send + Sync + 'static,
     PgPool: FromRef<S>,
-    MacroAuthorizationState<AuthorizationService>: FromRef<S>,
+    RoxAuthorizationState<AuthorizationService>: FromRef<S>,
 {
     type Rejection = Response;
 
     async fn from_request_parts(parts: &mut Parts, state: &S) -> Result<Self, Self::Rejection> {
         let authorization =
-            MacroAuthorizationExtractor::<AuthorizationService, UserOrInternal>::from_request_parts(
+            RoxAuthorizationExtractor::<AuthorizationService, UserOrInternal>::from_request_parts(
                 parts, state,
             )
                 .await
                 .map_err(IntoResponse::into_response)?;
         let db = PgPool::from_ref(state);
-        let permissions = macro_db_client::user::get_permissions::get_user_permissions(
+        let permissions = rox_db_client::user::get_permissions::get_user_permissions(
             &db,
             &authorization.authorization.user.user_context.user_id,
         )

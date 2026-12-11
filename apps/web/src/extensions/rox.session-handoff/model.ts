@@ -1,7 +1,7 @@
 // Client model for `rox.session-handoff` (B15): preview, credential scrubbing,
 // deterministic handoff key, confirmation guard, and delete-data.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export interface ExcludedEntry {
   readonly kind: string;

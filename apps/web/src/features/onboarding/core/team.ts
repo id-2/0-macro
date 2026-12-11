@@ -11,7 +11,7 @@ export function emailDomain(address: string | undefined): string | undefined {
   return address.slice(at + 1).toLowerCase();
 }
 
-/** "rox.one" → "Rox": the domain root, capitalized. Whether a domain
+/** "macro.com" → "Macro": the domain root, capitalized. Whether a domain
  * deserves a team suggestion at all is judged server-side
  * (`suggestedTeamDomain`) — no domain list lives here. */
 export function deriveTeamName(domain: string): string {
@@ -64,4 +64,26 @@ export function validInviteEmails(
   return [...new Set(slots.map((value) => value.trim()))].filter(
     (value) => isPlausibleEmail(value) && value !== ownEmail
   );
+}
+
+/**
+ * How the first step greets the viewer: welcomed to a team someone else owns
+ * that they joined, asked to create their workspace, or, when their teams
+ * could not be read, welcomed to Macro without promising either.
+ */
+export type Welcome =
+  | { t: 'team'; name: string }
+  | { t: 'workspace' }
+  | { t: 'unknown' };
+
+/**
+ * The team someone else owns that the viewer already belongs to (an invite,
+ * an invite link or a domain join): onboarding welcomes them to it instead of
+ * asking them to create a workspace. A team the viewer created is their own.
+ */
+export function joinedTeamName(
+  teams: readonly { name: string; ownerId: string }[],
+  viewerId: string
+): string | undefined {
+  return teams.find((team) => team.ownerId !== viewerId)?.name;
 }

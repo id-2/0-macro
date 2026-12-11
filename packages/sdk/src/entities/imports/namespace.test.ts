@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 // Load the SDK first: documents/document.ts and tasks/task.ts import each other.
 import '../../macro';
 import type { ImportEntity } from '../../../generated/cognition/types.gen';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import { Document } from '../documents/document';
 import { Task } from '../tasks/task';
 import { ImportNamespace } from './namespace';
@@ -60,12 +60,12 @@ function importsClient() {
         };
       },
     },
-  } as unknown as MacroClient;
+  } as unknown as RoxClient;
   return { client, requests };
 }
 
 describe('ImportNamespace', () => {
-  test('list returns entries whose item is the Rox handle they became', async () => {
+  test('list returns entries whose item is the Macro handle they became', async () => {
     const { client, requests } = importsClient();
 
     const [entry] = await new ImportNamespace(client).list({
@@ -141,6 +141,66 @@ describe('ImportNamespace', () => {
       ],
       ['decline', { path: { id: 'row-1' } }],
     ]);
+  });
+
+  test('recordImported refuses a HubSpot record, which only the reviewed import writes', async () => {
+    const { client, requests } = importsClient();
+
+    await expect(
+      new ImportNamespace(client).recordImported(
+        { source: 'hubspot', foreignId: '1:company:2', metadata: {} },
+        Task.byId(client, 'task-1'),
+      ),
+    ).rejects.toThrow(
+      'A hubspot import is recorded only by the reviewed HubSpot import',
+    );
+    expect(requests).toEqual([]);
+  });
+
+  test('recordImported refuses a Google Drive item, which only the reviewed import writes', async () => {
+    const { client, requests } = importsClient();
+
+    await expect(
+      new ImportNamespace(client).recordImported(
+        {
+          source: 'google_drive',
+          foreignId: '1DocPlan00000000001',
+          metadata: {},
+        },
+        Task.byId(client, 'task-1'),
+      ),
+    ).rejects.toThrow(
+      'A google_drive import is recorded only by the reviewed Google Drive import',
+    );
+    expect(requests).toEqual([]);
+  });
+
+  test('recordImported refuses an Attio record, which only the reviewed import writes', async () => {
+    const { client, requests } = importsClient();
+
+    await expect(
+      new ImportNamespace(client).recordImported(
+        { source: 'attio', foreignId: 'w:companies:r', metadata: {} },
+        Task.byId(client, 'task-1'),
+      ),
+    ).rejects.toThrow(
+      'An attio import is recorded only by the reviewed Attio import',
+    );
+    expect(requests).toEqual([]);
+  });
+
+  test('recordImported refuses a ClickUp task, which only the reviewed import writes', async () => {
+    const { client, requests } = importsClient();
+
+    await expect(
+      new ImportNamespace(client).recordImported(
+        { source: 'clickup', foreignId: '9hx', metadata: {} },
+        Task.byId(client, 'task-1'),
+      ),
+    ).rejects.toThrow(
+      'A clickup import is recorded only by the reviewed ClickUp import',
+    );
+    expect(requests).toEqual([]);
   });
 
   test('recordImported refuses an item of the wrong kind for its source', async () => {

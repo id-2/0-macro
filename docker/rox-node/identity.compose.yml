@@ -1,0 +1,82 @@
+# Use with data.compose.yml, which defines the private `services` network.
+services:
+  fusionauth-db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      PGDATA: /var/lib/postgresql/data/pgdata
+      POSTGRES_USER: postgres
+      POSTGRES_DB: fusionauth
+      POSTGRES_PASSWORD: ${ROX_FUSIONAUTH_DATABASE_PASSWORD:?Set ROX_FUSIONAUTH_DATABASE_PASSWORD on the deployment host}
+      POSTGRES_INITDB_ARGS: --auth-local=peer --auth-host=scram-sha-256
+    configs:
+      - source: fusionauth_db_init
+        target: /docker-entrypoint-initdb.d/10-fusionauth.sql
+    volumes:
+      - fusionauth_db_data:/var/lib/postgresql/data
+    networks:
+      - auth
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -w -h 127.0.0.1 -U fusionauth -d fusionauth -Atqc 'SELECT 1'"]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+      start_period: 30s
+
+  fusionauth:
+    image: fusionauth/fusionauth-app:1.62.1
+    init: true
+    restart: unless-stopped
+    depends_on:
+      fusionauth-db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://fusionauth-db:5432/fusionauth
+      DATABASE_USERNAME: fusionauth
+      DATABASE_PASSWORD: ${ROX_FUSIONAUTH_DATABASE_PASSWORD:?Set ROX_FUSIONAUTH_DATABASE_PASSWORD on the deployment host}
+      FUSIONAUTH_APP_RUNTIME_MODE: production
+      FUSIONAUTH_APP_SILENT_MODE: "true"
+      FUSIONAUTH_APP_URL: http://fusionauth:9011
+      FUSIONAUTH_APP_KICKSTART_FILE: ""
+      SEARCH_TYPE: database
+    volumes:
+      - fusionauth_config:/usr/local/fusionauth/config
+    networks:
+      - auth
+      # ROX backends resolve fusionauth:9011 on the services network.
+      - services
+    healthcheck:
+      test: ["CMD-SHELL", "test \"$$(curl --silent --show-error --fail --max-time 4 --output /dev/null --write-out '%{http_code}' http://127.0.0.1:9011/api/health)\" = 200"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+# Only fresh data volumes run this setup. The shared input initializes the
+# application role; the database administrator retains local peer access only.
+configs:
+  fusionauth_db_init:
+    content: |
+      \getenv fusionauth_password POSTGRES_PASSWORD
+      CREATE ROLE fusionauth LOGIN PASSWORD :'fusionauth_password';
+      ALTER DATABASE fusionauth OWNER TO fusionauth;
+      ALTER ROLE postgres PASSWORD NULL;
+
+volumes:
+  fusionauth_db_data:
+  fusionauth_config:
+
+networks:
+  auth:
+    name: rox-node-auth
+    internal: true
+
+# Healthy means the database and HTTP API respond, not that login is ready.
+# Before exposing identity, use an authorized private admin route to create the
+# real administrator and configure the production tenant and application.
+# Verify the deployed tenant/client IDs, HTTPS issuer and redirect/logout URLs,
+# then sign in and out as an approved user. Keep credentials outside this repo.
+# Configure the tenant's approved SMTP relay with its required TLS and credentials.
+# With these internal networks, arrange an approved relay path and verify SMTP
+# connectivity separately. Use Send test email and confirm delivery and a real
+# verification or password-reset flow before opening access. No SMTP is seeded.

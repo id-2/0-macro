@@ -3,12 +3,15 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use entity_access::domain::ports::EntityAccessService;
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::GenericResponse;
-use model::thread::response::GetThreadUserAccessLevelResponse;
-use model_entity::EntityType;
-use models_permissions::share_permission::access_level::AccessLevel;
+use entity_access_core::ports::EntityAccessService;
+use entity_kind::EntityType;
+use permissions_types::share_permission::access_level::AccessLevel;
+use shared_types::response::GenericResponse;
+use shared_types::thread::response::GetThreadUserAccessLevelResponse;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(serde::Deserialize)]
 pub struct Params {
@@ -17,7 +20,7 @@ pub struct Params {
 #[tracing::instrument(skip(ctx, user), fields(user_id=?user.authorization.user.macro_user_id))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Path(Params { thread_id }): Path<Params>,
 ) -> impl IntoResponse {
     let user_access_level: Option<AccessLevel> = match ctx

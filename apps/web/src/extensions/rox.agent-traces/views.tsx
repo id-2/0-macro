@@ -2,7 +2,7 @@
 // overview rail panel, and settings page. All visible strings use `host.ui.t(...)`.
 // Every rendered text field is scrubbed through `scrubText` before display.
 
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import {
   createMemo,
   createSignal,

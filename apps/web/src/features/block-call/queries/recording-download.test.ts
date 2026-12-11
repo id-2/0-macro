@@ -1,4 +1,4 @@
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import type { CallRecord } from '@service-call/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,11 +10,13 @@ import { callRecordingDownloadSource } from './recording-download';
 const record = (recordingUrl?: string): CallRecord => ({
   callId: 'call-1',
   discussion: { kind: 'call_chat', call_id: 'call-1' },
-  createdBy: 'macro|owner@rox.one',
+  createdBy: 'macro|owner@macro.com',
   guests: [],
   isActive: false,
   participants: [],
   shareWithTeam: false,
+  recordingEnabled: true,
+  recordingParts: [],
   startedAt: '2026-10-27T10:00:00Z',
   transcript: [],
   recordingUrl,

@@ -2,7 +2,7 @@
 // Adapted from abdoutelb/bb-plugin-files-editor (commit
 // aa5b5f8fe26ac6ed373ca1e8e3651d7ace210e39, MIT, Copyright (c) 2026 AbdElrahman Telb).
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export const MAX_OPEN_TABS = 12;
 export const MAX_EDIT_BYTES = 4 * 1024 * 1024;

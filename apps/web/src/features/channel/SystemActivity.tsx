@@ -2,8 +2,8 @@ import { useUserId } from '@core/context/user';
 import {
   getDisplayName,
   getDisplayNameParts,
-  macroIdToEmail,
-  tryMacroId,
+  getShownEmailFor,
+  tryRoxId,
 } from '@core/user';
 import {
   useChannelAccessRequestQuery,
@@ -14,6 +14,7 @@ import { getBotDisplayName } from '@queries/messages/message-sender';
 import type { ChannelAccessDecision } from '@service-storage/generated/schemas/channelAccessDecision';
 import { Match, Switch } from 'solid-js';
 import { match } from 'ts-pattern';
+import { AgentRequestActivity } from '../agent-requests/agent-request';
 import {
   AccessRequestActivityRow,
   type AccessRequestOutcome,
@@ -26,11 +27,11 @@ import {
 
 function name(id: string | null | undefined): string {
   if (!id) return 'Someone';
-  return getBotDisplayName(id) || getDisplayName(tryMacroId(id)) || 'Someone';
+  return getBotDisplayName(id) || getDisplayName(tryRoxId(id)) || 'Someone';
 }
 
 function requesterName(id: string, stored: string | undefined): string {
-  return requesterLabel(getDisplayNameParts(tryMacroId(id)), stored, name(id));
+  return requesterLabel(getDisplayNameParts(tryRoxId(id)), stored, name(id));
 }
 
 /** App composition uses the same cached principal names as channel messages. */
@@ -52,12 +53,17 @@ export function SystemActivity(props: {
         { kind: 'call_ended' },
         { kind: 'unknown' },
         { kind: 'access_requested' },
+        { kind: 'agent_requested' },
         () => 'a participant'
       )
       .exhaustive();
   const accessRequest = () =>
     props.event.action.kind === 'access_requested'
       ? props.event.action
+      : undefined;
+  const agentRequest = () =>
+    props.event.action.kind === 'agent_requested'
+      ? props.event.action.request
       : undefined;
   return (
     <Switch
@@ -79,6 +85,11 @@ export function SystemActivity(props: {
           />
         )}
       </Match>
+      <Match when={agentRequest()}>
+        {(request) => (
+          <AgentRequestActivity eventId={props.event.id} request={request()} />
+        )}
+      </Match>
     </Switch>
   );
 }
@@ -98,8 +109,7 @@ function AccessRequestActivity(props: {
   const participants = useChannelParticipantsQuery(() => props.channelId);
   const resolve = useResolveChannelAccessRequestMutation();
   const requesterEmail = () => {
-    const id = tryMacroId(props.event.actorId);
-    return id ? macroIdToEmail(id) : undefined;
+    return getShownEmailFor(props.event.actorId);
   };
   const isParticipant = () =>
     !participants.isPending &&
@@ -116,10 +126,7 @@ function AccessRequestActivity(props: {
         kind: 'pending',
         canAnswer: isParticipant(),
       }))
-      .with('approved', () => ({
-        kind: 'approved',
-        by: name(current.resolved_by),
-      }))
+      .with('approved', () => ({ kind: 'approved' }))
       .with('denied', () => ({ kind: 'denied', by: name(current.resolved_by) }))
       .with('cancelled', () => ({ kind: 'withdrawn' }))
       .exhaustive(() => ({ kind: 'unavailable' }));

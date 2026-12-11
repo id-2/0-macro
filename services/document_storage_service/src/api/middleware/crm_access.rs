@@ -11,10 +11,14 @@ use axum::{
     response::Response,
 };
 use axum_extra::extract::Cached;
-use crm::domain::{model::CrmError, service::CrmService};
 use lru::LruCache;
-use macro_authorization::{AnyPrincipal, MacroAuthorization, OptionalMacroAuthorizationExtractor};
 use tokio::{sync::Mutex, time::Instant};
+use {crm_core::model::CrmError, crm_core::service::CrmService};
+use {
+    rox_authorization_core::models::RoxAuthorization,
+    rox_authorization_inbound::AnyPrincipal,
+    rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
+};
 
 pub(crate) const HEADER: &str = "x-macro-crm-access";
 pub(crate) const REQUEST_HEADER: &str = "x-macro-crm-access-signal";
@@ -133,7 +137,7 @@ pub(crate) async fn handler(
         let user = auth
             .authorization
             .as_ref()
-            .and_then(MacroAuthorization::acting_user)?;
+            .and_then(RoxAuthorization::acting_user)?;
         Some(
             cache
                 .get(user.macro_user_id.as_ref(), async {

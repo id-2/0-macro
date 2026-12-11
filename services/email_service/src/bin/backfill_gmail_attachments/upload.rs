@@ -1,14 +1,14 @@
 use anyhow::{Context, bail};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use email_api_client::GmailApiClientRepository;
-use email_api_client::domain::ports::AlwaysAllowRateLimiter;
-use email_api_client::domain::service::EmailApiClientServiceImpl;
+use email_api_client_core::ports::AlwaysAllowRateLimiter;
+use email_api_client_core::service::EmailApiClientServiceImpl;
+use email_api_client_outbound::GmailApiClientRepository;
 use email_service::outbound::email_api::StaticTokenSource;
-use email_service::util::upload_attachment::determine_file_metadata;
-use model::document::response::CreateDocumentRequest;
-use models_email::email::service::link::Link;
-use models_email::service::attachment::AttachmentUploadMetadata;
+use email_service::util::upload_attachment::{determine_file_metadata, s3_error_code};
+use email_types::email::service::link::Link;
+use email_types::service::attachment::AttachmentUploadMetadata;
 use sha2::{Digest, Sha256};
+use shared_types::document::response::CreateDocumentRequest;
 use sqlx::PgPool;
 use tracing::instrument;
 
@@ -21,7 +21,7 @@ pub struct AttachmentProcessor {
         StaticTokenSource,
         AlwaysAllowRateLimiter,
     >,
-    macro_id_destination: String,
+    rox_id_destination: String,
 }
 
 impl AttachmentProcessor {
@@ -33,18 +33,18 @@ impl AttachmentProcessor {
             StaticTokenSource,
             AlwaysAllowRateLimiter,
         >,
-        macro_id_destination: String,
+        rox_id_destination: String,
     ) -> Self {
         Self {
             db,
             dss_client,
             email_api,
-            macro_id_destination,
+            rox_id_destination,
         }
     }
 
     /// Orchestrates the full upload process for a single attachment.
-    #[instrument(skip(self), fields(file_name = ?attachment.filename, mime_type = %attachment.mime_type))]
+    #[instrument(skip(self, attachment), fields(attachment_id = %attachment.attachment_db_id, mime_type = %attachment.mime_type))]
     pub async fn upload(
         &self,
         link: &Link,
@@ -141,7 +141,7 @@ impl AttachmentProcessor {
                     is_task: false,
                     skip_history: true,
                 },
-                &self.macro_id_destination,
+                &self.rox_id_destination,
             )
             .await
             .context("DSS create_document call failed")?;
@@ -168,15 +168,16 @@ impl AttachmentProcessor {
             .body(data)
             .send()
             .await
+            .map_err(reqwest::Error::without_url)
             .context("HTTP request to presigned URL failed")?;
 
         if !response.status().is_success() {
             let status = response.status();
             let body = response.text().await.unwrap_or_default();
             bail!(
-                "Upload to storage failed with status {}. Body: {}",
+                "Upload to storage failed with status {}, code {}",
                 status,
-                body
+                s3_error_code(&body).as_deref().unwrap_or("none")
             );
         }
 

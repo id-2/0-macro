@@ -17,15 +17,14 @@ Enable CRM for your local team in Settings → CRM, then run from the repository
 
 ```bash
 nix develop --command bun tooling/seed_cli/seed-crm.ts \
-  --origin https://localhost:23209 --email teo@rox.one
+  --origin https://localhost:23209 --email teo@macro.com
 ```
 
 Use your instance's HTTPS proxy port and local account email. The seed adds eight
 companies, twelve contacts, and three populated pipelines: team-shared **Demo Sales**
 and **Demo Contacts**, plus private **Demo Design Partners**. Rows include stages,
-assigned and unassigned owners, revenue, and a custom Notes column. Companies also
-get legacy CRM Stage, Owner, and Revenue values for testing the overview and board.
-Existing team stages are reused; the default set spans Lead through Churned.
+assigned and unassigned owners, revenue, and a custom Notes column. Rows take the
+team's default stages for new pipelines; Macro's span Lead through Churned.
 
 This uses the running app's APIs and local passwordless authentication. It does
 not reset the database. Reruns reuse companies by domain, contacts by email,

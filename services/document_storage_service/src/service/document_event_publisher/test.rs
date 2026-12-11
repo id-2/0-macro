@@ -1,8 +1,11 @@
 use std::sync::Mutex;
 
-use macro_event_broker::{EventBrokerError, MacroEvent, MacroEventBroker};
 use serde_json::{Value, json};
 use uuid::Uuid;
+use {
+    rox_event_broker_core::EventBrokerError, rox_event_broker_core::RoxEvent,
+    rox_event_broker_core::RoxEventBroker,
+};
 
 use super::*;
 
@@ -18,8 +21,8 @@ struct RecordingEventBroker {
     published: Mutex<Vec<PublishedEvent>>,
 }
 
-impl MacroEventBroker for RecordingEventBroker {
-    fn send_event<E: MacroEvent + ?Sized>(
+impl RoxEventBroker for RecordingEventBroker {
+    fn send_event<E: RoxEvent + ?Sized>(
         &self,
         event: &E,
     ) -> Result<tokio::task::JoinHandle<Result<(), EventBrokerError>>, EventBrokerError> {
@@ -35,8 +38,8 @@ impl MacroEventBroker for RecordingEventBroker {
 
 struct FailingEventBroker;
 
-impl MacroEventBroker for FailingEventBroker {
-    fn send_event<E: MacroEvent + ?Sized>(
+impl RoxEventBroker for FailingEventBroker {
+    fn send_event<E: RoxEvent + ?Sized>(
         &self,
         _event: &E,
     ) -> Result<tokio::task::JoinHandle<Result<(), EventBrokerError>>, EventBrokerError> {

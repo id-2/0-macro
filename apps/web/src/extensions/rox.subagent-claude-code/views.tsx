@@ -1,6 +1,6 @@
 // SolidJS UI contributions for `rox.subagent-claude-code`.
 
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { createSignal, Show } from 'solid-js';
 import {
   type DelegationView,

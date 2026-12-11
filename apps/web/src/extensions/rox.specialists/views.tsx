@@ -1,5 +1,5 @@
 // Clean-room SolidJS views for `rox.specialists`.
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import { For, Show } from 'solid-js';
 import {
   listSpecialistProjects,

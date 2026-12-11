@@ -1,12 +1,15 @@
 use axum::{Json, extract::State, http::StatusCode};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use macro_db_client::user::update_profile_picture::update_profile_picture;
-use model::response::{EmptyResponse, ErrorResponse};
-use models_sfs::FileMetadata;
+use rox_db_client::user::update_profile_picture::update_profile_picture;
+use sfs_types::FileMetadata;
+use shared_types::response::{EmptyResponse, ErrorResponse};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
-use rate_limit::domain::{
-    models::{RateLimitConfig, RateLimitKey},
-    ports::RateLimitService,
+use {
+    rate_limit_core::models::RateLimitConfig, rate_limit_core::models::RateLimitKey,
+    rate_limit_core::ports::RateLimitService,
 };
 
 use super::profile_picture_change::{
@@ -139,7 +142,7 @@ fn validate_profile_picture_upload(
 )]
 pub async fn create_upload_handler(
     State(ctx): State<ApiContext>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Json(req): Json<CreateProfilePictureUploadRequest>,
 ) -> Result<Json<ProfilePictureUpload>, (StatusCode, Json<ErrorResponse<'static>>)> {
     validate_profile_picture_upload(&req.content_type, req.size_bytes).map_err(|e| match e {
@@ -237,7 +240,7 @@ pub async fn create_upload_handler(
 )]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Json(req): Json<PutProfilePictureFileRequest>,
 ) -> Result<Json<EmptyResponse>, (StatusCode, Json<ErrorResponse<'static>>)> {
     let file_id = uuid::Uuid::parse_str(&req.file_id)

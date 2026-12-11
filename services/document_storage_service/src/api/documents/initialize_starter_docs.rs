@@ -3,35 +3,41 @@ use axum::{
     extract::State,
     response::{IntoResponse, Json, Response},
 };
-use channels::domain::{models::CreateEntityMentionOptions, ports::ChannelService};
-use documents_hex::domain::{
-    create::{MarkdownSubtype, NewDocumentMetadata, NewMarkdownTextDocument},
-    models::{DocumentError, PropertyInput},
-    starter::seed_starter_documents,
-};
-use entity_access::domain::{
-    models::{BotAccessScope, EditAccessLevel},
-    ports::EntityAccessService,
-};
-use favorites::domain::ports::{FavoriteView, FavoritesService};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use macro_user_id::user_id::MacroUserIdStr;
-use model::document_storage_service_internal::{
+use entity_kind::EntityType;
+use rox_user_id::user_id::RoxUserIdStr;
+use model_owner::CreationPrincipal;
+use properties_types::api::{AddPropertyOptionRequest, AddStringOptionRequest, SetPropertyValue};
+use properties_types::service::property_option::PropertyOptionValue;
+use reqwest::StatusCode;
+use shared_types::document_storage_service_internal::{
     InitializeStarterDocsResponse, StarterDocHowToGuide,
 };
-use model::response::GenericResponse;
-use model_entity::EntityType;
-use model_owner::CreationPrincipal;
-use models_properties::api::{AddPropertyOptionRequest, AddStringOptionRequest, SetPropertyValue};
-use models_properties::service::property_option::PropertyOptionValue;
-use properties::{PropertiesService as _, domain::model::TagScope};
-use reqwest::StatusCode;
-use system_properties::{PriorityOption, StatusOption, SystemPropertyKey};
+use shared_types::response::GenericResponse;
+use {channels_core::models::CreateEntityMentionOptions, channels_core::ports::ChannelService};
+use {
+    documents_core::create::MarkdownSubtype, documents_core::create::NewDocumentMetadata,
+    documents_core::create::NewMarkdownTextDocument, documents_core::models::DocumentError,
+    documents_core::models::PropertyInput, documents_core::starter::seed_starter_documents,
+};
+use {
+    entity_access_core::models::BotAccessScope, entity_access_core::models::EditAccessLevel,
+    entity_access_core::ports::EntityAccessService,
+};
+use {favorites_core::ports::FavoriteView, favorites_core::ports::FavoritesService};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
+use {properties_core::PropertiesService as _, properties_core::model::TagScope};
+use {
+    system_properties_core::model::PriorityOption, system_properties_core::model::StatusOption,
+    system_properties_core::model::SystemPropertyKey,
+};
 
 /// Also the name `get_starter_docs` resolves the guide by, so the two stay in
 /// sync from one definition.
-pub(in crate::api) const HOW_TO_GUIDE_NAME: &str = "Rox how to guide";
-const HOW_TO_GUIDE_TEMPLATE: &str = include_str!("./template/macro_how_to_guide.md");
+pub(in crate::api) const HOW_TO_GUIDE_NAME: &str = "Macro how to guide";
+const HOW_TO_GUIDE_TEMPLATE: &str = include_str!("./template/rox_how_to_guide.md");
 
 /// A starter task the templates can mention. Mention tags embed the target's
 /// document id and name, which don't exist at authoring time, so templates
@@ -65,7 +71,7 @@ const STARTER_TASKS: [StarterTask; 3] = [
         priority: PriorityOption::Medium,
     },
     StarterTask {
-        name: "How we use tasks at Rox",
+        name: "How we use tasks at Macro",
         template: include_str!("./template/how_we_use_tasks.md"),
         id_placeholder: "HOW_WE_USE_TASKS_ID",
         name_placeholder: "HOW_WE_USE_TASKS_NAME",
@@ -97,7 +103,7 @@ const STARTER_DOC_ID_NAMESPACE: uuid::Uuid =
 /// duplicate webhook delivery — computes the same id, so the primary key
 /// dedupes creation instead of a rerun seeding a document twice.
 pub(in crate::api) fn starter_doc_id(
-    user_id: &MacroUserIdStr<'_>,
+    user_id: &RoxUserIdStr<'_>,
     document_name: &str,
 ) -> uuid::Uuid {
     uuid::Uuid::new_v5(
@@ -112,7 +118,7 @@ pub(in crate::api) fn starter_doc_id(
 /// rerun that got this far before failing) is reused, never duplicated.
 async fn resolve_docs_tag(
     state: &ApiContext,
-    user_id: &MacroUserIdStr<'_>,
+    user_id: &RoxUserIdStr<'_>,
 ) -> Option<(uuid::Uuid, uuid::Uuid)> {
     let tag_set = state
         .properties_service
@@ -158,7 +164,7 @@ fn internal_error(message: &str) -> Response {
         .send(StatusCode::INTERNAL_SERVER_ERROR)
 }
 
-/// Creates the user's starter content — the "Rox how to guide" markdown
+/// Creates the user's starter content — the "Macro how to guide" markdown
 /// document plus the starter tasks it links to — records the mention
 /// backlinks between them, and pins the guide to the user's sidebar
 /// favorites. Called by the authentication service when a new user signs up.
@@ -167,13 +173,13 @@ fn internal_error(message: &str) -> Response {
 #[tracing::instrument(skip(state, user_context), fields(user_id=?user_context.authorization.user.macro_user_id))]
 pub async fn handler(
     State(state): State<ApiContext>,
-    user_context: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user_context: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
 ) -> Result<Response, Response> {
     tracing::info!("initialize starter docs");
 
     let user_id = &user_context.authorization.user.macro_user_id;
     let system_for_user = &CreationPrincipal::BotForUser {
-        bot: bot_id::MACRO_SYSTEM_BOT_ID,
+        bot: bot_id::ROX_SYSTEM_BOT_ID,
         user: user_id.clone(),
     };
 
@@ -227,7 +233,7 @@ pub async fn handler(
         let receipt = state
             .entity_access_service
             .generate_bot_entity_access_receipt::<EditAccessLevel>(
-                bot_id::MACRO_SYSTEM_BOT_ID,
+                bot_id::ROX_SYSTEM_BOT_ID,
                 BotAccessScope::User {
                     user_id: user_id.clone(),
                     user_org_id: organization_id,
@@ -260,15 +266,16 @@ pub async fn handler(
                     metadata: NewDocumentMetadata::builder(task.name).id(id).build(),
                     markdown: fill(task.template),
                     subtype: MarkdownSubtype::Task {
+                        pinned_property_definition_ids: None,
                         // Providing properties replaces the task defaults, so include
                         // the normal assignee and status alongside the initial priority.
                         property_values: Some(vec![
                             PropertyInput {
                                 property_id: SystemPropertyKey::ASSIGNEES_UUID.to_string(),
                                 value: SetPropertyValue::MultiEntityReference {
-                                    references: vec![models_properties::EntityReference {
+                                    references: vec![properties_types::EntityReference {
                                         entity_id: user_id.as_ref().to_string(),
-                                        entity_type: models_properties::EntityType::User,
+                                        entity_type: properties_types::EntityType::User,
                                         specific_message_id: None,
                                     }],
                                 },

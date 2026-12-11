@@ -20,7 +20,7 @@ vi.mock('@core/util/useCopyLink', () => ({
   },
 }));
 vi.mock('@core/util/webOrigin', () => ({
-  getWebOrigin: () => 'https://rox.one',
+  getWebOrigin: () => 'https://macro.com',
 }));
 const forms = vi.hoisted(() => ({
   fetchFormDetail: vi.fn(),
@@ -99,7 +99,7 @@ beforeEach(() => {
 });
 
 describe('createFormShareInput', () => {
-  it('shares an editor’s form at their own access, copying the respond link', () => {
+  it('shares an editor’s form at their own access, copying the respond link', async () => {
     let input: ReturnType<typeof createFormShareInput> = () => undefined;
     render(() => {
       input = createFormShareInput({
@@ -119,8 +119,8 @@ describe('createFormShareInput', () => {
       owner: 'macro|owner@example.com',
       userPermissions: Permissions.CAN_EDIT,
     });
-    current?.copyLink?.();
-    expect(copied).toEqual(['https://rox.one/app/form/form-1/respond']);
+    expect(await current?.copyLink?.()).toBe(true);
+    expect(copied).toEqual(['https://macro.com/app/form/form-1/respond']);
   });
 
   it('is undefined until the form’s detail has loaded', () => {

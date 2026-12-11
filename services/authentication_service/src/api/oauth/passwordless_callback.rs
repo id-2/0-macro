@@ -6,10 +6,11 @@ use axum::{
 };
 use cookie::Cookie;
 use fusionauth::error::FusionAuthClientError;
-use macro_auth::constant::SessionCookieScope;
-use macro_db_client::user::account::AccountStatus;
-use macro_env::Environment;
-use model::response::{ErrorResponse, UserTokensResponse};
+use rox_auth::constant::SessionCookieScope;
+use rox_cache_client::auth::PasswordlessCodeCheck;
+use rox_db_client::user::account::AccountStatus;
+use rox_env::Environment;
+use shared_types::response::{ErrorResponse, UserTokensResponse};
 use std::collections::HashMap;
 use tower_cookies::Cookies;
 use uuid::Uuid;
@@ -17,6 +18,7 @@ use uuid::Uuid;
 use crate::{
     api::{
         context::ApiContext,
+        login_code_email::LoginCodeEmail,
         utils::{
             append_signed_up_param_if_new_user, clear_legacy_domain_session_cookies_for,
             create_access_token_cookie, create_refresh_token_cookie,
@@ -213,27 +215,32 @@ pub async fn handler(
         false
     };
 
-    // validate email matches code
-    let raw_email = params
+    // The same address the rate limiter counted: one decode (axum's), so
+    // no second spelling of an address reaches its code.
+    let email = params
         .get("email")
-        .ok_or((StatusCode::BAD_REQUEST, "email required").into_response())?;
-
-    let email = urlencoding::decode(raw_email).map_err(|e| {
-        tracing::error!(error=?e, "unable to decode email");
-        (StatusCode::BAD_REQUEST, "unable to decode email").into_response()
+        .ok_or_else(|| (StatusCode::BAD_REQUEST, "email required").into_response())?;
+    let email = LoginCodeEmail::parse(email).map_err(|e| {
+        tracing::warn!(error=%e, "refused login code email");
+        (StatusCode::BAD_REQUEST, "invalid email").into_response()
     })?;
 
-    let passwordless_code = ctx
-        .macro_cache_client
-        .get_passwordless_login_code(&email)
+    match ctx
+        .rox_cache_client
+        .check_passwordless_login_code(email.address(), &code)
         .await
-        .map_err(|e| {
-            tracing::error!(error=?e, email=%email, "unable to get passwordless login code");
-            (StatusCode::UNAUTHORIZED, "no passwordless login found").into_response()
-        })?;
-
-    if passwordless_code != code {
-        return Err((StatusCode::UNAUTHORIZED, "invalid code").into_response());
+    {
+        Ok(PasswordlessCodeCheck::Matches) => {}
+        Ok(PasswordlessCodeCheck::NoCode) => {
+            return Err((StatusCode::UNAUTHORIZED, "no passwordless login found").into_response());
+        }
+        Ok(PasswordlessCodeCheck::Wrong) => {
+            return Err((StatusCode::UNAUTHORIZED, "invalid code").into_response());
+        }
+        Err(e) => {
+            tracing::error!(error=?e, "unable to check passwordless login code");
+            return Err(StatusCode::INTERNAL_SERVER_ERROR.into_response());
+        }
     }
 
     let passwordless_response = ctx
@@ -255,29 +262,6 @@ pub async fn handler(
         })?;
 
     let normalized_email = passwordless_response.user.email.to_lowercase();
-
-    // Ensure that the user email matches what email we associated with the code
-    // Only perform this check if the email param was not provided
-    if !params.contains_key("email") {
-        tracing::trace!("no email param provided, performing additional verification");
-        let passwordless_code = ctx
-            .macro_cache_client
-            .get_passwordless_login_code(&normalized_email)
-            .await
-            .map_err(|e| {
-                tracing::error!(error=?e, email=%passwordless_response.user.email, "unable to get passwordless login code");
-                (
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "unable to get passwordless login code",
-                )
-                    .into_response()
-            })?;
-
-        if code != passwordless_code {
-            tracing::error!("passwordless code does not match");
-            return Err((StatusCode::UNAUTHORIZED, "invalid code").into_response());
-        }
-    }
 
     // Fail closed if passkey/account state cannot be queried.
     let passkey_state = webauthn::get_account_passkey_state_for_email(&ctx.db, &normalized_email)
@@ -311,31 +295,31 @@ pub async fn handler(
             // post-signup business effects (`finish_email_code_signup`) before passkey
             // completion / transactional activation.
             tokio::spawn({
-                let macro_cache_client = ctx.macro_cache_client.clone();
+                let rox_cache_client = ctx.rox_cache_client.clone();
                 let email = passwordless_response.user.email.clone();
                 async move {
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_passwordless_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
                             tracing::error!(error=?e, "unable to delete passwordless rate limit");
                         });
 
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_passwordless_daily_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
                             tracing::error!(error=?e, "unable to delete passwordless daily rate limit");
                         });
 
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_code_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
                             tracing::error!(error=?e, "unable to delete login code rate limit");
                         });
 
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_daily_code_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
@@ -394,31 +378,31 @@ pub async fn handler(
 
             // remove the users passwordless login rate limits
             tokio::spawn({
-                let macro_cache_client = ctx.macro_cache_client.clone();
+                let rox_cache_client = ctx.rox_cache_client.clone();
                 let email = passwordless_response.user.email.clone();
                 async move {
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_passwordless_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
                             tracing::error!(error=?e, "unable to delete passwordless rate limit");
                         });
 
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_passwordless_daily_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
                             tracing::error!(error=?e, "unable to delete passwordless daily rate limit");
                         });
 
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_code_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
                             tracing::error!(error=?e, "unable to delete login code rate limit");
                         });
 
-                    let _ = macro_cache_client
+                    let _ = rox_cache_client
                         .delete_daily_code_rate_limit(&email)
                         .await
                         .inspect_err(|e| {
@@ -454,7 +438,7 @@ pub async fn handler(
     match url::Url::parse(&redirect_uri) {
         Ok(mut url) => {
             append_signed_up_param_if_new_user(
-                &ctx.macro_cache_client,
+                &ctx.rox_cache_client,
                 &normalized_email,
                 &mut url,
             )
@@ -472,8 +456,8 @@ pub async fn handler(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use macro_auth::constant::{
-        MACRO_ACCESS_TOKEN_COOKIE, MACRO_REFRESH_TOKEN_COOKIE, ROX_HOST_ACCESS_TOKEN_COOKIE,
+    use rox_auth::constant::{
+        ROX_ACCESS_TOKEN_COOKIE, ROX_REFRESH_TOKEN_COOKIE, ROX_HOST_ACCESS_TOKEN_COOKIE,
         ROX_HOST_REFRESH_TOKEN_COOKIE, ROX_REGISTRATION_SESSION_COOKIE,
     };
 
@@ -526,7 +510,7 @@ mod tests {
         );
         // Any legacy domain cookie entries are strictly Max-Age=0 clearing cookies with empty value.
         for c in cookies.iter().filter(|c| {
-            c.name() == MACRO_ACCESS_TOKEN_COOKIE || c.name() == MACRO_REFRESH_TOKEN_COOKIE
+            c.name() == ROX_ACCESS_TOKEN_COOKIE || c.name() == ROX_REFRESH_TOKEN_COOKIE
         }) {
             assert_eq!(c.value(), "");
             assert_eq!(c.max_age(), Some(time::Duration::ZERO));

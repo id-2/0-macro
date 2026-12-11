@@ -8,7 +8,7 @@
 //! - `DATABASE_URL`: The connection string for the PostgreSQL database.
 //!
 //! ## Optional Environment Variables:
-//! - `SFS_DOMAIN`: The domain to search for (default: "static-file-service.rox.one").
+//! - `SFS_DOMAIN`: The domain to search for (default: "static-file-service.macro.com").
 //! - `MESSAGE_IDS_FILE`: Path to store/load message IDs (default: "message_ids.txt").
 //! - `USED_UUIDS_FILE`: Path to store found UUIDs (default: "used_sfs_uuids.txt").
 //! - `FETCH_BATCH_SIZE`: Number of messages to fetch from DB per query (default: 1000).
@@ -25,7 +25,7 @@ use std::time::Instant;
 
 use anyhow::Context;
 use futures::future::join_all;
-use macro_entrypoint::MacroEntrypoint;
+use rox_entrypoint::RoxEntrypoint;
 use sqlx::PgPool;
 use sqlx::postgres::PgPoolOptions;
 use tokio::sync::mpsc;
@@ -61,7 +61,7 @@ async fn main() -> anyhow::Result<()> {
     println!("=== Find Used SFS IDs ===\n");
 
     // Initialize and load configuration
-    MacroEntrypoint::default().init();
+    RoxEntrypoint::default().init();
     let config = load_and_print_config()?;
 
     // Connect to database

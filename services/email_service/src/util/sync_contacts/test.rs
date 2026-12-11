@@ -1,9 +1,13 @@
 use std::sync::Mutex;
 
-use macro_event_broker::{EventBrokerError, MacroEvent, MacroEventBroker};
 use serde_json::{Value, json};
+use {
+    rox_event_broker_core::EventBrokerError, rox_event_broker_core::RoxEvent,
+    rox_event_broker_core::RoxEventBroker,
+};
 
 use super::*;
+use crate::outbound::inbox_source::recording::{Recorded, RecordingContactLists};
 
 #[derive(Clone, Debug)]
 struct PublishedEvent {
@@ -17,8 +21,8 @@ struct RecordingEventBroker {
     published: Mutex<Vec<PublishedEvent>>,
 }
 
-impl MacroEventBroker for RecordingEventBroker {
-    fn send_event<E: MacroEvent + ?Sized>(
+impl RoxEventBroker for RecordingEventBroker {
+    fn send_event<E: RoxEvent + ?Sized>(
         &self,
         event: &E,
     ) -> Result<tokio::task::JoinHandle<Result<(), EventBrokerError>>, EventBrokerError> {
@@ -35,8 +39,8 @@ impl MacroEventBroker for RecordingEventBroker {
     }
 }
 
-fn owner() -> MacroUserIdStr<'static> {
-    MacroUserIdStr::try_from("macro|owner@example.com".to_string()).expect("valid owner")
+fn owner() -> RoxUserIdStr<'static> {
+    RoxUserIdStr::try_from("macro|owner@example.com".to_string()).expect("valid owner")
 }
 
 fn thread_ids(count: usize) -> Vec<Uuid> {
@@ -185,15 +189,15 @@ async fn publishes_ordered_bounded_batches_for_larger_inputs() {
 }
 
 fn link_for(macro_id: &str, email: &str) -> Link {
-    let macro_id = MacroUserIdStr::try_from(macro_id.to_string()).expect("valid macro id");
-    let email_address = macro_user_id::email::EmailStr::try_from(email.to_string()).expect("email");
+    let macro_id = RoxUserIdStr::try_from(macro_id.to_string()).expect("valid macro id");
+    let email_address = rox_user_id::email::EmailStr::try_from(email.to_string()).expect("email");
     Link {
         id: Uuid::nil(),
-        is_primary: Link::derive_is_primary(models_email::service::link::UserProvider::Gmail),
+        is_primary: Link::derive_is_primary(email_types::service::link::UserProvider::Gmail),
         macro_id,
         fusionauth_user_id: "fa".to_string(),
         email_address,
-        provider: models_email::service::link::UserProvider::Gmail,
+        provider: email_types::service::link::UserProvider::Gmail,
         is_sync_active: true,
         needs_reauth: false,
         last_sync_error_at: None,
@@ -203,7 +207,7 @@ fn link_for(macro_id: &str, email: &str) -> Link {
 }
 
 #[test]
-fn address_book_connections_cover_saved_contacts_and_skip_noise() {
+fn address_book_contacts_cover_saved_contacts_and_skip_noise() {
     let link = link_for("macro|owner@acme.com", "owner@acme.com");
     let contacts = vec![
         other_contact(Some("Alice@Acme.com"), Some("Alice")),
@@ -215,19 +219,74 @@ fn address_book_connections_cover_saved_contacts_and_skip_noise() {
         other_contact(Some("friend@gmail.com"), Some("Friend")),
     ];
 
-    let connections = address_book_connections(&link, &contacts);
-
-    let second: Vec<String> = connections
+    let contacts: Vec<String> = address_book_contacts(&link, &contacts)
         .iter()
-        .map(|connection| connection.second.to_string())
+        .map(ToString::to_string)
         .collect();
     assert_eq!(
-        second,
+        contacts,
         vec!["macro|alice@acme.com", "macro|friend@gmail.com"]
     );
-    assert!(
-        connections
-            .iter()
-            .all(|connection| connection.first == link.macro_id)
+}
+
+#[tokio::test]
+async fn the_address_book_is_connected_and_joins_the_owners_list_for_this_inbox() {
+    let link = link_for("macro|owner@example.com", "owner@example.com");
+    let ingress = RecordingContactLists::default();
+
+    connect_address_book(
+        &ingress,
+        &link,
+        &[
+            other_contact(Some("friend@example.com"), Some("Friend")),
+            other_contact(Some("noreply@example.com"), None),
+        ],
+    )
+    .await
+    .unwrap();
+
+    let friend = RoxUserIdStr::try_from_email("friend@example.com").unwrap();
+    assert_eq!(
+        ingress.calls(),
+        [
+            Recorded::Connections(vec![ContactConnection::new(
+                link.macro_id.clone(),
+                friend.clone()
+            )]),
+            Recorded::InboxContacts(
+                inbox_source(&link).expect("Gmail link has inbox contact list"),
+                vec![friend],
+            ),
+        ]
     );
+}
+
+#[tokio::test]
+async fn an_address_book_with_no_people_publishes_nothing() {
+    let link = link_for("macro|owner@example.com", "owner@example.com");
+    let ingress = RecordingContactLists::failing();
+
+    connect_address_book(
+        &ingress,
+        &link,
+        &[other_contact(Some("noreply@example.com"), None)],
+    )
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn a_failed_publish_fails_the_address_book_step() {
+    let link = link_for("macro|owner@example.com", "owner@example.com");
+    let ingress = RecordingContactLists::failing();
+
+    let error = connect_address_book(
+        &ingress,
+        &link,
+        &[other_contact(Some("friend@example.com"), None)],
+    )
+    .await
+    .unwrap_err();
+
+    assert!(format!("{error:#}").contains("Unable to connect address book contacts"));
 }

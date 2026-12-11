@@ -1,6 +1,6 @@
 // SolidJS views for `rox.github-agent` (B04). All external text renders as plain text.
 
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import {
   createResource,
   createSignal,

@@ -2,10 +2,13 @@ use crate::api::context::{ApiContext, AuthorizationService};
 use axum::extract::State;
 use axum::response::Response;
 use axum::{Extension, Json};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::ErrorResponse;
-use models_email::service::link::Link;
+use email_types::service::link::Link;
+use shared_types::response::ErrorResponse;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// Response containing list of blocked email addresses.
 #[derive(Debug, serde::Serialize, serde::Deserialize, ToSchema)]
@@ -33,7 +36,7 @@ pub struct ListBlockedResponse {
 #[tracing::instrument(skip(ctx, link, authorization), fields(link_id = %link.id))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     link: Extension<Link>,
 ) -> Result<Json<ListBlockedResponse>, Response> {
     let blocked_emails = ctx

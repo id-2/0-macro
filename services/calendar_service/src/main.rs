@@ -3,32 +3,40 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::Context;
-use calendar_events::{
-    domain::{mutations::CalendarMutationServiceImpl, service::CalendarService},
-    outbound::{google::GoogleCalendarClient, pg::PgCalendarRepository},
-};
+use calendar_events_outbound::gateway_refresh::GatewayCalendarRefresh;
 use calendar_service::api::context::{ApiContext, AuthorizationService};
 use calendar_service::backfill_queue::CalendarBackfillQueueClient;
 use calendar_service::calendar_backfill::CalendarBackfillContext;
 use calendar_service::calendar_backfill_adapters::RedisCalendarRequestGate;
 use calendar_service::calendar_ratelimit::CalendarRateLimiter;
 use calendar_service::calendar_reauth::LinkManagerReauthNotifier;
-use calendar_service::calendar_refresh::ConnectionGatewayCalendarRefresh;
 use calendar_service::calendar_tokens::CalendarTokenProviderAdapter;
 use calendar_service::config::{Config, calendar_watch_config};
-use macro_auth::middleware::decode_jwt::JwtValidationArgs;
-use macro_authorization::{
-    InternalAuthConfig, MacroAuthJwtValidator, MacroAuthorizationState,
-    PgUserApiKeyAuthorizationRepo, PgUserApiKeyAuthorizer,
-};
-use macro_entrypoint::MacroEntrypoint;
-use macro_env::Environment;
-use macro_event_broker::{KafkaEventPublisher, MacroEventBrokerService};
-use macro_service_urls::{
+use rox_auth::middleware::decode_jwt::JwtValidationArgs;
+use rox_entrypoint::RoxEntrypoint;
+use rox_env::Environment;
+use service_urls::{
     AppServiceUrl, AuthServiceUrl, ConnectionGatewayUrl, DocumentStorageServiceUrl,
 };
 use sqlx::postgres::PgPoolOptions;
 use tokio_util::{sync::CancellationToken, task::TaskTracker};
+use {
+    calendar_events_core::mutations::CalendarMutationServiceImpl,
+    calendar_events_core::service::CalendarService,
+    calendar_events_outbound::google::GoogleCalendarClient,
+    calendar_events_outbound::pg::PgCalendarRepository,
+};
+use {
+    rox_authorization_core::models::InternalAuthConfig,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_outbound::RoxAuthJwtValidator,
+    rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
+    rox_authorization_outbound::PgUserApiKeyAuthorizer,
+};
+use {
+    rox_event_broker_core::RoxEventBrokerService,
+    rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher,
+};
 
 const EVENT_BROKER_DRAIN_TIMEOUT: Duration = Duration::from_secs(10);
 /// Concurrent Outlook claim loops per task. Each claim takes at most one item
@@ -43,10 +51,10 @@ mod scheduling_recovery;
 #[tokio::main]
 #[tracing::instrument(err)]
 async fn main() -> anyhow::Result<()> {
-    MacroEntrypoint::default().init();
+    RoxEntrypoint::default().init();
     let env = Environment::new_or_prod();
 
-    let aws_config = macro_aws_config::get_macro_aws_config().await;
+    let aws_config = rox_aws_config::get_macro_aws_config().await;
     let secretsmanager_client = secretsmanager_client::SecretsManager::new(
         aws_sdk_secretsmanager::Client::new(&aws_config),
     );
@@ -66,7 +74,7 @@ async fn main() -> anyhow::Result<()> {
     let db = PgPoolOptions::new()
         .min_connections(min_connections)
         .max_connections(max_connections)
-        .connect(&config.macro_db_url)
+        .connect(&config.rox_db_url)
         .await
         .context("could not connect to db")?;
 
@@ -103,16 +111,26 @@ async fn main() -> anyhow::Result<()> {
     );
 
     let event_broker_tracker = TaskTracker::new();
-    let macro_event_broker = MacroEventBrokerService::new(
+    let rox_event_broker = RoxEventBrokerService::new(
         KafkaEventPublisher::new(config.kafka_brokers.as_ref())
             .context("failed to create kafka event publisher")?,
-        event_broker_tracker.clone(),
+        rox_event_broker_outbound::spawner::TrackedSpawner::new(event_broker_tracker.clone()),
     );
+
+    // Refreshes follow a committed write, so they share the broker's
+    // shutdown drain.
+    let calendar_refresh = GatewayCalendarRefresh::new(
+        connection_gateway_client,
+        db.clone(),
+        event_broker_tracker.clone(),
+    )
+    .with_team_refresh(config.team_sharing_enabled())
+    .with_sends(cfg!(feature = "connection_gateway"));
 
     let worker_cancellation_token = CancellationToken::new();
     let worker_tracker = TaskTracker::new();
 
-    let backfill_queue = macro_queues::CalendarServiceBackfillQueue::new();
+    let backfill_queue = rox_queues::CalendarServiceBackfillQueue::new();
     let backfill_queue_client = CalendarBackfillQueueClient::new(
         aws_sdk_sqs::Client::new(&aws_config),
         backfill_queue.to_string(),
@@ -123,7 +141,7 @@ async fn main() -> anyhow::Result<()> {
     // Reauth-required notifications ride the shared email link-manager queue,
     // whose email_service consumer owns the single reconnect-your-inbox
     // notification; the queue URL resolves from per-environment defaults.
-    let link_manager_queue = macro_queues::LinkManagerQueue::new();
+    let link_manager_queue = rox_queues::LinkManagerQueue::new();
     let reauth_notifier = LinkManagerReauthNotifier::new(
         aws_sdk_sqs::Client::new(&aws_config),
         link_manager_queue.to_string(),
@@ -133,12 +151,12 @@ async fn main() -> anyhow::Result<()> {
     worker_tracker.spawn(calendar_service::calendar_outbox::run(
         db.clone(),
         backfill_queue_client,
-        calendar_events::domain::service::GoogleCalendarSyncScheduler::new(
-            PgCalendarRepository::new(db.clone()),
-        ),
-        calendar_events::domain::changes::CalendarChangeLogRetention::new(
-            PgCalendarRepository::new(db.clone()),
-        ),
+        calendar_events_core::service::GoogleCalendarSyncScheduler::new(PgCalendarRepository::new(
+            db.clone(),
+        )),
+        calendar_events_core::changes::CalendarChangeLogRetention::new(PgCalendarRepository::new(
+            db.clone(),
+        )),
         config.calendar_sync_enabled,
         worker_cancellation_token.clone(),
     ));
@@ -157,12 +175,11 @@ async fn main() -> anyhow::Result<()> {
             rate_limiter.clone(),
             redis_conn.clone(),
             auth_service_client.clone(),
-            connection_gateway_client.clone(),
-            macro_event_broker.clone(),
+            calendar_refresh.clone(),
+            rox_event_broker.clone(),
             reauth_notifier.clone(),
             calendar_watch_config(),
             config.calendar_sync_enabled,
-            config.team_sharing_enabled(),
         );
         let cancellation_token = worker_cancellation_token.clone();
         worker_tracker.spawn(async move {
@@ -177,13 +194,13 @@ async fn main() -> anyhow::Result<()> {
     let jwt_args =
         JwtValidationArgs::new_with_secret_manager(config.environment, &secretsmanager_client)
             .await?;
-    let authorization_state = MacroAuthorizationState::new(Arc::new(AuthorizationService::new(
-        MacroAuthJwtValidator::new(jwt_args.clone()),
+    let authorization_state = RoxAuthorizationState::new(Arc::new(AuthorizationService::new(
+        RoxAuthJwtValidator::new(jwt_args.clone()),
         InternalAuthConfig {
             api_key: config.internal_api_key.to_string(),
             default_user_id: None,
         },
-        macro_authorization::NoBotAuthorizer,
+        rox_authorization_core::ports::NoBotAuthorizer,
         PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db.clone())),
     )));
 
@@ -192,26 +209,23 @@ async fn main() -> anyhow::Result<()> {
             .with_team_sharing_enabled(config.team_sharing_enabled()),
     );
     let calendar_team_service = Arc::new(
-        calendar_events::domain::team::CalendarTeamServiceImpl::with_notifier(
-            calendar_events::outbound::pg_team::PgCalendarTeamRepository::new(db.clone()),
-            ConnectionGatewayCalendarRefresh::new(
-                connection_gateway_client.clone(),
-                db.clone(),
-                config.team_sharing_enabled(),
-            ),
+        calendar_events_core::team::CalendarTeamServiceImpl::with_notifier(
+            calendar_events_outbound::pg_team::PgCalendarTeamRepository::new(db.clone()),
+            calendar_refresh.clone(),
             config.team_sharing_enabled(),
         ),
     );
-    let outlook_provider = email_api_client::OutlookApiClientRepository::with_gate(Arc::new(
-        email_api_client::outbound::microsoft_gate::RedisMicrosoftRequestGate::new(
+    let outlook_provider =
+        email_api_client_outbound::OutlookApiClientRepository::with_gate(Arc::new(
+            email_api_client_outbound::microsoft_gate::RedisMicrosoftRequestGate::new(
+                redis_conn.clone(),
+                email_api_client_outbound::microsoft_gate::RequestBudget::Live,
+            ),
+        ))?
+        .with_rejected_token_refresh(Arc::new(CalendarTokenProviderAdapter::new(
             redis_conn.clone(),
-            email_api_client::outbound::microsoft_gate::RequestBudget::Live,
-        ),
-    ))?
-    .with_rejected_token_refresh(Arc::new(CalendarTokenProviderAdapter::new(
-        redis_conn.clone(),
-        Arc::new(auth_service_client.clone()),
-    )));
+            Arc::new(auth_service_client.clone()),
+        )));
     let outlook_loops = config.outlook_loops();
     tracing::info!(
         outlook_sync = outlook_loops.sync,
@@ -219,18 +233,14 @@ async fn main() -> anyhow::Result<()> {
         "starting the Outlook calendar loops this task runs"
     );
     if outlook_loops.sync {
-        let sync = calendar_events::domain::outlook::OutlookCalendarSync::new(
+        let sync = calendar_events_core::outlook::OutlookCalendarSync::new(
             PgCalendarRepository::new(db.clone()),
             outlook_provider.clone(),
             CalendarTokenProviderAdapter::new(
                 redis_conn.clone(),
                 Arc::new(auth_service_client.clone()),
             ),
-            ConnectionGatewayCalendarRefresh::new(
-                connection_gateway_client.clone(),
-                db.clone(),
-                config.team_sharing_enabled(),
-            ),
+            calendar_refresh.clone(),
         )
         .with_writes_enabled(config.outlook_writes_enabled);
         let sync = Arc::new(sync);
@@ -256,14 +266,10 @@ async fn main() -> anyhow::Result<()> {
         });
     }
     if outlook_loops.relay {
-        let relay = calendar_events::domain::outlook::CalendarProjectionRelay::new(
+        let relay = calendar_events_core::outlook::CalendarProjectionRelay::new(
             PgCalendarRepository::new(db.clone()),
-            macro_event_broker.clone(),
-            ConnectionGatewayCalendarRefresh::new(
-                connection_gateway_client.clone(),
-                db.clone(),
-                config.team_sharing_enabled(),
-            ),
+            rox_event_broker.clone(),
+            calendar_refresh.clone(),
         );
         let cancellation = worker_cancellation_token.clone();
         worker_tracker.spawn(async move {
@@ -277,7 +283,7 @@ async fn main() -> anyhow::Result<()> {
     let calendar_mutation_service = Arc::new(
         CalendarMutationServiceImpl::new(
             PgCalendarRepository::new(db.clone()),
-            calendar_events::domain::providers::CalendarProviders {
+            calendar_events_core::providers::CalendarProviders {
                 outlook: outlook_provider,
                 google: GoogleCalendarClient::with_gate(
                     reqwest::Client::builder()
@@ -288,12 +294,8 @@ async fn main() -> anyhow::Result<()> {
                 ),
             },
             CalendarTokenProviderAdapter::new(redis_conn, Arc::new(auth_service_client)),
-            macro_event_broker.clone(),
-            ConnectionGatewayCalendarRefresh::new(
-                connection_gateway_client,
-                db.clone(),
-                config.team_sharing_enabled(),
-            ),
+            rox_event_broker.clone(),
+            calendar_refresh.clone(),
         )
         .with_outlook_writes_enabled(config.outlook_writes_enabled),
     );
@@ -302,7 +304,7 @@ async fn main() -> anyhow::Result<()> {
         let service = calendar_mutation_service.clone();
         let cancellation = worker_cancellation_token.clone();
         worker_tracker.spawn(async move {
-            use calendar_events::domain::replacement::CalendarReplacementService;
+            use calendar_events_core::replacement::CalendarReplacementService;
             loop {
                 tokio::select! {
                     _ = cancellation.cancelled() => return,
@@ -319,15 +321,15 @@ async fn main() -> anyhow::Result<()> {
     }
 
     let meeting_links = Arc::new(
-        calendar_scheduling::outbound::meeting_links::HttpMeetingLinks::new(
+        calendar_scheduling_outbound::meeting_links::HttpMeetingLinks::new(
             DocumentStorageServiceUrl::new()?.as_str(),
             AppServiceUrl::new()?.as_str(),
             config.internal_api_key.to_string(),
         ),
     );
-    let scheduling_service = Arc::new(calendar_scheduling::domain::service::Service::new(
-        calendar_scheduling::outbound::postgres::PostgresRepository::new(db.clone()),
-        calendar_scheduling::outbound::macro_services::MacroCalendars::with_meeting_links(
+    let scheduling_service = Arc::new(calendar_scheduling_core::service::Service::new(
+        calendar_scheduling_outbound::postgres::PostgresRepository::new(db.clone()),
+        calendar_scheduling_outbound::rox_services::RoxCalendars::with_meeting_links(
             calendar_service.clone(),
             calendar_mutation_service.clone(),
             meeting_links.clone(),
@@ -337,8 +339,8 @@ async fn main() -> anyhow::Result<()> {
                 Environment::Local => None,
             },
         ),
-        calendar_scheduling::outbound::macro_services::RoxDirectory(
-            teams::outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
+        calendar_scheduling_outbound::rox_services::RoxDirectory(
+            teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
         ),
     ));
     if config.calendar_sync_enabled {
@@ -348,7 +350,10 @@ async fn main() -> anyhow::Result<()> {
         ));
     }
     let api_result = calendar_service::api::setup_and_serve(ApiContext {
-        correlation: agent_correlation::inbound::CorrelationState::new(db.clone(), jwt_args),
+        correlation: agent_correlation_inbound::CorrelationState::new(
+            agent_correlation_outbound::PgCorrelationRepository(db.clone()),
+            jwt_args,
+        ),
         config: Arc::new(config),
         authorization_state,
         calendar_service,

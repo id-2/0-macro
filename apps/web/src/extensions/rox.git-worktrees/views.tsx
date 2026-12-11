@@ -1,4 +1,4 @@
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { Show } from 'solid-js';
 import type { WorktreeCardData } from './model';
 

@@ -175,7 +175,7 @@ fn scan_impl(
     only: Option<&str>,
     scan: &mut Scan,
 ) -> Result<(), Report> {
-    let Some(macro_name) = RESOLVER_IMPLS.iter().find(|name| {
+    let Some(rox_name) = RESOLVER_IMPLS.iter().find(|name| {
         item.attrs.iter().any(|attr| {
             attr.path()
                 .segments
@@ -187,9 +187,9 @@ fn scan_impl(
     };
     let loc = Loc::new(file, item.impl_token.span);
     let Some(rust_type) = type_name(&item.self_ty) else {
-        bail!("{loc}: cannot name the type of this #[{macro_name}] impl");
+        bail!("{loc}: cannot name the type of this #[{rox_name}] impl");
     };
-    let object_name = attrs::value(&attrs::args(&item.attrs, macro_name, file)?, "name", &loc)?
+    let object_name = attrs::value(&attrs::args(&item.attrs, rox_name, file)?, "name", &loc)?
         .map(str::to_owned);
 
     for member in &item.items {

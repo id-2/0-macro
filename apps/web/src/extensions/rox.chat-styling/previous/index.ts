@@ -3,7 +3,7 @@ import {
   defineExtension,
   type ExtensionManifest,
   type Host,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { stylingController } from '../index';
 import { SettingsPage, StylePreviewPanel } from '../views';
 import manifest from './rox-extension.json';

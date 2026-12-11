@@ -4,9 +4,9 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Json},
 };
-use entity_access::inbound::axum_extractors::DocumentAccessExtractor;
-use model::response::GenericErrorResponse;
-use models_permissions::share_permission::access_level::ViewAccessLevel;
+use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
+use permissions_types::share_permission::access_level::ViewAccessLevel;
+use shared_types::response::GenericErrorResponse;
 use sqlx::PgPool;
 use utoipa::ToSchema;
 
@@ -42,7 +42,7 @@ pub async fn handler(
 ) -> impl IntoResponse {
     tracing::debug!(document_id = %document_id, "Getting document text");
 
-    let text = match macro_db_client::document_text::get_document_text(&db, &document_id).await {
+    let text = match rox_db_client::document_text::get_document_text(&db, &document_id).await {
         Ok(text) => text,
         Err(e) => {
             tracing::error!(error = %e, document_id = %document_id, "Failed to get document text");

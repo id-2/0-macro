@@ -4,12 +4,15 @@ use axum::{
     http::StatusCode,
 };
 use axum_extra::extract::Cached;
-use email::domain::scheduled::{EmailSchedulingService, ScheduleChange};
-use email::inbound::axum::api_types::DraftEditPrecondition;
-use email::inbound::axum::axum_impls::EmailLinkExtractor;
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::ErrorResponse;
+use email_inbound::axum::api_types::DraftEditPrecondition;
+use email_inbound::axum::axum_impls::EmailLinkExtractor;
+use shared_types::response::ErrorResponse;
 use uuid::Uuid;
+use {email_core::scheduled::EmailSchedulingService, email_core::scheduled::ScheduleChange};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use super::upsert::UpsertScheduledError;
 
@@ -32,7 +35,7 @@ pub async fn handler(
     Query(precondition): Query<DraftEditPrecondition>,
     State(ctx): State<ApiContext>,
     Cached(authorization): Cached<
-        MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+        RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     >,
     Cached(EmailLinkExtractor(link, _)): Cached<EmailLinkExtractor<EmailSvc, AuthorizationService>>,
     Path(message_id): Path<Uuid>,

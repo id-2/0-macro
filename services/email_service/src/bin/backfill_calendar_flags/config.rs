@@ -1,5 +1,5 @@
 use anyhow::Context;
-use macro_env_var::env_vars;
+use rox_env_var::env_vars;
 
 /// Holds all configuration loaded from environment variables.
 pub struct Config {
@@ -13,7 +13,7 @@ pub struct Config {
 }
 
 env_vars! {
-    struct MacroIds;
+    struct RoxIds;
     struct DatabaseUrl;
     struct Concurrency;
 }
@@ -31,7 +31,7 @@ impl Config {
         };
 
         Ok(Self {
-            macro_ids: MacroIds::new().ok().map(|v| v.to_string()),
+            macro_ids: RoxIds::new().ok().map(|v| v.to_string()),
             database_url: DatabaseUrl::new()
                 .context("DATABASE_URL not set")?
                 .to_string(),

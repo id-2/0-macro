@@ -2,7 +2,7 @@
 import {
   defineExtension,
   type ExtensionManifest,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import currentModule from '../index';
 import previousManifest from './rox-extension.json';
 

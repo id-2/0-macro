@@ -9,8 +9,9 @@ import {
   getDisplayNameParts,
   getInitials,
   getInitialsFromName,
+  getShownEmailFor,
   macroIdToEmail,
-  tryMacroId,
+  tryRoxId,
   useIsConnectedSecondaryInbox,
 } from '@core/user';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -33,8 +34,10 @@ export type UserIconProps = {
   suppressClick?: boolean;
   showTooltip?: boolean;
   class?: string;
-  /** Fallback image (e.g. an email contact photo) shown when the user has no Rox profile picture. */
+  /** Fallback image (e.g. an email contact photo) shown when the user has no Macro profile picture. */
   photoUrl?: string;
+  /** Shown in place of the initials worked out from the name (an agent's one letter). */
+  initials?: string;
 } & ({ id: string; email?: never } | { email: string; id?: never });
 
 /**
@@ -45,20 +48,22 @@ function ProfileImage(props: {
   id?: string;
   email?: string;
   photoUrl?: string;
+  initials?: string;
 }) {
   const macroId = createMemo(() =>
-    props.id ? tryMacroId(props.id) : undefined
+    props.id ? tryRoxId(props.id) : undefined
   );
 
   const email = createMemo(() => {
     if (props.id) {
-      const id = tryMacroId(props.id);
+      const id = tryRoxId(props.id);
       return id ? macroIdToEmail(id) : props.email || 'User';
     }
     return props.email || 'User';
   });
 
   const initials = () => {
+    if (props.initials) return props.initials;
     if (props.name !== undefined)
       return getInitialsFromName(props.name, email());
     const { firstName, lastName } = getDisplayNameParts(macroId());
@@ -73,7 +78,7 @@ function ProfileImage(props: {
 
   const [profilePicUrl] = useProfilePictureUrl(props.id);
 
-  // Rox profile picture wins; fall back to a contact photo before initials.
+  // Macro profile picture wins; fall back to a contact photo before initials.
   const imageUrl = () => profilePicUrl() || props.photoUrl;
 
   return (
@@ -111,6 +116,7 @@ function UserIconContent(props: {
   email?: string;
   isDeleted?: boolean;
   photoUrl?: string;
+  initials?: string;
 }) {
   return (
     <Switch>
@@ -119,7 +125,12 @@ function UserIconContent(props: {
       </Match>
       <Match when={props.id} keyed>
         {(id) => (
-          <ProfileImage id={id} name={props.name} photoUrl={props.photoUrl} />
+          <ProfileImage
+            id={id}
+            name={props.name}
+            photoUrl={props.photoUrl}
+            initials={props.initials}
+          />
         )}
       </Match>
       <Match when={!props.id && props.email} keyed>
@@ -128,6 +139,7 @@ function UserIconContent(props: {
             email={email}
             name={props.name}
             photoUrl={props.photoUrl}
+            initials={props.initials}
           />
         )}
       </Match>
@@ -146,16 +158,12 @@ export function UserIcon(props: UserIconProps) {
   const size = () => props.size ?? 'md';
 
   const macroId = createMemo(() =>
-    props.id ? tryMacroId(props.id) : undefined
+    props.id ? tryRoxId(props.id) : undefined
   );
 
   const displayName = () => props.name ?? getDisplayName(macroId());
 
-  const email = createMemo(() => {
-    const id = macroId();
-    if (id) return macroIdToEmail(id);
-    return props.email;
-  });
+  const email = createMemo(() => getShownEmailFor(props.id, props.email));
 
   const openDirectMessage = useOpenDirectMessage();
   const isConnectedSecondaryInbox = useIsConnectedSecondaryInbox();
@@ -220,6 +228,7 @@ export function UserIcon(props: UserIconProps) {
             email={props.email}
             isDeleted={props.isDeleted}
             photoUrl={props.photoUrl}
+            initials={props.initials}
           />
         </Avatar>
       </Match>
@@ -250,6 +259,7 @@ export function UserIcon(props: UserIconProps) {
                   email={props.email}
                   isDeleted={props.isDeleted}
                   photoUrl={props.photoUrl}
+                  initials={props.initials}
                 />
               </Avatar>
             }
@@ -281,6 +291,7 @@ export function UserIcon(props: UserIconProps) {
                 email={props.email}
                 isDeleted={props.isDeleted}
                 photoUrl={props.photoUrl}
+                initials={props.initials}
               />
             </Avatar>
           }

@@ -4,7 +4,7 @@
 // arguments, or raw tool outputs. Disabling drops all listeners while keeping
 // user preferences; `deletePackageData` removes both cache and preferences.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 import { sessionTotals } from './insights';
 import type { Turn } from './trace';
 

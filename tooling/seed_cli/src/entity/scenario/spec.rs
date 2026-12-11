@@ -12,7 +12,7 @@ mod test;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use models_permissions::share_permission::LinkShare;
+use permissions_types::share_permission::LinkShare;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
@@ -513,7 +513,7 @@ impl ScenarioSpec {
     }
 
     /// The derived `macro_user` uuid for a user key.
-    pub fn macro_user_uuid(&self, key: &str) -> Uuid {
+    pub fn rox_user_uuid(&self, key: &str) -> Uuid {
         derive_id(&self.scenario, "macro_user", key)
     }
 
@@ -668,7 +668,7 @@ impl ScenarioSpec {
             }
             for role in &user.roles {
                 if role
-                    .parse::<roles_and_permissions::domain::model::RoleId>()
+                    .parse::<roles_and_permissions_core::model::RoleId>()
                     .is_err()
                 {
                     errors.push(format!("user `{key}` has unknown role `{role}`"));
@@ -859,7 +859,7 @@ impl ScenarioSpec {
                 ));
             }
             if let Some(status) = task.status.as_deref()
-                && system_properties::StatusOption::try_from(status).is_err()
+                && system_properties_core::model::StatusOption::try_from(status).is_err()
             {
                 errors.push(format!(
                     "task `{key}` has unknown status `{status}` (expected not_started, in_progress, in_review, completed, or canceled)"

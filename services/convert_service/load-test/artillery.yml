@@ -1,5 +1,5 @@
 config:
-  target: "https://dev-gateway.rox.one"
+  target: "https://dev-gateway.macro.com"
   processor: "./artillery-function.js"
   phases:
     - duration: 10

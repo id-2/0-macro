@@ -9,11 +9,13 @@ import { fetchBinaryDocumentData } from '@queries/storage/binary-document';
 import { fetchBinary } from '@service-storage/util/fetchBinary';
 import { makeFileFromBlob } from '@service-storage/util/makeFileFromBlob';
 import { err, ok } from 'neverthrow';
+import { ImageSkeleton } from './component/ImageSkeleton';
 
 export const definition = defineBlock({
   name: 'image',
   description: 'views images',
   component: lazy(() => import('./component/Block')),
+  loading: ImageSkeleton,
   accepted: {
     png: 'image/png',
     jpg: 'image/jpeg',
@@ -59,7 +61,7 @@ export const definition = defineBlock({
           definition.accepted[
             documentMetadata.fileType as keyof typeof definition.accepted
           ]!,
-        // @ts-ignore: TODO: fix / replace @macro-inc/document-processing-job-types
+        // @ts-ignore: TODO: fix / replace @rox-one/document-processing-job-types
         metadata: documentMetadata,
       });
 

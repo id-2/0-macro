@@ -6,10 +6,13 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use macro_authorization::{InternalOnly, MacroAuthorizationExtractor};
-use macro_user_id::{cowlike::CowLike, lowercased::Lowercase, user_id::MacroUserId};
-use model::response::ErrorResponse;
+use rox_user_id::{cowlike::CowLike, lowercased::Lowercase, user_id::RoxUserId};
+use shared_types::response::ErrorResponse;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[derive(serde::Deserialize, Debug, ToSchema)]
 pub struct GetExistingUsersRequest {
@@ -65,21 +68,21 @@ impl IntoResponse for GetExistingUsersError {
 #[tracing::instrument(skip(ctx, _internal_authorization))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    _internal_authorization: MacroAuthorizationExtractor<AuthorizationService, InternalOnly>,
+    _internal_authorization: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     extract::Json(GetExistingUsersRequest { user_ids }): extract::Json<GetExistingUsersRequest>,
 ) -> Result<Json<GetExistingUsersResponse>, GetExistingUsersError> {
     tracing::info!("internal_get_existing_users");
 
-    let user_ids: Vec<MacroUserId<Lowercase<'_>>> = user_ids
+    let user_ids: Vec<RoxUserId<Lowercase<'_>>> = user_ids
         .into_iter()
         .map(|id| {
-            MacroUserId::parse_from_str(&id.to_lowercase()).map(|id| id.into_owned().lowercase())
+            RoxUserId::parse_from_str(&id.to_lowercase()).map(|id| id.into_owned().lowercase())
         })
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| GetExistingUsersError::InvalidMacroId)?;
 
     let existing_user_ids =
-        macro_db_client::user::get_all::get_existing_users(&ctx.db, &user_ids).await?;
+        rox_db_client::user::get_all::get_existing_users(&ctx.db, &user_ids).await?;
 
     Ok(Json(GetExistingUsersResponse { existing_user_ids }))
 }

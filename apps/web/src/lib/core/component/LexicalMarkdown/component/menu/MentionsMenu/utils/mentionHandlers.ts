@@ -3,7 +3,7 @@ import type { EntityItem } from '@core/context/quickAccess';
 import { trackMention } from '@core/signal/mention';
 import type { DateOption } from '@core/util/dateSearch/useDateSearch';
 import type { ChannelEntity, CrmCompanyEntity, EmailEntity } from '@entity';
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
 import { match } from 'ts-pattern';
 import { REMOVE_INLINE_SEARCH_COMMAND } from '../../../../plugins';
 import {
@@ -178,7 +178,7 @@ async function handleGroupMentionItem(
 function buildBookingUrl(profileId: string, slug: string): string {
   const hostname = window.location.hostname;
   const cleanHost =
-    hostname === 'localhost' ? 'dev.rox.one' : hostname.replace('www.', '');
+    hostname === 'localhost' ? 'dev.macro.com' : hostname.replace('www.', '');
   return `https://${cleanHost}/app/book/${encodeURIComponent(profileId)}/${encodeURIComponent(slug)}`;
 }
 

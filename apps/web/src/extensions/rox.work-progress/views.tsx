@@ -6,7 +6,7 @@ import type {
   ChatCardProps,
   ComponentProps,
   Host,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { createResource, For, type JSX, onCleanup, Show } from 'solid-js';
 import {
   depths,

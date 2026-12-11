@@ -8,7 +8,7 @@ import {
   type Host,
   type HostEvent,
   type ObjectRef,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { ReadAloudController } from './model';
 import manifest from './rox-extension.json';
 import { ReadAloudSettingsPage } from './views';

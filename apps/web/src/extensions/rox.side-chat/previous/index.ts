@@ -7,7 +7,7 @@ import {
   type Host,
   type HostEvent,
   type ObjectRef,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { closeRefresh, openRefresh, publishRefresh } from '../refresh';
 import { SettingsPage, SideListPanel, SidePanePanel } from '../views';
 import manifest from './rox-extension.json';

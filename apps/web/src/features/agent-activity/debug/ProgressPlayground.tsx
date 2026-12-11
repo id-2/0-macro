@@ -13,14 +13,14 @@ import { PersonaAvatar } from '@app/features/agent-dms/components/persona-avatar
 import { Message as AgentMessage } from '@app/features/block-agent/component/AgentMessage';
 import { WorkingLine } from '@app/features/block-agent/ui/WorkingLine';
 import { ChannelMessage } from '@channel/Message/ChannelMessage';
-import { MACRO_AGENT_BOT_ID } from '@core/constant/macroAgent';
+import { ROX_AGENT_BOT_ID } from '@core/constant/macroAgent';
 import type { MessageData } from '@core/messages/types';
 import {
   type AgentChatReply,
   type AgentChatReplyBody,
   type AgentReplySegment,
   composeAgentChatReply,
-} from '@macro-inc/lexical-core/utils/agent-chat-reply';
+} from '@rox-one/lexical-core/utils/agent-chat-reply';
 import type {
   ActivityRow,
   FoldedMessage,
@@ -141,17 +141,17 @@ const SEARCH_DOCS = macro(
       documentResult(
         DOC_CHECKLIST,
         'Launch checklist',
-        'Confirm the <macro_em>launch</macro_em> date with design'
+        'Confirm the <rox_em>launch</rox_em> date with design'
       ),
       documentResult(
         DOC_TIMELINE,
         'Launch timeline',
-        'Rollout starts Monday after the <macro_em>checklist</macro_em> clears'
+        'Rollout starts Monday after the <rox_em>checklist</rox_em> clears'
       ),
       documentResult(
         DOC_NOTES,
         'Release notes',
-        'Agent progress in channels, <macro_em>launch</macro_em> week'
+        'Agent progress in channels, <rox_em>launch</rox_em> week'
       ),
     ],
   }
@@ -264,7 +264,7 @@ const FETCH_FAILED = tool(
   'Fetch',
   {
     kind: 'fetch',
-    output: 'Could not reach status.rox.one/api: connection refused.',
+    output: 'Could not reach status.macro.com/api: connection refused.',
   },
   'failed'
 );
@@ -395,7 +395,7 @@ const SCENARIOS: Scenario[] = [
   {
     id: 'failures',
     title: 'Some steps failed',
-    note: 'Failures are counted on the summary and marked on their rows.',
+    note: 'Failed steps count and read like any other; the reply explains them.',
     parts: [
       SEARCH_DOCS,
       LIST_FAILED,
@@ -411,7 +411,7 @@ const SCENARIOS: Scenario[] = [
   {
     id: 'stopped',
     title: 'Stopped mid-run',
-    note: 'Calls still running when the turn ended read as interrupted.',
+    note: 'Calls still running when the turn ended keep that status only in the data.',
     parts: [SEARCH_DOCS, running(READ_DOC), running(SHELL)],
     inFlight: false,
     stop: { kind: 'cancelled' },
@@ -458,7 +458,7 @@ const SCENARIOS: Scenario[] = [
   {
     id: 'every-tool',
     title: 'Every kind of step',
-    note: 'One of each, done: Rox tools, files, shell, edits, plan, subagent.',
+    note: 'One of each, done: Macro tools, files, shell, edits, plan, subagent.',
     parts: [
       SEARCH_DOCS,
       SEARCH_NAMES,
@@ -749,11 +749,11 @@ function channelMessage(reply: AgentChatReply, id: string): MessageData {
   return {
     id,
     content: composeAgentChatReply(reply),
-    sender_id: `bot|${MACRO_AGENT_BOT_ID}`,
+    sender_id: `bot|${ROX_AGENT_BOT_ID}`,
     sender: {
-      id: MACRO_AGENT_BOT_ID,
+      id: ROX_AGENT_BOT_ID,
       type: 'bot',
-      name: 'Rox',
+      name: 'Macro',
       avatar_url: null,
     },
     created_at: POSTED_AT,
@@ -842,7 +842,7 @@ function ConversationView(props: {
         {/* What the live session tells a reader; the typing, everyone else. */}
         <TypingRow
           avatar={
-            <PersonaAvatar botId={MACRO_AGENT_BOT_ID} name="Rox" size="md" />
+            <PersonaAvatar botId={ROX_AGENT_BOT_ID} name="Macro" size="md" />
           }
           rows={
             (props.reader && openRun(reply())?.rows) || [

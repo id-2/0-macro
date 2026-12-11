@@ -3,14 +3,19 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use email::domain::message_labels::{
-    MAX_MESSAGE_LABEL_BATCH, MessageLabelChange, MessageLabelError, StageFailure,
-};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::ErrorResponse;
+use shared_types::response::ErrorResponse;
 use std::borrow::Cow;
 use utoipa::ToSchema;
 use uuid::Uuid;
+use {
+    email_core::message_labels::MAX_MESSAGE_LABEL_BATCH,
+    email_core::message_labels::MessageLabelChange, email_core::message_labels::MessageLabelError,
+    email_core::message_labels::StageFailure,
+};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, ToSchema)]
 pub struct UpdateLabelBatchRequest {
@@ -42,10 +47,10 @@ pub struct UpdateLabelBatchResponse {
             (status = 500, body=ErrorResponse),
     )
 )]
-#[tracing::instrument(skip(ctx, authorization, body), fields(user_id=authorization.authorization.user.user_context.user_id, fusionauth_user_id=authorization.authorization.user.user_context.fusion_user_id))]
+#[tracing::instrument(skip(ctx, authorization, body), fields(fusionauth_user_id=authorization.authorization.user.user_context.fusion_user_id))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Json(body): Json<UpdateLabelBatchRequest>,
 ) -> Result<Response, Response> {
     let outcome = ctx
@@ -104,6 +109,10 @@ fn error_response<E>(error: MessageLabelError<E>) -> Response {
             StatusCode::INTERNAL_SERVER_ERROR,
             "unable to commit transaction".into(),
         ),
+        MessageLabelError::Contended => (
+            StatusCode::CONFLICT,
+            email_core::models::EmailErr::Contended.to_string().into(),
+        ),
         MessageLabelError::Unqueued(_) | MessageLabelError::Command(_) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             "unable to queue the label change".into(),
@@ -111,3 +120,6 @@ fn error_response<E>(error: MessageLabelError<E>) -> Response {
     };
     (status, Json(ErrorResponse { message })).into_response()
 }
+
+#[cfg(test)]
+mod test;

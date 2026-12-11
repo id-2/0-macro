@@ -2,7 +2,7 @@ import {
   $createClassedBlockNode,
   $isClassedBlockNode,
   $isDocumentMentionNode,
-} from '@macro-inc/lexical-core';
+} from '@rox-one/lexical-core';
 import { $getRoot, $isElementNode, type LexicalEditor } from 'lexical';
 import { createRoot, createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,7 +57,7 @@ function appendQuotedThread(editor: LexicalEditor) {
       $getRoot().append(
         $createClassedBlockNode({
           tag: 'div',
-          classes: ['macro_quote', 'gmail_quote'],
+          classes: ['rox_quote', 'gmail_quote'],
         })
       ),
     { discrete: true }
@@ -119,7 +119,7 @@ describe('createAttachmentLinkOffer', () => {
     await share([huge], MAX_ATTACHMENTS_BYTES_SIZE);
     expect(confirm).toHaveBeenCalledExactlyOnceWith({
       title: 'Attachments exceed 18 MB',
-      body: '"huge.mov" won\'t fit as an attachment. Upload it to Rox and share a view-only link instead?',
+      body: '"huge.mov" won\'t fit as an attachment. Upload it to Macro and share a view-only link instead?',
       confirmLabel: 'Share link',
     });
     expect(uploadDocuments).not.toHaveBeenCalled();
@@ -135,7 +135,7 @@ describe('createAttachmentLinkOffer', () => {
     await share([huge, small], MAX_ATTACHMENTS_BYTES_SIZE);
     expect(confirm).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: "2 files won't fit as attachments. Upload them to Rox and share view-only links instead?",
+        body: "2 files won't fit as attachments. Upload them to Macro and share view-only links instead?",
         confirmLabel: 'Share links',
       })
     );

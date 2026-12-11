@@ -4,7 +4,7 @@ import {
   type ExtensionManifest,
   type Handler,
   type Host,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { CompareCard, GlossaryPanel, SettingsPage } from '../views';
 import manifest from './rox-extension.json';
 

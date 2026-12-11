@@ -1,6 +1,6 @@
 // Model and storage helpers for `rox.connections.manager` (D15).
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 import {
   type DraftProblem,
   isHostAllowed,

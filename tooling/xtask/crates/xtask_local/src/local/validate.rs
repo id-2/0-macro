@@ -10,7 +10,9 @@ mod test;
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
+use super::agent_mailbox_fake_vendor;
 use super::build::{BinariesDir, runtime_image_tag};
+use super::capsolver_emulator;
 use super::computers::{Computers, Fleet};
 use super::google_emulator;
 use super::instance::Port;
@@ -166,6 +168,30 @@ fn local_compose_flavor(
             Some(_) => {}
         }
     }
+    if sidecars.capsolver_emulator {
+        match services.get(capsolver_emulator::SERVICE) {
+            None => failures.push(
+                "capsolver_emulator sidecar is absent although no real CapSolver key is configured"
+                    .into(),
+            ),
+            Some(node) if !has_app_out_mount(node) => {
+                failures.push("capsolver_emulator is missing the /app/out bind mount".into());
+            }
+            Some(_) => {}
+        }
+    }
+    if sidecars.agent_mailbox_fake_vendor {
+        match services.get(agent_mailbox_fake_vendor::SERVICE) {
+            None => failures.push(
+                "agent_mailbox_fake_vendor sidecar is absent although no real provider key is configured"
+                    .into(),
+            ),
+            Some(node) if !has_app_out_mount(node) => {
+                failures.push("agent_mailbox_fake_vendor is missing the /app/out bind mount".into());
+            }
+            Some(_) => {}
+        }
+    }
     if sidecars.gmail_forwarder {
         match services.get("gmail_forwarder") {
             None => failures.push(
@@ -195,6 +221,11 @@ fn local_compose_flavor(
             (sidecars.gmail_emulator, " + gmail_emulator"),
             (sidecars.outlook_emulator, " + outlook_emulator"),
             (sidecars.model_emulator, " + model_emulator"),
+            (sidecars.capsolver_emulator, " + capsolver_emulator"),
+            (
+                sidecars.agent_mailbox_fake_vendor,
+                " + agent_mailbox_fake_vendor"
+            ),
             (sidecars.gmail_forwarder, " + gmail_forwarder"),
         ]
         .iter()
@@ -251,25 +282,6 @@ fn computers_failures(
             }
             if !mounts(harness, "/var/run/docker.sock", "/var/run/docker.sock") {
                 failures.push("agent_harness_service does not mount the Docker socket".into());
-            }
-        }
-        Fleet::Incus => {
-            if env("COMPUTERS_FLEET") != Some("incus") {
-                failures.push("agent_harness_service lacks COMPUTERS_FLEET=incus".into());
-            }
-            for sidecar in ["computers_incus_uplink", "computers_incus_relay"] {
-                if services.contains_key(sidecar) {
-                    failures.push(format!(
-                        "obsolete Incus relay sidecar '{sidecar}' is present"
-                    ));
-                }
-            }
-            let direct_endpoint = env("COMPUTERS_INCUS_URL")
-                .and_then(|url| url.strip_prefix("https://"))
-                .and_then(|endpoint| endpoint.strip_suffix(":8443"))
-                .is_some_and(|address| address.parse::<std::net::Ipv4Addr>().is_ok());
-            if !direct_endpoint {
-                failures.push("COMPUTERS_INCUS_URL must be https://<runtime IPv4>:8443".into());
             }
         }
     }
@@ -432,13 +444,13 @@ fn local_env_flavor(
             }
         }
         Mode::Dev => {
-            // run-dev runs as macro_env `local` *on purpose*: dev_personal ships
+            // run-dev runs as rox_env `local` *on purpose*: dev_personal ships
             // real values, not Secrets-Manager names, so a `dev`/`develop`
-            // macro_env would make services try to fetch each value as a secret.
+            // rox_env would make services try to fetch each value as a secret.
             // Its "dev-ness" comes from the values (dev DB, real AWS), not this.
             if env.get("ENVIRONMENT").map(String::as_str) != Some("local") {
                 failures.push(
-                    "run-dev resolves ENVIRONMENT=local (dev values, local macro_env)".into(),
+                    "run-dev resolves ENVIRONMENT=local (dev values, local rox_env)".into(),
                 );
             }
             if env.get("LOCAL_AWS_URL").is_some() {

@@ -5,11 +5,14 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Json, Response},
 };
-use email::domain::message_reads::SummaryReadError;
-use macro_authorization::{InternalOnly, MacroAuthorizationExtractor};
-use models_email::service::message::MessageSendersRequest;
+use email_core::message_reads::SummaryReadError;
+use email_types::service::message::MessageSendersRequest;
 use strum_macros::AsRefStr;
 use thiserror::Error;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[derive(Debug, Error, AsRefStr)]
 pub enum GetMessageSendersError {
@@ -43,7 +46,7 @@ impl IntoResponse for GetMessageSendersError {
 #[tracing::instrument(skip_all)]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    _: MacroAuthorizationExtractor<AuthorizationService, InternalOnly>,
+    _: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     Json(req_body): Json<MessageSendersRequest>,
 ) -> Result<Response, GetMessageSendersError> {
     let response = ctx

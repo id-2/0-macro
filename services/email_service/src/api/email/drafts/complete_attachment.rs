@@ -5,10 +5,13 @@ use axum::{
     http::StatusCode,
 };
 use axum_extra::extract::Cached;
-use email::inbound::axum::api_types::DraftEditPrecondition;
-use email::inbound::axum::axum_impls::EmailLinkExtractor;
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
+use email_inbound::axum::api_types::DraftEditPrecondition;
+use email_inbound::axum::axum_impls::EmailLinkExtractor;
 use uuid::Uuid;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// Confirm an uploaded attachment before it becomes part of a sendable draft.
 #[utoipa::path(post, tag = "Drafts", path = "/email/drafts/{id}/attachments/{attachment_id}/complete",
@@ -17,7 +20,7 @@ use uuid::Uuid;
 pub async fn handler(
     Query(precondition): Query<DraftEditPrecondition>,
     State(ctx): State<ApiContext>,
-    authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Cached(EmailLinkExtractor(link, _)): Cached<EmailLinkExtractor<EmailSvc, AuthorizationService>>,
     Path((draft, attachment)): Path<(Uuid, Uuid)>,
 ) -> Result<StatusCode, AttachmentApiError> {

@@ -4,19 +4,18 @@ import type {
   CodingPreferencesBody,
   SandboxSize,
 } from '../../../generated/agent-harness/types.gen';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import {
   AgentSession,
   type AgentSessionUpdates,
   type CreateManagedSessionOptions,
-  type RegisteredWork,
   type SelectableRepository,
 } from './agent-session';
 
 /**
  * Entry point for coding-agent sessions.
  *
- * @routing Use when work happens in a code repository or with a coding agent: writing code, fixing a bug, opening or changing a pull request, or reading an agent session's history; not changes to Rox databases or documents.
+ * @routing Use when work happens in a code repository or with a coding agent: writing code, fixing a bug, opening or changing a pull request, or reading an agent session's history; not changes to Macro databases or documents.
  *
  * @agent
  * ## Starting agent sessions
@@ -25,8 +24,8 @@ import {
  *
  * Start sessions from ExecuteCode. For coding work, macro.agents.coding() lists the coding personas the user can start right now, built-in ones such as Cursor included; for a chat agent, macro.agents.list() lists the user's configurable agents. Choose by name, description and instructions, preferring an agent the user named, and pass its `agent` handle to macro.agentSessions.createManaged. Never invent an agent or construct one by id. To use Macro's default persona instead, omit `agent`. Read AgentSessionNamespace.createManaged with ReadCodeDocs before the first call.
  *
- * ```javascript
- * export async function main({macro}) {
+ * ```typescript
+ * export async function main({macro}: CodeContext) {
  *   const coding = await macro.agents.coding();
  *   const chosen = coding.find((option) => option.name === 'Cursor');
  *   if (!chosen) return {data: {error: 'Cursor is not connected', available: coding.map((option) => option.name)}};
@@ -46,7 +45,7 @@ import {
  * macro.agentSessions.updates() lists the user's sessions waiting on them (permission requests, questions, held tool approvals) or stalled. The user answers them only on cards: in ExecuteCode, whenever it returns items, present them with execution.views.present({widgets: [{type: "agentUpdates", items: updates.items}]}). A session's held tool calls come from session.pendingApprovals(); approve or deny one only when the user said so for that call. session.linkTask(task) links a session the user owns to its Macro task, and the session's pull request with it.
  */
 export class AgentSessionNamespace {
-  constructor(private readonly client: MacroClient) {}
+  constructor(private readonly client: RoxClient) {}
 
   /** A handle to an agent session by id. Details load on first access. */
   byId(id: string): AgentSession {
@@ -70,19 +69,9 @@ export class AgentSessionNamespace {
   }
 
   /**
-   * The sessions the caller registered as its work with
-   * {@link AgentSession.registerAsWork} and can still view, newest first.
-   * Ended registrations and archived sessions are left out.
-   *
-   * @readonly
-   */
-  registeredWork(): Promise<RegisteredWork[]> {
-    return AgentSession.listRegisteredWork(this.client);
-  }
-
-  /**
    * Whether `prompt` needs a chat agent (`'chat'`) or a coding agent
-   * (`'code'`), as the app's Auto mode decides before starting a session.
+   * (`'code'`). The app's Auto mode decides the same way before starting a
+   * session.
    *
    * @write
    */
@@ -91,8 +80,8 @@ export class AgentSessionNamespace {
   }
 
   /**
-   * The GitHub repositories the caller can hand a managed session, with the
-   * branch each one's sessions start on by default.
+   * The GitHub repositories the caller can hand a managed session. Each
+   * comes with the branch its sessions start on by default.
    *
    * @readonly
    * @openworld
@@ -165,7 +154,8 @@ export class AgentSessionNamespace {
   }
 
   /**
-   * Which triggers archive the caller's sessions by default; each is off unless chosen.
+   * Which triggers archive the caller's sessions by default. Each is off
+   * unless chosen.
    *
    * @readonly
    */

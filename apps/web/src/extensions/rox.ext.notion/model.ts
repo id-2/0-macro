@@ -1,6 +1,6 @@
 // Model helpers for `rox.ext.notion` (D18). Never caches page or block content.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export const ATTACHED_PAGES_KEY = 'attached/pages';
 

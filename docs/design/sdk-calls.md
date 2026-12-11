@@ -9,24 +9,23 @@ Not built yet:
   team-scoped bot token has no acting user.
 - Approved starts. Every program is refused a call token (`is_program_run`);
   approval through `execution.reviews` is not wired.
-- Reading other participants' registered work: it has no REST route.
 
 Screen share has not been run end to end.
 
-Goal: one supported way for a program to be a participant in a Rox call, able to do
+Goal: one supported way for a program to be a participant in a Macro call, able to do
 everything a person can do there.
 
 ## The model
 
-**Rox decides who may be in which call. LiveKit runs what happens in the room.**
+**Macro decides who may be in which call. LiveKit runs what happens in the room.**
 
-The SDK does the Rox half and hands over a LiveKit connection. It does not wrap
+The SDK does the Macro half and hands over a LiveKit connection. It does not wrap
 LiveKit. LiveKit's own clients already cover audio, video, screen share, data and
-subscriptions, and voice agents already build on them through `AgentSession`. A Rox
+subscriptions, and voice agents already build on them through `AgentSession`. A Macro
 wrapper would have to chase all of that, and would get in the way of those tools.
 
 ```ts
-import { Macro } from '@macro-inc/sdk';
+import { Macro } from '@rox-one/sdk';
 
 const macro = new Macro();
 const call = await macro.channels.byId(id).activeCall();
@@ -35,7 +34,7 @@ const connection = await call.join();
 ```
 
 ```ts
-import { connectRoom } from '@macro-inc/sdk/calls/node';
+import { connectRoom } from '@rox-one/sdk/calls/node';
 
 const { room, connection } = await connectRoom(call); // a real @livekit/rtc-node Room
 await session.start({ agent, room });                 // LiveKit AgentSession, unchanged
@@ -47,8 +46,8 @@ So there are two levels, and a program can use either:
 
 | Level | Package | Returns | Runs in |
 | --- | --- | --- | --- |
-| Token | `@macro-inc/sdk` | `CallConnection`: URL, token, identity, room name | Anywhere except code mode |
-| Room | `@macro-inc/sdk/calls/node` and `@macro-inc/sdk/calls/browser` | A LiveKit `Room`, already connected and with Macro's defaults | Node, Bun or a browser |
+| Token | `@rox-one/sdk` | `CallConnection`: URL, token, identity, room name | Anywhere except code mode |
+| Room | `@rox-one/sdk/calls/node` and `@rox-one/sdk/calls/browser` | A LiveKit `Room`, already connected and with Macro's defaults | Node, Bun or a browser |
 
 Keep room helpers out of the core entry point so ordinary SDK imports and the
 code-mode bundle never load a media runtime. Optional peers avoid installing it
@@ -56,7 +55,7 @@ for callers that only use the core API.
 
 ## Why the current path isn't good enough
 
-A voice agent built outside this repo already joins and talks in calls, using a Rox
+A voice agent built outside this repo already joins and talks in calls, using a Macro
 user account, an API key and `@livekit/rtc-node` under Bun. It proves the approach, and
 shows what is missing:
 
@@ -80,7 +79,7 @@ shows what is missing:
 | Meeting guest | A guest UUID | Standalone links, no account | 4 |
 | Bot token | New `bot\|<uuid>` handling | Bots granted a channel. Refused today by `UserOrInternal` | 4 |
 | Companion of a person | New `conn:<uuid>` | Sharing into a call while my own app stays in it | 5 |
-| Code-mode program | None | Control methods only. It has a 30 second deadline and reaches only Rox hosts, so it can never hold media | - |
+| Code-mode program | None | Control methods only. It has a 30 second deadline and reaches only Macro hosts, so it can never hold media | - |
 
 Agent accounts go first because they need no changes to attendance, access or identity
 handling: to the backend they are already users. Programs must not use LiveKit's
@@ -178,9 +177,8 @@ Status: **Exists** in the SDK; **Wrap**, the route exists; **New**, needs backen
 | Get a link | `call.meeting()`, `meeting.webUrl()` | Exists |
 | Invite teammates to a standalone call | `meeting.inviteUsers()` | Exists |
 | List and revoke links | `macro.meetings.list()`, `meeting.cancel()` | Exists |
-| Register work, see others' work | `session.registerAsWork()`; add a read of others' work (GraphQL in the app) | Exists, New |
 | Read the transcript and summary | `call.transcript`, `call.summary` | Exists |
-| Download the recording | `call.recording.bytes()`, since code mode cannot reach the presigned URL | New |
+| Download the recording | `call.recording.bytes({ part? })`, since code mode cannot reach the presigned URL; `part` picks one of `call.recordingParts` | New |
 
 No moderation: people have no mute-others, remove or end-for-everyone controls in a call
 today, and programs should not get power people lack. If those arrive, they arrive in the
@@ -188,7 +186,7 @@ app and SDK together.
 
 ## Backend changes
 
-All in `crates/call`, in its hexagonal layout.
+All in `crates/comms/call`, in its hexagonal layout.
 
 **Routes**
 
@@ -200,7 +198,7 @@ All in `crates/call`, in its hexagonal layout.
 | `GET /call/active/all` | Channel and standalone calls in one shape, each with its kind and whether it is ringing for the caller |
 | `GET /call/record/{call_id}/ring` | Ring state for an authenticated user, reusing `get_ring_status`'s logic. The push-token route stays for native clients |
 | `GET /call/record/{call_id}/participants` | Live roster from `list_participants`, with track state and whether each is a program. Same access as join |
-| `GET /call/record/{call_id}/recording` | Recording bytes through a Rox host |
+| `GET /call/record/{call_id}/recording` | Recording bytes through a Macro host; optional `?part=N` for one of `recordingParts` |
 
 **Refuse tokens in code mode.** All token routes return `403` to a program: a credential
 signed for an agent or a routine run (`is_program_run`), or a request carrying
@@ -209,7 +207,7 @@ context and the transcript. Tokens live 6 hours and cannot be revoked. `toJSON` 
 `CallConnection` also omits the token, and it is never logged or put on a span.
 
 **Mark programs in the room.** At join, the credential already says who is asking
-(`CredentialOrigin`: `UserApiKey` and `MacroApiJwt` versus `Session`), and `is_agent` says
+(`CredentialOrigin`: `UserApiKey` and `RoxApiJwt` versus `Session`), and `is_agent` says
 what the account is. Mint with a `macro.program` attribute (`with_attributes` exists in
 the `livekit-api` crate) and store `client` on `call_participants`, with a default of
 `person` per CS-70.
@@ -233,6 +231,12 @@ only rate limited.
   `call.summarized`.
 - For one user: `call.ringing`, `call.answered`, `call.declined`, `call.invited`.
 
+A scheduled meeting that empties and is rejoined before its scheduled end resumes as the
+same call id in a new room, so `call.started`, `call.ended` and the participant events can
+repeat for one call, and `call.recording_ready` and `call.summarized`
+arrive again after the later session ends. Each later session's recording is another of
+the record's `recordingParts`, read with `call.recording.bytes({ part })`.
+
 Today the per-user ones are hand-written JSON on the app's websocket and the others are an
 internal broker topic. A program reconciles with `macro.calls.active()` when its stream
 reconnects, so a missed event costs a delay and not a missed call.
@@ -252,7 +256,7 @@ the contract, not code.
 
 - Backend: `call.join` and `call.start` with `call.id`, principal kind, `call.client`, and
   outcome (`in_other_call`, `already_connected`, `ended`).
-- `@macro-inc/sdk/calls`: `call.sdk.connect`, `call.sdk.publish_screen` (source kind,
+- `@rox-one/sdk/calls`: `call.sdk.connect`, `call.sdk.publish_screen` (source kind,
   resolution, fps, outcome), `call.sdk.disconnected` (reason), sent through the SDK's
   existing observer, searchable by `call.id`.
 - Never: tokens, display names, share links.
@@ -288,7 +292,7 @@ for audio under Bun, including its native-library needs on NixOS. Its docs show
 and we need to confirm the app renders one and whether Node has the screen-content mode
 Python has (`is_screencast`), which affects text legibility.
 
-Each phase updates `docs/agent-guide/calls.md`, `crates/call/AGENTS.md` and
+Each phase updates `docs/agent-guide/calls.md`, `crates/comms/call/AGENTS.md` and
 `packages/sdk/AGENTS.md`, adds a `@routing` sentence and `@agent` rules to the call
 namespace, and releases through `release-sdk`. The optional room entry points are
 documented in `packages/sdk/CALLS.md`. Connections sit behind a server flag so

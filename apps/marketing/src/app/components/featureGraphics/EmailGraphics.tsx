@@ -54,7 +54,7 @@ import {
   MagnifyingGlassIcon,
 } from '../graphics/EmailListCardGraphic';
 import { Cube, IsoFigure, Tile } from '../graphics/IsoLineArt';
-import { MacroMarkIcon } from '../graphics/MacroMarkIcon';
+import { RoxMarkIcon } from '../graphics/RoxMarkIcon';
 import { TabsInset } from '../graphics/MockupChrome';
 import { PreviewListDivider } from '../graphics/PreviewListDivider';
 import { PreviewWindow } from '../graphics/PreviewWindow';
@@ -89,7 +89,7 @@ const _INBOX_PANEL = {
 };
 
 // ---------------------------------------------------------------------------
-// App-chrome icons (Rox product nav set)
+// App-chrome icons (Macro product nav set)
 // ---------------------------------------------------------------------------
 
 const NAV_ICONS: Record<string, Component<{ style?: JSX.CSSProperties }>> = {
@@ -129,7 +129,7 @@ function navIconStyle(props: {
   };
 }
 
-function MacroNavIcon(props: {
+function RoxNavIcon(props: {
   name: string;
   active?: boolean;
   accent?: boolean;
@@ -219,7 +219,7 @@ const heroRows: HeroRow[] = [
   // This week
   {
     who: 'Marco Delgado',
-    subject: 'Invitation: Rox <> intro @ 11am',
+    subject: 'Invitation: Macro <> intro @ 11am',
     preview:
       'You have been invited to an event on Thu Jun 19, 2026 from 11:00–11:30am. Agenda and a short pre-read are attached for the team.',
     time: 'Jun 16',
@@ -229,7 +229,7 @@ const heroRows: HeroRow[] = [
   },
   {
     who: 'Greg Sandoval',
-    subject: 'Re: Zynoptes <> Rox follow up',
+    subject: 'Re: Zynoptes <> Macro follow up',
     preview:
       'We ran a preliminary scan on your repo and attached the .SARIF results. A couple of medium findings worth a look before we ship to production.',
     time: 'Jun 16',
@@ -459,7 +459,7 @@ export function HeroAppWindow() {
       mask="linear-gradient(to bottom, rgb(0 0 0 / 1) 0%, rgb(0 0 0 / 1) 66%, rgb(0 0 0 / 0.18) 100%)"
       interactive={{
         ariaLabel:
-          'Interactive Rox inbox demo. Use J and K to navigate, E to archive.',
+          'Interactive Macro inbox demo. Use J and K to navigate, E to archive.',
         onKeyDown,
       }}
     >
@@ -769,7 +769,7 @@ export function HeroAppWindow() {
 const connectedAccounts = [
   {
     photo: avatarJacobWork,
-    name: 'jacob@rox.one',
+    name: 'jacob@macro.com',
     kind: 'Google Workspace',
     count: '3',
   },
@@ -965,7 +965,7 @@ function MultiInboxGraphic() {
 // Compose + @mention graphic (typing + filtering + insertion animation)
 // ---------------------------------------------------------------------------
 
-// "ref" is an inline Rox-document reference (a live clickable link), distinct
+// "ref" is an inline Macro-document reference (a live clickable link), distinct
 // from "doc" (a file that becomes an attachment).
 type ComposePill = {
   kind: 'person' | 'doc' | 'ref';
@@ -1629,7 +1629,7 @@ export function ComposeMentionGraphic() {
     <div
       ref={frameEl}
       role="img"
-      aria-label="A Rox email being composed: typing an @mention adds Austin Barron to the recipients, and two more @mentions attach a document and a PDF inline, before the message is sent."
+      aria-label="A Macro email being composed: typing an @mention adds Austin Barron to the recipients, and two more @mentions attach a document and a PDF inline, before the message is sent."
     >
       <ComposeMentionScene t={t} />
     </div>
@@ -1642,7 +1642,7 @@ export function ComposeMentionGraphic() {
 
 type Cell = boolean | 'partial' | string;
 
-const comparisonColumns = ['Rox', 'Superhuman', 'Outlook', 'Gmail'];
+const comparisonColumns = ['Macro', 'Superhuman', 'Outlook', 'Gmail'];
 
 const comparisonRows: { feature: string; cells: [Cell, Cell, Cell, Cell] }[] = [
   {
@@ -2055,7 +2055,7 @@ function _EmailIntro() {
 
   return (
     <section
-      aria-label="Why Rox Mail"
+      aria-label="Why Macro Mail"
       style={{
         'box-sizing': 'border-box',
         display: 'grid',
@@ -2242,7 +2242,7 @@ export function MultiInboxSpotlight() {
 }
 
 // ---------------------------------------------------------------------------
-// Email, messages & mentions in one — a faithful recreation of the real Rox
+// Email, messages & mentions in one — a faithful recreation of the real Macro
 // unified inbox (modeled on js/app .../list-entity wide-layout). A full-width
 // background pane that cycles a light-gray rounded selection through the rows.
 // ---------------------------------------------------------------------------
@@ -2476,8 +2476,8 @@ const inboxItems: InboxItem[] = [
     kind: 'row',
     row: {
       kind: 'email',
-      primary: 'Rox via TestFlight',
-      boldSecondary: 'Rox App 2.0.5 (174) is now available to test',
+      primary: 'Macro via TestFlight',
+      boldSecondary: 'Macro App 2.0.5 (174) is now available to test',
       secondary: 'Open TestFlight on your iOS device to install',
       time: 'Jun 17',
     },
@@ -2486,7 +2486,7 @@ const inboxItems: InboxItem[] = [
     kind: 'row',
     row: {
       kind: 'ai',
-      primary: 'Current Rox Events',
+      primary: 'Current Macro Events',
       lead: 'AI responded \u00B7',
       secondary:
         "Lots happening \u2014 here's the live snapshot as of right now",
@@ -2530,19 +2530,19 @@ function _InboxIcon(props: { kind: InboxKind }) {
       }}
     >
       {props.kind === 'email' ? (
-        <MacroNavIcon name="email" size={16} />
+        <RoxNavIcon name="email" size={16} />
       ) : props.kind === 'calendar' ? (
         <CalendarIcon size={16} />
       ) : props.kind === 'message' ? (
-        <MacroNavIcon name="channels" size={16} />
+        <RoxNavIcon name="channels" size={16} />
       ) : props.kind === 'mention' ? (
         <AtGlyph />
       ) : props.kind === 'task' ? (
-        <MacroNavIcon name="tasks" size={16} />
+        <RoxNavIcon name="tasks" size={16} />
       ) : props.kind === 'pr' ? (
         <PrGlyph />
       ) : (
-        <MacroNavIcon name="agents" size={16} accent />
+        <RoxNavIcon name="agents" size={16} accent />
       )}
     </span>
   );
@@ -2562,9 +2562,9 @@ function _InboxHeaderIconEl(props: { icon: InboxHeaderIcon }) {
       }}
     >
       {props.icon === 'channel' ? (
-        <MacroNavIcon name="channels" size={15} />
+        <RoxNavIcon name="channels" size={15} />
       ) : props.icon === 'folder' ? (
-        <MacroNavIcon name="files" size={15} />
+        <RoxNavIcon name="files" size={15} />
       ) : (
         <IconDocMd
           style={{ display: 'block', height: '15px', width: '15px' }}
@@ -2828,8 +2828,8 @@ const unifiedItems: UItem[] = [
   {
     kind: 'row',
     type: 'email',
-    who: 'Rox via TestFlight',
-    subject: 'Rox 2.0.5 (174) is now available to test',
+    who: 'Macro via TestFlight',
+    subject: 'Macro 2.0.5 (174) is now available to test',
     preview:
       'Open TestFlight on your iOS device to install this build, then drop notes in the beta feedback channel.',
     time: 'Jun 17',
@@ -2915,9 +2915,9 @@ function UnifiedRowIcon(props: { type: URowKind; unread?: boolean }) {
       ) : props.type === 'pr' ? (
         <PrGlyph />
       ) : props.type === 'task' ? (
-        <MacroNavIcon name="tasks" size={16} color={UNIFIED_META.task.color} />
+        <RoxNavIcon name="tasks" size={16} color={UNIFIED_META.task.color} />
       ) : (
-        <MacroNavIcon
+        <RoxNavIcon
           name="channels"
           size={16}
           color={UNIFIED_META.channel.color}
@@ -3047,9 +3047,9 @@ function UnifiedInboxWindow() {
           padding: compact() ? '11px 13px' : '12px 16px',
         }}
       >
-        {/* Lead with the Rox mark, like the mockup's chrome. */}
-        <MacroMarkIcon
-          aria-label="Rox"
+        {/* Lead with the Macro mark, like the mockup's chrome. */}
+        <RoxMarkIcon
+          aria-label="Macro"
           style={{
             color: '#bfbfbf',
             display: 'block',

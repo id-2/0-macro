@@ -1,9 +1,9 @@
-import { type MacroId, tryMacroId } from '@core/user/macroId';
+import { type RoxId, tryRoxId } from '@core/user/macroId';
 import { isHexHyphenatedId } from '@queries/bots/bot-id';
 import { firstPartyBotName } from '@queries/bots/first-party-bot-name';
 
 export type Owner =
-  | { kind: 'user'; id: MacroId }
+  | { kind: 'user'; id: RoxId }
   | { kind: 'bot'; botId: string }
   | { kind: 'team'; teamId: string }
   | { kind: 'unknown'; raw: string };
@@ -12,7 +12,7 @@ const BOT_PREFIX = 'bot|';
 
 export function parseOwner(principal: string | undefined): Owner | undefined {
   if (!principal) return undefined;
-  const user = tryMacroId(principal);
+  const user = tryRoxId(principal);
   if (user) return { kind: 'user', id: user };
   if (principal.startsWith(BOT_PREFIX)) {
     const botId = principal.slice(BOT_PREFIX.length);

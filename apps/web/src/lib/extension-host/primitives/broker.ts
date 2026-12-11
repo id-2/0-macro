@@ -28,7 +28,7 @@ import type {
   SessionSnapshot,
   Storage,
   TaskSnapshot,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { HostCallError } from './host-call-error';
 
 /** One HTTP request the broker sends. `service` picks the base URL. */

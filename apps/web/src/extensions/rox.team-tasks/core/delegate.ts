@@ -13,7 +13,7 @@ import type {
   Host,
   ObjectRef,
   SessionSnapshot,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { ExtensionHostError, teamTasksHost } from './host-ports';
 
 export type DelegationPreset = {

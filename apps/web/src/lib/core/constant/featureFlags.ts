@@ -117,7 +117,7 @@ export function remoteReadKey(config: {
 
 /**
  * Define a feature flag. Pass `key` for PostHog, or `env` (and no `key`)
- * for env-only. `env` is the name after `VITE_`, e.g. `'ENABLE_REMINDERS'`.
+ * for env-only. `env` is the name after `VITE_`, e.g. `'ENABLE_FOO'`.
  *
  * A flag without a `kind` is a product capability and is on by default. An
  * env-only one resolves to true. A remote one reads `<key>-v2`
@@ -180,6 +180,15 @@ export function isFeatureEnabled(flag: Flag): boolean {
 }
 
 /**
+ * Imperative snapshot that tells "off" from "not answered yet": `undefined`
+ * until PostHog has an answer for the flag. Env/`default` override wins.
+ */
+export function featureFlagAnswer(flag: RemoteFlag): boolean | undefined {
+  if (flag.override !== undefined) return flag.override;
+  return analytics.posthog.isFeatureEnabled(flag.key);
+}
+
+/**
  * Shows the SQL behind database answers and tool results in place of the
  * plain-words UI: the SQL toggle and editor, View SQL, the engine's own error
  * text and the server's summary on query tool rows. The default UI never shows
@@ -216,7 +225,7 @@ export const macroConnect = defineFlag({
   kind: 'transport',
 });
 
-/** Browser-style tabs in the macOS desktop title bar; each tab holds a split layout. */
+/** Browser-style window tabs in the macOS and Linux desktop apps; each tab holds a split layout. */
 export const enableDesktopTabs = defineFlag({
   key: 'enable-desktop-tabs',
   env: 'ENABLE_DESKTOP_TABS',
@@ -228,7 +237,7 @@ export const enableDesktopTabs = defineFlag({
  * The backend checks the same key, and serves computer routes only in a
  * deployment with a computer fleet attached (`COMPUTERS_FLEET`).
  */
-export const enableMacroComputers = defineFlag({
+export const enableRoxComputers = defineFlag({
   key: 'enable-macro-computers',
   env: 'ENABLE_MACRO_COMPUTERS',
 });
@@ -243,12 +252,31 @@ export const enableAgentTeammates = defineFlag({
 });
 
 /**
+ * The teammate sidebar's People pane: who an agent teammate knows, read from
+ * its computer through the harness for its owner. The harness checks the
+ * same key (`crates/platform/config/feature_flags`) and answers 404 when it is off.
+ */
+export const enableTeammatePeople = defineFlag({
+  key: 'enable-teammate-people',
+  env: 'ENABLE_TEAMMATE_PEOPLE',
+});
+
+/**
  * Auto in the agent composer's mode switch: the agent harness picks Chat or
  * Code per prompt. The backend checks the same key.
  */
 export const enableComposerAutoMode = defineFlag({
   key: 'enable-composer-auto-mode',
   env: 'ENABLE_COMPOSER_AUTO_MODE',
+});
+
+/**
+ * Lets people choose the agent and model new conversations start on, in Agent
+ * settings and from the model selector's card. Off, saved defaults are ignored.
+ */
+export const enableConversationDefaults = defineFlag({
+  key: 'enable-conversation-defaults',
+  env: 'ENABLE_CONVERSATION_DEFAULTS',
 });
 
 /** Shows the Reviews shortcut in Tasks; copied Reviews links remain accessible. */
@@ -274,6 +302,33 @@ export const enableFirstPromptOnCreate = defineFlag({
 export const enableGantt = defineFlag({
   key: 'enable-gantt',
   env: 'ENABLE_GANTT',
+});
+
+/** Tree layout in Tasks: each subtask nests under its parent task. */
+export const enableTaskTree = defineFlag({
+  key: 'enable-task-tree',
+  env: 'ENABLE_TASK_TREE',
+});
+
+/**
+ * Redesigned Drive workspace (unified My Drive hierarchy, List/Grid/Columns
+ * views, inline rename and folder creation, Shared with me provenance, Trash,
+ * and undoable moves/deletes). Override with VITE_ENABLE_DRIVE_REDESIGN.
+ */
+export const enableDriveRedesign = defineFlag({
+  key: 'enable-drive-redesign',
+  env: 'ENABLE_DRIVE_REDESIGN',
+});
+
+/**
+ * Unified project containers in Drive and Projects: projects appear in Drive,
+ * can nest inside folders, contain documents and subfolders in a Files tab,
+ * and support per-item parent-access inheritance restrictions in the Share
+ * modal. Override with VITE_ENABLE_PROJECT_FOLDERS.
+ */
+export const enableProjectFolders = defineFlag({
+  key: 'enable-project-folders',
+  env: 'ENABLE_PROJECT_FOLDERS',
 });
 
 export const ENABLE_PDF_MODIFICATION_DATA_AUTOSAVE = defineFlag({
@@ -545,12 +600,54 @@ export const disableCrmContactSearch = defineFlag({
   kind: 'stop',
 });
 
+// Stores each contact's `GraphqlContact.lists` in the local cache.
+// Override with VITE_ENABLE_CONTACT_LISTS.
+export const enableContactLists = defineFlag({
+  key: 'enable-contact-lists',
+  env: 'ENABLE_CONTACT_LISTS',
+});
+
+// In a tab without the local cache, reads the people typed text names from the
+// whole directory (`GraphqlUser.contactsNamedBy`) instead of the exact-name
+// scan of the first 2,000 contacts. Override with VITE_ENABLE_NAMED_CONTACT_SEARCH.
+export const enableNamedContactSearch = defineFlag({
+  key: 'enable-named-contact-search',
+  env: 'ENABLE_NAMED_CONTACT_SEARCH',
+});
+
+// No dev override: the server requires this same remote flag before accepting writes.
+export const enableCrmMemberAccessChanges = defineFlag({
+  key: 'enable-crm-member-access-changes',
+});
+
 // Excluding an email thread from CRM, and the Excluded threads settings.
 // No local override: the server independently requires this flag. Every
 // ingestion and Team email reader binary of a deployment must support
 // exclusions first: an older one still shows an excluded thread.
 export const enableCrmThreadExclusions = defineFlag({
   key: 'enable-crm-thread-exclusions',
+});
+
+// Selective email contribution in CRM; authoring requires the matching server gate.
+export const enableCrmSelectiveEmailContribution = defineFlag({
+  key: 'enable-crm-selective-email-contribution',
+  env: 'ENABLE_CRM_SELECTIVE_EMAIL_CONTRIBUTION',
+});
+
+// Private records in CRM; the server also checks authoring during rollout.
+export const enableCrmPrivateRecords = defineFlag({
+  key: 'enable-crm-private-records',
+});
+
+// CRM record merging; the server requires this same remote flag before merging.
+export const enableCrmMerge = defineFlag({
+  key: 'enable-crm-merge',
+});
+
+// Phone numbers on CRM records.
+export const enableCrmPhoneNumbers = defineFlag({
+  key: 'enable-crm-phone-numbers',
+  env: 'ENABLE_CRM_PHONE_NUMBERS',
 });
 
 // Company collections (lists). Off keeps the stored lists.
@@ -574,6 +671,56 @@ export const enableReminders = defineFlag({
   env: 'ENABLE_REMINDERS',
 });
 
+/**
+ * Start Date on tasks and projects: the Start and Due pills and their own
+ * pickers, the details row, the composers, and the range in list cells and
+ * board cards.
+ */
+export const enableTaskStartDate = defineFlag({
+  key: 'enable-task-start-date',
+  env: 'ENABLE_TASK_START_DATE',
+});
+
+/**
+ * Time tracking on tasks: the Time pill and its entries, the running timer,
+ * and Time logged wherever task properties show. The backend refuses time
+ * writes under the same key.
+ */
+export const enableTimeTracking = defineFlag({
+  key: 'enable-time-tracking',
+  env: 'ENABLE_TIME_TRACKING',
+});
+
+/**
+ * Google Drive's reviewed import (`ImportFromGoogleDrive`): its Drive row in
+ * the files import dialog runs the Drive importer instead of the agent-led
+ * import.
+ */
+export const enableGoogleDriveImport = defineFlag({
+  key: 'enable-google-drive-import',
+  env: 'ENABLE_GOOGLE_DRIVE_IMPORT',
+});
+
+/**
+ * The Attio CRM import: its row in the CRM import dialog and its import
+ * action.
+ */
+export const enableAttioImport = defineFlag({
+  key: 'enable-attio-import',
+  env: 'ENABLE_ATTIO_IMPORT',
+});
+
+/** Task-composer template selection, authoring, and saved-draft recovery. */
+export const enableTaskTemplates = defineFlag({
+  key: 'enable-task-templates',
+  env: 'ENABLE_TASK_TEMPLATES',
+});
+
+export const enableProjectTemplates = defineFlag({
+  key: 'enable-project-templates',
+  env: 'ENABLE_PROJECT_TEMPLATES',
+});
+
 // Mail's search field takes over the list header while searching, lists
 // recent searches, and keeps the rows on screen while results load; on phones
 // it adds a search page to the Email list.
@@ -593,6 +740,14 @@ export const enableEmailFocus = defineFlag({
   key: 'enable-email-focus',
   env: 'ENABLE_EMAIL_FOCUS',
   kind: 'blocked',
+});
+
+// Draft reply in Mail: a thread's reply row writes an AI reply to its latest
+// message as a saved draft, and Settings → Email can have Focus threads
+// drafted ahead of time. The email service reads the same flag per person.
+export const enableEmailDraftReply = defineFlag({
+  key: 'enable-email-draft-reply',
+  env: 'ENABLE_EMAIL_DRAFT_REPLY',
 });
 
 export const enableHistoryComponent = defineFlag({
@@ -624,6 +779,16 @@ export const enableSupportedSoupForeignEntities = defineFlag({
   key: 'enable-supported-soup-foreign-entities',
 });
 
+/**
+ * Typed search in the Search view: operators in its field with their
+ * suggestions and tips, and the phone's operator pills. Off, the Search view
+ * filters from its filter row and phone Search by its category pills.
+ */
+export const enableSearchOperators = defineFlag({
+  key: 'enable-search-operators',
+  env: 'ENABLE_SEARCH_OPERATORS',
+});
+
 export const enableInboxNotifiedSort = defineFlag({
   key: 'enable-inbox-notified-sort',
   env: 'ENABLE_INBOX_NOTIFIED_SORT',
@@ -635,6 +800,16 @@ export const enableGraphqlCalendar = defineFlag({
   env: 'ENABLE_GRAPHQL_CALENDAR',
   default: DEV_MODE_ENV || undefined,
   kind: 'transport',
+});
+
+/**
+ * Fills the cache through one streamed response per pass instead of the paged
+ * backfill. Off, or on a host that cannot stream (an
+ * older native build), the paged backfill runs as before.
+ */
+export const enableStreamedCacheSync = defineFlag({
+  key: 'enable-streamed-cache-sync',
+  env: 'ENABLE_STREAMED_CACHE_SYNC',
 });
 
 /** Independent emergency stop. Any true env/PostHog source wins. */
@@ -686,6 +861,15 @@ export const enableCalendarTeamOoo = defineFlag({
   env: 'ENABLE_CALENDAR_TEAM_OOO',
 });
 
+// Tasks on the calendar: the side panel's Tasks section (my open tasks, soonest
+// due first) and a flag on each task's due day in the all-day row, month and
+// agenda. Purely additive: when off, the section never mounts and no task
+// query is issued. Read together with enable-task-start-date.
+export const enableCalendarTasks = defineFlag({
+  key: 'enable-calendar-tasks',
+  env: 'ENABLE_CALENDAR_TASKS',
+});
+
 // Read-only team calendar projections; the server separately controls rollout.
 export const enableCalendarTeamSharing = defineFlag({
   key: 'enable-calendar-team-sharing',
@@ -722,6 +906,17 @@ export const enableCalendarAddSharedEvent = defineFlag({
   env: 'ENABLE_CALENDAR_ADD_SHARED_EVENT',
 });
 
+// A person's default time zone: the Time zone row in Settings › Calendar,
+// the prompt when the device's zone differs, filling an unknown zone from the
+// device once, and new events, routines and reminders defaulting to it. Off
+// keeps every zone on the device's, as before; the server reads a stored zone
+// either way, and nothing stores one while this is off. PostHog-gated with a
+// dev-mode default; override with VITE_ENABLE_CALENDAR_TIME_ZONE_SETTING.
+export const enableCalendarTimeZoneSetting = defineFlag({
+  key: 'enable-calendar-time-zone-setting',
+  env: 'ENABLE_CALENDAR_TIME_ZONE_SETTING',
+});
+
 // Sharing a personal tag with the team: the "Share with team" action on
 // personal tags in Settings › Tags, and the prompt that merges into an
 // existing team label when the names collide. The backend endpoints ship
@@ -739,12 +934,38 @@ export const enableChatSidebarSections = defineFlag({
   env: 'ENABLE_CHAT_SIDEBAR_SECTIONS',
 });
 
+// Channel and Chat section Notification Settings (All messages, Messages
+// involving me, Nothing, Custom) beside Mute, in place of Only @mentions. On in
+// development; deployed environments defer to PostHog. Override with
+// VITE_ENABLE_CHANNEL_NOTIFICATION_SETTINGS.
+export const enableChannelNotificationSettings = defineFlag({
+  key: 'enable-channel-notification-settings',
+  env: 'ENABLE_CHANNEL_NOTIFICATION_SETTINGS',
+});
+
+// Notification settings for one agent session (Everything, Only when it
+// needs me, Custom, Nothing) in its row, title and phone menus.
+// Override with VITE_ENABLE_AGENT_SESSION_NOTIFICATION_SETTINGS.
+export const enableAgentSessionNotificationSettings = defineFlag({
+  key: 'enable-agent-session-notification-settings',
+  env: 'ENABLE_AGENT_SESSION_NOTIFICATION_SETTINGS',
+});
+
 // Opt-in vertical resizing for desktop Chat sections. Keep it off in development
 // too so sections use their natural height unless PostHog or a local override enables it.
 export const enableChatSidebarSectionResize = defineFlag({
   key: 'enable-chat-sidebar-section-resize',
   env: 'ENABLE_CHAT_SIDEBAR_SECTION_RESIZE',
   kind: 'variant',
+});
+
+// Desktop channel gutter: a bell toggle opening a list of what was unread when
+// the channel opened, each entry held until it is marked done.
+// On in development; deployed environments defer to PostHog (Macro staff
+// first).
+export const enableChannelNotificationGutter = defineFlag({
+  key: 'enable-channel-notification-gutter',
+  env: 'ENABLE_CHANNEL_NOTIFICATION_GUTTER',
 });
 
 // Manual and smart channel labels, including their queries and drag/drop UI.
@@ -798,9 +1019,23 @@ export const enableUnifiedNotifications = defineFlag({
   env: 'ENABLE_UNIFIED_NOTIFICATIONS',
 });
 
-// Agents home: pending updates from coding agents shown as a stack under the
-// new-chat composer, and the Open PRs section in the Agents sidebar.
-// Override with VITE_ENABLE_AGENT_UPDATES.
+/**
+ * Notifications a person, agent or script writes with
+ * `rox.notifications.send`: their "Agent pings" setting. The notification
+ * service refuses to send while the same flag is off for the sender.
+ * Override with VITE_ENABLE_AGENT_NOTIFICATIONS.
+ */
+export const enableAgentNotifications = defineFlag({
+  key: 'enable-agent-notifications',
+  env: 'ENABLE_AGENT_NOTIFICATIONS',
+});
+
+// Keep navigation numbers off in every environment while unread counts are
+// being investigated. Unread dots continue to use the subscription.
+export const enableNavigationUnreadCounts: EnvFlag = {
+  enabled: resolveFeatureFlag('ENABLE_NAVIGATION_UNREAD_COUNTS', false),
+};
+
 // Work: what an account registered as its work, in DMs with agent accounts and
 // in calls.
 export const enableAgentWork = defineFlag({
@@ -808,6 +1043,9 @@ export const enableAgentWork = defineFlag({
   env: 'ENABLE_AGENT_WORK',
 });
 
+// Agents home: pending updates from coding agents shown as a stack under the
+// new-chat composer, and the Open PRs section in the Agents sidebar.
+// Override with VITE_ENABLE_AGENT_UPDATES.
 export const enableAgentUpdates = defineFlag({
   key: 'enable-agent-updates',
   env: 'ENABLE_AGENT_UPDATES',
@@ -842,8 +1080,8 @@ export const enableCodexAgents = defineFlag({
 });
 
 // Rox's built-in routine templates (Sort my inbox, Morning brief, ...): the
-// strip above the routines list and New routine's Templates section. Not
-// shared templates, which follow enableRoutineSharing.
+// desktop preview, Discover library, and New routine's Templates section.
+// Shared templates follow enableRoutineSharing.
 export const enableRoutineStarterTemplates = defineFlag({
   key: 'enable-routine-starter-templates',
   env: 'ENABLE_ROUTINE_STARTER_TEMPLATES',
@@ -892,6 +1130,21 @@ export const enableEventRoutines = defineFlag({
   env: 'ENABLE_EVENT_ROUTINES',
 });
 
+// The "Email labeled" routine trigger. The server checks the same key per
+// routine owner, on save and before each run, and turns it on in development
+// while PostHog has no such flag; so does this default.
+export const enableEmailLabeledTrigger = defineFlag({
+  key: 'enable-email-labeled-trigger',
+  env: 'ENABLE_EMAIL_LABELED_TRIGGER',
+});
+
+// The "Task is due" and "Task starts" routine triggers. The server checks the
+// same key per routine owner, on save and before each run.
+export const enableTaskDateTriggers = defineFlag({
+  key: 'enable-task-date-triggers',
+  env: 'ENABLE_TASK_DATE_TRIGGERS',
+});
+
 // The Recent view: the touched-by-me feed (everything the viewer mutated,
 // newest own-touch first). Gates the view (the route redirects to the inbox
 // when off) and its sidebar entry. Override with VITE_ENABLE_RECENT_VIEW.
@@ -907,6 +1160,30 @@ export const enableRecentView = defineFlag({
 export const enablePptxEditor = defineFlag({
   key: 'enable-pptx-editor',
   env: 'ENABLE_PPTX_EDITOR',
+});
+
+/**
+ * New shared presentations share slide text as rich text (collaborative
+ * format 2), so people typing in one text box merge character by character.
+ * Every version of the app since this flag reads format 2; nothing writes
+ * it while this is off. Off everywhere, dev included, until the reading
+ * versions are deployed and older tabs have aged out (format-1-only tabs
+ * refuse format-2 presentations rather than misread them).
+ */
+export const officeCrdtPptxText = defineFlag({
+  key: 'office-crdt-pptx-text',
+  env: 'OFFICE_CRDT_PPTX_TEXT',
+});
+
+/**
+ * New PowerPoint presentations from the create menus (Launcher, a project's
+ * New menu, and the mobile create sheet). Needs the editor too. Off by
+ * default everywhere, dev included, until the blank-deck flow is ready to
+ * show: PostHog decides; `VITE_ENABLE_PPTX_CREATE=true` turns it on locally.
+ */
+export const enablePptxCreate = defineFlag({
+  key: 'enable-pptx-create',
+  env: 'ENABLE_PPTX_CREATE',
 });
 
 /**
@@ -937,6 +1214,16 @@ export const enableAiEditor = defineFlag({
 });
 
 /**
+ * Slides (`block-canvas`): New deck in the create menus, a canvas's Slides
+ * view, and importing Claude decks. Off keeps a canvas on its board, as
+ * before, and refuses deck imports; Claude design canvases still import.
+ */
+export const enableSlides = defineFlag({
+  key: 'enable-slides',
+  env: 'ENABLE_SLIDES',
+});
+
+/**
  * Automatic in-app feature tours on desktop views (`features/tours`). Set
  * VITE_ENABLE_IN_APP_TOURS=false to turn tours off locally. Set it to true
  * on a localhost dev build to reopen every tour from its first step on each
@@ -956,4 +1243,78 @@ export const enableInAppTours = defineFlag({
 export const enableWhatsappLinked = defineFlag({
   key: 'enable-whatsapp-linked',
   env: 'ENABLE_WHATSAPP_LINKED',
+});
+
+/**
+ * Asks iOS app users for an App Store rating after a successful action
+ * (`lib/core/mobile/appReview.ts`). Override locally with
+ * VITE_ENABLE_IOS_APP_REVIEW_PROMPT=true.
+ */
+export const enableIosAppReviewPrompt = defineFlag({
+  key: 'enable-ios-app-review-prompt',
+  env: 'ENABLE_IOS_APP_REVIEW_PROMPT',
+});
+
+/**
+ * Passwords v1: the `/passwords` route and its rail and dock entries (which
+ * also need a team). The backend evaluates the same key. Override locally with
+ * VITE_ENABLE_PASSWORDS=true.
+ */
+export const enablePasswords = defineFlag({
+  key: 'enable-passwords-v1',
+  env: 'ENABLE_PASSWORDS',
+});
+
+/**
+ * The reviewed Asana import (`ImportFromAsana`). The backend gates the same
+ * key (`ImportSource::rollout_flag`). While it is off the Tasks import card
+ * keeps handing Asana to the agent.
+ */
+export const enableAsanaImport = defineFlag({
+  key: 'enable-asana-import',
+  env: 'ENABLE_ASANA_IMPORT',
+});
+
+/**
+ * The ClickUp import: its row in the tasks import dialog. The backend refuses
+ * ImportFromClickup with the same key off. Override locally with
+ * VITE_ENABLE_CLICKUP_IMPORT=true.
+ */
+export const enableClickupImport = defineFlag({
+  key: 'enable-clickup-import',
+  env: 'ENABLE_CLICKUP_IMPORT',
+});
+
+/**
+ * A task or project date without a time, held at 00:00 UTC, is that calendar
+ * day for every viewer: the app reads it as that day, writes whole days that
+ * way, and sends its time zone so lists compare them by the viewer's day. Off
+ * keeps today's instants.
+ */
+export const enableWholeDayDates = defineFlag({
+  key: 'enable-whole-day-dates',
+  env: 'ENABLE_WHOLE_DAY_DATES',
+});
+
+/**
+ * The third-party integrations outage notice, on Agents and at the top of
+ * Settings → Integrations, while our main connector provider (Pipedream) is
+ * down. Override locally with VITE_PIPEDREAM_OUTAGE_BANNER=true.
+ */
+export const pipedreamOutageBanner = defineFlag({
+  key: 'pipedream-outage-banner',
+  env: 'PIPEDREAM_OUTAGE_BANNER',
+});
+
+/**
+ * ConnectV2: a user's third-party apps come from the connector service and
+ * Rox's own integrations only (no Pipedream catalog, no native overlays).
+ * The server applies it to what a user has and what the catalog lists; the
+ * web reads it only through `useConnectV2Enabled` in lib/queries/connectors
+ * to lay out Settings → Integrations. Override locally with
+ * VITE_CONNECT_V2=true.
+ */
+export const connectV2 = defineFlag({
+  key: 'connect-v2',
+  env: 'CONNECT_V2',
 });

@@ -3,13 +3,13 @@ import { registerList } from '@lexical/list';
 import { CODE } from '@lexical/markdown';
 import { registerPlainText } from '@lexical/plain-text';
 import { registerRichText } from '@lexical/rich-text';
-import type { LoroManager } from '@macro-inc/collaboration/collab/manager';
+import type { LoroManager } from '@rox-one/collaboration/collab/manager';
 import {
   ALL_TRANSFORMERS,
   type EditorType,
   ORDERED_LIST_ENTER,
-} from '@macro-inc/lexical-core';
-import { HR } from '@macro-inc/lexical-core/transformers/transformers';
+} from '@rox-one/lexical-core';
+import { HR } from '@rox-one/lexical-core/transformers/transformers';
 import type { EditorState, LexicalEditor, UpdateListener } from 'lexical';
 import {
   type Accessor,
@@ -23,6 +23,7 @@ import { registerLoroHistory } from '../collaboration/undo';
 import { bindStateAs } from '../utils';
 import { checklistPlugin } from './checklist/';
 import { customDeletePlugin } from './custom-delete';
+import { inlineDecoratorKeyboardPlugin } from './inlineDecoratorKeyboardPlugin';
 import { markdownShortcutsPlugin } from './markdown-shortcuts';
 import { nativeIosBackspacePlugin } from './native-ios-backspace/nativeIosBackspacePlugin';
 import { normalizeTripleClickPlugin } from './normalize-triple-click';
@@ -97,6 +98,7 @@ export function createPluginManager(editor: LexicalEditor, type: EditorType) {
       cleanupFunctions.push(normalizeTripleClickPlugin()(editor));
       cleanupFunctions.push(wordNavigationPlugin()(editor));
       cleanupFunctions.push(nativeIosBackspacePlugin()(editor));
+      cleanupFunctions.push(inlineDecoratorKeyboardPlugin()(editor));
       return pluginManager;
     },
 

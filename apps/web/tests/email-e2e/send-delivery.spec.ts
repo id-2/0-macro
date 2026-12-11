@@ -3,12 +3,14 @@
 // from an alias and a reply on a thread someone else shared. The same on a
 // Gmail and an Outlook inbox (an alias is a Gmail thing).
 
+import type { SendEmailMessageMutationVariables } from '../../src/lib/service-clients/service-storage/graphql/generated/graphql';
 import {
   body,
   composeNew,
   graphqlOperation,
   loadAppSteadily,
   routeDraftId,
+  sendLease,
 } from './harness/drafts';
 import { expect, type Mailbox, test } from './harness/fixtures';
 import { header } from './harness/provider';
@@ -160,14 +162,12 @@ for (const provider of PROVIDERS) {
       confirmed('F-137');
     });
 
-    // When this fails, a reply that was sent is offered again as a draft
-    // after a reload: the page was reloaded before it heard that the send
-    // arrived, and the composer reopens with the sent text and a Send button
-    // that answers "This draft session is no longer active". Not in every
-    // run (about two in three here, on either provider): `@sometimes`.
-    test('known bug: sent-reply-reopens-as-draft-after-reload: a reply sent before a reload is not offered again in the composer @known-bug', {
-      tag: ['@known-bug', '@sometimes'],
-    }, async ({ page, mailbox }) => {
+    // Losing the send response must leave the thread with one sent reply
+    // and no editor holding the text that already went out.
+    test('a reply sent before a reload is not offered again in the composer', async ({
+      page,
+      mailbox,
+    }) => {
       const thread = await lunch(mailbox);
       // The service receives the send; its answer never arrives, and until
       // the reload neither does the answer to what became of it.
@@ -188,8 +188,31 @@ for (const provider of PROVIDERS) {
       await mailbox.open(`/app/mail/${thread.id}`);
       await page.getByText('Reply...').click();
       await replyEditor(page).pressSequentially('Works for me.');
-      await page.getByRole('button', { name: 'Send email' }).click();
+      const [aborted] = await Promise.all([
+        page.waitForEvent('requestfailed', {
+          predicate: (request) =>
+            graphqlOperation(request) === 'SendEmailMessage',
+          timeout: 30_000,
+        }),
+        page.getByRole('button', { name: 'Send email' }).click(),
+      ]);
       await expect.poll(() => sentSubjects(mailbox)).toEqual(['Re: Lunch?']);
+      const { variables } = aborted.postDataJSON() as {
+        variables: SendEmailMessageMutationVariables;
+      };
+      // Reload after the lost response has settled its local dispatch lease.
+      // Reloading an active dispatch instead leaves a 60 s lease (mac-atvo),
+      // a separate recovery case from this test's unanswered send.
+      await expect
+        .poll(
+          () => sendLease(page, String(variables.input.attempt.attemptId)),
+          {
+            message:
+              'The aborted submit must release its journal dispatch lease before reload',
+            timeout: 30_000,
+          }
+        )
+        .toBe(0);
       reloaded = true;
       await page.reload();
 
@@ -199,6 +222,7 @@ for (const provider of PROVIDERS) {
       ).toHaveCount(1);
       await expect(page.getByText('Reply...')).toBeVisible();
       await expect(replyEditor(page)).toHaveCount(0);
+      saw('STC-983');
     });
 
     // When this fails, a reply sent with no network is lost, is reported as
@@ -262,7 +286,9 @@ for (const provider of PROVIDERS) {
       );
       await expect(
         page.getByText(
-          'Send failed before delivery. Cancel to recover this draft.'
+          provider === 'GMAIL'
+            ? 'Send failed before delivery. Cancel to recover this draft.'
+            : 'Send failed before delivery. Your mail provider rejected this send. Cancel to recover this draft.'
         )
       ).toBeVisible();
       saw('STC-977');
@@ -289,9 +315,7 @@ for (const provider of PROVIDERS) {
 
       // Outlook says why in the thread and offers to send again.
       await expect(
-        page.getByText(
-          'Your mail provider rejected this send. You can retry after correcting the problem in your mailbox.'
-        )
+        page.getByText('This message was not submitted. Try sending again.')
       ).toBeVisible();
       saw('STL-086', 'F-140');
       await expect(

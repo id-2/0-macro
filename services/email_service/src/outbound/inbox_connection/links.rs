@@ -1,5 +1,5 @@
 use super::*;
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 
 pub struct PgConnectionLinks<R> {
     pub db: sqlx::PgPool,
@@ -11,7 +11,7 @@ impl<R: ConnectionLinkLookup> ConnectionLinks for PgConnectionLinks<R> {
 
     async fn attempt(&self, id: Uuid) -> Result<GoogleConnectionAttempt, Self::Err> {
         let attempt =
-            macro_db_client::in_progress_user_link::get_in_progress_user_link(&self.db, &id)
+            rox_db_client::in_progress_user_link::get_in_progress_user_link(&self.db, &id)
                 .await?;
         Ok(GoogleConnectionAttempt {
             provider: attempt.email_provider,
@@ -23,7 +23,7 @@ impl<R: ConnectionLinkLookup> ConnectionLinks for PgConnectionLinks<R> {
     }
 
     async fn account_for_email(&self, email: &str) -> Result<Option<String>, Self::Err> {
-        match macro_db_client::user::get::get_user_id_by_email(self.db.clone(), email).await {
+        match rox_db_client::user::get::get_user_id_by_email(self.db.clone(), email).await {
             Ok(id) => Ok(Some(id)),
             Err(sqlx::Error::RowNotFound) => Ok(None),
             Err(error) => Err(anyhow::Error::from(error).into()),
@@ -34,7 +34,7 @@ impl<R: ConnectionLinkLookup> ConnectionLinks for PgConnectionLinks<R> {
         Ok(email_db_client::links::get::fetch_link_by_email(
             &self.db,
             email,
-            models_email::service::link::UserProvider::Gmail,
+            email_types::service::link::UserProvider::Gmail,
         )
         .await?)
     }
@@ -42,7 +42,7 @@ impl<R: ConnectionLinkLookup> ConnectionLinks for PgConnectionLinks<R> {
     async fn link_for_identity(
         &self,
         owner: &str,
-        actor: MacroUserIdStr<'static>,
+        actor: RoxUserIdStr<'static>,
     ) -> Result<Option<Uuid>, Self::Err> {
         Ok(self
             .lookup
@@ -60,15 +60,24 @@ impl<R: ConnectionLinkLookup> ConnectionLinks for PgConnectionLinks<R> {
     }
 
     async fn account_fusion_id(&self, email: &str) -> Result<Option<Uuid>, Self::Err> {
-        macro_db_client::user::get::get_macro_user_id_by_email(&self.db, email)
+        rox_db_client::user::get::get_macro_user_id_by_email(&self.db, email)
             .await
             .map_err(|error| anyhow::Error::from(error).into())
     }
 
-    async fn organization(&self, actor: &str) -> Result<Option<i32>, Self::Err> {
-        macro_db_client::user::get_user_organization::get_user_organization(self.db.clone(), actor)
-            .await
-            .map_err(|error| anyhow::Error::from(error).into())
+    async fn link_departing(&self, link: Uuid) -> Result<bool, Self::Err> {
+        let departing = sqlx::query_scalar!(
+            r#"SELECT (l.disconnect_requested_at IS NOT NULL OR l.deleting_at IS NOT NULL
+                OR NOT EXISTS(SELECT 1 FROM "User" u WHERE u.id = l.macro_id)) AS "departing!"
+            FROM email_links l WHERE l.id = $1"#,
+            link
+        )
+        .fetch_optional(&self.db)
+        .await
+        .map_err(anyhow::Error::from)?;
+        // A purge deletes the row last, so a link gone since it was read was
+        // departing.
+        Ok(departing.unwrap_or(true))
     }
 
     async fn set_credential_owner(&self, link: Uuid, owner: &str) -> Result<(), Self::Err> {
@@ -79,7 +88,7 @@ impl<R: ConnectionLinkLookup> ConnectionLinks for PgConnectionLinks<R> {
     }
 
     async fn cleanup_attempt(&self, link_id: Uuid, owner: &str) {
-        macro_db_client::in_progress_user_link::delete_owned_in_progress_user_link(&self.db, link_id, owner)
+        rox_db_client::in_progress_user_link::discard_owned_in_progress_user_link(&self.db, link_id, owner)
             .await
             .inspect_err(|del_err| {
                 tracing::warn!(error = ?del_err, ?link_id, "Failed to clean up in_progress_user_link after failed init");

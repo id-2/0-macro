@@ -81,7 +81,7 @@ function forwardedHeaders(headers: IncomingHttpHeaders, host: string) {
   return forwarded;
 }
 
-/** Hosted auth cookies have Domain=rox.one; scope them to the dev host. */
+/** Hosted auth cookies have Domain=macro.com; scope them to the dev host. */
 function withoutCookieDomain(cookies: string[] | undefined) {
   return cookies?.map((cookie) => cookie.replace(/;\s*Domain=[^;]*/i, ''));
 }
@@ -188,10 +188,10 @@ export function hostedDevProxy(
       command === 'serve' &&
       (env.MODE ?? mode) === 'development' &&
       !isPreview &&
-      !env.MACRO_LOCAL_BACKEND_PROXY &&
+      !env.ROX_LOCAL_BACKEND_PROXY &&
       !env.TAURI_ENV_PLATFORM &&
       !env.TAURI_DEV_HOST &&
-      env.MACRO_DEV_PROXY !== 'false',
+      env.ROX_DEV_PROXY !== 'false',
     config() {
       // A middleware rather than `server.proxy`: Vite falls back to HTTP/1.1
       // whenever `server.proxy` is set, and remote browsers then fetch

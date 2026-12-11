@@ -12,7 +12,7 @@ use std::{
 };
 
 use chrono::{DateTime, Duration, Utc};
-use feature_flags::RoxAccountFlags;
+use feature_flags_core::rox_account::RoxAccountFlags;
 use sqlx::{PgConnection, PgPool, Row};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -1401,7 +1401,7 @@ pub struct ProvisioningWorkerTickReport {
 /// Reads Rox account rollout flags (`ROX_FLAG_RESOURCE_PROVISIONING`,
 /// `ROX_FLAG_DIAGNOSTIC_DRY_RUN`, and per-resource flags) from the environment.
 pub fn load_provisioning_flags() -> RoxAccountFlags {
-    RoxAccountFlags::from_env_lookup(|key| macro_env_var::optional_read_env_var(key).ok().flatten())
+    RoxAccountFlags::from_env_lookup(|key| rox_env_var::optional_read_env_var(key).ok().flatten())
 }
 
 /// Default idempotent provisioner adapter used by the background worker loop.

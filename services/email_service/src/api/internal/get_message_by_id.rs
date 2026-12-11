@@ -4,10 +4,13 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Json, Response},
 };
-use email::domain::message_reads::InternalMessageReadError;
-use macro_authorization::{InternalOnly, MacroAuthorizationExtractor};
-use model::response::ErrorResponse;
+use email_core::message_reads::InternalMessageReadError;
+use shared_types::response::ErrorResponse;
 use sqlx::types::Uuid;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[derive(serde::Serialize, serde::Deserialize, Debug)]
 pub struct PathParams {
@@ -18,7 +21,7 @@ pub struct PathParams {
 #[tracing::instrument(skip(ctx))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    _: MacroAuthorizationExtractor<AuthorizationService, InternalOnly>,
+    _: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     Path(PathParams { id }): Path<PathParams>,
 ) -> Result<Response, Response> {
     let messages = ctx
@@ -48,7 +51,7 @@ pub async fn handler(
 #[tracing::instrument(skip(ctx))]
 pub async fn get_message_by_id_batch_handler(
     State(ctx): State<ApiContext>,
-    _: MacroAuthorizationExtractor<AuthorizationService, InternalOnly>,
+    _: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     Json(ids): Json<Vec<Uuid>>,
 ) -> Result<Response, Response> {
     let messages = ctx

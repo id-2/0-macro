@@ -1,7 +1,7 @@
 // SolidJS views for `rox.agent-graph`: side panel, overview rail panel and settings page.
 // Every user-visible string (including aria-labels and errors) comes from `host.ui.t(...)`.
 
-import type { ComponentProps, Host } from '@macro-inc/extension-sdk';
+import type { ComponentProps, Host } from '@rox-one/extension-sdk';
 import {
   createEffect,
   createMemo,

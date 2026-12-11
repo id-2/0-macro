@@ -8,11 +8,14 @@ use axum::{
     response::{IntoResponse, Response},
     routing::post,
 };
-use macro_authorization::{InternalOnly, MacroAuthorizationExtractor};
-use model::{
+use shared_types::{
     convert::ConvertRequest,
     document::FileType,
     response::{EmptyResponse, ErrorResponse},
+};
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
 };
 
 use crate::{
@@ -41,10 +44,10 @@ use super::context::{ApiContext, AuthorizationService};
 #[tracing::instrument(skip(ctx, _internal_authorization))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    _internal_authorization: MacroAuthorizationExtractor<AuthorizationService, InternalOnly>,
+    _internal_authorization: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     extract::Json(req): extract::Json<ConvertRequest>,
 ) -> Result<Response, Response> {
-    let job_id = macro_uuid::generate_uuid_v7().to_string();
+    let job_id = rox_uuid::generate_uuid_v7().to_string();
 
     tracing::info!(job_id=%job_id, "starting conversion job");
 
@@ -155,6 +158,7 @@ pub async fn handler(
             &filter,
             conversion_timeout(&from_file_type, &to_file_type),
         )
+        .await
         .map_err(|e| {
             tracing::error!(error=?e, job_id=%job_id, "conversion failed");
             (

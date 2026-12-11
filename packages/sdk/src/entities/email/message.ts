@@ -13,13 +13,23 @@ import type {
   TransferDraftResponse,
 } from '../../../generated/email/types.gen';
 import { unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import type { Document } from '../documents/document';
-import { MacroEntity } from '../entity';
+import { RoxEntity } from '../entity';
 import { EmailAttachment } from './attachment';
 import type { Label } from './label';
 import { Link } from './link';
-import { EmailThread } from './thread';
+import type { EmailThread } from './thread';
+
+/**
+ * `EmailThread`, loaded when first needed. A static import would close the
+ * cycle message → thread → draft → message, and `EmailDraft extends
+ * EmailMessage` would then run before `EmailMessage` exists whenever this
+ * module is the first of the three to load.
+ */
+async function loadThread(): Promise<typeof EmailThread> {
+  return (await import('./thread')).EmailThread;
+}
 
 /** The API's representation of an email message (`ParsedMessage`). */
 export type EmailMessageData = GetMessageResponses[200];
@@ -55,12 +65,12 @@ type AttachmentRecord = ThreadMessages[number]['attachments'][number];
 // records are kept, for the most recent threads.
 const MAX_REMEMBERED_THREADS = 50;
 const rememberedThreads = new WeakMap<
-  MacroClient,
+  RoxClient,
   Map<string, Promise<Map<string, AttachmentRecord[]> | undefined>>
 >();
 
 async function readThreadMessages(
-  client: MacroClient,
+  client: RoxClient,
   threadId: string,
 ): Promise<ThreadMessages> {
   const { thread } = unwrap(
@@ -91,7 +101,7 @@ async function sentAttachments(
 }
 
 async function messageAttachments(
-  client: MacroClient,
+  client: RoxClient,
   threadId: string,
   messageId: string,
 ): Promise<AttachmentRecord[] | undefined> {
@@ -145,7 +155,7 @@ export interface ConfirmedEmailOptions {
   /** The message this answers; the email is then sent as a reply in its thread. */
   replyingTo?: EmailMessage;
   /**
-   * Rox documents to attach as files: uploaded files (PDFs, images,
+   * Macro documents to attach as files: uploaded files (PDFs, images,
    * spreadsheets, Word documents) the user can view, 18 MB together. An
    * editor-native document has no file; link to it in the body instead.
    */
@@ -207,7 +217,7 @@ export interface SentEmail {
  * A message in an email thread. A thin handle keyed by message id; the
  * record loads lazily on first field access.
  */
-export class EmailMessage extends MacroEntity<EmailMessageData> {
+export class EmailMessage extends RoxEntity<EmailMessageData> {
   protected async fetch(): Promise<EmailMessageData> {
     return unwrap(
       await this.client.email.getMessage({ path: { id: this.id } }),
@@ -215,12 +225,12 @@ export class EmailMessage extends MacroEntity<EmailMessageData> {
   }
 
   /** A handle to a message by id. Fields load on first access. */
-  static byId(client: MacroClient, id: string): EmailMessage {
+  static byId(client: RoxClient, id: string): EmailMessage {
     return new EmailMessage(client, id);
   }
 
   /** Build a message from an already-fetched record (pre-seeded, no fetch). */
-  static from(client: MacroClient, data: EmailMessageData): EmailMessage {
+  static from(client: RoxClient, data: EmailMessageData): EmailMessage {
     return new EmailMessage(client, data.db_id, data);
   }
 
@@ -230,7 +240,7 @@ export class EmailMessage extends MacroEntity<EmailMessageData> {
    * Returns a handle when the API reports the created message's id.
    */
   static async send(
-    client: MacroClient,
+    client: RoxClient,
     opts: SendEmailOptions,
   ): Promise<EmailMessage | undefined> {
     const { message } = unwrap(
@@ -252,7 +262,7 @@ export class EmailMessage extends MacroEntity<EmailMessageData> {
 
   /** Send an email the user approved in conversation, quoting their approval; see `EmailNamespace.sendConfirmed`. */
   static async sendConfirmed(
-    client: MacroClient,
+    client: RoxClient,
     opts: ConfirmedEmailOptions,
   ): Promise<SentEmail> {
     const email: SendEmail = {
@@ -273,7 +283,7 @@ export class EmailMessage extends MacroEntity<EmailMessageData> {
 
   /** @internal Run the SendConfirmedEmail tool with a SendEmail draft and its approval. */
   private static async sendReviewedDraft(
-    client: MacroClient,
+    client: RoxClient,
     email: SendEmail,
     userConfirmation: string,
   ): Promise<SentEmail> {
@@ -288,12 +298,12 @@ export class EmailMessage extends MacroEntity<EmailMessageData> {
       throw new Error('The confirmed send did not report a sent message');
     return {
       message: EmailMessage.byId(client, response.sent.message_id),
-      thread: EmailThread.byId(client, response.sent.thread_id),
+      thread: (await loadThread()).byId(client, response.sent.thread_id),
     };
   }
 
   /**
-   * The files attached to this message, from its thread's first 100 messages.
+   * The files a received or sent message carries, from its thread's first 100 messages; a draft's files are `EmailDraft.draftAttachments()`.
    *
    * @readonly
    */
@@ -314,7 +324,7 @@ export class EmailMessage extends MacroEntity<EmailMessageData> {
   /**
    * This message as a forward: a SendEmail draft with the note, the quoted
    * message under the forwarded-message header, and its attachments as
-   * Rox documents. Pass it to `execution.reviews.create({kind: 'email'})`
+   * Macro documents. Pass it to `execution.reviews.create({kind: 'email'})`
    * in a session; in a thread, use {@link forwardConfirmed}.
    *
    * @write
@@ -532,15 +542,15 @@ export class EmailMessage extends MacroEntity<EmailMessageData> {
    * @readonly
    */
   async thread(): Promise<EmailThread> {
-    return EmailThread.byId(
+    return (await loadThread()).byId(
       this.client,
       (await this.detail.get()).thread_db_id,
     );
   }
 
   /**
-   * The message's original source, exactly as Gmail or Outlook holds it, as
-   * `message/rfc822` bytes for an `.eml` file. Drafts and messages still on
+   * The message's original source, as `.eml` bytes. They are exactly what
+   * Gmail or Outlook holds (`message/rfc822`). Drafts and messages still on
    * their way have no source yet and fail with a 404.
    *
    * @readonly

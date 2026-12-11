@@ -2,7 +2,7 @@
 // Adapted from deepseek-ai/deepseek-harness (packages/experimental/terminal-panel,
 // commit da0d9842537f4ce472691d53ad9467eaa5a0b0a8, MIT, Copyright (c) 2026 DeepSeek).
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export type Controller = 'agent' | 'user';
 export type TerminalState = 'running' | 'exited' | 'closed';

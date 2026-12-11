@@ -7,6 +7,7 @@ import { createMenuOperations } from '../../../shared/inlineMenu';
 import type { MentionItem } from '../../../utils/mentionsUtils';
 import { useEmailSearchMention } from './hooks/useEmailSearchMention';
 import { MentionsMenu } from './MentionsMenu';
+import type { MentionBucketId } from './MentionsMenuController';
 import { createItemHandler } from './utils/mentionHandlers';
 import * as mobileSort from './utils/mobileSort';
 
@@ -24,6 +25,8 @@ const mocks = vi.hoisted(() => ({
   peopleLoading: (): boolean => false,
   people: (): import('@core/context/quickAccess').UserItem[] => [],
   peopleError: (): unknown => undefined,
+  bookingLinks:
+    (): import('../../../utils/mentionsUtils').BookingLinkMentionItem[] => [],
   retryPeople: vi.fn(async () => {}),
   contactsLoadingMore: (): boolean => false,
   loadMoreContacts: vi.fn(async () => {}),
@@ -85,6 +88,7 @@ vi.mock('@core/constant/featureFlags', () => {
   const enableWhatsappLinked = { name: 'whatsapp' };
   return {
     disableCrmContactSearch,
+    enableContactLists: { name: 'enable-contact-lists' },
     enableCrm,
     enableWhatsappLinked,
     isFeatureEnabled: (flag: unknown) => {
@@ -110,14 +114,14 @@ vi.mock('@queries/external-chats', () => ({
       {
         id: 'group-1',
         name: 'Design Crit',
-        ownerId: 'macro|gab@rox.one',
+        ownerId: 'macro|gab@macro.com',
         unreadCount: 0,
         canSend: true,
       },
       {
         id: 'group-2',
         name: 'Launch Room',
-        ownerId: 'macro|gab@rox.one',
+        ownerId: 'macro|gab@macro.com',
         unreadCount: 0,
         canSend: true,
       },
@@ -125,7 +129,7 @@ vi.mock('@queries/external-chats', () => ({
       {
         id: 'group-3',
         name: 'Design Review',
-        ownerId: 'macro|ana@rox.one',
+        ownerId: 'macro|ana@macro.com',
         unreadCount: 0,
         canSend: false,
       },
@@ -165,8 +169,8 @@ vi.mock('@core/context/quickAccess', () => ({
   }),
 }));
 vi.mock('@core/context/user', () => ({
-  useEmail: () => () => 'gab@rox.one',
-  useUserId: () => () => 'macro|gab@rox.one',
+  useEmail: () => () => 'gab@macro.com',
+  useUserId: () => () => 'macro|gab@macro.com',
 }));
 vi.mock('@core/constant/allBlocks', () => ({
   fileTypeToBlockName: () => 'md',
@@ -191,7 +195,7 @@ vi.mock('./hooks/useEmailSearchMention', () => ({
 }));
 vi.mock('./hooks/useBookingLinkMention', () => ({
   useBookingLinkMention: () => ({
-    bookingLinks: () => [],
+    bookingLinks: () => mocks.bookingLinks(),
     isLoading: () => false,
   }),
 }));
@@ -223,9 +227,9 @@ const mockNoEmails = () =>
     loadMore: async () => {},
   });
 const manyUsers: IUser[] = Array.from({ length: 20 }, (_, i) => ({
-  id: `macro|person${i}@rox.one`,
+  id: `macro|person${i}@macro.com`,
   name: `Person ${i}`,
-  email: `person${i}@rox.one`,
+  email: `person${i}@macro.com`,
 }));
 
 afterEach(() => {
@@ -242,6 +246,7 @@ afterEach(() => {
   mocks.peopleLoading = () => false;
   mocks.people = () => [];
   mocks.peopleError = () => undefined;
+  mocks.bookingLinks = () => [];
   mocks.retryPeople.mockClear();
   mocks.contactsLoadingMore = () => false;
   mocks.loadMoreContacts.mockReset();
@@ -257,9 +262,9 @@ it('keeps matching category and row nodes mounted across typing and updated peop
   vi.useFakeTimers();
   Element.prototype.scrollIntoView = vi.fn();
   const seamus: IUser = {
-    id: 'macro|seamus@rox.one',
+    id: 'macro|seamus@macro.com',
     name: 'Seamus Edson',
-    email: 'seamus@rox.one',
+    email: 'seamus@macro.com',
   };
   const [users, setUsers] = createSignal([seamus]);
   const menu = createMenuOperations();
@@ -277,17 +282,17 @@ it('keeps matching category and row nodes mounted across typing and updated peop
     />
   ));
   const heading = screen.getByText('People');
-  const row = screen.getByTitle('Seamus Edson seamus@rox.one');
+  const row = screen.getByTitle('Seamus Edson seamus@macro.com');
   for (const term of ['seam', 'seamu', 'seam', 'sea']) {
     menu.setSearchTerm(term);
     await vi.advanceTimersByTimeAsync(100);
     expect(screen.getByText('People')).toBe(heading);
-    expect(screen.getByTitle('Seamus Edson seamus@rox.one')).toBe(row);
+    expect(screen.getByTitle('Seamus Edson seamus@macro.com')).toBe(row);
   }
   const updated = { ...seamus, name: 'Seamus Updated' };
   setUsers([updated]);
   expect(screen.getByText('People')).toBe(heading);
-  expect(screen.getByTitle('Seamus Updated seamus@rox.one')).toBe(row);
+  expect(screen.getByTitle('Seamus Updated seamus@macro.com')).toBe(row);
   fireEvent.click(row);
   expect(onPick).toHaveBeenCalledWith(
     expect.objectContaining({ data: updated })
@@ -303,9 +308,9 @@ it.each([false, true])(
     Element.prototype.scrollIntoView = vi.fn();
     const sort = vi.spyOn(mobileSort, 'sortMobileMentions');
     const seamus: IUser = {
-      id: 'macro|seamus@rox.one',
+      id: 'macro|seamus@macro.com',
       name: 'Seamus Edson',
-      email: 'seamus@rox.one',
+      email: 'seamus@macro.com',
     };
     const [users, setUsers] = createSignal([seamus]);
     const readUsers = vi.fn(users);
@@ -333,7 +338,7 @@ it.each([false, true])(
     expect(sort).not.toHaveBeenCalled();
 
     menu.openMenu();
-    expect(screen.getByTitle('Seamus Edson seamus@rox.one')).toBeTruthy();
+    expect(screen.getByTitle('Seamus Edson seamus@macro.com')).toBeTruthy();
     expect(readUsers).toHaveBeenCalled();
     expect(readEntities).toHaveBeenCalled();
     if (mobile) expect(sort).toHaveBeenCalled();
@@ -351,7 +356,7 @@ it.each([false, true])(
     expect(sort).not.toHaveBeenCalled();
 
     menu.openMenu();
-    expect(screen.getByTitle('Seamus Updated seamus@rox.one')).toBeTruthy();
+    expect(screen.getByTitle('Seamus Updated seamus@macro.com')).toBeTruthy();
     fireEvent.keyDown(document, { key: 'Enter' });
     await vi.advanceTimersByTimeAsync(0);
     expect(onPick).toHaveBeenCalledWith(
@@ -857,6 +862,7 @@ function openWhilePeopleLoad(options: {
   agents: IUser[];
   phone?: boolean;
   term?: string;
+  sources?: MentionBucketId[];
   onPick?: (item: MentionItem) => void;
 }) {
   mocks.crmEnabled = true;
@@ -882,14 +888,14 @@ function openWhilePeopleLoad(options: {
     options.phone ? (
       <MentionsMenu
         menu={menu}
-        sources={['users', 'crm']}
+        sources={options.sources ?? ['users', 'crm']}
         transformUsers={transformUsers}
         editor={createEditor()}
       />
     ) : (
       <MentionsMenu
         menu={menu}
-        sources={['users', 'crm']}
+        sources={options.sources ?? ['users', 'crm']}
         transformUsers={transformUsers}
         anchor={document.createElement('div')}
         onPick={options.onPick ?? vi.fn()}
@@ -918,9 +924,8 @@ function openWhilePeopleLoad(options: {
   };
 }
 const placeholderRows = (label: string) =>
-  (screen
-    .queryByRole('status', { name: label })
-    ?.querySelectorAll('.skeleton-shimmer').length ?? 0) / 2;
+  (screen.queryByRole('status', { name: label })?.querySelectorAll('.skeleton')
+    .length ?? 0) / 2;
 const contactRows = () => screen.queryAllByText(/^Acme contact \d$/).length;
 
 it.each([
@@ -1029,6 +1034,61 @@ it('waits for the re-read when a later read fails, instead of moving the rows be
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
+it('keeps People in place while its first answer loads even when no agent matches, holding the highlighted row', () => {
+  const onPick = vi.fn();
+  const people = openWhilePeopleLoad({
+    agents: [codex, macroAgent],
+    term: 'te',
+    onPick,
+  });
+  expect(placeholderRows('Loading people')).toBe(3);
+  expect(contactRows()).toBe(5);
+  const contact = screen.getByText('Acme contact 1');
+
+  people.land();
+  expect(screen.getByText('Ana Lima')).toBeTruthy();
+  expect(screen.getByText('Acme contact 1')).toBe(contact);
+  fireEvent.keyDown(document, { key: 'Enter' });
+  expect(onPick).toHaveBeenCalledWith(
+    expect.objectContaining({ id: 'contact-1' })
+  );
+});
+
+it('lists booking links that arrive late below People, leaving the highlighted row in place', () => {
+  const onPick = vi.fn();
+  const [links, setLinks] = createSignal<
+    import('../../../utils/mentionsUtils').BookingLinkMentionItem[]
+  >([]);
+  mocks.bookingLinks = links;
+  const people = openWhilePeopleLoad({
+    agents: [macroAgent],
+    sources: ['users', 'bookingLinks', 'crm'],
+    onPick,
+  });
+  people.land();
+  const macro = screen.getByText('Macro');
+
+  setLinks([
+    {
+      kind: 'bookingLink',
+      id: 'profile-1:intro',
+      data: {
+        profileId: 'profile-1',
+        slug: 'intro',
+        title: 'Intro call',
+        durationMinutes: 30,
+        owner: 'Personal',
+      },
+    },
+  ]);
+  const text = document.body.textContent ?? '';
+  const order = ['Macro', 'Ana Lima', 'Bo Chen', 'Intro call'].map((name) =>
+    text.indexOf(name)
+  );
+  expect(order).toEqual([...order].sort((left, right) => left - right));
+  expect(screen.getByText('Macro')).toBe(macro);
+});
+
 it('reads a failed people window again by itself, holding the People rows meanwhile', () => {
   const people = openWhilePeopleLoad({ agents: [codex, macroAgent] });
 
@@ -1076,19 +1136,41 @@ it('offers Retry when the people read fails again, and waits for the retried rea
   expect(order).toEqual([...order].sort((left, right) => left - right));
 });
 
+it('says it is searching while People loads when the other sections cannot answer the query', async () => {
+  vi.useFakeTimers();
+  mockNoEmails();
+  mocks.peopleLoading = () => true;
+  const menu = createMenuOperations();
+  menu.setSearchTerm('jacob');
+  menu.openMenu();
+  render(() => (
+    <MentionsMenu
+      menu={menu}
+      sources={['users', 'bookingLinks']}
+      anchor={document.createElement('div')}
+      onPick={vi.fn()}
+    />
+  ));
+  // Booking Links answer only an empty query, so there is nothing below
+  // People to keep in place.
+  expect(screen.queryByRole('status', { name: 'Loading people' })).toBeNull();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(screen.getByText('Searching…')).toBeTruthy();
+});
+
 it('picks the highlighted mention on Enter at once, even while typing continues', async () => {
   vi.useFakeTimers();
   mockNoEmails();
   Element.prototype.scrollIntoView = vi.fn();
   const ana: IUser = {
-    id: 'macro|ana@rox.one',
+    id: 'macro|ana@macro.com',
     name: 'Ana Lima',
-    email: 'ana@rox.one',
+    email: 'ana@macro.com',
   };
   const bo: IUser = {
-    id: 'macro|bo@rox.one',
+    id: 'macro|bo@macro.com',
     name: 'Bo Chen',
-    email: 'bo@rox.one',
+    email: 'bo@macro.com',
   };
   const menu = createMenuOperations();
   menu.setSearchTerm('bo');
@@ -1105,7 +1187,7 @@ it('picks the highlighted mention on Enter at once, even while typing continues'
     />
   ));
   await vi.advanceTimersByTimeAsync(100);
-  expect(screen.getByTitle('Bo Chen bo@rox.one')).toBeTruthy();
+  expect(screen.getByTitle('Bo Chen bo@macro.com')).toBeTruthy();
 
   // Typed past the listed term and pressed Enter within the debounce, then
   // kept typing: the pick is for the typed text and is not lost.
@@ -1117,3 +1199,43 @@ it('picks the highlighted mention on Enter at once, even while typing continues'
   await vi.advanceTimersByTimeAsync(200);
   expect(onPick).toHaveBeenCalledOnce();
 });
+
+it.each([
+  ['on a desktop', false],
+  ['on a phone', true],
+])(
+  'says only participants can be mentioned when none has the typed name, %s',
+  async (_, phone) => {
+    vi.useFakeTimers();
+    mocks.mobile = phone;
+    Element.prototype.scrollIntoView = vi.fn();
+    const member: IUser = {
+      id: 'macro|ana@macro.com',
+      name: 'Ana Ruiz',
+      email: 'ana@macro.com',
+    };
+    const menu = createMenuOperations();
+    menu.setSearchTerm('eve');
+    menu.openMenu();
+    render(() => (
+      <MentionsMenu
+        menu={menu}
+        entities={() => []}
+        users={() => ({ kind: 'conversation', members: [member] })}
+        sources={['users', 'channels']}
+        anchor={document.createElement('div')}
+        onPick={vi.fn()}
+      />
+    ));
+    await vi.advanceTimersByTimeAsync(100);
+
+    expect(screen.getByRole('note').textContent).toBe(
+      'Only participants can be mentioned here'
+    );
+
+    menu.setSearchTerm('ana');
+    await vi.advanceTimersByTimeAsync(100);
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.getByTitle('Ana Ruiz ana@macro.com')).toBeTruthy();
+  }
+);

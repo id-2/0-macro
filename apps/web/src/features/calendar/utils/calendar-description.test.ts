@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { setEditorStateFromHtml } from '@core/component/LexicalMarkdown/utils';
-import { HtmlRenderNode, RegisteredNodesByType } from '@macro-inc/lexical-core';
+import { HtmlRenderNode, RegisteredNodesByType } from '@rox-one/lexical-core';
 import { createEditor } from 'lexical';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -49,8 +49,8 @@ describe('sanitizeCalendarDescription', () => {
     expect(sanitizeCalendarDescription('Join https://zoom.us/j/123 now')).toBe(
       '<p>Join <a href="https://zoom.us/j/123">https://zoom.us/j/123</a> now</p>'
     );
-    expect(sanitizeCalendarDescription('See rox.one for details')).toBe(
-      '<p>See <a href="https://rox.one">rox.one</a> for details</p>'
+    expect(sanitizeCalendarDescription('See macro.com for details')).toBe(
+      '<p>See <a href="https://macro.com">macro.com</a> for details</p>'
     );
     expect(
       sanitizeCalendarDescription('one https://a.com two https://b.com')
@@ -122,7 +122,7 @@ describe('sanitizeCalendarDescription', () => {
 
   it('removes html-render markers and active content', () => {
     const hostile =
-      '<div class="macro_html_render" data-html-render="true"><img src="x" onerror="fetch(\'//evil/\'+document.cookie)"><template shadowrootmode="open"><script>1</script></template></div><p onclick="steal()">hi</p>';
+      '<div class="rox_html_render" data-html-render="true"><img src="x" onerror="fetch(\'//evil/\'+document.cookie)"><template shadowrootmode="open"><script>1</script></template></div><p onclick="steal()">hi</p>';
     const safe = sanitizeCalendarDescription(hostile);
     expect(safe).toBe('<p>hi</p>');
     expect(safe).not.toMatch(
@@ -140,7 +140,7 @@ describe('sanitizeCalendarDescription', () => {
 
   it('keeps mention display text without identity attributes', () => {
     const safe = sanitizeCalendarDescription(
-      '<p>ping <span data-user-mention="true" data-user-id="macro|auth0|u_123" data-email="teo@rox.one" data-display-name="Teo Nys">Teo Nys</span>' +
+      '<p>ping <span data-user-mention="true" data-user-id="macro|auth0|u_123" data-email="teo@macro.com" data-display-name="Teo Nys">Teo Nys</span>' +
         ' re <span data-contact-mention="true" data-contact-id="c_456" data-email-or-domain="glycotech.com" data-is-company="true">GlycoTech</span></p>'
     );
     expect(safe).toBe('<p>ping Teo Nys re GlycoTech</p>');
@@ -148,7 +148,7 @@ describe('sanitizeCalendarDescription', () => {
 });
 
 describe('calendarDescriptionToEditorHtml', () => {
-  it('marks Rox links so the editor rehydrates mention pills', () => {
+  it('marks Macro links so the editor rehydrates mention pills', () => {
     const html = calendarDescriptionToEditorHtml(
       `<p>Review <a href="${window.location.origin}/app/md/${DOCUMENT_ID}">August Cycle Planning</a> and <a href="https://example.com/x">the brief</a></p>`
     );
@@ -163,18 +163,18 @@ describe('calendarDescriptionToEditorHtml', () => {
     expect(external.hasAttribute('data-document-mention')).toBe(false);
   });
 
-  it('only recognizes app links on Rox origins', () => {
+  it('only recognizes app links on Macro origins', () => {
     expect(
       parseMacroAppLink(`https://evil.example/app/md/${DOCUMENT_ID}`)
     ).toBeUndefined();
     expect(
-      parseMacroAppLink(`https://rox.one/app/task/${DOCUMENT_ID}`)
+      parseMacroAppLink(`https://macro.com/app/task/${DOCUMENT_ID}`)
     ).toEqual({ blockName: 'task', documentId: DOCUMENT_ID });
     expect(parseMacroAppLink('not a url')).toBeUndefined();
   });
 
   it('leaves app pages that are not entities as ordinary links', () => {
-    const href = `https://rox.one/app/booking/${DOCUMENT_ID}#token`;
+    const href = `https://macro.com/app/booking/${DOCUMENT_ID}#token`;
     expect(parseMacroAppLink(href)).toBeUndefined();
     const html = calendarDescriptionToEditorHtml(
       `<a href="${href}">Manage</a>`
@@ -197,7 +197,7 @@ describe('exportCalendarDescription', () => {
     const editor = makeEditor();
     setEditorStateFromHtml(
       editor,
-      `<p>ping <span data-user-mention="true" data-user-id="macro|auth0|u_123" data-email="teo@rox.one" data-display-name="Teo Nys">Teo Nys</span>` +
+      `<p>ping <span data-user-mention="true" data-user-id="macro|auth0|u_123" data-email="teo@macro.com" data-display-name="Teo Nys">Teo Nys</span>` +
         ` about <span data-document-mention="true" data-document-id="${DOCUMENT_ID}" data-document-name="August Cycle Planning" data-block-name="md">August Cycle Planning</span></p>`
     );
     expect(exportCalendarDescription(editor)).toBe(
@@ -222,7 +222,7 @@ describe('exportCalendarDescription', () => {
     setEditorStateFromHtml(
       editor,
       calendarDescriptionToEditorHtml(
-        '<div class="macro_html_render"><img src="x" onerror="1"></div><p>safe</p>'
+        '<div class="rox_html_render"><img src="x" onerror="1"></div><p>safe</p>'
       )
     );
     expect(exportCalendarDescription(editor)).toBe('<p>safe</p>');

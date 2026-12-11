@@ -15,6 +15,6 @@ export interface TeamCalendarMember {
   coverage: TeamCalendarCoverage;
   /** Current team-sharing policy. */
   sharing: TeamCalendarSharing;
-  /** Rox user identifier. */
+  /** Macro user identifier. */
   userId: string;
 }

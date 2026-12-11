@@ -1,12 +1,14 @@
 //! The model configuration each paired runtime last reported, in Postgres.
 
 use agent_client_protocol::schema::v1::SessionConfigOption;
-use agent_harness::domain::model_load::{KnownRoxdModels, KnownModels};
 use harness_id::HarnessId;
 use sqlx::PgPool;
 use sqlx::types::Json;
+use {
+    agent_harness_core::model_load::KnownMacrodModels, agent_harness_core::model_load::KnownModels,
+};
 
-/// [`KnownRoxdModels`] in `harness_known_models`.
+/// [`KnownMacrodModels`] in `harness_known_models`.
 #[derive(Clone)]
 pub struct PgKnownModels {
     pool: PgPool,
@@ -19,7 +21,7 @@ impl PgKnownModels {
     }
 }
 
-impl KnownRoxdModels for PgKnownModels {
+impl KnownMacrodModels for PgKnownModels {
     async fn last_known(&self, harness: HarnessId) -> Result<Option<KnownModels>, String> {
         let row = sqlx::query!(
             r#"

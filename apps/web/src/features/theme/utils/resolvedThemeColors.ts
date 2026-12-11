@@ -1,7 +1,7 @@
 import Color from 'colorjs.io';
 import { match } from 'ts-pattern';
-import { macroDarkTheme } from '../themes/macro-dark';
-import { macroLightTheme } from '../themes/macro-light';
+import { macroDarkTheme } from '../themes/rox-dark';
+import { macroLightTheme } from '../themes/rox-light';
 import type { ThemeColorMode, ThemeColorTokens } from '../types/themeTypes';
 import { type OklchColor, sanitizeOklch } from './colorUtil';
 import { parseThemeAssignment } from './themeAssignments';
@@ -187,7 +187,7 @@ export function resolveThemeColors(
   const defaults = mode === 'dark' ? macroDarkTheme : macroLightTheme;
   const defaultTokens = {
     // index.css defines control outside the authored theme registry; input
-    // may link to it (as Rox Dark does).
+    // may link to it (as Macro Dark does).
     control: 'var(--color-surface-2)',
     ...defaults.colorTokens,
   };

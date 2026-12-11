@@ -1,4 +1,4 @@
-//! Claude Code sign-in on a Rox computer, run by harnessd on it.
+//! Claude Code sign-in on a Macro computer, run by harnessd on it.
 //!
 //! Each route sends one request to harnessd through [`Harnessd`], which
 //! records the computer's Claude login from harnessd's status under the
@@ -13,17 +13,22 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use harness_id::HarnessId;
 use harnessd_protocol::{AgentProvider, ErrorKind, Request};
-use harnesses::domain::account_logins::HarnessAccountLogin;
-use harnesses::domain::models::{ClaudeMode, HarnessPermission};
-use harnesses::domain::ports::{HarnessError, HarnessService};
-use hosted_runtimes::domain::ids::ComputerId;
-use hosted_runtimes::domain::models::{FleetAttachment, FleetUnavailable};
-use macro_authorization::{
-    MacroAuthorizationExtractor, MacroAuthorizationService, MacroAuthorizationState, UserOrInternal,
-};
-use macro_user_id::user_id::MacroUserIdStr;
+use harnesses_core::account_logins::HarnessAccountLogin;
+use hosted_runtimes_core::ids::ComputerId;
+use rox_user_id::user_id::RoxUserIdStr;
 use tokio_util::task::TaskTracker;
 use tracing::Instrument as _;
+use {harnesses_core::models::ClaudeMode, harnesses_core::models::HarnessPermission};
+use {harnesses_core::ports::HarnessError, harnesses_core::ports::HarnessService};
+use {
+    hosted_runtimes_core::models::FleetAttachment, hosted_runtimes_core::models::FleetUnavailable,
+};
+use {
+    rox_authorization_core::ports::RoxAuthorizationService,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[cfg(test)]
 mod test;
@@ -34,10 +39,10 @@ use super::harnessd::{Harnessd, HarnessdError};
 pub struct ClaudeAccessState<Harnesses, Auth> {
     harnesses: Arc<Harnesses>,
     harnessd: Harnessd<Harnesses>,
-    rollout: hosted_runtimes::domain::rollout::ComputerRollout,
+    rollout: hosted_runtimes_core::rollout::ComputerRollout,
     fleet_attachment: FleetAttachment,
     cleanup: TaskTracker,
-    authorization_state: MacroAuthorizationState<Auth>,
+    authorization_state: RoxAuthorizationState<Auth>,
 }
 
 impl<Harnesses, Auth> Clone for ClaudeAccessState<Harnesses, Auth> {
@@ -54,7 +59,7 @@ impl<Harnesses, Auth> Clone for ClaudeAccessState<Harnesses, Auth> {
 }
 
 impl<Harnesses, Auth> FromRef<ClaudeAccessState<Harnesses, Auth>>
-    for MacroAuthorizationState<Auth>
+    for RoxAuthorizationState<Auth>
 {
     fn from_ref(state: &ClaudeAccessState<Harnesses, Auth>) -> Self {
         state.authorization_state.clone()
@@ -65,14 +70,14 @@ impl<Harnesses, Auth> FromRef<ClaudeAccessState<Harnesses, Auth>>
 pub fn router<Harnesses, Auth>(
     harnessd: Harnessd<Harnesses>,
     harnesses: Arc<Harnesses>,
-    authorization_state: MacroAuthorizationState<Auth>,
-    rollout: hosted_runtimes::domain::rollout::ComputerRollout,
+    authorization_state: RoxAuthorizationState<Auth>,
+    rollout: hosted_runtimes_core::rollout::ComputerRollout,
     fleet_attachment: FleetAttachment,
     tasks: &TaskTracker,
 ) -> Router
 where
     Harnesses: HarnessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let state = ClaudeAccessState {
         harnesses,
@@ -131,6 +136,35 @@ impl std::fmt::Debug for ClaudeSignInComplete {
     }
 }
 
+/// How the user recovers from a failed Claude sign-in. The web dialog
+/// chooses its way out from this, never from the message.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, utoipa::ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SignInRecoveryCode {
+    /// Claude refused the code; start a new sign-in.
+    InvalidCode,
+    /// Not a code Claude shows; paste it again.
+    MalformedCode,
+    /// The pending sign-in is gone; start a new one.
+    SignInExpired,
+    /// The computer can't be reached; try again.
+    ComputerUnreachable,
+    /// The computer is busy; try again.
+    ComputerBusy,
+    /// Computers are not enabled for this account yet.
+    RolloutDisabled,
+}
+
+/// A failed computer route's body.
+#[derive(Debug, serde::Serialize, utoipa::ToSchema)]
+pub struct ClaudeSignInError {
+    /// Safe to show, but not to branch on.
+    pub message: String,
+    /// Set when the failure has a specific way out.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<SignInRecoveryCode>,
+}
+
 /// `POST /harnesses/{harness_id}/claude-sign-in/complete` answer.
 #[derive(Debug, serde::Serialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
@@ -145,7 +179,7 @@ pub struct ClaudeSignedIn {
 pub struct ClaudeModeResponse {
     /// How Claude Code is paid for.
     pub mode: ClaudeMode,
-    /// The active Claude sign-in; absent on Rox credits.
+    /// The active Claude sign-in; absent on Macro credits.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub account: Option<ClaudeAccountStatus>,
 }
@@ -155,10 +189,10 @@ pub struct ClaudeModeResponse {
 #[derive(Debug, serde::Serialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ClaudeAccountStatus {
-    /// Who signed it in through Rox; absent once that user is deleted or
+    /// Who signed it in through Macro; absent once that user is deleted or
     /// when it was signed in on the computer itself.
     #[schema(value_type = Option<String>)]
-    pub signed_in_by: Option<MacroUserIdStr<'static>>,
+    pub signed_in_by: Option<RoxUserIdStr<'static>>,
     /// When it was signed in.
     pub signed_in_at: chrono::DateTime<chrono::Utc>,
     /// When the credential stops working, as the computer last reported it.
@@ -169,7 +203,7 @@ impl ClaudeModeResponse {
     fn of(login: Option<HarnessAccountLogin>) -> Self {
         match login {
             None => Self {
-                mode: ClaudeMode::MacroCredits,
+                mode: ClaudeMode::RoxCredits,
                 account: None,
             },
             Some(login) => Self {
@@ -193,17 +227,17 @@ impl ClaudeModeResponse {
     params(("harness_id" = String, Path, description = "Harness ID")),
     responses(
         (status = 200, body = ClaudeSignInStarted),
-        (status = 400), (status = 403), (status = 404), (status = 409), (status = 410), (status = 422), (status = 503), (status = 504),
+        (status = 400, body = ClaudeSignInError), (status = 403, body = ClaudeSignInError), (status = 404, body = ClaudeSignInError), (status = 409, body = ClaudeSignInError), (status = 410, body = ClaudeSignInError), (status = 422, body = ClaudeSignInError), (status = 503, body = ClaudeSignInError), (status = 504, body = ClaudeSignInError),
     )
 )]
 pub async fn claude_sign_in_handler<Harnesses, Auth>(
     State(state): State<ClaudeAccessState<Harnesses, Auth>>,
-    caller: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    caller: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Path(path): Path<HarnessPath>,
 ) -> Result<Json<ClaudeSignInStarted>, ComputerRouteError>
 where
     Harnesses: HarnessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let computer_id = state
         .authorize_computer(caller, path.harness_id, HarnessPermission::Manage)
@@ -236,18 +270,18 @@ where
     request_body = ClaudeSignInComplete,
     responses(
         (status = 200, body = ClaudeSignedIn),
-        (status = 400), (status = 403), (status = 404), (status = 409), (status = 410), (status = 422), (status = 503), (status = 504),
+        (status = 400, body = ClaudeSignInError), (status = 403, body = ClaudeSignInError), (status = 404, body = ClaudeSignInError), (status = 409, body = ClaudeSignInError), (status = 410, body = ClaudeSignInError), (status = 422, body = ClaudeSignInError), (status = 503, body = ClaudeSignInError), (status = 504, body = ClaudeSignInError),
     )
 )]
 pub async fn claude_sign_in_complete_handler<Harnesses, Auth>(
     State(state): State<ClaudeAccessState<Harnesses, Auth>>,
-    caller: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    caller: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Path(path): Path<HarnessPath>,
     Json(body): Json<ClaudeSignInComplete>,
 ) -> Result<Json<ClaudeSignedIn>, ComputerRouteError>
 where
     Harnesses: HarnessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let signed_in_by = caller.authorization.user.macro_user_id.clone();
     let computer_id = state
@@ -272,7 +306,7 @@ where
     }
 }
 
-/// Forget the computer's Claude credential and return it to Rox credits.
+/// Forget the computer's Claude credential and return it to Macro credits.
 #[utoipa::path(
     post,
     tag = "computers",
@@ -286,12 +320,12 @@ where
 )]
 pub async fn claude_sign_out_handler<Harnesses, Auth>(
     State(state): State<ClaudeAccessState<Harnesses, Auth>>,
-    caller: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    caller: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Path(path): Path<HarnessPath>,
 ) -> Result<Json<ClaudeModeResponse>, ComputerRouteError>
 where
     Harnesses: HarnessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     let computer_id = state
         .authorize_computer(caller, path.harness_id, HarnessPermission::Manage)
@@ -323,12 +357,12 @@ where
 )]
 pub async fn claude_mode_handler<Harnesses, Auth>(
     State(state): State<ClaudeAccessState<Harnesses, Auth>>,
-    caller: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+    caller: RoxAuthorizationExtractor<Auth, UserOrInternal>,
     Path(path): Path<HarnessPath>,
 ) -> Result<Json<ClaudeModeResponse>, ComputerRouteError>
 where
     Harnesses: HarnessService,
-    Auth: MacroAuthorizationService,
+    Auth: RoxAuthorizationService,
 {
     state
         .authorize_computer(caller, path.harness_id, HarnessPermission::Manage)
@@ -379,7 +413,7 @@ where
         harness_id: HarnessId,
         computer_id: ComputerId,
         request: Request,
-        signed_in_by: Option<MacroUserIdStr<'static>>,
+        signed_in_by: Option<RoxUserIdStr<'static>>,
     ) -> Result<harnessd_protocol::Response, ComputerRouteError> {
         let harnessd = self.harnessd.clone();
         let (reply, received) = tokio::sync::oneshot::channel();
@@ -399,10 +433,10 @@ where
     }
 
     /// The computer behind the harness, when the caller has `access` and it
-    /// is a Rox computer.
+    /// is a Macro computer.
     async fn authorize_computer(
         &self,
-        caller: MacroAuthorizationExtractor<Auth, UserOrInternal>,
+        caller: RoxAuthorizationExtractor<Auth, UserOrInternal>,
         harness_id: HarnessId,
         access: HarnessPermission,
     ) -> Result<ComputerId, ComputerRouteError> {
@@ -419,9 +453,14 @@ where
             .await?;
         let Some(computer_id) = harness.computer_id else {
             return Err(ComputerRouteError::BadRequest(
-                "this runtime is not a Rox computer".to_owned(),
+                "this runtime is not a Macro computer".to_owned(),
             ));
         };
+        if harness.team_agent_user_id.is_some() {
+            return Err(ComputerRouteError::BadRequest(
+                "an agent teammate runs on Macro's model access, with no Claude sign-in".to_owned(),
+            ));
+        }
         self.fleet_attachment.require_attached()?;
         Ok(computer_id)
     }
@@ -437,7 +476,7 @@ pub enum ComputerRouteError {
     #[error("you cannot do that on this computer")]
     Forbidden,
     /// The per-user computer rollout is off or unavailable.
-    #[error("Rox computers are not enabled for this user")]
+    #[error("Macro computers are not enabled for this user")]
     RolloutDisabled,
     /// Hosted computers have no fleet attached in this environment.
     #[error(transparent)]
@@ -490,7 +529,11 @@ impl ComputerRouteError {
             ErrorKind::InvalidCode => Self::InvalidCode,
             ErrorKind::MalformedCode => Self::MalformedCode,
             ErrorKind::NoPendingSignIn | ErrorKind::Cancelled => Self::SignInExpired,
-            ErrorKind::Timeout => Self::Timeout,
+            // harnessd's own wait on the CLI ran out, and it ended the sign-in
+            // before answering: only a new one can follow. This service
+            // giving up on harnessd (HarnessdError::Timeout) is the timeout
+            // that may leave the computer still signing in.
+            ErrorKind::Timeout => Self::SignInExpired,
             ErrorKind::Failed => {
                 Self::Failed("Claude could not sign in on the computer".to_owned())
             }
@@ -540,16 +583,18 @@ impl From<HarnessError> for ComputerRouteError {
 impl ComputerRouteError {
     /// What the web dialog reads to pick its way out, never the message.
     /// Listed exhaustively, so a new variant has to choose.
-    fn recovery_code(&self) -> Option<&'static str> {
+    fn recovery_code(&self) -> Option<SignInRecoveryCode> {
         match self {
-            Self::InvalidCode => Some("invalid_code"),
-            Self::MalformedCode => Some("malformed_code"),
-            Self::SignInExpired => Some("sign_in_expired"),
-            Self::ComputerUnreachable(_) => Some("computer_unreachable"),
-            Self::ComputerBusy => Some("computer_busy"),
+            Self::InvalidCode => Some(SignInRecoveryCode::InvalidCode),
+            Self::MalformedCode => Some(SignInRecoveryCode::MalformedCode),
+            Self::SignInExpired => Some(SignInRecoveryCode::SignInExpired),
+            Self::ComputerUnreachable(_) => Some(SignInRecoveryCode::ComputerUnreachable),
+            Self::ComputerBusy => Some(SignInRecoveryCode::ComputerBusy),
+            // Both are 403s; only this one clears without the caller's
+            // rights changing.
+            Self::RolloutDisabled => Some(SignInRecoveryCode::RolloutDisabled),
             Self::BadRequest(_)
             | Self::Forbidden
-            | Self::RolloutDisabled
             | Self::Unavailable(_)
             | Self::NotFound(_)
             | Self::Conflict(_)
@@ -580,10 +625,10 @@ impl IntoResponse for ComputerRouteError {
         if status == StatusCode::INTERNAL_SERVER_ERROR {
             tracing::error!(error = ?self, "computer route failed");
         }
-        let mut body = serde_json::json!({ "message": self.to_string() });
-        if let Some(code) = self.recovery_code() {
-            body["code"] = serde_json::json!(code);
-        }
+        let body = ClaudeSignInError {
+            message: self.to_string(),
+            code: self.recovery_code(),
+        };
         (status, Json(body)).into_response()
     }
 }

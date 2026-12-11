@@ -4,10 +4,13 @@ use crate::{
 };
 use axum::extract::State;
 use axum::{http::StatusCode, response::IntoResponse};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::{
+use shared_types::{
     document::response::GetDocumentListResult,
     response::{GenericErrorResponse, GenericResponse},
+};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
 };
 
 /// Gets a list of all the user's documents so they are able to be searched on
@@ -25,10 +28,10 @@ use model::{
 #[tracing::instrument(skip(ctx, user), fields(user_id=?user.authorization.user.macro_user_id))]
 pub async fn get_document_list_handler(
     State(ctx): State<ApiContext>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
 ) -> impl IntoResponse {
     let document_search_response_date: Vec<GetDocumentListResult> =
-        match macro_db_client::document::get_document_list(
+        match rox_db_client::document::get_document_list(
             ctx.db.clone(),
             user.authorization.user.macro_user_id.as_ref(),
         )

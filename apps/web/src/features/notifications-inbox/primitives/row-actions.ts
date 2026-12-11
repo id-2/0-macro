@@ -1,4 +1,4 @@
-import type { Span } from '@macro-inc/observability';
+import type { Span } from '@rox-one/observability';
 import type { UnifiedNotification } from '@notifications/types';
 import { createSignal } from 'solid-js';
 import { match } from 'ts-pattern';
@@ -92,7 +92,7 @@ export function createRowActions(options: {
   requests: InboxRequests;
   /** Open what a row is about, as activating the row does. */
   open: (row: NotificationInboxRow) => void;
-  /** Open a pull request to review outside Rox. */
+  /** Open a pull request to review outside Macro. */
   review: (row: NotificationInboxRow, url: string) => void;
   complete: (row: NotificationInboxRow) => Promise<unknown>;
   notices: InboxRowActionNotices;

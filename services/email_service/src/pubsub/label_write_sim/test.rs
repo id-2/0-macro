@@ -1,4 +1,4 @@
-//! Deterministic races between Rox's Gmail label writes, Gmail's answers
+//! Deterministic races between Macro's Gmail label writes, Gmail's answers
 //! and inbox syncs, through the production worker and domain code.
 
 use super::fake_gmail::{Kind, PauseAt, Reply};
@@ -7,6 +7,7 @@ use super::wiring;
 use super::world::{
     INBOX, MESSAGES, STARRED, THREADS, UNREAD, WORK, World, on_worker_stacks, owner,
 };
+use email_thread_id::EmailThreadId;
 use sqlx::PgPool;
 
 const T1: usize = 0;
@@ -28,12 +29,12 @@ macro_rules! scenario {
         mod $name {
             use super::*;
 
-            #[sqlx::test(migrator = "macro_db_migrator::MACRO_DB_MIGRATIONS")]
+            #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
             async fn single_message_writes(pool: PgPool) {
                 run(World::new(pool, $shard, false).await).await;
             }
 
-            #[sqlx::test(migrator = "macro_db_migrator::MACRO_DB_MIGRATIONS")]
+            #[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
             async fn batched_writes(pool: PgPool) {
                 run(World::new(pool, $shard + 100, true).await).await;
             }
@@ -327,7 +328,7 @@ scenario!(
     a_recovery_backfill_does_not_bring_back_an_archive_that_landed_during_its_fetch,
     913,
     |world| {
-        use models_email::email::service::backfill::{
+        use email_types::email::service::backfill::{
             BackfillMessagePayload, BackfillOperation, BackfillPubsubMessage, JobScopedPayload,
         };
         let sim = &mut Sim::new(&mut world, 1);
@@ -391,8 +392,8 @@ scenario!(
     an_unqueued_mark_unread_reverts_without_undoing_a_newer_mark_read,
     914,
     |world| {
-        use email::domain::models::mailbox_action::MailboxAction;
-        use email::domain::ports::EmailService;
+        use email_core::models::mailbox_action::MailboxAction;
+        use email_core::ports::EmailService;
         let sim = &mut Sim::new(&mut world, 1);
         let (arrived, release) = sim.world.sqs.pause_next_send();
         let owner = owner();
@@ -404,14 +405,22 @@ scenario!(
             let owner = owner.clone();
             tokio::spawn(async move {
                 email
-                    .change_thread_mailbox_state(owner, thread, MailboxAction::Read(false))
+                    .change_thread_mailbox_state(
+                        owner,
+                        EmailThreadId::from_uuid(thread),
+                        MailboxAction::Read(false),
+                    )
                     .await
             })
         };
         arrived.await.unwrap();
         // Meanwhile the user marks t1 read; this write is queued normally.
         let second = email
-            .change_thread_mailbox_state(owner, thread, MailboxAction::Read(true))
+            .change_thread_mailbox_state(
+                owner,
+                EmailThreadId::from_uuid(thread),
+                MailboxAction::Read(true),
+            )
             .await;
         sim.world.sqs.set_outage(true);
         let _ = release.send(());
@@ -432,7 +441,7 @@ scenario!(
 /// message: an accepted one clears its marker, a rejected one puts its
 /// message back, and one still queued keeps its message archived through a
 /// sync.
-#[sqlx::test(migrator = "macro_db_migrator::MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
 async fn single_message_writes_each_settle_their_own_message(pool: PgPool) {
     let mut world = World::new(pool, 916, false).await;
     let sim = &mut Sim::new(&mut world, 1);
@@ -482,7 +491,7 @@ async fn single_message_writes_each_settle_their_own_message(pool: PgPool) {
 /// request per message. When Gmail rejects one after accepting another, only
 /// the messages it hasn't accepted go back, so the database already agrees
 /// with Gmail and no marker is left.
-#[sqlx::test(migrator = "macro_db_migrator::MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
 async fn a_rejection_partway_through_a_batch_keeps_what_gmail_accepted(pool: PgPool) {
     let mut world = World::new(pool, 917, true).await;
     let sim = &mut Sim::new(&mut world, 1);
@@ -509,7 +518,7 @@ async fn a_rejection_partway_through_a_batch_keeps_what_gmail_accepted(pool: PgP
 /// message and the next one is rate limited. The retry doesn't send the
 /// accepted message again, and when Gmail rejects it, only the messages Gmail
 /// never accepted go back.
-#[sqlx::test(migrator = "macro_db_migrator::MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
 async fn a_rejected_retry_keeps_the_messages_gmail_accepted_before_it(pool: PgPool) {
     let mut world = World::new(pool, 918, true).await;
     let sim = &mut Sim::new(&mut world, 1);
@@ -545,7 +554,7 @@ async fn a_rejected_retry_keeps_the_messages_gmail_accepted_before_it(pool: PgPo
 /// after Gmail applies its first message. The user unarchives the thread and
 /// that write reaches Gmail first. When the archive resumes, it leaves the
 /// other two messages to the unarchive.
-#[sqlx::test(migrator = "macro_db_migrator::MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
 async fn a_resumed_older_write_skips_messages_a_newer_write_took_over(pool: PgPool) {
     let mut world = World::new(pool, 919, true).await;
     let sim = &mut Sim::new(&mut world, 1);
@@ -578,14 +587,17 @@ async fn a_resumed_older_write_skips_messages_a_newer_write_took_over(pool: PgPo
 /// archive drew the earlier id, as when requests race. The unarchive sends t1
 /// before it waits for the archive on t2, and when Gmail rejects the archive,
 /// t2 goes back to the unarchive, which then sends it.
-#[sqlx::test(migrator = "macro_db_migrator::MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
 async fn crossing_bulk_writes_each_send_where_they_are_newest_and_fall_back_on_rejection(
     pool: PgPool,
 ) {
-    use email::domain::message_labels::gmail_ops::{OperationError, modify_message_labels};
-    use email::domain::ports::EmailRepo;
-    use models_email::gmail::gmail_ops::{GmailMessageRef, ModifyMessageLabelsBatchPayload};
+    use email_core::ports::EmailRepo;
+    use email_types::gmail::gmail_ops::{GmailMessageRef, ModifyMessageLabelsBatchPayload};
     use uuid::Uuid;
+    use {
+        email_core::message_labels::gmail_ops::OperationError,
+        email_core::message_labels::gmail_ops::modify_message_labels,
+    };
 
     let mut world = World::new(pool, 920, true).await;
     let sim = &mut Sim::new(&mut world, 1);
@@ -594,7 +606,12 @@ async fn crossing_bulk_writes_each_send_where_they_are_newest_and_fall_back_on_r
 
     let archive = Uuid::from_u128(0xc1);
     let unarchive = Uuid::from_u128(0xc2);
-    let repo = email::outbound::EmailPgRepo::new(sim.world.db.clone());
+    let repo = email_outbound::EmailPgRepo::new(
+        sim.world.db.clone(),
+        std::sync::Arc::new(entity_access_outbound::PgAccessRepository::new(
+            sim.world.db.clone(),
+        )),
+    );
     for (thread, add, write_id) in [
         (T1, false, archive),
         (T2, true, unarchive),
@@ -694,8 +711,8 @@ fn label_writes_and_a_label_sync_fit_on_small_worker_stacks(
     label_write_batches: bool,
 ) {
     use aws_sdk_sqs::types::{Message, MessageSystemAttributeName};
-    use email::domain::ports::EmailService;
-    use models_email::gmail::inbox_sync::{
+    use email_core::ports::EmailService;
+    use email_types::gmail::inbox_sync::{
         InboxSyncOperation, InboxSyncPubsubMessage, UpdateLabelsPayload,
     };
     let message = |id: String, body: String| {
@@ -712,7 +729,11 @@ fn label_writes_and_a_label_sync_fit_on_small_worker_stacks(
             world.reset().await;
             world
                 .email
-                .set_thread_archived(owner(), world.thread_ids[THREADS[T1]], true)
+                .set_thread_archived(
+                    owner(),
+                    EmailThreadId::from_uuid(world.thread_ids[THREADS[T1]]),
+                    true,
+                )
                 .await
                 .unwrap();
             let (sent, _) = world.sqs.take();
@@ -752,12 +773,12 @@ fn label_writes_and_a_label_sync_fit_on_small_worker_stacks(
     });
 }
 
-#[sqlx::test(migrator = "macro_db_migrator::MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
 async fn single_message_writes_and_a_label_sync_fit_on_small_worker_stacks(pool: PgPool) {
     label_writes_and_a_label_sync_fit_on_small_worker_stacks(pool, 915, false);
 }
 
-#[sqlx::test(migrator = "macro_db_migrator::MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "rox_db_migrator::ROX_DB_MIGRATIONS")]
 async fn a_label_write_batch_and_a_label_sync_fit_on_small_worker_stacks(pool: PgPool) {
     label_writes_and_a_label_sync_fit_on_small_worker_stacks(pool, 1015, true);
 }

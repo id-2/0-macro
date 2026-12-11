@@ -1,8 +1,8 @@
 import { BlockRegistry } from '@core/block';
 import { EntityIcon } from '@core/component/EntityIcon';
 import { LiveIndicators } from '@core/component/LiveIndicators';
-import MacroBrandLoader from '@icon/macro-brand-loader.svg';
-import MacroGridLoader from '@icon/macro-grid-noise-loader.svg';
+import RoxBrandLoader from '@icon/macro-brand-loader.svg';
+import RoxGridLoader from '@icon/macro-grid-noise-loader.svg';
 import Acorn from '@icon/system/regular/acorn.svg?component-solid';
 import CaretDown from '@icon/system/regular/caret-down.svg';
 import Subtract from '@icon/system/regular/subtract.svg?component-solid';
@@ -195,17 +195,17 @@ const App: Component = () => {
       <div class="flex flex-wrap gap-2 justify-center">
         <LiveIndicators
           userIds={[
-            'macro|teo@rox.one',
-            'macro|hutch@rox.one',
-            'macro|jacob@rox.one',
-            'macro|seamus@rox.one',
-            'macro|gab@rox.one',
+            'macro|teo@macro.com',
+            'macro|hutch@macro.com',
+            'macro|jacob@macro.com',
+            'macro|seamus@macro.com',
+            'macro|gab@macro.com',
           ]}
         />
       </div>
       <div class="flex flex-wrap gap-2 justify-center">
-        <MacroBrandLoader class="text-accent size-24" />
-        <MacroGridLoader class="text-accent size-24" />
+        <RoxBrandLoader class="text-accent size-24" />
+        <RoxGridLoader class="text-accent size-24" />
       </div>
     </div>
   );

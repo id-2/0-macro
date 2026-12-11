@@ -1,6 +1,6 @@
 // Client model for `rox.project-memory` (B05): project-scoped reads, soft delete, delete-data.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export type MemoryKind =
   | 'fact'

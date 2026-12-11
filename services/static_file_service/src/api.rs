@@ -11,24 +11,33 @@ use crate::api::context::{AppState, AuthorizationService};
 use anyhow::Context;
 use axum::Router;
 use axum::extract::DefaultBodyLimit;
-use macro_auth::middleware::decode_jwt::JwtValidationArgs;
-use macro_authorization::{InternalAuthConfig, MacroAuthJwtValidator, MacroAuthorizationState};
-use macro_service_urls::StaticFilePublicUrl;
+use rox_auth::middleware::decode_jwt::JwtValidationArgs;
+use rox_tower_layers::RoxRequestIdAndTracingLayer;
+use service_urls::StaticFilePublicUrl;
+use sqlx::postgres::PgPoolOptions;
 use std::sync::Arc;
+use std::time::Duration;
 use tower_http::limit::RequestBodyLimitLayer;
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
+use {
+    rox_authorization_core::models::InternalAuthConfig,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_outbound::RoxAuthJwtValidator,
+    rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
+    rox_authorization_outbound::PgUserApiKeyAuthorizer,
+};
 
 static MAX_REQUEST_SIZE: usize = 4096;
 
 /// Identity assumed for internal service callers that don't forward an acting user.
-pub const MACRO_INTERNAL_USER_ID: &str = "macro|INTERNAL@rox.one";
+pub const ROX_INTERNAL_USER_ID: &str = "macro|INTERNAL@macro.com";
 
 pub async fn setup_and_serve(
     config: Config,
     jwt_validation_args: JwtValidationArgs,
 ) -> anyhow::Result<()> {
-    let aws_config = macro_aws_config::get_macro_aws_config().await;
+    let aws_config = rox_aws_config::get_macro_aws_config().await;
 
     let metadata_client = DynamodbClient::new(
         &aws_config,
@@ -39,20 +48,29 @@ pub async fn setup_and_serve(
     );
 
     let sqs_client = aws_sdk_sqs::Client::new(&aws_config);
-    let inner_client = macro_aws_config::s3_client().await;
+    let inner_client = rox_aws_config::s3_client().await;
     let storage_client = S3Client::new(
         inner_client,
         config.static_storage_bucket.as_ref().to_owned(),
     );
 
-    let authorization_state = MacroAuthorizationState::new(Arc::new(AuthorizationService::new(
-        MacroAuthJwtValidator::new(jwt_validation_args.clone()),
+    // RoxDB only answers who a user API key belongs to (an agent teammate
+    // uploading a screenshot); the files stay in DynamoDB and S3.
+    let db = PgPoolOptions::new()
+        .min_connections(1)
+        .max_connections(5)
+        .connect(&config.database_url)
+        .await
+        .context("could not connect to macrodb")?;
+
+    let authorization_state = RoxAuthorizationState::new(Arc::new(AuthorizationService::new(
+        RoxAuthJwtValidator::new(jwt_validation_args.clone()),
         InternalAuthConfig {
             api_key: config.internal_api_key.as_ref().to_string(),
-            default_user_id: Some(MACRO_INTERNAL_USER_ID.to_string()),
+            default_user_id: Some(ROX_INTERNAL_USER_ID.to_string()),
         },
-        macro_authorization::NoBotAuthorizer,
-        macro_authorization::NoUserApiKeyAuthorizer,
+        rox_authorization_core::ports::NoBotAuthorizer,
+        PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db)),
     )));
 
     let state = AppState {
@@ -89,7 +107,7 @@ pub async fn setup_and_serve(
 }
 
 /// Every route the service serves. Authentication is enforced per handler by
-/// `MacroAuthorizationExtractor`, which accepts user credentials (JWT) as well
+/// `RoxAuthorizationExtractor`, which accepts user credentials (JWT) as well
 /// as the internal service key. A code-mode credential is refused outside the
 /// session scope it signs before any handler runs: this service has no
 /// database to look its correlation up in, so it checks the signed claim.
@@ -112,11 +130,14 @@ fn app(state: AppState, jwt_validation_args: JwtValidationArgs) -> Router {
         )
         .layer(axum::middleware::from_fn_with_state(
             jwt_validation_args,
-            agent_correlation::inbound::enforce_signed_scope,
+            agent_correlation_inbound::enforce_signed_scope,
         ))
-        .layer(macro_cors::cors_layer())
+        .layer(rox_cors::cors_layer())
         .layer(DefaultBodyLimit::disable())
         .layer(RequestBodyLimitLayer::new(MAX_REQUEST_SIZE)) // 1GB
+        // Outermost: each request's span adopts the caller's traceparent, so
+        // an upload (the agent runtime's, the web's) joins the caller's trace.
+        .layer(RoxRequestIdAndTracingLayer::new(Duration::from_millis(200)).into_inner())
 }
 
 #[cfg(test)]

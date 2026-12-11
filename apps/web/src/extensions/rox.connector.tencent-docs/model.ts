@@ -1,6 +1,6 @@
 // Model helpers for `rox.connector.tencent-docs` (D29).
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 import type { AccessMode } from './policy';
 
 export interface TencentTableData {

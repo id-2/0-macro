@@ -30,7 +30,7 @@ internal class AcknowledgeArgs { lateinit var deliveryId: String }
 
 @TauriPlugin(permissions = [Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "notifications")])
 class PushPlugin(private val activity: Activity) : Plugin(activity) {
-    private companion object { const val TAG = "MacroPush" }
+    private companion object { const val TAG = "RoxPush" }
 
     override fun load(webView: WebView) {
         PushStore.createChannel(activity)

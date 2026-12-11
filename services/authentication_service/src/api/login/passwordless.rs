@@ -1,10 +1,10 @@
 use axum::{
     Json,
     extract::{self, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode, header::USER_AGENT},
     response::{IntoResponse, Response},
 };
-use macro_middleware::tracking::ClientIp;
+use rox_middleware::tracking::ClientIp;
 use maud::html;
 
 use std::borrow::Cow;
@@ -16,9 +16,10 @@ use crate::{
     },
     generate_password::generate_random_password,
     service::user::email_code_signup::email_code_signup_data,
+    service::user::signup_meta::SignupClickIds,
 };
 use fusionauth::error::FusionAuthClientError;
-use model::authentication::login::{
+use shared_types::authentication::login::{
     request::PasswordlessRequest,
     response::{PasswordlessStartedResponse, SsoRequiredResponse},
 };
@@ -36,9 +37,10 @@ use model::authentication::login::{
             (status = 500, body=String),
         )
     )]
-#[tracing::instrument(skip(ctx, req, ip_context), fields(email=%req.email, client_ip=%ip_context), err(Debug))]
+#[tracing::instrument(skip(ctx, req, headers, ip_context), fields(email=%req.email, client_ip=%ip_context), err(Debug))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
+    headers: HeaderMap,
     ip_context: ClientIp,
     extract::Json(req): extract::Json<PasswordlessRequest>,
 ) -> Result<Response, Response> {
@@ -74,7 +76,7 @@ pub async fn handler(
         .unwrap_or(Cow::Borrowed(lowercase_email.as_str()))
         .to_string();
 
-    let blocked_email = macro_db_client::blocked_email::get_blocked_emails(
+    let blocked_email = rox_db_client::blocked_email::get_blocked_emails(
         &ctx.db,
         &[&lowercase_email, &blocked_email_without_alias],
     )
@@ -120,10 +122,10 @@ pub async fn handler(
                 let handle = req.handle.as_deref().ok_or_else(|| {
                     (StatusCode::BAD_REQUEST, "handle is required for signup").into_response()
                 })?;
-                let handle = macro_user_id::handle::MailboxHandle::parse(handle).map_err(|_| {
+                let handle = rox_user_id::handle::MailboxHandle::parse(handle).map_err(|_| {
                     (StatusCode::BAD_REQUEST, "invalid or reserved handle").into_response()
                 })?;
-                if macro_db_client::macro_user::check_username_exists(&ctx.db, handle.as_str())
+                if rox_db_client::rox_user::check_username_exists(&ctx.db, handle.as_str())
                     .await
                     .map_err(|error| {
                         tracing::error!(?error, "unable to check mailbox handle availability");
@@ -137,6 +139,14 @@ pub async fn handler(
                     return Err((StatusCode::CONFLICT, "handle is already taken").into_response());
                 }
 
+                let mut signup_data = email_code_signup_data(req.is_agent);
+                SignupClickIds::from_parts(
+                    header_text(&headers, "x-macro-fbp").as_deref(),
+                    header_text(&headers, "x-macro-fbc").as_deref(),
+                    header_text(&headers, USER_AGENT.as_str()).as_deref(),
+                )
+                .merge_into(&mut signup_data);
+
                 let fusionauth_user_id = ctx
                     .auth_client
                     .create_user(
@@ -144,7 +154,7 @@ pub async fn handler(
                             email: (&lowercase_email).into(),
                             password: generate_random_password().into(),
                             username: Some(handle.into_string().into()),
-                            data: Some(email_code_signup_data(req.is_agent)),
+                            data: Some(signup_data),
                         },
                         true,
                         ip_context.origin_ip(),
@@ -185,7 +195,7 @@ pub async fn handler(
         })?;
 
     // Save the passwordless login code to the users email to tie the code to an account
-    ctx.macro_cache_client
+    ctx.rox_cache_client
         .set_passwordless_login_code(&lowercase_email, &code)
         .await.map_err(|e| {
             tracing::error!(error=?e, email=%lowercase_email, "unable to set passwordless login code");
@@ -228,4 +238,13 @@ pub async fn handler(
     };
 
     Ok((StatusCode::OK, Json(body)).into_response())
+}
+
+fn header_text(headers: &HeaderMap, name: &str) -> Option<String> {
+    headers
+        .get(name)
+        .and_then(|value| value.to_str().ok())
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string)
 }

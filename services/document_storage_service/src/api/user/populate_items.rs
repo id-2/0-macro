@@ -1,7 +1,10 @@
 use crate::api::context::AuthorizationService;
 use axum::{http::StatusCode, response::IntoResponse};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::{GenericErrorResponse, GenericResponse, GenericSuccessResponse};
+use shared_types::response::{GenericErrorResponse, GenericResponse, GenericSuccessResponse};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// Populates the users items
 #[utoipa::path(
@@ -20,7 +23,7 @@ use model::response::{GenericErrorResponse, GenericResponse, GenericSuccessRespo
     )]
 #[tracing::instrument(skip(user), fields(user_id=?user.authorization.user.macro_user_id))]
 pub async fn populate_items_handler(
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
 ) -> impl IntoResponse {
     let response_data = GenericSuccessResponse { success: true };
 

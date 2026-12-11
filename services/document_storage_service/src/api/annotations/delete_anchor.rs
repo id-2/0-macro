@@ -10,13 +10,16 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use connection_gateway_client::ConnectionGatewayClient;
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::{
+use shared_types::{
     annotations::{
         AnnotationIncrementalUpdate,
         delete::{DeleteUnthreadedAnchorRequest, DeleteUnthreadedAnchorResponse},
     },
     response::ErrorResponse,
+};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
 };
 
 /// Deletes a highlight and any attached discussion under the annotation policy.
@@ -35,7 +38,7 @@ use model::{
 pub async fn delete_anchor_handler(
     State(service): State<Arc<DssAnnotationService>>,
     State(conn_gateway_client): State<Arc<ConnectionGatewayClient>>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Json(req): Json<DeleteUnthreadedAnchorRequest>,
 ) -> Result<Response, Response> {
     let user_id = user.authorization.user.macro_user_id.as_ref();
@@ -66,6 +69,6 @@ pub async fn delete_anchor_handler(
             .await;
             Ok((StatusCode::OK, Json(response)).into_response())
         }
-        Err(e) => Err(messages::inbound::axum_router::MessageHttpError::from(e).into_response()),
+        Err(e) => Err(messages_inbound::axum_router::MessageHttpError::from(e).into_response()),
     }
 }

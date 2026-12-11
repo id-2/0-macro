@@ -1,20 +1,19 @@
 use super::*;
-use agent_fold::domain::service::FoldedMessageService;
-use agent_harness::domain::model::SandboxEgress;
-use agent_harness::outbound::daytona::AnthropicApiKey;
-use agent_harness::outbound::local::{LocalContainerManager, LocalSettings};
-use agent_harness::testing::helpers::egress::test_egress;
-use agent_inmem::domain::engine::{TurnEngine, TurnRequest};
-use agent_inmem::domain::mcp::NoMcpServers;
-use agent_inmem::domain::model_access::{InMemModelAccess, ModelAccess, ModelAccessError};
-use agent_inmem::outbound::log_frames::LogFrameSource;
-use agent_session::domain::model::{ClaimOutcome, ReplicaId};
-use agent_session::domain::ports::{AgentSessionRepo, NoOpRealtime, SessionOwnership};
-use agent_session::domain::ports::{
+use agent_fold_core::service::FoldedMessageService;
+use agent_harness_core::model::SandboxEgress;
+use agent_harness_core::testing::helpers::egress::test_egress;
+use agent_harness_outbound::local::{LocalContainerManager, LocalSettings};
+use agent_inmem_core::engine::{TurnEngine, TurnRequest};
+use agent_inmem_core::mcp::NoMcpServers;
+use agent_inmem_core::model_access::{InMemModelAccess, ModelAccess, ModelAccessError};
+use agent_inmem_outbound::log_frames::LogFrameSource;
+use agent_session_core::model::{ClaimOutcome, ReplicaId};
+use agent_session_core::ports::{AgentSessionRepo, NoOpRealtime, SessionOwnership};
+use agent_session_core::ports::{
     NoOpAgentSessionNameGenerator, NoOpTurnObserver, NoopLifecyclePublisher,
 };
-use agent_session::domain::service::AgentSessionServiceImpl;
-use agent_session::testing::{InMemoryAgentSessionRepo, test_agent_session};
+use agent_session_core::service::AgentSessionServiceImpl;
+use agent_session_core::testing::{InMemoryAgentSessionRepo, test_agent_session};
 use bot_id::BotId;
 use std::sync::Arc;
 
@@ -25,7 +24,6 @@ fn unreachable_sandbox() -> HarnessContainers {
         docker_binary: "false".to_owned(),
         image: "unused".to_owned(),
         network: "unused".to_owned(),
-        anthropic_api_key: AnthropicApiKey::new(String::new()),
     }))
 }
 
@@ -74,7 +72,7 @@ impl TurnEngine for IdleEngine {
     fn run_turn(
         &self,
         _request: TurnRequest,
-    ) -> tokio::sync::mpsc::Receiver<Result<agent::StreamPart, agent::AgentError>> {
+    ) -> tokio::sync::mpsc::Receiver<Result<agent_loop::StreamPart, agent_loop::AgentError>> {
         tokio::sync::mpsc::channel(1).1
     }
 }
@@ -121,7 +119,7 @@ async fn session_for_token(
 
 #[tokio::test]
 async fn recognizes_a_database_backed_in_memory_agent() {
-    let agent = BotId::new_from_uuid(macro_uuid::Uuid::from_u128(0x0000_5678));
+    let agent = BotId::new_from_uuid(rox_uuid::Uuid::from_u128(0x0000_5678));
     let (id, sessions) = sessions_with_harness(agent, "in-memory");
     let containers = RoutedContainers::new(unreachable_sandbox(), None, sessions);
 
@@ -140,7 +138,7 @@ async fn recognizes_a_database_backed_in_memory_agent() {
 /// bill a sandbox for one.
 #[tokio::test]
 async fn refuses_the_in_process_bot_when_no_in_memory_runtime_is_configured() {
-    let (id, sessions) = sessions_with(bot_id::MACRO_NEW_BOT_ID);
+    let (id, sessions) = sessions_with(bot_id::ROX_NEW_BOT_ID);
     let containers = RoutedContainers::new(unreachable_sandbox(), None, sessions);
 
     let error = containers
@@ -157,7 +155,7 @@ async fn refuses_the_in_process_bot_when_no_in_memory_runtime_is_configured() {
 /// The sandboxed bot is unaffected by the refusal above.
 #[tokio::test]
 async fn routes_the_sandboxed_bot_to_the_sandbox() {
-    let (id, sessions) = sessions_with(bot_id::MACRO_CODER_BOT_ID);
+    let (id, sessions) = sessions_with(bot_id::ROX_CODER_BOT_ID);
     let containers = RoutedContainers::new(unreachable_sandbox(), None, sessions);
 
     assert!(matches!(
@@ -169,7 +167,7 @@ async fn routes_the_sandboxed_bot_to_the_sandbox() {
 /// So is a user-owned bot, which is what an `@claude` deployment serves.
 #[tokio::test]
 async fn routes_an_owned_bot_to_the_sandbox() {
-    let owned = BotId::new_from_uuid(macro_uuid::Uuid::from_u128(0x0000_1234));
+    let owned = BotId::new_from_uuid(rox_uuid::Uuid::from_u128(0x0000_1234));
     let (id, sessions) = sessions_with(owned);
     let containers = RoutedContainers::new(unreachable_sandbox(), None, sessions);
 
@@ -185,7 +183,7 @@ async fn routes_an_owned_bot_to_the_sandbox() {
 /// and the token that died with the old process no longer is.
 #[tokio::test]
 async fn resuming_an_in_process_session_held_elsewhere_rotates_its_credential() {
-    let (id, repo) = repo_with_session(bot_id::MACRO_NEW_BOT_ID, "opencode");
+    let (id, repo) = repo_with_session(bot_id::ROX_NEW_BOT_ID, "opencode");
     let lost = SessionToken::new("held by the replaced replica");
     repo.set_egress_token_hash(id, &lost.hash())
         .await
@@ -211,7 +209,7 @@ async fn resuming_an_in_process_session_held_elsewhere_rotates_its_credential() 
 /// resuming on the first again must not reuse it.
 #[tokio::test]
 async fn resuming_where_a_revoked_token_is_still_held_does_not_reuse_it() {
-    let (id, repo) = repo_with_session(bot_id::MACRO_NEW_BOT_ID, "opencode");
+    let (id, repo) = repo_with_session(bot_id::ROX_NEW_BOT_ID, "opencode");
     let spawned = SessionToken::new("held by the first replica");
     repo.set_egress_token_hash(id, &spawned.hash())
         .await
@@ -250,7 +248,7 @@ async fn resuming_where_a_revoked_token_is_still_held_does_not_reuse_it() {
 /// would revoke the credential that replica's agent is using.
 #[tokio::test]
 async fn resuming_a_session_a_live_peer_manages_is_refused_without_rotating() {
-    let (id, repo) = repo_with_session(bot_id::MACRO_NEW_BOT_ID, "opencode");
+    let (id, repo) = repo_with_session(bot_id::ROX_NEW_BOT_ID, "opencode");
     let current = SessionToken::new("held by the managing replica");
     repo.set_egress_token_hash(id, &current.hash())
         .await
@@ -277,19 +275,19 @@ async fn resuming_a_session_a_live_peer_manages_is_refused_without_rotating() {
     );
 }
 
-/// The in-process runtime skips Rox's own server, and tells the internal one
+/// The in-process runtime skips Macro's own server, and tells the internal one
 /// from connected apps, by the names the harness gives them, and restates
 /// those names rather than importing them. This is the one crate that sees
 /// both, so it is where they are held equal.
 #[test]
 fn the_in_process_runtime_and_the_harness_agree_on_macros_server_names() {
     assert_eq!(
-        agent_inmem::domain::mcp::MACRO_MCP_NAME,
-        agent_harness::domain::model::MACRO_MCP_NAME
+        agent_inmem_core::mcp::ROX_MCP_NAME,
+        agent_harness_core::model::ROX_MCP_NAME
     );
     assert_eq!(
-        agent_inmem::domain::mcp::MACRO_INTERNAL_MCP_NAME,
-        agent_harness::domain::model::INTERNAL_MCP_NAME
+        agent_inmem_core::mcp::ROX_INTERNAL_MCP_NAME,
+        agent_harness_core::model::INTERNAL_MCP_NAME
     );
 }
 
@@ -299,7 +297,7 @@ fn the_in_process_runtime_and_the_harness_agree_on_macros_server_names() {
 /// it holds may not, and once released it holds nothing again.
 #[tokio::test]
 async fn an_in_process_session_releases_only_while_its_log_rebuilds_it() {
-    let (id, repo) = repo_with_session(bot_id::MACRO_NEW_BOT_ID, "opencode");
+    let (id, repo) = repo_with_session(bot_id::ROX_NEW_BOT_ID, "opencode");
     let containers = in_process_containers(&repo);
     assert!(
         containers
@@ -330,13 +328,13 @@ async fn an_in_process_session_releases_only_while_its_log_rebuilds_it() {
             },
         }))
         .expect("a prompt frame");
-    agent_session::domain::ports::AgentSessionLogRepo::create(
+    agent_session_core::ports::AgentSessionLogRepo::create(
         &repo,
-        agent_session::domain::model::AgentSessionLog {
+        agent_session_core::model::AgentSessionLog {
             agent_session_id: id,
             user_id: None,
-            content: agent_session::domain::model::Message::ToRuntime(ToRuntimeMessage::Acp(
-                agent_runtime_protocol::domain::schema::v0::AcpMessage(prompt),
+            content: agent_session_core::model::Message::ToRuntime(ToRuntimeMessage::Acp(
+                agent_runtime_protocol_core::schema::v0::AcpMessage(prompt),
             )),
             logged_at: None,
         },
@@ -366,11 +364,11 @@ async fn an_in_process_session_releases_only_while_its_log_rebuilds_it() {
 /// try.
 #[tokio::test]
 async fn an_in_process_session_whose_row_is_gone_releases() {
-    let (id, repo) = repo_with_session(bot_id::MACRO_NEW_BOT_ID, "opencode");
+    let (id, repo) = repo_with_session(bot_id::ROX_NEW_BOT_ID, "opencode");
     let containers = in_process_containers(&repo);
     let _attachment = containers.resume(id).await.expect("resumes");
 
-    agent_session::domain::ports::AgentSessionRepo::delete(&repo, id)
+    agent_session_core::ports::AgentSessionRepo::delete(&repo, id)
         .await
         .expect("the row is deleted");
 
@@ -388,12 +386,12 @@ async fn an_in_process_session_whose_row_is_gone_releases() {
 /// open, still streams its reply.
 #[test]
 fn only_a_background_session_with_instructions_goes_unread() {
-    let owner = macro_user_id::user_id::MacroUserIdStr::parse_from_str("macro|someone@example.com")
+    let owner = rox_user_id::user_id::RoxUserIdStr::parse_from_str("macro|someone@example.com")
         .expect("a user id");
     let mut session = test_agent_session(AgentSessionId::new());
     session.owner_id = model_owner::Owner::User(owner.clone());
-    session.source = agent_session::domain::model::SessionSource::User;
-    session.visibility = agent_session::domain::model::SessionVisibility::Hidden;
+    session.source = agent_session_core::model::SessionSource::User;
+    session.visibility = agent_session_core::model::SessionVisibility::Hidden;
     session.origin = trigger_context::TriggerOrigin::Requested { by: owner };
     assert!(session.is_background());
     assert_eq!(reply_delivery(&session), ReplyDelivery::Streamed);
@@ -401,6 +399,6 @@ fn only_a_background_session_with_instructions_goes_unread() {
     session.instructions = Some("Draft a routine".to_owned());
     assert_eq!(reply_delivery(&session), ReplyDelivery::Unseen);
 
-    session.visibility = agent_session::domain::model::SessionVisibility::Listed;
+    session.visibility = agent_session_core::model::SessionVisibility::Listed;
     assert_eq!(reply_delivery(&session), ReplyDelivery::Streamed);
 }

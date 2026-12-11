@@ -1,18 +1,28 @@
 # Passwords
 
-Passwords is a Rox-managed **team vault**. Rox servers decrypt values to
+Passwords is a Macro-managed **team vault**. Macro servers decrypt values to
 serve authorized humans. This is not a zero-knowledge personal password manager:
 the service, its operators, and its infrastructure are inside the trust boundary.
-Passwords is a permanent surface for every signed-in human; no feature flag
-controls discovery or human backend admission, and authorization remains
-mandatory (see [admission after the rollout](vault-access-rollout.md)).
+The `enable-passwords-v1` PostHog flag controls discovery and backend admission; authorization remains
+mandatory regardless of the flag.
 
 ## Model and boundaries
 
-`crates/passwords` owns items, typed fields, versions, folders, user/team grants,
+`crates/passwords/passwords` owns items, typed fields, versions, folders, user/team grants,
 favorites, last use, and activity. Its domain service owns human membership, grant and administrator policy. Inbound Axum handlers translate authenticated
 requests; PostgreSQL and OpenBao implement repository and secret-provider ports.
 The provider boundary allows future 1Password and Bitwarden implementations.
+
+Favorites are private per-user preferences, available to anyone with current
+human view access. PUT/DELETE `/passwords/teams/{team}/items/{item}/favorite`
+changes only that preference: no credential lease, revision/version change or
+shared Activity entry. List, detail and import matching project the viewer's
+flag with a bounded bulk lookup. Create/import seeds the creator's initial flag
+atomically with item insertion; retries and subsequent saves never reseed it.
+Membership and physical item deletion cascade; soft deletion clears preferences.
+Existing true metadata flags are copied to creators who remain members, in
+independently committed keyset pages. The legacy JSON flag remains for rollback;
+removing it is a follow-up after older writers are retired.
 
 Document storage hosts the routes because it already owns the authenticated
 content API, database pool, and browser transport. A separate deployable service
@@ -42,7 +52,7 @@ during explicitly authorized mutations or disclosure;
 ordinary metadata reads never fetch payloads. Deletes retain a provider metadata
 fence so a delayed write cannot recreate values after deletion.
 Nonblocking team vault locks serialize changes across replicas and protect folder
-assignments and grant revocation. Provider availability and membership are checked before
+assignments and grant revocation. Rollout and membership are checked before
 lease admission and access is rechecked under the lease. Contention returns
 typed `vault_busy`, distinct from `version_conflict`; the client uses at most
 three attempts with jittered exponential backoff and traces the retry count. Journal
@@ -91,16 +101,15 @@ RPC or provider work. The caller rechecks emptiness under the existing vault lea
 and retains its opaque guard in `ClearedTeam` through ordinary team deletion, so a
 first create cannot race the proof. If data appears under that lease, release it
 before DSS takes the same lease for namespace purge. Any retained item or tombstone requires
-the trusted internal team purge. Absent provider
+the trusted internal team purge, independent of user rollout. Absent provider
 configuration or failed purge blocks ordinary team cleanup. Namespace erasure precedes metadata purge; incomplete
 erasure retains retry identities and the closed-team fence.
 
-Human admission does not evaluate any feature flag; every signed-in human account
-is admitted when provider configuration is present, and current team membership
-and grants still govern access. `GET /passwords/teams` checks only the
-authenticated human account and its memberships without requiring provider
-configuration. No service identity is evaluated; the agent surface keeps its own
-fail-closed `enable-agent-vault` switch.
+Human admission evaluates `enable-passwords-v1` for the authenticated user through
+the shared strict feature_flags transport, matching frontend discovery. Disabled,
+missing or failed evaluations deny the request; provider configuration is still
+required. Local composition explicitly enables the user flag. No service identity
+is evaluated.
 
 The bounded explicit-item and TOTP cleanup jobs, reconciliation and trusted internal
 team purge run independently of flags. Empty maintenance passes do no provider work
@@ -117,8 +126,10 @@ identify TOTP keys. The provider chooses
 the namespace from the authenticated team's identity, never a caller-supplied
 provider path. The bootstrap script provisions mounts and JWT roles idempotently.
 
-Rox-issued JWTs use a dedicated audience, short expiry, and a team claim bound
-by the namespace's JWT role. Value-role policy allows only the required KV/TOTP
+Macro-issued JWTs use a dedicated audience, short expiry, and a team claim bound
+by the namespace's JWT role. They are ES256, signed by an asymmetric KMS key
+only the document storage service's role may use; no private signing key exists
+outside KMS, and the JWT mounts trust only its public key. Value-role policy allows only the required KV/TOTP
 paths; the separate lifecycle role permits exact-team namespace read/delete.
 The service reuses each team's value-role token in memory until 20 seconds before
 its lease ends (never trusting a lease beyond 60 seconds), logging in once per team
@@ -127,7 +138,13 @@ is retried once; a freshly issued token that is denied is a policy failure and i
 not retried.
 Runtime tokens cannot create namespaces, policies, or auth roles. A
 separate provisioning identity owns those operations; never ship a root token
-to the browser or use it for hosted runtime requests. Agents may become typed
+to the browser or use it for hosted runtime requests. That identity's root
+policy (`openbao-provisioner`) may create `team-*` namespaces and their pinned
+mounts, keys, policy and roles, but cannot read values, delete, or write root
+policies. DSS holds it: its provisioner logs in at `macro-provisioner` with a
+JWT from the same KMS signing key as its team logins. A team's first write asks it to create what
+is missing; a namespace that existed and vanished is recorded for recovery, never
+recreated (`crates/passwords/passwords` AGENTS.md). Agents may become typed
 grantees later, but v1 exposes no agent tool, requests, approvals, or agent UI.
 
 OpenBao's encrypted storage barrier provides envelope encryption. Namespaces are
@@ -157,12 +174,47 @@ retains typed provider causes and secret-wrapped messages while ordinary error
 formatting, source chains and tracing expose only safe categories. The adapter
 maps those causes to sanitized domain failures; only a true CAS mismatch becomes
 a version conflict.
-OpenBao's audit device and Rox's activity records complement each other; a
+OpenBao's audit device and Macro's activity records complement each other; a
 failed audit write must not silently produce an unaudited disclosure.
+
+## Live metadata over GraphQL
+
+The web app reads vault **metadata** as GraphQL entities in its normalized
+cache (`crates/graphql/graphql_passwords`, `GraphqlUser.passwordVault(id)`): items,
+folders, human grants, the viewer's favorites, credential-use pins and agent
+access requests. A vault's id is its team's id today; the field shape leaves
+room for other vaults. Every resolver calls the `passwords` domain services as
+the viewer, so rollout, membership, grants and administrator policy are the
+REST routes' own, and only a person's own session (`CredentialOrigin::Session`)
+gets a vault.
+
+The normalized cache keeps every record, and every queued mutation's
+variables, on the device. So nothing that carries a secret is a GraphQL type,
+field, argument or payload: saving values, TOTP seeds and imports stay REST
+writes that put their returned metadata in the cache, and reveal, copy,
+usernames, codes, history and activity stay REST reads with `no-store`.
+`complete_graph`'s passwords SDL test pins every vault type to an exact field
+list and rejects secret-like names on any `Password*` type; an ast-grep rule
+keeps secret-bearing types out of `graphql_passwords`.
+
+Committed metadata changes publish id-only hints to `macro.password_vault`,
+keyed by vault, after commit and best effort (`VaultChangeSink`). Each DSS
+process fans them out to subscribers (`crates/passwords/password_realtime`), and
+`passwordVaultUpdates` re-reads every id as its subscriber: an entity it can
+see, or a cache deletion when it no longer can, so a revoked grant removes the
+item live. Losing the vault ends the stream. Hints are not replayed, so a
+client re-reads the vault after the subscription's first (empty) payload,
+which says it is listening, and again after every resubscribe. Private favorites
+publish nothing.
+
+Rollout: `macro.password_vault` must exist in each cluster before a DSS that
+consumes it deploys. A missing topic only turns live updates off: DSS starts,
+reads and writes work, its consumer retries with backoff (5 s doubling to
+5 min, one error log then warnings), and clients still re-read on subscribe.
 
 ## Logos
 
-Browsers fetch authenticated Rox image-proxy `/logos?domain=…` responses.
+Browsers fetch authenticated Macro image-proxy `/logos?domain=…` responses.
 The initial request uses HTTPS `/favicon.ico`; bounded redirects may use HTTP
 or HTTPS and other paths. Every hop checks public IPs before requests and at
 DNS resolution. Fetches bound time and body size and reject non-raster media.
@@ -178,7 +230,7 @@ server mode with single-node integrated Raft on a named Compose volume per insta
 Startup initializes a new vault once and unseals it automatically using a generated
 32-byte static seal key. Raft storage, the seal key, and bootstrap credentials
 live together on the local volume and stay outside git; application services
-receive only their JWT signing identity. Container and stack restarts
+receive only the alias of their LocalStack JWT signing key. Container and stack restarts
 preserve values, history, TOTP seeds, namespaces, and JWT configuration. The
 [local bootstrap](../../infra/local/openbao/README.md) provisions each team
 idempotently without replacing stored values. Keep the vault volume and its seal
@@ -191,12 +243,11 @@ Hosted dev and production require explicit configuration and provisioning:
 TLS, KMS auto-unseal, persistent replicated storage, backups with restore drills,
 restricted networking, least-privilege runtime identities, durable audit storage,
 rotation, and monitored availability. This change does not deploy OpenBao or
-alter production. Leave provider configuration unset until the backing
-environment is ready (routes that name a team return `503 vault_unavailable`
-while unconfigured).
+alter production. Disable discovery until the backing environment is ready.
 Provision team namespaces explicitly before use. Namespace erasure uses a separate
 parent JWT role, `auth/macro-lifecycle/role/team-<team-id>`, bound to the lifecycle
-subject/audience and exact team claim. Its token may read/delete only that team's
+subject/audience and exact team claim. Its token, through the templated `passwords-lifecycle`
+policy keyed on the team claim, may read/delete only that team's
 namespace and expires within 60 seconds; the normal values role gains no parent
 privileges. Local bootstrap provisions it idempotently. Hosted deployment must
 provision the same role before deploying this deletion path; missing roles fail
@@ -222,7 +273,7 @@ items to `POST /passwords/teams/{team}/imports/{import_id}/items`. The UUIDv7
 `bitwarden_zip`), a
 `target` (`new` with a name, `existing` with `folderId`, or `root`), `private`,
 source `folders`, and `items`. The server requires the same human session,
-provider configuration, current team membership, CSRF header and private no-store
+per-user rollout, current team membership, CSRF header and private no-store
 responses as manual vault creation. The request limit is 4 MiB, with at most
 25 items and 200 folders. The browser parser/client limits the full import to
 20,000 items; there is no server import quota journal.

@@ -7,9 +7,14 @@ use axum::{
     middleware::Next,
     response::{IntoResponse, Response},
 };
-use macro_authorization::{
-    AnyPrincipal, CredentialAttribution, MacroAuthorization, MacroAuthorizationState,
-    OptionalMacroAuthorizationExtractor, PROGRAM_SIGN_IN_REFUSAL, is_program_run,
+use {
+    rox_authorization_core::models::CredentialAttribution,
+    rox_authorization_core::models::RoxAuthorization,
+    rox_authorization_inbound::AnyPrincipal,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_inbound::OptionalMacroAuthorizationExtractor,
+    rox_authorization_inbound::PROGRAM_SIGN_IN_REFUSAL,
+    rox_authorization_inbound::is_program_run,
 };
 
 #[cfg(test)]
@@ -24,7 +29,7 @@ mod test;
 /// program outside the sandbox can simply send none. A credential that does
 /// not verify counts as none, so a person with a stale session still signs in.
 pub(in crate::api) async fn handler(
-    State(authorization): State<MacroAuthorizationState<AuthorizationService>>,
+    State(authorization): State<RoxAuthorizationState<AuthorizationService>>,
     request: Request,
     next: Next,
 ) -> Response {
@@ -36,7 +41,7 @@ pub(in crate::api) async fn handler(
     .await
     {
         Ok(OptionalMacroAuthorizationExtractor {
-            authorization: Some(MacroAuthorization::User(user)),
+            authorization: Some(RoxAuthorization::User(user)),
             ..
         }) => user.attribution(),
         _ => CredentialAttribution::Person,

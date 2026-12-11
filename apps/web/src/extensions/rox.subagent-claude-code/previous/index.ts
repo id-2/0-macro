@@ -6,7 +6,7 @@ import {
   type Handler,
   type Host,
   type HostEvent,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { requestCancelDelegation } from '../model';
 import { closeRefresh, openRefresh, publishRefresh } from '../refresh';
 import { DelegationCard, SettingsPage } from '../views';

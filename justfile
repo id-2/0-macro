@@ -11,10 +11,10 @@ database_compose := "docker compose -f docker/docker-compose-databases.yml"
 create_networks:
   docker network create databases 2>/dev/null || true -- db network
   docker network create auth 2>/dev/null || true -- fusionauth network
-  docker volume create macro_postgres_data 2>/dev/null || true
-  docker volume create macro_redis_data 2>/dev/null || true
-  docker volume create macro_opensearch_data 2>/dev/null || true
-  docker volume create macro_kafka_data 2>/dev/null || true
+  docker volume create rox_postgres_data 2>/dev/null || true
+  docker volume create rox_redis_data 2>/dev/null || true
+  docker volume create rox_opensearch_data 2>/dev/null || true
+  docker volume create rox_kafka_data 2>/dev/null || true
   docker volume create fusionauth_db_data 2>/dev/null || true
   docker volume create fusionauth_config 2>/dev/null || true
   echo "docker networks and volumes created"
@@ -47,7 +47,7 @@ docker_up *ARGS:
 # Reset and seed deterministic data used by local E2E tests.
 local-e2e-seed:
   just run_dbs -d
-  -just crates/macro_db_client/drop_db -y -f
+  -just crates/rox_db/rox_db_client/drop_db -y -f
   just initialize_dbs
   just tooling/seed_cli/local-e2e-smoke
 
@@ -129,14 +129,17 @@ stop-databases:
 import 'tooling/just/local_stack.just'
 import 'tooling/just/xtask.just'
 import 'tooling/just/check.just'
+import 'tooling/just/checks.just'
 import 'tooling/just/rust.just'
+import 'tooling/just/pptx.just'
+import 'tooling/just/qualifier.just'
 
 # Sets up local database
 setup_local_dbs:
   # run dbs detached
   just run_dbs -d
-  just crates/macro_db_client/create_db
-  just crates/macro_db_client/migrate_db
+  just crates/rox_db/rox_db_client/create_db
+  just crates/rox_db/rox_db_client/migrate_db
   @echo "Local databases initialized"
   {{ database_compose }} stop
 

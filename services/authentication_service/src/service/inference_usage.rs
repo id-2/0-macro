@@ -1167,7 +1167,7 @@ pub enum InferenceUsageError {
     #[error("invalid usage filter: {0}")]
     InvalidFilter(String),
     #[error("cross-domain API key usage is forbidden: {0}")]
-    CrossDomainKeyRejected(#[from] user_api_key::KeyDomainViolation),
+    CrossDomainKeyRejected(#[from] user_api_key_core::KeyDomainViolation),
     #[error("inference usage forbidden: {0}")]
     Forbidden(String),
     #[error("inference usage account not found: {0}")]

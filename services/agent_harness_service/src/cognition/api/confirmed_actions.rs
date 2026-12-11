@@ -4,8 +4,8 @@
 //! Each runs its confirmed tool (`SendConfirmedEmail`,
 //! `CreateConfirmedCalendarEvent`) as it is, so an agent's program does what
 //! the tool does - a Markdown email body, a chosen inbox, a reply in its
-//! thread, Rox documents as attachments; an event with guests, a
-//! conference or a Rox call - behind the same quoted confirmation. The
+//! thread, Macro documents as attachments; an event with guests, a
+//! conference or a Macro call - behind the same quoted confirmation. The
 //! email and calendar services refuse a program's direct send or create, so
 //! these and a review (`execution.reviews.create`) are the only ways a
 //! program gets an email out or an event onto a calendar.
@@ -19,11 +19,17 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use calendar_events::inbound::toolset::{CreateConfirmedCalendarEvent, ToolCalendarEvent};
-use email::inbound::toolset::{SendConfirmedEmail, SendEmailResponse};
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::GenericErrorResponse;
 use serde::de::DeserializeOwned;
+use shared_types::response::GenericErrorResponse;
+use {
+    calendar_events_inbound::toolset::CreateConfirmedCalendarEvent,
+    calendar_events_inbound::toolset::ToolCalendarEvent,
+};
+use {email_inbound::toolset::SendConfirmedEmail, email_inbound::toolset::SendEmailResponse};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[cfg(test)]
 mod test;
@@ -52,7 +58,7 @@ impl IntoResponse for ConfirmedActionError {
 /// itself refuses a blank confirmation.
 async fn run_confirmed<Tool, Context>(
     context: Context,
-    user: &MacroAuthorizationExtractor<DcsAuthorizationService, UserOrInternal>,
+    user: &RoxAuthorizationExtractor<DcsAuthorizationService, UserOrInternal>,
     body: &[u8],
 ) -> Result<Json<Tool::Output>, ConfirmedActionError>
 where
@@ -89,7 +95,7 @@ where
 #[tracing::instrument(skip_all, fields(user_id = %user.authorization.user.macro_user_id), err(Debug))]
 pub async fn send_confirmed_email(
     State(state): State<ApiContext>,
-    user: MacroAuthorizationExtractor<DcsAuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<DcsAuthorizationService, UserOrInternal>,
     body: Bytes,
 ) -> Result<Json<SendEmailResponse>, ConfirmedActionError> {
     run_confirmed::<SendConfirmedEmail, _>(
@@ -111,7 +117,7 @@ pub async fn send_confirmed_email(
 #[tracing::instrument(skip_all, fields(user_id = %user.authorization.user.macro_user_id), err(Debug))]
 pub async fn create_confirmed_calendar_event(
     State(state): State<ApiContext>,
-    user: MacroAuthorizationExtractor<DcsAuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<DcsAuthorizationService, UserOrInternal>,
     body: Bytes,
 ) -> Result<Json<ToolCalendarEvent>, ConfirmedActionError> {
     run_confirmed::<CreateConfirmedCalendarEvent, _>(

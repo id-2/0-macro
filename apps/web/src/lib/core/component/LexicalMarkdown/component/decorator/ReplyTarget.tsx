@@ -1,5 +1,6 @@
 import { projectRouteId } from '@app/features/projects/core/route';
 import { openProject } from '@app/features/projects/open-project';
+import { t } from '@app/lib/i18n';
 import {
   callDetailSearch,
   callDetailSearchCodec,
@@ -13,15 +14,16 @@ import {
   useMessageQuoteName,
   useMessageViewerOverride,
 } from '@core/messages/message-transport';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { openInNewSplitForMention } from '@core/util/openInNewSplit';
-import type { ReplyTargetDecoratorProps } from '@macro-inc/lexical-core';
+import type { ReplyTargetDecoratorProps } from '@rox-one/lexical-core';
 import { useBotsQuery } from '@queries/bots/bots';
 import { useChannelBotsQuery } from '@queries/channel/channel-bots';
 import { getBotDisplayName } from '@queries/messages/message-sender';
 import { useDocumentMetadataQuery } from '@queries/storage/document-metadata';
 import { createCallback } from '@solid-primitives/rootless';
-import { useContext } from 'solid-js';
+import { Skeleton } from '@ui/components/Skeleton';
+import { Show, useContext } from 'solid-js';
 import { match } from 'ts-pattern';
 import { openDocument } from '../core/BlockLink';
 import { QuoteReplyPreview } from './QuoteReplyPreview';
@@ -53,8 +55,13 @@ export function ReplyTarget(props: ReplyTargetDecoratorProps) {
           ? bots.data
           : []
     ) ||
-    getDisplayName(tryMacroId(props.senderId), {}) ||
+    getDisplayName(tryRoxId(props.senderId), {}) ||
     props.senderId;
+
+  // Bot names arrive with the bot list; until then the sender reads as its raw id.
+  const resolvingName = () =>
+    senderName() === props.senderId &&
+    (props.parent.type === 'channel' ? channelBots.isLoading : bots.isLoading);
 
   const target = ():
     | {
@@ -147,7 +154,11 @@ export function ReplyTarget(props: ReplyTargetDecoratorProps) {
 
   return (
     <QuoteReplyPreview
-      label={senderName()}
+      label={
+        <Show when={!resolvingName()} fallback={<ReplySenderSkeleton />}>
+          {senderName()}
+        </Show>
+      }
       text={props.displayText}
       ariaLabel={`Replying to ${senderName()}: ${props.displayText}`}
       disabled={!target()}
@@ -156,5 +167,13 @@ export function ReplyTarget(props: ReplyTargetDecoratorProps) {
         'data-reply-target-target-message-id': props.targetMessageId,
       }}
     />
+  );
+}
+
+function ReplySenderSkeleton() {
+  return (
+    <Skeleton.Root label={t('common.loading')} class="inline-flex align-middle">
+      <Skeleton.Line size="xs" width={56} />
+    </Skeleton.Root>
   );
 }

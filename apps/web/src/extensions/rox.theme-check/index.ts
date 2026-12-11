@@ -5,7 +5,7 @@ import {
   type ExtensionManifest,
   type Handler,
   type Host,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import { PreviewController } from './preview-controller';
 import manifest from './rox-extension.json';
 import { SettingsPage, ThemeCheckPanel } from './views';

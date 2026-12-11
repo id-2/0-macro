@@ -2,13 +2,13 @@ import {
   type DropdownOptions,
   literalListItems,
   validationReference,
-} from '@macro-inc/spreadsheet/data-validation';
+} from '@rox-one/spreadsheet/data-validation';
 import {
   type ComparisonOperator,
   type DataValidation,
   sqrefContains,
-} from '@macro-inc/spreadsheet/sheet-rules';
-import { typedNumber } from '@macro-inc/spreadsheet/typed-number';
+} from '@rox-one/spreadsheet/sheet-rules';
+import { typedNumber } from '@rox-one/spreadsheet/typed-number';
 import { formatCellAddress, parseCellAddress } from './spreadsheet-document';
 
 /** The validation rule of a cell: Excel applies one rule per cell. */
@@ -61,7 +61,7 @@ export type RangeValues = (
 /**
  * A list rule's choices: the items of a quoted list, or the values of a
  * range or a name that refers to one. Undefined when the list comes from a
- * formula Rox does not resolve, such as INDIRECT.
+ * formula Macro does not resolve, such as INDIRECT.
  */
 export function listItems(
   rule: DataValidation,
@@ -141,7 +141,7 @@ function compare(
 
 /**
  * Whether typed input satisfies a cell's rule, as Excel checks it when the
- * rule shows an error alert. Clearing a cell, formulas and rules Rox cannot
+ * rule shows an error alert. Clearing a cell, formulas and rules Macro cannot
  * evaluate (custom formulas, unresolved lists and bounds) are accepted.
  */
 export function validateInput(

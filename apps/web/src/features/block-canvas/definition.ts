@@ -10,6 +10,7 @@ import { catchToResult } from '@core/util/result';
 import { fetchFileDocumentOpenContext } from '@queries/storage/documentLoad/sync-document-context';
 import { makeFileFromBlob } from '@service-storage/util/makeFileFromBlob';
 import { err, ok } from 'neverthrow';
+import { CanvasSkeleton } from './component/CanvasSkeleton';
 import type { CanvasFile } from './core/document-format';
 import { loadCanvasDocument } from './queries/document';
 
@@ -17,9 +18,12 @@ export const definition = defineBlock({
   name: 'canvas',
   description: 'edit canvas',
   component: lazy(() => import('./component/Block')),
+  loading: CanvasSkeleton,
   accepted: {
     canvas: 'application/x-macro-canvas',
   },
+  // A deck is a canvas whose slides it opens on: same storage, sync and undo.
+  aliases: [{ name: 'slides', defaultFileName: 'New deck' }],
   liveTrackingEnabled: true,
   async load(source, intent, parentSpan) {
     if (source.type === 'dss') {
@@ -52,7 +56,7 @@ export const definition = defineBlock({
           owner: documentMetadata.owner,
           documentId: documentMetadata.documentId,
           documentVersionId: documentMetadata.documentVersionId.toString(),
-          // @ts-ignore: TODO: fix / replace @macro-inc/document-processing-job-types
+          // @ts-ignore: TODO: fix / replace @rox-one/document-processing-job-types
           fileType: documentMetadata.fileType,
         },
         fileName: documentMetadata.documentName,
@@ -62,7 +66,7 @@ export const definition = defineBlock({
           blockAcceptedFileExtensionToMimeType[
             documentMetadata.fileType ?? 'canvas'
           ],
-        // @ts-ignore: TODO: fix / replace @macro-inc/document-processing-job-types
+        // @ts-ignore: TODO: fix / replace @rox-one/document-processing-job-types
         metadata: documentMetadata,
       });
 

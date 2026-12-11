@@ -5,10 +5,13 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Json, Response},
 };
-use email::domain::backfill_jobs::BackfillJobAccess;
-use macro_authorization::{InternalOnly, MacroAuthorizationExtractor};
+use email_core::backfill_jobs::BackfillJobAccess;
 use sqlx::types::Uuid;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[derive(serde::Serialize, serde::Deserialize, Debug, ToSchema)]
 pub struct BackfillCancelParams {
@@ -19,7 +22,7 @@ pub struct BackfillCancelParams {
 #[tracing::instrument(skip(ctx))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    _: MacroAuthorizationExtractor<AuthorizationService, InternalOnly>,
+    _: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     Json(req_body): Json<BackfillCancelParams>,
 ) -> Result<Response, Response> {
     ctx.backfill_jobs

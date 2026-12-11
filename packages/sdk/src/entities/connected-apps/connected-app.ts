@@ -5,7 +5,7 @@ import type {
   ConnectedToolResult as ConnectedToolResultRecord,
 } from '../../../generated/agent-harness/types.gen';
 import { unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 import type { CodeExecution } from '../agent-sessions/code-execution';
 
 export type { ConnectedAppKind };
@@ -22,17 +22,20 @@ export type ConnectedToolResult = {
 
 /**
  * An app the session's agent was given: one the user connected through
- * Rox Connect (Slack, Linear, GitHub, Notion, Gmail, ...) or a custom MCP
+ * Macro Connect (Slack, Linear, GitHub, Notion, Gmail, ...) or a custom MCP
  * server they added. Read its tools, then call one.
  */
 export class ConnectedApp {
   private constructor(
-    private readonly client: MacroClient,
+    private readonly client: RoxClient,
     /** The running execution this app is reached through. */
     readonly execution: CodeExecution,
     /** `app` for a connected app, `custom` for a custom MCP server. */
     readonly kind: ConnectedAppKind,
-    /** The app's slug, e.g. `slack`, or the custom server's key. */
+    /**
+     * The app's slug, e.g. `slack`, or a custom MCP server's opaque id;
+     * find a custom server by `name`.
+     */
     readonly key: string,
     /** Display name, e.g. `Slack`. */
     readonly name: string,
@@ -40,7 +43,7 @@ export class ConnectedApp {
 
   /** The apps `execution`'s session agent was given. */
   static async list(
-    client: MacroClient,
+    client: RoxClient,
     execution: CodeExecution,
   ): Promise<ConnectedApp[]> {
     const records = unwrap(
@@ -58,7 +61,7 @@ export class ConnectedApp {
 
   /** @internal A handle for an app record the harness answered. */
   static fromRecord(
-    client: MacroClient,
+    client: RoxClient,
     execution: CodeExecution,
     record: ConnectedAppRecord,
   ): ConnectedApp {
@@ -74,10 +77,11 @@ export class ConnectedApp {
   /**
    * Find tools across every app the execution's agent was given, by
    * keywords matched against tool names and descriptions, best first (at
-   * most 20). `unsearched` lists apps whose tools could not be read.
+   * most 20). `unsearched` lists apps whose tools could not be read, or not
+   * within 5 seconds.
    */
   static async searchTools(
-    client: MacroClient,
+    client: RoxClient,
     execution: CodeExecution,
     query: string,
   ): Promise<{ matches: ConnectedTool[]; unsearched: ConnectedApp[] }> {
@@ -148,7 +152,7 @@ export class ConnectedApp {
 export class ConnectedTool {
   /** @internal */
   constructor(
-    private readonly client: MacroClient,
+    private readonly client: RoxClient,
     /** The app serving this tool. */
     readonly app: ConnectedApp,
     /** The tool's name on its server. */
@@ -161,7 +165,7 @@ export class ConnectedTool {
 
   /** @internal A handle for a tool record the harness answered. */
   static fromRecord(
-    client: MacroClient,
+    client: RoxClient,
     app: ConnectedApp,
     record: ConnectedToolRecord,
   ): ConnectedTool {

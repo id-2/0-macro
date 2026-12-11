@@ -158,7 +158,7 @@ describe('standalone website boundary', () => {
     const { write, inspect } = fixture();
     write(
       'package.json',
-      '{"dependencies":{"@macro-inc/ui":"*","shared":"workspace:*","app":"file:../web/src"}}'
+      '{"dependencies":{"@rox-one/ui":"*","shared":"workspace:*","app":"file:../web/src"}}'
     );
     expect(inspect().violations).toHaveLength(3);
     expect(
@@ -202,14 +202,14 @@ describe('standalone website boundary', () => {
     write(
       'src/main.tsx',
       `
-      export const demo = <iframe src="https://rox.one/live-editor/index.html" />;
+      export const demo = <iframe src="https://macro.com/live-editor/index.html" />;
       export const image = <img src="/shared-only.png" />;
     `
     );
     expect(inspect().violations).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          reference: 'https://rox.one/live-editor/index.html',
+          reference: 'https://macro.com/live-editor/index.html',
           reason: expect.stringContaining('authenticated app'),
         }),
         expect.objectContaining({

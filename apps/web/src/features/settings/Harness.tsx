@@ -1,7 +1,6 @@
-import { TutorialPill } from '@app/features/video-tutorials';
 import { useCodexAgentsAccess } from '@core/codex/flag';
 import { toast } from '@core/component/Toast/Toast';
-import { MACRO_HARNESS_NAME } from '@core/constant/macroAgent';
+import { ROX_HARNESS_NAME } from '@core/constant/macroAgent';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { ThrownResultError, thrownResultErrorHasCode } from '@core/util/result';
 import HardDrivesIcon from '@icon/system/regular/hard-drives.svg';
@@ -30,9 +29,9 @@ import {
   MachineSection,
 } from './components/connected-runtimes-section';
 import { CursorDefaultModel } from './components/cursor-default-model';
-import { LocalRuntimeCard } from './components/local-runtime-card';
 import { PendingRequestsSection } from './components/pending-requests-section';
 import { SettingsSearchTarget } from './components/settings-search-target';
+import { SettingsActionSkeleton } from './components/settings-skeletons';
 import { TeammateRuntimesSection } from './components/teammate-runtimes-section';
 import {
   COMPUTER_SETUP_PARAM,
@@ -41,7 +40,7 @@ import {
 } from './computers/primitives/setup-request';
 import { useTeamComputers } from './computers/primitives/team-computers';
 import { GetComputerEntry } from './computers/views/get-computer-entry';
-import { MacroComputers } from './computers/views/MacroComputers';
+import { RoxComputers } from './computers/views/RoxComputers';
 import {
   CURSOR_KEY_FORMAT_ERROR,
   CURSOR_KEY_PREFIX,
@@ -137,7 +136,6 @@ export function Harness(
     try {
       await deleteHarnessMutation.mutateAsync({ harnessId: current.id });
       setRemovingHarness(undefined);
-      toast.success('Machine removed');
     } catch (error) {
       if (thrownResultErrorHasCode(error, 'NOT_FOUND')) {
         // Already gone, e.g. removed elsewhere: the list just needs to catch up.
@@ -173,7 +171,7 @@ export function Harness(
     if (disconnectCursor.isPending) return;
     const confirmed = await confirmDialog({
       title: 'Disconnect Cursor?',
-      body: "Remove your Cursor connection from Rox? This removes Rox's copy of the API key but does not revoke it in Cursor.",
+      body: "Remove your Cursor connection from Macro? This removes Macro's copy of the API key but does not revoke it in Cursor.",
       confirmLabel: 'Disconnect',
       tone: 'danger',
     });
@@ -181,7 +179,6 @@ export function Harness(
     try {
       await disconnectCursor.mutateAsync();
       setCursorApiKey('');
-      toast.success('Cursor disconnected');
     } catch (error) {
       toast.failure(failureMessage(error, 'Failed to disconnect Cursor'));
     }
@@ -194,7 +191,6 @@ export function Harness(
           <SettingsPage
             title="Machines"
             description="Providers and machines your agents can run on."
-            signpost={<TutorialPill tutorial="roxd" class="mt-1 self-start" />}
             onBack={props.onBack}
             backLabel={props.backLabel ?? 'Agents'}
             actions={
@@ -214,7 +210,7 @@ export function Harness(
               harnesses={
                 harnessesQuery.isSuccess
                   ? harnessesQuery.data.filter(
-                      // A Rox computer is listed once, under Rox computers;
+                      // A Macro computer is listed once, under Macro computers;
                       // with that section off it stays an ordinary machine.
                       // An agent teammate's computer is never one: people
                       // message the agent instead.
@@ -239,12 +235,11 @@ export function Harness(
               canRemoveShared={isTeamOwner()}
               onRemove={setRemovingHarness}
             />
-            <MacroComputers
+            <RoxComputers
               harnesses={harnesses()}
               buying={buyingComputer()}
               onBuyingChange={setBuyingComputer}
             />
-            <LocalRuntimeCard />
             <div>
               <h2 class="mb-3 px-6 text-sm font-semibold text-ink">
                 Built-in machines
@@ -257,15 +252,15 @@ export function Harness(
                   <div class="min-w-0 flex-1">
                     <div class="flex min-h-5 items-start justify-between gap-3">
                       <h2 class="min-w-0 text-sm/5 font-medium text-ink">
-                        {MACRO_HARNESS_NAME}
+                        {ROX_HARNESS_NAME}
                       </h2>
                       <span class="inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-md bg-success-bg px-2 text-[11px]/none font-medium text-success">
                         Built in
                       </span>
                     </div>
                     <p class="mt-1 text-sm text-ink-muted">
-                      Rox in house fast and powerful agent. Uses official Rox
-                      tools and MCPs to get the job done.
+                      Macro in house fast and powerful agent. Uses official
+                      Macro tools and MCPs to get the job done.
                     </p>
                   </div>
                 </MachineSection>
@@ -286,7 +281,7 @@ export function Harness(
                       </Show>
                     </div>
                     <p class="mt-1 text-sm text-ink-muted">
-                      Bring your own Cursor subscription to Rox. Manage Cursor
+                      Bring your own Cursor subscription to Macro. Manage Cursor
                       Cloud sessions directly in the app.
                     </p>
 
@@ -296,11 +291,17 @@ export function Harness(
                         !cursorStatus.isPlaceholderData
                       }
                       fallback={
-                        <p class="mt-4 text-xs text-ink-muted">
-                          {cursorStatus.isError
-                            ? 'Could not load your Cursor connection. Try refreshing this page.'
-                            : 'Loading…'}
-                        </p>
+                        <Show
+                          when={cursorStatus.isError}
+                          fallback={
+                            <SettingsActionSkeleton label="Loading Cursor connection" />
+                          }
+                        >
+                          <p class="mt-4 text-xs text-ink-muted">
+                            Could not load your Cursor connection. Try
+                            refreshing this page.
+                          </p>
+                        </Show>
                       }
                     >
                       <Show
@@ -342,8 +343,8 @@ export function Harness(
                               </Button>
                             </div>
                             <p class="text-xs text-ink-extra-muted">
-                              Create an API key in Cursor and paste it here. Rox
-                              stores it encrypted.
+                              Create an API key in Cursor and paste it here.
+                              Macro stores it encrypted.
                             </p>
                           </div>
                         }
@@ -364,8 +365,8 @@ export function Harness(
 
                         <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
                           <p class="flex-1 basis-56 text-xs text-ink-extra-muted">
-                            Disconnecting removes Rox's copy of the key but does
-                            not revoke it in Cursor.
+                            Disconnecting removes Macro's copy of the key but
+                            does not revoke it in Cursor.
                           </p>
                           <Button
                             type="button"
@@ -529,7 +530,7 @@ function HarnessRemoveDialog(props: {
         <Panel.Body class="p-5">
           <Dialog.Description class="text-sm leading-5 text-ink-muted">
             Agents using this machine will stop running until it's reconnected.
-            roxd on it will need to pair again.
+            macrod on it will need to pair again.
           </Dialog.Description>
         </Panel.Body>
         <Panel.Footer class="justify-end gap-2 px-5 py-3">

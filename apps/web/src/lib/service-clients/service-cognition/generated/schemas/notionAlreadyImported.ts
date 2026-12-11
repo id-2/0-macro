@@ -11,8 +11,8 @@
 export interface NotionAlreadyImported {
   /** The teammate who imported it, by email. */
   by: string;
-  /** The Rox entity it became. */
+  /** The Macro entity it became. */
   entityId: string;
-  /** That entity's type (`md`, `project`). */
+  /** That entity's type (`md`, `project`, `database`). */
   entityType: string;
 }

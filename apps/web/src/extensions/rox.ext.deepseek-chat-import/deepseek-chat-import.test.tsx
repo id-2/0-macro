@@ -1,5 +1,5 @@
-import type { ExtensionManifest } from '@macro-inc/extension-sdk';
-import { createTestHost } from '@macro-inc/extension-sdk/testing';
+import type { ExtensionManifest } from '@rox-one/extension-sdk';
+import { createTestHost } from '@rox-one/extension-sdk/testing';
 import { describe, expect, it } from 'vitest';
 import { inspectZipCentralDirectory, isSafeZipPath } from './archive-guard';
 import extensionModule from './index';

@@ -4,25 +4,32 @@
 
 use std::{sync::Arc, time::Duration};
 
-use agent::{Message, PredefinedModel};
-use ai_billing::{AiAdmissionError, AiAdmissionService};
-use ai_usage::{AiFeature, UsageContext, UsageRecorder};
+use agent_loop::{Message, PredefinedModel};
 use document_sub_type::DocumentSubType;
 use futures::StreamExt as _;
-use macro_user_id::user_id::MacroUserIdStr;
-use models_search::channel::ChannelNameSearchRequest;
-use models_search::unified::{
+use rox_user_id::user_id::RoxUserIdStr;
+use rootcause::compat::IntoRootcause as _;
+use search_service_client::SearchServiceClient;
+use search_types::channel::ChannelNameSearchRequest;
+use search_types::unified::{
     UnifiedSearchIndex, UnifiedSearchRequest, UnifiedSearchResponseItem,
     entity_filters_from_include,
 };
-use models_search::{MatchType, SearchOn, TermMatching};
-use rootcause::compat::IntoRootcause as _;
-use scheduled_action::domain::drafts::finding::{
-    DraftCall, DraftCallError, ItemKind, NameAnswer, NameAnswers, NameAsked, NameLookupError,
-    NameMatch, same_name,
+use search_types::{MatchType, SearchOn, TermMatching};
+use {ai_billing_core::AiAdmissionError, ai_billing_core::AiAdmissionService};
+use {ai_usage_core::AiFeature, ai_usage_core::UsageContext, ai_usage_core::UsageRecorder};
+use {
+    scheduled_action_core::drafts::finding::DraftCall,
+    scheduled_action_core::drafts::finding::DraftCallError,
+    scheduled_action_core::drafts::finding::ItemKind,
+    scheduled_action_core::drafts::finding::NameAnswer,
+    scheduled_action_core::drafts::finding::NameAnswers,
+    scheduled_action_core::drafts::finding::NameAsked,
+    scheduled_action_core::drafts::finding::NameLookupError,
+    scheduled_action_core::drafts::finding::NameMatch,
+    scheduled_action_core::drafts::finding::same_name,
 };
-use scheduled_action::domain::ports::{DraftModel, NameLookups};
-use search_service_client::SearchServiceClient;
+use {scheduled_action_core::ports::DraftModel, scheduled_action_core::ports::NameLookups};
 
 #[cfg(test)]
 mod test;
@@ -42,7 +49,7 @@ const ITEMS_PER_NAME: i64 = 25;
 /// How many names are searched at once.
 const NAMES_AT_ONCE: usize = 4;
 /// What a channel name search wraps the matched words in.
-const HIGHLIGHT_TAGS: [&str; 2] = ["<macro_em>", "</macro_em>"];
+const HIGHLIGHT_TAGS: [&str; 2] = ["<rox_em>", "</rox_em>"];
 
 /// Draft model calls on the router, billed as the owner's automation usage.
 pub(super) struct RouterDraftModels {
@@ -53,16 +60,16 @@ pub(super) struct RouterDraftModels {
 // Object-safe (`async_trait`): the drafter holds it as `Arc<dyn DraftModel>`.
 #[async_trait::async_trait]
 impl DraftModel for RouterDraftModels {
-    async fn admit(&self, owner: &MacroUserIdStr<'static>) -> Result<(), AiAdmissionError> {
+    async fn admit(&self, owner: &RoxUserIdStr<'static>) -> Result<(), AiAdmissionError> {
         self.admission.admit(owner, AiFeature::Automation).await
     }
 
     async fn complete(
         &self,
-        owner: &MacroUserIdStr<'static>,
+        owner: &RoxUserIdStr<'static>,
         call: DraftCall<'_>,
     ) -> Result<String, DraftCallError> {
-        agent::complete_with_history_and_params(
+        agent_loop::complete_with_history_and_params(
             PredefinedModel::Fast.to_string(),
             call.system,
             vec![Message::user(call.prompt.to_owned())],
@@ -145,6 +152,7 @@ impl SearchNames {
                 // A name is a strict AND of its words, never a passage match.
                 term_matching: TermMatching::All,
                 collapse: Some(true),
+                time_zone: None,
             };
             Some(
                 self.client
@@ -288,7 +296,7 @@ impl NameLookups for SearchNames {
 
     async fn look_up(
         &self,
-        owner: &MacroUserIdStr<'static>,
+        owner: &RoxUserIdStr<'static>,
         names: &[NameAsked],
     ) -> Result<NameAnswers, NameLookupError> {
         // One deadline for every name, so a name answered in time is kept

@@ -88,7 +88,7 @@ it.each(['pending', 'cancelled', 'denied'] as const)(
 it('lets a reviewer approve a request from the denied document screen without opening the file', () => {
   const request = {
     id: 'request',
-    requesterId: 'macro|requester@rox.one',
+    requesterId: 'macro|requester@macro.com',
     requestedLevel: 'view' as const,
     status: 'pending' as const,
     revision: 1,
@@ -120,7 +120,7 @@ it('lets a reviewer approve a request from the denied document screen without op
 it('preserves a reviewer’s selected grant level through a background request refresh', () => {
   const request = {
     id: 'request',
-    requesterId: 'macro|requester@rox.one',
+    requesterId: 'macro|requester@macro.com',
     requestedLevel: 'edit' as const,
     status: 'pending' as const,
     revision: 1,
@@ -167,7 +167,9 @@ it('decides the denied document screen from its own request state, not a cached 
       onAccessGranted={onAccessGranted}
     />
   ));
-  expect(view.getByText('Loading access requests…')).toBeTruthy();
+  expect(
+    view.getByRole('status', { name: 'Loading access requests' })
+  ).toBeTruthy();
   expect(view.queryByText('Access requested')).toBeNull();
   expect(onAccessGranted).not.toHaveBeenCalled();
   fake.setState((current) => ({ ...current, accessLevel: null, mine: null }));

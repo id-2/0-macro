@@ -61,7 +61,7 @@ async function searchFindsThread(
   const hit = (text: string) => ({
     message_id: withText(messages, text).db_id,
     highlight: {
-      content: [text.replace('zeppelin', '<macro_em>zeppelin</macro_em>')],
+      content: [text.replace('zeppelin', '<rox_em>zeppelin</rox_em>')],
     },
     pretty_sender: 'Grace',
     sender: 'grace@example.com',
@@ -145,7 +145,7 @@ for (const provider of PROVIDERS) {
       mailbox,
     }) => {
       const { threadId, messages } = await searchFindsThread(page, mailbox);
-      await page.getByRole('button', { name: /^Show more/ }).click();
+      await page.getByRole('button', { name: 'Show 2 matches' }).click();
       await page.getByText(THIRD).last().click();
       did('AX-056', 'F-052');
 

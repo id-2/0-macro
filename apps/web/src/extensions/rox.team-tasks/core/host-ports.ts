@@ -3,7 +3,7 @@
  * declare. They are requested from the SDK owner (see README, Requests R1, R2).
  * Until they land, a missing call fails with `host_unavailable`, never silently.
  */
-import type { CallErrorCode, Host, ObjectRef } from '@macro-inc/extension-sdk';
+import type { CallErrorCode, Host, ObjectRef } from '@rox-one/extension-sdk';
 
 export class ExtensionHostError extends Error {
   override readonly name = 'ExtensionError';

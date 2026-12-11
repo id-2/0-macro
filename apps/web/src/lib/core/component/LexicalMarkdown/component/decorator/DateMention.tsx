@@ -1,12 +1,13 @@
 import { DatePicker } from '@core/component/DatePicker';
 import {
+  formatMentionLabel,
   formatRelativeDay,
   formatTooltipDate,
   parseMentionDate,
 } from '@core/util/dateParser';
 import ClockIcon from '@icon/system/regular/clock.svg';
-import type { DateMentionDecoratorProps } from '@macro-inc/lexical-core';
-import { $isDateMentionNode } from '@macro-inc/lexical-core';
+import type { DateMentionDecoratorProps } from '@rox-one/lexical-core';
+import { $isDateMentionNode } from '@rox-one/lexical-core';
 import {
   $getNodeByKey,
   COMMAND_PRIORITY_NORMAL,
@@ -30,9 +31,9 @@ export function DateMention(props: DateMentionDecoratorProps) {
   const [hovered, setHovered] = createSignal(false);
   let mentionRef!: HTMLSpanElement;
 
-  const displayFormat = createMemo(() => {
-    return formatRelativeDay(parseMentionDate(props.date));
-  });
+  const displayFormat = createMemo(() =>
+    formatMentionLabel(props.date, props.displayFormat)
+  );
 
   const isSelectedAsNode = () => {
     const sel = selection();

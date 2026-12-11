@@ -1,4 +1,4 @@
-import type { ResourceLifetime } from '@macro-inc/email-renderer/browser';
+import type { ResourceLifetime } from '@rox-one/email-renderer/browser';
 import { createRoot, createSignal } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { message } from '../tests/messages';
@@ -117,7 +117,7 @@ describe('independent email body', () => {
       const [value, setValue] = createSignal(
         message('one', {
           body_html_sanitized:
-            '<p>Hello <a href="mailto:person@example.com">Person</a></p><div class="macro_quote">Quoted thread</div>',
+            '<p>Hello <a href="mailto:person@example.com">Person</a></p><div class="rox_quote">Quoted thread</div>',
           body_replyless: '<p>Hello Person</p>',
         })
       );
@@ -166,7 +166,7 @@ describe('independent email body', () => {
     expect(revoke).toHaveBeenCalledWith('blob:email');
     expect(disconnect).toHaveBeenCalled();
   });
-  it('loads Rox pixels only when the copy may count an open', async () => {
+  it('loads Macro pixels only when the copy may count an open', async () => {
     vi.stubGlobal(
       'ResizeObserver',
       class {

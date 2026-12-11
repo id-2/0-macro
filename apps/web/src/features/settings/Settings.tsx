@@ -3,6 +3,10 @@ import {
   ViewShell,
   ViewSidebar,
 } from '@app/components/view-shell';
+import {
+  useCalendarTeamSharingFlag,
+  useCalendarTimeZoneSettingFlag,
+} from '@app/features/calendar/hooks/use-calendar-ui-flag';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { t } from '@app/lib/i18n';
 import {
@@ -12,7 +16,11 @@ import {
 import { MobileTopEdgeFade } from '@components/app/mobile/MobileEdgeFade';
 import { PillTabs } from '@components/app/mobile/PillTabs';
 import { SplitPanel } from '@components/app/split-panel';
-import { enableMacroComputers } from '@core/constant/featureFlags';
+import {
+  enableAgentNotifications,
+  enableConversationDefaults,
+  enableWhatsappLinked,
+} from '@core/constant/featureFlags';
 import {
   type SettingsTab,
   useSettingsState,
@@ -23,14 +31,22 @@ import {
   useSettingsTabs,
 } from '@core/constant/settingsTabsConfig';
 import { registerHotkey, useHotkeyDOMScope } from '@core/hotkey/hotkeys';
-import type { ValidHotkey } from '@core/hotkey/types';
+import { setActiveScope } from '@core/hotkey/state';
 import { isMobile } from '@core/mobile/isMobile';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
-import { activeTabId, setActiveTabId } from '@core/signal/settingsTab';
+import {
+  activeTabId,
+  setActiveTabId,
+  setSettingsTarget,
+  settingsTarget,
+} from '@core/signal/settingsTab';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { isPlatform } from '@core/util/platform';
 import { useOutlookAvailable } from '@queries/auth/outlook-link';
+import { useRoxComputersRollout } from '@queries/computers/computers';
 import { useSearchParams } from '@solidjs/router';
 import {
+  createEffect,
   createMemo,
   createRenderEffect,
   createSignal,
@@ -48,6 +64,7 @@ import {
   parseComputerSetupParam,
   requestComputerSetup,
 } from './computers/primitives/setup-request';
+import { useMobileSettings } from './context/mobile-settings';
 import {
   type SettingsSearchResult,
   searchSettings,
@@ -83,9 +100,10 @@ export function SettingsPanelComponentWrapper() {
 
 /** Old settings URLs still open their section, over the restored app surface. */
 function MobileSettingsDeepLink() {
-  const params = useParams<{ tab?: string }>();
+  const params = useParams<{ tab?: string; teamId?: string }>();
+  const mobileSettings = useMobileSettings();
   const [searchParams] = useSearchParams();
-  const { openSettings, restoreMobileDeepLink } = useSettingsState();
+  const { restoreMobileDeepLink } = useSettingsState();
 
   onMount(() => {
     // Restoring the app surface drops the URL, so a computer setup link is
@@ -94,7 +112,11 @@ function MobileSettingsDeepLink() {
       searchParams[COMPUTER_SETUP_PARAM]
     );
     if (computerId) requestComputerSetup(computerId);
-    openSettings(settingsSlugToTab(params.tab ?? '') ?? 'Account');
+    setSettingsTarget(undefined);
+    mobileSettings.openSettings(
+      settingsSlugToTab(params.tab ?? '') ?? 'Account',
+      params.teamId
+    );
     restoreMobileDeepLink();
   });
 
@@ -107,14 +129,20 @@ type SettingsPanelProps = {
 
 export function SettingsPanel(props: SettingsPanelProps) {
   const { closeSettings, activeTabId, selectTab } = useSettingsState();
+  const params = useParams<{ teamId?: string }>();
   const splitNavigate = useSplitNavigate();
   const { groups, searchGroups } = useSettingsTabs();
   const navGroups = useTeamSettingsGroups(groups);
   // Hotkeys and touch pills follow the visible nav, which hides team pages
   // from people without a team.
   const navTabs = createMemo(() => navGroups().flatMap((group) => group.items));
+  const agentNotifications = useFeatureFlag(enableAgentNotifications);
+  const whatsappLinked = useFeatureFlag(enableWhatsappLinked);
+  const conversationDefaults = useFeatureFlag(enableConversationDefaults);
+  const calendarTimeZone = useCalendarTimeZoneSettingFlag();
+  const calendarTeamSharing = useCalendarTeamSharingFlag();
   const outlook = useOutlookAvailable();
-  const macroComputers = useFeatureFlag(enableMacroComputers);
+  const macroComputers = useRoxComputersRollout();
 
   const activeNavigationTab = activeTabId;
 
@@ -125,6 +153,12 @@ export function SettingsPanel(props: SettingsPanelProps) {
     searchSettings(searchGroups(), searchQuery(), {
       outlook: outlook(),
       macroComputers: macroComputers().enabled,
+      desktopDownload: !isPlatform('desktop'),
+      agentNotifications: agentNotifications().enabled,
+      whatsappLinked: whatsappLinked().enabled,
+      calendarTimeZone: calendarTimeZone(),
+      calendarTeamSharing: calendarTeamSharing(),
+      conversationDefaults: conversationDefaults().enabled,
     })
   );
 
@@ -134,14 +168,28 @@ export function SettingsPanel(props: SettingsPanelProps) {
   const [attachHotkeys, settingsHotkeyScope] = useHotkeyDOMScope('settings');
   let settingsContainerRef: HTMLDivElement | undefined;
 
+  // Drop any prior search hit when an external target takes over so clearing
+  // the target at the end of its reveal window does not jump back to it, and
+  // keep the settings hotkey scope active even while a lazy target loads.
+  createEffect(() => {
+    if (!settingsTarget()) return;
+    setSearchSelection(undefined);
+    if (
+      settingsContainerRef?.getAttribute('data-hotkey-scope') ===
+      settingsHotkeyScope
+    ) {
+      setActiveScope(settingsHotkeyScope);
+    }
+  });
+
   onMount(() => {
     if (!settingsContainerRef) return;
     attachHotkeys(settingsContainerRef);
     // Activate the "settings" hotkey scope immediately so Escape (and the
-    // other settings hotkeys) work as soon as the panel opens, rather than
-    // only after the user clicks into it (the scope only activates on
-    // `focusin`).
-    settingsContainerRef.focus();
+    // other settings hotkeys) work as soon as the panel opens — including
+    // while a lazy target is still loading without moving DOM focus.
+    setActiveScope(settingsHotkeyScope);
+    if (!settingsTarget()) settingsContainerRef.focus();
   });
 
   function handleEscapeKey() {
@@ -170,34 +218,6 @@ export function SettingsPanel(props: SettingsPanelProps) {
     });
   };
 
-  // Helper to navigate to a tab by index
-  function navigateToTabIndex(index: number): boolean {
-    const tabs = navTabs();
-    if (index >= 0 && index < tabs.length) {
-      const tab = tabs[index];
-      if (tab) {
-        selectRoutedTab(tab.tab);
-        return true;
-      }
-    }
-    return false;
-  }
-
-  // Register number keys 1-9 for direct tab navigation
-  for (let i = 1; i <= 9; i++) {
-    const keyNum = i;
-    function handleNumberKey() {
-      return navigateToTabIndex(keyNum - 1);
-    }
-    registerHotkey({
-      description: () => t('settingsNav.goToTab', { number: keyNum }),
-      hotkey: `${keyNum}` as ValidHotkey,
-      keyDownHandler: handleNumberKey,
-      scopeId: settingsHotkeyScope,
-      hide: true,
-    });
-  }
-
   const handleTabChange = (value: string) => {
     if (navTabs().some((tab) => tab.tab === value)) {
       selectRoutedTab(value as SettingsTab);
@@ -216,7 +236,7 @@ export function SettingsPanel(props: SettingsPanelProps) {
             searchSelection()?.tab === tab() ? searchSelection() : undefined
           }
         >
-          <SettingsTabContent tab={tab()} />
+          <SettingsTabContent tab={tab()} teamId={params.teamId} />
         </SettingsSearchTarget>
       )}
     </Show>

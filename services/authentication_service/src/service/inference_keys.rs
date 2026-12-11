@@ -503,7 +503,7 @@ pub enum InferenceKeyError {
     #[error("fresh user verification is required before revealing a one-time inference key")]
     ReauthRequired,
     #[error("cross-domain API key usage is forbidden: {0}")]
-    CrossDomainKeyRejected(#[from] user_api_key::KeyDomainViolation),
+    CrossDomainKeyRejected(#[from] user_api_key_core::KeyDomainViolation),
     #[error("invalid inference key request: {0}")]
     InvalidInput(String),
     #[error("inference key forbidden: {0}")]
@@ -548,13 +548,13 @@ impl InferenceKeyError {
 
 /// Validate that a Bearer credential presented to the model inference gateway is not a Rox app API key.
 pub fn validate_bearer_for_inference(presented: &str) -> Result<(), InferenceKeyError> {
-    user_api_key::validate_inference_bearer_not_app_api_key(presented)
+    user_api_key_core::validate_inference_bearer_not_app_api_key(presented)
         .map_err(InferenceKeyError::CrossDomainKeyRejected)
 }
 
 /// Validate that a credential presented in `x-macro-user-api-key` is not an OmniRoute inference key.
 pub fn validate_app_header_not_inference_key(presented: &str) -> Result<(), InferenceKeyError> {
-    user_api_key::validate_app_api_key_not_inference_key(presented)
+    user_api_key_core::validate_app_api_key_not_inference_key(presented)
         .map_err(InferenceKeyError::CrossDomainKeyRejected)
 }
 
@@ -1965,23 +1965,23 @@ mod tests {
         let service = InferenceKeyService::new(client);
 
         // 1. Cross-domain rejection between Rox app API keys and OmniRoute inference Bearer keys.
-        let app_key = user_api_key::domain::models::UserApiKey::generate();
+        let app_key = user_api_key_core::models::UserApiKey::generate();
         assert!(matches!(
             validate_bearer_for_inference(app_key.expose()),
             Err(InferenceKeyError::CrossDomainKeyRejected(
-                user_api_key::KeyDomainViolation::AppApiKeyInInferenceBearer
+                user_api_key_core::KeyDomainViolation::AppApiKeyInInferenceBearer
             ))
         ));
         assert!(matches!(
             validate_app_header_not_inference_key("sk-rox-0123456789abcdef"),
             Err(InferenceKeyError::CrossDomainKeyRejected(
-                user_api_key::KeyDomainViolation::InferenceKeyInAppApiHeader
+                user_api_key_core::KeyDomainViolation::InferenceKeyInAppApiHeader
             ))
         ));
         assert!(matches!(
             validate_app_header_not_inference_key("ROX_secret_default_1_abcdef123456"),
             Err(InferenceKeyError::CrossDomainKeyRejected(
-                user_api_key::KeyDomainViolation::InferenceKeyInAppApiHeader
+                user_api_key_core::KeyDomainViolation::InferenceKeyInAppApiHeader
             ))
         ));
 

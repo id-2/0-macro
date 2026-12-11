@@ -1,9 +1,12 @@
 use crate::api::context::AuthorizationService;
 use axum::{Extension, Json, extract::Path, http::StatusCode, response::IntoResponse};
-use macro_authorization::{InternalOnly, MacroAuthorizationExtractor};
-use model::document::DocumentBasic;
-use model::response::GenericErrorResponse;
 use serde::Deserialize;
+use shared_types::document::DocumentBasic;
+use shared_types::response::GenericErrorResponse;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[derive(Deserialize)]
 pub struct Params {
@@ -28,7 +31,7 @@ pub struct Params {
     )]
 #[tracing::instrument(skip(document_basic, _auth))]
 pub async fn get_document_basic_handler(
-    _auth: MacroAuthorizationExtractor<AuthorizationService, InternalOnly>,
+    _auth: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     Extension(document_basic): Extension<DocumentBasic>,
     Path(Params { document_id }): Path<Params>,
 ) -> impl IntoResponse {

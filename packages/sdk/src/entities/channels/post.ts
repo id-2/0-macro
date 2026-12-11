@@ -1,6 +1,7 @@
 import type { RichMessage } from '../../mentions';
-import { MacroError, unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import { RoxError, unwrap } from '../../utils';
+import type { RoxClient } from '../../utils/client';
+import type { StaticAudio } from '../audio/audio';
 import type { Document } from '../documents/document';
 import type { StaticImage } from '../images/image';
 import type { Channel } from './channel';
@@ -10,8 +11,10 @@ import type { Thread } from './thread';
 export type PostOptions = {
   /** Static images, shown inline. */
   images?: StaticImage[];
-  /** Rox documents, shown as file chips. */
+  /** Macro documents, shown as file chips. */
   documents?: Document[];
+  /** Audio files from `macro.audio.upload()`, played inline like a voice memo. */
+  audio?: StaticAudio[];
   /**
    * Post without notifying anyone, mentioned people included: no push, email
    * or inbox entry. The message still appears in the channel for everyone.
@@ -38,10 +41,10 @@ export type PostOptions = {
  * can't disagree.
  */
 export async function postToChannel(
-  client: MacroClient,
+  client: RoxClient,
   target: Channel | Thread,
   body: RichMessage,
-  { images = [], documents = [], silent = false }: PostOptions = {},
+  { images = [], documents = [], audio = [], silent = false }: PostOptions = {},
 ): Promise<string> {
   const { channelId, thread } = resolve(target);
   const notification_policy = silent ? 'Silent' : 'Default';
@@ -64,6 +67,10 @@ export async function postToChannel(
               entity_type: DOCUMENT,
               entity_id: document.id,
             })),
+            ...audio.map((clip) => ({
+              entity_type: STATIC_AUDIO,
+              entity_id: clip.id,
+            })),
           ],
           thread_id: thread?.rootId ?? null,
           nonce: crypto.randomUUID(),
@@ -74,8 +81,8 @@ export async function postToChannel(
     return id;
   }
 
-  if (images.length > 0 || documents.length > 0) {
-    throw new MacroError(
+  if (images.length > 0 || documents.length > 0 || audio.length > 0) {
+    throw new RoxError(
       'a user-owned bot can only post via the channel webhook endpoint, which ' +
         'does not support attachments — use a team-owned bot, or requestedAs(user), ' +
         'to attach images or documents',
@@ -83,7 +90,7 @@ export async function postToChannel(
   }
 
   if (thread) {
-    throw new MacroError(
+    throw new RoxError(
       'a user-owned bot can only post via the channel webhook endpoint, which ' +
         'does not support threads — use a team-owned bot, or requestedAs(user), ' +
         'to reply in a thread',
@@ -110,8 +117,11 @@ export async function postToChannel(
 /** Attachment type of an image in static file storage. */
 const STATIC_IMAGE = 'static/image';
 
-/** Attachment type of a Rox document. */
+/** Attachment type of a Macro document. */
 const DOCUMENT = 'document';
+
+/** Attachment type of audio in static file storage, played inline. */
+const STATIC_AUDIO = 'static/audio';
 
 /** Split a target into the channel to post in and the thread to post under. */
 function resolve(target: Channel | Thread): {
@@ -130,7 +140,7 @@ function resolve(target: Channel | Thread): {
  * team-owned — a team-owned bot's participant row grants its role in any
  * channel, so membership alone is enough there too.
  */
-async function hasEntityAccess(client: MacroClient): Promise<boolean> {
+async function hasEntityAccess(client: RoxClient): Promise<boolean> {
   if (client.authConfig.type !== 'bot' || client.hasActingUser()) return true;
   const { owner } = await client.selfBot();
   return owner?.type === 'team';

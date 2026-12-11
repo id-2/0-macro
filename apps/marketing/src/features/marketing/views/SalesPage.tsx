@@ -7,7 +7,7 @@ import { HomepageTrustBadges } from '../components/HomepageTrustBadges';
 import { DemoBookingInline } from '../components/sales/DemoBookingInline';
 import { SalesCalculator } from '../components/sales/SalesCalculator';
 import { formatWholeUsd } from '../core/sales-savings';
-import { MACRO_SEAT_CENTS } from '../core/savings-calculator';
+import { ROX_SEAT_CENTS } from '../core/savings-calculator';
 import '../components/homepage-scroll-cue.css';
 import '../components/homepage-unification.css';
 import '../components/workspace-story.css';
@@ -56,7 +56,7 @@ function bookDemo(event: MouseEvent, buttonName: string) {
 
 export function RouteTour() {
   setPageSeo({
-    title: 'Rox — Email, Docs, Tasks, and Agents in One App',
+    title: 'Macro — Email, Docs, Tasks, and Agents in One App',
     description:
       'Replace Notion, Linear, and Superhuman with one workspace for email, chat, documents, tasks, CRM, and agents. Book a demo.',
     path: '/tour',
@@ -78,7 +78,7 @@ export function RouteTour() {
                     for your entire company.
                   </>
                 }
-                description={`Email, chat, documents, tasks, CRM, and agents in one workspace, for ${formatWholeUsd(MACRO_SEAT_CENTS)} a seat.`}
+                description={`Email, chat, documents, tasks, CRM, and agents in one workspace, for ${formatWholeUsd(ROX_SEAT_CENTS)} a seat.`}
                 action={
                   <div class="homepage-hero-action mt-6 flex justify-center pb-5">
                     <a
@@ -138,7 +138,7 @@ export function RouteTour() {
             <TourHeading
               id="savings-title"
               title="One subscription instead of many."
-              description="Choose your team size and the tools you pay for today. Every Rox plan includes every module."
+              description="Choose your team size and the tools you pay for today. Every Macro plan includes every module."
             />
             <SalesCalculator
               onBook={(event) => bookDemo(event, 'tour_calculator_book_demo')}

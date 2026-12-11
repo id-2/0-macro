@@ -4,7 +4,7 @@ import type {
   WebSearchTopic,
 } from '../../../generated/cognition/types.gen';
 import { unwrap } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import type { RoxClient } from '../../utils/client';
 
 export type { WebFetchResponse, WebSearchResult, WebSearchTopic };
 
@@ -42,7 +42,7 @@ export interface WebFetchOptions {
  * JavaScript, may fail to fetch with `fetch_failed`.
  */
 export class WebNamespace {
-  constructor(private readonly client: MacroClient) {}
+  constructor(private readonly client: RoxClient) {}
 
   /**
    * Search the public web; returns title, URL and a query-relevant snippet per

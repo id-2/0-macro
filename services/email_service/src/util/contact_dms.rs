@@ -5,16 +5,15 @@
 //! colleagues at their work domain and to the people they email most. Creation
 //! is idempotent and best-effort: a failure never fails the sync that triggered it.
 
-use channels::{
-    domain::{
-        dm::ensure_dms_for_joining_member, ports::ChannelService, service::ChannelServiceImpl,
-    },
-    outbound::pg_channels_repo::PgChannelsRepo,
-};
+use channels_outbound::pg_channels_repo::PgChannelsRepo;
+use email_types::service::link::Link;
 use generic_email_domains::is_generic_email_domain;
-use macro_user_id::user_id::MacroUserIdStr;
-use models_email::service::link::Link;
+use rox_user_id::user_id::RoxUserIdStr;
 use sqlx::PgPool;
+use {
+    channels_core::dm::ensure_dms_for_joining_member, channels_core::ports::ChannelService,
+    channels_core::service::ChannelServiceImpl,
+};
 
 #[cfg(test)]
 mod test;
@@ -55,10 +54,10 @@ pub(crate) fn colleague_emails(own_email: &str, emails: &[String]) -> Vec<String
 /// addresses and the owner's own address are skipped.
 async fn ensure_dms_with(db: &PgPool, link: &Link, emails: impl IntoIterator<Item = String>) {
     let own_email = link.email_address.0.as_ref().to_ascii_lowercase();
-    let roster: Vec<MacroUserIdStr<'static>> = emails
+    let roster: Vec<RoxUserIdStr<'static>> = emails
         .into_iter()
         .filter(|email| *email != own_email)
-        .filter_map(|email| MacroUserIdStr::try_from_email(&email).ok())
+        .filter_map(|email| RoxUserIdStr::try_from_email(&email).ok())
         .filter(|contact| *contact != link.macro_id)
         .collect();
     if roster.is_empty() {

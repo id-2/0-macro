@@ -10,7 +10,7 @@ import { channelReplyInputOffsetX } from '@channel/Thread/utils/thread-rail-geom
 import { StaticMarkdownContext } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
 import { toast } from '@core/component/Toast/Toast';
 import type { MessageActions } from '@core/messages/types';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import CaretDown from '@icon/system/regular/caret-down.svg';
 import CaretRight from '@icon/system/regular/caret-right.svg';
 import {
@@ -229,7 +229,7 @@ export function DiscussionThreadView(props: {
   const threadId = () => props.thread.id;
 
   const replyUserId = () => source.currentUserId() ?? root()?.authorId ?? '';
-  const macroId = () => tryMacroId(replyUserId());
+  const macroId = () => tryRoxId(replyUserId());
   const displayName = () => getDisplayName(macroId());
 
   const isOwn = (comment: DiscussionComment) =>
@@ -239,11 +239,11 @@ export function DiscussionThreadView(props: {
   const makeCopyLink = (comment: DiscussionComment) => {
     const build = source.buildCommentLink;
     if (!build) return undefined;
-    return async ({ silent }: { silent?: boolean }) => {
+    // The message toolbar and drawer confirm the copy in place.
+    return async () => {
       try {
         const url = build(comment);
         await navigator.clipboard.writeText(url);
-        if (!silent) toast.success('Link copied to clipboard');
         return true;
       } catch {
         toast.failure('Could not copy link');
@@ -492,7 +492,7 @@ function DiscussionMessageView(props: {
               class="flex items-baseline gap-1 min-w-0"
             >
               <Message.SenderName />
-              <Message.Timestamp class="shrink-0" format="dateAndTime" />
+              <Message.Timestamp class="shrink-0" />
               <Message.EditedIndicator class="shrink-0" />
             </Message.Slot>
           </Show>

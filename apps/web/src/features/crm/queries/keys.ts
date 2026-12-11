@@ -1,6 +1,16 @@
 import { createQueryKeys } from '@lukemorales/query-key-factory';
 
 export const crmKeys = createQueryKeys('crm', {
+  emailPolicy: (scope: string | undefined) => [scope],
+  emailPolicyHistory: (scope: string | undefined, before?: string) => [
+    scope,
+    before,
+  ],
+  emailPolicyRevision: (scope: string | undefined, revision: number) => [
+    scope,
+    revision,
+  ],
+  emailPolicyPreview: (scope: string | undefined) => [scope],
   emailPrivacy: (teamId: string | undefined, userId: string | undefined) => [
     teamId,
     userId,
@@ -24,11 +34,29 @@ export const crmKeys = createQueryKeys('crm', {
   stageRequirements: (id: string) => [id],
   pipelinePositions: (id: string, viewId: string | undefined) => [id, viewId],
   pipelineRows: (id: string) => [id],
+  // A record's name as one pipeline shows it, never shared with other surfaces.
+  pipelineRecordPreview: (pipelineId: string, recordId: string) => [
+    pipelineId,
+    recordId,
+  ],
   company: (companyId: string) => [companyId],
+  companyByDomain: (account: string | undefined, domain: string) => [
+    account,
+    domain,
+  ],
   // A company's Team list pages; the archive state and search follow the id.
   companyContacts: (companyId: string) => [companyId],
   contact: (contactId: string) => [contactId],
   contactByEmail: (teamId: string, email: string) => [teamId, email],
   quickAccessContacts: null,
-  blockedDomains: null,
+  sharedMailboxes: (teamId: string | undefined) => [teamId],
+  trash: (teamId: string | undefined, userId: string | undefined) => [
+    teamId,
+    userId,
+  ],
+  trashRemoval: (
+    teamId: string | undefined,
+    userId: string | undefined,
+    removalId: string | undefined
+  ) => [teamId, userId, removalId],
 });

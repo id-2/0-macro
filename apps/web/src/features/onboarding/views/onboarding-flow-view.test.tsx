@@ -4,7 +4,7 @@ import type {
 } from '@service-scheduled-action/generated/schemas';
 import { cleanup, fireEvent, screen, waitFor } from '@solidjs/testing-library';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { CheckoutReturn } from '../core/checkout';
+import type { CheckoutHandoff, CheckoutReturn } from '../core/checkout';
 import type { EmailAccount } from '../core/email-accounts';
 import type { OnboardingStep } from '../core/steps';
 import {
@@ -14,6 +14,7 @@ import {
 } from '../primitives/flow-storage';
 import {
   defaultFakeWorld,
+  FAKE_INVITER_ID,
   FAKE_VIEWER_ID,
   type FakeOnboardingWorld,
 } from '../tests/fake-onboarding-context';
@@ -54,6 +55,9 @@ function catalogSuggestion(
     onByDefault: options.onByDefault ?? false,
   };
 }
+
+/** A team someone else owns, which the viewer joined. */
+const ACME = { name: 'Acme', ownerId: FAKE_INVITER_ID };
 
 function inbox(address: string): EmailAccount {
   return { address, isPrimary: true, ownerId: FAKE_VIEWER_ID };
@@ -100,12 +104,18 @@ function setup(
     step?: string;
     next?: string;
     checkoutReturn?: CheckoutReturn;
+    /** Keeps only the team list loading this long. */
+    teamsLatencyMs?: number;
+    /** How the host hands off checkout; the web page leaves by default. */
+    checkoutHandoff?: CheckoutHandoff;
   } = {}
 ) {
   if (options.resume)
     saveStep(FAKE_VIEWER_ID, options.resume as OnboardingStep);
   const navigate = vi.fn();
-  const redirect = vi.fn();
+  const redirect = vi.fn(
+    (_url: string): CheckoutHandoff => options.checkoutHandoff ?? 'page-leaving'
+  );
   const signedOut = vi.fn();
   const { fake } = renderWithFakeOnboarding(
     () => (
@@ -119,7 +129,8 @@ function setup(
         renderInviteOffer={renderInviteOfferStub}
       />
     ),
-    options.world
+    options.world,
+    { teamsLatencyMs: options.teamsLatencyMs }
   );
   return { fake, navigate, redirect, signedOut };
 }
@@ -144,6 +155,59 @@ describe('onboarding flow', () => {
     await heading(/Подключите рабочую/);
     expect(fake.calls()).toContain('claimHandle:ada');
     expect(fake.world.viewer?.handle).toBe('ada');
+  });
+
+  it('welcomes someone who joined a team to it, never showing workspace creation first', async () => {
+    const { fake } = setup({
+      world: { teams: [{ name: 'Northwind', ownerId: FAKE_INVITER_ID }] },
+      teamsLatencyMs: 20,
+    });
+
+    // The flow is ready but the team list is still being confirmed.
+    expect(screen.getByRole('status', { name: 'Loading setup' })).toBeTruthy();
+    expect(
+      screen.queryByRole('heading', { name: 'Создайте рабочее пространство' })
+    ).toBeNull();
+
+    await heading('Добро пожаловать в Northwind');
+    expect(
+      screen.getByText(
+        'Выберите акцентный цвет. Дальше вы подключите свои аккаунты и инструменты.'
+      )
+    ).toBeTruthy();
+    expect(screen.queryByText(/пригласите коллег/)).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Небесный' }));
+    click('Начать');
+    expect(fake.calls()).toContain('applyAccent:#7abde5');
+    await heading('Рабочее пространство, которому можно доверять.');
+  });
+
+  it('keeps workspace creation for the owner of their own team', async () => {
+    setup({ world: { teams: [{ name: 'Mine', ownerId: FAKE_VIEWER_ID }] } });
+    await heading('Создайте рабочее пространство');
+    expect(
+      screen.queryByRole('heading', { name: /Добро пожаловать/ })
+    ).toBeNull();
+  });
+
+  it('welcomes to Rox, promising neither, when the team list cannot load', async () => {
+    setup({
+      world: {
+        teams: [{ name: 'Northwind', ownerId: FAKE_INVITER_ID }],
+        failures: { teams: 'Offline' },
+      },
+    });
+    await heading('Добро пожаловать в Rox');
+    expect(
+      screen.getByText(
+        'Выберите акцентный цвет. Дальше вы подключите свои аккаунты и инструменты.'
+      )
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('heading', { name: 'Создайте рабочее пространство' })
+    ).toBeNull();
+    click('Начать');
+    await heading('Рабочее пространство, которому можно доверять.');
   });
 
   it('walks every kept step and finishes with Free', async () => {
@@ -316,7 +380,9 @@ describe('onboarding flow', () => {
     await heading('Соберите команду.');
     click('Создать команду и пригласить 2');
     await screen.findByText("Вы в команде Acme");
-    expect(fake.world.teams).toEqual([{ name: 'Acme' }]);
+    expect(fake.world.teams).toEqual([
+      { name: 'Acme', ownerId: FAKE_VIEWER_ID },
+    ]);
 
     click('Скопировать ссылку-приглашение');
     await waitFor(() =>
@@ -342,7 +408,7 @@ describe('onboarding flow', () => {
     const { fake } = setup({
       resume: 'team',
       world: {
-        teams: [{ name: 'Acme' }],
+        teams: [ACME],
         failures: { teamInviteLink: 'Not an admin' },
       },
     });
@@ -614,11 +680,13 @@ describe('onboarding flow', () => {
   it('passes over the team step for someone who already joined a team', async () => {
     const { fake, navigate } = setup({
       resume: 'tools',
-      world: { teams: [{ name: 'Acme' }] },
+      world: { teams: [ACME] },
     });
     await heading('Подключите инструменты.');
     click('Продолжить');
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/home'));
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('/home')
+    );
     expect(screen.queryByText("Вы в команде Acme")).toBeNull();
     expect(fake.events()).toContainEqual({
       event: 'onboarding_v4_team',
@@ -636,7 +704,7 @@ describe('onboarding flow', () => {
     const { navigate } = setup({
       resume: 'tools',
       world: {
-        teams: [{ name: 'Acme' }],
+        teams: [ACME],
         viewer: {
           id: FAKE_VIEWER_ID,
           email: 'ada@acme.com',
@@ -656,7 +724,7 @@ describe('onboarding flow', () => {
   it('confirms an existing team membership', async () => {
     const { fake } = setup({
       resume: 'team',
-      world: { teams: [{ name: 'Acme' }] },
+      world: { teams: [ACME] },
     });
     await screen.findByText("Вы в команде Acme");
     expect(fake.events()).toContainEqual({
@@ -669,7 +737,7 @@ describe('onboarding flow', () => {
     const { fake, navigate, redirect } = setup({
       resume: 'plan',
       world: {
-        teams: [{ name: 'Acme' }],
+        teams: [ACME],
         viewer: {
           id: FAKE_VIEWER_ID,
           email: 'ada@acme.com',
@@ -697,7 +765,7 @@ describe('onboarding flow', () => {
     const { fake, navigate } = setup({
       resume: 'team',
       world: {
-        teams: [{ name: 'Acme' }],
+        teams: [ACME],
         viewer: {
           id: FAKE_VIEWER_ID,
           email: 'ada@acme.com',
@@ -731,11 +799,33 @@ describe('onboarding flow', () => {
     );
   });
 
+  it('finishes a free team member on Free without offering a plan', async () => {
+    const { fake, navigate, redirect } = setup({
+      resume: 'team',
+      world: { teams: [ACME] },
+    });
+    await heading('Соберите команду.');
+    click('Продолжить');
+
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledExactlyOnceWith('/home')
+    );
+    expect(screen.queryByRole('table')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Start 30 day trial' })
+    ).toBeNull();
+    expect(redirect).not.toHaveBeenCalled();
+    expect(fake.events()).toContainEqual({
+      event: 'onboarding_v4_team',
+      data: { action: 'already_on_team' },
+    });
+  });
+
   it('lets a licensed member retry a failed save from the team step', async () => {
     const { fake, navigate } = setup({
       resume: 'team',
       world: {
-        teams: [{ name: 'Acme' }],
+        teams: [ACME],
         viewer: {
           id: FAKE_VIEWER_ID,
           email: 'ada@acme.com',
@@ -795,7 +885,7 @@ describe('onboarding flow', () => {
   });
 
   it.each([
-    { account: 'staff', email: 'wolf@rox.one', local: false },
+    { account: 'staff', email: 'wolf@macro.com', local: false },
     { account: 'local non-staff', email: 'tester@example.com', local: true },
   ])(
     'lets $account accounts complete setup with Bypass',
@@ -1120,7 +1210,7 @@ describe('onboarding flow', () => {
   it('moves to routines after tools when suggestions are on, then finishes free once', async () => {
     const { fake, navigate } = setup({
       resume: 'tools',
-      world: { routineSuggestionsEnabled: true, teams: [{ name: 'Acme' }] },
+      world: { routineSuggestionsEnabled: true, teams: [ACME] },
     });
     await heading('Подключите инструменты.');
     click('Продолжить');
@@ -1226,6 +1316,58 @@ describe('after a Microsoft sign-up', () => {
       screen.queryByRole('button', { name: 'Импортировать из Microsoft' })
     ).toBeNull();
     expect(screen.getByRole('button', { name: 'Пропустить пока' })).toBeTruthy();
+  });
+
+  it.each([
+    ['Импортировать рабочую почту', 'google'],
+    ['Импортировать из Microsoft', 'microsoft'],
+  ])(
+    'keeps %s independent of an extra IMAP suggestion',
+    async (label, provider) => {
+      const { fake } = setup({
+        resume: 'work',
+        world: { imapSuggestion: 'ada@example.com', outlookAvailable: true },
+      });
+      await heading('Подключите рабочую почту.');
+      click(label);
+      await waitFor(() =>
+        expect(connects(fake.calls())).toEqual([`connectInbox:${provider}`])
+      );
+    }
+  );
+
+  it('starts Google directly when IMAP is extra and Microsoft is unavailable', async () => {
+    const { fake } = setup({
+      resume: 'work',
+      world: { imapSuggestion: 'ada@example.com', outlookAvailable: false },
+    });
+    await heading('Подключите рабочую почту.');
+    click('Импортировать рабочую почту');
+    await waitFor(() =>
+      expect(connects(fake.calls())).toEqual(['connectInbox:google'])
+    );
+  });
+
+  it('opens IMAP enrollment from the suggested sign-in address without claiming calendar access', async () => {
+    const { fake } = setup({
+      resume: 'work',
+      world: { imapSuggestion: 'ada@example.com', outlookAvailable: true },
+    });
+    await heading('Подключите рабочую почту.');
+    expect(
+      screen.getByRole('button', { name: 'Импортировать рабочую почту' })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Импортировать из Microsoft' })
+    ).toBeTruthy();
+    expect(screen.queryByText(/Пароль хранится в Google/)).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Использовать другой аккаунт' })
+    ).toBeTruthy();
+    click('Подключить ada@example.com');
+    await waitFor(() =>
+      expect(connects(fake.calls())).toEqual(['connectInbox:imap'])
+    );
   });
 
   it('leaves a Google sign-up to choose, with both providers offered', async () => {

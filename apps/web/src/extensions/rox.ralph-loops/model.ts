@@ -1,6 +1,6 @@
 // Client-side model for `rox.ralph-loops`.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export interface RalphRoundReport {
   readonly status: 'continue' | 'complete' | 'blocked';

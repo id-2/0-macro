@@ -1,17 +1,20 @@
 use super::*;
-use crate::api::context::{MacroApiTokenIssuer, MacroApiTokenPrivateSecretKey};
+use crate::api::context::{RoxApiTokenIssuer, RoxApiTokenPrivateSecretKey};
 use axum::{Router, body::Body, extract::FromRef, http::Request, routing::get};
-use macro_auth::{
-    macro_api_token::encode_macro_api_token, middleware::decode_jwt::JwtValidationArgs,
-};
-use macro_authorization::{
-    InternalAuthConfig, MacroAuthJwtValidator, MacroAuthorizationState,
-    PgUserApiKeyAuthorizationRepo, PgUserApiKeyAuthorizer,
+use rox_auth::{
+    rox_api_token::encode_macro_api_token, middleware::decode_jwt::JwtValidationArgs,
 };
 use remote_env_var::LocalOrRemoteSecret;
 use std::sync::Arc;
 use tower::ServiceExt;
 use uuid::Uuid;
+use {
+    rox_authorization_core::models::InternalAuthConfig,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_outbound::RoxAuthJwtValidator,
+    rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
+    rox_authorization_outbound::PgUserApiKeyAuthorizer,
+};
 
 const PRIVATE: &str = include_str!(
     "../../../../../../tooling/xtask/crates/xtask_local/src/local/identity/macro-api-token.local.private.pem"
@@ -23,8 +26,8 @@ const PUBLIC: &str = include_str!(
 #[derive(Clone)]
 struct State {
     db: PgPool,
-    tokens: MacroApiTokenContext,
-    authorization: MacroAuthorizationState<AuthorizationService>,
+    tokens: RoxApiTokenContext,
+    authorization: RoxAuthorizationState<AuthorizationService>,
 }
 
 impl FromRef<State> for PgPool {
@@ -33,13 +36,13 @@ impl FromRef<State> for PgPool {
     }
 }
 
-impl FromRef<State> for MacroApiTokenContext {
+impl FromRef<State> for RoxApiTokenContext {
     fn from_ref(state: &State) -> Self {
         state.tokens.clone()
     }
 }
 
-impl FromRef<State> for MacroAuthorizationState<AuthorizationService> {
+impl FromRef<State> for RoxAuthorizationState<AuthorizationService> {
     fn from_ref(state: &State) -> Self {
         state.authorization.clone()
     }
@@ -49,23 +52,23 @@ impl FromRef<State> for MacroAuthorizationState<AuthorizationService> {
 /// before the profile lookup, so an admitted one fails on the connection.
 fn router() -> Router {
     let db = PgPool::connect_lazy("postgres://nobody@127.0.0.1:1/none").unwrap();
-    let authorization = MacroAuthorizationState::new(Arc::new(AuthorizationService::new(
-        MacroAuthJwtValidator::new(JwtValidationArgs::testing_macro_token("fixture", PUBLIC)),
+    let authorization = RoxAuthorizationState::new(Arc::new(AuthorizationService::new(
+        RoxAuthJwtValidator::new(JwtValidationArgs::testing_macro_token("fixture", PUBLIC)),
         InternalAuthConfig {
             api_key: "test-internal-key".to_owned(),
             default_user_id: None,
         },
-        macro_authorization::NoBotAuthorizer,
+        rox_authorization_core::ports::NoBotAuthorizer,
         PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db.clone())),
     )));
     Router::new()
-        .route("/jwt/macro_api_token", get(handler))
+        .route("/jwt/rox_api_token", get(handler))
         .with_state(State {
             db,
-            tokens: MacroApiTokenContext {
-                issuer: MacroApiTokenIssuer::Comptime("fixture"),
-                macro_api_token_private_key: LocalOrRemoteSecret::Local(
-                    MacroApiTokenPrivateSecretKey::Comptime(PRIVATE),
+            tokens: RoxApiTokenContext {
+                issuer: RoxApiTokenIssuer::Comptime("fixture"),
+                rox_api_token_private_key: LocalOrRemoteSecret::Local(
+                    RoxApiTokenPrivateSecretKey::Comptime(PRIVATE),
                 ),
                 expiry_seconds: 3600,
             },
@@ -86,16 +89,18 @@ fn token(agent: Option<Uuid>, routine: Option<Uuid>) -> String {
         agent_correlation_id: None,
         agent_session_id: None,
         routine_id: routine,
+        routine_run: None,
         agent_scope: None,
+        artifact_id: None,
     })
     .unwrap()
 }
 
 async fn mint_with(bearer: &str, code_execution: bool) -> (StatusCode, String) {
     let mut request =
-        Request::get("/jwt/macro_api_token").header("authorization", format!("Bearer {bearer}"));
+        Request::get("/jwt/rox_api_token").header("authorization", format!("Bearer {bearer}"));
     if code_execution {
-        request = request.header(macro_authorization::CODE_EXECUTION_HEADER, "1");
+        request = request.header(rox_authorization_inbound::CODE_EXECUTION_HEADER, "1");
     }
     let response = router()
         .oneshot(request.body(Body::empty()).unwrap())

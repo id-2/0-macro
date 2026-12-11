@@ -1,6 +1,6 @@
 import { SplitHeaderLeft } from '@components/app/split-layout/components/SplitHeader';
 import { StaticSplitLabel } from '@components/app/split-layout/components/SplitLabel';
-import { buildMentionMarkdownString } from '@macro-inc/lexical-core/utils/mentions';
+import { buildMentionMarkdownString } from '@rox-one/lexical-core/utils/mentions';
 import type { LexicalEditor } from 'lexical';
 import {
   createEffect,
@@ -14,7 +14,7 @@ import { MarkdownTextarea } from '../core/MarkdownTextarea';
 import { StaticMarkdown, StaticMarkdownContext } from '../core/StaticMarkdown';
 
 const testMdText = `user mention:
-<m-user-mention>{"userId":"macro|seamus@rox.one","email":"seamus@rox.one"}</m-user-mention>
+<m-user-mention>{"userId":"macro|seamus@macro.com","email":"seamus@macro.com"}</m-user-mention>
 
 
 
@@ -219,8 +219,8 @@ export default function EditorTestPage() {
             initialValue={[
               buildMentionMarkdownString({
                 type: 'user',
-                userId: 'macro|seamus@rox.one',
-                email: 'seamus@rox.one',
+                userId: 'macro|seamus@macro.com',
+                email: 'seamus@macro.com',
               }),
               buildMentionMarkdownString({
                 type: 'document',

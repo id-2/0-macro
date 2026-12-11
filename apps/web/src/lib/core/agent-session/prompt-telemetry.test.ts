@@ -17,7 +17,7 @@ type RecordedSpan = {
 
 const telemetry = vi.hoisted(() => ({ spans: [] as RecordedSpan[] }));
 
-vi.mock('@macro-inc/observability', () => ({
+vi.mock('@rox-one/observability', () => ({
   Telemetry: {
     span: (name: string) => {
       const record: RecordedSpan = {
@@ -366,7 +366,7 @@ describe('PromptTrace', () => {
           agentSessionId: SESSION,
           key: '1:user',
           turn: 1,
-          author: { kind: 'user', userId: 'macro|wolf@rox.one' },
+          author: { kind: 'user', userId: 'macro|wolf@macro.com' },
           requestId: ACTION,
           parts: [{ kind: 'text', text: 'hi' }],
           stop: null,
@@ -385,7 +385,7 @@ describe('PromptTrace', () => {
           agentSessionId: SESSION,
           key: '1:user',
           turn: 1,
-          author: { kind: 'user', userId: 'macro|wolf@rox.one' },
+          author: { kind: 'user', userId: 'macro|wolf@macro.com' },
           requestId: ACTION,
           parts: [{ kind: 'text', text: 'hi' }],
           stop: null,
@@ -604,7 +604,7 @@ describe('PromptTrace', () => {
             agentSessionId: SESSION,
             key: '1:user',
             turn: 1,
-            author: { kind: 'user', userId: 'macro|wolf@rox.one' },
+            author: { kind: 'user', userId: 'macro|wolf@macro.com' },
             requestId: ACTION,
             parts: [{ kind: 'text', text: 'hi' }],
             stop: { kind: 'cancelled' },

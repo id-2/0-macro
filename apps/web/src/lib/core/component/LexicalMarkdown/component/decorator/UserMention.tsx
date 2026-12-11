@@ -1,6 +1,6 @@
 import { UserCardTrigger } from '@core/component/UserCardTrigger';
-import { getDisplayNameParts, macroIdToEmail, tryMacroId } from '@core/user';
-import type { UserMentionDecoratorProps } from '@macro-inc/lexical-core';
+import { getDisplayNameParts, getShownEmailFor, tryRoxId } from '@core/user';
+import type { UserMentionDecoratorProps } from '@rox-one/lexical-core';
 import { useBotProfile } from '@queries/bots/profiles';
 import { queryReadyGate } from '@queries/gate';
 import { cn } from '@ui';
@@ -28,7 +28,7 @@ export function UserMention(props: UserMentionDecoratorProps) {
   const propDisplayName = () => props.displayName?.trim() ?? '';
 
   const macroId = createMemo(() =>
-    props.userId ? tryMacroId(userId()) : undefined
+    props.userId ? tryRoxId(userId()) : undefined
   );
 
   // An agent mention shows the agent's name as it is now; the name stored in
@@ -39,11 +39,7 @@ export function UserMention(props: UserMentionDecoratorProps) {
   const botName = () =>
     botId() && queryReadyGate(bot) ? bot.data?.name : undefined;
 
-  const email = createMemo(() => {
-    const id = macroId();
-    if (id) return macroIdToEmail(id);
-    return propEmail();
-  });
+  const email = createMemo(() => getShownEmailFor(userId(), propEmail()));
 
   const displayNameParts = createMemo(() => {
     const id = macroId();
@@ -87,8 +83,9 @@ export function UserMention(props: UserMentionDecoratorProps) {
       placement="top"
       triggerAs="span"
       user={{
-        displayName: tooltipDisplayName() || email() || propEmail(),
-        email: email() || propEmail(),
+        displayName:
+          tooltipDisplayName() || email() || emailLocalPart(propEmail()),
+        email: email(),
         id: userId(),
       }}
       trigger={

@@ -3,9 +3,13 @@ import {
   USER_NAME_CACHE_LIMITS,
 } from '@queries/auth/user-name-cache';
 import { userNameCache } from '@queries/auth/user-name-cache-runtime';
+import { AccountStatus } from '@service-auth/generated/schemas/accountStatus';
 import { getOwner, onCleanup } from 'solid-js';
-import { type MacroId, macroIdToEmail } from './macroId';
+import { type RoxId, macroIdToEmail, tryRoxId } from './macroId';
+import { isPlaceholderAddress, shownEmail } from './shown-email';
 import type { UserNameItem, UserNamePreviewFetcher } from './types';
+
+export { isPlaceholderAddress, shownEmail };
 
 /** Initials from structured names, falling back to the email's first letter. */
 export function getInitials(
@@ -40,10 +44,10 @@ type DisplayNamePartStrings = {
   fullName: string;
 };
 
-function fallbackItem(id: MacroId): UserNameItem {
+function fallbackItem(id: RoxId): UserNameItem {
   return { id, loading: false, _createdAt: new Date(0) };
 }
-function getUserNameItem(id: MacroId): UserNameItem {
+function getUserNameItem(id: RoxId): UserNameItem {
   const value = userNameCache().read(id);
   return {
     id,
@@ -52,16 +56,20 @@ function getUserNameItem(id: MacroId): UserNameItem {
     firstName: value.name?.first_name ?? undefined,
     lastName: value.name?.last_name ?? undefined,
     isAgent: value.name?.is_agent,
+    status: value.name?.status,
+    email: value.name?.email,
   };
 }
 function display(
   item: UserNameItem,
-  id: MacroId,
+  id: RoxId,
   options?: DisplayNameOptions
 ): string {
   const email = macroIdToEmail(id);
+  // An agent teammate's placeholder is never shown, even before its name
+  // arrives; the part before its `@` is its name as it was invited.
   const fallback =
-    options?.emailFallback === 'local-part'
+    options?.emailFallback === 'local-part' || isPlaceholderAddress(email)
       ? email.split('@')[0] || email
       : email;
   if (item.loading) return fallback;
@@ -73,18 +81,47 @@ function display(
 
 /** Reactive, non-suspending reads of the account-scoped bounded query cache. */
 export function getDisplayName(
-  id: MacroId | undefined | null,
+  id: RoxId | undefined | null,
   options?: DisplayNameOptions
 ): string {
   return id ? display(getUserNameItem(id), id, options) : '';
 }
+/** Reactive `shownEmail`; it reads names only for agent teammates. */
+export function getShownEmail(
+  id: RoxId | undefined | null
+): string | undefined {
+  if (!id) return undefined;
+  if (!isPlaceholderAddress(macroIdToEmail(id))) return macroIdToEmail(id);
+  return shownEmail(id, getUserNameItem(id));
+}
+
+/**
+ * The address to show for a user id, or for a bare address when there is no
+ * account id: `getShownEmail` for an account, else the address unless it is a
+ * placeholder.
+ */
+export function getShownEmailFor(
+  id: string | undefined | null,
+  email?: string | null
+): string | undefined {
+  const macroId = id ? tryRoxId(id) : undefined;
+  if (macroId) return getShownEmail(macroId);
+  if (!email || isPlaceholderAddress(email)) return undefined;
+  return email;
+}
+
 /** Agent metadata shares the same bounded, account-scoped name value owner. */
-export function isAgentAccount(id: MacroId | undefined | null): boolean {
+export function isAgentAccount(id: RoxId | undefined | null): boolean {
   return !!id && getUserNameItem(id).isAgent === true;
 }
 
+/** Whether the account was deactivated, as a removed agent teammate's is. */
+export function isDeactivatedAccount(id: RoxId | undefined | null): boolean {
+  return !!id && getUserNameItem(id).status === AccountStatus.deactivated;
+}
+
 export function getDisplayNameParts(
-  id: MacroId | undefined | null,
+  id: RoxId | undefined | null,
   options?: DisplayNameOptions
 ): DisplayNamePartStrings {
   if (!id) return { firstName: '', lastName: '', fullName: '' };
@@ -101,7 +138,7 @@ export function getDisplayNameParts(
     fullName: display(item, id, options),
   };
 }
-function useUserNameItem(id: MacroId) {
+function useUserNameItem(id: RoxId) {
   getUserNameItem(id);
   const controls = userNameCache().control(id);
   let active = true;
@@ -122,6 +159,8 @@ function useUserNameItem(id: MacroId) {
           first_name: value.firstName,
           last_name: value.lastName,
           is_agent: value.isAgent,
+          status: value.status,
+          email: value.email,
         });
     },
   };
@@ -135,7 +174,7 @@ type DisplayNameParts = {
 };
 /** @deprecated Prefer getDisplayNameParts inside a reactive accessor for changing IDs. */
 export function useDisplayNameParts(
-  id: MacroId | undefined | null,
+  id: RoxId | undefined | null,
   options?: DisplayNameOptions
 ): DisplayNameParts {
   if (!id)
@@ -165,7 +204,7 @@ export function useDisplayNameParts(
 }
 /** @deprecated Prefer getDisplayName inside a reactive accessor for changing IDs. */
 export function useDisplayName(
-  id: MacroId | undefined | null,
+  id: RoxId | undefined | null,
   options?: DisplayNameOptions
 ): UserNamePreviewFetcher {
   if (!id) return [() => '', { refetch: () => {}, mutate: () => {} }];

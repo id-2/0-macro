@@ -24,7 +24,7 @@
 //   after, now. A link is resolved by its text alone: one through another
 //   symlinked directory, or out of the repository, dates nothing.
 // Migrations need nothing here: `sqlx::migrate!` includes each file and
-// `macro_db_migrator`'s build script watches the directory. A build that checks
+// `rox_db_migrator`'s build script watches the directory. A build that checks
 // queries against a live database depends on the schema too; Cloud Storage's
 // test job dates those crates itself.
 //

@@ -1,10 +1,10 @@
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { ThrownResultError } from '@core/util/result';
 import {
   buildDiffState,
   buildWhoMap,
   diffStates,
-} from '@macro-inc/lexical-core';
+} from '@rox-one/lexical-core';
 import { useDocumentPeersQuery } from '@queries/sync/document-peers';
 import type { HistorySession, HistoryVersionId } from '@service-sync/client';
 import { syncServiceClient } from '@service-sync/client';
@@ -160,7 +160,7 @@ export function HistoryProvider(props: {
   const userEntries = mapArray(uniqueUserIds, (userId) => {
     const displayName = useAuthorName(
       () => userId,
-      (id) => getDisplayName(tryMacroId(id), { emailFallback: 'local-part' })
+      (id) => getDisplayName(tryRoxId(id), { emailFallback: 'local-part' })
     );
     return { userId, displayName, color: userColor(userId) };
   });

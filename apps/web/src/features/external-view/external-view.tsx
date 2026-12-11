@@ -20,13 +20,13 @@ import { providerIdentity } from '../external-chat/providers/identity';
 import { externalChatApi } from '../external-chat/queries/production-api';
 import { createOpenSections } from '../whatsapp-linked/primitives/open-sections';
 import { WhatsAppLinked } from '../whatsapp-linked/whatsapp-linked';
-import { InMacroChats, UnreadCount } from './components/in-macro-section';
+import { InMacroChats, UnreadCount } from './components/in-rox-section';
 
 const PROVIDERS = Object.values(ExternalChatProvider);
 
 /**
  * External: accounts on outside messaging apps that bring conversations into
- * Rox, one sidebar entry per provider. Chats in Rox open in the main pane
+ * Macro, one sidebar entry per provider. Chats in Macro open in the main pane
  * at `/external/chat/:chatId`; on touch the list drills into the chat.
  * WhatsApp is the only provider today, so its account page is the default.
  */
@@ -119,14 +119,14 @@ export function ExternalView() {
         <div class="px-4 pt-2 empty:hidden">
           <TutorialSidebarItem tutorial="whatsapp" />
         </div>
-        {/* Touch has no sidebar: the chats in Rox lead the page. */}
+        {/* Touch has no sidebar: the chats in Macro lead the page. */}
         <Show when={isTouchDevice()}>
           <section aria-labelledby="external-chats" class="px-2">
             <h2
               id="external-chats"
               class="px-2 pt-4 pb-1 text-xs font-semibold tracking-tight text-ink-extra-muted"
             >
-              In Rox
+              In Macro
             </h2>
             <For each={PROVIDERS}>{(provider) => inMacroChats(provider)}</For>
           </section>
@@ -145,7 +145,10 @@ export function ExternalView() {
           resizable
         >
           <ViewShell.Aside>
-            <ViewSidebar.Root aria-label="External navigation">
+            <ViewSidebar.Root
+              reorderId="external"
+              aria-label="External navigation"
+            >
               <ViewSidebar.Header>
                 <div class="flex min-w-0 items-center gap-1">
                   <ViewSidebar.CloseButton class="shrink-0" />
@@ -153,12 +156,18 @@ export function ExternalView() {
                 </div>
               </ViewSidebar.Header>
               <ViewSidebar.Content>
-                <ViewSidebar.Nav aria-label="External apps">
-                  <For each={PROVIDERS}>
-                    {(provider) => {
-                      const open = () => !folded().includes(provider);
-                      return (
-                        <>
+                <For each={PROVIDERS}>
+                  {(provider) => {
+                    const open = () => !folded().includes(provider);
+                    return (
+                      <ViewSidebar.Section
+                        id={`provider:${provider}`}
+                        label={providerIdentity(provider).label}
+                        headerless
+                      >
+                        <ViewSidebar.Nav
+                          aria-label={providerIdentity(provider).label}
+                        >
                           <ViewSidebar.TreeItem
                             active={!params.chatId}
                             label={providerIdentity(provider).label}
@@ -181,11 +190,11 @@ export function ExternalView() {
                           <ViewSidebar.Branch open={open()}>
                             {inMacroChats(provider)}
                           </ViewSidebar.Branch>
-                        </>
-                      );
-                    }}
-                  </For>
-                </ViewSidebar.Nav>
+                        </ViewSidebar.Nav>
+                      </ViewSidebar.Section>
+                    );
+                  }}
+                </For>
               </ViewSidebar.Content>
             </ViewSidebar.Root>
           </ViewShell.Aside>

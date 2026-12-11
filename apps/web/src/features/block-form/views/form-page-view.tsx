@@ -1,4 +1,3 @@
-import { ListSkeleton } from '@app/components/view-shell/ListSkeleton';
 import {
   beginInteraction,
   TraceFlow,
@@ -6,6 +5,7 @@ import {
 } from '@app/observability/flow';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { Button } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
 import {
   type Component,
   createUniqueId,
@@ -47,7 +47,7 @@ export function FormLoadFailureView(props: {
         <Match when={props.failure.kind === 'sign-in'}>
           <p class="font-medium text-ink">Sign in to respond</p>
           <p class="max-w-md text-sm text-ink-muted">
-            This form takes responses from Rox workspace members.
+            This form takes responses from Macro workspace members.
           </p>
         </Match>
         <Match when={props.failure.kind === 'forbidden'}>
@@ -69,15 +69,14 @@ export function FormLoadFailureView(props: {
 
 export function FormSkeleton() {
   return (
-    <div
+    <Skeleton.Root
+      label="Loading form"
       class="mx-auto flex w-full max-w-[680px] flex-col gap-4 px-4 py-6"
-      aria-busy="true"
-      aria-label="Loading form"
     >
-      <ListSkeleton.Bar class="h-32 w-full rounded-xl" />
-      <ListSkeleton.Bar class="h-48 w-full rounded-xl" />
-      <ListSkeleton.Bar class="h-24 w-full rounded-xl" />
-    </div>
+      <Skeleton.Box radius="xl" class="h-32 w-full" />
+      <Skeleton.Box radius="xl" class="h-48 w-full" />
+      <Skeleton.Box radius="xl" class="h-24 w-full" />
+    </Skeleton.Root>
   );
 }
 

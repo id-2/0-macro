@@ -6,14 +6,16 @@ use axum::http::header::{AUTHORIZATION, COOKIE};
 use axum::http::{Request, StatusCode};
 use http_body_util::BodyExt;
 use jsonwebtoken::{Algorithm, EncodingKey, Header};
-use macro_auth::middleware::decode_jwt::{JwtValidationArgs, MacroAccessToken};
-use macro_authorization::{
-    InternalAuthConfig, MacroAuthJwtValidator, MacroAuthorizationServiceImpl,
-    MacroAuthorizationState,
-};
-use macro_env::Environment;
+use rox_auth::middleware::decode_jwt::{JwtValidationArgs, RoxAccessToken};
+use rox_env::Environment;
 use serde_json::{Value, json};
 use tower::ServiceExt;
+use {
+    rox_authorization_core::models::InternalAuthConfig,
+    rox_authorization_core::service::RoxAuthorizationServiceImpl,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_outbound::RoxAuthJwtValidator,
+};
 
 use super::{health, mount_at_root_and_prefix, *};
 
@@ -23,21 +25,21 @@ const TEST_INTERNAL_API_KEY: &str = "test-internal-key";
 const TEST_USER_ID: &str = "macro|image-proxy-test@example.com";
 
 fn test_context() -> ApiContext {
-    let authorization_service = MacroAuthorizationServiceImpl::new(
-        MacroAuthJwtValidator::new(JwtValidationArgs::new_testing()),
+    let authorization_service = RoxAuthorizationServiceImpl::new(
+        RoxAuthJwtValidator::new(JwtValidationArgs::new_testing()),
         InternalAuthConfig {
             api_key: TEST_INTERNAL_API_KEY.to_string(),
             default_user_id: None,
         },
-        macro_authorization::NoBotAuthorizer,
-        macro_authorization::NoUserApiKeyAuthorizer,
+        rox_authorization_core::ports::NoBotAuthorizer,
+        rox_authorization_core::ports::NoUserApiKeyAuthorizer,
     );
 
     ApiContext {
         logo_service: crate::domain::LogoService::new(crate::outbound::FaviconProvider(
             crate::outbound::remote_image::build_http_client().expect("test favicon client"),
         )),
-        authorization_state: MacroAuthorizationState::new(Arc::new(authorization_service)),
+        authorization_state: RoxAuthorizationState::new(Arc::new(authorization_service)),
         environment: Environment::Production,
         http_client: proxy::build_http_client().expect("test HTTP client should build"),
         jwt_validation_args: JwtValidationArgs::new_testing(),
@@ -45,7 +47,7 @@ fn test_context() -> ApiContext {
 }
 
 fn access_token(expiration: usize) -> String {
-    let claims = MacroAccessToken {
+    let claims = RoxAccessToken {
         aud: String::new(),
         exp: expiration,
         tid: "test-tenant".to_string(),
@@ -53,7 +55,7 @@ fn access_token(expiration: usize) -> String {
         email: "image-proxy-test@example.com".to_string(),
         fusion_user_id: "test-fusion-user".to_string(),
         macro_user_id: TEST_USER_ID.to_string(),
-        macro_organization_id: None,
+        rox_organization_id: None,
         root_macro_id: None,
     };
     let mut header = Header::new(Algorithm::HS256);
@@ -436,7 +438,7 @@ async fn generic_proxy_http_success_and_ua_retries_preserve_deployed_contract() 
                 if attempt == 0 {
                     assert_eq!(
                         headers[USER_AGENT],
-                        "Mozilla/5.0 (compatible; MacroImageProxy/1.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
+                        "Mozilla/5.0 (compatible; RoxImageProxy/1.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36"
                     );
                 } else {
                     assert!(!headers.contains_key(USER_AGENT));
@@ -452,29 +454,31 @@ async fn generic_proxy_http_success_and_ua_retries_preserve_deployed_contract() 
     server.await.unwrap();
 }
 
-const MACRO_API_PRIVATE_KEY: &str = include_str!(
+const ROX_API_PRIVATE_KEY: &str = include_str!(
     "../../../../tooling/xtask/crates/xtask_local/src/local/identity/macro-api-token.local.private.pem"
 );
-const MACRO_API_PUBLIC_KEY: &str = include_str!(
+const ROX_API_PUBLIC_KEY: &str = include_str!(
     "../../../../tooling/xtask/crates/xtask_local/src/local/identity/macro-api-token.local.public.pem"
 );
 
 /// An agent run's Macro API credential, signing `scope` if any.
 fn agent_credential(scope: Option<&str>) -> String {
-    macro_auth::macro_api_token::encode_macro_api_token(
-        macro_auth::macro_api_token::EncodeMacroApiTokenArgs {
+    rox_auth::rox_api_token::encode_macro_api_token(
+        rox_auth::rox_api_token::EncodeMacroApiTokenArgs {
             fusionauth_id: "fixture".into(),
             macro_user_id: TEST_USER_ID.into(),
             organization_id: None,
             issuer: "fixture".into(),
-            private_key: MACRO_API_PRIVATE_KEY.into(),
+            private_key: ROX_API_PRIVATE_KEY.into(),
             expiry_seconds: 60,
             agent_id: Some(uuid::Uuid::from_u128(3)),
             agent_via: None,
             agent_correlation_id: Some(uuid::Uuid::from_u128(1)),
             agent_session_id: None,
             routine_id: None,
+            routine_run: None,
             agent_scope: scope.map(str::to_owned),
+            artifact_id: None,
         },
     )
     .unwrap()
@@ -485,17 +489,17 @@ fn agent_credential(scope: Option<&str>) -> String {
 /// carries; one with no scope reaches the routes as before.
 #[tokio::test]
 async fn a_scoped_credential_is_refused_every_fetch() {
-    let validation = JwtValidationArgs::testing_macro_token("fixture", MACRO_API_PUBLIC_KEY);
+    let validation = JwtValidationArgs::testing_macro_token("fixture", ROX_API_PUBLIC_KEY);
     let context = ApiContext {
-        authorization_state: MacroAuthorizationState::new(Arc::new(
-            MacroAuthorizationServiceImpl::new(
-                MacroAuthJwtValidator::new(validation.clone()),
+        authorization_state: RoxAuthorizationState::new(Arc::new(
+            RoxAuthorizationServiceImpl::new(
+                RoxAuthJwtValidator::new(validation.clone()),
                 InternalAuthConfig {
                     api_key: TEST_INTERNAL_API_KEY.to_string(),
                     default_user_id: None,
                 },
-                macro_authorization::NoBotAuthorizer,
-                macro_authorization::NoUserApiKeyAuthorizer,
+                rox_authorization_core::ports::NoBotAuthorizer,
+                rox_authorization_core::ports::NoUserApiKeyAuthorizer,
             ),
         )),
         jwt_validation_args: validation,
@@ -554,7 +558,7 @@ async fn a_scoped_credential_is_refused_every_fetch() {
                     COOKIE,
                     format!(
                         "{}={}",
-                        macro_auth::credential::access_token_cookie_name(),
+                        rox_auth::credential::access_token_cookie_name(),
                         agent_credential(Some("no_send"))
                     ),
                 )

@@ -1,5 +1,5 @@
 import { PostProductGraphic } from '../../PostProductGraphic';
-import '../macro-vs-notion/MacroVsNotion.css';
+import '../macro-vs-notion/RoxVsNotion.css';
 import { featureNavGlyphs } from '../../../../app/components/graphics/FeatureNavGlyphs';
 import avatarJacob from '../../../../assets/people/jacob.webp';
 import {
@@ -10,7 +10,6 @@ import {
 import { PostFaqItem } from '../../PostFaq';
 import type { PostMeta } from '../../registry';
 
-const EMAIL_VIDEO_ID = 'tnsxkywzTvY';
 const ARTICLE_PARAGRAPHS = [
   "On the surface, Rox and ClickUp have a lot in common. They're both all-in-one workspace tools that combine team communication, agents, docs, task management, CRM, and even video call features. ClickUp has more of those features — more views, more custom fields, more settings pages.",
   "But Rox's take on these tools is fundamentally different from ClickUp's. We built Rox to be fast and AI-first — the kind of workspace that also feels like an IDE if you want it to, with keyboard-first commands for people who live in shortcuts. Anyone on the team can open it and get work done; power users just get more speed out of it. If you want an AI-powered workspace with all your organization's context, including email, available to agents, Rox is built for that.",
@@ -118,21 +117,15 @@ export const postMeta: PostMeta = {
   tags: ['macro', 'clickup', 'comparison'],
   category: 'Comparison',
   hideFromHome: true,
-  heroVideo: {
-    id: EMAIL_VIDEO_ID,
-    title: 'Rox Email',
-    caption:
-      'A real email client inside the workspace \u2014 inbox, triage, and AI drafting without leaving Rox.',
-  },
   coverBrand: 'clickup',
   image: '/og/clickup-alternative.png',
   showTOC: true,
   tocDepth: 2,
   author: { name: 'Jacob Beckerman', role: 'Rox', avatar: avatarJacob },
-  ctaButtonName: 'macro_vs_clickup_cta',
+  ctaButtonName: 'rox_vs_clickup_cta',
 };
 
-export default function MacroVsClickUpPost() {
+export default function RoxVsClickUpPost() {
   return (
     <div class="mvn-post">
       <aside class="mvn-authors-note">

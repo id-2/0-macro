@@ -5,7 +5,7 @@ import {
   $createVideoNode,
   $isImageNode,
   $isVideoNode,
-} from '@macro-inc/lexical-core';
+} from '@rox-one/lexical-core';
 import { fireEvent, render } from '@solidjs/testing-library';
 import { $getNodeByKey, $getRoot } from 'lexical';
 import { createSignal } from 'solid-js';
@@ -38,7 +38,7 @@ it.each(['image', 'video'] as const)(
     const [editable, setEditable] = createSignal(true);
     const editor = createEmailEditor();
     let key = '';
-    const url = 'https://files.rox.one/audit';
+    const url = 'https://files.macro.com/audit';
     editor.update(
       () => {
         const node = (kind === 'image' ? $createImageNode : $createVideoNode)({

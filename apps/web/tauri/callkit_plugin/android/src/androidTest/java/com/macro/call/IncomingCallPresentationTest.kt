@@ -34,7 +34,7 @@ class IncomingCallPresentationTest {
         instrumentation.uiAutomation.executeShellCommand(command)).bufferedReader().use { it.readText() }
 
     @Before fun setup() {
-        context.getSharedPreferences("macro_push", Context.MODE_PRIVATE).edit().putString("recipient", "call-test-user").commit()
+        context.getSharedPreferences("rox_push", Context.MODE_PRIVATE).edit().putString("recipient", "call-test-user").commit()
         if (Build.VERSION.SDK_INT >= 33) shell("pm grant ${context.packageName} android.permission.POST_NOTIFICATIONS")
         instrumentation.runOnMainSync { Calls.end(context) }
     }
@@ -44,7 +44,7 @@ class IncomingCallPresentationTest {
         if (Build.VERSION.SDK_INT >= 34) shell("appops set ${context.packageName} USE_FULL_SCREEN_INTENT default")
         shell("input keyevent 224")
         shell("input keyevent 4")
-        context.getSharedPreferences("macro_push", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("rox_push", Context.MODE_PRIVATE).edit().clear().commit()
     }
 
     private fun receive(id: String) {
@@ -52,7 +52,7 @@ class IncomingCallPresentationTest {
             put("callId", id); put("channelId", "call-preview-channel")
             put("channelName", "Design team"); put("callerName", "Test caller")
             put("livekitServerUrl", "wss://unused.invalid"); put("livekitToken", "test-token")
-            put("ringStatusUrl", "https://unavailable-call-test.rox.one/status")
+            put("ringStatusUrl", "https://unavailable-call-test.macro.com/status")
         }
         instrumentation.runOnMainSync {
             Calls.receive(context, mapOf("recipientId" to "call-test-user", "payload" to payload.toString()), System.currentTimeMillis())

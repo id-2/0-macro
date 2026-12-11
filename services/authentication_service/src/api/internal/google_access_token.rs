@@ -6,10 +6,13 @@ use axum::{
 };
 use fusionauth::FusionAuthClient;
 use fusionauth::error::FusionAuthClientError;
-use macro_authorization::{InternalOnly, MacroAuthorizationExtractor};
-use model::authentication::google_token::GoogleAccessToken;
-use model::response::ErrorResponse;
+use shared_types::authentication::google_token::GoogleAccessToken;
+use shared_types::response::ErrorResponse;
 use std::sync::Arc;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 use crate::api::context::AuthorizationService;
 
@@ -29,7 +32,7 @@ pub struct GoogleAccessTokenParams {
 #[tracing::instrument(skip(auth_client, _internal_authorization))]
 pub async fn handler(
     State(auth_client): State<Arc<FusionAuthClient>>,
-    _internal_authorization: MacroAuthorizationExtractor<AuthorizationService, InternalOnly>,
+    _internal_authorization: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     extract::Query(params): extract::Query<GoogleAccessTokenParams>,
 ) -> Result<Response, Response> {
     get_access_token(auth_client, &params, "google_gmail").await
@@ -57,7 +60,7 @@ async fn get_access_token(
 
     // a fusionauth user can have multiple links to the same identity provider with different email
     // addresses, but can only have one link with a given email. FusionAuth preserves
-    // Google's email capitalization, while Rox stores lowercase addresses.
+    // Google's email capitalization, while Macro stores lowercase addresses.
     let link = links
         .into_iter()
         .find(|l| l.display_name.eq_ignore_ascii_case(email))
@@ -166,7 +169,7 @@ fn refresh_error_response(
             tracing::warn!(error=?error, "refresh token rejected for userid {}", fusionauth_user_id);
             StatusCode::FORBIDDEN
         }
-        // The user's organization blocks Rox. Callers treat it like a
+        // The user's organization blocks Macro. Callers treat it like a
         // revoked grant, so they ask for reauthorization instead of retrying.
         FusionAuthClientError::GrantBlocked { reason } => {
             tracing::warn!(reason = %reason, "{} grant blocked by policy for userid {}", identity_provider_name, fusionauth_user_id);

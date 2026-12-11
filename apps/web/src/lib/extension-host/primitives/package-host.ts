@@ -14,7 +14,7 @@ import type {
   Settings,
   SettingValue,
   Storage,
-} from '@macro-inc/extension-sdk';
+} from '@rox-one/extension-sdk';
 import type { Disposer } from '../core/disposal-scope';
 import type { HostManifest } from '../core/types';
 import {

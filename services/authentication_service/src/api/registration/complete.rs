@@ -5,9 +5,9 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::Duration;
-use macro_auth::constant::{ROX_REGISTRATION_SESSION_COOKIE, SessionCookieScope};
-use macro_db_client::user::handles::HandleError;
-use macro_user_id::handle::MailboxHandle;
+use rox_auth::constant::{ROX_REGISTRATION_SESSION_COOKIE, SessionCookieScope};
+use rox_db_client::user::handles::HandleError;
+use rox_user_id::handle::MailboxHandle;
 use tower_cookies::Cookies;
 use uuid::Uuid;
 

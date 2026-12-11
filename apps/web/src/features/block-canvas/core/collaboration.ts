@@ -1,7 +1,7 @@
 import {
   createLoroSeed,
   readLoroGraphicsDocument,
-} from '@macro-inc/graphics/loro';
+} from '@rox-one/graphics/loro';
 import { LoroDoc } from 'loro-crdt';
 import { type CanvasFile, readCanvasFile } from './document-format';
 
@@ -52,7 +52,7 @@ export function readSharedCanvas(
     typeof file !== 'string'
   )
     throw new Error(
-      'This canvas uses an unsupported shared format. Update Rox to open it.'
+      'This canvas uses an unsupported shared format. Update Macro to open it.'
     );
   return readCanvasFile({
     ...JSON.parse(file),

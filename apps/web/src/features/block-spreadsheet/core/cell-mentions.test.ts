@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { initSync } from '@ironcalc/wasm';
-import { createInitializedSpreadsheetCalculator } from '@macro-inc/spreadsheet/calculation';
+import { createInitializedSpreadsheetCalculator } from '@rox-one/spreadsheet/calculation';
 import {
   cellDateMention,
   cellMentionQuery,
   cellPlainText,
   cellTextParts,
   encodeCellMention,
-} from '@macro-inc/spreadsheet/cell-mentions';
+} from '@rox-one/spreadsheet/cell-mentions';
 import { LoroDoc } from 'loro-crdt';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { encodeCsv } from './csv-export';
@@ -26,8 +26,8 @@ beforeAll(() =>
 );
 const person = encodeCellMention({
   type: 'user',
-  userId: 'macro|test@rox.one',
-  email: 'test@rox.one',
+  userId: 'macro|test@macro.com',
+  email: 'test@macro.com',
   displayName: 'Taylor',
 });
 describe('spreadsheet mention source', () => {
@@ -85,7 +85,7 @@ describe('spreadsheet mention source', () => {
       end: 10,
       query: 'tay',
     });
-    expect(cellMentionQuery('test@rox.one', 14)).toBeUndefined();
+    expect(cellMentionQuery('test@macro.com', 14)).toBeUndefined();
     expect(cellMentionQuery('="@tay"', 6)).toBeUndefined();
     expect(cellMentionQuery(person, 20)).toBeUndefined();
     expect(cellMentionQuery(person + ' @', person.length + 2)?.query).toBe('');

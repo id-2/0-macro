@@ -300,6 +300,60 @@ describe('createFreshSearch with comma-separated channel matching', () => {
   });
 });
 
+describe('createFreshSearch with member addresses', () => {
+  type Channel = MockItem & { addresses: string[] };
+  const channels: Channel[] = [
+    {
+      id: 'launch',
+      name: 'Launch',
+      type: 'channel',
+      addresses: ['ana@example.com'],
+      viewedAt: new Date('2024-12-01'),
+    },
+    {
+      id: 'ana-dm',
+      name: 'Ana Lima',
+      type: 'channel',
+      addresses: ['ana@example.com'],
+      viewedAt: new Date('2024-12-02'),
+    },
+    {
+      id: 'roadmap',
+      name: 'Roadmap',
+      type: 'channel',
+      addresses: ['bo@example.org'],
+      viewedAt: new Date('2024-12-03'),
+    },
+    {
+      id: 'ana-doc',
+      name: 'Notes',
+      type: 'item',
+      addresses: ['ana@example.com'],
+    },
+  ];
+  const search = createFreshSearch<Channel>({
+    config: { rankNameMatchesFirst: true, useViewedAt: true },
+    getName: (item) => item.name,
+    isChannelItem: (item) => item.type === 'channel',
+    getTimestamp: (item) => ({ viewedAt: item.viewedAt }),
+    getMemberAddresses: (item) => item.addresses,
+  });
+
+  it("finds channels by another member's address, never other rows", () => {
+    const found = search(channels, 'ana@exa').map(({ item }) => item.id);
+    expect(found.toSorted()).toEqual(['ana-dm', 'launch']);
+    expect(search(channels, 'launch ana@').map(({ item }) => item.id)).toEqual([
+      'launch',
+    ]);
+  });
+
+  it('ranks an address match among rows holding the typed words', () => {
+    const [result] = search(channels, 'bo@example.org');
+    expect(result.item.id).toBe('roadmap');
+    expect(result.nameMatchRank).toBe(0);
+  });
+});
+
 describe('normalizeFuzzyScore', () => {
   it('normalizes regular scores correctly', () => {
     const result = normalizeFuzzyScore(50, 100);
@@ -535,7 +589,7 @@ describe('boostFn functionality', () => {
         id: '2',
         name: 'Bob Smith',
         type: 'item',
-        email: 'bob@rox.one',
+        email: 'bob@macro.com',
         viewedAt: applyDurationToDate(now, { value: -5, unit: 's' }),
       },
       {
@@ -547,7 +601,7 @@ describe('boostFn functionality', () => {
       },
     ];
 
-    const currentUserDomain = 'rox.one';
+    const currentUserDomain = 'macro.com';
     const search = createFreshSearch<MockItemWithEmail>({
       config: {
         fuzzyWeight: 0.8,
@@ -585,12 +639,12 @@ describe('boostFn functionality', () => {
         id: '2',
         name: 'Alicia Smith',
         type: 'item',
-        email: 'alicia@rox.one',
+        email: 'alicia@macro.com',
         viewedAt: applyDurationToDate(now, { value: -1, unit: 's' }),
       },
     ];
 
-    const currentUserDomain = 'rox.one';
+    const currentUserDomain = 'macro.com';
     const search = createFreshSearch<MockItemWithEmail>({
       config: {
         fuzzyWeight: 0.8,
@@ -665,7 +719,7 @@ describe('boostFn functionality', () => {
         id: '1',
         name: 'Design Doc',
         type: 'item',
-        email: 'alice@rox.one',
+        email: 'alice@macro.com',
         viewedAt: applyDurationToDate(now, { value: -1, unit: 's' }),
       },
       {
@@ -684,7 +738,7 @@ describe('boostFn functionality', () => {
         channelBoost: 1.5,
         boostFn: (item) => {
           const itemDomain = item.email?.split('@')[1];
-          return itemDomain === 'rox.one' ? 0.3 : 0;
+          return itemDomain === 'macro.com' ? 0.3 : 0;
         },
       },
       getName: (item) => item.name,

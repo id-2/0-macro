@@ -6,8 +6,11 @@ use axum::{
     http::{StatusCode, header},
     response::{IntoResponse, Response},
 };
-use macro_authorization::{InternalOnly, MacroAuthorizationExtractor};
 use uuid::Uuid;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+};
 
 #[derive(serde::Deserialize)]
 pub struct TokenRequest {
@@ -20,7 +23,7 @@ pub struct TokenRequest {
 
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    _authorization: MacroAuthorizationExtractor<AuthorizationService, InternalOnly>,
+    _authorization: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     Query(request): Query<TokenRequest>,
 ) -> Response {
     let Some(service) = ctx.microsoft_auth else {
@@ -54,7 +57,7 @@ pub async fn handler(
 /// Internal teardown route; never accepted for active or superseded bindings.
 pub async fn disconnect_handler(
     State(ctx): State<ApiContext>,
-    _authorization: MacroAuthorizationExtractor<AuthorizationService, InternalOnly>,
+    _authorization: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     Query(request): Query<TokenRequest>,
 ) -> Response {
     let Some(service) = ctx.microsoft_auth else {

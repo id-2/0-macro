@@ -4,7 +4,7 @@
 // Only lightweight UI preferences (selected view, last filter) are stored under
 // `prefs/inspector` and removed on explicit `deletePackageData`.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 import type { RawSessionEvent } from './model';
 
 export const INSPECTOR_PREFS_KEY = 'prefs/inspector';

@@ -8,13 +8,18 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post, put},
 };
-use codex_connection::domain::{ConnectionError, ConnectionStatus, LoginStatus};
-use macro_authorization::{MacroAuthorizationExtractor, UserOnly};
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
+use {
+    codex_connection_core::ConnectionError, codex_connection_core::ConnectionStatus,
+    codex_connection_core::LoginStatus,
+};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOnly,
+};
 
-type User = MacroAuthorizationExtractor<AuthorizationService, UserOnly>;
+type User = RoxAuthorizationExtractor<AuthorizationService, UserOnly>;
 
 /// Safe connection metadata; no secret or masked token is returned.
 #[derive(Serialize, Deserialize, ToSchema)]
@@ -117,7 +122,7 @@ impl IntoResponse for ApiError {
             Self::Unavailable => {
                 return (
                     StatusCode::SERVICE_UNAVAILABLE,
-                    Json(model::response::ErrorResponse {
+                    Json(shared_types::response::ErrorResponse {
                         message: "Codex connection is unavailable in this deployment".into(),
                     }),
                 )
@@ -138,7 +143,7 @@ impl IntoResponse for ApiError {
         };
         (
             code,
-            Json(model::response::ErrorResponse {
+            Json(shared_types::response::ErrorResponse {
                 message: error.to_string().into(),
             }),
         )

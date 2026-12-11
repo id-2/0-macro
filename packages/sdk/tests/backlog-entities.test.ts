@@ -8,7 +8,7 @@ import type {
   TableDetail,
 } from '../generated/storage/types.gen';
 import { DraftAttachment, Macro, PipelineView } from '../src/macro';
-import { MacroApiError } from '../src/utils';
+import { RoxApiError } from '../src/utils';
 
 const originalFetch = globalThis.fetch;
 afterEach(() => {
@@ -107,6 +107,31 @@ test('draft editing encodes Unicode HTML and every write stays in the draft inbo
   expect(JSON.stringify(upload.attachment)).toBe(
     '{"id":"attachment-1","draftId":"draft-1","forwarded":false,"draftGeneration":2}',
   );
+});
+
+test('a Markdown draft body goes to the server unrendered', async () => {
+  const writes: Request[] = [];
+  globalThis.fetch = Object.assign(
+    async (input: RequestInfo | URL) => {
+      const request = input instanceof Request ? input : new Request(input);
+      writes.push(request);
+      return Response.json({
+        draft: { db_id: 'draft-1', link_id: 'inbox', subject: 'Steps' },
+      });
+    },
+    { preconnect: originalFetch.preconnect },
+  );
+  const macro = new Macro({
+    token: 'token',
+    hosts: { email: 'https://email.test' },
+  });
+  await macro.email.createDraft({
+    subject: 'Steps',
+    bodyMarkdown: '1. **First** step',
+  });
+  expect(await writes[0].json()).toEqual({
+    draft: { subject: 'Steps', body_markdown: '1. **First** step' },
+  });
 });
 
 test('attachments cannot be removed through a different draft', async () => {
@@ -279,7 +304,7 @@ test('API key metadata serialization excludes creation secrets and deletion erro
   expect(await created.key.name()).toBe('Automation');
   expect(JSON.stringify(created.key)).not.toContain('mak_secret');
   expect(JSON.stringify(created.key)).not.toContain('caller-token');
-  await expect(created.key.delete()).rejects.toBeInstanceOf(MacroApiError);
+  await expect(created.key.delete()).rejects.toBeInstanceOf(RoxApiError);
 });
 
 test('pairing claims distinguish pending responses and expose credentials separately from handles', async () => {
@@ -520,7 +545,7 @@ test('chat send receipts expose a scoped response message and cancellation never
     toolset: { type: 'none' },
     attachments: [{ entity_id: 'doc-1', entity_type: 'document' }],
   });
-  await expect(generation.stop()).rejects.toBeInstanceOf(MacroApiError);
+  await expect(generation.stop()).rejects.toBeInstanceOf(RoxApiError);
   expect(requests).toHaveLength(3);
   expect(await requests[2].json()).toEqual({
     chat_id: 'chat-1',

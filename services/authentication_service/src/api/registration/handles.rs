@@ -5,13 +5,10 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use chrono::{DateTime, Utc};
-use macro_auth::constant::ROX_REGISTRATION_SESSION_COOKIE;
-use macro_db_client::user::handles::{HandleError, default_reservation_ttl, reserve_handle};
-use macro_user_id::handle::MailboxHandle;
-use rate_limit::domain::{
-    models::{RateLimitConfig, RateLimitKey},
-    ports::RateLimitService,
-};
+use rox_auth::constant::ROX_REGISTRATION_SESSION_COOKIE;
+use rox_db_client::user::handles::{HandleError, default_reservation_ttl, reserve_handle};
+use rox_user_id::handle::MailboxHandle;
+use rate_limit_core::{RateLimitConfig, RateLimitKey, RateLimitService};
 use tower_cookies::Cookies;
 use uuid::Uuid;
 

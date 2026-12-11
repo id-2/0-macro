@@ -2,7 +2,7 @@
 // view-only / limited-write shares, independent fork switch, immediate revocation,
 // audit log, and delete-data cleanup.
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 import {
   closeViewerStream,
   publishRefresh,

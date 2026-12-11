@@ -12,7 +12,6 @@ import FileTextIcon from '@icon/system/regular/file-text.svg';
 import FolderSimpleIcon from '@icon/system/regular/folder-simple.svg';
 import GitPullRequestIcon from '@icon/system/regular/git-pull-request.svg';
 import HouseIcon from '@icon/system/regular/house.svg';
-import LaptopIcon from '@icon/system/regular/laptop.svg';
 import ListChecksIcon from '@icon/system/regular/list-checks.svg';
 import PhoneCallIcon from '@icon/system/regular/phone-call.svg';
 import ShapesIcon from '@icon/system/regular/shapes.svg';
@@ -28,7 +27,7 @@ import type { TutorialId } from '../core/tutorial-id';
 export type ShelfTutorial = {
   id: TutorialId;
   title: string;
-  /** "Rox Mail" */
+  /** "Macro Mail" */
   block: string;
   length: string;
 };
@@ -63,7 +62,6 @@ const TILES: Record<TutorialId, Tile> = {
   },
   calls: { icon: PhoneCallIcon, from: '--color-lime', to: '--color-green' },
   agents: { icon: AgentIcon, from: '--color-purple', to: '--color-pink' },
-  roxd: { icon: LaptopIcon, from: '--color-cyan', to: '--color-violet' },
   github: {
     icon: GitPullRequestIcon,
     from: '--color-purple',
@@ -102,7 +100,7 @@ function TileArt(props: { tutorial: ShelfTutorial }) {
 }
 
 /**
- * Shown over the bottom of the video once it ends: "More videos from Rox",
+ * Shown over the bottom of the video once it ends: "More videos from Macro",
  * a Replay action, and a row of the other tutorials that scrolls sideways
  * (arrows when it overflows). Arrow keys move between cards.
  */

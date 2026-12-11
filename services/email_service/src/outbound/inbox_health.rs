@@ -1,15 +1,15 @@
-use contacts::domain::ports::ContactsIngress;
-use email::domain::mailbox::{MailboxError, health::*};
-use email_api_client::domain::{
-    models::{AccessToken, EmailApiError, MailboxAccess, TokenError, TokenFreshness},
+use contacts_core::ports::{ContactListIngress, ContactsIngress};
+use email_api_client_core::{
+    models::{EmailApiError, MailboxAccess, TokenError, TokenFreshness},
     ports::MailboxTokenSource,
 };
-use macro_event_broker::MacroEventBroker;
-use macro_user_id::user_id::MacroUserIdStr;
-use models_email::service::{
+use email_core::mailbox::{MailboxError, health::*};
+use email_types::service::{
     link::{Link, UserProvider},
-    pubsub::LinkManagerMessage,
+    pubsub::{LinkManagerMessage, LinkManagerSender},
 };
+use rox_event_broker_core::RoxEventBroker;
+use rox_user_id::user_id::RoxUserIdStr;
 use uuid::Uuid;
 
 pub struct PgInboxHealth {
@@ -18,7 +18,7 @@ pub struct PgInboxHealth {
     pub queue: sqs_client::SQS,
 }
 impl InboxHealthRepository for PgInboxHealth {
-    async fn accessible(&self, actor: &MacroUserIdStr<'_>) -> Result<Vec<Link>, MailboxError> {
+    async fn accessible(&self, actor: &RoxUserIdStr<'_>) -> Result<Vec<Link>, MailboxError> {
         email_db_client::links::get::fetch_inboxes_for_macro_id(&self.db, actor.as_ref())
             .await
             .map_err(|_| MailboxError::Persistence)
@@ -29,15 +29,16 @@ impl InboxHealthRepository for PgInboxHealth {
             FROM email_links WHERE id=$1"#,link_id).fetch_optional(&self.db).await.map_err(|_|MailboxError::Persistence)? else {return Ok(None)};
         let link = Link {
             id: row.id,
-            macro_id: MacroUserIdStr::try_from(row.macro_id)
+            macro_id: RoxUserIdStr::try_from(row.macro_id)
                 .map_err(|_| MailboxError::Persistence)?,
             fusionauth_user_id: row.fusionauth_user_id,
-            email_address: macro_user_id::email::EmailStr::try_from(row.email_address)
+            email_address: rox_user_id::email::EmailStr::try_from(row.email_address)
                 .map_err(|_| MailboxError::Persistence)?,
             provider: match row.provider.as_str() {
                 "GMAIL" => UserProvider::Gmail,
                 "OUTLOOK" => UserProvider::Outlook,
                 "ROX" => UserProvider::Rox,
+                "IMAP" => UserProvider::Imap,
                 _ => return Err(MailboxError::Persistence),
             },
             is_sync_active: row.is_sync_active,
@@ -61,7 +62,10 @@ impl InboxHealthRepository for PgInboxHealth {
     async fn enqueue_probe(&self, link: Uuid) -> Result<(), MailboxError> {
         let result = self
             .queue
-            .enqueue_link_manager_notification(LinkManagerMessage::HealthCheck { link_id: link })
+            .enqueue_link_manager_notification(
+                LinkManagerMessage::HealthCheck { link_id: link },
+                LinkManagerSender::Event,
+            )
             .await;
         if result.is_err() {
             self.redis.cancel_health_probe(link).await;
@@ -69,34 +73,49 @@ impl InboxHealthRepository for PgInboxHealth {
         result.map_err(|_| MailboxError::Persistence)
     }
     async fn wake_streams(&self, binding: &InboxHealthBinding) -> Result<(), MailboxError> {
-        sqlx::query!(r#"UPDATE email_sync_streams s SET next_run_at = now() FROM email_links l WHERE l.id = $1
-            AND l.grant_generation = $2 AND l.sync_generation = $3 AND l.is_sync_active AND s.link_id = l.id AND s.generation = l.sync_generation"#,binding.link.id,binding.grant_generation,binding.sync_generation)
-            .execute(&self.db).await.map_err(|_|MailboxError::Persistence)?;
-        Ok(())
+        wake_bound_streams(
+            &self.db,
+            binding.link.id,
+            binding.grant_generation,
+            binding.sync_generation,
+        )
+        .await
     }
 }
 
 pub struct ProviderInboxHealth<T, B, C> {
     pub gmail: crate::outbound::email_api::GmailApi,
+    pub imap: super::email_api::imap::ImapMailboxGateway,
     pub outlook: T,
     pub db: sqlx::PgPool,
     pub queue: sqs_client::SQS,
     pub broker: B,
     pub contacts: std::sync::Arc<C>,
 }
-impl<T: MailboxTokenSource, B: MacroEventBroker, C: ContactsIngress> InboxHealthGateway
-    for ProviderInboxHealth<T, B, C>
+impl<T: MailboxTokenSource, B: RoxEventBroker, C: ContactsIngress + ContactListIngress>
+    InboxHealthGateway for ProviderInboxHealth<T, B, C>
 {
     async fn acquire(
         &self,
         binding: &InboxHealthBinding,
         freshness: TokenFreshness,
-    ) -> Result<AccessToken, EmailApiError> {
+    ) -> Result<(), EmailApiError> {
         match binding.link.provider {
-            UserProvider::Gmail => {
-                self.gmail
-                    .get_access_token(binding.link.id, freshness)
+            UserProvider::Gmail => self
+                .gmail
+                .get_access_token(binding.link.id, freshness)
+                .await
+                .map(|_| ()),
+            UserProvider::Imap => {
+                use email_core::mailbox::{MailboxGateway, MailboxKey};
+                self.imap
+                    .folders(MailboxKey {
+                        link_id: binding.link.id,
+                        sync_generation: binding.sync_generation,
+                        grant_generation: binding.grant_generation,
+                    })
                     .await
+                    .map(|_| ())
             }
             UserProvider::Outlook => self
                 .outlook
@@ -109,6 +128,7 @@ impl<T: MailboxTokenSource, B: MacroEventBroker, C: ContactsIngress> InboxHealth
                     freshness,
                 )
                 .await
+                .map(|_| ())
                 .map_err(|error| match error {
                     TokenError::ReauthRequired => EmailApiError::AuthRequired,
                     _ => EmailApiError::Transient {
@@ -143,4 +163,39 @@ impl<T: MailboxTokenSource, B: MacroEventBroker, C: ContactsIngress> InboxHealth
         .await
         .map_err(|_| MailboxError::Persistence)
     }
+}
+
+#[cfg(test)]
+mod test;
+
+async fn wake_bound_streams(
+    db: &sqlx::PgPool,
+    link: Uuid,
+    grant_generation: i64,
+    sync_generation: i64,
+) -> Result<(), MailboxError> {
+    sqlx::query!(
+        r#"
+        UPDATE
+            email_sync_streams s
+        SET
+            next_run_at = GREATEST(LEAST(s.next_run_at, now()), s.provider_retry_at)
+        FROM
+            email_links l
+        WHERE
+            l.id = $1
+            AND l.grant_generation = $2
+            AND l.sync_generation = $3
+            AND l.is_sync_active
+            AND s.link_id = l.id
+            AND s.generation = l.sync_generation
+        "#,
+        link,
+        grant_generation,
+        sync_generation,
+    )
+    .execute(db)
+    .await
+    .map_err(|_| MailboxError::Persistence)?;
+    Ok(())
 }

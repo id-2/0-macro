@@ -4,12 +4,15 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::{EmptyResponse, ErrorResponse};
-use model_entity::EntityType;
-use notification::domain::item_preferences::ItemNotificationPreferenceError;
+use entity_kind::EntityType;
+use notification_core::item_preferences::ItemNotificationPreferenceError;
 use serde::{Deserialize, Serialize};
+use shared_types::response::{EmptyResponse, ErrorResponse};
 use utoipa::{IntoParams, ToSchema};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use crate::api::context::{ApiContext, AuthorizationService};
 
@@ -58,7 +61,7 @@ pub struct SnoozeParams {
 #[tracing::instrument(skip(ctx, user))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Path(UnsubscribeItemPathParams { item_type, item_id }): Path<UnsubscribeItemPathParams>,
     Query(params): Query<SnoozeParams>,
 ) -> Result<Response, Response> {

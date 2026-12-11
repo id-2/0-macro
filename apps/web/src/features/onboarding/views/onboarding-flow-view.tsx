@@ -1,12 +1,6 @@
 import { LOCAL_ONLY } from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
-import {
-  createEffect,
-  Match,
-  onCleanup,
-  Show,
-  Switch,
-} from 'solid-js';
+import { createEffect, Match, onCleanup, Show, Switch } from 'solid-js';
 import { BypassButton } from '../components/bypass-button';
 import {
   animateStepChange,
@@ -16,7 +10,7 @@ import { OnboardingShell } from '../components/onboarding-shell';
 import { StepFallback } from '../components/step-fallback';
 import { OnboardingTrustDetails } from '../components/trust-details';
 import { useOnboardingContext } from '../context/onboarding-context';
-import type { CheckoutReturn } from '../core/checkout';
+import type { CheckoutHandoff, CheckoutReturn } from '../core/checkout';
 import { canBypassOnboarding } from '../core/staff';
 import {
   isStoryStep,
@@ -24,6 +18,7 @@ import {
   previousOnboardingStep,
   type StepOutcome,
 } from '../core/steps';
+import { joinedTeamName, type Welcome } from '../core/team';
 import { createFlowFinish } from '../primitives/flow-finish';
 import { createOnboardingFlow } from '../primitives/onboarding-flow';
 import { EmailStep } from './email-step';
@@ -43,8 +38,13 @@ export function OnboardingFlowView(props: {
   /** Legacy checkout return; onboarding no longer sells plans. */
   checkoutReturn: CheckoutReturn | undefined;
   onNavigate: (target: string) => void;
+  /**
+   * Called instead of `onNavigate` once onboarding completes, with where the
+   * app would go; the host shows something first. Defaults to `onNavigate`.
+   */
+  onFinished?: (target: string) => void;
   /** Legacy checkout redirect hook; onboarding never calls it. */
-  onRedirect: (url: string) => void;
+  onRedirect: (url: string) => CheckoutHandoff | void;
   onSignedOut: () => void;
   /** Legacy invite-offer slot; no longer rendered. */
   renderInviteOffer: InviteOfferSlot;
@@ -63,7 +63,7 @@ export function OnboardingFlowView(props: {
 
   const finish = createFlowFinish(context, {
     next: () => props.next,
-    onNavigate: props.onNavigate,
+    onNavigate: (target) => (props.onFinished ?? props.onNavigate)(target),
     completionRollup: () => {
       const accounts = emailAccounts.accounts();
       return {
@@ -150,6 +150,22 @@ export function OnboardingFlowView(props: {
     const teams = teamDirectory.teams();
     return target === 'team' && teams.t === 'ready' && teams.value.length > 0;
   };
+  // Someone who already joined a team is welcomed to it instead of being asked
+  // to create a workspace. The welcome waits for the team list so it never
+  // flashes the creation copy first. When the list can't be read (offline, or
+  // the read failed) it welcomes them to Rox, promising neither, rather
+  // than holding up setup.
+  const welcome = (): Welcome => {
+    const teams = teamDirectory.teams();
+    if (teams.t === 'error') return { t: 'unknown' };
+    const viewer = context.viewer();
+    if (teams.t !== 'ready' || viewer.t !== 'signed-in')
+      return { t: 'workspace' };
+    const name = joinedTeamName(teams.value, viewer.viewer.id);
+    return name ? { t: 'team', name } : { t: 'workspace' };
+  };
+  const welcomeAwaitsTeams = () =>
+    storyStep() === 'welcome' && teamDirectory.teams().t === 'loading';
   const advance = (outcome: StepOutcome = 'completed') => {
     if (finish.finishing()) return;
     const next = flow.leave(outcome);
@@ -209,10 +225,14 @@ export function OnboardingFlowView(props: {
     >
       <div ref={content} class="flex flex-col gap-8">
         <Switch fallback={<StepFallback />}>
+          <Match when={welcomeAwaitsTeams()}>
+            <StepFallback />
+          </Match>
           <Match when={storyStep()}>
             {(story) => (
               <StoryStageView
                 step={story()}
+                welcome={welcome()}
                 onNext={() => advance()}
                 onWorkspaceContinue={(color) => {
                   const viewer = context.viewer();

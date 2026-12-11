@@ -1,5 +1,5 @@
 // SolidJS UI contributions for `rox.session-environment` (D04).
-import type { ComponentProps } from '@macro-inc/extension-sdk';
+import type { ComponentProps } from '@rox-one/extension-sdk';
 import { createResource, type JSX, Show } from 'solid-js';
 import { loadEnvironment, parseHostAllowlist } from './model';
 

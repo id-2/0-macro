@@ -1,5 +1,5 @@
-import { $isImageNode, $isVideoNode } from '@macro-inc/lexical-core';
-import { Telemetry } from '@macro-inc/observability';
+import { $isImageNode, $isVideoNode } from '@rox-one/lexical-core';
+import { Telemetry } from '@rox-one/observability';
 import {
   $getRoot,
   $isElementNode,
@@ -21,6 +21,7 @@ export type SendRefusal =
   | 'media-not-uploaded'
   | 'draft-not-saved'
   | 'draft-not-confirmed'
+  | 'inbox-changed'
   | 'attachment-not-uploaded'
   | 'files-uploading';
 
@@ -32,6 +33,7 @@ const SEND_REFUSAL_SUBTEXT: Record<SendRefusal, string> = {
     'Wait for images and videos to finish uploading, or remove them.',
   'draft-not-saved': 'Draft not saved',
   'draft-not-confirmed': 'Draft still syncing, try again',
+  'inbox-changed': 'Inbox disconnected. Reconnect it to send this draft.',
   'attachment-not-uploaded': 'Attachment not uploaded',
   'files-uploading': 'Files are still uploading',
 };

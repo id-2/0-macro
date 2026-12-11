@@ -1,6 +1,6 @@
 // Model helpers for `rox.ext.linear` (D17).
 
-import type { Host } from '@macro-inc/extension-sdk';
+import type { Host } from '@rox-one/extension-sdk';
 
 export interface LinearIssueData {
   readonly key: string;

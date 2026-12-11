@@ -11,6 +11,7 @@ import {
   toolLabel,
 } from '@app/features/block-agent/component/parts/shared';
 import { issueSessionAction } from '@app/features/block-agent/queries/issue-session-action';
+import { shownSessionModel } from '@app/features/block-agent/state/session-model';
 import { describeToolCall } from '@app/features/block-agent/state/tool-approval-wording';
 import { AgentSession } from '@core/agent-session/AgentSession';
 import { toast } from '@core/component/Toast/Toast';
@@ -20,7 +21,7 @@ import {
   MAGIC_CHIP_STATUSES,
   type MagicChipData,
   type MagicChipStatus,
-} from '@macro-inc/lexical-core';
+} from '@rox-one/lexical-core';
 import { useAgentSessionQuery } from '@queries/agent-session/session';
 import { queryReadyGate } from '@queries/gate';
 import type {
@@ -53,7 +54,7 @@ type SessionIdentity = {
 
 /**
  * The persona as the header names it: the runtime's product name, with
- * "Agent" appended when that name does not already end in it (`Rox Agent`,
+ * "Agent" appended when that name does not already end in it (`Macro Agent`,
  * `Cursor Agent`). A titled slug for a runtime the composer does not name.
  */
 function agentName(session: {
@@ -77,7 +78,10 @@ function modelName(
 ): string | undefined {
   const model = metadata?.model || session?.model;
   if (!model) return undefined;
-  return modelDisplayName(model, metadata?.supportedModels ?? []);
+  return modelDisplayName(
+    shownSessionModel(model, session?.harness),
+    metadata?.supportedModels ?? []
+  );
 }
 
 /** Replace the message under the same turn and author, or append it. */

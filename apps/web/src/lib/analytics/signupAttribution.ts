@@ -28,7 +28,7 @@ export const MOBILE_EMAIL_SIGNUP_FLOW = 'mobile_email';
  * can still hold an older visit, and mixing those with this link would
  * attribute the signup to the wrong campaign.
  */
-const MOBILE_EMAIL_ATTRIBUTION_COOKIE = 'macro_mobile_email_attribution';
+const MOBILE_EMAIL_ATTRIBUTION_COOKIE = 'rox_mobile_email_attribution';
 
 /** How long the desktop link's parameters survive a closed tab, in days. */
 const ATTRIBUTION_COOKIE_DAYS = 7;
@@ -110,26 +110,6 @@ export const rememberMobileEmailAttribution = (): void => {
     kept.toString(),
     ATTRIBUTION_COOKIE_DAYS
   );
-};
-
-/**
- * Ad parameters for a capture that is still on the phone: the current URL,
- * filled in from the utm cookies root preload already stores.
- */
-export const adAttributionForCapture = (): Record<string, string> => {
-  const found: Record<string, string> = {};
-  if (typeof document === 'undefined') return found;
-  for (const key of AD_ATTRIBUTION_PARAMS) {
-    const fromCookie = readCookie(key);
-    const accepted = fromCookie ? acceptedAttributionValue(fromCookie) : null;
-    if (accepted) found[key] = accepted;
-  }
-  const params = searchParams();
-  for (const key of AD_ATTRIBUTION_PARAMS) {
-    const accepted = acceptedAttributionValue(params.get(key) ?? '');
-    if (accepted) found[key] = accepted;
-  }
-  return found;
 };
 
 /**

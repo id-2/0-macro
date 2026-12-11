@@ -1,38 +1,38 @@
-import { MacroError } from '../../utils';
-import type { MacroClient } from '../../utils/client';
+import { RoxError } from '../../utils';
+import type { RoxClient } from '../../utils/client';
 
-/** Hosts a Rox app link may name, besides the client's own web app. */
-const MACRO_HOSTS = ['rox.one', 'dev.rox.one', 'staging.rox.one'];
+/** Hosts a Macro app link may name, besides the client's own web app. */
+const ROX_HOSTS = ['macro.com', 'dev.macro.com', 'staging.macro.com'];
 
 /**
- * A Rox app link, reduced to the app path it opens: a list view such as
+ * A Macro app link, reduced to the app path it opens: a list view such as
  * Tasks or Mail, or an item. Made by `macro.ui.link(url)`; it keeps no origin.
  *
  * @mcp-exclude Only `macro.ui.open` takes it, which MCP leaves out.
  */
 export class AppLink {
   private constructor(
-    private readonly client: MacroClient,
+    private readonly client: RoxClient,
     /** The path after `/app`, with its query, such as `/tasks?s0.tasks.tab=mine`. */
     readonly path: string,
   ) {}
 
   /**
-   * Parse a Rox app link (`https://rox.one/app/...`). Throws on anything
+   * Parse a Macro app link (`https://macro.com/app/...`). Throws on anything
    * else: another site, a path outside `/app`, or a link with a fragment.
    */
-  static parse(client: MacroClient, url: string): AppLink {
+  static parse(client: RoxClient, url: string): AppLink {
     let parsed: URL;
     try {
       parsed = new URL(url);
     } catch {
-      throw new MacroError(`Not a Rox app link: ${url}`);
+      throw new RoxError(`Not a Macro app link: ${url}`);
     }
 
     const own = new URL(client.webAppUrl);
     const ownHost = own.hostname;
     const host = parsed.hostname.toLowerCase().replace(/^www\./, '');
-    const macroHost = host === ownHost || MACRO_HOSTS.includes(host);
+    const macroHost = host === ownHost || ROX_HOSTS.includes(host);
     const appPath =
       parsed.pathname === '/app' || parsed.pathname.startsWith('/app/');
     const secure =
@@ -42,7 +42,7 @@ export class AppLink {
         own.protocol === 'http:' &&
         host === ownHost);
     if (!macroHost || !appPath || !secure || parsed.hash !== '') {
-      throw new MacroError(`Not a Rox app link: ${url}`);
+      throw new RoxError(`Not a Macro app link: ${url}`);
     }
 
     const path = parsed.pathname.slice('/app'.length) || '/';

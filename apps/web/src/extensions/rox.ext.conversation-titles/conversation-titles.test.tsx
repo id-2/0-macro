@@ -7,8 +7,8 @@ import type {
   ExtensionManifest,
   Handler,
   Host,
-} from '@macro-inc/extension-sdk';
-import { createTestHost } from '@macro-inc/extension-sdk/testing';
+} from '@rox-one/extension-sdk';
+import { createTestHost } from '@rox-one/extension-sdk/testing';
 import { render } from 'solid-js/web';
 import { afterEach, describe, expect, it } from 'vitest';
 import extensionModule, { deleteExtensionData, diagnose } from './index';

@@ -25,6 +25,6 @@ export interface LiveCallParticipant {
   kind: LiveParticipantKind;
   /** Published media tracks. */
   tracks: LiveCallTrack[];
-  /** Rox account identifier, if this is a user. */
+  /** Macro account identifier, if this is a user. */
   userId?: LiveCallParticipantUserId;
 }

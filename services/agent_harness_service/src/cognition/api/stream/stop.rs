@@ -11,11 +11,14 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::IntoResponse;
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use models_permissions::share_permission::access_level::AccessLevel;
+use permissions_types::share_permission::access_level::AccessLevel;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 /// Request body for stopping an in-flight chat stream.
 #[derive(Debug, Serialize, Deserialize, ToSchema, Clone)]
@@ -71,7 +74,7 @@ impl IntoResponse for StopChatStreamError {
 #[tracing::instrument(skip(state, user), fields(chat_id = %request.chat_id, stream_id = %request.stream_id, user_id = %user.authorization.user.macro_user_id), err)]
 pub async fn stop_chat_stream(
     State(state): State<ApiContext>,
-    user: MacroAuthorizationExtractor<DcsAuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<DcsAuthorizationService, UserOrInternal>,
     Json(request): Json<StopChatStreamRequest>,
 ) -> Result<Json<StopChatStreamResponse>, StopChatStreamError> {
     let access = chat_permissions::chat_access(

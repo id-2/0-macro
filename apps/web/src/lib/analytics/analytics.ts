@@ -3,6 +3,7 @@ import {
   type GoogleConversionAction,
   googleConversionSendTo,
 } from '@app/lib/analytics/googleConversions';
+import { isProductionMetaHost } from '@app/lib/analytics/metaHost';
 import {
   initializeGoogleAnalytics,
   initializeMetaPixel,
@@ -44,8 +45,8 @@ import {
  * On web, `isTouchDevice()` (checks `pointer: coarse` media query) distinguishes
  * a phone/tablet browser ('mobile-web') from a desktop browser ('desktop-web').
  */
-const DEVICE_PROPERTY = 'macro_device' as const;
-const ENVIRONMENT_PROPERTY = 'macro_environment' as const;
+const DEVICE_PROPERTY = 'rox_device' as const;
+const ENVIRONMENT_PROPERTY = 'rox_environment' as const;
 const PLAN_TIER_AT_EVENT_PROPERTY = 'plan_tier_at_event' as const;
 const HAS_PAID_ACCESS_AT_EVENT_PROPERTY = 'has_paid_access_at_event' as const;
 /**
@@ -105,7 +106,7 @@ interface UserIdentifyInfo {
   setOnce: Record<string, string>;
 }
 
-const MERGED_EMAIL_KEY = 'macro_ph_merged_email:';
+const MERGED_EMAIL_KEY = 'rox_ph_merged_email:';
 
 const readMergedEmail = (userId: string): string | null => {
   try {
@@ -239,6 +240,10 @@ const initializePosthog = (instance: PostHog) => {
       if (cr) {
         cr.properties = redactLinkTokenProperties(cr.properties);
         cr.properties.frontend_instance_id = frontendInstanceId;
+        // `track` adds these; PostHog's own events ($exception, $autocapture,
+        // $web_vitals, ...) skip it, so device filters would miss them.
+        cr.properties[DEVICE_PROPERTY] ??= getDeviceType();
+        cr.properties[ENVIRONMENT_PROPERTY] ??= getEnvironment();
         if (cr.$set) cr.$set = redactLinkTokenProperties(cr.$set);
         if (cr.$set_once) {
           cr.$set_once = redactLinkTokenProperties(cr.$set_once);
@@ -277,7 +282,10 @@ const createAnalytics = () => {
   const disabled = import.meta.env.DEV === true;
   // Meta can submit events through hidden frames. Native navigation handlers
   // can mistake those loads for external links and open the system browser.
-  const metaPixelEnabled = !isTauri();
+  // The production pixel stays off dev, preview, and staging hosts even when
+  // this bundle was built for production.
+  const metaPixelEnabled =
+    !isTauri() && isProductionMetaHost(window.location.hostname);
 
   const initializeProviders = () => {
     if (disabled) return;

@@ -47,8 +47,8 @@ vi.mock('./components/pending-requests-section', () => ({
   PendingRequestsSection: () => null,
 }));
 
-vi.mock('./computers/views/MacroComputers', () => ({
-  MacroComputers: () => null,
+vi.mock('./computers/views/RoxComputers', () => ({
+  RoxComputers: () => null,
 }));
 
 vi.mock('./computers/views/get-computer-entry', () => ({
@@ -219,7 +219,7 @@ vi.mock('@core/component/Toast/Toast', () => ({
 const REGISTERED_HARNESS = {
   id: '3f1c9d2e-8a4b-4c5d-9e6f-1a2b3c4d5e6f',
   allow_permission_bypass: false,
-  kind: 'roxd',
+  kind: 'macrod',
   name: 'Dev box',
   owner: { type: 'user', user_id: 'macro|user@example.com' },
   access: 'owner',
@@ -304,10 +304,9 @@ describe('Harness', () => {
         </QueryClientProvider>
       ));
       expect(screen.queryByText('Settings suspended')).toBeNull();
-      expect(screen.getByText('Loading models…')).toBeTruthy();
       expect(
-        (screen.getByLabelText('Default model') as HTMLButtonElement).disabled
-      ).toBe(true);
+        screen.getByRole('status', { name: 'Loading models' })
+      ).toBeTruthy();
 
       if (outcome === 'error') {
         rejectModels(new Error('Cursor is unavailable'));
@@ -341,13 +340,13 @@ describe('Harness', () => {
     }
   );
 
-  it('lists Rox Agent and Cursor in the harness list', () => {
+  it('lists Macro Agent and Cursor in the harness list', () => {
     render(() => <Harness />);
 
-    expect(screen.getByRole('heading', { name: 'Rox Agent' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Macro Agent' })).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Cursor' })).toBeTruthy();
     expect(
-      screen.getByText(/Uses official Rox tools and MCPs to get the job done/)
+      screen.getByText(/Uses official Macro tools and MCPs to get the job done/)
     ).toBeTruthy();
   });
 
@@ -414,14 +413,16 @@ describe('Harness', () => {
       expect(mocks.setDefaultModel).toHaveBeenCalledWith({
         modelId: 'another-model',
       });
-      expect(mocks.toastSuccess).toHaveBeenCalledWith('Default model updated');
+      expect(mocks.toastSuccess).not.toHaveBeenCalled();
     });
 
     fireEvent.click(screen.getByRole('button', { name: 'Disconnect' }));
 
     await waitFor(() => {
       expect(mocks.disconnect).toHaveBeenCalledOnce();
-      expect(mocks.toastSuccess).toHaveBeenCalledWith('Cursor disconnected');
+      expect(mocks.toastSuccess).not.toHaveBeenCalledWith(
+        'Cursor disconnected'
+      );
     });
   });
 
@@ -430,7 +431,9 @@ describe('Harness', () => {
 
     render(() => <Harness />);
 
-    expect(screen.getByText('Loading…')).toBeTruthy();
+    expect(
+      screen.getByRole('status', { name: 'Loading Cursor connection' })
+    ).toBeTruthy();
     expect(screen.queryByLabelText('API key')).toBeNull();
   });
 
@@ -601,7 +604,7 @@ describe('Harness', () => {
       expect(harnessMocks.deleteHarness).toHaveBeenCalledWith({
         harnessId: REGISTERED_HARNESS.id,
       });
-      expect(mocks.toastSuccess).toHaveBeenCalledWith('Machine removed');
+      expect(mocks.toastSuccess).not.toHaveBeenCalled();
       expect(screen.queryByRole('dialog')).toBeNull();
     });
   });
@@ -640,7 +643,7 @@ describe('Harness', () => {
     expect(invalidateHarnesses).toHaveBeenCalled();
   });
 
-  it('lists a Rox computer only under Rox computers, without Remove or Rename', () => {
+  it('lists a Macro computer only under Macro computers, without Remove or Rename', () => {
     harnessMocks.query.data = [
       { ...REGISTERED_HARNESS, access: 'owner', computer_id: 'computer-1' },
     ];
@@ -651,7 +654,7 @@ describe('Harness', () => {
     expect(screen.queryByRole('button', { name: 'Rename' })).toBeNull();
   });
 
-  it('never offers Share or Remove on a Rox computer, even with computers off', () => {
+  it('never offers Share or Remove on a Macro computer, even with computers off', () => {
     teamComputers.enabled = false;
     harnessMocks.query.data = [
       { ...REGISTERED_HARNESS, access: 'owner', computer_id: 'computer-1' },

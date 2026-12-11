@@ -4,12 +4,15 @@ use axum::{
     http::StatusCode,
     response::IntoResponse,
 };
-use entity_access::inbound::axum_extractors::DocumentAccessExtractor;
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use model::response::GenericErrorResponse;
-use model::response::GenericResponse;
-use models_permissions::share_permission::access_level::ViewAccessLevel;
+use entity_access_inbound::axum_extractors::DocumentAccessExtractor;
+use permissions_types::share_permission::access_level::ViewAccessLevel;
+use shared_types::response::GenericErrorResponse;
+use shared_types::response::GenericResponse;
 use sqlx::PgPool;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use crate::model::response::documents::get::GetDocumentProcessingResultResponse;
 
@@ -38,10 +41,10 @@ pub struct Params {
 pub async fn handler(
     _access: DocumentAccessExtractor<ViewAccessLevel, EntityAccessService, AuthorizationService>,
     State(db): State<PgPool>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     Path(Params { document_id }): Path<Params>,
 ) -> impl IntoResponse {
-    let processing_result = match macro_db_client::document::get_document_process_content(
+    let processing_result = match rox_db_client::document::get_document_process_content(
         &db,
         &document_id,
         "pdf_preprocess",

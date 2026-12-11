@@ -24,7 +24,7 @@
       "url": "/api/user/registration",
       "body": {
         "user": {
-          "email": "admin@rox.one",
+          "email": "admin@macro.com",
           "password": "macroIsGreat!"
         },
         "registration": {

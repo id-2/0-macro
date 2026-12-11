@@ -1,4 +1,5 @@
-import { Telemetry } from '@macro-inc/observability';
+import { Telemetry } from '@rox-one/observability';
+import { Skeleton } from '@ui/components/Skeleton';
 import { createMemo, ErrorBoundary, For, type JSX, Suspense } from 'solid-js';
 import { match } from 'ts-pattern';
 import { Col, Row, View } from './core/Layout';
@@ -26,7 +27,8 @@ import { Timeline } from './widgets/Timeline';
  * dispatches to its real-props component, spreading the schema node directly.
  * The `container` arm recurses through {@link Container}. There is no registry
  * and no `<Dynamic>`: adding a widget means adding one arm here (and the
- * `.exhaustive()` keeps it honest).
+ * `.exhaustive()` keeps it honest). A widget from a newer server than this
+ * build draws nothing rather than failing the whole view.
  */
 export function Render(props: { node: Widget }): JSX.Element {
   return match(props.node)
@@ -42,7 +44,7 @@ export function Render(props: { node: Widget }): JSX.Element {
     .with({ type: 'chart' }, (n) => <Chart {...n} />)
     .with({ type: 'choice' }, (n) => <Choice {...n} />)
     .with({ type: 'container' }, (n) => <Container node={n} />)
-    .exhaustive();
+    .exhaustive(() => null);
 }
 
 /**
@@ -151,7 +153,12 @@ export function Compose(props: { view: ComposedView }): JSX.Element {
       }}
     >
       <Suspense
-        fallback={<div class="text-ink-muted p-3 text-sm">Loading…</div>}
+        fallback={
+          <Skeleton.Root label="Loading view" class="flex flex-col gap-2 p-3">
+            <Skeleton.Line size="sm" width="1/3" />
+            <Skeleton.Box radius="lg" class="h-24 w-full" />
+          </Skeleton.Root>
+        }
       >
         <View title={shown().title}>
           <For each={shown().widgets}>

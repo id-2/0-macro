@@ -1,23 +1,26 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use ai_billing::domain::admission::AdmissionFuture;
-use ai_usage::UsageEvent;
+use ai_usage_core::UsageEvent;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use jsonwebtoken::{DecodingKey, Validation};
-use macro_user_id::{cowlike::CowLike, user_id::MacroUserIdStr};
-use team_agents::domain::voice::VoiceProvider;
+use rox_user_id::{cowlike::CowLike, user_id::RoxUserIdStr};
+use team_agents_core::voice::VoiceProvider;
 use tokio_tungstenite::connect_async;
 use uuid::Uuid;
+use {ai_billing_core::AiAdmissionService, ai_billing_core::admission::AdmissionFuture};
 
 use super::protocol::{GenerationConfig, check_event, check_query};
 use super::*;
-use crate::anthropic_gateway::brain::BrainLookup;
-use feature_flags::{FlagSnapshot, FlagValue, outbound::fake::FakeFeatureFlags};
+use crate::anthropic_gateway::brain::{BrainAuthenticator, BrainLookup, BrainRollout};
+use {
+    feature_flags_core::FlagSnapshot, feature_flags_core::FlagValue,
+    feature_flags_core::fake::FakeFeatureFlags,
+};
 
 const AGENT: &str = "macro|sam-rivera-abc123@agents.macro.invalid";
 const AGENT_KEY: &str = "mak_agent";
-const CREATOR: &str = "macro|admin@rox.one";
+const CREATOR: &str = "macro|admin@macro.com";
 const TEAM: Uuid = Uuid::from_u128(0x0193_a1b2_0000_7000_8000_0000_0000_00aa);
 
 /// Knows one agent key; `mak_down` fails the lookup.
@@ -27,11 +30,12 @@ impl BrainAuthenticator for OneAgent {
     fn authenticate<'a>(&'a self, key: &'a str) -> BrainLookup<'a> {
         Box::pin(async move {
             if key == "mak_down" {
-                return Err(rootcause::report!("database down"));
+                return Err(rootcause::report!("database down").into());
             }
             Ok((key == AGENT_KEY).then(|| BrainCaller {
-                user_id: MacroUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
+                user_id: RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
                 team_id: TEAM,
+                payer: RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned(),
             }))
         })
     }
@@ -40,8 +44,8 @@ impl BrainAuthenticator for OneAgent {
 /// Agent teammates on or off for [`CREATOR`], who invited [`AGENT`], and the
 /// other way round for the agent's own account.
 fn rollout_for_creator(on: bool) -> BrainRollout {
-    let agent = MacroUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
-    let creator = MacroUserIdStr::parse_from_str(CREATOR)
+    let agent = RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
+    let creator = RoxUserIdStr::parse_from_str(CREATOR)
         .unwrap()
         .into_owned();
     let mut creators = agent_credentials::FakeAgentCreators::default();
@@ -69,7 +73,7 @@ fn rollout_for_creator(on: bool) -> BrainRollout {
 struct CountingAdmission(AtomicUsize);
 
 impl AiAdmissionService for CountingAdmission {
-    fn admit<'a>(&'a self, _: &'a MacroUserIdStr<'_>, feature: AiFeature) -> AdmissionFuture<'a> {
+    fn admit<'a>(&'a self, _: &'a RoxUserIdStr<'_>, feature: AiFeature) -> AdmissionFuture<'a> {
         assert_eq!(feature, AiFeature::AgentSession);
         self.0.fetch_add(1, Ordering::SeqCst);
         Box::pin(async { Ok(()) })
@@ -96,9 +100,7 @@ fn gateway(
     upstream: &str,
 ) -> SpeechGateway {
     SpeechGateway::new(
-        Arc::new(OneAgent),
-        rollout_for_creator(true),
-        admission,
+        access(rollout_for_creator(true), admission),
         recorder,
         LiveKitKeys {
             api_key: "project-key",
@@ -138,6 +140,16 @@ fn stt_create() -> serde_json::Value {
     })
 }
 
+/// The brain check over [`OneAgent`].
+fn access(rollout: BrainRollout, admission: Arc<CountingAdmission>) -> BrainAccess {
+    BrainAccess {
+        brains: Arc::new(OneAgent),
+        rollout,
+        admission,
+        credit_pauses: Arc::new(crate::teammates::RecordedPauses::default()),
+    }
+}
+
 #[tokio::test]
 async fn only_agent_keys_are_admitted() {
     for (headers, status) in [
@@ -152,7 +164,10 @@ async fn only_agent_keys_are_admitted() {
             "http://127.0.0.1:1",
         );
 
-        assert_eq!(gateway.authorize(&headers).await.unwrap_err(), status);
+        assert_eq!(
+            gateway.authorize(&headers).await.unwrap_err().status(),
+            status
+        );
         assert_eq!(admission.0.load(Ordering::SeqCst), 0);
     }
 
@@ -171,9 +186,7 @@ async fn only_agent_keys_are_admitted() {
 async fn an_agent_with_agent_teammates_off_for_its_creator_is_refused_before_admission() {
     let admission = Arc::new(CountingAdmission::default());
     let gateway = SpeechGateway::new(
-        Arc::new(OneAgent),
-        rollout_for_creator(false),
-        admission.clone(),
+        access(rollout_for_creator(false), admission.clone()),
         Arc::new(Recorder::default()),
         LiveKitKeys {
             api_key: "project-key",
@@ -185,7 +198,11 @@ async fn an_agent_with_agent_teammates_off_for_its_creator_is_refused_before_adm
     .unwrap();
 
     assert_eq!(
-        gateway.authorize(&bearer(AGENT_KEY)).await.unwrap_err(),
+        gateway
+            .authorize(&bearer(AGENT_KEY))
+            .await
+            .unwrap_err()
+            .status(),
         StatusCode::FORBIDDEN
     );
     assert_eq!(admission.0.load(Ordering::SeqCst), 0);
@@ -196,9 +213,10 @@ fn both_credentials_are_required() {
     for (key, secret) in [("project-key", ""), ("", "project-secret"), ("", "")] {
         assert!(
             SpeechGateway::new(
-                Arc::new(OneAgent),
-                BrainRollout::default(),
-                Arc::new(CountingAdmission::default()),
+                access(
+                    BrainRollout::default(),
+                    Arc::new(CountingAdmission::default())
+                ),
                 Arc::new(Recorder::default()),
                 LiveKitKeys {
                     api_key: key,
@@ -310,7 +328,7 @@ fn sessions_are_pinned_to_the_priced_models_and_formats() {
 #[test]
 fn a_session_records_its_forwarded_usage_once_against_the_agent() {
     let recorder = Arc::new(Recorder::default());
-    let agent = MacroUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
+    let agent = RoxUserIdStr::parse_from_str(AGENT).unwrap().into_owned();
     for (operation, audio_bytes, characters) in [
         (Operation::Stt, 32_000, 0),
         (Operation::Tts, 0, 5),
@@ -539,7 +557,7 @@ async fn the_catalog_keeps_aura_two_voices_and_each_sample_is_billed_once() {
     assert_eq!(catalog.catalog().await.unwrap(), voices);
     assert_eq!(catalog_requests.load(Ordering::SeqCst), 1);
 
-    let admin = MacroUserIdStr::parse_from_str("macro|admin@example.com").unwrap();
+    let admin = RoxUserIdStr::parse_from_str("macro|admin@example.com").unwrap();
     let thalia = VoiceModel::parse("aura-2-thalia-en").unwrap();
     let first = catalog.sample(&admin, TEAM, &thalia).await.unwrap();
     let second = catalog.sample(&admin, TEAM, &thalia).await.unwrap();
@@ -556,4 +574,28 @@ async fn the_catalog_keeps_aura_two_voices_and_each_sample_is_billed_once() {
     ));
     drop(events);
     server.abort();
+}
+
+#[tokio::test]
+async fn a_payer_out_of_credits_is_refused_with_the_code() {
+    let response = brain_refused(
+        &tracing::Span::none(),
+        BrainRefusal::OutOfAiCredits(ai_billing_core::DenyReason::AllowanceExhausted),
+    );
+    assert_eq!(response.status(), StatusCode::FORBIDDEN);
+    assert_eq!(response.headers()["x-macro-refusal"], "out_of_ai_credits");
+    let body: serde_json::Value = serde_json::from_slice(
+        &axum::body::to_bytes(response.into_body(), usize::MAX)
+            .await
+            .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        body["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("out_of_ai_credits: "),
+        "{body}"
+    );
+    assert_eq!(body["code"], "out_of_ai_credits");
 }

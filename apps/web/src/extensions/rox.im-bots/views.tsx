@@ -1,6 +1,6 @@
 // SolidJS UI components for `rox.im-bots` (D25).
 
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { createResource, For, Show } from 'solid-js';
 import { isSimulatedPlatform, loadBots, removeBotFromList } from './model';
 

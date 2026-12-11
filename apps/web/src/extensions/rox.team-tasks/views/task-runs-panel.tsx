@@ -1,5 +1,5 @@
 /** Side panel on a task: linked agent runs, live status, open beside, detach. */
-import type { ComponentProps, SessionSnapshot } from '@macro-inc/extension-sdk';
+import type { ComponentProps, SessionSnapshot } from '@rox-one/extension-sdk';
 import { createResource, For, Show } from 'solid-js';
 import { teamTasksHost } from '../core/host-ports';
 import { runStatusOf } from '../core/lifecycle';

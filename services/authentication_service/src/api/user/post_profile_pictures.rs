@@ -7,11 +7,14 @@ use axum::{
 
 use crate::api::context::{ApiContext, AuthorizationService};
 
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use macro_db_client::user::update_profile_picture::get_profile_pictures;
-use model::response::ErrorResponse;
-use model::user::ProfilePictures;
+use rox_db_client::user::update_profile_picture::get_profile_pictures;
+use shared_types::response::ErrorResponse;
+use shared_types::user::ProfilePictures;
 use utoipa::ToSchema;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 #[derive(Default, Debug, serde::Serialize, serde::Deserialize, ToSchema)]
 pub struct GetProfilePicturesRequestBody {
@@ -32,7 +35,7 @@ pub struct GetProfilePicturesRequestBody {
 #[tracing::instrument(skip(ctx, _authorization))]
 pub async fn handler(
     State(ctx): State<ApiContext>,
-    _authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    _authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     extract::Json(req): extract::Json<GetProfilePicturesRequestBody>,
 ) -> Result<Response, Response> {
     let user_id_list = req.user_id_list;

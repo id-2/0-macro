@@ -1,7 +1,7 @@
 /**
- * Tool renderers for the Rox Databases toolsets: QueryDatabase and
- * SaveDatabaseQuery from `crates/databases_sql/src/toolset`, the rest from
- * `crates/databases/src/inbound/toolset`.
+ * Tool renderers for the Macro Databases toolsets: QueryDatabase and
+ * SaveDatabaseQuery from `crates/databases/database_sql/database_sql_runner/inbound/src/toolset`, the rest from
+ * `crates/databases/databases/inbound/src/toolset`.
  */
 
 import { AppAnswerDisplay } from '@app/features/database-query/answer-display';
@@ -17,7 +17,7 @@ import { isFeatureEnabled, showDatabaseSql } from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
 import DatabaseIcon from '@icon/system/regular/database.svg';
 import TableIcon from '@icon/system/regular/table.svg';
-import { decodeHtmlEntities } from '@macro-inc/lexical-core/utils/html-entities';
+import { decodeHtmlEntities } from '@rox-one/lexical-core/utils/html-entities';
 import {
   invalidateDatabase,
   useDatabaseDetailQuery,

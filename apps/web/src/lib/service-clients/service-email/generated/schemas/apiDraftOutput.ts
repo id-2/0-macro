@@ -26,7 +26,7 @@ export interface ApiDraftOutput {
   bcc?: ApiDraftOutputBcc;
   /** HTML body (decoded). */
   body_html?: ApiDraftOutputBodyHtml;
-  /** Rox body. */
+  /** Macro body. */
   body_macro?: ApiDraftOutputBodyMacro;
   /** Plain text body. */
   body_text?: ApiDraftOutputBodyText;

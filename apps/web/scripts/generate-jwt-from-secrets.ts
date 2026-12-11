@@ -12,7 +12,7 @@ Usage:
   bun scripts/generate-jwt-from-secrets.ts [options]
 
 Options:
-  --email EMAIL           Email address (default: gab@rox.one)
+  --email EMAIL           Email address (default: gab@macro.com)
   --env ENV               Environment: dev or prod (default: dev)
   --expiry MINUTES        Token expiry in minutes (default: 480)
   --output FORMAT         Output format: cookies, json, or env (default: cookies)
@@ -27,8 +27,8 @@ const ENV_CONFIG = {
     jwtSecretKey: "fusionauth-jwt-secret-dev",
     macroApiTokenPrivateKey: "macro-api-token-private-key-dev",
     fusionauthClientId: "fusionauth-client-id-key-dev",
-    issuer: "fusionauth-dev.rox.one",
-    macroApiTokenIssuer: "authentication-service-dev.rox.one",
+    issuer: "fusionauth-dev.macro.com",
+    macroApiTokenIssuer: "authentication-service-dev.macro.com",
     accessTokenCookie: "dev-macro-access-token",
     refreshTokenCookie: "dev-macro-refresh-token",
     tid: "tenant-dev",
@@ -37,8 +37,8 @@ const ENV_CONFIG = {
     jwtSecretKey: "fusionauth-jwt-secret-prod",
     macroApiTokenPrivateKey: "macro-api-token-private-key-prod",
     fusionauthClientId: "fusionauth-client-id-key-prod",
-    issuer: "auth.rox.one",
-    macroApiTokenIssuer: "authentication-service.rox.one",
+    issuer: "auth.macro.com",
+    macroApiTokenIssuer: "authentication-service.macro.com",
     accessTokenCookie: "macro-access-token",
     refreshTokenCookie: "macro-refresh-token",
     tid: "tenant-prod",
@@ -97,7 +97,7 @@ async function generateAccessToken(params: {
   };
 
   if (organizationId !== undefined) {
-    payload.macro_organization_id = organizationId;
+    payload.rox_organization_id = organizationId;
   }
 
   // Create the secret key for HS256
@@ -131,7 +131,7 @@ async function generateMacroApiToken(params: {
   };
 
   if (organizationId !== undefined) {
-    payload.macro_organization_id = organizationId;
+    payload.rox_organization_id = organizationId;
   }
 
   // Import the RSA private key - handle both PKCS#8 and RSA PRIVATE KEY formats
@@ -165,7 +165,7 @@ async function main() {
     options: {
       email: {
         type: "string",
-        default: "gab@rox.one",
+        default: "gab@macro.com",
       },
       env: {
         type: "string",
@@ -251,7 +251,7 @@ async function main() {
   if (output === "json") {
     const result = {
       access_token: accessToken,
-      macro_api_token: macroApiToken,
+      rox_api_token: macroApiToken,
       access_token_cookie_name: config.accessTokenCookie,
       email,
       macro_user_id: macroUserId,
@@ -261,8 +261,8 @@ async function main() {
     };
     console.log(JSON.stringify(result, null, 2));
   } else if (output === "env") {
-    console.log(`export MACRO_ACCESS_TOKEN='${accessToken}'`);
-    console.log(`export MACRO_API_TOKEN='${macroApiToken}'`);
+    console.log(`export ROX_ACCESS_TOKEN='${accessToken}'`);
+    console.log(`export ROX_API_TOKEN='${macroApiToken}'`);
   } else {
     // Default: simple output with browser command and curl
     const serviceSuffix = env === "prod" ? "" : "-dev";
@@ -270,12 +270,12 @@ async function main() {
 
     console.log(`\nBrowser console:`);
     console.log(
-      `document.cookie = '${config.accessTokenCookie}=${accessToken}; domain=.rox.one; path=/; expires=${cookieExpiry}; SameSite=None; Secure';`
+      `document.cookie = '${config.accessTokenCookie}=${accessToken}; domain=.macro.com; path=/; expires=${cookieExpiry}; SameSite=None; Secure';`
     );
 
     console.log(`\nCurl:`);
     console.log(
-      `curl -H 'Authorization: Bearer ${accessToken}' https://auth-service${serviceSuffix}.rox.one/user/me`
+      `curl -H 'Authorization: Bearer ${accessToken}' https://auth-service${serviceSuffix}.macro.com/user/me`
     );
   }
 }

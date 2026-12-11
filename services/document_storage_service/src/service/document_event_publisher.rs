@@ -1,12 +1,12 @@
 #[cfg(test)]
 mod test;
 
-use documents_hex::domain::events::{DocumentMacroEvent, DocumentPurgedMetadata};
-use macro_event_broker::{EventBrokerError, MacroEventBroker};
+use {documents_core::events::DocumentMacroEvent, documents_core::events::DocumentPurgedMetadata};
+use {rox_event_broker_core::EventBrokerError, rox_event_broker_core::RoxEventBroker};
 
 /// Schedules a document-purged event for asynchronous broker delivery.
 #[tracing::instrument(skip(event_broker), err)]
-pub(crate) fn publish_document_purged_event<B: MacroEventBroker>(
+pub(crate) fn publish_document_purged_event<B: RoxEventBroker>(
     event_broker: &B,
     document_id: &str,
 ) -> Result<(), EventBrokerError> {

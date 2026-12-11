@@ -1,6 +1,6 @@
 // SolidJS views for `rox.russian-glossary` (B17).
 // Renders original text and Russian explanation side by side on one card.
-import type { ChatCardProps, ComponentProps } from '@macro-inc/extension-sdk';
+import type { ChatCardProps, ComponentProps } from '@rox-one/extension-sdk';
 import { For, Show } from 'solid-js';
 import { BUNDLED_GLOSSARY, type LookupResult } from './dictionary';
 

@@ -4,17 +4,20 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json, extract};
-use entity_access::domain::models::EntityPermission;
-use entity_access::inbound::axum_extractors::ProjectBodyAccessLevelExtractorV2;
-use entity_access::inbound::axum_extractors::ThreadAccessLevelExtractor;
-use macro_authorization::{MacroAuthorizationExtractor, UserOrInternal};
-use macro_db_client::share_permission::edit::edit_thread_permission;
-use model::response::{
+use entity_access_core::models::EntityPermission;
+use entity_access_inbound::axum_extractors::ProjectBodyAccessLevelExtractorV2;
+use entity_access_inbound::axum_extractors::ThreadAccessLevelExtractor;
+use rox_db_client::share_permission::edit::edit_thread_permission;
+use permissions_types::share_permission::access_level::{
+    AccessLevel, EditAccessLevel, OwnerAccessLevel,
+};
+use shared_types::response::{
     ErrorResponse, GenericErrorResponse, GenericSuccessResponse, SuccessResponse,
 };
-use model::thread::EmailThreadPermission;
-use models_permissions::share_permission::access_level::{
-    AccessLevel, EditAccessLevel, OwnerAccessLevel,
+use shared_types::thread::EmailThreadPermission;
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
 };
 
 #[derive(serde::Deserialize)]
@@ -29,7 +32,7 @@ pub struct PatchThreadRequestV2 {
     pub project_id: Option<String>,
     /// The share permissions for the thread.
     pub share_permission:
-        Option<models_permissions::share_permission::UpdateSharePermissionRequestV2>,
+        Option<permissions_types::share_permission::UpdateSharePermissionRequestV2>,
 }
 
 /// Edits the share permissions of a thread.
@@ -56,7 +59,7 @@ pub async fn edit_thread_handler(
         AuthorizationService,
     >,
     State(ctx): State<ApiContext>,
-    user: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    user: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     thread_context: Extension<EmailThreadPermission>,
     extract::Path(ThreadParams { thread_id }): extract::Path<ThreadParams>,
     project: ProjectBodyAccessLevelExtractorV2<
@@ -70,7 +73,7 @@ pub async fn edit_thread_handler(
 
     // A scoped session shares nothing; this route's path can't say whether
     // its body does.
-    if let Err(refused) = agent_correlation::context::refuse_sharing(req.share_permission.is_some())
+    if let Err(refused) = agent_attribution::context::refuse_sharing(req.share_permission.is_some())
     {
         return Err((
             StatusCode::FORBIDDEN,
@@ -131,8 +134,8 @@ async fn edit_thread_share_permission(
     db: &sqlx::PgPool,
     thread_id: &str,
     share_permission_id: &str,
-    share_permission: &models_permissions::share_permission::UpdateSharePermissionRequestV2,
-    actor: &macro_user_id::user_id::MacroUserIdStr<'_>,
+    share_permission: &permissions_types::share_permission::UpdateSharePermissionRequestV2,
+    actor: &rox_user_id::user_id::RoxUserIdStr<'_>,
 ) -> Result<(), Response> {
     let mut tx = db.begin().await.map_err(|e| {
         tracing::error!(error=?e, "unable to edit thread");
@@ -147,7 +150,7 @@ async fn edit_thread_share_permission(
 
     edit_thread_permission(
         &mut tx,
-        &macro_uuid::string_to_uuid(thread_id).unwrap(),
+        &rox_uuid::string_to_uuid(thread_id).unwrap(),
         share_permission_id,
         share_permission,
         actor,
@@ -180,11 +183,11 @@ async fn edit_thread_share_permission(
 #[cfg(test)]
 mod test {
     use super::*;
-    use macro_user_id::user_id::MacroUserIdStr;
-    use models_permissions::share_permission::{LinkShare, access_level::AccessLevel};
+    use permissions_types::share_permission::{LinkShare, access_level::AccessLevel};
+    use rox_user_id::user_id::RoxUserIdStr;
 
     async fn migrate_for_test(pool: &sqlx::PgPool) {
-        let migrations = macro_db_migrator::MACRO_DB_MIGRATIONS
+        let migrations = rox_db_migrator::ROX_DB_MIGRATIONS
             .iter()
             .map(|migration| {
                 let mut migration = migration.clone();
@@ -216,13 +219,13 @@ mod test {
             .bind(&permission_id)
             .execute(&pool)
             .await?;
-        let actor = MacroUserIdStr::parse_from_str("macro|rest-thread@example.com")?;
+        let actor = RoxUserIdStr::parse_from_str("macro|rest-thread@example.com")?;
 
         edit_thread_share_permission(
             &pool,
             &thread_id.to_string(),
             &permission_id,
-            &models_permissions::share_permission::UpdateSharePermissionRequestV2 {
+            &permissions_types::share_permission::UpdateSharePermissionRequestV2 {
                 link_share: Some(Some(LinkShare::Public)),
                 link_share_access_level: Some(Some(AccessLevel::Edit)),
                 team_share_access_level: None,

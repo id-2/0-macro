@@ -4,8 +4,8 @@
    FusionAuth feature that silently fails without a Reactor license. Local runs
    unlicensed, so derive the claims instead: every user gets `macro|<email>`
    regardless of signup method (production's webhook path lands on the same
-   convention, MacroUserIdStr::try_from_email). root_macro_id and
-   macro_organization_id are never populated: org-scoped JWT flows need the
+   convention, RoxUserIdStr::try_from_email). root_macro_id and
+   rox_organization_id are never populated: org-scoped JWT flows need the
    licensed lambda.
 
    BLOCK comments only in this file: FusionAuth's KickstartRunner flattens the

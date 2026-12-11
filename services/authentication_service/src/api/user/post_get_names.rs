@@ -4,13 +4,17 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use macro_authorization::{InternalOnly, MacroAuthorizationExtractor, UserOrInternal};
-use macro_db_client::user::get_user_name::get_user_names;
+use rox_db_client::user::get_user_name::get_user_names;
+use {
+    rox_authorization_inbound::InternalOnly,
+    rox_authorization_inbound::RoxAuthorizationExtractor,
+    rox_authorization_inbound::UserOrInternal,
+};
 
 use crate::api::context::{ApiContext, AuthorizationService};
 
-use model::response::ErrorResponse;
-use model::user::UserNames;
+use shared_types::response::ErrorResponse;
+use shared_types::user::UserNames;
 
 #[derive(Default, Debug, serde::Serialize, serde::Deserialize, utoipa::ToSchema)]
 pub struct PostGetNamesRequestBody {
@@ -31,7 +35,7 @@ pub struct PostGetNamesRequestBody {
 #[tracing::instrument(skip(ctx, _authorization))]
 pub async fn handler_external(
     State(ctx): State<ApiContext>,
-    _authorization: MacroAuthorizationExtractor<AuthorizationService, UserOrInternal>,
+    _authorization: RoxAuthorizationExtractor<AuthorizationService, UserOrInternal>,
     extract::Json(req): extract::Json<PostGetNamesRequestBody>,
 ) -> Result<Response, Response> {
     lookup_names(&ctx, req).await
@@ -39,7 +43,7 @@ pub async fn handler_external(
 
 pub async fn handler_internal(
     State(ctx): State<ApiContext>,
-    _internal_authorization: MacroAuthorizationExtractor<AuthorizationService, InternalOnly>,
+    _internal_authorization: RoxAuthorizationExtractor<AuthorizationService, InternalOnly>,
     extract::Json(req): extract::Json<PostGetNamesRequestBody>,
 ) -> Result<Response, Response> {
     lookup_names(&ctx, req).await
@@ -49,10 +53,11 @@ async fn lookup_names(
     ctx: &ApiContext,
     req: PostGetNamesRequestBody,
 ) -> Result<Response, Response> {
-    let user_names = get_user_names(&ctx.db, &req.user_ids).await.map_err(|e| {
+    let mut user_names = get_user_names(&ctx.db, &req.user_ids).await.map_err(|e| {
         tracing::error!(error=?e, "failed to update user name");
         (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response()
     })?;
+    ctx.shown_emails.fill(&mut user_names).await;
 
     Ok((StatusCode::OK, Json(UserNames { names: user_names })).into_response())
 }

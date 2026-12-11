@@ -43,10 +43,10 @@ describe('website document editor', () => {
       />
     ));
     const editor = view.getByRole('textbox', {
-      name: 'Live Rox document editor',
+      name: 'Live Macro document editor',
     });
     expect(view.container.querySelector('iframe')).toBeNull();
-    expect(editor.textContent).toContain('Why Rox Docs?');
+    expect(editor.textContent).toContain('Why Macro Docs?');
     expect(onReady).toHaveBeenCalledOnce();
     const heading = editor.querySelector('h1');
     if (!heading) throw new Error('Missing document title');

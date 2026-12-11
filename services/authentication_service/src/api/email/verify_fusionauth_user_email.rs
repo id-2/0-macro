@@ -5,8 +5,8 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Redirect, Response},
 };
-use macro_middleware::tracking::ClientIp;
-use model::response::{EmptyResponse, ErrorResponse};
+use rox_middleware::tracking::ClientIp;
+use shared_types::response::{EmptyResponse, ErrorResponse};
 
 #[derive(serde::Deserialize)]
 pub struct Params {

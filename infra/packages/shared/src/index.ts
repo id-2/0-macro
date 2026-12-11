@@ -16,7 +16,7 @@ export const CODEX_OAUTH_KMS_ALIAS = `alias/authentication-service-codex-oauth-$
 
 export const config = new pulumi.Config();
 
-export const MACRO_ORG_NAME = 'macro-inc';
+export const ROX_ORG_NAME = 'macro-inc';
 
 export const RDS_PORT = 5432;
 
@@ -24,7 +24,7 @@ export const PULUMI_AUTHORIZER_STACK = 'macro-authorizer-lambda';
 
 export const SERVICE_NAME = 'doc-storage';
 
-export const BASE_DOMAIN = 'rox.one';
+export const BASE_DOMAIN = 'macro.com';
 
 /**
  * Legacy per-service hostname for DSS. Still backs the dedicated ALB and its
@@ -44,7 +44,7 @@ export const DOCUMENT_STORAGE_GATEWAY_URL = `https://${
   stack === 'prod' ? '' : `${stack}-`
 }gateway.${BASE_DOMAIN}/dss`;
 
-export const MACRO_SUBDOMAIN_CERT =
+export const ROX_SUBDOMAIN_CERT =
   'arn:aws:acm:us-east-1:569036502058:certificate/a75b1b07-534c-44e1-b59b-fa5f74fd8069';
 
 export const CLOUD_TRAIL_SNS_TOPIC_ARN =
@@ -56,8 +56,8 @@ export const DATADOG_KINESIS_FIREHOSE_STREAM_ARN =
 export const CLOUDWATCH_KINESIS_STREAM_ROLE_ARN =
   'arn:aws:iam::569036502058:role/cloudwatch-kinesis-stream-role';
 
-export { getMacroApiToken } from './macro_api_token';
-export { getMacroNotify } from './macro_notify';
+export { getMacroApiToken } from './rox_api_token';
+export { getMacroNotify } from './rox_notify';
 export { getSearchEventQueue } from './search_event_queue';
 export { getLinkManagerQueue } from './link_manager_queue';
 export { getBackfillQueue } from './backfill_queue';
@@ -65,6 +65,7 @@ export { DopplerEcsEnvironment } from './doppler_environment';
 export {
   getAiToolsInfra,
   getAiToolsServiceRoleArns,
+  getMcpCredentialsKey,
   type AiToolsInfra,
 } from './ai_tools';
 export { getKafkaClusterPolicy } from './kafka_cluster_policy';
@@ -76,4 +77,5 @@ export * from './service_urls';
 export {
   grafanaTelemetryEnabled,
   grafanaIngestSecretArn,
+  GRAFANA_OTLP_INGEST_URL,
 } from './grafana_telemetry';

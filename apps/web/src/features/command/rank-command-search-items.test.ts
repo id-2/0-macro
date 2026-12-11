@@ -1,6 +1,7 @@
 import type { EntityItem, UserItem } from '@core/context/quickAccess';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  listOutsidePeopleLast,
   rankCommandSearchItems,
   sameRankInput,
 } from './rank-command-search-items';
@@ -30,6 +31,11 @@ function channel(
       channelType: bucket === 'dm' ? 'direct_message' : 'public',
     },
   };
+}
+
+function withMembers(item: EntityItem, participantIds: string[]): EntityItem {
+  if (item.data.type !== 'channel') return item;
+  return { ...item, data: { ...item.data, participantIds } };
 }
 
 function command(id: string, name: string, viewedAt: number): CommandMenuItem {
@@ -104,7 +110,7 @@ function person(id: string, name: string): UserItem {
     searchText: name,
     sortTimestamp: 0,
     timestamps: {},
-    data: { id, name, email: `${id}@rox.one` },
+    data: { id, name, email: `${id}@macro.com` },
   };
 }
 
@@ -272,13 +278,76 @@ describe('command menu search ranking', () => {
     expect(ids(items, 'email')).toEqual(['open', 'go', 'create']);
   });
 
-  it('ranks a command whose word starts with a partial query among names starting with it', () => {
+  it.each([
+    {
+      query: 'setting',
+      label: 'Go to Settings',
+      names: ['Setting up CI', 'Settings page crashes'],
+    },
+    {
+      query: 'sett',
+      label: 'Go to Settings',
+      names: ['Setting up CI', 'Settings page crashes'],
+    },
+    { query: 'to sett', label: 'Go to Settings', names: ['To settle'] },
+    {
+      query: 'emai',
+      label: 'Go to Email',
+      names: ['Email digest', 'Email campaigns'],
+    },
+  ])(
+    'ranks an unused command whose last word starts with $query above recent names that start with it',
+    ({ query, label, names }) => {
+      const notes = names.map((name, index) =>
+        note(`note-${index}`, name, NOW - index * DAY)
+      );
+      const items = [...notes, command('command', label, 0)];
+      const expected = ['command', ...notes.map((item) => item.id)];
+      expect(ids(items, query)).toEqual(expected);
+      expect(ids([...items].reverse(), query)).toEqual(expected);
+    }
+  );
+
+  it.each([
+    { query: 'set', label: 'Go to Settings', name: 'Settings page crashes' },
+    { query: 'se', label: 'Go to Settings', name: 'Settings page crashes' },
+    { query: 'ema', label: 'Go to Email', name: 'Email digest' },
+  ])(
+    'ranks a command whose last word starts with the short query $query among names starting with it',
+    ({ query, label, name }) => {
+      const items = [
+        note('contains', 'Make Settings into Modal'),
+        command('command', label, 0),
+        note('starts', name, NOW - DAY),
+      ];
+      expect(ids(items, query).slice(0, 2)).toEqual(['starts', 'command']);
+    }
+  );
+
+  it('ranks a command whose earlier word starts with a partial query among names starting with it', () => {
     const items = [
       note('contains', 'Make Settings into Modal'),
-      command('go', 'Go to Settings', 0),
+      command('tab', 'Go to settings tab 1', 0),
       note('starts', 'Settings page crashes', NOW - DAY),
     ];
-    expect(ids(items, 'sett')).toEqual(['starts', 'go', 'contains']);
+    expect(ids(items, 'sett')).toEqual(['starts', 'tab', 'contains']);
+  });
+
+  it('lifts a command whose last word starts with a partial query that an earlier word starts too', () => {
+    const items = [
+      command('command', 'Open note in notebook', 0),
+      note('starts', 'Notes review', NOW - DAY),
+    ];
+    expect(ids(items, 'note')).toEqual(['command', 'starts']);
+  });
+
+  it('keeps an old exact entity name ahead of a command a partial query names', () => {
+    const items = [
+      note('starts', 'Settings page crashes'),
+      command('go', 'Go to Settings', NOW),
+      note('exact', 'Setting', NOW - 60 * DAY),
+    ];
+    expect(ids(items, 'setting')).toEqual(['exact', 'go', 'starts']);
   });
 
   it('ranks an exact project name above a recently viewed channel that starts with it', () => {
@@ -367,6 +436,23 @@ describe('command menu search ranking', () => {
     ]);
   });
 
+  it("lists a channel found by another member's address, never by the viewer's", () => {
+    const viewer = 'macro|viewer@example.com';
+    const launch = withMembers(channel('launch', 'Launch', NOW - DAY), [
+      viewer,
+      'macro|ana@example.com',
+    ]);
+    const items = [launch, channel('roadmap', 'Roadmap')];
+    const ranked = (query: string) =>
+      rankCommandSearchItems(items, query, {
+        preserveAdditionalEntityMatches: false,
+        viewerId: viewer,
+      }).map((item) => item.id);
+
+    expect(ranked('ana@exa')).toEqual(['launch']);
+    expect(ranked('viewer@')).toEqual([]);
+  });
+
   it('keeps server-matched projects reachable like other server matches', () => {
     const items = [
       project('project', 'Quarterly plan'),
@@ -377,15 +463,15 @@ describe('command menu search ranking', () => {
 
   it('keeps server-matched people the fuzzy matcher misses, without the cache projection', () => {
     const person: CommandMenuItem = {
-      id: 'macro|asher@rox.one',
+      id: 'macro|asher@macro.com',
       kind: 'user',
       bucket: 'person',
-      searchText: 'Asher Smith | asher@rox.one',
+      searchText: 'Asher Smith | asher@macro.com',
       sortTimestamp: NOW,
       timestamps: {},
       data: {
-        id: 'macro|asher@rox.one',
-        email: 'asher@rox.one',
+        id: 'macro|asher@macro.com',
+        email: 'asher@macro.com',
         name: 'Asher Smith',
       },
     };
@@ -706,7 +792,44 @@ describe('command menu search ranking', () => {
   });
 
   it.each([false, true])(
-    'lists people the viewer never messaged after their own results and the people they know with GraphQL %s',
+    'lists people the viewer never messaged after their own results and the people they know, without a team, with GraphQL %s',
+    (cacheEnabled) => {
+      const windowed = (item: UserItem, personOrder: number): UserItem => ({
+        ...item,
+        personOrder,
+      });
+      const items = [
+        // The people window lists the never-messaged exact name first.
+        windowed(person('stranger-exact', 'macro'), 0),
+        windowed(person('stranger-prefix', 'macro.acct1'), 1),
+        windowed(messagedPerson('messaged', 'Macro Lee'), 2),
+        windowed(person('stranger-later-word', 'Jo Macropoulos'), 3),
+        windowed(person('stranger-contains', 'Bigmacro Fan'), 4),
+        project('project', 'Macro roadmap', NOW - 20 * DAY),
+        channel('channel', 'macro-eng', NOW - 20 * DAY),
+        note('later-word-note', 'Notes on macro', NOW),
+        note('contains-note', 'Nanomacros', NOW),
+      ];
+      const order = rankCommandSearchItems(items, 'macro', {
+        preserveAdditionalEntityMatches: cacheEnabled,
+      }).map((item) => item.id);
+
+      expect(order).toEqual([
+        'messaged',
+        'channel',
+        'project',
+        'later-word-note',
+        'stranger-exact',
+        'stranger-prefix',
+        'stranger-later-word',
+        'contains-note',
+        'stranger-contains',
+      ]);
+    }
+  );
+
+  it.each([false, true])(
+    'lists people outside the team after every result from it, people the viewer messages first among them, with GraphQL %s',
     (cacheEnabled) => {
       const windowed = (item: UserItem, personOrder: number): UserItem => ({
         ...item,
@@ -731,15 +854,16 @@ describe('command menu search ranking', () => {
       }).map((item) => item.id);
 
       expect(order).toEqual([
-        'messaged',
         'teammate',
         'channel',
         'project',
         'later-word-note',
+        // A document that only contains the query is still the team's.
+        'contains-note',
+        'messaged',
         'stranger-exact',
         'stranger-prefix',
         'stranger-later-word',
-        'contains-note',
         'stranger-contains',
       ]);
     }
@@ -835,6 +959,221 @@ describe('command menu search ranking', () => {
   });
 });
 
+describe('people outside the team', () => {
+  beforeEach(() => vi.useFakeTimers({ now: NOW }));
+  afterEach(() => vi.useRealTimers());
+
+  const VIEWER = 'viewer';
+  const TEAM = new Set([VIEWER, 'adams', 'baker', 'macro|lena@example.com']);
+
+  function dm(id: string, name: string, participantIds: string[]): EntityItem {
+    const row = channel(id, name, NOW - DAY, 'dm');
+    if (row.data.type !== 'channel') throw new Error('not a channel');
+    return { ...row, data: { ...row.data, participantIds } };
+  }
+
+  function rank(items: CommandMenuItem[], query: string, preserved?: string[]) {
+    return rankCommandSearchItems(items, query, {
+      preserveAdditionalEntityMatches: true,
+      preservedIds: preserved ? new Set(preserved) : undefined,
+      teammateIds: TEAM,
+      viewerId: VIEWER,
+    }).map((item) => item.id);
+  }
+
+  it('lists every result from the team before anyone outside it, however well they match', () => {
+    const items = [
+      { ...person('outside-exact', 'Jacob'), personOrder: 0 },
+      contact('outside-crm', 'Jacob Diaz'),
+      dm('outside-dm', 'Jacob Rivera', [VIEWER, 'rivera']),
+      { ...person('adams', 'Jacob Adams'), personOrder: 1 },
+      channel('channel', 'jacob-team', NOW - 30 * DAY),
+      // A group conversation is the viewer's, whoever else is in it.
+      dm('group-dm', 'Jacob Rivera, Jacob Adams', [VIEWER, 'rivera', 'adams']),
+      // Only contains the query: still the team's.
+      note('contains-note', 'Ajacobs plan', NOW - 90 * DAY),
+    ];
+    const order = rank(items, 'jacob');
+    const firstOutside = Math.min(
+      order.indexOf('outside-exact'),
+      order.indexOf('outside-crm'),
+      order.indexOf('outside-dm')
+    );
+
+    expect(order.slice(0, firstOutside).sort()).toEqual(
+      ['adams', 'channel', 'contains-note', 'group-dm'].sort()
+    );
+    // Among people outside the team, the one the viewer messages leads.
+    expect(order.slice(firstOutside)).toEqual([
+      'outside-dm',
+      'outside-exact',
+      'outside-crm',
+    ]);
+  });
+
+  it('keeps the team’s server-matched rows ahead of people outside the team', () => {
+    const items = [
+      { ...person('outside', 'Jacob Diaz'), personOrder: 0 },
+      // Matched by the server, not by the menu's own matcher.
+      note('server-note', 'Quarterly plan', NOW - 60 * DAY),
+      { ...person('baker', 'Sam Baker'), personOrder: 1 },
+    ];
+
+    expect(rank(items, 'jacob', ['baker'])).toEqual([
+      'server-note',
+      'baker',
+      'outside',
+    ]);
+  });
+
+  it('keeps window people the menu’s matcher leaves out on their own side of the team', () => {
+    const items = [
+      // The people search matched these two by an alias or by words in
+      // another order; the menu's own matcher does not.
+      { ...person('outside', 'Jordan Lee'), personOrder: 0 },
+      { ...person('adams', 'Jacob Adams'), personOrder: 1 },
+      { ...person('baker', 'Baker Sam'), personOrder: 2 },
+      note('note', 'Baker Sam onboarding', NOW - DAY),
+    ];
+
+    expect(rank(items, 'baker sam')).toEqual([
+      'baker',
+      'adams',
+      'note',
+      'outside',
+    ]);
+    expect(
+      rank(
+        [
+          ...items,
+          { ...person('outside-sam', 'Baker Samuels'), personOrder: 3 },
+        ],
+        'baker sam'
+      )
+    ).toEqual(['baker', 'adams', 'note', 'outside-sam', 'outside']);
+  });
+
+  it('counts a CRM contact with a teammate’s email address as the teammate', () => {
+    const items = [
+      { ...person('outside', 'Lena Park'), personOrder: 0 },
+      contact('lena', 'Lena Ortiz'),
+      note('note', 'Lena onboarding', NOW - 90 * DAY),
+    ];
+
+    expect(rank(items, 'lena')).toEqual(['lena', 'note', 'outside']);
+  });
+
+  it('keeps someone outside the team among the team’s results when the query is their full name or email address', () => {
+    const outsideAdams = {
+      ...person('outside-adams', 'Jacob Adams'),
+      searchText: 'Jacob Adams | jacob.adams@example.com',
+      data: {
+        id: 'outside-adams',
+        name: 'Jacob Adams',
+        email: 'jacob.adams@example.com',
+      },
+    };
+    const items = [
+      { ...outsideAdams, personOrder: 0 },
+      { ...person('outside-other', 'Jacob Adamson'), personOrder: 1 },
+      { ...person('adams', 'Jacob Adams'), personOrder: 2 },
+      note('note', 'Jacob Adams intro call', NOW),
+      // Matched by the server, not by the menu's own matcher.
+      note('server-note', 'Quarterly plan', NOW - DAY),
+    ];
+
+    // The namesake outside the team ranks as a stranger among the team's
+    // results: after the teammate and the document whose words start with
+    // the name, before the team's server matches.
+    expect(rank(items, 'jacob adams')).toEqual([
+      'adams',
+      'note',
+      'outside-adams',
+      'server-note',
+      'outside-other',
+    ]);
+    expect(rank(items, 'jacob.adams@example.com')[0]).toBe('outside-adams');
+    // One word is a first name many people share: no exception.
+    expect(rank(items, 'jacob')).toEqual([
+      'adams',
+      'note',
+      'server-note',
+      'outside-adams',
+      'outside-other',
+    ]);
+  });
+
+  it('ranks an exactly named person outside the team as a stranger, even one the viewer messages', () => {
+    const items = [
+      dm('outside-dm', 'Jacob Adams', [VIEWER, 'other-adams']),
+      messagedPerson('outside-person', 'Jacob Adams'),
+      note('note', 'Jacob Adams onboarding', NOW - 30 * DAY),
+      note('contains-note', 'Bjacob adamsplan', NOW),
+    ];
+
+    expect(rank(items, 'jacob adams')).toEqual([
+      'note',
+      'outside-dm',
+      'outside-person',
+      'contains-note',
+    ]);
+  });
+
+  it('changes nothing while the roster is unknown or the viewer has no team', () => {
+    const items = [
+      dm('outside-dm', 'Jacob Rivera', [VIEWER, 'rivera']),
+      note('contains-note', 'Ajacobs plan', NOW),
+    ];
+
+    expect(
+      rankCommandSearchItems(items, 'jacob', {
+        preserveAdditionalEntityMatches: true,
+        teammateIds: new Set(),
+        viewerId: VIEWER,
+      }).map((item) => item.id)
+    ).toEqual(['outside-dm', 'contains-note']);
+  });
+
+  it('lists people outside the team last in the list shown before typing', () => {
+    const items = [
+      dm('outside-dm', 'Jacob Rivera', [VIEWER, 'rivera']),
+      channel('channel', 'general'),
+      dm('teammate-dm', 'Sam Baker', [VIEWER, 'baker']),
+      contact('outside-crm', 'Jacob Diaz'),
+      command('recent-command', 'Create doc', NOW),
+      dm('group-dm', 'Jacob Rivera, Sam Baker', [VIEWER, 'rivera', 'baker']),
+      note('note', 'Plan'),
+      // A command used before the last DM is still one of the team's rows.
+      command('older-command', 'Open settings', NOW - 2 * DAY),
+      dm('older-outside-dm', 'Jordan Lee', [VIEWER, 'lee']),
+      // The command catalog follows the recent rows. Go To commands are
+      // listed after the others, so a used one can follow never-used ones.
+      command('catalog-a', 'Create task', 0),
+      command('catalog-go-to', 'Go to Tasks', NOW - 3 * DAY),
+      command('catalog-b', 'Go to Home', 0),
+    ];
+    const team = { teammateIds: TEAM, viewerId: VIEWER };
+
+    expect(listOutsidePeopleLast(items, team).map((item) => item.id)).toEqual([
+      'channel',
+      'teammate-dm',
+      'recent-command',
+      'group-dm',
+      'note',
+      'older-command',
+      'outside-dm',
+      'outside-crm',
+      'older-outside-dm',
+      'catalog-a',
+      'catalog-go-to',
+      'catalog-b',
+    ]);
+    expect(
+      listOutsidePeopleLast(items, { viewerId: VIEWER }).map((item) => item.id)
+    ).toEqual(items.map((item) => item.id));
+  });
+});
+
 describe('sameRankInput', () => {
   it('treats new objects holding the same rows in the same order as unchanged', () => {
     expect(
@@ -868,5 +1207,114 @@ describe('sameRankInput', () => {
 
     expect(sameRankInput([open], [open])).toBe(true);
     expect(sameRankInput([open], [command('open', 'Open', NOW)])).toBe(false);
+  });
+});
+
+describe('command keywords', () => {
+  beforeEach(() => vi.useFakeTimers({ now: NOW }));
+
+  function withKeywords(item: CommandMenuItem, keywords: string[]) {
+    if (item.kind !== 'command') throw new Error('expected a command');
+    return {
+      ...item,
+      searchText: `${keywords.join(' ')} ${item.searchText}`,
+      data: { ...item.data, keywords },
+    };
+  }
+
+  const logout = withKeywords(command('logout', 'Logout', 0), [
+    'sign out',
+    'log out',
+  ]);
+
+  it.each(['sign out', 'log out', 'Sign Out'])(
+    'ranks an unused command whose keyword is %s above recent names with its words',
+    (query) => {
+      const items = [
+        note('signed', 'User signed out unexpectedly'),
+        note('logging', 'Logging out loses drafts', NOW - DAY),
+        logout,
+      ];
+      expect(ids(items, query)[0]).toBe('logout');
+      expect(ids([...items].reverse(), query)[0]).toBe('logout');
+    }
+  );
+
+  it('lifts a command only for a keyword typed in full', () => {
+    const items = [note('signed', 'User signed out unexpectedly'), logout];
+    expect(ids(items, 'sign ou')).toEqual(['signed', 'logout']);
+  });
+
+  it.each([
+    { query: 'make', name: 'How we make decisions' },
+    { query: 'note', name: 'Team meeting notes' },
+    { query: 'add', name: 'Please add tests' },
+  ])(
+    'keeps a command whose one-word keyword is $query below $name',
+    ({ query, name }) => {
+      const create = withKeywords(command('create', 'Create task', 0), [
+        'new',
+        'make',
+        'add',
+        'note',
+      ]);
+      const items = [create, note('named', name)];
+      expect(ids(items, query)).toEqual(['named', 'create']);
+    }
+  );
+});
+
+describe('command verb keywords', () => {
+  beforeEach(() => vi.useFakeTimers({ now: NOW }));
+
+  function create(id: string, label: string, keywords: string[]) {
+    const item = command(id, label, 0);
+    if (item.kind !== 'command') throw new Error('expected a command');
+    return {
+      ...item,
+      searchText: `${keywords.join(' ')} ${label}`,
+      data: { ...item.data, keywords },
+    };
+  }
+
+  const createTask = create('task', 'Create task', ['new', 'make', 'add']);
+
+  it.each(['new task', 'add task', 'Make Task'])(
+    'ranks an unused command that %s names by a keyword and its last word above recent names starting with it',
+    (query) => {
+      const items = [
+        note('starts', `${query} backlog`),
+        note('contains', `Test ${query}`, NOW - DAY),
+        createTask,
+      ];
+      const expected = ['task', 'starts', 'contains'];
+      expect(ids(items, query)).toEqual(expected);
+      expect(ids([...items].reverse(), query)).toEqual(expected);
+    }
+  );
+
+  it('keeps an entity named exactly the query ahead of the command it names', () => {
+    const items = [createTask, note('exact', 'New Task', NOW - 60 * DAY)];
+    expect(ids(items, 'new task')).toEqual(['exact', 'task']);
+  });
+
+  it('keeps a name starting with a query whose first word is a noun keyword ahead', () => {
+    const form = create('form', 'Create form', ['new', 'survey', 'form']);
+    const items = [form, note('responses', 'Survey form responses')];
+    expect(ids(items, 'survey form')).toEqual(['responses', 'form']);
+  });
+
+  it('ranks a command a create verb and a partial word name with names starting with the query', () => {
+    const items = [createTask, note('starts', 'New tab layout', NOW)];
+    expect(ids(items, 'new ta')).toEqual(['starts', 'task']);
+  });
+
+  it('names a command by its label, not by another keyword', () => {
+    const items = [
+      create('folder', 'Create folder', ['new', 'make', 'add', 'project']),
+      create('project', 'Create project', ['new', 'make', 'add', 'project']),
+    ];
+    expect(ids(items, 'new project')[0]).toBe('project');
+    expect(ids([...items].reverse(), 'new project')[0]).toBe('project');
   });
 });

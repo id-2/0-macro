@@ -1,10 +1,10 @@
-use macro_db_migrator::MACRO_DB_MIGRATIONS;
+use rox_db_migrator::ROX_DB_MIGRATIONS;
 use uuid::Uuid;
 
 use super::*;
 
 async fn account(pool: &PgPool, email: &str, is_verified: bool) -> Uuid {
-    let id = macro_uuid::generate_uuid_v7();
+    let id = rox_uuid::generate_uuid_v7();
     sqlx::query!(
         "INSERT INTO macro_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $3, $4)",
         id,
@@ -37,7 +37,7 @@ async fn is_verified(pool: &PgPool, email: &str) -> bool {
     .unwrap()
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn only_the_first_proof_claims(pool: PgPool) {
     let id = account(&pool, "new@team.example", false).await;
 
@@ -49,7 +49,7 @@ async fn only_the_first_proof_claims(pool: PgPool) {
     assert!(is_verified(&pool, "new@team.example").await);
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn an_address_verified_at_signup_claims_nothing(pool: PgPool) {
     let id = account(&pool, "sso@team.example", true).await;
 
@@ -58,7 +58,7 @@ async fn an_address_verified_at_signup_claims_nothing(pool: PgPool) {
     assert!(!claimed.unwrap());
 }
 
-#[sqlx::test(migrator = "MACRO_DB_MIGRATIONS")]
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
 async fn another_accounts_address_claims_nothing(pool: PgPool) {
     account(&pool, "new@team.example", false).await;
     let other = account(&pool, "other@team.example", false).await;

@@ -3,7 +3,7 @@ mod test;
 
 use std::{collections::HashSet, fmt};
 
-use macro_user_id::{email::Email, handle::ROX_MAIL_DOMAIN};
+use rox_user_id::{email::Email, handle::ROX_MAIL_DOMAIN};
 use serde_json::Value;
 
 /// The configured signup admission policy.

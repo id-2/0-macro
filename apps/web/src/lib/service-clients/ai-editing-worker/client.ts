@@ -1,6 +1,6 @@
 import type { DocumentOp } from '@ai-ops/editor';
-import { MACRO_AGENT_NAME } from '@core/constant/macroAgent';
-import { type Span, Telemetry } from '@macro-inc/observability';
+import { ROX_AGENT_NAME } from '@core/constant/macroAgent';
+import { type Span, Telemetry } from '@rox-one/observability';
 import { getDocumentPermissionToken } from '@service-storage/client';
 import { createSignal } from 'solid-js';
 import { developmentProxyUrl } from '../../core/constant/developmentProxy';
@@ -24,7 +24,7 @@ const AI_EDITING_WORKER_HOST =
 
 /**
  * Model fallback chains per worker role. Mirrors the chains the backend
- * EditDocument tool sends (crates/documents editing_worker_client.rs).
+ * EditDocument tool sends (crates/documents/documents editing_worker_client.rs).
  */
 const MODELS = {
   supervisor: [
@@ -42,13 +42,11 @@ const MODELS = {
   ],
   // The fast path's single model: whole doc in, `runCode` out, no supervisor.
   // Mirrors the chain the backend EditDocument tool sends for `fast: true`.
-  // Benched on a real inline request (10k-token prompt, one runCode step):
-  // 3.8 Flash 1.5-5 s with no thinking tokens, 3.7 Flash 3.8-5.4 s (~450
-  // thinking tokens even at `low`), 3.5 Flash Lite 0.8-1.1 s with identical
-  // code on three requests. 3.8 leads for headroom on harder edits; Haiku is
-  // the provider-error fallback.
+  // Benched on a 12.7k-token inline request at `low` thinking, one runCode
+  // step, 11 runs each: Gemini 4 Hydrogen a median 2.8 s (100-230 thinking
+  // tokens), Gemini 3.8 Flash 4.9 s. Haiku is the provider-error fallback.
   fast: [
-    { provider: 'google', model: 'gemini-3.8-flash' },
+    { provider: 'google', model: 'gemini-4-hydrogen' },
     { provider: 'anthropic', model: 'claude-haiku-4-5' },
   ],
 } as const;
@@ -139,9 +137,9 @@ export async function requestAiEdit(args: {
         prompt: args.prompt,
         models: MODELS,
         mode: args.mode,
-        // Inline edits are Rox's own; its name labels the cursors readers
+        // Inline edits are Macro's own; its name labels the cursors readers
         // watch, the same way an agent's edits carry the agent's name.
-        editor: { name: MACRO_AGENT_NAME },
+        editor: { name: ROX_AGENT_NAME },
         interpret: false,
         propagate: args.onOps === undefined ? undefined : false,
       }),

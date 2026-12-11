@@ -8,7 +8,7 @@ Scope: parity with the current iPhone app, including sign-in/onboarding, messagi
 
 ## What can be reused
 
-- The checked-in Android Gradle project already uses `com.macro.app.prod`, SDK/target 36, minimum SDK 24, Firebase Messaging, and custom-scheme/HTTP App Link intent filters. See [Android Gradle configuration](../../apps/web/tauri/src-tauri/gen/android/app/build.gradle.kts) and [manifest](../../apps/web/tauri/src-tauri/gen/android/app/src/main/AndroidManifest.xml).
+- The checked-in Android Gradle project already uses `com.rox.one`, SDK/target 36, minimum SDK 24, Firebase Messaging, and custom-scheme/HTTP App Link intent filters. See [Android Gradle configuration](../../apps/web/tauri/src-tauri/gen/android/app/build.gradle.kts) and [manifest](../../apps/web/tauri/src-tauri/gen/android/app/src/main/AndroidManifest.xml).
 - The shared Solid frontend recognizes Android, has mobile layouts, and already routes native HTTP/WebSocket traffic through Tauri. There is Android safe-area initialization.
 - Native GraphQL caching and the bundle updater have cross-platform Rust implementations; the updater already reads Android's native build number.
 - Device registration, Android device models, an SNS FCM transport, and dev/prod FCM infrastructure exist. **Delivery is incomplete**, as detailed below.
@@ -40,7 +40,7 @@ The pinned virtual-keyboard dependency (`70e8e8325b5ff7d681ef5f3b996ac083d4fc5a0
 
 ### 3. Complete backend Android push delivery — P0, large
 
-**Confirmed:** [notification ingress](../../crates/notification/src/domain/service/ingress.rs), around lines 365 and 561, explicitly filters out `DeviceEndpoint::Android` for push delivery and push clearing. [NotificationChannel](../../crates/notification/src/domain/models/queue_message.rs) has only iOS, email, and connection-gateway variants. [The Android payload model](../../crates/notification/src/domain/models/android.rs) still has `new_temporary_empty` and `"Temporary placeholder"`; it is not a production message builder. Existing registration and [FCM infrastructure](../../infra/stacks/notification-service/index.ts) do not connect this missing delivery path.
+**Confirmed:** [notification ingress](../../crates/notifications/notification/core/src/service/ingress.rs), around lines 365 and 561, explicitly filters out `DeviceEndpoint::Android` for push delivery and push clearing. [NotificationChannel](../../crates/notifications/notification/core/src/models/queue_message.rs) has only iOS, email, and connection-gateway variants. [The Android payload model](../../crates/notifications/notification/core/src/models/android.rs) still has `new_temporary_empty` and `"Temporary placeholder"`; it is not a production message builder. Existing registration and [FCM infrastructure](../../infra/stacks/notification-service/index.ts) do not connect this missing delivery path.
 
 **Do:** add Android message construction, queue/worker handling, and dispatch. Preserve notification IDs, permissions, user preferences, grouping, read/dismiss synchronization, retry semantics, and invalid-token cleanup. Use a correct SNS/FCM payload contract, not the placeholder model. SNS supports an explicit [FCM HTTP v1 envelope](https://docs.aws.amazon.com/sns/latest/dg/sns-fcm-v1-payloads.html).
 
@@ -68,9 +68,9 @@ Test Gboard and Samsung Keyboard, composition/non-Latin input, dictation, emoji,
 
 ### 6. Fix App Links and unify the WebView origin — P0, medium
 
-**Confirmed:** [assetlinks.json](../../apps/web/tauri/src-tauri/.well-known/assetlinks.json) names `com.tauri.dev`; the application ID is `com.macro.app.prod`. Intent filters already exist for rox.one, dev.rox.one, and staging.rox.one, but the deployed association files were not verified. The native-app service's dynamic verification model currently supplies iOS association data only.
+**Confirmed:** [assetlinks.json](../../apps/web/tauri/src-tauri/.well-known/assetlinks.json) names `com.tauri.dev`; the application ID is `com.rox.one`. Intent filters already exist for macro.com, dev.macro.com, and staging.macro.com, but the deployed association files were not verified. The native-app service's dynamic verification model currently supplies iOS association data only.
 
-There is also a concrete configuration mismatch to resolve: [lib.rs](../../apps/web/tauri/src-tauri/src/lib.rs) passes `https://tauri.localhost` to the custom protocol on Android, while its navigation allowlist includes only the HTTP form. [tauri.conf.json](../../apps/web/tauri/src-tauri/tauri.conf.json) does not enable `useHttpsScheme` (false by default in the pinned Tauri code), and [backend CORS](../../crates/macro_cors/src/lib.rs) includes HTTP, not HTTPS. This needs an actual device test to identify each failing request, but the inconsistent definitions are visible in source.
+There is also a concrete configuration mismatch to resolve: [lib.rs](../../apps/web/tauri/src-tauri/src/lib.rs) passes `https://tauri.localhost` to the custom protocol on Android, while its navigation allowlist includes only the HTTP form. [tauri.conf.json](../../apps/web/tauri/src-tauri/tauri.conf.json) does not enable `useHttpsScheme` (false by default in the pinned Tauri code), and [backend CORS](../../crates/platform/http/rox_cors/src/lib.rs) includes HTTP, not HTTPS. This needs an actual device test to identify each failing request, but the inconsistent definitions are visible in source.
 
 **Do:** choose the origin before launch and align protocol rewriting, navigation, browser API requirements, cookies, CORS where applicable, workers, and asset URLs. Changing the origin later changes browser-storage identity. Publish correct association files for the selected hosts and **Play App Signing** certificate, with separate debug/dev associations as needed. [Android's verification guidance](https://developer.android.com/training/app-links/verify-applinks) also covers the stricter multi-host behavior on older versions.
 
@@ -78,7 +78,7 @@ There is also a concrete configuration mismatch to resolve: [lib.rs](../../apps/
 
 ### 7. Build native Android calling parity — P1, large
 
-**Confirmed:** [CallKit setup](../../apps/web/src/features/channel/Call/use-callkit.ts) is iOS-only; the native media session, audio routing, incoming-call coordination, and picture-in-picture implementation live in Swift under [callkit_plugin](../../apps/web/tauri/callkit_plugin). [Backend VoIP dispatch](../../crates/notification/src/domain/service/voip.rs) selects only `IosVoip` endpoints. Existing browser LiveKit calls are a reusable foreground path, not evidence of background or lock-screen calling support.
+**Confirmed:** [CallKit setup](../../apps/web/src/features/channel/Call/use-callkit.ts) is iOS-only; the native media session, audio routing, incoming-call coordination, and picture-in-picture implementation live in Swift under [callkit_plugin](../../apps/web/tauri/callkit_plugin). [Backend VoIP dispatch](../../crates/notifications/notification/core/src/service/voip.rs) selects only `IosVoip` endpoints. Existing browser LiveKit calls are a reusable foreground path, not evidence of background or lock-screen calling support.
 
 **Do:** implement the Android call lifecycle using an appropriate Telecom/Core-Telecom integration, incoming-call FCM delivery, ongoing-call foreground support, answer/decline/end actions, and an Android media session. Cover microphone/camera runtime permissions, audio focus, Bluetooth/speaker/headset routing, interruptions, reconnection, camera switching, background audio, and video/PiP parity. Handle stale/cancelled rings and calls answered on another device. [Core-Telecom](https://developer.android.com/develop/connectivity/telecom/voip-app/telecom) provides system call and foreground integration.
 
@@ -90,7 +90,7 @@ There is also a concrete configuration mismatch to resolve: [lib.rs](../../apps/
 
 **Do:** support Android share intents for text, URLs, images, and files; stage `content://` resources while permission grants remain valid; handle multiple files, MIME types, size limits, cancellation, cleanup, cold start, and an authentication detour. Reuse the destination picker/upload logic after removing iOS-specific assumptions. Scope FileProvider paths to the data actually shared.
 
-**Done when:** sharing from Photos, Files, a browser, and another messaging app opens Rox and successfully sends to the selected destination without replaying old shares.
+**Done when:** sharing from Photos, Files, a browser, and another messaging app opens Macro and successfully sends to the selected destination without replaying old shares.
 
 ### 9. Verify and complete attachments, clipboard, downloads, and outgoing sharing — P1, medium
 
@@ -100,11 +100,11 @@ There is also a concrete configuration mismatch to resolve: [lib.rs](../../apps/
 
 **Done when:** attachments and exports work across chat, email, documents, and AI, including files originating from Downloads and cloud providers.
 
-### 10. Integrate system Back, haptics, and Android UI behavior — P1, small/medium
+### 10. Integrate system Back and Android UI behavior — P1, small/medium
 
-**Confirmed:** the pinned Tauri Android activity has default WebView-history Back behavior. No app listener for its `back-button` API was found; application drawers, overlays, and split navigation need an explicit behavior review. [Haptic calls](../../apps/web/src/lib/core/mobile/haptics.ts) run for Tauri, but [native plugin registration](../../apps/web/tauri/src-tauri/src/lib.rs) places haptics inside the iOS-only block.
+**Confirmed:** the pinned Tauri Android activity has default WebView-history Back behavior. No app listener for its `back-button` API was found; application drawers, overlays, and split navigation need an explicit behavior review.
 
-**Do:** define/test Back priority (IME, overlay/sheet, nested screen, top-level exit), gesture/predictive Back, and unsent-draft preservation; use the existing Tauri mechanism where sufficient. Register haptics on Android and handle unsupported/error cases. Verify notification prompts/settings wording, TalkBack, large text, contrast, touch targets, rotation, tablets/foldables, split-screen, and external keyboards. Decide supported form factors explicitly; the scaffold also advertises a TV launcher category that should be removed unless intentionally supported.
+**Do:** define/test Back priority (IME, overlay/sheet, nested screen, top-level exit), gesture/predictive Back, and unsent-draft preservation; use the existing Tauri mechanism where sufficient. Verify notification prompts/settings wording, TalkBack, large text, contrast, touch targets, rotation, tablets/foldables, split-screen, and external keyboards. Decide supported form factors explicitly; the scaffold also advertises a TV launcher category that should be removed unless intentionally supported.
 
 **Done when:** normal Android navigation never unexpectedly exits a compose flow or strands an overlay, and supported layouts remain usable at changed window/font sizes.
 
@@ -118,7 +118,7 @@ There is also a concrete configuration mismatch to resolve: [lib.rs](../../apps/
 
 ### 12. Make OTA updates safe across two mobile platforms — P1, medium
 
-**Existing foundation:** Android native version retrieval, bundle checksums, compatibility/revocation policies, and update state UI. **Confirmed design constraint:** [native_app_service](../../crates/native_app_service/src/domain/service.rs) fetches one bundle manifest with one `min_native_build`; target-specific policy rules exist, but the minimum is shared. Android and iOS native build numbering/capabilities must not be assumed equivalent.
+**Existing foundation:** Android native version retrieval, bundle checksums, compatibility/revocation policies, and update state UI. **Confirmed design constraint:** [native_app_service](../../crates/accounts/native_app_service/core/src/service.rs) fetches one bundle manifest with one `min_native_build`; target-specific policy rules exist, but the minimum is shared. Android and iOS native build numbering/capabilities must not be assumed equivalent.
 
 **Do:** use aligned compatibility numbering or platform-specific minimum/capability metadata; prevent a shared JS update from invoking unavailable Android plugins. Test native build-number detection, interrupted download/extraction, cache eviction, incompatible updates, revocation, embedded-bundle fallback, and resume/apply behavior. Give Android users a working Play Store update destination. Check release update controls, not only development mode.
 

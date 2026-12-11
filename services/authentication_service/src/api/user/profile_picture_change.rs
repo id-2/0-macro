@@ -2,14 +2,15 @@
 //! other people's clients the picture changed.
 
 use axum::{Json, http::StatusCode};
-use macro_event_broker::MacroEventBroker;
-use macro_user_id::user_id::MacroUserIdStr;
-use model::response::ErrorResponse;
-use rate_limit::domain::{
-    models::{RateLimitConfig, RateLimitExceeded, RateLimitKey, RateLimitResult},
-    ports::RateLimitService,
-};
+use rox_event_broker_core::RoxEventBroker;
+use rox_user_id::user_id::RoxUserIdStr;
+use shared_types::response::ErrorResponse;
 use user_events::{UserMacroEvent, UserPictureChangedMetadata};
+use {
+    rate_limit_core::models::RateLimitConfig, rate_limit_core::models::RateLimitExceeded,
+    rate_limit_core::models::RateLimitKey, rate_limit_core::models::RateLimitResult,
+    rate_limit_core::ports::RateLimitService,
+};
 
 use crate::api::{context::ApiContext, middleware::rate_limit::RATE_LIMIT_ENABLED};
 
@@ -71,7 +72,7 @@ pub(super) async fn throttle_set(ctx: &ApiContext, user_id: &str) -> Result<(), 
 
 /// Event metadata for a new picture. An empty url means it was removed.
 pub(super) fn picture_changed_metadata(
-    user_id: MacroUserIdStr<'static>,
+    user_id: RoxUserIdStr<'static>,
     file_id: Option<String>,
     url: &str,
 ) -> UserPictureChangedMetadata {

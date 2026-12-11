@@ -1,9 +1,9 @@
 // Small utility to generate a sample connections message to send to the SQS service
-use contacts::domain::models::messages::ContactsNodes;
-use macro_user_id::user_id::MacroUserIdStr;
+use contacts_core::models::messages::ContactsNodes;
+use rox_user_id::user_id::RoxUserIdStr;
 use std::{collections::HashSet, env};
 
-fn print_contacts_message(users: HashSet<MacroUserIdStr<'static>>) {
+fn print_contacts_message(users: HashSet<RoxUserIdStr<'static>>) {
     println!(
         "{}",
         serde_json::to_string(&ContactsNodes { users }).unwrap()
@@ -11,24 +11,24 @@ fn print_contacts_message(users: HashSet<MacroUserIdStr<'static>>) {
 }
 
 async fn genmsg_add_user_to_group() {
-    let mut users: HashSet<MacroUserIdStr<'static>> = [
-        "macro|alice@rox.one",
-        "macro|bob@rox.one",
-        "macro|carol@rox.one",
-        "macro|dave@rox.one",
-        "macro|eve@rox.one",
-        "macro|frank@rox.one",
-        "macro|grace@rox.one",
+    let mut users: HashSet<RoxUserIdStr<'static>> = [
+        "macro|alice@macro.com",
+        "macro|bob@macro.com",
+        "macro|carol@macro.com",
+        "macro|dave@macro.com",
+        "macro|eve@macro.com",
+        "macro|frank@macro.com",
+        "macro|grace@macro.com",
     ]
     .iter()
-    .map(|s| MacroUserIdStr::try_from(s.to_string()).unwrap())
+    .map(|s| RoxUserIdStr::try_from(s.to_string()).unwrap())
     .collect();
-    users.insert(MacroUserIdStr::try_from("macro|henry@rox.one".to_string()).unwrap());
+    users.insert(RoxUserIdStr::try_from("macro|henry@macro.com".to_string()).unwrap());
     print_contacts_message(users);
 }
 
 async fn genmsg_add_paul() {
-    let mut users: HashSet<MacroUserIdStr<'static>> = [
+    let mut users: HashSet<RoxUserIdStr<'static>> = [
         "macro|zeus@olympus.mountain",
         "macro|athena@olympus.mountain",
         "macro|apollo@olympus.mountain",
@@ -36,37 +36,37 @@ async fn genmsg_add_paul() {
         "macro|poseidon@olympus.mountain",
     ]
     .iter()
-    .map(|s| MacroUserIdStr::try_from(s.to_string()).unwrap())
+    .map(|s| RoxUserIdStr::try_from(s.to_string()).unwrap())
     .collect();
-    users.insert(MacroUserIdStr::try_from("macro|paul@rox.one".to_string()).unwrap());
+    users.insert(RoxUserIdStr::try_from("macro|paul@macro.com".to_string()).unwrap());
     print_contacts_message(users);
 }
 
 async fn genmsg_create_group() {
-    let users: HashSet<MacroUserIdStr<'static>> = [
+    let users: HashSet<RoxUserIdStr<'static>> = [
         "macro|jupiter@olympus.mountain",
         "macro|athena@olympus.mountain",
         "macro|mercury@olympus.mountain",
         "macro|neptune@olympus.mountain",
-        "macro|paul@rox.one",
+        "macro|paul@macro.com",
     ]
     .iter()
-    .map(|s| MacroUserIdStr::try_from(s.to_string()).unwrap())
+    .map(|s| RoxUserIdStr::try_from(s.to_string()).unwrap())
     .collect();
     print_contacts_message(users);
 }
 
 async fn genmsg_add_participants() {
-    let users: HashSet<MacroUserIdStr<'static>> = [
+    let users: HashSet<RoxUserIdStr<'static>> = [
         "macro|an@uruk.place",
         "macro|enlil@nippur.place",
         "macro|enki@eridu.place",
         "macro|marduk@babylon.place",
-        "macro|paul@rox.one",
+        "macro|paul@macro.com",
         "macro|poseidon@olympus.mountain",
     ]
     .iter()
-    .map(|s| MacroUserIdStr::try_from(s.to_string()).unwrap())
+    .map(|s| RoxUserIdStr::try_from(s.to_string()).unwrap())
     .collect();
     print_contacts_message(users);
 }

@@ -2,7 +2,7 @@ import {
   createTestHost,
   type ExtensionManifest,
   type Host,
-} from '@macro-inc/extension-sdk/testing';
+} from '@rox-one/extension-sdk/testing';
 import { describe, expect, it } from 'vitest';
 import mod, { activeListenerCount, subscribeNoteRefresh } from './index';
 import {

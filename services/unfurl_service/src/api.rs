@@ -1,12 +1,12 @@
 use crate::api::context::ApiContext;
-use ::unfurl::{
-    domain::{ports::UnfurlFetcher, service::UnfurlServiceImpl},
-    inbound::axum_router::UnfurlRouterState,
-};
 use anyhow::Context;
 use axum::Router;
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
+use {
+    ::unfurl_core::ports::UnfurlFetcher, ::unfurl_core::service::UnfurlServiceImpl,
+    ::unfurl_inbound::axum_router::UnfurlRouterState,
+};
 
 pub mod context;
 mod health;
@@ -23,7 +23,7 @@ where
     F: UnfurlFetcher,
     anyhow::Error: From<F::Err>,
 {
-    let cors = macro_cors::cors_layer();
+    let cors = rox_cors::cors_layer();
 
     let env = state.environment;
     let app = app_router(state, unfurl_state)
@@ -77,13 +77,13 @@ mod tests {
     use super::*;
     use crate::http_safety::SsrfSafeHttpClient;
     use crate::unfurl::{GetUnfurlResponse, GetUnfurlResponseList};
-    use ::unfurl::outbound::ReqwestUnfurlFetcher;
+    use ::unfurl_outbound::ReqwestUnfurlFetcher;
     use axum::{
         body::Body,
         http::{Request, StatusCode},
     };
     use http_body_util::BodyExt; // for `collect`
-    use macro_env::Environment;
+    use rox_env::Environment;
     use tower::ServiceExt;
 
     fn test_state() -> ApiContext {

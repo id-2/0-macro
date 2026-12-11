@@ -6,6 +6,6 @@
  */
 
 /**
- * Public bot name when the author is an agent rather than a Rox user.
+ * Public bot name when the author is an agent rather than a Macro user.
  */
 export type CommentedOnDocumentMetadataSenderDisplayName = string | null;

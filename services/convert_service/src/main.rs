@@ -2,17 +2,22 @@
 use crate::api::context::{ApiContext, AuthorizationService};
 use anyhow::Context;
 use config::{Config, Environment};
-use macro_authorization::{
-    InternalAuthConfig, MacroAuthorizationState, NoopMacroAuthJwtValidator,
-    PgUserApiKeyAuthorizationRepo, PgUserApiKeyAuthorizer,
-};
-use macro_entrypoint::MacroEntrypoint;
+use rox_entrypoint::{RoxEntrypoint, shutdown_signal};
 use process::runner::run_worker;
 use sqlx::postgres::PgPoolOptions;
 use std::sync::Arc;
+use tokio_util::{sync::CancellationToken, task::TaskTracker};
+use {
+    rox_authorization_core::models::InternalAuthConfig,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_outbound::NoopMacroAuthJwtValidator,
+    rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
+    rox_authorization_outbound::PgUserApiKeyAuthorizer,
+};
 
 mod api;
 mod config;
+mod docx_files;
 mod model;
 mod process;
 mod utils;
@@ -61,14 +66,14 @@ fn smoke_test_lok(lok_path: &str) -> anyhow::Result<()> {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let env = Environment::new_or_prod();
-    MacroEntrypoint::new(env).init();
+    RoxEntrypoint::new(env).init();
 
     // Parse our configuration from the environment.
     let config = Config::from_env().context("expected to be able to generate config")?;
 
     smoke_test_lok(&config.lok_path)?;
 
-    let aws_config = macro_aws_config::get_macro_aws_config().await;
+    let aws_config = rox_aws_config::get_macro_aws_config().await;
 
     let db = PgPoolOptions::new()
         .min_connections(1)
@@ -77,27 +82,35 @@ async fn main() -> anyhow::Result<()> {
         .await
         .context("could not connect to db")?;
 
-    let authorization_state = MacroAuthorizationState::new(Arc::new(AuthorizationService::new(
+    let authorization_state = RoxAuthorizationState::new(Arc::new(AuthorizationService::new(
         NoopMacroAuthJwtValidator, // we only have internal calls in this service.
         InternalAuthConfig {
             api_key: config.internal_api_key.to_string(),
             default_user_id: None,
         },
-        macro_authorization::NoBotAuthorizer,
+        rox_authorization_core::ports::NoBotAuthorizer,
         PgUserApiKeyAuthorizer::new(PgUserApiKeyAuthorizationRepo::new(db.clone())),
     )));
 
     tracing::trace!("initialized config");
 
-    let queue_aws_config = macro_aws_config::get_macro_aws_config().await;
+    let queue_aws_config = rox_aws_config::get_macro_aws_config().await;
 
-    let s3_client = s3_client::S3::new(macro_aws_config::s3_client().await);
+    let s3_client = s3_client::S3::new(rox_aws_config::s3_client().await);
     tracing::trace!("initialized s3 client");
 
-    let convert_queue = macro_queues::ConvertQueue::new();
+    let convert_queue = rox_queues::ConvertQueue::new();
     let sqs_client = sqs_client::SQS::new(aws_sdk_sqs::Client::new(&queue_aws_config))
         .convert_queue(&convert_queue);
     tracing::trace!("initialized sqs client");
+
+    // On shutdown the worker stops receiving and the HTTP server stops
+    // accepting, and the process exits once the conversions both started have
+    // finished, so a scale-in or deploy does not leave their messages to wait
+    // out the visibility timeout. The worker and its conversions run on
+    // `tasks`.
+    let shutdown = CancellationToken::new();
+    let tasks = TaskTracker::new();
 
     if !cfg!(feature = "disable_worker") {
         let sqs_client = aws_sdk_sqs::Client::new(&queue_aws_config);
@@ -110,16 +123,51 @@ async fn main() -> anyhow::Result<()> {
         let s3_client = s3_client.clone();
         let lambda_client = lambda_client::Lambda::new(aws_sdk_lambda::Client::new(&aws_config));
 
-        tokio::spawn(async move { run_worker(sqs_worker, s3_client, lambda_client).await });
+        anyhow::ensure!(
+            (1..=10).contains(&config.queue_max_messages),
+            "QUEUE_MAX_MESSAGES should be from 1 to 10, the most one SQS receive returns"
+        );
+        let slots = usize::try_from(config.queue_max_messages)
+            .context("QUEUE_MAX_MESSAGES should not be negative")?;
+
+        tasks.spawn(run_worker(
+            sqs_worker,
+            s3_client,
+            lambda_client,
+            slots,
+            shutdown.clone(),
+            tasks.clone(),
+        ));
     }
 
-    api::setup_and_serve(ApiContext {
-        db,
-        s3_client,
-        authorization_state,
-        sqs_client: Arc::new(sqs_client),
-        config: Arc::new(config),
-    })
-    .await?;
-    Ok(())
+    tokio::spawn({
+        let shutdown = shutdown.clone();
+        async move {
+            shutdown_signal().await;
+            shutdown.cancel();
+        }
+    });
+
+    let served = api::setup_and_serve(
+        ApiContext {
+            db,
+            s3_client,
+            authorization_state,
+            sqs_client: Arc::new(sqs_client),
+            config: Arc::new(config),
+        },
+        shutdown.clone(),
+    )
+    .await;
+    shutdown.cancel();
+
+    tasks.close();
+    tracing::info!(
+        running = tasks.len(),
+        "waiting for the worker and its conversions"
+    );
+    tasks.wait().await;
+    tracing::info!("conversions finished");
+
+    served
 }

@@ -1,8 +1,8 @@
 // Web tests for `rox.work-cost` (B18): tariff/totals/cache split, unpriced flag,
 // permission revoke, cleanup on disable, delete-data, and rollback 0.1.0.
 
-import type { ExtensionManifest, Host } from '@macro-inc/extension-sdk';
-import { createTestHost } from '@macro-inc/extension-sdk/testing';
+import type { ExtensionManifest, Host } from '@rox-one/extension-sdk';
+import { createTestHost } from '@rox-one/extension-sdk/testing';
 import { render } from '@solidjs/testing-library';
 import { describe, expect, it } from 'vitest';
 import moduleCurrent from './index';

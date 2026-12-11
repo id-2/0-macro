@@ -1,11 +1,12 @@
 import { SidePanel } from '@components/app/side-panel';
 import type { SplitContent } from '@components/app/split-layout/layoutManager';
+import { CrmRecordIcon } from '@core/component/CrmRecordIcon';
 import { useChannelName } from '@core/context/channels';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { openExternalUrl } from '@core/util/url';
-import BuildingsIcon from '@icon/system/regular/buildings.svg';
 import HashIcon from '@icon/system/regular/hash.svg';
 import { Button, cn } from '@ui';
+import { Skeleton } from '@ui/components/Skeleton';
 import { type Component, For, type JSX, Match, Show, Switch } from 'solid-js';
 import {
   PR_PRIORITY_LABELS,
@@ -21,7 +22,7 @@ import { useAgentSessionLabel } from './PrAgentSessionsSection';
 function LinkRow(props: {
   icon?: Component<{ class?: string }>;
   leading?: JSX.Element;
-  /** The item to open, or a handler for one that opens outside Rox. */
+  /** The item to open, or a handler for one that opens outside Macro. */
   content: SplitContent | (() => void);
   children: JSX.Element;
   class?: string;
@@ -64,7 +65,7 @@ function SessionOriginRow(props: { origin: PrOrigin; sessionId: string }) {
 }
 
 /**
- * Where the pull request was started: the Rox agent session by name, the
+ * Where the pull request was started: the Macro agent session by name, the
  * external session link, or just the tool when nothing links to it.
  */
 function OriginRow(props: { origin: PrOrigin }) {
@@ -152,9 +153,7 @@ export function PrLinkedWorkSection(props: {
     <SidePanel.Section id="pr-linked-work" title="Linked work" order={25}>
       <Switch>
         <Match when={!props.pullRequest}>
-          <div class="text-ink-placeholder" role="status">
-            Loading pull request details…
-          </div>
+          <Skeleton.List label="Loading linked work" count={2} />
         </Match>
         <Match when={query.isError()}>
           <div class="text-ink-placeholder">Linked work couldn’t be loaded</div>
@@ -225,7 +224,14 @@ export function PrLinkedWorkSection(props: {
                   <For each={current().companyIds}>
                     {(id) => (
                       <LinkRow
-                        icon={BuildingsIcon}
+                        leading={
+                          <CrmRecordIcon
+                            targetType="crm_company"
+                            recordId={id}
+                            size="fill"
+                            class="size-3.5 shrink-0 text-ink-muted"
+                          />
+                        }
                         content={{ type: 'company', id }}
                       >
                         {query.companyName(id) ?? 'Customer'}
@@ -245,9 +251,7 @@ export function PrLinkedWorkSection(props: {
           )}
         </Match>
         <Match when={true}>
-          <div class="text-ink-placeholder" role="status">
-            Loading linked work…
-          </div>
+          <Skeleton.List label="Loading linked work" count={2} />
         </Match>
       </Switch>
     </SidePanel.Section>

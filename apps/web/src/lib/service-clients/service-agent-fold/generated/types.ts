@@ -299,6 +299,17 @@ export type CardItemType =
   | 'form'
   | 'initiative';
 
+export type ChartKind = 'bar' | 'line';
+
+export type ChartSeries = {
+  name: string;
+  /**
+   *  One number per label, in the labels' order, rounded to the digits a
+   *  reader needs.
+   */
+  values: (number | null)[];
+};
+
 /**  A session control operation shown in the conversation timeline. */
 export type Control =
   /**  The runtime was asked to switch models. */
@@ -365,7 +376,12 @@ export type DecisionOutcome =
   /**  All selected items were dismissed. */
   | 'dismissed'
   /**  The batch contains mixed or unconfirmed results. */
-  | 'partial';
+  | 'partial'
+  /**
+   *  Every approved action was refused before it started (an import whose
+   *  plan was no longer ready); the review is open again, unchanged.
+   */
+  | 'refused';
 
 /**  Surface of a review decision. */
 export type DecisionVia =
@@ -674,19 +690,19 @@ export type ElicitationRequest =
       url: string;
     }
   /**
-   *  A Rox user tool (`SendEmail`, `CreateCalendarEvent`) paused for the
+   *  A Macro user tool (`SendEmail`, `CreateCalendarEvent`) paused for the
    *  user's review: the agent drafted the call and asks before it runs.
    *
    *  Recognized from the call the form is scoped to - a tool this fold
    *  already knows as a user tool - or from `_meta.macro.userTool`, which
-   *  Rox's own agent stamps. The draft is the call's arguments whole,
+   *  Macro's own agent stamps. The draft is the call's arguments whole,
    *  so a client with the tool's own composer renders that and answers
    *  with the whole edited draft; `schema` is the flat form the agent also
    *  sent, for a client without one.
    */
   | {
       kind: 'user_tool';
-      /**  The tool, by Rox's name. */
+      /**  The tool, by Macro's name. */
       tool: string;
       /**  The call's arguments - the tool's own JSON. */
       draft: unknown;
@@ -742,16 +758,34 @@ export type EmailShared = 'exclude' | 'include' | 'only';
 export type EmailView = 'inbox' | 'drafts' | 'sent' | 'all';
 
 /**  A reference to a workspace item. */
-export type EntityRef = {
+export type EntityRef = EntityRef_Serialize | EntityRef_Deserialize;
+
+/**  A reference to a workspace item. */
+export type EntityRef_Deserialize = {
   id: string;
   type: EntityType;
+  /**  The channel a channel_message or channel_thread is in; required for those. */
+  channelId?: string;
+};
+
+/**  A reference to a workspace item. */
+export type EntityRef_Serialize = {
+  id: string;
+  type: EntityType;
+  /**  The channel a channel_message or channel_thread is in; required for those. */
+  channelId?: string;
 };
 
 /**  The kinds of workspace item a view can show. */
 export type EntityType =
   | 'user'
   | 'chat'
+  /**  A channel, by its channel id; never a message id. */
   | 'channel'
+  /**
+   *  A message in a channel: `id` is the message id and `channelId` its
+   *  channel.
+   */
   | 'channel_message'
   | 'document'
   | 'project'
@@ -775,6 +809,10 @@ export type EntityType =
   | 'external_chat'
   | 'email'
   | 'routine'
+  /**
+   *  A thread in a channel: `id` is its root message id and `channelId` its
+   *  channel.
+   */
   | 'channel_thread';
 
 /**  An external page where the person can act on a [`FailureNotice`]. */
@@ -824,7 +862,19 @@ export type FailureNoticeKind =
    *  The runtime accepted the prompt but never handed it to the agent;
    *  the fix is to send it again.
    */
-  | 'prompt_not_delivered';
+  | 'prompt_not_delivered'
+  /**
+   *  Macro's account with the selected model's provider is suspended or
+   *  out of credit, so the model cannot answer until that is fixed; other
+   *  models still can.
+   */
+  | 'model_unavailable'
+  /**
+   *  The agent's host policy forbids the sandbox mode the session runs
+   *  in, so the agent refused the prompt before any model call; the fix
+   *  is a mode the policy allows, or a policy that allows a confined mode.
+   */
+  | 'sandbox_mode_not_allowed';
 
 /**
  *  Every filter, each over one field of one kind of item. Id lists match any
@@ -1200,7 +1250,7 @@ export type Harness =
   | 'codex'
   /**  Cursor cloud agents, through this repository's `cursor_cloud_agents`. */
   | 'cursor'
-  /**  Rox's own in-process agent, `agent_inmem`. */
+  /**  Macro's own in-process agent, `agent_inmem`. */
   | 'macro'
   /**  Nous Research's Hermes agent. */
   | 'hermes'
@@ -1262,13 +1312,20 @@ export type ImportSettlement =
 
 /**  The final report of an approved workspace import, with no page content. */
 export type ImportSettlement_Deserialize = {
+  /**  Fidelity losses and source snapshot labels retained by the import. */
+  warnings?: string[];
   /**  The workspace the import read. */
   source?: ImportWorkspace;
   /**  How the write ended. */
   outcome: ImportOutcome;
-  /**  Why it failed, or what went wrong in a completed write. */
+  /**
+   *  Why it failed, written from `error_kind`, or what went wrong in a
+   *  completed write. Never the importer's raw error.
+   */
   error: string | null;
-  /**  Objects written into Rox. */
+  /**  Why it failed, when it did and the kind was recorded. */
+  errorKind?: RunErrorKind | null;
+  /**  Objects written into Macro. */
   imported: number;
   /**
    *  Objects the plan copies: as they are or as task lists from Notion,
@@ -1279,8 +1336,10 @@ export type ImportSettlement_Deserialize = {
   documents: number;
   /**  Planned databases. */
   databases: number;
-  /**  Rows those databases hold. */
+  /**  Rows written, including rows from database copies that stopped. */
   databaseRows: number;
+  /**  The subset of rows from unfinished database copies. */
+  partialDatabaseRows?: number;
   /**  Planned task lists; issues that become tasks for Linear and Jira. */
   taskLists: number;
   /**  Tasks those task lists or issues become. */
@@ -1295,23 +1354,34 @@ export type ImportSettlement_Deserialize = {
   alreadyInMacro: number;
   /**  Objects a teammate is writing at the same time, linked once written. */
   waitingOnTeammates: number;
-  /**  The Rox folder the import writes into. */
+  /**  The Macro folder the import writes into. */
   rootFolderId: string | null;
   /**  Objects that could not be imported, at most [`MAX_IMPORT_ITEMS`]. */
   failures: ImportItem_Deserialize[];
+  /**  Exact number of failed objects. Absent on settlements from older writers. */
+  failureCount?: number | null;
+  /**  At least one list was shortened for the settlement. */
+  detailsTruncated?: boolean;
   /**  Objects left for the owner to handle by hand, at most [`MAX_IMPORT_ITEMS`]. */
   handItems: ImportItem_Deserialize[];
 };
 
 /**  The final report of an approved workspace import, with no page content. */
 export type ImportSettlement_Serialize = {
+  /**  Fidelity losses and source snapshot labels retained by the import. */
+  warnings?: string[];
   /**  The workspace the import read. */
   source: ImportWorkspace;
   /**  How the write ended. */
   outcome: ImportOutcome;
-  /**  Why it failed, or what went wrong in a completed write. */
+  /**
+   *  Why it failed, written from `error_kind`, or what went wrong in a
+   *  completed write. Never the importer's raw error.
+   */
   error?: string | null;
-  /**  Objects written into Rox. */
+  /**  Why it failed, when it did and the kind was recorded. */
+  errorKind?: RunErrorKind | null;
+  /**  Objects written into Macro. */
   imported: number;
   /**
    *  Objects the plan copies: as they are or as task lists from Notion,
@@ -1322,8 +1392,10 @@ export type ImportSettlement_Serialize = {
   documents: number;
   /**  Planned databases. */
   databases: number;
-  /**  Rows those databases hold. */
+  /**  Rows written, including rows from database copies that stopped. */
   databaseRows: number;
+  /**  The subset of rows from unfinished database copies. */
+  partialDatabaseRows: number;
   /**  Planned task lists; issues that become tasks for Linear and Jira. */
   taskLists: number;
   /**  Tasks those task lists or issues become. */
@@ -1338,10 +1410,14 @@ export type ImportSettlement_Serialize = {
   alreadyInMacro: number;
   /**  Objects a teammate is writing at the same time, linked once written. */
   waitingOnTeammates: number;
-  /**  The Rox folder the import writes into. */
+  /**  The Macro folder the import writes into. */
   rootFolderId?: string | null;
   /**  Objects that could not be imported, at most [`MAX_IMPORT_ITEMS`]. */
   failures: ImportItem_Serialize[];
+  /**  Exact number of failed objects. Absent on settlements from older writers. */
+  failureCount?: number | null;
+  /**  At least one list was shortened for the settlement. */
+  detailsTruncated: boolean;
   /**  Objects left for the owner to handle by hand, at most [`MAX_IMPORT_ITEMS`]. */
   handItems: ImportItem_Serialize[];
 };
@@ -1356,7 +1432,17 @@ export type ImportWorkspace =
   /**  Linear projects and issues. */
   | 'linear'
   /**  Jira projects, epics and issues. */
-  | 'jira';
+  | 'jira'
+  /**  HubSpot deal pipelines, companies, contacts and deals. */
+  | 'hubspot'
+  /**  Attio companies, people and deals. */
+  | 'attio'
+  /**  Asana projects and tasks. */
+  | 'asana'
+  /**  ClickUp Workspaces, Spaces, Folders, Lists and tasks. */
+  | 'clickup'
+  /**  Google Drive folders, Docs and files. */
+  | 'google_drive';
 
 /**  Review item state, shared with notification consumers. */
 export type ItemStatus =
@@ -1385,7 +1471,7 @@ export type ListSource_Deserialize =
    *  A fixed set of items. Each one shows, even one the list's query
    *  cannot return; a kind no card loads shows as an unavailable row.
    */
-  | ({ kind: 'items'; entities: EntityRef[] } & { query?: never });
+  | ({ kind: 'items'; entities: EntityRef_Deserialize[] } & { query?: never });
 
 /**  Where a list's items come from. */
 export type ListSource_Serialize =
@@ -1395,7 +1481,7 @@ export type ListSource_Serialize =
    *  A fixed set of items. Each one shows, even one the list's query
    *  cannot return; a kind no card loads shows as an unavailable row.
    */
-  | ({ kind: 'items'; entities: EntityRef[] } & { query?: never });
+  | ({ kind: 'items'; entities: EntityRef_Serialize[] } & { query?: never });
 
 /**  A unit of renderable content. */
 export type MessagePart = MessagePart_Serialize | MessagePart_Deserialize;
@@ -2583,6 +2669,44 @@ export type ReviewUpdatedNotification = {
   revision: number;
 };
 
+/**
+ *  Why a run failed, as a closed set readers branch on instead of the error
+ *  text. Stored in `import_run.error_kind`; `None` on runs that failed
+ *  before it was recorded.
+ */
+export type RunErrorKind =
+  /**
+   *  The source said an object was missing or not shared with the
+   *  connection.
+   */
+  | 'not_found'
+  /**  The connection may not read what the import asked for. */
+  | 'forbidden'
+  /**  The source refused the connection itself: revoked or expired. */
+  | 'access_lost'
+  /**  The connection's proxy could not use the account at all. */
+  | 'connection_unavailable'
+  /**  The source is not connected, or the connection is turned off. */
+  | 'not_connected'
+  /**  The source kept rate limiting the import. */
+  | 'rate_limited'
+  /**  Macro's daily quota with the source ran out; it resets the next day. */
+  | 'project_quota'
+  /**  The source could not be reached or answered with an error. */
+  | 'unreachable'
+  /**  The AI work planning needs was refused (usage or billing). */
+  | 'usage_refused'
+  /**
+   *  The run stopped before it finished (its process went away too
+   *  often); starting it again picks up what is left.
+   */
+  | 'interrupted'
+  /**
+   *  Anything else, on Macro's side. A kind this build does not know (a
+   *  newer writer's) reads as this one.
+   */
+  | 'internal';
+
 /**  A run of a reply's parts that reads as one unit. */
 export type Segment = Segment_Serialize | Segment_Deserialize;
 
@@ -2874,7 +2998,10 @@ export type StopReason =
    */
   | {
       kind: 'failed';
-      /**  The runtime's error message, verbatim. */
+      /**
+       *  The runtime's error message, followed by the readable detail in
+       *  the error's `data` (`agent_runtime_protocol`'s `failure_message`).
+       */
       message: string;
       /**
        *  The failure in the person's terms, when the runtime classified it
@@ -3000,7 +3127,7 @@ export type TimelineEvent_Deserialize = {
   title: string;
   description?: string;
   /**  Links the event to a workspace entity. */
-  entity?: EntityRef;
+  entity?: EntityRef_Deserialize;
   /**
    *  true = upcoming/future event, rendered gray; omitted/false = past,
    *  rendered accent.
@@ -3015,7 +3142,7 @@ export type TimelineEvent_Serialize = {
   title: string;
   description?: string;
   /**  Links the event to a workspace entity. */
-  entity?: EntityRef;
+  entity?: EntityRef_Serialize;
   /**
    *  true = upcoming/future event, rendered gray; omitted/false = past,
    *  rendered accent.
@@ -3048,7 +3175,7 @@ export type ToolApprovalStatus =
  *  kind ACP defines - only for `switch_mode` (nothing a reader would want
  *  rendered) and a kind this fold does not yet know about.
  *
- *  Four variants are chosen by *name* rather than kind: Rox's own tools
+ *  Four variants are chosen by *name* rather than kind: Macro's own tools
  *  ([`Self::Macro`], [`Self::View`], [`Self::UserTool`]) arrive as ACP `other`, and what a
  *  reader wants for them is the tool's own JSON, not a generic card; a
  *  delegation ([`Self::Subagent`]) is a tool call by whatever name its
@@ -3068,7 +3195,7 @@ export type ToolDetail = ToolDetail_Serialize | ToolDetail_Deserialize;
  *  kind ACP defines - only for `switch_mode` (nothing a reader would want
  *  rendered) and a kind this fold does not yet know about.
  *
- *  Four variants are chosen by *name* rather than kind: Rox's own tools
+ *  Four variants are chosen by *name* rather than kind: Macro's own tools
  *  ([`Self::Macro`], [`Self::View`], [`Self::UserTool`]) arrive as ACP `other`, and what a
  *  reader wants for them is the tool's own JSON, not a generic card; a
  *  delegation ([`Self::Subagent`]) is a tool call by whatever name its
@@ -3315,8 +3442,8 @@ export type ToolDetail_Deserialize =
       view?: never;
     })
   /**
-   *  A Rox tool the fold knows by name - reached over Rox's MCP
-   *  server, or called in-process by Rox's own agent. Input and output
+   *  A Macro tool the fold knows by name - reached over Macro's MCP
+   *  server, or called in-process by Macro's own agent. Input and output
    *  are the tool's own JSON, any MCP envelope already removed, so a
    *  reader that knows the tool renders it without parsing the wire.
    */
@@ -3348,7 +3475,7 @@ export type ToolDetail_Deserialize =
       view?: never;
     })
   /**
-   *  A view shown to the person: Rox's `DisplayResults`, or the call the
+   *  A view shown to the person: Macro's `DisplayResults`, or the call the
    *  harness presents for `execution.views.present`. The server decodes
    *  the view into its result, so this is the view a reader renders.
    */
@@ -3376,7 +3503,7 @@ export type ToolDetail_Deserialize =
       title?: never;
     })
   /**
-   *  A Rox user tool: the agent drafted it, the user finishes it after
+   *  A Macro user tool: the agent drafted it, the user finishes it after
    *  the turn. See [`UserToolOutcome`].
    */
   | ({
@@ -3477,7 +3604,7 @@ export type ToolDetail_Deserialize =
  *  kind ACP defines - only for `switch_mode` (nothing a reader would want
  *  rendered) and a kind this fold does not yet know about.
  *
- *  Four variants are chosen by *name* rather than kind: Rox's own tools
+ *  Four variants are chosen by *name* rather than kind: Macro's own tools
  *  ([`Self::Macro`], [`Self::View`], [`Self::UserTool`]) arrive as ACP `other`, and what a
  *  reader wants for them is the tool's own JSON, not a generic card; a
  *  delegation ([`Self::Subagent`]) is a tool call by whatever name its
@@ -3724,8 +3851,8 @@ export type ToolDetail_Serialize =
       view?: never;
     })
   /**
-   *  A Rox tool the fold knows by name - reached over Rox's MCP
-   *  server, or called in-process by Rox's own agent. Input and output
+   *  A Macro tool the fold knows by name - reached over Macro's MCP
+   *  server, or called in-process by Macro's own agent. Input and output
    *  are the tool's own JSON, any MCP envelope already removed, so a
    *  reader that knows the tool renders it without parsing the wire.
    */
@@ -3757,7 +3884,7 @@ export type ToolDetail_Serialize =
       view?: never;
     })
   /**
-   *  A view shown to the person: Rox's `DisplayResults`, or the call the
+   *  A view shown to the person: Macro's `DisplayResults`, or the call the
    *  harness presents for `execution.views.present`. The server decodes
    *  the view into its result, so this is the view a reader renders.
    */
@@ -3785,7 +3912,7 @@ export type ToolDetail_Serialize =
       title?: never;
     })
   /**
-   *  A Rox user tool: the agent drafted it, the user finishes it after
+   *  A Macro user tool: the agent drafted it, the user finishes it after
    *  the turn. See [`UserToolOutcome`].
    */
   | ({
@@ -3889,8 +4016,8 @@ export type ToolDetail_Serialize =
  */
 export type ToolName =
   /**
-   *  A tool the harness owns: `Bash`, `Read`, `Write`, or a Rox tool
-   *  called in-process by Rox's own agent.
+   *  A tool the harness owns: `Bash`, `Read`, `Write`, or a Macro tool
+   *  called in-process by Macro's own agent.
    */
   | {
       kind: 'native';
@@ -4084,9 +4211,12 @@ export type Widget_Deserialize =
       groupBy?: never;
       items?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       messageId?: never;
+      series?: never;
       source?: never;
       tags?: never;
       title?: never;
@@ -4108,10 +4238,13 @@ export type Widget_Deserialize =
       groupBy?: never;
       items?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      series?: never;
       source?: never;
       tags?: never;
       wrap?: never;
@@ -4139,9 +4272,12 @@ export type Widget_Deserialize =
       gap?: never;
       items?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       markdown?: never;
       messageId?: never;
+      series?: never;
       tags?: never;
       wrap?: never;
     })
@@ -4163,9 +4299,12 @@ export type Widget_Deserialize =
       groupBy?: never;
       items?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
+      series?: never;
       source?: never;
       tags?: never;
       title?: never;
@@ -4187,10 +4326,13 @@ export type Widget_Deserialize =
       groupBy?: never;
       items?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      series?: never;
       source?: never;
       tags?: never;
       wrap?: never;
@@ -4213,10 +4355,13 @@ export type Widget_Deserialize =
       gap?: never;
       groupBy?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      series?: never;
       source?: never;
       tags?: never;
       wrap?: never;
@@ -4239,10 +4384,13 @@ export type Widget_Deserialize =
       groupBy?: never;
       items?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      series?: never;
       source?: never;
       wrap?: never;
     })
@@ -4263,10 +4411,13 @@ export type Widget_Deserialize =
       gap?: never;
       groupBy?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      series?: never;
       source?: never;
       tags?: never;
       title?: never;
@@ -4295,12 +4446,57 @@ export type Widget_Deserialize =
       groupBy?: never;
       items?: never;
       justify?: never;
+      kind?: never;
+      labels?: never;
+      limit?: never;
+      markdown?: never;
+      messageId?: never;
+      series?: never;
+      source?: never;
+      tags?: never;
+      title?: never;
+      wrap?: never;
+    })
+  /**
+   *  A bar or line chart of numbers you worked out, such as a count per day
+   *  or a total per person, drawn in the conversation: each series gives
+   *  one value per label. Chart a Macro database's rows with a saved query
+   *  instead, which stays live.
+   */
+  | ({
+      type: 'chart';
+      /**
+       *  "bar" compares amounts, a few dozen at most; "line" shows a trend
+       *  over time and suits a longer series.
+       */
+      kind: ChartKind;
+      title: string;
+      /**
+       *  The points along the axis in order, one per value: calendar days as
+       *  ISO dates ("2026-11-20") read as dates in calendar order, on a time
+       *  axis for a line; any other text is one category each.
+       */
+      labels: string[];
+      /**  Each series is one set of bars or one line; several get a legend. */
+      series: ChartSeries[];
+    } & {
+      align?: never;
+      botId?: never;
+      channelId?: never;
+      children?: never;
+      direction?: never;
+      events?: never;
+      expiresAt?: never;
+      gap?: never;
+      groupBy?: never;
+      items?: never;
+      justify?: never;
+      label?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
       source?: never;
       tags?: never;
-      title?: never;
       wrap?: never;
     })
   /**  A nestable flex container of widgets. */
@@ -4321,10 +4517,13 @@ export type Widget_Deserialize =
       expiresAt?: never;
       groupBy?: never;
       items?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      series?: never;
       source?: never;
       tags?: never;
     });
@@ -4350,9 +4549,12 @@ export type Widget_Serialize =
       groupBy?: never;
       items?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       messageId?: never;
+      series?: never;
       source?: never;
       tags?: never;
       title?: never;
@@ -4370,10 +4572,13 @@ export type Widget_Serialize =
       groupBy?: never;
       items?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      series?: never;
       source?: never;
       tags?: never;
       wrap?: never;
@@ -4401,9 +4606,12 @@ export type Widget_Serialize =
       gap?: never;
       items?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       markdown?: never;
       messageId?: never;
+      series?: never;
       tags?: never;
       wrap?: never;
     })
@@ -4425,9 +4633,12 @@ export type Widget_Serialize =
       groupBy?: never;
       items?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
+      series?: never;
       source?: never;
       tags?: never;
       title?: never;
@@ -4449,10 +4660,13 @@ export type Widget_Serialize =
       groupBy?: never;
       items?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      series?: never;
       source?: never;
       tags?: never;
       wrap?: never;
@@ -4475,10 +4689,13 @@ export type Widget_Serialize =
       gap?: never;
       groupBy?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      series?: never;
       source?: never;
       tags?: never;
       wrap?: never;
@@ -4501,10 +4718,13 @@ export type Widget_Serialize =
       groupBy?: never;
       items?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      series?: never;
       source?: never;
       wrap?: never;
     })
@@ -4525,10 +4745,13 @@ export type Widget_Serialize =
       gap?: never;
       groupBy?: never;
       justify?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      series?: never;
       source?: never;
       tags?: never;
       title?: never;
@@ -4557,12 +4780,57 @@ export type Widget_Serialize =
       groupBy?: never;
       items?: never;
       justify?: never;
+      kind?: never;
+      labels?: never;
+      limit?: never;
+      markdown?: never;
+      messageId?: never;
+      series?: never;
+      source?: never;
+      tags?: never;
+      title?: never;
+      wrap?: never;
+    })
+  /**
+   *  A bar or line chart of numbers you worked out, such as a count per day
+   *  or a total per person, drawn in the conversation: each series gives
+   *  one value per label. Chart a Macro database's rows with a saved query
+   *  instead, which stays live.
+   */
+  | ({
+      type: 'chart';
+      /**
+       *  "bar" compares amounts, a few dozen at most; "line" shows a trend
+       *  over time and suits a longer series.
+       */
+      kind: ChartKind;
+      title: string;
+      /**
+       *  The points along the axis in order, one per value: calendar days as
+       *  ISO dates ("2026-11-20") read as dates in calendar order, on a time
+       *  axis for a line; any other text is one category each.
+       */
+      labels: string[];
+      /**  Each series is one set of bars or one line; several get a legend. */
+      series: ChartSeries[];
+    } & {
+      align?: never;
+      botId?: never;
+      channelId?: never;
+      children?: never;
+      direction?: never;
+      events?: never;
+      expiresAt?: never;
+      gap?: never;
+      groupBy?: never;
+      items?: never;
+      justify?: never;
+      label?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
       source?: never;
       tags?: never;
-      title?: never;
       wrap?: never;
     })
   /**  A nestable flex container of widgets. */
@@ -4583,10 +4851,13 @@ export type Widget_Serialize =
       expiresAt?: never;
       groupBy?: never;
       items?: never;
+      kind?: never;
       label?: never;
+      labels?: never;
       limit?: never;
       markdown?: never;
       messageId?: never;
+      series?: never;
       source?: never;
       tags?: never;
     });

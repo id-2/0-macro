@@ -1,18 +1,20 @@
 use anyhow::Context;
 use axum::Router;
-use calendar_events::inbound::mutation_router::{
-    CalendarMutationRouterState, calendar_mutation_router,
-};
-use calendar_events::inbound::replacement_router::{
-    CalendarReplacementRouterState, calendar_replacement_router,
-};
 use context::ApiContext;
-use macro_tower_layers::MacroRequestIdAndTracingLayer;
+use rox_tower_layers::RoxRequestIdAndTracingLayer;
 use std::time::Duration;
 use tower::ServiceBuilder;
 use tower_http::compression::CompressionLayer;
 use utoipa::OpenApi;
 use utoipa_swagger_ui::SwaggerUi;
+use {
+    calendar_events_inbound::mutation_router::CalendarMutationRouterState,
+    calendar_events_inbound::mutation_router::calendar_mutation_router,
+};
+use {
+    calendar_events_inbound::replacement_router::CalendarReplacementRouterState,
+    calendar_events_inbound::replacement_router::calendar_replacement_router,
+};
 
 pub mod context;
 
@@ -31,7 +33,7 @@ pub async fn setup_and_serve(state: ApiContext) -> anyhow::Result<()> {
     let port = state.config.port;
     let correlation = state.correlation.clone();
     let traced_api = traced(api_router(state.clone()).with_state(state).layer(
-        axum::middleware::from_fn_with_state(correlation, agent_correlation::inbound::propagate),
+        axum::middleware::from_fn_with_state(correlation, agent_correlation_inbound::propagate),
     ));
     let health = crate::health::router();
     let app = mount_at_root_and_prefix(traced_api.merge(health)).merge(swagger_ui());
@@ -45,7 +47,7 @@ pub async fn setup_and_serve(state: ApiContext) -> anyhow::Result<()> {
         port
     );
     axum::serve(listener, app.into_make_service())
-        .with_graceful_shutdown(macro_entrypoint::shutdown_signal())
+        .with_graceful_shutdown(rox_entrypoint::shutdown_signal())
         .await
         .context("error starting service")
 }
@@ -57,8 +59,8 @@ pub async fn setup_and_serve(state: ApiContext) -> anyhow::Result<()> {
 fn traced(api: Router) -> Router {
     api.layer(
         ServiceBuilder::new()
-            .layer(MacroRequestIdAndTracingLayer::new(Duration::from_millis(200)).into_inner())
-            .layer(macro_cors::cors_layer())
+            .layer(RoxRequestIdAndTracingLayer::new(Duration::from_millis(200)).into_inner())
+            .layer(rox_cors::cors_layer())
             .layer(CompressionLayer::new().gzip(true)),
     )
 }
@@ -79,12 +81,18 @@ fn swagger_ui() -> Router {
 }
 
 fn api_router(state: ApiContext) -> Router<ApiContext> {
-    let team_settings = calendar_events::inbound::team_router::team_calendar_settings_router(
-        calendar_events::inbound::team_router::CalendarTeamRouterState::new(
+    let team_settings = calendar_events_inbound::team_router::team_calendar_settings_router(
+        calendar_events_inbound::team_router::CalendarTeamRouterState::new(
             state.calendar_team_service.clone(),
             state.authorization_state.clone(),
         ),
-    );
+    )
+    .merge(calendar_events_inbound::time_zone_router::time_zone_router(
+        calendar_events_inbound::time_zone_router::CalendarTimeZoneRouterState::new(
+            state.calendar_service.clone(),
+            state.authorization_state.clone(),
+        ),
+    ));
     // Calendar mutations follow the calendar sync kill switch: without sync a
     // provider write would never be reflected locally.
     if state.config.calendar_sync_enabled {
@@ -92,8 +100,8 @@ fn api_router(state: ApiContext) -> Router<ApiContext> {
             .merge(team_settings)
             .nest(
                 "/scheduling",
-                calendar_scheduling::inbound::router::router(
-                    calendar_scheduling::inbound::router::RouterState::new(
+                calendar_scheduling_inbound::router::router(
+                    calendar_scheduling_inbound::router::RouterState::new(
                         state.scheduling_service.clone(),
                         state.authorization_state.clone(),
                     ),

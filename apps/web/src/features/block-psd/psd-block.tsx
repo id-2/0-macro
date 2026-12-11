@@ -16,7 +16,7 @@ import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { PsdEngine } from '@core/psd-engine/client';
 import { blockMetadataSignal } from '@core/signal/load';
 import { useCanEdit, useGetPermissions } from '@core/signal/permissions';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import {
   useBlockDocumentDownloadName,
   useBlockDocumentName,
@@ -35,6 +35,7 @@ import {
   Show,
   Switch,
 } from 'solid-js';
+import { PsdSkeleton } from './components/psd-skeleton';
 import { SessionNotice } from './components/session-notice';
 import {
   type PsdCollaboration,
@@ -59,17 +60,6 @@ interface Notice {
   message: string;
   action: string;
   onAction: () => void;
-}
-
-function Opening() {
-  return (
-    <div
-      class="flex size-full items-center justify-center text-ink-muted text-sm"
-      data-testid="psd-opening"
-    >
-      Opening document…
-    </div>
-  );
 }
 
 /**
@@ -146,7 +136,7 @@ function PsdHost(props: {
   });
 
   return (
-    <Switch fallback={<Opening />}>
+    <Switch fallback={<PsdSkeleton />}>
       <Match when={failure()}>
         {(message) => (
           <div class="flex size-full items-center justify-center p-6 text-center text-ink-muted text-sm">
@@ -166,7 +156,7 @@ function PsdHost(props: {
                   download: (blob, name) =>
                     fireAndForget(downloadFile(blob, name), 'psd-editor'),
                   notifyError: (message) => toast.failure(message),
-                  notifyInfo: (message) => toast.success(message),
+                  notifyHint: (message) => toast.alert(message),
                   canEdit,
                   save: (bytes) => savePsdFile(props.documentId, bytes),
                   collaboration: props.collaboration,
@@ -184,7 +174,7 @@ function PsdHost(props: {
 }
 
 const displayName = (userId: string | undefined) =>
-  getDisplayName(tryMacroId(userId ?? ''), { emailFallback: 'local-part' }) ||
+  getDisplayName(tryRoxId(userId ?? ''), { emailFallback: 'local-part' }) ||
   'Someone';
 
 /** Why a session that failed leaves the document read-only. */
@@ -241,7 +231,7 @@ function PsdSession(props: {
     return state.t === 'error' ? state.message : undefined;
   };
   return (
-    <Switch fallback={<Opening />}>
+    <Switch fallback={<PsdSkeleton />}>
       <Match when={session.state().t === 'unshared'}>
         <PsdHost {...props} canEdit={() => false} />
       </Match>
@@ -326,7 +316,7 @@ export default function PsdBlock(props: { share?: string }) {
   };
 
   return (
-    <DocumentBlockContainer>
+    <DocumentBlockContainer loadingFallback={<PsdSkeleton />}>
       <div class="flex size-full min-h-0 min-w-0 flex-col overflow-hidden">
         <Show
           when={isTouchDevice()}

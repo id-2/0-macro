@@ -7,8 +7,8 @@
 //! ## Required Environment Variables:
 //! - `DATABASE_URL`: The connection string for the PostgreSQL database.
 //! - `DSS_URL`: The URL for the Document Storage Service.
-//! - `INTERNAL_AUTH_KEY`: An access token for authenticating with internal Rox services.
-//! - `MACRO_IDS`: The Rox IDs of the user accounts to backfill attachments for
+//! - `INTERNAL_AUTH_KEY`: An access token for authenticating with internal Macro services.
+//! - `ROX_IDS`: The Macro IDs of the user accounts to backfill attachments for
 //! - `UPLOAD_CONCURRENCY`: Number of concurrent uploads to process (optional, defaults to 10).
 //! - `FUSIONAUTH_API_KEY`: The API key for authenticating with FusionAuth.
 //! - `FUSIONAUTH_BASE_URL`: The base URL for the FusionAuth service.
@@ -23,11 +23,11 @@ mod process;
 mod upload;
 
 use anyhow::Context;
-use macro_entrypoint::MacroEntrypoint;
+use rox_entrypoint::RoxEntrypoint;
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     println!("Loading configuration...");
-    MacroEntrypoint::default().init();
+    RoxEntrypoint::default().init();
     let config = config::Config::from_env().context("Failed to load configuration")?;
 
     println!("Connecting to the database...");
@@ -40,7 +40,7 @@ async fn main() -> anyhow::Result<()> {
         config.dss_url.clone(),
     );
     let email_api_repository =
-        email_api_client::GmailApiClientRepository::from_subscription_topic("unused");
+        email_api_client_outbound::GmailApiClientRepository::from_subscription_topic("unused");
 
     let macro_ids: Vec<String> = config
         .macro_ids

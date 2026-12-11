@@ -1,18 +1,18 @@
 import { DocumentPreviewContent } from '@core/component/DocumentPreview';
 import { fileTypeToBlockName } from '@core/constant/allBlocks';
-import type { GraphicsEditor } from '@macro-inc/graphics';
-import type { GraphicsPresence } from '@macro-inc/graphics/loro';
+import type { GraphicsEditor } from '@rox-one/graphics';
+import type { GraphicsPresence } from '@rox-one/graphics/loro';
 import {
   attachPresencePointer,
   GraphicsPresenceOverlay,
-} from '@macro-inc/graphics/loro/solid';
+} from '@rox-one/graphics/loro/solid';
 import {
   ConnectorView,
   EllipseView,
   GraphicsSurface,
   RectangleView,
   TextView,
-} from '@macro-inc/graphics/solid';
+} from '@rox-one/graphics/solid';
 import {
   createContext,
   createSignal,
@@ -22,6 +22,7 @@ import {
   Show,
   useContext,
 } from 'solid-js';
+import { createFewArtifacts } from '../../primitives/create-few-artifacts';
 import { ArtifactPresentation } from '../artifact-presentation';
 import { CanvasArtifactView } from '../artifact-view';
 import { CanvasMediaView } from '../embedded-items';
@@ -57,6 +58,7 @@ function createCanvasReadOnlyView(props: CanvasReadOnlyViewProps) {
   onCleanup(unsubscribeCamera);
 
   const framing = createCanvasFraming(editor, () => host);
+  const fewArtifacts = createFewArtifacts(editor);
   const focus = () =>
     host
       ?.querySelector<HTMLElement>('[aria-label="Graphics canvas"]')
@@ -85,6 +87,7 @@ function createCanvasReadOnlyView(props: CanvasReadOnlyViewProps) {
     frameWithin: framing.frameWithin,
     activeArtifact,
     setActiveArtifact,
+    fewArtifacts,
     presenting,
     setPresenting,
   };
@@ -185,6 +188,7 @@ function Surface(surfaceProps: {
             <CanvasArtifactView
               {...p}
               active={view.activeArtifact() === p.item.id}
+              alwaysLive={view.fewArtifacts()}
               onEnter={() => view.setActiveArtifact(p.item.id)}
               onExit={() => view.setActiveArtifact(undefined)}
               onPresent={() => view.setPresenting(p.item.id)}

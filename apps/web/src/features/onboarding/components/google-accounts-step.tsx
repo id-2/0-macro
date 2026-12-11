@@ -1,13 +1,32 @@
 import GoogleIcon from '@icon/macro-google.svg';
 import MicrosoftIcon from '@icon/microsoft-color.svg';
 import CheckIcon from '@icon/system/regular/check.svg';
+import EnvelopeIcon from '@icon/system/regular/envelope.svg';
 import HandIcon from '@icon/system/regular/hand-palm.svg';
 import LockIcon from '@icon/system/regular/lock-key.svg';
 import ShieldIcon from '@icon/system/regular/shield-check.svg';
-import SpinnerIcon from '@icon/system/regular/spinner-gap.svg';
-import { Match, onCleanup, onMount, Show, Switch } from 'solid-js';
+import { Spinner } from '@ui/components/Spinner';
+import { type JSX, Match, onCleanup, onMount, Show, Switch } from 'solid-js';
 import { ContinueButton } from './controls';
 import { animateOnboardingStep } from './motion/step-transition';
+
+/** The outlined button every provider choice below Google's uses. */
+function SecondaryProviderButton(props: {
+  disabled: boolean;
+  onClick: () => void;
+  children: JSX.Element;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={props.disabled}
+      onClick={() => props.onClick()}
+      class="flex min-h-14 w-full items-center justify-center gap-3 rounded-full border border-edge bg-surface px-6 py-4 text-base font-medium text-ink transition-colors not-touch:hover:bg-hover dark-mode:border-transparent dark-mode:bg-composer dark-mode:glass-input focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink disabled:opacity-40"
+    >
+      {props.children}
+    </button>
+  );
+}
 
 export interface GoogleAccountsStepProps {
   mode?: 'work' | 'personal';
@@ -20,6 +39,8 @@ export interface GoogleAccountsStepProps {
   connecting?: 'work' | 'personal';
   /** The pending connection is the Microsoft one, not Google's. */
   microsoftConnecting?: boolean;
+  /** The pending connection is the IMAP form, not Google's. */
+  imapConnecting?: boolean;
   loading?: boolean;
   disabled?: boolean;
   error?: string;
@@ -28,6 +49,9 @@ export interface GoogleAccountsStepProps {
   onConnectPersonal: () => void;
   /** Sign-up offers Microsoft beside Google; the signed-in flow does not. */
   onConnectMicrosoft?: () => void;
+  imapAddress?: string;
+  onConnectImap?: () => void;
+  onChooseAccount?: () => void;
   onContinue?: () => void;
   onSkip?: () => void;
 }
@@ -45,9 +69,10 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
     personal() ? !!props.personalEmail : !!props.workConnected;
   const blocked = () =>
     !!props.disabled || !!props.loading || !!props.connecting;
+  const withImap = () => !personal() && !!props.imapAddress && !connected();
   const withMicrosoft = () => !personal() && !!props.onConnectMicrosoft;
   const googleConnecting = () =>
-    !!props.connecting && !props.microsoftConnecting;
+    !!props.connecting && !props.microsoftConnecting && !props.imapConnecting;
   const googleLabel = () => {
     if (props.loading) return 'Проверяем подключение…';
     if (googleConnecting()) return 'Открываем Google…';
@@ -55,7 +80,7 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
       return personal()
         ? 'Импортировать личную почту'
         : 'Импортировать рабочую почту';
-    if (withMicrosoft()) return 'Продолжить с Google';
+    if (withMicrosoft() || withImap()) return 'Продолжить с Google';
     if (personal()) return 'Подключить личную почту';
     if (props.workNeedsReconnect) return 'Переподключить рабочую почту';
     return 'Подключить рабочую почту';
@@ -70,7 +95,9 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
           tabindex="-1"
           class="font-[Roboto_Slab_Variable] text-[clamp(22px,6.6vw,30px)] font-[315] leading-[1.2] tracking-[-.025em] [text-wrap:balance] sm:text-[36px]"
         >
-          {withMicrosoft() ? (
+          {withImap() ? (
+            'Подключите рабочую почту.'
+          ) : withMicrosoft() ? (
             <>
               Продолжите с рабочей <br />
               почтой и календарём.
@@ -90,6 +117,10 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
                 : 'Подключите Google, чтобы читать, отправлять и упорядочивать почту и управлять календарями в Rox. Агенты спрашивают разрешение перед отправкой письма. Пароль хранится в Google, а подключение можно отключить в любой момент.'
             }
           >
+            <Match when={withImap()}>
+              Читайте письма и отвечайте на них в Rox через почтовый ящик
+              вашего адреса входа.
+            </Match>
             <Match when={withMicrosoft()}>
               {/* Fixed breaks: line 2 is 60–80% of line 1, and line 1 is no
                   wider than the heading's last line. Phones only fit the
@@ -138,7 +169,7 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
               onClick={() =>
                 personal() ? props.onConnectPersonal() : props.onConnectWork()
               }
-              class="flex min-h-14 w-full items-center justify-center gap-3 rounded-full border border-transparent bg-ink px-6 py-4 text-base font-medium text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink disabled:opacity-40"
+              class="ph-no-capture flex min-h-14 w-full items-center justify-center gap-3 rounded-full border border-transparent bg-ink px-6 py-4 text-base font-medium text-surface transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink disabled:opacity-40"
             >
               <Show
                 when={googleConnecting() || props.loading}
@@ -152,7 +183,7 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
                   />
                 }
               >
-                <SpinnerIcon class="size-5 animate-spin" />
+                <Spinner decorative />
               </Show>
               {googleLabel()}
             </button>
@@ -174,11 +205,9 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
           </Show>
         </Show>
         <Show when={!connected() && withMicrosoft()}>
-          <button
-            type="button"
+          <SecondaryProviderButton
             disabled={blocked()}
             onClick={() => props.onConnectMicrosoft?.()}
-            class="flex min-h-14 w-full items-center justify-center gap-3 rounded-full border border-edge bg-surface px-6 py-4 text-base font-medium text-ink transition-colors hover:bg-ink/5 dark-mode:border-transparent dark-mode:bg-composer dark-mode:glass-input focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink disabled:opacity-40"
           >
             <Show
               when={props.microsoftConnecting}
@@ -189,14 +218,33 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
                 />
               }
             >
-              <SpinnerIcon class="size-5 animate-spin" />
+              <Spinner decorative />
             </Show>
             {props.microsoftConnecting
               ? 'Открываем Microsoft…'
               : props.importMode
                 ? 'Импортировать из Microsoft'
                 : 'Продолжить с Microsoft'}
-          </button>
+          </SecondaryProviderButton>
+        </Show>
+        <Show when={withImap() && props.onConnectImap}>
+          <SecondaryProviderButton
+            disabled={blocked()}
+            onClick={() => props.onConnectImap?.()}
+          >
+            <EnvelopeIcon class="size-5 shrink-0" aria-hidden="true" />
+            <span class="ph-no-capture min-w-0 truncate">
+              Подключить {props.imapAddress}
+            </span>
+          </SecondaryProviderButton>
+        </Show>
+        <Show when={withImap() && props.onChooseAccount}>
+          <SecondaryProviderButton
+            disabled={blocked()}
+            onClick={() => props.onChooseAccount?.()}
+          >
+            Использовать другой аккаунт
+          </SecondaryProviderButton>
         </Show>
         <Show when={!connected() && props.onSkip}>
           <button
@@ -211,7 +259,7 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
       </div>
 
       <Show when={!personal() && props.accountEmail}>
-        <p class="mt-3 max-w-sm text-xs leading-5 text-ink-extra-muted [overflow-wrap:anywhere]">
+        <p class="ph-no-capture mt-3 max-w-sm text-xs leading-5 text-ink-extra-muted [overflow-wrap:anywhere]">
           {props.accountEmail}
         </p>
       </Show>

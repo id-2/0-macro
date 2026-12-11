@@ -4,26 +4,30 @@
 //! member of its team (the agents' own rule, from `BotService`). Like the
 //! Cursor key, a saved key is never readable again through this API.
 
-use agent_api_keys::domain::{
-    AgentKeyError, AgentKeyStatus, AgentKeyView, AgentOwner, KeyedAgent, ModelProvider,
-};
 use axum::{
     Json, Router,
     extract::{Path, State},
     routing::get,
 };
 use bot_id::BotId;
-use bots::domain::{
-    models::{Agent, BotOwner},
-    ports::{BotError, BotService},
-};
-use macro_authorization::{MacroAuthorizationExtractor, UserOnly};
-use macro_user_id::user_id::MacroUserIdStr;
+use rox_user_id::user_id::RoxUserIdStr;
 use utoipa::ToSchema;
+use {
+    agent_api_keys_core::AgentKeyError, agent_api_keys_core::AgentKeyStatus,
+    agent_api_keys_core::AgentKeyView, agent_api_keys_core::AgentOwner,
+    agent_api_keys_core::KeyedAgent, agent_api_keys_core::ModelProvider,
+};
+use {
+    bots_core::models::Agent, bots_core::models::BotOwner, bots_core::ports::BotError,
+    bots_core::ports::BotService,
+};
+use {
+    rox_authorization_inbound::RoxAuthorizationExtractor, rox_authorization_inbound::UserOnly,
+};
 
 use crate::api::context::{ApiContext, AuthorizationService};
 
-type Caller = MacroAuthorizationExtractor<AuthorizationService, UserOnly>;
+type Caller = RoxAuthorizationExtractor<AuthorizationService, UserOnly>;
 
 /// Routes for an agent's API key, under `/agents/{agent_id}/api-key`.
 pub fn router() -> Router<ApiContext> {
@@ -113,7 +117,7 @@ pub enum AgentApiKeyError {
     #[error("value does not look like an API key for this agent's model")]
     MalformedKey,
     /// The agent is not an in-memory agent on an Anthropic or OpenAI model.
-    #[error("only agents that run in Rox on an Anthropic or OpenAI model can use an API key")]
+    #[error("only agents that run in Macro on an Anthropic or OpenAI model can use an API key")]
     UnsupportedAgent,
     /// The agent owner's plan does not include API keys.
     #[error("agent API keys are part of the Premium and Max plans")]
@@ -161,7 +165,7 @@ impl axum::response::IntoResponse for AgentApiKeyError {
         };
         (
             status,
-            Json(model::response::ErrorResponse {
+            Json(shared_types::response::ErrorResponse {
                 message: self.to_string().into(),
             }),
         )
@@ -181,7 +185,7 @@ async fn keyed_agent(
         .await?;
     let owner = match agent.bot.owner {
         Some(BotOwner::User { user_id }) => AgentOwner::User(
-            MacroUserIdStr::try_from(user_id).map_err(|_| AgentApiKeyError::Internal)?,
+            RoxUserIdStr::try_from(user_id).map_err(|_| AgentApiKeyError::Internal)?,
         ),
         Some(BotOwner::Team { team_id }) => AgentOwner::Team(team_id),
         None => return Err(AgentApiKeyError::Forbidden),
@@ -203,8 +207,8 @@ async fn keyed_agent(
     responses(
         (status = 200, body = AgentApiKey),
         (status = 401, body = String),
-        (status = 403, body = model::response::ErrorResponse),
-        (status = 404, body = model::response::ErrorResponse),
+        (status = 403, body = shared_types::response::ErrorResponse),
+        (status = 404, body = shared_types::response::ErrorResponse),
     )
 )]
 #[tracing::instrument(skip_all, err, fields(agent_id = %agent_id))]
@@ -227,10 +231,10 @@ pub async fn get_handler(
     request_body = PutAgentApiKeyRequest,
     responses(
         (status = 200, body = AgentApiKey),
-        (status = 400, body = model::response::ErrorResponse),
+        (status = 400, body = shared_types::response::ErrorResponse),
         (status = 401, body = String),
-        (status = 403, body = model::response::ErrorResponse),
-        (status = 404, body = model::response::ErrorResponse),
+        (status = 403, body = shared_types::response::ErrorResponse),
+        (status = 404, body = shared_types::response::ErrorResponse),
     )
 )]
 // The body is skipped: it is the key itself.
@@ -257,8 +261,8 @@ pub async fn put_handler(
     responses(
         (status = 200, body = AgentApiKey),
         (status = 401, body = String),
-        (status = 403, body = model::response::ErrorResponse),
-        (status = 404, body = model::response::ErrorResponse),
+        (status = 403, body = shared_types::response::ErrorResponse),
+        (status = 404, body = shared_types::response::ErrorResponse),
     )
 )]
 #[tracing::instrument(skip_all, err, fields(agent_id = %agent_id))]

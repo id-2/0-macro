@@ -19,7 +19,7 @@ vi.mock('@app/lib/analytics', () => ({
     posthog: { register: telemetry.register },
   },
 }));
-vi.mock('@macro-inc/observability', () => ({
+vi.mock('@rox-one/observability', () => ({
   Telemetry: {
     span: () => telemetry.span,
     recordSample: telemetry.recordSample,
@@ -27,7 +27,7 @@ vi.mock('@macro-inc/observability', () => ({
 }));
 
 afterEach(() => {
-  document.head.querySelector('meta[name="macro-bundle-build"]')?.remove();
+  document.head.querySelector('meta[name="rox-bundle-build"]')?.remove();
   vi.restoreAllMocks();
   vi.clearAllMocks();
   sessionStorage.clear();
@@ -125,7 +125,7 @@ describe('native WebView startup diagnostics', () => {
 
   it('correlates replacement documents with their native launch and termination history', () => {
     const meta = document.createElement('meta');
-    meta.name = 'macro-bundle-build';
+    meta.name = 'rox-bundle-build';
     meta.content = '42';
     document.head.append(meta);
     vi.spyOn(performance, 'getEntriesByType').mockReturnValue([]);
@@ -149,6 +149,7 @@ describe('native WebView startup diagnostics', () => {
         readError: 'NotFound',
         bundleDirsFound: 1,
         bundleDirsRemoved: 0,
+        savedBundleCheckMs: 3,
       },
     });
     expect(telemetry.track).toHaveBeenCalledWith(
@@ -160,6 +161,7 @@ describe('native WebView startup diagnostics', () => {
         native_bundle_startup_read_error: 'NotFound',
         native_bundle_startup_dirs_found: 1,
         native_bundle_startup_dirs_removed: 0,
+        native_bundle_startup_check_ms: 3,
       })
     );
     const expected = expect.objectContaining({

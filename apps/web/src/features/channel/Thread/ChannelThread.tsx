@@ -1,14 +1,14 @@
-import { DebugSuspense } from '@channel/DebugSuspense';
 import { useUserId } from '@core/context/user';
 import { useMessageViewerOverride } from '@core/messages/message-transport';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
-import { getDisplayName, tryMacroId } from '@core/user';
+import { getDisplayName, tryRoxId } from '@core/user';
 import { thrownResultErrorHasCode } from '@core/util/result';
 import { MarkMessageNotifications } from '@notifications/components/MarkMessageNotifications';
 import { MessageReadVisibilityProvider } from '@notifications/components/MessageReadVisibility';
 import { queryReadyGate } from '@queries/gate';
 import { useThreadRepliesQuery } from '@queries/messages/thread-replies';
 import type { Message as EntityMessage } from '@service-storage/messages';
+import { Skeleton } from '@ui';
 import {
   createEffect,
   createSignal,
@@ -17,6 +17,7 @@ import {
   onCleanup,
   type ParentProps,
   Show,
+  Suspense,
   Switch,
   untrack,
 } from 'solid-js';
@@ -45,7 +46,7 @@ export function ChannelThread(props: ThreadProps) {
   const accountUserId = useUserId();
   const userId = useMessageViewerOverride() ?? accountUserId;
   const replyUserId = () => userId() ?? props.data().sender_id;
-  const macroId = () => tryMacroId(replyUserId());
+  const macroId = () => tryRoxId(replyUserId());
   const displayName = () => getDisplayName(macroId());
   const thread = () => props.data().thread;
   const hasReplies = () => thread().reply_count > 0;
@@ -386,7 +387,15 @@ export function ChannelThread(props: ThreadProps) {
               messageId={props.data().id}
               parent={props.parent()}
             >
-              <DebugSuspense name="ChannelThread.message">
+              <Suspense
+                fallback={
+                  <Skeleton.List
+                    label="Loading message"
+                    variant="message"
+                    count={1}
+                  />
+                }
+              >
                 <Switch
                   fallback={
                     <ChannelMessage
@@ -414,7 +423,7 @@ export function ChannelThread(props: ThreadProps) {
                     <DetachedCallRootLine message={props.data()} />
                   </Match>
                 </Switch>
-              </DebugSuspense>
+              </Suspense>
             </MarkMessageNotifications>
           </div>
           {props.afterMessage}
@@ -435,11 +444,27 @@ export function ChannelThread(props: ThreadProps) {
               >
                 <Thread.TerminalRail />
               </Show>
-              <DebugSuspense name="ChannelThread.replies">
+              <Suspense
+                fallback={
+                  <Skeleton.List
+                    label="Loading replies"
+                    variant="message"
+                    count={2}
+                  />
+                }
+              >
                 <Thread.RepliesContainer
                   flat={props.monorail || props.repliesAsRoots}
                 >
-                  <DebugSuspense name="ChannelThread.ReplyList">
+                  <Suspense
+                    fallback={
+                      <Skeleton.List
+                        label="Loading replies"
+                        variant="message"
+                        count={2}
+                      />
+                    }
+                  >
                     <Thread.ReplyList
                       parent={props.parent()}
                       threadId={props.data().id}
@@ -467,7 +492,7 @@ export function ChannelThread(props: ThreadProps) {
                         shouldShowReplyButton()
                       }
                     />
-                  </DebugSuspense>
+                  </Suspense>
 
                   <Show when={hasInlineReplyInput()}>
                     <div
@@ -521,7 +546,7 @@ export function ChannelThread(props: ThreadProps) {
 
                   {actionsFooter()}
                 </Thread.RepliesContainer>
-              </DebugSuspense>
+              </Suspense>
             </div>
           </Show>
           <Show when={props.isNewestThread}>
@@ -536,9 +561,13 @@ export function ChannelThread(props: ThreadProps) {
 function ThreadReadBoundary(props: ParentProps<{ available: boolean }>) {
   return (
     <MessageReadVisibilityProvider>
-      <DebugSuspense name="ChannelThread.root">
+      <Suspense
+        fallback={
+          <Skeleton.List label="Loading message" variant="message" count={1} />
+        }
+      >
         <Show when={props.available}>{props.children}</Show>
-      </DebugSuspense>
+      </Suspense>
     </MessageReadVisibilityProvider>
   );
 }
