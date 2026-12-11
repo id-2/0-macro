@@ -180,6 +180,18 @@ class Orchestrator:
                 self.store.delete_event(dedup_key)
             raise
 
+        canonical_key = f"linear:{linear_issue.id}"
+        self.store.upsert_task(
+            canonical_key=canonical_key,
+            source="slack",
+            slack_channel=channel,
+            slack_ts=ts,
+            linear_issue_id=linear_issue.id,
+            linear_identifier=linear_issue.identifier,
+            branch_name=linear_issue.branch_name,
+            status="creating",
+        )
+
         gh_labels = ["origin:slack-intake", "linear-synced"]
         gh_labels.append("needs-human" if blocked_trust else "ready-for-agent")
         gh_body = scan_and_redact_public_text(
@@ -197,7 +209,6 @@ class Orchestrator:
         except Exception:
             LOG.warning("Failed attaching GitHub issue URL to %s", linear_issue.identifier)
 
-        canonical_key = f"linear:{linear_issue.id}"
         task = self.store.upsert_task(
             canonical_key=canonical_key,
             source="slack",
@@ -278,6 +289,10 @@ class Orchestrator:
 
         # Check existing correlation to avoid duplicate GitHub mirrors / duplicate workers
         existing = self.store.find_task(linear_issue_id=issue.id, linear_identifier=issue.identifier)
+        if existing is not None and existing.status == "creating":
+            return 200, {"status": "deduplicated_in_flight", "linear": issue.identifier}
+        if action == "create" and any(n.lower() == "source:slack" for n in issue.label_names):
+            return 200, {"status": "deduplicated_slack_origin", "linear": issue.identifier}
         gh_num = existing.github_issue_number if existing else None
         if gh_num is None:
             gh_body = scan_and_redact_public_text(
