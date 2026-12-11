@@ -14,11 +14,12 @@ for authenticated Rox users or explicit global service contexts; one load return
 - `src/outbound/posthog_local.rs`: evaluates named boolean flags in memory
   from polled definitions; fails closed on any condition it doesn't support.
 - `src/outbound/fake.rs`: the in-memory adapter for tests.
+- `src/rox_account.rs`: staged rollout flags (`RoxAccountFlags`), side-effect-free diagnostic dry-run guards, ordered rollout stage validation (`RolloutStage`), and rollback policy (`RollbackDecision` / `EffectiveSecurityPosture`) with unbreakable security invariants.
 
 ## Scope
 
-- Owns: the `FeatureFlags` and `ServiceFeatureFlags` ports, `FlagSnapshot`/`FlagValue`, and the PostHog
-  and fake adapters.
+- Owns: the `FeatureFlags` and `ServiceFeatureFlags` ports, `FlagSnapshot`/`FlagValue`, the PostHog
+  and fake adapters, and the `rox_account` staged rollout/rollback policy.
 - Not here: which flag name gates which feature — that lives at the call site.
 
 ## Boundaries
