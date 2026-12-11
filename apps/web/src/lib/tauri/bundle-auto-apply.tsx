@@ -6,7 +6,7 @@ import {
   isEditingText,
   onAutomaticReloadHoldsReleased,
 } from '@core/util/reloadForNewerBuild';
-import RoxLogo from '@icon/macro-logo.svg';
+import RoxLogo from '@icon/rox-logo.svg';
 import { Telemetry } from '@rox-one/observability';
 import { invoke } from '@tauri-apps/api/core';
 import { onCleanup } from 'solid-js';
