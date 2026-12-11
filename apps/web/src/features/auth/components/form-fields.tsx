@@ -39,7 +39,7 @@ export function FormInput(props: {
       required={props.required ?? true}
       autocomplete={props.autocomplete ?? props.id}
       onInput={(event) => props.onInput(event.currentTarget.value)}
-      class="obf-input w-full rounded-2xl border border-edge bg-input px-4 py-3 text-sm text-ink placeholder:text-ink-placeholder transition-colors focus:border-ink/40 focus:outline-none user-invalid:border-failure"
+      class="obf-input h-14 w-full rounded-2xl border border-edge bg-input px-4 py-3 font-['Inter',sans-serif] text-sm font-light not-italic text-ink placeholder:text-ink-placeholder transition-colors focus:border-ink/40 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink user-invalid:border-failure"
     />
   );
 }
@@ -47,17 +47,20 @@ export function FormInput(props: {
 export function FormError(props: { message?: string }) {
   return (
     <Show when={props.message}>
-      <p role="alert" class="text-xs text-failure leading-snug">
+      <p
+        role="alert"
+        class="font-['Inter',sans-serif] text-[13px] font-light not-italic leading-snug text-failure"
+      >
         {props.message}
       </p>
     </Show>
   );
 }
 
-/** Onboarding's pill buttons: filled for the main action, outlined otherwise. */
+/** Onboarding's pill buttons: filled for the main action, outlined for secondary, borderless ghost for muted back arrows. */
 export function AuthButton(
   props: JSX.ButtonHTMLAttributes<HTMLButtonElement> & {
-    variant?: 'primary' | 'secondary';
+    variant?: 'primary' | 'secondary' | 'ghost';
   }
 ) {
   const [local, rest] = splitProps(props, ['variant', 'class', 'type']);
@@ -65,10 +68,12 @@ export function AuthButton(
     <button
       type={local.type ?? 'button'}
       class={cn(
-        'flex min-h-14 w-full items-center justify-center gap-3 rounded-full px-6 py-3.5 text-base font-medium transition-[opacity,background-color] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink disabled:opacity-40',
-        local.variant === 'secondary'
-          ? 'border border-edge text-ink hover:bg-ink/5'
-          : 'bg-ink text-surface hover:opacity-90',
+        "flex h-14 min-h-14 w-full items-center justify-center gap-3 rounded-full px-6 py-3.5 font-['Inter',sans-serif] text-base font-light not-italic transition-[opacity,background-color,color] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink disabled:opacity-40",
+        local.variant === 'ghost'
+          ? 'border-0 bg-transparent text-ink/45 shadow-none hover:bg-transparent hover:text-ink/70'
+          : local.variant === 'secondary'
+            ? 'border border-edge bg-transparent text-ink hover:bg-ink/5'
+            : 'bg-ink text-surface hover:opacity-90',
         local.class
       )}
       {...rest}

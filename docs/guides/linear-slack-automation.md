@@ -1,0 +1,75 @@
+# Rox End-to-End Automation: Slack -> Linear + GitHub -> Worktree -> Evidence-Backed PR
+
+This guide documents the autonomous intake, triage, execution, and release-tracking pipeline for `id-2/0-macro`.
+
+## Architecture
+
+```text
+Slack #tasks (Socket Mode, outbound WSS)
+  │
+  ▼
+DeepWiki MCP (https://mcp.deepwiki.com/mcp) + live HEAD repo analysis
+  │
+  ▼
+Dual Issue Creation (Linear ASI / P-ASI-2 + GitHub id-2/0-macro)
+  │  + SQLite WAL correlation store (anti-loop, single-worker lock)
+  ▼
+Hybrid Dispatch:
+  ├── Real-time webhooks: https://hooks.rox.one/webhooks/{linear,github} (Cloudflare Tunnel)
+  └── 15-min reconciliation: built-in poller + Claude Code `linear-triage` plugin
+  │
+  ▼
+Isolated Linked Git Worktree (branch from Linear `gitBranchName` off `origin/main`)
+  │
+  ▼
+Draft PR -> Scoped Verification + Privacy Guard + 5-Section Evidence Contract -> Ready PR
+  │  (On failure/ambiguity: Draft PR + `needs-human` label + diagnostics; never auto-merges)
+  ▼
+Merge to `main` -> Linear commit-linking webhook + `linear-release` tracking
+```
+
+## Linear Integration Contracts Implemented
+
+- **Guide 01 (`01-create-issue-with-labels`):** Resolves team UUID via `team(id:)`, resolves workflow states by `state.type`, pre-resolves/creates label groups (`isGroup: true`, e.g., `Source` -> `source:slack` | `source:github` | `source:linear`) enforcing max 1 child per group before calling `issueCreate`.
+- **Guide 02 (`02-update-issue`):** Non-destructive label updates always fetch existing `labels.nodes`, compute set union/difference, and submit the complete `labelIds` array.
+- **Guide 03 (`03-webhooks`):** Verifies raw-body HMAC-SHA256 `Linear-Signature` with `hmac.compare_digest`, deduplicates durably by `webhookId` + `(id, updatedAt)`, and returns HTTP `200` on ignored/duplicate events.
+- **Symphony / `plugins/linear-triage`:** Tracker-as-queue + fresh worktree per issue + Draft PR before verification + `needs-human` escalation on failure.
+
+## Environment Variables (store strictly in root-only `0600` env file; never commit)
+
+```bash
+ROX_AUTO_HOST=127.0.0.1
+ROX_AUTO_PORT=8790
+ROX_AUTO_PUBLIC_URL=https://hooks.rox.one
+ROX_APP_URL=https://app.rox.one
+ROX_AUTO_DB_PATH=/opt/rox-stack/automation-state.db
+ROX_AUTO_REPO_DIR=/opt/0-macro
+ROX_AUTO_WORKTREE_DIR=/opt/rox-worktrees
+GITHUB_REPO=id-2/0-macro
+GITHUB_TOKEN=<github-token>
+GITHUB_WEBHOOK_SECRET=<random-32-byte-hex>
+GITHUB_ALLOWED_AUTHORS=id-2
+LINEAR_API_KEY=<lin_api_key>
+LINEAR_WEBHOOK_SECRET=<from-linear-webhookCreate>
+LINEAR_TEAM_KEY=ASI
+LINEAR_PROJECT_ID=9699e7e1-85cf-490b-971f-3e9b2ac8ecfe
+LINEAR_READY_LABEL=ready-for-agent
+LINEAR_NEEDS_HUMAN_LABEL=needs-human
+SLACK_ROX_APP_TOKEN=<xapp-token>
+SLACK_ROX_BOT_TOKEN=<xoxb-token>
+SLACK_ROX_BOT_USER_ID=<bot-user-id>
+SLACK_INTAKE_CHANNELS=<intake-channel-id>
+SLACK_ALLOWED_USERS=<authorized-user-id>
+DEEPWIKI_MCP_URL=https://mcp.deepwiki.com/mcp
+MAX_CONCURRENT_ISSUES=2
+PAUSE_AUTONOMOUS_DISPATCH=false
+```
+
+## Operations & Kill-Switch
+
+- **Pause autonomous execution immediately:** Set `PAUSE_AUTONOMOUS_DISPATCH=true` in the service env file and reload (`systemctl restart rox-automation`). Intake and correlation continue safely without spawning workers.
+- **Health check:** `curl -sS https://hooks.rox.one/healthz`
+- **Run unit & integration tests:**
+  ```bash
+  python3 -m unittest discover -s tooling/rox-automation/tests -v
+  ```

@@ -25,6 +25,86 @@ const PASSKEY_LOOKUP_ERROR =
 const HANDLE_ERROR =
   'Выберите от 3 до 32 строчных букв, цифр, точек, подчёркиваний или дефисов. Зарезервированные имена и подряд идущие точки не допускаются.';
 
+export const SEND_ERROR_SIGNUP_DISABLED =
+  'Регистрация сейчас недоступна. Войдите или запросите доступ.';
+export const SEND_ERROR_ROX_DOMAIN_SIGNUP =
+  'Аккаунт с этим адресом @rox.one не найден. Для регистрации укажите внешнюю почту — адрес @rox.one вы выберете на следующем шаге.';
+export const SEND_ERROR_RATE_LIMIT =
+  'Слишком много попыток. Подождите минуту и попробуйте снова.';
+export const SEND_ERROR_CREATE_USER =
+  'Не удалось создать учётную запись. Попробуйте другую почту.';
+export const SEND_ERROR_FALLBACK =
+  'Не удалось отправить код. Попробуйте ещё раз.';
+
+const KNOWN_CLIENT_MESSAGES = new Set([
+  'Не удалось связаться с Rox.',
+  'Не удалось войти. Проверьте почту и пароль, затем попробуйте снова.',
+  'Не удалось начать вход через SSO для этой почты.',
+  SEND_ERROR_SIGNUP_DISABLED,
+  SEND_ERROR_ROX_DOMAIN_SIGNUP,
+  SEND_ERROR_RATE_LIMIT,
+  SEND_ERROR_CREATE_USER,
+  SEND_ERROR_FALLBACK,
+]);
+
+function extractServerErrorDetail(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^\s*[\[{]/.test(trimmed)) {
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (parsed && typeof parsed === 'object') {
+        const record = parsed as Record<string, unknown>;
+        for (const key of ['message', 'error', 'detail']) {
+          if (typeof record[key] === 'string' && record[key].trim()) {
+            return record[key].trim();
+          }
+        }
+      }
+    } catch {
+      // Malformed JSON still gets redacted below.
+    }
+  }
+  return trimmed;
+}
+
+/**
+ * Maps auth server errors to human-readable Russian messages (R-10).
+ * Never surfaces raw JSON payloads or raw technical server strings to the UI.
+ */
+export function formatSendError(
+  message: string | undefined,
+  status?: number,
+  email?: string
+): string {
+  const raw = (message ?? '').trim();
+  if (raw && KNOWN_CLIENT_MESSAGES.has(raw)) return raw;
+
+  const detail = extractServerErrorDetail(raw);
+  if (raw || status !== undefined) {
+    console.debug('[auth] sendEmailCode failed', { status, raw });
+  }
+
+  const normalized = detail.toLowerCase();
+  if (
+    status === 403 ||
+    /signup\s+is\s+not\s+allowed/i.test(normalized) ||
+    /registration\s+(is\s+)?(disabled|not\s+allowed)/i.test(normalized)
+  ) {
+    if (email && /@rox\.one$/i.test(email.trim())) {
+      return SEND_ERROR_ROX_DOMAIN_SIGNUP;
+    }
+    return SEND_ERROR_SIGNUP_DISABLED;
+  }
+  if (status === 429 || /rate[\s_-]?limit|too\s+many/i.test(normalized)) {
+    return SEND_ERROR_RATE_LIMIT;
+  }
+  if (/unable\s+to\s+create\s+user/i.test(normalized)) {
+    return SEND_ERROR_CREATE_USER;
+  }
+  return SEND_ERROR_FALLBACK;
+}
+
 type EmailLoginCapabilities = Pick<
   AuthContext,
   | 'session'
@@ -231,7 +311,7 @@ export function createEmailLogin(
         case 'redirected':
           return false;
         case 'failed':
-          setSendError(result.message);
+          setSendError(formatSendError(result.message, result.status, address));
           return false;
       }
     } finally {
@@ -314,11 +394,7 @@ export function createEmailLogin(
     },
     back: () => {
       resetAttempt();
-      if (
-        step() === 'verify' ||
-        step() === 'address' ||
-        step() === 'passkey'
-      ) {
+      if (step() === 'verify' || step() === 'address' || step() === 'passkey') {
         setCode('');
         setVerifyError();
         setSendError();

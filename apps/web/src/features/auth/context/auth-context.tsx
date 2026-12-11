@@ -27,7 +27,7 @@ export type SendCodeResult =
   | { t: 'signed-in' }
   /** The address belongs to an SSO domain; the page is navigating there. */
   | { t: 'redirected' }
-  | { t: 'failed'; message: string };
+  | { t: 'failed'; message: string; status?: number };
 
 export type VerifyCodeResult =
   | { t: 'verified' }

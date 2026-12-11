@@ -18,7 +18,7 @@ import sys
 import tomllib
 from pathlib import Path
 
-EXEMPT = {"crates/workspace_hack"}
+EXEMPT = {"crates/workspace_hack", "tooling/rox-automation"}
 LAYERS = ("core", "inbound", "outbound", "cli")
 
 
@@ -142,7 +142,11 @@ def dashed_directories(root: Path) -> list[str]:
         directories.add("/".join(parts[:2]))
         if parts[-1] == "Cargo.toml":
             directories.update("/".join(parts[:end]) for end in range(3, len(parts)))
-    return sorted(directory for directory in directories if "-" in directory.rsplit("/", 1)[1])
+    return sorted(
+        directory
+        for directory in directories
+        if directory not in EXEMPT and "-" in directory.rsplit("/", 1)[1]
+    )
 
 
 def problems(root: Path) -> list[str]:

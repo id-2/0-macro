@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
   <head>
     <title>Rox</title>
     <meta charset="utf-8" />
@@ -84,11 +84,22 @@
           background: var(--bs-panel);
         }
       }
-      .bs-mark {
-        width: 44px;
-        height: 44px;
+      .bs-mark-tile {
+        width: 80px;
+        height: 80px;
         margin: auto;
-        fill: color-mix(in oklch, var(--bs-ink) 18%, transparent);
+        overflow: hidden;
+        border-radius: 22px;
+        background: #ffffff;
+        box-shadow: 0 8px 24px -12px rgba(35, 43, 53, 0.22);
+      }
+      .bs-mark {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scale(1.2737);
+        transform-origin: center;
       }
       /* Touch devices have no rail. */
       @media (pointer: coarse) {
@@ -127,8 +138,13 @@
           if (ink) shell.style.setProperty("--bs-ink", ink);
         }
         if (localStorage.getItem("macro:login") !== "true") {
-          shell.style.background = "var(--bs-page)";
-          shell.innerHTML = `<img class="bs-mark" src="%ASSETS_PATH%/rox-mark.png" alt="" width="1024" height="1024" />`;
+          const iconHref =
+            document.querySelector('link[rel="icon"]')?.getAttribute("href") ||
+            (window.location.pathname.startsWith("/app")
+              ? "/app/rox-mark.png"
+              : "/rox-mark.png");
+          shell.style.background = "#e8eef6";
+          shell.innerHTML = `<div class="bs-mark-tile"><img class="bs-mark" src="${iconHref}" alt="" width="1024" height="1024" /></div>`;
         } else {
           shell.innerHTML = `<div class="bs-rail"></div><div class="bs-content"></div>`;
         }

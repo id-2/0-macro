@@ -110,6 +110,7 @@ import {
   EmailCallback,
   EmailLinkCallback,
   GithubConnectRoutePage,
+  LicensePage,
   LoginPage,
   LoginPopupSuccess,
   MobileEmailSignupRedirect,
@@ -191,6 +192,7 @@ import {
   internalSystemStatusRoute,
   inviteRoute,
   legacyContentRoute,
+  licenseRoute,
   loginPopupSuccessRoute,
   loginRoute,
   meetRoute,
@@ -327,6 +329,7 @@ export function appRouteElements(): JSX.Element {
         />
         <Route definition={loginRoute} component={LoginPage} />
         <Route definition={welcomeRoute} component={WelcomePage} />
+        <Route definition={licenseRoute} component={LicensePage} />
         <Route
           definition={mobileEmailSignupRoute}
           component={MobileEmailSignupRedirect}

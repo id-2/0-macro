@@ -1,0 +1,114 @@
+name: Linear Release
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      command:
+        description: "Linear Release command (sync, update, or complete)"
+        required: false
+        default: sync
+        type: choice
+        options:
+          - sync
+          - update
+          - complete
+      version:
+        description: "Optional release version identifier (e.g. v2.5.0)"
+        required: false
+        type: string
+      name:
+        description: "Optional custom release name"
+        required: false
+        type: string
+      stage:
+        description: "Optional deployment stage (required when command is update)"
+        required: false
+        type: string
+      description:
+        description: "Optional release description"
+        required: false
+        type: string
+      base_ref:
+        description: "Optional exclusive scan base ref (<base_ref>..HEAD)"
+        required: false
+        type: string
+      dry_run:
+        description: "Run read-only dry run without creating or updating releases"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linear-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  linear-release:
+    name: Sync Linear Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Sync release to Linear
+        id: linear_push
+        if: github.event_name == 'push'
+        uses: linear/linear-release-action@v0
+        with:
+          access_key: ${{ secrets.LINEAR_ACCESS_KEY }}
+          links: |
+            App=https://app.rox.one
+            Commit=${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+
+      - name: Manual Linear Release action
+        id: linear_manual
+        if: github.event_name == 'workflow_dispatch'
+        uses: linear/linear-release-action@v0
+        with:
+          access_key: ${{ secrets.LINEAR_ACCESS_KEY }}
+          command: ${{ inputs.command }}
+          version: ${{ inputs.version }}
+          name: ${{ inputs.name }}
+          stage: ${{ inputs.stage }}
+          description: ${{ inputs.description }}
+          base_ref: ${{ inputs.base_ref }}
+          dry_run: ${{ inputs.dry_run }}
+          links: |
+            App=https://app.rox.one
+            Commit=${{ github.server_url }}/${{ github.repository }}/commit/${{ github.sha }}
+
+      - name: Publish release summary
+        if: always()
+        shell: bash
+        env:
+          RELEASE_ID: ${{ steps.linear_push.outputs.release-id || steps.linear_manual.outputs.release-id }}
+          RELEASE_NAME: ${{ steps.linear_push.outputs.release-name || steps.linear_manual.outputs.release-name }}
+          RELEASE_VERSION: ${{ steps.linear_push.outputs.release-version || steps.linear_manual.outputs.release-version }}
+          RELEASE_URL: ${{ steps.linear_push.outputs.release-url || steps.linear_manual.outputs.release-url }}
+        run: |
+          {
+            echo "### Linear Release Sync"
+            echo ""
+            echo "- **Commit:** \`${GITHUB_SHA}\`"
+            if [[ -n "${RELEASE_ID}" ]]; then
+              echo "- **Release ID:** \`${RELEASE_ID}\`"
+            fi
+            if [[ -n "${RELEASE_NAME}" ]]; then
+              echo "- **Name:** ${RELEASE_NAME}"
+            fi
+            if [[ -n "${RELEASE_VERSION}" ]]; then
+              echo "- **Version:** \`${RELEASE_VERSION}\`"
+            fi
+            if [[ -n "${RELEASE_URL}" ]]; then
+              echo "- **Linear URL:** ${RELEASE_URL}"
+            fi
+          } >> "${GITHUB_STEP_SUMMARY}"

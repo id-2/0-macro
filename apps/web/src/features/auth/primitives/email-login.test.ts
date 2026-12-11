@@ -5,7 +5,15 @@ import type {
   PasskeyLookup,
   VerifyCodeResult,
 } from '../context/auth-context';
-import { createEmailLogin } from './email-login';
+import {
+  createEmailLogin,
+  formatSendError,
+  SEND_ERROR_CREATE_USER,
+  SEND_ERROR_FALLBACK,
+  SEND_ERROR_RATE_LIMIT,
+  SEND_ERROR_ROX_DOMAIN_SIGNUP,
+  SEND_ERROR_SIGNUP_DISABLED,
+} from './email-login';
 
 const pending = vi.hoisted(() => [] as Promise<void>[]);
 vi.mock('@core/util/fireAndForget', () => ({
@@ -212,5 +220,39 @@ it('holds session completion on pending-passkey and forwards attemptId to passke
     expect(verified).toHaveBeenCalledOnce();
   } finally {
     dispose();
+  }
+});
+
+it('maps auth error payloads to human-readable Russian without leaking raw JSON (R-10)', () => {
+  const debugSpy = vi.spyOn(console, 'debug').mockImplementation(() => {});
+  try {
+    expect(formatSendError('{"message":"signup is not allowed"}', 403)).toBe(
+      SEND_ERROR_SIGNUP_DISABLED
+    );
+    expect(
+      formatSendError('{"message":"signup is not allowed"}', 403, 'gg@rox.one')
+    ).toBe(SEND_ERROR_ROX_DOMAIN_SIGNUP);
+    expect(formatSendError('signup is not allowed')).toBe(
+      SEND_ERROR_SIGNUP_DISABLED
+    );
+    expect(formatSendError('{"error":"rate_limit_exceeded"}', 429)).toBe(
+      SEND_ERROR_RATE_LIMIT
+    );
+    expect(formatSendError('unable to create user', 500)).toBe(
+      SEND_ERROR_CREATE_USER
+    );
+    const unknown = formatSendError('{"message":"pg error: dup key"}', 500);
+    expect(unknown).toBe(SEND_ERROR_FALLBACK);
+    expect(unknown).not.toContain('{');
+    expect(unknown).not.toContain('pg error');
+    expect(
+      formatSendError(
+        'Не удалось войти. Проверьте почту и пароль, затем попробуйте снова.'
+      )
+    ).toBe(
+      'Не удалось войти. Проверьте почту и пароль, затем попробуйте снова.'
+    );
+  } finally {
+    debugSpy.mockRestore();
   }
 });

@@ -6,6 +6,8 @@ import './onboarding.css';
 
 export function OnboardingShell(props: {
   wide?: boolean;
+  /** Force the light Lapis palette regardless of app or OS theme (R-09). */
+  forceLapis?: boolean;
   onBack?: () => void;
   children: JSX.Element;
   overlay?: JSX.Element;
@@ -19,7 +21,13 @@ export function OnboardingShell(props: {
   const heroFooter = children(() => props.heroFooter);
   let details!: HTMLDivElement;
   return (
-    <div class="onboarding-flow relative size-full overflow-hidden bg-surface font-sans text-ink">
+    <div
+      class={cn(
+        'onboarding-flow relative size-full overflow-hidden bg-surface font-sans text-ink',
+        props.forceLapis &&
+          "onboarding-lapis-light font-['Inter',sans-serif] font-light not-italic"
+      )}
+    >
       <style>{
         /*css*/ `
         @keyframes obf-card-in {

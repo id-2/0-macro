@@ -219,6 +219,13 @@ export const welcomeRoute = defineRoute({
   externalSearch: '*',
 });
 
+/** Public open-source license and legal notice page (relocated from sign-in screen, R-08). */
+export const licenseRoute = defineRoute({
+  id: 'license',
+  path: 'license',
+  externalSearch: '*',
+});
+
 /**
  * The retired phone email capture. Phones now sign up like desktop, so old
  * links forward to /signup with their query.

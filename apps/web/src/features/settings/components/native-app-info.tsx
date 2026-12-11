@@ -1,4 +1,5 @@
 import { formatLocale, t } from '@app/lib/i18n';
+import { displayName, sourceUrl } from '@core/constant/brand';
 import { Button } from '@ui';
 import { type JSX, Match, Show, Switch } from 'solid-js';
 import { SettingsCard, SettingsRow } from '../primitives';
@@ -70,6 +71,36 @@ export function NativeAppAbout(props: {
           </Value>
         </SettingsRow>
       </Show>
+      <SettingsRow label="License" stackOnNarrow>
+        <Value>
+          {displayName} — модифицированная версия{' '}
+          <a
+            href="https://github.com/macro-inc/macro"
+            target="_blank"
+            rel="noreferrer"
+            class="underline underline-offset-2 hover:text-ink"
+          >
+            macro-inc/macro
+          </a>{' '}
+          от 12.11.2026 (
+          <a
+            href={sourceUrl}
+            target="_blank"
+            rel="noreferrer"
+            class="underline underline-offset-2 hover:text-ink"
+          >
+            Исходный код
+          </a>
+          ,{' '}
+          <a
+            href="/app/license"
+            class="underline underline-offset-2 hover:text-ink"
+          >
+            Лицензия
+          </a>
+          ).
+        </Value>
+      </SettingsRow>
     </SettingsCard>
   );
 }

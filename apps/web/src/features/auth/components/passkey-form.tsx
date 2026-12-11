@@ -19,11 +19,11 @@ export function PasskeyForm(props: {
         props.onSubmit();
       }}
     >
-      <h2 class="text-base font-medium text-ink">
+      <h2 class="font-['Inter',sans-serif] text-base font-light not-italic text-ink">
         {enroll() ? 'Добавить ключ доступа' : 'Использовать ключ доступа'}
       </h2>
       <Show when={enroll()}>
-        <p class="text-xs text-ink-muted leading-snug">
+        <p class="font-['Inter',sans-serif] text-sm font-light not-italic leading-snug text-ink-muted">
           Этот ключ остаётся на этом устройстве и подтверждает, что это вы.
         </p>
       </Show>

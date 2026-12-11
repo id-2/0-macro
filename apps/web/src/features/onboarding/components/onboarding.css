@@ -74,3 +74,51 @@ html[data-theme-light='true'] [data-workspace-intro] [data-accent-option='Pearl'
 html[data-theme-light='true'] .onboarding-flow [class*='font-[Roboto_Slab'] {
   font-weight: 330;
 }
+
+/* Forced light Lapis palette for canonical sign-in screens regardless of app or OS theme (R-00, R-09). */
+.onboarding-flow.onboarding-lapis-light,
+html[data-theme-light='true'] .onboarding-flow.onboarding-lapis-light,
+html[data-theme-light='false'] .onboarding-flow.onboarding-lapis-light {
+  color-scheme: light;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 300;
+  font-style: normal;
+  --color-surface: #e8eef6;
+  --color-surface-0: #e8eef6;
+  --color-surface-1: #f1f5fa;
+  --color-surface-2: #f6f9fc;
+  --color-surface-3: #f9fbfd;
+  --color-surface-4: #ffffff;
+  --color-panel: #f1f5fa;
+  --color-ink: #232b35;
+  --color-ink-muted: #4b5563;
+  --color-ink-extra-muted: #6c7784;
+  --color-ink-placeholder: #6c7784;
+  --color-edge: #d5dde7;
+  --color-edge-muted: #e2e8f0;
+  --color-accent: #232b35;
+  --color-accent-contrast: #e8eef6;
+  --color-accent-contrast-muted: #d5dde7;
+  --color-input: #f6f9fc;
+  --onboarding-intro-background: linear-gradient(145deg, #f7f9fc, #e8eef6);
+  --onboarding-intro-shadow: 0 8px 30px -12px #232b3520;
+  --glass-tint: #232b35;
+  --glass-shade-color: #232b35;
+}
+
+.onboarding-flow.onboarding-lapis-light,
+.onboarding-flow.onboarding-lapis-light h1,
+.onboarding-flow.onboarding-lapis-light h2,
+.onboarding-flow.onboarding-lapis-light p,
+.onboarding-flow.onboarding-lapis-light input,
+.onboarding-flow.onboarding-lapis-light button,
+.onboarding-flow.onboarding-lapis-light [role='alert'] {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  font-weight: 300;
+  font-style: normal;
+}
+
+.onboarding-flow.onboarding-lapis-light h1,
+.onboarding-flow.onboarding-lapis-light h2 {
+  color: var(--color-ink);
+}

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, screen, waitFor } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -200,7 +203,9 @@ describe('email sign-in', () => {
       'new@person.test new'
     );
     expect(fake.world.chosenHandles['new@person.test']).toBe('ada');
-    expect(fake.world.passkeys['new@person.test']).toBe('passkey:new@person.test');
+    expect(fake.world.passkeys['new@person.test']).toBe(
+      'passkey:new@person.test'
+    );
     expect(screen.queryByPlaceholderText('Ваше имя')).toBeNull();
   });
 
@@ -334,12 +339,114 @@ describe('email sign-in', () => {
     await screen.findByTestId('signed-in');
   });
 
-  it('shows the server’s reason when sending fails', async () => {
-    setup({ world: { failures: { sendCode: 'Email is not allowed.' } } });
+  it('maps raw server error JSON to a human-readable Russian message when sending fails (R-10)', async () => {
+    setup({
+      world: {
+        failures: { sendCode: '{"message":"signup is not allowed"}' },
+      },
+    });
     click('Продолжить с почтой');
     await typeEmail('blocked@acme.com');
     click('Продолжить');
-    await screen.findByText('Email is not allowed.');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(
+      'Регистрация сейчас недоступна. Войдите или запросите доступ.'
+    );
+    expect(alert.textContent).not.toContain('{');
+    expect(alert.textContent).not.toContain('signup is not allowed');
+  });
+});
+
+describe('canonical sign-in screen contract (R-00..R-11)', () => {
+  afterEach(() => {
+    setInterfaceLanguage('ru');
+  });
+
+  it('renders canonical RU/EN headings, untranslated tagline, RoxMark cover, arrow-only buttons, Lapis light, and zero forbidden copy', async () => {
+    setInterfaceLanguage('ru');
+    const { fake } = setup();
+    void fake;
+
+    // R-03 & R-11: Russian heading with translate="no"
+    const h1 = screen.getByRole('heading', { level: 1 });
+    expect(h1.textContent?.trim()).toBe('Добро пожаловать в Rox');
+    expect(h1.getAttribute('translate')).toBe('no');
+
+    // R-04 & R-11: Exact untranslated English tagline from OMP spec with translate="no"
+    const expectedTagline =
+      'One workspace - for you, agents and teams. AI-native and 2027-ready. Engineered for speed and security in Rust. Open source & free.';
+    const tagline = screen.getByText(expectedTagline, {
+      exact: true,
+    });
+    expect(tagline.getAttribute('translate')).toBe('no');
+
+    // R-02: RoxMark cover image inside rounded tile
+    const mark = document.querySelector<HTMLImageElement>('img.rox-mark-cover');
+    expect(mark).toBeTruthy();
+    expect(mark?.getAttribute('src')).toContain('rox-mark.png');
+
+    // R-09: Forced light Lapis wrapper
+    expect(
+      document.querySelector('.onboarding-flow.onboarding-lapis-light')
+    ).toBeTruthy();
+
+    // Initial LoginPicker button is arrow-only with accessible label
+    const pickerEmailBtn = screen.getByRole('button', {
+      name: 'Продолжить с почтой',
+    });
+    expect(pickerEmailBtn.textContent?.trim()).toBe('');
+    expect(pickerEmailBtn.getAttribute('aria-label')).toBe(
+      'Продолжить с почтой'
+    );
+    expect(pickerEmailBtn.getAttribute('title')).toBe('Продолжить с почтой');
+    expect(pickerEmailBtn.querySelectorAll('svg')).toHaveLength(1);
+
+    // Advance to email step and verify R-05, R-06, R-07, R-08
+    click('Продолжить с почтой');
+    await screen.findByPlaceholderText('name@company.com');
+
+    const continueBtn = screen.getByRole('button', { name: 'Продолжить' });
+    expect(continueBtn.textContent?.trim()).toBe('');
+    expect(continueBtn.getAttribute('aria-label')).toBe('Продолжить');
+    expect(continueBtn.getAttribute('title')).toBe('Продолжить');
+    expect(continueBtn.querySelectorAll('svg')).toHaveLength(1);
+
+    const backBtn = screen.getByRole('button', { name: 'Назад ко входу' });
+    expect(backBtn.textContent?.trim()).toBe('');
+    expect(backBtn.getAttribute('aria-label')).toBe('Назад ко входу');
+    expect(backBtn.getAttribute('title')).toBe('Назад ко входу');
+    expect(backBtn.querySelectorAll('svg')).toHaveLength(1);
+    expect(backBtn.className).toContain('bg-transparent');
+    expect(backBtn.className).toContain('border-0');
+    expect(backBtn.className).toContain('text-ink/45');
+
+    // R-05 & R-08: Zero forbidden legal/hint/translated/old-tagline strings in card DOM
+    const bodyText = document.body.textContent ?? '';
+    expect(bodyText).not.toMatch(
+      /The open source workspace|Рабочее пространство с открытым исходным кодом|Продолжая|соглашаетесь|модифицированная версия|modified version|macro-inc\/macro|одноразов|one-time code/i
+    );
+
+    // R-03 & R-04 & R-11: English locale keeps tagline untranslated and updates lang
+    setInterfaceLanguage('en');
+    expect(document.documentElement.lang).toBe('en');
+    expect(screen.getByRole('heading', { level: 1 }).textContent?.trim()).toBe(
+      'Welcome to Rox'
+    );
+    expect(screen.getByText(expectedTagline, { exact: true })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Continue' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Back to sign in' })
+    ).toBeTruthy();
+  });
+
+  it('keeps the boot-shell loading mark wired to a valid Vite-rewritten icon URL', () => {
+    const html = readFileSync(
+      resolve(__dirname, '../../../../index.html'),
+      'utf8'
+    );
+    expect(html).not.toContain('src="%ASSETS_PATH%/rox-mark.png"');
+    expect(html).toContain('link[rel="icon"]');
+    expect(html).toContain('/app/rox-mark.png');
   });
 });
 

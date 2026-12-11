@@ -25,9 +25,9 @@ export function VerifyForm(props: {
         props.onVerify();
       }}
     >
-      <p class="text-xs text-ink-muted leading-snug">
-        Введите код подтверждения, который мы отправили на{' '}
-        <span class="text-ink font-medium break-all">{props.email}</span>.
+      <p class="font-['Inter',sans-serif] text-sm font-light not-italic leading-snug text-ink-muted">
+        Введите 6-значный код, который мы отправили на{' '}
+        <span class="font-light text-ink break-all">{props.email}</span>.
       </p>
       <OtpInput
         value={props.code}
@@ -35,13 +35,16 @@ export function VerifyForm(props: {
         onInput={props.onCodeInput}
         onComplete={(code) => props.onVerify(code)}
       />
-      <p class="text-center text-xs text-ink-muted" aria-live="polite">
+      <p
+        class="text-center font-['Inter',sans-serif] text-xs font-light not-italic text-ink-muted"
+        aria-live="polite"
+      >
         Не получили код?{' '}
         <button
           type="button"
           onClick={() => props.onResend()}
           disabled={props.resending || props.verifying || props.resendIn > 0}
-          class="font-medium text-ink transition-colors hover:text-ink-muted disabled:text-ink-extra-muted"
+          class="font-light text-ink underline underline-offset-2 transition-colors hover:text-ink-muted disabled:text-ink-extra-muted"
         >
           <Show when={props.resendIn > 0} fallback="Отправить ещё раз">
             Отправить ещё раз ({props.resendIn})
