@@ -1,0 +1,1290 @@
+//! HTTP routes for personal Rox model inference keys (`/account/inference/keys`, RX-11).
+//!
+//! Exposed under both `/` and `/auth` when mounted by `api.rs`:
+//! - `GET /account/inference/keys`
+//! - `POST /account/inference/keys`
+//! - `POST /account/inference/keys/{id}/claim` (`Cache-Control: no-store`, `Pragma: no-cache`, `X-Content-Type-Options: nosniff`)
+//! - `POST /account/inference/keys/{id}/rotate`
+//! - `PATCH /account/inference/keys/{id}`
+//! - `DELETE /account/inference/keys/{id}`
+
+use std::fmt;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use axum::{
+    Json, Router,
+    extract::{FromRef, Path, Request, State},
+    http::{
+        HeaderMap, HeaderValue, StatusCode,
+        header::{CACHE_CONTROL, PRAGMA, X_CONTENT_TYPE_OPTIONS},
+    },
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
+    routing::{get, patch, post},
+};
+use macro_authorization::{
+    CredentialOrigin, MacroAuthorizationExtractor, MacroAuthorizationService,
+    MacroAuthorizationState, MacroUserAuthentication, USER_API_KEY_HEADER, UserOnly,
+    is_program_run,
+};
+use serde::{Deserialize, Deserializer, Serialize};
+use sqlx::{PgPool, Row};
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+use crate::service::inference_keys::{
+    CreateInferenceKeyRequest, InferenceKeyBackend, InferenceKeyCaller, InferenceKeyError,
+    InferenceKeyMetadata, InferenceKeyService, OmniRouteCoreClient, ROX_INFERENCE_API_BASE_URL,
+    RotateInferenceKeyRequest, RoxKeyLimits, RoxKeyOperationStatus, UpdateInferenceKeyRequest,
+    validate_app_header_not_inference_key,
+};
+
+/// Headers whose presence indicates an illegal delegated management attempt on personal keys.
+const FORBIDDEN_DELEGATION_HEADERS: &[&str] = &[
+    "x-rox-target-account-id",
+    "x-rox-acting-as-account-id",
+    "x-rox-team-delegation",
+];
+
+/// Default freshness window (seconds) for passkey-based reauthentication on one-time secret reveal.
+const DEFAULT_REAUTH_MAX_AGE_SECS: i32 = 15 * 60;
+
+/// Resolves the immutable server-side Rox `account_id` from a verified caller credential.
+///
+/// Never trusts browser-supplied `account_id` or `user_id` fields.
+#[async_trait]
+pub trait AccountIdResolver: Send + Sync {
+    async fn resolve_account_id(
+        &self,
+        user: &MacroUserAuthentication,
+    ) -> Result<Option<Uuid>, InferenceKeyError>;
+}
+
+/// PostgreSQL-backed [`AccountIdResolver`] backed by `account_user_links` / `macro_user`.
+#[derive(Clone)]
+pub struct PgAccountIdResolver {
+    db: PgPool,
+}
+
+impl PgAccountIdResolver {
+    pub fn new(db: PgPool) -> Self {
+        Self { db }
+    }
+}
+
+#[async_trait]
+impl AccountIdResolver for PgAccountIdResolver {
+    async fn resolve_account_id(
+        &self,
+        user: &MacroUserAuthentication,
+    ) -> Result<Option<Uuid>, InferenceKeyError> {
+        let email = user
+            .user_context
+            .user_id
+            .strip_prefix("macro|")
+            .unwrap_or(&user.user_context.user_id);
+        if email.trim().is_empty() {
+            return Ok(None);
+        }
+        crate::service::webauthn::resolve_or_ensure_account_id_for_email(&self.db, email)
+            .await
+            .map_err(|err| {
+                tracing::error!(error = ?err, "failed to resolve account_id for inference keys");
+                InferenceKeyError::UpstreamUnavailable("unable to resolve account identity".to_owned())
+            })
+    }
+}
+
+/// Verifies whether the caller has completed fresh user verification for one-time secret reveal.
+#[async_trait]
+pub trait ReauthVerifier: Send + Sync {
+    async fn verify_fresh_reauth(
+        &self,
+        user: &MacroUserAuthentication,
+        headers: &HeaderMap,
+        account_id: Uuid,
+    ) -> Result<bool, InferenceKeyError>;
+}
+
+/// Default PostgreSQL-backed reauthentication verifier.
+///
+/// Refuses non-human-session credentials unconditionally. When the account has active passkeys,
+/// requires a passkey registration or assertion within `max_age_secs`; otherwise accepts a direct
+/// human session (`CredentialOrigin::Session` with `CredentialAttribution::Person`).
+#[derive(Clone)]
+pub struct PgReauthVerifier {
+    db: PgPool,
+    max_age_secs: i32,
+}
+
+impl PgReauthVerifier {
+    pub fn new(db: PgPool) -> Self {
+        Self {
+            db,
+            max_age_secs: DEFAULT_REAUTH_MAX_AGE_SECS,
+        }
+    }
+}
+
+#[async_trait]
+impl ReauthVerifier for PgReauthVerifier {
+    async fn verify_fresh_reauth(
+        &self,
+        user: &MacroUserAuthentication,
+        _headers: &HeaderMap,
+        account_id: Uuid,
+    ) -> Result<bool, InferenceKeyError> {
+        if !user.is_human_session() {
+            return Ok(false);
+        }
+
+        let row = sqlx::query(
+            r#"
+            SELECT
+                COUNT(*)::bigint AS total_active,
+                COUNT(*) FILTER (
+                    WHERE COALESCE(last_used_at, created_at) >= NOW() - make_interval(secs => $2)
+                )::bigint AS recently_verified
+            FROM webauthn_credentials
+            WHERE account_id = $1
+              AND revoked_at IS NULL
+            "#,
+        )
+        .bind(account_id)
+        .bind(f64::from(self.max_age_secs))
+        .fetch_one(&self.db)
+        .await
+        .map_err(|err| {
+            tracing::error!(error = ?err, "failed to check passkey reauth freshness");
+            InferenceKeyError::UpstreamUnavailable("unable to verify reauth status".to_owned())
+        })?;
+
+        let total_active: i64 = row.try_get("total_active").unwrap_or(0);
+        let recently_verified: i64 = row.try_get("recently_verified").unwrap_or(0);
+        Ok(total_active == 0 || recently_verified > 0)
+    }
+}
+
+/// Router state for `/account/inference/keys` endpoints.
+pub struct InferenceKeysRouterState<B, Auth> {
+    pub service: Option<Arc<InferenceKeyService<B>>>,
+    pub authorization_state: MacroAuthorizationState<Auth>,
+    pub account_resolver: Arc<dyn AccountIdResolver>,
+    pub reauth_verifier: Arc<dyn ReauthVerifier>,
+}
+
+impl<B, Auth> Clone for InferenceKeysRouterState<B, Auth> {
+    fn clone(&self) -> Self {
+        Self {
+            service: self.service.clone(),
+            authorization_state: self.authorization_state.clone(),
+            account_resolver: self.account_resolver.clone(),
+            reauth_verifier: self.reauth_verifier.clone(),
+        }
+    }
+}
+
+impl<B, Auth> InferenceKeysRouterState<B, Auth>
+where
+    B: InferenceKeyBackend,
+{
+    /// Construct router state with an active [`InferenceKeyService`].
+    pub fn new(
+        service: Arc<InferenceKeyService<B>>,
+        authorization_state: MacroAuthorizationState<Auth>,
+        account_resolver: Arc<dyn AccountIdResolver>,
+        reauth_verifier: Arc<dyn ReauthVerifier>,
+    ) -> Self {
+        Self {
+            service: Some(service),
+            authorization_state,
+            account_resolver,
+            reauth_verifier,
+        }
+    }
+}
+
+impl<Auth> InferenceKeysRouterState<OmniRouteCoreClient, Auth> {
+    /// Construct router state from `ROX_OMNIROUTE_CORE_URL` / `ROX_OMNIROUTE_CORE_TOKEN` and RoxDB.
+    ///
+    /// When `ROX_OMNIROUTE_CORE_URL` is unset, endpoints remain mounted and return `503`.
+    pub fn from_env(
+        db: PgPool,
+        authorization_state: MacroAuthorizationState<Auth>,
+    ) -> Result<Self, InferenceKeyError> {
+        let service = OmniRouteCoreClient::from_env()?
+            .map(|client| Arc::new(InferenceKeyService::new(client)));
+        Ok(Self {
+            service,
+            authorization_state,
+            account_resolver: Arc::new(PgAccountIdResolver::new(db.clone())),
+            reauth_verifier: Arc::new(PgReauthVerifier::new(db)),
+        })
+    }
+}
+
+impl<B, Auth> FromRef<InferenceKeysRouterState<B, Auth>> for MacroAuthorizationState<Auth> {
+    fn from_ref(state: &InferenceKeysRouterState<B, Auth>) -> Self {
+        state.authorization_state.clone()
+    }
+}
+
+/// Build the Axum router for `/account/inference/keys`.
+///
+/// Routes:
+/// - `GET /account/inference/keys`
+/// - `POST /account/inference/keys`
+/// - `POST /account/inference/keys/{id}/claim` (`Cache-Control: no-store`, `Pragma: no-cache`, `X-Content-Type-Options: nosniff`)
+/// - `POST /account/inference/keys/{id}/rotate`
+/// - `PATCH /account/inference/keys/{id}`
+/// - `DELETE /account/inference/keys/{id}`
+pub fn router<B, Auth, T>(state: InferenceKeysRouterState<B, Auth>) -> Router<T>
+where
+    B: InferenceKeyBackend + 'static,
+    Auth: MacroAuthorizationService + 'static,
+    T: Clone + Send + Sync + 'static,
+{
+    Router::new()
+        .route(
+            "/account/inference/keys",
+            get(list_keys_handler::<B, Auth>).post(create_key_handler::<B, Auth>),
+        )
+        .route(
+            "/account/inference/keys/{id}/claim",
+            post(claim_key_handler::<B, Auth>),
+        )
+        .route(
+            "/account/inference/keys/{id}/rotate",
+            post(rotate_key_handler::<B, Auth>),
+        )
+        .route(
+            "/account/inference/keys/{id}",
+            patch(update_key_handler::<B, Auth>).delete(revoke_key_handler::<B, Auth>),
+        )
+        .layer(middleware::from_fn(
+            reject_inference_key_in_app_api_key_header,
+        ))
+        .with_state(state)
+}
+
+/// Deserialize an `Option<Option<T>>` so omitted fields map to `None` and explicit `null` maps to `Some(None)`.
+fn double_option<'de, T, D>(de: D) -> Result<Option<Option<T>>, D::Error>
+where
+    T: Deserialize<'de>,
+    D: Deserializer<'de>,
+{
+    Deserialize::deserialize(de).map(Some)
+}
+
+/// Machine-readable error payload for `/account/inference/keys*`.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct InferenceKeyErrorResponse {
+    pub code: String,
+    pub message: String,
+}
+
+/// Response body for `GET /account/inference/keys`. Never contains any secret.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ListInferenceKeysHttpResponse {
+    pub api_base_url: String,
+    pub keys: Vec<InferenceKeyMetadata>,
+}
+
+/// Request body for `POST /account/inference/keys`.
+///
+/// Rejects unknown fields (`deny_unknown_fields`) so clients can never inject `accountId`/`userId`.
+#[derive(Debug, Clone, Default, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CreateInferenceKeyHttpRequest {
+    #[serde(default)]
+    pub operation_id: Option<String>,
+    #[serde(default)]
+    pub slot: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub expires_at: Option<String>,
+    #[serde(default)]
+    pub limits: Option<RoxKeyLimits>,
+}
+
+/// Response body for `POST /account/inference/keys` and `POST /account/inference/keys/{id}/rotate`.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct InferenceKeyOperationHttpResponse {
+    pub api_base_url: String,
+    pub operation: RoxKeyOperationStatus,
+}
+
+/// Response body for `POST /account/inference/keys/{id}/claim`.
+///
+/// Custom [`fmt::Debug`] redacts `plaintext_key_once` so it cannot leak into logs.
+#[derive(Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ClaimInferenceKeyHttpResponse {
+    pub api_base_url: String,
+    pub key: InferenceKeyMetadata,
+    pub plaintext_key_once: String,
+}
+
+impl fmt::Debug for ClaimInferenceKeyHttpResponse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ClaimInferenceKeyHttpResponse")
+            .field("api_base_url", &self.api_base_url)
+            .field("key", &self.key)
+            .field("plaintext_key_once", &"[REDACTED]")
+            .finish()
+    }
+}
+
+/// Request body for `PATCH /account/inference/keys/{id}`.
+#[derive(Debug, Clone, Default, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct UpdateInferenceKeyHttpRequest {
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub expires_at: Option<Option<String>>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub limits: Option<Option<RoxKeyLimits>>,
+}
+
+/// Request body for `POST /account/inference/keys/{id}/rotate`.
+#[derive(Debug, Clone, Default, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct RotateInferenceKeyHttpRequest {
+    #[serde(default)]
+    pub operation_id: Option<String>,
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub expires_at: Option<Option<String>>,
+    #[serde(default, deserialize_with = "double_option")]
+    pub limits: Option<Option<RoxKeyLimits>>,
+}
+
+/// Response body for `PATCH /account/inference/keys/{id}` and `DELETE /account/inference/keys/{id}`.
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct InferenceKeyHttpResponse {
+    pub key: InferenceKeyMetadata,
+}
+
+/// Middleware rejecting OmniRoute inference keys presented in `x-macro-user-api-key`
+/// before any authorization lookup hits PostgreSQL or cache (T18).
+async fn reject_inference_key_in_app_api_key_header(request: Request, next: Next) -> Response {
+    if let Some(presented) = request
+        .headers()
+        .get(USER_API_KEY_HEADER)
+        .and_then(|value| value.to_str().ok())
+        && let Err(err) = validate_app_header_not_inference_key(presented)
+    {
+        return error_response(err);
+    }
+
+    next.run(request).await
+}
+
+fn error_response(err: InferenceKeyError) -> Response {
+    let status = match &err {
+        InferenceKeyError::DelegatedManagementForbidden
+        | InferenceKeyError::ReauthRequired
+        | InferenceKeyError::CrossDomainKeyRejected(_)
+        | InferenceKeyError::Forbidden(_) => StatusCode::FORBIDDEN,
+        InferenceKeyError::InvalidInput(_) => StatusCode::BAD_REQUEST,
+        InferenceKeyError::NotFound(_) => StatusCode::NOT_FOUND,
+        InferenceKeyError::Conflict(_) => StatusCode::CONFLICT,
+        InferenceKeyError::ClaimGone(_) => StatusCode::GONE,
+        InferenceKeyError::RateLimited(_) => StatusCode::TOO_MANY_REQUESTS,
+        InferenceKeyError::Unconfigured
+        | InferenceKeyError::UpstreamUnauthorized(_)
+        | InferenceKeyError::UpstreamUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
+        InferenceKeyError::UpstreamTimeout => StatusCode::GATEWAY_TIMEOUT,
+    };
+
+    let message = match &err {
+        InferenceKeyError::UpstreamUnauthorized(_) | InferenceKeyError::UpstreamUnavailable(_) => {
+            tracing::error!(code = err.code(), "OmniRoute Core upstream error");
+            "inference key service is temporarily unavailable".to_owned()
+        }
+        InferenceKeyError::UpstreamTimeout => {
+            tracing::warn!(code = err.code(), "OmniRoute Core request timed out");
+            "inference key service timed out".to_owned()
+        }
+        other => other.to_string(),
+    };
+
+    (
+        status,
+        Json(InferenceKeyErrorResponse {
+            code: err.code().to_owned(),
+            message,
+        }),
+    )
+        .into_response()
+}
+
+fn apply_claim_no_store_headers(response: &mut Response) {
+    let headers = response.headers_mut();
+    headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    headers.insert(PRAGMA, HeaderValue::from_static("no-cache"));
+    headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+}
+
+fn require_service<B, Auth>(
+    state: &InferenceKeysRouterState<B, Auth>,
+) -> Result<&InferenceKeyService<B>, InferenceKeyError> {
+    state
+        .service
+        .as_deref()
+        .ok_or(InferenceKeyError::Unconfigured)
+}
+
+async fn authorize_personal_caller<B, Auth>(
+    state: &InferenceKeysRouterState<B, Auth>,
+    user: &MacroUserAuthentication,
+    headers: &HeaderMap,
+) -> Result<InferenceKeyCaller, InferenceKeyError> {
+    // Reject account managers, scoped agent runs, bots, harnesses, and internal service tokens.
+    if matches!(
+        user.origin,
+        CredentialOrigin::AccountManager(_)
+            | CredentialOrigin::ScopedMacroApiJwt
+            | CredentialOrigin::Bot
+            | CredentialOrigin::Harness
+            | CredentialOrigin::Internal
+    ) {
+        return Err(InferenceKeyError::DelegatedManagementForbidden);
+    }
+
+    // Reject agent and routine program tokens as well as code-mode execution headers.
+    if is_program_run(user.attribution(), headers) {
+        return Err(InferenceKeyError::DelegatedManagementForbidden);
+    }
+
+    // Refuse any header attempting delegated access on behalf of another account or Team role.
+    if FORBIDDEN_DELEGATION_HEADERS
+        .iter()
+        .any(|header| headers.contains_key(*header))
+    {
+        return Err(InferenceKeyError::DelegatedManagementForbidden);
+    }
+
+    let account_id = state
+        .account_resolver
+        .resolve_account_id(user)
+        .await?
+        .ok_or_else(|| InferenceKeyError::NotFound("account not found".to_owned()))?;
+
+    Ok(InferenceKeyCaller::account_holder(account_id))
+}
+
+/// List metadata for the caller's personal inference keys (never returns secrets).
+#[utoipa::path(
+    get,
+    path = "/account/inference/keys",
+    operation_id = "list_inference_keys",
+    responses(
+        (status = 200, body = ListInferenceKeysHttpResponse),
+        (status = 401, body = InferenceKeyErrorResponse),
+        (status = 403, body = InferenceKeyErrorResponse),
+        (status = 503, body = InferenceKeyErrorResponse),
+    )
+)]
+#[tracing::instrument(skip_all)]
+pub async fn list_keys_handler<B, Auth>(
+    State(state): State<InferenceKeysRouterState<B, Auth>>,
+    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    headers: HeaderMap,
+) -> Response
+where
+    B: InferenceKeyBackend,
+    Auth: MacroAuthorizationService,
+{
+    let service = match require_service(&state) {
+        Ok(s) => s,
+        Err(err) => return error_response(err),
+    };
+    let caller = match authorize_personal_caller(&state, &auth.authorization, &headers).await {
+        Ok(c) => c,
+        Err(err) => return error_response(err),
+    };
+
+    match service.list_keys(&caller).await {
+        Ok(keys) => (
+            StatusCode::OK,
+            Json(ListInferenceKeysHttpResponse {
+                api_base_url: ROX_INFERENCE_API_BASE_URL.to_owned(),
+                keys,
+            }),
+        )
+            .into_response(),
+        Err(err) => error_response(err),
+    }
+}
+
+/// Create an additional personal inference key for the authenticated account holder.
+#[utoipa::path(
+    post,
+    path = "/account/inference/keys",
+    operation_id = "create_inference_key",
+    request_body = CreateInferenceKeyHttpRequest,
+    responses(
+        (status = 201, body = InferenceKeyOperationHttpResponse),
+        (status = 400, body = InferenceKeyErrorResponse),
+        (status = 401, body = InferenceKeyErrorResponse),
+        (status = 403, body = InferenceKeyErrorResponse),
+        (status = 409, body = InferenceKeyErrorResponse),
+        (status = 503, body = InferenceKeyErrorResponse),
+    )
+)]
+#[tracing::instrument(skip_all)]
+pub async fn create_key_handler<B, Auth>(
+    State(state): State<InferenceKeysRouterState<B, Auth>>,
+    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    headers: HeaderMap,
+    Json(body): Json<CreateInferenceKeyHttpRequest>,
+) -> Response
+where
+    B: InferenceKeyBackend,
+    Auth: MacroAuthorizationService,
+{
+    let service = match require_service(&state) {
+        Ok(s) => s,
+        Err(err) => return error_response(err),
+    };
+    let caller = match authorize_personal_caller(&state, &auth.authorization, &headers).await {
+        Ok(c) => c,
+        Err(err) => return error_response(err),
+    };
+
+    let operation_id = body
+        .operation_id
+        .filter(|op| !op.trim().is_empty())
+        .unwrap_or_else(|| Uuid::now_v7().to_string());
+
+    match service
+        .create_key(
+            &caller,
+            CreateInferenceKeyRequest {
+                operation_id,
+                slot: body.slot,
+                name: body.name,
+                expires_at: body.expires_at,
+                limits: body.limits,
+            },
+        )
+        .await
+    {
+        Ok(operation) => (
+            StatusCode::CREATED,
+            Json(InferenceKeyOperationHttpResponse {
+                api_base_url: ROX_INFERENCE_API_BASE_URL.to_owned(),
+                operation,
+            }),
+        )
+            .into_response(),
+        Err(err) => error_response(err),
+    }
+}
+
+/// One-time reveal of an unclaimed personal inference key.
+///
+/// Always emits `Cache-Control: no-store`, `Pragma: no-cache`, and `X-Content-Type-Options: nosniff`
+/// and never logs `plaintextKeyOnce`.
+#[utoipa::path(
+    post,
+    path = "/account/inference/keys/{id}/claim",
+    operation_id = "claim_inference_key",
+    params(("id" = String, Path, description = "Inference key identifier")),
+    responses(
+        (status = 200, body = ClaimInferenceKeyHttpResponse),
+        (status = 401, body = InferenceKeyErrorResponse),
+        (status = 403, body = InferenceKeyErrorResponse),
+        (status = 404, body = InferenceKeyErrorResponse),
+        (status = 409, body = InferenceKeyErrorResponse),
+        (status = 410, body = InferenceKeyErrorResponse),
+        (status = 503, body = InferenceKeyErrorResponse),
+    )
+)]
+#[tracing::instrument(skip_all)]
+pub async fn claim_key_handler<B, Auth>(
+    State(state): State<InferenceKeysRouterState<B, Auth>>,
+    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    headers: HeaderMap,
+    Path(key_id): Path<String>,
+) -> Response
+where
+    B: InferenceKeyBackend,
+    Auth: MacroAuthorizationService,
+{
+    let mut response = match require_service(&state) {
+        Err(err) => error_response(err),
+        Ok(service) => {
+            match authorize_personal_caller(&state, &auth.authorization, &headers).await {
+                Err(err) => error_response(err),
+                Ok(caller) => {
+                    match state
+                        .reauth_verifier
+                        .verify_fresh_reauth(&auth.authorization, &headers, caller.account_id)
+                        .await
+                    {
+                        Err(err) => error_response(err),
+                        Ok(reauth_verified) => {
+                            match service
+                                .claim_key_once(&caller, &key_id, reauth_verified)
+                                .await
+                            {
+                                Ok(claimed) => (
+                                    StatusCode::OK,
+                                    Json(ClaimInferenceKeyHttpResponse {
+                                        api_base_url: ROX_INFERENCE_API_BASE_URL.to_owned(),
+                                        plaintext_key_once: claimed
+                                            .expose_plaintext_once()
+                                            .to_owned(),
+                                        key: claimed.key,
+                                    }),
+                                )
+                                    .into_response(),
+                                Err(err) => error_response(err),
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    };
+
+    apply_claim_no_store_headers(&mut response);
+    response
+}
+
+/// Rotate an active personal inference key by `operation_id`, revoking the replaced key.
+#[utoipa::path(
+    post,
+    path = "/account/inference/keys/{id}/rotate",
+    operation_id = "rotate_inference_key",
+    params(("id" = String, Path, description = "Inference key identifier")),
+    request_body = RotateInferenceKeyHttpRequest,
+    responses(
+        (status = 200, body = InferenceKeyOperationHttpResponse),
+        (status = 400, body = InferenceKeyErrorResponse),
+        (status = 401, body = InferenceKeyErrorResponse),
+        (status = 403, body = InferenceKeyErrorResponse),
+        (status = 404, body = InferenceKeyErrorResponse),
+        (status = 409, body = InferenceKeyErrorResponse),
+        (status = 503, body = InferenceKeyErrorResponse),
+    )
+)]
+#[tracing::instrument(skip_all)]
+pub async fn rotate_key_handler<B, Auth>(
+    State(state): State<InferenceKeysRouterState<B, Auth>>,
+    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    headers: HeaderMap,
+    Path(key_id): Path<String>,
+    Json(body): Json<RotateInferenceKeyHttpRequest>,
+) -> Response
+where
+    B: InferenceKeyBackend,
+    Auth: MacroAuthorizationService,
+{
+    let service = match require_service(&state) {
+        Ok(s) => s,
+        Err(err) => return error_response(err),
+    };
+    let caller = match authorize_personal_caller(&state, &auth.authorization, &headers).await {
+        Ok(c) => c,
+        Err(err) => return error_response(err),
+    };
+
+    let operation_id = body
+        .operation_id
+        .filter(|op| !op.trim().is_empty())
+        .unwrap_or_else(|| Uuid::now_v7().to_string());
+
+    match service
+        .rotate_key(
+            &caller,
+            &key_id,
+            RotateInferenceKeyRequest {
+                operation_id,
+                name: body.name,
+                expires_at: body.expires_at,
+                limits: body.limits,
+            },
+        )
+        .await
+    {
+        Ok(operation) => (
+            StatusCode::OK,
+            Json(InferenceKeyOperationHttpResponse {
+                api_base_url: ROX_INFERENCE_API_BASE_URL.to_owned(),
+                operation,
+            }),
+        )
+            .into_response(),
+        Err(err) => error_response(err),
+    }
+}
+
+/// Update name, expiration, or limits on a personal inference key.
+#[utoipa::path(
+    patch,
+    path = "/account/inference/keys/{id}",
+    operation_id = "update_inference_key",
+    params(("id" = String, Path, description = "Inference key identifier")),
+    request_body = UpdateInferenceKeyHttpRequest,
+    responses(
+        (status = 200, body = InferenceKeyHttpResponse),
+        (status = 400, body = InferenceKeyErrorResponse),
+        (status = 401, body = InferenceKeyErrorResponse),
+        (status = 403, body = InferenceKeyErrorResponse),
+        (status = 404, body = InferenceKeyErrorResponse),
+        (status = 409, body = InferenceKeyErrorResponse),
+        (status = 503, body = InferenceKeyErrorResponse),
+    )
+)]
+#[tracing::instrument(skip_all)]
+pub async fn update_key_handler<B, Auth>(
+    State(state): State<InferenceKeysRouterState<B, Auth>>,
+    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    headers: HeaderMap,
+    Path(key_id): Path<String>,
+    Json(body): Json<UpdateInferenceKeyHttpRequest>,
+) -> Response
+where
+    B: InferenceKeyBackend,
+    Auth: MacroAuthorizationService,
+{
+    let service = match require_service(&state) {
+        Ok(s) => s,
+        Err(err) => return error_response(err),
+    };
+    let caller = match authorize_personal_caller(&state, &auth.authorization, &headers).await {
+        Ok(c) => c,
+        Err(err) => return error_response(err),
+    };
+
+    match service
+        .update_key(
+            &caller,
+            &key_id,
+            UpdateInferenceKeyRequest {
+                name: body.name,
+                expires_at: body.expires_at,
+                limits: body.limits,
+            },
+        )
+        .await
+    {
+        Ok(key) => (StatusCode::OK, Json(InferenceKeyHttpResponse { key })).into_response(),
+        Err(err) => error_response(err),
+    }
+}
+
+/// Revoke a personal inference key owned by the authenticated account holder.
+#[utoipa::path(
+    delete,
+    path = "/account/inference/keys/{id}",
+    operation_id = "revoke_inference_key",
+    params(("id" = String, Path, description = "Inference key identifier")),
+    responses(
+        (status = 200, body = InferenceKeyHttpResponse),
+        (status = 401, body = InferenceKeyErrorResponse),
+        (status = 403, body = InferenceKeyErrorResponse),
+        (status = 404, body = InferenceKeyErrorResponse),
+        (status = 503, body = InferenceKeyErrorResponse),
+    )
+)]
+#[tracing::instrument(skip_all)]
+pub async fn revoke_key_handler<B, Auth>(
+    State(state): State<InferenceKeysRouterState<B, Auth>>,
+    auth: MacroAuthorizationExtractor<Auth, UserOnly>,
+    headers: HeaderMap,
+    Path(key_id): Path<String>,
+) -> Response
+where
+    B: InferenceKeyBackend,
+    Auth: MacroAuthorizationService,
+{
+    let service = match require_service(&state) {
+        Ok(s) => s,
+        Err(err) => return error_response(err),
+    };
+    let caller = match authorize_personal_caller(&state, &auth.authorization, &headers).await {
+        Ok(c) => c,
+        Err(err) => return error_response(err),
+    };
+
+    match service.revoke_key(&caller, &key_id).await {
+        Ok(key) => (StatusCode::OK, Json(InferenceKeyHttpResponse { key })).into_response(),
+        Err(err) => error_response(err),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashMap;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use axum::body::Body;
+    use axum::http::Request as HttpRequest;
+    use bot_id::BotId;
+    use macro_authorization::{
+        AuthorizedUserApiKey, InternalIdentityClaims, MacroAuthorizationError, ValidatedCredential,
+        ValidatedIdentity,
+    };
+    use model::user::UserContext;
+    use rootcause::Report;
+    use serde_json::json;
+    use tower::ServiceExt;
+    use wiremock::MockServer;
+
+    use crate::service::inference_keys::{
+        EnsureDefaultKeyRequest, OmniRouteCoreConfig, RoxKeyOperationState, RoxKeyStatus,
+        test_support::MockCoreResponder,
+    };
+
+    use super::*;
+
+    const CORE_TOKEN: &str = "core-http-test-token";
+
+    #[derive(Clone)]
+    struct TestAuthService {
+        api_key_lookups: Arc<AtomicUsize>,
+    }
+
+    impl TestAuthService {
+        fn new() -> Self {
+            Self {
+                api_key_lookups: Arc::new(AtomicUsize::new(0)),
+            }
+        }
+    }
+
+    fn user_context(email: &str) -> UserContext {
+        UserContext {
+            user_id: format!("macro|{email}"),
+            fusion_user_id: format!("fa-{email}"),
+            permissions: None,
+            organization_id: None,
+        }
+    }
+
+    impl MacroAuthorizationService for TestAuthService {
+        async fn authorize(&self, jwt: &str) -> Result<UserContext, Report<MacroAuthorizationError>> {
+            self.authorize_identity(jwt).await.map(|cred| UserContext {
+                user_id: cred.identity.user_id,
+                fusion_user_id: cred.identity.fusion_user_id,
+                permissions: cred.identity.permissions,
+                organization_id: cred.identity.organization_id,
+            })
+        }
+
+        async fn authorize_identity(
+            &self,
+            jwt: &str,
+        ) -> Result<ValidatedCredential, Report<MacroAuthorizationError>> {
+            match jwt {
+                "session-a" => Ok(ValidatedCredential::session(user_context("alice@rox.one"))),
+                "session-b" => Ok(ValidatedCredential::session(user_context("bob@rox.one"))),
+                "agent-a" => Ok(ValidatedCredential {
+                    origin: CredentialOrigin::MacroApiJwt,
+                    identity: ValidatedIdentity {
+                        agent_id: Some(BotId::new_from_uuid(Uuid::now_v7())),
+                        agent_via: Some("TestAgent".to_owned()),
+                        routine_id: None,
+                        user_id: "macro|alice@rox.one".to_owned(),
+                        fusion_user_id: "fa-alice@rox.one".to_owned(),
+                        organization_id: None,
+                        permissions: None,
+                    },
+                }),
+                "scoped-a" => Ok(ValidatedCredential {
+                    origin: CredentialOrigin::ScopedMacroApiJwt,
+                    identity: ValidatedIdentity {
+                        agent_id: None,
+                        agent_via: None,
+                        routine_id: None,
+                        user_id: "macro|alice@rox.one".to_owned(),
+                        fusion_user_id: "fa-alice@rox.one".to_owned(),
+                        organization_id: None,
+                        permissions: None,
+                    },
+                }),
+                _ => Err(Report::new(MacroAuthorizationError::InvalidCredentials)),
+            }
+        }
+
+        async fn authorize_internal(
+            &self,
+            _provided_key: &str,
+            _claims: InternalIdentityClaims,
+        ) -> Result<Option<UserContext>, Report<MacroAuthorizationError>> {
+            Err(Report::new(MacroAuthorizationError::InvalidCredentials))
+        }
+
+        async fn authorize_user_api_key(
+            &self,
+            _api_key: &str,
+        ) -> Result<AuthorizedUserApiKey, Report<MacroAuthorizationError>> {
+            self.api_key_lookups.fetch_add(1, Ordering::SeqCst);
+            Ok(AuthorizedUserApiKey {
+                user_context: user_context("alice@rox.one"),
+                account_manager: None,
+            })
+        }
+    }
+
+    struct MapAccountResolver {
+        accounts: HashMap<String, Uuid>,
+    }
+
+    #[async_trait]
+    impl AccountIdResolver for MapAccountResolver {
+        async fn resolve_account_id(
+            &self,
+            user: &MacroUserAuthentication,
+        ) -> Result<Option<Uuid>, InferenceKeyError> {
+            Ok(self.accounts.get(&user.user_context.user_id).copied())
+        }
+    }
+
+    struct StaticReauthVerifier {
+        allow: bool,
+    }
+
+    #[async_trait]
+    impl ReauthVerifier for StaticReauthVerifier {
+        async fn verify_fresh_reauth(
+            &self,
+            user: &MacroUserAuthentication,
+            _headers: &HeaderMap,
+            _account_id: Uuid,
+        ) -> Result<bool, InferenceKeyError> {
+            Ok(self.allow && user.is_human_session())
+        }
+    }
+
+    async fn build_test_app(
+        account_a: Uuid,
+        account_b: Uuid,
+        reauth_verified: bool,
+    ) -> (
+        Router,
+        Arc<InferenceKeyService<OmniRouteCoreClient>>,
+        MockCoreResponder,
+        TestAuthService,
+        MockServer,
+    ) {
+        let server = MockServer::start().await;
+        let mock = MockCoreResponder::new(CORE_TOKEN);
+        mock.mount_on(&server).await;
+
+        let client =
+            OmniRouteCoreClient::new(OmniRouteCoreConfig::new(server.uri(), CORE_TOKEN))
+                .expect("core client");
+        let service = Arc::new(InferenceKeyService::new(client));
+        let auth_service = TestAuthService::new();
+
+        let mut accounts = HashMap::new();
+        accounts.insert("macro|alice@rox.one".to_owned(), account_a);
+        accounts.insert("macro|bob@rox.one".to_owned(), account_b);
+
+        let state = InferenceKeysRouterState::new(
+            service.clone(),
+            MacroAuthorizationState::new(Arc::new(auth_service.clone())),
+            Arc::new(MapAccountResolver { accounts }),
+            Arc::new(StaticReauthVerifier {
+                allow: reauth_verified,
+            }),
+        );
+
+        let app: Router = router(state);
+        (app, service, mock, auth_service, server)
+    }
+
+    #[tokio::test]
+    async fn t17_http_concurrent_claim_sets_no_store_headers_and_reveals_secret_strictly_once() {
+        let account_a = Uuid::now_v7();
+        let account_b = Uuid::now_v7();
+        let (app, service, _mock, _auth, _server) =
+            build_test_app(account_a, account_b, true).await;
+
+        let op = service
+            .ensure_default_key(
+                &InferenceKeyCaller::account_holder(account_a),
+                EnsureDefaultKeyRequest {
+                    operation_id: "op-http-t17-0001".to_owned(),
+                    name: Some("default".to_owned()),
+                    expires_at: None,
+                    limits: None,
+                },
+            )
+            .await
+            .expect("issue default key");
+        let key_id = op.key_id.expect("default key id");
+
+        let claim_req_1 = HttpRequest::post(format!("/account/inference/keys/{key_id}/claim"))
+            .header("authorization", "Bearer session-a")
+            .body(Body::empty())
+            .expect("req 1");
+        let claim_req_2 = HttpRequest::post(format!("/account/inference/keys/{key_id}/claim"))
+            .header("authorization", "Bearer session-a")
+            .body(Body::empty())
+            .expect("req 2");
+
+        let (res_1, res_2) = tokio::join!(app.clone().oneshot(claim_req_1), app.oneshot(claim_req_2));
+        let res_1 = res_1.expect("http response 1");
+        let res_2 = res_2.expect("http response 2");
+
+        // Both winner and loser MUST carry strict anti-caching headers.
+        for resp in [&res_1, &res_2] {
+            assert_eq!(
+                resp.headers()
+                    .get(CACHE_CONTROL)
+                    .and_then(|v| v.to_str().ok()),
+                Some("no-store")
+            );
+            assert_eq!(
+                resp.headers().get(PRAGMA).and_then(|v| v.to_str().ok()),
+                Some("no-cache")
+            );
+            assert_eq!(
+                resp.headers()
+                    .get(X_CONTENT_TYPE_OPTIONS)
+                    .and_then(|v| v.to_str().ok()),
+                Some("nosniff")
+            );
+        }
+
+        let statuses = [res_1.status(), res_2.status()];
+        assert!(statuses.contains(&StatusCode::OK));
+        assert!(statuses.contains(&StatusCode::CONFLICT));
+
+        let winner_resp = if res_1.status() == StatusCode::OK {
+            res_1
+        } else {
+            res_2
+        };
+        let bytes = axum::body::to_bytes(winner_resp.into_body(), usize::MAX)
+            .await
+            .expect("read body");
+        let claimed: ClaimInferenceKeyHttpResponse =
+            serde_json::from_slice(&bytes).expect("decode claim response");
+        assert_eq!(claimed.api_base_url, ROX_INFERENCE_API_BASE_URL);
+        assert!(claimed.plaintext_key_once.starts_with("ROX_"));
+
+        let debug = format!("{claimed:?}");
+        assert!(!debug.contains(&claimed.plaintext_key_once));
+        assert!(debug.contains("[REDACTED]"));
+    }
+
+    #[tokio::test]
+    async fn t18_http_rejects_cross_key_program_agent_delegation_and_foreign_owner() {
+        let account_a = Uuid::now_v7();
+        let account_b = Uuid::now_v7();
+        let (app, service, mock, auth, _server) =
+            build_test_app(account_a, account_b, true).await;
+
+        let op = service
+            .ensure_default_key(
+                &InferenceKeyCaller::account_holder(account_a),
+                EnsureDefaultKeyRequest {
+                    operation_id: "op-http-t18-0001".to_owned(),
+                    name: Some("Alice key".to_owned()),
+                    expires_at: None,
+                    limits: None,
+                },
+            )
+            .await
+            .expect("alice default key");
+        let key_a_id = op.key_id.expect("alice key id");
+
+        // 1. Model inference key presented in `x-macro-user-api-key` MUST be rejected BEFORE DB/authorizer lookup.
+        for inference_key in [
+            "sk-rox-0123456789abcdef",
+            "ROX_secret_default_1_abcdef123456",
+            "or_0123456789abcdef",
+            "omni_0123456789abcdef",
+        ] {
+            let resp = app
+                .clone()
+                .oneshot(
+                    HttpRequest::get("/account/inference/keys")
+                        .header(USER_API_KEY_HEADER, inference_key)
+                        .body(Body::empty())
+                        .expect("req"),
+                )
+                .await
+                .expect("resp");
+            assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+        }
+        assert_eq!(
+            auth.api_key_lookups.load(Ordering::SeqCst),
+            0,
+            "inference keys in x-macro-user-api-key must never hit user API key lookup"
+        );
+
+        // 2. Agent/program token and scoped agent token are refused with 403.
+        for token in ["agent-a", "scoped-a"] {
+            let resp = app
+                .clone()
+                .oneshot(
+                    HttpRequest::get("/account/inference/keys")
+                        .header("authorization", format!("Bearer {token}"))
+                        .body(Body::empty())
+                        .expect("req"),
+                )
+                .await
+                .expect("resp");
+            assert_eq!(resp.status(), StatusCode::FORBIDDEN);
+        }
+
+        // 3. Code-mode execution header and delegation headers are refused with 403.
+        let code_mode_resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::get("/account/inference/keys")
+                    .header("authorization", "Bearer session-a")
+                    .header(macro_authorization::CODE_EXECUTION_HEADER, "1")
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert_eq!(code_mode_resp.status(), StatusCode::FORBIDDEN);
+
+        let delegated_header_resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::get("/account/inference/keys")
+                    .header("authorization", "Bearer session-b")
+                    .header("x-rox-target-account-id", account_a.to_string())
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert_eq!(delegated_header_resp.status(), StatusCode::FORBIDDEN);
+
+        // 4. Client trying to inject `accountId` in JSON body is rejected by deny_unknown_fields.
+        let injected_body_resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::post("/account/inference/keys")
+                    .header("authorization", "Bearer session-b")
+                    .header("content-type", "application/json")
+                    .body(Body::from(
+                        json!({ "accountId": account_a, "name": "hijack" }).to_string(),
+                    ))
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert!(
+            injected_body_resp.status() == StatusCode::UNPROCESSABLE_ENTITY
+                || injected_body_resp.status() == StatusCode::BAD_REQUEST
+        );
+
+        // 5. Foreign user B attempting to delete user A's key is rejected and A's key stays active.
+        let foreign_delete_resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::delete(format!("/account/inference/keys/{key_a_id}"))
+                    .header("authorization", "Bearer session-b")
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert!(
+            foreign_delete_resp.status() == StatusCode::FORBIDDEN
+                || foreign_delete_resp.status() == StatusCode::NOT_FOUND
+        );
+        assert!(mock.is_key_active(&key_a_id));
+    }
+
+    #[tokio::test]
+    async fn t19_http_revoke_keeps_default_key_revoked_and_lists_only_metadata() {
+        let account_a = Uuid::now_v7();
+        let account_b = Uuid::now_v7();
+        let (app, service, mock, _auth, _server) =
+            build_test_app(account_a, account_b, true).await;
+
+        let op = service
+            .ensure_default_key(
+                &InferenceKeyCaller::account_holder(account_a),
+                EnsureDefaultKeyRequest {
+                    operation_id: "op-http-t19-0001".to_owned(),
+                    name: Some("default".to_owned()),
+                    expires_at: None,
+                    limits: None,
+                },
+            )
+            .await
+            .expect("issue default key");
+        let key_id = op.key_id.expect("default key id");
+
+        // Owner revokes via HTTP DELETE /account/inference/keys/{id}.
+        let delete_resp = app
+            .clone()
+            .oneshot(
+                HttpRequest::delete(format!("/account/inference/keys/{key_id}"))
+                    .header("authorization", "Bearer session-a")
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert_eq!(delete_resp.status(), StatusCode::OK);
+        let deleted_bytes = axum::body::to_bytes(delete_resp.into_body(), usize::MAX)
+            .await
+            .expect("read body");
+        let deleted: InferenceKeyHttpResponse =
+            serde_json::from_slice(&deleted_bytes).expect("decode deleted key");
+        assert_eq!(deleted.key.status, RoxKeyStatus::Revoked);
+
+        // Replayed activation / re-login MUST NOT create a new default key.
+        let replayed = service
+            .ensure_default_key(
+                &InferenceKeyCaller::account_holder(account_a),
+                EnsureDefaultKeyRequest {
+                    operation_id: "op-http-t19-relogin-0002".to_owned(),
+                    name: Some("default".to_owned()),
+                    expires_at: None,
+                    limits: None,
+                },
+            )
+            .await
+            .expect("replayed activation");
+        assert_eq!(replayed.state, RoxKeyOperationState::Revoked);
+        assert_eq!(mock.total_created_keys(), 1);
+
+        // GET /account/inference/keys returns only safe metadata and shows revoked status.
+        let list_resp = app
+            .oneshot(
+                HttpRequest::get("/account/inference/keys")
+                    .header("authorization", "Bearer session-a")
+                    .body(Body::empty())
+                    .expect("req"),
+            )
+            .await
+            .expect("resp");
+        assert_eq!(list_resp.status(), StatusCode::OK);
+        let list_bytes = axum::body::to_bytes(list_resp.into_body(), usize::MAX)
+            .await
+            .expect("read body");
+        let list_text = String::from_utf8_lossy(&list_bytes);
+        assert!(!list_text.contains("ROX_secret_"));
+        let listed: ListInferenceKeysHttpResponse =
+            serde_json::from_slice(&list_bytes).expect("decode list");
+        assert_eq!(listed.api_base_url, ROX_INFERENCE_API_BASE_URL);
+        assert_eq!(listed.keys.len(), 1);
+        assert_eq!(listed.keys[0].status, RoxKeyStatus::Revoked);
+        assert!(!listed.keys[0].claimable);
+    }
+}

@@ -21001,12 +21001,14 @@ dependencies = [
 name = "teams"
 version = "0.1.0"
 dependencies = [
+ "aes-gcm 0.10.3",
  "ai_toolset",
  "analytics_client",
  "anyhow",
  "async-stripe",
  "async-trait",
  "axum",
+ "base64 0.22.1",
  "bot_id",
  "channels",
  "chrono",
@@ -21016,6 +21018,7 @@ dependencies = [
  "entity_access",
  "entity_access_db_utils",
  "generic_email_domains",
+ "hmac 0.12.1",
  "macro_authorization",
  "macro_db_migrator",
  "macro_entrypoint",
@@ -21033,14 +21036,17 @@ dependencies = [
  "models_permissions",
  "non_empty",
  "notification",
+ "rand 0.9.4",
  "roles_and_permissions",
  "rootcause",
  "schemars 1.2.1",
  "serde",
  "serde_json",
+ "sha2 0.10.9",
  "shared_entity_registry",
  "sqlx",
  "sqs_client",
+ "subtle",
  "thiserror 2.0.18",
  "tokio",
  "tower 0.5.3",
@@ -21050,6 +21056,7 @@ dependencies = [
  "uuid",
  "wiremock",
  "workspace-hack",
+ "zeroize",
 ]
 
 [[package]]
@@ -22377,8 +22384,12 @@ dependencies = [
 name = "user_quota"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "serde",
+ "sqlx",
+ "thiserror 2.0.18",
  "utoipa",
+ "uuid",
  "workspace-hack",
 ]
 

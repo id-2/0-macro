@@ -1,4 +1,5 @@
 pub mod activation;
+pub mod inference_keys;
 pub mod provisioning;
 pub mod signup_policy;
 pub mod subscription_checkout;

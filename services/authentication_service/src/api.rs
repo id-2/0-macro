@@ -27,6 +27,7 @@ mod mobile_welcome_email;
 
 mod github_pull_requests;
 mod health;
+mod inference_keys;
 mod internal;
 mod jwt;
 mod jwt_session;
@@ -139,6 +140,16 @@ fn api_router(state: ApiContext) -> Router {
             entity_access_service: state.entity_access_service.clone(),
             authorization_state: state.authorization_state.clone(),
         });
+
+    let inference_keys_router = inference_keys::InferenceKeysRouterState::from_env(
+        state.db.clone(),
+        state.authorization_state.clone(),
+    )
+    .map(inference_keys::router)
+    .unwrap_or_else(|err| {
+        tracing::error!(error = ?err, "failed to initialize inference_keys router from env");
+        Router::new()
+    });
 
     let app = Router::new()
         .merge(native_app_service::inbound::native_app_router(
@@ -257,5 +268,5 @@ fn api_router(state: ApiContext) -> Router {
         )
         .with_state(state);
 
-    app.merge(enterprise_router)
+    app.merge(enterprise_router).merge(inference_keys_router)
 }

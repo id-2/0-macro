@@ -4,20 +4,24 @@ use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    extract::{FromRef, Path, State},
+    extract::{FromRef, Path, Request, State},
     http::{HeaderMap, StatusCode},
-    response::IntoResponse,
+    middleware::{self, Next},
+    response::{IntoResponse, Response},
     routing::{delete, get, post},
 };
 use macro_authorization::{
     AccountHolderOrInternal, MacroAuthorizationExtractor, MacroAuthorizationService,
-    MacroAuthorizationState, is_program_run,
+    MacroAuthorizationState, USER_API_KEY_HEADER, is_program_run,
 };
 use model_error_response::ErrorResponse;
 use serde::{Deserialize, Serialize};
 
 use crate::domain::{
-    models::{CreatedUserApiKey, UserApiKeyError, UserApiKeyId, UserApiKeyInfo},
+    models::{
+        CreatedUserApiKey, KeyDomainViolation, UserApiKeyError, UserApiKeyId, UserApiKeyInfo,
+        validate_app_api_key_not_inference_key,
+    },
     ports::UserApiKeyService,
 };
 
@@ -55,6 +59,20 @@ impl<S, Auth> FromRef<UserApiKeyRouterState<S, Auth>> for MacroAuthorizationStat
     }
 }
 
+async fn reject_inference_key_in_app_header(request: Request, next: Next) -> Response {
+    if let Some(presented) = request
+        .headers()
+        .get(USER_API_KEY_HEADER)
+        .and_then(|value| value.to_str().ok())
+        && validate_app_api_key_not_inference_key(presented).is_err()
+    {
+        return UserApiKeyError::from(KeyDomainViolation::InferenceKeyInAppApiHeader)
+            .into_response();
+    }
+
+    next.run(request).await
+}
+
 /// Build the user API key router.
 ///
 /// Routes:
@@ -71,6 +89,7 @@ where
         .route("/", post(create_user_api_key_handler::<S, Auth>))
         .route("/", get(list_user_api_keys_handler::<S, Auth>))
         .route("/{id}", delete(delete_user_api_key_handler::<S, Auth>))
+        .layer(middleware::from_fn(reject_inference_key_in_app_header))
         .with_state(state)
 }
 
