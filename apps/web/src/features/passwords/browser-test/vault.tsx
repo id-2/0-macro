@@ -1,14 +1,17 @@
 import { ItemDndProvider } from '@components/app/ItemDragAndDrop';
 import '@app/index.css';
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { FloatRegionHost } from '@components/app/mobile/float-regions/FloatRegionHost';
 import { ToastRegion } from '@core/component/Toast/ToastRegion';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
 import { parseExportFile } from '@core/password-import/client';
 import { getDisplayName, tryMacroId } from '@core/user';
+import { ThrownResultError } from '@core/util/result';
 import type { PasswordAgentAccessRequestState } from '@service-storage/generated/schemas/passwordAgentAccessRequestState';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { err, ok } from 'neverthrow';
 import { render } from 'solid-js/web';
+import { VaultBlockedState } from '../components/vault-blocked-state';
 import { PasswordsProvider } from '../context/passwords-context';
 import type { AgentRequestSource } from '../queries/agent-requests';
 import { createFakePasswordSource } from '../tests/fake-source';
@@ -17,6 +20,9 @@ import {
   FIXTURE_SCOPE,
 } from '../tests/fixture-scope';
 import { focusFromParams, VaultView } from '../views/vault-view';
+
+// The interface starts in Russian; the Playwright suite asserts the English copy.
+setInterfaceLanguage('en');
 
 document.documentElement.dataset.touchDevice = String(isTouchDevice());
 const root = document.getElementById('root');
@@ -234,6 +240,28 @@ source.move = async (item, folderId) => {
   document.body.dataset.itemMoves = String(++itemMoves);
   return moveItem(item, folderId);
 };
+// `?load=<code>` fails the first list read with that error code, as the vault
+// answers an account it does not serve; the retry then loads the list.
+const loadFailure = search.get('load');
+if (loadFailure) {
+  const list = source.list;
+  let refused = false;
+  source.list = () => {
+    if (refused) return list();
+    refused = true;
+    return Promise.reject(
+      new ThrownResultError([{ code: loadFailure, message: loadFailure }])
+    );
+  };
+}
+// The host's team settings and team creation dialog, which this fixture does
+// not mount.
+const openTeamSettings = () => {
+  document.body.dataset.openedTeamSettings = 'true';
+};
+const createTeam = () => {
+  document.body.dataset.openedCreateTeam = 'true';
+};
 const View = () => (
   <QueryClientProvider
     client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
@@ -259,7 +287,20 @@ const View = () => (
     >
       <ItemDndProvider>
         <div class="relative h-dvh bg-panel text-ink">
-          <VaultView agentRequests={agentRequests} focus={focus} />
+          {/* `?noTeam=1`: an account without a team has no vault. */}
+          {search.has('noTeam') ? (
+            <VaultBlockedState
+              reason="noTeam"
+              onCreateTeam={createTeam}
+              onOpenTeamSettings={openTeamSettings}
+            />
+          ) : (
+            <VaultView
+              agentRequests={agentRequests}
+              focus={focus}
+              onOpenTeamSettings={openTeamSettings}
+            />
+          )}
           <FloatRegionHost />
           <ToastRegion />
         </div>

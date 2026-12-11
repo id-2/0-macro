@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.side-chat",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/client-ui-sidechat",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Side conversation",
+        "summary": "Branch the conversation at the current message and continue beside it."
+      },
+      "ru": {
+        "name": "Боковая беседа",
+        "summary": "Ответвление беседы с текущего сообщения рядом с основной."
+      }
+    },
+    "icon": "git-branch",
+    "categories": [
+      "agents",
+      "conversations"
+    ]
+  }
+}

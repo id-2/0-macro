@@ -17,13 +17,13 @@ const fixture = vi.hoisted(() => ({
 }));
 
 vi.mock('@core/constant/featureFlags', () => ({
-  enableCodexAgents: { key: 'enable-codex-agents' },
-  enableCursorAgents: { key: 'enable-cursor-agents' },
+  enableCodexAgents: { key: 'enable-codex-agents-v2' },
+  enableCursorAgents: { key: 'enable-cursor-agents-v2' },
 }));
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: (flag: { key: string }) => () => ({
     enabled:
-      flag.key === 'enable-codex-agents'
+      flag.key === 'enable-codex-agents-v2'
         ? fixture.codexRollout
         : fixture.cursorRollout,
   }),

@@ -1,0 +1,40 @@
+rox.russian-glossary
+Part of Rox, licensed under AGPL-3.0-only (see LICENSE.txt at the repository root).
+
+This package adapts the identifier/command protection policy functions
+(`normalize`, `nameSet`, `isProse`, `protect`, `preservesFragments`) from:
+
+  bb-plugin-russian 0.2.0
+  https://github.com/g94590/bb-plugin-russian
+  revision ca7f08af5457563211f6957dab65e36d0bf519c0
+  MIT License
+  Copyright (c) 2026 Vitalli Fotich
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+Statement of changes against upstream:
+- Completely removed `translator.ts` (Google Translate unofficial endpoints), `dom.ts`
+  (MutationObserver DOM replacement), `online` setting, bb templates, CLI, and `assets/russian.svg`.
+- Package declares zero network, log, message, document, or code permissions: all lookups
+  are strictly local against the bundled glossary and profile-scoped user entries.
+- Enforces strict source-kind eligibility rejecting logs, form field values, chat messages,
+  and code blocks with `NOT_ELIGIBLE`.
+- Added side-by-side original vs Russian comparison card in SolidJS and Rust server lookup
+  tool (`crates/extension_packages/src/russian_glossary`).
+- Built-in Rox Russian localization is completely independent of this extension.

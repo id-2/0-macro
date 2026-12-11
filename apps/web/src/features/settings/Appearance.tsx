@@ -1,4 +1,8 @@
+import { useSoupFilterPersistence } from '@app/features/next-soup/use-soup-filter-persistence';
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { enableSoupFilterPersistence } from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ClipboardIcon from '@icon/system/regular/clipboard.svg';
 import DownloadIcon from '@icon/system/regular/download-simple.svg';
@@ -490,6 +494,9 @@ function InterfaceThemeSelect(props: {
 }
 
 export function Appearance() {
+  const soupFilterPersistenceFlag = useFeatureFlag(enableSoupFilterPersistence);
+  const [shouldPersistSoupFilters, setShouldPersistSoupFilters] =
+    useSoupFilterPersistence();
   const modeTheme = (mode: 'light' | 'dark') =>
     themes().find(
       (theme) =>
@@ -573,6 +580,19 @@ export function Appearance() {
                 checked={tooltipsEnabled()}
               />
             </SettingsRow>
+            <Show when={soupFilterPersistenceFlag().enabled}>
+              <SettingsRow
+                label={t('settingsNav.persistListFilters')}
+                description={t('settingsNav.persistListFiltersDescription')}
+              >
+                <ToggleSwitch
+                  size="md"
+                  aria-label={t('settingsNav.persistListFilters')}
+                  onChange={setShouldPersistSoupFilters}
+                  checked={shouldPersistSoupFilters()}
+                />
+              </SettingsRow>
+            </Show>
           </SettingsCard>
         </SettingsSection>
 

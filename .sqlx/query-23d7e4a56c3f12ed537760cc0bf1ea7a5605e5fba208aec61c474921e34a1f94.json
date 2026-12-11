@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO extension_data_snapshots (install_id, audience, user_id, key, value, revision)\n           VALUES ($1, 'shared', NULL, 'k1', '\"v1\"', 0)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "23d7e4a56c3f12ed537760cc0bf1ea7a5605e5fba208aec61c474921e34a1f94"
+}

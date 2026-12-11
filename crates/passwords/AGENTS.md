@@ -10,7 +10,9 @@ means this is a Rox-managed team vault.
 
 - `src/domain/models.rs`: public DTOs, zeroizing sensitive values.
 - `src/domain/service.rs`: human membership, grants, administrator policy and retry recovery.
-- `src/domain/ports.rs`: provider, metadata, lock and per-user rollout ports.
+- `src/domain/ports.rs`: provider, metadata, lock and provider-readiness ports.
+- `src/outbound/availability.rs`: provider readiness for humans, and the per-user
+  `enable-agent-vault` rollout for the agent API and the agent review routes.
 - `src/outbound/openbao.rs`: team JWT login, KV v2 CAS/history, TOTP.
 - `src/outbound/postgres.rs`: metadata index, durable intents and transaction-scoped locks.
 - `src/inbound/router.rs`: authenticated human routes, CSRF header, private no-store responses.
@@ -44,9 +46,24 @@ Do not add plaintext values to any metadata record, errors or tracing fields.
 
 ## Gotchas
 
-- Human admission evaluates `enable-passwords-v1` only for the authenticated user.
-  Missing, disabled or failed evaluations deny requests; no service identity is evaluated.
-  Local composition explicitly enables the user flag. Provider configuration remains required.
+- Human admission reads no rollout flag: `enable-passwords-v1` is retired and nothing
+  evaluates it, so a flag outage cannot lock a person out. Every human session is
+  admitted to the routes; provider configuration, human classification, current
+  membership, grants and administrator policy decide what it gets. A user without a
+  team gets an empty `GET /passwords/teams` and `not_found` on every team route; no
+  personal vault is created. Missing provider configuration is `503 vault_unavailable`
+  on every route that names a team, before any repository or provider work.
+  `GET /passwords/teams` reads only memberships and answers without a provider, so an
+  account without a team reads "no team", never a storage failure.
+- A caller who cannot view an item gets the answer for a missing item on every item
+  route: `not_found`, and the idempotent `204` for delete. `forbidden` is only for a
+  caller who can view the item but may not manage it, a non-session credential or an
+  agent account: it never depends on an id the caller cannot see. Keep new routes on
+  `access` so they inherit this.
+- The client chooses an item's id (`operationId` of the create), so a create can name
+  a taken id. Every taken id answers `409 version_conflict`, whoever holds it; a free
+  id answers `200`. That difference cannot be removed while clients choose ids, and a
+  caller needs the 122-bit id to use it. Do not answer `forbidden` there.
 - Cleanup, reconciliation and trusted internal team purge never evaluate flags.
   Empty maintenance passes need no provider configuration; retained erasure work checks
   provider readiness and keeps its journals on failure.
@@ -73,7 +90,7 @@ Do not add plaintext values to any metadata record, errors or tracing fields.
 - UUIDv7 `operationId` is stable across create/save retries. Pending metadata intents
   reconcile accepted provider writes after a lost response. Team vault locks serialize
   folders, grants and reveal with edits and deletion across replicas. Shared domain
-  admission checks rollout and membership before any user lease; item access is
+  admission checks provider configuration and membership before any user lease; item access is
   rechecked under the lease. Contention returns typed `vault_busy`, distinct from
   `version_conflict`; clients retry only contention with a bounded jittered backoff.
 - Every OpenBao call uses `openbao_client` generated API methods. Keep provider
@@ -130,16 +147,18 @@ metadata revision, so losing a lease cannot restore stale grants or TOTP pointer
 
 - Agents authenticate with their own user API key (`CredentialOrigin::UserApiKey`
   only) and an untrusted `X-Macro-Agent-Session-Id` UUIDv7 wake. Admission order:
-  both `enable-passwords-v1` and `enable-agent-vault` in the agent's own per-user
-  snapshot, never its owner's (off, missing or failed → `404`), then
+  `enable-agent-vault` in the agent's own per-user snapshot, never its owner's
+  (off, missing or failed → `404`; this gate stays fail-closed), then
   `AgentDirectory` (`403 invalid_agent`), wake (`400 invalid_session_attribution`),
   provider configuration presence (`503`), and only then catalog, policy, kind and
   provider I/O. Authority is rechecked after provider reads (disclosure, codes and an
   update's own read); writes are authorized when staged and are not retroactive. Body
   errors surface only after admission.
 - Composition wires `NoAgents`, which admits nobody, until the agent platform
-  supplies the authoritative directory adapter.
-- Human review routes require the reviewer's own snapshot of both keys; request
+  supplies the authoritative directory adapter. Local composition turns the
+  `enable-agent-vault` key on (`LocalPasswordsFlags`); with `NoAgents` every agent
+  call is still `403 invalid_agent`, so no agent catalogue exists locally.
+- Human review routes require the reviewer's own `enable-agent-vault` snapshot; request
   event delivery, like the other vault jobs, evaluates no flags.
 - Use requires `G && (C || A)`: a current Agent grant, plus creator attribution or
   standing approval. Human, team and folder grants never count. A creator whose
@@ -175,7 +194,7 @@ platform change that gives agents their own authority turns this section into
 those tags and a code-mode catalog entry.
 
 - **Prerequisites:** the agent's own user API key (code-mode credentials,
-  `MacroApiJwt` or `ScopedMacroApiJwt`, are refused); `enable-passwords-v1` and
+  `MacroApiJwt` or `ScopedMacroApiJwt`, are refused);
   `enable-agent-vault` on the agent's own account; an `AgentDirectory` that admits
   it (composition wires `NoAgents`, so today nobody is); and a fresh UUIDv7 wake
   per wake, never reused.

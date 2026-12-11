@@ -117,7 +117,19 @@ async fn publish_intent(
         ),
         None => (None, None, None),
     };
-    let result=sqlx::query!("INSERT INTO password_write_intents(operation_id,team_id,item_id,record,agent_user_id,wake_id,agent_action) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(operation_id) DO NOTHING",operation,record.metadata.team_id.0,record.metadata.id.0,value,agent,wake,action).execute(&mut **transaction).await.map_err(database_error)?;
+    let result = sqlx::query!(
+        "INSERT INTO password_write_intents(operation_id,team_id,item_id,record,agent_user_id,wake_id,agent_action) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING",
+        operation,
+        record.metadata.team_id.0,
+        record.metadata.id.0,
+        value,
+        agent,
+        wake,
+        action
+    )
+    .execute(&mut **transaction)
+    .await
+    .map_err(database_error)?;
     if result.rows_affected() == 0 {
         let row=sqlx::query!("SELECT record,agent_user_id,agent_action FROM password_write_intents WHERE operation_id=$1 AND team_id=$2 AND item_id=$3",operation,record.metadata.team_id.0,record.metadata.id.0).fetch_optional(&mut **transaction).await.map_err(database_error)?.ok_or(Error::Conflict)?;
         let previous: Record =
@@ -508,10 +520,21 @@ impl Repository for PgRepository {
         let mut transaction = self.bounded_transaction().await?;
         save_record(&mut transaction, record, expected_version).await?;
         // The agent audit retained on the intent lands with the metadata it describes.
-        sqlx::query!("INSERT INTO password_activity(team_id,item_id,id,user_id,action,trace_id,agent_user_id,wake_id) SELECT team_id,item_id,operation_id,agent_user_id,agent_action,$2,agent_user_id,wake_id FROM password_write_intents WHERE operation_id=$1 AND agent_user_id IS NOT NULL ON CONFLICT(team_id,item_id,id) DO NOTHING",operation,trace_id()).execute(&mut *transaction).await.map_err(database_error)?;
         sqlx::query!(
-            "UPDATE password_write_intents SET completed_at=COALESCE(completed_at,now()) WHERE operation_id=$1",
-            operation
+            "INSERT INTO password_activity(team_id,item_id,id,user_id,action,trace_id,agent_user_id,wake_id) SELECT team_id,item_id,operation_id,agent_user_id,agent_action,$2,agent_user_id,wake_id FROM password_write_intents WHERE operation_id=$1 AND team_id=$3 AND item_id=$4 AND agent_user_id IS NOT NULL ON CONFLICT(team_id,item_id,id) DO NOTHING",
+            operation,
+            trace_id(),
+            record.metadata.team_id.0,
+            record.metadata.id.0
+        )
+        .execute(&mut *transaction)
+        .await
+        .map_err(database_error)?;
+        sqlx::query!(
+            "UPDATE password_write_intents SET completed_at=COALESCE(completed_at,now()) WHERE operation_id=$1 AND team_id=$2 AND item_id=$3",
+            operation,
+            record.metadata.team_id.0,
+            record.metadata.id.0
         )
         .execute(&mut *transaction)
         .await

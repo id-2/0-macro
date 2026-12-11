@@ -1,0 +1,165 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.session-search",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "search",
+    "categories": ["agents", "search"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "results" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extSessionSearch", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "results",
+      "titleKey": "panel_results",
+      "placement": "split",
+      "icon": "search",
+      "handler": "resultsPanel"
+    },
+    {
+      "kind": "command",
+      "id": "open-search",
+      "titleKey": "command_open_search",
+      "keywordKeys": ["keyword_search", "keyword_history"],
+      "handler": "openSearch"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "session-search",
+      "titleKey": "tool_session_search_title",
+      "description": "Search earlier agent sessions within the caller's accessible scope by phrase. Returns matching sessions with message id, snippet, and goto target. Sessions outside the caller's access never appear.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "projectId": { "type": "string", "maxLength": 64 }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolSessionSearch"
+    },
+    {
+      "kind": "agentTool",
+      "id": "session-event-search",
+      "titleKey": "tool_session_event_search_title",
+      "description": "Search individual messages in accessible earlier sessions by phrase, optionally restricted to one accessible session id. Returns matched message ids, snippets, and goto targets.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": { "type": "string", "minLength": 1, "maxLength": 256 },
+          "sessionId": { "type": "string", "maxLength": 64 }
+        },
+        "required": ["query"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolSessionEventSearch"
+    },
+    {
+      "kind": "agentTool",
+      "id": "session-event-read",
+      "titleKey": "tool_session_event_read_title",
+      "description": "Read a matched message and a bounded window of neighboring messages from one accessible session. Foreign and nonexistent session ids return the exact same not_found error.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "messageId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "window": { "type": "integer", "minimum": 0, "maximum": 10 }
+        },
+        "required": ["sessionId", "messageId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "handler": "toolSessionEventRead"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "panel-refresh",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    }
+  ],
+  "settings": [
+    {
+      "type": "number",
+      "key": "max-search-results",
+      "labelKey": "setting_max-search-results_label",
+      "descriptionKey": "setting_max-search-results_help",
+      "min": 1,
+      "max": 100,
+      "default": 50
+    },
+    {
+      "type": "number",
+      "key": "search-timeout-ms",
+      "labelKey": "setting_search-timeout-ms_label",
+      "descriptionKey": "setting_search-timeout-ms_help",
+      "min": 1000,
+      "max": 30000,
+      "default": 15000
+    },
+    {
+      "type": "enum",
+      "key": "scope",
+      "labelKey": "setting_scope_label",
+      "descriptionKey": "setting_scope_help",
+      "options": [
+        { "value": "same-project", "labelKey": "setting_scope_same_project" },
+        { "value": "all-accessible", "labelKey": "setting_scope_all_accessible" }
+      ],
+      "default": "same-project"
+    }
+  ],
+  "limits": { "callsPerMinute": 120 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/session-search",
+      "license": "MIT"
+    }
+  }
+}

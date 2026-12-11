@@ -62,6 +62,14 @@ use super::ports::{
 mod test;
 
 /// The PostHog flag that turns routine suggestions on for a person.
+///
+/// Off without a server answer (`is_enabled`), not a product capability:
+/// the flag is the only gate before hidden, non-billable model sessions that
+/// read the person's newest mail. `ai_billing::AiAdmissionService` cannot
+/// stand in for it: those sessions are `AiFeature::NonBillableAgentSession`,
+/// which it admits for everyone, and it records no consent. Turning the key
+/// on by default needs a per-user consent or a Rox-paid budget for this
+/// background spend; until then only the provider's `true` turns it on.
 pub const ROUTINE_SUGGESTIONS_FLAG: &str = "enable-routine-suggestions";
 /// Inbox messages a brief holds.
 pub const INBOX_MESSAGES: u16 = 100;

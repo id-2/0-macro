@@ -7,8 +7,12 @@ version = "0.1.0"
 [dev-dependencies]
 anyhow = { workspace = true }
 bot_token = { path = "../../bot_token" }
+chrono = { workspace = true }
+extension_catalog = { path = "../../extension_catalog" }
+extensions = { path = "../../extensions" }
 futures = { workspace = true }
 local_e2e_test_support = { path = "../../local_e2e_test_support" }
+macro_user_id = { path = "../../macro_user_id" }
 reqwest = { workspace = true }
 rustls = { workspace = true }
 serde = { workspace = true }

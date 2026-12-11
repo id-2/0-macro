@@ -44,7 +44,12 @@ export function ViewTour(props: ViewTourProps) {
   );
 }
 
+/**
+ * A tour author's mode: `VITE_ENABLE_IN_APP_TOURS=true` on a localhost dev
+ * build. Tours being on by default does not turn it on.
+ */
 const isLocalTesting = () =>
+  enableInAppTours.override === true &&
   import.meta.env.DEV &&
   ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
@@ -72,8 +77,8 @@ function readProgress(raw: string | null): TourProgress | undefined {
 
 function DismissibleTour(props: ViewTourProps & { userId: string }) {
   const storage = createUserScopedStorage(`macro:tour:${props.tour.id}`);
-  // Localhost reopens tours from the start on every mount so they can be
-  // iterated on, and leaves saved progress alone.
+  // A tour author's localhost build reopens tours from the start on every
+  // mount so they can be iterated on, and leaves saved progress alone.
   const localTesting = isLocalTesting();
   const saved = localTesting
     ? undefined

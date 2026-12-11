@@ -1,0 +1,21 @@
+[package]
+name = "extension_packages"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Server-side handlers and adapters for the 47 server-backed Rox catalog extensions (of 50 total; 3 are web-only)"
+
+[dependencies]
+base64 = { workspace = true }
+dynamic_ui = { path = "../dynamic_ui" }
+ed25519-dalek = { workspace = true }
+flate2 = { workspace = true }
+hex = { workspace = true }
+lazy-regex = { workspace = true }
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }

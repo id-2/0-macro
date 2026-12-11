@@ -39,7 +39,7 @@ export default {
   empty: 'No passwords here yet',
   loading: 'Loading passwords…',
   failed: 'Could not complete this action. Please try again.',
-  unreachable: "Can't reach Macro. Check your connection.",
+  unreachable: "Can't reach Rox. Check your connection.",
   retry: 'Retry',
   name: 'Name',
   kind: 'Type',
@@ -112,7 +112,18 @@ export default {
   codeFailed: 'Could not load the code.',
   addTotp: 'Add verification code',
   noTeamTitle: 'Passwords is for teams',
-  noTeamBody: 'Join or create a team to keep shared logins here.',
+  noTeamBody:
+    'Passwords keeps the logins of a team in one shared vault. To start, create a team or accept an invitation in team settings.',
+  openTeamSettings: 'Open team settings',
+  noVaultTitle: 'No vault to open',
+  noVaultBody:
+    'Passwords has no vault that this account can open. If you expect access, ask a team admin, then try again.',
+  providerUnavailableTitle: 'Passwords storage is unavailable',
+  providerUnavailableBody:
+    'Passwords cannot reach its secure storage. Try again later, or ask your workspace admin if this continues.',
+  loadFailedTitle: 'Could not load Passwords',
+  loadFailedBody:
+    'Something went wrong while the vault was loading. Try again.',
   emptyVault: 'No passwords yet',
   emptyVaultHint:
     'Add your first login, or bring your passwords over from 1Password or Bitwarden.',

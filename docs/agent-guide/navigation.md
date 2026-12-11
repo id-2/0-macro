@@ -14,7 +14,7 @@ split has no room to divide. Its tooltip is “New split” and displays the
 registered new-split shortcut (`\`). The icon before it, “New split below”
 (`|`), opens Home stacked below the active split.
 
-## Desktop tabs (macOS, `enable-desktop-tabs` flag)
+## Desktop tabs (macOS, `enable-desktop-tabs-v2` flag)
 
 The title bar's center holds browser-style tabs; each tab is a whole split
 layout. Tabs you have visited stay mounted in the background: switching back
@@ -275,12 +275,12 @@ successfully rather than hashing the empty JavaScript placeholder.
 | `/app/companies/<company-or-contact>/<uuid>/<tasks-emails-calls-or-databases>/<item-id>` | Customers with the selected item inline; the section determines its type, with no redundant typed URL fallback. The same suffix works under a pipeline; workspace activity and record Files/overview notes retain type metadata |
 | `/app/activity` | Activity heatmap + feed |
 | `/app/for-you` | For you: the person's suggestions as cards, Suggestions (work Macro can do), To do, Running and Done today (`enable-suggestions`, desktop only); redirects to Home when the flag is off or on touch. `sN.forYou.suggestion=<id>` scrolls to that suggestion |
-| `/app/notifications` | Unified Notifications view (`enable-unified-notifications`); redirects to Home when the flag is off |
+| `/app/notifications` | Unified Notifications view (`enable-unified-notifications-v2`); redirects to Home when the flag is off |
 | `/app/notifications/calendar/<month-or-week-or-day>` | Notifications with a calendar notification's event open in the Calendar beside the list; the event uses `sN.calendar.*` |
 | `/app/calendar/<month-or-week-or-day>` | Calendar; the focused event, its occurrence, and the locator range use `sN.calendar.*` |
 | `/app/calendar` | Redirects to `/app/calendar/<month-or-week-or-day>` at the remembered period (Day on phones and Week on desktop by default), keeping an `eventId` |
 | `/app/scheduling` | Scheduling workspace: booking links, availability, bookings, insights, and booking page |
-| `/app/external` | External: link a personal WhatsApp account and adopt independently shared WhatsApp groups (requires the `enable-whatsapp-linked` flag; see [External](external.md)) |
+| `/app/external` | External: link a personal WhatsApp account and adopt independently shared WhatsApp groups (requires the `enable-whatsapp-linked-v2` flag; see [External](external.md)) |
 | `/app/<document-type>/<uuid>` | Legacy document URL (including `md`, `pdf`, `canvas`, `spreadsheet`, and the other Drive document types); redirects to `/app/drive/<document-type>/<uuid>` |
 | `/app/database/<uuid>` | A database with table and board views (requires the Databases flag). Links and opens outside Drive stay at this URL; opened from Drive, it shows inline at `/app/drive/database/<uuid>`. `?tableId=…&viewId=…` opens that table and view |
 | `/app/documents`, `/app/files` | Legacy Files views; redirect to `/app/drive` |
@@ -587,16 +587,16 @@ Scheduling appears in Customize sidebar only when the calendar-scheduling flag i
 on. It starts hidden in More, including for existing sidebar preferences. Enable
 its checkbox to place it on the rail, then reorder or hide it like other apps.
 Showing Scheduling removes its duplicate from More; the choice survives reload.
-Activity appears in Customize sidebar only when the `enable-activity-feed` flag
+Activity appears in Customize sidebar only when the `enable-activity-feed-v2` flag
 is on and, like Scheduling, starts hidden in More (also for existing preferences)
 until enabled on the rail.
 Notifications (bell, `g i`) appears directly below Home only when the
-`enable-unified-notifications` flag is on, and is shown on the rail by default.
+`enable-unified-notifications-v2` flag is on, and is shown on the rail by default.
 `g i` reaches Home while it is off; with it on, Home answers only `g h`. Its
 unread dot follows Home's unread dot.
 
 External (plug icon, `g x`) appears on the rail only with the
-`enable-whatsapp-linked` flag; it starts shown and can be hidden like other apps.
+`enable-whatsapp-linked-v2` flag; it starts shown and can be hidden like other apps.
 
 - Top: buttons `Create` and `Search`. Clicking `Search` (or `/`) opens and
   focuses global search with an empty query and no rows; Shift+click opens it in
@@ -735,7 +735,7 @@ New and Search have their own rounded, bordered backgrounds. Search starts as an
 icon and expands into a compact field when clicked or opened with Cmd/Ctrl+F.
 Closing it clears the query and returns to the icon. The action stays specific to
 the view: Home returns to its starting pane and Email composes mail. With
-`enable-chat-sidebar-sections` enabled, Chat opens one picker for existing
+`enable-chat-sidebar-sections-v2` enabled, Chat opens one picker for existing
 conversations, new channels, and direct messages; when disabled, Chat offers
 separate channel and direct-message creation actions.
 Calendar offers an event or call. Tasks offers
@@ -833,11 +833,11 @@ show the other participant's avatar instead of a glyph.
 ### Universal Input in Command K and mobile Search
 
 Home keeps its usual agent or classic chat composer and suggestions.
-PostHog **enable-universal-input** is the only control for Universal Input in
+PostHog **enable-universal-input-v2** is the only control for Universal Input in
 Command K and mobile Search. When enabled, the composer is available immediately;
 there is no Settings page, account-domain restriction, or saved opt-out.
-Development/local builds enable the flag by default. Use
-`VITE_ENABLE_UNIVERSAL_INPUT` for a local override; deployed builds follow PostHog.
+Every build enables the flag by default. Use
+`VITE_ENABLE_UNIVERSAL_INPUT` for a local override; an explicit PostHog off turns it off.
 
 Command K’s Lexical input supports rich text and **@** mentions; there are no formatting
 or mention instruction cues and no Suggestions list beneath it.
@@ -1286,8 +1286,8 @@ In a run's details, **Created** lists the sub-routines that run created.
 The list's top bar has **Routines** with **All** / **On** tabs (each with a
 count) on the left and **New** and search on the right; **Cmd/Ctrl+F** focuses
 search, which matches name, Trigger and Steps. When
-`enable-routine-starter-templates` is on (on in development; PostHog decides in
-deployed environments), **Templates** above the rows shows
+`enable-routine-starter-templates-v2` is on (on by default; an explicit PostHog off
+turns it off), **Templates** above the rows shows
 the catalog's first four available template cards (icon, name, one line and its trigger → first step, such as
 **New email → Label with AI**) with **All templates** at the right, which opens
 New routine's start screen. A card opens New routine already filled in from that
@@ -1330,7 +1330,7 @@ started**) and **Turn off** / **Turn on** (the switch's rules); **Duplicate**
 (the routine page's copy: same steps, triggers, description, run visibility and
 on/off state, named "<name> copy"; it stays in the list with a **Duplicated**
 toast whose **Open** opens the copy) and, on a sub-routine, **Keep as my
-routine**; **Copy Link**, **Copy ID** and, with `enable-routine-sharing`,
+routine**; **Copy Link**, **Copy ID** and, with `enable-routine-sharing-v2`,
 **Share**; then **Delete**, which confirms first and names the sub-routines
 deleted with it. A routine someone else owns offers the open entries, **Copy
 Link** and **Copy ID**. On a phone a long press opens the same actions in a
@@ -1359,7 +1359,7 @@ channels, folders, people and agents it names with the user's access; one it
 can't find, or that matches several, is left for the user to pick, and
 anything it had to create for the routine, such as a new database, is listed
 on the review), **Templates** (with
-`enable-routine-starter-templates` on; the scheduler's routine catalog,
+`enable-routine-starter-templates-v2` on; the scheduler's routine catalog,
 `GET /scheduled-actions/catalog`, in its order: **Sort my inbox**, **Triage new
 tasks**, **Morning brief**, **Share updates** only where AI decisions are
 enabled, for its trigger condition, then **Chase stuck tasks**, **Tag new
@@ -1438,7 +1438,7 @@ connector: **✦ Only if | question | ×** for an AI check, or **+ Filter** to a
 one. Triggers are separated by **or**. **Add trigger** sits in the tray under
 the card (on its own before there are triggers).
 
-Event triggers appear only for users with the `enable-event-routines` PostHog
+Event triggers appear only for users with the `enable-event-routines-v2` PostHog
 flag; without it, **Add trigger** offers schedules only. The event menu groups
 Rox activity triggers by surface:
 
@@ -1580,7 +1580,7 @@ Run conversations keep their own permissions.
 
 ### Routine templates
 
-Templates require the per-user PostHog flag `enable-routine-sharing`, which is
+Templates require the per-user PostHog flag `enable-routine-sharing-v2`, which is
 off unless explicitly enabled, including in development. Configure it for both
 client and server evaluation. While off, sharing actions, message cards, and
 **Created from template** links are hidden; someone else's routine link shows
@@ -1655,7 +1655,7 @@ Opens a dialog with a focused `Search...` textbox and bubble-style category radi
 the top hit. Also exposes commands: `Create`, `Change theme`, `MCP setup`. Keys: Tab cycles
 category, Esc closes. The category strip and footer have transparent backgrounds.
 
-With PostHog **enable-universal-input** enabled, typing at least **34 characters**
+With PostHog **enable-universal-input-v2** enabled, typing at least **34 characters**
 (word count does not matter) turns the menu into the shared Universal Input composer. The current
 text and insertion point transfer to its rich input in the same header row, with
 the same type size and padding. There is no additional title. The Rox logo hides

@@ -1,4 +1,5 @@
 import type { PartialDictionary } from '../dictionary';
+import { extensionNamespaces, settingsNavAdditions } from './extensions/nb';
 
 export default {
   channelLabels: {
@@ -730,6 +731,7 @@ export default {
     updateFailed: 'Kunne ikke oppdatere språket',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: 'Team',
     groupBlocks: 'Blokker',
     groupPersonal: 'Personlig',
@@ -920,4 +922,16 @@ export default {
     startedFrom: 'Startet fra {{origin}}',
     personal: 'Personlig',
   },
+  passwords: {
+    openTeamSettings: 'Åpne teaminnstillinger',
+    noVaultTitle: 'Ingen hvelv å åpne',
+    noVaultBody:
+      'Passord har ingen hvelv som denne kontoen kan åpne. Hvis du forventer tilgang, spør en teamadministrator og prøv igjen.',
+    providerUnavailableTitle: 'Passordlagring er utilgjengelig',
+    providerUnavailableBody:
+      'Passord når ikke det sikre lageret sitt. Prøv igjen senere, eller spør arbeidsområdeadministratoren hvis problemet vedvarer.',
+    loadFailedTitle: 'Kunne ikke laste inn Passord',
+    loadFailedBody: 'Noe gikk galt under innlasting av hvelvet. Prøv igjen.',
+  },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

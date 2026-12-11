@@ -1,0 +1,124 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.ext.linear",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "check-square",
+    "categories": ["connections", "tasks"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "command": "open-issue" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extLinear", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "remoteMcp": [
+    {
+      "connection": "linear",
+      "readTools": ["get_issue", "list_issues", "search_issues"],
+      "writeTools": []
+    }
+  ],
+  "contributions": [
+    {
+      "kind": "agentTool",
+      "id": "find-issue",
+      "titleKey": "tool_find_issue_title",
+      "description": "Find a Linear issue by key (such as ENG-123) through the user's connected official Linear MCP server and return its title, state, assignee, priority, labels, and link. Read-only.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "key": { "type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]{0,9}-[1-9][0-9]{0,6}$" }
+        },
+        "required": ["key"],
+        "additionalProperties": false
+      },
+      "requires": ["connections.use"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 32768 },
+      "handler": "toolFindIssue"
+    },
+    {
+      "kind": "chatCard",
+      "id": "issue-card",
+      "tool": "find-issue",
+      "render": "component",
+      "handler": "issueCard"
+    },
+    {
+      "kind": "command",
+      "id": "open-issue",
+      "titleKey": "action_open_issue",
+      "handler": "openIssueCommand"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "page_settings_title",
+      "handler": "linearSettings"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "session-closed",
+      "events": ["session.closed"],
+      "runsOn": "server",
+      "handler": "onSessionClosed"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "session-updated",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "connections.use",
+      "reasonKey": "perm_connections_use_reason",
+      "scope": { "kind": "connection" }
+    },
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "network.connect",
+      "reasonKey": "perm_network_connect_reason",
+      "optional": true,
+      "scope": { "kind": "hosts", "patterns": ["mcp.linear.app"] }
+    }
+  ],
+  "settings": [
+    {
+      "type": "string",
+      "key": "issue-card-fields",
+      "labelKey": "setting_issue_card_fields_label",
+      "descriptionKey": "setting_issue_card_fields_help",
+      "maxLength": 120,
+      "default": "state,assignee"
+    }
+  ],
+  "limits": { "callsPerMinute": 120, "storageBytes": 524288 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/connector/linear",
+      "license": "MIT"
+    }
+  }
+}

@@ -27,6 +27,7 @@ function Field(props: {
   label: string;
   for: string;
   error?: string;
+  errorId?: string;
   children: JSX.Element;
 }) {
   return (
@@ -36,7 +37,9 @@ function Field(props: {
       </label>
       {props.children}
       <Show when={props.error}>
-        <span class="text-xs text-failure-ink">{props.error}</span>
+        <span id={props.errorId} role="alert" class="text-xs text-failure-ink">
+          {props.error}
+        </span>
       </Show>
     </div>
   );
@@ -96,6 +99,7 @@ export function ItemForm(props: {
       <Field
         label={t('passwords.name')}
         for={id('name')}
+        errorId={`${id('name')}-error`}
         error={
           props.validation === 'name' ? t('passwords.requiredName') : undefined
         }
@@ -104,6 +108,9 @@ export function ItemForm(props: {
           id={id('name')}
           value={props.draft.name}
           aria-invalid={props.validation === 'name'}
+          aria-describedby={
+            props.validation === 'name' ? `${id('name')}-error` : undefined
+          }
           autocomplete="off"
           onInput={(event) =>
             props.onChange({ ...props.draft, name: event.currentTarget.value })
@@ -115,6 +122,7 @@ export function ItemForm(props: {
           <Field
             label={t(`passwords.slot_${entry.label}`)}
             for={id(entry.slot)}
+            errorId={`${id(entry.slot)}-error`}
             error={
               entry.slot === 'url' && props.validation === 'url'
                 ? t('passwords.invalidUrl')
@@ -146,6 +154,11 @@ export function ItemForm(props: {
                   spellcheck={false}
                   aria-invalid={
                     entry.slot === 'url' && props.validation === 'url'
+                  }
+                  aria-describedby={
+                    entry.slot === 'url' && props.validation === 'url'
+                      ? `${id(entry.slot)}-error`
+                      : undefined
                   }
                   value={slotValue(entry.slot)}
                   onInput={(event) =>
@@ -221,6 +234,7 @@ export function ItemForm(props: {
         <Field
           label={t('passwords.totp')}
           for={id('totp')}
+          errorId={`${id('totp')}-error`}
           error={
             props.validation === 'totp'
               ? t('passwords.totpRequired')
@@ -234,6 +248,9 @@ export function ItemForm(props: {
             spellcheck={false}
             placeholder={t('passwords.totpSeed')}
             aria-invalid={props.validation === 'totp'}
+            aria-describedby={
+              props.validation === 'totp' ? `${id('totp')}-error` : undefined
+            }
             value={props.totpKey}
             onInput={(event) => props.onTotpKey(event.currentTarget.value)}
           />

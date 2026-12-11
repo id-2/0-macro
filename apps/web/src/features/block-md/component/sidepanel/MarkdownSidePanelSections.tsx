@@ -3,6 +3,7 @@ import {
   EntityPropertiesSection,
   EntityTagsSection,
 } from '@app/features/property/side-panel/properties';
+import { ExtensionSidePanelSections } from '@app/lib/extension-host/views/extension-side-panel-sections';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import {
   GithubPullRequestDetailsRows,
@@ -99,6 +100,13 @@ export function MarkdownSidePanelSections() {
       <Show when={isTask()}>
         <TaskDuplicateMatchesSidePanelSection />
       </Show>
+      <ExtensionSidePanelSections
+        object={{
+          type: isTask() ? 'task' : 'document',
+          id: documentId(),
+          title: displayName() ?? '',
+        }}
+      />
     </>
   );
 }

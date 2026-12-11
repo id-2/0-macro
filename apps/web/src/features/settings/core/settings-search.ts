@@ -11,7 +11,7 @@ type Setting = {
   title: string;
   target?: string;
   keywords: string;
-  /** Listed only with `enable-macro-computers` on. */
+  /** Listed only with `enable-macro-computers-v2` on. */
   macroComputers?: true;
 };
 export type SettingsSearchResult = Setting & {

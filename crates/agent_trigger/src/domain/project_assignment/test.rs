@@ -36,6 +36,7 @@ fn update(
         actor_user_id: Some(user()),
         actor: None,
         on_behalf_of: None,
+        acting_session_id: None,
         source: None,
         value: project_value(project),
         previous_value: project_value(previous),

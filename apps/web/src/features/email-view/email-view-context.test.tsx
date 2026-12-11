@@ -248,7 +248,7 @@ describe('tag view title', () => {
 
 it('normalizes restored and route-driven Reminders when the rollout is disabled', () => {
   const [flag, setFlag] = createStore({ enabled: true });
-  mocks.flag = (key) => key !== 'enable-reminders' || flag.enabled;
+  mocks.flag = (key) => key !== 'enable-reminders-v2' || flag.enabled;
   mocks.tab = () => 'reminders';
   const { view } = mount();
   expect(view.state.tab).toBe('reminders');

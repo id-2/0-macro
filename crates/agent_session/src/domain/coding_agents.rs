@@ -66,6 +66,11 @@ pub struct DispatchCodingAgentRequest {
     pub agent_id: Uuid,
     /// Self-contained task and repository context for the coding agent.
     pub prompt: String,
+    /// The session that dispatches this one, set by the host from the tool
+    /// context and never from a tool argument. Becomes the new session's
+    /// `agent_session_source.acting_session_id`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub spawned_from: Option<trigger_context::origin::SpawningSession>,
 }
 
 /// A newly opened session whose first prompt has been accepted.
@@ -251,6 +256,7 @@ impl<Directory: CodingAgentDirectory, Sessions: RoutineSessions, Updates: Coding
                     visibility: SessionVisibility::Listed,
                     origin: trigger_context::TriggerOrigin::Dispatched {
                         on_behalf_of: command.user_id.clone(),
+                        spawned_from: command.spawned_from.clone(),
                     },
                 })
                 .await

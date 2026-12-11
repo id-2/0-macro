@@ -394,11 +394,11 @@ rechecks eligibility in the population transaction. These bounds do not change
 which mail is eligible.
 
 Thread-exclusion controls and API writes are gated by the remote
-`enable-crm-thread-exclusions` flag, off by default in every environment. The
-web registry has no dev default or local override; the CRM domain independently
-requires a successful enabled snapshot for the authenticated caller before
-setting or clearing an exception. Missing flags, failed evaluations and service
-constructions without the gate all refuse these writes. Other privacy settings
+`enable-crm-thread-exclusions-v2` product flag, on by default unless PostHog
+explicitly answers `false` for the authenticated caller. The web registry has
+no local override; the CRM domain independently checks the same key before
+setting or clearing an exception (no provider, a missing key, or a failed
+evaluation admits, while an explicit `false` refuses). Other privacy settings
 and existing exclusion enforcement remain active when the flag is off.
 
 DSS and email-service binaries can briefly run different versions. An older
@@ -406,9 +406,9 @@ population binary ignores an existing exception row and may populate from the
 excluded thread until that worker restarts with the new query. Older Team email
 readers with an inlined eligibility rule also ignore thread exceptions; readers
 that call the replaced SQL function and direct-access checks enforce its veto.
-Keep the flag off until every ingestion and Team email reader binary is confirmed
-to run the new code; creating or enabling the remote flag is a separate rollout
-action. Rolling back an application binary preserves the SQL veto while the
+Every ingestion and Team email reader binary must run code that enforces
+exclusions (otherwise set `enable-crm-thread-exclusions-v2` to `false` until
+rollout completes). Rolling back an application binary preserves the SQL veto while the
 migration remains applied, but restores these limitations in inlined readers and
 population.
 

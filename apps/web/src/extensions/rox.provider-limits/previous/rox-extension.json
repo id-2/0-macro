@@ -1,0 +1,120 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.provider-limits",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "gauge",
+    "categories": ["agents", "monitoring"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "limits-strip" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extProviderLimits", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "limits-strip",
+      "titleKey": "panel_limits",
+      "placement": "rail",
+      "icon": "gauge",
+      "handler": "limitsPanel"
+    },
+    {
+      "kind": "command",
+      "id": "refresh-limits",
+      "titleKey": "command_refresh",
+      "handler": "refreshLimits"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "poll-limits",
+      "everySeconds": 300,
+      "requires": [],
+      "handler": "pollLimits"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "connections.use",
+      "reasonKey": "perm_connections_use_reason",
+      "optional": true,
+      "scope": { "kind": "connection" }
+    },
+    {
+      "capability": "network.connect",
+      "reasonKey": "perm_network_connect_reason",
+      "optional": true,
+      "scope": { "kind": "hosts", "patterns": ["api.deepseek.com"] }
+    },
+    {
+      "capability": "secrets.use",
+      "reasonKey": "perm_secrets_use_reason",
+      "optional": true,
+      "scope": { "kind": "secretOperation" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "compact-window",
+      "labelKey": "setting_compact_window_label",
+      "options": [
+        { "value": "weekly", "labelKey": "window_weekly" },
+        { "value": "five-hour", "labelKey": "window_five_hour" }
+      ],
+      "default": "weekly"
+    },
+    {
+      "type": "number",
+      "key": "warn-at-percent",
+      "labelKey": "setting_warn_at_label",
+      "min": 50,
+      "max": 95,
+      "default": 80
+    },
+    {
+      "type": "string",
+      "key": "deepseek-secret-ref",
+      "labelKey": "setting_deepseek_ref_label",
+      "descriptionKey": "setting_deepseek_ref_help",
+      "maxLength": 120,
+      "default": ""
+    },
+    {
+      "type": "number",
+      "key": "deepseek-budget-usd",
+      "labelKey": "setting_deepseek_budget_label",
+      "min": 0,
+      "max": 100000,
+      "default": 0
+    }
+  ],
+  "limits": { "backgroundTaskTimeoutMs": 30000 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/MateoCerquetella/bb-plugins",
+      "commit": "8a64e1361f77eaf172f6f24376d714f428451d96",
+      "path": "plugins/usage-tracker",
+      "license": "MIT"
+    }
+  }
+}

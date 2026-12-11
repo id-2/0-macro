@@ -28,6 +28,7 @@ fn update(actor: Option<MacroUserIdStr<'static>>) -> EntityPropertyUpdatedMetada
         actor_user_id: actor,
         actor: None,
         on_behalf_of: None,
+        acting_session_id: None,
         source: None,
         value: None,
         previous_value: None,

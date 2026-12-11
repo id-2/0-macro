@@ -1,0 +1,117 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.connector.tencent-meeting",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_tz",
+    "icon": "video",
+    "categories": ["connectors", "meetings"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extConnectorTencentMeeting", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "settingsPage",
+      "id": "account",
+      "titleKey": "account_title",
+      "handler": "accountSettingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "run",
+      "titleKey": "tool_run_title",
+      "description": "List Tencent Meeting schedules in the user's time zone through tmeet.",
+      "hint": "destructive",
+      "idempotent": false,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": { "enum": ["meeting.list", "meeting.update"] },
+          "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+          "timeZone": { "type": "string", "maxLength": 64 },
+          "id": { "type": "string", "maxLength": 64 },
+          "start": { "type": "string", "maxLength": 64 }
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "requires": ["process.launch", "sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 30000, "maxResultBytes": 65536 },
+      "handler": "toolRun"
+    },
+    {
+      "kind": "executorAdapter",
+      "id": "cli",
+      "titleKey": "adapter_cli_title",
+      "scheme": "provider-cli-tmeet",
+      "handler": "cliAdapter"
+    },
+    {
+      "kind": "chatCard",
+      "id": "result",
+      "tool": "run",
+      "render": "component",
+      "handler": "resultCard"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-closed",
+      "events": ["session.closed"],
+      "runsOn": "server",
+      "handler": "onSessionClosed"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-updated",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "process.launch",
+      "reasonKey": "perm_launch",
+      "scope": { "kind": "machine" }
+    },
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_read"
+    }
+  ],
+  "settings": [
+    {
+      "type": "boolean",
+      "key": "allow-changes",
+      "labelKey": "setting_allow_changes_label",
+      "default": false
+    },
+    {
+      "type": "string",
+      "key": "time-zone",
+      "labelKey": "setting_time_zone_label",
+      "maxLength": 64,
+      "default": "UTC"
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/connector/tencent-meeting",
+      "license": "MIT"
+    }
+  }
+}

@@ -60,8 +60,10 @@ key issuance, and account merge/link flows.
 
 ## Rox computers billing
 
-Team computer purchase and offers use the shared fail-closed
-`enable-macro-computers` rollout via `ComputerService::with_rollout`; compose
+Team computer purchase and offers use the shared
+`enable-macro-computers` rollout via `ComputerService::with_rollout`, a product
+capability that refuses only on the provider's explicit `false` for its read
+key `enable-macro-computers-v2` (`crates/feature_flags`); compose
 it from the existing PostHog provider. Existing management keeps its authorization
 policy. Every computer HTTP use case also requires a fresh
 host heartbeat through `PgComputerRepo` and returns typed 503 before reads or

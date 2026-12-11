@@ -17,7 +17,8 @@ use super::{
 /// `async_trait` allows the service to inject this port through `Arc<dyn ThreadExclusionGate>`.
 #[async_trait::async_trait]
 pub trait ThreadExclusionGate: std::fmt::Debug + Send + Sync {
-    /// Missing or unavailable flag evaluation must return false.
+    /// A product capability: only an explicit `false` from the flag provider
+    /// returns false. A missing key or an unavailable evaluation returns true.
     async fn enabled_for(&self, caller: macro_user_id::user_id::MacroUserIdStr<'_>) -> bool;
 }
 

@@ -8,25 +8,10 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use tower::ServiceExt;
 
 #[tokio::test]
-async fn disabled_startup_launches_neither_consumer_nor_worker() {
-    let lifecycle = ServiceLifecycle::default();
-    start_event_tasks(
-        false,
-        &lifecycle,
-        || async { panic!("disabled consumer was polled") },
-        async { panic!("disabled worker was polled") },
-    );
-    assert!(lifecycle.consumers.is_empty());
-    assert!(lifecycle.workers.is_empty());
-    lifecycle.stop();
-    lifecycle.drain().await;
-}
-
-#[tokio::test]
-async fn enabled_startup_tracks_and_stops_both_background_tasks() {
+async fn startup_tracks_and_stops_both_background_tasks() {
     let lifecycle = ServiceLifecycle::default();
     let worker_shutdown = lifecycle.stop_workers.clone();
-    start_event_tasks(true, &lifecycle, std::future::pending, async move {
+    start_event_tasks(&lifecycle, std::future::pending, async move {
         worker_shutdown.cancelled().await
     });
     assert_eq!(lifecycle.consumers.len(), 1);

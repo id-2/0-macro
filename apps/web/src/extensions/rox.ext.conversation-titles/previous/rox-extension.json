@@ -1,0 +1,154 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.ext.conversation-titles",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "sparkles",
+    "categories": ["agents", "conversations"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "command": "refresh-title" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop", "ios", "android"],
+  "locales": { "namespace": "extConversationTitles", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "eventHandler",
+      "id": "on-turn-finished",
+      "events": ["session.turn-finished"],
+      "runsOn": "server",
+      "handler": "onTurnFinished"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "retitle-sweep",
+      "everySeconds": 300,
+      "requires": ["sessions.read", "sessions.write", "model.call"],
+      "handler": "runRetitleSweep"
+    },
+    {
+      "kind": "command",
+      "id": "refresh-title",
+      "titleKey": "command_refresh_title",
+      "keywordKeys": ["keyword_title", "keyword_rename"],
+      "handler": "refreshTitleCommand"
+    },
+    {
+      "kind": "objectAction",
+      "id": "pin-title",
+      "titleKey": "action_pin_title",
+      "objectTypes": ["agent-session"],
+      "selection": "single",
+      "icon": "pin",
+      "handler": "pinTitleAction"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-updated",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "sessions.write",
+      "reasonKey": "perm_sessions_write_reason",
+      "scope": { "kind": "entities", "objectTypes": ["agent-session"] }
+    },
+    {
+      "capability": "model.call",
+      "reasonKey": "perm_model_call_reason",
+      "scope": { "kind": "entities", "objectTypes": ["agent-session"] }
+    }
+  ],
+  "settings": [
+    {
+      "type": "number",
+      "key": "target-words",
+      "labelKey": "setting_target-words_label",
+      "descriptionKey": "setting_target-words_help",
+      "min": 1,
+      "max": 20,
+      "default": 5
+    },
+    {
+      "type": "number",
+      "key": "target-cjk-characters",
+      "labelKey": "setting_target-cjk-characters_label",
+      "descriptionKey": "setting_target-cjk-characters_help",
+      "min": 2,
+      "max": 40,
+      "default": 10
+    },
+    {
+      "type": "number",
+      "key": "max-input-bytes",
+      "labelKey": "setting_max-input-bytes_label",
+      "descriptionKey": "setting_max-input-bytes_help",
+      "min": 256,
+      "max": 32768,
+      "default": 4096
+    },
+    {
+      "type": "number",
+      "key": "max-output-tokens",
+      "labelKey": "setting_max-output-tokens_label",
+      "descriptionKey": "setting_max-output-tokens_help",
+      "min": 8,
+      "max": 128,
+      "default": 64
+    },
+    {
+      "type": "number",
+      "key": "timeout-ms",
+      "labelKey": "setting_timeout-ms_label",
+      "descriptionKey": "setting_timeout-ms_help",
+      "min": 1000,
+      "max": 60000,
+      "default": 60000
+    },
+    {
+      "type": "enum",
+      "key": "scope",
+      "labelKey": "setting_scope_label",
+      "descriptionKey": "setting_scope_help",
+      "options": [
+        { "value": "classic-chats", "labelKey": "setting_scope_classic" },
+        { "value": "classic-chats-and-sessions", "labelKey": "setting_scope_all" }
+      ],
+      "default": "classic-chats"
+    }
+  ],
+  "limits": { "backgroundTaskTimeoutMs": 60000 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/session-titles-bundle",
+      "license": "MIT"
+    }
+  }
+}

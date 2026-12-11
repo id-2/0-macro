@@ -253,8 +253,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   host.githubLinked = true;
   host.flags = new Set([
-    'enable-event-routines',
-    'enable-routine-starter-templates',
+    'enable-event-routines-v2',
+    'enable-routine-starter-templates-v2',
   ]);
   localStorage.clear();
   setCatalogState('success');
@@ -807,7 +807,7 @@ describe('routine composer execution selection', () => {
   });
 
   it('offers only schedules without the event routines flag', async () => {
-    host.flags.delete('enable-event-routines');
+    host.flags.delete('enable-event-routines-v2');
     await mount();
     inputPrompt();
     press(screen.getByRole('button', { name: 'Add trigger' }), 'Enter');
@@ -985,7 +985,7 @@ describe('new routine', () => {
   });
 
   it('offers no templates while Rox’s templates are flagged off', async () => {
-    host.flags.delete('enable-routine-starter-templates');
+    host.flags.delete('enable-routine-starter-templates-v2');
     openNewRoutine();
     await screen.findByRole('button', { name: 'Start fresh' });
     expect(screen.queryByRole('region', { name: 'Templates' })).toBeNull();
@@ -1103,7 +1103,7 @@ describe('new routine drafting in the background', () => {
   }
 
   beforeEach(() => {
-    host.flags.add('enable-routine-background-drafts');
+    host.flags.add('enable-routine-background-drafts-v2');
     queryClient.clear();
     server = [];
     id = `draft-${++count}`;

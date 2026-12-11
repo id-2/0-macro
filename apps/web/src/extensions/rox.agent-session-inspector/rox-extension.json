@@ -1,0 +1,127 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.agent-session-inspector",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "bug",
+    "categories": ["agents", "observability"]
+  },
+  "listing": {
+    "taskKey": "listing_task",
+    "exampleKey": "listing_example",
+    "capabilityKeys": ["cap_events_log", "cap_statistics", "cap_redacted_export"],
+    "keywordKeys": ["keyword_inspector", "keyword_diagnostics", "keyword_statistics"],
+    "firstRun": { "labelKey": "listing_first_run", "panel": "inspector" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extAgentSessionInspector", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "inspector",
+      "titleKey": "panel_inspector",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session"],
+      "icon": "bug",
+      "handler": "inspectorPanel"
+    },
+    {
+      "kind": "objectAction",
+      "id": "open-in-inspector",
+      "titleKey": "action_open_inspector",
+      "objectTypes": ["agent-session"],
+      "selection": "single",
+      "icon": "bug",
+      "handler": "openInInspectorAction"
+    },
+    {
+      "kind": "command",
+      "id": "export-session-diagnostics",
+      "titleKey": "command_export_diagnostics",
+      "keywordKeys": ["keyword_inspector", "keyword_diagnostics"],
+      "handler": "exportDiagnosticsCommand"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "inspect-session",
+      "titleKey": "tool_inspect_session_title",
+      "description": "Inspect redacted events, failures and per-turn statistics of a visible agent session. Never exposes secret markers or foreign sessions.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": { "type": "string", "minLength": 1, "maxLength": 64 },
+          "typeFilter": { "type": "string", "maxLength": 100 },
+          "failuresOnly": { "type": "boolean" }
+        },
+        "required": ["sessionId"],
+        "additionalProperties": false
+      },
+      "requires": ["sessions.read"],
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 65536 },
+      "handler": "toolInspectSession"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "inspector-live-refresh",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "default-view",
+      "labelKey": "setting_default-view_label",
+      "descriptionKey": "setting_default-view_help",
+      "options": [
+        { "value": "events", "labelKey": "view_events" },
+        { "value": "statistics", "labelKey": "view_statistics" }
+      ],
+      "default": "events"
+    },
+    {
+      "type": "string",
+      "key": "extra-redaction-patterns",
+      "labelKey": "setting_extra-redaction-patterns_label",
+      "descriptionKey": "setting_extra-redaction-patterns_help",
+      "maxLength": 1000,
+      "default": ""
+    }
+  ],
+  "limits": {
+    "eventHandlerTimeoutMs": 5000,
+    "storageBytes": 524288
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/inspector-profile",
+      "license": "MIT"
+    }
+  }
+}

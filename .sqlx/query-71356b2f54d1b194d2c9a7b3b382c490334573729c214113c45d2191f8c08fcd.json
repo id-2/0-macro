@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                   SELECT 1\n                   FROM entity_access ea\n                   WHERE ea.entity_id = $1\n                     AND ea.entity_type = $2\n                     AND (\n                         ea.source_id = $3\n                         OR ea.source_id IN (\n                             SELECT tu.team_id::text FROM team_user tu WHERE tu.user_id = $3\n                         )\n                         OR ea.source_id IN (\n                             SELECT cp.channel_id::text\n                             FROM comms_channel_participants cp\n                             WHERE cp.user_id = $3 AND cp.left_at IS NULL\n                         )\n                     )\n                     AND (NOT $4::boolean OR ea.access_level::text IN ('edit', 'owner'))\n               ) AS \"allowed!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "allowed!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Bool"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "71356b2f54d1b194d2c9a7b3b382c490334573729c214113c45d2191f8c08fcd"
+}

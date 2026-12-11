@@ -54,6 +54,7 @@ import SearchIcon from '@icon/system/regular/magnifying-glass.svg';
 import PaperPlaneTiltIcon from '@icon/system/regular/paper-plane-tilt.svg';
 import PlugIcon from '@icon/system/regular/plug.svg';
 import ActivityIcon from '@icon/system/regular/pulse.svg';
+import PuzzlePieceIcon from '@icon/system/regular/puzzle-piece.svg';
 import { ContextMenu } from '@kobalte/core/context-menu';
 import { cn } from '@ui';
 import {
@@ -435,6 +436,19 @@ const EXTERNAL_LINK: SidebarItem = {
   hotkeyToken: TOKENS.sidebar.goTo.external,
 };
 
+const EXTENSIONS_LINK: SidebarItem = {
+  id: 'extensions',
+  get label() {
+    return t('extensions.title');
+  },
+  href: '/extensions',
+  icon: PuzzlePieceIcon,
+  // `e` and `x` are taken; `p` (plug-in) was free. Also gives the palette its
+  // "Go to Extensions" command through `GoToHotkeys`.
+  hotkey: 'p',
+  hotkeyToken: TOKENS.sidebar.goTo.extensions,
+};
+
 /**
  * Assemble the ordered sidebar link list: the static links plus the
  * flag-gated Notifications, Recent, Activity, Calls, Reviews,
@@ -489,6 +503,9 @@ export const buildSidebarLinks = (
   }
 
   if (showExternal) links = [...links, EXTERNAL_LINK];
+
+  // Extensions has no gate: it closes the list for everyone.
+  links = [...links, EXTENSIONS_LINK];
 
   return links;
 };

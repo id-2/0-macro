@@ -2,10 +2,10 @@
 export function useFeatureFlag(flag?: { key: string }) {
   return () => ({
     enabled:
-      flag?.key === 'enable-universal-input' &&
+      flag?.key === 'enable-universal-input-v2' &&
       new URLSearchParams(window.location.search).has('eligible') &&
       !(
-        flag?.key === 'enable-universal-input' &&
+        flag?.key === 'enable-universal-input-v2' &&
         new URLSearchParams(window.location.search).has('no-universal')
       ),
     loading: false,

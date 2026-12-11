@@ -1,0 +1,84 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.theme-check",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "palette",
+    "categories": ["appearance", "accessibility"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "theme-check" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extThemeCheck", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "theme-check",
+      "titleKey": "panel_theme_check",
+      "placement": "split",
+      "icon": "palette",
+      "handler": "themeCheckPanel"
+    },
+    {
+      "kind": "command",
+      "id": "open-theme-check",
+      "titleKey": "command_open_theme_check",
+      "handler": "openThemeCheck"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "profile.read",
+      "reasonKey": "perm_profile_read_reason",
+      "optional": true,
+      "scope": { "kind": "team" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "threshold",
+      "labelKey": "setting_threshold_label",
+      "options": [
+        { "value": "aa-45", "labelKey": "setting_threshold_aa45" },
+        { "value": "aaa-70", "labelKey": "setting_threshold_aaa70" }
+      ],
+      "default": "aa-45"
+    },
+    {
+      "type": "boolean",
+      "key": "apply-preview-to-app",
+      "labelKey": "setting_apply-preview-to-app_label",
+      "descriptionKey": "setting_apply-preview-to-app_help",
+      "default": false
+    }
+  ],
+  "limits": { "storageBytes": 524288 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/get-bb/bb",
+      "commit": "de268865a1507a54a0e82d00fd9f7da97aa0f4ae",
+      "path": "plugins/theme-preview",
+      "license": "MIT"
+    }
+  }
+}

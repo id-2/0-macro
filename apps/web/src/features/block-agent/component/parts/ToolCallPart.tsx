@@ -9,6 +9,7 @@
  * validates the payload. External servers never select Rox UI by name alone.
  */
 
+import { ExtensionChatCard } from '@app/lib/extension-host/views/extension-chat-card';
 import { hasToolRenderer } from '@core/component/AI/component/tool/handler';
 import { type JSX, Match, Show, Switch } from 'solid-js';
 import { isCodeModeSupportCall } from '../../state/code-mode-support';
@@ -36,6 +37,20 @@ import {
 } from './shared';
 import { TerminalToolCall } from './TerminalToolCall';
 import { UserToolCall } from './UserToolCall';
+
+/** Extracts an extension tool name from Rox's own MCP server or native toolset only. */
+function extensionToolName(name: ToolUsePart['name']): string {
+  if (name.kind === 'mcp' && name.server === 'macro') return name.tool;
+  if (name.kind === 'native' && name.name.startsWith('ext__')) return name.name;
+  return '';
+}
+
+/** Reads the turn number encoded in `ToolCallContext.messageId` (`<session>:<turn>:...`). */
+function turnFromMessageId(messageId: string): number {
+  const segment = messageId.split(':')[1] ?? '';
+  const parsed = Number.parseInt(segment, 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+}
 
 export function ToolCallPart(props: {
   part: ToolUsePart;
@@ -126,7 +141,24 @@ export function ToolCallPart(props: {
               props.part.name.server === 'macro' &&
               hasToolRenderer(props.part.name.tool)
             }
-            fallback={<ExchangeToolCall detail={detail()} common={common()} />}
+            fallback={
+              // Extension tools (`ext__<package>__<tool>`, served by Rox's
+              // own server) may have a package chat card; otherwise, and
+              // after disable, the generic exchange renders.
+              <ExtensionChatCard
+                callId={props.part.id}
+                sessionId={props.context.sessionId}
+                turn={turnFromMessageId(props.context.messageId)}
+                toolName={extensionToolName(props.part.name)}
+                input={detail().input}
+                output={detail().result ?? detail().output}
+                error={detail().error}
+                running={status() === 'running'}
+                fallback={
+                  <ExchangeToolCall detail={detail()} common={common()} />
+                }
+              />
+            }
           >
             <MacroToolCall
               detail={{

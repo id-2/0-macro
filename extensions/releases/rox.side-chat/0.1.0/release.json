@@ -1,0 +1,58 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "e291a655d931f5aa8e67e07f91cee3fb080a6d5f9c91aa1ed551387a1fe9fea3",
+    "size": 4258,
+    "unpackedSize": 12587
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:86f60decde95b9ac715597a8e3158cbba4a5b85863fc9dd8283cc5fd1d71142a",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extSideChat.ts",
+      "sha256": "e6a6070ae93528e1d473191f69c862f40554a4e9721963f68fc48ddc7f73fe27",
+      "size": 2881
+    },
+    {
+      "path": "locale/ru/ext-side-chat.json",
+      "sha256": "c71c85b23e156bd7ea55d56e2487f848ad081b89254a7fb334c511d80822feaa",
+      "size": 4113
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "bd7b0c87eb0d192cdcba1da6bd7039a938bfa8c6a4d481694b0579a47a02a9dc",
+      "size": 1469
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "3e8fcda36ce3df37d9e1f095ec0f305baea0813d5a47246e8ea1eea91db4ed05",
+      "size": 4124
+    }
+  ],
+  "id": "rox.side-chat",
+  "permissions": [
+    "sessions.read",
+    "sessions.start",
+    "sessions.write"
+  ],
+  "permissionsSha256": "3a9fca4b4c587fe432817de678cd013f802b4ff9d1e9e4ab2d613652181ce40e",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

@@ -237,9 +237,11 @@ tools/HTTP/GraphQL surfaces over them.
   `after`.
   Keep these contribution controls available to members denied CRM viewing,
   like mailbox consent; use membership authority without `check_access`.
-  Require `enable-crm-thread-exclusions` in the domain before set/clear, failing
-  closed when unavailable; keep rollout off until ingestion and Team email readers
-  understand exceptions. Keep `crm_email_thread_excluded`, the Team reader's
+  Read `enable-crm-thread-exclusions` in the domain before set/clear as a product
+  capability: only the provider's explicit `false` for
+  `enable-crm-thread-exclusions-v2` refuses; no gate, a failed load
+  and a missing key admit. Answer `false` in PostHog for a deployment whose
+  ingestion and Team email readers do not yet understand exceptions. Keep `crm_email_thread_excluded`, the Team reader's
   `ALLOWED` rule and the set-based interaction scan in parity.
   Another contributor's copy remains eligible. Restore queues backfill; exclusion
   preserves records and prior interaction dates, like personal blocked domains.

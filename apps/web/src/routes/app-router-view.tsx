@@ -56,6 +56,8 @@ import {
   DriveRouteView,
   EmailComposeRouteView,
   EmailDetailRouteView,
+  ExtensionRouteView,
+  ExtensionsRouteView,
   ExternalChatRouteView,
   ExternalRouteView,
   FoldersRouteView,
@@ -139,6 +141,8 @@ import {
   emailSignupCallbackRoute,
   emailSplitRoute,
   emailThreadRoute,
+  extensionsRoute,
+  extensionViewRoute,
   externalChatRoute,
   externalRoute,
   foldersRoute,
@@ -379,6 +383,8 @@ export function appRouteElements(): JSX.Element {
         <Route definition={forYouRoute} component={ForYouRouteView} />
         <Route definition={activityRoute} component={ActivityRouteView} />
         <Route definition={passwordsRoute} component={PasswordsRouteView} />
+        <Route definition={extensionsRoute} component={ExtensionsRouteView} />
+        <Route definition={extensionViewRoute} component={ExtensionRouteView} />
         <Route
           definition={notificationsRoute}
           component={NotificationsRouteView}

@@ -21,7 +21,6 @@ import { getPermissions } from '@core/component/SharePermissions';
 import { toast } from '@core/component/Toast/Toast';
 import { itemToBlockName, resolveBlockAlias } from '@core/constant/allBlocks';
 import {
-  enablePasswords,
   enableWhatsappLinked,
   isFeatureEnabled,
   USE_MACRO_PR_SUMMARY_BLOCK,
@@ -636,10 +635,6 @@ function getSupportedHandler(
         if (meta.tag !== 'password_access_requested') return null;
         // The request is answered in the item's pane in Passwords.
         return async (lm: SplitManager, newSplit: boolean = false) => {
-          if (!isFeatureEnabled(enablePasswords)) {
-            onApplied?.();
-            return;
-          }
           const content: SplitContent = {
             type: 'component',
             id: 'passwords',

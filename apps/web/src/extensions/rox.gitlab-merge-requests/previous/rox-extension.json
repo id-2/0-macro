@@ -1,0 +1,146 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.gitlab-merge-requests",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_readonly",
+    "icon": "git-merge",
+    "categories": ["git", "code"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extGitlabMergeRequests", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "gitlab-mr",
+      "titleKey": "panel_gitlab_mr",
+      "placement": "split",
+      "objectTypes": ["agent-session"],
+      "icon": "git-merge",
+      "handler": "gitlabMrPanel"
+    },
+    {
+      "kind": "objectAction",
+      "id": "open-merge-request",
+      "titleKey": "action_open_mr",
+      "objectTypes": ["agent-session"],
+      "selection": "single",
+      "handler": "openMergeRequestAction"
+    },
+    {
+      "kind": "objectAction",
+      "id": "start-session-in-worktree",
+      "titleKey": "action_start_worktree",
+      "objectTypes": ["agent-session"],
+      "selection": "single",
+      "handler": "startSessionInWorktreeAction"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "bind-mr-from-session",
+      "events": ["session.turn-finished"],
+      "runsOn": "server",
+      "handler": "onSessionTurnFinished"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "poll-mr-status",
+      "everySeconds": 60,
+      "requires": ["sessions.read"],
+      "handler": "pollMergeRequestStatus"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    }
+  ],
+  "permissions": [
+    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
+    {
+      "capability": "network.connect",
+      "reasonKey": "perm_network_connect_reason",
+      "optional": true,
+      "scope": { "kind": "hosts", "patterns": ["gitlab.com"] }
+    },
+    {
+      "capability": "secrets.use",
+      "reasonKey": "perm_secrets_use_reason",
+      "optional": true,
+      "scope": { "kind": "secretOperation" }
+    }
+  ],
+  "dependencies": [
+    {
+      "id": "rox.git-worktrees",
+      "version": { "min": "0.1.0", "below": "0.2.0" },
+      "optional": true
+    }
+  ],
+  "settings": [
+    {
+      "type": "json",
+      "key": "hosts",
+      "labelKey": "setting_hosts_label",
+      "descriptionKey": "setting_hosts_help",
+      "schema": {
+        "type": "array",
+        "items": { "type": "string" }
+      },
+      "default": ["gitlab.com"]
+    },
+    {
+      "type": "number",
+      "key": "timeout-ms",
+      "labelKey": "setting_timeout-ms_label",
+      "min": 1000,
+      "max": 120000,
+      "default": 30000
+    },
+    {
+      "type": "number",
+      "key": "max-output-bytes",
+      "labelKey": "setting_max-output-bytes_label",
+      "min": 65536,
+      "max": 16777216,
+      "default": 4194304
+    },
+    {
+      "type": "number",
+      "key": "status-batch-size",
+      "labelKey": "setting_status-batch-size_label",
+      "min": 1,
+      "max": 5,
+      "default": 1
+    },
+    {
+      "type": "number",
+      "key": "max-concurrent-requests",
+      "labelKey": "setting_max-concurrent-requests_label",
+      "min": 1,
+      "max": 16,
+      "default": 4
+    }
+  ],
+  "limits": { "backgroundTaskTimeoutMs": 30000 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/forge-bundle",
+      "license": "MIT"
+    }
+  }
+}

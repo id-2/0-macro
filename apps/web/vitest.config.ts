@@ -277,6 +277,22 @@ export default defineConfig({
         },
       },
       {
+        extends: './src/lib/core/vitest.config.ts',
+        test: {
+          environment: 'jsdom',
+          include: ['src/lib/extension-host/**/*.{test,spec}.{ts,tsx}'],
+          name: 'extension-host',
+        },
+      },
+      {
+        extends: './src/lib/core/vitest.config.ts',
+        test: {
+          environment: 'jsdom',
+          include: ['src/extensions/**/*.{test,spec}.{ts,tsx}'],
+          name: 'extensions',
+        },
+      },
+      {
         // App-shell and feature tests without a specialized environment.
         extends: './src/lib/core/vitest.config.ts',
         test: {

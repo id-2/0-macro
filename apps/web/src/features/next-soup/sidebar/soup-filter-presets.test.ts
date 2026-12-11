@@ -6,12 +6,12 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@core/constant/featureFlags', () => ({
   enableSupportedSoupForeignEntities: {
-    key: 'enable-supported-soup-foreign-entities',
+    key: 'enable-supported-soup-foreign-entities-v2',
   },
   isCalendarSearchUiEnabled: () => mocks.calendarSearchEnabled,
   isFeatureEnabled: (flag: { key?: string }) => {
     switch (flag.key) {
-      case 'enable-supported-soup-foreign-entities':
+      case 'enable-supported-soup-foreign-entities-v2':
         return false;
       default:
         return false;

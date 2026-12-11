@@ -11,6 +11,7 @@ import { usePendingNotificationNavigationEffect } from '@app/features/notificati
 import { RoutineDraftsHost } from '@app/features/routines/routine-drafts-host';
 import { SearchProvider } from '@app/features/soup/search/context';
 import { usePosthog } from '@app/lib/analytics/posthog';
+import { ExtensionHostProvider } from '@app/lib/extension-host/extension-host';
 import { useInterfaceLanguageSync } from '@app/lib/i18n/use-interface-language-sync';
 import { useCalendarCache } from '@app/lib/queries/calendar/graphql/use-calendar-cache';
 import { useInvalidateQueriesOnReconnect } from '@app/lib/queries/invalidate-on-reconnect';
@@ -115,7 +116,10 @@ function ConfiguredGlobalAppStateProvider(props: ParentProps) {
       notificationSource={notificationSource}
       blockOrchestrator={blockOrchestrator}
     >
-      {props.children}
+      {/* Built-in extensions: registries and activation. Loads no package code. */}
+      <ExtensionHostProvider notificationSource={notificationSource}>
+        {props.children}
+      </ExtensionHostProvider>
     </GlobalAppStateProvider>
   );
 }

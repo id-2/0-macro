@@ -1,0 +1,58 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "b31f0ae425c8206e814ed0469dc7e9355ba55edf55eabebc647467fa3a9eeede",
+    "size": 4507,
+    "unpackedSize": 14159
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:5ed9152731344776af71ff0ca37ba7ab582f01422f7e1505a4defe20923cd3e6",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extProjectMemory.ts",
+      "sha256": "b1aee8c4af9fe28957c7440caff98ffd43fbeb2a1fb936e292a8f025f14a1a1e",
+      "size": 2756
+    },
+    {
+      "path": "locale/ru/ext-project-memory.json",
+      "sha256": "f0cbfe8d351197c5467b2d923922ba69897cd82ce22914ae0448a79307523e7c",
+      "size": 4054
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "b6ea2f91e7afe3fb8ec8f57ef0cf098bbb19100655d81afe92ebcdc9a0cd43a0",
+      "size": 899
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "d74a0912df5f07851f169fd9a443d5485f7b96ea217576174c40d285690b7c91",
+      "size": 6450
+    }
+  ],
+  "id": "rox.project-memory",
+  "permissions": [
+    "documents.read",
+    "messages.read",
+    "sessions.read"
+  ],
+  "permissionsSha256": "2f2571b131d12254e925984e930b3d213449c97dca00441ba3e19740c4ecba64",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

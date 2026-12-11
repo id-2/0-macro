@@ -1,0 +1,142 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.ext.deepseek-chat-import",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "upload",
+    "categories": ["import", "documents"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "command": "open-import" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extDeepseekChatImport", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "command",
+      "id": "open-import",
+      "titleKey": "command_open_import",
+      "handler": "openImportCommand"
+    },
+    {
+      "kind": "objectAction",
+      "id": "sidebar-action",
+      "titleKey": "command_open_import",
+      "objectTypes": ["project"],
+      "selection": "single",
+      "handler": "sidebarImportAction"
+    },
+    {
+      "kind": "panel",
+      "id": "import-dialog",
+      "titleKey": "panel_import_title",
+      "placement": "split",
+      "icon": "upload",
+      "handler": "importDialogPanel"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "page_settings_title",
+      "handler": "importSettingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "import-status",
+      "titleKey": "tool_import_status_title",
+      "description": "Report the latest DeepSeek chat import run and how many conversations are recorded in the deduplication ledger. Read-only.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "requires": ["files.read"],
+      "limits": { "timeoutMs": 10000, "maxResultBytes": 16384 },
+      "handler": "toolImportStatus"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "import-gc",
+      "everySeconds": 3600,
+      "requires": ["files.read"],
+      "handler": "runImportTask"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "files.read",
+      "reasonKey": "perm_files_read_reason",
+      "scope": { "kind": "pathPrefix" }
+    },
+    {
+      "capability": "documents.write",
+      "reasonKey": "perm_documents_write_reason",
+      "scope": { "kind": "project" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "number",
+      "key": "max-sessions",
+      "labelKey": "setting_max_sessions_label",
+      "min": 1,
+      "max": 5000,
+      "default": 1000
+    },
+    {
+      "type": "number",
+      "key": "max-upload-bytes",
+      "labelKey": "setting_max_upload_bytes_label",
+      "min": 1024,
+      "max": 536870912,
+      "default": 536870912
+    },
+    {
+      "type": "number",
+      "key": "max-entry-bytes",
+      "labelKey": "setting_max_entry_bytes_label",
+      "min": 1024,
+      "max": 33554432,
+      "default": 33554432
+    },
+    {
+      "type": "number",
+      "key": "max-zip-entries",
+      "labelKey": "setting_max_zip_entries_label",
+      "min": 10,
+      "max": 100000,
+      "default": 100000
+    },
+    {
+      "type": "number",
+      "key": "max-title-chars",
+      "labelKey": "setting_max_title_chars_label",
+      "min": 10,
+      "max": 200,
+      "default": 100
+    }
+  ],
+  "limits": { "callsPerMinute": 120, "storageBytes": 4194304, "backgroundTaskTimeoutMs": 60000 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/deepseek-chat-import",
+      "license": "MIT"
+    }
+  }
+}

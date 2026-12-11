@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 
 use trigger_context::TriggerContext;
 use trigger_context::TriggerOrigin;
-use trigger_context::origin::{AgentActor, Caller, Lineage};
+use trigger_context::origin::{AgentActor, Caller, Lineage, Root};
 
 #[cfg(test)]
 mod test;
@@ -237,11 +237,20 @@ fn mentioned_origin(message: &MessagePostedMetadata) -> TriggerOrigin {
         return TriggerOrigin::Unknown;
     };
     let by = match message.sender.as_bot() {
-        Some(bot) => Caller::Agent(AgentActor {
-            bot: bot.bot_id(),
-            on_behalf_of: user,
-            lineage: Lineage::Unattributed,
-        }),
+        Some(bot) => {
+            let lineage = match message.acting_session_id {
+                Some(session) => Lineage::Session {
+                    session,
+                    root: Root::Person { user: user.clone() },
+                },
+                None => Lineage::Unattributed,
+            };
+            Caller::Agent(AgentActor {
+                bot: bot.bot_id(),
+                on_behalf_of: user,
+                lineage,
+            })
+        }
         None => Caller::Person { user },
     };
     TriggerOrigin::Mentioned {
@@ -620,6 +629,7 @@ pub fn posted_from_channel_event(posted: &ChannelMessagePostedMetadata) -> Messa
         root_id: posted.thread_id.unwrap_or(posted.message_id),
         sender: posted.sender.clone(),
         triggered_by: posted.triggered_by.clone(),
+        acting_session_id: None,
         content: posted.content.clone(),
         mentions: posted.mentions.clone(),
         attachments: posted

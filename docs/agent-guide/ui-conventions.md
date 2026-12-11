@@ -98,7 +98,7 @@ not change. Drive folders, tasks, skills, and internal descriptions do not have
 appearance editing.
 Document content titles have no leading icon or Add icon pill; use the header
 icon or More menu to edit appearance.
-Editing requires `enable-entity-appearance`; disabled or loading flags hide all
+Editing requires `enable-entity-appearance-v2`; disabled or loading flags hide all
 entry points, and disabling closes an open picker. Saved appearance remains
 visible, including public/read-only views; API/SDK access and permissions do not
 change. Development defaults on; `VITE_ENABLE_ENTITY_APPEARANCE` overrides it.

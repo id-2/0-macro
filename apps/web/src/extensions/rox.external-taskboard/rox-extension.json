@@ -1,0 +1,213 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.external-taskboard",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "kanban",
+    "categories": ["tasks", "integrations"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "external-board" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extExternalTaskboard", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "external-board",
+      "titleKey": "panel_board",
+      "placement": "rail",
+      "icon": "kanban",
+      "handler": "externalBoardPanel"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "objectAction",
+      "id": "link-source",
+      "titleKey": "action_link_source",
+      "objectTypes": ["project"],
+      "selection": "single",
+      "icon": "link",
+      "handler": "linkSource"
+    },
+    {
+      "kind": "command",
+      "id": "refresh-board",
+      "titleKey": "command_refresh",
+      "keywordKeys": ["keyword_taskboard", "keyword_kanban"],
+      "handler": "refreshBoard"
+    },
+    {
+      "kind": "agentTool",
+      "id": "taskboard-list",
+      "titleKey": "tool_list_title",
+      "description": "Read cached external tracker issues for the bound project across GitHub, GitLab, Gitea, Linear or Jira with status categories, pagination metadata and sync state.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projectId": { "type": "string", "minLength": 1, "maxLength": 120 },
+          "category": { "enum": ["backlog", "todo", "in_progress", "in_review", "done", "all"] },
+          "layout": { "enum": ["list", "board"] }
+        },
+        "required": ["projectId"],
+        "additionalProperties": false
+      },
+      "requires": ["tasks.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolTaskboardList"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "taskboard-sync",
+      "everySeconds": 600,
+      "requires": ["tasks.read"],
+      "handler": "runSync"
+    },
+    {
+      "kind": "executorAdapter",
+      "id": "taskboard-source",
+      "titleKey": "adapter_source_title",
+      "scheme": "taskboard-source",
+      "handler": "taskboardAdapter"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "tasks.read",
+      "reasonKey": "perm_tasks_read_reason",
+      "scope": { "kind": "project" }
+    },
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason",
+      "scope": { "kind": "team" }
+    },
+    {
+      "capability": "connections.use",
+      "reasonKey": "perm_connections_use_reason",
+      "optional": true,
+      "scope": { "kind": "connection" }
+    },
+    {
+      "capability": "network.connect",
+      "reasonKey": "perm_network_connect_reason",
+      "optional": true,
+      "scope": {
+        "kind": "hosts",
+        "patterns": ["api.github.com", "gitlab.com", "api.linear.app", "*.atlassian.net"]
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "source",
+      "labelKey": "setting_source_label",
+      "options": [
+        { "value": "github", "labelKey": "source_github" },
+        { "value": "gitlab", "labelKey": "source_gitlab" },
+        { "value": "gitea", "labelKey": "source_gitea" },
+        { "value": "linear", "labelKey": "source_linear" },
+        { "value": "jira", "labelKey": "source_jira" }
+      ],
+      "default": "github"
+    },
+    {
+      "type": "string",
+      "key": "github-repo",
+      "labelKey": "setting_github-repo_label",
+      "maxLength": 120,
+      "default": ""
+    },
+    {
+      "type": "string",
+      "key": "gitlab-project",
+      "labelKey": "setting_gitlab-project_label",
+      "maxLength": 200,
+      "default": ""
+    },
+    {
+      "type": "string",
+      "key": "gitea-repo",
+      "labelKey": "setting_gitea-repo_label",
+      "maxLength": 200,
+      "default": ""
+    },
+    {
+      "type": "string",
+      "key": "linear-team-key",
+      "labelKey": "setting_linear-team-key_label",
+      "maxLength": 64,
+      "default": ""
+    },
+    {
+      "type": "string",
+      "key": "jira-base-url",
+      "labelKey": "setting_jira-base-url_label",
+      "maxLength": 200,
+      "default": ""
+    },
+    {
+      "type": "string",
+      "key": "jira-project-key",
+      "labelKey": "setting_jira-project-key_label",
+      "maxLength": 64,
+      "default": ""
+    },
+    {
+      "type": "enum",
+      "key": "default-layout",
+      "labelKey": "setting_default-layout_label",
+      "options": [
+        { "value": "list", "labelKey": "layout_list" },
+        { "value": "board", "labelKey": "layout_board" }
+      ],
+      "default": "board"
+    },
+    {
+      "type": "number",
+      "key": "cache-ttl-minutes",
+      "labelKey": "setting_cache-ttl-minutes_label",
+      "min": 1,
+      "max": 1440,
+      "default": 10
+    },
+    {
+      "type": "number",
+      "key": "max-pages-per-sync",
+      "labelKey": "setting_max-pages-per-sync_label",
+      "min": 1,
+      "max": 50,
+      "default": 20
+    }
+  ],
+  "limits": { "backgroundTaskTimeoutMs": 60000 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/MateoCerquetella/bb-plugins",
+      "commit": "8a64e1361f77eaf172f6f24376d714f428451d96",
+      "path": "plugins/taskboard",
+      "license": "MIT"
+    }
+  }
+}

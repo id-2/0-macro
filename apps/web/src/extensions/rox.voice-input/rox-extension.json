@@ -1,0 +1,132 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.voice-input",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "mic",
+    "categories": ["input", "audio"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "command": "transcribe-file" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extVoiceInput", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "settingsPage",
+      "id": "voice-settings",
+      "titleKey": "panel_settings",
+      "handler": "voiceSettingsPage"
+    },
+    {
+      "kind": "command",
+      "id": "transcribe-file",
+      "titleKey": "command_transcribe_file",
+      "handler": "transcribeFile"
+    },
+    {
+      "kind": "objectAction",
+      "id": "dictate-draft",
+      "titleKey": "action_dictate",
+      "objectTypes": ["message"],
+      "selection": "single",
+      "icon": "mic",
+      "handler": "dictateDraft"
+    },
+    {
+      "kind": "executorAdapter",
+      "id": "local-recognizer",
+      "titleKey": "adapter_local_recognizer",
+      "scheme": "local-stt",
+      "handler": "localRecognizerAdapter"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "model-prepare",
+      "everySeconds": 3600,
+      "requires": [],
+      "handler": "prepareModel"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "files.read",
+      "reasonKey": "perm_files_read_reason",
+      "optional": true,
+      "scope": { "kind": "pathPrefix" }
+    },
+    {
+      "capability": "network.connect",
+      "reasonKey": "perm_network_connect_reason",
+      "optional": true,
+      "scope": { "kind": "hosts", "patterns": ["127.0.0.1", "api.rox.local"] }
+    },
+    {
+      "capability": "connections.use",
+      "reasonKey": "perm_connections_use_reason",
+      "optional": true,
+      "scope": { "kind": "connection" }
+    },
+    {
+      "capability": "profile.read",
+      "reasonKey": "perm_profile_read_reason",
+      "optional": true,
+      "scope": { "kind": "team" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "provider",
+      "labelKey": "setting_provider_label",
+      "options": [
+        { "value": "auto", "labelKey": "provider_auto" },
+        { "value": "local", "labelKey": "provider_local" },
+        { "value": "rox-cloud", "labelKey": "provider_cloud" }
+      ],
+      "default": "auto"
+    },
+    {
+      "type": "string",
+      "key": "language",
+      "labelKey": "setting_language_label",
+      "maxLength": 16,
+      "default": "auto"
+    },
+    {
+      "type": "string",
+      "key": "input-device-id",
+      "labelKey": "setting_device_label",
+      "maxLength": 120,
+      "default": "system-default"
+    },
+    {
+      "type": "boolean",
+      "key": "cloud-upload-consent",
+      "labelKey": "setting_cloud_consent_label",
+      "descriptionKey": "setting_cloud_consent_help",
+      "default": false
+    }
+  ],
+  "limits": { "backgroundTaskTimeoutMs": 60000 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/voice-input-bundle",
+      "license": "MIT"
+    }
+  }
+}

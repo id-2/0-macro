@@ -89,6 +89,7 @@ fn document_message(sender: ChannelSender<'static>) -> MessagePostedMetadata {
         root_id: Uuid::from_u128(2),
         sender,
         triggered_by: None,
+        acting_session_id: None,
         content: "@claude fix the tests".to_owned(),
         mentions: vec![],
         attachments: vec![],

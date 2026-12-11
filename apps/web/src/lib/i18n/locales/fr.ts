@@ -1,4 +1,5 @@
 import type { PartialDictionary } from '../dictionary';
+import { extensionNamespaces, settingsNavAdditions } from './extensions/fr';
 
 export default {
   channelLabels: {
@@ -764,6 +765,7 @@ export default {
     updateFailed: 'Impossible de mettre à jour la langue',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: 'Équipe',
     groupBlocks: 'Blocs',
     groupPersonal: 'Personnel',
@@ -956,4 +958,17 @@ export default {
     startedFrom: 'Démarré depuis {{origin}}',
     personal: 'Personnel',
   },
+  passwords: {
+    openTeamSettings: 'Ouvrir les paramètres de l’équipe',
+    noVaultTitle: 'Aucun coffre à ouvrir',
+    noVaultBody:
+      'Mots de passe ne dispose d’aucun coffre que ce compte peut ouvrir. Si vous devez y avoir accès, demandez à un administrateur d’équipe puis réessayez.',
+    providerUnavailableTitle: 'Le stockage des mots de passe est indisponible',
+    providerUnavailableBody:
+      'Mots de passe ne parvient pas à joindre son stockage sécurisé. Réessayez plus tard ou contactez l’administrateur de votre espace de travail si le problème persiste.',
+    loadFailedTitle: 'Impossible de charger Mots de passe',
+    loadFailedBody:
+      'Une erreur est survenue lors du chargement du coffre. Réessayez.',
+  },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

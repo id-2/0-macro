@@ -1,0 +1,49 @@
+# Notices for `rox.agent-session-inspector` (dossier D13)
+
+`rox.agent-session-inspector` (normalized from dossier id `rox.agent.session-inspector`
+to comply with P2 `PackageId` single-dot pattern `<publisher>.<name>`) is a clean
+Rox rewrite informed by:
+- Upstream repository: https://github.com/deepseek-ai/deepseek-harness
+- Upstream paths: `packages/experimental/inspector-profile`, `packages/experimental/session-inspector`, `packages/experimental/client-ui-stats`
+- Upstream package: `@deepseek-ai/dsh-experimental-inspector-profile@0.2.3-alpha.4`
+- Upstream author: DeepSeek (`Copyright (c) 2026 DeepSeek`)
+- Upstream commit SHA: `da0d9842537f4ce472691d53ad9467eaa5a0b0a8`
+- Upstream license: MIT (full license text in `LICENSE` in this directory and below)
+
+## List of changes for Rox
+
+| Rox file | Upstream concept | Mode / changes |
+|---|---|---|
+| `apps/web/src/extensions/rox.agent-session-inspector/core/redact.ts` | (new security layer) | Added strict structural stripping (`rawInput`, `rawOutput`, `_meta`, `headers`, `authorization`, `env`) and pattern scrubbing (`SECRET-MARKER-*`, tokens, keys, PEM, JWT, URL secrets). |
+| `apps/web/src/extensions/rox.agent-session-inspector/core/model.ts` | `session-inspector`, `client-ui-stats` | Rewritten in TypeScript over Rox redacted journal projection with `entity_access` check (`sessions.get`), turn/step grouping, case-insensitive type filter, failure locator, and per-turn statistics. |
+| `apps/web/src/extensions/rox.agent-session-inspector/core/export.ts` | (new) | Added explicit JSON diagnostics export with double-pass redaction. |
+| `apps/web/src/extensions/rox.agent-session-inspector/views.tsx` | React panels | Rewritten in SolidJS with Rox `t()` i18n and ARIA labels; stores UI preferences only (never persists session logs). |
+| `crates/extension_packages/src/agent_session_inspector/*` | (new server module) | Added Rust server module for `inspect-session` read-only tool with `session_get` access guard, deep redaction, and failure/statistics aggregation. |
+
+Explicitly dropped from upstream:
+- `@deepseek-ai/dsh-experimental-inspector` NodeJS/CDP inspector (`Runtime.evaluate` arbitrary code execution)
+- Unredacted `captureFetch: true` network capture
+- Packaged Chrome DevTools frontend third-party assets (`inspector/assets`)
+- DSH React DOM / Chat group inspection and brand `icon.svg`
+
+## MIT License
+
+Copyright (c) 2026 DeepSeek
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

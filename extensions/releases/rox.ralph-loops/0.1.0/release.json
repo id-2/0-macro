@@ -1,0 +1,61 @@
+{
+  "archive": {
+    "fileCount": 4,
+    "format": "tar.gz",
+    "sha256": "c669dd8dd79c3270b4254bdf66625ecdba4d1f2e6503ce74ddbeacef0fcdfc64",
+    "size": 5056,
+    "unpackedSize": 15912
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:2fe19c5512f76d7384b55c5b0d9de275f74cc1397ed2f59dfcf7413572c85f50",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extRalphLoops.ts",
+      "sha256": "b15989e503be79609529affcb38f6e4df4ef177e52b16ea1d795c0b8def75607",
+      "size": 3527
+    },
+    {
+      "path": "locale/ru/ext-ralph-loops.json",
+      "sha256": "351f1b38abb6d0dfc16146ce84a3d648d21adccd1456f01a29124e80353c8393",
+      "size": 5394
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "3ee00ba457ebdbb90373c29ba4ed6fd791c25d52cd2980552bf038f8168ee284",
+      "size": 1754
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "aa7f1c11058fece98ab13443306ee9e7e9cc96fd51e281d5edba9f901d1bc1a4",
+      "size": 5237
+    }
+  ],
+  "id": "rox.ralph-loops",
+  "permissions": [
+    "agents.delegate",
+    "sessions.read",
+    "sessions.start",
+    "sessions.write"
+  ],
+  "permissionsSha256": "7e16134798c8308444685b9e12dfe0cdc31fe7549deafaa29eb8bd4e9b3c035c",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.0"
+}

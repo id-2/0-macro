@@ -1149,12 +1149,20 @@ fn bring_up_infra(
     // OpenSearch (HTTP) have patient ones, so this blocks until they genuinely
     // accept connections — not just an open port (Docker's proxy accepts before
     // the server is ready, which is why a plain TCP probe let sqlx hit a
-    // not-ready Postgres). Redis + LocalStack have no healthcheck, so `--wait`
-    // only confirms "running"; LocalStack readiness is polled below. FusionAuth
-    // is deliberately excluded — its healthcheck gives up (5 retries) long before
-    // its ~minute kickstart finishes, so it's started + polled separately.
+    // not-ready Postgres). Redis, LocalStack, and MinIO have no healthcheck, so
+    // `--wait` only confirms "running"; LocalStack + MinIO readiness are polled
+    // below. FusionAuth is deliberately excluded — its healthcheck gives up
+    // (5 retries) long before its ~minute kickstart finishes, so it's started +
+    // polled separately.
     let waited: &[&str] = if spec.runs_local_infra {
-        &["postgres", "redis", "search", "kafka", "localstack"]
+        &[
+            "postgres",
+            "redis",
+            "search",
+            "kafka",
+            "localstack",
+            "minio",
+        ]
     } else {
         &["redis", "kafka", "localstack"]
     };
@@ -1300,8 +1308,7 @@ fn ensure_tracing_backend(stage: &Stage, backend: cli::TracesBackend) -> Result<
     // does not start the forwarder and does not set a copy endpoint. Nothing
     // here writes `services = true`.
     let env: &[(&str, &str)] = &[];
-    let start =
-        || start_global_compose_service(stage, profile, service, "trace collector", env);
+    let start = || start_global_compose_service(stage, profile, service, "trace collector", env);
     let started = match collector_action(otlp_port_holder().as_deref(), service) {
         CollectorAction::Reuse(name) => {
             // Never `up` a running collector: Compose would recreate it

@@ -1,0 +1,332 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.work-progress",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "version": "0.1.0",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "list-tree",
+    "categories": [
+      "agents",
+      "reporting"
+    ]
+  },
+  "listing": {
+    "firstRun": {
+      "labelKey": "listing_first_run",
+      "panel": "progress"
+    }
+  },
+  "compatibility": {
+    "rox": {
+      "min": "2026.4.28.0",
+      "below": "2027.1.0.0"
+    },
+    "sdk": {
+      "min": "0.1.0",
+      "below": "0.2.0"
+    }
+  },
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "locales": {
+    "namespace": "extWorkProgress",
+    "supported": [
+      "en",
+      "ru"
+    ]
+  },
+  "execution": {
+    "kind": "bundled",
+    "web": true,
+    "server": true
+  },
+  "parts": [
+    {
+      "id": "reports",
+      "titleKey": "part_reports",
+      "enabledByDefault": false
+    }
+  ],
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "progress",
+      "titleKey": "panel_progress",
+      "placement": "side-panel",
+      "objectTypes": [
+        "agent-session"
+      ],
+      "icon": "list-tree",
+      "handler": "progressPanel"
+    },
+    {
+      "kind": "chatCard",
+      "id": "plan-card",
+      "tool": "progress-plan",
+      "render": "component",
+      "handler": "progressCard"
+    },
+    {
+      "kind": "chatCard",
+      "id": "update-card",
+      "tool": "progress-update",
+      "render": "component",
+      "handler": "progressCard"
+    },
+    {
+      "kind": "command",
+      "id": "open-panel",
+      "titleKey": "command_open_panel",
+      "handler": "openPanel"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "progress-plan",
+      "titleKey": "tool_progress_plan_title",
+      "description": "Publish or extend the task tree of the current session. Give every task an id, a title, an optional parent id and an optional weight from 1 to 100. Existing ids keep their status; new tasks start as pending. Call it once at the start of the work and again when the plan grows.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "tasks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 500,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._-]{1,64}$"
+                },
+                "parent": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._-]{1,64}$"
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 200
+                },
+                "weight": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                }
+              },
+              "required": [
+                "id",
+                "title"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "tasks"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "sessions.read"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolProgressPlan"
+    },
+    {
+      "kind": "agentTool",
+      "id": "progress-update",
+      "titleKey": "tool_progress_update_title",
+      "description": "Set the status of leaf tasks of the current session's task tree: pending, active, done, blocked or retired. Blocked and retired need a note. A group's status follows its children. The whole batch is applied or nothing is; a repeated call changes nothing.",
+      "hint": "write",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "updates": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9._-]{1,64}$"
+                },
+                "status": {
+                  "enum": [
+                    "pending",
+                    "active",
+                    "done",
+                    "blocked",
+                    "retired"
+                  ]
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 500
+                }
+              },
+              "required": [
+                "id",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "updates"
+        ],
+        "additionalProperties": false
+      },
+      "requires": [
+        "sessions.read"
+      ],
+      "alwaysListed": true,
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolProgressUpdate"
+    },
+    {
+      "kind": "agentTool",
+      "id": "progress-read",
+      "titleKey": "tool_progress_read_title",
+      "description": "Return the task tree of a session with weighted progress: the current session when sessionId is absent, or another session the user can open.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "additionalProperties": false
+      },
+      "requires": [
+        "sessions.read"
+      ],
+      "limits": {
+        "timeoutMs": 10000,
+        "maxResultBytes": 65536
+      },
+      "handler": "toolProgressRead"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "plan-mirror",
+      "events": [
+        "session.plan-updated"
+      ],
+      "runsOn": "server",
+      "handler": "onSessionChange"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "panel-refresh",
+      "events": [
+        "session.updated"
+      ],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    },
+    {
+      "kind": "backgroundTask",
+      "id": "report-timer",
+      "part": "reports",
+      "everySeconds": 900,
+      "requires": [
+        "sessions.read",
+        "model.call"
+      ],
+      "handler": "runReports"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_sessions_read_reason"
+    },
+    {
+      "capability": "model.call",
+      "reasonKey": "perm_model_call_reason",
+      "scope": {
+        "kind": "entities",
+        "objectTypes": [
+          "agent-session"
+        ]
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "string",
+      "key": "report-intervals",
+      "labelKey": "setting_report-intervals_label",
+      "descriptionKey": "setting_report-intervals_help",
+      "maxLength": 60,
+      "default": "15, 60, 240"
+    },
+    {
+      "type": "number",
+      "key": "max-tasks",
+      "labelKey": "setting_max-tasks_label",
+      "descriptionKey": "setting_max-tasks_help",
+      "min": 1,
+      "max": 1000,
+      "default": 500
+    },
+    {
+      "type": "boolean",
+      "key": "auto-open",
+      "labelKey": "setting_auto-open_label",
+      "default": true
+    }
+  ],
+  "limits": {
+    "backgroundTaskTimeoutMs": 60000
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/timeline",
+      "license": "MIT"
+    }
+  }
+}

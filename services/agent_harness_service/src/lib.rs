@@ -177,7 +177,7 @@ use mcp_client::domain::models::AesKey;
 use mcp_client::outbound::NativeServerStore;
 use mcp_client::outbound::pg_server_repo::PgServerRepo;
 use model_providers::{
-    CursorModels, InMemoryModels, RoxdModels, PgKnownModels, VisibleHarnessAccess,
+    CursorModels, InMemoryModels, PgKnownModels, RoxdModels, VisibleHarnessAccess,
 };
 use permission_policy::PgPermissionPolicySource;
 use pipedream_mcp::outbound::api::{PipedreamClient, PipedreamConfig};
@@ -859,15 +859,11 @@ pub async fn run() -> anyhow::Result<()> {
         event_broker_tracker.clone(),
         service_shutdown.clone(),
         public_code_mode,
-        feature_flags
-            .clone()
-            .map(|flags| {
-                anthropic_gateway::brain::BrainRollout::new(
-                    agent_credentials::rollout::PgAgentCreators::new(pool.clone()),
-                    flags,
-                )
-            })
-            .unwrap_or_default(),
+        // Without a PostHog key every known agent teammate is served.
+        anthropic_gateway::brain::BrainRollout::with_provider(
+            agent_credentials::rollout::PgAgentCreators::new(pool.clone()),
+            feature_flags.clone(),
+        ),
     )
     .await
     .context("failed to compose public MCP")?;
@@ -1441,17 +1437,12 @@ pub async fn run() -> anyhow::Result<()> {
     let brains: Arc<dyn anthropic_gateway::brain::BrainAuthenticator> = Arc::new(
         anthropic_gateway::brain::PgBrainAuthenticator::new(pool.clone()),
     );
-    // Both brain routes serve only agents with agent teammates on for their
-    // creator.
-    let brain_rollout = feature_flags
-        .clone()
-        .map(|flags| {
-            anthropic_gateway::brain::BrainRollout::new(
-                agent_credentials::rollout::PgAgentCreators::new(pool.clone()),
-                flags,
-            )
-        })
-        .unwrap_or_default();
+    // Both brain routes serve agent teammates unless PostHog answers `false`
+    // for their creator. Without a PostHog key every known agent is served.
+    let brain_rollout = anthropic_gateway::brain::BrainRollout::with_provider(
+        agent_credentials::rollout::PgAgentCreators::new(pool.clone()),
+        feature_flags.clone(),
+    );
     let speech = Arc::new(speech_gateway::SpeechGateway::new(
         brains.clone(),
         brain_rollout.clone(),
@@ -1696,8 +1687,7 @@ pub async fn run() -> anyhow::Result<()> {
         }
     });
     let model_probe_timeout = std::time::Duration::from_secs(10);
-    let roxd_models =
-        RoxdModels::new(Arc::clone(&runtimes), redis.clone(), model_probe_timeout);
+    let roxd_models = RoxdModels::new(Arc::clone(&runtimes), redis.clone(), model_probe_timeout);
 
     // Capture only the session's linked GitHub pull request, for every harness.
     let changes_extractor = PullRequestChanges::new(GithubPullRequestChangesetStore::new(
@@ -1984,7 +1974,8 @@ pub async fn run() -> anyhow::Result<()> {
         )),
         _ => None,
     };
-    // Auto mode is limited to users with `enable-composer-auto-mode`.
+    // Auto mode is on unless PostHog answers `false` for the user under
+    // `enable-composer-auto-mode-v2`. Without a PostHog key it is on for everyone.
     let mode_flags = config
         .posthog_api_key
         .value()

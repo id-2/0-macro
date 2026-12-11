@@ -1,26 +1,9 @@
-//! The runtime gateway: where user-run harnesses dial in to serve their agents.
+//! The runtime gateway: where user-run harnesses dial in to serve their agents
+//! and session-independent executor lease channels.
 //!
 //! `GET /runtime/ws`, authenticated with the harness credential header
-//! (`x-macro-harness-token`) - a WebSocket upgrade is an ordinary HTTP request,
-//! and every runtime dialing in is a real client that can set headers.
-//!
-//! One connection per harness, not per bot or per session. ACP initializes per
-//! connection and carries a `sessionId` on every session-scoped method, so one
-//! socket and one harness process serve every session of every agent bound to
-//! the harness. Which sessions those are is not something the dial declares:
-//! the runtime dials once, and sessions are bound to the connection as work
-//! arrives for them. The registry initializes each dial and calls ACP
-//! `session/list`, and the harness loads the sessions listed; any other
-//! session prompted after a reconnect restores itself on the way.
-//!
-//! The token is the whole gate: a valid, unrevoked credential on a live
-//! (undeleted) harness is exactly what the authorizer verifies, so a revoked
-//! harness fails authentication rather than a later fact check.
-//!
-//! Every accepted dial costs this replica a handshake, `session/list` and a
-//! reattach of the sessions listed, so a harness stuck in a redial loop is
-//! refused before the upgrade by its [`DialBudget`]: `429 Too Many Requests`
-//! with `Retry-After`.
+//! (`x-macro-harness-token`) and capability negotiation header
+//! (`x-macro-runtime-accepts`).
 
 use std::collections::HashMap;
 use std::num::NonZeroU32;
@@ -28,7 +11,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use agent_runtime_protocol::domain::schema::v0::{
-    ACCEPTS_AGENTS_CHANGED, RUNTIME_ACCEPTS_HEADER, ToRuntimeMessage, ToServerMessage,
+    ACCEPTS_AGENTS_CHANGED, ExecutorCapabilities, RUNTIME_ACCEPTS_HEADER, ToRuntimeMessage,
+    ToServerMessage,
 };
 use agent_runtime_protocol::outbound::websocket::connect_socket;
 use axum::Router;
@@ -50,7 +34,8 @@ use crate::outbound::runtime_registry::{RuntimeAccepts, RuntimeRegistry};
 #[cfg(test)]
 mod test;
 
-/// The sending half of an accepted dial, shared by every session on it.
+/// The sending half of an accepted dial, shared by every session and executor
+/// lease channel on it.
 pub type GatewaySender = tokio::sync::mpsc::UnboundedSender<ToRuntimeMessage>;
 
 /// State for the runtime gateway route.
@@ -117,6 +102,7 @@ where
         harness = %caller.authorization.harness_id,
         agent.runtime.dial_outcome = tracing::field::Empty,
         agent.runtime.dial_retry_after_seconds = tracing::field::Empty,
+        agent.runtime.accepts_leases = tracing::field::Empty,
     )
 )]
 async fn dial_handler<Auth>(
@@ -156,35 +142,50 @@ where
 
     let runtimes = Arc::clone(&state.runtimes);
     let accepts = runtime_accepts(&headers);
+    span.record("agent.runtime.accepts_leases", accepts.executor.leases);
     ws.on_upgrade(move |socket| {
         async move {
             let transport = connect_socket::<ToRuntimeMessage, ToServerMessage>(socket);
             // Last dial wins. A runtime that redials has lost its old socket
             // whether or not this side has noticed, so displacing is the only
-            // answer that lets it recover.
+            // answer that lets it recover. Executor lease channels bound to
+            // the displaced RuntimeConnectionId fail closed with `lease_stale`.
             runtimes.attach_accepting(harness, transport, accepts);
-            tracing::info!(%harness, "a runtime dialed in");
+            tracing::info!(
+                %harness,
+                leases = accepts.executor.leases,
+                files = accepts.executor.files,
+                terminal = accepts.executor.terminal,
+                worktree = accepts.executor.worktree,
+                provider_cli = accepts.executor.provider_cli,
+                browser = accepts.executor.browser,
+                ssh_env = accepts.executor.ssh_env,
+                desktop_cua = accepts.executor.desktop_cua,
+                "a runtime dialed in"
+            );
         }
         .instrument(span)
     })
 }
 
-/// The optional messages the dialing runtime listed in
-/// [`RUNTIME_ACCEPTS_HEADER`]. Runtimes that predate the header list none.
-fn runtime_accepts(headers: &HeaderMap) -> RuntimeAccepts {
-    let listed = headers
+/// The optional messages and executor capabilities the dialing runtime listed
+/// in [`RUNTIME_ACCEPTS_HEADER`]. Runtimes that predate the header list none.
+pub(crate) fn runtime_accepts(headers: &HeaderMap) -> RuntimeAccepts {
+    let tokens: Vec<&str> = headers
         .get_all(RUNTIME_ACCEPTS_HEADER)
         .iter()
         .filter_map(|value| value.to_str().ok())
         .flat_map(|value| value.split(','))
-        .map(str::trim);
-    let mut accepts = RuntimeAccepts::default();
-    for message in listed {
-        if message == ACCEPTS_AGENTS_CHANGED {
-            accepts.agents_changed = true;
-        }
+        .map(str::trim)
+        .filter(|token| !token.is_empty())
+        .collect();
+
+    let agents_changed = tokens.contains(&ACCEPTS_AGENTS_CHANGED);
+    let executor = ExecutorCapabilities::from_header_tokens(tokens.iter().copied());
+    RuntimeAccepts {
+        agents_changed,
+        executor,
     }
-    accepts
 }
 
 /// What the gateway did with a dial, as recorded on its span.
@@ -231,18 +232,10 @@ pub enum DialAdmission {
 
 /// A per-replica, in-memory dial budget per harness: `dials` per `window`,
 /// spent as a burst or spread out, refilling one dial every `window / dials`.
-///
-/// A generic cell rate algorithm: each harness keeps one instant, the time
-/// at which its budget would be full again, so memory is one entry per
-/// harness that dialed within the last window.
 #[derive(Debug)]
 pub struct DialBudget {
-    /// Time one dial takes to refill.
     interval: Duration,
-    /// How far ahead of now a harness's full-again time may run and still be
-    /// admitted: the burst beyond the first dial.
     tolerance: Duration,
-    /// Harnesses tracked at once; see [`MAX_TRACKED_HARNESSES`].
     max_tracked: usize,
     full_again: Mutex<HashMap<HarnessId, Instant>>,
 }
@@ -281,8 +274,6 @@ impl DialBudget {
         if full_again.len() >= self.max_tracked && !full_again.contains_key(&harness) {
             full_again.retain(|_, full| *full > now);
             if full_again.len() >= self.max_tracked {
-                // Every tracked harness dialed within the window; admit
-                // rather than refuse a harness for others' dials.
                 tracing::warn!(%harness, tracked = full_again.len(), "dial budget is full; admitting untracked");
                 return DialAdmission::Admitted;
             }

@@ -48,6 +48,7 @@ fn the_message_source_carries_the_persisted_parent_through() {
         root_id: Uuid::from_u128(2),
         sender: sender(),
         triggered_by: None,
+        acting_session_id: None,
         content: "@claude explain".to_owned(),
         mentions: vec![],
         attachments: vec![],
@@ -112,6 +113,7 @@ fn a_task_joining_a_project_decodes_as_a_project_addition() {
         actor_user_id: Some(user.clone()),
         actor: None,
         on_behalf_of: None,
+        acting_session_id: None,
         source: None,
         value: Some(PropertyValue::EntityRef(vec![EntityReference {
             entity_id: project.to_string(),
@@ -142,6 +144,7 @@ fn completed_bot_reply_mentions_reach_the_existing_trigger_path() {
         root_id: Uuid::from_u128(3),
         sender: ChannelSender::new_from_bot(bot_id::MACRO_NEW_BOT_ID),
         triggered_by: Some(sender().as_ref().to_owned()),
+        acting_session_id: None,
         content: "handoff".into(),
         mentions: vec![messages::domain::models::SimpleMention {
             entity_type: "bot".into(),

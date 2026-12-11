@@ -500,15 +500,15 @@ function DisplayResultsDemo() {
   );
 }
 
-const PRESENTED_VIEW: View = {
+const PRESENTED_VIEW = {
   title: 'Launch overview',
   widgets: [
     {
-      type: 'md',
+      type: 'md' as const,
       markdown: 'The checklist is ready. **Two steps remain before launch.**',
     },
     {
-      type: 'timeline',
+      type: 'timeline' as const,
       events: [
         {
           time: 'Today',
@@ -524,7 +524,7 @@ const PRESENTED_VIEW: View = {
       ],
     },
   ],
-};
+} satisfies View;
 
 /** The PresentView call the harness presents (`view_<id>`) for
  * `execution.views.present`. */

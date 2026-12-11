@@ -13,7 +13,7 @@ fn user(id: &str) -> MacroUserIdStr<'static> {
 
 fn rollout(on: bool) -> Result<FlagSnapshot, String> {
     Ok(FlagSnapshot::new([(
-        AGENT_TEAMMATES_FLAG.to_owned(),
+        AGENT_TEAMMATES_FLAG.into(),
         FlagValue::Boolean(on),
     )]))
 }
@@ -53,17 +53,39 @@ async fn an_agent_without_a_creator_is_off() {
 }
 
 #[tokio::test]
-async fn without_flags_or_when_they_fail_to_load_an_agent_is_off() {
+async fn without_a_flag_provider_an_invited_agent_is_on() {
     assert!(
-        !agent_teammates_enabled(
+        agent_teammates_enabled(
             &invited_by_creator(),
             None::<&FakeFeatureFlags>,
             &user(AGENT)
         )
         .await
     );
+}
 
+#[tokio::test]
+async fn without_a_flag_provider_an_agent_without_a_creator_is_still_off() {
+    assert!(
+        !agent_teammates_enabled(
+            &FakeAgentCreators::default(),
+            None::<&FakeFeatureFlags>,
+            &user(AGENT)
+        )
+        .await
+    );
+}
+
+#[tokio::test]
+async fn when_the_creators_flags_fail_to_load_an_agent_is_on() {
     let mut failing = FakeFeatureFlags::default();
     failing.set(user(CREATOR), Err("PostHog is down".to_owned()));
-    assert!(!agent_teammates_enabled(&invited_by_creator(), Some(&failing), &user(AGENT)).await);
+    assert!(agent_teammates_enabled(&invited_by_creator(), Some(&failing), &user(AGENT)).await);
+}
+
+#[tokio::test]
+async fn when_the_provider_does_not_know_the_key_an_agent_is_on() {
+    let mut flags = FakeFeatureFlags::default();
+    flags.set(user(CREATOR), Ok(FlagSnapshot::default()));
+    assert!(agent_teammates_enabled(&invited_by_creator(), Some(&flags), &user(AGENT)).await);
 }

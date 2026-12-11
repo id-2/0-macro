@@ -1,0 +1,43 @@
+# Notices for `rox.agent-traces`
+
+`rox.agent-traces` adapts `bb-plugin-agent-traces` 1.0.0 from:
+- Upstream repository: https://github.com/charpeni/bb-plugins (path `plugins/agent-traces`)
+- Upstream author: Nicolas Charpentier (`Copyright (c) 2026 Nicolas Charpentier`)
+- Upstream commit SHA: `3857b64acb859ac7d4d3273a753af83d731ba1ce`
+- Upstream license: MIT (covered by root `LICENSE` of the repository at that commit; full text in `LICENSE` in this directory and below)
+
+## List of changes for Rox
+
+| Rox file | Upstream file | Mode / changes |
+|---|---|---|
+| `apps/web/src/extensions/rox.agent-traces/core/breakdown.ts` | `breakdown.ts` | Ported under MIT. Kept sweep-line phase union (`laneBreakdown`, `turnStats`, `isToolCall`, `waitsOnUser`), added `findSlowestCall`, removed hardcoded English phase strings in favor of i18n keys. |
+| `apps/web/src/extensions/rox.agent-traces/core/insights.ts` | `insights.ts` | Ported under MIT. Renamed `threadId` fields to `sessionId`. |
+| `apps/web/src/extensions/rox.agent-traces/core/export.ts` | `otlp.ts`, `snapshot.ts` | Ported under MIT. Added mandatory `scrubText` redaction pass across all attributes/text, replaced `bb.*` attributes with `rox.*`, defaulted argument export to off. |
+| `apps/web/src/extensions/rox.agent-traces/core/redact.ts` | (new) | Added Contract v0.1 §19 secret scrubber (`[redacted]`) for UI and exports. |
+| `apps/web/src/extensions/rox.agent-traces/core/trace.ts` | `trace.ts` | Rewritten over Rox journal projection frames (`JournalFrame`). |
+| `apps/web/src/extensions/rox.agent-traces/views.tsx` | `waterfall.tsx`, `traces.tsx`, `compare.tsx` (React) | Rewritten in SolidJS with Rox `t()` i18n and ARIA labels. |
+| `crates/extension_packages/src/agent_traces/*` | `server.ts`, `otlp.ts`, `store.ts` | Rewritten in Rust for server-side `agent-traces` tool, turn-finished cache/auto-export gate, and Rust redaction engine. |
+
+Not ported: `assets/agent-traces.svg`, `screenshots/demo.gif`, React UI components, `bb agent-traces` CLI, unredacted export behavior.
+
+## MIT License
+
+Copyright (c) 2026 Nicolas Charpentier
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

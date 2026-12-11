@@ -1,0 +1,146 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.agent-graph",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "git-fork",
+    "categories": ["agents", "observability"]
+  },
+  "listing": {
+    "taskKey": "listing_task",
+    "exampleKey": "listing_example",
+    "capabilityKeys": ["cap_live_graph", "cap_jump_source", "cap_visibility_filter"],
+    "keywordKeys": ["keyword_graph", "keyword_subagents", "keyword_lineage"],
+    "firstRun": { "labelKey": "listing_first_run", "panel": "agent-graph-overview" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extAgentGraph", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "agent-graph",
+      "titleKey": "panel_graph",
+      "placement": "side-panel",
+      "objectTypes": ["agent-session", "task", "document"],
+      "icon": "git-fork",
+      "handler": "agentGraphPanel"
+    },
+    {
+      "kind": "panel",
+      "id": "agent-graph-overview",
+      "titleKey": "panel_overview",
+      "placement": "rail",
+      "icon": "git-fork",
+      "handler": "agentGraphOverviewPanel"
+    },
+    {
+      "kind": "objectAction",
+      "id": "open-graph",
+      "titleKey": "action_open_graph",
+      "objectTypes": ["agent-session", "task"],
+      "selection": "single",
+      "icon": "git-fork",
+      "handler": "openGraphAction"
+    },
+    {
+      "kind": "command",
+      "id": "open-agent-graph",
+      "titleKey": "command_open_graph",
+      "keywordKeys": ["keyword_graph", "keyword_subagents"],
+      "handler": "openGraphCommand"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "graph-live-sync",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "graph-server-ingest",
+      "events": [
+        "session.opened",
+        "session.turn-started",
+        "session.turn-finished",
+        "session.closed",
+        "task.linked"
+      ],
+      "runsOn": "server",
+      "handler": "onGraphEvent"
+    }
+  ],
+  "permissions": [
+    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
+    { "capability": "tasks.read", "reasonKey": "perm_tasks_read_reason" }
+  ],
+  "settings": [
+    {
+      "type": "number",
+      "key": "window-hours",
+      "labelKey": "setting_window-hours_label",
+      "descriptionKey": "setting_window-hours_help",
+      "min": 1,
+      "max": 168,
+      "default": 12
+    },
+    {
+      "type": "number",
+      "key": "max-sessions",
+      "labelKey": "setting_max-sessions_label",
+      "descriptionKey": "setting_max-sessions_help",
+      "min": 1,
+      "max": 100,
+      "default": 20
+    },
+    {
+      "type": "number",
+      "key": "turns-per-session",
+      "labelKey": "setting_turns-per-session_label",
+      "descriptionKey": "setting_turns-per-session_help",
+      "min": 1,
+      "max": 20,
+      "default": 3
+    },
+    {
+      "type": "enum",
+      "key": "color-by",
+      "labelKey": "setting_color-by_label",
+      "descriptionKey": "setting_color-by_help",
+      "options": [
+        { "value": "type", "labelKey": "setting_color-by_type" },
+        { "value": "status", "labelKey": "setting_color-by_status" }
+      ],
+      "default": "type"
+    }
+  ],
+  "limits": {
+    "eventHandlerTimeoutMs": 5000,
+    "storageBytes": 1048576
+  },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/nathancolgate/bb-plugin-agent-graph",
+      "commit": "da50e63e063a147aa57041aa9e4664cc4e2f6406",
+      "license": "MIT"
+    }
+  }
+}

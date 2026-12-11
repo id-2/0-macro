@@ -1,0 +1,163 @@
+/**
+ * Pure host rules: manifest checks, the error budget, object type mapping,
+ * identity keys and time caps. No Solid, no app imports.
+ */
+import { match, P } from 'ts-pattern';
+import type {
+  Contribution,
+  EffectiveSet,
+  EnabledPackage,
+  ExtensionErrorCode,
+  ExtensionModule,
+  HostEventTopic,
+  HostManifest,
+  ObjectType,
+  Platform,
+  ProfileIdentity,
+} from './types';
+import { HOST_EVENT_TOPICS } from './types';
+
+/** Cap for `activate` and for every handler promise. */
+export const HOST_TIME_CAP_MS = 10_000;
+/** This many errors inside the window suspend the package. */
+export const ERROR_LIMIT = 5;
+export const ERROR_WINDOW_MS = 60_000;
+
+/** Kinds whose web side runs package code after activation. */
+export const CODE_KINDS = new Set<Contribution['kind']>([
+  'panel',
+  'objectAction',
+  'command',
+  'settingsPage',
+  'chatCard',
+  'eventHandler',
+  'styleSlot',
+  'sidebarGroup',
+]);
+
+/** Handler name the web module must export for this contribution, if any. */
+export function webHandlerName(contribution: Contribution): string | undefined {
+  return match(contribution)
+    .with({ kind: 'panel' }, (c) => c.handler)
+    .with({ kind: 'chatCard', render: 'component' }, (c) => c.handler)
+    .with({ kind: 'chatCard' }, () => undefined)
+    .with({ kind: 'eventHandler', runsOn: 'web' }, (c) => c.handler)
+    .with({ kind: 'eventHandler' }, () => undefined)
+    .with(
+      {
+        kind: P.union(
+          'objectAction',
+          'command',
+          'settingsPage',
+          'sidebarGroup'
+        ),
+      },
+      (c) => c.handler
+    )
+    .with({ kind: 'styleSlot' }, (c) => c.handler)
+    .with(
+      {
+        kind: P.union(
+          'agentTool',
+          'backgroundTask',
+          'executorAdapter',
+          'beforeToolCallAdvisor'
+        ),
+      },
+      () => undefined
+    )
+    .exhaustive();
+}
+
+/** Why a package cannot be enabled on this client, or undefined. */
+export function enablementBlocker(
+  manifest: HostManifest,
+  platform: Platform
+): ExtensionErrorCode | undefined {
+  if (!manifest.platforms.includes(platform)) return 'PLATFORM_UNSUPPORTED';
+  const unknownTopic = manifest.contributions.some(
+    (c) =>
+      c.kind === 'eventHandler' &&
+      c.runsOn === 'web' &&
+      c.events.some((e) => !isHostEventTopic(e))
+  );
+  if (unknownTopic) return 'CONTRACT_VIOLATION';
+  return undefined;
+}
+
+/** Every declared web handler exists in the loaded module. */
+export function missingHandlers(
+  manifest: HostManifest,
+  module: ExtensionModule
+): readonly string[] {
+  return manifest.contributions
+    .map(webHandlerName)
+    .filter((name): name is string => name !== undefined)
+    .filter((name) => !(name in module.handlers));
+}
+
+/** Non-optional capabilities the effective set does not grant. */
+export function missingGrants(
+  manifest: HostManifest,
+  enabled: EnabledPackage
+): readonly string[] {
+  const granted = new Set(enabled.grantedCapabilities);
+  return manifest.permissions
+    .filter((p) => !p.optional && !granted.has(p.capability))
+    .map((p) => p.capability);
+}
+
+export function isHostEventTopic(topic: string): topic is HostEventTopic {
+  return (HOST_EVENT_TOPICS as readonly string[]).includes(topic);
+}
+
+/** Stable key of the identity a registry belongs to. */
+export function identityKey(identity: ProfileIdentity): string {
+  return `${identity.userId}|${identity.teamId ?? '-'}|${identity.profileId}`;
+}
+
+export function sameIdentity(a: EffectiveSet, b: EffectiveSet): boolean {
+  return identityKey(a.identity) === identityKey(b.identity);
+}
+
+/** Error timestamps inside the window, newest last; true when the limit is hit. */
+export function recordError(
+  history: readonly number[],
+  now: number
+): { history: number[]; limitReached: boolean } {
+  const kept = history.filter((t) => now - t < ERROR_WINDOW_MS);
+  kept.push(now);
+  return { history: kept, limitReached: kept.length >= ERROR_LIMIT };
+}
+
+/** Entity type spelling from the soup to the contract object type. */
+export function objectTypeFromEntity(entity: {
+  type: string;
+  subType?: { type: string } | null;
+}): ObjectType | undefined {
+  if (entity.type === 'document') {
+    return entity.subType?.type === 'task' ? 'task' : 'document';
+  }
+  return match(entity.type)
+    .returnType<ObjectType | undefined>()
+    .with('project', () => 'project')
+    .with('channel', () => 'channel')
+    .with('channel_message', () => 'message')
+    .with('email', () => 'email-thread')
+    .with('agent_session', () => 'agent-session')
+    .otherwise(() => undefined);
+}
+
+export function contributionsOf<K extends Contribution['kind']>(
+  manifest: HostManifest,
+  kind: K
+): Extract<Contribution, { kind: K }>[] {
+  return manifest.contributions.filter(
+    (c): c is Extract<Contribution, { kind: K }> => c.kind === kind
+  );
+}
+
+/** Agent tool name on the wire (`ext__<package>__<tool>`, `.` and `-` -> `_`). */
+export function agentToolName(packageId: string, toolId: string): string {
+  return `ext__${packageId.replace(/[.-]/g, '_')}__${toolId.replace(/-/g, '_')}`;
+}

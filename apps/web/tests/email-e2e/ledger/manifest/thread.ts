@@ -343,7 +343,7 @@ export const thread = {
       trigger: 'hotkey h',
       source: ['src/features/next-soup/actions/use-block-entity-commands.ts'],
       viewports: ['desktop'],
-      flag: 'enable-reminders',
+      flag: 'enable-reminders-v2',
     },
     {
       id: 'AL-147',
@@ -718,7 +718,7 @@ export const thread = {
         INVITATION,
         'src/features/calendar-view/components/AddToCalendarButton.tsx',
       ],
-      flag: 'enable-calendar-add-shared-event',
+      flag: 'enable-calendar-add-shared-event-v2',
       needs: 'the calendar service',
     },
     {
@@ -1229,7 +1229,7 @@ export const thread = {
       toasts: [
         'src/features/email-thread/calendar-invitation.tsx#Added to your calendar',
       ],
-      flag: 'enable-calendar-add-shared-event',
+      flag: 'enable-calendar-add-shared-event-v2',
       needs: 'the calendar service',
     },
     {
@@ -1288,7 +1288,7 @@ export const thread = {
         INVITATION,
         'src/features/calendar-view/components/AddToCalendarButton.tsx',
       ],
-      flag: 'enable-calendar-add-shared-event',
+      flag: 'enable-calendar-add-shared-event-v2',
       needs: 'the calendar service',
     },
     {

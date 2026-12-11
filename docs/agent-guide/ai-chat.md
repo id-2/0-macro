@@ -554,7 +554,7 @@ the shimmer.
   Pull request filters; choices within a category are ORed and categories are
   ANDed. Grouping and filters are remembered per user. Clear filters from the menu
   or an empty filtered list.
-  With the `enable-agent-updates` flag, an **Open PRs** section sits above
+  With the `enable-agent-updates-v2` flag, an **Open PRs** section sits above
   Conversations: your non-archived coding sessions whose pull request is open or
   draft, newest first, using the same rows (they stay in Conversations too). It
   is hidden when empty.
@@ -636,7 +636,7 @@ the shimmer.
   with the same duration; both animations respect reduced motion.
   Its bottom corners follow the toggle's curve. Chat and Code limit the offered agents; the choice
   lasts only while the composer is mounted, and every composer opens in **Auto**. Auto is
-  behind the `enable-composer-auto-mode` PostHog flag (Rox employees only), which the
+  behind the `enable-composer-auto-mode-v2` PostHog flag (on by default), which the
   agent harness checks too; without it the switch is Chat / Code and Auto reads as Chat.
   **Auto** (sparkle, the sidebar's Agents icon) hides the agent, model, effort, and speed controls. On send, the
   input is briefly blocked (“Choosing Chat or Code…”) while `POST /agent-mode-choice` on the
@@ -713,7 +713,7 @@ the shimmer.
   badge appears in the `@` menu, where offline agents cannot be mentioned at all
   (clicking or pressing Enter leaves the menu open and inserts nothing).
   The built-in sandbox and paired roxd machines are not offered here.
-- With the `enable-agent-updates` flag, the New conversation page shows a stack
+- With the `enable-agent-updates-v2` flag, the New conversation page shows a stack
   of pending updates from your coding sessions under the composer: one card per
   permission request, question, or tool approval of a blocked session, plus
   sessions running with no activity for 20 minutes. The stack rests collapsed
@@ -996,7 +996,7 @@ removed. Saving checks every id again. A request the gateway
 refuses as too large, a timeout and the AI usage limit each show their own
 message in the dialog instead of "Couldn’t draft that routine".
 
-With `enable-routine-background-drafts` (PostHog, on in development builds),
+With `enable-routine-background-drafts-v2` (PostHog, on by default),
 Draft it starts the same draft in the background instead
 (`POST /scheduled-actions/draft-jobs`), answered once its AI usage is admitted.
 The box gives way to the request, three milestones, each with a detail line

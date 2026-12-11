@@ -30,6 +30,7 @@ use ai_tools::user_tool_review::{ReviewError, UserToolAuthorizer, authorized_use
 use ai_tools::{DeferredToolSet, ToolServiceContext};
 use ai_toolset::{AsyncToolCollection, ToolSet as AiToolSet};
 use axum::extract::FromRef;
+use extensions::inbound::agent_tools::{PackageToolSource, WithPackageTools};
 use futures::{FutureExt as _, StreamExt as _};
 use macro_user_id::user_id::MacroUserIdStr;
 use memory::domain::MemoryService as _;
@@ -86,6 +87,8 @@ pub struct RigTurnEngine {
     entity_routing: Arc<dyn EntityRoutingPolicy>,
     tool_context: ToolServiceContext,
     gate: Arc<dyn NativeToolGate>,
+    /// Lists the owner's extension package tools per turn; `None` offers none.
+    extension_tools: Option<PackageToolSource>,
 }
 
 impl RigTurnEngine {
@@ -110,6 +113,7 @@ impl RigTurnEngine {
             entity_routing: Arc::new(NoEntityRouting),
             tool_context,
             gate: Arc::new(UngatedNativeTools),
+            extension_tools: None,
         }
     }
 
@@ -117,6 +121,14 @@ impl RigTurnEngine {
     #[must_use]
     pub fn with_gate(mut self, gate: Arc<dyn NativeToolGate>) -> Self {
         self.gate = gate;
+        self
+    }
+
+    /// Offer the tools of the owner's enabled extension packages, listed
+    /// again at the start of every turn.
+    #[must_use]
+    pub fn with_extension_tools(mut self, source: PackageToolSource) -> Self {
+        self.extension_tools = Some(source);
         self
     }
 
@@ -427,6 +439,7 @@ impl TurnEngine for RigTurnEngine {
         let entity_routing = Arc::clone(&self.entity_routing);
         let tool_context = self.tool_context.clone();
         let gate = Arc::clone(&self.gate);
+        let extension_tools = self.extension_tools.clone();
         let metering = agent::MeteringContext::current();
         tokio::spawn(
             agent::MeteringContext::carry(metering, async move {
@@ -458,6 +471,7 @@ impl TurnEngine for RigTurnEngine {
                     routing,
                     tool_context,
                     gate,
+                    extension_tools,
                     request,
                     &parts,
                 ));
@@ -585,6 +599,7 @@ async fn drive_turn(
     routing: TurnRouting<'_>,
     base_context: ToolServiceContext,
     gate: Arc<dyn NativeToolGate>,
+    extension_tools: Option<PackageToolSource>,
     request: TurnRequest,
     parts: &mpsc::Sender<Result<StreamPart, AgentError>>,
 ) -> Result<(), AgentError> {
@@ -912,6 +927,22 @@ async fn drive_turn(
         ),
         None => toolset,
     };
+    // Tools of the owner's enabled extension packages, listed for this turn:
+    // a package disabled or revoked since the last turn is absent, and one
+    // disabled during the turn is refused by the host decision function.
+    // `GatedToolSet` below treats their `ext__` names as native tools, so the
+    // scope gate and `acting_as` run before every call.
+    let toolset: Arc<dyn AiToolSet<_> + Send + Sync> =
+        match extension_tools.filter(|_| !summarizing) {
+            Some(source) => match source
+                .for_turn(owner.clone(), Some(session_id.as_uuid()))
+                .await
+            {
+                Some(packages) => Arc::new(WithPackageTools::new(toolset, packages)),
+                None => toolset,
+            },
+            None => toolset,
+        };
     // Most of Rox's tools go out by name only; the model loads the rest.
     let toolset: Arc<dyn AiToolSet<_> + Send + Sync> =
         Arc::new(DeferredToolSet::new(toolset, deferred));

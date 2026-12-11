@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT EXISTS (\n                       SELECT 1 FROM extension_installs\n                       WHERE id = $1 AND profile_id = $2 AND package_id = $3 AND removed_at IS NULL\n                   ) AS \"belongs!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "belongs!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4baf37b3463c9a84b4e2c17b859f20b1a62b2a772598f00dff3d7bdbaf034fed"
+}

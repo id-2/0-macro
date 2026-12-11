@@ -48,7 +48,7 @@ struct Flags(bool);
 impl FeatureFlags for Flags {
     async fn load(&self, _: &MacroUserIdStr<'_>) -> Result<FlagSnapshot, Report> {
         Ok(FlagSnapshot::new([(
-            AGENT_TEAMMATES_FLAG.to_owned(),
+            AGENT_TEAMMATES_FLAG.into(),
             FlagValue::Boolean(self.0),
         )]))
     }
@@ -91,20 +91,40 @@ async fn admins_hear_only_catalog_voices_billed_to_their_team() {
 }
 
 #[tokio::test]
-async fn voices_stay_closed_without_the_rollout() {
-    for flags in [None, Some(Flags(false))] {
-        let voices = Voices::new(Provider::default(), flags);
+async fn voices_are_refused_when_the_provider_answers_false() {
+    let voices = Voices::new(Provider::default(), Some(Flags(false)));
 
-        assert!(matches!(
-            voices.catalog(receipt()).await,
-            Err(TeamAgentError::NotEnabled)
-        ));
-        assert!(matches!(
-            voices
-                .sample(receipt(), &VoiceModel::parse("aura-2-thalia-en").unwrap())
-                .await,
-            Err(TeamAgentError::NotEnabled)
-        ));
-        assert!(voices.provider.samples.lock().unwrap().is_empty());
+    assert!(matches!(
+        voices.catalog(receipt()).await,
+        Err(TeamAgentError::NotEnabled)
+    ));
+    assert!(matches!(
+        voices
+            .sample(receipt(), &VoiceModel::parse("aura-2-thalia-en").unwrap())
+            .await,
+        Err(TeamAgentError::NotEnabled)
+    ));
+    assert!(voices.provider.samples.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn voices_are_open_when_the_provider_gives_no_answer() {
+    use feature_flags::outbound::fake::FakeFeatureFlags;
+
+    // No provider composed.
+    let voices = Voices::new(Provider::default(), None::<FakeFeatureFlags>);
+    assert_eq!(voices.catalog(receipt()).await.unwrap().len(), 1);
+
+    let admin = MacroUserIdStr::parse_from_str(ADMIN).unwrap().into_owned();
+    for result in [
+        // The load failed.
+        Err("flag service unavailable".to_owned()),
+        // The provider does not know the key.
+        Ok(FlagSnapshot::default()),
+    ] {
+        let mut flags = FakeFeatureFlags::default();
+        flags.set(admin.clone(), result);
+        let voices = Voices::new(Provider::default(), Some(flags));
+        assert_eq!(voices.catalog(receipt()).await.unwrap().len(), 1);
     }
 }

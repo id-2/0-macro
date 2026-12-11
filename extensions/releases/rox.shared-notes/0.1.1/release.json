@@ -1,0 +1,76 @@
+{
+  "archive": {
+    "fileCount": 7,
+    "format": "tar.gz",
+    "sha256": "6744eb81c4ce2e80ad38b69ee1eed1b4f12bbcdf3fc8a409e3a267e87cd004a9",
+    "size": 10088,
+    "unpackedSize": 39066
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:7e920890ddc96fdcf27ee1a42418d3edef14979e63d57c5777bd80b5d49bd6c0",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extSharedNotes.ts",
+      "sha256": "fff03e5f068b1ddf312bc4405275692bee00b35e874f7ababf2fb1503ea70464",
+      "size": 2651
+    },
+    {
+      "path": "locale/ru/ext-shared-notes.json",
+      "sha256": "f66ad1aaaff7b8df2a1152d06b63f6cfe51531bc04fa9540e51002d3fe23e6dc",
+      "size": 4275
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "e2c8d1783a08a65ede8e427f664570d10ed9b46002c575a0dc447d877fb81aaf",
+      "size": 2103
+    },
+    {
+      "path": "web/model.ts",
+      "sha256": "179e360c860310c5a3f6ac3c523abfb93f6c28d557b48e53857b2b2455b2773e",
+      "size": 11330
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "7ece31c1c7712a1fc6423c692e316ad8d37fc78abee9b6e9667a4b81299036f2",
+      "size": 6333
+    },
+    {
+      "path": "web/shared-notes.test.tsx",
+      "sha256": "58aedcbc7f1b1497f9d09511fb6fa5792b1c3fcf5a8025617bc84af4cc4f44ec",
+      "size": 8160
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "b23fb0b0e46f500349d59fb2a233c55ed56c97e167ddebc54180ac2e3079e89f",
+      "size": 4214
+    }
+  ],
+  "id": "rox.shared-notes",
+  "permissions": [
+    "documents.read",
+    "documents.write",
+    "messages.write",
+    "sessions.read"
+  ],
+  "permissionsSha256": "c48fdb4cde65abad3c2c58caabb163e4854a4952802b900d2dbdc2c090588ea0",
+  "platforms": [
+    "web",
+    "desktop",
+    "ios",
+    "android"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.1"
+}

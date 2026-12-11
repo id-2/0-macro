@@ -1,0 +1,133 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.connector.feishu",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_shared",
+    "icon": "file-text",
+    "categories": ["connectors", "documents"]
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extConnectorFeishu", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "settingsPage",
+      "id": "account",
+      "titleKey": "account_title",
+      "handler": "accountSettingsPage"
+    },
+    {
+      "kind": "agentTool",
+      "id": "run",
+      "titleKey": "tool_run_title",
+      "description": "Open, search, or edit Feishu/Lark documents through the allow-listed lark-cli executable on the chosen runtime. Never auto-installs lark-cli; edits require allow-changes.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "action": { "enum": ["doc.read", "doc.search", "doc.write"] },
+          "target": { "type": "string", "maxLength": 128 },
+          "query": { "type": "string", "maxLength": 256 },
+          "content": { "type": "string", "maxLength": 65536 }
+        },
+        "required": ["action"],
+        "additionalProperties": false
+      },
+      "requires": ["process.launch", "sessions.read"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 30000, "maxResultBytes": 65536 },
+      "handler": "toolRun"
+    },
+    {
+      "kind": "executorAdapter",
+      "id": "cli",
+      "titleKey": "adapter_cli_title",
+      "scheme": "provider-cli-lark",
+      "handler": "cliAdapter"
+    },
+    {
+      "kind": "chatCard",
+      "id": "result",
+      "tool": "run",
+      "render": "component",
+      "handler": "resultCard"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-closed",
+      "events": ["session.closed"],
+      "runsOn": "server",
+      "handler": "onSessionClosed"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-updated",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "process.launch",
+      "reasonKey": "perm_launch",
+      "scope": { "kind": "machine" }
+    },
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_read"
+    },
+    {
+      "capability": "network.connect",
+      "reasonKey": "perm_connect",
+      "optional": true,
+      "scope": {
+        "kind": "hosts",
+        "patterns": ["feishu.cn", "*.feishu.cn", "larksuite.com", "*.larksuite.com"]
+      }
+    }
+  ],
+  "settings": [
+    {
+      "type": "string",
+      "key": "bin-dir",
+      "labelKey": "setting_bin_dir_label",
+      "maxLength": 512,
+      "default": ""
+    },
+    {
+      "type": "boolean",
+      "key": "allow-changes",
+      "labelKey": "setting_allow_changes_label",
+      "default": false
+    },
+    {
+      "type": "number",
+      "key": "command-timeout-ms",
+      "labelKey": "setting_timeout_label",
+      "min": 1000,
+      "max": 30000,
+      "default": 30000
+    }
+  ],
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/connector/feishu",
+      "license": "MIT"
+    }
+  }
+}

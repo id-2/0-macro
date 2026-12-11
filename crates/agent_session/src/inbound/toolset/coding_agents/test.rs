@@ -72,6 +72,8 @@ async fn tools_always_use_the_authenticated_request_identity() {
     let context = ServiceContext(CodingAgentToolContext {
         service: service.clone(),
         sessions: service.clone(),
+        actor: None,
+        session: None,
     });
     let caller = MacroUserIdStr::try_from("macro|requester@example.com".to_owned()).unwrap();
     let request = RequestContext::new(caller.clone());

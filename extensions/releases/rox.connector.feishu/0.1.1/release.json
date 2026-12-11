@@ -1,0 +1,68 @@
+{
+  "archive": {
+    "fileCount": 6,
+    "format": "tar.gz",
+    "sha256": "85536510508f1911842d60f40af7dbbee2cc3a70656759c8a9f6cf5b5e80e821",
+    "size": 6232,
+    "unpackedSize": 17816
+  },
+  "compatibility": {
+    "rox": {
+      "below": "2027.1.0.0",
+      "min": "2026.4.28.0"
+    },
+    "sdk": {
+      "below": "0.2.0",
+      "min": "0.1.0"
+    }
+  },
+  "contentHash": "sha256:43b6003a0f7234dd365b177fdfb033df54dd9fd4af8e9a0cb5dca97deb7c9cab",
+  "dependencies": [],
+  "execution": "bundled",
+  "files": [
+    {
+      "path": "locale/en/extConnectorFeishu.ts",
+      "sha256": "7b8e508fb6e49294e8fc2d52e75785e0f7fdf55efde8485dfae22c85ecdf450c",
+      "size": 2766
+    },
+    {
+      "path": "locale/ru/ext-connector-feishu.json",
+      "sha256": "1c067a0b568455a2c25ebe7ef1bb0cc10e5bd2cfc60bc546a9ed5cc61c6a1838",
+      "size": 4211
+    },
+    {
+      "path": "web/feishu.test.tsx",
+      "sha256": "ada871a395414fe38c86c039c0f39c76cb2337080a1035a48006a354fb20ef32",
+      "size": 3255
+    },
+    {
+      "path": "web/index.ts",
+      "sha256": "2ce940b96835445d370f646ab72b6c5427d0c41801a2e6da996ead424a681ee5",
+      "size": 1661
+    },
+    {
+      "path": "web/rox-extension.json",
+      "sha256": "14245b813f5d40530c91b3f4f5701b9372c54e0ca22201edcddba2cebd439e5e",
+      "size": 3672
+    },
+    {
+      "path": "web/views.tsx",
+      "sha256": "745d7f3e2a6c15add49776f99b75c3b690a30a159109b540009d6a866ebe659f",
+      "size": 2251
+    }
+  ],
+  "id": "rox.connector.feishu",
+  "permissions": [
+    "network.connect",
+    "process.launch",
+    "sessions.read"
+  ],
+  "permissionsSha256": "86fd4d44382c5a70a03e89aa73ca330ff5cc294eee5861f99538d89a10aff737",
+  "platforms": [
+    "web",
+    "desktop"
+  ],
+  "publisherId": "rox",
+  "schemaVersion": 1,
+  "version": "0.1.1"
+}

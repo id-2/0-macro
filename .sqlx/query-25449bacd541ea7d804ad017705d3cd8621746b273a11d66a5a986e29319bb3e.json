@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO password_activity(team_id,item_id,id,user_id,action,trace_id,agent_user_id,wake_id) SELECT team_id,item_id,operation_id,agent_user_id,agent_action,$2,agent_user_id,wake_id FROM password_write_intents WHERE operation_id=$1 AND team_id=$3 AND item_id=$4 AND agent_user_id IS NOT NULL ON CONFLICT(team_id,item_id,id) DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "25449bacd541ea7d804ad017705d3cd8621746b273a11d66a5a986e29319bb3e"
+}

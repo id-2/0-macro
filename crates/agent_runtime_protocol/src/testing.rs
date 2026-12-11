@@ -28,6 +28,8 @@ use std::future::Future;
 
 use serde_json::Value;
 
+/// Reusable executor capability-gate and wire conformance helpers.
+pub mod executor_conformance;
 /// A deterministic [`crate::domain::ports::Transport`] test double.
 pub mod fake_wire;
 

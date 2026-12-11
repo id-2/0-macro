@@ -35,29 +35,42 @@ type Evaluate =
     dyn Fn(MacroUserIdStr<'static>) -> Pin<Box<dyn Future<Output = bool> + Send>> + Send + Sync;
 
 /// `enable-agent-teammates` for the agent's creator
-/// ([`agent_credentials::rollout`]). No provider, no creator, a failed load
-/// or the flag off all refuse the brain route.
+/// ([`agent_credentials::rollout`]): a product capability. A known agent
+/// teammate is served unless the provider answers `false` for its creator.
+/// No provider, a failed load and a missing key all serve it; an agent with
+/// no creator or team owner is refused. [`Default`] wires no agent directory
+/// and refuses everyone.
 #[derive(Clone, Default)]
 pub(crate) struct BrainRollout {
     evaluate: Option<Arc<Evaluate>>,
 }
 
 impl BrainRollout {
+    #[cfg(test)]
     pub(crate) fn new<Creators, Flags>(creators: Creators, flags: Flags) -> Self
     where
         Creators: AgentCreators + 'static,
         Flags: FeatureFlags + 'static,
     {
+        Self::with_provider(creators, Some(flags))
+    }
+
+    /// Compose with the service's flag provider, when it has one.
+    pub(crate) fn with_provider<Creators, Flags>(creators: Creators, flags: Option<Flags>) -> Self
+    where
+        Creators: AgentCreators + 'static,
+        Flags: FeatureFlags + 'static,
+    {
         let creators = Arc::new(creators);
-        let flags = Arc::new(flags);
+        let flags = flags.map(Arc::new);
         Self {
             evaluate: Some(Arc::new(move |agent| {
                 let creators = Arc::clone(&creators);
-                let flags = Arc::clone(&flags);
+                let flags = flags.clone();
                 Box::pin(async move {
                     agent_credentials::agent_teammates_enabled(
                         creators.as_ref(),
-                        Some(flags.as_ref()),
+                        flags.as_deref(),
                         &agent,
                     )
                     .await

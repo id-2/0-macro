@@ -339,7 +339,7 @@ Reminder. Touch devices never show Calendar as an inline preview, so the touch
 header has no preview variant. On desktop, inline Calendar previews (Home,
 Notifications) keep their host's chrome without adding another sidebar.
 
-With `enable-calendar-team-sharing` enabled, **Settings → Calendar** also has
+With `enable-calendar-team-sharing-v2` enabled, **Settings → Calendar** also has
 **Team sharing**: one `Share with teammates` row whose select offers
 `Busy blocks` (the default), `Event details`, and `Nothing`, with a one-line
 description of the current choice under the label. A new choice shows at once
@@ -655,7 +655,7 @@ representation. Typing a complete custom address and pressing Enter selects its
 Add row, never a stale result or another person's display-name alias. Existing read-only, hidden
 list, optional-attendee and recurring-event permissions are unchanged.
 
-With the `enable-calendar-guest-invites` flag on, a third icon button, `Add guests`, shows
+With the `enable-calendar-guest-invites-v2` flag on, a third icon button, `Add guests`, shows
 whenever the event's `viewerCan.inviteGuests` allows it, including for a guest whose
 organizer lets guests invite. It opens an editor anchored to the button (on phones, a bottom
 sheet stacked over the dimmed event details, showing one bright handle; a tap on the dimmed details closes only this sheet and presses nothing under it): the current guests are listed under `Invited` without a remove control, the picker
@@ -678,8 +678,8 @@ states without a Google account, answer `POST /events/{id}/guests` with HTTP 403
 `guests_cannot_invite` or `guest_list_hidden`; each switches the guest list to its own
 explanation and toast.
 In each of those cases (inviting off, a hidden guest list, an Outlook guest copy, and after
-a refusal), the `enable-calendar-invitation-forward` flag (on in dev, with no PostHog flag
-yet, so off in production) puts `Forward invitation` (a paper-plane icon) where `Add guests`
+a refusal), the `enable-calendar-invitation-forward-v2` flag (on by default in every
+build) puts `Forward invitation` (a paper-plane icon) where `Add guests`
 would be, whether or not guest invites are on, and the explanation goes on: `You can forward the invitation instead. The people
 you send it to get the event by email but won't be on the guest list.` It opens
 the same add-only editor (current guests under `Invited`, the picker adds people listed as
@@ -752,7 +752,7 @@ Google account on an event whose `viewerCan.editDetails` is still true, the only
 the editor sends a detail change at all: answer `PATCH /events/{id}` with HTTP 403 and code
 `guests_cannot_modify`, or the GraphQL `updateCalendarEvent` mutation with an error whose
 `extensions.code` is `guests_cannot_modify`.
-With the `enable-calendar-guest-invites` flag on, the organizer sets what guests may do in the
+With the `enable-calendar-guest-invites-v2` flag on, the organizer sets what guests may do in the
 composer's `Guest permissions` row, under the pills on desktop and phones alike:
 `Modify event`, `Invite others` and `See guest list`, in Google Calendar's order, with Google's
 defaults (invite others and see the guest list) preselected on a new event and the stored
@@ -814,7 +814,7 @@ by email`, `Edit event`, `Delete event`, `Close event details`) and in the guest
 name as a tooltip on hover, as does the close button of the recurring RSVP dialog. Touch
 devices show no tooltips; the phone drawer's buttons keep the same accessible names.
 
-With the `enable-calendar-team-ooo` flag on, teammates' Google Calendar out-of-office events
+With the `enable-calendar-team-ooo-v2` flag on, teammates' Google Calendar out-of-office events
 overlay the grid as read-only chips titled `<name>: <event title>`. The sidebar's
 `Team out of office` section (shown only when the user belongs to a team with other members)
 is a collapsible list of the next 90 days of teammate absences. The checkbox in its header
@@ -851,8 +851,8 @@ mention, it is shared read-only with the channel's current members: a member wit
 their own sees the mention's title and time, and its hover card adds a `Shared with you · not on
 your calendar` line with no open action. Clicking such a mention shows that hover card
 instead of opening the calendar; on a touch device, tapping it opens the same card as a bottom
-sheet. That card also offers `Add to calendar` (behind the `enable-calendar-add-shared-event`
-flag, on in dev only until a real Google import has passed there), which imports a snapshot of
+sheet. That card also offers `Add to calendar` (behind the `enable-calendar-add-shared-event-v2`
+flag, on by default in every build), which imports a snapshot of
 the meeting onto the viewer's only writable Google calendar, or onto one they pick from a menu
 when they have several; Outlook calendars are not offered, since Microsoft cannot keep the
 meeting's iCalendar UID. Google imports an event only for its organizer or an attendee, so the
@@ -1487,7 +1487,7 @@ holds the meeting it says `On your calendar.` with `Open in calendar` and `View 
 when the meeting is on more than one of the viewer's accounts it says
 `This event matches multiple accounts. Open your calendar to choose.`, as an invitation does.
 When the calendar check confirms the viewer does not hold it, the card says
-`Not on your calendar.` and, behind the `enable-calendar-add-shared-event` flag, offers
+`Not on your calendar.` and, behind the `enable-calendar-add-shared-event-v2` flag, offers
 `Add to calendar`, which imports the same snapshot as the channel-share card
 (the viewer's only writable Google calendar, or one picked from a menu; the real organizer
 kept, the viewer as the only guest, nobody notified), except that it keeps the join link the

@@ -1,0 +1,147 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.connector.tencent-docs",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_sign_out",
+    "icon": "table",
+    "categories": ["connections", "documents"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "command": "open-account" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extTencentDocs", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "remoteMcp": [
+    {
+      "connection": "tencent-docs",
+      "readTools": ["sheet.get", "sheet.list_rows", "doc.get", "doc.search"],
+      "writeTools": ["sheet.update", "doc.update"]
+    }
+  ],
+  "contributions": [
+    {
+      "kind": "settingsPage",
+      "id": "account",
+      "titleKey": "account_title",
+      "handler": "accountSettings"
+    },
+    {
+      "kind": "command",
+      "id": "open-account",
+      "titleKey": "action_connect",
+      "handler": "openAccountCommand"
+    },
+    {
+      "kind": "agentTool",
+      "id": "read-table",
+      "titleKey": "tool_read_table_title",
+      "description": "Read a Tencent Docs table by document id through the official Tencent Docs MCP server. Always allowed in read-only mode.",
+      "hint": "readonly",
+      "idempotent": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "docId": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "range": { "type": "string", "maxLength": 64 }
+        },
+        "required": ["docId"],
+        "additionalProperties": false
+      },
+      "requires": ["connections.use"],
+      "alwaysListed": true,
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolReadTable"
+    },
+    {
+      "kind": "agentTool",
+      "id": "call-tool",
+      "titleKey": "tool_call_tool_title",
+      "description": "Invoke an allowlisted Tencent Docs MCP tool through the manifest read-only policy gate. Any write or unclassified tool is stopped before any API call while read-only mode is active.",
+      "hint": "readonly",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "toolName": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "arguments": { "type": "object" }
+        },
+        "required": ["toolName"],
+        "additionalProperties": false
+      },
+      "requires": ["connections.use"],
+      "limits": { "timeoutMs": 15000, "maxResultBytes": 65536 },
+      "handler": "toolCallTool"
+    },
+    {
+      "kind": "chatCard",
+      "id": "table-card",
+      "tool": "read-table",
+      "render": "component",
+      "handler": "docsCard"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "session-closed",
+      "events": ["session.closed"],
+      "runsOn": "server",
+      "handler": "onSessionClosed"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "session-updated",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    }
+  ],
+  "permissions": [
+    {
+      "capability": "connections.use",
+      "reasonKey": "perm_connect_reason",
+      "scope": { "kind": "connection" }
+    },
+    {
+      "capability": "sessions.read",
+      "reasonKey": "perm_read_reason"
+    },
+    {
+      "capability": "network.connect",
+      "reasonKey": "perm_network_reason",
+      "optional": true,
+      "scope": { "kind": "hosts", "patterns": ["docs.qq.com"] }
+    }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "access-mode",
+      "labelKey": "setting_access_mode_label",
+      "descriptionKey": "setting_access_mode_help",
+      "options": [
+        { "value": "read-only", "labelKey": "mode_read_only" },
+        { "value": "read-write", "labelKey": "mode_read_write" }
+      ],
+      "default": "read-only"
+    }
+  ],
+  "limits": { "callsPerMinute": 120, "storageBytes": 524288 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/connector/tencent-docs",
+      "license": "MIT"
+    }
+  }
+}

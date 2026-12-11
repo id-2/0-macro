@@ -133,9 +133,9 @@ vi.mock('@core/constant/featureFlags', async (importOriginal) => {
     await importOriginal<typeof import('@core/constant/featureFlags')>();
   return {
     ...actual,
-    enableReminders: { key: 'enable-reminders' },
+    enableReminders: { key: 'enable-reminders-v2' },
     isFeatureEnabled: (flag: Parameters<typeof actual.isFeatureEnabled>[0]) =>
-      'key' in flag && flag.key === 'enable-reminders'
+      'key' in flag && flag.key === 'enable-reminders-v2'
         ? true
         : actual.isFeatureEnabled(flag),
   };

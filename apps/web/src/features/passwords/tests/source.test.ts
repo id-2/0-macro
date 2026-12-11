@@ -4,7 +4,11 @@ import type { PasswordWriteItem } from '@service-storage/generated/schemas/passw
 import { ok } from 'neverthrow';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { ImportBatchBody } from '../context/passwords-context';
-import { createPasswordSource, isUnreachable } from '../queries/source';
+import {
+  createPasswordSource,
+  isUnreachable,
+  listFailure,
+} from '../queries/source';
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
@@ -626,4 +630,83 @@ it('tells a list behind an unreachable gateway from other list failures', async 
     .list()
     .catch((error: unknown) => error);
   expect(isUnreachable(broken)).toBe(false);
+});
+
+it('names why the vault list could not be read', async () => {
+  const answers = [
+    [
+      new Response(JSON.stringify({ code: PasswordErrorCode.not_found }), {
+        status: 404,
+      }),
+      'noVault',
+    ],
+    // A refusal is the same reason as a missing vault: one state for both.
+    [
+      new Response(JSON.stringify({ code: PasswordErrorCode.forbidden }), {
+        status: 403,
+      }),
+      'noVault',
+    ],
+    [
+      new Response(
+        JSON.stringify({ code: PasswordErrorCode.vault_unavailable }),
+        { status: 503 }
+      ),
+      'providerUnavailable',
+    ],
+    // A gateway's own 503 carries no vault code, so it reads as offline.
+    [new Response('', { status: 503 }), 'unreachable'],
+    [new Response('', { status: 500 }), 'failed'],
+  ] as const;
+  for (const [response, reason] of answers) {
+    mocks.fetch.mockResolvedValueOnce(response);
+    const error = await createPasswordSource('team', CURRENT)
+      .list()
+      .catch((error: unknown) => error);
+    expect(listFailure(error)).toBe(reason);
+  }
+});
+
+it('tells unavailable secret storage from a lost connection on an item action', async () => {
+  // The vault's own 503 names its code: the connection is fine.
+  mocks.fetch.mockResolvedValueOnce(
+    new Response(
+      JSON.stringify({ code: PasswordErrorCode.vault_unavailable }),
+      { status: 503 }
+    )
+  );
+  const storageDown = await createPasswordSource('team', CURRENT).reveal(
+    'item'
+  );
+  expect(storageDown.isErr() && storageDown.error).toBe('failed');
+  expect(mocks.fetch).toHaveBeenCalledTimes(1);
+
+  // A gateway's 503 has no vault code: no answer from the service.
+  mocks.fetch.mockResolvedValueOnce(new Response('', { status: 503 }));
+  const gateway = await createPasswordSource('team', CURRENT).reveal('item');
+  expect(gateway.isErr() && gateway.error).toBe('unreachable');
+});
+
+it('retries an import batch that met unavailable secret storage as a server error', async () => {
+  const batch = {
+    format: 'bitwarden_json',
+    target: { kind: 'root' },
+    private: false,
+    folders: [],
+    items: [],
+  } satisfies ImportBatchBody;
+  mocks.fetch.mockResolvedValueOnce(
+    new Response(
+      JSON.stringify({ code: PasswordErrorCode.vault_unavailable }),
+      { status: 503 }
+    )
+  );
+  const result = await createPasswordSource('team', CURRENT).importBatch(
+    'import',
+    batch
+  );
+  expect(result.isErr() && result.error).toEqual({
+    retryable: true,
+    reason: 'server_error',
+  });
 });

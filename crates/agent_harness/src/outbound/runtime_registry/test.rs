@@ -330,11 +330,14 @@ async fn a_close_waits_for_its_own_connected_write() {
     let registry = registry_with_presence(&presence);
     let runtime = ContainerMock::default();
     // Not through `attach`, whose own watch would report the close unprompted.
+    let (executor_tx, _) = runtime.clone().split();
     let listed = ListedConnection {
         id: RuntimeConnectionId::generate(),
         connection: RuntimeConnection::connect(runtime.clone()),
+        executor_tx,
         accepts: RuntimeAccepts {
             agents_changed: true,
+            executor: ExecutorCapabilities::default(),
         },
     };
     registry
@@ -390,11 +393,14 @@ async fn a_dial_that_binds_an_agent_tells_its_runtime_its_agents_changed() {
         ..RecordingPresence::default()
     });
     let runtime = ContainerMock::default();
+    let (executor_tx, _) = runtime.clone().split();
     let listed = ListedConnection {
         id: RuntimeConnectionId::generate(),
         connection: RuntimeConnection::connect(runtime.clone()),
+        executor_tx,
         accepts: RuntimeAccepts {
             agents_changed: true,
+            executor: ExecutorCapabilities::default(),
         },
     };
 
@@ -424,9 +430,11 @@ async fn a_runtime_that_does_not_accept_agents_changed_is_never_sent_it() {
         ..RecordingPresence::default()
     });
     let runtime = ContainerMock::default();
+    let (executor_tx, _) = runtime.clone().split();
     let listed = ListedConnection {
         id: RuntimeConnectionId::generate(),
         connection: RuntimeConnection::connect(runtime.clone()),
+        executor_tx,
         accepts: RuntimeAccepts::default(),
     };
 
@@ -446,11 +454,14 @@ async fn a_runtime_that_does_not_accept_agents_changed_is_never_sent_it() {
 async fn a_dial_that_binds_nothing_sends_its_runtime_nothing() {
     let presence = Arc::new(RecordingPresence::default());
     let runtime = ContainerMock::default();
+    let (executor_tx, _) = runtime.clone().split();
     let listed = ListedConnection {
         id: RuntimeConnectionId::generate(),
         connection: RuntimeConnection::connect(runtime.clone()),
+        executor_tx,
         accepts: RuntimeAccepts {
             agents_changed: true,
+            executor: ExecutorCapabilities::default(),
         },
     };
 

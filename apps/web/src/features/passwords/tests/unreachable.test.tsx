@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render, screen, waitFor } from '@solidjs/testing-library';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { err, ok } from 'neverthrow';
@@ -10,9 +11,12 @@ import { createVault, type VaultController } from '../primitives/vault';
 import { createFakePasswordSource } from './fake-source';
 import { FIXTURE_SCOPE, noImport } from './fixture-scope';
 
+// The interface starts in Russian; these tests assert the English copy.
+setInterfaceLanguage('en');
+
 afterEach(cleanup);
 
-const UNREACHABLE = "Can't reach Macro. Check your connection.";
+const UNREACHABLE = "Can't reach Rox. Check your connection.";
 
 it('marks the vault unreachable when a username read gets no answer, and recovers on reselect', async () => {
   const source = createFakePasswordSource();

@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { PasswordAgentAccessRequestState } from '@service-storage/generated/schemas/passwordAgentAccessRequestState';
 import type { PasswordAgentResolveRequest } from '@service-storage/generated/schemas/passwordAgentResolveRequest';
 import type { PasswordAgentRevokeBody } from '@service-storage/generated/schemas/passwordAgentRevokeBody';
@@ -21,6 +22,9 @@ import type {
 import { ItemAgentRequests } from '../views/item-agent-requests';
 import { createFakePasswordSource } from './fake-source';
 import { FIXTURE_SCOPE, noImport } from './fixture-scope';
+
+// The interface starts in Russian; these tests assert the English copy.
+setInterfaceLanguage('en');
 
 afterEach(cleanup);
 

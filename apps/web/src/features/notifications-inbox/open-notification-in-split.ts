@@ -8,8 +8,8 @@ import type { NotificationInboxRow } from './context/notifications-inbox-context
 import { agentTurnParams } from './primitives/notification-location';
 import { rowEntity } from './primitives/row-entity';
 
+/** The viewer's current team, once known; its vault is the only one shown. */
 type PasswordsVisibility = {
-  enabled: () => boolean;
   teamId: () => string | undefined;
 };
 
@@ -41,8 +41,7 @@ export function isVisibleInboxRow(
   passwords: PasswordsVisibility | undefined
 ) {
   if (row.content.entity.type !== 'team') return true;
-  if (!passwords?.enabled()) return false;
-  const teamId = passwords.teamId();
+  const teamId = passwords?.teamId();
   if (!teamId || row.content.entity.id !== teamId) return false;
   return (
     row.content.notifications.length > 0 &&

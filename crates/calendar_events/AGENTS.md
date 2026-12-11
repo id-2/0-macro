@@ -143,8 +143,8 @@ reminder dispatch, team availability, and provider/Postgres persistence.
   updates that event in place and would strip an unsynced invitation's
   guests. The agent adds a copy with `AddSharedCalendarEvent`
   (`src/inbound/toolset/add_shared_calendar_event.rs`) only while the
-  `ENABLE_CALENDAR_ADD_SHARED_EVENT` deployment switch is on (off unless set,
-  like the card's `enable-calendar-add-shared-event`); without a `calendarId`
+  `ENABLE_CALENDAR_ADD_SHARED_EVENT` deployment switch is on (on unless set to
+  `false`, like the card's `enable-calendar-add-shared-event`); without a `calendarId`
   it takes the card's only target calendar or asks which one. An event file
   forwarded by email takes the same import through
   `CalendarSnapshotImporter::import_snapshot`, fed an `EventSnapshot` that

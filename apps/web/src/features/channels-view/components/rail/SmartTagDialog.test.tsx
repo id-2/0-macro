@@ -19,7 +19,7 @@ vi.mock('@core/context/user', () => ({ useUserId: () => () => 'viewer' }));
 const fetchPreview = vi.hoisted(() => vi.fn());
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: (flag: { key: string }) => () => ({
-    enabled: flag.key !== 'enable-chat-sidebar-sections',
+    enabled: flag.key !== 'enable-chat-sidebar-sections-v2',
   }),
 }));
 vi.mock('@service-storage/client', () => ({

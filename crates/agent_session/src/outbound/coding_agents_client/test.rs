@@ -144,6 +144,7 @@ fn command() -> DispatchCodingAgentRequest {
         user_id: MacroUserIdStr::try_from(USER).unwrap(),
         agent_id: Uuid::now_v7(),
         prompt: "Fix the regression in the user's repository".into(),
+        spawned_from: None,
     }
 }
 

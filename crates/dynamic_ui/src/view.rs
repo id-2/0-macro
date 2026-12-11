@@ -107,6 +107,40 @@ pub enum Widget {
         #[specta(optional, type = String)]
         expires_at: Option<String>,
     },
+    /// A bar or line chart of numbers the answer already holds. Each series
+    /// has one value per label, in label order. At most 50 labels and 8
+    /// series; labels and names are plain text.
+    Chart {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        title: Option<String>,
+        chart: ChartKind,
+        /// The categories along the axis.
+        #[schemars(length(min = 1, max = 50))]
+        labels: Vec<String>,
+        #[schemars(length(min = 1, max = 8))]
+        series: Vec<ChartSeries>,
+        /// The unit of every value, such as "h" or "USD".
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = String)]
+        unit: Option<String>,
+    },
+    /// One question the user answers by picking options. The answer comes
+    /// back once, as the next input of the session. At most one per view.
+    #[serde(rename_all = "camelCase")]
+    Choice {
+        /// Names the question in the answer: lower-case letters, digits and
+        /// "-", at most 64.
+        choice_id: String,
+        /// The question, as plain text.
+        prompt: String,
+        #[schemars(length(min = 2, max = 12))]
+        options: Vec<ChoiceOption>,
+        /// true lets the user pick several options.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[specta(optional, type = bool)]
+        multiple: Option<bool>,
+    },
     /// A nestable flex container of widgets.
     Container {
         #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -140,6 +174,45 @@ pub enum Widget {
     derive_unchecked(Type)
 )]
 pub struct Gap(u8);
+
+/// How a chart draws its series.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ChartKind {
+    Bar,
+    Line,
+}
+
+/// One named row of numbers of a chart.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+pub struct ChartSeries {
+    pub name: String,
+    /// One number per label.
+    #[schemars(with = "Vec<f64>")]
+    pub values: Vec<ChartValue>,
+}
+
+/// A finite number of a chart.
+// Finite numbers compare equal to themselves, so `Widget` keeps `Eq`.
+#[nutype(
+    validate(finite),
+    derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize),
+    derive_unchecked(Type)
+)]
+pub struct ChartValue(f64);
+
+/// One option of a choice.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]
+pub struct ChoiceOption {
+    /// What the answer carries: letters, digits, "_" and "-", at most 64,
+    /// unique in the choice.
+    pub value: String,
+    /// What the user reads, as plain text.
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[specta(optional, type = String)]
+    pub description: Option<String>,
+}
 
 /// One event of a timeline.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema, Type)]

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.shared-notes",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/get-bb/bb",
+      "commit": "de268865a1507a54a0e82d00fd9f7da97aa0f4ae",
+      "path": "plugins/docs",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Shared Notes",
+        "summary": "Edit Markdown notes in conversations and review agent edits before they apply."
+      },
+      "ru": {
+        "name": "Совместные заметки",
+        "summary": "Редактируйте заметки Markdown в беседе и проверяйте правки агента до применения."
+      }
+    },
+    "icon": "file-text",
+    "categories": [
+      "notes",
+      "collaboration"
+    ]
+  }
+}

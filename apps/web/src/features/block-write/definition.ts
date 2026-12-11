@@ -5,7 +5,7 @@ import { err, ok } from 'neverthrow';
 
 /**
  * The collaborative DOCX editor. It owns the `write` block name, which is the
- * DOCX block; when `enable-docx-editor` is off, `write` resolves to the PDF
+ * DOCX block; when `enable-docx-editor-v2` is off, `write` resolves to the PDF
  * rendering instead (see `fileTypeToBlockName`).
  */
 export const definition = defineBlock({

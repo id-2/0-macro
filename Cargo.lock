@@ -870,6 +870,7 @@ dependencies = [
  "chat",
  "cognition",
  "dashmap",
+ "extensions",
  "feature_flags",
  "futures",
  "genai_telemetry",
@@ -1283,6 +1284,7 @@ dependencies = [
  "entity_access_management",
  "entity_registry",
  "entity_registry_db_utils",
+ "extensions",
  "favorites",
  "feature_flags",
  "foreign_entity",
@@ -6812,6 +6814,8 @@ dependencies = [
  "entity_mutation",
  "entity_registry",
  "entity_registry_db_utils",
+ "extension_catalog",
+ "extensions",
  "external_chat",
  "favorites",
  "feature_flags",
@@ -8324,6 +8328,95 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "af9673d8203fcb076b19dfd17e38b3d4ae9f44959416ea532ce72415a6020365"
 
 [[package]]
+name = "extension_catalog"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "chrono",
+ "clap",
+ "ed25519-dalek 2.2.0",
+ "extension_manifest",
+ "flate2",
+ "hex",
+ "rand 0.9.4",
+ "schemars 1.2.1",
+ "semver",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.18",
+]
+
+[[package]]
+name = "extension_manifest"
+version = "0.1.0"
+dependencies = [
+ "dynamic_ui",
+ "lazy-regex",
+ "schemars 1.2.1",
+ "semver",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "specta",
+ "specta-serde",
+ "specta-typescript",
+]
+
+[[package]]
+name = "extension_packages"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "dynamic_ui",
+ "ed25519-dalek 2.2.0",
+ "flate2",
+ "hex",
+ "lazy-regex",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+]
+
+[[package]]
+name = "extensions"
+version = "0.1.0"
+dependencies = [
+ "ai_toolset",
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "extension_catalog",
+ "harness_id",
+ "hex",
+ "hmac 0.12.1",
+ "macro_authorization",
+ "macro_db_migrator",
+ "macro_user_id",
+ "model_user",
+ "rand 0.9.4",
+ "rootcause",
+ "schemars 1.2.1",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "sqlx",
+ "thiserror 2.0.18",
+ "tokio",
+ "tower 0.5.3",
+ "tracing",
+ "url",
+ "utoipa",
+ "uuid",
+ "workspace-hack",
+]
+
+[[package]]
 name = "external_chat"
 version = "0.1.0"
 dependencies = [
@@ -8355,6 +8448,20 @@ dependencies = [
  "utoipa",
  "uuid",
  "workspace-hack",
+]
+
+[[package]]
+name = "fake_executor"
+version = "0.1.0"
+dependencies = [
+ "agent_runtime_protocol",
+ "base64 0.22.1",
+ "coding_agent_worker",
+ "hex",
+ "serde_json",
+ "sha2 0.10.9",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -12429,8 +12536,12 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "bot_token",
+ "chrono",
+ "extension_catalog",
+ "extensions",
  "futures",
  "local_e2e_test_support",
+ "macro_user_id",
  "reqwest 0.13.4",
  "rustls",
  "serde",

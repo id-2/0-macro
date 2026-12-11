@@ -1,0 +1,129 @@
+{
+  "manifestVersion": "0.1",
+  "id": "rox.conversation-groups",
+  "publisher": { "id": "rox", "name": "Rox" },
+  "version": "0.1.1",
+  "display": {
+    "nameKey": "card_name",
+    "summaryKey": "card_summary",
+    "descriptionKey": "card_description",
+    "helpKey": "help_overview",
+    "icon": "layers",
+    "categories": ["navigation", "agents"]
+  },
+  "listing": {
+    "firstRun": { "labelKey": "listing_first_run", "panel": "groups-rail" }
+  },
+  "compatibility": {
+    "rox": { "min": "2026.4.28.0", "below": "2027.1.0.0" },
+    "sdk": { "min": "0.1.0", "below": "0.2.0" }
+  },
+  "platforms": ["web", "desktop"],
+  "locales": { "namespace": "extConversationGroups", "supported": ["en", "ru"] },
+  "execution": { "kind": "bundled", "web": true, "server": true },
+  "contributions": [
+    {
+      "kind": "panel",
+      "id": "groups-rail",
+      "titleKey": "panel_groups",
+      "placement": "rail",
+      "icon": "layers",
+      "handler": "groupsRail"
+    },
+    {
+      "kind": "objectAction",
+      "id": "bulk-action",
+      "titleKey": "action_bulk",
+      "objectTypes": ["agent-session"],
+      "selection": "multiple",
+      "icon": "archive",
+      "handler": "runBulkAction"
+    },
+    {
+      "kind": "command",
+      "id": "collapse-all",
+      "titleKey": "command_collapse_all",
+      "handler": "collapseAll"
+    },
+    {
+      "kind": "settingsPage",
+      "id": "settings",
+      "titleKey": "panel_settings",
+      "handler": "settingsPage"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-updated",
+      "events": ["session.updated"],
+      "runsOn": "web",
+      "handler": "onSessionUpdated"
+    },
+    {
+      "kind": "eventHandler",
+      "id": "on-session-closed",
+      "events": ["session.closed"],
+      "runsOn": "server",
+      "handler": "onSessionClosed"
+    }
+  ],
+  "permissions": [
+    { "capability": "sessions.read", "reasonKey": "perm_sessions_read_reason" },
+    {
+      "capability": "sessions.write",
+      "reasonKey": "perm_sessions_write_reason",
+      "scope": { "kind": "entities", "objectTypes": ["agent-session"] }
+    },
+    {
+      "capability": "profile.read",
+      "reasonKey": "perm_profile_read_reason",
+      "optional": true,
+      "scope": { "kind": "team" }
+    }
+  ],
+  "settings": [
+    {
+      "type": "enum",
+      "key": "sort-mode",
+      "labelKey": "setting_sort-mode_label",
+      "options": [
+        { "value": "manual", "labelKey": "setting_sort-mode_manual" },
+        { "value": "recent", "labelKey": "setting_sort-mode_recent" },
+        { "value": "waiting-longest", "labelKey": "setting_sort-mode_waiting" },
+        { "value": "created", "labelKey": "setting_sort-mode_created" }
+      ],
+      "default": "recent"
+    },
+    {
+      "type": "enum",
+      "key": "group-by",
+      "labelKey": "setting_group-by_label",
+      "options": [
+        { "value": "none", "labelKey": "setting_group-by_none" },
+        { "value": "status", "labelKey": "setting_group-by_status" },
+        { "value": "type", "labelKey": "setting_group-by_type" },
+        { "value": "custom", "labelKey": "setting_group-by_custom" }
+      ],
+      "default": "status"
+    },
+    {
+      "type": "boolean",
+      "key": "confirm-bulk",
+      "labelKey": "setting_confirm-bulk_label",
+      "default": true
+    }
+  ],
+  "dataVersion": 1,
+  "migrations": [
+    { "toDataVersion": 1, "handler": "migrateToV1" }
+  ],
+  "limits": { "storageBytes": 1048576 },
+  "license": "MIT",
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/yusuf8834/bb-sidebar",
+      "commit": "d4c2ce223a195a09336f41cfdd501d14696bf806",
+      "license": "MIT"
+    }
+  }
+}

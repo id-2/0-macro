@@ -8,7 +8,7 @@ let flagEnabled: () => boolean;
 
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: (flag: { key: string }) => () => ({
-    enabled: flag.key === 'desktop-app' && flagEnabled(),
+    enabled: flag.key === 'desktop-app-v2' && flagEnabled(),
   }),
 }));
 vi.mock('../mobile/isTouchDevice', () => ({

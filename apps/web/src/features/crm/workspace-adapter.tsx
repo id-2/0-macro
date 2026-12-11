@@ -1,5 +1,7 @@
+import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { usePreference } from '@app/preferences/use-preference';
 import { useSplitPanelOrThrow } from '@components/app/split-layout/layoutUtils';
+import { enableSoupFilterPersistence } from '@core/constant/featureFlags';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { idToDisplayName } from '@core/user/util';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -93,7 +95,10 @@ export function createCrmWorkspace(
   });
   const stages = crm.createDealStages();
   const stageResolvers = stageFilterResolvers(stages);
-  const [persistFilters] = useSoupFilterPersistence();
+  const soupFilterPersistenceFlag = useFeatureFlag(enableSoupFilterPersistence);
+  const [persistFilterPreference] = useSoupFilterPersistence();
+  const persistFilters = () =>
+    soupFilterPersistenceFlag().enabled && persistFilterPreference();
   const filters = createCrmCollectionFilters(crm, soup, persistFilters, stages);
   const state = createSoupViewState({
     filterPersistence: persistFilters,

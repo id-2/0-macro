@@ -15,6 +15,7 @@ import { createAgentActivitySource } from '@app/features/agent-session-activity/
 import { AgentActivitySection } from '@app/features/agent-session-activity/views/agent-activity-section';
 import { useOptionalChanges } from '@app/features/changes/context/changes-controller';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { ExtensionSidePanelSections } from '@app/lib/extension-host/views/extension-side-panel-sections';
 import { SidePanel } from '@components/app/side-panel';
 import { EntityMetadata } from '@components/app/side-panel/EntityMetadata';
 import { ModelIcon } from '@core/component/AI/component/ProviderIcon';
@@ -188,6 +189,17 @@ export function AgentSidePanelSections() {
       </Show>
 
       <ReferencesSectionConditional sessionId={sessionId()} />
+      <Show when={sessionId()}>
+        {(id) => (
+          <ExtensionSidePanelSections
+            object={{
+              type: 'agent-session',
+              id: id(),
+              title: metadata()?.title ?? session()?.name ?? '',
+            }}
+          />
+        )}
+      </Show>
     </>
   );
 }

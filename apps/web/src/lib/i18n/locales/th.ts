@@ -1,4 +1,5 @@
 import type { PartialDictionary } from '../dictionary';
+import { extensionNamespaces, settingsNavAdditions } from './extensions/th';
 
 export default {
   channelLabels: {
@@ -697,6 +698,7 @@ export default {
     updateFailed: 'อัปเดตภาษาไม่ได้',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: 'ทีม',
     groupBlocks: 'บล็อก',
     groupPersonal: 'ส่วนตัว',
@@ -884,4 +886,16 @@ export default {
     startedFrom: 'เริ่มจาก {{origin}}',
     personal: 'ส่วนตัว',
   },
+  passwords: {
+    openTeamSettings: 'เปิดการตั้งค่าทีม',
+    noVaultTitle: 'ไม่มีตู้นิรภัยให้เปิด',
+    noVaultBody:
+      'รหัสผ่านไม่มีตู้นิรภัยที่บัญชีนี้สามารถเปิดได้ หากคุณควรมีสิทธิ์เข้าถึง โปรดสอบถามผู้ดูแลทีมแล้วลองอีกครั้ง',
+    providerUnavailableTitle: 'พื้นที่จัดเก็บรหัสผ่านไม่พร้อมใช้งาน',
+    providerUnavailableBody:
+      'รหัสผ่านไม่สามารถเชื่อมต่อกับพื้นที่จัดเก็บที่ปลอดภัยได้ โปรดลองอีกครั้งในภายหลัง หรือติดต่อผู้ดูแลพื้นที่ทำงานหากปัญหายังคงอยู่',
+    loadFailedTitle: 'ไม่สามารถโหลดรหัสผ่านได้',
+    loadFailedBody: 'เกิดข้อผิดพลาดขณะโหลดตู้นิรภัย โปรดลองอีกครั้ง',
+  },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

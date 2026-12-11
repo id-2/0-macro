@@ -11,7 +11,7 @@ import {
 const flags = vi.hoisted(() => ({ cursor: (): boolean => false }));
 const offline = vi.hoisted(() => ({ ids: new Set<string>() }));
 vi.mock('@core/constant/featureFlags', () => ({
-  enableCursorAgents: { key: 'enable-cursor-agents' },
+  enableCursorAgents: { key: 'enable-cursor-agents-v2' },
 }));
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: () => () => ({ enabled: flags.cursor() }),

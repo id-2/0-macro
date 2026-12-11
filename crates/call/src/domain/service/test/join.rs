@@ -23,6 +23,17 @@ async fn programmatic_call_gate_is_read_for_the_caller() {
     );
 }
 
+#[tokio::test]
+async fn programmatic_calls_are_off_without_a_gate() {
+    let service = join_service(MockCallRepository::new(), MockRtcClient::new());
+
+    assert!(
+        !service
+            .programmatic_calls_enabled(user("requester@example.com"))
+            .await
+    );
+}
+
 fn join_service(
     repo: MockCallRepository,
     rtc: MockRtcClient,

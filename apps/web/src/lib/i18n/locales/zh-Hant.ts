@@ -1,4 +1,8 @@
 import type { PartialDictionary } from '../dictionary';
+import {
+  extensionNamespaces,
+  settingsNavAdditions,
+} from './extensions/zh-Hant';
 
 export default {
   channelLabels: {
@@ -691,6 +695,7 @@ export default {
     updateFailed: '無法更新語言',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: '團隊',
     groupBlocks: '應用程式',
     groupPersonal: '個人',
@@ -878,4 +883,16 @@ export default {
     startedFrom: '從 {{origin}} 啟動',
     personal: '個人',
   },
+  passwords: {
+    openTeamSettings: '開啟團隊設定',
+    noVaultTitle: '沒有可開啟的保險庫',
+    noVaultBody:
+      '密碼中沒有此帳號可開啟的保險庫。如果您預期應有存取權限，請洽詢團隊管理員後再試一次。',
+    providerUnavailableTitle: '密碼儲存空間無法使用',
+    providerUnavailableBody:
+      '密碼無法連線至其安全儲存空間。請稍後再試，若問題持續發生，請聯絡工作區管理員。',
+    loadFailedTitle: '無法載入密碼',
+    loadFailedBody: '載入保險庫時發生問題，請再試一次。',
+  },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

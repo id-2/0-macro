@@ -44,6 +44,10 @@ const RoutineSettings = lazyNamed(
   () => import('../routines/routine-settings'),
   'RoutineSettings'
 );
+const ExtensionsSettingsTab = lazyNamed(
+  () => import('../extensions/extensions-settings-tab'),
+  'ExtensionsSettingsTab'
+);
 
 function WithAccountScope(props: { children: JSX.Element }) {
   const existing = useOptionalAccountScope();
@@ -161,6 +165,9 @@ export function SettingsTabContent(props: {
       </Show>
       <Show when={isCurrentTab('Connected')}>
         <IntegrationsPage />
+      </Show>
+      <Show when={isCurrentTab('Extensions')}>
+        <ExtensionsSettingsTab />
       </Show>
       <Show when={isCurrentTab('Desktop App')}>
         <DesktopApp />

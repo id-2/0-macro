@@ -72,8 +72,9 @@ where
     /// Rox meetings minted for events that carry a Rox call.
     pub meeting_links: Arc<L>,
     /// Whether AddSharedCalendarEvent adds copies of channel-shared events:
-    /// the `ENABLE_CALENDAR_ADD_SHARED_EVENT` deployment switch, off unless
-    /// set, like the event card's Add to calendar.
+    /// the `ENABLE_CALENDAR_ADD_SHARED_EVENT` deployment switch, which the AI
+    /// hosts read as on unless it is set to `false`, like the event card's
+    /// Add to calendar. A context built without the switch keeps it off.
     pub shared_event_copies: bool,
 }
 

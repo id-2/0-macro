@@ -1,0 +1,18 @@
+{
+  "id": "rox.agent-graph",
+  "version": "0.1.1",
+  "previousVersion": "0.1.0",
+  "manifest": "apps/web/src/extensions/rox.agent-graph/rox-extension.json",
+  "web": { "entry": "apps/web/src/extensions/rox.agent-graph/index.ts" },
+  "server": { "module": "crates/extension_packages/src/agent_graph/mod.rs" },
+  "license": "MIT",
+  "notices": [
+    "Portions adapted from nathancolgate/bb-plugin-agent-graph (MIT, Copyright (c) 2026 Nathan Colgate), commit da50e63e063a147aa57041aa9e4664cc4e2f6406: core/layout.ts"
+  ],
+  "changesFromPrevious": [
+    "Added rail overview panel `agent-graph-overview` alongside the object side panel",
+    "Added `diagnose` checks for both `sessions.read` and `tasks.read`"
+  ],
+  "archiveSha256": null,
+  "signature": null
+}

@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO extension_install_settings (install_id, settings, schema_version, revision, user_id)\n            VALUES ($1, $2, $3, $4, $5)\n            ON CONFLICT (install_id) DO UPDATE\n            SET settings = EXCLUDED.settings, schema_version = EXCLUDED.schema_version,\n                revision = EXCLUDED.revision, user_id = EXCLUDED.user_id, updated_at = now()\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Jsonb",
+        "Int4",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d8928e40ec1d031bb86e1f0b8b3a03f805e47ce019f108b2a11544c259767fab"
+}

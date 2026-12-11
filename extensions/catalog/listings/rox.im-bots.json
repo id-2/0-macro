@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "rox.im-bots",
+  "publisher": {
+    "id": "rox",
+    "name": "Rox"
+  },
+  "source": {
+    "kind": "adaptation",
+    "upstream": {
+      "repository": "https://github.com/deepseek-ai/deepseek-harness",
+      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "path": "packages/experimental/im-bundle",
+      "license": "MIT"
+    }
+  },
+  "license": "MIT",
+  "card": {
+    "locales": {
+      "en": {
+        "name": "Feishu/Lark and QQ bots",
+        "summary": "Connect messaging bots to Rox agents. Each chat gets its own session."
+      },
+      "ru": {
+        "name": "Боты Feishu/Lark и QQ",
+        "summary": "Подключайте ботов мессенджеров к агентам Rox. У каждой переписки своя сессия."
+      }
+    },
+    "icon": "message-square",
+    "categories": [
+      "agents",
+      "messaging"
+    ]
+  }
+}

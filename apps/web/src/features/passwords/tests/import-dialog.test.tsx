@@ -1,3 +1,4 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
 import type { ParsedImport, ParseReply } from '@core/password-import/types';
 import {
   cleanup,
@@ -21,6 +22,9 @@ import type {
 import { ImportDialog } from '../views/import-dialog';
 import { createFakePasswordSource } from './fake-source';
 import { createMemoryImportResume, FIXTURE_SCOPE } from './fixture-scope';
+
+// The interface starts in Russian; these tests assert the English copy.
+setInterfaceLanguage('en');
 
 // The dialog body scrolls through `Scroll`, which jsdom cannot measure.
 beforeEach(() => {

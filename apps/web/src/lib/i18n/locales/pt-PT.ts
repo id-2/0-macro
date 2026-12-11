@@ -1,4 +1,5 @@
 import type { PartialDictionary } from '../dictionary';
+import { extensionNamespaces, settingsNavAdditions } from './extensions/pt-PT';
 
 export default {
   channelLabels: {
@@ -762,6 +763,7 @@ export default {
     updateFailed: 'Não foi possível atualizar o idioma',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: 'Equipa',
     groupBlocks: 'Blocos',
     groupPersonal: 'Pessoal',
@@ -956,4 +958,17 @@ export default {
     startedFrom: 'Iniciado a partir de {{origin}}',
     personal: 'Pessoal',
   },
+  passwords: {
+    openTeamSettings: 'Abrir definições da equipa',
+    noVaultTitle: 'Sem cofre para abrir',
+    noVaultBody:
+      'As Palavras-passe não têm nenhum cofre que esta conta possa abrir. Se espera ter acesso, peça a um administrador da equipa e tente novamente.',
+    providerUnavailableTitle:
+      'O armazenamento de Palavras-passe está indisponível',
+    providerUnavailableBody:
+      'As Palavras-passe não conseguem aceder ao armazenamento seguro. Tente novamente mais tarde ou contacte o administrador da área de trabalho se o problema persistir.',
+    loadFailedTitle: 'Não foi possível carregar as Palavras-passe',
+    loadFailedBody: 'Ocorreu um erro ao carregar o cofre. Tente novamente.',
+  },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

@@ -41,6 +41,8 @@ import { openPropertyEditor } from '@app/features/property/editor/state/property
 import { EntityTagSubmenu } from '@app/features/property/tags/EntityTagSubmenu';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
+import { extensionObjectActionGroup } from '@app/lib/extension-host/views/extension-object-actions';
 import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
@@ -158,6 +160,7 @@ export function createSoupEntityActions(
   isFavorited: (entity: EntityData) => boolean;
 } {
   const analytics = useAnalytics();
+  const extensionHost = useOptionalExtensionHost();
   const appearanceFlag = useFeatureFlag(enableEntityAppearance);
   const userId = useUserId();
   const changeIcon = useChangeEntityIcon();
@@ -783,6 +786,7 @@ export function createSoupEntityActions(
       { id: 'middle', items: middleItems },
       { id: 'sender', items: senderItems },
       { id: 'crm', items: crmItems },
+      extensionObjectActionGroup(extensionHost, entities),
       { id: 'delete', items: deleteItems },
     ].filter((group) => group.items.length > 0);
   };

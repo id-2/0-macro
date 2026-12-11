@@ -368,9 +368,7 @@ same download flow and confirmations as Drive files.
 
 ### Call links and guests — `/app/meet/join/:shareToken`
 
-These routes require `enable-quick-calls` for both signed-in users and guests.
 In Calendar, create an event with `Rox call` selected (the default).
-The composer waits for the quick-call flag to load before choosing its default.
 Saving creates the call and includes its link in the invitation;
 the room starts on the first join. Use Calendar to edit the event or invite guests.
 Teammate rings require a live call; selecting teammates during new-call setup
@@ -732,7 +730,7 @@ the personal-mute badge across call views.
 
 ### Work in a call
 
-Behind `enable-agent-work`, the call panel gains a **Work** tab, after Chat and
+Behind `enable-agent-work-v2`, the call panel gains a **Work** tab, after Chat and
 Participants, while any other participant has registered work you can open.
 Chat stays the default tab. Each participant with work gets a section; rows keep
 their order, and clicking one opens the session in a new split so the call stays
@@ -876,7 +874,7 @@ For local collector verification and the exporter fixture, see
 
 ### Calling an agent teammate
 
-An agent teammate (`enable-agent-teammates`) joins calls from its own computer
+An agent teammate (`enable-agent-teammates-v2`) joins calls from its own computer
 and speaks with the voice in its repository's `config/voice.json`: the one
 picked when it was invited, or set later from **Team → Members** (see
 [agent teammates](settings.md#agent-teammates)). A changed voice applies from

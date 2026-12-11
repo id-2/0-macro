@@ -1,4 +1,5 @@
 import type { PartialDictionary } from '../dictionary';
+import { extensionNamespaces, settingsNavAdditions } from './extensions/pl';
 
 export default {
   channelLabels: {
@@ -781,6 +782,7 @@ export default {
     updateFailed: 'Nie udało się zaktualizować języka',
   },
   settingsNav: {
+    ...settingsNavAdditions,
     groupTeam: 'Zespół',
     groupBlocks: 'Bloki',
     groupPersonal: 'Osobiste',
@@ -975,4 +977,16 @@ export default {
     startedFrom: 'Rozpoczęto z: {{origin}}',
     personal: 'Osobiste',
   },
+  passwords: {
+    openTeamSettings: 'Otwórz ustawienia zespołu',
+    noVaultTitle: 'Brak sejfu do otwarcia',
+    noVaultBody:
+      'Hasła nie zawierają sejfu, który to konto może otworzyć. Jeśli spodziewasz się dostępu, poproś administratora zespołu, a następnie spróbuj ponownie.',
+    providerUnavailableTitle: 'Magazyn haseł jest niedostępny',
+    providerUnavailableBody:
+      'Hasła nie mogą połączyć się z bezpiecznym magazynem. Spróbuj ponownie później lub skontaktuj się z administratorem przestrzeni roboczej, jeśli problem się utrzymuje.',
+    loadFailedTitle: 'Nie udało się załadować Haseł',
+    loadFailedBody: 'Wystąpił błąd podczas ładowania sejfu. Spróbuj ponownie.',
+  },
+  ...extensionNamespaces,
 } satisfies PartialDictionary;

@@ -4,7 +4,7 @@ import { fireAndForget } from '@core/util/fireAndForget';
 import { catchToResult } from '@core/util/result';
 import { type Span, Telemetry } from '@macro-inc/observability';
 import { useQuery } from '@tanstack/solid-query';
-import { createSignal, onCleanup } from 'solid-js';
+import { createEffect, createSignal, onCleanup, untrack } from 'solid-js';
 import { createStore, produce } from 'solid-js/store';
 import { v7 as uuidv7 } from 'uuid';
 import {
@@ -24,6 +24,7 @@ import {
   type PasswordKind,
   type PasswordValues,
   type PasswordVersion,
+  type VaultBlock,
   validateDraft,
 } from '../core/types';
 import {
@@ -33,7 +34,7 @@ import {
   type PasswordListViewEntry,
 } from '../persistence';
 import { passwordKeys } from '../queries/keys';
-import { isUnreachable } from '../queries/source';
+import { isUnreachable, listFailure } from '../queries/source';
 
 /**
  * An unsaved new item or an in-place edit of an existing one. Drafts live only
@@ -88,10 +89,23 @@ export function createVault(options: { entry?: PasswordListViewEntry } = {}) {
     queryFn: source.folders,
     reconcile: 'id',
   }));
-  const loadedItems = () => (items.isPending ? [] : (items.data ?? []));
+  /**
+   * Why the list read failed. The vault answers `noVault` to a viewer it does
+   * not serve, whatever the cause; that is lost access.
+   */
+  const listError = () => {
+    if (!items.isError) return undefined;
+    return listFailure(items.error);
+  };
+  const lostAccess = () => listError() === 'noVault';
+  /** A list kept from an earlier load; lost access keeps nothing. */
+  const keptItems = () =>
+    items.isPending || lostAccess() ? undefined : items.data;
+  const loadedItems = () => keptItems() ?? [];
   /** The vault list, or undefined while it loads or after it failed without data. */
-  const availableItems = () => (items.isPending ? undefined : items.data);
-  const loadedFolders = () => (folders.isPending ? [] : (folders.data ?? []));
+  const availableItems = keptItems;
+  const loadedFolders = () =>
+    folders.isPending || lostAccess() ? [] : (folders.data ?? []);
 
   const [selection, setSelection] = createSignal<VaultSelection>();
   const [filter, setFilter] = createSignal<PasswordFilter>('all');
@@ -205,6 +219,18 @@ export function createVault(options: { entry?: PasswordListViewEntry } = {}) {
   const unreachable = () =>
     failure() === 'unreachable' ||
     (items.isError && isUnreachable(items.error));
+  /**
+   * Why the vault cannot be shown. A list that never loaded is blocked by its
+   * failure. Lost access also blocks a list loaded earlier, so nothing read
+   * under the old access stays on screen; any other failed reload keeps the
+   * loaded list.
+   */
+  const blocked = (): Exclude<VaultBlock, 'noTeam'> | undefined =>
+    keptItems() ? undefined : listError();
+  // Lost access closes the open item, which also conceals revealed values.
+  createEffect(() => {
+    if (lostAccess() && untrack(selection)) select(undefined);
+  });
   /** Ask again: reload the list and folders, and the selected item's username. */
   function retryConnection() {
     fireAndForget(items.refetch(), 'passwords');
@@ -727,6 +753,7 @@ export function createVault(options: { entry?: PasswordListViewEntry } = {}) {
     usernameCopied,
     failure,
     unreachable,
+    blocked,
     retryConnection,
     reveal,
     copy: copyPassword,

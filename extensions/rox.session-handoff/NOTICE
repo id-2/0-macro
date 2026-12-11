@@ -1,0 +1,36 @@
+# Notices for `rox.session-handoff`
+
+`rox.session-handoff` adapts the range-cut transcript capture, size-budgeted handoff document,
+and pickup verification concepts of `bb-plugin-handoff` 0.8.3 from
+https://github.com/vburojevic/bb-plugin-handoff at commit
+`0b4c9db43a5e93f42d45ffe6e5c20d07ed4235b3`.
+
+| Rox file | Upstream file | Mode |
+|---|---|---|
+| `crates/extension_packages/src/session_handoff/document.rs` | `capture.ts`, `handoff.ts` | rewritten on Rox folded turns with deterministic idempotency |
+| `crates/extension_packages/src/session_handoff/scrub.rs` | new in Rox | written to strip credentials and unauthorized attachments |
+| `apps/web/src/extensions/rox.session-handoff/views.tsx` | `app.tsx` (React) | rewritten in SolidJS |
+
+Not reused: `adopt/agents/*` vendor store readers, `/tmp` git patch transfer, third-party provider icons, screenshots.
+
+## MIT License
+
+Copyright (c) 2026 Vedran Burojević
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

@@ -36,7 +36,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@app/lib/analytics/posthog', () => ({
   useFeatureFlag: (flag: { key: string }) => () => ({
     enabled:
-      flag.key === 'enable-chat-sidebar-sections' ? false : mocks.enabled(),
+      flag.key === 'enable-chat-sidebar-sections-v2' ? false : mocks.enabled(),
   }),
 }));
 vi.mock('@core/context/user', () => ({

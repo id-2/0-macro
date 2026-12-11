@@ -33,9 +33,9 @@ vi.mock('@core/constant/allBlocks', () => ({
 }));
 vi.mock('@core/constant/featureFlags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@core/constant/featureFlags')>()),
-  enableReminders: { key: 'enable-reminders' },
+  enableReminders: { key: 'enable-reminders-v2' },
   isFeatureEnabled: (flag: { key: string }) =>
-    flag.key === 'enable-reminders' && flags.reminders,
+    flag.key === 'enable-reminders-v2' && flags.reminders,
   USE_MACRO_PR_SUMMARY_BLOCK: true,
 }));
 vi.mock('@core/util/url', () => ({

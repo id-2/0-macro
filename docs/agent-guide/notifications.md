@@ -2,9 +2,9 @@
 
 ## Notifications view — `/app/notifications`
 
-Behind `enable-unified-notifications`, the bell below Home
+Behind `enable-unified-notifications-v2`, the bell below Home
 on the outer rail (`g i`) opens one list of everything that needs you, newest
-first. The flag is on in dev and comes from PostHog elsewhere;
+first. The flag is on by default unless PostHog answers off;
 `VITE_ENABLE_UNIFIED_NOTIFICATIONS` overrides it locally. With the flag off the
 route redirects to Home once flags load, and `g i` stays on Home; with it on,
 Home keeps `g h`.

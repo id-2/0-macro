@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO extension_grants\n                   (id, install_id, user_id, audience, capability, scope, validity, consent_id,\n                    granted_for_version, created_at)\n                   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)\n                   ON CONFLICT (install_id, user_id, capability, scope)\n                       WHERE revoked_at IS NULL AND consumed_at IS NULL\n                   DO NOTHING",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Jsonb",
+        "Uuid",
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "88622a6ad34bd70700d9b6005ac582d8afd243af04ff44d928a76911809a9209"
+}
