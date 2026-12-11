@@ -52,6 +52,7 @@ import {
   type SettingsSearchResult,
   searchSettings,
 } from './core/settings-search';
+import { AccountScopeProvider, ScopeSwitcher } from './rox-account';
 import { SettingsTabContent } from './SettingsTabContent';
 import { TeamSidebarAction } from './TeamSidebarAction';
 import { useTeamSettingsGroups } from './teamSettingsGroups';
@@ -222,56 +223,67 @@ export function SettingsPanel(props: SettingsPanelProps) {
   );
 
   return (
-    <div
-      class="size-full flex flex-col outline-none"
-      classList={{ invisible: props.hide }}
-      tabIndex={0}
-      data-settings-panel
-      ref={settingsContainerRef}
-    >
-      <SplitPanel.Root>
-        <SplitPanel.Body>
-          <ViewShell.Root
-            asidePreferenceKey="settings"
-            asidePinned={isTouchDevice()}
-            resizable
-            aside={{ preserveDuringResize: false }}
-            main={{ preferredWidth: 960 }}
-          >
-            <ViewShell.Aside>
-              <SettingsSidebar
-                groups={navGroups()}
-                results={searchResults()}
-                selectedResultId={
-                  searchSelection()?.tab === activeTabId()
-                    ? searchSelection()?.id
-                    : undefined
-                }
-                onSelectResult={(result) => {
-                  selectRoutedTab(result.tab);
-                  setSearchSelection({ ...result });
-                }}
-                searchable={!isTouchDevice()}
-                searchQuery={searchQuery()}
-                onSearchQueryChange={setSearchQuery}
-                isItemActive={isItemActive}
-                onSelect={selectRoutedTab}
-                action={<TeamSidebarAction />}
-              />
-            </ViewShell.Aside>
-            <ViewShell.Main class="relative">
-              <SettingsMainContent
-                tabs={tabItems()}
-                value={activeNavigationTab()}
-                onTabChange={handleTabChange}
-              >
-                {content()}
-              </SettingsMainContent>
-            </ViewShell.Main>
-          </ViewShell.Root>
-        </SplitPanel.Body>
-      </SplitPanel.Root>
-    </div>
+    <AccountScopeProvider>
+      <div
+        class="size-full flex flex-col outline-none"
+        classList={{ invisible: props.hide }}
+        tabIndex={0}
+        data-settings-panel
+        ref={settingsContainerRef}
+      >
+        <SplitPanel.Root>
+          <SplitPanel.Body>
+            <ViewShell.Root
+              asidePreferenceKey="settings"
+              asidePinned={isTouchDevice()}
+              resizable
+              aside={{ preserveDuringResize: false }}
+              main={{ preferredWidth: 960 }}
+            >
+              <ViewShell.Aside>
+                <SettingsSidebar
+                  groups={navGroups()}
+                  results={searchResults()}
+                  selectedResultId={
+                    searchSelection()?.tab === activeTabId()
+                      ? searchSelection()?.id
+                      : undefined
+                  }
+                  onSelectResult={(result) => {
+                    selectRoutedTab(result.tab);
+                    setSearchSelection({ ...result });
+                  }}
+                  searchable={!isTouchDevice()}
+                  searchQuery={searchQuery()}
+                  onSearchQueryChange={setSearchQuery}
+                  isItemActive={isItemActive}
+                  onSelect={selectRoutedTab}
+                  action={
+                    <div class="flex flex-col gap-2 px-1 pb-1">
+                      <ScopeSwitcher
+                        compact
+                        onCreateTeam={() => selectRoutedTab('Team Workspace')}
+                        onJoinTeam={() => selectRoutedTab('Team Workspace')}
+                      />
+                      <TeamSidebarAction />
+                    </div>
+                  }
+                />
+              </ViewShell.Aside>
+              <ViewShell.Main class="relative">
+                <SettingsMainContent
+                  tabs={tabItems()}
+                  value={activeNavigationTab()}
+                  onTabChange={handleTabChange}
+                >
+                  {content()}
+                </SettingsMainContent>
+              </ViewShell.Main>
+            </ViewShell.Root>
+          </SplitPanel.Body>
+        </SplitPanel.Root>
+      </div>
+    </AccountScopeProvider>
   );
 }
 

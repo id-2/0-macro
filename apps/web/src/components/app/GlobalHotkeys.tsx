@@ -455,6 +455,102 @@ export default function GlobalShortcuts() {
 
   registerHotkey({
     scopeId: 'global',
+    description: () => t('commands.roxOverview'),
+    icon: UserIcon,
+    keyDownHandler: () => {
+      openSettingsAt('Rox Overview');
+      return true;
+    },
+    runWithInputFocused: true,
+    tags: ['overview', 'account', 'rox', 'обзор', 'личное'],
+  });
+
+  registerHotkey({
+    scopeId: 'global',
+    description: () => t('commands.profilePrivacy'),
+    icon: UserIcon,
+    keyDownHandler: () => {
+      openSettingsAt('Profile & Privacy');
+      return true;
+    },
+    runWithInputFocused: true,
+    tags: ['profile', 'privacy', 'noindex', 'профиль', 'приватность'],
+  });
+
+  registerHotkey({
+    scopeId: 'global',
+    description: () => t('commands.securityDevices'),
+    icon: IconGear,
+    keyDownHandler: () => {
+      openSettingsAt('Security & Devices');
+      return true;
+    },
+    runWithInputFocused: true,
+    tags: ['passkey', 'security', 'sessions', 'вход', 'устройства'],
+  });
+
+  registerHotkey({
+    scopeId: 'global',
+    description: () => t('commands.driveStorage'),
+    icon: IconGear,
+    keyDownHandler: () => {
+      openSettingsAt('Drive Storage');
+      return true;
+    },
+    runWithInputFocused: true,
+    tags: ['drive', 'storage', 'quota', 'диск', 'хранилище'],
+  });
+
+  registerHotkey({
+    scopeId: 'global',
+    description: () => t('commands.inferenceKeys'),
+    icon: IconGear,
+    keyDownHandler: () => {
+      openSettingsAt('Inference Keys');
+      return true;
+    },
+    runWithInputFocused: true,
+    tags: ['models', 'inference', 'api.rox.one', 'bearer', 'ключи моделей'],
+  });
+
+  registerHotkey({
+    scopeId: 'global',
+    description: () => t('commands.inferenceUsage'),
+    icon: IconGear,
+    keyDownHandler: () => {
+      openSettingsAt('Inference Usage');
+      return true;
+    },
+    runWithInputFocused: true,
+    tags: ['models', 'usage', 'tokens', 'spend', 'расход моделей'],
+  });
+
+  registerHotkey({
+    scopeId: 'global',
+    description: () => t('commands.teamWorkspace'),
+    icon: IconGear,
+    keyDownHandler: () => {
+      openSettingsAt('Team Workspace');
+      return true;
+    },
+    runWithInputFocused: true,
+    tags: ['team', 'organization', 'shared drive', 'организация', 'общий диск'],
+  });
+
+  registerHotkey({
+    scopeId: 'global',
+    description: () => t('commands.contacts'),
+    icon: UserIcon,
+    keyDownHandler: () => {
+      openSettingsAt('Contacts');
+      return true;
+    },
+    runWithInputFocused: true,
+    tags: ['contacts', 'friends', 'requests', 'handle', 'контакты', 'друзья'],
+  });
+
+  registerHotkey({
+    scopeId: 'global',
     description: () => t('commands.logout'),
     icon: LogoutIcon,
     keyDownHandler: () => {

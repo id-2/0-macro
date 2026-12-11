@@ -340,7 +340,55 @@ const SETTINGS: Setting[] = [
   {
     tab: 'API Keys',
     title: 'Create and revoke API keys',
-    keywords: 'token secret developer authentication',
+    keywords:
+      'token secret developer authentication x-macro-user-api-key доступ к приложению',
+  },
+  {
+    tab: 'Rox Overview',
+    title: 'Account overview and setup status',
+    keywords:
+      'overview handle passkey mailbox drive 1tb model key обзор личное',
+  },
+  {
+    tab: 'Profile & Privacy',
+    title: 'Public profile, DM policy, and indexing',
+    keywords:
+      'profile privacy visibility noindex dm show_rox_email профиль приватность',
+  },
+  {
+    tab: 'Security & Devices',
+    title: 'Passkeys, active sessions, and recovery',
+    keywords:
+      'passkey webauthn sessions devices sign-in recovery вход устройства',
+  },
+  {
+    tab: 'Drive Storage',
+    title: 'Personal 1 TB drive and team storage contribution',
+    keywords: 'drive storage 1tb quota contribution trash диск хранилище квота',
+  },
+  {
+    tab: 'Inference Keys',
+    title: 'Model API keys for https://api.rox.one/v1',
+    keywords:
+      'models inference bearer openai claim rotate revoke ключи моделей',
+  },
+  {
+    tab: 'Inference Usage',
+    title: 'Model token usage, latency, and export',
+    keywords:
+      'models inference usage spend tokens latency csv json расход моделей',
+  },
+  {
+    tab: 'Team Workspace',
+    title: 'Organization profile, join applications, and shared drive',
+    keywords:
+      'team organization handle invite applications shared drive deficit организация общий диск',
+  },
+  {
+    tab: 'Contacts',
+    title: 'Contacts directory, friends, requests, and private notes',
+    keywords:
+      'contacts friends requests following blocked handle notes контакты друзья заявки',
   },
   {
     tab: 'Account Managers',

@@ -42,6 +42,8 @@ type MobileSettingsSheetProps = {
   name: string;
   email: string;
   avatar: JSX.Element;
+  /** Optional scope switcher shown at the top of the mobile settings sheet. */
+  headerAccessory?: JSX.Element;
   onClose: () => void;
   onNavigate: (page?: SettingsTab) => void;
   onLogout: () => void;
@@ -165,6 +167,9 @@ export function MobileSettingsSheet(props: MobileSettingsSheetProps) {
                   </span>
                 </button>
                 <div class="flex flex-col gap-6 px-3">
+                  <Show when={props.headerAccessory}>
+                    {(accessory) => <div>{accessory()}</div>}
+                  </Show>
                   <SearchBar
                     label={t('settingsNav.searchSettings')}
                     placeholder={t('settingsNav.searchSettings')}
