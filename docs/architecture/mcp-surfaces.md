@@ -130,6 +130,30 @@ name. It emits only changed rows, using a null before or after value for
 additions or removals. Differences exit successfully. Malformed, scoped
 or duplicate inputs fail. No workflow or runtime gate consumes the report.
 
+## Review proposals
+
+Run `bun run proposals` in `packages/sdk-mcp` for a JSON review queue.
+Add a name such as `Document.delete` to inspect one method. The command
+does not invoke tools or edit the registry.
+
+- Follow the TypeScript call graph to generated client calls. Record
+  direct enclosing conditions (if, ternary and short-circuit), source
+  locations, SDK hints and activity verbs, and OpenAPI operation IDs.
+  Early returns, calling contexts and dynamic dispatch can hide branches.
+- Attach Rust source when the service, literal Utoipa method and path,
+  and operation ID agree in the listed source roots. Ambiguous matches
+  are skipped. The scanner reads common signatures without macro expansion.
+  Empty access means unknown. Check routing, middleware and handler bodies.
+- Preserve reviewed and stale entries. Propose a service and activity
+  only for a single compatible route without known ambiguity. Common
+  library calls are treated heuristically. Inspect all boundaries. Rust
+  evidence and analogues in `reuse` help review and cannot grant access.
+- Group proposals by SDK fingerprint. Inspect the receiver, the inputs
+  and the server for each name. Add explicit names in `scripts/effects.ts`
+  and the corresponding typed decisions in `src/policy.ts`. Regenerate and
+  compare the full effects report. For example, the shared permission
+  lookup reports the caller's access. It never changes another grant.
+
 ## Shadow policy
 
 The SDK tool generator checks reviewed effects against the current SDK
@@ -169,23 +193,83 @@ policy keeps both possibilities and reports `confirm` with reason
 `conditional` before the response arrives. This does not prove a download
 occurred. Static operation counts say nothing about call frequency.
 
-### Observe local calls
+### Worker profiles
 
-All Worker environments default to `EFFECT_POLICY_MODE=off`. For local
-development only, override it with `--var EFFECT_POLICY_MODE:shadow` on
-the local Worker command after generation. Only `off` and `shadow` are
-accepted. Both preserve normal execution and server authorization.
+All environments default to `EFFECT_POLICY_MODE=off`. For local observation
+use `--var EFFECT_POLICY_MODE:shadow` on the Worker development command.
+Shadow mode runs the normal call even if the prediction is deny. It
+never asks for approval. In both tool groupings the SDK checks validated
+inputs before constructing handles. An observer receives a separate copy.
 
-For an authenticated SDK tool call, the optional observer runs after
-argument validation, before dispatch. Both tool groupings share this path.
-The dedicated `people_read` tool and inputs rejected before dispatch have
-no prediction. A failing observer cannot turn a successful call into an
-error. No additional service request is made by the policy.
+Set the **secret** `EFFECT_POLICY_PROFILES` to a JSON array. This example
+is a template. Replace the placeholder locally, never commit a value.
 
-On `mcp_chatgpt.tool_call` spans, group `mcp.policy.decision` by
-`mcp.operation`, `mcp.policy.reason` and the existing `mcp.outcome`.
-`mcp.policy.effects` contains only possible effect names when available.
-`mcp.policy.mode` and `mcp.policy.version` identify the evaluation.
-No arguments, identifiers or results are added to policy fields.
-Visibility depends on trace sampling and export. A successful call marked
-`deny` is a case for review, not evidence that the caller lacked permission.
+```json
+[{
+  "bearerHash": "<base64 of SHA-256 of the exact UTF-8 bearer without its prefix>",
+  "operations": ["Document.permission", "Document.delete"],
+  "effects": ["access.readPermission", "document.trash"]
+}]
+```
+
+With this profile, a matching caller can check permission and move a
+document to trash subject to server checks. Purge is denied. Omit
+`effects` to apply only the operation list and reviewed decisions. Empty
+lists grant nothing. Bearer rotation requires a new hash. Shared credentials
+share a profile. Assign separate credentials to independently scoped agents.
+
+- `shadow` without profiles evaluates the registry alone. With profiles
+  it also predicts profile denials.
+- `enforce` requires a nonempty profile array. Invalid profiles and duplicate
+  digests fail configuration. Missing profiles, unlisted methods, unreviewed
+  and stale rules, unsupported confirmations and the separate `people_read`
+  tool are blocked. Discovery still lists the same tools. A trusted caller
+  of `runOperation` can also supply a `PolicyControl` directly.
+- Inspect `mcp.policy.mode`, `version`, `decision`, `reason` and `effects`
+  under `mcp.policy` on sampled `mcp_chatgpt.tool_call` spans. Compare with
+  `mcp.operation` and `mcp.outcome`. Policy fields omit arguments, identities
+  and results. Child spans named `mcp_chatgpt.approval` record the phase
+  and outcome without including service errors or receipt data. A shadow
+  denial can coincide with service success.
+- The restrictions apply at this Worker and SDK entry point. Direct API
+  callers still need server-side enforcement. A policy allow does not
+  establish server permissions.
+
+### One-use confirmation
+
+For an agent with a dedicated API key, the host can also allow
+`document.purge` and configure `approval` on its profile. Supply `channel`
+as a UUID and `key` as base64 of at least 32 independent random bytes.
+Use a channel appropriate for displaying the document UUID. The responsible
+human must be reachable there. Only enable this for clients that retain MCP
+metadata. Do not supply signing keys or approval receipts as model inputs.
+
+1. A permanent `Document.delete` with an exact document UUID asks the
+   approval service for a card. The call returns a forbidden result with
+   `_meta["rox/approval"]` and a `confirmation_required` trace outcome.
+   No deletion runs. Repeating the original request can reuse an open card.
+2. After approval, the client retries the same call with the receipt at
+   `params._meta["rox/approval"]`. The Worker verifies an HMAC binding the
+   request ID, deployment, bearer digest, profile permissions, channel,
+   reviewed implementation and target. A bare request ID is insufficient.
+3. The service checks the agent, danger, expiry and status and atomically
+   spends the approval before dispatch. Only one concurrent retry can win.
+   A failed deletion still consumes the approval. Other confirmation paths
+   remain blocked until they have a reviewed question and input binding.
+
+### Extension profiles
+
+Pass a trusted `packagePolicy` resolver to `ExtensionHostProvider` or
+`createExtensionHost`. It receives `{ profileId, packageId, installId }`
+and returns the current set of permitted rights on each check. Bind a
+stable resolver to a live policy source when creating the host. Missing
+entries and resolver failures deny calls. Omitting the resolver preserves
+the current host behavior. With a policy, reinstalling even the same
+version tears down the old activation before using the new install ID.
+
+The profile can only narrow existing declarations and grants. With a
+profile, session fork needs start and read, task linking needs both
+`tasks.write` and `sessions.link`, and opening beside needs `ui.split`.
+Local rights `storage.read`, `storage.write` and `settings.write` are
+separate from manifest capabilities. This covers broker calls and card
+answers. It provides neither sandboxing nor server-side authorization.

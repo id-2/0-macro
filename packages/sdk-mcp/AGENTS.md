@@ -45,6 +45,6 @@ such as `Document.content` to include source for one call graph. Keep those
 slices local. See [scope and limitations](../../docs/architecture/mcp-surfaces.md#capability-index).
 
 Run `bun run effects` for the [effect registry](../../docs/architecture/mcp-surfaces.md#effect-registry).
-Recheck changed SDK helpers and handler behavior before updating a stale
-fingerprint. Keep unknown effects explicit. Never authorize from these reports.
+Run `bun run proposals` for review candidates. Never authorize from proposals.
+Recheck helpers and handlers before adding or updating a fingerprint.
 Use `bun run policy` for [shadow decisions](../../docs/architecture/mcp-surfaces.md#shadow-policy).

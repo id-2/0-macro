@@ -67,6 +67,8 @@ export type Operation = {
   hint: HintClass;
   /** Build-time review. Absent means unmapped, null means stale. */
   shadowEffects?: readonly Effect[] | null;
+  /** Binds one-time approvals to the reviewed SDK implementation. */
+  reviewFingerprint?: string;
   openWorld: boolean;
   idempotent: boolean;
   description: string;

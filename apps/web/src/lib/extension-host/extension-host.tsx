@@ -15,11 +15,11 @@ import { SERVER_HOSTS } from '@core/constant/servers';
 import { fetchWithToken } from '@core/util/fetchWithToken';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { getPlatform } from '@core/util/platform';
-import { Telemetry } from '@rox-one/observability';
 import type { NotificationSource } from '@notifications';
 import { subscribeAgentSessionUpdated } from '@queries/agent-session/session-metadata-sync';
 import { EXTENSIONS_CSRF_HEADER } from '@queries/extensions/client';
 import { useExtensionEffectiveSetQuery } from '@queries/extensions/effective-set';
+import { Telemetry } from '@rox-one/observability';
 import { onCleanup, type ParentProps } from 'solid-js';
 import type {
   EffectiveSetState,
@@ -37,6 +37,7 @@ import type {
   BrokerRequest,
   BrokerResponse,
   BrokerTransport,
+  PackagePolicy,
 } from './primitives/broker';
 import { createExtensionHost } from './primitives/host';
 import { HostCallError } from './primitives/host-call-error';
@@ -196,7 +197,11 @@ function isProtectedSurface(): boolean {
 }
 
 export function ExtensionHostProvider(
-  props: ParentProps<{ notificationSource: NotificationSource }>
+  props: ParentProps<{
+    notificationSource: NotificationSource;
+    /** Bound at host construction. Read the current policy inside this resolver. */
+    packagePolicy?: PackagePolicy;
+  }>
 ) {
   const host = createExtensionHost({
     enablement: useEnablementSource(),
@@ -209,6 +214,7 @@ export function ExtensionHostProvider(
     notifications: notificationFeed(props.notificationSource),
     sessionUpdates: createSessionUpdateFeed(),
     transport: productionBrokerTransport,
+    packagePolicy: props.packagePolicy,
     openPanel: openExtensionPanel,
     openBeside: openObjectBeside,
     protectedSurface: isProtectedSurface,

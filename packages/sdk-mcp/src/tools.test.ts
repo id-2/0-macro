@@ -1,11 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { z } from 'zod';
 import { compareEffects, snapshot } from '../scripts/effect-report';
 import { describeOperation, preview } from '../scripts/effects';
 import { hostData, hostRequirements } from '../scripts/host-data';
 import { httpRoutes } from '../scripts/routes';
+import { rustEvidence } from '../scripts/rust-evidence';
 import { catalog } from './generated/catalog';
 import { buildTools, type Tool, type ToolGrouping } from './tools';
 
@@ -418,5 +420,140 @@ describe('effect registry', () => {
     expect(() =>
       hostRequirements(documented, web, 'const DATA_CAPABILITIES = {...data};')
     ).toThrow('Expected literal');
+  });
+});
+
+describe('Rust route evidence', () => {
+  test('resolves access extractors only for exact API declarations', () => {
+    const sdk = fileURLToPath(new URL('../../sdk/', import.meta.url));
+    const soft = 'storage DELETE /documents/{document_id}';
+    const hard = soft + '/permanent';
+    const text = 'storage GET /documents/{document_id}/text-content';
+    const evidence = rustEvidence(sdk, [
+      { key: soft, service: 'storage', operationId: 'delete_document' },
+      {
+        key: hard,
+        service: 'storage',
+        operationId: 'permanently_delete_document',
+      },
+      {
+        key: text,
+        service: 'storage',
+        operationId: 'get_document_text_content',
+      },
+      {
+        key: 'storage PUT /documents/{document_id}/revert_delete',
+        service: 'storage',
+        operationId: 'delete_document',
+      },
+      {
+        key: 'auth DELETE /documents/{document_id}',
+        service: 'auth',
+        operationId: 'delete_document',
+      },
+    ]);
+    expect(evidence.size).toBe(3);
+    expect(evidence.get(soft)?.access).toEqual(['OwnerAccessLevel']);
+    expect(evidence.get(hard)?.access).toEqual(['OwnerAccessLevel']);
+    expect(evidence.get(soft)?.file).not.toBe(evidence.get(hard)?.file);
+    expect(evidence.get(text)?.access).toEqual(['ViewAccessLevel']);
+  });
+});
+
+describe('effect proposals CLI', () => {
+  const strings = z.array(z.string());
+  const schema = z.object({
+    summary: z.record(z.string(), z.number()),
+    operations: z.array(
+      z.object({
+        name: z.string(),
+        status: z.enum(['mapped', 'stale', 'proposed', 'review']),
+        fingerprint: z.string(),
+        effects: strings,
+        reasons: strings,
+        reuse: strings,
+        routes: z.array(
+          z.object({
+            operationId: z.string().nullable(),
+            rust: z.object({ access: strings }).nullable(),
+          })
+        ),
+      })
+    ),
+    groups: z.array(
+      z.object({
+        fingerprint: z.string(),
+        effect: z.string(),
+        names: strings,
+      })
+    ),
+  });
+  let report: z.infer<typeof schema>;
+
+  beforeAll(() => {
+    const output = execFileSync('bun', ['scripts/generate.ts', '--proposals'], {
+      cwd: new URL('../', import.meta.url),
+      encoding: 'utf8',
+      maxBuffer: 8 * 1024 * 1024,
+      timeout: 45_000,
+    });
+    report = schema.parse(JSON.parse(output));
+  }, 60_000);
+
+  test('counts each operation once, even when two Rust handlers back it', () => {
+    const { operations, summary } = report;
+    expect(operations).toHaveLength(catalog.operations.length);
+    expect(summary).toMatchObject({
+      total: operations.length,
+      mapped: operations.filter((op) => op.status === 'mapped').length,
+      stale: operations.filter((op) => op.status === 'stale').length,
+      review: operations.filter((op) => op.status === 'review').length,
+      proposed: operations.filter((op) => op.status === 'proposed').length,
+      withRust: operations.filter((op) => op.routes.some((route) => route.rust))
+        .length,
+    });
+    const deletion = operations.find((op) => op.name === 'Document.delete');
+    expect(deletion).toMatchObject({
+      status: 'mapped',
+      routes: expect.arrayContaining([
+        {
+          operationId: 'delete_document',
+          rust: { access: ['OwnerAccessLevel'] },
+        },
+        {
+          operationId: 'permanently_delete_document',
+          rust: { access: ['OwnerAccessLevel'] },
+        },
+      ]),
+    });
+  });
+
+  test('groups only proposals and keeps route analogues advisory', () => {
+    const { operations, groups } = report;
+    const proposed = operations.filter((op) => op.status === 'proposed');
+    expect(groups.flatMap((group) => group.names).sort()).toEqual(
+      proposed.map((op) => op.name).sort()
+    );
+    const favorite = proposed.find((op) => op.name === 'Document.favorite');
+    expect.assert(favorite);
+    expect(
+      groups.find((group) => group.fingerprint === favorite.fingerprint)
+    ).toMatchObject({
+      effect: 'storage.added',
+      names: expect.arrayContaining(['Document.favorite', 'Project.favorite']),
+    });
+    expect(
+      proposed.find((op) => op.name === 'AgentSession.shareWithChannel')
+    ).toMatchObject({
+      effects: ['storage.shared'],
+      reuse: ['Document.shareWithChannel'],
+    });
+    expect(
+      operations.find((op) => op.name === 'macro.myPrincipalId')
+    ).toMatchObject({
+      status: 'review',
+      effects: [],
+      reasons: expect.arrayContaining(['multiple-routes']),
+    });
   });
 });

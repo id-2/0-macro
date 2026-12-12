@@ -2,15 +2,11 @@ import {
   createWorkerTraceConfig,
   instrument,
 } from '@rox-one/observability/worker';
-import { createHandler } from './app';
-import { type Bindings, parseConfig } from './config';
-
-// One handler per isolate: the tool list and validators are built once.
-let handler: ReturnType<typeof createHandler> | undefined;
+import { handlerFor } from './app';
+import type { Bindings } from './config';
 
 function fetch(request: Request, env: Bindings): Promise<Response> {
-  handler ??= createHandler(parseConfig(env));
-  return handler(request);
+  return handlerFor(env)(request);
 }
 
 // instrument() opens a root span per request, propagates traceparent and

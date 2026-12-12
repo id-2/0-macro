@@ -1,4 +1,23 @@
-import { describe, expect, it } from 'vitest';
+import type { Capability } from '@rox-one/extension-sdk';
+import { createRoot } from 'solid-js';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  CONTROL_ENABLED,
+  CONTROL_ID,
+  CONTROL_MANIFEST,
+  controlEntries,
+  createControlSpies,
+  createFakeCommands,
+  createFakeEnablement,
+  profileSet,
+} from '../tests/control-package';
+import {
+  type BrokerRequest,
+  type PackagePolicy,
+  postBrokeredCardAnswer,
+} from './broker';
+import { createExtensionHost } from './host';
+import { createPackageHost, type PackageHostInput } from './package-host';
 import { createSidebarGroupRegistry } from './sidebar-groups';
 import {
   createStyleSlotManager,
@@ -142,4 +161,272 @@ describe('sidebarGroup and bulk-action hook (B08 / B16)', () => {
     expect(afterDisable.groups).toHaveLength(0);
     expect(afterDisable.bulkActions).toHaveLength(0);
   });
+});
+
+describe('activation-bound package policy', () => {
+  const denied = { code: 'permission_denied' };
+
+  function fixture(packagePolicy?: PackagePolicy) {
+    const controller = new AbortController();
+    const requests: BrokerRequest[] = [];
+    const declared: Capability[] = [
+      'tasks.read',
+      'tasks.write',
+      'sessions.read',
+      'sessions.start',
+      'sessions.link',
+      'ui.split',
+    ];
+    const grants: Capability[] = [...declared, 'documents.read'];
+    const input = {
+      manifest: {
+        id: 'sample.viewer',
+        version: '1.0.0',
+        permissions: declared.map((capability) => ({
+          capability,
+          reasonKey: 'test',
+        })),
+        settings: [
+          { type: 'boolean', default: false, key: 'flag', labelKey: 'flag' },
+        ],
+      },
+      profileId: 'profile-a',
+      installId: 'install-a',
+      packagePolicy,
+      signal: controller.signal,
+      locale: 'en',
+      granted: () => grants,
+      translate: (key) => key,
+      open: async () => {},
+      onDispose: () => {},
+      transport: {
+        send: async (request) => {
+          requests.push(request);
+          return { status: 200, body: { value: true, revision: 1, keys: [] } };
+        },
+      },
+    } satisfies PackageHostInput;
+    return {
+      input,
+      host: createPackageHost(input),
+      requests,
+      grants,
+      controller,
+    };
+  }
+
+  it('intersects the live policy with grants and declarations on every call', async () => {
+    const rights = new Set<Capability>(['tasks.read', 'documents.read']);
+    const { host, requests, grants, controller } = fixture(() => rights);
+    expect(host.permissions.has('tasks.read')).toBe(true);
+    expect(host.permissions.has('documents.read')).toBe(false);
+    await host.data.tasks.get('task');
+    rights.delete('tasks.read');
+    expect(host.permissions.has('tasks.read')).toBe(false);
+    await expect(host.data.tasks.get('task')).rejects.toMatchObject(denied);
+    rights.add('tasks.read');
+    grants.length = 0;
+    await expect(host.data.tasks.get('task')).rejects.toMatchObject(denied);
+    grants.push('tasks.read');
+    controller.abort();
+    expect(host.permissions.has('tasks.read')).toBe(false);
+    await expect(host.data.tasks.get('task')).rejects.toMatchObject({
+      code: 'deactivated',
+    });
+    expect(requests).toHaveLength(1);
+  });
+
+  it('denies other profiles, packages, installs and failed lookups before transport', async () => {
+    const { input, host, requests } = fixture(
+      ({ packageId, profileId, installId }) =>
+        packageId === 'sample.viewer' &&
+        profileId === 'profile-a' &&
+        installId === 'install-a'
+          ? new Set(['tasks.read'])
+          : undefined
+    );
+    await host.data.tasks.get('task');
+    for (const override of [
+      { profileId: 'profile-b' },
+      { installId: 'install-b' },
+      { manifest: { ...input.manifest, id: 'sample.other' } },
+      {
+        packagePolicy: () => {
+          throw new Error('unavailable');
+        },
+      },
+    ]) {
+      const other = createPackageHost({ ...input, ...override });
+      expect(Reflect.set(other.context, 'profileId', 'profile-a')).toBe(false);
+      await expect(other.data.tasks.get('task')).rejects.toMatchObject(denied);
+    }
+    expect(requests).toHaveLength(1);
+  });
+
+  it('separates local reads from storage and settings writes', async () => {
+    const rights = new Set<'storage.read' | 'storage.write' | 'settings.write'>(
+      ['storage.read']
+    );
+    const { host, requests, input } = fixture(() => rights);
+    const saved: string[] = [];
+    const custom = createPackageHost({
+      ...input,
+      saveSetting: async (key) => {
+        saved.push(key);
+      },
+    });
+    await host.storage.get('draft');
+    await host.storage.list();
+    await expect(host.storage.set('draft', true)).rejects.toMatchObject(denied);
+    await expect(host.storage.delete('draft')).rejects.toMatchObject(denied);
+    await expect(host.settings.set('flag', true)).rejects.toMatchObject(denied);
+    await expect(custom.settings.set('flag', true)).rejects.toMatchObject(
+      denied
+    );
+    expect(saved).toEqual([]);
+    expect(requests).toHaveLength(2);
+    rights.add('storage.write');
+    rights.add('settings.write');
+    await host.storage.set('draft', true);
+    await host.settings.set('flag', true);
+    await custom.settings.set('flag', true);
+    expect(saved).toEqual(['flag']);
+    expect(requests).toHaveLength(4);
+  });
+
+  it('gates opening a split before invoking the host opener', async () => {
+    const rights = new Set<Capability>();
+    const { input } = fixture(() => rights);
+    const opened: string[] = [];
+    const host = createPackageHost({
+      ...input,
+      openBeside: (target) => {
+        opened.push(target.id);
+      },
+    });
+    const split = () =>
+      host.ui.openBeside(
+        { type: 'task', id: 'a', title: 'A' },
+        { type: 'task', id: 'b', title: 'B' }
+      );
+    await expect(split()).rejects.toMatchObject(denied);
+    expect(opened).toEqual([]);
+    rights.add('ui.split');
+    await split();
+    expect(opened).toEqual(['a']);
+  });
+
+  it('rechecks session write policy on the standalone card answer endpoint', async () => {
+    const rights = new Set<Capability>();
+    const { host, requests, input } = fixture();
+    const send = () =>
+      postBrokeredCardAnswer(
+        {
+          context: host.context,
+          packagePolicy: () => rights,
+          declared: new Set(['sessions.write']),
+          granted: () => new Set(['sessions.write']),
+        },
+        input.transport,
+        { sessionId: 'session', actionId: 'action', prompt: 'answer' }
+      );
+    await expect(send()).rejects.toMatchObject(denied);
+    expect(requests).toHaveLength(0);
+    rights.add('sessions.write');
+    await send();
+    expect(requests).toHaveLength(1);
+  });
+
+  it('checks both rights for forking and linking, including the direct harness route', async () => {
+    const rights = new Set<Capability>(['sessions.start', 'tasks.write']);
+    const { host, requests } = fixture(() => rights);
+    const fork = () =>
+      host.data.sessions.fork({ sourceSessionId: 'source', teamId: 'team' });
+    const link = () =>
+      host.data.sessions.setTask({ sessionId: 'session', taskId: 'task' });
+    await expect(fork()).rejects.toMatchObject(denied);
+    await expect(link()).rejects.toMatchObject(denied);
+    expect(requests).toHaveLength(0);
+    rights.add('sessions.read');
+    rights.add('sessions.link');
+    await fork();
+    await link();
+    expect(requests.map((r) => r.service)).toEqual([
+      'extensions',
+      'agent-harness',
+    ]);
+  });
+
+  it('keeps the existing grants and local storage behavior without a policy', async () => {
+    const { host, requests, grants } = fixture();
+    grants.splice(0, grants.length, 'tasks.write');
+    await host.data.sessions.setTask({ sessionId: 'session', taskId: 'task' });
+    await host.storage.delete('draft');
+    expect(requests).toHaveLength(2);
+  });
+});
+
+it('replaces activation and policy on reinstall without an intervening empty set', async () => {
+  const enablement = createFakeEnablement(
+    profileSet('profile-a', [CONTROL_ENABLED])
+  );
+  const { entries } = controlEntries(createControlSpies());
+  const requests: BrokerRequest[] = [];
+  const { host, dispose } = createRoot((dispose) => ({
+    dispose,
+    host: createExtensionHost({
+      enablement: enablement.source,
+      entries,
+      manifests: [CONTROL_MANIFEST],
+      platform: 'web',
+      commands: createFakeCommands().sink,
+      translate: (_, key) => key,
+      packagePolicy: ({ installId }) =>
+        installId === CONTROL_ENABLED.installId
+          ? new Set(['tasks.read', 'tasks.write', 'storage.read'])
+          : new Set(['storage.read']),
+      transport: {
+        send: async (request) => {
+          requests.push(request);
+          return { status: 200, body: { value: true } };
+        },
+      },
+    }),
+  }));
+  try {
+    const enabled = () =>
+      vi.waitFor(() => expect(host.health(CONTROL_ID)?.state).toBe('enabled'));
+    await enabled();
+    await host.ensureActive(CONTROL_ID, 'onEnabled');
+    const previous = host.packageHost(CONTROL_ID);
+    if (!previous) throw new Error('missing first activation');
+    await previous.data.tasks.get('task');
+    enablement.setEffectiveSet(
+      profileSet('profile-a', [
+        {
+          ...CONTROL_ENABLED,
+          installId: 'install-b',
+          grantedCapabilities: ['tasks.read', 'tasks.write'],
+        },
+      ])
+    );
+    await enabled();
+    await expect(previous.storage.get('draft')).rejects.toMatchObject({
+      code: 'deactivated',
+    });
+    expect(previous.permissions.has('tasks.write')).toBe(false);
+    await host.ensureActive(CONTROL_ID, 'onEnabled');
+    const current = host.packageHost(CONTROL_ID);
+    if (!current) throw new Error('missing second activation');
+    expect(current.context.installId).toBe('install-b');
+    await expect(current.data.tasks.get('task')).rejects.toMatchObject({
+      code: 'permission_denied',
+    });
+    await current.storage.get('draft');
+    expect(requests).toHaveLength(2);
+    expect(requests[1]?.path).toContain('install=install-b');
+  } finally {
+    await host.dispose();
+    dispose();
+  }
 });
