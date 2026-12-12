@@ -640,3 +640,126 @@ describe('host effect policy', () => {
     expect(requests).toEqual([]);
   });
 });
+
+describe('reviewed SDK reads', () => {
+  test('sensitive reads require confirmation on every reviewed entry point', () => {
+    for (const name of [
+      'AgentSession.queue',
+      'Company.contacts',
+      'Contact.readPhones',
+      'Database.rowHistory',
+      'DatabaseRow.history',
+      'EmailThread.calendarInvitations',
+      'EmailThread.readReceipts',
+      'ExternalChat.messageAttachments',
+      'Routine.history',
+    ]) {
+      expect(assessPolicy(operation(name)), name).toMatchObject({
+        decision: 'confirm',
+        reason: 'mapped',
+      });
+    }
+    expect(assessPolicy(operation('DatabaseRow.history')).effects).toEqual(
+      assessPolicy(operation('Database.rowHistory')).effects
+    );
+    expect(assessPolicy(operation('Document.shortId'))).toMatchObject({
+      decision: 'deny',
+      reason: 'unmapped',
+    });
+  });
+
+  test('an operation grant alone does not disclose phone numbers', async () => {
+    const { macro, requests } = macroAnswering(() =>
+      Response.json({ phones: [] })
+    );
+    const op = operation('Contact.readPhones');
+    const options = {
+      macro,
+      catalog,
+      classes: handleClasses,
+      validators,
+      operation: op,
+      input: { contact: 'contact-1' },
+    };
+    const policy: PolicyControl = { mode: 'enforce', operations: [op.name] };
+    const blocked = await runOperation({ ...options, policy });
+    expect(blocked.structuredContent).toMatchObject({
+      error: { code: 'forbidden' },
+    });
+    expect(requests).toEqual([]);
+    const confirm = vi.fn(async () => true);
+    const allowed = await runOperation({
+      ...options,
+      policy: { ...policy, confirm },
+    });
+    expect(allowed.isError).toBeUndefined();
+    expect(confirm).toHaveBeenCalledExactlyOnceWith({
+      decision: 'confirm',
+      reason: 'mapped',
+      effects: ['contact.readPhones'],
+    });
+    expect(requests.map((r) => r.url)).toEqual([
+      'https://storage.test/crm/contacts/contact-1/phones',
+    ]);
+  });
+
+  test('a spreadsheet read grant does not permit hypothetical calculations on the same workbook', async () => {
+    const { macro, requests } = macroAnswering(() =>
+      Response.json({ action: 'read', sheets: [] })
+    );
+    const policy: PolicyControl = {
+      mode: 'enforce',
+      operations: ['Spreadsheet.read', 'Spreadsheet.calculate'],
+      effects: ['spreadsheet.read'],
+    };
+    const options = {
+      macro,
+      catalog,
+      classes: handleClasses,
+      validators,
+      policy,
+    };
+    const input = { spreadsheet: 'sheet-1' };
+    const result = await runOperation({
+      ...options,
+      operation: operation('Spreadsheet.read'),
+      input,
+    });
+    expect(result.isError).toBeUndefined();
+    const blocked = await runOperation({
+      ...options,
+      operation: operation('Spreadsheet.calculate'),
+      input: { ...input, formulas: ['=1+1'] },
+    });
+    expect(blocked.structuredContent).toMatchObject({
+      error: { code: 'forbidden' },
+    });
+    expect(requests.map((r) => [r.method, r.url])).toEqual([
+      ['POST', 'https://storage.test/documents/sheet-1/spreadsheet/read'],
+    ]);
+  });
+
+  test('a reviewed slug lookup still rejects a malformed document response', async () => {
+    const { macro, requests } = macroAnswering(() =>
+      Response.json({ data: {} })
+    );
+    const op = operation('documents.byTeamSlug');
+    const result = await runOperation({
+      macro,
+      catalog,
+      classes: handleClasses,
+      validators,
+      operation: op,
+      input: { slug: 'TASK-7' },
+      policy: {
+        mode: 'enforce',
+        operations: [op.name],
+        effects: ['document.lookupByTeamSlug'],
+      },
+    });
+    expect(result.isError).toBe(true);
+    expect(requests.map((r) => r.url)).toEqual([
+      'https://storage.test/documents/slug/TASK-7',
+    ]);
+  });
+});

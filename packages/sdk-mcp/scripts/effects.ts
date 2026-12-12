@@ -194,6 +194,214 @@ for (const entity of [
   });
 }
 
+// Only the named SDK graphs were reviewed against their handlers. Sharing
+// reads can still require edit (chat) or ownership (calls and databases).
+// The document lookup validates the actual response before minting a handle.
+// Leave Document.shortId unreviewed until its string schema and object
+// response agree. HTTP method alone cannot establish read-only behavior.
+const reviewedReads: [
+  name: string,
+  kind: Effect['kind'],
+  fingerprint: string,
+][] = [
+  [
+    'AgentSession.sharePermissions',
+    'access.readSharing',
+    'e5c9ab3b0e6e835295fccbcebe5241f110bab9621807389972ba9b3f35274b50',
+  ],
+  [
+    'CallRecord.sharePermissions',
+    'access.readSharing',
+    '9deb1885d0ad0822382e01c08c9d9653a359e67dbab09fa74c82c1c8c862311a',
+  ],
+  [
+    'Chat.sharePermissions',
+    'access.readSharing',
+    '016744f0a2d67ea4a8347ba0854f4daca0a481ec1c1f13698afe417218a3b02f',
+  ],
+  [
+    'Database.sharePermissions',
+    'access.readSharing',
+    '80dd7a00bffd9470d8a9c433db9be4496c0bb2830f10d1cbdc234caff5f52428',
+  ],
+  [
+    'ExternalChat.permissions',
+    'access.readSharing',
+    '644b4345736b24ea5f24a705cf3416df9f31f62f4a6984eb94ef79b326b905ec',
+  ],
+  [
+    'Document.teamShare',
+    'access.readTeamShare',
+    'e74bc00f9096b7e8ee37eef00d1408231bffa59e508b3a16f3d908d056540fb0',
+  ],
+  [
+    'Database.columnCasts',
+    'database.readColumnCasts',
+    '168d550f2e09bf4e4c26b1f7f3fd9ddd0e759f3e4059f6e62750e9712e46ac6d',
+  ],
+  [
+    'DatabaseColumn.casts',
+    'database.readColumnCasts',
+    'faabfadcd231495676e3a0347d1cf44fde09e0482366428031d3fb058a8c6935',
+  ],
+  [
+    'Database.viewPositions',
+    'database.readViewPositions',
+    '020328c3edab14d8bd73eb14723adfbd2fd5badaf46de2e2ac153dac12a5bfdc',
+  ],
+  [
+    'DatabaseView.positions',
+    'database.readViewPositions',
+    'df3536adc0c935e527979008f675d05dd96615fab85326e1844dcbde7e6d5b90',
+  ],
+  [
+    'documents.byTeamSlug',
+    'document.lookupByTeamSlug',
+    '72d329ebaae25642acab87e8d7c5ec3094cfe4cd0fa950f890eaf80ba1a63d23',
+  ],
+  [
+    'Document.contentWithRevision',
+    'document.read',
+    'f2736184b82e34c6add050a69443c3001127c08f91d66bd72d0e9835aef1f335',
+  ],
+  [
+    'Document.readPresentation',
+    'document.read',
+    '21846c4a2a4b3c4fbe2459beb2ef9fad4412a5bbec7612a6f5e58c63e6cdfeff',
+  ],
+  [
+    'Document.readWord',
+    'document.read',
+    'b7629661a10cba39abf63a70304506dc2465ae0f5b80b4bda0d04b0c656abdb6',
+  ],
+  [
+    'Document.readDesign',
+    'document.read',
+    'f69e3533ea3a221c3f936e26b0d0d9c16853d18e6059189a17a46be9379e6c12',
+  ],
+  [
+    'Document.readPhotoshop',
+    'document.read',
+    '474fa01f61317bb2dd71f0d72dee80c3d94e155e841ee7001fe66c99b30b77b8',
+  ],
+  [
+    'Document.readIllustrator',
+    'document.read',
+    '6e7022717798ac5a52694b38e94d1cfd9a824d969be840aeafb6184dbcfb009d',
+  ],
+  [
+    'Document.canvas.scene',
+    'document.read',
+    '30bd06fc29d9784a48054c1e3ebc02e2e28ba253da66af77a0b9d5482c03cc6f',
+  ],
+  [
+    'Document.anchors',
+    'document.readAnchors',
+    '0e4f232c938db4ba101937de5f40fcd4b498f069ce7f0f15a4af5d39cd4c8d9b',
+  ],
+  [
+    'Document.skillDescription',
+    'document.readSkillDescription',
+    '01feca3c17403f32f1cf84cd600c1bcee70b0147fea8962c35f3d5bb93ce32ed',
+  ],
+  [
+    'ExternalChat.delivery',
+    'externalChat.readDelivery',
+    'f5a11092f9bd47af8e353c90fc305c4d9cbbb8256b978e6cd6895021e15a9743',
+  ],
+  [
+    'Initiative.description',
+    'initiative.readDescription',
+    'a3c08cfc068a9ccad1db7ce4ed1e239c367defeca2b377d36806d01cc769c8bb',
+  ],
+  [
+    'AgentSession.autoArchive',
+    'session.readAutoArchive',
+    '42cbd2b3dfef6c01efa110e8d5602aa4cf2d1e4b929e88db7b4ac11d82b2a181',
+  ],
+  [
+    'AgentSession.pullRequests',
+    'session.readPullRequests',
+    'c8937357b3af98cd50d38dc4584bd6efd1c8cfcca0d1f8bd2fb685c4ad3ec5f6',
+  ],
+  [
+    'Spreadsheet.calculate',
+    'spreadsheet.calculate',
+    '4d7c1d0f1f18c0595892ef9f8d3744a1bdd0c135c3301c95523edb05d8744228',
+  ],
+  [
+    'Spreadsheet.read',
+    'spreadsheet.read',
+    'f64432875fc2d16ec32df5dd197d51c20da0687cf8be5d43b6095f04af49ba63',
+  ],
+  [
+    'Document.branchName',
+    'task.readBranchName',
+    '85469ee69eb605592b278f78ca1e716a79b8a57fd79049fac2a48b2da45b5307',
+  ],
+  [
+    'Document.githubPullRequests',
+    'task.readPullRequests',
+    '2f83625bc37ae186b65e56989badf930548063e20d75de449c4c485b38271431',
+  ],
+  [
+    'Contact.readPhones',
+    'contact.readPhones',
+    '3d138bc0b76b3088a43c3c7ebccf9572301dbc78d4b4cf14e7a2e746719d4e6b',
+  ],
+  [
+    'Company.contacts',
+    'company.readContacts',
+    'f8a6c6b3000a095586f2f8f3495f7f8b73c5180eb3d555870708a88ee13bbc73',
+  ],
+  [
+    'Database.rowHistory',
+    'database.readRowHistory',
+    '766a5b1622eb96eb2d05c69a08ccbe4b94214f47ca7b1078f81d60dd06367816',
+  ],
+  [
+    'DatabaseRow.history',
+    'database.readRowHistory',
+    '8551fee659286584b32901d4794fcd4250abbd68c2c8d29f8b00e17632cf12d9',
+  ],
+  [
+    'EmailThread.calendarInvitations',
+    'email.readInvitations',
+    '1c42293a622595048698cad11c1b66b22d1af3455b170ded65db684dbe06bcc1',
+  ],
+  [
+    'EmailThread.readReceipts',
+    'email.readReceipts',
+    '9740281ca243eaec509a1db2ea23fa842401db0b133ef49e45dfd570ef5265b7',
+  ],
+  [
+    'ExternalChat.messageAttachments',
+    'externalChat.readAttachments',
+    '7749015eace3a9001f1c71f833c68fc62e0b2b61a2fc2324e9aa815b27874a4f',
+  ],
+  [
+    'Routine.history',
+    'routine.readHistory',
+    '5ab2137b58ca65509f299fe35c3bc857c26916de616e596bfa5142706e34c790',
+  ],
+  [
+    'AgentSession.queue',
+    'session.readQueue',
+    'b3c5642606c27bcfbcdcd2d4c521366c71dabe7ce894c62a3bf7d1e281917c9a',
+  ],
+];
+
+for (const [name, kind, fingerprint] of reviewedReads) {
+  const documentView =
+    name.startsWith('Document.') ||
+    name.startsWith('Spreadsheet.') ||
+    name === 'documents.byTeamSlug';
+  const effect: Effect = documentView
+    ? { kind, documentAccess: 'view' }
+    : { kind };
+  REVIEWS.set(name, { fingerprint, effects: [effect] });
+}
+
 export function describeOperation(
   index: Pick<Index, 'definitions' | 'missingRoutes'>,
   operation: Operation

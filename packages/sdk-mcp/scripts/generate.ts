@@ -1,16 +1,6 @@
 /**
- * Read the SDK's declarations and write the MCP operation catalog
- * (`src/generated/catalog.ts`): one operation per public method of every
- * namespace under `Macro` and every handle class, with parameter schemas
- * from its TypeScript types and the hint class from its TSDoc tags.
- *
- * Usage: bun scripts/generate.ts
- *
- * The output is never committed; the tool-list snapshots in
- * `src/__snapshots__/` are what review sees. Generation fails on an untagged method, a method with two hint classes, a
- * parameter type MCP's JSON can't carry, or a class with tagged methods that
- * no operation can address; `@mcp-exclude <reason>` opts a method or a whole
- * class out.
+ * Generate MCP operations from SDK declarations and TSDoc tags.
+ * Only tool-list snapshots are committed. See AGENTS.md for tag requirements.
  */
 
 import { dirname, relative } from 'node:path';
@@ -58,7 +48,20 @@ const OPAQUE_TYPES = new Set([
   'WeakMap',
 ]);
 
-const program = ts.createProgram([`${sdkRoot}src/macro.ts`], {
+const command = process.argv[2];
+const symbols =
+  command === 'snapshot' || command === 'verify'
+    ? new Map<string, ts.Node>()
+    : undefined;
+const roots = [`${sdkRoot}src/macro.ts`];
+if (symbols)
+  roots.push(
+    ...ts.sys.readDirectory(sdkRoot, ['.ts'], undefined, [
+      'tests/**/*.test.ts',
+      'src/**/*.test.ts',
+    ])
+  );
+const program = ts.createProgram(roots, {
   strict: true,
   target: ts.ScriptTarget.ES2022,
   module: ts.ModuleKind.ESNext,
@@ -924,9 +927,9 @@ const catalog: Catalog = {
 const entities = buildTools(catalog, 'entity');
 const methods = buildTools(catalog, 'method');
 
-const REPORT_CAPABILITIES = process.argv[2] === '--capabilities';
-const REPORT_PROPOSALS = process.argv[2] === '--proposals';
-const REPORT_EFFECTS = process.argv[2] === '--effects';
+const REPORT_CAPABILITIES = command === '--capabilities';
+const REPORT_PROPOSALS = command === '--proposals';
+const REPORT_EFFECTS = command === '--effects';
 if ((REPORT_CAPABILITIES || REPORT_PROPOSALS) && process.argv.length > 4)
   throw new Error('Expected at most one operation name');
 if (!REPORT_CAPABILITIES && program.getSyntacticDiagnostics().length)
@@ -939,26 +942,27 @@ const SDK_INDEX = capabilityIndex(
   methods,
   {
     selected: REPORT_CAPABILITIES ? process.argv[3] : undefined,
-    branchEvidence: REPORT_PROPOSALS,
-    sdkOnly: !REPORT_CAPABILITIES && !REPORT_EFFECTS,
+    branchEvidence: REPORT_PROPOSALS || command === '--integrations',
+    symbols,
+    sdkOnly: !REPORT_CAPABILITIES && !REPORT_EFFECTS && command !== '--profile',
   }
 );
 async function printReport(report: unknown): Promise<never> {
   await Bun.write(Bun.stdout, JSON.stringify(report, null, 2) + '\n');
-  process.exit(0);
+  process.exit(process.exitCode ?? 0);
 }
-if (REPORT_CAPABILITIES) await printReport(SDK_INDEX);
-if (REPORT_PROPOSALS) {
-  const { proposals } = await import('./proposals');
-  await printReport(proposals(sdkRoot, SDK_INDEX, process.argv[3]));
-}
-if (REPORT_EFFECTS) {
-  const { effectReport } = await import('./effect-report');
-  await printReport(effectReport(sdkRoot, SDK_INDEX, process.argv.slice(3)));
+const reporting = REPORT_PROPOSALS || REPORT_EFFECTS || REPORT_CAPABILITIES;
+if (symbols || reporting || command === '--integrations') {
+  const { report } = await import('./reports');
+  await printReport(report(sdkRoot, program, SDK_INDEX, symbols));
 }
 
 attachEffects(operations, SDK_INDEX);
-if (process.argv[2] === '--policy')
+if (command === '--profile') {
+  const { profileReport } = await import('./profile');
+  await printReport(profileReport(sdkRoot, SDK_INDEX, operations));
+}
+if (command === '--policy')
   await printReport(policyReport(operations, process.argv.slice(3)));
 
 const imports = [...handleDeclarations]

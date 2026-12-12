@@ -8,7 +8,11 @@
 	},
 	"scripts": {
 		"generate": "bun scripts/generate.ts",
+		"adapters": "bun scripts/openapi.ts",
+		"integrations": "bun scripts/generate.ts --integrations",
+		"graph": "bun scripts/graph.ts",
 		"proposals": "bun scripts/generate.ts --proposals",
+		"profile": "bun scripts/generate.ts --profile",
 		"policy": "bun scripts/generate.ts --policy",
 		"effects": "bun scripts/generate.ts --effects",
 		"capabilities": "bun scripts/generate.ts --capabilities",

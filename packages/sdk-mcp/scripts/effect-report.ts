@@ -113,19 +113,7 @@ export function effectReport(
     return { operation, selected: preview(operation, JSON.parse(value)) };
   }
 
-  if (!('documentedHost' in index))
-    throw new Error('Expected the full capability index');
-  const host = hostRequirements(
-    index.documentedHost,
-    readFileSync(
-      join(
-        sdkRoot,
-        '../../apps/web/src/lib/extension-host/primitives/broker.ts'
-      ),
-      'utf8'
-    ),
-    readFileSync(join(sdkRoot, '../extension-sdk/src/testing.ts'), 'utf8')
-  );
+  const host = reportHost(sdkRoot, index);
   const operations = index.operations.map((op) => describeOperation(index, op));
   const report = {
     version: 1,
@@ -138,4 +126,23 @@ export function effectReport(
   return value === undefined
     ? report
     : compareEffects(JSON.parse(readFileSync(value, 'utf8')), report);
+}
+
+export function reportHost(
+  sdkRoot: string,
+  index: ReturnType<typeof capabilityIndex>
+) {
+  if (!('documentedHost' in index))
+    throw new Error('Expected the full capability index');
+  return hostRequirements(
+    index.documentedHost,
+    readFileSync(
+      join(
+        sdkRoot,
+        '../../apps/web/src/lib/extension-host/primitives/broker.ts'
+      ),
+      'utf8'
+    ),
+    readFileSync(join(sdkRoot, '../extension-sdk/src/testing.ts'), 'utf8')
+  );
 }

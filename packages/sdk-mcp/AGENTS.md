@@ -40,9 +40,9 @@ tag changes the snapshots: review the diff, then `bunx vitest run -u`.
 
 ## Capability index
 
-Run `bun run capabilities` for a read-only JSON report, or pass an SDK name
-such as `Document.content` to include source for one call graph. Keep those
-slices local. See [scope and limitations](../../docs/architecture/mcp-surfaces.md#capability-index).
+Run `bun run capabilities` for a report or pass an SDK name for source.
+Keep [graph snapshots](../../docs/architecture/mcp-surfaces.md#definition-store) private.
+Use `bun run integrations` to join local OpenAPI adapter plans to SDK evidence.
 
 Run `bun run effects` for the [effect registry](../../docs/architecture/mcp-surfaces.md#effect-registry).
 Run `bun run proposals` for review candidates. Never authorize from proposals.
