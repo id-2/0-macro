@@ -86,6 +86,27 @@ describe('executeClaimHandle', () => {
     ).rejects.toThrow('Это имя пользователя уже занято. Выберите другое.');
     expect(onSynced).not.toHaveBeenCalled();
   });
+
+  it('continues and syncs when handle was already claimed for this account', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const onSynced = vi.fn().mockResolvedValue(undefined);
+    const initEmailLink = vi.fn().mockResolvedValue({ isErr: () => false });
+
+    await expect(
+      executeClaimHandle('ada', {
+        fetchHandle: async () =>
+          new Response(JSON.stringify({ code: 'handle_already_claimed' }), {
+            status: 409,
+          }),
+        initEmailLink,
+        onSynced,
+      })
+    ).resolves.toBeUndefined();
+
+    expect(warn).toHaveBeenCalledOnce();
+    expect(initEmailLink).toHaveBeenCalledOnce();
+    expect(onSynced).toHaveBeenCalledOnce();
+  });
 });
 
 describe('workspace accents and routine byline', () => {

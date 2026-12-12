@@ -727,6 +727,7 @@ export const authServiceClient = {
       permissions: data.permissions,
       email: data.email,
       name: data.name,
+      handle: data.handle ?? undefined,
       licenseStatus: data.licenseStatus,
       tutorialComplete: data.tutorialComplete,
       isAgent: data.isAgent,
