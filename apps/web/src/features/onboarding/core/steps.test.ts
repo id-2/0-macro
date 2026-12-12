@@ -3,30 +3,44 @@ import { canBypassOnboarding, isMacroStaffEmail } from './staff';
 import { ONBOARDING_STEPS, restoreOnboardingStep } from './steps';
 
 describe('onboarding steps', () => {
-  it('contains no removed features, security, or paid-plan steps', () => {
+  it('contains no removed handle, features, security, or paid-plan steps', () => {
+    expect(ONBOARDING_STEPS).not.toContain('handle');
     expect(ONBOARDING_STEPS).not.toContain('vision');
     expect(ONBOARDING_STEPS).not.toContain('security');
     expect(ONBOARDING_STEPS).not.toContain('plan');
   });
 
   it.each([
-    ['email', 'handle'],
+    ['handle', 'welcome'],
+    ['email', 'welcome'],
     ['connect-linear', 'tools'],
     ['building', 'team'],
     ['summary', 'team'],
-    ['vision', 'handle'],
-    ['security', 'handle'],
+    ['vision', 'welcome'],
+    ['security', 'welcome'],
     ['plan', 'team'],
     ['personal', 'personal'],
     ['team', 'team'],
-  ])('migrates %s to %s', (saved, expected) => {
+  ])('migrates %s to %s when handle is missing', (saved, expected) => {
     expect(restoreOnboardingStep(saved)).toBe(expected);
+  });
+
+  it.each([
+    ['handle', 'work'],
+    ['email', 'work'],
+    ['vision', 'work'],
+    ['security', 'work'],
+  ])('migrates %s to %s when handle is already claimed', (saved, expected) => {
+    expect(restoreOnboardingStep(saved, undefined, { hasHandle: true })).toBe(
+      expected
+    );
   });
 
   it('never restores a removed step', () => {
     for (const saved of ONBOARDING_STEPS) {
       expect(restoreOnboardingStep(saved)).toBe(saved);
     }
+    expect(restoreOnboardingStep('handle')).not.toBe('handle');
     expect(restoreOnboardingStep('vision')).not.toBe('vision');
     expect(restoreOnboardingStep('security')).not.toBe('security');
     expect(restoreOnboardingStep('plan')).not.toBe('plan');
@@ -55,8 +69,15 @@ describe('onboarding steps', () => {
 
   it('migrates removed step links instead of restoring them', () => {
     expect(restoreOnboardingStep(undefined, 'plan')).toBe('team');
-    expect(restoreOnboardingStep(undefined, 'vision')).toBe('handle');
-    expect(restoreOnboardingStep(undefined, 'security')).toBe('handle');
+    expect(restoreOnboardingStep(undefined, 'handle')).toBe('welcome');
+    expect(
+      restoreOnboardingStep(undefined, 'handle', { hasHandle: true })
+    ).toBe('work');
+    expect(restoreOnboardingStep(undefined, 'vision')).toBe('welcome');
+    expect(restoreOnboardingStep(undefined, 'security')).toBe('welcome');
+    expect(
+      restoreOnboardingStep(undefined, 'security', { hasHandle: true })
+    ).toBe('work');
     expect(
       restoreOnboardingStep(undefined, 'plan', { teamSkipped: true })
     ).toBe('routines');
@@ -66,7 +87,10 @@ describe('onboarding steps', () => {
 
   it('prefers saved progress over the step link', () => {
     expect(restoreOnboardingStep('team', 'security')).toBe('team');
-    expect(restoreOnboardingStep('email', 'plan')).toBe('handle');
+    expect(restoreOnboardingStep('email', 'plan')).toBe('welcome');
+    expect(restoreOnboardingStep('email', 'plan', { hasHandle: true })).toBe(
+      'work'
+    );
   });
 });
 

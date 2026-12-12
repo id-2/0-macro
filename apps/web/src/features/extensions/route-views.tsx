@@ -1,3 +1,5 @@
+import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
+import { launchPackageFirstRun } from '@app/lib/extension-host/extension-host';
 import { interfaceLanguage, t } from '@app/lib/i18n';
 import {
   createSearchParams,
@@ -50,6 +52,7 @@ export const ExtensionsRouteView = withAuth(() => {
   const params = useParams<{ tab?: string; packageId?: string }>();
   const [search, setSearch] = createSearchParams(extensionsSearch);
   const navigate = useNavigate();
+  const extensionHost = useOptionalExtensionHost();
 
   const capabilities = {
     source: createExtensionsSource(extensionsClient),
@@ -84,9 +87,11 @@ export const ExtensionsRouteView = withAuth(() => {
               host={{
                 go,
                 setSearch: (patch) => setSearch(patch),
-                // The extension host runs `firstRun` once its registry
-                // exists (Requests); until then the card opens.
-                openFirstRun: (packageId) => go('installed', packageId),
+                openFirstRun: (packageId) => {
+                  if (!launchPackageFirstRun(extensionHost, packageId)) {
+                    go('installed', packageId);
+                  }
+                },
                 openConnections: () => navigate('/settings/connections'),
                 restart: () => window.location.reload(),
               }}

@@ -1,9 +1,26 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { ToastRegion } from '@core/component/Toast/ToastRegion';
 import { toaster } from '@kobalte/core/toast';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { createMarkedDoneNotice } from './marked-done-notice';
 
 const mobile = vi.hoisted(() => ({ value: false }));

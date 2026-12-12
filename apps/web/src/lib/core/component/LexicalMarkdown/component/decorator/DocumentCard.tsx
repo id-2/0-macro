@@ -28,6 +28,11 @@ import LinkIcon from '@icon/system/regular/link.svg';
 import Sparkle from '@icon/system/regular/sparkle.svg';
 import TrashSimple from '@icon/system/regular/trash-simple.svg';
 import {
+  type AccessiblePreviewItem,
+  isAccessiblePreviewItem,
+  isPreviewItemNoAccess,
+} from '@queries/preview';
+import {
   $convertCardToMention,
   $getId,
   $isDocumentCardNode,
@@ -38,11 +43,6 @@ import {
   setDocumentCardPreviewComponent,
   unsetDocumentCardPreviewCache,
 } from '@rox-one/lexical-core';
-import {
-  type AccessiblePreviewItem,
-  isAccessiblePreviewItem,
-  isPreviewItemNoAccess,
-} from '@queries/preview';
 import { blockNameToItemType } from '@service-storage/client';
 import { createCallback } from '@solid-primitives/rootless';
 import { debounce } from '@solid-primitives/scheduled';
@@ -678,7 +678,7 @@ function DocumentCardInner(props: DocumentCardDecoratorProps) {
                 <Show when={canOpenInChat()}>
                   <Dropdown.Item onSelect={handleOpenInChat}>
                     <Sparkle class="size-4 shrink-0" />
-                    <span class="flex-1 truncate">Ask Macro</span>
+                    <span class="flex-1 truncate">Спросить Rox</span>
                   </Dropdown.Item>
                 </Show>
                 <Dropdown.CopyItem

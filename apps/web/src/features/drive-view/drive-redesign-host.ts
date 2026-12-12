@@ -26,7 +26,6 @@ import {
   getEntityProjectId,
 } from '@entity';
 import ArrowCounterClockwiseIcon from '@icon/system/regular/arrow-counter-clockwise.svg';
-import type { Span } from '@rox-one/observability';
 import { useRemoveFavoriteMutation } from '@queries/favorites/favorites';
 import { refreshActiveGraphqlSoupQueries } from '@queries/soup/graphql/active-queries';
 import { invalidateDeletedItems } from '@queries/storage/deleted';
@@ -37,6 +36,7 @@ import {
 } from '@queries/storage/entity-mutations';
 import { refreshActiveGraphqlFoldersQueries } from '@queries/storage/graphql-folders';
 import { createProject } from '@queries/storage/projects';
+import type { Span } from '@rox-one/observability';
 import type { Favorite } from '@service-storage/generated/schemas/favorite';
 import type { EntityRefInput } from '@service-storage/graphql/generated/graphql';
 import { initiativeClient } from '@service-storage/initiative';
@@ -972,8 +972,8 @@ export function createDriveRedesignHost(options: {
             };
             const instructionParts = [
               folder
-                ? 'The user opened this agent session from a folder in Macro Drive. Focus on finding, summarizing, answering questions about, or organizing items inside this folder.'
-                : 'The user opened this agent session from Macro Drive. Help them discuss, search, summarize, or organize the files and folders in the area they were viewing.',
+                ? 'The user opened this agent session from a folder in Rox Drive. Focus on finding, summarizing, answering questions about, or organizing items inside this folder.'
+                : 'The user opened this agent session from Rox Drive. Help them discuss, search, summarize, or organize the files and folders in the area they were viewing.',
               `Drive context: ${JSON.stringify(driveContext)}`,
             ];
 

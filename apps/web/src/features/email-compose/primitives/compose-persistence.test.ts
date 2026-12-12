@@ -1,6 +1,23 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { $createImageNode } from '@rox-one/lexical-core';
 import { $getRoot } from 'lexical';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { message } from '../../email-message/tests/messages';
 import type {
   EmailDraftStorage,

@@ -1,14 +1,16 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { ToastRegion } from '@core/component/Toast/ToastRegion';
 import { toaster } from '@kobalte/core/toast';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal, Show } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { composeToastFeedback } from '../compose-toast-feedback';
 import type { EmailSendProgress } from '../context/compose-capabilities';
 import { createComposeContext } from '../tests/capabilities';
 import { announceQueuedSend } from './queued-send-notice';
 
 beforeEach(() => {
+  setInterfaceLanguage('en');
   vi.useFakeTimers();
   vi.stubGlobal(
     'ResizeObserver',
@@ -25,6 +27,10 @@ afterEach(() => {
   vi.clearAllTimers();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+});
+
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
 });
 
 it('keeps one failed-send toast visible across time and focus changes', async () => {

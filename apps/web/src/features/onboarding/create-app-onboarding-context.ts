@@ -12,7 +12,6 @@ import { writeClipboardData } from '@core/util/dataTransfer';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { platformFetch } from '@core/util/platformFetch';
 import { getWebOrigin } from '@core/util/webOrigin';
-import { Telemetry } from '@rox-one/observability';
 import {
   useAiBillingPlansQuery,
   useCreateBillingPortalMutation,
@@ -48,6 +47,7 @@ import {
   useCreateTeamWithInvitesMutation,
   userTeamsQueryOptions,
 } from '@queries/team/teams';
+import { Telemetry } from '@rox-one/observability';
 import { getOwner, runWithOwner } from 'solid-js';
 import { match } from 'ts-pattern';
 import { applyWorkspaceAccent } from './apply-workspace-accent';
@@ -172,6 +172,87 @@ function toViewerState(result: UserInfoResult): ViewerState {
   };
 }
 
+/** Maps a failed `PUT /user/handle` response into a Russian message for the user. */
+export function claimHandleErrorMessage(
+  status: number,
+  bodyText: string
+): string {
+  let code: string | undefined;
+  try {
+    const parsed = JSON.parse(bodyText) as { code?: unknown };
+    if (typeof parsed.code === 'string') code = parsed.code;
+  } catch {
+    // Non-JSON error body; fall through to HTTP status mapping.
+  }
+  if (code === 'handle_taken') {
+    return 'Это имя пользователя уже занято. Выберите другое.';
+  }
+  if (code === 'handle_already_claimed') {
+    return 'Имя пользователя уже выбрано для этого аккаунта.';
+  }
+  if (code === 'handle_invalid_or_reserved' || status === 400) {
+    return 'Недопустимое или зарезервированное имя пользователя.';
+  }
+  if (status === 409) {
+    return 'Это имя пользователя уже занято. Выберите другое.';
+  }
+  if (status === 401) {
+    return 'Сессия истекла. Войдите снова и попробуйте ещё раз.';
+  }
+  return 'Не удалось закрепить имя пользователя. Попробуйте ещё раз.';
+}
+
+export type InitEmailLinkResult = {
+  isErr: () => boolean;
+  error?: { tag: string; message?: string };
+};
+
+/** Claims the handle and initializes Rox mail without blocking on ALREADY_INITIALIZED or reader-only 503. */
+export async function executeClaimHandle(
+  handle: string,
+  deps: {
+    fetchHandle: (handle: string) => Promise<Response>;
+    initEmailLink: () => PromiseLike<InitEmailLinkResult>;
+    onSynced: () => Promise<void>;
+  }
+): Promise<void> {
+  let claimed: Response;
+  try {
+    claimed = await deps.fetchHandle(handle);
+  } catch {
+    throw new Error(
+      'Не удалось связаться с сервером. Проверьте подключение и попробуйте ещё раз.'
+    );
+  }
+  if (!claimed.ok) {
+    throw new Error(
+      claimHandleErrorMessage(claimed.status, await claimed.text())
+    );
+  }
+  const initialized = await deps.initEmailLink();
+  if (initialized.isErr()) {
+    const error = initialized.error;
+    const message = error?.message ?? '';
+    const nonBlocking =
+      error?.tag === 'AlreadyInitialized' ||
+      error?.tag === 'FailedToInitialize' ||
+      message.includes('ALREADY_INITIALIZED') ||
+      message.includes('Rox mailbox writes are not enabled') ||
+      message.includes('503');
+    if (nonBlocking) {
+      console.warn(
+        'Rox mailbox initialization skipped after handle claim:',
+        error
+      );
+    } else {
+      throw new Error(
+        'Имя пользователя сохранено, но не удалось инициализировать почту Rox.'
+      );
+    }
+  }
+  await deps.onSynced();
+}
+
 /** Real queries, mutations, and app services behind the onboarding contract. */
 export function createAppOnboardingContext(): OnboardingContext {
   const analytics = useAnalytics();
@@ -230,23 +311,24 @@ export function createAppOnboardingContext(): OnboardingContext {
       return toViewerState(await userInfo.refetch());
     },
 
-    claimHandle: async (handle) => {
-      const claimed = await platformFetch(
-        `${SERVER_HOSTS['auth-service']}/user/handle`,
-        {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ handle }),
-        }
-      );
-      if (!claimed.ok) throw new Error(await claimed.text());
-      const initialized = await initEmailLink();
-      if (initialized.isErr())
-        throw new Error(
-          'Your handle was claimed, but Rox mail could not be initialized.'
-        );
-      await Promise.all([invalidateEmailLinks(), userInfo.refetch()]);
-    },
+    claimHandle: (handle) =>
+      executeClaimHandle(handle, {
+        fetchHandle: (target) =>
+          platformFetch(`${SERVER_HOSTS['auth-service']}/user/handle`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ handle: target }),
+          }),
+        initEmailLink: async () => {
+          const res = await initEmailLink();
+          return res.isErr()
+            ? { isErr: () => true, error: res.error }
+            : { isErr: () => false };
+        },
+        onSynced: async () => {
+          await Promise.all([invalidateEmailLinks(), userInfo.refetch()]);
+        },
+      }),
 
     createOnboardingRecord: () => {
       // Reading the record creates it and starts gathers, so only a viewer who

@@ -1,6 +1,10 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { SETTINGS_TAB_GROUPS } from '@core/constant/settingsTabsConfig';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { searchSettings } from './settings-search';
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const search = (query: string) => searchSettings(SETTINGS_TAB_GROUPS, query);
 describe('individual settings search', () => {
@@ -117,7 +121,7 @@ describe('individual settings search', () => {
     }));
     expect(searchSettings(groups, 'signature')).toEqual([]);
   });
-  it('keeps runtime credentials separate from Macro API keys', () => {
+  it('keeps runtime credentials separate from Rox API keys', () => {
     expect(search('cursor')[0].tab).toBe('Harness');
     expect(search('cursor').some((item) => item.tab === 'API Keys')).toBe(
       false

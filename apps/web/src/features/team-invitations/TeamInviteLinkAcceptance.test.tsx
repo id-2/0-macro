@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { TraceFlow, useFlow } from '@app/observability/flow';
 import { initializeUiOperationTelemetry } from '@app/observability/ui-operation';
 import { ThrownResultError } from '@core/util/result';
@@ -14,7 +15,9 @@ import {
 } from '@solidjs/testing-library';
 import { ImperativeDialogHost } from '@ui';
 import {
+  afterAll,
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
@@ -22,6 +25,14 @@ import {
   onTestFinished,
   vi,
 } from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { TeamInviteLinkAcceptance } from './TeamInviteLinkAcceptance';
 
 const state = vi.hoisted(() => ({

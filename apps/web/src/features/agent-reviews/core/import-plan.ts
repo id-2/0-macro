@@ -499,7 +499,7 @@ export function alreadyInMacroSummary(entries: ImportPlanEntry[]): string {
   const copies = alreadyInMacro(entries);
   if (copies.length === 0) return '';
   const by = [...new Set(copies.map((entry) => entry.alreadyImported.by))];
-  return `${copies.length} already in Macro (imported by ${by.join(', ')})`;
+  return `${copies.length} already in Rox (imported by ${by.join(', ')})`;
 }
 
 /** Objects the import will write once approved. */
@@ -639,7 +639,7 @@ export function planTotals(
         }
       : null,
     skipped > 0 ? { label: 'Skipped', value: `${skipped}` } : null,
-    already > 0 ? { label: 'Already in Macro', value: `${already}` } : null,
+    already > 0 ? { label: 'Already in Rox', value: `${already}` } : null,
   ].filter((total): total is ImportTotal => total !== null);
 }
 
@@ -717,7 +717,7 @@ function driveLossLabel(loss: DriveLoss, fileLimit: number): string {
     )
     .with('unknown_size', () => 'Files Drive lists without a size')
     .with('restricted', () => "Files their owners don't allow downloading")
-    .with('unsupported_file_type', () => 'File types Macro cannot store')
+    .with('unsupported_file_type', () => 'File types Rox cannot store')
     .with('unsupported_google_type', () => 'Forms and other Google types')
     .with('shortcut', () => 'Shortcuts')
     .exhaustive();
@@ -758,7 +758,7 @@ export function driveTotals(
       ? [{ label: 'Outside My Drive', value: `${report.outsideMyDrive}` }]
       : []),
     ...(report.alreadyImported > 0
-      ? [{ label: 'Already in Macro', value: `${report.alreadyImported}` }]
+      ? [{ label: 'Already in Rox', value: `${report.alreadyImported}` }]
       : []),
   ];
 }
@@ -1034,18 +1034,18 @@ export function failureCopy(
     .with(
       'not_found',
       () =>
-        `${name} said something in the plan is missing or isn’t shared with Macro.`
+        `${name} said something in the plan is missing or isn’t shared with Rox.`
     )
-    .with('forbidden', () => `${name} doesn’t let Macro read part of it.`)
+    .with('forbidden', () => `${name} doesn’t let Rox read part of it.`)
     .with(
       'access_lost',
       () =>
-        `${name} no longer accepts Macro’s connection. Reconnect ${name}, then plan the import again.`
+        `${name} no longer accepts Rox’s connection. Reconnect ${name}, then plan the import again.`
     )
     .with(
       'connection_unavailable',
       () =>
-        `Macro couldn’t use your ${name} connection. Reconnect ${name}, then plan the import again.`
+        `Rox couldn’t use your ${name} connection. Reconnect ${name}, then plan the import again.`
     )
     .with(
       'not_connected',
@@ -1058,7 +1058,7 @@ export function failureCopy(
     )
     .with(
       'project_quota',
-      () => `Macro’s daily ${name} quota is used up. Try again tomorrow.`
+      () => `Rox’s daily ${name} quota is used up. Try again tomorrow.`
     )
     .with('unreachable', () => `${name} couldn’t be reached. Try again later.`)
     .with(
@@ -1070,7 +1070,7 @@ export function failureCopy(
       () =>
         'It stopped before it finished. Start it again to pick up what is left.'
     )
-    .with('internal', () => 'Something went wrong on Macro’s side. Try again.')
+    .with('internal', () => 'Something went wrong on Rox’s side. Try again.')
     .with(null, () => null)
     .exhaustive();
   return {

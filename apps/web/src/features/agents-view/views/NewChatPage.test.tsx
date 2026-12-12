@@ -474,15 +474,18 @@ function page(
       onOpenRoster={vi.fn()}
     />
   ));
-  const chat = screen.queryByRole('radio', { name: 'Chat' });
+  const chat = screen.queryByRole('radio', { name: 'Чат' });
   if (mode === undefined && startInChat && chat) fireEvent.click(chat);
   return onStart;
 }
 function openAgents() {
   const trigger = screen.getByRole('button', {
-    name: /^(Agent|Choose an agent or model)$/,
+    name: /^(Агент|Agent|Choose an agent or model)$/,
   });
-  if (trigger.getAttribute('aria-label') === 'Agent') {
+  if (
+    trigger.getAttribute('aria-label') === 'Агент' ||
+    trigger.getAttribute('aria-label') === 'Agent'
+  ) {
     fireEvent.keyDown(trigger, { key: 'Enter' });
   } else {
     if (trigger.getAttribute('aria-expanded') !== 'true')
@@ -583,7 +586,7 @@ describe('agent-led new conversation', () => {
         'below'
       );
       expect(
-        screen.getByRole('radiogroup', { name: 'Conversation mode' })
+        screen.getByRole('radiogroup', { name: 'Режим диалога' })
       ).toBeTruthy();
     }
   );
@@ -686,15 +689,15 @@ describe('agent-led new conversation', () => {
     startInChat = false;
     page();
     expect(
-      (screen.getByRole('radio', { name: 'Auto' }) as HTMLInputElement).checked
+      (screen.getByRole('radio', { name: 'Авто' }) as HTMLInputElement).checked
     ).toBe(true);
     expect(
-      screen.getByRole('heading', { name: 'What should we work on?' })
+      screen.getByRole('heading', { name: 'Над чем поработаем?' })
     ).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'Choose an agent or model' })
     ).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Repository' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Репозиторий' })).toBeNull();
   });
   it.each([false, true])(
     'opens the Auto model directly in the list and returns real models to cards (touch: %s)',
@@ -932,9 +935,9 @@ describe('agent-led new conversation', () => {
   it('offers only Chat and Code without the Auto flag', () => {
     mocks.autoEnabled = false;
     const send = page();
-    expect(screen.queryByRole('radio', { name: 'Auto' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Авто' })).toBeNull();
     expect(
-      (screen.getByRole('radio', { name: 'Chat' }) as HTMLInputElement).checked
+      (screen.getByRole('radio', { name: 'Чат' }) as HTMLInputElement).checked
     ).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(mocks.chooseAgentMode).not.toHaveBeenCalled();
@@ -948,7 +951,7 @@ describe('agent-led new conversation', () => {
   it('sends a coding prompt in Auto to the usual coding agent with its defaults', async () => {
     mocks.chooseAgentMode.mockResolvedValueOnce('code');
     const send = page(true, [], false, [], undefined);
-    fireEvent.click(screen.getByRole('radio', { name: 'Auto' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Авто' }));
     fireEvent.input(screen.getByRole('textbox', { name: 'Draft' }), {
       target: { value: 'Fix the login bug' },
     });
@@ -965,7 +968,7 @@ describe('agent-led new conversation', () => {
   it('sends any other prompt in Auto to the chat agent with its model', async () => {
     mocks.chooseAgentMode.mockResolvedValueOnce('chat');
     const send = page();
-    fireEvent.click(screen.getByRole('radio', { name: 'Auto' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Авто' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(send).toHaveBeenCalledWith({
@@ -978,7 +981,7 @@ describe('agent-led new conversation', () => {
   });
   it('skips the choice in Auto when no coding agent can start', () => {
     const send = page(false);
-    fireEvent.click(screen.getByRole('radio', { name: 'Auto' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Авто' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(mocks.chooseAgentMode).not.toHaveBeenCalled();
     expect(send).toHaveBeenCalledWith(
@@ -991,7 +994,7 @@ describe('agent-led new conversation', () => {
   it('starts in a remembered Chat and switches to Code from the composer', async () => {
     const send = page();
     expect(
-      screen.getByRole('heading', { name: 'What should we work on?' })
+      screen.getByRole('heading', { name: 'Над чем поработаем?' })
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Model' })).toBeNull();
     expect(
@@ -999,14 +1002,14 @@ describe('agent-led new conversation', () => {
         .textContent
     ).toContain('Chat Default');
     expect(
-      (screen.getByRole('radio', { name: 'Chat' }) as HTMLInputElement).checked
+      (screen.getByRole('radio', { name: 'Чат' }) as HTMLInputElement).checked
     ).toBe(true);
-    expect(screen.queryByRole('button', { name: 'Repository' })).toBeNull();
-    fireEvent.click(screen.getByRole('radio', { name: 'Code' }));
+    expect(screen.queryByRole('button', { name: 'Репозиторий' })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Код' }));
     expect(
-      screen.getByRole('heading', { name: 'What should we build?' })
+      screen.getByRole('heading', { name: 'Что будем создавать?' })
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Repository' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Репозиторий' })).toBeTruthy();
     openAgents();
     fireEvent.click(screen.getByRole('button', { name: 'See all' }));
     expect(
@@ -1018,7 +1021,7 @@ describe('agent-led new conversation', () => {
     expect(screen.queryByRole('button', { name: /^Chat default$/ })).toBeNull();
     fireEvent.keyDown(document, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
-    fireEvent.click(screen.getByRole('radio', { name: 'Chat' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Чат' }));
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(send).toHaveBeenCalledWith({
       onFailure: expect.any(Function),
@@ -1326,30 +1329,30 @@ describe('agent-led new conversation', () => {
     fireEvent.input(screen.getByRole('textbox', { name: 'Draft' }), {
       target: { value: 'Shared draft' },
     });
-    fireEvent.click(screen.getByRole('radio', { name: 'Code' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Код' }));
     await selectAgent(/Cursor/);
     expect(
-      screen.getByRole('heading', { name: 'What should we build?' })
+      screen.getByRole('heading', { name: 'Что будем создавать?' })
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Repository' })).toBeTruthy();
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Repository' }), {
+    expect(screen.getByRole('button', { name: 'Репозиторий' })).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Репозиторий' }), {
       key: 'Enter',
     });
     fireEvent.keyDown(screen.getByRole('option', { name: 'macro-inc/macro' }), {
       key: 'Enter',
     });
     // The listed repository's own default branch, until one is chosen.
-    expect(
-      screen.getByRole('button', { name: 'Branch' }).textContent
-    ).toContain('develop');
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Branch' }), {
+    expect(screen.getByRole('button', { name: 'Ветка' }).textContent).toContain(
+      'develop'
+    );
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Ветка' }), {
       key: 'Enter',
     });
     fireEvent.keyDown(screen.getByRole('option', { name: 'feature/home' }), {
       key: 'Enter',
     });
-    fireEvent.click(screen.getByRole('radio', { name: 'Chat' }));
-    expect(screen.queryByRole('button', { name: 'Repository' })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Чат' }));
+    expect(screen.queryByRole('button', { name: 'Репозиторий' })).toBeNull();
     expect(
       (screen.getByRole('textbox', { name: 'Draft' }) as HTMLInputElement).value
     ).toBe('Shared draft');
@@ -1361,8 +1364,8 @@ describe('agent-led new conversation', () => {
       repoUrl: undefined,
       modelOverride: 'chat-default',
     });
-    fireEvent.click(screen.getByRole('radio', { name: 'Code' }));
-    expect(screen.getByRole('button', { name: 'Repository' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Код' }));
+    expect(screen.getByRole('button', { name: 'Репозиторий' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(send).toHaveBeenLastCalledWith({
       botId: CURSOR_BOT_ID,
@@ -1375,9 +1378,9 @@ describe('agent-led new conversation', () => {
   it('offers only chat agents in Work and keeps the composer compact', async () => {
     const send = page(true, [], false, [], 'chat');
     expect(
-      screen.getByRole('heading', { name: 'What should we work on?' })
+      screen.getByRole('heading', { name: 'Над чем поработаем?' })
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Repository' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Репозиторий' })).toBeNull();
     openAgents();
     expect(screen.getByText('Suggested')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Cursor/ })).toBeNull();
@@ -1395,9 +1398,9 @@ describe('agent-led new conversation', () => {
   it('offers only coding agents in Code and opens the repository drawer', async () => {
     const send = page(true, [], false, [], 'code');
     expect(
-      screen.getByRole('heading', { name: 'What should we build?' })
+      screen.getByRole('heading', { name: 'Что будем создавать?' })
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Repository' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Репозиторий' })).toBeTruthy();
     openAgents();
     fireEvent.click(screen.getByRole('button', { name: 'See all' }));
     expect(
@@ -1420,7 +1423,7 @@ describe('agent-led new conversation', () => {
       target: { value: `bot|${CURSOR_BOT_ID}` },
     });
     expect(
-      (screen.getByRole('radio', { name: 'Code' }) as HTMLInputElement).checked
+      (screen.getByRole('radio', { name: 'Код' }) as HTMLInputElement).checked
     ).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(send).toHaveBeenLastCalledWith(
@@ -1431,7 +1434,7 @@ describe('agent-led new conversation', () => {
       target: { value: `bot|${ROX_NEW_BOT_ID}` },
     });
     expect(
-      (screen.getByRole('radio', { name: 'Chat' }) as HTMLInputElement).checked
+      (screen.getByRole('radio', { name: 'Чат' }) as HTMLInputElement).checked
     ).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(send).toHaveBeenLastCalledWith(
@@ -1487,7 +1490,7 @@ describe('agent-led new conversation', () => {
     setConnected(true);
     setLoading(false);
     expect(
-      (screen.getByRole('radio', { name: 'Code' }) as HTMLInputElement).checked
+      (screen.getByRole('radio', { name: 'Код' }) as HTMLInputElement).checked
     ).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(send).toHaveBeenLastCalledWith(
@@ -1573,7 +1576,7 @@ describe('agent-led new conversation', () => {
 
     it('a later mention of the active agent', () => {
       const { send, mention, load, sendNow } = loadingPage();
-      fireEvent.click(screen.getByRole('radio', { name: 'Chat' }));
+      fireEvent.click(screen.getByRole('radio', { name: 'Чат' }));
       mention('bot|maya-agent');
       mention(`bot|${ROX_NEW_BOT_ID}`);
       load();
@@ -1585,13 +1588,12 @@ describe('agent-led new conversation', () => {
 
     it('a mode switch', () => {
       const { send, mention, load, sendNow } = loadingPage();
-      fireEvent.click(screen.getByRole('radio', { name: 'Code' }));
+      fireEvent.click(screen.getByRole('radio', { name: 'Код' }));
       mention('bot|maya-agent');
-      fireEvent.click(screen.getByRole('radio', { name: 'Chat' }));
+      fireEvent.click(screen.getByRole('radio', { name: 'Чат' }));
       load();
       expect(
-        (screen.getByRole('radio', { name: 'Chat' }) as HTMLInputElement)
-          .checked
+        (screen.getByRole('radio', { name: 'Чат' }) as HTMLInputElement).checked
       ).toBe(true);
       sendNow();
       expect(send).toHaveBeenLastCalledWith(
@@ -1606,8 +1608,7 @@ describe('agent-led new conversation', () => {
       mocks.setFlagsLoaded(true);
       load();
       expect(
-        (screen.getByRole('radio', { name: 'Code' }) as HTMLInputElement)
-          .checked
+        (screen.getByRole('radio', { name: 'Код' }) as HTMLInputElement).checked
       ).toBe(true);
       sendNow();
       expect(send).toHaveBeenLastCalledWith(
@@ -1618,7 +1619,7 @@ describe('agent-led new conversation', () => {
     it('a requested agent', () => {
       const [request, setRequest] = createSignal<AgentRequest>();
       const { send, mention, load, sendNow } = loadingPage(request);
-      fireEvent.click(screen.getByRole('radio', { name: 'Code' }));
+      fireEvent.click(screen.getByRole('radio', { name: 'Код' }));
       mention('bot|maya-agent');
       setRequest({ agentId: 'ben-agent', request: 'set up' });
       load();
@@ -1638,7 +1639,7 @@ describe('agent-led new conversation', () => {
       target: { value: `bot|${CURSOR_BOT_ID}` },
     });
     expect(
-      (screen.getByRole('radio', { name: 'Code' }) as HTMLInputElement).checked
+      (screen.getByRole('radio', { name: 'Код' }) as HTMLInputElement).checked
     ).toBe(true);
     expect(
       screen.getByRole('button', { name: 'Choose an agent or model' })
@@ -1656,7 +1657,7 @@ describe('agent-led new conversation', () => {
       target: { value: `bot|${CURSOR_BOT_ID}` },
     });
     expect(
-      (screen.getByRole('radio', { name: 'Code' }) as HTMLInputElement).checked
+      (screen.getByRole('radio', { name: 'Код' }) as HTMLInputElement).checked
     ).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(send).not.toHaveBeenCalled();
@@ -1667,7 +1668,7 @@ describe('agent-led new conversation', () => {
       target: { value: 'macro|person@example.com' },
     });
     expect(
-      (screen.getByRole('radio', { name: 'Chat' }) as HTMLInputElement).checked
+      (screen.getByRole('radio', { name: 'Чат' }) as HTMLInputElement).checked
     ).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(send).toHaveBeenLastCalledWith(
@@ -1829,10 +1830,10 @@ describe('agent-led new conversation', () => {
     mocks.recentUrls = ['https://github.com/macro-inc/macro'];
     const send = page(true, [], false, [], 'code');
     expect(
-      screen.getByRole('button', { name: 'Repository' }).textContent
-    ).toContain('Auto-detect');
+      screen.getByRole('button', { name: 'Репозиторий' }).textContent
+    ).toContain('Автовыбор');
     expect(
-      screen.getByRole('button', { name: 'Repository' }).textContent
+      screen.getByRole('button', { name: 'Репозиторий' }).textContent
     ).not.toContain('macro-inc/macro');
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(send).toHaveBeenLastCalledWith({
@@ -1852,7 +1853,7 @@ describe('agent-led new conversation', () => {
     mocks.recentIds = [CURSOR_BOT_ID];
     const send = page(true, [], false, [], 'code');
     expect(
-      screen.getByRole('button', { name: 'Repository' }).textContent
+      screen.getByRole('button', { name: 'Репозиторий' }).textContent
     ).toContain('macro-inc/macro');
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(send).toHaveBeenLastCalledWith({
@@ -1873,10 +1874,10 @@ describe('agent-led new conversation', () => {
     });
     mocks.recentIds = [CURSOR_BOT_ID];
     const send = page(true, [], false, [], 'code');
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Repository' }), {
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Репозиторий' }), {
       key: 'Enter',
     });
-    fireEvent.keyDown(screen.getByRole('option', { name: 'Auto-detect' }), {
+    fireEvent.keyDown(screen.getByRole('option', { name: 'Автовыбор' }), {
       key: 'Enter',
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -1904,8 +1905,8 @@ describe('agent-led new conversation', () => {
     mocks.recentIds = [CURSOR_BOT_ID];
     const send = page(true, [], false, [], 'code');
     expect(
-      screen.getByRole('button', { name: 'Repository' }).textContent
-    ).toContain('Auto-detect');
+      screen.getByRole('button', { name: 'Репозиторий' }).textContent
+    ).toContain('Автовыбор');
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(send).toHaveBeenLastCalledWith({
       botId: CURSOR_BOT_ID,
@@ -1924,12 +1925,12 @@ describe('agent-led new conversation', () => {
     }));
     settings.select('https://github.com/macro-inc/macro');
     expect(
-      screen.getByRole('button', { name: 'Repository' }).textContent
+      screen.getByRole('button', { name: 'Репозиторий' }).textContent
     ).toContain('macro-inc/macro');
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Repository' }), {
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Репозиторий' }), {
       key: 'Enter',
     });
-    fireEvent.keyDown(screen.getByRole('option', { name: 'Auto-detect' }), {
+    fireEvent.keyDown(screen.getByRole('option', { name: 'Автовыбор' }), {
       key: 'Enter',
     });
     settings.select(undefined);
@@ -1947,37 +1948,37 @@ describe('agent-led new conversation', () => {
   it('refuses an unlisted repository and starts a listed one on its default branch', async () => {
     const send = page(true, [], false, [], 'code');
     await selectAgent(/Cursor/);
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Repository' }), {
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Репозиторий' }), {
       key: 'Enter',
     });
     fireEvent.input(
-      screen.getByRole('combobox', { name: 'Search repositories' }),
+      screen.getByRole('combobox', { name: 'Поиск репозиториев' }),
       {
         target: { value: 'macro-inc/other' },
       }
     );
     expect(screen.queryAllByRole('option')).toHaveLength(0);
-    expect(screen.getByText(/No repositories match/).textContent).toContain(
-      'macro-inc/other'
-    );
+    expect(
+      screen.getByText(/Нет репозиториев по запросу/).textContent
+    ).toContain('macro-inc/other');
     fireEvent.input(
-      screen.getByRole('combobox', { name: 'Search repositories' }),
+      screen.getByRole('combobox', { name: 'Поиск репозиториев' }),
       { target: { value: '' } }
     );
     fireEvent.keyDown(screen.getByRole('option', { name: 'macro-inc/macro' }), {
       key: 'Enter',
     });
-    expect(
-      screen.getByRole('button', { name: 'Branch' }).textContent
-    ).toContain('develop');
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Branch' }), {
+    expect(screen.getByRole('button', { name: 'Ветка' }).textContent).toContain(
+      'develop'
+    );
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Ветка' }), {
       key: 'Enter',
     });
-    fireEvent.input(screen.getByRole('combobox', { name: 'Search branches' }), {
+    fireEvent.input(screen.getByRole('combobox', { name: 'Поиск веток' }), {
       target: { value: 'feature/other' },
     });
     fireEvent.keyDown(
-      screen.getByRole('option', { name: 'Use feature/other' }),
+      screen.getByRole('option', { name: 'Использовать feature/other' }),
       { key: 'Enter' }
     );
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -2029,7 +2030,7 @@ describe('agent-led new conversation', () => {
         'code'
       );
       await selectAgent(/Cursor/);
-      fireEvent.keyDown(screen.getByRole('button', { name: 'Repository' }), {
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Репозиторий' }), {
         key: 'Enter',
       });
       fireEvent.keyDown(
@@ -2037,9 +2038,9 @@ describe('agent-led new conversation', () => {
         { key: 'Enter' }
       );
       await selectAgent(/Cloud reviewer/);
-      expect(screen.getByRole('button', { name: 'Repository' })).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Repository' })).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Branch' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Репозиторий' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Репозиторий' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Ветка' })).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Send' }));
       expect(send).toHaveBeenCalledWith({
         onFailure: expect.any(Function),
@@ -2066,17 +2067,17 @@ describe('agent-led new conversation', () => {
       'code'
     );
     await selectAgent(/Cursor/);
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Repository' }), {
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Репозиторий' }), {
       key: 'Enter',
     });
     fireEvent.keyDown(screen.getByRole('option', { name: 'macro-inc/macro' }), {
       key: 'Enter',
     });
-    expect(
-      screen.getByRole('button', { name: 'Branch' }).textContent
-    ).toContain('develop');
+    expect(screen.getByRole('button', { name: 'Ветка' }).textContent).toContain(
+      'develop'
+    );
     await selectAgent(/Laptop agent/);
-    const branch = screen.getByRole('button', { name: 'Branch' });
+    const branch = screen.getByRole('button', { name: 'Ветка' });
     expect(branch.textContent).toContain('main');
     expect(branch.hasAttribute('disabled')).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
@@ -2157,7 +2158,7 @@ describe('agent-led new conversation', () => {
     // The row stays clickable: selecting it opens Settings → Runtimes, where
     // the runtime can be re-paired.
     expect(row.getAttribute('aria-disabled')).not.toBe('true');
-    expect(row.textContent).toContain('Reconnect machine');
+    expect(row.textContent).toContain('Переподключить устройство');
     fireEvent.click(row);
     expect(mocks.openSettings).toHaveBeenCalledWith('Harness');
   });
@@ -2198,13 +2199,13 @@ describe('agent-led new conversation', () => {
           onCreate={onCreate}
         />
       ));
-      if (touch) fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
+      if (touch) fireEvent.click(screen.getByRole('button', { name: 'Агент' }));
       else openAgents();
       const picker = await screen.findByRole(touch ? 'dialog' : 'menu');
-      const builtIn = within(picker).getByRole('group', { name: 'Built-in' });
-      const saved = within(picker).getByRole('group', { name: 'Your agents' });
+      const builtIn = within(picker).getByRole('group', { name: 'Встроенные' });
+      const saved = within(picker).getByRole('group', { name: 'Ваши агенты' });
       const offline = within(picker).getByRole('group', {
-        name: 'Needs connection',
+        name: 'Требует подключения',
       });
       expect(builtIn.textContent).toContain('Cursor');
       expect(saved.textContent).toContain('Reviewer');
@@ -2212,7 +2213,7 @@ describe('agent-led new conversation', () => {
       expect(offline.textContent).toContain('Offline agent');
       // The disconnected row stays clickable: it offers to reconnect the
       // runtime (opens Settings → Runtimes) and keeps the reason as a tooltip.
-      expect(offline.textContent).toContain('Reconnect machine');
+      expect(offline.textContent).toContain('Переподключить устройство');
       expect(
         within(picker).queryByText('Connect the machine to load models.')
       ).toBeNull();
@@ -2223,9 +2224,7 @@ describe('agent-led new conversation', () => {
       // The desktop row keeps the reason as a tooltip; the drawer row has no
       // title attribute.
       if (!touch) {
-        expect(unavailable.getAttribute('title')).toBe(
-          'Its machine is disconnected'
-        );
+        expect(unavailable.getAttribute('title')).toBe('Устройство отключено');
       }
       expect(
         touch
@@ -2237,11 +2236,11 @@ describe('agent-led new conversation', () => {
         expect(onSelect).not.toHaveBeenCalled();
         expect(onConnect).toHaveBeenCalledOnce();
         // Connecting closes the drawer; reopen it for the create assertion.
-        fireEvent.click(screen.getByRole('button', { name: 'Agent' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Агент' }));
         await screen.findByRole('dialog');
       }
       const create = within(picker).getByRole(touch ? 'button' : 'menuitem', {
-        name: 'Create agent',
+        name: 'Создать агента',
       });
       if (touch) fireEvent.click(create);
       else {
@@ -2418,7 +2417,7 @@ describe('agent-led new conversation', () => {
           onOpenRoster={vi.fn()}
         />
       ));
-      screen.getByRole('textbox', { name: 'Message the agent' }).focus();
+      screen.getByRole('textbox', { name: 'Написать агенту' }).focus();
       await user.click(
         screen.getByRole('button', { name: 'Choose an agent or model' })
       );
@@ -2624,7 +2623,7 @@ describe('agent-led new conversation', () => {
       expect(within(autoSection).getAllByRole('button')).toHaveLength(1);
       expect(autoSection.parentElement!.classList.contains('gap-4')).toBe(true);
       if (target === 'list') {
-        const agentsSection = choices.getByRole('group', { name: 'Agents' });
+        const agentsSection = choices.getByRole('group', { name: 'Агенты' });
         expect(
           within(agentsSection).getByRole('button', { name: 'Cursor' })
         ).toBeTruthy();
@@ -2635,7 +2634,7 @@ describe('agent-led new conversation', () => {
           true
         );
         expect(
-          choices.getByRole('group', { name: 'Recent' }).parentElement
+          choices.getByRole('group', { name: 'Недавние' }).parentElement
         ).toBe(autoSection.parentElement);
         expect(
           choices.getByRole('group', { name: 'Suggested' }).parentElement
@@ -2851,11 +2850,11 @@ describe('agent-led new conversation', () => {
   it('keeps speed on a Cursor pick and resets it on an in-memory pick', async () => {
     setPreferredSpeed('ultrafast');
     page();
-    fireEvent.click(screen.getByRole('radio', { name: 'Code' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Код' }));
     const models = await openAgentModels('Cursor');
     fireEvent.click(models.getByRole('button', { name: 'GPT-5' }));
     expect(preferredSpeed()).toBe('ultrafast');
-    fireEvent.click(screen.getByRole('radio', { name: 'Chat' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Чат' }));
     openAgents();
     fireEvent.input(
       screen.getByRole('textbox', { name: 'Search agents and models' }),
@@ -2973,7 +2972,7 @@ describe('agent-led new conversation', () => {
       screen.getByRole('button', { name: 'Choose an agent or model' })
         .textContent
     ).toContain('Sonnet 5.5');
-    fireEvent.click(screen.getByRole('radio', { name: 'Code' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Код' }));
     expect(
       screen.getByRole('button', { name: 'Choose an agent or model' })
         .textContent
@@ -3111,15 +3110,15 @@ describe('agent-led new conversation', () => {
       screen.getByRole('button', { name: 'Choose an agent or model' })
         .textContent
     ).toContain('Cursor');
-    expect(screen.getByRole('button', { name: 'Repository' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Репозиторий' })).toBeTruthy();
   });
   it('keeps the most recent agent while its connection status loads', () => {
     mocks.recentIds = [CURSOR_BOT_ID];
     page(false, [], true, [], 'code');
     expect(
-      screen.getByRole('heading', { name: 'What should we build?' })
+      screen.getByRole('heading', { name: 'Что будем создавать?' })
     ).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Repository' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Репозиторий' })).toBeTruthy();
   });
   it('offers Cursor setup when disconnected without switching to an unavailable agent', async () => {
     page(false, [], false, [], 'code');
@@ -3396,7 +3395,7 @@ describe('agent-led new conversation', () => {
         code: { agentId: CURSOR_BOT_ID, model: 'gpt-5' },
       });
       const send = page(true, [], false, [], undefined);
-      fireEvent.click(screen.getByRole('radio', { name: 'Auto' }));
+      fireEvent.click(screen.getByRole('radio', { name: 'Авто' }));
       fireEvent.input(screen.getByRole('textbox', { name: 'Draft' }), {
         target: { value: 'Fix the login bug' },
       });

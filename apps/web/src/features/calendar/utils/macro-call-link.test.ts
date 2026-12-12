@@ -50,7 +50,7 @@ describe('Macro calendar call links', () => {
       )
     ).toBe(URL);
     expect(
-      calendarGeneratedMacroCallUrl({ description: `Join Macro call: ${URL}` })
+      calendarGeneratedMacroCallUrl({ description: `Join Rox call: ${URL}` })
     ).toBe(URL);
   });
   it('rejects lookalike sites, credentials, unsafe protocols and malformed routes', () => {
@@ -115,7 +115,7 @@ describe('Macro calendar call links', () => {
     expect(
       removeCalendarMacroCall(
         {
-          description: `<p>Agenda</p><p>Join Macro call: <a href="${trackedUrl}">${trackedUrl}</a></p>`,
+          description: `<p>Agenda</p><p>Join Rox call: <a href="${trackedUrl}">${trackedUrl}</a></p>`,
           location: 'Room 2',
         },
         URL
@@ -127,7 +127,7 @@ describe('Macro calendar call links', () => {
     expect(
       removeCalendarMacroCall(
         {
-          description: `<p>Join Macro call: <a href="${SETUP_URL}">${SETUP_URL}</a></p>`,
+          description: `<p>Join Rox call: <a href="${SETUP_URL}">${SETUP_URL}</a></p>`,
           location: 'Room 2',
         },
         URL

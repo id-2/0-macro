@@ -8,12 +8,30 @@ import {
   StandaloneComposerActions,
   StandaloneComposerForward,
 } from '@app/features/calendar/views/composer/StandaloneComposerActions';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import type { IUser } from '@core/user/types';
 import type { CalendarAttendee } from '@service-storage/generated/schemas/calendarAttendee';
 import { cleanup, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { EventGuests } from './EventGuests';
 
 const mocks = vi.hoisted(() => ({

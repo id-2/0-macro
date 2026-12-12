@@ -69,20 +69,20 @@ export const CURATED_AI: Record<
   github: {
     title: 'GitHub',
     outcome:
-      'Macro AI can answer questions about your repos, pull requests, and issues.',
+      'Rox AI can answer questions about your repos, pull requests, and issues.',
   },
   linear: {
     title: 'Linear',
     outcome:
-      'Macro AI can create, read, and update Linear issues without leaving Macro.',
+      'Rox AI can create, read, and update Linear issues without leaving Rox.',
   },
   notion: {
     title: 'Notion',
-    outcome: 'Macro AI can search your pages and wikis.',
+    outcome: 'Rox AI can search your pages and wikis.',
   },
   slack: {
     title: 'Slack',
-    outcome: 'Macro AI can search conversations and post updates for you.',
+    outcome: 'Rox AI can search conversations and post updates for you.',
   },
 };
 

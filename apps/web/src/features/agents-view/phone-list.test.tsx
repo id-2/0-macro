@@ -159,7 +159,7 @@ describe('phone Agents list', () => {
       )!;
       const heading = screen
         .getByRole('heading', {
-          name: archived ? 'Archived' : 'Conversations',
+          name: archived ? 'В архиве' : 'Conversations',
         })
         .closest('header')!;
       const scroller = heading.closest('[data-agents-list-scroll]')!;
@@ -349,7 +349,7 @@ describe('phone Agents list', () => {
       },
     ]);
     render(() => <Harness archived rows={rows()} />);
-    const heading = screen.getByRole('heading', { name: 'Archived' });
+    const heading = screen.getByRole('heading', { name: 'В архиве' });
     const section = heading.closest('section')!;
     const header = heading.closest('header')!;
     const row = screen
@@ -395,9 +395,9 @@ describe('phone Agents list', () => {
       screen.queryByRole('button', { name: 'Filter conversations' })
     ).toBeNull();
     expect(
-      screen.getByRole('heading', { name: 'Archived' }).parentElement
+      screen.getByRole('heading', { name: 'В архиве' }).parentElement
         ?.textContent
-    ).toBe('Archived');
+    ).toBe('В архиве');
     const graphic = screen
       .getByRole('status')
       .querySelector('.empty-state-graphic');
@@ -407,8 +407,8 @@ describe('phone Agents list', () => {
 
   it('shows the archived empty panel without bubbles, an action, or Back', () => {
     render(() => <Harness archived />);
-    expect(screen.getByRole('heading', { name: 'Archived' })).toBeTruthy();
-    const heading = screen.getByRole('heading', { name: 'Archived' });
+    expect(screen.getByRole('heading', { name: 'В архиве' })).toBeTruthy();
+    const heading = screen.getByRole('heading', { name: 'В архиве' });
     const header = heading.closest('header');
     expect(header?.classList.contains('px-3')).toBe(true);
     expect(header?.parentElement?.tagName).toBe('SECTION');
@@ -423,7 +423,7 @@ describe('phone Agents list', () => {
       screen.getByRole('status').classList.contains('overflow-visible')
     ).toBe(true);
     expect(header?.closest('[data-mobile-list-header]')).toBeNull();
-    expect(screen.getAllByRole('heading', { name: 'Archived' })).toHaveLength(
+    expect(screen.getAllByRole('heading', { name: 'В архиве' })).toHaveLength(
       1
     );
     expect(screen.getByText('No archived conversations')).toBeTruthy();

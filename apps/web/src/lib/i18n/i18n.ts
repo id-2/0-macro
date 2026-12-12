@@ -13,6 +13,7 @@ import type {
 import { formatMessage, lookupMessage, pluralForm } from './dictionary';
 import { browserLanguage, DEFAULT_LANGUAGE, Language } from './languages';
 import en from './locales/en';
+import ru from './locales/ru';
 
 const STORAGE_KEY = 'interface-language-v1';
 
@@ -22,7 +23,7 @@ type Translation = { default: PartialDictionary };
 
 /** Translations load on demand so only the chosen language is downloaded. */
 const TRANSLATIONS: Record<
-  Exclude<Language, 'en'>,
+  Exclude<Language, 'en' | 'ru'>,
   () => Promise<Translation>
 > = {
   de: () => import('./locales/de'),
@@ -36,7 +37,6 @@ const TRANSLATIONS: Record<
   nb: () => import('./locales/nb'),
   fi: () => import('./locales/fi'),
   pl: () => import('./locales/pl'),
-  ru: () => import('./locales/ru'),
   ja: () => import('./locales/ja'),
   ko: () => import('./locales/ko'),
   'zh-Hans': () => import('./locales/zh-Hans'),
@@ -85,7 +85,9 @@ const [language, setLanguage] = makePersistedState(
   }
 );
 
-const [translation, setTranslation] = createSignal<PartialDictionary>({});
+const [translation, setTranslation] = createSignal<PartialDictionary>(
+  language() === 'ru' ? ru : {}
+);
 
 const [shownInEnglish, setShownInEnglish] = createSignal(false);
 
@@ -97,7 +99,7 @@ export const ownInterfaceLanguage = language;
 
 /** The language the interface is currently shown in. */
 export const interfaceLanguage = (): Language =>
-  shownInEnglish() ? DEFAULT_LANGUAGE : language();
+  shownInEnglish() ? Language.en : language();
 
 /**
  * Shows the interface in English while `on`, without changing or remembering
@@ -124,6 +126,11 @@ export function setInterfaceLanguage(next: Language): void {
     loading = Promise.resolve();
     return;
   }
+  if (next === 'ru') {
+    setTranslation(ru);
+    loading = Promise.resolve();
+    return;
+  }
   loading = loadTranslation(next);
   fireAndForget(loading, 'i18n');
 }
@@ -141,7 +148,7 @@ export function interfaceLanguageReady(timeoutMs: number): Promise<void> {
   ]);
 }
 
-async function loadTranslation(next: Exclude<Language, 'en'>) {
+async function loadTranslation(next: Exclude<Language, 'en' | 'ru'>) {
   const loaded = await ResultAsync.fromPromise(
     TRANSLATIONS[next](),
     (error) => error
@@ -252,12 +259,12 @@ export function t<K extends TranslationKey>(
       : pluralForm(
           message,
           Number(params?.count ?? 0),
-          translated ? language() : DEFAULT_LANGUAGE
+          translated ? language() : Language.en
         );
   return formatMessage(
     template,
     params,
-    englishOnly ? DEFAULT_LANGUAGE : formatLocale()
+    englishOnly ? Language.en : formatLocale()
   );
 }
 

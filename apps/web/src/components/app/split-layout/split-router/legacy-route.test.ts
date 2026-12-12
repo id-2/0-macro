@@ -24,6 +24,7 @@ import {
   driveSplitRoute,
   driveTabDocumentRoute,
   driveTabRoute,
+  extensionViewRoute,
   homeCalendarRoute,
   homeSplitRoute,
   legacyContentRoute,
@@ -76,6 +77,7 @@ const definitions = {
           ],
         },
         { ...tasksSplitRoute, children: [projectDetailRoute] },
+        extensionViewRoute,
         legacyContentRoute,
         notificationsRoute,
         notFoundRoute,
@@ -507,5 +509,25 @@ describe('resolveContentLocation', () => {
     expect(
       resolveContentLocation(routes, { type: 'company', id: 'record' }).search
     ).toBeUndefined();
+  });
+});
+
+describe('extension view split route', () => {
+  it('round trips between extension-view split content and view-extension route', () => {
+    const content = {
+      type: 'component' as const,
+      id: 'extension-view',
+      params: { extension: 'rox.activity-board', view: 'activity-board' },
+    };
+    const location = splitLocationFromContent(routes, content);
+
+    expect(location.route.matches.at(-1)).toMatchObject({
+      id: 'view-extension',
+      params: {
+        extensionId: 'rox.activity-board',
+        viewId: 'activity-board',
+      },
+    });
+    expect(splitContentFromLocation(location)).toEqual(content);
   });
 });

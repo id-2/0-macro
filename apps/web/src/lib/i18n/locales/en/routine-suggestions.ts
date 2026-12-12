@@ -17,9 +17,9 @@ export default {
   hiddenToastHint: 'Find them any time in Routines › Discover.',
   dialogTitle: 'Routines for {{surface}}',
   dialogDescriptionEmail:
-    'Picked for your inbox, and Macro’s templates. Change an underlined value, then turn it on.',
+    'Picked for your inbox, and Rox’s templates. Change an underlined value, then turn it on.',
   dialogDescription:
-    'Picked for you from your workspace, and Macro’s templates. Change an underlined value, then turn it on.',
+    'Picked for you from your workspace, and Rox’s templates. Change an underlined value, then turn it on.',
   kindLabel: 'Suggestions to show',
   forYou: 'For you',
   templates: 'Templates',
@@ -27,7 +27,7 @@ export default {
   showFewerTemplates: 'Show fewer templates',
   draft: 'Draft',
   template: 'Template',
-  fromMacro: 'From Macro',
+  fromMacro: 'From Rox',
   turnOn: 'Turn on',
   turnOnName: 'Turn on {{name}}',
   turningOn: 'Turning on…',

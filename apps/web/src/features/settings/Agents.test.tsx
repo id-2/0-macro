@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { runSplitBack } from '@components/app/split-layout/back-interceptor';
 import { Model } from '@core/component/AI/constant/model';
 import { displayName } from '@core/constant/brand';
@@ -23,7 +24,15 @@ import {
 } from '@tanstack/solid-query';
 import { Suspense } from 'solid-js';
 import { createStore } from 'solid-js/store';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { Agents } from './Agents';
 import {
   agentSettingsRequest,
@@ -36,6 +45,13 @@ import {
   modelOptions,
   selectOptions,
 } from './tests/select-helpers';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const device = vi.hoisted(() => ({ touch: false }));
 vi.mock('@core/mobile/isTouchDevice', () => ({

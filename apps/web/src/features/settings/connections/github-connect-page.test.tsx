@@ -1,6 +1,16 @@
 /** @vitest-environment jsdom */
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render, screen } from '@solidjs/testing-library';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { GithubConnectPage } from './github-connect-page';
 
 const mocks = vi.hoisted(() => ({
@@ -24,6 +34,13 @@ vi.mock('@core/mobile/isNativeMobilePlatform', () => ({
   isNativeMobilePlatform: () => false,
 }));
 vi.mock('@solidjs/router', () => ({ useNavigate: () => mocks.navigate }));
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 beforeEach(() => {
   vi.clearAllMocks();

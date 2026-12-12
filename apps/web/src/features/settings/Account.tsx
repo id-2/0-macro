@@ -453,7 +453,7 @@ export function Account() {
       <SettingsCard>
         <SettingsRow
           label="Log out"
-          description="Sign out of Macro on this device."
+          description="Sign out of Rox on this device."
         >
           <Button variant="secondary" size="sm" onClick={() => logout()}>
             <SignOutIcon class="size-4" />
@@ -552,7 +552,7 @@ export function Account() {
                   onInput={(event) =>
                     setDeleteFeedback(event.currentTarget.value)
                   }
-                  placeholder="Your feedback helps us improve Macro"
+                  placeholder="Your feedback helps us improve Rox"
                 />
                 <span class="text-ink-extra-muted text-xs">
                   Please don't include sensitive information.

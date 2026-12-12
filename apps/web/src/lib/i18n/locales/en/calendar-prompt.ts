@@ -1,13 +1,13 @@
 export default {
   enableTitle: 'Enable calendar',
   enableContent:
-    'Macro can now sync your calendar. Grant calendar access for {{email}} to turn it on.',
+    'Rox can now sync your calendar. Grant calendar access for {{email}} to turn it on.',
   enableAction: 'Grant access',
   // common.notNow's other prompts (calls, WhatsApp) aren't translated yet.
   notNow: 'Not now',
   // A calendar that used to sync and lost its access.
   stoppedTitle: 'Calendar stopped syncing',
-  stoppedContent: 'Reconnect {{email}} to show its events in Macro again.',
+  stoppedContent: 'Reconnect {{email}} to show its events in Rox again.',
   stoppedAction: 'Reconnect',
   // The device is in another time zone than the person's own.
   timeZoneTitle: 'Update your time zone?',

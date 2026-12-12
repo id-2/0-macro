@@ -1,7 +1,5 @@
-import { LOCAL_ONLY } from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
-import { createEffect, Match, onCleanup, Show, Switch } from 'solid-js';
-import { BypassButton } from '../components/bypass-button';
+import { createEffect, Match, onCleanup, Switch } from 'solid-js';
 import {
   animateStepChange,
   focusStepHeading,
@@ -11,7 +9,6 @@ import { StepFallback } from '../components/step-fallback';
 import { OnboardingTrustDetails } from '../components/trust-details';
 import { useOnboardingContext } from '../context/onboarding-context';
 import type { CheckoutHandoff, CheckoutReturn } from '../core/checkout';
-import { canBypassOnboarding } from '../core/staff';
 import {
   isStoryStep,
   type OnboardingStep,
@@ -22,7 +19,6 @@ import { joinedTeamName, type Welcome } from '../core/team';
 import { createFlowFinish } from '../primitives/flow-finish';
 import { createOnboardingFlow } from '../primitives/onboarding-flow';
 import { EmailStep } from './email-step';
-import { HandleStep } from './handle-step';
 import type { InviteOfferSlot } from './plan-step';
 import { RoutinesStep } from './routines-step';
 import { StoryStageView } from './story-stage-view';
@@ -181,9 +177,9 @@ export function OnboardingFlowView(props: {
     }
     goTo(target);
   };
-  const viewerEmail = () => {
-    const viewer = context.viewer();
-    return viewer.t === 'signed-in' ? viewer.viewer.email : undefined;
+  const needsHandle = () => {
+    const state = context.viewer();
+    return state.t === 'signed-in' && !state.viewer.handle;
   };
   const back = () => {
     const current = step();
@@ -198,20 +194,6 @@ export function OnboardingFlowView(props: {
     <OnboardingShell
       wide
       onBack={back()}
-      overlay={
-        <Show
-          when={(LOCAL_ONLY || canBypassOnboarding(viewerEmail())) && step()}
-        >
-          {(current) => (
-            <BypassButton
-              disabled={finish.finishing()}
-              onBypass={() =>
-                fireAndForget(finish.bypass(current()), 'onboarding')
-              }
-            />
-          )}
-        </Show>
-      }
       explainer={
         step() === 'work' || step() === 'personal' ? (
           <OnboardingTrustDetails
@@ -231,10 +213,15 @@ export function OnboardingFlowView(props: {
               <StoryStageView
                 step={story()}
                 welcome={welcome()}
+                requiresHandle={needsHandle()}
                 onNext={() => advance()}
-                onWorkspaceContinue={(color) => {
+                onWorkspaceContinue={async (color, claimedHandle) => {
                   const viewer = context.viewer();
                   if (viewer.t !== 'signed-in') return;
+                  if (!viewer.viewer.handle) {
+                    if (!claimedHandle) return;
+                    await context.claimHandle(claimedHandle);
+                  }
                   context.applyAccent(color, viewer.viewer.id);
                   advance();
                 }}
@@ -242,9 +229,6 @@ export function OnboardingFlowView(props: {
                 <ToolsStep onContinue={() => advance()} />
               </StoryStageView>
             )}
-          </Match>
-          <Match when={step() === 'handle'}>
-            <HandleStep onContinue={() => advance()} />
           </Match>
           <Match when={step() === 'work' || step() === 'personal'}>
             <EmailStep

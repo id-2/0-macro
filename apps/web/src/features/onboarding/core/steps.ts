@@ -1,6 +1,5 @@
 export const ONBOARDING_STEPS = [
   'welcome',
-  'handle',
   'work',
   'personal',
   'tools',
@@ -36,7 +35,7 @@ export function previousOnboardingStep(
 }
 
 /** A step name from an earlier flow that may still appear in links. */
-export type LegacyOnboardingStep = 'vision' | 'security' | 'plan';
+export type LegacyOnboardingStep = 'handle' | 'vision' | 'security' | 'plan';
 export type OnboardingStepParam = OnboardingStep | LegacyOnboardingStep;
 
 /** A `?step` value that names a current step or a legacy one to migrate. */
@@ -45,7 +44,13 @@ export function parseOnboardingStepParam(
 ): OnboardingStepParam | undefined {
   const raw = Array.isArray(value) ? value[0] : value;
   if (typeof raw !== 'string') return undefined;
-  if (raw === 'vision' || raw === 'security' || raw === 'plan') return raw;
+  if (
+    raw === 'handle' ||
+    raw === 'vision' ||
+    raw === 'security' ||
+    raw === 'plan'
+  )
+    return raw;
   return ONBOARDING_STEPS.find((step) => step === raw);
 }
 
@@ -53,28 +58,39 @@ export function parseOnboardingStepParam(
  * Where to open the flow: saved progress (including legacy names), then a
  * `?step` link, then welcome. A Google sign-up return is passed in as `work`.
  * `teamSkipped` is set when the viewer already belongs to a team.
+ * `hasHandle` is set when the viewer already claimed an `@rox.one` handle.
  */
 export function restoreOnboardingStep(
   saved: unknown,
   requestedStep?: unknown,
-  options: { teamSkipped?: boolean } = {}
+  options: { teamSkipped?: boolean; hasHandle?: boolean } = {}
 ): OnboardingStep {
   const teamSkipped = options.teamSkipped ?? false;
-  const resumed = resumeSavedStep(saved, teamSkipped);
+  const hasHandle = options.hasHandle ?? false;
+  const resumed = resumeSavedStep(saved, teamSkipped, hasHandle);
   if (resumed) return resumed;
   const requested = parseOnboardingStepParam(requestedStep);
-  return (requested && resumeSavedStep(requested, teamSkipped)) ?? 'welcome';
+  return (
+    (requested && resumeSavedStep(requested, teamSkipped, hasHandle)) ??
+    'welcome'
+  );
 }
 
 /** Migrate in-progress sessions from earlier flows without losing OAuth returns. */
 function resumeSavedStep(
   saved: unknown,
-  teamSkipped: boolean
+  teamSkipped: boolean,
+  hasHandle: boolean
 ): OnboardingStep | undefined {
   if (typeof saved !== 'string') return undefined;
-  if (saved === 'email') return 'handle';
+  if (
+    saved === 'handle' ||
+    saved === 'email' ||
+    saved === 'vision' ||
+    saved === 'security'
+  )
+    return hasHandle ? 'work' : 'welcome';
   if (saved.startsWith('connect-')) return 'tools';
-  if (saved === 'vision' || saved === 'security') return 'handle';
   // The paid-plan step sat after the team step; resume at its successor.
   if (saved === 'plan' || saved === 'building' || saved === 'summary')
     return teamSkipped ? 'routines' : 'team';

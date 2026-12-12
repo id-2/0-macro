@@ -7,7 +7,7 @@ import './onboarding.css';
 
 export function OnboardingShell(props: {
   wide?: boolean;
-  /** Force the light Lapis palette regardless of app or OS theme (R-09). */
+  /** Force the Inter 300 auth typography & English chrome on top of the Lapis palette (R-09). */
   forceLapis?: boolean;
   onBack?: () => void;
   children: JSX.Element;
@@ -23,6 +23,7 @@ export function OnboardingShell(props: {
   let details!: HTMLDivElement;
   return (
     <div
+      data-theme-light="true"
       class={cn(
         'onboarding-flow relative size-full overflow-hidden bg-surface font-sans text-ink',
         props.forceLapis &&

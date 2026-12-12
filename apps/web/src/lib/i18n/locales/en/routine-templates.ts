@@ -43,5 +43,5 @@ export default {
   openRoutine: 'Open routine',
   // Who shared a template, when their name isn't known.
   someone: 'Someone',
-  cannotOpen: 'This template can’t be opened in this version of Macro.',
+  cannotOpen: 'This template can’t be opened in this version of Rox.',
 };

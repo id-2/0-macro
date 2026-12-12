@@ -78,13 +78,14 @@ export function createOnboardingFlow(
   const restore = (userId: string | undefined) => {
     if (!userId || step()) return;
     const draft = readSignupDraft();
-    const restored = restoreOnboardingStep(
+    const initial = restoreOnboardingStep(
       draft?.authenticating ? 'handle' : readSavedStep(userId),
       options.requestedStep(),
-      { teamSkipped: options.teamSkipped() }
+      {
+        teamSkipped: options.teamSkipped(),
+        hasHandle: Boolean(viewer()?.handle),
+      }
     );
-    const initial =
-      restored === 'handle' && viewer()?.handle ? 'work' : restored;
     saveStep(userId, initial);
     if (draft?.authenticating && draft.accent)
       context.applyAccent(draft.accent, userId);
@@ -168,8 +169,7 @@ export function createOnboardingFlow(
       index: index(),
       state: outcome,
     });
-    const next = nextOnboardingStep(current, outcome);
-    return next === 'handle' && viewer()?.handle ? 'work' : next;
+    return nextOnboardingStep(current, outcome);
   };
 
   return { status, step, index, commit, leave, signupProvider };

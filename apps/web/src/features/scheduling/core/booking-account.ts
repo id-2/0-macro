@@ -57,6 +57,6 @@ export function bookingAccountIssue(
   if (!account)
     return 'This account is no longer connected. Choose another account for bookings.';
   if (event.googleMeet && !account.videoMeetings)
-    return `${account.emailAddress} can't add video meetings. Choose a Macro call or a custom location.`;
+    return `${account.emailAddress} can't add video meetings. Choose a Rox call or a custom location.`;
   return undefined;
 }

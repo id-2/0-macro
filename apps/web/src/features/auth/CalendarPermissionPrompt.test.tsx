@@ -2,12 +2,29 @@
  * @vitest-environment jsdom
  */
 
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { FakeToaster } from '@core/component/Toast/tests/fake-toast';
 import type { Link as EmailLink } from '@service-email/generated/schemas';
 import { cleanup, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const mocks = vi.hoisted(() => ({ startAddInbox: vi.fn() }));
 
@@ -87,7 +104,7 @@ describe('CalendarPermissionPrompt', () => {
     expect(screen.getAllByRole('status')).toHaveLength(1);
     expect(
       screen.getByText(
-        'Macro can now sync your calendar. Grant calendar access for own@example.com to turn it on.'
+        'Rox can now sync your calendar. Grant calendar access for own@example.com to turn it on.'
       )
     ).toBeTruthy();
     expect(screen.queryByText(/delegated@example\.com/)).toBeNull();
@@ -124,7 +141,7 @@ describe('CalendarPermissionPrompt', () => {
     expect(screen.getByText('Calendar stopped syncing')).toBeTruthy();
     expect(
       screen.getByText(
-        'Reconnect old@example.com to show its events in Macro again.'
+        'Reconnect old@example.com to show its events in Rox again.'
       )
     ).toBeTruthy();
     expect(screen.getByText('Enable calendar')).toBeTruthy();

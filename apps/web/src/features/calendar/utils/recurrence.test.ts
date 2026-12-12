@@ -1,10 +1,19 @@
 import {
+  DEFAULT_LANGUAGE,
   interfaceLanguageReady,
   type Language,
   setInterfaceLanguage,
 } from '@app/lib/i18n';
 import { format } from 'date-fns';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import {
   buildRecurrenceLines,
   defaultCustomConfig,

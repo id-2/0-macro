@@ -96,7 +96,7 @@ const ROX_TOOLS: Record<RoxToolName, Wording | null> = {
   ImportFromClickup: (whose) =>
     `import a ClickUp workspace into ${whose} workspace`,
   ImportFromHubspot: (whose) => `import a HubSpot CRM into ${whose} CRM`,
-  ImportFromGoogleDrive: (whose) => `import a Google Drive into ${whose} Macro`,
+  ImportFromGoogleDrive: (whose) => `import a Google Drive into ${whose} Rox`,
   ImportFromAttio: (whose) => `import an Attio CRM into ${whose} CRM`,
   ImportFromNotion: (whose) =>
     `import a Notion workspace into ${whose} workspace`,
@@ -241,7 +241,7 @@ export function describeToolCall(
   const wording = isMacroTool(tool) ? ROX_TOOLS[tool] : null;
   return wording
     ? wording(whose)
-    : `use ${whose} Macro workspace (${toolWords(tool)})`;
+    : `use ${whose} Rox workspace (${toolWords(tool)})`;
 }
 
 /**

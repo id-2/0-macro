@@ -3,6 +3,7 @@ import { SidebarCreateHeader } from '@app/components/view-shell/SidebarCreateBut
 import { useInlinePreviewLayout } from '@app/components/view-shell/use-inline-preview-layout';
 import { calendarSearch } from '@app/features/calendar-view/calendar-url';
 import { ViewTour } from '@app/features/tours/ViewTour';
+import { interfaceLanguage } from '@app/lib/i18n';
 import { createSearchParams, SplitRouter } from '@app/lib/split-router';
 import { TraceFlow } from '@app/observability/flow';
 import { homeCalendarRoute } from '@app/routes/routes';
@@ -117,7 +118,15 @@ function HomeViewRoot() {
 
   // The touch nav item calls this "Notifications".
   onMount(() =>
-    panel.handle.setDisplayName(isTouchDevice() ? 'Notifications' : 'Home')
+    panel.handle.setDisplayName(
+      isTouchDevice()
+        ? interfaceLanguage() === 'en'
+          ? 'Notifications'
+          : 'Уведомления'
+        : interfaceLanguage() === 'en'
+          ? 'Home'
+          : 'Главная'
+    )
   );
 
   return (
@@ -142,7 +151,9 @@ function HomeViewRoot() {
                   fallback={() => (
                     <Show when={isTouchDevice()} fallback={<HomeChatStart />}>
                       <div class="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-ink-muted">
-                        Select a notification to open it here.
+                        {interfaceLanguage() === 'en'
+                          ? 'Select a notification to open it here.'
+                          : 'Выберите уведомление, чтобы открыть его здесь.'}
                       </div>
                     </Show>
                   )}
@@ -159,7 +170,11 @@ function HomeViewRoot() {
 function HomeTabsSkeleton() {
   return (
     <Skeleton.Root
-      label="Loading Home tabs"
+      label={
+        interfaceLanguage() === 'en'
+          ? 'Loading Home tabs'
+          : 'Загрузка вкладок Главной'
+      }
       class="flex h-10 min-w-0 flex-1 items-center gap-2"
     >
       <Skeleton.Box radius="full" class="h-8 w-16" />
@@ -175,8 +190,8 @@ function HomeListPaneSkeleton() {
     <div class="flex size-full min-h-0 flex-col">
       <Show when={!isTouchDevice()}>
         <SidebarCreateHeader
-          title="Home"
-          label="New chat"
+          title={interfaceLanguage() === 'en' ? 'Home' : 'Главная'}
+          label={interfaceLanguage() === 'en' ? 'New chat' : 'Новый чат'}
           onCreate={() => {}}
         />
       </Show>
@@ -188,7 +203,15 @@ function HomeListPaneSkeleton() {
 }
 
 function HomePreviewSkeleton() {
-  return <Skeleton.DocPage label="Loading preview" />;
+  return (
+    <Skeleton.DocPage
+      label={
+        interfaceLanguage() === 'en'
+          ? 'Loading preview'
+          : 'Загрузка предпросмотра'
+      }
+    />
+  );
 }
 
 /**
@@ -245,7 +268,11 @@ export function HomeCalendarRouteView() {
     <Suspense
       fallback={
         <Skeleton.CalendarGrid
-          label="Loading calendar"
+          label={
+            interfaceLanguage() === 'en'
+              ? 'Loading calendar'
+              : 'Загрузка календаря'
+          }
           dayCount={isTouchDevice() ? 1 : 7}
         />
       }

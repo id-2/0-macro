@@ -1,7 +1,7 @@
 export default {
   title: 'Invite an agent',
   newAgent: 'New agent',
-  description: 'A Macro Bot of your own that can navigate your workspace',
+  description: 'A Rox Bot of your own that can navigate your workspace',
   steps: 'Steps',
   stepName: 'Name',
   stepFace: 'Face',
@@ -12,7 +12,7 @@ export default {
   payAsItWorks: 'Pay as it works',
   name: 'Name',
   nameHint: 'You can rename it any time.',
-  namePlaceholder: 'Macronaught',
+  namePlaceholder: 'Roxnaught',
   nameRequired: 'Give your agent a name to continue.',
   nameTooLong: {
     one: 'Use at most {{count}} character',

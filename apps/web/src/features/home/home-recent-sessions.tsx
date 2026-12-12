@@ -2,6 +2,7 @@ import {
   defineQueryFilters,
   soupInputFromQuery,
 } from '@app/features/next-soup/filters/filter-store';
+import { interfaceLanguage } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { useSplitPanel } from '@components/app/split-layout/layoutUtils';
 import { ChatProviderIcon } from '@entity/components/ChatProviderIcon';
@@ -13,6 +14,7 @@ import {
 import type { SoupInitialInput } from '@service-storage/graphql/generated/graphql';
 import { Skeleton } from '@ui';
 import { formatDistanceToNowStrict } from 'date-fns';
+import { ru as ruLocale } from 'date-fns/locale';
 import { ErrorBoundary, For, Show, Suspense } from 'solid-js';
 
 /*******************************************************************************
@@ -86,7 +88,13 @@ export function RecentSessionsSection(props: { limit?: number }) {
 function RecentSessionsSkeleton(props: { count?: number }) {
   const rows = () => Array.from({ length: Math.min(props.count ?? 3, 3) });
   return (
-    <Skeleton.Root label="Loading recent sessions">
+    <Skeleton.Root
+      label={
+        interfaceLanguage() === 'en'
+          ? 'Loading recent sessions'
+          : 'Загрузка недавних сессий'
+      }
+    >
       <div class="mb-2 flex items-center px-1">
         <Skeleton.Line width={112} />
       </div>
@@ -118,7 +126,11 @@ function RecentSessionsContent(props: { limit?: number }) {
     <Show when={sessions().length > 0}>
       <section>
         <div class="mb-2 flex items-center px-1">
-          <span class="text-sm text-ink-muted">Recent sessions</span>
+          <span class="text-sm text-ink-muted">
+            {interfaceLanguage() === 'en'
+              ? 'Recent sessions'
+              : 'Недавние сессии'}
+          </span>
         </div>
         <div class="flex flex-col gap-2">
           <For each={sessions()}>
@@ -141,6 +153,8 @@ function RecentSessionsContent(props: { limit?: number }) {
                     <span class="shrink-0 text-xs tabular-nums text-ink-extra-muted">
                       {formatDistanceToNowStrict(updatedAt(), {
                         addSuffix: true,
+                        locale:
+                          interfaceLanguage() === 'en' ? undefined : ruLocale,
                       })}
                     </span>
                   )}

@@ -115,9 +115,10 @@ afterEach(() => {
 });
 
 const row = () =>
-  screen.queryByRole('button', { name: /Learn how to use Macro Mail/ });
+  screen.queryByRole('button', { name: /Как работать с Rox Почтой/ });
 const video = () => document.querySelector('video');
-const playButton = () => screen.getByRole('button', { name: /^Play / });
+const playButton = () =>
+  screen.getByRole('button', { name: /^Воспроизвести / });
 // jsdom keeps Kobalte's dialog mounted for its exit; it is closed once marked so.
 const dialogClosed = () =>
   screen.queryByRole('dialog')?.hasAttribute('data-closed') ?? true;
@@ -131,10 +132,10 @@ describe('block tutorial row', () => {
     expect(play).not.toHaveBeenCalled();
     // The play pill names the video and shows its presenter and length.
     const pill = screen.getByRole('button', {
-      name: 'Play Learn how to use Macro Mail, 1:42',
+      name: 'Воспроизвести «Как работать с Rox Почтой», 1:42',
     });
     expect(pill.textContent).toContain('Jacob Beckerman');
-    expect(pill.textContent).toContain('Watch demo · 1:42');
+    expect(pill.textContent).toContain('Смотреть демо · 1:42');
     expect(video()?.autoplay).toBe(false);
     expect(video()?.controls).toBe(false);
 
@@ -173,7 +174,7 @@ describe('block tutorial row', () => {
 
   it('stays dismissed on this device', () => {
     const first = render(() => <TutorialRow tutorial="mail" />);
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
     expect(row()).toBeNull();
     first.unmount();
 
@@ -189,22 +190,22 @@ describe('shelf after a video ends', () => {
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(playButton());
     fireEvent.playing(video()!);
-    expect(screen.queryByText('More videos from Macro')).toBeNull();
+    expect(screen.queryByText('Ещё видео от Rox')).toBeNull();
 
     fireEvent.ended(video()!);
 
-    screen.getByText('More videos from Macro');
+    screen.getByText('Ещё видео от Rox');
     expect(
-      screen.queryByRole('button', { name: /^Learn how to use Macro Mail,/ })
+      screen.queryByRole('button', { name: /^Как работать с Rox Почтой,/ })
     ).toBeNull();
     expect(video()?.controls).toBe(false);
 
     fireEvent.click(
-      screen.getByRole('button', { name: /^Learn how to use Macro CRM,/ })
+      screen.getByRole('button', { name: /^Как работать с Rox CRM,/ })
     );
 
-    expect(screen.queryByText('More videos from Macro')).toBeNull();
-    expect(dialog.textContent).toContain('Learn how to use Macro CRM');
+    expect(screen.queryByText('Ещё видео от Rox')).toBeNull();
+    expect(dialog.textContent).toContain('Как работать с Rox CRM');
     expect(video()?.getAttribute('src')).toBe(TUTORIALS.crm?.videoUrl);
     expect(document.activeElement).toBe(playButton());
     expect(track).toHaveBeenLastCalledWith('tutorial_video', {
@@ -230,11 +231,11 @@ describe('shelf after a video ends', () => {
     video()!.currentTime = 80;
     play.mockClear();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Replay' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }));
 
     expect(play).toHaveBeenCalledTimes(1);
     expect(video()?.currentTime).toBe(0);
-    expect(screen.queryByText('More videos from Macro')).toBeNull();
+    expect(screen.queryByText('Ещё видео от Rox')).toBeNull();
   });
 });
 
@@ -246,24 +247,24 @@ describe('support link under the video', () => {
         ownerId: 'macro|ada@acme.test',
       }),
       directoryChannel('someone-elses-support', {
-        name: 'Macro Support x grace',
+        name: 'Rox Support x grace',
         ownerId: 'macro|grace@acme.test',
       }),
       directoryChannel('support-ada', {
-        name: 'Macro Support x ada',
+        name: 'Rox Support x ada',
         ownerId: 'macro|ada@acme.test',
       }),
     ];
     render(() => <TutorialPill tutorial="crm" />);
     fireEvent.click(
-      screen.getByRole('button', { name: /Learn how to use Macro CRM/ })
+      screen.getByRole('button', { name: /Как работать с Rox CRM/ })
     );
     await screen.findByRole('dialog');
-    screen.getByText('Have questions about Macro CRM?');
+    screen.getByText('Есть вопросы по разделу «Rox CRM»?');
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Talk to us in your support channel →',
+        name: 'Напишите нам в канале поддержки →',
       })
     );
 
@@ -278,8 +279,8 @@ describe('support link under the video', () => {
     await waitFor(() => expect(dialogClosed()).toBe(true));
   });
 
-  it("opens a Macro team member's most recently active support channel", async () => {
-    // A Macro team member is in customers' support channels but owns none.
+  it("opens a Rox team member's most recently active support channel", async () => {
+    // A Rox team member is in customers' support channels but owns none.
     channelList.channels = [
       directoryChannel('older-support', {
         name: 'Macro Support x grace',
@@ -287,7 +288,7 @@ describe('support link under the video', () => {
         updatedAt: '2026-11-01T10:00:00Z',
       }),
       directoryChannel('recent-support', {
-        name: 'Macro Support x lin',
+        name: 'Rox Support x lin',
         ownerId: 'macro|lin@acme.test',
         updatedAt: '2026-11-04T10:00:00Z',
       }),
@@ -298,7 +299,7 @@ describe('support link under the video', () => {
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Talk to us in your support channel →',
+        name: 'Напишите нам в канале поддержки →',
       })
     );
     expect(openWithSplit).toHaveBeenCalledWith(
@@ -318,7 +319,9 @@ describe('support link under the video', () => {
     fireEvent.click(row()!);
     await screen.findByRole('dialog');
 
-    expect(screen.queryByText('Have questions about Macro Mail?')).toBeNull();
+    expect(
+      screen.queryByText('Есть вопросы по разделу «Rox Почта»?')
+    ).toBeNull();
   });
 });
 
@@ -326,7 +329,7 @@ describe('block tutorial pill', () => {
   it('opens the same paused video and dismisses separately from other tutorials', async () => {
     render(() => <TutorialPill tutorial="mail" />);
     fireEvent.click(
-      screen.getByRole('button', { name: /Learn how to use Macro Mail/ })
+      screen.getByRole('button', { name: /Как работать с Rox Почтой/ })
     );
     await screen.findByRole('dialog');
     expect(play).not.toHaveBeenCalled();
@@ -358,14 +361,14 @@ describe('block tutorial sidebar item', () => {
       </>
     ));
     const spreadsheets = screen.getByRole('button', {
-      name: 'Watch tutorial: Learn how to use Macro Spreadsheets, 0:56',
+      name: 'Смотреть обучение: Как работать с Rox Таблицами, 0:56',
     });
-    expect(spreadsheets.textContent).toContain('Macro Spreadsheets');
-    expect(spreadsheets.textContent).not.toContain('Watch tutorial');
+    expect(spreadsheets.textContent).toContain('Rox Таблицы');
+    expect(spreadsheets.textContent).not.toContain('Смотреть обучение');
 
     fireEvent.click(spreadsheets);
     const dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toContain('Learn how to use Macro Spreadsheets');
+    expect(dialog.textContent).toContain('Как работать с Rox Таблицами');
     expect(video()?.getAttribute('src')).toBe(TUTORIALS.spreadsheets?.videoUrl);
     expect(track).toHaveBeenCalledWith('tutorial_video', {
       tutorial: 'macro-spreadsheets',
@@ -373,12 +376,12 @@ describe('block tutorial sidebar item', () => {
     });
   });
 
-  it('says "Watch tutorial" on its own', () => {
+  it('says "Смотреть обучение" on its own', () => {
     render(() => <TutorialSidebarItem tutorial="docs" />);
     const docs = screen.getByRole('button', {
-      name: /Learn how to use Macro Docs/,
+      name: /Как работать с Rox Документами/,
     });
-    expect(docs.textContent).toContain('Watch tutorial');
+    expect(docs.textContent).toContain('Смотреть обучение');
   });
 });
 
@@ -399,7 +402,7 @@ describe('block tutorials on touch devices', () => {
     useDevice(size);
     renderEntries();
     expect(
-      screen.getAllByRole('button', { name: /Learn how to use Macro/ })
+      screen.getAllByRole('button', { name: /Как работать с Rox/ })
     ).toHaveLength(3);
   });
 

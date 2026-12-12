@@ -1,4 +1,9 @@
 import { WorkspaceTexture } from '@app/components/WorkspaceTexture';
+import { fireOnboardingConfetti } from '@app/features/auth/motion/confetti';
+import { pushOnboardingToast } from '@app/features/auth/motion/onboarding-toast-stack';
+import { RoxMark } from '@core/component/RoxMark';
+import { isAllowedHandle, mailboxAddress } from '@core/constant/mailbox-handle';
+import { fireAndForget } from '@core/util/fireAndForget';
 import CheckIcon from '@icon/system/regular/check.svg';
 import {
   createEffect,
@@ -8,7 +13,6 @@ import {
   type JSX,
   Match,
   onCleanup,
-  onMount,
   Show,
   Switch,
 } from 'solid-js';
@@ -18,7 +22,6 @@ import {
   type WorkspaceAccent,
 } from '../core/workspace-accent';
 import { ContinueButton } from './controls';
-import { RoxMark } from '@core/component/RoxMark';
 import './workspace-intro.css';
 
 const ACCENT_NAMES: Record<string, string> = {
@@ -35,31 +38,66 @@ const accentName = (name: string) => ACCENT_NAMES[name] ?? name;
  * An onboarding-only introduction; the public homepage keeps its own hero.
  * Someone who already joined a team is welcomed to it instead of being asked
  * to create a workspace, and has no teammates to invite next. Without a
- * `welcome`, the step asks the viewer to create their workspace.
+ * `welcome`, the step asks the viewer to create their workspace. When the
+ * signed-in viewer has no `@rox.one` handle yet, the username claim field
+ * sits right below the accent picker so both complete in one step.
  */
 export function WorkspaceIntro(props: {
   accent: WorkspaceAccent;
   welcome?: Welcome;
+  requiresHandle?: boolean;
   onSelectAccent: (name: string) => void;
-  onContinue: (color: string) => void;
+  onContinue: (color: string, handle?: string) => void | Promise<void>;
   action?: JSX.Element;
 }) {
   const accent = () => props.accent;
-  const [creamMode, setCreamMode] = createSignal(false);
-  onMount(() => {
-    const root = document.documentElement;
-    const syncMode = () => setCreamMode(root.dataset.themeLight === 'true');
-    syncMode();
-    const observer = new MutationObserver(syncMode);
-    observer.observe(root, {
-      attributes: true,
-      attributeFilter: ['data-theme-light'],
-    });
-    onCleanup(() => observer.disconnect());
-  });
   createEffect(() => {
-    if (creamMode() && accent().name === 'Pearl') props.onSelectAccent('Mint');
+    if (accent().name === 'Pearl') props.onSelectAccent('Sky');
   });
+  const [handle, setHandle] = createSignal('');
+  const [claiming, setClaiming] = createSignal(false);
+  const [handleError, setHandleError] = createSignal<string>();
+
+  const cleanHandle = () => handle().trim().toLowerCase();
+  const handleInvalid = () =>
+    Boolean(
+      props.requiresHandle && cleanHandle() && !isAllowedHandle(cleanHandle())
+    );
+  const canContinue = () =>
+    !claiming() && (!props.requiresHandle || isAllowedHandle(cleanHandle()));
+
+  const submit = () => {
+    if (!canContinue()) return;
+    if (!props.requiresHandle) {
+      void props.onContinue(accent().color);
+      return;
+    }
+    const value = cleanHandle();
+    setClaiming(true);
+    setHandleError(undefined);
+    fireAndForget(
+      (async () => {
+        try {
+          await props.onContinue(accent().color, value);
+          fireOnboardingConfetti();
+          pushOnboardingToast(
+            `Юзернейм @${value} выбран`,
+            `Почта ${mailboxAddress(value)} и профиль rox.one/@${value}`
+          );
+        } catch (cause) {
+          setHandleError(
+            cause instanceof Error && cause.message
+              ? cause.message
+              : 'Это имя не удалось занять. Попробуйте другое.'
+          );
+        } finally {
+          setClaiming(false);
+        }
+      })(),
+      'onboarding'
+    );
+  };
+
   const noiseId = createUniqueId();
   let burst!: HTMLDivElement;
   let burstAnimation: Animation | undefined;
@@ -87,10 +125,14 @@ export function WorkspaceIntro(props: {
     celebrateAccent();
   };
   return (
-    <div
+    <form
       data-workspace-intro
       class="isolate mx-auto flex w-full max-w-lg flex-col items-center py-2 text-center sm:py-4"
       style={{ '--intro-accent': accent().color }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
     >
       <h1
         tabindex="-1"
@@ -182,7 +224,7 @@ export function WorkspaceIntro(props: {
           </span>
         </legend>
         <div class="flex justify-center gap-2">
-          <For each={WORKSPACE_ACCENTS}>
+          <For each={WORKSPACE_ACCENTS.filter((item) => item.name !== 'Pearl')}>
             {(item) => (
               <label
                 data-accent-option={item.name}
@@ -220,15 +262,75 @@ export function WorkspaceIntro(props: {
           </For>
         </div>
       </fieldset>
+      <Show when={props.requiresHandle}>
+        <div class="mt-6 flex w-full max-w-[340px] flex-col gap-2 text-left">
+          <label
+            for="onboarding-handle"
+            class="text-xs font-medium text-ink-muted"
+          >
+            Имя пользователя
+          </label>
+          <div class="flex h-14 w-full items-center gap-2 rounded-2xl border border-edge bg-input p-1 pl-4 transition-colors focus-within:border-ink/40">
+            <input
+              id="onboarding-handle"
+              name="onboarding-handle"
+              type="text"
+              autocomplete="username"
+              placeholder="username"
+              required
+              minlength={3}
+              maxlength={32}
+              pattern="[a-z0-9._-]+"
+              value={handle()}
+              disabled={claiming()}
+              aria-invalid={handleInvalid() || undefined}
+              onInput={(event) => {
+                setHandleError(undefined);
+                setHandle(event.currentTarget.value);
+              }}
+              class="obf-input min-w-0 flex-1 bg-transparent font-['Inter',sans-serif] text-[14px] leading-none font-normal not-italic text-ink placeholder:text-ink-placeholder focus:outline-none disabled:opacity-50"
+            />
+            <span
+              translate="no"
+              class="inline-flex h-11 shrink-0 select-none items-center rounded-xl border border-edge bg-surface px-3.5 font-['Inter',sans-serif] text-[14px] leading-none font-normal not-italic text-ink-extra-muted"
+            >
+              @rox.one
+            </span>
+          </div>
+          <Show when={isAllowedHandle(cleanHandle())}>
+            <p class="text-xs text-ink-muted">
+              Почта{' '}
+              <span class="font-medium text-ink">
+                {mailboxAddress(cleanHandle())}
+              </span>{' '}
+              и профиль{' '}
+              <span class="font-medium text-ink">rox.one/@{cleanHandle()}</span>
+            </p>
+          </Show>
+          <Show when={handleInvalid()}>
+            <p role="alert" class="text-xs leading-relaxed text-failure-ink">
+              Используйте 3–32 строчные буквы, цифры, точки, подчёркивания или
+              дефисы. Зарезервированные имена, точки в начале и в конце, а также
+              двойные точки не допускаются.
+            </p>
+          </Show>
+          <Show when={handleError()}>
+            <p role="alert" class="text-xs leading-relaxed text-failure-ink">
+              {handleError()}
+            </p>
+          </Show>
+        </div>
+      </Show>
       <div class="mt-5">
         {props.action ?? (
           <ContinueButton
-            label="Начать"
-            onClick={() => props.onContinue(accent().color)}
+            label={claiming() ? 'Закрепляем имя…' : 'Начать'}
+            disabled={!canContinue()}
+            onClick={submit}
           />
         )}
       </div>
-    </div>
+    </form>
   );
 }
 

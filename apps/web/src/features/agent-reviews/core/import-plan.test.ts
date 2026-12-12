@@ -252,7 +252,7 @@ describe('already in Macro', () => {
     expect(volumeLabel(importVolume(withCopies, []))).toBe('40 tasks');
     expect(planCounts(withCopies).pages).toBe(4);
     expect(alreadyInMacroSummary(withCopies)).toBe(
-      '2 already in Macro (imported by ana@acme.com, bo@acme.com)'
+      '2 already in Rox (imported by ana@acme.com, bo@acme.com)'
     );
     expect(alreadyInMacroSummary(entries)).toBe('');
   });
@@ -293,7 +293,7 @@ describe('alreadyInMacro', () => {
       'linked',
     ]);
     expect(alreadyInMacroSummary(planned)).toBe(
-      '2 already in Macro (imported by teammate@example.com)'
+      '2 already in Rox (imported by teammate@example.com)'
     );
   });
 });
@@ -452,7 +452,7 @@ describe('importReviewPhase', () => {
     expect(failureCopy('write', 'notion', 'access_lost')).toEqual({
       headline: "Couldn't finish this import.",
       detail:
-        'Notion no longer accepts Macro’s connection. Reconnect Notion, then plan the import again.',
+        'Notion no longer accepts Rox’s connection. Reconnect Notion, then plan the import again.',
       reconnect: true,
     });
     expect(failureCopy('write', 'jira', null).detail).toBeNull();
@@ -462,13 +462,13 @@ describe('importReviewPhase', () => {
     expect(failureCopy('plan', 'notion', 'access_lost')).toEqual({
       headline: "Couldn't plan this import.",
       detail:
-        'Notion no longer accepts Macro’s connection. Reconnect Notion, then plan the import again.',
+        'Notion no longer accepts Rox’s connection. Reconnect Notion, then plan the import again.',
       reconnect: true,
     });
     expect(failureCopy('plan', 'notion', 'connection_unavailable')).toEqual({
       headline: "Couldn't plan this import.",
       detail:
-        'Macro couldn’t use your Notion connection. Reconnect Notion, then plan the import again.',
+        'Rox couldn’t use your Notion connection. Reconnect Notion, then plan the import again.',
       reconnect: true,
     });
     expect(failureCopy('plan', 'linear', null)).toEqual({
@@ -609,7 +609,7 @@ describe('planTotals', () => {
       { label: 'Databases', value: '1 (405 rows)' },
       { label: 'Task lists', value: '1 (40 tasks)' },
       { label: 'Skipped', value: '1' },
-      { label: 'Already in Macro', value: '1' },
+      { label: 'Already in Rox', value: '1' },
     ]);
   });
 });
@@ -812,7 +812,7 @@ describe('Attio plans', () => {
       { label: 'Files over 50 MB', value: '1' },
       { label: 'Shortcuts', value: '2' },
       { label: 'Outside My Drive', value: '3' },
-      { label: 'Already in Macro', value: '4' },
+      { label: 'Already in Rox', value: '4' },
     ]);
     expect(driveTotals(null)).toEqual([]);
   });
@@ -822,7 +822,7 @@ describe('daily project quota', () => {
   it('says to try tomorrow, not in a few minutes, and offers no reconnect', () => {
     const copy = failureCopy('plan', 'google_drive', 'project_quota');
     expect(copy.detail).toBe(
-      'Macro’s daily Google Drive quota is used up. Try again tomorrow.'
+      'Rox’s daily Google Drive quota is used up. Try again tomorrow.'
     );
     expect(copy.reconnect).toBe(false);
   });

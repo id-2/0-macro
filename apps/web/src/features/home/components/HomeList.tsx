@@ -23,6 +23,7 @@ import {
   viewedProjectIdFromContent,
 } from '@app/features/soup';
 import { DEBUG_SETTING_KEYS, useDebugSetting } from '@app/lib/debugSettings';
+import { interfaceLanguage } from '@app/lib/i18n';
 import { makePersistedState } from '@app/lib/persistence';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
 import { PullToRefresh } from '@components/app/mobile/PullToRefresh';
@@ -666,7 +667,7 @@ export function HomeList(props: HomeListProps) {
       <div
         ref={setListRoot}
         role="grid"
-        aria-label="Home"
+        aria-label={interfaceLanguage() === 'en' ? 'Home' : 'Главная'}
         aria-busy={source.isLoading() || source.isLoadingMore()}
         aria-multiselectable="true"
         aria-activedescendant={list.focus.key()}
@@ -685,7 +686,7 @@ export function HomeList(props: HomeListProps) {
                 class="underline"
                 onClick={() => fireAndForget(source.refresh(), 'home')}
               >
-                Retry
+                {interfaceLanguage() === 'en' ? 'Retry' : 'Повторить'}
               </button>
             </div>
           )}
@@ -735,13 +736,17 @@ export function HomeList(props: HomeListProps) {
                   ref={setEmptyViewport}
                   class="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 overflow-y-auto pb-[max(1rem,var(--mobile-content-inset-bottom,0px))] touch:pt-(--mobile-content-inset-top) text-sm text-ink-muted"
                 >
-                  <span>Home couldn’t be loaded.</span>
+                  <span>
+                    {interfaceLanguage() === 'en'
+                      ? 'Home couldn’t be loaded.'
+                      : 'Не удалось загрузить Главную.'}
+                  </span>
                   <Button
                     variant="secondary"
                     size="sm"
                     onClick={() => fireAndForget(source.refresh(), 'home')}
                   >
-                    Try again
+                    {interfaceLanguage() === 'en' ? 'Try again' : 'Повторить'}
                   </Button>
                 </div>
               </Match>

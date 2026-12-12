@@ -19,12 +19,14 @@ export function StoryStage(props: {
   step: StoryStep;
   accent: WorkspaceAccent;
   onSelectAccent: (name: string) => void;
-  onWorkspaceContinue: (color: string) => void;
+  onWorkspaceContinue: (color: string, handle?: string) => void | Promise<void>;
   children: JSX.Element;
   durationMs?: number;
   welcomeAction?: JSX.Element;
   /** How the welcome slide greets the viewer: by a team they joined, or not. */
   welcome?: Welcome;
+  /** Signed-in viewer still needs to claim an `@rox.one` handle on welcome. */
+  requiresHandle?: boolean;
 }) {
   const [shown, setShown] = createSignal(untrack(() => props.step));
   const [moving, setMoving] = createSignal(false);
@@ -230,6 +232,7 @@ export function StoryStage(props: {
           <WorkspaceIntro
             accent={props.accent}
             welcome={props.welcome}
+            requiresHandle={props.requiresHandle}
             onSelectAccent={props.onSelectAccent}
             onContinue={props.onWorkspaceContinue}
             action={props.welcomeAction}
