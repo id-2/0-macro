@@ -16,7 +16,7 @@
 //! `fireworks/kimi-k3`); routing picks the provider from the segment, never by
 //! sniffing the id. Unroutable ids fall back to the default model.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -429,6 +429,9 @@ pub struct ModelRouter<H = ReqwestClient> {
     /// Route Anthropic / fallback requests to `rox/rox-r1-max` when the
     /// deployment uses `ROX_API_KEY` without a live `ANTHROPIC_API_KEY`.
     prefer_rox_fallback: bool,
+    /// External providers whose deployment key is placeholder/unset while
+    /// `ROX_API_KEY` is configured, so requests route to `rox/rox-r1-max`.
+    rox_fallback_providers: HashSet<String>,
 }
 
 /// Builds a shared-credential Gemini client bound to one turn's replay state.
@@ -452,6 +455,7 @@ impl<H: HttpClientExt + Clone + 'static> ModelRouter<H> {
             gemini_replay: None,
             openai_compatible: HashMap::new(),
             prefer_rox_fallback: false,
+            rox_fallback_providers: HashSet::new(),
         }
     }
 }
@@ -524,13 +528,45 @@ impl ModelRouter {
             )?;
         let router = register_groq(router)?;
         let mut router = register_rox(router)?;
-        if router.openai_compatible.contains_key(ROX_PROVIDER)
-            && !has_live_anthropic_key(env.anthropic_api_key.as_ref())
-        {
-            tracing::info!(
-                "ANTHROPIC_API_KEY is not a live key while ROX_API_KEY is configured; routing Anthropic/fallback models to rox/rox-r1-max"
-            );
-            router.prefer_rox_fallback = true;
+        if router.openai_compatible.contains_key(ROX_PROVIDER) {
+            if !has_live_anthropic_key(env.anthropic_api_key.as_ref()) {
+                router
+                    .rox_fallback_providers
+                    .insert(ANTHROPIC_PROVIDER.to_owned());
+                router.prefer_rox_fallback = true;
+            }
+            if !has_live_openai_key(env.openai_api_key.as_ref()) {
+                router
+                    .rox_fallback_providers
+                    .insert(OPENAI_PROVIDER.to_owned());
+            }
+            if !has_live_provider_key(env.google_generative_ai_api_key.as_ref()) {
+                router
+                    .rox_fallback_providers
+                    .insert(GOOGLE_PROVIDER.to_owned());
+            }
+            if !has_live_provider_key(env.firework_api_key.as_ref()) {
+                router
+                    .rox_fallback_providers
+                    .insert(FIREWORKS_PROVIDER.to_owned());
+            }
+            if !has_live_provider_key(env.cerebras_api_key.as_ref()) {
+                router
+                    .rox_fallback_providers
+                    .insert(CEREBRAS_PROVIDER.to_owned());
+            }
+            if !router.rox_fallback_providers.is_empty() {
+                let mut providers: Vec<&str> = router
+                    .rox_fallback_providers
+                    .iter()
+                    .map(String::as_str)
+                    .collect();
+                providers.sort_unstable();
+                tracing::info!(
+                    providers = ?providers,
+                    "ROX_API_KEY configured without live keys for external providers; routing to rox/rox-r1-max"
+                );
+            }
         }
         Ok(router)
     }
@@ -551,6 +587,18 @@ impl ModelRouter {
 
 fn has_live_anthropic_key(key: &str) -> bool {
     key.trim().starts_with("sk-ant-")
+}
+
+fn has_live_openai_key(key: &str) -> bool {
+    key.trim().starts_with("sk-")
+}
+
+fn has_live_provider_key(key: &str) -> bool {
+    let trimmed = key.trim();
+    !trimmed.is_empty()
+        && !trimmed.starts_with("local-")
+        && !trimmed.starts_with("test-")
+        && !trimmed.starts_with("dummy")
 }
 
 /// Register Groq when its key is present. A missing key leaves other
@@ -635,11 +683,25 @@ impl<H: HttpClientExt + Clone + 'static> ModelRouter<H> {
         self
     }
 
-    /// Enable or disable routing Anthropic and fallback requests to `rox/rox-r1-max`
-    /// when a `rox` OpenAI-compatible client is registered.
+    /// Enable or disable routing external-provider and fallback requests to
+    /// `rox/rox-r1-max` when a `rox` OpenAI-compatible client is registered.
     #[allow(dead_code)]
     pub fn with_rox_fallback(mut self, enabled: bool) -> Self {
         self.prefer_rox_fallback = enabled;
+        if enabled {
+            for provider in [
+                ANTHROPIC_PROVIDER,
+                OPENAI_PROVIDER,
+                GOOGLE_PROVIDER,
+                FIREWORKS_PROVIDER,
+                CEREBRAS_PROVIDER,
+                GROQ_PROVIDER,
+            ] {
+                self.rox_fallback_providers.insert(provider.to_owned());
+            }
+        } else {
+            self.rox_fallback_providers.clear();
+        }
         self
     }
 }
@@ -663,6 +725,7 @@ impl ModelRouter<MeteredHttpClient> {
             ANTHROPIC_PROVIDER => {
                 if has_live_anthropic_key(api_key) {
                     router.prefer_rox_fallback = false;
+                    router.rox_fallback_providers.remove(ANTHROPIC_PROVIDER);
                 }
                 router.anthropic = Arc::new(
                     anthropic::Client::builder()
@@ -679,6 +742,9 @@ impl ModelRouter<MeteredHttpClient> {
                 );
             }
             OPENAI_PROVIDER => {
+                if has_live_openai_key(api_key) {
+                    router.rox_fallback_providers.remove(OPENAI_PROVIDER);
+                }
                 router.openai = Arc::new(
                     openai::Client::builder()
                         .api_key(api_key)
@@ -741,6 +807,13 @@ impl<H: HttpClientExt + Clone + Default + std::fmt::Debug + 'static> ModelRouter
                 model: model.trim().to_owned(),
                 channel,
             });
+        }
+
+        if parsed.provider() != ROX_PROVIDER
+            && self.rox_fallback_providers.contains(parsed.provider())
+            && let Some(routed) = self.rox_default_routed()
+        {
+            return Ok(routed);
         }
 
         if parsed.provider() == ANTHROPIC_PROVIDER {
@@ -825,20 +898,26 @@ impl<H: HttpClientExt + Clone + Default + std::fmt::Debug + 'static> ModelRouter
     /// routing id, which the Anthropic API rejects as a model name.
     fn default_model(&self) -> RoutedModel<'static, H> {
         if self.prefer_rox_fallback
-            && let Some(client) = self.openai_compatible.get(ROX_PROVIDER)
+            && let Some(routed) = self.rox_default_routed()
         {
-            return RoutedModel::OpenAiChatCompletions(OpenAiChatCompletionsModel::new(
-                Model {
-                    provider: std::borrow::Cow::Borrowed(ROX_PROVIDER),
-                    name: std::borrow::Cow::Borrowed(ROX_DEFAULT_MODEL),
-                },
-                Arc::clone(client),
-            ));
+            return routed;
         }
         RoutedModel::Anthropic(AnthropicModel::new(
             PredefinedModel::Smart.into(),
             self.anthropic.clone(),
         ))
+    }
+
+    fn rox_default_routed(&self) -> Option<RoutedModel<'static, H>> {
+        self.openai_compatible.get(ROX_PROVIDER).map(|client| {
+            RoutedModel::OpenAiChatCompletions(OpenAiChatCompletionsModel::new(
+                Model {
+                    provider: std::borrow::Cow::Borrowed(ROX_PROVIDER),
+                    name: std::borrow::Cow::Borrowed(ROX_DEFAULT_MODEL),
+                },
+                Arc::clone(client),
+            ))
+        })
     }
 }
 
