@@ -17,7 +17,10 @@ import { fetchWithToken } from '@core/util/fetchWithToken';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { getPlatform } from '@core/util/platform';
 import type { NotificationSource } from '@notifications';
-import { subscribeAgentSessionUpdated } from '@queries/agent-session/session-metadata-sync';
+import {
+  subscribeAgentSessionRenamed,
+  subscribeAgentSessionUpdated,
+} from '@queries/agent-session/session-metadata-sync';
 import { EXTENSIONS_CSRF_HEADER } from '@queries/extensions/client';
 import { useExtensionEffectiveSetQuery } from '@queries/extensions/effective-set';
 import { Telemetry } from '@rox-one/observability';
@@ -79,12 +82,19 @@ function createSessionUpdateFeed(): SessionUpdateFeed {
       const offMetadata = subscribeAgentSessionUpdated((event) => {
         listener({
           sessionId: event.agentSessionId,
-          status: sessionTurn(event.agentSessionId) ?? 'updated',
+          status: sessionTurn(event.agentSessionId) ?? 'idle',
+        });
+      });
+      const offRenamed = subscribeAgentSessionRenamed((event) => {
+        listener({
+          sessionId: event.agentSessionId,
+          status: sessionTurn(event.agentSessionId) ?? 'idle',
         });
       });
       return () => {
         offTurns();
         offMetadata();
+        offRenamed();
       };
     },
   };

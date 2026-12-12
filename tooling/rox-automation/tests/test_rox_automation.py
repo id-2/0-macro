@@ -329,7 +329,7 @@ class OrchestratorIntegrationTests(unittest.TestCase):
         spawned: list[dict[str, Any]] = []
 
         cfg = Config(
-            db_path=":memory:",
+            db_path=overrides.get("db_path", ":memory:"),
             repo_dir="/nonexistent-test-repo",
             github_repo="id-2/0-macro",
             github_token="gh-test",
@@ -347,7 +347,6 @@ class OrchestratorIntegrationTests(unittest.TestCase):
         )
         orch = Orchestrator(
             cfg,
-            store=AutomationStore(":memory:"),
             linear=LinearClient("lin-test", transport=fake_lin),
             github=GitHubClient("id-2/0-macro", "gh-test", transport=fake_gh),
             slack=fake_slack,  # type: ignore[arg-type]
@@ -356,7 +355,120 @@ class OrchestratorIntegrationTests(unittest.TestCase):
                 {"canonical_key": task.canonical_key, "linear": task.linear_identifier, "github": task.github_issue_number}
             ),
         )
+        self.addCleanup(orch.store.close)
         return orch, fake_lin, fake_gh, fake_slack, spawned
+
+    def _linear_event(self, orch: Orchestrator, issue_id: str, action: str = "update") -> dict[str, Any]:
+        body = json.dumps({"type": "Issue", "action": action, "data": {"id": issue_id}}).encode()
+        sig = hmac.new(b"lin-sec", body, hashlib.sha256).hexdigest()
+        code, result = orch.handle_linear_webhook(body, sig)
+        self.assertEqual(code, 200)
+        return result
+
+    def _github_event(self, orch: Orchestrator, issue: dict[str, Any]) -> None:
+        body = json.dumps({"action": "opened", "issue": issue}).encode()
+        sig = "sha256=" + hmac.new(b"gh-sec", body, hashlib.sha256).hexdigest()
+        code, _ = orch.handle_github_webhook(body, sig, "issues", f"delivery-{issue['number']}")
+        self.assertEqual(code, 200)
+
+    def test_linear_update_before_slack_receives_issue_id(self) -> None:
+        # Also cover a callback that sees the ready label before the source label.
+        for source_visible in (True, False):
+            with self.subTest(source_visible=source_visible):
+                orch, linear, github, _, spawned = self._make_orch()
+
+                def transport(query: str, variables: dict[str, Any]) -> dict[str, Any]:
+                    result = linear(query, variables)
+                    if "issueCreate" in result["data"]:
+                        issue = result["data"]["issueCreate"]["issue"]
+                        if not source_visible:
+                            issue["labels"]["nodes"] = [{"id": "lbl-ready", "name": "ready-for-agent"}]
+                        self._linear_event(orch, issue["id"])
+                        if source_visible:
+                            self.assertFalse(github.issues)
+                            self.assertEqual(orch.reconcile_once(), 0)
+                    return result
+
+                orch.linear = LinearClient("lin-test", transport=transport)
+                result = orch.handle_slack_event({
+                    "type": "message", "channel": "C0CQKGD4KH6", "user": "U0CPU8SS7A8",
+                    "ts": "123.456", "text": "Fix login error copy",
+                })
+                self.assertEqual(list(github.issues), [11])
+                self.assertEqual(result["github"], 11)
+                self.assertEqual([s["github"] for s in spawned], [11])
+                task = orch.store.find_task(slack_channel="C0CQKGD4KH6", slack_ts="123.456")
+                self.assertEqual(task.github_issue_number, 11)
+                self.assertEqual(len(linear.attachments), 1)
+
+    def test_github_origin_update_before_intake_records_number(self) -> None:
+        orch, linear, github, _, spawned = self._make_orch()
+        issue = orch.linear.create_issue(
+            team_uuid=linear.team_uuid, title="Fix layout", description="", label_ids=["lbl-ready", "lbl-src-gh"]
+        )
+        self._linear_event(orch, issue.id)
+        self.assertEqual(orch.reconcile_once(), 0)
+        self.assertFalse(github.issues)
+        self.assertFalse(spawned)
+
+    def test_mirror_claim_survives_reentry_across_connections_and_rejects_reassignment(self) -> None:
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        db = str(Path(tmp.name) / "shared.db")
+        orch, linear, github, _, spawned = self._make_orch(db_path=db)
+        other, _, _, _, other_spawned = self._make_orch(db_path=db)
+        other.linear = orch.linear
+        other.github = orch.github
+        issue = orch.linear.create_issue(
+            team_uuid=linear.team_uuid, title="First", description="", label_ids=["lbl-ready"]
+        )
+        queued = dict(canonical_key=f"linear:{issue.id}", source="linear_reconciler",
+                      linear_issue_id=issue.id, linear_identifier=issue.identifier)
+        orch.store.upsert_task(**queued)
+
+        def transport(method: str, path: str, body: Optional[dict[str, Any]]) -> Any:
+            raw = github(method, path, body)
+            # The other daemon can write while the first POST is awaiting its response.
+            other.store.upsert_task(**queued)  # stale reconciler after its initial lookup
+            self._github_event(other, raw)
+            self.assertIsNone(other.store.find_task(linear_issue_id=issue.id).github_issue_number)
+            self._linear_event(other, issue.id)
+            self.assertEqual(other.reconcile_once(), 0)
+            second = other.linear.create_issue(
+                team_uuid=linear.team_uuid, title="Second", description="", label_ids=["lbl-ready"]
+            )
+            self.assertEqual(self._linear_event(other, second.id)["github"], 12)
+            return raw
+
+        orch.github = GitHubClient(orch.config.github_repo, "gh-test", transport=transport)
+        self.assertEqual(self._linear_event(orch, issue.id, "create")["github"], 11)
+        self._github_event(other, {"number": 99, "title": "Related", "body": issue.identifier,
+                                   "user": {"login": "stranger"}, "author_association": "NONE"})
+        self.assertEqual(orch.store.find_task(linear_issue_id=issue.id).github_issue_number, 11)
+        self.assertEqual(list(github.issues), [11, 12])
+        self.assertEqual([s["github"] for s in spawned], [11])
+        self.assertEqual([s["github"] for s in other_spawned], [12])
+
+    def test_lost_github_response_blocks_recreation_and_dispatch(self) -> None:
+        orch, linear, github, _, spawned = self._make_orch()
+        issue = orch.linear.create_issue(
+            team_uuid=linear.team_uuid, title="Lost response", description="", label_ids=["lbl-ready"]
+        )
+
+        def lost_response(method: str, path: str, body: Optional[dict[str, Any]]) -> Any:
+            github(method, path, body)
+            raise TimeoutError("response lost")
+
+        orch.github = GitHubClient(orch.config.github_repo, "gh-test", transport=lost_response)
+        with self.assertRaises(TimeoutError):
+            self._linear_event(orch, issue.id, "create")
+        self._github_event(orch, github.issues[11])
+        result = self._linear_event(orch, issue.id)
+        self.assertNotIn(result["status"], ("dispatched", "queued"))
+        self.assertEqual(orch.reconcile_once(), 0)
+        self.assertEqual(list(github.issues), [11])
+        self.assertIsNone(orch.store.find_task(linear_issue_id=issue.id).github_issue_number)
+        self.assertFalse(spawned)
 
     def test_slack_intake_anti_loop_single_worker_lock(self) -> None:
         orch, fake_lin, fake_gh, fake_slack, spawned = self._make_orch()
