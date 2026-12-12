@@ -49,7 +49,7 @@ export function FormError(props: { message?: string }) {
     <Show when={props.message}>
       <p
         role="alert"
-        class="font-['Inter',sans-serif] text-[13px] font-light not-italic leading-snug text-failure"
+        class="rounded-2xl border border-failure/20 bg-failure/[0.06] px-4 py-2.5 text-center font-['Inter',sans-serif] text-[13px] font-light not-italic leading-snug text-failure"
       >
         {props.message}
       </p>

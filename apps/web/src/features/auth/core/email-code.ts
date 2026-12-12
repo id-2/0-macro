@@ -2,7 +2,7 @@
 export const EMAIL_CODE_LENGTH = 6;
 
 /** Seconds before the verify step offers to resend the code. */
-export const RESEND_AFTER_SECONDS = 45;
+export const RESEND_AFTER_SECONDS = 15;
 
 /** True once all 6 digits have been entered. */
 export const isCompleteCode = (code: string) =>
