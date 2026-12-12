@@ -77,25 +77,23 @@ export function SignupJourneyView(props: {
         </Show>
       }
       explainer={
-        journey.step() === 'security' || journey.step() === 'work' ? (
+        journey.step() === 'work' ? (
           <OnboardingTrustDetails
-            topic={journey.step() === 'security' ? 'security' : 'google'}
-            microsoft={journey.step() === 'work' && !!props.onMicrosoft}
+            topic="google"
+            microsoft={!!props.onMicrosoft}
             legal={
-              journey.step() === 'work' ? (
-                <>
-                  Рабочая почта станет вашим логином в Rox. Продолжая, вы
-                  принимаете наши{' '}
-                  <a href="/terms" class="underline underline-offset-2">
-                    условия
-                  </a>{' '}
-                  и{' '}
-                  <a href="/privacy" class="underline underline-offset-2">
-                    политику конфиденциальности
-                  </a>
-                  .
-                </>
-              ) : undefined
+              <>
+                Рабочая почта станет вашим логином в Rox. Продолжая, вы
+                принимаете наши{' '}
+                <a href="/terms" class="underline underline-offset-2">
+                  условия
+                </a>{' '}
+                и{' '}
+                <a href="/privacy" class="underline underline-offset-2">
+                  политику конфиденциальности
+                </a>
+                .
+              </>
             }
           />
         ) : undefined
@@ -106,11 +104,11 @@ export function SignupJourneyView(props: {
           when={journey.step() === 'work'}
           fallback={
             <StoryStageView
-              step={storyStep() ?? 'security'}
+              step={storyStep() ?? 'welcome'}
               onNext={() => goTo(nextSignupStep(journey.step()))}
               onWorkspaceContinue={(color) => {
                 journey.setAccent(color);
-                goTo('security');
+                goTo('work');
               }}
             />
           }

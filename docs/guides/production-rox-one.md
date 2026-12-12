@@ -107,15 +107,17 @@ local development guide. Every rule below is required for a production rollout.
 
 ## 7. Onboarding and payments
 
-- The features slide ("Which features do you want to try first?") and the Pro
-  plan screen ("Get more with Pro.", "Continue with Free") are removed from both
-  the public signup journey and signed-in onboarding. They must not be
+- The features slide ("Which features do you want to try first?"), the
+  security/trust slide (`security`, a16z/$30M+), and the Pro plan screen
+  ("Get more with Pro.", "Continue with Free") are removed from both the
+  public signup journey and signed-in onboarding. They must not be
   reintroduced through a route, saved step, or legacy deep link.
 - Onboarding always finishes on the free plan. No Stripe checkout is called from
   onboarding, and `finishPremium`/`startPremiumCheckout` are not onboarding
   paths.
-- Legacy saved steps are migrated: `vision` → `security`, `plan` → `team`
-  (or `routines` when the team is skipped). Never restore a removed step.
+- Legacy saved steps are migrated: `vision`/`security` → `handle` (or `work`
+  when the viewer already has a handle), `plan` → `team` (or `routines` when
+  the team is skipped). Never restore a removed step.
 - Completion must remain resilient: `POST /cognition/onboarding/complete` and
   the tutorial PATCH must succeed before the app leaves onboarding. The
   previously observed "Couldn't finish setup" was a crash-looping
@@ -207,7 +209,7 @@ curl -fsS -o /dev/null -w 'icon %{http_code} %{size_download}\n' https://app.rox
 Then in a browser with a fresh account:
 1. Login screens are English; email code flow opens.
 2. Workspace intro shows the full-bleed Rox icon, not a broken image.
-3. The next screen is security, not the features screen.
+3. After Workspace intro, onboarding advances straight to handle/inbox connection (`security` and features slides never appear).
 4. No Pro/Stripe screen appears at any point.
 5. The routines screen finishes into `/app/home` without
    "Не удалось завершить настройку".

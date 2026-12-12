@@ -1,4 +1,4 @@
-const SIGNUP_STEPS = ['welcome', 'security', 'work'] as const;
+const SIGNUP_STEPS = ['welcome', 'work'] as const;
 export type SignupStep = (typeof SIGNUP_STEPS)[number];
 
 /** The identity providers a new account can sign up with. */
@@ -33,10 +33,10 @@ export function parseSignupDraft(raw: string | null): SignupDraft | undefined {
   }
   if (!value || typeof value !== 'object' || !('step' in value)) return;
   const rawStep = value.step;
-  // Drafts from the removed features slide resume at the security slide.
+  // Drafts from the removed features or security slides resume at the work step.
   const step =
-    rawStep === 'vision'
-      ? 'security'
+    rawStep === 'vision' || rawStep === 'security'
+      ? 'work'
       : isSignupStep(rawStep)
         ? rawStep
         : undefined;

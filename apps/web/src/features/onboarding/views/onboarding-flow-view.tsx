@@ -213,9 +213,9 @@ export function OnboardingFlowView(props: {
         </Show>
       }
       explainer={
-        step() === 'security' || step() === 'work' || step() === 'personal' ? (
+        step() === 'work' || step() === 'personal' ? (
           <OnboardingTrustDetails
-            topic={step() === 'security' ? 'security' : 'google'}
+            topic="google"
             microsoft={step() === 'work' && outlookAvailable()}
           />
         ) : undefined

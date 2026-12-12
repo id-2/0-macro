@@ -1,6 +1,5 @@
 export const ONBOARDING_STEPS = [
   'welcome',
-  'security',
   'handle',
   'work',
   'personal',
@@ -14,13 +13,10 @@ export type OnboardingStep = (typeof ONBOARDING_STEPS)[number];
 export type StepOutcome = 'completed' | 'skipped';
 
 /** The opening slides that share the story stage's measured handoffs. */
-export type StoryStep = Extract<
-  OnboardingStep,
-  'welcome' | 'security' | 'tools'
->;
+export type StoryStep = Extract<OnboardingStep, 'welcome' | 'tools'>;
 
 export const isStoryStep = (step: OnboardingStep): step is StoryStep =>
-  step === 'welcome' || step === 'security' || step === 'tools';
+  step === 'welcome' || step === 'tools';
 
 export function nextOnboardingStep(
   step: OnboardingStep,
@@ -40,7 +36,7 @@ export function previousOnboardingStep(
 }
 
 /** A step name from an earlier flow that may still appear in links. */
-export type LegacyOnboardingStep = 'vision' | 'plan';
+export type LegacyOnboardingStep = 'vision' | 'security' | 'plan';
 export type OnboardingStepParam = OnboardingStep | LegacyOnboardingStep;
 
 /** A `?step` value that names a current step or a legacy one to migrate. */
@@ -49,7 +45,7 @@ export function parseOnboardingStepParam(
 ): OnboardingStepParam | undefined {
   const raw = Array.isArray(value) ? value[0] : value;
   if (typeof raw !== 'string') return undefined;
-  if (raw === 'vision' || raw === 'plan') return raw;
+  if (raw === 'vision' || raw === 'security' || raw === 'plan') return raw;
   return ONBOARDING_STEPS.find((step) => step === raw);
 }
 
@@ -78,7 +74,7 @@ function resumeSavedStep(
   if (typeof saved !== 'string') return undefined;
   if (saved === 'email') return 'handle';
   if (saved.startsWith('connect-')) return 'tools';
-  if (saved === 'vision') return 'security';
+  if (saved === 'vision' || saved === 'security') return 'handle';
   // The paid-plan step sat after the team step; resume at its successor.
   if (saved === 'plan' || saved === 'building' || saved === 'summary')
     return teamSkipped ? 'routines' : 'team';
