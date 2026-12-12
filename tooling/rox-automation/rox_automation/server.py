@@ -630,13 +630,15 @@ def run_server() -> None:
     orch = Orchestrator(cfg)
     httpd = ThreadingHTTPServer((cfg.host, cfg.port), make_http_handler(orch))
     orch.start_background_loops()
+    publisher = None
     if status is not None:
-        threading.Thread(
+        publisher = threading.Thread(
             target=status.run,
             args=(orch.store, cfg.pause_autonomous_dispatch, orch.stop_event),
             name="automation-status",
             daemon=True,
-        ).start()
+        )
+        publisher.start()
 
     def _shutdown(signum: int, _frame: Any) -> None:
         LOG.info("Received signal %s; shutting down", signum)
@@ -650,6 +652,11 @@ def run_server() -> None:
         httpd.serve_forever()
     finally:
         orch.stop_event.set()
+        if publisher is not None:
+            # DNS resolution can outlast the HTTP socket timeout.
+            publisher.join(timeout=5)
+            if publisher.is_alive():
+                LOG.warning("Status publisher exceeded the shutdown deadline")
         orch.store.close()
 
 

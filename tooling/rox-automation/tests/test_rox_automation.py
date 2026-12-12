@@ -692,6 +692,49 @@ class UpstashStatusTests(unittest.TestCase):
             second = json.loads(json.loads(conn.request.call_args.args[2])[2])
             self.assertEqual((second["active_workers"], second["expired_leases"]), (1, 0))
 
+    def test_shutdown_waits_for_publisher_before_closing_sqlite(self) -> None:
+        import threading
+        from rox_automation.server import run_server
+
+        entered = threading.Event()
+        order = []
+
+        def finish_round(store: AutomationStore, paused: bool, stop: threading.Event) -> None:
+            entered.set()
+            if stop.wait(timeout=3):
+                store.stats()
+                order.append("publisher stopped")
+
+        with (
+            patch.dict("os.environ", self.env, clear=True),
+            patch("rox_automation.server.signal.signal"),
+            patch("rox_automation.server.ThreadingHTTPServer") as http,
+            patch("rox_automation.server.Orchestrator") as factory,
+            patch.object(UpstashStatus, "run", side_effect=finish_round),
+            patch.object(self.store, "close", side_effect=lambda: order.append("store closed")),
+        ):
+            factory.return_value.store = self.store
+            factory.return_value.stop_event = threading.Event()
+            http.return_value.serve_forever.side_effect = lambda: self.assertTrue(entered.wait(timeout=3))
+            run_server()
+        self.assertEqual(order, ["publisher stopped", "store closed"])
+
+    def test_stalled_publisher_cannot_hold_shutdown_indefinitely(self) -> None:
+        from rox_automation.server import run_server
+
+        with (
+            patch.dict("os.environ", self.env, clear=True),
+            patch("rox_automation.server.signal.signal"),
+            patch("rox_automation.server.ThreadingHTTPServer"),
+            patch("rox_automation.server.Orchestrator") as factory,
+            patch("rox_automation.server.threading.Thread") as thread,
+            self.assertLogs("rox_automation.server", level="WARNING"),
+        ):
+            thread.return_value.is_alive.return_value = True
+            run_server()
+            thread.return_value.join.assert_called_once_with(timeout=5)
+            factory.return_value.store.close.assert_called_once()
+
     def test_failure_is_isolated_and_next_round_recovers(self) -> None:
         status = UpstashStatus.from_env(self.env)
         assert status is not None
