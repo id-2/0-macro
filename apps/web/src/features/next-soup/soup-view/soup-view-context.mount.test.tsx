@@ -1,10 +1,27 @@
 import { MAX_PAGES_PER_LOAD } from '@app/features/email-view/queries/advance-empty-pages';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { ThrownResultError } from '@core/util/result';
 import { isSearchEntity } from '@entity/types/search';
 import { cleanup, render, screen } from '@solidjs/testing-library';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { createSignal } from 'solid-js';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { searchFiltersSchema } from '../core/search-filters';
 import { NO_SEARCH_OPERATOR_NAMES } from '../core/search-operator-filters';
 import { compileSearchQuery, SEARCH_INDEX_SEEDS } from '../core/search-query';

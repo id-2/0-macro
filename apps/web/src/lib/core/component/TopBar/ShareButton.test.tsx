@@ -1,4 +1,5 @@
 import { PosthogProvider } from '@app/lib/analytics/posthog';
+import { Language, setInterfaceLanguage } from '@app/lib/i18n';
 import { ForwardToChannel } from '@core/component/ForwardToChannel';
 import {
   render as baseRender,
@@ -450,6 +451,7 @@ vi.mock('@ui', async () => {
   };
 });
 beforeEach(() => {
+  setInterfaceLanguage(Language.en);
   queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });

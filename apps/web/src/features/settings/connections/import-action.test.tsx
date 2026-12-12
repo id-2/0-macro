@@ -69,7 +69,7 @@ it('withholds the CRM import from a member whose CRM access is off', () => {
   ).toBeNull();
   expect(screen.getByRole('button', { name: 'Import from Jira' })).toBeTruthy();
   expect(connectorDescription('hubspot', 'HubSpot', () => true)).toBe(
-    'Agents can use HubSpot when you ask them to. Nothing is copied into Macro.'
+    'Agents can use HubSpot when you ask them to. Nothing is copied into Rox.'
   );
 });
 

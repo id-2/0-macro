@@ -1,4 +1,5 @@
 import { DOCS_BASE } from '@app/constants/docs-links';
+import { interfaceLanguage } from '@app/lib/i18n';
 import { type useAddInboxFlow, useEmailLinksStatus } from '@core/email-link';
 import { fireAndForget } from '@core/util/fireAndForget';
 import EmptyStateInboxTrayGraphic from '@design/empty-state-inbox-tray.svg';
@@ -8,6 +9,8 @@ import { EmptyStatePanel, FilteredHiddenBanner } from '@ui';
 import { Match, Switch } from 'solid-js';
 import { useHomeView } from '../home-view-context';
 
+const tr = (ru: string, en: string) => (interfaceLanguage() === 'en' ? en : ru);
+
 export function HomeEmptyState(props: {
   onConnect: ReturnType<typeof useAddInboxFlow>;
 }) {
@@ -16,6 +19,7 @@ export function HomeEmptyState(props: {
   const searchText = () => state.search.trim();
   const hasActiveFilters = () =>
     Object.values(state.facets).some((optionIds) => optionIds.length > 0);
+  const documentationLabel = () => tr('Документация', 'Documentation');
 
   return (
     <Switch>
@@ -24,9 +28,16 @@ export function HomeEmptyState(props: {
           <EmptyStatePanel
             centered
             graphic={EmptyStateNoSearchMatchGraphic}
-            title={`No results for "${search()}"`}
-            description="Search across messages, documents, tasks, and more. Try a different query or broaden your filters."
+            title={tr(
+              `По запросу «${search()}» ничего не найдено`,
+              `No results for "${search()}"`
+            )}
+            description={tr(
+              'Ищите по сообщениям, документам, задачам и другим материалам. Попробуйте другой запрос или ослабьте фильтры.',
+              'Search across messages, documents, tasks, and more. Try a different query or broaden your filters.'
+            )}
             documentationUrl={`${DOCS_BASE}/product/search`}
+            documentationLabel={documentationLabel()}
           />
         )}
       </Match>
@@ -35,8 +46,14 @@ export function HomeEmptyState(props: {
         <EmptyStatePanel
           centered
           graphic={EmptyStateNoFilterMatchGraphic}
-          title="No items matching the filters"
-          description="Try adjusting or clearing your filters to see more results."
+          title={tr(
+            'Нет элементов по выбранным фильтрам',
+            'No items matching the filters'
+          )}
+          description={tr(
+            'Попробуйте изменить или сбросить фильтры, чтобы увидеть больше результатов.',
+            'Try adjusting or clearing your filters to see more results.'
+          )}
         >
           <FilteredHiddenBanner
             hasHiddenItems={false}
@@ -48,38 +65,56 @@ export function HomeEmptyState(props: {
       <Match when={!emailActive()}>
         <EmptyStatePanel
           graphic={EmptyStateInboxTrayGraphic}
-          title="Welcome home"
-          description="Your recent work and notifications will appear here. Connect email to include your inbox, too."
+          title={tr('Добро пожаловать', 'Welcome home')}
+          description={tr(
+            'Здесь появятся ваши недавние документы, задачи и уведомления. Подключите почту, чтобы видеть и входящие письма.',
+            'Your recent work and notifications will appear here. Connect email to include your inbox, too.'
+          )}
           primaryAction={{
-            label: 'Connect email',
+            label: tr('Подключить почту', 'Connect email'),
             onClick: () => fireAndForget(props.onConnect(), 'add-inbox'),
           }}
           documentationUrl={`${DOCS_BASE}/product/home`}
+          documentationLabel={documentationLabel()}
         />
       </Match>
 
       <Match when={state.tab === 'noise'}>
         <EmptyStatePanel
           graphic={EmptyStateInboxTrayGraphic}
-          title="No noise"
+          title={tr('Нет второстепенных уведомлений', 'No noise')}
           description={
-            <>
-              Low-priority items like newsletters and notifications collect
-              here.
-              <br />
-              Nothing to clear right now.
-            </>
+            interfaceLanguage() === 'en' ? (
+              <>
+                Low-priority items like newsletters and notifications collect
+                here.
+                <br />
+                Nothing to clear right now.
+              </>
+            ) : (
+              <>
+                Сюда попадают менее важные элементы, например рассылки и
+                уведомления.
+                <br />
+                Сейчас здесь чисто.
+              </>
+            )
           }
           documentationUrl={`${DOCS_BASE}/product/home`}
+          documentationLabel={documentationLabel()}
         />
       </Match>
 
       <Match when={true}>
         <EmptyStatePanel
           graphic={EmptyStateInboxTrayGraphic}
-          title="No activity yet"
-          description="Your recent documents, sent emails, AI chats, and notifications will appear here."
+          title={tr('Пока нет активности', 'No activity yet')}
+          description={tr(
+            'Здесь появятся ваши недавние документы, отправленные письма, чаты с ИИ и уведомления.',
+            'Your recent documents, sent emails, AI chats, and notifications will appear here.'
+          )}
           documentationUrl={`${DOCS_BASE}/product/home`}
+          documentationLabel={documentationLabel()}
         />
       </Match>
     </Switch>

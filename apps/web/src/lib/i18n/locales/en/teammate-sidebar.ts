@@ -43,7 +43,7 @@ export default {
   networkResidential: 'Residential',
   networkDirect: 'Direct',
   networkDirectNoResidentialIp: 'Direct, no residential IP free',
-  networkDirectUnreachable: 'Direct, Macro unreachable',
+  networkDirectUnreachable: 'Direct, Rox unreachable',
   networkDirectProbeFailed: 'Direct, residential proxy failed',
   networkDirectForwarderExited: 'Direct, proxy forwarder stopped',
 
@@ -58,7 +58,7 @@ export default {
   mailFailureLimit: 'The mail provider’s mailbox limit is reached',
   mailFailureUnavailable: 'The mail provider isn’t answering',
   mailFailureRejected: 'The mail provider refused the mailbox',
-  mailFailureKey: 'The mail provider refused Macro’s key',
+  mailFailureKey: 'The mail provider refused Rox’s key',
   mailFailureOff: 'Agent teammates are off for this team',
   mailFailureInternal: 'Something went wrong on our side',
   mailFailed: 'Mail couldn’t be loaded.',

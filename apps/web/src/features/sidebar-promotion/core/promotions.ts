@@ -1,4 +1,4 @@
-import { t } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import IconGoogleCalendar from '@icon/import/google-calendar.svg';
 import IconGoogleDrive from '@icon/import/google-drive.svg';
 import IconJira from '@icon/import/jira.svg';
@@ -25,6 +25,8 @@ const logo = (name: string, icon: unknown): PromotionLogo => ({
   icon: icon as PromotionLogo['icon'],
 });
 
+const tr = (ru: string, en: string) => (interfaceLanguage() === 'en' ? en : ru);
+
 export const HOME_SETUP_PROMOTION = {
   id: 'home-setup',
   logos: [
@@ -35,11 +37,21 @@ export const HOME_SETUP_PROMOTION = {
     logo('Google Drive', IconGoogleDrive),
     logo('Jira', IconJira),
   ],
-  headline: 'Make Macro your home base',
-  pitch:
-    'Connect the tools you use every day and invite teammates to work in Macro.',
-  action: 'Connect tools',
-  secondaryAction: 'Invite team',
+  get headline() {
+    return tr('Сделайте Rox центром работы', 'Make Rox your home base');
+  },
+  get pitch() {
+    return tr(
+      'Подключите привычные инструменты и пригласите коллег в Rox.',
+      'Connect the tools you use every day and invite teammates to work in Rox.'
+    );
+  },
+  get action() {
+    return tr('Подключить инструменты', 'Connect tools');
+  },
+  get secondaryAction() {
+    return tr('Пригласить команду', 'Invite team');
+  },
 } satisfies PromotionCopy;
 
 const CALENDAR_ACCOUNTS_ID = 'calendar-accounts';
@@ -134,12 +146,24 @@ export const CALENDAR_ACCOUNTS_PROMOTION = {
 export const PULL_REQUEST_REPOSITORIES_PROMOTION = {
   id: 'pull-request-repositories',
   logos: [logo('GitHub', IconGithub)],
-  headline: 'Bring in more repositories',
-  pitch:
-    'Add more GitHub orgs and repositories to review their pull requests right here.',
-  action: 'Add repositories',
+  get headline() {
+    return tr('Добавьте больше репозиториев', 'Bring in more repositories');
+  },
+  get pitch() {
+    return tr(
+      'Подключите организации и репозитории GitHub, чтобы проверять их pull request прямо здесь.',
+      'Add more GitHub orgs and repositories to review their pull requests right here.'
+    );
+  },
+  get action() {
+    return tr('Добавить репозитории', 'Add repositories');
+  },
   /** Shown instead while no GitHub account is linked. */
-  connectAction: 'Connect GitHub',
+  get connectAction() {
+    return tr('Подключить GitHub', 'Connect GitHub');
+  },
   /** Shown instead while the GitHub link has expired. */
-  reconnectAction: 'Reconnect GitHub',
+  get reconnectAction() {
+    return tr('Переподключить GitHub', 'Reconnect GitHub');
+  },
 } satisfies PromotionCopy & { connectAction: string; reconnectAction: string };

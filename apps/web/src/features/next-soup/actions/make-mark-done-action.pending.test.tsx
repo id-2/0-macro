@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import type { EntityData } from '@entity';
 import type { NotificationSource } from '@notifications';
 import {
@@ -7,7 +8,24 @@ import {
 } from '@queries/undo';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { createRoot } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import {
   type DoneWriteArgs,
   notificationReceipt,

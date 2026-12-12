@@ -164,4 +164,27 @@ describe('rox.work-cost web (B18)', () => {
     expect(prevManifest.version).toBe('0.1.0');
     await prevHost.deactivate();
   });
+
+  it('formats sub-cent USD amounts with 4 decimals while keeping >= 0.01 and 0 at 2 decimals', async () => {
+    const subCentReport: WorkCostReportView = {
+      ...fullReport,
+      sessionId: 'S-sub',
+      sessionTotalUsd: 0.001319,
+      familyTotalUsd: 0.001319,
+      familyTotalDisplay: 0.001319,
+      cacheSplit: { readUsd: 0, writeUsd: 0.00042 },
+    };
+    const panel = render(() =>
+      WorkCostPanel({
+        host: makeHost(subCentReport),
+        target: { type: 'agent-session', id: 'S-sub', title: 'S-sub' },
+      })
+    );
+    expect(
+      await panel.findByText('label_session_total 0.0013/USD', { exact: false })
+    ).toBeTruthy();
+    expect(panel.container.textContent).toContain('0.0004');
+    expect(panel.container.textContent).toContain('0.00');
+    panel.unmount();
+  });
 });

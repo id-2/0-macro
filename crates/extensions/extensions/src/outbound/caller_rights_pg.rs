@@ -350,8 +350,21 @@ impl CallerRights for PgCallerRights {
                             .await
                     }
                     ObjectKind::AgentSession => {
-                        self.has_entity_access(user_id, entity_uuid, "agent_session", write)
+                        if self
+                            .has_entity_access(user_id, entity_uuid, "agent_session", write)
+                            .await?
+                        {
+                            Ok(true)
+                        } else {
+                            sqlx::query_scalar::<_, bool>(
+                                "SELECT EXISTS (SELECT 1 FROM agent_session WHERE id = $1 AND owner_id = $2)",
+                            )
+                            .bind(entity_uuid)
+                            .bind(user_id)
+                            .fetch_one(&self.pool)
                             .await
+                            .map_err(storage_err)
+                        }
                     }
                     ObjectKind::EmailThread => {
                         self.has_entity_access(user_id, entity_uuid, "email_thread", write)

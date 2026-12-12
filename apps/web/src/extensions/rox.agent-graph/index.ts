@@ -11,6 +11,7 @@ import {
   type Host,
   type HostEvent,
   type ObjectRef,
+  type SessionSnapshot,
 } from '@rox-one/extension-sdk';
 import type { NodeStatus } from './core/layout';
 import type {
@@ -18,7 +19,12 @@ import type {
   GraphEventKind,
   VisibilityPolicy,
 } from './core/reducer';
-import { closeGraphHub, getGraphHub, openGraphHub } from './core/store';
+import {
+  closeGraphHub,
+  getGraphHub,
+  hydrateGraphFromHost,
+  openGraphHub,
+} from './core/store';
 import manifestJson from './rox-extension.json';
 import {
   AgentGraphOverviewPanel,
@@ -59,10 +65,11 @@ const VALID_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 function normalizeStatus(raw?: string): NodeStatus {
+  if (raw === 'starting' || raw === 'stopping') return 'running';
   if (raw && VALID_STATUSES.has(raw)) return raw as NodeStatus;
   if (raw === 'closed' || raw === 'completed') return 'done';
   if (raw === 'error') return 'failed';
-  return 'running';
+  return 'idle';
 }
 
 async function openGraphAction(
@@ -102,13 +109,13 @@ async function onSessionUpdated(
     p.taskId ?? (event.subject?.type === 'task' ? event.subject.id : undefined);
 
   // Check visibility via the host before ingesting any session node.
-  const visibleSessions = new Set<string>();
+  const visibleSessions = new Map<string, SessionSnapshot>();
   const checkSession = async (id: string | undefined): Promise<boolean> => {
     if (!id) return true;
     if (p.visible === false) return false;
     try {
-      await host.data.sessions.get(id);
-      visibleSessions.add(id);
+      const snapshot = await host.data.sessions.get(id);
+      visibleSessions.set(id, snapshot);
       return true;
     } catch {
       return false;
@@ -122,6 +129,23 @@ async function onSessionUpdated(
     canViewSession: (id) => visibleSessions.has(id),
   };
 
+  const rawTitle =
+    p.label ??
+    event.subject?.title ??
+    (sessionId ? visibleSessions.get(sessionId)?.ref.title : undefined);
+  const label =
+    host.context.locale === 'ru' && rawTitle === 'Agent Session'
+      ? 'Сессия агента'
+      : rawTitle;
+  let status = normalizeStatus(p.status);
+  if (
+    status === 'idle' &&
+    sessionId &&
+    hub.state.nodes.get(sessionId)?.status === 'running'
+  ) {
+    status = 'done';
+  }
+
   const graphEvent: GraphEvent = {
     eventId: event.eventId,
     kind: p.eventKind ?? 'session.updated',
@@ -132,12 +156,15 @@ async function onSessionUpdated(
     taskId,
     runId: p.runId,
     callId: p.callId,
-    label: p.label ?? event.subject?.title,
+    label,
     sublabel: p.sublabel,
-    status: normalizeStatus(p.status),
+    status,
   };
 
   hub.ingest(graphEvent, visibility);
+  if (sessionId && typeof host.data?.sessions?.journal === 'function') {
+    hydrateGraphFromHost(host, sessionId).catch(() => {});
+  }
 }
 
 async function diagnose(

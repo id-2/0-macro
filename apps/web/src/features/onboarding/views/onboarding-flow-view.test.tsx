@@ -141,20 +141,52 @@ const click = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole('button', { name }));
 
 describe('onboarding flow', () => {
-  it('requires a legacy account to claim a valid handle before imports', async () => {
+  it('claims a valid @rox.one handle inline on welcome before advancing straight to work', async () => {
     const world = defaultFakeWorld();
     if (world.viewer) world.viewer.handle = undefined;
     const { fake } = setup({ world, resume: 'handle' });
 
-    await heading('Придумайте имя Rox.');
-    fireEvent.input(screen.getByLabelText('Имя'), {
+    await heading('Создайте рабочее пространство');
+    expect(
+      screen.queryByRole('heading', { name: 'Придумайте имя Rox.' })
+    ).toBeNull();
+    const start = screen.getByRole('button', { name: 'Начать' });
+    expect(start.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('@rox.one')).toBeTruthy();
+
+    fireEvent.input(screen.getByLabelText('Имя пользователя'), {
       target: { value: 'ada' },
     });
-    click('Продолжить');
+    expect(start.hasAttribute('disabled')).toBe(false);
+    click('Начать');
 
     await heading(/Подключите рабочую/);
     expect(fake.calls()).toContain('claimHandle:ada');
+    expect(fake.calls()).toContain('applyAccent:#7abde5');
     expect(fake.world.viewer?.handle).toBe('ada');
+  });
+
+  it('keeps the user on welcome with an error if inline handle claiming fails', async () => {
+    const world = defaultFakeWorld();
+    if (world.viewer) world.viewer.handle = undefined;
+    const { fake } = setup({ world });
+    vi.spyOn(fake.context, 'claimHandle').mockRejectedValueOnce(
+      new Error('Это имя пользователя уже занято. Выберите другое.')
+    );
+
+    await heading('Создайте рабочее пространство');
+    fireEvent.input(screen.getByLabelText('Имя пользователя'), {
+      target: { value: 'taken' },
+    });
+    click('Начать');
+
+    await screen.findByText(
+      'Это имя пользователя уже занято. Выберите другое.'
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Создайте рабочее пространство' })
+    ).toBeTruthy();
+    expect(fake.calls().some((c) => c.startsWith('applyAccent:'))).toBe(false);
   });
 
   it('welcomes someone who joined a team to it, never showing workspace creation first', async () => {
@@ -179,7 +211,9 @@ describe('onboarding flow', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Небесный' }));
     click('Начать');
     expect(fake.calls()).toContain('applyAccent:#7abde5');
-    await heading('Рабочее пространство, которому можно доверять.');
+    await heading(/Подключите рабочую/);
+    expect(screen.queryByText('Привлечено $30M+')).toBeNull();
+    expect(screen.queryByText('Открытый исходный код')).toBeNull();
   });
 
   it('keeps workspace creation for the owner of their own team', async () => {
@@ -188,6 +222,29 @@ describe('onboarding flow', () => {
     expect(
       screen.queryByRole('heading', { name: /Добро пожаловать/ })
     ).toBeNull();
+  });
+
+  it('uses Lapis light palette, defaults to Sky accent, and hides Pearl even in dark app mode', async () => {
+    document.documentElement.dataset.themeLight = 'false';
+    localStorage.setItem(
+      'macro-workspace-intro-appearance',
+      JSON.stringify({ color: 'Pearl' })
+    );
+    try {
+      setup();
+      await heading('Создайте рабочее пространство');
+      const flowRoot = document.querySelector('.onboarding-flow');
+      expect(flowRoot?.getAttribute('data-theme-light')).toBe('true');
+      expect(screen.queryByRole('radio', { name: 'Жемчужный' })).toBeNull();
+      await waitFor(() =>
+        expect(
+          (screen.getByRole('radio', { name: 'Небесный' }) as HTMLInputElement)
+            .checked
+        ).toBe(true)
+      );
+    } finally {
+      delete document.documentElement.dataset.themeLight;
+    }
   });
 
   it('welcomes to Rox, promising neither, when the team list cannot load', async () => {
@@ -207,7 +264,8 @@ describe('onboarding flow', () => {
       screen.queryByRole('heading', { name: 'Создайте рабочее пространство' })
     ).toBeNull();
     click('Начать');
-    await heading('Рабочее пространство, которому можно доверять.');
+    await heading(/Подключите рабочую/);
+    expect(screen.queryByText('Привлечено $30M+')).toBeNull();
   });
 
   it('walks every kept step and finishes with Free', async () => {
@@ -218,13 +276,16 @@ describe('onboarding flow', () => {
     click('Начать');
     expect(fake.calls()).toContain('applyAccent:#7abde5');
 
-    await heading('Рабочее пространство, которому можно доверять.');
+    await heading(/Подключите рабочую/);
     expect(
       screen.queryByText('Which features do you want to try first?')
     ).toBeNull();
-    click('Продолжить');
-
-    await heading(/Подключите рабочую/);
+    expect(screen.queryByText('Привлечено $30M+')).toBeNull();
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Рабочее пространство, которому можно доверять.',
+      })
+    ).toBeNull();
     click('Импортировать рабочую почту');
     await screen.findByText('ada@acme.com');
     click('Продолжить');
@@ -275,7 +336,7 @@ describe('onboarding flow', () => {
         .events()
         .filter((e) => e.event === 'onboarding_v4_step')
         .map((e) => e.data)
-    ).toContainEqual({ step: 'personal', index: 4, state: 'skipped' });
+    ).toContainEqual({ step: 'personal', index: 2, state: 'skipped' });
     expect(screen.queryByText('Get more with Pro.')).toBeNull();
     expect(screen.queryByText('Free Claude & GPT for 30 days.')).toBeNull();
   });
@@ -499,13 +560,24 @@ describe('onboarding flow', () => {
     );
   });
 
-  it('opens a kept step link and migrates a removed plan link', async () => {
-    const { fake } = setup({ step: 'security' });
-    await heading('Рабочее пространство, которому можно доверять.');
+  it('opens a kept step link and migrates removed security or plan links', async () => {
+    const { fake } = setup({ step: 'tools' });
+    await heading('Подключите инструменты.');
     expect(fake.events()).toContainEqual({
       event: 'onboarding_v4_started',
-      data: { signup_method: 'email_code', entry_step: 'security' },
+      data: { signup_method: 'email_code', entry_step: 'tools' },
     });
+    cleanup();
+    localStorage.clear();
+    sessionStorage.clear();
+    setup({ step: 'security' });
+    await heading(/Подключите рабочую/);
+    expect(screen.queryByText('Привлечено $30M+')).toBeNull();
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Рабочее пространство, которому можно доверять.',
+      })
+    ).toBeNull();
     cleanup();
     localStorage.clear();
     sessionStorage.clear();
@@ -864,10 +936,10 @@ describe('onboarding flow', () => {
     { account: 'staff', email: 'wolf@rox.one', local: false },
     { account: 'local non-staff', email: 'tester@example.com', local: true },
   ])(
-    'lets $account accounts complete setup with Bypass',
+    'hides top-right Bypass even for $account accounts',
     async ({ email, local }) => {
       localMode.enabled = local;
-      const { fake, navigate } = setup({
+      setup({
         world: {
           viewer: {
             id: `macro|${email}`,
@@ -878,10 +950,7 @@ describe('onboarding flow', () => {
         },
       });
       await heading('Создайте рабочее пространство');
-      click('Пропустить');
-      await waitFor(() => expect(navigate).toHaveBeenCalledWith('/home'));
-      expect(fake.calls()).toContain('completeOnboarding:skipped');
-      expect(fake.world.viewer?.tutorialComplete).toBe(true);
+      expect(screen.queryByRole('button', { name: 'Пропустить' })).toBeNull();
     }
   );
 
@@ -926,7 +995,7 @@ describe('onboarding flow', () => {
     expect(
       screen.getByText('For you · You get a lot of newsletters.')
     ).toBeTruthy();
-    expect(screen.getByText('Template from Rox')).toBeTruthy();
+    expect(screen.getByText('Шаблон от Rox')).toBeTruthy();
     const toggle = (name: string) =>
       screen.getByRole('switch', { name: `Turn on ${name}` });
     expect(toggle('Sort my inbox')).toHaveProperty('checked', true);
@@ -1122,7 +1191,7 @@ describe('onboarding flow', () => {
     });
     await heading('Поставьте рутину на автопилот.');
     expect(screen.getByText('Share updates')).toBeTruthy();
-    expect(screen.getByText('Template from Rox')).toBeTruthy();
+    expect(screen.getByText('Шаблон от Rox')).toBeTruthy();
   });
 
   it('keeps a routine that failed to turn on and retries only it', async () => {

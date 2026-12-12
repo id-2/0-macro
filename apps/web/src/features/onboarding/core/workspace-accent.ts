@@ -9,7 +9,7 @@ export const WORKSPACE_ACCENTS = [
 
 export type WorkspaceAccent = (typeof WORKSPACE_ACCENTS)[number];
 
-const DEFAULT_WORKSPACE_ACCENT: WorkspaceAccent = WORKSPACE_ACCENTS[4];
+const DEFAULT_WORKSPACE_ACCENT: WorkspaceAccent = WORKSPACE_ACCENTS[5];
 
 export const workspaceAccentNamed = (name: string): WorkspaceAccent =>
   WORKSPACE_ACCENTS.find((accent) => accent.name === name) ??

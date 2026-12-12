@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { UnifiedModelSelector } from '@app/features/agents-view/model-selector';
 import {
   resolveSelection,
@@ -389,8 +390,8 @@ export function AgentComposer(props: {
         onDraftChange={persistedDraft.setDraft}
         placeholder={
           readOnly()
-            ? 'You have view-only access to this agent session'
-            : 'Message the agent, @mention anything'
+            ? t('common.agentComposerReadOnlyPlaceholder')
+            : t('common.agentComposerPlaceholder')
         }
         readOnly={readOnly()}
         autofocus={props.autofocus}
@@ -406,7 +407,7 @@ export function AgentComposer(props: {
         onEnterEmpty={steerTopRow()}
         onStop={() =>
           fireAndForget(
-            act({ type: 'stop' }, 'The agent could not be stopped'),
+            act({ type: 'stop' }, t('common.agentStopFailed')),
             'agent-composer'
           )
         }

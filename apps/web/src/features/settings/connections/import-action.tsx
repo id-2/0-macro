@@ -119,13 +119,13 @@ export function connectorDescription(
 ): string {
   const found = availableImportSource(appSlug, flagOn);
   if (!found) {
-    return `Agents can use ${name} when you ask them to. Nothing is copied into Macro.`;
+    return `Agents can use ${name} when you ask them to. Nothing is copied into Rox.`;
   }
   const destination = match(found.config.category)
     .with('files', () => 'your Drive')
     .with('tasks', () => 'Tasks')
     .with('crm', () => 'the CRM')
-    .with('channels', () => 'Macro')
+    .with('channels', () => 'Rox')
     .exhaustive();
   const items = found.provider.detail;
   return `Import ${items.charAt(0).toLowerCase()}${items.slice(1)} into ${destination}, or connect so agents can use ${name} without copying anything.`;

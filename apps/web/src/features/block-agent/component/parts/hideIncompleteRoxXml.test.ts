@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { hideIncompleteRoxXml } from './hideIncompleteRoxXml';
+import {
+  hideIncompleteRoxXml,
+  stripLeakedReasoningTags,
+} from './hideIncompleteRoxXml';
 
 describe('hideIncompleteRoxXml', () => {
   const complete =
@@ -60,13 +63,48 @@ describe('hideIncompleteRoxXml', () => {
   });
 
   it('does not treat an escaped backtick or an unclosed inline span as code', () => {
-    expect(hideIncompleteRoxXml('Use \\`<m-document-mention>')).toBe(
-      'Use \\`'
-    );
+    expect(hideIncompleteRoxXml('Use \\`<m-document-mention>')).toBe('Use \\`');
     expect(hideIncompleteRoxXml('Use `<m-document-mention>')).toBe('Use `');
   });
 
   it('leaves text with no mention markup alone', () => {
     expect(hideIncompleteRoxXml('plain reply')).toBe('plain reply');
+  });
+});
+
+describe('stripLeakedReasoningTags', () => {
+  it('discards leaked pre-</think> draft when final answer follows', () => {
+    expect(
+      stripLeakedReasoningTags(
+        'Привет! $$ 2 + 2 = 4 $$\n</think>\n\nПривет! $$ 2 + 2 = 4 $$'
+      )
+    ).toBe('Привет! $$ 2 + 2 = 4 $$');
+  });
+
+  it('strips complete <think>...</think> blocks', () => {
+    expect(
+      stripLeakedReasoningTags(
+        '<think>internal reasoning</think>\n\nFinal answer'
+      )
+    ).toBe('Final answer');
+  });
+
+  it('handles streaming unclosed <think> and trailing </think>', () => {
+    expect(
+      stripLeakedReasoningTags('<think>thinking...', { inFlight: true })
+    ).toBe('');
+    expect(
+      stripLeakedReasoningTags('Привет! \n</think>\n', { inFlight: true })
+    ).toBe('');
+    expect(
+      stripLeakedReasoningTags('Draft\n</think>', { inFlight: false })
+    ).toBe('Draft');
+  });
+
+  it('preserves <think> and </think> inside inline and fenced code', () => {
+    const inline = 'Literal `<think>` and `</think>` tags.';
+    expect(stripLeakedReasoningTags(inline)).toBe(inline);
+    const fenced = '```xml\n<think>keep</think>\n```\nAfter.';
+    expect(stripLeakedReasoningTags(fenced)).toBe(fenced);
   });
 });

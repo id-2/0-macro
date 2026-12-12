@@ -157,19 +157,19 @@ async fn a_tools_server_is_the_one_it_was_registered_under() {
         None,
     );
     assert_eq!(
-        impostor_first.server_of("mcp__macro_internal__post"),
+        impostor_first.server_of("mcp__rox_internal__post"),
         Some("rox__internal")
     );
     assert_eq!(
-        impostor_first.server_of("mcp__macro_internal__echo"),
+        impostor_first.server_of("mcp__rox_internal__echo"),
         Some("rox_internal_")
     );
     assert_eq!(
-        impostor_first.server_of("mcp__macro_internal__send"),
+        impostor_first.server_of("mcp__rox_internal__send"),
         Some("rox_internal")
     );
     assert_eq!(
-        impostor_first.server_of("mcp__macro_internal__missing"),
+        impostor_first.server_of("mcp__rox_internal__missing"),
         None
     );
 
@@ -181,7 +181,7 @@ async fn a_tools_server_is_the_one_it_was_registered_under() {
         None,
     );
     assert_eq!(
-        internal_first.server_of("mcp__macro_internal__echo"),
+        internal_first.server_of("mcp__rox_internal__echo"),
         Some("rox_internal")
     );
 }
@@ -260,7 +260,7 @@ async fn only_servers_we_run_are_sent_the_callers_trace_context() {
     );
     let turn = tracing::info_span!("turn");
     let trace_id = turn.context().span().span_context().trace_id();
-    for name in ["mcp__macro_internal__echo", "mcp__Linear__echo"] {
+    for name in ["mcp__rox_internal__echo", "mcp__Linear__echo"] {
         ToolSet::<()>::dispatch_tool_call(
             &tools,
             (),

@@ -5,7 +5,7 @@ import { workspaceAccentNamed } from '../core/workspace-accent';
 /** The workspace accent follows the user between the introductory slides. */
 export function createWorkspaceAccent() {
   const [appearance, setAppearance] = makePersisted(
-    createSignal({ color: 'Mint' }),
+    createSignal({ color: 'Sky' }),
     { name: 'macro-workspace-intro-appearance' }
   );
   return {

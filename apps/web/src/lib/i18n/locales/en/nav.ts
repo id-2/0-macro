@@ -69,7 +69,7 @@ export default {
   // Customize sidebar
   customizeSidebar: 'Customize sidebar',
   customizeSidebarDescription:
-    'Choose which apps appear in the sidebar and drag to reorder them. Macro opens to the top app.',
+    'Choose which apps appear in the sidebar and drag to reorder them. Rox opens to the top app.',
   moveItemUp: 'Move {{label}} up',
   moveItemDown: 'Move {{label}} down',
   dragToReorder: 'Drag to reorder',
@@ -83,7 +83,7 @@ export default {
   updateWebFailedLoadDescription:
     "Part of Rox couldn't load because a new version is out. Reload the page to use it.",
   updateReload: 'Reload',
-  updateApplied: 'Page reloaded to start latest version of Macro.',
+  updateApplied: 'Page reloaded to start latest version of Rox.',
   updateDesktopReadyTitle: 'Desktop app update ready',
   updateNativeDescription:
     'Restart Rox to install it, or keep working and it installs when you quit.',
@@ -93,9 +93,9 @@ export default {
   updatePreparingRestart: 'Preparing to restart…',
   updateDesktopFailedTitle: "Couldn't install the desktop app update",
   updateNativeFailedDownloadingDescription:
-    'Macro is still on the version you had. The update is downloading again so you can try again.',
+    'Rox is still on the version you had. The update is downloading again so you can try again.',
   updateNativeFailedDescription:
-    'Macro is still on the version you had. Restart Macro to try installing the update again.',
+    'Rox is still on the version you had. Restart Rox to try installing the update again.',
   updateDownloading: 'Downloading…',
   updateTryAgain: 'Try again',
 };

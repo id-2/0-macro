@@ -1,5 +1,14 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { differenceInCalendarDays } from 'date-fns';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { layoutPhoneMonthWeek } from '../../calendar-view/core/phone-month-layout';
 import { agendaEventsByDay } from '../primitives/agenda-window';
 import {

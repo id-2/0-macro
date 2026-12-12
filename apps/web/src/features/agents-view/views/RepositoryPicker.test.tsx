@@ -61,9 +61,9 @@ function activate(element: HTMLElement) {
   } else fireEvent.click(element);
 }
 const openRepositories = () =>
-  activate(screen.getByRole('button', { name: 'Repository' }));
+  activate(screen.getByRole('button', { name: 'Репозиторий' }));
 const search = () =>
-  screen.getByRole('combobox', { name: 'Search repositories' });
+  screen.getByRole('combobox', { name: 'Поиск репозиториев' });
 const optionNames = () =>
   screen
     .getAllByRole('option')
@@ -93,10 +93,10 @@ describe('RepositoryPicker', () => {
     const handlers = picker();
     openRepositories();
     expect(
-      await screen.findByRole('dialog', { name: 'Repository' })
+      await screen.findByRole('dialog', { name: 'Репозиторий' })
     ).toBeTruthy();
     const field = await screen.findByRole('combobox', {
-      name: 'Search repositories',
+      name: 'Поиск репозиториев',
     });
     await waitFor(() => expect(document.activeElement).toBe(field));
     fireEvent.input(field, { target: { value: 'infra' } });
@@ -110,12 +110,12 @@ describe('RepositoryPicker', () => {
   it('searches and selects branches in the mobile drawer', async () => {
     vi.mocked(isTouchDevice).mockReturnValue(true);
     const handlers = picker({ repoUrl: macro.url });
-    activate(screen.getByRole('button', { name: 'Branch' }));
+    activate(screen.getByRole('button', { name: 'Ветка' }));
     expect(
-      await screen.findByRole('dialog', { name: 'Starting branch' })
+      await screen.findByRole('dialog', { name: 'Начальная ветка' })
     ).toBeTruthy();
     const field = await screen.findByRole('combobox', {
-      name: 'Search branches',
+      name: 'Поиск веток',
     });
     await waitFor(() => expect(document.activeElement).toBe(field));
     fireEvent.input(field, { target: { value: 'feature/home' } });
@@ -128,13 +128,11 @@ describe('RepositoryPicker', () => {
 
   it('keeps a runtime-enforced branch visible without opening the branch menu', () => {
     const handlers = picker({ repoUrl: macro.url, branchLocked: true });
-    const branch = screen.getByRole('button', { name: 'Branch' });
+    const branch = screen.getByRole('button', { name: 'Ветка' });
     expect(branch.textContent).toContain('main');
     expect(branch.hasAttribute('disabled')).toBe(true);
     activate(branch);
-    expect(
-      screen.queryByRole('combobox', { name: 'Search branches' })
-    ).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Поиск веток' })).toBeNull();
     expect(handlers.onSelectBranch).not.toHaveBeenCalled();
   });
 
@@ -143,11 +141,11 @@ describe('RepositoryPicker', () => {
     (repoUrl) => {
       picker({ repoUrl, recentRepositories: [infra.url] });
       expect(
-        screen.getByRole('button', { name: 'Repository' }).textContent
+        screen.getByRole('button', { name: 'Репозиторий' }).textContent
       ).toMatch(/macro-inc\/infra/i);
       openRepositories();
       expect(optionNames()).toEqual([
-        'Auto-detect',
+        'Автовыбор',
         'macro-inc/infra',
         'macro-inc/macro',
       ]);
@@ -175,7 +173,7 @@ describe('RepositoryPicker', () => {
     openRepositories();
     expect(
       screen
-        .getByRole('option', { name: 'Auto-detect' })
+        .getByRole('option', { name: 'Автовыбор' })
         .getAttribute('aria-selected')
     ).toBe('true');
     fireEvent.keyDown(search(), { key: 'ArrowDown' });
@@ -197,9 +195,9 @@ describe('RepositoryPicker', () => {
       target: { value: 'https://github.com/macro-inc/other.git' },
     });
     expect(screen.queryAllByRole('option')).toHaveLength(0);
-    expect(screen.getByText(/No repositories match/).textContent).toContain(
-      'macro-inc/other'
-    );
+    expect(
+      screen.getByText(/Нет репозиториев по запросу/).textContent
+    ).toContain('macro-inc/other');
     expect(handlers.onSelectRepository).not.toHaveBeenCalled();
   });
 
@@ -209,7 +207,7 @@ describe('RepositoryPicker', () => {
     });
     openRepositories();
     expect(optionNames()).toEqual([
-      'Auto-detect',
+      'Автовыбор',
       'macro-inc/macro',
       'macro-inc/infra',
     ]);
@@ -228,9 +226,9 @@ describe('RepositoryPicker', () => {
     openRepositories();
     fireEvent.input(search(), { target: { value: 'nothing here' } });
     expect(screen.queryAllByRole('option')).toHaveLength(0);
-    expect(screen.getByText(/No repositories match/).textContent).toContain(
-      'nothing here'
-    );
+    expect(
+      screen.getByText(/Нет репозиториев по запросу/).textContent
+    ).toContain('nothing here');
     fireEvent.submit(search().closest('form') as HTMLFormElement);
     expect(screen.getByRole('alert').textContent).toContain('owner/repo');
     expect(handlers.onSelectRepository).not.toHaveBeenCalled();
@@ -239,7 +237,7 @@ describe('RepositoryPicker', () => {
   it('leaves the choice to the coder with Auto-detect', () => {
     const handlers = picker({ repoUrl: macro.url });
     openRepositories();
-    activate(screen.getByRole('option', { name: 'Auto-detect' }));
+    activate(screen.getByRole('option', { name: 'Автовыбор' }));
     expect(handlers.onSelectRepository).toHaveBeenCalledWith(undefined);
   });
 
@@ -247,27 +245,27 @@ describe('RepositoryPicker', () => {
     const handlers = picker({ repositories: [], repositoriesLoading: true });
     openRepositories();
     expect(
-      screen.getByRole('status', { name: 'Loading your repositories' })
+      screen.getByRole('status', { name: 'Загрузка репозиториев' })
     ).toBeTruthy();
     cleanup();
 
     const failed = picker({ repositories: [], repositoriesError: true });
     openRepositories();
-    activate(screen.getByRole('button', { name: 'Retry' }));
+    activate(screen.getByRole('button', { name: 'Повторить' }));
     expect(failed.onRetryRepositories).toHaveBeenCalledOnce();
     cleanup();
 
     const empty = picker({ repositories: [] });
     openRepositories();
-    expect(screen.getByText(/No repositories yet/)).toBeTruthy();
-    activate(screen.getByRole('button', { name: 'Connect GitHub' }));
+    expect(screen.getByText(/Репозиториев пока нет/)).toBeTruthy();
+    activate(screen.getByRole('button', { name: 'Подключить GitHub' }));
     expect(empty.onConnectGitHub).toHaveBeenCalledOnce();
     expect(handlers.onSelectRepository).not.toHaveBeenCalled();
   });
 
   it('shows the branch only with a repository and picks a listed one', () => {
     expect(picker().onSelectBranch).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Branch' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ветка' })).toBeNull();
     cleanup();
 
     const handlers = picker({
@@ -275,11 +273,11 @@ describe('RepositoryPicker', () => {
       branch: 'develop',
       branches: ['main', 'develop', 'feature/home'],
     });
-    const branch = screen.getByRole('button', { name: 'Branch' });
+    const branch = screen.getByRole('button', { name: 'Ветка' });
     expect(branch.textContent).toContain('develop');
     activate(branch);
     expect(optionNames()).toEqual([
-      'develop (default)',
+      'develop (по умолчанию)',
       'main',
       'feature/home',
     ]);
@@ -295,23 +293,27 @@ describe('RepositoryPicker', () => {
       branch: 'develop',
       branches: ['main', 'develop', 'feature/home'],
     });
-    activate(screen.getByRole('button', { name: 'Branch' }));
-    const field = screen.getByRole('combobox', { name: 'Search branches' });
+    activate(screen.getByRole('button', { name: 'Ветка' }));
+    const field = screen.getByRole('combobox', { name: 'Поиск веток' });
     fireEvent.input(field, { target: { value: 'HOME' } });
-    expect(optionNames()).toEqual(['feature/home', 'Use HOME']);
+    expect(optionNames()).toEqual(['feature/home', 'Использовать HOME']);
     fireEvent.input(field, { target: { value: 'feature/other' } });
-    expect(optionNames()).toEqual(['Use feature/other']);
-    activate(screen.getByRole('option', { name: 'Use feature/other' }));
+    expect(optionNames()).toEqual(['Использовать feature/other']);
+    activate(
+      screen.getByRole('option', { name: 'Использовать feature/other' })
+    );
     expect(handlers.onSelectBranch).toHaveBeenCalledWith('feature/other');
   });
 
   it('refuses to submit text that is not a branch name', () => {
     const handlers = picker({ repoUrl: infra.url, branch: 'develop' });
-    activate(screen.getByRole('button', { name: 'Branch' }));
-    const field = screen.getByRole('combobox', { name: 'Search branches' });
+    activate(screen.getByRole('button', { name: 'Ветка' }));
+    const field = screen.getByRole('combobox', { name: 'Поиск веток' });
     fireEvent.input(field, { target: { value: 'bad..name' } });
     fireEvent.submit(field.closest('form') as HTMLFormElement);
-    expect(screen.getByRole('alert').textContent).toContain('valid branch');
+    expect(screen.getByRole('alert').textContent).toContain(
+      'корректное имя ветки'
+    );
     expect(handlers.onSelectBranch).not.toHaveBeenCalled();
   });
 
@@ -321,10 +323,8 @@ describe('RepositoryPicker', () => {
       branches: [],
       branchesLoading: true,
     });
-    activate(screen.getByRole('button', { name: 'Branch' }));
-    expect(
-      screen.getByRole('status', { name: 'Loading branches' })
-    ).toBeTruthy();
+    activate(screen.getByRole('button', { name: 'Ветка' }));
+    expect(screen.getByRole('status', { name: 'Загрузка веток' })).toBeTruthy();
     cleanup();
 
     const failed = picker({
@@ -332,13 +332,13 @@ describe('RepositoryPicker', () => {
       branches: [],
       branchesError: true,
     });
-    activate(screen.getByRole('button', { name: 'Branch' }));
-    activate(screen.getByRole('button', { name: 'Retry' }));
+    activate(screen.getByRole('button', { name: 'Ветка' }));
+    activate(screen.getByRole('button', { name: 'Повторить' }));
     expect(failed.onRetryBranches).toHaveBeenCalledOnce();
     cleanup();
 
     picker({ repoUrl: infra.url, branches: [] });
-    activate(screen.getByRole('button', { name: 'Branch' }));
-    expect(screen.getByText(/No branches yet/)).toBeTruthy();
+    activate(screen.getByRole('button', { name: 'Ветка' }));
+    expect(screen.getByText(/Веток пока нет/)).toBeTruthy();
   });
 });

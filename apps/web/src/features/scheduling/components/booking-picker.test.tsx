@@ -1,9 +1,27 @@
 process.env.TZ = 'UTC';
 
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render, screen, waitFor } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { BookingRejectedError } from '../core/booking-error';
 import type { BookingReceipt, PublicEvent, PublicProfile } from '../core/types';
 import type { BookingSource } from '../primitives/booking-flow';
@@ -122,7 +140,7 @@ describe('BookingPicker', () => {
         onReceipt={vi.fn()}
       />
     ));
-    expect(screen.getByText('Macro call')).toBeTruthy();
+    expect(screen.getByText('Rox call')).toBeTruthy();
     expect(screen.queryByText('Google Meet')).toBeNull();
   });
 

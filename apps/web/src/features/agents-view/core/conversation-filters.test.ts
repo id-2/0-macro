@@ -96,10 +96,10 @@ describe('groupConversations', () => {
         group.items.map((item) => item.id),
       ])
     ).toEqual([
-      ['Needs you', true, ['review']],
-      ['Working', true, ['hiring']],
+      ['Ждёт вас', true, ['review']],
+      ['Работает', true, ['hiring']],
       // Recent grows with every loaded page, so it carries no count.
-      ['Recent', false, ['kanban']],
+      ['Недавние', false, ['kanban']],
     ]);
   });
 
@@ -112,9 +112,9 @@ describe('groupConversations', () => {
         'status'
       ).map((group) => [group.label, group.items.map((item) => item.id)])
     ).toEqual([
-      ['Needs you', ['review']],
-      ['Working', ['hiring']],
-      ['Recent', ['kanban', 'idle']],
+      ['Ждёт вас', ['review']],
+      ['Работает', ['hiring']],
+      ['Недавние', ['kanban', 'idle']],
     ]);
   });
 
@@ -124,7 +124,7 @@ describe('groupConversations', () => {
       groupConversations(waiting, (item) => item.facts, 'status').map(
         (group) => group.label
       )
-    ).toEqual(['Needs you']);
+    ).toEqual(['Ждёт вас']);
   });
 
   it('leaves a list that is all Recent without a heading', () => {

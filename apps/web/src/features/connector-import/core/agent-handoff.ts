@@ -48,9 +48,9 @@ function ledgerSteps(provider: ImportProvider): string[] {
  * import, plans it with ImportFromNotion, and presents the plan for review.
  */
 const NOTION_WORKSPACE_HANDOFF: AgentImportHandoff = {
-  input: 'Import my Notion workspace into Macro.',
+  input: 'Import my Notion workspace into Rox.',
   instructions: [
-    "The user started this from Macro's import dialog and has just connected Notion.",
+    "The user started this from Rox's import dialog and has just connected Notion.",
     'Import their workspace with ImportFromNotion: ask who should see it if the tool says to, plan it, and present the plan for review right away.',
     'Never recreate Notion pages with CreateDocument or ImportNotionPage, and never edit or delete anything in Notion.',
   ].join(' '),
@@ -61,9 +61,9 @@ const NOTION_WORKSPACE_HANDOFF: AgentImportHandoff = {
  * deals, planned with ImportFromHubspot and presented for review.
  */
 const HUBSPOT_HANDOFF: AgentImportHandoff = {
-  input: 'Import my HubSpot CRM into Macro.',
+  input: 'Import my HubSpot CRM into Rox.',
   instructions: [
-    "The user started this from Macro's import dialog and has just connected HubSpot.",
+    "The user started this from Rox's import dialog and has just connected HubSpot.",
     'Use ImportFromHubspot to plan it and present the import review right away.',
     'Never recreate companies, contacts or deals with other tools, and never edit or delete anything in HubSpot.',
   ].join(' '),
@@ -74,9 +74,9 @@ const HUBSPOT_HANDOFF: AgentImportHandoff = {
  * deals, read through the user's Attio connection with ImportFromAttio.
  */
 const ATTIO_HANDOFF: AgentImportHandoff = {
-  input: 'Import my Attio CRM into Macro.',
+  input: 'Import my Attio CRM into Rox.',
   instructions: [
-    "The user started this from Macro's import dialog and has just connected Attio.",
+    "The user started this from Rox's import dialog and has just connected Attio.",
     'Use ImportFromAttio to plan it and present the import review right away.',
     'Never recreate companies, people or deals with other tools, and never edit or delete anything in Attio.',
   ].join(' '),
@@ -87,9 +87,9 @@ const ATTIO_HANDOFF: AgentImportHandoff = {
  * files, planned with ImportFromGoogleDrive and presented for review.
  */
 const GOOGLE_DRIVE_HANDOFF: AgentImportHandoff = {
-  input: 'Import my Google Drive into Macro.',
+  input: 'Import my Google Drive into Rox.',
   instructions: [
-    "The user started this from Macro's import dialog and has just connected Google Drive.",
+    "The user started this from Rox's import dialog and has just connected Google Drive.",
     'Use ImportFromGoogleDrive to plan it and present the import review right away.',
     'Never recreate documents or files with other tools, and never edit or delete anything in Google Drive.',
   ].join(' '),
@@ -118,9 +118,9 @@ function trackerHandoff(
   tool: string
 ): AgentImportHandoff {
   return {
-    input: `Import my ${provider.name} workspace into Macro.`,
+    input: `Import my ${provider.name} workspace into Rox.`,
     instructions: [
-      `The user started this from Macro's import dialog and has just connected ${provider.name}.`,
+      `The user started this from Rox's import dialog and has just connected ${provider.name}.`,
       `Use ${tool} to plan their workspace, ask who should see it if required, and present the import review right away.`,
       `Never recreate plan items with other tools, and never edit or delete anything in ${provider.name}.`,
     ].join(' '),
@@ -135,7 +135,7 @@ function connectorHandoff(
   return {
     input: `Import my most recent ${config.items} from ${provider.name} into ${config.destination}.`,
     instructions: [
-      `The user started this from Macro's import dialog and has just connected ${provider.name}.`,
+      `The user started this from Rox's import dialog and has just connected ${provider.name}.`,
       `Use the ${provider.name} connector tools to find their most relevant recent ${config.items}.`,
       ...ledgerSteps(provider),
       `Before creating anything, show a short numbered list and ask which ones to bring over.`,
