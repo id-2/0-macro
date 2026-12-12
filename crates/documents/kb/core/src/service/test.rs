@@ -4,7 +4,7 @@ use chrono::Utc;
 use uuid::Uuid;
 
 use super::*;
-use crate::domain::models::{
+use crate::models::{
     CaptureSource, ExtractedPayload, InboxState, KbDatabase, KbGroup, KbRecordDetail,
     KbRecordSummary, KbSmartGroup, KbSmartGroupConfig, KbSmartGroupRunResult, kb_record_uri,
 };

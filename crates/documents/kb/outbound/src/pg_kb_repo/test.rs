@@ -14,7 +14,7 @@ use tracing::{Subscriber, span};
 use uuid::Uuid;
 
 use super::{PgKbRepo, explain_search_query};
-use crate::domain::{
+use kb_core::{
     models::{
         CaptureSource, CreateKbGroupCommand, CreateKbRecordCommand, CreateKbSmartGroupCommand,
         InboxState, KbError, KbSearchQuery, KbSmartGroupPredicate, KbSortField, SortDirection,
@@ -29,11 +29,11 @@ const BOB: &str = "macro|kb-bob@rox.one";
 const CAROL: &str = "macro|kb-carol@rox.one";
 
 async fn insert_user(pool: &PgPool, id: &str) {
-    let macro_user_id = Uuid::now_v7();
+    let rox_user_id = Uuid::now_v7();
     sqlx::query(
         r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2) ON CONFLICT DO NOTHING"#,
     )
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .bind(id)
     .execute(pool)
     .await
@@ -43,7 +43,7 @@ async fn insert_user(pool: &PgPool, id: &str) {
         r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2) ON CONFLICT DO NOTHING"#,
     )
     .bind(id)
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .execute(pool)
     .await
     .expect("user should insert");
@@ -660,8 +660,6 @@ async fn benchmark_10k_records_single_sql_query_and_sub_400ms_p95(pool: PgPool) 
     let explain_lines = explain_search_query(&pool, ALICE, "vector index")
         .await
         .expect("explain query");
-    let evidence_dir = "/Users/t/.aidevops/.agent-workspace/tmp/kb-phase1-evidence";
-    let _ = fs::create_dir_all(evidence_dir);
     let report = format!(
         "KB Phase 1 10,000-record Search Benchmark\n\
          Seeded records: 10000 in {:.2}ms\n\
@@ -677,7 +675,10 @@ async fn benchmark_10k_records_single_sql_query_and_sub_400ms_p95(pool: PgPool) 
         p95_ms,
         explain_lines.join("\n")
     );
-    let _ = fs::write(format!("{evidence_dir}/benchmark-10k.txt"), &report);
+    if let Ok(evidence_dir) = std::env::var("KB_EVIDENCE_DIR") {
+        let _ = fs::create_dir_all(&evidence_dir);
+        let _ = fs::write(format!("{evidence_dir}/benchmark-10k.txt"), &report);
+    }
 
     assert!(
         p95_ms < 400.0,

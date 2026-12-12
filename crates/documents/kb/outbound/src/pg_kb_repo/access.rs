@@ -4,7 +4,7 @@ use chrono::Utc;
 use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
-use crate::domain::models::{KbDatabase, KbError};
+use kb_core::models::{KbDatabase, KbError};
 
 pub(super) async fn ensure_default_inbox_tx(
     tx: &mut Transaction<'_, Postgres>,

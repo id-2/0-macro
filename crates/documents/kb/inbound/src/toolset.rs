@@ -14,7 +14,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::domain::{
+use kb_core::{
     models::{
         CaptureSource, CreateKbRecordCommand, InboxState, KbError, KbLink, KbSearchQuery,
         KbSeeAlsoItem, KbSortField, KbTag, SortDirection, TagScope, UpdateKbRecordTagsCommand,
@@ -513,8 +513,7 @@ impl<S: KbService> AsyncTool<KbToolContext<S>> for KbTagTool {
         service_context: ServiceContext<KbToolContext<S>>,
         request_context: RequestContext,
     ) -> ToolResult<Self::Output> {
-        let canonical_id =
-            crate::domain::models::parse_kb_record_id(&self.id).map_err(kb_tool_error)?;
+        let canonical_id = kb_core::models::parse_kb_record_id(&self.id).map_err(kb_tool_error)?;
         let tags = service_context
             .service
             .update_record_tags(
@@ -531,7 +530,7 @@ impl<S: KbService> AsyncTool<KbToolContext<S>> for KbTagTool {
             .map_err(kb_tool_error)?;
 
         Ok(KbTagResponse {
-            uri: crate::domain::models::kb_record_uri(&canonical_id),
+            uri: kb_core::models::kb_record_uri(&canonical_id),
             id: canonical_id,
             tags: tags.into_iter().map(Into::into).collect(),
         })

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
-use crate::domain::models::{KbError, KbTag, TagScope, UpdateKbRecordTagsCommand};
+use kb_core::models::{KbError, KbTag, TagScope, UpdateKbRecordTagsCommand};
 
 const TAG_PALETTE: [&str; 6] = [
     "#6366F1", "#0EA5E9", "#10B981", "#F59E0B", "#EC4899", "#8B5CF6",

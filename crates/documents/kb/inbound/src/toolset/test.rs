@@ -8,24 +8,22 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::{KbToolContext, kb_toolset};
-use crate::{
-    domain::{
-        models::{CreateKbSmartGroupCommand, KbSmartGroupPredicate, KbSortField, SortDirection},
-        ports::KbService,
-        service::KbServiceImpl,
-    },
-    outbound::pg_kb_repo::PgKbRepo,
+use kb_core::{
+    models::{CreateKbSmartGroupCommand, KbSmartGroupPredicate, KbSortField, SortDirection},
+    ports::KbService,
+    service::KbServiceImpl,
 };
+use kb_outbound::pg_kb_repo::PgKbRepo;
 
 const ALICE: &str = "macro|mcp-alice@rox.one";
 const BOB: &str = "macro|mcp-bob@rox.one";
 
 async fn insert_user(pool: &PgPool, id: &str) {
-    let macro_user_id = Uuid::now_v7();
+    let rox_user_id = Uuid::now_v7();
     sqlx::query(
         r#"INSERT INTO rox_user (id, username, email, stripe_customer_id) VALUES ($1, $2, $2, $2) ON CONFLICT DO NOTHING"#,
     )
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .bind(id)
     .execute(pool)
     .await
@@ -35,7 +33,7 @@ async fn insert_user(pool: &PgPool, id: &str) {
         r#"INSERT INTO "User" (id, email, rox_user_id) VALUES ($1, $1, $2) ON CONFLICT DO NOTHING"#,
     )
     .bind(id)
-    .bind(macro_user_id)
+    .bind(rox_user_id)
     .execute(pool)
     .await
     .expect("user insert");

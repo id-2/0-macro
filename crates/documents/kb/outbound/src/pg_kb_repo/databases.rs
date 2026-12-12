@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use super::PgKbRepo;
 use super::access::{check_project_edit_tx, ensure_default_inbox_tx};
-use crate::domain::models::{
+use kb_core::models::{
     CreateKbDatabaseCommand, CreateKbGroupCommand, KB_SMART_GROUP_KIND, KbBootstrapResponse,
     KbDatabase, KbError, KbGroup, KbSmartGroup,
 };

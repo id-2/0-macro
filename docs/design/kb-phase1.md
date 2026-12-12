@@ -1,6 +1,6 @@
 # Knowledge Base Phase 1: Universal Inbox, Search, and Smart Groups
 
-**Status:** Approved Phase 1 design on `feat/devonthink-parity-1`. Additive PostgreSQL migration, `model_file_type` `.eml` extension, `crates/documents/kb` hexagonal service, `document_storage_service` `/kb/v1` routes, `packages/sdk` + `ai_tools` MCP surface, and SolidJS Knowledge Base workspace + `Cmd+K` search panel extension.
+**Status:** Approved Phase 1 design on `feat/devonthink-parity-1`. Additive PostgreSQL migration, `model_file_type` `.eml` extension, `crates/documents/kb/{core,inbound,outbound}` hexagonal family (`kb_core`, `kb_inbound`, `kb_outbound`), `document_storage_service` `/kb/v1` routes, `packages/sdk` + `agent_tools` MCP surface, and SolidJS Knowledge Base workspace + `Cmd+K` search panel extension.
 
 ## Goal and scope
 
@@ -205,7 +205,7 @@ Smart Groups are persisted as `saved_view` rows with `config`:
 
 Every read and mutation enforces multi-tenant and channel/team/user permissions in the database query and domain service:
 
-1. **Caller identity:** Extracted via `MacroAuthorizationExtractor` (JWT, API key, or MCP session token); never read from request bodies or query parameters.
+1. **Caller identity:** Extracted via `RoxAuthorizationExtractor` (JWT, API key, or MCP session token); never read from request bodies or query parameters.
 2. **Record visibility predicate (enforced inside SQL CTEs so pagination and counts never leak unauthorized rows):**
    A caller $U$ can view a KB record $D$ (`"Document"."deletedAt" IS NULL`) if and only if:
    - `"Document"."owner" = U`, OR

@@ -5,7 +5,7 @@ use uuid::Uuid;
 
 use super::PgKbRepo;
 use super::search::execute_single_search_query;
-use crate::domain::models::{
+use kb_core::models::{
     CreateKbSmartGroupCommand, DEFAULT_KB_LIMIT, KB_SMART_GROUP_KIND, KbError, KbSearchQuery,
     KbSmartGroup, KbSmartGroupConfig, KbSmartGroupRunResult, UpdateKbSmartGroupCommand,
 };

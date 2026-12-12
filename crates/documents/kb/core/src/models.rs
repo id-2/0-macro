@@ -76,8 +76,7 @@ pub enum KbError {
 }
 
 /// Inbox triage lifecycle state for a KB record.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[cfg_attr(feature = "ai_tools", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum InboxState {
@@ -111,8 +110,7 @@ impl InboxState {
 }
 
 /// Provenance channel through which a KB record entered the workspace.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[cfg_attr(feature = "ai_tools", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum CaptureSource {
@@ -168,8 +166,7 @@ impl CaptureSource {
 }
 
 /// Tag Set scope for applying tags to KB records.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[cfg_attr(feature = "ai_tools", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum TagScope {
@@ -180,8 +177,7 @@ pub enum TagScope {
 }
 
 /// Sort column for KB search and Smart Group execution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, utoipa::ToSchema)]
 #[cfg_attr(feature = "ai_tools", derive(schemars::JsonSchema))]
 #[serde(rename_all = "snake_case")]
 pub enum KbSortField {
@@ -197,8 +193,7 @@ pub enum KbSortField {
 }
 
 /// Sort direction for KB search and Smart Group execution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, utoipa::ToSchema)]
 #[cfg_attr(feature = "ai_tools", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
 pub enum SortDirection {
@@ -210,8 +205,7 @@ pub enum SortDirection {
 }
 
 /// A tag applied to a KB record via `properties` Tag Sets.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct KbTag {
     /// `property_options.id`.
@@ -223,8 +217,7 @@ pub struct KbTag {
 }
 
 /// A Knowledge Base container backed by a root `"Project"`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct KbDatabase {
     /// Sidecar `kb_databases.id` (UUIDv7).
@@ -248,8 +241,7 @@ pub struct KbDatabase {
 }
 
 /// A nested Group folder inside a Knowledge Base, backed by `"Project"`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct KbGroup {
     /// `"Project"."id"`.
@@ -273,8 +265,7 @@ pub struct KbGroup {
 }
 
 /// Filter predicate stored inside a KB Smart Group (`saved_view.config`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct KbSmartGroupPredicate {
     /// Optional full-text query string.
@@ -301,8 +292,7 @@ pub struct KbSmartGroupPredicate {
 }
 
 /// Persisted configuration stored in `saved_view.config` for KB Smart Groups.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct KbSmartGroupConfig {
     /// Must be `"kb_smart_group"`.
@@ -341,8 +331,7 @@ impl Default for KbSmartGroupConfig {
 }
 
 /// A saved Smart Group backed by `public.saved_view`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct KbSmartGroup {
     /// `saved_view.id`.
@@ -366,8 +355,7 @@ pub struct KbSmartGroup {
 }
 
 /// Condensed KB record row returned in search, Inbox, and Smart Group lists.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct KbRecordSummary {
     /// `"Document"."id"`.
@@ -405,8 +393,7 @@ pub struct KbRecordSummary {
 }
 
 /// Parsed RFC 5322 email headers and body for `.eml` previews.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EmlParsedHeaders {
     /// `Subject` header.
@@ -426,8 +413,7 @@ pub struct EmlParsedHeaders {
 }
 
 /// Bidirectional `@link` neighbor from `comms_entity_mentions`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct KbLink {
     /// Entity type (`document`, `channel`, `task`, etc.).
@@ -443,8 +429,7 @@ pub struct KbLink {
 }
 
 /// Ranked related record surfaced in the `See Also` inspector tab.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct KbSeeAlsoItem {
     /// Related `"Document"."id"`.
@@ -466,8 +451,7 @@ pub struct KbSeeAlsoItem {
 }
 
 /// Full Knowledge Base record detail returned by `GET /kb/v1/records/{id}` and `kb_get`.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct KbRecordDetail {
     /// `"Document"."id"`.
@@ -515,8 +499,7 @@ pub struct KbRecordDetail {
 }
 
 /// Workspace bootstrap payload returning databases, groups, Smart Groups, and Inbox count.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct KbBootstrapResponse {
     /// Caller's default Universal Inbox database ID.
@@ -532,8 +515,7 @@ pub struct KbBootstrapResponse {
 }
 
 /// Paginated KB search result.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct KbSearchResult {
     /// Matched records ordered by `sort` and `sort_direction`.
@@ -545,8 +527,7 @@ pub struct KbSearchResult {
 }
 
 /// Paginated Smart Group execution result.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct KbSmartGroupRunResult {
     /// Executed Smart Group definition.
@@ -560,8 +541,7 @@ pub struct KbSmartGroupRunResult {
 }
 
 /// Command to create a new KB database.
-#[derive(Debug, Clone, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateKbDatabaseCommand {
     /// Display name for the database.
@@ -575,8 +555,7 @@ pub struct CreateKbDatabaseCommand {
 }
 
 /// Command to create a new Group inside a KB database.
-#[derive(Debug, Clone, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateKbGroupCommand {
     /// Target KB database ID.
@@ -592,8 +571,7 @@ pub struct CreateKbGroupCommand {
 }
 
 /// Command to capture a new KB record into Inbox or a specific Group.
-#[derive(Debug, Clone, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateKbRecordCommand {
     /// Existing `"Document"."id"` to wrap as a KB record, if already uploaded.
@@ -650,8 +628,7 @@ pub struct CreateKbRecordCommand {
 }
 
 /// Command to update, rename, or file/move a KB record.
-#[derive(Debug, Clone, Default, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Default, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateKbRecordCommand {
     /// New title / name.
@@ -672,8 +649,7 @@ pub struct UpdateKbRecordCommand {
 }
 
 /// Command to add or remove tags on a KB record.
-#[derive(Debug, Clone, Default, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Default, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateKbRecordTagsCommand {
     /// Tag names to add (auto-created in the selected Tag Set if missing).
@@ -691,8 +667,7 @@ pub struct UpdateKbRecordTagsCommand {
 }
 
 /// Query parameters for `POST /kb/v1/search`.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct KbSearchQuery {
     /// Free-text query string.
@@ -734,8 +709,7 @@ pub struct KbSearchQuery {
 }
 
 /// Command to create a KB Smart Group in `saved_view`.
-#[derive(Debug, Clone, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateKbSmartGroupCommand {
     /// Display name for the Smart Group.
@@ -758,8 +732,7 @@ pub struct CreateKbSmartGroupCommand {
 }
 
 /// Command to update an existing KB Smart Group.
-#[derive(Debug, Clone, Default, Deserialize)]
-#[cfg_attr(feature = "inbound", derive(utoipa::ToSchema))]
+#[derive(Debug, Clone, Default, Deserialize, utoipa::ToSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateKbSmartGroupCommand {
     /// Optional new name.

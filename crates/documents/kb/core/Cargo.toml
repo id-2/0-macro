@@ -1,0 +1,28 @@
+[package]
+edition = "2024"
+name = "kb_core"
+publish = false
+version = "0.1.0"
+
+[features]
+ai_tools = ["dep:schemars"]
+default = ["ai_tools"]
+
+[dependencies]
+anyhow = { workspace = true }
+base64 = { workspace = true }
+chrono = { workspace = true, features = ["serde"] }
+hex = { workspace = true }
+model_file_type = { workspace = true, features = ["utoipa"] }
+schemars = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+utoipa = { workspace = true, features = ["chrono", "uuid"] }
+uuid = { workspace = true, features = ["serde", "v7"] }
+workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

@@ -5,7 +5,7 @@ use pgvector::Vector;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::domain::{
+use kb_core::{
     extractor::build_snippet,
     models::{
         CaptureSource, DEFAULT_KB_LIMIT, InboxState, KbError, KbRecordSummary, KbSearchQuery,

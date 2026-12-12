@@ -6,11 +6,11 @@ Knowledge Base (KB) Phase 1 domain service, outbound Postgres adapter, and Axum 
 
 ## Start here
 
-- `src/domain/models.rs`: Domain models, `rox://kb/<id>` URI helpers, and `KbError`.
-- `src/domain/extractor.rs`: Synchronous text extraction for `md`, `txt`, `pdf`, `png`, `eml`, and HTML clipper payloads.
-- `src/domain/service.rs`: Use-case orchestration, URI validation, and structured audit logging.
-- `src/outbound/pg_kb_repo.rs`: Single-query search/Smart Group CTEs enforcing `entity_access`, `team_user`, and `comms_channel_participants`.
-- `src/inbound/axum_router.rs` and `src/inbound/toolset.rs`: `/kb/v1` REST handlers and `kb_*` MCP tools.
+- `core/src/models.rs`: Domain models, `rox://kb/<id>` URI helpers, and `KbError`.
+- `core/src/extractor.rs`: Synchronous text extraction for `md`, `txt`, `pdf`, `png`, `eml`, and HTML clipper payloads.
+- `core/src/service.rs`: Use-case orchestration, URI validation, and structured audit logging.
+- `outbound/src/pg_kb_repo.rs`: Single-query search/Smart Group CTEs enforcing `entity_access`, `team_user`, and `comms_channel_participants`.
+- `inbound/src/axum_router.rs` and `inbound/src/toolset.rs`: `/kb/v1` REST handlers and `kb_*` MCP tools.
 
 ## Scope
 
@@ -24,8 +24,8 @@ Knowledge Base (KB) Phase 1 domain service, outbound Postgres adapter, and Axum 
 
 ## Checks
 
-- `cargo test -p kb`
-- `SQLX_OFFLINE=true cargo check -p kb`
+- `cargo test -p kb_core -p kb_inbound -p kb_outbound --all-features`
+- `SQLX_OFFLINE=true cargo check -p kb_core -p kb_inbound -p kb_outbound --all-features`
 
 ## Gotchas
 

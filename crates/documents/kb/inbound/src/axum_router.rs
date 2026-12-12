@@ -15,7 +15,7 @@ use rox_authorization_inbound::{RoxAuthorizationExtractor, RoxAuthorizationState
 use serde::Deserialize;
 use uuid::Uuid;
 
-use crate::domain::{
+use kb_core::{
     models::{
         CreateKbDatabaseCommand, CreateKbGroupCommand, CreateKbRecordCommand,
         CreateKbSmartGroupCommand, KbBootstrapResponse, KbDatabase, KbError, KbGroup,

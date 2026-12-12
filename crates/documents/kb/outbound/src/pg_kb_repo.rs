@@ -19,7 +19,7 @@ use tags::apply_tags_tx;
 #[cfg(test)]
 pub(crate) use search::explain_search_query;
 
-use crate::domain::{
+use kb_core::{
     models::{
         CreateKbDatabaseCommand, CreateKbGroupCommand, CreateKbRecordCommand,
         CreateKbSmartGroupCommand, ExtractedPayload, KbBootstrapResponse, KbDatabase, KbError,

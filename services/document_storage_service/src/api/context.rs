@@ -22,10 +22,6 @@ use documents_outbound::pg_document_repo::PgDocumentRepo;
 use documents_outbound::s3_upload_url::S3UploadUrlAdapter;
 use dynamodb_client::DynamodbClient;
 use entity_access_outbound::PgAccessRepository;
-use kb::{
-    domain::service::KbServiceImpl, inbound::axum_router::KbRouterState,
-    outbound::pg_kb_repo::PgKbRepo,
-};
 use {
     account_manager_core::service::AccountManagerServiceImpl,
     account_manager_inbound::axum_router::AccountManagerRouterState,
@@ -92,6 +88,10 @@ use {
     favorites_core::service::FavoritesServiceImpl,
     favorites_inbound::axum_router::FavoritesRouterState,
     favorites_outbound::pg_favorites_repo::PgFavoritesRepo,
+};
+use {
+    kb_core::service::KbServiceImpl, kb_inbound::axum_router::KbRouterState,
+    kb_outbound::pg_kb_repo::PgKbRepo,
 };
 use {
     rox_event_broker_core::RoxEventBrokerService,

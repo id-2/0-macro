@@ -12,7 +12,7 @@ use super::access::{
 };
 use super::search::parse_tags_json;
 use super::tags::apply_tags_tx;
-use crate::domain::{
+use kb_core::{
     extractor::strip_html_tags,
     models::{
         CaptureSource, CreateKbRecordCommand, EmlParsedHeaders, ExtractedPayload, InboxState,

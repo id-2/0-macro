@@ -1,5 +1,5 @@
 use super::*;
-use crate::domain::models::{CaptureSource, CreateKbRecordCommand};
+use crate::models::{CaptureSource, CreateKbRecordCommand};
 
 #[test]
 fn extracts_rfc5322_eml_headers_and_body_and_mentions() {
@@ -139,9 +139,9 @@ fn strips_html_for_web_clipper_and_rejects_legacy_uris() {
     let extracted = extract_payload(&cmd).expect("html should extract");
     assert_eq!(extracted.extracted_text, "Clean Room HNSW & GIN");
     assert_eq!(
-        crate::domain::models::parse_kb_record_id("rox://kb/abc-123").unwrap(),
+        crate::models::parse_kb_record_id("rox://kb/abc-123").unwrap(),
         "abc-123"
     );
-    assert!(crate::domain::models::parse_kb_record_id("x-devonthink-item://abc").is_err());
-    assert!(crate::domain::models::parse_kb_record_id("x-rox://kb/abc").is_err());
+    assert!(crate::models::parse_kb_record_id("x-devonthink-item://abc").is_err());
+    assert!(crate::models::parse_kb_record_id("x-rox://kb/abc").is_err());
 }

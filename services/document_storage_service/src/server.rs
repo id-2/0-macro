@@ -51,10 +51,6 @@ use github_outbound::pull_request_diff::GithubPullRequestDiffClient;
 use github_outbound::pull_request_images::GithubPullRequestImageClient;
 use graphql_scheduled_action::ScheduledActionGraphqlContext;
 use harnesses_outbound::pg_harness_repo::PgHarnessRepo;
-use kb::{
-    domain::service::KbServiceImpl, inbound::axum_router::KbRouterState,
-    outbound::pg_kb_repo::PgKbRepo,
-};
 use lexical_client::LexicalClient;
 use notification_inbound::notification_consumer::NotificationTopicConsumer;
 use notification_outbound::queue::SqsQueue;
@@ -168,6 +164,10 @@ use {
     github_pull_requests_inbound::images_router::GithubPullRequestImagesRouterState,
     github_pull_requests_outbound::pg_github_pull_request_repo::PgGithubPullRequestRepo,
     github_pull_requests_outbound::s3_patch_store::S3GithubPullRequestPatchStore,
+};
+use {
+    kb_core::service::KbServiceImpl, kb_inbound::axum_router::KbRouterState,
+    kb_outbound::pg_kb_repo::PgKbRepo,
 };
 use {
     notification_core::service::NotificationReaderService,

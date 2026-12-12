@@ -202,7 +202,9 @@ databases_outbound = {workspace = true, features = ["ai_tools", "entity_mutation
 documents_core = {workspace = true, features = ["ai_tools", "schema", "document_create", "document_create_adapters", "service"], default-features = true}
 documents_inbound = {workspace = true, features = ["ai_tools", "attachment", "schema", "document_create", "document_create_adapters", "service"], default-features = true}
 documents_outbound = {workspace = true, features = ["ai_tools", "attachment", "schema", "document_create", "document_create_adapters", "markdown_init", "purge", "service"], default-features = true}
-kb = {workspace = true, features = ["ai_tools", "postgres"], default-features = false}
+kb_core = {workspace = true}
+kb_inbound = {workspace = true, features = ["ai_tools"]}
+kb_outbound = {workspace = true, features = ["postgres"]}
 
 [dev-dependencies]
 connectors_outbound = { workspace = true, features = ["test-fakes"] }

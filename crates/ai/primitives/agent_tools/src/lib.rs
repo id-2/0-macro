@@ -45,7 +45,7 @@ use documents_inbound::toolset::document_toolset;
 use favorites_inbound::toolset::favorites_toolset;
 use folder_inbound::toolset::project_toolset;
 use import_core::toolset::import_toolset;
-use kb::inbound::toolset::kb_toolset;
+use kb_inbound::toolset::kb_toolset;
 use messages_inbound::toolset::message_toolset;
 use notification_inbound::ai_tool::{item_notification_preference_toolset, notification_toolset};
 use project_inbound::toolset::initiative_toolset;
