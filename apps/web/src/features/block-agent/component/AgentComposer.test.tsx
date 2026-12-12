@@ -1,3 +1,4 @@
+import { Language, setInterfaceLanguage } from '@app/lib/i18n';
 import { Model } from '@core/component/AI/constant/model';
 import {
   preferredSpeed,
@@ -156,6 +157,7 @@ vi.mock('@app/features/usage/chat-usage', () => ({
 
 beforeEach(() => {
   localStorage.clear();
+  setInterfaceLanguage(Language.en);
   vi.resetAllMocks();
   mocks.turn = () => 'idle';
   mocks.metadata = () => undefined;

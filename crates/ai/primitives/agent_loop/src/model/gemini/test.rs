@@ -373,7 +373,7 @@ async fn streaming_replays_tool_names_with_no_tools() {
 #[tokio::test]
 async fn unsigned_mcp_history_names_the_declared_tool() {
     use crate::types::{AssistantMessagePart as Part, ChatMessage, ChatMessageContent, Role};
-    const DECLARED: &str = "mcp__macro_internal__ExecuteCode";
+    const DECLARED: &str = "mcp__rox_internal__ExecuteCode";
     let transport = CaptureTransport::default();
     let client = gemini::Client::builder()
         .api_key("test-google-key")

@@ -4,6 +4,7 @@
 
 import type { ComponentProps } from '@rox-one/extension-sdk';
 import {
+  createEffect,
   createMemo,
   createSignal,
   For,
@@ -21,7 +22,11 @@ import {
 import { toOtlp, turnSnapshotHtml } from './core/export';
 import { compareTurns } from './core/insights';
 import { parseExtraPatterns, scrubText } from './core/redact';
-import { getSessionTurns, subscribeTraceRefresh } from './core/store';
+import {
+  getSessionTurns,
+  refreshSessionTraces,
+  subscribeTraceRefresh,
+} from './core/store';
 import { formatDuration, type Span, type Turn } from './core/trace';
 
 export type SpanFilterKind = 'all' | 'tools' | 'subagents' | 'waits' | 'errors';
@@ -67,6 +72,11 @@ export function TracePanel(props: ComponentProps): JSX.Element {
   });
   const disposeRefresh = subscribeTraceRefresh((id) => {
     if (id === sessionId()) setTick((n) => n + 1);
+  });
+  createEffect(() => {
+    const id = sessionId();
+    if (!id || !hasPermission()) return;
+    refreshSessionTraces(props.host, id).catch(() => {});
   });
   onCleanup(() => {
     disposePerm();

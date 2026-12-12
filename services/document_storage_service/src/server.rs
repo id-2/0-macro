@@ -1414,6 +1414,15 @@ async fn run_server() -> anyhow::Result<()> {
         ),
         authorization: authorization_state.clone(),
     };
+    let extensions_runtime_state = crate::extensions_runtime::ExtensionRuntimeState {
+        pool: db.clone(),
+        authorization: authorization_state.clone(),
+    };
+    consumer_tracker.spawn(crate::extensions_runtime::run_lifecycle_consumer(
+        db.clone(),
+        config.kafka_brokers.as_ref().to_string(),
+        consumer_cancellation_token.clone(),
+    ));
     consumer_tracker.spawn(crate::passwords_cleanup::run(
         passwords_state.service.clone(),
         passwords_agent_state.service.clone(),
@@ -3524,6 +3533,7 @@ async fn run_server() -> anyhow::Result<()> {
         extensions_state,
         extensions_curator_queue_state,
         extensions_dictation_state,
+        extensions_runtime_state,
         authorization_state: authorization_state.clone(),
         jwt_validation_args,
         dss_auth_key,

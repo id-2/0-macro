@@ -4,9 +4,15 @@
 // arguments, or raw tool outputs. Disabling drops all listeners while keeping
 // user preferences; `deletePackageData` removes both cache and preferences.
 
-import type { Host } from '@rox-one/extension-sdk';
+import type { Host, ProjectedJournalEntry } from '@rox-one/extension-sdk';
 import { sessionTotals } from './insights';
-import type { Turn } from './trace';
+import {
+  buildTurnsFromFrames,
+  type JournalFrame,
+  type SpanKind,
+  type SpanStatus,
+  type Turn,
+} from './trace';
 
 export interface CachedSessionTotals {
   readonly sessionId: string;
@@ -57,6 +63,81 @@ export function setSessionTurns(sessionId: string, turns: Turn[]): void {
 
 export function getSessionTurns(sessionId: string): Turn[] {
   return inMemoryTurns.get(sessionId) ?? [];
+}
+
+function toSpanKind(raw?: string): SpanKind | undefined {
+  switch (raw) {
+    case 'command':
+    case 'tool':
+    case 'read':
+    case 'edit':
+    case 'search':
+    case 'web':
+    case 'subagent':
+    case 'thread':
+    case 'waiting':
+    case 'startup':
+    case 'compaction':
+    case 'background':
+    case 'error':
+      return raw;
+    default:
+      return undefined;
+  }
+}
+
+function toSpanStatus(raw?: string): SpanStatus | undefined {
+  switch (raw) {
+    case 'running':
+    case 'completed':
+    case 'failed':
+    case 'cancelled':
+      return raw;
+    default:
+      return undefined;
+  }
+}
+
+function toJournalFrameKind(
+  kind: ProjectedJournalEntry['kind']
+): JournalFrame['kind'] {
+  if (kind === 'plan') return 'lifecycle';
+  return kind;
+}
+
+export async function refreshSessionTraces(
+  host: Host,
+  sessionId: string
+): Promise<Turn[]> {
+  if (host.context.signal.aborted || !host.permissions.has('sessions.read')) {
+    return getSessionTurns(sessionId);
+  }
+  const fetchJournal = host.data?.sessions?.journal;
+  if (!fetchJournal) return getSessionTurns(sessionId);
+  try {
+    const entries = await fetchJournal(sessionId);
+    if (host.context.signal.aborted || !Array.isArray(entries)) {
+      return getSessionTurns(sessionId);
+    }
+    const frames: JournalFrame[] = entries.map((entry) => ({
+      entryId: entry.entryId,
+      at: entry.at,
+      turn: entry.turn,
+      kind: toJournalFrameKind(entry.kind),
+      toolCallId: entry.toolCallId,
+      parentToolCallId: entry.parentToolCallId ?? null,
+      toolName: entry.toolName,
+      toolKind: toSpanKind(entry.toolKind),
+      status: toSpanStatus(entry.status),
+      text: entry.text,
+    }));
+    const turns = buildTurnsFromFrames(frames);
+    setSessionTurns(sessionId, turns);
+    notifyTraceRefresh(sessionId);
+    return turns;
+  } catch {
+    return getSessionTurns(sessionId);
+  }
 }
 
 /** Stores numeric totals only (no prompt or tool text). */

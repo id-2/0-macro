@@ -576,7 +576,10 @@ fn api_router(state: ApiContext) -> Router {
         )
         .nest(
             "/extensions",
-            extensions::inbound::http::router::router(state.extensions_state.clone()),
+            extensions::inbound::http::router::router(state.extensions_state.clone())
+                .merge(crate::extensions_runtime::router(
+                    state.extensions_runtime_state.clone(),
+                )),
         )
         .nest(
             "/extensions/curator",

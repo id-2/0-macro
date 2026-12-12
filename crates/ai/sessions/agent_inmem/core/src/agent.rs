@@ -1425,7 +1425,10 @@ async fn save_gemini_replay(
 /// The code-mode tool, whose failed programs come back as results: native, or
 /// reached through the internal MCP server under its mangled name.
 fn is_execute_code(name: &str) -> bool {
-    matches!(name, "ExecuteCode" | "mcp__macro_internal__ExecuteCode")
+    matches!(
+        name,
+        "ExecuteCode" | "mcp__rox_internal__ExecuteCode" | "mcp__macro_internal__ExecuteCode"
+    )
 }
 
 /// What a turn said, recorded on its `agent.acp.prompt` span so a turn that

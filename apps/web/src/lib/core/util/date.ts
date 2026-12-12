@@ -1,3 +1,4 @@
+import { interfaceLanguage } from '@app/lib/i18n';
 import { tz } from '@date-fns/tz';
 import {
   compareAsc,
@@ -33,6 +34,14 @@ export const formatTime = (
 ): string => {
   if (!date) return '';
   const d = date instanceof Date ? date : toDate(date);
+  if (interfaceLanguage() === 'ru') {
+    return d.toLocaleTimeString('ru-RU', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone,
+    });
+  }
   return d.toLocaleTimeString('en-US', {
     hour: 'numeric',
     minute: '2-digit',
@@ -79,24 +88,31 @@ export const formatDate = (
   }
 
   if (isYesterday(date, timeZoneOpts)) {
+    if (interfaceLanguage() === 'ru') {
+      return `Вчера в ${time}`;
+    }
     return `${shortWeekday ? 'Yest' : 'Yesterday'} at ${time}`;
   }
 
   if (differenceInCalendarDays(now, d, timeZoneOpts) < 7) {
-    const weekday = d.toLocaleDateString(undefined, {
+    const ru = interfaceLanguage() === 'ru';
+    const weekday = d.toLocaleDateString(ru ? 'ru-RU' : undefined, {
       weekday: shortWeekday ? 'short' : 'long',
       timeZone,
     });
-    return showTime ? `${weekday} at ${time}` : weekday;
+    if (!showTime) return weekday;
+    return ru ? `${weekday} в ${time}` : `${weekday} at ${time}`;
   }
 
-  const displayDate = d.toLocaleDateString(undefined, {
+  const ru = interfaceLanguage() === 'ru';
+  const displayDate = d.toLocaleDateString(ru ? 'ru-RU' : undefined, {
     month: '2-digit',
     day: '2-digit',
     year: '2-digit',
     timeZone,
   });
-  return showTime ? `${displayDate} at ${time}` : displayDate;
+  if (!showTime) return displayDate;
+  return ru ? `${displayDate} в ${time}` : `${displayDate} at ${time}`;
 };
 
 /**
@@ -112,13 +128,17 @@ export const formatMessageTime = (
 ): string => {
   const d = toDate(date);
   const daysAgo = differenceInCalendarDays(today, d);
-  const time = d.toLocaleTimeString(undefined, { timeStyle: 'short' });
+  const ru = interfaceLanguage() === 'ru';
+  const locale = ru ? 'ru-RU' : undefined;
+  const time = ru
+    ? d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', hour12: false })
+    : d.toLocaleTimeString(undefined, { timeStyle: 'short' });
 
   // A message from just after midnight can arrive before our clock gets there.
   if (daysAgo <= 0) return time;
-  if (daysAgo === 1) return `Yesterday at ${time}`;
+  if (daysAgo === 1) return ru ? `Вчера в ${time}` : `Yesterday at ${time}`;
 
-  return d.toLocaleString(undefined, {
+  return d.toLocaleString(locale, {
     dateStyle: 'short',
     timeStyle: 'short',
   });

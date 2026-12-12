@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { ListPropertyValue } from '@app/features/next-soup/soup-view/views/tasks/list-property-value';
 import { formatCallDuration } from '@block-call/utils';
 import { channelListName } from '@channel/group-chat-name';
@@ -1129,7 +1130,11 @@ export function DocumentCardLayout(props: InboxCardLayoutProps) {
           class="shrink-0"
         />
       }
-      title={props.item.entity.name}
+      title={
+        props.item.entity.name === 'Agent Session'
+          ? t('common.agentSessionDefaultTitle')
+          : props.item.entity.name
+      }
     >
       <Show when={text().action}>
         {(value) => (
@@ -1288,7 +1293,11 @@ export function AgentSessionCardLayout(props: InboxCardLayoutProps) {
           <ActionBubble tag={getNotificationTag(props.item.notification)} />
         </Show>
       }
-      title={props.item.entity.name}
+      title={
+        props.item.entity.name === 'Agent Session'
+          ? t('common.agentSessionDefaultTitle')
+          : props.item.entity.name
+      }
     >
       <InboxCard.Content class="text-sm text-ink/60 line-clamp-2">
         <Show when={senderLabel()}>

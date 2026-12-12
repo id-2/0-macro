@@ -18,7 +18,12 @@ import type {
   GraphEventKind,
   VisibilityPolicy,
 } from './core/reducer';
-import { closeGraphHub, getGraphHub, openGraphHub } from './core/store';
+import {
+  closeGraphHub,
+  getGraphHub,
+  hydrateGraphFromHost,
+  openGraphHub,
+} from './core/store';
 import manifestJson from './rox-extension.json';
 import {
   AgentGraphOverviewPanel,
@@ -138,6 +143,9 @@ async function onSessionUpdated(
   };
 
   hub.ingest(graphEvent, visibility);
+  if (sessionId && typeof host.data?.sessions?.journal === 'function') {
+    hydrateGraphFromHost(host, sessionId).catch(() => {});
+  }
 }
 
 async function diagnose(

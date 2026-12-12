@@ -67,12 +67,12 @@ mod measure_prompt_cache;
 const PART_BUFFER: usize = 256;
 
 const EAGER_INTERNAL_MCP_TOOLS: &[&str] = &[
-    "mcp__macro_internal__PresentReview",
-    "mcp__macro_internal__GetReview",
-    "mcp__macro_internal__DecideReview",
-    "mcp__macro_internal__ExecuteCode",
-    "mcp__macro_internal__DescribeCodeTools",
-    "mcp__macro_internal__ReadCodeDocs",
+    "mcp__rox_internal__PresentReview",
+    "mcp__rox_internal__GetReview",
+    "mcp__rox_internal__DecideReview",
+    "mcp__rox_internal__ExecuteCode",
+    "mcp__rox_internal__DescribeCodeTools",
+    "mcp__rox_internal__ReadCodeDocs",
 ];
 
 /// [`TurnEngine`] backed by [`agent_loop::AgentLoop`] and
