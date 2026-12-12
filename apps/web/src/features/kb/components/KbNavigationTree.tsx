@@ -8,8 +8,9 @@ import TagIcon from '@icon/system/regular/tag.svg';
 import TrashIcon from '@icon/system/regular/trash.svg';
 import TrayIcon from '@icon/system/regular/tray.svg';
 import BooksIcon from '@phosphor/books.svg';
+import type { KbGroup } from '@service-storage/generated/schemas/kbGroup';
 import { Badge, Button, cn } from '@ui';
-import { For, Show } from 'solid-js';
+import { For, type JSX, Show } from 'solid-js';
 import { useKb } from '../context/KbContext';
 import { useDeleteKbSmartGroupMutation } from '../queries/use-kb';
 
@@ -77,7 +78,10 @@ export function KbNavigationTree(props: { class?: string }) {
             variant="ghost"
             aria-label={t('kb.navNewDatabase')}
             data-testid="kb-new-database-btn"
-            onClick={() => kb.setDialog({ kind: 'new-database' })}
+            onClick={() => {
+              kb.setMobileNavOpen(false);
+              kb.setDialog({ kind: 'new-database' });
+            }}
           >
             <PlusIcon class="size-3.5" />
           </Button>
@@ -91,6 +95,55 @@ export function KbNavigationTree(props: { class?: string }) {
                   boot().groups.filter(
                     (group) => group.kbDatabaseId === database.id
                   );
+                const dbGroupIds = () =>
+                  new Set(dbGroups().map((group) => group.projectId));
+                const rootGroups = () =>
+                  dbGroups().filter(
+                    (group) =>
+                      !group.parentProjectId ||
+                      !dbGroupIds().has(group.parentProjectId)
+                  );
+                const childGroups = (parentId: string) =>
+                  dbGroups().filter(
+                    (group) => group.parentProjectId === parentId
+                  );
+
+                const renderGroupNode = (
+                  group: KbGroup,
+                  depth: number
+                ): JSX.Element => (
+                  <div class="flex flex-col gap-0.5">
+                    <button
+                      type="button"
+                      data-testid={`kb-nav-group-${group.projectId}`}
+                      style={{ 'padding-left': `${depth * 12 + 8}px` }}
+                      onClick={() =>
+                        kb.selectScope({
+                          kind: 'group',
+                          groupId: group.projectId,
+                          databaseId: database.id,
+                        })
+                      }
+                      class={cn(
+                        'flex w-full items-center justify-between gap-2 rounded-md pr-2 py-1 text-left transition-colors',
+                        isGroupActive(group.projectId)
+                          ? 'bg-surface-active font-medium text-ink'
+                          : 'text-ink-muted hover:bg-surface-hover hover:text-ink'
+                      )}
+                    >
+                      <span class="flex min-w-0 items-center gap-1.5">
+                        <FolderSimpleIcon class="size-3.5 shrink-0" />
+                        <span class="truncate">{group.name}</span>
+                      </span>
+                      <span class="text-[11px] tabular-nums text-ink-extra-muted">
+                        {group.recordCount}
+                      </span>
+                    </button>
+                    <For each={childGroups(group.projectId)}>
+                      {(child) => renderGroupNode(child, depth + 1)}
+                    </For>
+                  </div>
+                );
 
                 return (
                   <div class="flex flex-col gap-0.5">
@@ -119,46 +172,21 @@ export function KbNavigationTree(props: { class?: string }) {
                         variant="ghost"
                         aria-label={t('kb.navNewGroup')}
                         data-testid={`kb-new-group-${database.id}`}
-                        onClick={() =>
+                        onClick={() => {
+                          kb.setMobileNavOpen(false);
                           kb.setDialog({
                             kind: 'new-group',
                             databaseId: database.id,
-                          })
-                        }
+                          });
+                        }}
                       >
                         <PlusIcon class="size-3" />
                       </Button>
                     </div>
 
                     <div class="flex flex-col gap-0.5 pl-3">
-                      <For each={dbGroups()}>
-                        {(group) => (
-                          <button
-                            type="button"
-                            data-testid={`kb-nav-group-${group.projectId}`}
-                            onClick={() =>
-                              kb.selectScope({
-                                kind: 'group',
-                                groupId: group.projectId,
-                                databaseId: database.id,
-                              })
-                            }
-                            class={cn(
-                              'flex w-full items-center justify-between gap-2 rounded-md px-2 py-1 text-left transition-colors',
-                              isGroupActive(group.projectId)
-                                ? 'bg-surface-active font-medium text-ink'
-                                : 'text-ink-muted hover:bg-surface-hover hover:text-ink'
-                            )}
-                          >
-                            <span class="flex min-w-0 items-center gap-1.5">
-                              <FolderSimpleIcon class="size-3.5 shrink-0" />
-                              <span class="truncate">{group.name}</span>
-                            </span>
-                            <span class="text-[11px] tabular-nums text-ink-extra-muted">
-                              {group.recordCount}
-                            </span>
-                          </button>
-                        )}
+                      <For each={rootGroups()}>
+                        {(group) => renderGroupNode(group, 0)}
                       </For>
                     </div>
                   </div>
@@ -180,7 +208,10 @@ export function KbNavigationTree(props: { class?: string }) {
             variant="ghost"
             aria-label={t('kb.navNewSmartGroup')}
             data-testid="kb-new-smart-group-btn"
-            onClick={() => kb.setDialog({ kind: 'new-smart-group' })}
+            onClick={() => {
+              kb.setMobileNavOpen(false);
+              kb.setDialog({ kind: 'new-smart-group' });
+            }}
           >
             <PlusIcon class="size-3.5" />
           </Button>
@@ -224,9 +255,10 @@ export function KbNavigationTree(props: { class?: string }) {
                     variant="ghost"
                     aria-label={t('kb.actionEditSmartGroup')}
                     data-testid={`kb-edit-smart-group-${smartGroup.id}`}
-                    onClick={() =>
-                      kb.setDialog({ kind: 'edit-smart-group', smartGroup })
-                    }
+                    onClick={() => {
+                      kb.setMobileNavOpen(false);
+                      kb.setDialog({ kind: 'edit-smart-group', smartGroup });
+                    }}
                   >
                     <PencilSimpleIcon class="size-3" />
                   </Button>
@@ -235,12 +267,16 @@ export function KbNavigationTree(props: { class?: string }) {
                     variant="ghost"
                     aria-label={t('kb.actionDeleteSmartGroup')}
                     data-testid={`kb-delete-smart-group-${smartGroup.id}`}
-                    onClick={() =>
+                    disabled={deleteSmartGroup.isPending}
+                    onClick={() => {
+                      if (isSmartGroupActive(smartGroup.id)) {
+                        kb.selectScope({ kind: 'inbox' });
+                      }
                       fireAndForget(
                         deleteSmartGroup.mutateAsync(smartGroup.id),
                         'kb'
-                      )
-                    }
+                      );
+                    }}
                   >
                     <TrashIcon class="size-3" />
                   </Button>

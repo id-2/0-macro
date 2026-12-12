@@ -1,7 +1,7 @@
 import type {
   CaptureSource,
+  KbSortDirection,
   KbSortField,
-  SortDirection,
 } from '../../../generated/storage/types.gen';
 import { unwrap } from '../../utils';
 import type { RoxClient } from '../../utils/client';
@@ -56,6 +56,8 @@ export interface CaptureKbRecordOptions {
   tags?: string[];
   /** Optional 1536-dim embedding vector. */
   embedding?: number[];
+  /** Existing Rox Document ID to wrap into the Knowledge Base without re-uploading. */
+  documentId?: string;
 }
 
 /** Options for searching across accessible Knowledge Base records. */
@@ -63,7 +65,7 @@ export interface SearchKbOptions extends KbSmartGroupFilter {
   /** Sort field (`rank`, `updated_at`, `created_at`, `name`). */
   sort?: KbSortField;
   /** Sort direction (`asc` or `desc`). */
-  sortDirection?: SortDirection;
+  sortDirection?: KbSortDirection;
   /** Page size (`1..=100`, default `25`). */
   limit?: number;
   /** Pagination cursor returned by a previous search call. */
@@ -91,7 +93,7 @@ export interface CreateKbSmartGroupOptions {
   /** Sort column. */
   sort?: KbSortField;
   /** Sort direction. */
-  sortDirection?: SortDirection;
+  sortDirection?: KbSortDirection;
   /** Default page size (`1..=100`). */
   limit?: number;
   /** Optional team handle to share the Smart Group with. */
@@ -134,6 +136,7 @@ const CREATE_RECORD_KEYS: Record<keyof CaptureKbRecordOptions, true> = {
   group: true,
   tags: true,
   embedding: true,
+  documentId: true,
 };
 const SEARCH_KEYS: Record<keyof SearchKbOptions, true> = {
   query: true,
@@ -282,6 +285,7 @@ export class KbNamespace {
           groupId: opts.group?.id ?? null,
           tags: opts.tags,
           embedding: opts.embedding ?? null,
+          documentId: opts.documentId ?? null,
         },
       }),
     );

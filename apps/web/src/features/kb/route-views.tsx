@@ -6,6 +6,7 @@ import {
 } from '@components/app/split-layout/split-router/app-route-shell';
 import { useLocation } from '@solidjs/router';
 import { createMemo } from 'solid-js';
+import type { KbInitialParams } from './context/KbContext';
 import { KbView } from './views/KbView';
 
 function KbViewSkeleton() {
@@ -17,15 +18,15 @@ function KbViewSkeleton() {
   );
 }
 
-export const KbRouteView = withAuth(() => {
+export const KbRouteView = withAuth<KbInitialParams>((props) => {
   const location = useLocation();
-  const initial = createMemo(() => {
+  const initial = createMemo<KbInitialParams>(() => {
     const params = new URLSearchParams(location.search);
     return {
-      recordId: params.get('record') ?? undefined,
-      databaseId: params.get('database') ?? undefined,
-      groupId: params.get('group') ?? undefined,
-      smartGroupId: params.get('smartGroup') ?? undefined,
+      recordId: params.get('record') ?? props.recordId ?? undefined,
+      databaseId: params.get('database') ?? props.databaseId ?? undefined,
+      groupId: params.get('group') ?? props.groupId ?? undefined,
+      smartGroupId: params.get('smartGroup') ?? props.smartGroupId ?? undefined,
     };
   });
 

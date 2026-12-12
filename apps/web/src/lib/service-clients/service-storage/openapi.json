@@ -48833,7 +48833,7 @@
             "description": "Sort column."
           },
           "sortDirection": {
-            "$ref": "#/components/schemas/SortDirection",
+            "$ref": "#/components/schemas/KbSortDirection",
             "description": "Sort direction."
           }
         }
@@ -66114,7 +66114,7 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/SortDirection",
+                "$ref": "#/components/schemas/KbSortDirection",
                 "description": "Sort direction."
               }
             ]
@@ -66283,7 +66283,7 @@
             "description": "Sort column."
           },
           "sortDirection": {
-            "$ref": "#/components/schemas/SortDirection",
+            "$ref": "#/components/schemas/KbSortDirection",
             "description": "Sort direction."
           },
           "version": {
@@ -66371,6 +66371,11 @@
             "description": "Total accessible matching count."
           }
         }
+      },
+      "KbSortDirection": {
+        "type": "string",
+        "description": "Sort direction for KB search and Smart Group execution.",
+        "enum": ["asc", "desc"]
       },
       "KbSortField": {
         "type": "string",
@@ -86922,7 +86927,7 @@
           },
           "groupId": {
             "type": ["string", "null"],
-            "description": "Destination Group `\"Project\".\"id\"` (`Some(\"\")` or explicit null handled via `clear_group`)."
+            "description": "Destination Group `\"Project\".\"id\"` to file or move the record into (use `clearGroup: true` to return to unfiled Inbox)."
           },
           "inboxState": {
             "oneOf": [
@@ -87004,6 +87009,11 @@
               }
             ]
           },
+          "revision": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "Optional expected revision for optimistic concurrency control."
+          },
           "sort": {
             "oneOf": [
               {
@@ -87021,7 +87031,7 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/SortDirection",
+                "$ref": "#/components/schemas/KbSortDirection",
                 "description": "Optional sort direction."
               }
             ]

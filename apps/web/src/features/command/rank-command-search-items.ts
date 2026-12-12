@@ -411,8 +411,8 @@ export function rankCommandSearchItems<T extends CommandMenuItem>(
     .sort(
       (left, right) =>
         right.group - left.group ||
-        kbScore(right.item) - kbScore(left.item) ||
         right.nameMatchRank - left.nameMatchRank ||
+        kbScore(right.item) - kbScore(left.item) ||
         Number(left.stranger) - Number(right.stranger) ||
         Number(withTeammate(right.item)) - Number(withTeammate(left.item)) ||
         Number(isMacroPerson(right.item)) - Number(isMacroPerson(left.item)) ||
@@ -456,12 +456,9 @@ export function rankCommandSearchItems<T extends CommandMenuItem>(
   // Keep these additional matches reachable after the regular ranked results,
   // and people outside the team after the team's additional matches too.
   const matchedIds = new Set(ranked.map((item) => item.id));
-  const additional =
-    options.preserveAdditionalEntityMatches || options.preservedIds?.size
-      ? items
-          .filter((item) => preserved(item) && !matchedIds.has(item.id))
-          .sort(compareRecency)
-      : [];
+  const additional = items
+    .filter((item) => preserved(item) && !matchedIds.has(item.id))
+    .sort(compareRecency);
   const listed = [...ranked, ...additional];
   // Each side keeps its window order on its own, so a person the window
   // holds but the ranking left out stays on their side of the team.

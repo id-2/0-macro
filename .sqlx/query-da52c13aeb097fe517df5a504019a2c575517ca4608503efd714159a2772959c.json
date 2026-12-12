@@ -1,0 +1,71 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                WITH caller_sources AS (\n                    SELECT $1::text AS source_id\n                    UNION ALL\n                    SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1\n                    UNION ALL\n                    SELECT cp.channel_id::text FROM comms_channel_participants cp\n                    WHERE cp.user_id = $1 AND cp.left_at IS NULL\n                )\n                SELECT\n                    gm.project_id,\n                    gm.kb_database_id,\n                    p.\"parentId\" AS parent_project_id,\n                    p.name,\n                    gm.is_inbox_group,\n                    gm.icon,\n                    gm.created_at,\n                    gm.updated_at,\n                    (\n                        SELECT COUNT(*)\n                        FROM \"Document\" d\n                        JOIN kb_record_meta rm ON rm.document_id = d.id\n                        WHERE d.\"projectId\" = gm.project_id\n                          AND d.\"deletedAt\" IS NULL\n                          AND (\n                              (gm.is_inbox_group AND rm.inbox_state = 'inbox')\n                              OR (NOT gm.is_inbox_group AND rm.inbox_state = 'filed')\n                          )\n                          AND (\n                              d.owner = $1\n                              OR p.\"userId\" = $1\n                              OR EXISTS (\n                                  SELECT 1 FROM entity_access ea\n                                  JOIN caller_sources cs ON cs.source_id = ea.source_id\n                                  WHERE ea.entity_type = 'document' AND ea.entity_id::text = d.id\n                              )\n                              OR EXISTS (\n                                  SELECT 1 FROM entity_access ea\n                                  JOIN caller_sources cs ON cs.source_id = ea.source_id\n                                  WHERE ea.entity_type = 'project' AND ea.entity_id::text = gm.project_id\n                              )\n                          )\n                    ) AS \"record_count!\"\n                FROM kb_group_meta gm\n                JOIN \"Project\" p ON p.id = gm.project_id AND p.\"deletedAt\" IS NULL\n                WHERE gm.kb_database_id = ANY($2)\n                  AND (\n                      p.\"userId\" = $1\n                      OR EXISTS (\n                          SELECT 1 FROM entity_access ea\n                          JOIN caller_sources cs ON cs.source_id = ea.source_id\n                          WHERE ea.entity_type = 'project' AND ea.entity_id::text = gm.project_id\n                      )\n                  )\n                ORDER BY gm.is_inbox_group DESC, p.name ASC\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "project_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "kb_database_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "parent_project_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "is_inbox_group",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 5,
+        "name": "icon",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 7,
+        "name": "updated_at",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 8,
+        "name": "record_count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "da52c13aeb097fe517df5a504019a2c575517ca4608503efd714159a2772959c"
+}

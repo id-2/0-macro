@@ -4,6 +4,6 @@
  * document_storage_service
  * OpenAPI spec version: 0.1.0
  */
-import type { SortDirection } from './sortDirection';
+import type { KbSortDirection } from './kbSortDirection';
 
-export type UpdateKbSmartGroupCommandSortDirection = null | SortDirection;
+export type UpdateKbSmartGroupCommandSortDirection = null | KbSortDirection;

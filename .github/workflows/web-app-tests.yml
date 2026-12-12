@@ -21,6 +21,7 @@ jobs:
       should_run: ${{ (inputs.base == '' || steps.filter.outputs.suite_changed == 'true' || steps.filter.outputs.should_run == 'true') && 'true' || 'false' }}
       i18n_changed: ${{ (inputs.base == '' || steps.filter.outputs.suite_changed == 'true' || steps.filter.outputs.i18n_changed == 'true') && 'true' || 'false' }}
       database_grid_changed: ${{ (inputs.base == '' || steps.filter.outputs.suite_changed == 'true' || steps.filter.outputs.database_grid_changed == 'true') && 'true' || 'false' }}
+      kb_changed: ${{ (inputs.base == '' || steps.filter.outputs.suite_changed == 'true' || steps.filter.outputs.kb_changed == 'true') && 'true' || 'false' }}
       pptx_changed: ${{ (inputs.base == '' || steps.filter.outputs.suite_changed == 'true' || steps.filter.outputs.pptx_changed == 'true') && 'true' || 'false' }}
     timeout-minutes: 10
     steps:
@@ -129,6 +130,11 @@ jobs:
               - 'apps/web/tests/ui/database/**'
               - 'apps/web/src/features/database/**'
               - 'apps/web/src/components/gantt/**'
+            kb_changed:
+              - 'apps/web/tests/kb/**'
+              - 'apps/web/src/features/kb/**'
+              - 'apps/web/src/features/command/kb-items*'
+              - 'apps/web/src/lib/service-clients/service-storage/kb.ts'
             pptx_changed:
               - 'apps/web/tests/engines/pptx/**'
               - 'apps/web/scripts/sandboxed-frame-bundle.ts'
@@ -452,6 +458,12 @@ jobs:
         run: |-
           bunx playwright install-deps chromium
           just test-database-browser
+        working-directory: apps/web
+      - name: KB Browser Tests
+        if: '!cancelled() && steps.browser_setup.outcome == ''success'' && needs.path-check.outputs.kb_changed == ''true'''
+        run: |-
+          bunx playwright install-deps chromium
+          just test-kb-browser
         working-directory: apps/web
       - name: Teardown Nix
         if: always()

@@ -7,6 +7,7 @@
 import type { UpdateKbSmartGroupCommandLimit } from './updateKbSmartGroupCommandLimit';
 import type { UpdateKbSmartGroupCommandName } from './updateKbSmartGroupCommandName';
 import type { UpdateKbSmartGroupCommandPredicate } from './updateKbSmartGroupCommandPredicate';
+import type { UpdateKbSmartGroupCommandRevision } from './updateKbSmartGroupCommandRevision';
 import type { UpdateKbSmartGroupCommandSort } from './updateKbSmartGroupCommandSort';
 import type { UpdateKbSmartGroupCommandSortDirection } from './updateKbSmartGroupCommandSortDirection';
 
@@ -19,6 +20,8 @@ export interface UpdateKbSmartGroupCommand {
   /** Optional new name. */
   name?: UpdateKbSmartGroupCommandName;
   predicate?: UpdateKbSmartGroupCommandPredicate;
+  /** Optional expected revision for optimistic concurrency control. */
+  revision?: UpdateKbSmartGroupCommandRevision;
   sort?: UpdateKbSmartGroupCommandSort;
   sortDirection?: UpdateKbSmartGroupCommandSortDirection;
 }

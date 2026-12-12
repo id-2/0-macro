@@ -11,8 +11,9 @@ use super::{
         CreateKbDatabaseCommand, CreateKbGroupCommand, CreateKbRecordCommand,
         CreateKbSmartGroupCommand, DEFAULT_KB_LIMIT, KbBootstrapResponse, KbDatabase, KbError,
         KbGroup, KbRecordDetail, KbRecordSummary, KbSearchQuery, KbSearchResult, KbSmartGroup,
-        KbSmartGroupRunResult, KbTag, MAX_KB_LIMIT, UpdateKbRecordCommand,
-        UpdateKbRecordTagsCommand, UpdateKbSmartGroupCommand, parse_kb_record_id,
+        KbSmartGroupRunResult, KbTag, MAX_KB_LIMIT, MAX_KB_PAYLOAD_BYTES, MAX_KB_TAG_BATCH,
+        UpdateKbRecordCommand, UpdateKbRecordTagsCommand, UpdateKbSmartGroupCommand,
+        parse_kb_record_id,
     },
     ports::{KbRepository, KbService},
 };
@@ -42,6 +43,51 @@ fn normalize_non_empty(value: &str, field: &str) -> Result<String, KbError> {
     Ok(trimmed.to_string())
 }
 
+fn validate_embedding(embedding: &[f32], field: &str) -> Result<(), KbError> {
+    if embedding.len() != 1536 {
+        return Err(KbError::BadRequest(format!(
+            "{field} must have exactly 1536 dimensions"
+        )));
+    }
+    if !embedding.iter().all(|v| v.is_finite()) {
+        return Err(KbError::BadRequest(format!(
+            "{field} must contain only finite floats"
+        )));
+    }
+    Ok(())
+}
+
+fn parse_search_query_tokens(raw_query: &str) -> (Option<String>, Vec<String>) {
+    let mut parsed_tags = Vec::new();
+    let mut text_terms = Vec::new();
+    for token in raw_query.split_whitespace() {
+        let lower = token.to_ascii_lowercase();
+        if let Some(rest) = lower.strip_prefix("tag:") {
+            let tag = rest.trim_matches(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'));
+            if !tag.is_empty() {
+                if !parsed_tags.iter().any(|t| t == tag) {
+                    parsed_tags.push(tag.to_string());
+                }
+                continue;
+            }
+        }
+        if text_terms.is_empty() && let Some(stripped) = lower.strip_prefix("kb:") {
+            let remainder = &token[3..];
+            if !stripped.is_empty() {
+                text_terms.push(remainder);
+            }
+            continue;
+        }
+        text_terms.push(token);
+    }
+    let clean_query = if text_terms.is_empty() {
+        None
+    } else {
+        Some(text_terms.join(" "))
+    };
+    (clean_query, parsed_tags)
+}
+
 impl<R: KbRepository> KbService for KbServiceImpl<R> {
     async fn bootstrap(&self, user_id: &str) -> Result<KbBootstrapResponse, KbError> {
         self.repo.bootstrap(user_id).await
@@ -55,7 +101,6 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
         cmd.name = normalize_non_empty(&cmd.name, "database name")?;
         let db = self.repo.create_database(user_id, &cmd).await?;
         tracing::info!(
-            actor_user_id = user_id,
             action = "kb.database.create",
             database_id = %db.id,
             "created kb database"
@@ -71,7 +116,6 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
         cmd.name = normalize_non_empty(&cmd.name, "group name")?;
         let group = self.repo.create_group(user_id, &cmd).await?;
         tracing::info!(
-            actor_user_id = user_id,
             action = "kb.group.create",
             database_id = %group.kb_database_id,
             group_id = %group.project_id,
@@ -85,18 +129,18 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
         user_id: &str,
         cmd: CreateKbRecordCommand,
     ) -> Result<KbRecordSummary, KbError> {
-        if let Some(embedding) = &cmd.embedding
-            && embedding.len() != 1536
-        {
-            return Err(KbError::BadRequest(
-                "embedding must have exactly 1536 dimensions".into(),
-            ));
+        if let Some(embedding) = &cmd.embedding {
+            validate_embedding(embedding, "embedding")?;
+        }
+        if cmd.tags.len() > MAX_KB_TAG_BATCH {
+            return Err(KbError::BadRequest(format!(
+                "too many tags (max {MAX_KB_TAG_BATCH})"
+            )));
         }
 
         let extracted = extract_payload(&cmd)?;
         let summary = self.repo.create_record(user_id, &cmd, &extracted).await?;
         tracing::info!(
-            actor_user_id = user_id,
             action = "kb.record.create",
             record_id = %summary.id,
             database_id = %summary.kb_database_id,
@@ -121,13 +165,19 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
         if let Some(name) = cmd.name.as_ref() {
             cmd.name = Some(normalize_non_empty(name, "record name")?);
         }
+        if let Some(content) = cmd.content.as_ref()
+            && content.len() > MAX_KB_PAYLOAD_BYTES
+        {
+            return Err(KbError::BadRequest(format!(
+                "content exceeds {MAX_KB_PAYLOAD_BYTES} bytes limit"
+            )));
+        }
         let mentions = cmd.content.as_deref().map(extract_document_mentions);
         let detail = self
             .repo
             .update_record(user_id, &document_id, &cmd, mentions.as_deref())
             .await?;
         tracing::info!(
-            actor_user_id = user_id,
             action = "kb.record.update",
             record_id = %detail.id,
             database_id = %detail.kb_database_id,
@@ -143,12 +193,17 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
         cmd: UpdateKbRecordTagsCommand,
     ) -> Result<Vec<KbTag>, KbError> {
         let document_id = parse_kb_record_id(id_or_uri)?;
+        let option_count = cmd.set_option_ids.as_ref().map_or(0, Vec::len);
+        if cmd.add.len() + cmd.remove.len() + option_count > MAX_KB_TAG_BATCH {
+            return Err(KbError::BadRequest(format!(
+                "too many tag operations in one request (max {MAX_KB_TAG_BATCH})"
+            )));
+        }
         let tags = self
             .repo
             .update_record_tags(user_id, &document_id, &cmd)
             .await?;
         tracing::info!(
-            actor_user_id = user_id,
             action = "kb.record.tag",
             record_id = %document_id,
             "updated kb record tags"
@@ -161,12 +216,8 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
         user_id: &str,
         mut query: KbSearchQuery,
     ) -> Result<KbSearchResult, KbError> {
-        if let Some(embedding) = &query.query_embedding
-            && embedding.len() != 1536
-        {
-            return Err(KbError::BadRequest(
-                "queryEmbedding must have exactly 1536 dimensions".into(),
-            ));
+        if let Some(embedding) = &query.query_embedding {
+            validate_embedding(embedding, "queryEmbedding")?;
         }
         query.limit = Some(clamp_limit(query.limit));
         query.file_types = query
@@ -175,6 +226,15 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
             .map(|ft| ft.trim().trim_start_matches('.').to_ascii_lowercase())
             .filter(|ft| !ft.is_empty())
             .collect();
+        if let Some(raw_q) = query.query.take() {
+            let (clean_q, inline_tags) = parse_search_query_tokens(&raw_q);
+            query.query = clean_q;
+            for t in inline_tags {
+                if !query.tag_names.iter().any(|existing| existing.eq_ignore_ascii_case(&t)) {
+                    query.tag_names.push(t);
+                }
+            }
+        }
         self.repo.search(user_id, &query).await
     }
 
@@ -194,7 +254,6 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
             .collect();
         let sg = self.repo.create_smart_group(user_id, &cmd).await?;
         tracing::info!(
-            actor_user_id = user_id,
             action = "kb.smart_group.create",
             smart_group_id = %sg.id,
             "created kb smart group"
@@ -239,7 +298,12 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
         cursor: Option<&str>,
     ) -> Result<KbSmartGroupRunResult, KbError> {
         self.repo
-            .run_smart_group(user_id, smart_group_id, clamp_limit(limit), cursor)
+            .run_smart_group(
+                user_id,
+                smart_group_id,
+                limit.map(|l| l.clamp(1, MAX_KB_LIMIT)),
+                cursor,
+            )
             .await
     }
 }

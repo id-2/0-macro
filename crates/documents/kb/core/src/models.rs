@@ -14,6 +14,15 @@ pub const DEFAULT_KB_LIMIT: i64 = 25;
 /// Maximum pagination limit for KB search and Smart Group runs.
 pub const MAX_KB_LIMIT: i64 = 100;
 
+/// Maximum decoded or UTF-8 payload byte size accepted for synchronous ingest (10 MiB).
+pub const MAX_KB_PAYLOAD_BYTES: usize = 10 * 1024 * 1024;
+
+/// Maximum encoded base64 character length accepted for synchronous binary capture.
+pub const MAX_KB_BASE64_LEN: usize = 14 * 1024 * 1024;
+
+/// Maximum number of tag names or option IDs allowed in a single tag mutation batch.
+pub const MAX_KB_TAG_BATCH: usize = 64;
+
 /// Kind discriminator stored inside `saved_view.config`.
 pub const KB_SMART_GROUP_KIND: &str = "kb_smart_group";
 
@@ -196,7 +205,7 @@ pub enum KbSortField {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, utoipa::ToSchema)]
 #[cfg_attr(feature = "ai_tools", derive(schemars::JsonSchema))]
 #[serde(rename_all = "lowercase")]
-pub enum SortDirection {
+pub enum KbSortDirection {
     /// Ascending order.
     Asc,
     /// Descending order.
@@ -307,7 +316,7 @@ pub struct KbSmartGroupConfig {
     pub sort: KbSortField,
     /// Sort direction.
     #[serde(default)]
-    pub sort_direction: SortDirection,
+    pub sort_direction: KbSortDirection,
     /// Result page size (clamped to `1..=100`, default `25`).
     #[serde(default = "default_limit")]
     pub limit: i64,
@@ -324,7 +333,7 @@ impl Default for KbSmartGroupConfig {
             version: 1,
             predicate: KbSmartGroupPredicate::default(),
             sort: KbSortField::Rank,
-            sort_direction: SortDirection::Desc,
+            sort_direction: KbSortDirection::Desc,
             limit: DEFAULT_KB_LIMIT,
         }
     }
@@ -634,7 +643,7 @@ pub struct UpdateKbRecordCommand {
     /// New title / name.
     #[serde(default)]
     pub name: Option<String>,
-    /// Destination Group `"Project"."id"` (`Some("")` or explicit null handled via `clear_group`).
+    /// Destination Group `"Project"."id"` to file or move the record into (use `clearGroup: true` to return to unfiled Inbox).
     #[serde(default)]
     pub group_id: Option<String>,
     /// Move back to database root / unfiled Inbox when true.
@@ -696,7 +705,7 @@ pub struct KbSearchQuery {
     pub sort: Option<KbSortField>,
     /// Sort direction.
     #[serde(default)]
-    pub sort_direction: Option<SortDirection>,
+    pub sort_direction: Option<KbSortDirection>,
     /// Page size (`1..=100`, default `25`).
     #[serde(default)]
     pub limit: Option<i64>,
@@ -722,7 +731,7 @@ pub struct CreateKbSmartGroupCommand {
     pub sort: KbSortField,
     /// Sort direction.
     #[serde(default)]
-    pub sort_direction: SortDirection,
+    pub sort_direction: KbSortDirection,
     /// Default page size (`1..=100`, default `25`).
     #[serde(default)]
     pub limit: Option<i64>,
@@ -746,10 +755,13 @@ pub struct UpdateKbSmartGroupCommand {
     pub sort: Option<KbSortField>,
     /// Optional sort direction.
     #[serde(default)]
-    pub sort_direction: Option<SortDirection>,
+    pub sort_direction: Option<KbSortDirection>,
     /// Optional limit (`1..=100`).
     #[serde(default)]
     pub limit: Option<i64>,
+    /// Optional expected revision for optimistic concurrency control.
+    #[serde(default)]
+    pub revision: Option<i64>,
 }
 
 /// Repository output from synchronous payload extraction before DB persistence.

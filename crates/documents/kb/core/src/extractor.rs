@@ -3,15 +3,20 @@
 #[cfg(test)]
 mod test;
 
+use std::io::Read as _;
+
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64_STANDARD};
+use flate2::read::ZlibDecoder;
 use sha2::{Digest, Sha256};
 
 use super::models::{
     CaptureSource, CreateKbRecordCommand, EmlParsedHeaders, ExtractedPayload, KB_URI_PREFIX,
-    KbError,
+    KbError, MAX_KB_BASE64_LEN, MAX_KB_PAYLOAD_BYTES,
 };
 
 const MAX_SNIPPET_CHARS: usize = 240;
+const MAX_EML_MULTIPART_DEPTH: usize = 8;
+const MAX_PDF_STREAM_BYTES: u64 = 4 * 1024 * 1024;
 
 /// Extract plain text, SHA-256, byte size, structured metadata, and `@links`
 /// from a KB record capture command.
@@ -97,11 +102,12 @@ pub fn extract_payload(cmd: &CreateKbRecordCommand) -> Result<ExtractedPayload, 
         }
     }
 
-    if resolved_title.trim().is_empty() {
+    if resolved_title.trim().is_empty() && cmd.document_id.is_none() {
         resolved_title = match cmd.capture_source {
             Some(CaptureSource::QuickCapture) => "quick-note.md".to_string(),
             Some(CaptureSource::WebClipper) => "clipped-page.md".to_string(),
             Some(CaptureSource::MailForward) => "forwarded-email.eml".to_string(),
+            _ if file_type.is_empty() => "untitled".to_string(),
             _ => format!("untitled.{file_type}"),
         };
     }
@@ -118,7 +124,23 @@ pub fn extract_payload(cmd: &CreateKbRecordCommand) -> Result<ExtractedPayload, 
     let byte_size = digest_input.len() as i64;
     let content_sha256 = sha256_hex(digest_input);
     let snippet = build_snippet(&extracted_text);
-    let mentioned_document_ids = extract_document_mentions(&extracted_text);
+    // Extract mentions from raw inputs before HTML stripping removes `<m-document-mention>` tags.
+    let mut mentioned_document_ids = Vec::new();
+    for src in [
+        cmd.html.as_deref(),
+        cmd.content.as_deref(),
+        cmd.raw_eml.as_deref(),
+        Some(extracted_text.as_str()),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        for id in extract_document_mentions(src) {
+            if !mentioned_document_ids.contains(&id) {
+                mentioned_document_ids.push(id);
+            }
+        }
+    }
 
     Ok(ExtractedPayload {
         name: resolved_title,
@@ -134,18 +156,49 @@ pub fn extract_payload(cmd: &CreateKbRecordCommand) -> Result<ExtractedPayload, 
 
 fn decode_raw_bytes(cmd: &CreateKbRecordCommand) -> Result<Vec<u8>, KbError> {
     if let Some(b64) = &cmd.content_base64 {
+        if b64.len() > MAX_KB_BASE64_LEN {
+            return Err(KbError::BadRequest(format!(
+                "contentBase64 exceeds {} bytes limit",
+                MAX_KB_PAYLOAD_BYTES
+            )));
+        }
         let cleaned: String = b64.chars().filter(|c| !c.is_whitespace()).collect();
-        return BASE64_STANDARD
+        let decoded = BASE64_STANDARD
             .decode(cleaned.as_bytes())
-            .map_err(|err| KbError::BadRequest(format!("invalid contentBase64: {err}")));
+            .map_err(|err| KbError::BadRequest(format!("invalid contentBase64: {err}")))?;
+        if decoded.len() > MAX_KB_PAYLOAD_BYTES {
+            return Err(KbError::BadRequest(format!(
+                "decoded payload exceeds {} bytes limit",
+                MAX_KB_PAYLOAD_BYTES
+            )));
+        }
+        return Ok(decoded);
     }
     if let Some(raw_eml) = &cmd.raw_eml {
+        if raw_eml.len() > MAX_KB_PAYLOAD_BYTES {
+            return Err(KbError::BadRequest(format!(
+                "rawEml exceeds {} bytes limit",
+                MAX_KB_PAYLOAD_BYTES
+            )));
+        }
         return Ok(raw_eml.as_bytes().to_vec());
     }
     if let Some(content) = &cmd.content {
+        if content.len() > MAX_KB_PAYLOAD_BYTES {
+            return Err(KbError::BadRequest(format!(
+                "content exceeds {} bytes limit",
+                MAX_KB_PAYLOAD_BYTES
+            )));
+        }
         return Ok(content.as_bytes().to_vec());
     }
     if let Some(html) = &cmd.html {
+        if html.len() > MAX_KB_PAYLOAD_BYTES {
+            return Err(KbError::BadRequest(format!(
+                "html exceeds {} bytes limit",
+                MAX_KB_PAYLOAD_BYTES
+            )));
+        }
         return Ok(html.as_bytes().to_vec());
     }
     Ok(Vec::new())
@@ -166,8 +219,14 @@ fn resolve_file_type_and_title(cmd: &CreateKbRecordCommand) -> (String, String) 
         .map(|(_, ext)| ext.trim().to_ascii_lowercase())
         .filter(|ext| !ext.is_empty() && ext.len() <= 16);
 
-    let file_type = if let Some(ft) = &cmd.file_type {
-        ft.trim().trim_start_matches('.').to_ascii_lowercase()
+    let explicit_ft = cmd
+        .file_type
+        .as_deref()
+        .map(|ft| ft.trim().trim_start_matches('.').to_ascii_lowercase())
+        .filter(|ft| !ft.is_empty());
+
+    let file_type = if let Some(ft) = explicit_ft {
+        ft
     } else if cmd.raw_eml.is_some()
         || matches!(cmd.capture_source, Some(CaptureSource::MailForward))
     {
@@ -231,7 +290,7 @@ pub fn parse_eml(raw: &str, cmd: &CreateKbRecordCommand) -> EmlParsedHeaders {
         }
     }
 
-    let (body_text, body_html) = extract_eml_body(body_block, &content_type, &transfer_encoding);
+    let (body_text, body_html) = extract_eml_body(body_block, &content_type, &transfer_encoding, 0);
     let final_body = if body_text.trim().is_empty() {
         cmd.content.clone().unwrap_or_default()
     } else {
@@ -253,8 +312,11 @@ fn extract_eml_body(
     body_block: &str,
     content_type: &str,
     transfer_encoding: &str,
+    depth: usize,
 ) -> (String, Option<String>) {
-    if let Some(boundary) = extract_boundary(content_type) {
+    if depth < MAX_EML_MULTIPART_DEPTH
+        && let Some(boundary) = extract_boundary(content_type)
+    {
         let marker = format!("--{boundary}");
         let mut plain_part: Option<String> = None;
         let mut html_part: Option<String> = None;
@@ -267,22 +329,45 @@ fn extract_eml_body(
             let Some((p_headers, p_body)) = trimmed.split_once("\n\n") else {
                 continue;
             };
+            let mut unfolded = Vec::<String>::new();
+            for line in p_headers.lines() {
+                if (line.starts_with(' ') || line.starts_with('\t')) && !unfolded.is_empty() {
+                    if let Some(last) = unfolded.last_mut() {
+                        last.push(' ');
+                        last.push_str(line.trim());
+                    }
+                } else {
+                    unfolded.push(line.to_string());
+                }
+            }
             let mut p_ct = String::new();
             let mut p_enc = String::new();
-            for line in p_headers.lines() {
+            for line in unfolded {
                 if let Some((k, v)) = line.split_once(':') {
                     match k.trim().to_ascii_lowercase().as_str() {
-                        "content-type" => p_ct = v.trim().to_ascii_lowercase(),
+                        "content-type" => p_ct = v.trim().to_string(),
                         "content-transfer-encoding" => p_enc = v.trim().to_ascii_lowercase(),
                         _ => {}
                     }
                 }
             }
-            let decoded = decode_part_body(p_body.trim_end(), &p_enc);
-            if p_ct.contains("text/plain") && plain_part.is_none() {
-                plain_part = Some(decoded);
-            } else if p_ct.contains("text/html") && html_part.is_none() {
-                html_part = Some(decoded);
+            let p_ct_lower = p_ct.to_ascii_lowercase();
+            if p_ct_lower.contains("multipart/") {
+                let (nested_plain, nested_html) =
+                    extract_eml_body(p_body.trim_end(), &p_ct, &p_enc, depth + 1);
+                if plain_part.is_none() && !nested_plain.trim().is_empty() {
+                    plain_part = Some(nested_plain);
+                }
+                if html_part.is_none() && nested_html.is_some() {
+                    html_part = nested_html;
+                }
+            } else {
+                let decoded = decode_part_body(p_body.trim_end(), &p_enc);
+                if p_ct_lower.contains("text/plain") && plain_part.is_none() {
+                    plain_part = Some(decoded);
+                } else if p_ct_lower.contains("text/html") && html_part.is_none() {
+                    html_part = Some(decoded);
+                }
             }
         }
 
@@ -308,7 +393,10 @@ fn extract_boundary(content_type: &str) -> Option<String> {
         if let Some((k, v)) = trimmed.split_once('=')
             && k.trim().eq_ignore_ascii_case("boundary")
         {
-            return Some(v.trim().trim_matches('"').to_string());
+            let boundary = v.trim().trim_matches('"').trim();
+            if !boundary.is_empty() {
+                return Some(boundary.to_string());
+            }
         }
     }
     None
@@ -357,22 +445,12 @@ const fn hex_val(b: u8) -> Option<u8> {
     }
 }
 
-/// Extract readable literal strings from uncompressed PDF content streams or
-/// fall back to printable ASCII/UTF-8 runs plus explicit override content.
-pub fn extract_pdf_text(bytes: &[u8], explicit_content: Option<&str>) -> String {
-    if let Some(explicit) = explicit_content
-        && !explicit.trim().is_empty()
-    {
-        return explicit.trim().to_string();
-    }
-
-    let lossy = String::from_utf8_lossy(bytes);
-    let mut literals = Vec::new();
+fn extract_pdf_paren_literals(text: &str, literals: &mut Vec<String>) {
     let mut in_paren = false;
     let mut escaped = false;
     let mut current = String::new();
 
-    for ch in lossy.chars() {
+    for ch in text.chars() {
         if !in_paren {
             if ch == '(' {
                 in_paren = true;
@@ -402,6 +480,53 @@ pub fn extract_pdf_text(bytes: &[u8], explicit_content: Option<&str>) -> String 
             other if !other.is_control() || other == ' ' => current.push(other),
             _ => {}
         }
+    }
+}
+
+fn decompress_flate_pdf_streams(bytes: &[u8]) -> Vec<String> {
+    let mut outputs = Vec::new();
+    let mut pos = 0usize;
+    while let Some(rel) = bytes[pos..].windows(6).position(|w| w == b"stream") {
+        let mut s = pos + rel + 6;
+        if bytes.get(s) == Some(&b'\r') {
+            s += 1;
+        }
+        if bytes.get(s) == Some(&b'\n') {
+            s += 1;
+        }
+        let Some(end_rel) = bytes[s..].windows(9).position(|w| w == b"endstream") else {
+            break;
+        };
+        let raw_stream = &bytes[s..s + end_rel];
+        let trimmed_stream = raw_stream.strip_suffix(b"\n").unwrap_or(raw_stream);
+        let trimmed_stream = trimmed_stream.strip_suffix(b"\r").unwrap_or(trimmed_stream);
+        let mut decoder = ZlibDecoder::new(trimmed_stream).take(MAX_PDF_STREAM_BYTES);
+        let mut decoded = Vec::new();
+        if decoder.read_to_end(&mut decoded).is_ok() && !decoded.is_empty() {
+            outputs.push(String::from_utf8_lossy(&decoded).into_owned());
+        }
+        pos = s + end_rel + 9;
+    }
+    outputs
+}
+
+/// Extract readable literal strings from uncompressed or `FlateDecode`-compressed PDF
+/// content streams, falling back to printable ASCII/UTF-8 runs plus explicit override content.
+pub fn extract_pdf_text(bytes: &[u8], explicit_content: Option<&str>) -> String {
+    if let Some(explicit) = explicit_content
+        && !explicit.trim().is_empty()
+    {
+        return explicit.trim().to_string();
+    }
+
+    let mut literals = Vec::new();
+    for decompressed in decompress_flate_pdf_streams(bytes) {
+        extract_pdf_paren_literals(&decompressed, &mut literals);
+    }
+
+    let lossy = String::from_utf8_lossy(bytes);
+    if literals.is_empty() {
+        extract_pdf_paren_literals(&lossy, &mut literals);
     }
 
     if !literals.is_empty() {
@@ -468,12 +593,12 @@ pub fn strip_html_tags(html: &str) -> String {
     }
 
     out.trim()
-        .replace("&amp;", "&")
         .replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&quot;", "\"")
         .replace("&#39;", "'")
         .replace("&nbsp;", " ")
+        .replace("&amp;", "&")
 }
 
 /// Extract referenced document IDs from `<m-document-mention id="...">` tags

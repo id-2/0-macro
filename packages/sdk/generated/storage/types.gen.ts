@@ -6719,7 +6719,7 @@ export type CreateKbSmartGroupCommand = {
     /**
      * Sort direction.
      */
-    sortDirection?: SortDirection;
+    sortDirection?: KbSortDirection;
 };
 
 /**
@@ -17635,7 +17635,7 @@ export type KbSearchQuery = {
      */
     queryEmbedding?: Array<number> | null;
     sort?: null | KbSortField;
-    sortDirection?: null | SortDirection;
+    sortDirection?: null | KbSortDirection;
     /**
      * Optional case-insensitive tag name filters.
      */
@@ -17767,7 +17767,7 @@ export type KbSmartGroupConfig = {
     /**
      * Sort direction.
      */
-    sortDirection?: SortDirection;
+    sortDirection?: KbSortDirection;
     /**
      * Schema version (`1`).
      */
@@ -17826,6 +17826,11 @@ export type KbSmartGroupRunResult = {
      */
     totalCount: number;
 };
+
+/**
+ * Sort direction for KB search and Smart Group execution.
+ */
+export type KbSortDirection = 'asc' | 'desc';
 
 /**
  * Sort column for KB search and Smart Group execution.
@@ -31069,7 +31074,7 @@ export type UpdateKbRecordCommand = {
      */
     content?: string | null;
     /**
-     * Destination Group `"Project"."id"` (`Some("")` or explicit null handled via `clear_group`).
+     * Destination Group `"Project"."id"` to file or move the record into (use `clearGroup: true` to return to unfiled Inbox).
      */
     groupId?: string | null;
     inboxState?: null | InboxState;
@@ -31111,8 +31116,12 @@ export type UpdateKbSmartGroupCommand = {
      */
     name?: string | null;
     predicate?: null | KbSmartGroupPredicate;
+    /**
+     * Optional expected revision for optimistic concurrency control.
+     */
+    revision?: number | null;
     sort?: null | KbSortField;
-    sortDirection?: null | SortDirection;
+    sortDirection?: null | KbSortDirection;
 };
 
 /**

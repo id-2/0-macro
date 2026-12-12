@@ -1,6 +1,7 @@
 import type { KbDatabase as KbDatabaseDto } from '../../../generated/storage/types.gen';
-import { unwrap } from '../../utils';
+import { RoxNotFoundError, unwrap } from '../../utils';
 import type { RoxClient } from '../../utils/client';
+import { rejectUnknownOptions } from '../../utils/options';
 import { RoxEntity } from '../entity';
 import { Project } from '../projects/project';
 import type { Team } from '../teams/team';
@@ -26,6 +27,12 @@ export interface CreateKbGroupOptions {
   /** Optional icon identifier. */
   icon?: string;
 }
+
+const CREATE_GROUP_KEYS: Record<keyof CreateKbGroupOptions, true> = {
+  name: true,
+  parentGroup: true,
+  icon: true,
+};
 
 /** A Knowledge Base database container backed by a root Rox Project. */
 export class KbDatabase extends RoxEntity<KbDatabaseDto> {
@@ -56,7 +63,7 @@ export class KbDatabase extends RoxEntity<KbDatabaseDto> {
   protected async fetch(): Promise<KbDatabaseDto> {
     const boot = unwrap(await this.client.storage.kbBootstrap());
     const found = boot.databases.find((db) => db.id === this.id);
-    if (!found) throw new Error(`KB database not found: ${this.id}`);
+    if (!found) throw new RoxNotFoundError(`KB database not found: ${this.id}`);
     return found;
   }
 
@@ -91,6 +98,7 @@ export class KbDatabase extends RoxEntity<KbDatabaseDto> {
    * @write
    */
   async createGroup(opts: CreateKbGroupOptions): Promise<KbGroup> {
+    rejectUnknownOptions('KbDatabase.createGroup', opts, CREATE_GROUP_KEYS);
     const dto = unwrap(
       await this.client.storage.kbCreateGroup({
         body: {

@@ -8,6 +8,7 @@ import type { CreateKbRecordCommand } from '@service-storage/generated/schemas/c
 import type { KbBootstrapResponse } from '@service-storage/generated/schemas/kbBootstrapResponse';
 import type { KbRecordDetail } from '@service-storage/generated/schemas/kbRecordDetail';
 import type { KbSearchResult } from '@service-storage/generated/schemas/kbSearchResult';
+import type { KbSmartGroupPredicate } from '@service-storage/generated/schemas/kbSmartGroupPredicate';
 import type { KbSortField } from '@service-storage/generated/schemas/kbSortField';
 import type { UpdateKbRecordCommand } from '@service-storage/generated/schemas/updateKbRecordCommand';
 import type { UpdateKbRecordTagsCommand } from '@service-storage/generated/schemas/updateKbRecordTagsCommand';
@@ -19,6 +20,9 @@ import type {
 } from '@service-storage/kb';
 import { queryOptions, useMutation, useQuery } from '@tanstack/solid-query';
 import type { Accessor } from 'solid-js';
+import { kbKeys, type KbScope } from './keys';
+
+export { kbKeys, type KbScope };
 
 /** Execute a KB search query from feature queries or command palette. */
 export function searchKbRecords(
@@ -28,32 +32,8 @@ export function searchKbRecords(
   return throwOnErr(() => storageServiceClient.kb.search(body, signal));
 }
 
-export type KbScope =
-  | { kind: 'inbox' }
-  | { kind: 'database'; databaseId: string }
-  | { kind: 'group'; groupId: string; databaseId: string }
-  | { kind: 'smartGroup'; smartGroupId: string }
-  | { kind: 'tag'; tagName: string };
-
-export const kbKeys = {
-  all: ['kb'] as const,
-  bootstrap: (accountId: string | undefined) =>
-    ['kb', 'bootstrap', accountId] as const,
-  records: (
-    accountId: string | undefined,
-    params: {
-      scope: KbScope;
-      query: string;
-      sort: KbSortField;
-      sortDirection: KbSortDirection;
-    }
-  ) => ['kb', 'records', accountId, params] as const,
-  detail: (accountId: string | undefined, recordId: string | undefined) =>
-    ['kb', 'detail', accountId, recordId] as const,
-};
-
-function invalidateKbAll() {
-  return queryClient.invalidateQueries({ queryKey: kbKeys.all });
+export function invalidateKbAll() {
+  return queryClient.invalidateQueries({ queryKey: kbKeys._def });
 }
 
 function kbBootstrapQueryOptions(
@@ -61,7 +41,7 @@ function kbBootstrapQueryOptions(
   enabled: boolean
 ) {
   return queryOptions<KbBootstrapResponse>({
-    queryKey: kbKeys.bootstrap(accountId),
+    queryKey: kbKeys.bootstrap(accountId).queryKey,
     enabled: enabled && Boolean(accountId),
     queryFn: ({ signal }) =>
       throwOnErr(() => storageServiceClient.kb.bootstrap(signal)),
@@ -82,6 +62,8 @@ function kbRecordsQueryOptions(
   query: string,
   sort: KbSortField,
   sortDirection: KbSortDirection,
+  cursor: string | null,
+  smartGroupPredicate: KbSmartGroupPredicate | null | undefined,
   enabled: boolean
 ) {
   return queryOptions<KbSearchResult>({
@@ -90,14 +72,16 @@ function kbRecordsQueryOptions(
       query,
       sort,
       sortDirection,
-    }),
+      cursor,
+    }).queryKey,
     enabled: enabled && Boolean(accountId),
+    placeholderData: (previousData) => previousData,
     queryFn: async ({ signal }): Promise<KbSearchResult> => {
       if (scope.kind === 'smartGroup' && query.length === 0) {
         const result = await throwOnErr(() =>
           storageServiceClient.kb.runSmartGroup(
             scope.smartGroupId,
-            { limit: 100 },
+            { limit: 100, cursor },
             signal
           )
         );
@@ -108,16 +92,42 @@ function kbRecordsQueryOptions(
         };
       }
 
+      if (scope.kind === 'smartGroup') {
+        const pred = smartGroupPredicate;
+        const combinedQuery = [pred?.query?.trim(), query]
+          .filter(Boolean)
+          .join(' ');
+        const searchBody: KbSearchPayload = {
+          query: combinedQuery || null,
+          databaseId: pred?.databaseId ?? null,
+          groupId: pred?.groupId ?? null,
+          inboxState: pred?.inboxState ?? null,
+          fileTypes: pred?.fileTypes,
+          tagNames: pred?.tagNames,
+          tagOptionIds: pred?.tagOptionIds,
+          sort,
+          sortDirection,
+          limit: 50,
+          cursor,
+        };
+        return await searchKbRecords(searchBody, signal);
+      }
+
+      const resolvedDatabaseId =
+        scope.kind === 'database'
+          ? scope.databaseId || null
+          : scope.kind === 'group'
+            ? scope.databaseId || null
+            : null;
+
       const searchBody: KbSearchPayload = {
         query: query || null,
         sort,
         sortDirection,
         limit: 50,
+        cursor,
         inboxState: scope.kind === 'inbox' ? 'inbox' : null,
-        databaseId:
-          scope.kind === 'database' || scope.kind === 'group'
-            ? scope.databaseId
-            : null,
+        databaseId: resolvedDatabaseId,
         groupId: scope.kind === 'group' ? scope.groupId : null,
         tagNames: scope.kind === 'tag' ? [scope.tagName] : undefined,
       };
@@ -132,6 +142,8 @@ export function useKbRecordsQuery(params: {
   query: Accessor<string>;
   sort: Accessor<KbSortField>;
   sortDirection: Accessor<KbSortDirection>;
+  cursor?: Accessor<string | null>;
+  smartGroupPredicate?: Accessor<KbSmartGroupPredicate | null | undefined>;
   enabled?: Accessor<boolean>;
 }) {
   const account = useQueryAccount();
@@ -142,6 +154,8 @@ export function useKbRecordsQuery(params: {
       params.query().trim(),
       params.sort(),
       params.sortDirection(),
+      params.cursor?.() ?? null,
+      params.smartGroupPredicate?.(),
       params.enabled?.() ?? true
     )
   );
@@ -152,7 +166,7 @@ function kbRecordDetailQueryOptions(
   id: string | undefined
 ) {
   return queryOptions<KbRecordDetail>({
-    queryKey: kbKeys.detail(accountId, id),
+    queryKey: kbKeys.detail(accountId, id).queryKey,
     enabled: Boolean(accountId) && Boolean(id),
     queryFn: ({ signal }) => {
       if (!id) throw new Error('Missing KB record id');

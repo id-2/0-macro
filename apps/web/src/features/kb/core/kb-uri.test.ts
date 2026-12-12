@@ -33,8 +33,23 @@ describe('kb-uri', () => {
     expect(parseKbUri('hexagonal architecture')).toEqual({ kind: 'empty' });
   });
 
-  it('formats byte sizes cleanly', () => {
-    expect(formatByteSize(512)).toBe('512 B');
-    expect(formatByteSize(2048)).toBe('2.0 KB');
+  it('formats byte sizes cleanly via localized Intl.NumberFormat', () => {
+    expect(formatByteSize(512, 'en')).toBe(
+      new Intl.NumberFormat('en', {
+        style: 'unit',
+        unit: 'byte',
+        unitDisplay: 'short',
+        maximumFractionDigits: 0,
+      }).format(512)
+    );
+    expect(formatByteSize(2048, 'en')).toBe('2.0 kB');
+    expect(formatByteSize(512, 'ru')).toBe(
+      new Intl.NumberFormat('ru', {
+        style: 'unit',
+        unit: 'byte',
+        unitDisplay: 'short',
+        maximumFractionDigits: 0,
+      }).format(512)
+    );
   });
 });

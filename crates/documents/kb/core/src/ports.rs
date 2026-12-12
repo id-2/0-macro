@@ -99,7 +99,7 @@ pub trait KbRepository: Send + Sync + 'static {
         &self,
         user_id: &str,
         smart_group_id: Uuid,
-        limit: i64,
+        limit: Option<i64>,
         cursor: Option<&str>,
     ) -> impl Future<Output = Result<KbSmartGroupRunResult, KbError>> + Send;
 }

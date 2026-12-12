@@ -1,10 +1,14 @@
 //! Axum HTTP router for `/kb/v1` Knowledge Base endpoints.
 
+#[cfg(test)]
+mod test;
+
 use std::sync::Arc;
 
+use agent_attribution::context::{SharingRefused, refuse_sharing};
 use axum::{
     Json, Router,
-    extract::{FromRef, Path, State},
+    extract::{DefaultBodyLimit, FromRef, Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
     routing::{delete, get, patch, post},
@@ -60,37 +64,63 @@ impl<S, Auth> FromRef<KbRouterState<S, Auth>> for RoxAuthorizationState<Auth> {
     }
 }
 
-/// Newtype wrapper mapping domain [`KbError`] into HTTP status codes and JSON error bodies.
+/// Maximum HTTP request body size allowed for `POST /kb/v1/records` (16 MiB to cover 10 MiB payloads encoded as base64).
+const MAX_KB_RECORD_HTTP_BODY_BYTES: usize = 16 * 1024 * 1024;
+
+/// Newtype wrapper mapping domain [`KbError`] or sharing refusal into HTTP status codes and JSON error bodies.
 #[derive(Debug)]
-pub struct KbHttpError(pub KbError);
+pub enum KbHttpError {
+    /// Domain error from KB service.
+    Domain(KbError),
+    /// Scoped agent attempted a disallowed sharing mutation.
+    SharingRefused(SharingRefused),
+}
 
 impl std::fmt::Display for KbHttpError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        std::fmt::Display::fmt(&self.0, f)
+        match self {
+            Self::Domain(err) => std::fmt::Display::fmt(err, f),
+            Self::SharingRefused(err) => std::fmt::Display::fmt(err, f),
+        }
     }
 }
 
 impl From<KbError> for KbHttpError {
     fn from(value: KbError) -> Self {
-        Self(value)
+        Self::Domain(value)
+    }
+}
+
+impl From<SharingRefused> for KbHttpError {
+    fn from(value: SharingRefused) -> Self {
+        Self::SharingRefused(value)
     }
 }
 
 impl IntoResponse for KbHttpError {
     fn into_response(self) -> Response {
-        let status = match &self.0 {
-            KbError::NotFound => StatusCode::NOT_FOUND,
-            KbError::Unauthorized => StatusCode::FORBIDDEN,
-            KbError::BadRequest(_) => StatusCode::BAD_REQUEST,
-            KbError::Conflict(_) => StatusCode::CONFLICT,
-            KbError::Internal(err) => {
-                tracing::error!(error = ?err, "kb endpoint internal error");
-                StatusCode::INTERNAL_SERVER_ERROR
-            }
-        };
-        let message = match &self.0 {
-            KbError::Internal(_) => "internal knowledge base error".to_string(),
-            other => other.to_string(),
+        let (status, message) = match self {
+            Self::SharingRefused(_) => (StatusCode::FORBIDDEN, SharingRefused::MESSAGE.to_string()),
+            Self::Domain(err) => match err {
+                KbError::NotFound => (StatusCode::NOT_FOUND, err.to_string()),
+                KbError::Unauthorized => (StatusCode::FORBIDDEN, err.to_string()),
+                KbError::BadRequest(msg) => {
+                    let status = if msg == SharingRefused::MESSAGE {
+                        StatusCode::FORBIDDEN
+                    } else {
+                        StatusCode::BAD_REQUEST
+                    };
+                    (status, msg)
+                }
+                KbError::Conflict(msg) => (StatusCode::CONFLICT, msg),
+                KbError::Internal(internal) => {
+                    tracing::error!(error = ?internal, "kb endpoint internal error");
+                    (
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "internal knowledge base error".to_string(),
+                    )
+                }
+            },
         };
         (
             status,
@@ -133,7 +163,11 @@ where
         .route("/bootstrap", get(bootstrap_handler::<S, Auth>))
         .route("/databases", post(create_database_handler::<S, Auth>))
         .route("/groups", post(create_group_handler::<S, Auth>))
-        .route("/records", post(create_record_handler::<S, Auth>))
+        .route(
+            "/records",
+            post(create_record_handler::<S, Auth>)
+                .layer(DefaultBodyLimit::max(MAX_KB_RECORD_HTTP_BODY_BYTES)),
+        )
         .route("/records/{id}", get(get_record_handler::<S, Auth>))
         .route("/records/{id}", patch(update_record_handler::<S, Auth>))
         .route(
@@ -210,6 +244,7 @@ where
     S: KbService,
     Auth: RoxAuthorizationService,
 {
+    refuse_sharing(body.team_id.is_some())?;
     let res = state
         .service
         .create_database(user.authorization.user.rox_user_id.as_ref(), body)
@@ -443,6 +478,7 @@ where
     S: KbService,
     Auth: RoxAuthorizationService,
 {
+    refuse_sharing(body.shared_team_id.is_some())?;
     let res = state
         .service
         .create_smart_group(user.authorization.user.rox_user_id.as_ref(), body)

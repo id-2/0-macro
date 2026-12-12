@@ -1,10 +1,21 @@
 //! Database access and transactional helper functions for [`super::PgKbRepo`].
 
+use agent_attribution::context::SharingRefused;
 use chrono::Utc;
+use entity_access_db_utils::{AccessLevel, EntityAccessSourceType, EntityType};
 use sqlx::{Postgres, Transaction};
 use uuid::Uuid;
 
 use kb_core::models::{KbDatabase, KbError};
+
+pub(super) fn map_sqlx_error(err: sqlx::Error) -> KbError {
+    if let sqlx::Error::InvalidArgument(ref msg) = err
+        && msg == SharingRefused::MESSAGE
+    {
+        return KbError::Unauthorized;
+    }
+    KbError::Internal(err.into())
+}
 
 pub(super) async fn ensure_default_inbox_tx(
     tx: &mut Transaction<'_, Postgres>,
@@ -54,18 +65,16 @@ pub(super) async fn ensure_default_inbox_tx(
 
     let root_project_uuid =
         Uuid::parse_str(&root_project_id).map_err(|e| KbError::Internal(e.into()))?;
-    sqlx::query!(
-        r#"
-        INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level)
-        VALUES ($1, 'project', $2, 'user'::entity_access_source_type, 'owner'::"AccessLevel")
-        ON CONFLICT DO NOTHING
-        "#,
-        root_project_uuid,
-        user_id
+    entity_access_db_utils::insert_entity_access_row(
+        tx,
+        &root_project_uuid,
+        EntityType::Project,
+        user_id,
+        EntityAccessSourceType::User,
+        AccessLevel::Owner,
     )
-    .execute(&mut **tx)
     .await
-    .map_err(anyhow::Error::from)?;
+    .map_err(map_sqlx_error)?;
 
     let inserted = sqlx::query!(
         r#"
@@ -84,6 +93,13 @@ pub(super) async fn ensure_default_inbox_tx(
     .map_err(anyhow::Error::from)?;
 
     if inserted.rows_affected() == 0 {
+        sqlx::query!(
+            r#"DELETE FROM entity_access WHERE entity_type = 'project' AND entity_id = $1"#,
+            root_project_uuid
+        )
+        .execute(&mut **tx)
+        .await
+        .map_err(anyhow::Error::from)?;
         sqlx::query!(r#"DELETE FROM "Project" WHERE id = $1"#, &root_project_id)
             .execute(&mut **tx)
             .await
@@ -244,6 +260,128 @@ pub(super) async fn check_document_edit_tx(
     .await
     .map_err(anyhow::Error::from)?;
     Ok(allowed)
+}
+
+pub(super) async fn check_document_any_edit_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: &str,
+    document_id: &str,
+) -> Result<bool, KbError> {
+    let allowed = sqlx::query_scalar!(
+        r#"
+        WITH caller_sources AS (
+            SELECT $1::text AS source_id
+            UNION ALL
+            SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1
+            UNION ALL
+            SELECT cp.channel_id::text FROM comms_channel_participants cp
+            WHERE cp.user_id = $1 AND cp.left_at IS NULL
+        )
+        SELECT EXISTS (
+            SELECT 1
+            FROM "Document" d
+            WHERE d.id = $2
+              AND d."deletedAt" IS NULL
+              AND (
+                  d.owner = $1
+                  OR EXISTS (
+                      SELECT 1
+                      FROM entity_access ea
+                      JOIN caller_sources cs ON cs.source_id = ea.source_id
+                      WHERE ea.entity_type = 'document'
+                        AND ea.entity_id::text = d.id
+                        AND ea.access_level IN ('edit'::"AccessLevel", 'owner'::"AccessLevel")
+                  )
+                  OR (
+                      d."projectId" IS NOT NULL
+                      AND (
+                          EXISTS (
+                              SELECT 1 FROM "Project" p
+                              WHERE p.id = d."projectId"
+                                AND p."userId" = $1
+                                AND p."deletedAt" IS NULL
+                          )
+                          OR EXISTS (
+                              SELECT 1
+                              FROM entity_access ea
+                              JOIN caller_sources cs ON cs.source_id = ea.source_id
+                              WHERE ea.entity_type = 'project'
+                                AND ea.entity_id::text = d."projectId"
+                                AND ea.access_level IN ('edit'::"AccessLevel", 'owner'::"AccessLevel")
+                          )
+                      )
+                  )
+              )
+        ) AS "allowed!"
+        "#,
+        user_id,
+        document_id
+    )
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(anyhow::Error::from)?;
+    Ok(allowed)
+}
+
+pub(super) async fn check_document_owner_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: &str,
+    document_id: &str,
+) -> Result<bool, KbError> {
+    let is_owner = sqlx::query_scalar!(
+        r#"
+        WITH caller_sources AS (
+            SELECT $1::text AS source_id
+            UNION ALL
+            SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1
+            UNION ALL
+            SELECT cp.channel_id::text FROM comms_channel_participants cp
+            WHERE cp.user_id = $1 AND cp.left_at IS NULL
+        )
+        SELECT EXISTS (
+            SELECT 1
+            FROM "Document" d
+            WHERE d.id = $2
+              AND d."deletedAt" IS NULL
+              AND (
+                  d.owner = $1
+                  OR EXISTS (
+                      SELECT 1
+                      FROM entity_access ea
+                      JOIN caller_sources cs ON cs.source_id = ea.source_id
+                      WHERE ea.entity_type = 'document'
+                        AND ea.entity_id::text = d.id
+                        AND ea.access_level = 'owner'::"AccessLevel"
+                  )
+                  OR (
+                      d."projectId" IS NOT NULL
+                      AND (
+                          EXISTS (
+                              SELECT 1 FROM "Project" p
+                              WHERE p.id = d."projectId"
+                                AND p."userId" = $1
+                                AND p."deletedAt" IS NULL
+                          )
+                          OR EXISTS (
+                              SELECT 1
+                              FROM entity_access ea
+                              JOIN caller_sources cs ON cs.source_id = ea.source_id
+                              WHERE ea.entity_type = 'project'
+                                AND ea.entity_id::text = d."projectId"
+                                AND ea.access_level = 'owner'::"AccessLevel"
+                          )
+                      )
+                  )
+              )
+        ) AS "is_owner!"
+        "#,
+        user_id,
+        document_id
+    )
+    .fetch_one(&mut **tx)
+    .await
+    .map_err(anyhow::Error::from)?;
+    Ok(is_owner)
 }
 
 pub(super) async fn sync_outbound_mentions_tx(

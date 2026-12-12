@@ -8,6 +8,7 @@ version = "0.1.0"
 ai_tools = ["dep:ai_toolset", "dep:async-trait", "dep:schemars", "kb_core/ai_tools"]
 
 [dependencies]
+agent_attribution = { workspace = true }
 ai_toolset = { workspace = true, optional = true }
 async-trait = { workspace = true, optional = true }
 axum = { workspace = true }
@@ -25,8 +26,12 @@ uuid = { workspace = true, features = ["serde", "v7"] }
 workspace-hack = { version = "0.1", path = "../../../workspace_hack" }
 
 [dev-dependencies]
+anyhow = { workspace = true }
+chrono = { workspace = true }
 http-body-util = { workspace = true }
 kb_outbound = { workspace = true, features = ["postgres"] }
+model_user = { workspace = true }
+rootcause = { workspace = true }
 rox_db_migrator = { workspace = true }
 sqlx = { workspace = true }
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }

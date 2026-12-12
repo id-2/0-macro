@@ -1158,13 +1158,15 @@ without a token) leaves the forwarder as it is, with a warning.
 
 ## Knowledge Base Phase 1 verification and benchmark
 
-Run the live PostgreSQL integration tests (including the 10,000-record seed and single-query FTS benchmark, `p95 < 400ms`), AI toolset authorization tests, SDK generation checks, and the browser E2E suite against your local Postgres instance (`postgres://user:password@localhost:5432/roxdb`):
+Run the live PostgreSQL integration tests (including the 10,000-record seed and single-query FTS benchmark, `p95 < 400ms`), AI toolset authorization tests, SDK generation checks, and the browser E2E suite against your local Postgres instance:
 
 ```bash
+export DATABASE_URL="${DATABASE_URL:-postgres://user:password@localhost:5432/roxdb}"
+
 # Rust migration check & integration tests (incl. 10k benchmark & negative ACL tests)
 sqlx migrate run --source crates/rox_db/rox_db_client/migrations --database-url "$DATABASE_URL"
-DATABASE_URL="postgres://user:password@localhost:5432/roxdb" cargo test -p model_file_type -p kb_core -p kb_inbound -p kb_outbound --all-features
-DATABASE_URL="postgres://user:password@localhost:5432/roxdb" cargo test -p agent_tools --lib
+cargo test -p model_file_type -p kb_core -p kb_inbound -p kb_outbound --all-features
+cargo test -p agent_tools --lib
 
 # TypeScript SDK type check and unit tests
 bun run --cwd packages/sdk check && bun test packages/sdk/src/entities/kb/kb.test.ts

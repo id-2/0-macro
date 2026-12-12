@@ -25,6 +25,7 @@ test.describe('Knowledge Base Phase 1 End-to-End', () => {
     });
     page.on('response', (res) => {
       if (res.status() >= 400) {
+        errors.push(`HTTP ${res.status()} ${res.url()}`);
         console.error('[kb-e2e http]', res.status(), res.url());
       }
     });
@@ -297,6 +298,7 @@ test.describe('Knowledge Base Phase 1 End-to-End', () => {
     });
     page.on('response', (res) => {
       if (res.status() >= 400) {
+        errors.push(`HTTP ${res.status()} ${res.url()}`);
         console.error('[kb-e2e http]', res.status(), res.url());
       }
     });

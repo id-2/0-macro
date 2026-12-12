@@ -19,7 +19,6 @@ import type { KbSmartGroupRunResult } from '@service-storage/generated/schemas/k
 import type { KbTag } from '@service-storage/generated/schemas/kbTag';
 import type { KbTagsResponse } from '@service-storage/generated/schemas/kbTagsResponse';
 import type { RunSmartGroupRequest } from '@service-storage/generated/schemas/runSmartGroupRequest';
-import type { SortDirection } from '@service-storage/generated/schemas/sortDirection';
 import type { UpdateKbRecordCommand } from '@service-storage/generated/schemas/updateKbRecordCommand';
 import type { UpdateKbRecordTagsCommand } from '@service-storage/generated/schemas/updateKbRecordTagsCommand';
 import type {
@@ -363,11 +362,17 @@ export function createFakeKbApi() {
       );
     });
     const limit = query.limit ?? 25;
-    const page = sorted.slice(0, limit).map((rec) => toSummary(rec, rawQuery));
+    const parsedOffset = query.cursor ? Number.parseInt(query.cursor, 10) : 0;
+    const offset =
+      Number.isFinite(parsedOffset) && parsedOffset >= 0 ? parsedOffset : 0;
+    const page = sorted
+      .slice(offset, offset + limit)
+      .map((rec) => toSummary(rec, rawQuery));
     return {
       items: page,
       totalCount: filtered.length,
-      nextCursor: filtered.length > limit ? String(limit) : null,
+      nextCursor:
+        offset + limit < filtered.length ? String(offset + limit) : null,
     };
   };
 
@@ -484,7 +489,11 @@ export function createFakeKbApi() {
         inboxState: targetGroupId ? 'filed' : 'inbox',
         captureSource: body.captureSource ?? 'upload',
         fileType,
-        name: body.title ?? body.fileName ?? `record-${id}.${fileType}`,
+        name:
+          body.fileName ??
+          body.title ??
+          body.subject ??
+          `record-${id}.${fileType}`,
         extractedText,
         byteSize: Math.max(extractedText.length, 32),
         contentSha256: `sha256-${id.slice(-12)}`,
@@ -604,6 +613,9 @@ export function createFakeKbApi() {
       }
       if (body.clearGroup) {
         rec.groupId = null;
+        if (body.inboxState === undefined || body.inboxState === null) {
+          rec.inboxState = 'inbox';
+        }
       } else if (body.groupId !== undefined && body.groupId !== null) {
         rec.groupId = body.groupId;
       }
@@ -638,8 +650,8 @@ export function createFakeKbApi() {
 
     async createSmartGroup(body: CreateKbSmartGroupPayload) {
       const ts = nowIso();
-      const sortDirection: SortDirection =
-        body.sortDirection === 'asc' ? 'ascending' : 'descending';
+      const sortDirection: KbSortDirection =
+        body.sortDirection === 'asc' ? 'asc' : 'desc';
       const sg = {
         id: nextUuid(),
         name: body.name,
@@ -666,8 +678,10 @@ export function createFakeKbApi() {
       if (body.predicate) sg.config.predicate = body.predicate;
       if (body.sort) sg.config.sort = body.sort;
       if (body.sortDirection) {
-        sg.config.sortDirection =
-          body.sortDirection === 'asc' ? 'ascending' : 'descending';
+        sg.config.sortDirection = body.sortDirection === 'asc' ? 'asc' : 'desc';
+      }
+      if (typeof body.limit === 'number' && Number.isFinite(body.limit)) {
+        sg.config.limit = body.limit;
       }
       sg.revision += 1;
       sg.updatedAt = nowIso();
@@ -677,7 +691,7 @@ export function createFakeKbApi() {
     async deleteSmartGroup(id: string) {
       const idx = smartGroups.findIndex((item) => item.id === id);
       if (idx !== -1) smartGroups.splice(idx, 1);
-      return ok({});
+      return ok(null);
     },
 
     async runSmartGroup(id: string, body?: RunSmartGroupRequest) {
@@ -685,7 +699,7 @@ export function createFakeKbApi() {
       if (!sg) return err(statusError(404));
       const pred = sg.config.predicate;
       const sortDir: KbSortDirection =
-        sg.config.sortDirection === 'ascending' ? 'asc' : 'desc';
+        sg.config.sortDirection === 'asc' ? 'asc' : 'desc';
       const result = runSearch({
         query: pred?.query ?? null,
         databaseId: pred?.databaseId ?? null,
@@ -696,6 +710,7 @@ export function createFakeKbApi() {
         sort: sg.config.sort ?? 'updated_at',
         sortDirection: sortDir,
         limit: body?.limit ?? sg.config.limit ?? 25,
+        cursor: body?.cursor ?? null,
       });
       const out: KbSmartGroupRunResult = {
         smartGroup: buildSmartGroupDto(sg),

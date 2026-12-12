@@ -10,6 +10,7 @@ import { type KbInitialParams, KbProvider, useKb } from '../context/KbContext';
 function KbShellInner() {
   const kb = useKb();
   const hasSelectedRecord = () => Boolean(kb.selectedRecordId());
+  const drawerOpen = () => kb.mobileNavOpen() && kb.dialog().kind === 'closed';
 
   return (
     <div
@@ -45,10 +46,7 @@ function KbShellInner() {
       </div>
 
       {/* Approved Option 1: Mobile Navigation Drawer (320-430px) */}
-      <MobileDrawer
-        open={kb.mobileNavOpen()}
-        onOpenChange={kb.setMobileNavOpen}
-      >
+      <MobileDrawer open={drawerOpen()} onOpenChange={kb.setMobileNavOpen}>
         <MobileDrawer.Portal>
           <MobileDrawer.Overlay />
           <MobileDrawer.Content data-testid="kb-mobile-drawer">

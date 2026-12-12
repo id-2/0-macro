@@ -9,7 +9,7 @@ use uuid::Uuid;
 
 use super::{KbToolContext, kb_toolset};
 use kb_core::{
-    models::{CreateKbSmartGroupCommand, KbSmartGroupPredicate, KbSortField, SortDirection},
+    models::{CreateKbSmartGroupCommand, KbSmartGroupPredicate, KbSortDirection, KbSortField},
     ports::KbService,
     service::KbServiceImpl,
 };
@@ -142,7 +142,7 @@ async fn mcp_kb_toolset_executes_all_five_tools_and_denies_cross_workspace_acces
                     ..Default::default()
                 },
                 sort: KbSortField::Rank,
-                sort_direction: SortDirection::Desc,
+                sort_direction: KbSortDirection::Desc,
                 limit: Some(25),
                 shared_team_id: None,
             },

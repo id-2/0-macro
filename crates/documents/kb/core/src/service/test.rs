@@ -165,7 +165,12 @@ impl KbRepository for FakeRepo {
         _user_id: &str,
         query: &KbSearchQuery,
     ) -> Result<KbSearchResult, KbError> {
-        assert_eq!(query.limit, Some(MAX_KB_LIMIT));
+        if query.query.is_none() && query.tag_names.is_empty() {
+            assert_eq!(query.limit, Some(MAX_KB_LIMIT));
+        }
+        if query.tag_names.iter().any(|t| t == "research") {
+            assert_eq!(query.query.as_deref(), Some("hnsw"));
+        }
         Ok(KbSearchResult {
             items: vec![],
             total_count: 0,
@@ -212,7 +217,7 @@ impl KbRepository for FakeRepo {
         &self,
         _user_id: &str,
         _smart_group_id: Uuid,
-        _limit: i64,
+        _limit: Option<i64>,
         _cursor: Option<&str>,
     ) -> Result<KbSmartGroupRunResult, KbError> {
         Err(KbError::NotFound)
@@ -276,4 +281,46 @@ async fn service_enforces_canonical_uri_clamping_and_owner_isolation() {
     )
     .await
     .expect("clamped search succeeds");
+
+    // Inline `tag:` token parsing (#23)
+    svc.search(
+        "macro|alice@rox.one",
+        KbSearchQuery {
+            query: Some("tag:Research hnsw".into()),
+            limit: Some(10),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("tag: search parses tag_names and strips token");
+
+    // Reject non-finite query embedding
+    let mut bad_vec = vec![0.0_f32; 1536];
+    bad_vec[0] = f32::NAN;
+    let nan_err = svc
+        .search(
+            "macro|alice@rox.one",
+            KbSearchQuery {
+                query_embedding: Some(bad_vec),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect_err("NaN embedding must be rejected");
+    assert!(matches!(nan_err, KbError::BadRequest(_)));
+
+    // Reject excessive tag batch (#97)
+    let too_many_tags = (0..65).map(|i| format!("tag-{i}")).collect();
+    let tag_err = svc
+        .update_record_tags(
+            "macro|alice@rox.one",
+            &created.id,
+            UpdateKbRecordTagsCommand {
+                add: too_many_tags,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect_err("tag batch > MAX_KB_TAG_BATCH must be rejected");
+    assert!(matches!(tag_err, KbError::BadRequest(_)));
 }

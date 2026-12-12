@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { InboxState } from '@service-storage/generated/schemas/inboxState';
 import { Button, Dialog, Input } from '@ui';
@@ -38,6 +39,7 @@ export function KbDialogs() {
   const [sgTags, setSgTags] = createSignal('');
   const [sgTypes, setSgTypes] = createSignal('');
   const [sgState, setSgState] = createSignal<InboxState | ''>('');
+  const [submitting, setSubmitting] = createSignal(false);
 
   createEffect(() => {
     const state = kb.dialog();
@@ -61,80 +63,126 @@ export function KbDialogs() {
 
   const submitCreateDatabase = async () => {
     const name = dbName().trim();
-    if (!name) return;
-    const created = await createDb.mutateAsync({
-      name,
-      description: dbDesc().trim(),
-    });
-    kb.selectScope({ kind: 'database', databaseId: created.id });
-    setDbName('');
-    setDbDesc('');
-    close();
+    if (!name || submitting()) return;
+    const activeDialog = kb.dialog();
+    setSubmitting(true);
+    try {
+      const created = await createDb.mutateAsync({
+        name,
+        description: dbDesc().trim(),
+      });
+      kb.selectScope({ kind: 'database', databaseId: created.id });
+      setDbName('');
+      setDbDesc('');
+      if (kb.dialog() === activeDialog) close();
+    } catch {
+      toast.failure(t('kb.listCaptureError'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const submitCreateGroup = async (databaseId: string) => {
     const name = groupName().trim();
-    if (!name) return;
-    const created = await createGroup.mutateAsync({ databaseId, name });
-    kb.selectScope({
-      kind: 'group',
-      groupId: created.projectId,
-      databaseId: created.kbDatabaseId,
-    });
-    setGroupName('');
-    close();
+    if (!name || submitting()) return;
+    const activeDialog = kb.dialog();
+    setSubmitting(true);
+    try {
+      const created = await createGroup.mutateAsync({ databaseId, name });
+      kb.selectScope({
+        kind: 'group',
+        groupId: created.projectId,
+        databaseId: created.kbDatabaseId,
+      });
+      setGroupName('');
+      if (kb.dialog() === activeDialog) close();
+    } catch {
+      toast.failure(t('kb.listCaptureError'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const submitCapture = async () => {
+    if (submitting()) return;
+    const activeDialog = kb.dialog();
     const format = capFormat();
     const body = capContent();
     const tags = parseCommaList(capTags());
-    const created = await createRecord.mutateAsync({
-      title: capTitle().trim() || undefined,
-      fileType: format,
-      databaseId: kb.activeDatabaseId() ?? null,
-      groupId: kb.activeGroupId() ?? null,
-      sourceUrl: capUrl().trim() || null,
-      captureSource: capUrl().trim() ? 'web_clipper' : 'quick_capture',
-      content: format === 'md' || format === 'txt' ? body : null,
-      html: format === 'html' ? body : null,
-      rawEml: format === 'eml' ? body : null,
-      tags,
-    });
-    kb.selectRecord(created.id);
-    setCapTitle('');
-    setCapUrl('');
-    setCapContent('');
-    setCapTags('');
-    close();
+    setSubmitting(true);
+    try {
+      const created = await createRecord.mutateAsync({
+        title: capTitle().trim() || undefined,
+        fileType: format,
+        databaseId: kb.activeDatabaseId() ?? null,
+        groupId: kb.activeGroupId() ?? null,
+        sourceUrl: capUrl().trim() || null,
+        captureSource: capUrl().trim() ? 'web_clipper' : 'quick_capture',
+        content: format === 'md' || format === 'txt' ? body : null,
+        html: format === 'html' ? body : null,
+        rawEml: format === 'eml' ? body : null,
+        tags,
+      });
+      kb.selectRecord(created.id);
+      setCapTitle('');
+      setCapUrl('');
+      setCapContent('');
+      setCapTags('');
+      if (kb.dialog() === activeDialog) close();
+    } catch {
+      toast.failure(t('kb.listCaptureError'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const submitSmartGroup = async () => {
     const name = sgName().trim();
-    if (!name) return;
-    const predicate = {
-      query: sgQuery().trim() || null,
-      tagNames: parseCommaList(sgTags()),
-      fileTypes: parseCommaList(sgTypes()),
-      inboxState: sgState() || null,
-    };
+    if (!name || submitting()) return;
     const current = kb.dialog();
-    if (current.kind === 'edit-smart-group') {
-      await updateSmartGroup.mutateAsync({
-        id: current.smartGroup.id,
-        body: { name, predicate },
+    setSubmitting(true);
+    try {
+      if (current.kind === 'edit-smart-group') {
+        const existingPredicate = current.smartGroup.config.predicate;
+        const predicate = {
+          databaseId: existingPredicate?.databaseId ?? null,
+          groupId: existingPredicate?.groupId ?? null,
+          tagOptionIds: existingPredicate?.tagOptionIds,
+          query: sgQuery().trim() || null,
+          tagNames: parseCommaList(sgTags()),
+          fileTypes: parseCommaList(sgTypes()),
+          inboxState: sgState() || null,
+        };
+        await updateSmartGroup.mutateAsync({
+          id: current.smartGroup.id,
+          body: {
+            name,
+            predicate,
+            revision: current.smartGroup.revision,
+          },
+        });
+        if (kb.dialog() === current) close();
+        return;
+      }
+      const predicate = {
+        query: sgQuery().trim() || null,
+        tagNames: parseCommaList(sgTags()),
+        fileTypes: parseCommaList(sgTypes()),
+        inboxState: sgState() || null,
+      };
+      const created = await createSmartGroup.mutateAsync({
+        name,
+        predicate,
+        sort: 'rank',
+        sortDirection: 'desc',
       });
-      close();
-      return;
+      kb.selectScope({ kind: 'smartGroup', smartGroupId: created.id });
+      if (kb.dialog() === current) close();
+    } catch {
+      toast.failure(t('kb.listCaptureError'));
+    } finally {
+      setSubmitting(false);
     }
-    const created = await createSmartGroup.mutateAsync({
-      name,
-      predicate,
-      sort: 'rank',
-      sortDirection: 'desc',
-    });
-    kb.selectScope({ kind: 'smartGroup', smartGroupId: created.id });
-    close();
   };
 
   return (
@@ -180,7 +228,11 @@ export function KbDialogs() {
                 <Button type="button" variant="ghost" onClick={close}>
                   {t('kb.actionCancel')}
                 </Button>
-                <Button type="submit" data-testid="kb-dialog-db-submit">
+                <Button
+                  type="submit"
+                  disabled={submitting()}
+                  data-testid="kb-dialog-db-submit"
+                >
                   {t('kb.actionCreate')}
                 </Button>
               </div>
@@ -214,7 +266,11 @@ export function KbDialogs() {
                 <Button type="button" variant="ghost" onClick={close}>
                   {t('kb.actionCancel')}
                 </Button>
-                <Button type="submit" data-testid="kb-dialog-group-submit">
+                <Button
+                  type="submit"
+                  disabled={submitting()}
+                  data-testid="kb-dialog-group-submit"
+                >
                   {t('kb.actionCreate')}
                 </Button>
               </div>
@@ -289,7 +345,11 @@ export function KbDialogs() {
                 <Button type="button" variant="ghost" onClick={close}>
                   {t('kb.actionCancel')}
                 </Button>
-                <Button type="submit" data-testid="kb-dialog-capture-submit">
+                <Button
+                  type="submit"
+                  disabled={submitting()}
+                  data-testid="kb-dialog-capture-submit"
+                >
                   {t('kb.actionCapture')}
                 </Button>
               </div>
@@ -381,7 +441,11 @@ export function KbDialogs() {
                 <Button type="button" variant="ghost" onClick={close}>
                   {t('kb.actionCancel')}
                 </Button>
-                <Button type="submit" data-testid="kb-dialog-sg-submit">
+                <Button
+                  type="submit"
+                  disabled={submitting()}
+                  data-testid="kb-dialog-sg-submit"
+                >
                   {t('kb.actionSave')}
                 </Button>
               </div>

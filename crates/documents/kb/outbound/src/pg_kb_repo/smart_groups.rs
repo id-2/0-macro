@@ -1,6 +1,8 @@
 //! Smart Group CRUD and execution persistence for [`super::PgKbRepo`].
 
 use chrono::Utc;
+use saved_views_core::{View, ViewChanges, ViewRepository as _};
+use saved_views_outbound::PgViewStorage;
 use uuid::Uuid;
 
 use super::PgKbRepo;
@@ -9,6 +11,23 @@ use kb_core::models::{
     CreateKbSmartGroupCommand, DEFAULT_KB_LIMIT, KB_SMART_GROUP_KIND, KbError, KbSearchQuery,
     KbSmartGroup, KbSmartGroupConfig, KbSmartGroupRunResult, UpdateKbSmartGroupCommand,
 };
+
+fn build_count_query(config: &KbSmartGroupConfig) -> KbSearchQuery {
+    KbSearchQuery {
+        query: config.predicate.query.clone(),
+        database_id: config.predicate.database_id,
+        group_id: config.predicate.group_id.clone(),
+        inbox_state: config.predicate.inbox_state,
+        file_types: config.predicate.file_types.clone(),
+        tag_names: config.predicate.tag_names.clone(),
+        tag_option_ids: config.predicate.tag_option_ids.clone(),
+        sort: Some(config.sort),
+        sort_direction: Some(config.sort_direction),
+        limit: Some(1),
+        cursor: None,
+        query_embedding: None,
+    }
+}
 
 impl PgKbRepo {
     pub(super) async fn create_smart_group_impl(
@@ -42,48 +61,36 @@ impl PgKbRepo {
         let config_json = serde_json::to_value(&config).map_err(anyhow::Error::from)?;
         let now = Utc::now();
 
-        sqlx::query!(
-            r#"
-            INSERT INTO saved_view (id, user_id, name, config, created_at, updated_at, revision, shared_team_id)
-            VALUES ($1, $2, $3, $4, $5, $5, 1, $6)
-            "#,
-            id,
-            user_id,
-            &cmd.name,
-            config_json,
-            now,
-            cmd.shared_team_id
-        )
-        .execute(&self.pool)
-        .await
-        .map_err(anyhow::Error::from)?;
+        let storage = PgViewStorage::new(self.pool.clone());
+        let created = storage
+            .create(&View {
+                id,
+                user_id: user_id.to_string(),
+                name: cmd.name.clone(),
+                config: config_json,
+                appearance: None,
+                created_at: now,
+                updated_at: now,
+                revision: 1,
+                shared_team_id: cmd.shared_team_id,
+            })
+            .await
+            .map_err(anyhow::Error::from)?
+            .ok_or_else(|| KbError::Conflict("smart group id was deleted".into()))?;
 
-        let count_query = KbSearchQuery {
-            query: config.predicate.query.clone(),
-            database_id: config.predicate.database_id,
-            group_id: config.predicate.group_id.clone(),
-            inbox_state: config.predicate.inbox_state,
-            file_types: config.predicate.file_types.clone(),
-            tag_names: config.predicate.tag_names.clone(),
-            tag_option_ids: config.predicate.tag_option_ids.clone(),
-            sort: Some(config.sort),
-            sort_direction: Some(config.sort_direction),
-            limit: Some(1),
-            cursor: None,
-            query_embedding: None,
-        };
-        let count_res = execute_single_search_query(&self.pool, user_id, &count_query).await?;
+        let count_res =
+            execute_single_search_query(&self.pool, user_id, &build_count_query(&config)).await?;
 
         Ok(KbSmartGroup {
-            id,
-            name: cmd.name.clone(),
-            user_id: user_id.to_string(),
-            shared_team_id: cmd.shared_team_id,
-            revision: 1,
+            id: created.id,
+            name: created.name,
+            user_id: created.user_id,
+            shared_team_id: created.shared_team_id,
+            revision: created.revision,
             config,
             match_count: count_res.total_count,
-            created_at: now,
-            updated_at: now,
+            created_at: created.created_at,
+            updated_at: created.updated_at,
         })
     }
 
@@ -93,22 +100,25 @@ impl PgKbRepo {
         smart_group_id: Uuid,
         cmd: &UpdateKbSmartGroupCommand,
     ) -> Result<KbSmartGroup, KbError> {
-        let existing = sqlx::query!(
-            r#"
-            SELECT id, user_id, name, config, shared_team_id, revision, created_at, updated_at
-            FROM saved_view
-            WHERE id = $1
-              AND user_id = $2
-              AND config->>'kind' = $3
-            "#,
-            smart_group_id,
-            user_id,
-            KB_SMART_GROUP_KIND
-        )
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(anyhow::Error::from)?
-        .ok_or(KbError::NotFound)?;
+        let storage = PgViewStorage::new(self.pool.clone());
+        let existing = storage
+            .get(smart_group_id)
+            .await
+            .map_err(anyhow::Error::from)?
+            .filter(|v| {
+                v.user_id == user_id
+                    && v.config.get("kind").and_then(|k| k.as_str()) == Some(KB_SMART_GROUP_KIND)
+            })
+            .ok_or(KbError::NotFound)?;
+
+        if let Some(expected_rev) = cmd.revision
+            && existing.revision != expected_rev
+        {
+            return Err(KbError::Conflict(format!(
+                "smart group revision conflict: expected {expected_rev}, current {}",
+                existing.revision
+            )));
+        }
 
         let mut config: KbSmartGroupConfig =
             serde_json::from_value(existing.config).unwrap_or_default();
@@ -127,54 +137,35 @@ impl PgKbRepo {
 
         let next_name = cmd.name.clone().unwrap_or(existing.name);
         let config_json = serde_json::to_value(&config).map_err(anyhow::Error::from)?;
-        let updated = sqlx::query!(
-            r#"
-            UPDATE saved_view
-            SET name = $3,
-                config = $4,
-                updated_at = NOW(),
-                revision = revision + 1
-            WHERE id = $1 AND user_id = $2
-            RETURNING revision, updated_at
-            "#,
-            smart_group_id,
-            user_id,
-            &next_name,
-            config_json
-        )
-        .fetch_one(&self.pool)
-        .await
-        .map_err(anyhow::Error::from)?;
+        let updated = storage
+            .update(
+                smart_group_id,
+                user_id,
+                existing.revision,
+                ViewChanges {
+                    name: Some(&next_name),
+                    config: Some(&config_json),
+                    shared_team_id: existing.shared_team_id,
+                },
+            )
+            .await
+            .map_err(anyhow::Error::from)?
+            .ok_or_else(|| {
+                KbError::Conflict("smart group was modified concurrently; retry update".into())
+            })?;
 
-        let count_res = execute_single_search_query(
-            &self.pool,
-            user_id,
-            &KbSearchQuery {
-                query: config.predicate.query.clone(),
-                database_id: config.predicate.database_id,
-                group_id: config.predicate.group_id.clone(),
-                inbox_state: config.predicate.inbox_state,
-                file_types: config.predicate.file_types.clone(),
-                tag_names: config.predicate.tag_names.clone(),
-                tag_option_ids: config.predicate.tag_option_ids.clone(),
-                sort: Some(config.sort),
-                sort_direction: Some(config.sort_direction),
-                limit: Some(1),
-                cursor: None,
-                query_embedding: None,
-            },
-        )
-        .await?;
+        let count_res =
+            execute_single_search_query(&self.pool, user_id, &build_count_query(&config)).await?;
 
         Ok(KbSmartGroup {
-            id: existing.id,
-            name: next_name,
-            user_id: existing.user_id,
-            shared_team_id: existing.shared_team_id,
+            id: updated.id,
+            name: updated.name,
+            user_id: updated.user_id,
+            shared_team_id: updated.shared_team_id,
             revision: updated.revision,
             config,
             match_count: count_res.total_count,
-            created_at: existing.created_at,
+            created_at: updated.created_at,
             updated_at: updated.updated_at,
         })
     }
@@ -184,22 +175,23 @@ impl PgKbRepo {
         user_id: &str,
         smart_group_id: Uuid,
     ) -> Result<(), KbError> {
-        let deleted = sqlx::query!(
-            r#"
-            DELETE FROM saved_view
-            WHERE id = $1
-              AND user_id = $2
-              AND config->>'kind' = $3
-            "#,
-            smart_group_id,
-            user_id,
-            KB_SMART_GROUP_KIND
-        )
-        .execute(&self.pool)
-        .await
-        .map_err(anyhow::Error::from)?;
+        let storage = PgViewStorage::new(self.pool.clone());
+        let existing = storage
+            .get(smart_group_id)
+            .await
+            .map_err(anyhow::Error::from)?
+            .filter(|v| {
+                v.user_id == user_id
+                    && v.config.get("kind").and_then(|k| k.as_str()) == Some(KB_SMART_GROUP_KIND)
+            })
+            .ok_or(KbError::NotFound)?;
 
-        if deleted.rows_affected() == 0 {
+        let deleted = storage
+            .delete(smart_group_id, user_id, existing.revision)
+            .await
+            .map_err(anyhow::Error::from)?;
+
+        if !deleted {
             return Err(KbError::NotFound);
         }
         Ok(())
@@ -209,7 +201,7 @@ impl PgKbRepo {
         &self,
         user_id: &str,
         smart_group_id: Uuid,
-        limit: i64,
+        limit: Option<i64>,
         cursor: Option<&str>,
     ) -> Result<KbSmartGroupRunResult, KbError> {
         let row = sqlx::query!(
@@ -233,7 +225,10 @@ impl PgKbRepo {
         .ok_or(KbError::NotFound)?;
 
         let config: KbSmartGroupConfig = serde_json::from_value(row.config).unwrap_or_default();
-        let effective_limit = if limit > 0 { limit } else { config.limit }.clamp(1, 100);
+        let effective_limit = limit
+            .filter(|l| *l > 0)
+            .unwrap_or(config.limit)
+            .clamp(1, 100);
 
         let search_res = execute_single_search_query(
             &self.pool,

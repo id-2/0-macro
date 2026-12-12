@@ -12,31 +12,17 @@ import type { KbSearchQuery } from './generated/schemas/kbSearchQuery';
 import type { KbSearchResult } from './generated/schemas/kbSearchResult';
 import type { KbSmartGroup } from './generated/schemas/kbSmartGroup';
 import type { KbSmartGroupRunResult } from './generated/schemas/kbSmartGroupRunResult';
+import type { KbSortDirection } from './generated/schemas/kbSortDirection';
 import type { KbTagsResponse } from './generated/schemas/kbTagsResponse';
 import type { RunSmartGroupRequest } from './generated/schemas/runSmartGroupRequest';
 import type { UpdateKbRecordCommand } from './generated/schemas/updateKbRecordCommand';
 import type { UpdateKbRecordTagsCommand } from './generated/schemas/updateKbRecordTagsCommand';
 import type { UpdateKbSmartGroupCommand } from './generated/schemas/updateKbSmartGroupCommand';
 
-export type KbSortDirection = 'asc' | 'desc';
-
-export type KbSearchPayload = Omit<KbSearchQuery, 'sortDirection'> & {
-  sortDirection?: KbSortDirection | null;
-};
-
-export type CreateKbSmartGroupPayload = Omit<
-  CreateKbSmartGroupCommand,
-  'sortDirection'
-> & {
-  sortDirection?: KbSortDirection;
-};
-
-export type UpdateKbSmartGroupPayload = Omit<
-  UpdateKbSmartGroupCommand,
-  'sortDirection'
-> & {
-  sortDirection?: KbSortDirection | null;
-};
+export type { KbSortDirection };
+export type KbSearchPayload = KbSearchQuery;
+export type CreateKbSmartGroupPayload = CreateKbSmartGroupCommand;
+export type UpdateKbSmartGroupPayload = UpdateKbSmartGroupCommand;
 
 export function createKbClient(fetch: typeof dssFetch) {
   return {
@@ -114,7 +100,7 @@ export function createKbClient(fetch: typeof dssFetch) {
       );
     },
     async deleteSmartGroup(id: string) {
-      return await fetch<Record<string, never>>(
+      return await fetch<null>(
         `/kb/v1/smart-groups/${encodeURIComponent(id)}`,
         {
           method: 'DELETE',

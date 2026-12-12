@@ -141,7 +141,7 @@ impl KbRepository for PgKbRepo {
         &self,
         user_id: &str,
         smart_group_id: Uuid,
-        limit: i64,
+        limit: Option<i64>,
         cursor: Option<&str>,
     ) -> Result<KbSmartGroupRunResult, KbError> {
         self.run_smart_group_impl(user_id, smart_group_id, limit, cursor)

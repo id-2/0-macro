@@ -19,9 +19,44 @@ fn pick_tag_color(name: &str) -> &'static str {
     TAG_PALETTE[sum % TAG_PALETTE.len()]
 }
 
+async fn resolve_team_id_for_record_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: &str,
+    document_id: &str,
+) -> Result<Uuid, KbError> {
+    if let Some(db_team_id) = sqlx::query_scalar!(
+        r#"
+        SELECT tu.team_id
+        FROM kb_record_meta rm
+        JOIN kb_databases kb ON kb.id = rm.kb_database_id AND kb.deleted_at IS NULL
+        JOIN team_user tu ON tu.team_id::text = kb.team_id AND tu.user_id = $2
+        WHERE rm.document_id = $1
+        LIMIT 1
+        "#,
+        document_id,
+        user_id
+    )
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(anyhow::Error::from)?
+    {
+        return Ok(db_team_id);
+    }
+
+    sqlx::query_scalar!(
+        r#"SELECT team_id FROM team_user WHERE user_id = $1 ORDER BY team_id ASC LIMIT 1"#,
+        user_id
+    )
+    .fetch_optional(&mut **tx)
+    .await
+    .map_err(anyhow::Error::from)?
+    .ok_or_else(|| KbError::BadRequest("caller does not belong to a team".into()))
+}
+
 async fn resolve_tag_definition_tx(
     tx: &mut Transaction<'_, Postgres>,
     user_id: &str,
+    document_id: &str,
     scope: TagScope,
 ) -> Result<Uuid, KbError> {
     match scope {
@@ -71,14 +106,7 @@ async fn resolve_tag_definition_tx(
             Ok(resolved)
         }
         TagScope::Team => {
-            let team_id = sqlx::query_scalar!(
-                r#"SELECT team_id FROM team_user WHERE user_id = $1 LIMIT 1"#,
-                user_id
-            )
-            .fetch_optional(&mut **tx)
-            .await
-            .map_err(anyhow::Error::from)?
-            .ok_or_else(|| KbError::BadRequest("caller does not belong to a team".into()))?;
+            let team_id = resolve_team_id_for_record_tx(tx, user_id, document_id).await?;
 
             if let Some(existing) = sqlx::query_scalar!(
                 r#"
@@ -207,9 +235,21 @@ async fn ensure_tag_option_tx(
     })
 }
 
-/// Fetch all applied tags across personal and team Tag Sets on a document.
+fn parse_option_ids(val: Option<&serde_json::Value>) -> Vec<Uuid> {
+    val.and_then(|v| v.get("value"))
+        .and_then(|v| v.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter_map(|x| x.as_str().and_then(|s| Uuid::parse_str(s).ok()))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Fetch caller-visible applied tags (caller's personal Tag Set plus caller's teams' Tag Sets).
 pub async fn fetch_document_tags_tx(
     tx: &mut Transaction<'_, Postgres>,
+    user_id: &str,
     document_id: &str,
 ) -> Result<Vec<KbTag>, KbError> {
     let rows = sqlx::query!(
@@ -225,9 +265,14 @@ pub async fn fetch_document_tags_tx(
           ON po.id::text = opt_id.val AND po.property_definition_id = pd.id
         WHERE ep.entity_id = $1
           AND ep.entity_type = 'DOCUMENT'::property_entity_type
+          AND (
+              (pd.team_id IS NULL AND pd.user_id = $2)
+              OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $2))
+          )
         ORDER BY po.string_value ASC
         "#,
-        document_id
+        document_id,
+        user_id
     )
     .fetch_all(&mut **tx)
     .await
@@ -243,6 +288,83 @@ pub async fn fetch_document_tags_tx(
         .collect())
 }
 
+async fn remove_across_accessible_definitions_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    user_id: &str,
+    document_id: &str,
+    remove_lower: &[String],
+) -> Result<(), KbError> {
+    let attached = sqlx::query!(
+        r#"
+        SELECT ep.property_definition_id, ep.values
+        FROM entity_properties ep
+        JOIN property_definitions pd
+          ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type
+        WHERE ep.entity_id = $1
+          AND ep.entity_type = 'DOCUMENT'::property_entity_type
+          AND (
+              (pd.team_id IS NULL AND pd.user_id = $2)
+              OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $2))
+          )
+        ORDER BY ep.property_definition_id ASC
+        FOR UPDATE OF ep
+        "#,
+        document_id,
+        user_id
+    )
+    .fetch_all(&mut **tx)
+    .await
+    .map_err(anyhow::Error::from)?;
+
+    for row in attached {
+        let mut current_ids = parse_option_ids(row.values.as_ref());
+        if current_ids.is_empty() {
+            continue;
+        }
+        let matching_remove_ids = sqlx::query_scalar!(
+            r#"
+            SELECT id FROM property_options
+            WHERE property_definition_id = $1
+              AND lower(string_value) = ANY($2)
+            "#,
+            row.property_definition_id,
+            remove_lower
+        )
+        .fetch_all(&mut **tx)
+        .await
+        .map_err(anyhow::Error::from)?;
+        if matching_remove_ids.is_empty() {
+            continue;
+        }
+        let remove_set: HashSet<Uuid> = matching_remove_ids.into_iter().collect();
+        let before = current_ids.len();
+        current_ids.retain(|id| !remove_set.contains(id));
+        if current_ids.len() != before {
+            let id_strings: Vec<String> = current_ids.iter().map(Uuid::to_string).collect();
+            let payload = serde_json::json!({
+                "type": "SelectOption",
+                "value": id_strings,
+            });
+            sqlx::query!(
+                r#"
+                UPDATE entity_properties
+                SET values = $3, updated_at = NOW()
+                WHERE entity_id = $1
+                  AND entity_type = 'DOCUMENT'::property_entity_type
+                  AND property_definition_id = $2
+                "#,
+                document_id,
+                row.property_definition_id,
+                payload
+            )
+            .execute(&mut **tx)
+            .await
+            .map_err(anyhow::Error::from)?;
+        }
+    }
+    Ok(())
+}
+
 /// Apply add/remove/set tag operations on a document inside an open transaction.
 pub async fn apply_tags_tx(
     tx: &mut Transaction<'_, Postgres>,
@@ -250,8 +372,43 @@ pub async fn apply_tags_tx(
     document_id: &str,
     cmd: &UpdateKbRecordTagsCommand,
 ) -> Result<Vec<KbTag>, KbError> {
+    let remove_lower: Vec<String> = cmd
+        .remove
+        .iter()
+        .map(|s| s.trim().to_ascii_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    // When removal omits scope, clear matching tag names across caller's personal and accessible team Tag Sets (#26).
+    if cmd.scope.is_none() && cmd.add.is_empty() && cmd.set_option_ids.is_none() {
+        if !remove_lower.is_empty() {
+            remove_across_accessible_definitions_tx(tx, user_id, document_id, &remove_lower).await?;
+        }
+        return fetch_document_tags_tx(tx, user_id, document_id).await;
+    }
+
     let scope = cmd.scope.unwrap_or(TagScope::User);
-    let def_id = resolve_tag_definition_tx(tx, user_id, scope).await?;
+    let def_id = resolve_tag_definition_tx(tx, user_id, document_id, scope).await?;
+
+    if !cmd.add.is_empty() || cmd.set_option_ids.is_some() {
+        let ep_id = Uuid::now_v7();
+        sqlx::query!(
+            r#"
+            INSERT INTO entity_properties (id, entity_id, entity_type, property_definition_id, values)
+            VALUES (
+                $1, $2, 'DOCUMENT'::property_entity_type, $3,
+                jsonb_build_object('type', 'SelectOption', 'value', '[]'::jsonb)
+            )
+            ON CONFLICT (entity_id, entity_type, property_definition_id) DO NOTHING
+            "#,
+            ep_id,
+            document_id,
+            def_id
+        )
+        .execute(&mut **tx)
+        .await
+        .map_err(anyhow::Error::from)?;
+    }
 
     let existing_val = sqlx::query_scalar!(
         r#"
@@ -260,7 +417,7 @@ pub async fn apply_tags_tx(
         WHERE entity_id = $1
           AND entity_type = 'DOCUMENT'::property_entity_type
           AND property_definition_id = $2
-        LIMIT 1
+        FOR UPDATE
         "#,
         document_id,
         def_id
@@ -270,44 +427,51 @@ pub async fn apply_tags_tx(
     .map_err(anyhow::Error::from)?
     .flatten();
 
-    let mut current_ids: Vec<Uuid> = existing_val
-        .as_ref()
-        .and_then(|v| v.get("value"))
-        .and_then(|v| v.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter_map(|x| x.as_str().and_then(|s| Uuid::parse_str(s).ok()))
-                .collect()
-        })
-        .unwrap_or_default();
+    let mut current_ids = parse_option_ids(existing_val.as_ref());
 
     if let Some(explicit) = &cmd.set_option_ids {
-        current_ids = explicit.clone();
-    }
-
-    if !cmd.remove.is_empty() {
-        let remove_lower: Vec<String> = cmd
-            .remove
-            .iter()
-            .map(|s| s.trim().to_ascii_lowercase())
-            .filter(|s| !s.is_empty())
-            .collect();
-        if !remove_lower.is_empty() && !current_ids.is_empty() {
-            let matching_remove_ids = sqlx::query_scalar!(
+        let unique_explicit: Vec<Uuid> = {
+            let mut seen = HashSet::new();
+            explicit.iter().copied().filter(|id| seen.insert(*id)).collect()
+        };
+        if !unique_explicit.is_empty() {
+            let valid_count: i64 = sqlx::query_scalar!(
                 r#"
-                SELECT id FROM property_options
+                SELECT COUNT(DISTINCT id) AS "cnt!"
+                FROM property_options
                 WHERE property_definition_id = $1
-                  AND lower(string_value) = ANY($2)
+                  AND id = ANY($2)
                 "#,
                 def_id,
-                &remove_lower
+                &unique_explicit
             )
-            .fetch_all(&mut **tx)
+            .fetch_one(&mut **tx)
             .await
             .map_err(anyhow::Error::from)?;
-            let remove_set: HashSet<Uuid> = matching_remove_ids.into_iter().collect();
-            current_ids.retain(|id| !remove_set.contains(id));
+            if valid_count != unique_explicit.len() as i64 {
+                return Err(KbError::BadRequest(
+                    "one or more tag option IDs do not belong to the target Tag Set".into(),
+                ));
+            }
         }
+        current_ids = unique_explicit;
+    }
+
+    if !remove_lower.is_empty() && !current_ids.is_empty() {
+        let matching_remove_ids = sqlx::query_scalar!(
+            r#"
+            SELECT id FROM property_options
+            WHERE property_definition_id = $1
+              AND lower(string_value) = ANY($2)
+            "#,
+            def_id,
+            &remove_lower
+        )
+        .fetch_all(&mut **tx)
+        .await
+        .map_err(anyhow::Error::from)?;
+        let remove_set: HashSet<Uuid> = matching_remove_ids.into_iter().collect();
+        current_ids.retain(|id| !remove_set.contains(id));
     }
 
     for tag_name in &cmd.add {
@@ -323,28 +487,30 @@ pub async fn apply_tags_tx(
     let mut seen = HashSet::new();
     current_ids.retain(|id| seen.insert(*id));
 
-    let id_strings: Vec<String> = current_ids.iter().map(Uuid::to_string).collect();
-    let payload = serde_json::json!({
-        "type": "SelectOption",
-        "value": id_strings,
-    });
+    if existing_val.is_some() || !cmd.add.is_empty() || cmd.set_option_ids.is_some() {
+        let id_strings: Vec<String> = current_ids.iter().map(Uuid::to_string).collect();
+        let payload = serde_json::json!({
+            "type": "SelectOption",
+            "value": id_strings,
+        });
 
-    let ep_id = Uuid::now_v7();
-    sqlx::query!(
-        r#"
-        INSERT INTO entity_properties (id, entity_id, entity_type, property_definition_id, values)
-        VALUES ($1, $2, 'DOCUMENT'::property_entity_type, $3, $4)
-        ON CONFLICT (entity_id, entity_type, property_definition_id)
-        DO UPDATE SET values = EXCLUDED.values, updated_at = NOW()
-        "#,
-        ep_id,
-        document_id,
-        def_id,
-        payload
-    )
-    .execute(&mut **tx)
-    .await
-    .map_err(anyhow::Error::from)?;
+        let ep_id = Uuid::now_v7();
+        sqlx::query!(
+            r#"
+            INSERT INTO entity_properties (id, entity_id, entity_type, property_definition_id, values)
+            VALUES ($1, $2, 'DOCUMENT'::property_entity_type, $3, $4)
+            ON CONFLICT (entity_id, entity_type, property_definition_id)
+            DO UPDATE SET values = EXCLUDED.values, updated_at = NOW()
+            "#,
+            ep_id,
+            document_id,
+            def_id,
+            payload
+        )
+        .execute(&mut **tx)
+        .await
+        .map_err(anyhow::Error::from)?;
+    }
 
-    fetch_document_tags_tx(tx, document_id).await
+    fetch_document_tags_tx(tx, user_id, document_id).await
 }

@@ -145,3 +145,115 @@ fn strips_html_for_web_clipper_and_rejects_legacy_uris() {
     assert!(crate::models::parse_kb_record_id("x-devonthink-item://abc").is_err());
     assert!(crate::models::parse_kb_record_id("x-rox://kb/abc").is_err());
 }
+
+#[test]
+fn handles_nested_multipart_eml_mentions_in_html_entities_compressed_pdf_and_bounds() {
+    use flate2::{Compression, write::ZlibEncoder};
+    use std::io::Write as _;
+
+    // 1. Nested multipart/mixed wrapping multipart/alternative (#14)
+    let nested_eml = "\
+From: sender@example.com\r\n\
+Subject: Nested MIME Test\r\n\
+Content-Type: multipart/mixed; boundary=\"outer\"\r\n\
+\r\n\
+--outer\r\n\
+Content-Type: multipart/alternative; boundary=\"inner\"\r\n\
+\r\n\
+--inner\r\n\
+Content-Type: text/plain; charset=utf-8\r\n\
+\r\n\
+Nested plain text body.\r\n\
+--inner\r\n\
+Content-Type: text/html; charset=utf-8\r\n\
+\r\n\
+<p>Nested HTML body</p>\r\n\
+--inner--\r\n\
+--outer--\r\n";
+
+    let eml_cmd = CreateKbRecordCommand {
+        document_id: None,
+        title: None,
+        file_name: None,
+        file_type: Some("eml".into()),
+        content: None,
+        html: None,
+        content_base64: None,
+        raw_eml: Some(nested_eml.into()),
+        subject: None,
+        from: None,
+        to: None,
+        source_url: None,
+        capture_source: Some(CaptureSource::MailForward),
+        database_id: None,
+        group_id: None,
+        tags: vec![],
+        embedding: None,
+    };
+    let eml_out = extract_payload(&eml_cmd).expect("nested multipart eml");
+    assert!(eml_out.extracted_text.contains("Nested plain text body."));
+    assert!(!eml_out.extracted_text.contains("--inner"));
+
+    // 2. Mentions in HTML extracted before tag stripping (#58) + single-pass &amp;lt; (#57)
+    let html_cmd = CreateKbRecordCommand {
+        document_id: None,
+        title: None,
+        file_name: None,
+        file_type: Some("".into()),
+        content: None,
+        html: Some(
+            "<p>See <m-document-mention id=\"doc-mentioned\"></m-document-mention> and &amp;lt;tag&amp;gt;</p>"
+                .into(),
+        ),
+        content_base64: None,
+        raw_eml: None,
+        subject: None,
+        from: None,
+        to: None,
+        source_url: None,
+        capture_source: Some(CaptureSource::Upload),
+        database_id: None,
+        group_id: None,
+        tags: vec![],
+        embedding: None,
+    };
+    let html_out = extract_payload(&html_cmd).expect("html extraction");
+    assert_eq!(html_out.mentioned_document_ids, vec!["doc-mentioned"]);
+    assert!(html_out.extracted_text.contains("&lt;tag&gt;"));
+    assert!(!html_out.name.ends_with('.'));
+
+    // 3. Compressed PDF FlateDecode stream (#93)
+    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::default());
+    encoder
+        .write_all(b"BT (Compressed PDF Payload Text) Tj ET")
+        .unwrap();
+    let compressed = encoder.finish().unwrap();
+    let mut pdf_bytes = b"%PDF-1.4\n1 0 obj\n<< /Filter /FlateDecode >>\nstream\n".to_vec();
+    pdf_bytes.extend_from_slice(&compressed);
+    pdf_bytes.extend_from_slice(b"\nendstream\nendobj\n%%EOF");
+    let pdf_out = extract_pdf_text(&pdf_bytes, None);
+    assert!(pdf_out.contains("Compressed PDF Payload Text"));
+
+    // 4. Empty title preserved when wrapping existing document_id (#56)
+    let wrap_cmd = CreateKbRecordCommand {
+        document_id: Some("existing-doc-1".into()),
+        title: None,
+        file_name: None,
+        file_type: None,
+        content: Some("extra notes".into()),
+        html: None,
+        content_base64: None,
+        raw_eml: None,
+        subject: None,
+        from: None,
+        to: None,
+        source_url: None,
+        capture_source: Some(CaptureSource::Upload),
+        database_id: None,
+        group_id: None,
+        tags: vec![],
+        embedding: None,
+    };
+    let wrap_out = extract_payload(&wrap_cmd).expect("wrap extract");
+    assert_eq!(wrap_out.name, "");
+}

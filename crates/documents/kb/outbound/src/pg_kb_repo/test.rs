@@ -16,9 +16,10 @@ use uuid::Uuid;
 use super::{PgKbRepo, explain_search_query};
 use kb_core::{
     models::{
-        CaptureSource, CreateKbGroupCommand, CreateKbRecordCommand, CreateKbSmartGroupCommand,
-        InboxState, KbError, KbSearchQuery, KbSmartGroupPredicate, KbSortField, SortDirection,
-        TagScope, UpdateKbRecordCommand, UpdateKbRecordTagsCommand,
+        CaptureSource, CreateKbDatabaseCommand, CreateKbGroupCommand, CreateKbRecordCommand,
+        CreateKbSmartGroupCommand, InboxState, KbError, KbSearchQuery, KbSmartGroupPredicate,
+        KbSortDirection, KbSortField, TagScope, UpdateKbRecordCommand, UpdateKbRecordTagsCommand,
+        UpdateKbSmartGroupCommand,
     },
     ports::KbService,
     service::KbServiceImpl,
@@ -346,7 +347,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
                     ..Default::default()
                 },
                 sort: KbSortField::Rank,
-                sort_direction: SortDirection::Desc,
+                sort_direction: KbSortDirection::Desc,
                 limit: Some(25),
                 shared_team_id: None,
             },
@@ -390,7 +391,7 @@ async fn five_file_capture_group_tag_smart_group_links_and_isolation(pool: PgPoo
     assert_eq!(sg_live.match_count, 2);
 
     let sg_run = svc
-        .run_smart_group(ALICE, sg.id, Some(25), None)
+        .run_smart_group(ALICE, sg.id, None, None)
         .await
         .expect("run smart group");
     assert_eq!(sg_run.total_count, 2);
@@ -684,4 +685,291 @@ async fn benchmark_10k_records_single_sql_query_and_sub_400ms_p95(pool: PgPool) 
         p95_ms < 400.0,
         "10k search p95 ({p95_ms:.2}ms) exceeded 400ms budget"
     );
+}
+
+#[sqlx::test(migrator = "ROX_DB_MIGRATIONS")]
+async fn security_acl_tags_smart_groups_and_unfiled_custom_db_invariants(pool: PgPool) {
+    insert_user(&pool, ALICE).await;
+    insert_user(&pool, BOB).await;
+    let svc = KbServiceImpl::new(PgKbRepo::new(pool.clone()));
+
+    let boot = svc.bootstrap(ALICE).await.expect("bootstrap alice");
+    svc.bootstrap(BOB).await.expect("bootstrap bob");
+
+    // Create custom database (#21) and private group (#71)
+    let custom_db = svc
+        .create_database(
+            ALICE,
+            CreateKbDatabaseCommand {
+                name: "Projects KB".into(),
+                description: String::new(),
+                team_id: None,
+            },
+        )
+        .await
+        .expect("create custom db");
+    let custom_group = svc
+        .create_group(
+            ALICE,
+            CreateKbGroupCommand {
+                database_id: custom_db.id,
+                parent_group_id: None,
+                name: "Secret Project Group".into(),
+                icon: None,
+            },
+        )
+        .await
+        .expect("create custom group");
+
+    // Unfiled record in custom DB must report group_id == None (#21)
+    let unfiled = svc
+        .create_record(
+            ALICE,
+            CreateKbRecordCommand {
+                document_id: None,
+                title: Some("unfiled-custom.md".into()),
+                file_name: None,
+                file_type: Some("md".into()),
+                content: Some("Hello <world>".into()),
+                html: None,
+                content_base64: None,
+                raw_eml: None,
+                subject: None,
+                from: None,
+                to: None,
+                source_url: None,
+                capture_source: Some(CaptureSource::QuickCapture),
+                database_id: Some(custom_db.id),
+                group_id: None,
+                tags: vec!["ops".into()],
+                embedding: None,
+            },
+        )
+        .await
+        .expect("capture in custom db");
+    assert_eq!(unfiled.group_id, None);
+    let unfiled_detail = svc
+        .get_record(ALICE, &unfiled.id)
+        .await
+        .expect("get unfiled custom");
+    assert_eq!(unfiled_detail.group_id, None);
+
+    // Non-document comms_entity_mentions must NOT leak into inbound_links (#1)
+    sqlx::query(
+        r#"
+        INSERT INTO comms_entity_mentions (id, entity_type, entity_id, source_entity_type, source_entity_id, user_id)
+        VALUES ($1, 'document', $2, 'message', 'secret-dm-msg-1', $3)
+        "#,
+    )
+    .bind(Uuid::now_v7())
+    .bind(&unfiled.id)
+    .bind(BOB)
+    .execute(&pool)
+    .await
+    .expect("insert non-doc mention");
+    let after_mention = svc.get_record(ALICE, &unfiled.id).await.expect("get after mention");
+    assert!(
+        after_mention.inbound_links.is_empty(),
+        "private message mentions must not leak"
+    );
+
+    // Move unfiled into Secret Project Group and share ONLY the document with Bob (Edit) (#71, #2)
+    svc.update_record(
+        ALICE,
+        &unfiled.id,
+        UpdateKbRecordCommand {
+            group_id: Some(custom_group.project_id.clone()),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("owner moves record");
+
+    let doc_uuid = Uuid::parse_str(&unfiled.id).expect("doc uuid");
+    sqlx::query(
+        r#"INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level) VALUES ($1, 'document', $2, 'user'::entity_access_source_type, 'edit'::"AccessLevel")"#,
+    )
+    .bind(doc_uuid)
+    .bind(BOB)
+    .execute(&pool)
+    .await
+    .expect("grant bob edit on document");
+
+    // Bob does not have access to Secret Project Group -> group_id/name must be None (#71)
+    let bob_view = svc.get_record(BOB, &unfiled.id).await.expect("bob view");
+    assert_eq!(bob_view.group_id, None);
+    assert_eq!(bob_view.group_name, None);
+
+    // Bob (Edit, non-owner) CANNOT move Alice's document into Bob's inbox (#2)
+    let move_err = svc
+        .update_record(
+            BOB,
+            &unfiled.id,
+            UpdateKbRecordCommand {
+                clear_group: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect_err("non-owner move must be denied");
+    assert!(matches!(move_err, KbError::Unauthorized));
+
+    // Bob CAN update Markdown content cleanly preserving <angle brackets> (#68)
+    let edited = svc
+        .update_record(
+            BOB,
+            &unfiled.id,
+            UpdateKbRecordCommand {
+                content: Some("Keep <tag-like> text verbatim".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("bob edit content");
+    assert_eq!(edited.extracted_text, "Keep <tag-like> text verbatim");
+
+    // Wrapping an already-captured document into another KB database must return Conflict (#96)
+    let wrap_conflict = svc
+        .create_record(
+            ALICE,
+            CreateKbRecordCommand {
+                document_id: Some(unfiled.id.clone()),
+                title: None,
+                file_name: None,
+                file_type: None,
+                content: None,
+                html: None,
+                content_base64: None,
+                raw_eml: None,
+                subject: None,
+                from: None,
+                to: None,
+                source_url: None,
+                capture_source: Some(CaptureSource::Share),
+                database_id: Some(boot.default_database_id),
+                group_id: None,
+                tags: vec![],
+                embedding: None,
+            },
+        )
+        .await
+        .expect_err("cross-database wrap must conflict");
+    assert!(matches!(wrap_conflict, KbError::Conflict(_)));
+
+    // Personal tags are private per user (#75) + concurrent tag adds do not lose updates (#25)
+    let (res_a, res_b) = tokio::join!(
+        svc.update_record_tags(
+            ALICE,
+            &unfiled.id,
+            UpdateKbRecordTagsCommand {
+                add: vec!["alpha".into()],
+                ..Default::default()
+            }
+        ),
+        svc.update_record_tags(
+            ALICE,
+            &unfiled.id,
+            UpdateKbRecordTagsCommand {
+                add: vec!["beta".into()],
+                ..Default::default()
+            }
+        )
+    );
+    res_a.expect("tag alpha");
+    res_b.expect("tag beta");
+    svc.update_record_tags(
+        BOB,
+        &unfiled.id,
+        UpdateKbRecordTagsCommand {
+            add: vec!["bob-private".into()],
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("bob personal tag");
+
+    let alice_tags = svc.get_record(ALICE, &unfiled.id).await.expect("alice tags").tags;
+    let alice_names: Vec<&str> = alice_tags.iter().map(|t| t.name.as_str()).collect();
+    assert!(alice_names.contains(&"alpha") && alice_names.contains(&"beta"));
+    assert!(
+        !alice_names.contains(&"bob-private"),
+        "bob personal tag must not leak to alice"
+    );
+
+    // Inline `tag:` query works in live Postgres (#23)
+    let tag_hits = svc
+        .search(
+            ALICE,
+            KbSearchQuery {
+                query: Some("tag:alpha".into()),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("tag:alpha live search");
+    assert_eq!(tag_hits.items.len(), 1);
+
+    // Smart Group saved limit honored (#63) + revision conflict checked (#59)
+    svc.create_record(
+        ALICE,
+        CreateKbRecordCommand {
+            document_id: None,
+            title: Some("second-alpha.md".into()),
+            file_name: None,
+            file_type: Some("md".into()),
+            content: Some("Second doc".into()),
+            html: None,
+            content_base64: None,
+            raw_eml: None,
+            subject: None,
+            from: None,
+            to: None,
+            source_url: None,
+            capture_source: Some(CaptureSource::QuickCapture),
+            database_id: Some(boot.default_database_id),
+            group_id: None,
+            tags: vec!["alpha".into()],
+            embedding: None,
+        },
+    )
+    .await
+    .expect("second alpha");
+
+    let sg = svc
+        .create_smart_group(
+            ALICE,
+            CreateKbSmartGroupCommand {
+                name: "Limit One".into(),
+                predicate: KbSmartGroupPredicate {
+                    tag_names: vec!["alpha".into()],
+                    ..Default::default()
+                },
+                sort: KbSortField::Rank,
+                sort_direction: KbSortDirection::Desc,
+                limit: Some(1),
+                shared_team_id: None,
+            },
+        )
+        .await
+        .expect("create limit-1 smart group");
+
+    let sg_run = svc
+        .run_smart_group(ALICE, sg.id, None, None)
+        .await
+        .expect("run smart group without explicit limit");
+    assert_eq!(sg_run.items.len(), 1, "saved Smart Group limit=1 must be honored");
+
+    let rev_err = svc
+        .update_smart_group(
+            ALICE,
+            sg.id,
+            UpdateKbSmartGroupCommand {
+                name: Some("Stale Update".into()),
+                revision: Some(99),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect_err("stale revision must fail");
+    assert!(matches!(rev_err, KbError::Conflict(_)));
 }

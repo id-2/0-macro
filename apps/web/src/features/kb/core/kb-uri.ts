@@ -1,3 +1,4 @@
+import { formatLocale } from '@app/lib/i18n';
 import { parseKbItemLink } from '@core/util/roxAppUrl';
 
 export const KB_URI_PREFIX = 'rox://kb/';
@@ -37,9 +38,34 @@ export function parseKbUri(input: string): KbUriParseResult {
   return { kind: 'empty' };
 }
 
-/** Format raw payload byte counts cleanly for inspector & row displays. */
-export function formatByteSize(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 1024) return `${Math.max(0, bytes)} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+/** Format raw payload byte counts cleanly using the active locale. */
+export function formatByteSize(
+  bytes: number,
+  locale: string = formatLocale()
+): string {
+  const safeBytes = Number.isFinite(bytes) ? Math.max(0, bytes) : 0;
+  if (safeBytes < 1024) {
+    return new Intl.NumberFormat(locale, {
+      style: 'unit',
+      unit: 'byte',
+      unitDisplay: 'short',
+      maximumFractionDigits: 0,
+    }).format(safeBytes);
+  }
+  if (safeBytes < 1024 * 1024) {
+    return new Intl.NumberFormat(locale, {
+      style: 'unit',
+      unit: 'kilobyte',
+      unitDisplay: 'short',
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }).format(safeBytes / 1024);
+  }
+  return new Intl.NumberFormat(locale, {
+    style: 'unit',
+    unit: 'megabyte',
+    unitDisplay: 'short',
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(safeBytes / (1024 * 1024));
 }

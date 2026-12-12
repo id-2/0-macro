@@ -1,4 +1,5 @@
 import { formatLocale, t } from '@app/lib/i18n';
+import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import ArrowLeftIcon from '@icon/system/regular/arrow-left.svg';
 import CopyIcon from '@icon/system/regular/copy.svg';
@@ -46,12 +47,40 @@ export function KbInspectorPane() {
 
   const handleAddTag = async (recordId: string) => {
     const tagName = newTagInput().trim();
-    if (!tagName) return;
-    await updateTags.mutateAsync({
-      id: recordId,
-      body: { add: [tagName], scope: tagScope() },
-    });
-    setNewTagInput('');
+    if (!tagName || updateTags.isPending) return;
+    try {
+      await updateTags.mutateAsync({
+        id: recordId,
+        body: { add: [tagName], scope: tagScope() },
+      });
+      setNewTagInput('');
+    } catch {
+      toast.failure(t('kb.loadError'));
+    }
+  };
+
+  const handleRemoveTag = async (recordId: string, tagName: string) => {
+    if (updateTags.isPending) return;
+    try {
+      await updateTags.mutateAsync({
+        id: recordId,
+        body: { remove: [tagName], scope: tagScope() },
+      });
+    } catch {
+      toast.failure(t('kb.loadError'));
+    }
+  };
+
+  const handleUpdateRecord = async (
+    id: string,
+    body: Parameters<typeof updateRecord.mutateAsync>[0]['body']
+  ) => {
+    if (updateRecord.isPending) return;
+    try {
+      await updateRecord.mutateAsync({ id, body });
+    } catch {
+      toast.failure(t('kb.loadError'));
+    }
   };
 
   return (
@@ -71,9 +100,48 @@ export function KbInspectorPane() {
         }
       >
         <Switch>
-          <Match when={kb.detailQuery.isPending}>
-            <div class="flex flex-1 items-center justify-center p-4">
-              <Spinner />
+          <Match when={kb.detailQuery.isPending && !kb.detailQuery.data}>
+            <div class="flex h-full min-h-0 flex-col">
+              <div class="flex items-center border-b border-edge-subtle px-3 py-2 lg:hidden">
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={t('kb.backToList')}
+                  data-testid="kb-mobile-back-to-list"
+                  onClick={() => kb.selectRecord(undefined)}
+                >
+                  <ArrowLeftIcon class="size-4" />
+                </Button>
+              </div>
+              <div class="flex flex-1 items-center justify-center p-4">
+                <Spinner />
+              </div>
+            </div>
+          </Match>
+
+          <Match when={kb.detailQuery.isError && !kb.detailQuery.data}>
+            <div class="flex h-full min-h-0 flex-col">
+              <div class="flex items-center border-b border-edge-subtle px-3 py-2 lg:hidden">
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={t('kb.backToList')}
+                  data-testid="kb-mobile-back-to-list"
+                  onClick={() => kb.selectRecord(undefined)}
+                >
+                  <ArrowLeftIcon class="size-4" />
+                </Button>
+              </div>
+              <div class="flex flex-1 items-center justify-center p-4">
+                <EmptyStatePanel
+                  title={t('kb.loadError')}
+                  primaryAction={{
+                    label: t('kb.retry'),
+                    onClick: () =>
+                      fireAndForget(kb.detailQuery.refetch(), 'kb'),
+                  }}
+                />
+              </div>
             </div>
           </Match>
 
@@ -219,15 +287,13 @@ export function KbInspectorPane() {
                                         ? 'primary'
                                         : 'secondary'
                                     }
+                                    disabled={updateRecord.isPending}
                                     data-testid={`kb-file-to-group-${group.projectId}`}
                                     onClick={() =>
                                       fireAndForget(
-                                        updateRecord.mutateAsync({
-                                          id: detail().id,
-                                          body: {
-                                            groupId: group.projectId,
-                                            inboxState: 'filed',
-                                          },
+                                        handleUpdateRecord(detail().id, {
+                                          groupId: group.projectId,
+                                          inboxState: 'filed',
                                         }),
                                         'kb'
                                       )
@@ -241,15 +307,13 @@ export function KbInspectorPane() {
                                 <Button
                                   size="xs"
                                   variant="ghost"
+                                  disabled={updateRecord.isPending}
                                   data-testid="kb-move-to-inbox-btn"
                                   onClick={() =>
                                     fireAndForget(
-                                      updateRecord.mutateAsync({
-                                        id: detail().id,
-                                        body: {
-                                          clearGroup: true,
-                                          inboxState: 'inbox',
-                                        },
+                                      handleUpdateRecord(detail().id, {
+                                        clearGroup: true,
+                                        inboxState: 'inbox',
                                       }),
                                       'kb'
                                     )
@@ -385,18 +449,30 @@ export function KbInspectorPane() {
                               <div class="flex flex-col gap-1">
                                 <For each={detail().inboundLinks}>
                                   {(link) => (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        kb.selectRecord(link.entityId)
+                                    <Show
+                                      when={link.entityType === 'document'}
+                                      fallback={
+                                        <div class="flex items-center gap-2 rounded-md px-2 py-1 text-left text-ink-muted">
+                                          <LinkIcon class="size-3.5 shrink-0 text-ink-muted" />
+                                          <span class="truncate">
+                                            {link.name}
+                                          </span>
+                                        </div>
                                       }
-                                      class="flex items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-surface-hover"
                                     >
-                                      <LinkIcon class="size-3.5 text-ink-muted" />
-                                      <span class="truncate text-ink">
-                                        {link.name}
-                                      </span>
-                                    </button>
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          kb.selectRecord(link.entityId)
+                                        }
+                                        class="flex items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-surface-hover"
+                                      >
+                                        <LinkIcon class="size-3.5 text-ink-muted" />
+                                        <span class="truncate text-ink">
+                                          {link.name}
+                                        </span>
+                                      </button>
+                                    </Show>
                                   )}
                                 </For>
                               </div>
@@ -518,12 +594,13 @@ export function KbInspectorPane() {
                                       aria-label={t('kb.actionRemoveTag', {
                                         tag: tag.name,
                                       })}
+                                      disabled={updateTags.isPending}
                                       onClick={() =>
                                         fireAndForget(
-                                          updateTags.mutateAsync({
-                                            id: detail().id,
-                                            body: { remove: [tag.name] },
-                                          }),
+                                          handleRemoveTag(
+                                            detail().id,
+                                            tag.name
+                                          ),
                                           'kb'
                                         )
                                       }

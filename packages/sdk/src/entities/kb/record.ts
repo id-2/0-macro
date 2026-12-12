@@ -73,7 +73,7 @@ export class KbRecord extends RoxEntity<KbRecordDetail> {
     }
 
     let resolvedId = trimmed;
-    if (trimmed.startsWith('rox://kb/')) {
+    if (lower.startsWith('rox://kb/')) {
       resolvedId =
         trimmed.slice('rox://kb/'.length).split(/[?#]/)[0]?.trim() ?? '';
       if (!resolvedId || resolvedId.includes('/')) {
@@ -232,7 +232,7 @@ export class KbRecord extends RoxEntity<KbRecordDetail> {
         },
       }),
     );
-    this.detail.know(detail);
+    this.detail.set(detail);
     return detail;
   }
 

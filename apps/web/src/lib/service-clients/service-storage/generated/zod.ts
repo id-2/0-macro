@@ -85996,10 +85996,10 @@ export const kbBootstrapResponse = zod
                     'Sort column for KB search and Smart Group execution.'
                   ),
                 sortDirection: zod
-                  .enum(['ascending', 'descending'])
+                  .enum(['asc', 'desc'])
                   .optional()
                   .describe(
-                    'A sort direction. Empty cells sort last either way.'
+                    'Sort direction for KB search and Smart Group execution.'
                   ),
                 version: zod.number().describe('Schema version (`1`).'),
               })
@@ -86492,7 +86492,7 @@ export const kbUpdateRecordBody = zod
       .string()
       .nullish()
       .describe(
-        'Destination Group `\"Project\".\"id\"` (`Some(\"\")` or explicit null handled via `clear_group`).'
+        'Destination Group `\"Project\".\"id\"` to file or move the record into (use `clearGroup: true` to return to unfiled Inbox).'
       ),
     inboxState: zod
       .union([
@@ -86791,8 +86791,8 @@ export const kbSearchBody = zod
       .union([
         zod.null(),
         zod
-          .enum(['ascending', 'descending'])
-          .describe('A sort direction. Empty cells sort last either way.'),
+          .enum(['asc', 'desc'])
+          .describe('Sort direction for KB search and Smart Group execution.'),
       ])
       .optional(),
     tagNames: zod
@@ -86958,9 +86958,9 @@ export const kbCreateSmartGroupBody = zod
       .optional()
       .describe('Sort column for KB search and Smart Group execution.'),
     sortDirection: zod
-      .enum(['ascending', 'descending'])
+      .enum(['asc', 'desc'])
       .optional()
-      .describe('A sort direction. Empty cells sort last either way.'),
+      .describe('Sort direction for KB search and Smart Group execution.'),
   })
   .describe('Command to create a KB Smart Group in `saved_view`.');
 
@@ -87021,9 +87021,9 @@ export const kbCreateSmartGroupResponse = zod
           .optional()
           .describe('Sort column for KB search and Smart Group execution.'),
         sortDirection: zod
-          .enum(['ascending', 'descending'])
+          .enum(['asc', 'desc'])
           .optional()
-          .describe('A sort direction. Empty cells sort last either way.'),
+          .describe('Sort direction for KB search and Smart Group execution.'),
         version: zod.number().describe('Schema version (`1`).'),
       })
       .describe(
@@ -87111,6 +87111,12 @@ export const kbUpdateSmartGroupBody = zod
           ),
       ])
       .optional(),
+    revision: zod
+      .number()
+      .nullish()
+      .describe(
+        'Optional expected revision for optimistic concurrency control.'
+      ),
     sort: zod
       .union([
         zod.null(),
@@ -87123,8 +87129,8 @@ export const kbUpdateSmartGroupBody = zod
       .union([
         zod.null(),
         zod
-          .enum(['ascending', 'descending'])
-          .describe('A sort direction. Empty cells sort last either way.'),
+          .enum(['asc', 'desc'])
+          .describe('Sort direction for KB search and Smart Group execution.'),
       ])
       .optional(),
   })
@@ -87187,9 +87193,9 @@ export const kbUpdateSmartGroupResponse = zod
           .optional()
           .describe('Sort column for KB search and Smart Group execution.'),
         sortDirection: zod
-          .enum(['ascending', 'descending'])
+          .enum(['asc', 'desc'])
           .optional()
-          .describe('A sort direction. Empty cells sort last either way.'),
+          .describe('Sort direction for KB search and Smart Group execution.'),
         version: zod.number().describe('Schema version (`1`).'),
       })
       .describe(
@@ -87378,9 +87384,11 @@ export const kbRunSmartGroupResponse = zod
               .optional()
               .describe('Sort column for KB search and Smart Group execution.'),
             sortDirection: zod
-              .enum(['ascending', 'descending'])
+              .enum(['asc', 'desc'])
               .optional()
-              .describe('A sort direction. Empty cells sort last either way.'),
+              .describe(
+                'Sort direction for KB search and Smart Group execution.'
+              ),
             version: zod.number().describe('Schema version (`1`).'),
           })
           .describe(

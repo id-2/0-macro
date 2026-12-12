@@ -6,6 +6,8 @@ import {
 } from './kb-items';
 import { rankCommandSearchItems } from './rank-command-search-items';
 
+import type { CommandMenuItem } from './useCommandItems';
+
 describe('command palette KB search & rox://kb links', () => {
   it('accepts canonical rox://kb/<id> URIs and rejects x-devonthink* / x-rox://', () => {
     const valid = resolveKbQueryIntent('rox://kb/doc_99');
@@ -66,12 +68,81 @@ describe('command palette KB search & rox://kb links', () => {
       updatedAt: '2026-12-12T00:00:00Z',
     });
 
-    const ranked = rankCommandSearchItems([low, high], 'hexagonal', {
+    const cmdItem: CommandMenuItem = {
+      id: 'cmd:settings',
+      kind: 'command',
+      bucket: 'command',
+      searchText: 'Hexagonal Settings',
+      sortTimestamp: 0,
+      timestamps: { viewedAt: new Date(0) },
+      data: {
+        description: 'Hexagonal Settings',
+        scopeId: 'command-menu',
+        runWithInputFocused: true,
+      },
+    };
+    const ranked = rankCommandSearchItems([cmdItem, low, high], 'hexagonal', {
       preserveAdditionalEntityMatches: true,
+      teammateIds: new Set(),
+      viewerId: 'user-1',
     });
     expect(ranked.map((item) => item.id)).toEqual([
       'kb:rec_high',
       'kb:rec_low',
+      'cmd:settings',
+    ]);
+  });
+
+  it('preserves KB results without preserveAdditionalEntityMatches and prioritizes nameMatchRank over kbScore', () => {
+    const snippetOnlyHighRank = kbSummaryToCommandItem({
+      id: 'rec_snippet',
+      uri: 'rox://kb/rec_snippet',
+      kbDatabaseId: 'db_1',
+      groupId: null,
+      groupName: null,
+      name: 'Quarterly Operating Memo',
+      fileType: 'md',
+      inboxState: 'inbox',
+      captureSource: 'upload',
+      sourceUrl: null,
+      byteSize: 100,
+      snippet: 'Deep dive into quantum indexing architecture',
+      rank: 0.99,
+      tags: [],
+      createdAt: '2026-12-12T00:00:00Z',
+      updatedAt: '2026-12-12T00:00:00Z',
+    });
+    const exactTitleLowerRank = kbSummaryToCommandItem({
+      id: 'rec_title',
+      uri: 'rox://kb/rec_title',
+      kbDatabaseId: 'db_1',
+      groupId: null,
+      groupName: null,
+      name: 'quantum',
+      fileType: 'md',
+      inboxState: 'inbox',
+      captureSource: 'upload',
+      sourceUrl: null,
+      byteSize: 50,
+      snippet: 'Exact title match',
+      rank: 0.35,
+      tags: [],
+      createdAt: '2026-12-12T00:00:00Z',
+      updatedAt: '2026-12-12T00:00:00Z',
+    });
+
+    const ranked = rankCommandSearchItems(
+      [snippetOnlyHighRank, exactTitleLowerRank],
+      'quantum',
+      {
+        preserveAdditionalEntityMatches: false,
+        teammateIds: new Set(),
+        viewerId: 'user-1',
+      }
+    );
+    expect(ranked.map((item) => item.id)).toEqual([
+      'kb:rec_title',
+      'kb:rec_snippet',
     ]);
   });
 });

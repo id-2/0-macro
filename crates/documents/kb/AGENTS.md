@@ -15,7 +15,7 @@ Knowledge Base (KB) Phase 1 domain service, outbound Postgres adapter, and Axum 
 ## Scope
 
 - Owns: `kb_databases`, `kb_group_meta`, `kb_record_meta`, Smart Group queries over `saved_view`, KB capture extraction, and `/kb/v1` + `kb_*` MCP adapters.
-- Not here: Core document blob upload/S3 presigning (`crates/documents`), Tag Set CRUD (`crates/properties`), or Saved View reordering (`crates/saved_views`).
+- Not here: Core document blob upload/S3 presigning (`crates/documents/documents`), Tag Set CRUD (`crates/databases/properties`), or Saved View reordering (`crates/databases/saved_views`).
 
 ## Boundaries
 

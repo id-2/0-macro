@@ -1,6 +1,10 @@
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { debouncedDependent } from '@core/util/debounce';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { throwOnErr } from '@core/util/result';
+import { storageServiceClient } from '@service-storage/client';
+import type { KbRecordSummary } from '@service-storage/generated/schemas/kbRecordSummary';
 import type { KbSmartGroup } from '@service-storage/generated/schemas/kbSmartGroup';
 import type { KbSortField } from '@service-storage/generated/schemas/kbSortField';
 import type { KbSortDirection } from '@service-storage/kb';
@@ -16,8 +20,8 @@ import {
 import { fileToCreateKbRecordCommand } from '../core/file-capture';
 import { buildKbUri, parseKbUri } from '../core/kb-uri';
 import {
+  invalidateKbAll,
   type KbScope,
-  useCreateKbRecordMutation,
   useKbBootstrapQuery,
   useKbRecordDetailQuery,
   useKbRecordsQuery,
@@ -40,45 +44,102 @@ export interface KbInitialParams {
   smartGroupId?: string;
 }
 
-export function createKbContextValue(initial: KbInitialParams = {}) {
-  const initialScope = (): KbScope => {
-    if (initial.smartGroupId) {
-      return { kind: 'smartGroup', smartGroupId: initial.smartGroupId };
-    }
-    if (initial.groupId) {
-      return {
-        kind: 'group',
-        groupId: initial.groupId,
-        databaseId: initial.databaseId ?? '',
-      };
-    }
-    if (initial.databaseId) {
-      return { kind: 'database', databaseId: initial.databaseId };
-    }
-    return { kind: 'inbox' };
-  };
+function scopeFromInitial(initial: KbInitialParams): KbScope {
+  if (initial.smartGroupId) {
+    return { kind: 'smartGroup', smartGroupId: initial.smartGroupId };
+  }
+  if (initial.groupId) {
+    return {
+      kind: 'group',
+      groupId: initial.groupId,
+      databaseId: initial.databaseId ?? '',
+    };
+  }
+  if (initial.databaseId) {
+    return { kind: 'database', databaseId: initial.databaseId };
+  }
+  return { kind: 'inbox' };
+}
 
-  const [scope, setScope] = createSignal<KbScope>(initialScope());
+function serializeInitial(initial: KbInitialParams): string {
+  return `${initial.recordId ?? ''}|${initial.databaseId ?? ''}|${initial.groupId ?? ''}|${initial.smartGroupId ?? ''}`;
+}
+
+export function createKbContextValue(initial: KbInitialParams = {}) {
+  let lastInitialKey = serializeInitial(initial);
+  const [scope, setScope] = createSignal<KbScope>(scopeFromInitial(initial));
   const [selectedRecordId, setSelectedRecordId] = createSignal<
     string | undefined
   >(initial.recordId);
   const [searchText, setSearchText] = createSignal('');
+  const debouncedSearch = debouncedDependent(() => searchText().trim(), 150);
   const [sortField, setSortField] = createSignal<KbSortField>('updated_at');
   const [sortDirection, setSortDirection] =
     createSignal<KbSortDirection>('desc');
+  const [cursor, setCursor] = createSignal<string | null>(null);
+  const [previousPageItems, setPreviousPageItems] = createSignal<
+    KbRecordSummary[]
+  >([]);
+  const [isCapturingFiles, setIsCapturingFiles] = createSignal(false);
   const [inspectorTab, setInspectorTab] = createSignal<KbInspectorTab>('info');
   const [mobileNavOpen, setMobileNavOpen] = createSignal(false);
-  const [dialog, setDialog] = createSignal<KbDialogState>({ kind: 'closed' });
+  const [dialog, setDialogSignal] = createSignal<KbDialogState>({
+    kind: 'closed',
+  });
+
+  const setDialog = (next: KbDialogState) => {
+    if (next.kind !== 'closed') {
+      setMobileNavOpen(false);
+    }
+    setDialogSignal(next);
+  };
 
   const bootstrapQuery = useKbBootstrapQuery();
+  const activeSmartGroup = createMemo(() => {
+    const current = scope();
+    if (current.kind !== 'smartGroup') return undefined;
+    return bootstrapQuery.data?.smartGroups.find(
+      (sg) => sg.id === current.smartGroupId
+    );
+  });
   const recordsQuery = useKbRecordsQuery({
     scope,
-    query: searchText,
+    query: debouncedSearch,
     sort: sortField,
     sortDirection,
+    cursor,
+    smartGroupPredicate: () => activeSmartGroup()?.config.predicate,
   });
   const detailQuery = useKbRecordDetailQuery(selectedRecordId);
-  const createRecordMutation = useCreateKbRecordMutation();
+
+  createEffect(() => {
+    // Track scope, debounced search, sort, and direction to reset cursor pagination.
+    scope();
+    debouncedSearch();
+    sortField();
+    sortDirection();
+    setCursor(null);
+    setPreviousPageItems([]);
+  });
+
+  const applyInitialParams = (next: KbInitialParams) => {
+    const key = serializeInitial(next);
+    if (key === lastInitialKey) return;
+    lastInitialKey = key;
+    if (
+      next.smartGroupId ||
+      next.groupId ||
+      next.databaseId ||
+      next.recordId !== undefined
+    ) {
+      if (next.smartGroupId || next.groupId || next.databaseId) {
+        setScope(scopeFromInitial(next));
+      }
+      if (next.recordId !== undefined) {
+        setSelectedRecordId(next.recordId);
+      }
+    }
+  };
 
   // Resolve initial group's databaseId once bootstrap arrives if URL omitted `?database=`.
   createEffect(() => {
@@ -95,11 +156,27 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
     }
   });
 
+  const visibleRecords = createMemo<KbRecordSummary[]>(() => {
+    const current = recordsQuery.data?.items ?? [];
+    const prev = previousPageItems();
+    if (prev.length === 0) return current;
+    const seen = new Set(prev.map((item) => item.id));
+    return [...prev, ...current.filter((item) => !seen.has(item.id))];
+  });
+
+  const hasMoreRecords = () => Boolean(recordsQuery.data?.nextCursor);
+
+  const loadMoreRecords = () => {
+    const next = recordsQuery.data?.nextCursor;
+    if (!next || recordsQuery.isFetching) return;
+    setPreviousPageItems(visibleRecords());
+    setCursor(next);
+  };
+
   // Collect all known tags across visible records for sidebar filtering.
   const visibleTags = createMemo(() => {
     const map = new Map<string, number>();
-    const items = recordsQuery.data?.items ?? [];
-    for (const item of items) {
+    for (const item of visibleRecords()) {
       for (const tag of item.tags) {
         map.set(tag.name, (map.get(tag.name) ?? 0) + 1);
       }
@@ -112,7 +189,7 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
   const activeDatabaseId = createMemo(() => {
     const current = scope();
     if (current.kind === 'database' || current.kind === 'group') {
-      return current.databaseId;
+      return current.databaseId || bootstrapQuery.data?.defaultDatabaseId;
     }
     return bootstrapQuery.data?.defaultDatabaseId;
   });
@@ -178,26 +255,40 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
     files: File[],
     source: 'upload' | 'drag_drop' = 'upload'
   ) => {
-    if (files.length === 0) return;
+    if (files.length === 0 || isCapturingFiles()) return;
+    setIsCapturingFiles(true);
+    const targetDb = activeDatabaseId();
+    const targetGroup = activeGroupId();
+    const capturedIds: string[] = [];
+    let failedCount = 0;
     try {
-      const targetDb = activeDatabaseId();
-      const targetGroup = activeGroupId();
-      let lastId: string | undefined;
       for (const file of files) {
-        const cmd = await fileToCreateKbRecordCommand(file, {
-          databaseId: targetDb,
-          groupId: targetGroup,
-          captureSource: file.name.toLowerCase().endsWith('.eml')
-            ? 'mail_forward'
-            : source,
-        });
-        const created = await createRecordMutation.mutateAsync(cmd);
-        lastId = created.id;
+        try {
+          const cmd = await fileToCreateKbRecordCommand(file, {
+            databaseId: targetDb,
+            groupId: targetGroup,
+            captureSource: file.name.toLowerCase().endsWith('.eml')
+              ? 'mail_forward'
+              : source,
+          });
+          const created = await throwOnErr(() =>
+            storageServiceClient.kb.createRecord(cmd)
+          );
+          capturedIds.push(created.id);
+        } catch {
+          failedCount += 1;
+        }
       }
-      if (lastId) setSelectedRecordId(lastId);
-      toast.success(t('kb.listCaptureToast', { count: files.length }));
-    } catch {
-      toast.failure(t('kb.listCaptureError'));
+      if (capturedIds.length > 0) {
+        await invalidateKbAll();
+        setSelectedRecordId(capturedIds[capturedIds.length - 1]);
+        toast.success(t('kb.listCaptureToast', { count: capturedIds.length }));
+      }
+      if (failedCount > 0) {
+        toast.failure(t('kb.listCaptureError'));
+      }
+    } finally {
+      setIsCapturingFiles(false);
     }
   };
 
@@ -211,6 +302,7 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
     selectedRecordId,
     selectRecord,
     searchText,
+    debouncedSearch,
     handleSearchInput,
     sortField,
     setSortField,
@@ -224,14 +316,18 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
     setDialog,
     bootstrapQuery,
     recordsQuery,
+    visibleRecords,
+    hasMoreRecords,
+    loadMoreRecords,
     detailQuery,
     visibleTags,
     activeDatabaseId,
     activeGroupId,
     revealInGroup,
     captureFiles,
-    isCapturingFiles: () => createRecordMutation.isPending,
+    isCapturingFiles,
     copyRecordUri,
+    applyInitialParams,
   };
 }
 
@@ -243,6 +339,10 @@ export function KbProvider(
   props: ParentProps<{ initial?: Accessor<KbInitialParams> }>
 ) {
   const value = createKbContextValue(props.initial?.() ?? {});
+  createEffect(() => {
+    const next = props.initial?.();
+    if (next) value.applyInitialParams(next);
+  });
   return (
     <KbContext.Provider value={value}>{props.children}</KbContext.Provider>
   );

@@ -41,8 +41,8 @@ This design is a clean-room implementation written from behavioral specification
 | Database | `public."Project"` (root folder) + `entity_access` | `public.kb_databases` (`root_project_id` 1:1 FK) | Team, channel, and personal sharing grants on `root_project_id` automatically govern the KB database via `entity_access`. |
 | Group | `public."Project"` (`"parentId"` hierarchy) | `public.kb_group_meta` (`project_id` 1:1 FK) | Nested groups inherit `"Project"` permissions (`granted_from_project_id`) and folder filing invariants (`project_grants::refuse_filing`). |
 | Record | `public."Document"` + S3 blob key | `public.kb_record_meta` (`document_id` 1:1 FK) | Records remain standard Rox documents: openable in Drive/Write, linkable via `@` mentions, and protected by `entity_access`. |
-| Tag | `crates/properties` (`property_definitions`, `property_options`, `entity_properties`) | None | Personal (`TagScope::User`) and team (`TagScope::Team`) Tag Sets already tag `"Document"` entities (`entity_type = 'DOCUMENT'::property_entity_type`). |
-| Smart Group | `crates/saved_views` (`public."saved_view"` + `saved_view_position`) | `config.kind = "kb_smart_group"` | Reuses personal/team view ownership, optimistic revisioning, and sidebar ordering without a separate `smart_groups` table. |
+| Tag | `crates/databases/properties` (`property_definitions`, `property_options`, `entity_properties`) | None | Personal (`TagScope::User`) and team (`TagScope::Team`) Tag Sets already tag `"Document"` entities (`entity_type = 'DOCUMENT'::property_entity_type`). |
+| Smart Group | `crates/databases/saved_views` (`public."saved_view"` + `saved_view_position`) | `config.kind = "kb_smart_group"` | Reuses personal/team view ownership, optimistic revisioning, and sidebar ordering without a separate `smart_groups` table. |
 | `@link` graph | `public.comms_entity_mentions` | None | Stores source-to-target entity mentions across documents, tasks, channels, and notes; queried bidirectionally (`outbound` and `inbound`) with caller access filtering. |
 | `.eml` files | `crates/types/models/model_file_type` + `packages/email-renderer` | `FileType::Eml` (`"eml"`, `"message/rfc822"`) | Enables `.eml` capture, MIME typing, RFC 5322 header/body extraction, and safe preview rendering. |
 
@@ -217,7 +217,7 @@ Every read and mutation enforces multi-tenant and channel/team/user permissions 
 4. **Mutations (`create`, `move`, `tag`, `smartgroup`):**
    - Capturing into a target `database_id` or `group_id` verifies `edit` access on the target `"Project"`.
    - Moving a record from Inbox to a Group verifies `edit` access on both the record and destination `"Project"` (enforcing `project_grants` filing checks).
-   - Structured `tracing::info!` audit events record `(actor_user_id, action, record_id, database_id, capture_source)` without logging secret payloads or raw document bodies.
+   - Structured `tracing::info!` audit events record `(action, record_id, database_id, capture_source)` without logging user PII, secret payloads, or raw document bodies.
 
 ## API and MCP contract
 
@@ -236,7 +236,7 @@ Every read and mutation enforces multi-tenant and channel/team/user permissions 
 | `POST /kb/v1/smart-groups` | Create a KB Smart Group in `saved_view` (`config.kind = "kb_smart_group"`). | Personal or verified team share. |
 | `PATCH /kb/v1/smart-groups/{id}` | Update Smart Group name or predicate/sort/limit. | Owner only (`404` otherwise). |
 | `DELETE /kb/v1/smart-groups/{id}` | Delete a Smart Group. | Owner only (`404` otherwise). |
-| `POST /kb/v1/smart-groups/{id}/run` | Execute a saved Smart Group (or inline predicate preview) returning `items` with `rank`, `totalCount`, and `nextCursor`. | View access on Smart Group + per-record `entity_access` filtering; default `limit = 25`. |
+| `POST /kb/v1/smart-groups/{id}/run` | Execute a saved Smart Group returning `items` with `rank`, `totalCount`, and `nextCursor`. | View access on Smart Group + per-record `entity_access` filtering; default `limit = 25`. |
 
 ### SDK (`packages/sdk` `rox.kb`) and MCP tools (`https://mcp-server.rox.one/mcp`)
 
@@ -255,20 +255,22 @@ Public MCP (`services/agent_harness_service/src/public_mcp.rs`) serves two clien
 
 ## Frontend UX flow (`apps/web`)
 
-1. **Condensed 3-pane Knowledge Base view (`/kb` and Drive KB switcher):**
-   - **Left sidebar (`220px`):** Universal Inbox row with live unfiled badge, **Smart Groups** section with live match counts (`+` button to save current search/filter as a Smart Group), and **Databases > Groups** collapsible tree with drop targets for filing records.
-   - **Center record list:** Condensed single-line rows showing file-type icon, title, tag chips, explicit `rank` badge (when searching or running a ranked Smart Group), and localized relative/short timestamp (`formatLocale()`). Full `j` / `k` navigation, `e` / `Enter` open, `t` tag focus, `m` move-to-group menu, and global `c` / `c t` compatibility via `useSoupListNavigationHotkeys`.
-   - **Right preview & inspector pane (desktop split; bottom `MobileDrawer` on `320-430px` phone widths):**
-     - **Preview:** Markdown/plain-text view, PDF object preview, PNG image preview, and `.eml` structured RFC 5322 header + sanitized body preview (`packages/email-renderer`).
-     - **Inspector tabs (`Metadata`, `Links`, `See Also`):**
-       - `Metadata`: `rox://kb/<id>` one-click Copy Item Link button, Inbox/Group location picker, Tag chip editor, capture source, source URL, byte size, SHA-256 prefix, created/updated timestamps.
+1. **Condensed 3-pane Knowledge Base view (`/kb` and sidebar navigation):**
+   - **Left sidebar (`240px` desktop static pane; `MobileDrawer` on `320-430px` phone widths):** Universal Inbox row with live unfiled badge, **Databases > Groups** hierarchy with create actions, **Smart Groups** section with live match counts (`+` create, edit, delete), and **Tags** filter list.
+   - **Center record list:** Condensed rows showing file-type icon, title, file-type badge, explicit `rank` badge (when sorted by rank), snippet, group/Inbox label, tag chips, and localized timestamp (`formatLocale()`). Includes search input and sort controls (`updated_at`, `created_at`, `name`, `rank` with direction toggle).
+   - **Right preview & inspector pane (full width with mobile back button on phone widths):**
+     - **Header & filing bar:** `rox://kb/<id>` one-click Copy Item Link button and Inbox/Group filing actions.
+     - **Inspector tabs (`Preview`, `Tags`, `Metadata`, `Links`, `See Also`):**
+       - `Preview`: Markdown/plain-text view, PDF/HTML extracted text & metadata preview, and `.eml` structured RFC 5322 header + body preview.
+       - `Tags`: Scope selector (`user` / `team`) + tag chip add/remove editor.
+       - `Metadata`: capture source, source URL, localized byte size, SHA-256 prefix, and created/updated timestamps.
        - `Links`: Bidirectional `@links` split into `Referenced by` (inbound) and `References` (outbound).
-       - `See Also`: Top 10 related records with explicit `rank` score and one-click `Open` or `Move to Same Group`.
+       - `See Also`: Top 10 related records with explicit `rank` score and one-click `Open`.
 2. **Universal Capture Bar & Dropzone:**
-   - Dragging files anywhere onto the KB workspace ingests `pdf`, `md`, `png`, `eml`, and `txt` directly into Inbox (`< 2s` roundtrip, optimistic list prepend + immediate query invalidation, including Smart Group counts).
-   - Header actions (`@ui` `HeaderActionGroup` + `Dialog`): **Quick Capture** (Sorter-style note/paste capture), **Web Clipper** (URL + title + clipped text/HTML), and **Mail Forward** (paste/upload `.eml` or forwarded message payload).
+   - Dragging or picking files onto the KB workspace ingests `pdf`, `md`, `png`, `eml`, `html`, and `txt` directly into Inbox (`< 2s` UI capture roundtrip with query invalidation, including Smart Group counts).
+   - Header actions (`HeaderActionGroup` + `Dialog`) provide **Upload files** and **Note / URL** capture (`title`, `sourceUrl`, `content`, `tags`), alongside **New Database**, **New Group**, and **New / Edit Smart Group** dialogs.
 3. **`Cmd+K` Global Search Panel Extension (`apps/web/src/features/command`):**
-   - Typing a query in `Cmd+K` queries `/kb/v1/search` (`limit: 25`, debounced) alongside command items and renders ranked KB results with three keyboard/menu actions: **Open**, **Reveal in Group**, and **Copy Item Link** (`rox://kb/<id>`). Pasting `rox://kb/<id>` into `Cmd+K` jumps straight to that record.
+   - Typing a query in `Cmd+K` queries `/kb/v1/search` (`limit: 25`, debounced) alongside command items and renders ranked KB results with **Open** (or open in new split), **Reveal in Group**, and **Copy Item Link** (`rox://kb/<id>`). Pasting `rox://kb/<id>` into `Cmd+K` jumps straight to that record, while legacy `x-devonthink*` / `x-rox://` schemes are rejected.
 
 ## Performance invariants (`10,000` records local benchmark)
 

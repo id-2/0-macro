@@ -5,9 +5,11 @@ const TEXT_EXTENSIONS = new Set(['md', 'markdown', 'txt']);
 const HTML_EXTENSIONS = new Set(['html', 'htm']);
 const EML_EXTENSIONS = new Set(['eml']);
 
+export const MAX_KB_FILE_CAPTURE_BYTES = 10 * 1024 * 1024;
+
 function normalizeExtension(fileName: string): string {
   const dot = fileName.lastIndexOf('.');
-  if (dot === -1 || dot === fileName.length - 1) return 'txt';
+  if (dot <= 0 || dot === fileName.length - 1) return 'bin';
   const ext = fileName.slice(dot + 1).toLowerCase();
   if (ext === 'markdown') return 'md';
   if (ext === 'htm') return 'html';
@@ -56,8 +58,18 @@ export async function fileToCreateKbRecordCommand(
     tags?: string[];
   } = {}
 ): Promise<CreateKbRecordCommand> {
+  if (file.size > MAX_KB_FILE_CAPTURE_BYTES) {
+    throw new Error(
+      `KB file "${file.name}" exceeds the ${Math.floor(MAX_KB_FILE_CAPTURE_BYTES / (1024 * 1024))} MiB upload limit`
+    );
+  }
   const ext = normalizeExtension(file.name);
   const bytes = await readFileBytes(file);
+  if (bytes.byteLength > MAX_KB_FILE_CAPTURE_BYTES) {
+    throw new Error(
+      `KB file "${file.name}" exceeds the ${Math.floor(MAX_KB_FILE_CAPTURE_BYTES / (1024 * 1024))} MiB upload limit`
+    );
+  }
 
   const base: CreateKbRecordCommand = {
     title: file.name,

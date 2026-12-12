@@ -17,7 +17,7 @@ use uuid::Uuid;
 use kb_core::{
     models::{
         CaptureSource, CreateKbRecordCommand, InboxState, KbError, KbLink, KbSearchQuery,
-        KbSeeAlsoItem, KbSortField, KbTag, SortDirection, TagScope, UpdateKbRecordTagsCommand,
+        KbSeeAlsoItem, KbSortDirection, KbSortField, KbTag, TagScope, UpdateKbRecordTagsCommand,
     },
     ports::KbService,
 };
@@ -95,6 +95,9 @@ pub struct KbSearch {
     /// Optional sort column (`rank`, `updated_at`, `created_at`, `name`).
     #[serde(default)]
     pub sort: Option<KbSortField>,
+    /// Optional sort direction (`asc` or `desc`).
+    #[serde(default)]
+    pub sort_direction: Option<KbSortDirection>,
     /// Page size (`1..=100`, default `25`).
     #[serde(default)]
     pub limit: Option<i64>,
@@ -169,7 +172,6 @@ impl ToolAnnotated for KbSearch {
 impl<S: KbService> AsyncTool<KbToolContext<S>> for KbSearch {
     type Output = KbSearchResponse;
 
-    #[tracing::instrument(skip_all, fields(user_id=?request_context.user_id), err)]
     async fn call(
         &self,
         service_context: ServiceContext<KbToolContext<S>>,
@@ -188,7 +190,7 @@ impl<S: KbService> AsyncTool<KbToolContext<S>> for KbSearch {
                     tag_names: self.tags.clone(),
                     tag_option_ids: vec![],
                     sort: self.sort,
-                    sort_direction: Some(SortDirection::Desc),
+                    sort_direction: Some(self.sort_direction.unwrap_or(KbSortDirection::Desc)),
                     limit: self.limit,
                     cursor: self.cursor.clone(),
                     query_embedding: None,
@@ -327,7 +329,6 @@ impl ToolAnnotated for KbGet {
 impl<S: KbService> AsyncTool<KbToolContext<S>> for KbGet {
     type Output = KbGetResponse;
 
-    #[tracing::instrument(skip_all, fields(user_id=?request_context.user_id, id=%self.id), err)]
     async fn call(
         &self,
         service_context: ServiceContext<KbToolContext<S>>,
@@ -421,7 +422,6 @@ impl ToolAnnotated for KbCreate {
 impl<S: KbService> AsyncTool<KbToolContext<S>> for KbCreate {
     type Output = KbCreateResponse;
 
-    #[tracing::instrument(skip_all, fields(user_id=?request_context.user_id), err)]
     async fn call(
         &self,
         service_context: ServiceContext<KbToolContext<S>>,
@@ -507,7 +507,6 @@ impl ToolAnnotated for KbTagTool {
 impl<S: KbService> AsyncTool<KbToolContext<S>> for KbTagTool {
     type Output = KbTagResponse;
 
-    #[tracing::instrument(skip_all, fields(user_id=?request_context.user_id, id=%self.id), err)]
     async fn call(
         &self,
         service_context: ServiceContext<KbToolContext<S>>,
@@ -587,7 +586,6 @@ impl ToolAnnotated for KbSmartgroupRun {
 impl<S: KbService> AsyncTool<KbToolContext<S>> for KbSmartgroupRun {
     type Output = KbSmartgroupRunResponse;
 
-    #[tracing::instrument(skip_all, fields(user_id=?request_context.user_id, smart_group_id=%self.id), err)]
     async fn call(
         &self,
         service_context: ServiceContext<KbToolContext<S>>,

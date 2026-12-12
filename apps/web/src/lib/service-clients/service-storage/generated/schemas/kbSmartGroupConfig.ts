@@ -5,8 +5,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { KbSmartGroupPredicate } from './kbSmartGroupPredicate';
+import type { KbSortDirection } from './kbSortDirection';
 import type { KbSortField } from './kbSortField';
-import type { SortDirection } from './sortDirection';
 
 /**
  * Persisted configuration stored in `saved_view.config` for KB Smart Groups.
@@ -21,7 +21,7 @@ export interface KbSmartGroupConfig {
   /** Sort column. */
   sort?: KbSortField;
   /** Sort direction. */
-  sortDirection?: SortDirection;
+  sortDirection?: KbSortDirection;
   /** Schema version (`1`). */
   version: number;
 }

@@ -6,6 +6,6 @@
  */
 
 /**
- * Destination Group `"Project"."id"` (`Some("")` or explicit null handled via `clear_group`).
+ * Destination Group `"Project"."id"` to file or move the record into (use `clearGroup: true` to return to unfiled Inbox).
  */
 export type UpdateKbRecordCommandGroupId = string | null;

@@ -5,6 +5,7 @@ import {
 import { searchKbRecords } from '@app/features/kb/queries/use-kb';
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
+import { debouncedDependent } from '@core/util/debounce';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { TimestampedItem } from '@core/util/freshSort';
 import { parseKbItemLink } from '@core/util/roxAppUrl';
@@ -155,11 +156,23 @@ export function useKbCommandItems(
   const [isSearching, setIsSearching] = createSignal(false);
 
   const uriIntent = createMemo(() => resolveKbQueryIntent(query()));
+  const rawTrimmed = createMemo(() => query().trim());
+  const debouncedTrimmed = debouncedDependent(rawTrimmed, 150);
+
+  // Clear stale hits synchronously on raw query change so nothing from a previous
+  // query remains selectable during the debounce window.
+  createEffect(() => {
+    const active = enabled();
+    const trimmed = rawTrimmed();
+    const intent = uriIntent();
+    setSearchHits([]);
+    setIsSearching(active && trimmed.length >= 2 && intent === undefined);
+  });
 
   createEffect(() => {
     const active = enabled();
-    const trimmed = query().trim();
-    const intent = uriIntent();
+    const trimmed = debouncedTrimmed();
+    const intent = resolveKbQueryIntent(trimmed);
 
     if (!active || trimmed.length < 2 || intent !== undefined) {
       setSearchHits([]);
@@ -167,6 +180,8 @@ export function useKbCommandItems(
       return;
     }
 
+    const controller = new AbortController();
+    setIsSearching(true);
     const runSearch = async () => {
       try {
         const res = await searchKbRecords(
@@ -192,14 +207,9 @@ export function useKbCommandItems(
       }
     };
 
-    const controller = new AbortController();
-    setIsSearching(true);
-    const timer = window.setTimeout(() => {
-      fireAndForget(runSearch(), 'kb');
-    }, 150);
+    fireAndForget(runSearch(), 'kb');
 
     onCleanup(() => {
-      window.clearTimeout(timer);
       controller.abort();
     });
   });

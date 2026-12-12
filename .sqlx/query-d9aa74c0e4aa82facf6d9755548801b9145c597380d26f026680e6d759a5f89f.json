@@ -1,0 +1,40 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                SELECT d.id, d.name, d.\"fileType\", d.\"projectId\"\n                FROM \"Document\" d\n                WHERE d.id = $1 AND d.\"deletedAt\" IS NULL\n                ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 2,
+        "name": "fileType",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "projectId",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true
+    ]
+  },
+  "hash": "d9aa74c0e4aa82facf6d9755548801b9145c597380d26f026680e6d759a5f89f"
+}

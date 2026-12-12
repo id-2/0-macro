@@ -1685,7 +1685,7 @@ impl Modify for StableTags {
             kb_core::models::CaptureSource,
             kb_core::models::TagScope,
             kb_core::models::KbSortField,
-            kb_core::models::SortDirection,
+            kb_core::models::KbSortDirection,
             kb_core::models::KbTag,
             kb_core::models::KbDatabase,
             kb_core::models::KbGroup,

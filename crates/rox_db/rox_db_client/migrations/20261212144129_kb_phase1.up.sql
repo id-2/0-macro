@@ -66,6 +66,9 @@ CREATE INDEX idx_kb_record_meta_db_state_updated
 CREATE INDEX idx_kb_record_meta_search_tsv
     ON public.kb_record_meta USING GIN (search_tsv);
 
+CREATE INDEX idx_kb_record_meta_title_trgm
+    ON public.kb_record_meta USING GIN (title_snapshot gin_trgm_ops);
+
 CREATE INDEX idx_kb_record_meta_embedding_hnsw
     ON public.kb_record_meta USING hnsw (embedding vector_cosine_ops)
     WHERE embedding IS NOT NULL;

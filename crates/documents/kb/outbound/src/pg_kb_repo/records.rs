@@ -1,19 +1,23 @@
 //! Record capture, detail inspection, and filing/move persistence for [`super::PgKbRepo`].
 
 use chrono::Utc;
+use entity_access_db_utils::{
+    AccessLevel, EntityAccessSourceType, EntityType, insert_entity_access_row,
+    project_grants::{drop_project_grants, inherit_project_grants, refuse_filing_in},
+    team_share,
+};
 use pgvector::Vector;
 use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
 use super::PgKbRepo;
 use super::access::{
-    check_document_edit_tx, check_project_edit_tx, ensure_default_inbox_tx,
-    sync_outbound_mentions_tx,
+    check_document_any_edit_tx, check_document_edit_tx, check_document_owner_tx,
+    check_project_edit_tx, ensure_default_inbox_tx, map_sqlx_error, sync_outbound_mentions_tx,
 };
 use super::search::parse_tags_json;
 use super::tags::apply_tags_tx;
 use kb_core::{
-    extractor::strip_html_tags,
     models::{
         CaptureSource, CreateKbRecordCommand, EmlParsedHeaders, ExtractedPayload, InboxState,
         KbError, KbLink, KbRecordDetail, KbRecordSummary, KbSeeAlsoItem, TagScope,
@@ -30,18 +34,21 @@ impl PgKbRepo {
         extracted: &ExtractedPayload,
     ) -> Result<KbRecordSummary, KbError> {
         let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
+        team_share::acquire_guard(&mut tx)
+            .await
+            .map_err(map_sqlx_error)?;
 
         let (kb_database_id, target_project_id, inbox_state) =
             match (cmd.database_id, &cmd.group_id) {
                 (_, Some(gid)) => {
                     let meta = sqlx::query!(
                         r#"
-                    SELECT gm.kb_database_id, gm.is_inbox_group
-                    FROM kb_group_meta gm
-                    JOIN kb_databases kb ON kb.id = gm.kb_database_id AND kb.deleted_at IS NULL
-                    JOIN "Project" p ON p.id = gm.project_id AND p."deletedAt" IS NULL
-                    WHERE gm.project_id = $1
-                    "#,
+                        SELECT gm.kb_database_id, gm.is_inbox_group
+                        FROM kb_group_meta gm
+                        JOIN kb_databases kb ON kb.id = gm.kb_database_id AND kb.deleted_at IS NULL
+                        JOIN "Project" p ON p.id = gm.project_id AND p."deletedAt" IS NULL
+                        WHERE gm.project_id = $1
+                        "#,
                         gid
                     )
                     .fetch_optional(&mut *tx)
@@ -61,10 +68,10 @@ impl PgKbRepo {
                 (Some(db_id), None) => {
                     let db_row = sqlx::query!(
                         r#"
-                    SELECT id, root_project_id
-                    FROM kb_databases
-                    WHERE id = $1 AND deleted_at IS NULL
-                    "#,
+                        SELECT id, root_project_id
+                        FROM kb_databases
+                        WHERE id = $1 AND deleted_at IS NULL
+                        "#,
                         db_id
                     )
                     .fetch_optional(&mut *tx)
@@ -84,10 +91,13 @@ impl PgKbRepo {
 
         let capture_source = cmd.capture_source.unwrap_or(CaptureSource::Upload);
         let now = Utc::now();
-        let doc_id = if let Some(existing_doc_id) = &cmd.document_id {
+        let target_proj_uuid = rox_uuid::string_to_uuid(&target_project_id).ok();
+
+        let (doc_id, final_name, final_file_type) = if let Some(existing_doc_id) = &cmd.document_id
+        {
             let existing = sqlx::query!(
                 r#"
-                SELECT d.id, d.owner, d."fileType", d."projectId"
+                SELECT d.id, d.name, d."fileType", d."projectId"
                 FROM "Document" d
                 WHERE d.id = $1 AND d."deletedAt" IS NULL
                 "#,
@@ -98,65 +108,106 @@ impl PgKbRepo {
             .map_err(anyhow::Error::from)?
             .ok_or(KbError::NotFound)?;
 
-            let can_edit = existing.owner == user_id
-                || sqlx::query_scalar!(
-                    r#"
-                    WITH caller_sources AS (
-                        SELECT $1::text AS source_id
-                        UNION ALL
-                        SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1
-                        UNION ALL
-                        SELECT cp.channel_id::text FROM comms_channel_participants cp
-                        WHERE cp.user_id = $1 AND cp.left_at IS NULL
-                    )
-                    SELECT EXISTS (
-                        SELECT 1 FROM entity_access ea
-                        JOIN caller_sources cs ON cs.source_id = ea.source_id
-                        WHERE ea.entity_type = 'document'
-                          AND ea.entity_id::text = $2
-                          AND ea.access_level IN ('edit'::"AccessLevel", 'owner'::"AccessLevel")
-                    ) AS "can_edit!"
-                    "#,
-                    user_id,
-                    existing_doc_id
-                )
-                .fetch_one(&mut *tx)
-                .await
-                .map_err(anyhow::Error::from)?;
-            if !can_edit {
+            if !check_document_any_edit_tx(&mut tx, user_id, existing_doc_id).await? {
                 return Err(KbError::NotFound);
             }
+
+            // Prevent cross-database hijack/overwrite when already registered in another KB (#96).
+            if let Some(existing_meta_db_id) = sqlx::query_scalar!(
+                r#"SELECT kb_database_id FROM kb_record_meta WHERE document_id = $1"#,
+                &existing.id
+            )
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(anyhow::Error::from)?
+                && existing_meta_db_id != kb_database_id
+            {
+                return Err(KbError::Conflict(
+                    "document is already captured in another KB database".into(),
+                ));
+            }
+
+            let moves_project = existing.projectId.as_deref() != Some(target_project_id.as_str());
+            if moves_project && !check_document_owner_tx(&mut tx, user_id, existing_doc_id).await?
+            {
+                return Err(KbError::Unauthorized);
+            }
+
+            if moves_project && let Ok(doc_uuid) = rox_uuid::string_to_uuid(&existing.id) {
+                refuse_filing_in(
+                    &mut tx,
+                    &doc_uuid,
+                    EntityType::Document,
+                    Some(&target_project_id),
+                )
+                .await
+                .map_err(map_sqlx_error)?;
+
+                if let Some(old_proj_uuid) = existing
+                    .projectId
+                    .as_deref()
+                    .and_then(|s| rox_uuid::string_to_uuid(s).ok())
+                {
+                    drop_project_grants(&mut tx, &doc_uuid, EntityType::Document, &old_proj_uuid)
+                        .await
+                        .map_err(map_sqlx_error)?;
+                }
+                if let Some(new_proj_uuid) = target_proj_uuid {
+                    inherit_project_grants(&mut tx, &doc_uuid, EntityType::Document, &new_proj_uuid)
+                        .await
+                        .map_err(map_sqlx_error)?;
+                }
+            }
+
+            let preserved_name = if extracted.name.trim().is_empty() {
+                existing.name.clone()
+            } else {
+                extracted.name.clone()
+            };
+            let preserved_file_type = existing
+                .fileType
+                .clone()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| extracted.file_type.clone());
 
             sqlx::query!(
                 r#"
                 UPDATE "Document"
                 SET name = $2,
-                    "fileType" = COALESCE("fileType", $3),
+                    "fileType" = $3,
                     "projectId" = $4,
                     "updatedAt" = NOW()
                 WHERE id = $1
                 "#,
                 &existing.id,
-                &extracted.name,
-                &extracted.file_type,
+                &preserved_name,
+                &preserved_file_type,
                 &target_project_id
             )
             .execute(&mut *tx)
             .await
             .map_err(anyhow::Error::from)?;
-            existing.id
+
+            (existing.id, preserved_name, preserved_file_type)
         } else {
             let new_doc_id = Uuid::now_v7().to_string();
             let doc_uuid = Uuid::parse_str(&new_doc_id).map_err(|e| KbError::Internal(e.into()))?;
+            let resolved_name = if extracted.name.trim().is_empty() {
+                "untitled".to_string()
+            } else {
+                extracted.name.clone()
+            };
+
+            // Mark uploaded = FALSE / contentState = 'pending' when no S3 object was uploaded (#13).
             sqlx::query!(
                 r#"
                 INSERT INTO "Document" (
                     id, name, owner, "fileType", "projectId", uploaded, "contentState", "contentLocation", "createdAt", "updatedAt"
                 )
-                VALUES ($1, $2, $3, $4, $5, TRUE, 'ready', 'object_storage', NOW(), NOW())
+                VALUES ($1, $2, $3, $4, $5, FALSE, 'pending', NULL, NOW(), NOW())
                 "#,
                 &new_doc_id,
-                &extracted.name,
+                &resolved_name,
                 user_id,
                 &extracted.file_type,
                 &target_project_id
@@ -165,20 +216,33 @@ impl PgKbRepo {
             .await
             .map_err(anyhow::Error::from)?;
 
-            sqlx::query!(
-                r#"
-                INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level)
-                VALUES ($1, 'document', $2, 'user'::entity_access_source_type, 'owner'::"AccessLevel")
-                ON CONFLICT DO NOTHING
-                "#,
-                doc_uuid,
-                user_id
+            insert_entity_access_row(
+                &mut tx,
+                &doc_uuid,
+                EntityType::Document,
+                user_id,
+                EntityAccessSourceType::User,
+                AccessLevel::Owner,
             )
-            .execute(&mut *tx)
             .await
-            .map_err(anyhow::Error::from)?;
+            .map_err(map_sqlx_error)?;
 
-            new_doc_id
+            refuse_filing_in(
+                &mut tx,
+                &doc_uuid,
+                EntityType::Document,
+                Some(&target_project_id),
+            )
+            .await
+            .map_err(map_sqlx_error)?;
+
+            if let Some(new_proj_uuid) = target_proj_uuid {
+                inherit_project_grants(&mut tx, &doc_uuid, EntityType::Document, &new_proj_uuid)
+                    .await
+                    .map_err(map_sqlx_error)?;
+            }
+
+            (new_doc_id, resolved_name, extracted.file_type.clone())
         };
 
         let emb = cmd.embedding.as_ref().map(|v| Vector::from(v.clone()));
@@ -201,7 +265,6 @@ impl PgKbRepo {
             )
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $12)
             ON CONFLICT (document_id) DO UPDATE SET
-                kb_database_id = EXCLUDED.kb_database_id,
                 title_snapshot = EXCLUDED.title_snapshot,
                 inbox_state = EXCLUDED.inbox_state,
                 capture_source = EXCLUDED.capture_source,
@@ -215,7 +278,7 @@ impl PgKbRepo {
             "#,
             &doc_id,
             kb_database_id,
-            &extracted.name,
+            &final_name,
             inbox_state.as_str(),
             capture_source.as_str(),
             cmd.source_url.as_deref(),
@@ -230,8 +293,12 @@ impl PgKbRepo {
         .await
         .map_err(anyhow::Error::from)?;
 
-        sync_outbound_mentions_tx(&mut tx, user_id, &doc_id, &extracted.mentioned_document_ids)
-            .await?;
+        let supplied_text =
+            cmd.content.is_some() || cmd.html.is_some() || cmd.raw_eml.is_some();
+        if cmd.document_id.is_none() || supplied_text {
+            sync_outbound_mentions_tx(&mut tx, user_id, &doc_id, &extracted.mentioned_document_ids)
+                .await?;
+        }
 
         let tags = if !cmd.tags.is_empty() {
             apply_tags_tx(
@@ -270,8 +337,8 @@ impl PgKbRepo {
             kb_database_id,
             group_id: (inbox_state == InboxState::Filed).then_some(target_project_id),
             group_name,
-            name: extracted.name.clone(),
-            file_type: extracted.file_type.clone(),
+            name: final_name,
+            file_type: final_file_type,
             inbox_state,
             capture_source,
             source_url: cmd.source_url.clone(),
@@ -302,8 +369,24 @@ impl PgKbRepo {
             SELECT
                 d.id,
                 rm.kb_database_id,
-                CASE WHEN gm.is_inbox_group THEN NULL ELSE d."projectId" END AS group_id,
-                CASE WHEN gm.is_inbox_group THEN NULL ELSE p.name END AS group_name,
+                CASE
+                    WHEN gm.project_id IS NULL OR gm.is_inbox_group THEN NULL
+                    WHEN p."userId" = $1 OR EXISTS (
+                        SELECT 1 FROM entity_access ea
+                        JOIN caller_sources cs ON cs.source_id = ea.source_id
+                        WHERE ea.entity_type = 'project' AND ea.entity_id::text = d."projectId"
+                    ) THEN d."projectId"
+                    ELSE NULL
+                END AS group_id,
+                CASE
+                    WHEN gm.project_id IS NULL OR gm.is_inbox_group THEN NULL
+                    WHEN p."userId" = $1 OR EXISTS (
+                        SELECT 1 FROM entity_access ea
+                        JOIN caller_sources cs ON cs.source_id = ea.source_id
+                        WHERE ea.entity_type = 'project' AND ea.entity_id::text = d."projectId"
+                    ) THEN p.name
+                    ELSE NULL
+                END AS group_name,
                 d.name,
                 COALESCE(d."fileType", 'txt') AS "file_type!",
                 rm.inbox_state,
@@ -332,6 +415,10 @@ impl PgKbRepo {
                     JOIN property_options po ON po.id::text = opt_id.val AND po.property_definition_id = pd.id
                     WHERE ep.entity_id = d.id
                       AND ep.entity_type = 'DOCUMENT'::property_entity_type
+                      AND (
+                          (pd.team_id IS NULL AND pd.user_id = $1)
+                          OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))
+                      )
                 ), '[]'::jsonb) AS "tags_json!"
             FROM "Document" d
             JOIN kb_record_meta rm ON rm.document_id = d.id
@@ -428,6 +515,7 @@ impl PgKbRepo {
             })
             .collect();
 
+        // Restrict inbound links strictly to ACL-checked source documents (#1).
         let inbound_rows = sqlx::query!(
             r#"
             WITH caller_sources AS (
@@ -441,10 +529,10 @@ impl PgKbRepo {
             SELECT DISTINCT
                 m.source_entity_type,
                 m.source_entity_id,
-                COALESCE(d.name, m.source_entity_id) AS "source_name!",
+                d.name AS source_name,
                 d."fileType" AS source_file_type
             FROM comms_entity_mentions m
-            LEFT JOIN "Document" d
+            JOIN "Document" d
               ON m.source_entity_type = 'document'
              AND d.id = m.source_entity_id
              AND d."deletedAt" IS NULL
@@ -452,31 +540,25 @@ impl PgKbRepo {
             WHERE m.entity_type = 'document'
               AND m.entity_id = $2
               AND (
-                  m.source_entity_type <> 'document'
+                  d.owner = $1
+                  OR EXISTS (
+                      SELECT 1 FROM entity_access ea
+                      JOIN caller_sources cs ON cs.source_id = ea.source_id
+                      WHERE ea.entity_type = 'document' AND ea.entity_id::text = d.id
+                  )
                   OR (
-                      d.id IS NOT NULL
+                      d."projectId" IS NOT NULL
                       AND (
-                          d.owner = $1
+                          (p.id IS NOT NULL AND p."userId" = $1)
                           OR EXISTS (
                               SELECT 1 FROM entity_access ea
                               JOIN caller_sources cs ON cs.source_id = ea.source_id
-                              WHERE ea.entity_type = 'document' AND ea.entity_id::text = d.id
-                          )
-                          OR (
-                              d."projectId" IS NOT NULL
-                              AND (
-                                  (p.id IS NOT NULL AND p."userId" = $1)
-                                  OR EXISTS (
-                                      SELECT 1 FROM entity_access ea
-                                      JOIN caller_sources cs ON cs.source_id = ea.source_id
-                                      WHERE ea.entity_type = 'project' AND ea.entity_id::text = d."projectId"
-                                  )
-                              )
+                              WHERE ea.entity_type = 'project' AND ea.entity_id::text = d."projectId"
                           )
                       )
                   )
               )
-            ORDER BY "source_name!" ASC
+            ORDER BY d.name ASC
             "#,
             user_id,
             document_id
@@ -488,8 +570,7 @@ impl PgKbRepo {
         let inbound_links: Vec<KbLink> = inbound_rows
             .into_iter()
             .map(|r| KbLink {
-                uri: (r.source_entity_type == "document")
-                    .then(|| kb_record_uri(&r.source_entity_id)),
+                uri: Some(kb_record_uri(&r.source_entity_id)),
                 entity_type: r.source_entity_type,
                 entity_id: r.source_entity_id,
                 name: r.source_name,
@@ -531,6 +612,10 @@ impl PgKbRepo {
                   ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type
                 WHERE ep.entity_id = $2
                   AND ep.entity_type = 'DOCUMENT'::property_entity_type
+                  AND (
+                      (pd.team_id IS NULL AND pd.user_id = $1)
+                      OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))
+                  )
             ),
             ref_links AS (
                 SELECT entity_id AS neighbor_id FROM comms_entity_mentions
@@ -542,13 +627,61 @@ impl PgKbRepo {
             seed_q AS (
                 SELECT (plainto_tsquery('simple', $3) || plainto_tsquery('english', $3)) AS q
             ),
+            candidate_ids AS (
+                (
+                    SELECT rm2.document_id
+                    FROM kb_record_meta rm2, seed_q
+                    WHERE rm2.document_id <> $2 AND rm2.search_tsv @@ seed_q.q
+                    LIMIT 100
+                )
+                UNION
+                SELECT rl.neighbor_id AS document_id FROM ref_links rl
+                UNION
+                (
+                    SELECT rm2.document_id
+                    FROM kb_record_meta rm2, ref_doc
+                    WHERE ref_doc.embedding IS NOT NULL
+                      AND rm2.embedding IS NOT NULL
+                      AND rm2.document_id <> $2
+                    ORDER BY rm2.embedding <=> ref_doc.embedding ASC
+                    LIMIT 50
+                )
+                UNION
+                (
+                    SELECT ep.entity_id AS document_id
+                    FROM entity_properties ep
+                    CROSS JOIN LATERAL jsonb_array_elements_text(
+                        CASE WHEN jsonb_typeof(ep.values->'value') = 'array' THEN ep.values->'value' ELSE '[]'::jsonb END
+                    ) AS opt_id(val)
+                    JOIN ref_tags rt ON rt.option_id = opt_id.val
+                    WHERE ep.entity_type = 'DOCUMENT'::property_entity_type
+                      AND ep.entity_id <> $2
+                    LIMIT 100
+                )
+            ),
             candidates AS (
                 SELECT
                     d.id AS id,
                     d.name AS name,
                     COALESCE(d."fileType", 'txt') AS file_type,
-                    CASE WHEN gm.is_inbox_group THEN NULL ELSE d."projectId" END AS group_id,
-                    CASE WHEN gm.is_inbox_group THEN NULL ELSE p.name END AS group_name,
+                    CASE
+                        WHEN gm.project_id IS NULL OR gm.is_inbox_group THEN NULL
+                        WHEN p."userId" = $1 OR EXISTS (
+                            SELECT 1 FROM entity_access ea
+                            JOIN caller_sources cs ON cs.source_id = ea.source_id
+                            WHERE ea.entity_type = 'project' AND ea.entity_id::text = d."projectId"
+                        ) THEN d."projectId"
+                        ELSE NULL
+                    END AS group_id,
+                    CASE
+                        WHEN gm.project_id IS NULL OR gm.is_inbox_group THEN NULL
+                        WHEN p."userId" = $1 OR EXISTS (
+                            SELECT 1 FROM entity_access ea
+                            JOIN caller_sources cs ON cs.source_id = ea.source_id
+                            WHERE ea.entity_type = 'project' AND ea.entity_id::text = d."projectId"
+                        ) THEN p.name
+                        ELSE NULL
+                    END AS group_name,
                     d."updatedAt" AS updated_at,
                     COALESCE((
                         SELECT ARRAY_AGG(DISTINCT opt_id.val)
@@ -560,6 +693,10 @@ impl PgKbRepo {
                           ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type
                         WHERE ep.entity_id = d.id
                           AND ep.entity_type = 'DOCUMENT'::property_entity_type
+                          AND (
+                              (pd.team_id IS NULL AND pd.user_id = $1)
+                              OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))
+                          )
                     ), ARRAY[]::text[]) AS candidate_tag_ids,
                     (
                         CASE
@@ -572,7 +709,8 @@ impl PgKbRepo {
                         END
                     ) AS lexical_or_vec,
                     CASE WHEN EXISTS (SELECT 1 FROM ref_links rl WHERE rl.neighbor_id = d.id) THEN 1.0::float8 ELSE 0.0::float8 END AS link_overlap
-                FROM kb_record_meta rm
+                FROM candidate_ids cid
+                JOIN kb_record_meta rm ON rm.document_id = cid.document_id
                 CROSS JOIN ref_doc
                 CROSS JOIN seed_q
                 JOIN "Document" d ON d.id = rm.document_id
@@ -597,20 +735,6 @@ impl PgKbRepo {
                                   WHERE ea.entity_type = 'project' AND ea.entity_id::text = d."projectId"
                               )
                           )
-                      )
-                  )
-                  AND (
-                      rm.search_tsv @@ seed_q.q
-                      OR EXISTS (SELECT 1 FROM ref_links rl WHERE rl.neighbor_id = d.id)
-                      OR (ref_doc.embedding IS NOT NULL AND rm.embedding IS NOT NULL)
-                      OR EXISTS (
-                          SELECT 1
-                          FROM entity_properties ep
-                          CROSS JOIN LATERAL jsonb_array_elements_text(
-                              CASE WHEN jsonb_typeof(ep.values->'value') = 'array' THEN ep.values->'value' ELSE '[]'::jsonb END
-                          ) AS opt_id(val)
-                          JOIN ref_tags rt ON rt.option_id = opt_id.val
-                          WHERE ep.entity_id = d.id AND ep.entity_type = 'DOCUMENT'::property_entity_type
                       )
                   )
             ),
@@ -664,6 +788,10 @@ impl PgKbRepo {
                     JOIN property_options po ON po.id::text = opt_id.val AND po.property_definition_id = pd.id
                     WHERE ep.entity_id = s.id
                       AND ep.entity_type = 'DOCUMENT'::property_entity_type
+                      AND (
+                          (pd.team_id IS NULL AND pd.user_id = $1)
+                          OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $1))
+                      )
                 ), '[]'::jsonb) AS "tags_json!"
             FROM scored s
             WHERE s.rank > 0.0
@@ -730,13 +858,21 @@ impl PgKbRepo {
         mentioned_document_ids: Option<&[String]>,
     ) -> Result<KbRecordDetail, KbError> {
         let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
+        team_share::acquire_guard(&mut tx)
+            .await
+            .map_err(map_sqlx_error)?;
 
         if !check_document_edit_tx(&mut tx, user_id, document_id).await? {
             return Err(KbError::NotFound);
         }
 
         let current_meta = sqlx::query!(
-            r#"SELECT kb_database_id, inbox_state FROM kb_record_meta WHERE document_id = $1"#,
+            r#"
+            SELECT rm.kb_database_id, rm.inbox_state, d."projectId" AS current_project_id
+            FROM kb_record_meta rm
+            JOIN "Document" d ON d.id = rm.document_id
+            WHERE rm.document_id = $1 AND d."deletedAt" IS NULL
+            "#,
             document_id
         )
         .fetch_optional(&mut *tx)
@@ -763,7 +899,8 @@ impl PgKbRepo {
             if cmd.inbox_state.is_none() {
                 next_inbox_state = InboxState::Inbox.as_str().to_string();
             }
-        } else if let Some(dest_group_id) = &cmd.group_id {
+        } else if let Some(dest_group_id) = cmd.group_id.as_deref().filter(|s| !s.trim().is_empty())
+        {
             let dest_meta = sqlx::query!(
                 r#"
                 SELECT gm.kb_database_id, gm.is_inbox_group
@@ -781,7 +918,7 @@ impl PgKbRepo {
             if !check_project_edit_tx(&mut tx, user_id, dest_group_id).await? {
                 return Err(KbError::NotFound);
             }
-            next_project_id = Some(dest_group_id.clone());
+            next_project_id = Some(dest_group_id.to_string());
             next_db_id = dest_meta.kb_database_id;
             if cmd.inbox_state.is_none() {
                 next_inbox_state = if dest_meta.is_inbox_group {
@@ -789,6 +926,47 @@ impl PgKbRepo {
                 } else {
                     InboxState::Filed.as_str().to_string()
                 };
+            }
+        }
+
+        if let Some(target_project) = &next_project_id {
+            let changes_project =
+                current_meta.current_project_id.as_deref() != Some(target_project.as_str());
+            let changes_db = next_db_id != current_meta.kb_database_id;
+            if (changes_project || changes_db)
+                && !check_document_owner_tx(&mut tx, user_id, document_id).await?
+            {
+                return Err(KbError::Unauthorized);
+            }
+            if changes_project && let Ok(doc_uuid) = rox_uuid::string_to_uuid(document_id) {
+                refuse_filing_in(
+                    &mut tx,
+                    &doc_uuid,
+                    EntityType::Document,
+                    Some(target_project),
+                )
+                .await
+                .map_err(map_sqlx_error)?;
+
+                if let Some(old_proj_uuid) = current_meta
+                    .current_project_id
+                    .as_deref()
+                    .and_then(|s| rox_uuid::string_to_uuid(s).ok())
+                {
+                    drop_project_grants(&mut tx, &doc_uuid, EntityType::Document, &old_proj_uuid)
+                        .await
+                        .map_err(map_sqlx_error)?;
+                }
+                if let Ok(new_proj_uuid) = rox_uuid::string_to_uuid(target_project) {
+                    inherit_project_grants(
+                        &mut tx,
+                        &doc_uuid,
+                        EntityType::Document,
+                        &new_proj_uuid,
+                    )
+                    .await
+                    .map_err(map_sqlx_error)?;
+                }
             }
         }
 
@@ -824,15 +1002,11 @@ impl PgKbRepo {
         }
 
         if let Some(content) = &cmd.content {
-            let plain = if content.contains('<') && content.contains('>') {
-                strip_html_tags(content)
-            } else {
-                content.clone()
-            };
+            // Preserve plain/Markdown angle brackets verbatim without HTML sniffing (#68).
             let mut hasher = Sha256::new();
-            hasher.update(plain.as_bytes());
+            hasher.update(content.as_bytes());
             let sha = hex::encode(hasher.finalize());
-            let byte_size = plain.len() as i64;
+            let byte_size = content.len() as i64;
             sqlx::query!(
                 r#"
                 UPDATE kb_record_meta
@@ -843,7 +1017,7 @@ impl PgKbRepo {
                 WHERE document_id = $1
                 "#,
                 document_id,
-                plain,
+                content,
                 byte_size,
                 sha
             )
@@ -855,6 +1029,15 @@ impl PgKbRepo {
                 sync_outbound_mentions_tx(&mut tx, user_id, document_id, ids).await?;
             }
         }
+
+        // Keep "Document"."updatedAt" fresh on content/state edits (#69).
+        sqlx::query!(
+            r#"UPDATE "Document" SET "updatedAt" = NOW() WHERE id = $1"#,
+            document_id
+        )
+        .execute(&mut *tx)
+        .await
+        .map_err(anyhow::Error::from)?;
 
         sqlx::query!(
             r#"
@@ -873,6 +1056,7 @@ impl PgKbRepo {
         .map_err(anyhow::Error::from)?;
 
         tx.commit().await.map_err(anyhow::Error::from)?;
+
         self.get_record(user_id, document_id).await
     }
 }

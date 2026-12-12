@@ -239,7 +239,7 @@ async function bootFixtureInner() {
     aiDataConsent: false,
     referralCode: '',
     createdAt: null,
-    handle: null,
+    handle: undefined,
   };
   queryClient.setQueryData(authKeys.userInfo.queryKey, fixtureUser);
 

@@ -337,7 +337,7 @@ registerComponent(
 );
 registerComponent(
   'kb',
-  () => <KbRouteView />,
+  (params) => <KbRouteView {...params} />,
   () => composableLayout()
 );
 registerComponent(

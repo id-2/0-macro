@@ -166,12 +166,46 @@ export function createCommandResultOpener(
         toast.failure(t('commandMenu.kbUnsupportedItemLink'));
         return false;
       }
-      navigate(buildKbOpenPath({ recordId: item.recordId }));
+      if (openInNewSplit) {
+        openWithSplit(
+          {
+            type: 'component',
+            id: 'kb',
+            preserveParams: true,
+            params: { recordId: item.recordId },
+          },
+          {
+            referredFrom,
+            preferNewSplit: true,
+            allowDuplicate: true,
+            duplicateWhenRoom: true,
+          }
+        );
+      } else {
+        navigate(buildKbOpenPath({ recordId: item.recordId }));
+      }
       return true;
     }
 
     if (isKbCommandItem(item)) {
-      navigate(buildKbOpenPath({ recordId: item.recordId }));
+      if (openInNewSplit) {
+        openWithSplit(
+          {
+            type: 'component',
+            id: 'kb',
+            preserveParams: true,
+            params: { recordId: item.recordId },
+          },
+          {
+            referredFrom,
+            preferNewSplit: true,
+            allowDuplicate: true,
+            duplicateWhenRoom: true,
+          }
+        );
+      } else {
+        navigate(buildKbOpenPath({ recordId: item.recordId }));
+      }
       return true;
     }
 

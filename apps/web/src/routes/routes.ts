@@ -660,7 +660,7 @@ export const passwordsRoute = defineRoute({
 export const kbRoute = defineRoute({
   id: 'view-kb',
   path: 'kb',
-  search: ['record', 'database', 'group', 'smartGroup'],
+  externalSearch: ['record', 'database', 'group', 'smartGroup'],
   claim: () => ({ namespace: 'component', id: 'kb' }),
 });
 

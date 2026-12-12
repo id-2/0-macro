@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT ep.property_definition_id, ep.values\n        FROM entity_properties ep\n        JOIN property_definitions pd\n          ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type\n        WHERE ep.entity_id = $1\n          AND ep.entity_type = 'DOCUMENT'::property_entity_type\n          AND (\n              (pd.team_id IS NULL AND pd.user_id = $2)\n              OR (pd.team_id IS NOT NULL AND pd.team_id IN (SELECT team_id FROM team_user WHERE user_id = $2))\n          )\n        ORDER BY ep.property_definition_id ASC\n        FOR UPDATE OF ep\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "property_definition_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "values",
+        "type_info": "Jsonb"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      true
+    ]
+  },
+  "hash": "ebb722e5be7eaf06c1a70654561b94af217f75498ff02c1b6986027c82fc4a7f"
+}

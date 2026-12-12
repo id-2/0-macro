@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH caller_sources AS (\n            SELECT $1::text AS source_id\n            UNION ALL\n            SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1\n            UNION ALL\n            SELECT cp.channel_id::text FROM comms_channel_participants cp\n            WHERE cp.user_id = $1 AND cp.left_at IS NULL\n        )\n        SELECT EXISTS (\n            SELECT 1\n            FROM \"Document\" d\n            WHERE d.id = $2\n              AND d.\"deletedAt\" IS NULL\n              AND (\n                  d.owner = $1\n                  OR EXISTS (\n                      SELECT 1\n                      FROM entity_access ea\n                      JOIN caller_sources cs ON cs.source_id = ea.source_id\n                      WHERE ea.entity_type = 'document'\n                        AND ea.entity_id::text = d.id\n                        AND ea.access_level = 'owner'::\"AccessLevel\"\n                  )\n                  OR (\n                      d.\"projectId\" IS NOT NULL\n                      AND (\n                          EXISTS (\n                              SELECT 1 FROM \"Project\" p\n                              WHERE p.id = d.\"projectId\"\n                                AND p.\"userId\" = $1\n                                AND p.\"deletedAt\" IS NULL\n                          )\n                          OR EXISTS (\n                              SELECT 1\n                              FROM entity_access ea\n                              JOIN caller_sources cs ON cs.source_id = ea.source_id\n                              WHERE ea.entity_type = 'project'\n                                AND ea.entity_id::text = d.\"projectId\"\n                                AND ea.access_level = 'owner'::\"AccessLevel\"\n                          )\n                      )\n                  )\n              )\n        ) AS \"is_owner!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_owner!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c1e61a02d0ef7a68519c827ac31b6714be226ee5216edb82639539743a32be42"
+}

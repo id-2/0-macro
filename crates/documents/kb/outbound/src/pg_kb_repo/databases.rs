@@ -1,13 +1,19 @@
 //! Database, Universal Inbox bootstrap, and Group persistence for [`super::PgKbRepo`].
 
 use chrono::Utc;
+use entity_access_db_utils::{
+    AccessLevel, EntityAccessSourceType, EntityType, insert_entity_access_row,
+    project_grants::{inherit_project_grants, refuse_filing},
+    team_share,
+};
 use uuid::Uuid;
 
 use super::PgKbRepo;
-use super::access::{check_project_edit_tx, ensure_default_inbox_tx};
+use super::access::{check_project_edit_tx, ensure_default_inbox_tx, map_sqlx_error};
+use super::search::execute_single_search_query;
 use kb_core::models::{
     CreateKbDatabaseCommand, CreateKbGroupCommand, KB_SMART_GROUP_KIND, KbBootstrapResponse,
-    KbDatabase, KbError, KbGroup, KbSmartGroup,
+    KbDatabase, KbError, KbGroup, KbSearchQuery, KbSmartGroup, KbSmartGroupConfig,
 };
 
 impl PgKbRepo {
@@ -43,9 +49,7 @@ impl PgKbRepo {
             JOIN "Project" p ON p.id = kb.root_project_id AND p."deletedAt" IS NULL
             WHERE kb.deleted_at IS NULL
               AND (
-                  kb.user_id = $1
-                  OR p."userId" = $1
-                  OR (kb.team_id IS NOT NULL AND kb.team_id IN (SELECT team_id::text FROM team_user WHERE user_id = $1))
+                  p."userId" = $1
                   OR EXISTS (
                       SELECT 1
                       FROM entity_access ea
@@ -83,6 +87,14 @@ impl PgKbRepo {
         } else {
             sqlx::query!(
                 r#"
+                WITH caller_sources AS (
+                    SELECT $1::text AS source_id
+                    UNION ALL
+                    SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1
+                    UNION ALL
+                    SELECT cp.channel_id::text FROM comms_channel_participants cp
+                    WHERE cp.user_id = $1 AND cp.left_at IS NULL
+                )
                 SELECT
                     gm.project_id,
                     gm.kb_database_id,
@@ -98,13 +110,39 @@ impl PgKbRepo {
                         JOIN kb_record_meta rm ON rm.document_id = d.id
                         WHERE d."projectId" = gm.project_id
                           AND d."deletedAt" IS NULL
-                          AND (NOT gm.is_inbox_group OR rm.inbox_state = 'inbox')
+                          AND (
+                              (gm.is_inbox_group AND rm.inbox_state = 'inbox')
+                              OR (NOT gm.is_inbox_group AND rm.inbox_state = 'filed')
+                          )
+                          AND (
+                              d.owner = $1
+                              OR p."userId" = $1
+                              OR EXISTS (
+                                  SELECT 1 FROM entity_access ea
+                                  JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                  WHERE ea.entity_type = 'document' AND ea.entity_id::text = d.id
+                              )
+                              OR EXISTS (
+                                  SELECT 1 FROM entity_access ea
+                                  JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                  WHERE ea.entity_type = 'project' AND ea.entity_id::text = gm.project_id
+                              )
+                          )
                     ) AS "record_count!"
                 FROM kb_group_meta gm
                 JOIN "Project" p ON p.id = gm.project_id AND p."deletedAt" IS NULL
-                WHERE gm.kb_database_id = ANY($1)
+                WHERE gm.kb_database_id = ANY($2)
+                  AND (
+                      p."userId" = $1
+                      OR EXISTS (
+                          SELECT 1 FROM entity_access ea
+                          JOIN caller_sources cs ON cs.source_id = ea.source_id
+                          WHERE ea.entity_type = 'project' AND ea.entity_id::text = gm.project_id
+                      )
+                  )
                 ORDER BY gm.is_inbox_group DESC, p.name ASC
                 "#,
+                user_id,
                 &db_ids
             )
             .fetch_all(&self.pool)
@@ -140,6 +178,7 @@ impl PgKbRepo {
             SELECT COUNT(*) AS "cnt!"
             FROM kb_record_meta rm
             JOIN "Document" d ON d.id = rm.document_id
+            LEFT JOIN "Project" p ON p.id = d."projectId" AND p."deletedAt" IS NULL
             WHERE d."deletedAt" IS NULL
               AND rm.inbox_state = 'inbox'
               AND (
@@ -152,11 +191,14 @@ impl PgKbRepo {
                   )
                   OR (
                       d."projectId" IS NOT NULL
-                      AND EXISTS (
-                          SELECT 1 FROM entity_access ea
-                          JOIN caller_sources cs ON cs.source_id = ea.source_id
-                          WHERE ea.entity_type = 'project'
-                            AND ea.entity_id::text = d."projectId"
+                      AND (
+                          (p.id IS NOT NULL AND p."userId" = $1)
+                          OR EXISTS (
+                              SELECT 1 FROM entity_access ea
+                              JOIN caller_sources cs ON cs.source_id = ea.source_id
+                              WHERE ea.entity_type = 'project'
+                                AND ea.entity_id::text = d."projectId"
+                          )
                       )
                   )
               )
@@ -169,14 +211,6 @@ impl PgKbRepo {
 
         let sg_rows = sqlx::query!(
             r#"
-            WITH caller_sources AS (
-                SELECT $1::text AS source_id
-                UNION ALL
-                SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1
-                UNION ALL
-                SELECT cp.channel_id::text FROM comms_channel_participants cp
-                WHERE cp.user_id = $1 AND cp.left_at IS NULL
-            )
             SELECT
                 sv.id,
                 sv.name,
@@ -185,106 +219,10 @@ impl PgKbRepo {
                 sv.revision,
                 sv.config,
                 sv.created_at,
-                sv.updated_at,
-                counts.cnt AS "match_count!"
+                sv.updated_at
             FROM saved_view sv
             LEFT JOIN saved_view_position svp
               ON svp.saved_view_id = sv.id AND svp.user_id = $1
-            CROSS JOIN LATERAL (
-                SELECT COUNT(*) AS cnt
-                FROM kb_record_meta rm
-                JOIN "Document" d ON d.id = rm.document_id
-                WHERE d."deletedAt" IS NULL
-                  AND (
-                      d.owner = $1
-                      OR EXISTS (
-                          SELECT 1 FROM entity_access ea
-                          JOIN caller_sources cs ON cs.source_id = ea.source_id
-                          WHERE ea.entity_type = 'document'
-                            AND ea.entity_id::text = d.id
-                      )
-                      OR (
-                          d."projectId" IS NOT NULL
-                          AND (
-                              EXISTS (
-                                  SELECT 1 FROM "Project" p
-                                  WHERE p.id = d."projectId"
-                                    AND p."userId" = $1
-                                    AND p."deletedAt" IS NULL
-                              )
-                              OR EXISTS (
-                                  SELECT 1 FROM entity_access ea
-                                  JOIN caller_sources cs ON cs.source_id = ea.source_id
-                                  WHERE ea.entity_type = 'project'
-                                    AND ea.entity_id::text = d."projectId"
-                              )
-                          )
-                      )
-                  )
-                  AND (
-                      NULLIF(sv.config->'predicate'->>'databaseId', '') IS NULL
-                      OR rm.kb_database_id::text = sv.config->'predicate'->>'databaseId'
-                  )
-                  AND (
-                      NULLIF(sv.config->'predicate'->>'groupId', '') IS NULL
-                      OR d."projectId" = sv.config->'predicate'->>'groupId'
-                  )
-                  AND (
-                      NULLIF(sv.config->'predicate'->>'inboxState', '') IS NULL
-                      OR rm.inbox_state = sv.config->'predicate'->>'inboxState'
-                  )
-                  AND (
-                      jsonb_typeof(sv.config->'predicate'->'fileTypes') IS DISTINCT FROM 'array'
-                      OR jsonb_array_length(sv.config->'predicate'->'fileTypes') = 0
-                      OR lower(COALESCE(d."fileType", '')) = ANY (
-                          SELECT lower(ft)
-                          FROM jsonb_array_elements_text(sv.config->'predicate'->'fileTypes') AS ft
-                      )
-                  )
-                  AND (
-                      (
-                          (jsonb_typeof(sv.config->'predicate'->'tagNames') IS DISTINCT FROM 'array'
-                           OR jsonb_array_length(sv.config->'predicate'->'tagNames') = 0)
-                          AND
-                          (jsonb_typeof(sv.config->'predicate'->'tagOptionIds') IS DISTINCT FROM 'array'
-                           OR jsonb_array_length(sv.config->'predicate'->'tagOptionIds') = 0)
-                      )
-                      OR EXISTS (
-                          SELECT 1
-                          FROM entity_properties ep
-                          CROSS JOIN LATERAL jsonb_array_elements_text(
-                              CASE WHEN jsonb_typeof(ep.values->'value') = 'array' THEN ep.values->'value' ELSE '[]'::jsonb END
-                          ) AS opt_id(val)
-                          JOIN property_definitions pd
-                            ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type
-                          JOIN property_options po
-                            ON po.id::text = opt_id.val AND po.property_definition_id = pd.id
-                          WHERE ep.entity_id = d.id
-                            AND ep.entity_type = 'DOCUMENT'::property_entity_type
-                            AND (
-                                (jsonb_typeof(sv.config->'predicate'->'tagNames') = 'array'
-                                 AND lower(po.string_value) = ANY (
-                                     SELECT lower(tn)
-                                     FROM jsonb_array_elements_text(sv.config->'predicate'->'tagNames') AS tn
-                                 ))
-                                OR
-                                (jsonb_typeof(sv.config->'predicate'->'tagOptionIds') = 'array'
-                                 AND po.id::text = ANY (
-                                     SELECT tid
-                                     FROM jsonb_array_elements_text(sv.config->'predicate'->'tagOptionIds') AS tid
-                                 ))
-                            )
-                      )
-                  )
-                  AND (
-                      NULLIF(btrim(sv.config->'predicate'->>'query'), '') IS NULL
-                      OR rm.search_tsv @@ (
-                          websearch_to_tsquery('simple', btrim(sv.config->'predicate'->>'query')) ||
-                          websearch_to_tsquery('english', btrim(sv.config->'predicate'->>'query'))
-                      )
-                      OR d.name ILIKE '%' || btrim(sv.config->'predicate'->>'query') || '%'
-                  )
-            ) AS counts
             WHERE sv.config->>'kind' = $2
               AND (
                   sv.user_id = $1
@@ -299,20 +237,72 @@ impl PgKbRepo {
         .await
         .map_err(anyhow::Error::from)?;
 
-        let smart_groups = sg_rows
-            .into_iter()
-            .map(|r| KbSmartGroup {
-                id: r.id,
-                name: r.name,
-                user_id: r.user_id,
-                shared_team_id: r.shared_team_id,
-                revision: r.revision,
-                config: serde_json::from_value(r.config).unwrap_or_default(),
-                match_count: r.match_count,
-                created_at: r.created_at,
-                updated_at: r.updated_at,
-            })
-            .collect();
+        let mut smart_groups = Vec::with_capacity(sg_rows.len());
+        let mut join_set = tokio::task::JoinSet::new();
+        let mut results_by_idx: Vec<Option<KbSmartGroup>> = vec![None; sg_rows.len()];
+
+        for (idx, r) in sg_rows.into_iter().enumerate() {
+            let id = r.id;
+            let name = r.name;
+            let row_user_id = r.user_id;
+            let shared_team_id = r.shared_team_id;
+            let revision = r.revision;
+            let created_at = r.created_at;
+            let updated_at = r.updated_at;
+            let config: KbSmartGroupConfig = serde_json::from_value(r.config).unwrap_or_default();
+            let pool = self.pool.clone();
+            let uid = user_id.to_string();
+            let pred = config.predicate.clone();
+            let sort = config.sort;
+            let sort_direction = config.sort_direction;
+            join_set.spawn(async move {
+                let count_query = KbSearchQuery {
+                    query: pred.query,
+                    database_id: pred.database_id,
+                    group_id: pred.group_id,
+                    inbox_state: pred.inbox_state,
+                    file_types: pred.file_types,
+                    tag_names: pred.tag_names,
+                    tag_option_ids: pred.tag_option_ids,
+                    sort: Some(sort),
+                    sort_direction: Some(sort_direction),
+                    limit: Some(1),
+                    cursor: None,
+                    query_embedding: None,
+                };
+                let res = execute_single_search_query(&pool, &uid, &count_query).await?;
+                Ok::<_, KbError>((
+                    idx,
+                    KbSmartGroup {
+                        id,
+                        name,
+                        user_id: row_user_id,
+                        shared_team_id,
+                        revision,
+                        config,
+                        match_count: res.total_count,
+                        created_at,
+                        updated_at,
+                    },
+                ))
+            });
+
+            if join_set.len() >= 4
+                && let Some(joined) = join_set.join_next().await
+            {
+                let (done_idx, sg) = joined.map_err(|e| KbError::Internal(e.into()))??;
+                results_by_idx[done_idx] = Some(sg);
+            }
+        }
+
+        while let Some(joined) = join_set.join_next().await {
+            let (done_idx, sg) = joined.map_err(|e| KbError::Internal(e.into()))??;
+            results_by_idx[done_idx] = Some(sg);
+        }
+
+        for sg in results_by_idx.into_iter().flatten() {
+            smart_groups.push(sg);
+        }
 
         Ok(KbBootstrapResponse {
             default_database_id: default_db.id,
@@ -329,6 +319,9 @@ impl PgKbRepo {
         cmd: &CreateKbDatabaseCommand,
     ) -> Result<KbDatabase, KbError> {
         let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
+        team_share::acquire_guard(&mut tx)
+            .await
+            .map_err(map_sqlx_error)?;
 
         if let Some(team_id) = cmd.team_id {
             let is_member = sqlx::query_scalar!(
@@ -367,32 +360,28 @@ impl PgKbRepo {
         .await
         .map_err(anyhow::Error::from)?;
 
-        sqlx::query!(
-            r#"
-            INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level)
-            VALUES ($1, 'project', $2, 'user'::entity_access_source_type, 'owner'::"AccessLevel")
-            ON CONFLICT DO NOTHING
-            "#,
-            root_project_uuid,
-            user_id
+        insert_entity_access_row(
+            &mut tx,
+            &root_project_uuid,
+            EntityType::Project,
+            user_id,
+            EntityAccessSourceType::User,
+            AccessLevel::Owner,
         )
-        .execute(&mut *tx)
         .await
-        .map_err(anyhow::Error::from)?;
+        .map_err(map_sqlx_error)?;
 
         if let Some(team_id) = cmd.team_id {
-            sqlx::query!(
-                r#"
-                INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level)
-                VALUES ($1, 'project', $2, 'team'::entity_access_source_type, 'edit'::"AccessLevel")
-                ON CONFLICT DO NOTHING
-                "#,
-                root_project_uuid,
-                team_id.to_string()
+            insert_entity_access_row(
+                &mut tx,
+                &root_project_uuid,
+                EntityType::Project,
+                &team_id.to_string(),
+                EntityAccessSourceType::Team,
+                AccessLevel::Edit,
             )
-            .execute(&mut *tx)
             .await
-            .map_err(anyhow::Error::from)?;
+            .map_err(map_sqlx_error)?;
         }
 
         let team_id_str = cmd.team_id.map(|id| id.to_string());
@@ -434,6 +423,9 @@ impl PgKbRepo {
         cmd: &CreateKbGroupCommand,
     ) -> Result<KbGroup, KbError> {
         let mut tx = self.pool.begin().await.map_err(anyhow::Error::from)?;
+        team_share::acquire_guard(&mut tx)
+            .await
+            .map_err(map_sqlx_error)?;
 
         let db_row = sqlx::query!(
             r#"
@@ -494,36 +486,25 @@ impl PgKbRepo {
         .await
         .map_err(anyhow::Error::from)?;
 
-        sqlx::query!(
-            r#"
-            INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level)
-            VALUES ($1, 'project', $2, 'user'::entity_access_source_type, 'owner'::"AccessLevel")
-            ON CONFLICT DO NOTHING
-            "#,
-            project_uuid,
-            user_id
+        insert_entity_access_row(
+            &mut tx,
+            &project_uuid,
+            EntityType::Project,
+            user_id,
+            EntityAccessSourceType::User,
+            AccessLevel::Owner,
         )
-        .execute(&mut *tx)
         .await
-        .map_err(anyhow::Error::from)?;
+        .map_err(map_sqlx_error)?;
 
-        sqlx::query!(
-            r#"
-            INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level, granted_from_project_id)
-            SELECT $1, 'project', ea.source_id, ea.source_type, ea.access_level, $2
-            FROM entity_access ea
-            WHERE ea.entity_type = 'project'
-              AND ea.entity_id::text = $2
-              AND ea.source_id <> $3
-            ON CONFLICT DO NOTHING
-            "#,
-            project_uuid,
-            &parent_id,
-            user_id
-        )
-        .execute(&mut *tx)
-        .await
-        .map_err(anyhow::Error::from)?;
+        if let Ok(parent_uuid) = rox_uuid::string_to_uuid(&parent_id) {
+            refuse_filing(&mut tx, &project_uuid, EntityType::Project, &parent_uuid)
+                .await
+                .map_err(map_sqlx_error)?;
+            inherit_project_grants(&mut tx, &project_uuid, EntityType::Project, &parent_uuid)
+                .await
+                .map_err(map_sqlx_error)?;
+        }
 
         sqlx::query!(
             r#"

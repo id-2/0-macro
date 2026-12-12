@@ -2,8 +2,8 @@ import type {
   InboxState,
   KbSmartGroup as KbSmartGroupDto,
   KbSmartGroupPredicate as KbSmartGroupPredicateDto,
+  KbSortDirection,
   KbSortField,
-  SortDirection,
 } from '../../../generated/storage/types.gen';
 import { unwrap } from '../../utils';
 import type { RoxClient } from '../../utils/client';
@@ -39,9 +39,11 @@ export interface UpdateKbSmartGroupOptions {
   /** Optional sort column. */
   sort?: KbSortField;
   /** Optional sort direction. */
-  sortDirection?: SortDirection;
+  sortDirection?: KbSortDirection;
   /** Optional page size (`1..=100`). */
   limit?: number;
+  /** Optional optimistic revision guard. */
+  revision?: number;
 }
 
 /** One matched record returned by a KB search or Smart Group run. */
@@ -166,6 +168,7 @@ export class KbSmartGroup extends RoxEntity<KbSmartGroupDto> {
           sort: opts.sort ?? null,
           sortDirection: opts.sortDirection ?? null,
           limit: opts.limit ?? null,
+          revision: opts.revision ?? null,
         },
       }),
     );

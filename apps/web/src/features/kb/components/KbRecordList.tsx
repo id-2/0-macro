@@ -11,6 +11,7 @@ import type { KbSortField } from '@service-storage/generated/schemas/kbSortField
 import { Badge, Button, cn, EmptyStatePanel, InputGroup } from '@ui';
 import { Skeleton } from '@ui/components/Skeleton';
 import { createSignal, For, Match, Show, Switch } from 'solid-js';
+import { match } from 'ts-pattern';
 import { useKb } from '../context/KbContext';
 
 const SORT_FIELDS: readonly KbSortField[] = [
@@ -21,16 +22,12 @@ const SORT_FIELDS: readonly KbSortField[] = [
 ];
 
 function sortFieldLabel(field: KbSortField): string {
-  switch (field) {
-    case 'rank':
-      return t('kb.listSortRank');
-    case 'created_at':
-      return t('kb.listSortCreatedAt');
-    case 'name':
-      return t('kb.listSortName');
-    default:
-      return t('kb.listSortUpdatedAt');
-  }
+  return match(field)
+    .with('rank', () => t('kb.listSortRank'))
+    .with('created_at', () => t('kb.listSortCreatedAt'))
+    .with('name', () => t('kb.listSortName'))
+    .with('updated_at', () => t('kb.listSortUpdatedAt'))
+    .exhaustive();
 }
 
 export function KbRecordList() {
@@ -47,28 +44,32 @@ export function KbRecordList() {
   const scopeTitle = (): string => {
     const current = kb.scope();
     const boot = kb.bootstrapQuery.data;
-    switch (current.kind) {
-      case 'inbox':
-        return t('kb.navInbox');
-      case 'database':
-        return (
-          boot?.databases.find((db) => db.id === current.databaseId)?.name ??
+    return match(current)
+      .with({ kind: 'inbox' }, () => t('kb.navInbox'))
+      .with(
+        { kind: 'database' },
+        (s) =>
+          boot?.databases.find((db) => db.id === s.databaseId)?.name ??
           t('kb.navDatabases')
-        );
-      case 'group':
-        return (
-          boot?.groups.find((g) => g.projectId === current.groupId)?.name ??
+      )
+      .with(
+        { kind: 'group' },
+        (s) =>
+          boot?.groups.find((g) => g.projectId === s.groupId)?.name ??
           t('kb.navGroups')
-        );
-      case 'smartGroup':
-        return (
-          boot?.smartGroups.find((sg) => sg.id === current.smartGroupId)
-            ?.name ?? t('kb.navSmartGroups')
-        );
-      case 'tag':
-        return current.tagName;
-    }
+      )
+      .with(
+        { kind: 'smartGroup' },
+        (s) =>
+          boot?.smartGroups.find((sg) => sg.id === s.smartGroupId)?.name ??
+          t('kb.navSmartGroups')
+      )
+      .with({ kind: 'tag' }, (s) => s.tagName)
+      .exhaustive();
   };
+
+  const isSortDisabled = () =>
+    kb.scope().kind === 'smartGroup' && kb.searchText().trim().length === 0;
 
   const handleFileInput = (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -93,7 +94,7 @@ export function KbRecordList() {
     }
   };
 
-  const records = (): KbRecordSummary[] => kb.recordsQuery.data?.items ?? [];
+  const records = (): KbRecordSummary[] => kb.visibleRecords();
 
   return (
     <div
@@ -181,6 +182,7 @@ export function KbRecordList() {
               <Button
                 size="xs"
                 variant={kb.sortField() === field ? 'secondary' : 'ghost'}
+                disabled={isSortDisabled()}
                 data-testid={`kb-sort-${field}`}
                 onClick={() => toggleSort(field)}
               >
@@ -211,7 +213,7 @@ export function KbRecordList() {
 
       <div class="min-h-0 flex-1 overflow-y-auto">
         <Switch>
-          <Match when={kb.recordsQuery.isPending}>
+          <Match when={kb.recordsQuery.isPending && !kb.recordsQuery.data}>
             <Skeleton.List
               label={t('kb.loading')}
               count={5}
@@ -298,6 +300,19 @@ export function KbRecordList() {
                   );
                 }}
               </For>
+              <Show when={kb.hasMoreRecords()}>
+                <div class="flex justify-center p-2">
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    disabled={kb.recordsQuery.isFetching}
+                    data-testid="kb-load-more-btn"
+                    onClick={() => kb.loadMoreRecords()}
+                  >
+                    {t('common.showMore')}
+                  </Button>
+                </div>
+              </Show>
             </div>
           </Match>
         </Switch>

@@ -7,8 +7,8 @@
 import type { CreateKbSmartGroupCommandLimit } from './createKbSmartGroupCommandLimit';
 import type { CreateKbSmartGroupCommandSharedTeamId } from './createKbSmartGroupCommandSharedTeamId';
 import type { KbSmartGroupPredicate } from './kbSmartGroupPredicate';
+import type { KbSortDirection } from './kbSortDirection';
 import type { KbSortField } from './kbSortField';
-import type { SortDirection } from './sortDirection';
 
 /**
  * Command to create a KB Smart Group in `saved_view`.
@@ -25,5 +25,5 @@ export interface CreateKbSmartGroupCommand {
   /** Sort column. */
   sort?: KbSortField;
   /** Sort direction. */
-  sortDirection?: SortDirection;
+  sortDirection?: KbSortDirection;
 }
