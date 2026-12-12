@@ -20,6 +20,7 @@ Do not explain what you are doing.
 
 Return only the session title.
 The title must be 2-6 words, concise, neutral, and specific to the user's task.
+Write the title in the same language as the user's message (e.g., Russian for Russian prompts).
 Use title case.
 No quotes, bullets, trailing punctuation, labels, or prefixes.
 
@@ -42,6 +43,7 @@ Do not explain what you are doing.
 
 Return only the new session title.
 The title must be 2-6 words, concise, neutral, and name the specific subject the conversation is about now: the system, feature, bug, or document involved, not a generic activity.
+Write the title in the same language as the conversation.
 Use title case.
 No quotes, bullets, trailing punctuation, labels, or prefixes.
 

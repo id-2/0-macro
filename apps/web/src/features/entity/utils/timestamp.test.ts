@@ -1,3 +1,4 @@
+import { Language, setInterfaceLanguage } from '@app/lib/i18n';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatCompactRelativeTimestamp, formatTimestamp } from './timestamp';
 
@@ -5,6 +6,7 @@ const NOW = new Date('2026-09-07T12:00:00.000Z');
 
 describe('formatCompactRelativeTimestamp', () => {
   beforeEach(() => {
+    setInterfaceLanguage(Language.en);
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
   });
@@ -36,6 +38,7 @@ describe('formatCompactRelativeTimestamp', () => {
 
 describe('formatTimestamp system timezone', () => {
   beforeEach(() => {
+    setInterfaceLanguage(Language.en);
     vi.useFakeTimers();
     vi.setSystemTime(NOW);
   });
@@ -70,5 +73,35 @@ describe('formatTimestamp system timezone', () => {
       'Jul 4',
       '1/1/25',
     ]);
+  });
+});
+
+describe('Russian locale timestamps', () => {
+  beforeEach(() => {
+    setInterfaceLanguage(Language.ru);
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+    vi.stubEnv('TZ', 'UTC');
+  });
+  afterEach(() => {
+    setInterfaceLanguage(Language.en);
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+
+  it('formats compact relative and today timestamps in Russian', () => {
+    expect(formatCompactRelativeTimestamp('2026-09-07T11:59:30.000Z')).toBe(
+      'сейчас'
+    );
+    expect(formatCompactRelativeTimestamp('2026-09-07T11:55:00.000Z')).toBe(
+      '5 мин'
+    );
+    expect(formatCompactRelativeTimestamp('2026-09-06T19:00:00.000Z')).toBe(
+      '17 ч'
+    );
+    expect(formatCompactRelativeTimestamp('2026-09-06T12:00:00.000Z')).toBe(
+      '1 д'
+    );
+    expect(formatTimestamp('2026-09-07T11:00:00Z')).toBe('11:00');
   });
 });

@@ -120,9 +120,9 @@ impl McpToolConnector for NoMcpServers {
 
 /// The internal MCP tools every code-mode turn needs.
 pub const CODE_MODE_MCP_TOOLS: &[&str] = &[
-    "mcp__macro_internal__ExecuteCode",
-    "mcp__macro_internal__DescribeCodeTools",
-    "mcp__macro_internal__ReadCodeDocs",
+    "mcp__rox_internal__ExecuteCode",
+    "mcp__rox_internal__DescribeCodeTools",
+    "mcp__rox_internal__ReadCodeDocs",
 ];
 
 /// Whether `tools` list every one of [`CODE_MODE_MCP_TOOLS`] from the

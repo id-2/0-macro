@@ -102,6 +102,9 @@ const GROQ_DEFAULT_BASE_URL: &str = "https://api.groq.com/openai/v1";
 /// Provider segment Rox's own AI gateway is registered under (OpenAI-compatible
 /// Chat Completions).
 const ROX_PROVIDER: &str = "rox";
+/// Default Rox model used when internal callers request Anthropic / fallback
+/// tiers without a live `ANTHROPIC_API_KEY`.
+const ROX_DEFAULT_MODEL: &str = "rox-r1-max";
 /// Rox gateway OpenAI-compatible endpoint, used when `ROX_API_BASE` is unset.
 const ROX_DEFAULT_BASE_URL: &str = "https://api.rox.one/v1";
 /// Output cap for OpenAI-compatible Chat Completions hosts, whose limits
@@ -423,6 +426,9 @@ pub struct ModelRouter<H = ReqwestClient> {
     /// Builds the shared Gemini client again for one turn's signature replay.
     gemini_replay: Option<GeminiReplayClient<H>>,
     openai_compatible: HashMap<String, Arc<openai::CompletionsClient<H>>>,
+    /// Route Anthropic / fallback requests to `rox/rox-r1-max` when the
+    /// deployment uses `ROX_API_KEY` without a live `ANTHROPIC_API_KEY`.
+    prefer_rox_fallback: bool,
 }
 
 /// Builds a shared-credential Gemini client bound to one turn's replay state.
@@ -445,6 +451,7 @@ impl<H: HttpClientExt + Clone + 'static> ModelRouter<H> {
             gemini_4_models: &[],
             gemini_replay: None,
             openai_compatible: HashMap::new(),
+            prefer_rox_fallback: false,
         }
     }
 }
@@ -516,7 +523,16 @@ impl ModelRouter {
                 &env.firework_api_key,
             )?;
         let router = register_groq(router)?;
-        register_rox(router)
+        let mut router = register_rox(router)?;
+        if router.openai_compatible.contains_key(ROX_PROVIDER)
+            && !has_live_anthropic_key(env.anthropic_api_key.as_ref())
+        {
+            tracing::info!(
+                "ANTHROPIC_API_KEY is not a live key while ROX_API_KEY is configured; routing Anthropic/fallback models to rox/rox-r1-max"
+            );
+            router.prefer_rox_fallback = true;
+        }
+        Ok(router)
     }
 
     /// The process-wide full router, built from the environment on first use.
@@ -531,6 +547,10 @@ impl ModelRouter {
         let router = Self::try_from_env()?;
         Ok(ROUTER.get_or_init(|| router))
     }
+}
+
+fn has_live_anthropic_key(key: &str) -> bool {
+    key.trim().starts_with("sk-ant-")
 }
 
 /// Register Groq when its key is present. A missing key leaves other
@@ -614,6 +634,14 @@ impl<H: HttpClientExt + Clone + 'static> ModelRouter<H> {
             .insert(provider.into(), Arc::new(client));
         self
     }
+
+    /// Enable or disable routing Anthropic and fallback requests to `rox/rox-r1-max`
+    /// when a `rox` OpenAI-compatible client is registered.
+    #[allow(dead_code)]
+    pub fn with_rox_fallback(mut self, enabled: bool) -> Self {
+        self.prefer_rox_fallback = enabled;
+        self
+    }
 }
 
 impl ModelRouter<MeteredHttpClient> {
@@ -633,6 +661,9 @@ impl ModelRouter<MeteredHttpClient> {
         let mut router = self.clone();
         match provider {
             ANTHROPIC_PROVIDER => {
+                if has_live_anthropic_key(api_key) {
+                    router.prefer_rox_fallback = false;
+                }
                 router.anthropic = Arc::new(
                     anthropic::Client::builder()
                         .api_key(api_key)
@@ -713,6 +744,19 @@ impl<H: HttpClientExt + Clone + Default + std::fmt::Debug + 'static> ModelRouter
         }
 
         if parsed.provider() == ANTHROPIC_PROVIDER {
+            if self.prefer_rox_fallback
+                && let Some(client) = self.openai_compatible.get(ROX_PROVIDER)
+            {
+                return Ok(RoutedModel::OpenAiChatCompletions(
+                    OpenAiChatCompletionsModel::new(
+                        Model {
+                            provider: std::borrow::Cow::Borrowed(ROX_PROVIDER),
+                            name: std::borrow::Cow::Borrowed(ROX_DEFAULT_MODEL),
+                        },
+                        Arc::clone(client),
+                    ),
+                ));
+            }
             return Ok(RoutedModel::Anthropic(AnthropicModel::new(
                 parsed,
                 self.anthropic.clone(),
@@ -772,12 +816,25 @@ impl<H: HttpClientExt + Clone + Default + std::fmt::Debug + 'static> ModelRouter
         Ok(self.route(model).unwrap_or_else(|_| self.default_model()))
     }
 
-    /// The fallback model: native Anthropic serving [`PredefinedModel::Smart`].
+    /// The fallback model: `rox/rox-r1-max` when `prefer_rox_fallback` is active
+    /// and a Rox client is registered, otherwise native Anthropic serving
+    /// [`PredefinedModel::Smart`].
     ///
     /// Built via `From<PredefinedModel>` so the bound [`Model`] carries the
     /// bare api id — `PredefinedModel`'s `Display` is the provider-qualified
     /// routing id, which the Anthropic API rejects as a model name.
     fn default_model(&self) -> RoutedModel<'static, H> {
+        if self.prefer_rox_fallback
+            && let Some(client) = self.openai_compatible.get(ROX_PROVIDER)
+        {
+            return RoutedModel::OpenAiChatCompletions(OpenAiChatCompletionsModel::new(
+                Model {
+                    provider: std::borrow::Cow::Borrowed(ROX_PROVIDER),
+                    name: std::borrow::Cow::Borrowed(ROX_DEFAULT_MODEL),
+                },
+                Arc::clone(client),
+            ));
+        }
         RoutedModel::Anthropic(AnthropicModel::new(
             PredefinedModel::Smart.into(),
             self.anthropic.clone(),

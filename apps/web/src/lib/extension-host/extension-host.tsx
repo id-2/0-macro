@@ -123,7 +123,7 @@ const productionBrokerTransport: BrokerTransport = {
         };
       },
     });
-    if (result.isOk()) return { status: 200, body: result.value };
+    if (result.isOk()) return { status: 200, body: result.value ?? {} };
     if (errorResponse) return errorResponse;
     throw new HostCallError('host_unavailable');
   },

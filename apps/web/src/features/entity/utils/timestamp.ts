@@ -1,3 +1,4 @@
+import { interfaceLanguage } from '@app/lib/i18n';
 import type { DateValue } from '@core/util/date';
 import {
   differenceInDays,
@@ -23,15 +24,18 @@ import {
 export function formatTimestamp(date: DateValue): string {
   const value = toDate(date);
   if (Number.isNaN(value.getTime())) return 'Invalid Date';
+  const ru = interfaceLanguage() === 'ru';
   if (isToday(value)) {
-    return format(value, 'h:mm a');
+    return ru ? format(value, 'HH:mm') : format(value, 'h:mm a');
   }
 
   if (isSameYear(value, new Date())) {
-    return format(value, 'MMM d');
+    return ru
+      ? value.toLocaleDateString('ru-RU', { month: 'short', day: 'numeric' })
+      : format(value, 'MMM d');
   }
 
-  return format(value, 'M/d/yy');
+  return ru ? format(value, 'dd.MM.yy') : format(value, 'M/d/yy');
 }
 
 /**
@@ -47,14 +51,16 @@ export function formatRelativeTimestamp(
 ): string {
   const now = new Date();
   const condensed = options?.condensed ?? false;
+  const ru = interfaceLanguage() === 'ru';
 
   const minutesAgo = differenceInMinutes(now, date);
 
   if (minutesAgo < 1) {
-    return 'just now';
+    return ru ? 'только что' : 'just now';
   }
 
   if (minutesAgo < 60) {
+    if (ru) return `${minutesAgo} мин назад`;
     const unit = condensed ? 'min' : minutesAgo === 1 ? 'minute' : 'minutes';
     return `${minutesAgo} ${unit} ago`;
   }
@@ -62,11 +68,13 @@ export function formatRelativeTimestamp(
   const hoursAgo = differenceInHours(now, date);
 
   if (hoursAgo < 24) {
+    if (ru) return `${hoursAgo} ч назад`;
     const unit = condensed ? 'hr' : hoursAgo === 1 ? 'hour' : 'hours';
     return `${hoursAgo} ${unit} ago`;
   }
 
   if (isYesterday(date)) {
+    if (ru) return condensed ? 'вчера' : `${format(date, 'HH:mm')} вчера`;
     return condensed ? 'yest' : `${format(date, 'h:mma')} yesterday`;
   }
 
@@ -74,7 +82,7 @@ export function formatRelativeTimestamp(
     return format(date, 'MMM d');
   }
 
-  return format(date, 'M/d/yy');
+  return ru ? format(date, 'dd.MM.yy') : format(date, 'M/d/yy');
 }
 
 /**
@@ -85,27 +93,31 @@ export function formatCompactRelativeTimestamp(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
 
+  const ru = interfaceLanguage() === 'ru';
   const now = new Date();
   const ageMs = Math.max(0, differenceInMilliseconds(now, date));
   const seconds = Math.floor(ageMs / 1000);
-  if (seconds < 60) return 'now';
+  if (seconds < 60) return ru ? 'сейчас' : 'now';
 
   const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes}m`;
+  if (minutes < 60) return ru ? `${minutes} мин` : `${minutes}m`;
 
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours}h`;
+  if (hours < 24) return ru ? `${hours} ч` : `${hours}h`;
 
   const days = differenceInDays(now, date);
-  if (days < 7) return `${Math.max(1, days)}d`;
+  if (days < 7) return ru ? `${Math.max(1, days)} д` : `${Math.max(1, days)}d`;
 
   const weeks = differenceInWeeks(now, date);
-  if (weeks < 5) return `${Math.max(1, weeks)}w`;
+  if (weeks < 5)
+    return ru ? `${Math.max(1, weeks)} нед` : `${Math.max(1, weeks)}w`;
 
   const months = differenceInMonths(now, date);
-  if (months < 12) return `${Math.max(1, months)}mo`;
+  if (months < 12)
+    return ru ? `${Math.max(1, months)} мес` : `${Math.max(1, months)}mo`;
 
-  return `${Math.max(1, differenceInYears(now, date))}y`;
+  const years = Math.max(1, differenceInYears(now, date));
+  return ru ? `${years} г` : `${years}y`;
 }
 
 /**

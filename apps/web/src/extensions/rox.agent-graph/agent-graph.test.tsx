@@ -13,6 +13,7 @@ import { type GraphEvent, reduceGraphEvents } from './core/reducer';
 import {
   deletePackageData,
   getGraphHub,
+  hydrateGraphFromHost,
   listenerCount,
   openGraphHub,
   openNodeSource,
@@ -385,5 +386,70 @@ describe('B09 rox.agent-graph', () => {
       denied.getByTestId('agent-graph-no-permission').textContent
     ).toContain('error_no_permission');
     denied.unmount();
+  });
+
+  it('hydrates session and tool nodes from host.data.sessions.list, get, and journal', async () => {
+    const hub = openGraphHub();
+    const host = {
+      context: {
+        packageId: 'rox.agent-graph',
+        version: '0.1.1',
+        profileId: 'p',
+        installId: 'i',
+        locale: 'ru',
+        signal: new AbortController().signal,
+      },
+      ui: {
+        open: async () => {},
+        openBeside: async () => {},
+        toast: () => {},
+        t: (k: string) => k,
+      },
+      data: {
+        sessions: {
+          list: async () => [
+            {
+              ref: { type: 'agent-session', id: 'S-hyd', title: 'Agent Session' },
+              status: 'idle',
+            },
+          ],
+          get: async (id: string) => ({
+            ref: { type: 'agent-session', id, title: 'Agent Session' },
+            status: 'idle',
+          }),
+          journal: async () => [
+            {
+              entryId: 'e-tool-1',
+              at: '2026-12-12T10:00:00.000Z',
+              turn: 1,
+              kind: 'tool_call',
+              toolCallId: 'call-hyd-1',
+              toolName: 'search_web',
+              status: 'done',
+            },
+          ],
+        },
+      },
+      storage: {
+        get: async () => undefined,
+        set: async () => ({ revision: 1 }),
+        delete: async () => {},
+        list: async () => [],
+      },
+      permissions: { has: () => true, onChange: () => () => {} },
+      settings: {
+        get: () => 'type' as never,
+        set: async () => {},
+        onChange: () => () => {},
+      },
+      log: { info: () => {}, warn: () => {}, error: () => {} },
+    } as unknown as Host;
+
+    await hydrateGraphFromHost(host, 'S-hyd');
+    const snap = hub.snapshot({ canViewSession: (id) => id === 'S-hyd' });
+    expect(snap.nodes.find((n) => n.id === 'S-hyd')?.label).toBe('Сессия агента');
+    expect(snap.nodes.find((n) => n.id === 'call-hyd-1')?.label).toBe(
+      'search_web'
+    );
   });
 });

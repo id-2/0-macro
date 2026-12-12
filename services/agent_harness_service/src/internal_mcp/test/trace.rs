@@ -203,7 +203,7 @@ async fn a_withheld_turns_misfit_call_leaves_its_value_in_no_event() {
             &tools,
             (),
             RequestContext::new(owner.clone()),
-            "mcp__macro_internal__ExecuteCode",
+            "mcp__rox_internal__ExecuteCode",
             &arguments,
         )
     };
@@ -314,7 +314,7 @@ async fn an_execution_joins_the_trace_of_the_turn_that_called_it() {
         &tools,
         (),
         RequestContext::new(session.owner_user().unwrap().clone()),
-        "mcp__macro_internal__ExecuteCode",
+        "mcp__rox_internal__ExecuteCode",
         &serde_json::json!({
             "acting_as": "owner",
             "turn_id": "00000000-0000-0000-0000-000000000003",

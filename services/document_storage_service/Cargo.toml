@@ -48,6 +48,7 @@ agent_mail_realtime_core = { workspace = true }
 agent_mail_realtime_inbound = { workspace = true }
 ai_billing_outbound = { workspace = true, default-features = false, features = ["pg-admission"] }
 extension_catalog = { workspace = true }
+extension_packages = { workspace = true }
 extensions = { workspace = true }
 graphql_passwords = { workspace = true }
 graphql_team_agent_mail = { workspace = true }
@@ -310,7 +311,11 @@ rox_authorization_core = {workspace = true, default-features = false}
 rox_authorization_inbound = {workspace = true, default-features = false}
 rox_authorization_outbound = {workspace = true, features = ["postgres"], default-features = true}
 rox_event_broker_core = {workspace = true, default-features = false}
+rox_event_broker_inbound = {workspace = true}
 rox_event_broker_outbound = {workspace = true,  default-features = true}
+rox_event_topics = {workspace = true}
+kafka_util = {workspace = true}
+rdkafka = {workspace = true}
 connectors_outbound = {workspace = true, features = ["rox_env_var", "providers"], default-features = true}
 notification_core = {workspace = true, default-features = false}
 notification_inbox_core = {workspace = true, default-features = false}

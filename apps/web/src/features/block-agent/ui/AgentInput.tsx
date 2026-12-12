@@ -414,7 +414,7 @@ export function AgentInput(props: AgentInputProps) {
                     disabled={props.readOnly}
                     placeholder={
                       props.placeholder ??
-                      'Message the agent, @mention anything'
+                      t('common.agentComposerPlaceholder')
                     }
                     autofocus={
                       !props.readOnly &&

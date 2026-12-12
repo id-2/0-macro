@@ -1055,10 +1055,13 @@ pub const META_NAMESPACE: &str = "macro";
 const PRESENTED_KEY: &str = "presented";
 
 /// The tool name a code-mode view card is presented under.
-pub const PRESENT_VIEW_TITLE: &str = "mcp__macro_internal__PresentView";
+pub const PRESENT_VIEW_TITLE: &str = "mcp__rox_internal__PresentView";
 
 /// The tool name a code-mode review card is presented under.
-pub const PRESENT_REVIEW_TITLE: &str = "mcp__macro_internal__PresentReview";
+pub const PRESENT_REVIEW_TITLE: &str = "mcp__rox_internal__PresentReview";
+
+const LEGACY_PRESENT_VIEW_TITLE: &str = "mcp__macro_internal__PresentView";
+const LEGACY_PRESENT_REVIEW_TITLE: &str = "mcp__macro_internal__PresentReview";
 
 /// The `_meta` a presented card's `tool_call` frame carries.
 #[must_use]
@@ -1086,9 +1089,12 @@ pub fn is_presented(call: &agent_client_protocol::schema::v1::ToolCall) -> bool 
         .and_then(serde_json::Value::as_bool)
         .unwrap_or(false);
     let id = &*call.tool_call_id.0;
+    let is_view_title = call.title == PRESENT_VIEW_TITLE || call.title == LEGACY_PRESENT_VIEW_TITLE;
+    let is_review_title =
+        call.title == PRESENT_REVIEW_TITLE || call.title == LEGACY_PRESENT_REVIEW_TITLE;
     let legacy = call.status == agent_client_protocol::schema::v1::ToolCallStatus::InProgress
-        && ((call.title == PRESENT_VIEW_TITLE && id.starts_with("view_"))
-            || (call.title == PRESENT_REVIEW_TITLE && id.starts_with("review_")));
+        && ((is_view_title && id.starts_with("view_"))
+            || (is_review_title && id.starts_with("review_")));
     marked || legacy
 }
 
