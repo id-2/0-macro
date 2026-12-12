@@ -150,6 +150,10 @@ function isEventVisible(
   return true;
 }
 
+function isPlaceholderLabel(label: string): boolean {
+  return label === 'Agent Session' || label === 'Сессия агента';
+}
+
 function upsertNode(
   state: GraphReducerState,
   patch: {
@@ -195,9 +199,18 @@ function upsertNode(
     existing.parentId = patch.parentId;
   }
   if (patch.label !== undefined && patch.label.length > 0) {
-    // Keep non-id label deterministically when events arrive out of order.
+    // Keep non-id, non-placeholder label deterministically when events arrive out of order.
+    const existingIsPlaceholder = isPlaceholderLabel(existing.label);
+    const patchIsPlaceholder = isPlaceholderLabel(patch.label);
     if (
+      patchIsPlaceholder &&
+      !existingIsPlaceholder &&
+      existing.label !== existing.id
+    ) {
+      // Preserve real session/task title over generic placeholder titles.
+    } else if (
       existing.label === existing.id ||
+      (existingIsPlaceholder && !patchIsPlaceholder) ||
       patch.label.length >= existing.label.length
     ) {
       existing.label = patch.label;

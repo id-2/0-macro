@@ -1,3 +1,4 @@
+import { Language, setInterfaceLanguage } from '@app/lib/i18n';
 import type { ChannelInputProps } from '@channel/Input/ChannelInput';
 import type { InputHandle, InputSnapshot } from '@channel/Input/types';
 import { SidePanel } from '@components/app/side-panel';
@@ -61,6 +62,7 @@ vi.mock('@channel/Input/ChannelInput', () => ({
 }));
 
 beforeEach(() => {
+  setInterfaceLanguage(Language.en);
   mocks.composer = undefined;
   vi.stubGlobal('scrollTo', vi.fn());
   vi.stubGlobal(
