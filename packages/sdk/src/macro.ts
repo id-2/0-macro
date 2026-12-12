@@ -510,7 +510,9 @@ export class Macro<T extends RoxOpts = RoxOpts> {
 }
 
 Object.defineProperty(Macro, 'name', { value: 'Rox' });
+/** @hidden */
 export const Rox = Macro;
+/** @hidden */
 export type Rox<T extends RoxOpts = RoxOpts> = Macro<T>;
 
 export {

@@ -838,24 +838,44 @@ def apply_downstream_patches(root: Path, check_only: bool) -> list[str]:
     sdk_macro_ts = root / "packages/sdk/src/macro.ts"
     if sdk_macro_ts.is_file():
         sm_txt = sdk_macro_ts.read_text(encoding="utf-8")
-        if "export class Macro<" in sm_txt and "export const Rox = Macro;" not in sm_txt:
+        new_sm = sm_txt
+        if "export class Macro<" in new_sm and "export const Rox = Macro;" not in new_sm:
             sdk_anchor = (
                 "  requestedAs(user: User): Macro<T> {\n"
                 "    return new Macro({ ...this.opts, requestedAs: user.id });\n"
                 "  }\n"
                 "}"
             )
-            if sdk_anchor in sm_txt:
+            if sdk_anchor in new_sm:
                 sdk_repl = (
                     sdk_anchor
                     + "\n\nObject.defineProperty(Macro, 'name', { value: 'Rox' });\n"
+                    + "/** @hidden */\n"
                     + "export const Rox = Macro;\n"
+                    + "/** @hidden */\n"
                     + "export type Rox<T extends RoxOpts = RoxOpts> = Macro<T>;"
                 )
-                new_sm = sm_txt.replace(sdk_anchor, sdk_repl, 1)
-                patched.append("packages/sdk/src/macro.ts")
-                if not check_only:
-                    sdk_macro_ts.write_text(new_sm, encoding="utf-8")
+                new_sm = new_sm.replace(sdk_anchor, sdk_repl, 1)
+        elif (
+            "Object.defineProperty(Macro, 'name', { value: 'Rox' });\n"
+            "export const Rox = Macro;\n"
+            "export type Rox<T extends RoxOpts = RoxOpts> = Macro<T>;"
+        ) in new_sm:
+            new_sm = new_sm.replace(
+                "Object.defineProperty(Macro, 'name', { value: 'Rox' });\n"
+                "export const Rox = Macro;\n"
+                "export type Rox<T extends RoxOpts = RoxOpts> = Macro<T>;",
+                "Object.defineProperty(Macro, 'name', { value: 'Rox' });\n"
+                "/** @hidden */\n"
+                "export const Rox = Macro;\n"
+                "/** @hidden */\n"
+                "export type Rox<T extends RoxOpts = RoxOpts> = Macro<T>;",
+                1,
+            )
+        if new_sm != sm_txt:
+            patched.append("packages/sdk/src/macro.ts")
+            if not check_only:
+                sdk_macro_ts.write_text(new_sm, encoding="utf-8")
 
     return patched
 
