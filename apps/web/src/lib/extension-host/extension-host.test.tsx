@@ -101,6 +101,8 @@ vi.mock('@components/app/sidebar-next/queries/use-next-meeting-badge', () => ({
 
 const PANEL_PKG_ID = 'rox.activity-board';
 const CMD_PKG_ID = 'rox.ext.linear';
+const SIDE_PANEL_PKG_ID = 'rox.agent-session-inspector';
+const CMD_OVER_PANEL_PKG_ID = 'rox.office-readonly';
 const SETTINGS_ONLY_ID = 'rox.git-worktrees';
 
 const panelManifest: HostManifest = {
@@ -186,6 +188,70 @@ const settingsOnlyManifest: HostManifest = {
   source: { kind: 'original' },
 };
 
+const sidePanelManifest: HostManifest = {
+  manifestVersion: '0.1',
+  id: SIDE_PANEL_PKG_ID,
+  publisher: { id: 'rox', name: 'Rox' },
+  version: '0.1.1',
+  display: { nameKey: 'card_name', summaryKey: 's', descriptionKey: 'd' },
+  listing: {
+    firstRun: { labelKey: 'listing_first_run', panel: 'inspector' },
+  },
+  compatibility: {
+    rox: { min: '2026.4.28.0', below: '2027.1.0.0' },
+    sdk: { min: '0.1.0', below: '0.2.0' },
+  },
+  platforms: ['web'],
+  locales: { namespace: 'extInspector', supported: ['en', 'ru'] },
+  contributions: [
+    {
+      kind: 'panel',
+      id: 'inspector',
+      titleKey: 'panel_inspector',
+      placement: 'side-panel',
+      handler: 'inspectorPanel',
+    },
+  ],
+  permissions: [],
+  license: 'MIT',
+  source: { kind: 'original' },
+};
+
+const cmdOverPanelManifest: HostManifest = {
+  manifestVersion: '0.1',
+  id: CMD_OVER_PANEL_PKG_ID,
+  publisher: { id: 'rox', name: 'Rox' },
+  version: '0.1.1',
+  display: { nameKey: 'card_name', summaryKey: 's', descriptionKey: 'd' },
+  listing: {
+    firstRun: { labelKey: 'listing_first_run', command: 'open-local-file' },
+  },
+  compatibility: {
+    rox: { min: '2026.4.28.0', below: '2027.1.0.0' },
+    sdk: { min: '0.1.0', below: '0.2.0' },
+  },
+  platforms: ['web'],
+  locales: { namespace: 'extOffice', supported: ['en', 'ru'] },
+  contributions: [
+    {
+      kind: 'panel',
+      id: 'office-viewer',
+      titleKey: 'panel_viewer',
+      placement: 'split',
+      handler: 'viewerPanel',
+    },
+    {
+      kind: 'command',
+      id: 'open-local-file',
+      titleKey: 'cmd_open',
+      handler: 'openFileCommand',
+    },
+  ],
+  permissions: [],
+  license: 'MIT',
+  source: { kind: 'original' },
+};
+
 const cleanups: Array<() => Promise<void> | void> = [];
 
 function createTestExtensionHost(initial: EffectiveSetState) {
@@ -226,13 +292,44 @@ function createTestExtensionHost(initial: EffectiveSetState) {
         } as ExtensionModule,
       }),
     },
+    {
+      id: SIDE_PANEL_PKG_ID,
+      version: '0.1.1',
+      load: async () => ({
+        default: {
+          handlers: {
+            inspectorPanel: () => (
+              <div data-testid="inspector-panel">Inspector ready</div>
+            ),
+          },
+        } as ExtensionModule,
+      }),
+    },
+    {
+      id: CMD_OVER_PANEL_PKG_ID,
+      version: '0.1.1',
+      load: async () => ({
+        default: {
+          handlers: {
+            viewerPanel: () => <div />,
+            openFileCommand: commandSpy,
+          },
+        } as ExtensionModule,
+      }),
+    },
   ];
   let host!: ExtensionHost;
   const disposeRoot = createRoot((dispose) => {
     host = createExtensionHost({
       enablement: { effectiveSet },
       entries,
-      manifests: [panelManifest, commandManifest, settingsOnlyManifest],
+      manifests: [
+        panelManifest,
+        commandManifest,
+        settingsOnlyManifest,
+        sidePanelManifest,
+        cmdOverPanelManifest,
+      ],
       platform: 'web',
       commands: HOTKEY_COMMAND_SINK,
       translate: (ns, key) => `${ns}.${key}`,
@@ -330,6 +427,53 @@ describe('launchPackageFirstRun & openExtensionPanel', () => {
     openExtensionPanel(PANEL_PKG_ID, 'activity-board');
     expect(mocks.openWithSplit).toHaveBeenCalledTimes(1);
   });
+
+  it('opens side-panel firstRun panels and honors explicit firstRun commands before panels', async () => {
+    const { host, commandSpy } = createTestExtensionHost({
+      status: 'ready',
+      set: {
+        identity: { userId: 'u1', teamId: undefined, profileId: 'p1' },
+        packages: [
+          {
+            id: SIDE_PANEL_PKG_ID,
+            version: '0.1.1',
+            installId: 'i4',
+            grantedCapabilities: [],
+          },
+          {
+            id: CMD_OVER_PANEL_PKG_ID,
+            version: '0.1.1',
+            installId: 'i5',
+            grantedCapabilities: [],
+          },
+        ],
+      },
+    });
+
+    await vi.waitFor(() => {
+      expect(host.health(SIDE_PANEL_PKG_ID)?.state).toBe('enabled');
+      expect(host.health(CMD_OVER_PANEL_PKG_ID)?.state).toBe('enabled');
+    });
+
+    const onOpenPanel = vi.fn();
+    expect(
+      launchPackageFirstRun(host, SIDE_PANEL_PKG_ID, { onOpenPanel })
+    ).toBe(true);
+    expect(onOpenPanel).toHaveBeenCalledTimes(1);
+    expect(mocks.openWithSplit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'component',
+        id: 'extension-view',
+        params: { extension: SIDE_PANEL_PKG_ID, view: 'inspector' },
+      }),
+      { activate: true, search: {} }
+    );
+
+    mocks.openWithSplit.mockClear();
+    expect(launchPackageFirstRun(host, CMD_OVER_PANEL_PKG_ID)).toBe(true);
+    expect(mocks.openWithSplit).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(commandSpy).toHaveBeenCalledTimes(1));
+  });
 });
 
 describe('ExtensionViewPane', () => {
@@ -380,6 +524,34 @@ describe('ExtensionViewPane', () => {
     await vi.waitFor(() =>
       expect(document.querySelector('[data-extension-off]')).toBeTruthy()
     );
+  });
+
+  it('renders enabled side-panel panels opened via ExtensionViewPane', async () => {
+    const { host } = createTestExtensionHost({
+      status: 'ready',
+      set: {
+        identity: { userId: 'u1', teamId: undefined, profileId: 'p1' },
+        packages: [
+          {
+            id: SIDE_PANEL_PKG_ID,
+            version: '0.1.1',
+            installId: 'i4',
+            grantedCapabilities: [],
+          },
+        ],
+      },
+    });
+
+    render(() => (
+      <ExtensionHostContextProvider host={host}>
+        <ExtensionViewPane
+          params={{ extension: SIDE_PANEL_PKG_ID, view: 'inspector' }}
+        />
+      </ExtensionHostContextProvider>
+    ));
+
+    expect(await screen.findByTestId('inspector-panel')).toBeTruthy();
+    expect(document.querySelector('[data-extension-off]')).toBeNull();
   });
 });
 

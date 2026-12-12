@@ -173,10 +173,10 @@ export function openExtensionPanel(
 }
 
 /**
- * Runs a package's first-run action: opens its workspace panel (preferring
- * `listing.firstRun.panel`, else the first non-side-panel `panel`), or runs its
- * command (preferring `listing.firstRun.command`). Returns `false` when the
- * package has neither (so callers fall back to the installed package card).
+ * Runs a package's first-run action: honors `listing.firstRun.panel` (including
+ * `side-panel` views) or `listing.firstRun.command` first, then falls back to
+ * the first non-side-panel panel, any panel, or the first command. Returns `false`
+ * when the package has neither (so callers fall back to the installed package card).
  */
 export function launchPackageFirstRun(
   host: ExtensionHost | undefined,
@@ -185,39 +185,49 @@ export function launchPackageFirstRun(
 ): boolean {
   if (!host) return false;
   const manifest = EXTENSION_MANIFESTS.find((m) => m.id === packageId);
-  const panels = host.registries
+  const allPanels = host.registries
     .rows('panel')
-    .filter(
-      (row) =>
-        row.packageId === packageId &&
-        row.contribution.placement !== 'side-panel'
-    );
-  const preferredPanelId = manifest?.listing?.firstRun?.panel;
-  const panel =
-    (preferredPanelId
-      ? panels.find((row) => row.contribution.id === preferredPanelId)
-      : undefined) ?? panels[0];
-  if (panel) {
-    openExtensionPanel(packageId, panel.contribution.id);
-    options?.onOpenPanel?.();
-    return true;
-  }
-
-  const commands = host.registries
+    .filter((row) => row.packageId === packageId);
+  const allCommands = host.registries
     .rows('command')
     .filter((row) => row.packageId === packageId);
-  const preferredCommandId = manifest?.listing?.firstRun?.command;
-  const command =
-    (preferredCommandId
-      ? commands.find((row) => row.contribution.id === preferredCommandId)
-      : undefined) ?? commands[0];
-  if (command) {
+
+  const openPanel = (contributionId: string): true => {
+    openExtensionPanel(packageId, contributionId);
+    options?.onOpenPanel?.();
+    return true;
+  };
+  const runCmd = (contributionId: string): true => {
     fireAndForget(
-      host.runCommand(`${packageId}/${command.contribution.id}`),
+      host.runCommand(`${packageId}/${contributionId}`),
       'extension-host'
     );
     return true;
+  };
+
+  const preferredPanelId = manifest?.listing?.firstRun?.panel;
+  if (preferredPanelId) {
+    const match = allPanels.find(
+      (row) => row.contribution.id === preferredPanelId
+    );
+    if (match) return openPanel(match.contribution.id);
   }
+
+  const preferredCommandId = manifest?.listing?.firstRun?.command;
+  if (preferredCommandId) {
+    const match = allCommands.find(
+      (row) => row.contribution.id === preferredCommandId
+    );
+    if (match) return runCmd(match.contribution.id);
+  }
+
+  const fallbackPanel =
+    allPanels.find((row) => row.contribution.placement !== 'side-panel') ??
+    allPanels[0];
+  if (fallbackPanel) return openPanel(fallbackPanel.contribution.id);
+
+  const fallbackCommand = allCommands[0];
+  if (fallbackCommand) return runCmd(fallbackCommand.contribution.id);
 
   return false;
 }
