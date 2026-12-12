@@ -14,7 +14,7 @@ import {
   updatePipelineTeamShare,
 } from '@app/features/crm/sharing-adapter';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
-import { t } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import { useChannelParticipants } from '@channel/use-channel-participants';
 import { HeaderActionButton } from '@components/app/HeaderActionButton';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
@@ -2135,25 +2135,43 @@ export function ShareTrigger(props: {
   // The entity's own link updates recipients' access when sent in a message;
   // say so where the old toast did, on desktop only. Restricted items' links
   // grant no access, so they skip the note.
-  const copyLinkTooltip = () =>
-    isTouchDevice() ||
-    props.copyLink ||
-    blockType() === 'agent' ||
-    RESTRICTED_SHARE_DESCRIPTIONS[itemType()] !== undefined
-      ? 'Copy Share Link'
-      : {
-          content: (
-            <div class="flex max-w-64 flex-col gap-0.5">
-              <span>Copy Share Link</span>
-              <span class="text-ink-muted">{SHARE_LINK_SUBTEXT}</span>
-            </div>
-          ),
-        };
+  const isRu = () => interfaceLanguage() === 'ru';
+  const copyLinkTooltip = () => {
+    const title = isRu() ? 'Копировать ссылку' : 'Copy Share Link';
+    if (
+      isTouchDevice() ||
+      props.copyLink ||
+      blockType() === 'agent' ||
+      RESTRICTED_SHARE_DESCRIPTIONS[itemType()] !== undefined
+    ) {
+      return title;
+    }
+    return {
+      content: (
+        <div class="flex max-w-64 flex-col gap-0.5">
+          <span>{title}</span>
+          <span class="text-ink-muted">
+            {isRu()
+              ? 'Получатели, которым вы отправите эту ссылку, получат доступ к просмотру.'
+              : SHARE_LINK_SUBTEXT}
+          </span>
+        </div>
+      ),
+    };
+  };
 
   const tooltip = () => {
-    const share =
-      shareStatus()?.tooltip ??
-      (blockType() === 'agent'
+    const fallbackShare = isRu()
+      ? blockType() === 'agent'
+        ? 'Поделиться сессией агента'
+        : blockType() === 'initiative'
+          ? 'Поделиться проектом'
+          : inBlock
+            ? 'Этим объектом поделились с вами.'
+            : blockType() === 'project'
+              ? 'Поделиться папкой'
+              : 'Поделиться'
+      : blockType() === 'agent'
         ? 'Share agent session'
         : blockType() === 'initiative'
           ? 'Share project'
@@ -2161,13 +2179,14 @@ export function ShareTrigger(props: {
             ? 'This item has been shared with you.'
             : blockType() === 'project'
               ? 'Share folder'
-              : `Share ${blockType()}`);
+              : `Share ${blockType()}`;
+    const share = shareStatus()?.tooltip ?? fallbackShare;
     if (requests.count() === 0) return share;
     return `${share} · ${pendingRequestsLabel(requests.count())}`;
   };
 
   return (
-    <HeaderActionGroup label="Sharing" size={props.size}>
+    <HeaderActionGroup label={isRu() ? 'Доступ' : 'Sharing'} size={props.size}>
       <div
         ref={requests.ref}
         class="flex items-stretch touch:items-center touch:gap-1"
@@ -2198,7 +2217,7 @@ export function ShareTrigger(props: {
           <CopyButton
             as={ButtonGroup.Button}
             variant="ghost"
-            aria-label="Copy Share Link"
+            aria-label={isRu() ? 'Копировать ссылку' : 'Copy Share Link'}
             disabled={props.disabled}
             tooltip={copyLinkTooltip()}
             size={iconSize()}
