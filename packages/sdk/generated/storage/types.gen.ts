@@ -3220,7 +3220,7 @@ export type CallRecord = {
      */
     isActive: boolean;
     /**
-     * Macro-account participants (both active and historic).
+     * Rox-account participants (both active and historic).
      */
     participants: Array<CallRecordParticipant>;
     /**
@@ -3332,7 +3332,7 @@ export type CallRecordParticipant = {
      */
     leftAt?: string | null;
     /**
-     * The Macro user id.
+     * The Rox user id.
      */
     userId: string;
 };
@@ -3866,6 +3866,11 @@ export type CaptureProjectTemplateRequest = {
      */
     timeZone: string;
 };
+
+/**
+ * Provenance channel through which a KB record entered the workspace.
+ */
+export type CaptureSource = 'upload' | 'drag_drop' | 'quick_capture' | 'web_clipper' | 'mail_forward' | 'share' | 'mcp' | 'seed';
 
 /**
  * Where one card sits on a board: its lane, and its fractional key there.
@@ -5147,10 +5152,6 @@ export type CodeReviewStack = {
  */
 export type CodeReviewStackItem = {
     /**
-     * A visible record in the anchor's source; absent for unindexed or inaccessible records.
-     */
-    macroPrId?: string | null;
-    /**
      * Provider review number.
      */
     number: number;
@@ -5158,6 +5159,10 @@ export type CodeReviewStackItem = {
      * Stable opaque provider identity; never use this as a Macro navigation ID.
      */
     providerId: string;
+    /**
+     * A visible record in the anchor's source; absent for unindexed or inaccessible records.
+     */
+    roxPrId?: string | null;
     /**
      * Normalized review state.
      */
@@ -6574,6 +6579,147 @@ export type CreateInitiativeRequest = {
 
 export type CreateInstructionsDocumentResponse = {
     documentId: string;
+};
+
+/**
+ * Command to create a new KB database.
+ */
+export type CreateKbDatabaseCommand = {
+    /**
+     * Optional description.
+     */
+    description?: string;
+    /**
+     * Display name for the database.
+     */
+    name: string;
+    /**
+     * Optional team UUID to share with.
+     */
+    teamId?: string | null;
+};
+
+/**
+ * Command to create a new Group inside a KB database.
+ */
+export type CreateKbGroupCommand = {
+    /**
+     * Target KB database ID.
+     */
+    databaseId: string;
+    /**
+     * Optional icon identifier.
+     */
+    icon?: string | null;
+    /**
+     * Group name.
+     */
+    name: string;
+    /**
+     * Optional parent Group `"Project"."id"` (defaults to database root project).
+     */
+    parentGroupId?: string | null;
+};
+
+/**
+ * Command to capture a new KB record into Inbox or a specific Group.
+ */
+export type CreateKbRecordCommand = {
+    captureSource?: null | CaptureSource;
+    /**
+     * Plain-text or Markdown content.
+     */
+    content?: string | null;
+    /**
+     * Base64-encoded binary or text file payload (`pdf`, `png`, `eml`, `md`, `txt`).
+     */
+    contentBase64?: string | null;
+    /**
+     * Target KB database ID (defaults to caller's Universal Inbox database).
+     */
+    databaseId?: string | null;
+    /**
+     * Existing `"Document"."id"` to wrap as a KB record, if already uploaded.
+     */
+    documentId?: string | null;
+    /**
+     * Optional 1536-dim embedding vector.
+     */
+    embedding?: Array<number> | null;
+    /**
+     * Explicit filename if distinct from title.
+     */
+    fileName?: string | null;
+    /**
+     * Normalized extension (`pdf`, `md`, `png`, `eml`, `txt`, etc.).
+     */
+    fileType?: string | null;
+    /**
+     * Optional Mail Forward sender when sent as structured JSON.
+     */
+    from?: string | null;
+    /**
+     * Target Group `"Project"."id"` (if omitted, lands in `inbox` state).
+     */
+    groupId?: string | null;
+    /**
+     * Raw HTML content (for Web Clipper payloads).
+     */
+    html?: string | null;
+    /**
+     * Raw RFC 5322 `.eml` message string (for Mail Forward payloads).
+     */
+    rawEml?: string | null;
+    /**
+     * Origin URL (for Web Clipper payloads).
+     */
+    sourceUrl?: string | null;
+    /**
+     * Optional Mail Forward subject when sent as structured JSON.
+     */
+    subject?: string | null;
+    /**
+     * Initial tag names to apply immediately.
+     */
+    tags?: Array<string>;
+    /**
+     * Record title or filename (e.g., `"notes.md"` or `"Research Paper"`).
+     */
+    title?: string | null;
+    /**
+     * Optional Mail Forward recipient when sent as structured JSON.
+     */
+    to?: string | null;
+};
+
+/**
+ * Command to create a KB Smart Group in `saved_view`.
+ */
+export type CreateKbSmartGroupCommand = {
+    /**
+     * Default page size (`1..=100`, default `25`).
+     */
+    limit?: number | null;
+    /**
+     * Display name for the Smart Group.
+     */
+    name: string;
+    /**
+     * Predicate filters.
+     */
+    predicate?: KbSmartGroupPredicate;
+    /**
+     * Optional team UUID to share with.
+     */
+    sharedTeamId?: string | null;
+    /**
+     * Sort column.
+     */
+    sort?: KbSortField;
+    /**
+     * Sort direction.
+     */
+    sortDirection?: SortDirection;
 };
 
 /**
@@ -11958,6 +12104,40 @@ export type EmailThreadTrashed = {
 };
 
 /**
+ * Parsed RFC 5322 email headers and body for `.eml` previews.
+ */
+export type EmlParsedHeaders = {
+    /**
+     * Optional raw HTML part when present.
+     */
+    bodyHtml?: string | null;
+    /**
+     * Extracted plain-text body.
+     */
+    bodyText: string;
+    /**
+     * `Date` header.
+     */
+    date?: string | null;
+    /**
+     * `From` header.
+     */
+    from?: string | null;
+    /**
+     * `Message-ID` header.
+     */
+    messageId?: string | null;
+    /**
+     * `Subject` header.
+     */
+    subject?: string | null;
+    /**
+     * `To` header.
+     */
+    to?: string | null;
+};
+
+/**
  * Empty response is required due to custom fetch forcing `response.json()`
  */
 export type EmptyResponse = {
@@ -12412,6 +12592,874 @@ export type ExportDocumentResponse = {
      * The presigned url to download the raw content of the document
      */
     presigned_url: string;
+};
+
+/**
+ * Result class of an apply.
+ */
+export type ExtensionApplication = 'applied' | 'restart_pending' | 'confirmation_required' | 'refused' | 'failed' | 'cancelled' | 'unknown';
+
+/**
+ * Result of an apply route. Repeating the call returns the stored result.
+ */
+export type ExtensionApplyOutcome = {
+    /**
+     * Active release after the operation, when installed.
+     */
+    activeVersion?: string | null;
+    /**
+     * Result class.
+     */
+    application: ExtensionApplication;
+    /**
+     * False when the state already equalled the request.
+     */
+    changed: boolean;
+    /**
+     * Code for `refused` and `failed`, such as `activation_failed`.
+     */
+    code?: string | null;
+    /**
+     * Plan id.
+     */
+    planId: string;
+    /**
+     * Restart need.
+     */
+    restart: ExtensionRestartScope;
+    /**
+     * For `failed`: whether compensation restored the previous state.
+     */
+    restored?: boolean | null;
+};
+
+/**
+ * One audit row. Codes and opaque ids only (contract 8.5).
+ */
+export type ExtensionAuditEntry = {
+    /**
+     * Action from contract 8.5.
+     */
+    action: string;
+    /**
+     * Acting user id; shown only to profile managers.
+     */
+    actorId?: string | null;
+    /**
+     * Correlation id joining rows of one flow.
+     */
+    correlationId?: string | null;
+    /**
+     * `allow` or `deny`.
+     */
+    decision: string;
+    /**
+     * Row id.
+     */
+    id: string;
+    /**
+     * Install id.
+     */
+    installId?: string | null;
+    /**
+     * When it happened.
+     */
+    occurredAt: string;
+    /**
+     * Operation id.
+     */
+    operationId?: string | null;
+    /**
+     * Package id.
+     */
+    packageId?: string | null;
+    /**
+     * Contract 6.6 code.
+     */
+    resultCode?: string | null;
+    /**
+     * Release.
+     */
+    version?: string | null;
+};
+
+/**
+ * One audit page.
+ */
+export type ExtensionAuditPage = {
+    /**
+     * Rows, newest first.
+     */
+    entries: Array<ExtensionAuditEntry>;
+    /**
+     * Cursor of the next page; absent on the last page.
+     */
+    nextCursor?: string | null;
+};
+
+/**
+ * Who the plan touches.
+ */
+export type ExtensionBlastRadius = {
+    /**
+     * Agent teammates whose effective set changes.
+     */
+    agentsAffected: number;
+    /**
+     * Computers whose runtime registrations change.
+     */
+    computersAffected: number;
+    /**
+     * People whose effective set changes.
+     */
+    membersAffected: number;
+    /**
+     * Owner kind of the profile.
+     */
+    profileKind: ExtensionProfileKind;
+};
+
+/**
+ * A reason the plan cannot apply, with the package it concerns.
+ */
+export type ExtensionBlocker = {
+    /**
+     * Contract 6.6 code, for example `dependency_cycle`.
+     */
+    code: string;
+    /**
+     * Package id the code concerns.
+     */
+    packageId: string;
+};
+
+/**
+ * One catalog row.
+ */
+export type ExtensionCatalogItem = {
+    /**
+     * Category ids.
+     */
+    categories: Array<string>;
+    /**
+     * Compatibility verdict for this build.
+     */
+    compatibility: ExtensionCompatibilityVerdict;
+    /**
+     * Installed version in the requested profile, when a profile was given and it is installed.
+     */
+    installedVersion?: string | null;
+    /**
+     * Newest release the index allows for this build.
+     */
+    latestVersion: string;
+    /**
+     * i18n key of the display name.
+     */
+    nameKey: string;
+    /**
+     * Package id, for example `rox.team-tasks`.
+     */
+    packageId: string;
+    /**
+     * Team policy verdict for the caller (and requested profile, when given).
+     */
+    policy: ExtensionPolicyVerdict;
+    /**
+     * Publisher id.
+     */
+    publisher: string;
+    /**
+     * Revocation reason code or message key when `revoked` is true.
+     */
+    revocationReason?: string | null;
+    /**
+     * Whether the latest release is revoked by the signed index.
+     */
+    revoked: boolean;
+    /**
+     * i18n key of the one-line summary.
+     */
+    summaryKey: string;
+};
+
+/**
+ * One page of catalog search.
+ */
+export type ExtensionCatalogPage = {
+    /**
+     * Matching items.
+     */
+    items: Array<ExtensionCatalogItem>;
+    /**
+     * Count of items in this page.
+     */
+    shown: number;
+    /**
+     * Count of all matches.
+     */
+    total: number;
+};
+
+/**
+ * One requested change of a plan.
+ */
+export type ExtensionChange = {
+    /**
+     * Capabilities for `grant`.
+     */
+    capabilities?: Array<string> | null;
+    /**
+     * What to do.
+     */
+    kind: ExtensionChangeKind;
+    /**
+     * Package id.
+     */
+    packageId: string;
+    /**
+     * Parts for `enable` and `disable`; absent means the whole package.
+     */
+    parts?: Array<string> | null;
+    /**
+     * New setting values for `configure`; validated against the manifest by the service.
+     */
+    settings?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Target release for `install` and `update`; absent means the newest allowed one.
+     */
+    version?: string | null;
+};
+
+/**
+ * Kind of one requested change.
+ */
+export type ExtensionChangeKind = 'install' | 'enable' | 'disable' | 'update' | 'rollback' | 'remove' | 'configure' | 'grant';
+
+/**
+ * Compatibility verdict of one release for the running Rox build.
+ */
+export type ExtensionCompatibilityVerdict = {
+    /**
+     * Refusal code when incompatible, such as `sdk_too_old` or `platform_unsupported`.
+     */
+    code?: string | null;
+    /**
+     * Whether this build can run the release.
+     */
+    ok: boolean;
+};
+
+/**
+ * A stored consent row.
+ */
+export type ExtensionConsentReceipt = {
+    /**
+     * Consent row id.
+     */
+    consentId: string;
+    /**
+     * After this instant the consent is unusable.
+     */
+    expiresAt: string;
+};
+
+/**
+ * Request body of the consent route; the plan id is in the path.
+ */
+export type ExtensionConsentRequest = {
+    /**
+     * Digest from the plan route, as the person saw it.
+     */
+    digest: string;
+};
+
+/**
+ * Whether applying the plan needs a stored consent first.
+ */
+export type ExtensionConsentRequirement = 'not_required' | 'required';
+
+/**
+ * Identity context of the caller's effective extension set (`GET /extensions/effective`).
+ */
+export type ExtensionEffectiveIdentity = {
+    /**
+     * Selected (or default) personal profile id.
+     */
+    profileId: string;
+    /**
+     * Active team id, when the caller belongs to a team with a profile.
+     */
+    teamId?: string | null;
+    /**
+     * Signed-in user id.
+     */
+    userId: string;
+};
+
+/**
+ * One enabled, policy-admitted package in the caller's effective set.
+ */
+export type ExtensionEffectivePackage = {
+    /**
+     * Live granted capabilities admitted by team policy.
+     */
+    grantedCapabilities: Array<string>;
+    /**
+     * Package id.
+     */
+    id: string;
+    /**
+     * Winning install id (team install wins over personal install).
+     */
+    installId: string;
+    /**
+     * Profile holding the winning install.
+     */
+    profileId: string;
+    /**
+     * Active release version.
+     */
+    version: string;
+};
+
+/**
+ * The caller's server-resolved effective set (contract 6.2 & 6.5): team installs win over personal installs,
+ * and packages denied by team policy are excluded.
+ */
+export type ExtensionEffectiveSet = {
+    /**
+     * Identity the effective set was resolved for.
+     */
+    identity: ExtensionEffectiveIdentity;
+    /**
+     * Enabled, policy-admitted packages sorted by package id.
+     */
+    packages: Array<ExtensionEffectivePackage>;
+};
+
+/**
+ * Closed management error vocabulary; a subset of contract 6.6 with identical snake-case names.
+ * Manifest and set codes that only block a plan travel inside `Plan.effect.blockedBy` instead.
+ */
+export type ExtensionErrorCode = 'not_found' | 'forbidden' | 'policy_denied' | 'program_cannot_consent' | 'consent_missing' | 'catalog_stale' | 'catalog_untrusted' | 'unknown_package' | 'release_unknown' | 'release_revoked' | 'release_not_bundled' | 'integrity_failed' | 'plan_stale' | 'plan_expired' | 'idempotency_key_reused' | 'operation_in_progress' | 'too_late' | 'has_dependents' | 'not_installed' | 'no_previous_version' | 'dependency_missing' | 'dependency_version_out_of_range' | 'dependency_cycle' | 'conflict_declared' | 'capability_unknown' | 'capability_unavailable' | 'sdk_too_old' | 'sdk_too_new' | 'rox_too_old' | 'rox_too_new' | 'platform_unsupported' | 'invalid_input' | 'cancelled' | 'host_unavailable';
+
+/**
+ * Sanitized failure body. Never contains request values, ids or message text.
+ */
+export type ExtensionFailure = {
+    /**
+     * Machine-readable code; the web client maps it to `error_<code>`.
+     */
+    code: ExtensionErrorCode;
+};
+
+/**
+ * Health status of one install.
+ */
+export type ExtensionHealthStatus = 'ok' | 'degraded' | 'failed';
+
+/**
+ * Server health record of one install (contract 14). Codes only.
+ */
+export type ExtensionInstallHealth = {
+    /**
+     * Active release.
+     */
+    activeVersion?: string | null;
+    availableUpdate?: null | ExtensionUpdateAvailability;
+    /**
+     * Enabled flag.
+     */
+    enabled: boolean;
+    /**
+     * Install id.
+     */
+    installId: string;
+    lastError?: null | ExtensionLastError;
+    lastOperation?: null | ExtensionLastOperation;
+    /**
+     * Lease counts.
+     */
+    leases: ExtensionLeaseCounts;
+    /**
+     * Package id.
+     */
+    packageId: string;
+    /**
+     * Team policy verdict for this package in the profile.
+     */
+    policy: ExtensionPolicyVerdict;
+    /**
+     * Previous release, the rollback target.
+     */
+    previousVersion?: string | null;
+    /**
+     * Server registration counts.
+     */
+    registrations: ExtensionRegistrationCounts;
+    /**
+     * Restart need.
+     */
+    restartPending: ExtensionRestartScope;
+    /**
+     * Durable row state: `installing`, `installed`, `needs_attention`, `removing`, `removed`.
+     */
+    state: string;
+    /**
+     * Health status.
+     */
+    status: ExtensionHealthStatus;
+};
+
+/**
+ * Last error of an install.
+ */
+export type ExtensionLastError = {
+    /**
+     * When it happened.
+     */
+    at: string;
+    /**
+     * Error code.
+     */
+    code: string;
+};
+
+/**
+ * Last operation of an install.
+ */
+export type ExtensionLastOperation = {
+    /**
+     * Error code, when it failed.
+     */
+    code?: string | null;
+    /**
+     * Operation id.
+     */
+    operationId: string;
+    /**
+     * Phase name from contract 6.4.
+     */
+    phase: string;
+};
+
+/**
+ * Lease counts of an install.
+ */
+export type ExtensionLeaseCounts = {
+    /**
+     * Active leases.
+     */
+    active: number;
+    /**
+     * Leases whose cleanup is due.
+     */
+    cleanupDue: number;
+};
+
+/**
+ * Package card.
+ */
+export type ExtensionPackageDetail = {
+    /**
+     * Releases contained in this build, newest first (at most two, lead decision 2).
+     */
+    bundledVersions: Array<string>;
+    /**
+     * Package ids the release depends on.
+     */
+    dependencies: Array<string>;
+    /**
+     * Catalog row.
+     */
+    item: ExtensionCatalogItem;
+    /**
+     * Parts of the latest release.
+     */
+    parts: Array<ExtensionPart>;
+    /**
+     * Capabilities of the latest release.
+     */
+    permissions: Array<ExtensionPermissionRequirement>;
+    /**
+     * Metadata for each bundled release (`publishedAt`, `contentHash`, `revoked`, `revocationReason`).
+     */
+    releases: Array<ExtensionReleaseSummary>;
+};
+
+/**
+ * A separately enabled group of contributions.
+ */
+export type ExtensionPart = {
+    /**
+     * Whether the part is enabled in the requested profile.
+     */
+    enabled: boolean;
+    /**
+     * Part id from the manifest.
+     */
+    id: string;
+    /**
+     * i18n key of the part name.
+     */
+    nameKey: string;
+};
+
+/**
+ * Live grant of one install.
+ */
+export type ExtensionPermission = {
+    /**
+     * `self` or `team`.
+     */
+    audience: string;
+    /**
+     * Capability name.
+     */
+    capability: string;
+    /**
+     * Expiry, when the grant is time-limited.
+     */
+    expiresAt?: string | null;
+    /**
+     * Grant time.
+     */
+    grantedAt: string;
+    /**
+     * Release the grant was made for.
+     */
+    grantedForVersion: string;
+    /**
+     * Install id.
+     */
+    installId: string;
+    /**
+     * Package id.
+     */
+    packageId: string;
+    /**
+     * Scope string.
+     */
+    scope: string;
+};
+
+/**
+ * A capability added or removed by a plan.
+ */
+export type ExtensionPermissionDelta = {
+    /**
+     * Capability name.
+     */
+    capability: string;
+    /**
+     * Package id.
+     */
+    packageId: string;
+    /**
+     * Scope string.
+     */
+    scope: string;
+};
+
+/**
+ * A capability a release requests, with its state in the requested profile.
+ */
+export type ExtensionPermissionRequirement = {
+    /**
+     * Capability name from the closed vocabulary.
+     */
+    capability: string;
+    /**
+     * Whether a live grant exists in the requested profile; false without a profile.
+     */
+    granted: boolean;
+    /**
+     * i18n key of the reason text the manifest gives.
+     */
+    reasonKey: string;
+    /**
+     * Scope string from the manifest.
+     */
+    scope: string;
+};
+
+/**
+ * A stored plan. It changes no profile row.
+ */
+export type ExtensionPlan = {
+    /**
+     * Changes as normalized by the service.
+     */
+    changes: Array<ExtensionChange>;
+    /**
+     * Whether a consent row is needed before apply.
+     */
+    consent: ExtensionConsentRequirement;
+    /**
+     * Digest the caller sends back with consent and apply.
+     */
+    digest: string;
+    /**
+     * Effects.
+     */
+    effect: ExtensionPlanEffect;
+    /**
+     * After this instant consent and apply answer `plan_expired`.
+     */
+    expiresAt: string;
+    /**
+     * Operation row id; the service mints it.
+     */
+    planId: string;
+    /**
+     * Profile the plan targets.
+     */
+    profileId: string;
+};
+
+/**
+ * Request body of consent and of every apply route: the plan and the digest the person saw.
+ */
+export type ExtensionPlanConfirmation = {
+    /**
+     * Digest from the plan route.
+     */
+    digest: string;
+    /**
+     * Plan id from the plan route.
+     */
+    planId: string;
+};
+
+/**
+ * Effects of a plan (contract 6.5).
+ */
+export type ExtensionPlanEffect = {
+    /**
+     * Who the plan touches.
+     */
+    blastRadius: ExtensionBlastRadius;
+    /**
+     * Reasons the plan cannot apply; empty when it can.
+     */
+    blockedBy: Array<ExtensionBlocker>;
+    /**
+     * Installed packages that depend on a changed one.
+     */
+    dependentsAffected: Array<string>;
+    /**
+     * Packages the plan installs as dependencies.
+     */
+    newDependencies: Array<string>;
+    /**
+     * Capabilities the plan adds.
+     */
+    permissionsAdded: Array<ExtensionPermissionDelta>;
+    /**
+     * Capabilities the plan removes.
+     */
+    permissionsRemoved: Array<ExtensionPermissionDelta>;
+    /**
+     * Team policy decision codes.
+     */
+    policyDecisions: Array<string>;
+    /**
+     * Codes such as `listeners_removed`, `data_kept`.
+     */
+    removalConsequences: Array<string>;
+    /**
+     * Restart need after apply.
+     */
+    restart: ExtensionRestartScope;
+    /**
+     * Whether the plan widens permissions.
+     */
+    widens: boolean;
+};
+
+/**
+ * Request body of the plan route.
+ */
+export type ExtensionPlanRequest = {
+    /**
+     * One to 16 changes.
+     */
+    changes: Array<ExtensionChange>;
+};
+
+/**
+ * Team policy verdict for one package in the caller's context.
+ */
+export type ExtensionPolicyVerdict = {
+    /**
+     * Whether team policy allows the package.
+     */
+    allowed: boolean;
+    /**
+     * Refusal code when disallowed, such as `policy_denied`.
+     */
+    code?: string | null;
+};
+
+/**
+ * A profile visible to the caller.
+ */
+export type ExtensionProfile = {
+    /**
+     * Whether the caller may change it: owner of a personal profile, team `Admin` or `Owner`.
+     */
+    canManage: boolean;
+    /**
+     * Number of live enabled installs.
+     */
+    enabledInstalls: number;
+    /**
+     * Number of live installs.
+     */
+    installs: number;
+    /**
+     * Whether this is the user's default personal profile.
+     */
+    isDefault: boolean;
+    /**
+     * Owner kind.
+     */
+    kind: ExtensionProfileKind;
+    /**
+     * Display name the owner chose.
+     */
+    name: string;
+    /**
+     * Profile id.
+     */
+    profileId: string;
+    /**
+     * Profile revision; a plan records it and goes stale when it moves.
+     */
+    revision: number;
+    /**
+     * Whether the caller's sessions use this personal profile now.
+     */
+    selected: boolean;
+    /**
+     * Team id of a team profile; absent for a personal profile.
+     */
+    teamId?: string | null;
+};
+
+/**
+ * Owner kind of a profile.
+ */
+export type ExtensionProfileKind = 'personal' | 'team';
+
+/**
+ * Server registration counts of an install.
+ */
+export type ExtensionRegistrationCounts = {
+    /**
+     * Agent tools.
+     */
+    agentTools: number;
+    /**
+     * Background tasks.
+     */
+    backgroundTasks: number;
+    /**
+     * Executor adapters.
+     */
+    executorAdapters: number;
+    /**
+     * Server event handlers.
+     */
+    serverEventHandlers: number;
+};
+
+/**
+ * Metadata of one bundled release of a package.
+ */
+export type ExtensionReleaseSummary = {
+    /**
+     * Content hash from the signed release metadata.
+     */
+    contentHash: string;
+    /**
+     * When the signed index published this release.
+     */
+    publishedAt?: string | null;
+    /**
+     * Revocation reason code or message key when `revoked` is true.
+     */
+    revocationReason?: string | null;
+    /**
+     * Whether the signed index revoked this release.
+     */
+    revoked: boolean;
+    /**
+     * Release version.
+     */
+    version: string;
+};
+
+/**
+ * Restart need after apply.
+ */
+export type ExtensionRestartScope = 'none' | 'client_reload' | 'agent_session' | 'computer';
+
+/**
+ * Result of a revoke.
+ */
+export type ExtensionRevokeOutcome = {
+    /**
+     * Parts deactivated because they need a revoked capability.
+     */
+    deactivatedParts: Array<string>;
+    /**
+     * Operation id.
+     */
+    operationId: string;
+    /**
+     * Capabilities whose grants got `revoked_at`.
+     */
+    revoked: Array<string>;
+    /**
+     * Leases moved to `stopping`.
+     */
+    stoppedLeases: number;
+};
+
+/**
+ * Request body of the revoke route.
+ */
+export type ExtensionRevokeRequest = {
+    /**
+     * One to 64 capability names.
+     */
+    capabilities: Array<string>;
+    /**
+     * Caller-minted idempotency key; the same id with another body gives `idempotency_key_reused`.
+     */
+    operationId: string;
+};
+
+/**
+ * Update available for an installed package, relative to its live grants.
+ */
+export type ExtensionUpdateAvailability = {
+    /**
+     * Whether the newer release is compatible with this Rox build and not revoked.
+     */
+    compatible: boolean;
+    /**
+     * Newer bundled release version.
+     */
+    version: string;
+    /**
+     * Whether updating to this release adds permissions not yet granted on the install.
+     */
+    widens: boolean;
 };
 
 /**
@@ -13454,7 +14502,7 @@ export type FileSystemNodeWithIds = {
  * - ContentType::mime_type() - Gets MIME type for ContentType
  *
  */
-export type FileType = 'docx' | 'pdf' | 'md' | 'spreadsheet' | 'canvas' | 'coffee' | 'cson' | 'iced' | 'c' | 'i' | 'cpp' | 'cppm' | 'cc' | 'ccm' | 'cxx' | 'cxxm' | 'cplusplus' | 'cplusplusm' | 'hpp' | 'hh' | 'hxx' | 'hplusplus' | 'h' | 'ii' | 'ino' | 'inl' | 'ipp' | 'ixx' | 'tpp' | 'txx' | 'hppin' | 'hin' | 'cu' | 'cuh' | 'cs' | 'csx' | 'cake' | 'css' | 'dart' | 'diff' | 'patch' | 'rej' | 'dockerfile' | 'containerfile' | 'go' | 'handlebars' | 'hbs' | 'hjs' | 'hlsl' | 'hlsli' | 'fx' | 'fxh' | 'vsh' | 'psh' | 'cginc' | 'compute' | 'html' | 'htm' | 'shtml' | 'xhtml' | 'xht' | 'mdoc' | 'jsp' | 'asp' | 'aspx' | 'jshtm' | 'volt' | 'ejs' | 'rhtml' | 'ini' | 'conf' | 'properties' | 'cfg' | 'directory' | 'gitattributes' | 'gitconfig' | 'gitmodules' | 'editorconfig' | 'repo' | 'java' | 'jav' | 'jsx' | 'js' | 'es6' | 'mjs' | 'cjs' | 'pac' | 'json' | 'bowerrc' | 'jscsrc' | 'webmanifest' | 'jsmap' | 'cssmap' | 'tsmap' | 'har' | 'jslintrc' | 'jsonld' | 'geojson' | 'ipynb' | 'vuerc' | 'jsonc' | 'eslintrc' | 'eslintrcjson' | 'jsfmtrc' | 'jshintrc' | 'swcrc' | 'hintrc' | 'babelrc' | 'jsonl' | 'ndjson' | 'codesnippets' | 'jl' | 'jmd' | 'sty' | 'cls' | 'bbx' | 'cbx' | 'tex' | 'ltx' | 'ctx' | 'bib' | 'less' | 'log' | 'lua' | 'mak' | 'mk' | 'mkd' | 'mdwn' | 'mdown' | 'markdown' | 'markdn' | 'mdtxt' | 'mdtext' | 'workbook' | 'm' | 'mm' | 'pl' | 'pm' | 'pod' | 't' | 'psgi' | 'raku' | 'rakumod' | 'rakutest' | 'rakudoc' | 'nqp' | 'p6' | 'pl6' | 'pm6' | 'php' | 'php4' | 'php5' | 'phtml' | 'ctp' | 'ps1' | 'psm1' | 'psd1' | 'pssc' | 'psrc' | 'py' | 'rpy' | 'pyw' | 'cpy' | 'gyp' | 'gypi' | 'pyi' | 'ipy' | 'pyt' | 'r' | 'rhistory' | 'rprofile' | 'rt' | 'cshtml' | 'razor' | 'rb' | 'rbx' | 'rjs' | 'gemspec' | 'rake' | 'ru' | 'erb' | 'podspec' | 'rbi' | 'rs' | 'scss' | 'sass' | 'shader' | 'sh' | 'bash' | 'bashrc' | 'bashaliases' | 'bashprofile' | 'bashlogin' | 'ebuild' | 'eclass' | 'profile' | 'bashlogout' | 'xprofile' | 'xsession' | 'xsessionrc' | 'zsh' | 'zshrc' | 'zprofile' | 'zlogin' | 'zlogout' | 'zshenv' | 'zshtheme' | 'fish' | 'ksh' | 'csh' | 'cshrc' | 'tcshrc' | 'yashrc' | 'yashprofile' | 'sql' | 'dsql' | 'swift' | 'ts' | 'cts' | 'mts' | 'tsx' | 'tsbuildinfo' | 'xml' | 'xsd' | 'ascx' | 'atom' | 'axml' | 'axaml' | 'bpmn' | 'cpt' | 'csl' | 'csproj' | 'csprojuser' | 'dita' | 'ditamap' | 'dtd' | 'ent' | 'mod' | 'dtml' | 'fsproj' | 'fxml' | 'iml' | 'isml' | 'jmx' | 'launch' | 'menu' | 'mxml' | 'nuspec' | 'opml' | 'owl' | 'proj' | 'props' | 'pt' | 'publishsettings' | 'pubxml' | 'pubxmluser' | 'rbxlx' | 'rbxmx' | 'rdf' | 'rng' | 'rss' | 'shproj' | 'storyboard' | 'targets' | 'tld' | 'tmx' | 'vbproj' | 'vbprojuser' | 'vcxproj' | 'vcxprojfilters' | 'wsdl' | 'wxi' | 'wxl' | 'wxs' | 'xaml' | 'xbl' | 'xib' | 'xlf' | 'xliff' | 'xpdl' | 'xul' | 'xoml' | 'xsl' | 'xslt' | 'yaml' | 'yml' | 'eyaml' | 'eyml' | 'cff' | 'yamltmlanguage' | 'yamltmpreferences' | 'yamltmtheme' | 'winget' | 'txt' | 'csv' | 'tsv' | 'jpeg' | 'jpg' | 'png' | 'gif' | 'svg' | 'webp' | 'avif' | 'bmp' | 'ico' | 'tiff' | 'tif' | 'heic' | 'heif' | 'tar' | 'targz' | 'tgz' | 'gz' | 'bz2' | 'tarbz2' | 'tbz2' | 'z' | 'tarz' | 'lz' | 'tarlz' | 'xz' | 'tarxz' | 'txz' | 'lzma' | 'tarlzma' | 'rar' | 'sevenz' | 'zst' | 'tarzst' | 'tzst' | 'zip' | 'exe' | 'msi' | 'dll' | 'bat' | 'cmd' | 'com' | 'appimage' | 'app' | 'bin' | 'deb' | 'rpm' | 'apk' | 'dmg' | 'pkg' | 'crx' | 'xpi' | 'mp3' | 'wav' | 'ogg' | 'flac' | 'aac' | 'm4a' | 'wma' | 'mid' | 'midi' | 'mp4' | 'mkv' | 'webm' | 'avi' | 'mov' | 'wmv' | 'mpg' | 'mpeg' | 'm4v' | 'flv' | 'f4v' | 'threegp' | 'ttf' | 'otf' | 'woff' | 'woff2' | 'eot' | 'rtf' | 'odt' | 'ods' | 'odp' | 'odg' | 'odf' | 'epub' | 'mobi' | 'azw' | 'azw3' | 'djvu' | 'xls' | 'xlsm' | 'ppt' | 'doc' | 'pptx' | 'xlsx' | 'db' | 'sqlite' | 'sqlite3' | 'mdb' | 'accdb' | 'dbf' | 'plist' | 'toml' | 'env' | 'dot' | 'gv' | 'torrent' | 'ics' | 'vcf' | 'ai' | 'eps' | 'ps' | 'dxf' | 'dwg' | 'fig' | 'psd' | 'psb' | 'stl' | 'obj' | 'fbx' | 'blend' | 'dae' | 'threeds' | 'gltf' | 'glb' | 'vhd' | 'vhdx' | 'vmdk' | 'ova' | 'ovf' | 'iso' | 'img' | 'swf';
+export type FileType = 'docx' | 'pdf' | 'md' | 'spreadsheet' | 'canvas' | 'coffee' | 'cson' | 'iced' | 'c' | 'i' | 'cpp' | 'cppm' | 'cc' | 'ccm' | 'cxx' | 'cxxm' | 'cplusplus' | 'cplusplusm' | 'hpp' | 'hh' | 'hxx' | 'hplusplus' | 'h' | 'ii' | 'ino' | 'inl' | 'ipp' | 'ixx' | 'tpp' | 'txx' | 'hppin' | 'hin' | 'cu' | 'cuh' | 'cs' | 'csx' | 'cake' | 'css' | 'dart' | 'diff' | 'patch' | 'rej' | 'dockerfile' | 'containerfile' | 'go' | 'handlebars' | 'hbs' | 'hjs' | 'hlsl' | 'hlsli' | 'fx' | 'fxh' | 'vsh' | 'psh' | 'cginc' | 'compute' | 'html' | 'htm' | 'shtml' | 'xhtml' | 'xht' | 'mdoc' | 'jsp' | 'asp' | 'aspx' | 'jshtm' | 'volt' | 'ejs' | 'rhtml' | 'ini' | 'conf' | 'properties' | 'cfg' | 'directory' | 'gitattributes' | 'gitconfig' | 'gitmodules' | 'editorconfig' | 'repo' | 'java' | 'jav' | 'jsx' | 'js' | 'es6' | 'mjs' | 'cjs' | 'pac' | 'json' | 'bowerrc' | 'jscsrc' | 'webmanifest' | 'jsmap' | 'cssmap' | 'tsmap' | 'har' | 'jslintrc' | 'jsonld' | 'geojson' | 'ipynb' | 'vuerc' | 'jsonc' | 'eslintrc' | 'eslintrcjson' | 'jsfmtrc' | 'jshintrc' | 'swcrc' | 'hintrc' | 'babelrc' | 'jsonl' | 'ndjson' | 'codesnippets' | 'jl' | 'jmd' | 'sty' | 'cls' | 'bbx' | 'cbx' | 'tex' | 'ltx' | 'ctx' | 'bib' | 'less' | 'log' | 'lua' | 'mak' | 'mk' | 'mkd' | 'mdwn' | 'mdown' | 'markdown' | 'markdn' | 'mdtxt' | 'mdtext' | 'workbook' | 'm' | 'mm' | 'pl' | 'pm' | 'pod' | 't' | 'psgi' | 'raku' | 'rakumod' | 'rakutest' | 'rakudoc' | 'nqp' | 'p6' | 'pl6' | 'pm6' | 'php' | 'php4' | 'php5' | 'phtml' | 'ctp' | 'ps1' | 'psm1' | 'psd1' | 'pssc' | 'psrc' | 'py' | 'rpy' | 'pyw' | 'cpy' | 'gyp' | 'gypi' | 'pyi' | 'ipy' | 'pyt' | 'r' | 'rhistory' | 'rprofile' | 'rt' | 'cshtml' | 'razor' | 'rb' | 'rbx' | 'rjs' | 'gemspec' | 'rake' | 'ru' | 'erb' | 'podspec' | 'rbi' | 'rs' | 'scss' | 'sass' | 'shader' | 'sh' | 'bash' | 'bashrc' | 'bashaliases' | 'bashprofile' | 'bashlogin' | 'ebuild' | 'eclass' | 'profile' | 'bashlogout' | 'xprofile' | 'xsession' | 'xsessionrc' | 'zsh' | 'zshrc' | 'zprofile' | 'zlogin' | 'zlogout' | 'zshenv' | 'zshtheme' | 'fish' | 'ksh' | 'csh' | 'cshrc' | 'tcshrc' | 'yashrc' | 'yashprofile' | 'sql' | 'dsql' | 'swift' | 'ts' | 'cts' | 'mts' | 'tsx' | 'tsbuildinfo' | 'xml' | 'xsd' | 'ascx' | 'atom' | 'axml' | 'axaml' | 'bpmn' | 'cpt' | 'csl' | 'csproj' | 'csprojuser' | 'dita' | 'ditamap' | 'dtd' | 'ent' | 'mod' | 'dtml' | 'fsproj' | 'fxml' | 'iml' | 'isml' | 'jmx' | 'launch' | 'menu' | 'mxml' | 'nuspec' | 'opml' | 'owl' | 'proj' | 'props' | 'pt' | 'publishsettings' | 'pubxml' | 'pubxmluser' | 'rbxlx' | 'rbxmx' | 'rdf' | 'rng' | 'rss' | 'shproj' | 'storyboard' | 'targets' | 'tld' | 'tmx' | 'vbproj' | 'vbprojuser' | 'vcxproj' | 'vcxprojfilters' | 'wsdl' | 'wxi' | 'wxl' | 'wxs' | 'xaml' | 'xbl' | 'xib' | 'xlf' | 'xliff' | 'xpdl' | 'xul' | 'xoml' | 'xsl' | 'xslt' | 'yaml' | 'yml' | 'eyaml' | 'eyml' | 'cff' | 'yamltmlanguage' | 'yamltmpreferences' | 'yamltmtheme' | 'winget' | 'txt' | 'csv' | 'tsv' | 'jpeg' | 'jpg' | 'png' | 'gif' | 'svg' | 'webp' | 'avif' | 'bmp' | 'ico' | 'tiff' | 'tif' | 'heic' | 'heif' | 'tar' | 'targz' | 'tgz' | 'gz' | 'bz2' | 'tarbz2' | 'tbz2' | 'z' | 'tarz' | 'lz' | 'tarlz' | 'xz' | 'tarxz' | 'txz' | 'lzma' | 'tarlzma' | 'rar' | 'sevenz' | 'zst' | 'tarzst' | 'tzst' | 'zip' | 'exe' | 'msi' | 'dll' | 'bat' | 'cmd' | 'com' | 'appimage' | 'app' | 'bin' | 'deb' | 'rpm' | 'apk' | 'dmg' | 'pkg' | 'crx' | 'xpi' | 'mp3' | 'wav' | 'ogg' | 'flac' | 'aac' | 'm4a' | 'wma' | 'mid' | 'midi' | 'mp4' | 'mkv' | 'webm' | 'avi' | 'mov' | 'wmv' | 'mpg' | 'mpeg' | 'm4v' | 'flv' | 'f4v' | 'threegp' | 'ttf' | 'otf' | 'woff' | 'woff2' | 'eot' | 'rtf' | 'odt' | 'ods' | 'odp' | 'odg' | 'odf' | 'epub' | 'mobi' | 'azw' | 'azw3' | 'djvu' | 'xls' | 'xlsm' | 'ppt' | 'doc' | 'pptx' | 'xlsx' | 'eml' | 'db' | 'sqlite' | 'sqlite3' | 'mdb' | 'accdb' | 'dbf' | 'plist' | 'toml' | 'env' | 'dot' | 'gv' | 'torrent' | 'ics' | 'vcf' | 'ai' | 'eps' | 'ps' | 'dxf' | 'dwg' | 'fig' | 'psd' | 'psb' | 'stl' | 'obj' | 'fbx' | 'blend' | 'dae' | 'threeds' | 'gltf' | 'glb' | 'vhd' | 'vhdx' | 'vmdk' | 'ova' | 'ovf' | 'iso' | 'img' | 'swf';
 
 /**
  * Represents a file type update: either set to a specific type or clear to null.
@@ -15819,6 +16867,11 @@ export type InFlightTurnSummary = {
 };
 
 /**
+ * Inbox triage lifecycle state for a KB record.
+ */
+export type InboxState = 'inbox' | 'filed' | 'archived';
+
+/**
  * Settled schema and the version against which its first value can be written.
  */
 export type InferColumnTypeOutcome = {
@@ -16256,6 +17309,558 @@ export type JoinCallRequest = {
 };
 
 /**
+ * Workspace bootstrap payload returning databases, groups, Smart Groups, and Inbox count.
+ */
+export type KbBootstrapResponse = {
+    /**
+     * Accessible KB databases.
+     */
+    databases: Array<KbDatabase>;
+    /**
+     * Caller's default Universal Inbox database ID.
+     */
+    defaultDatabaseId: string;
+    /**
+     * Accessible KB groups across those databases.
+     */
+    groups: Array<KbGroup>;
+    /**
+     * Count of accessible records currently in `inbox` state.
+     */
+    inboxCount: number;
+    /**
+     * Accessible KB Smart Groups with live batched counts.
+     */
+    smartGroups: Array<KbSmartGroup>;
+};
+
+/**
+ * A Knowledge Base container backed by a root `"Project"`.
+ */
+export type KbDatabase = {
+    /**
+     * Creation timestamp.
+     */
+    createdAt: string;
+    /**
+     * Optional description.
+     */
+    description: string;
+    /**
+     * Sidecar `kb_databases.id` (UUIDv7).
+     */
+    id: string;
+    /**
+     * Whether this database is the user's Universal Inbox database.
+     */
+    isDefaultInbox: boolean;
+    /**
+     * Display name.
+     */
+    name: string;
+    /**
+     * Root `"Project"."id"` anchored 1:1 to this database.
+     */
+    rootProjectId: string;
+    /**
+     * Optional owning team ID.
+     */
+    teamId?: string | null;
+    /**
+     * Last update timestamp.
+     */
+    updatedAt: string;
+    /**
+     * Creator user ID.
+     */
+    userId: string;
+};
+
+/**
+ * A nested Group folder inside a Knowledge Base, backed by `"Project"`.
+ */
+export type KbGroup = {
+    /**
+     * Creation timestamp.
+     */
+    createdAt: string;
+    /**
+     * Optional icon identifier.
+     */
+    icon?: string | null;
+    /**
+     * True if this group represents the Inbox holding area.
+     */
+    isInboxGroup: boolean;
+    /**
+     * Owning `kb_databases.id`.
+     */
+    kbDatabaseId: string;
+    /**
+     * Group name.
+     */
+    name: string;
+    /**
+     * Parent `"Project"."parentId"`.
+     */
+    parentProjectId?: string | null;
+    /**
+     * `"Project"."id"`.
+     */
+    projectId: string;
+    /**
+     * Count of non-deleted KB records currently filed in this group.
+     */
+    recordCount: number;
+    /**
+     * Last update timestamp.
+     */
+    updatedAt: string;
+};
+
+/**
+ * Bidirectional `@link` neighbor from `comms_entity_mentions`.
+ */
+export type KbLink = {
+    /**
+     * Referenced entity ID.
+     */
+    entityId: string;
+    /**
+     * Entity type (`document`, `channel`, `task`, etc.).
+     */
+    entityType: string;
+    /**
+     * Optional file type if the linked entity is a document.
+     */
+    fileType?: string | null;
+    /**
+     * Display title of the linked entity.
+     */
+    name: string;
+    /**
+     * Canonical `rox://kb/<id>` URI when the target is a document.
+     */
+    uri?: string | null;
+};
+
+/**
+ * Full Knowledge Base record detail returned by `GET /kb/v1/records/{id}` and `kb_get`.
+ */
+export type KbRecordDetail = {
+    /**
+     * Payload size in bytes.
+     */
+    byteSize: number;
+    /**
+     * Capture source.
+     */
+    captureSource: CaptureSource;
+    /**
+     * SHA-256 hex digest of captured bytes/text.
+     */
+    contentSha256?: string | null;
+    /**
+     * Creation timestamp.
+     */
+    createdAt: string;
+    emlHeaders?: null | EmlParsedHeaders;
+    /**
+     * Synchronously extracted plain text.
+     */
+    extractedText: string;
+    /**
+     * Normalized file type.
+     */
+    fileType: string;
+    /**
+     * Group `"Project"."id"` if filed.
+     */
+    groupId?: string | null;
+    /**
+     * Group name if filed.
+     */
+    groupName?: string | null;
+    /**
+     * `"Document"."id"`.
+     */
+    id: string;
+    /**
+     * Accessible entities referencing this record (`Backlinks`).
+     */
+    inboundLinks: Array<KbLink>;
+    /**
+     * Inbox triage state.
+     */
+    inboxState: InboxState;
+    /**
+     * Owning KB database ID.
+     */
+    kbDatabaseId: string;
+    /**
+     * Title / filename.
+     */
+    name: string;
+    /**
+     * Accessible entities referenced by this record.
+     */
+    outboundLinks: Array<KbLink>;
+    /**
+     * Top 10 ranked related KB records.
+     */
+    seeAlso: Array<KbSeeAlsoItem>;
+    /**
+     * Structured provenance metadata (`png` dimensions, clipper metadata, etc.).
+     */
+    sourceMeta: unknown;
+    /**
+     * Origin URL when captured from the web.
+     */
+    sourceUrl?: string | null;
+    /**
+     * Applied tags.
+     */
+    tags: Array<KbTag>;
+    /**
+     * Last update timestamp.
+     */
+    updatedAt: string;
+    /**
+     * Canonical `rox://kb/<id>` URI.
+     */
+    uri: string;
+};
+
+/**
+ * Condensed KB record row returned in search, Inbox, and Smart Group lists.
+ */
+export type KbRecordSummary = {
+    /**
+     * Raw byte length of captured payload.
+     */
+    byteSize: number;
+    /**
+     * Capture source.
+     */
+    captureSource: CaptureSource;
+    /**
+     * Creation timestamp.
+     */
+    createdAt: string;
+    /**
+     * Normalized file extension (`pdf`, `md`, `png`, `eml`, `txt`, etc.).
+     */
+    fileType: string;
+    /**
+     * Current Group `"Project"."id"` when filed or scoped.
+     */
+    groupId?: string | null;
+    /**
+     * Current Group name.
+     */
+    groupName?: string | null;
+    /**
+     * `"Document"."id"`.
+     */
+    id: string;
+    /**
+     * Inbox triage state.
+     */
+    inboxState: InboxState;
+    /**
+     * Owning KB database ID.
+     */
+    kbDatabaseId: string;
+    /**
+     * Record title / filename.
+     */
+    name: string;
+    /**
+     * Deterministic relevance score in `0.0..=1.0`.
+     */
+    rank: number;
+    /**
+     * Short preview snippet from extracted text.
+     */
+    snippet: string;
+    /**
+     * Optional origin URL (Web Clipper).
+     */
+    sourceUrl?: string | null;
+    /**
+     * Applied tags.
+     */
+    tags: Array<KbTag>;
+    /**
+     * Last update timestamp.
+     */
+    updatedAt: string;
+    /**
+     * Canonical item link (`rox://kb/<id>`).
+     */
+    uri: string;
+};
+
+/**
+ * Query parameters for `POST /kb/v1/search`.
+ */
+export type KbSearchQuery = {
+    /**
+     * Opaque offset cursor.
+     */
+    cursor?: string | null;
+    /**
+     * Optional KB database scope.
+     */
+    databaseId?: string | null;
+    /**
+     * Optional normalized file extension filters.
+     */
+    fileTypes?: Array<string>;
+    /**
+     * Optional Group `"Project"."id"` scope.
+     */
+    groupId?: string | null;
+    inboxState?: null | InboxState;
+    /**
+     * Page size (`1..=100`, default `25`).
+     */
+    limit?: number | null;
+    /**
+     * Free-text query string.
+     */
+    query?: string | null;
+    /**
+     * Optional 1536-dim query embedding for hybrid cosine rerank.
+     */
+    queryEmbedding?: Array<number> | null;
+    sort?: null | KbSortField;
+    sortDirection?: null | SortDirection;
+    /**
+     * Optional case-insensitive tag name filters.
+     */
+    tagNames?: Array<string>;
+    /**
+     * Optional explicit tag option UUID filters.
+     */
+    tagOptionIds?: Array<string>;
+};
+
+/**
+ * Paginated KB search result.
+ */
+export type KbSearchResult = {
+    /**
+     * Matched records ordered by `sort` and `sort_direction`.
+     */
+    items: Array<KbRecordSummary>;
+    /**
+     * Opaque offset cursor for the next page, if any.
+     */
+    nextCursor?: string | null;
+    /**
+     * Total accessible matching count.
+     */
+    totalCount: number;
+};
+
+/**
+ * Ranked related record surfaced in the `See Also` inspector tab.
+ */
+export type KbSeeAlsoItem = {
+    /**
+     * Document file type.
+     */
+    fileType: string;
+    /**
+     * Group `"Project"."id"` if filed.
+     */
+    groupId?: string | null;
+    /**
+     * Group name if filed.
+     */
+    groupName?: string | null;
+    /**
+     * Related `"Document"."id"`.
+     */
+    id: string;
+    /**
+     * Document title.
+     */
+    name: string;
+    /**
+     * Similarity rank in `0.0..=1.0`.
+     */
+    rank: number;
+    /**
+     * Shared/record tags.
+     */
+    tags: Array<KbTag>;
+    /**
+     * Canonical `rox://kb/<id>` URI.
+     */
+    uri: string;
+};
+
+/**
+ * A saved Smart Group backed by `public.saved_view`.
+ */
+export type KbSmartGroup = {
+    /**
+     * Parsed Smart Group configuration.
+     */
+    config: KbSmartGroupConfig;
+    /**
+     * Creation timestamp.
+     */
+    createdAt: string;
+    /**
+     * `saved_view.id`.
+     */
+    id: string;
+    /**
+     * Live accessible record count matching this Smart Group.
+     */
+    matchCount: number;
+    /**
+     * Smart Group display name.
+     */
+    name: string;
+    /**
+     * Optimistic revision number.
+     */
+    revision: number;
+    /**
+     * Optional shared team ID.
+     */
+    sharedTeamId?: string | null;
+    /**
+     * Last update timestamp.
+     */
+    updatedAt: string;
+    /**
+     * Owner user ID.
+     */
+    userId: string;
+};
+
+/**
+ * Persisted configuration stored in `saved_view.config` for KB Smart Groups.
+ */
+export type KbSmartGroupConfig = {
+    /**
+     * Must be `"kb_smart_group"`.
+     */
+    kind: string;
+    /**
+     * Result page size (clamped to `1..=100`, default `25`).
+     */
+    limit?: number;
+    /**
+     * Filter predicate.
+     */
+    predicate?: KbSmartGroupPredicate;
+    /**
+     * Sort column.
+     */
+    sort?: KbSortField;
+    /**
+     * Sort direction.
+     */
+    sortDirection?: SortDirection;
+    /**
+     * Schema version (`1`).
+     */
+    version: number;
+};
+
+/**
+ * Filter predicate stored inside a KB Smart Group (`saved_view.config`).
+ */
+export type KbSmartGroupPredicate = {
+    /**
+     * Restrict to a specific KB database.
+     */
+    databaseId?: string | null;
+    /**
+     * Restrict to file extensions (e.g., `["pdf", "eml"]`).
+     */
+    fileTypes?: Array<string>;
+    /**
+     * Restrict to a specific Group `"Project"."id"`.
+     */
+    groupId?: string | null;
+    inboxState?: null | InboxState;
+    /**
+     * Optional full-text query string.
+     */
+    query?: string | null;
+    /**
+     * Restrict to tag names (case-insensitive, e.g., `["research"]`).
+     */
+    tagNames?: Array<string>;
+    /**
+     * Restrict to explicit tag option UUIDs.
+     */
+    tagOptionIds?: Array<string>;
+};
+
+/**
+ * Paginated Smart Group execution result.
+ */
+export type KbSmartGroupRunResult = {
+    /**
+     * Matched records ordered per the Smart Group configuration.
+     */
+    items: Array<KbRecordSummary>;
+    /**
+     * Opaque offset cursor for the next page, if any.
+     */
+    nextCursor?: string | null;
+    /**
+     * Executed Smart Group definition.
+     */
+    smartGroup: KbSmartGroup;
+    /**
+     * Total accessible matching count.
+     */
+    totalCount: number;
+};
+
+/**
+ * Sort column for KB search and Smart Group execution.
+ */
+export type KbSortField = 'rank' | 'updated_at' | 'created_at' | 'name';
+
+/**
+ * A tag applied to a KB record via `properties` Tag Sets.
+ */
+export type KbTag = {
+    /**
+     * Optional hex color (`#RRGGBB`).
+     */
+    color?: string | null;
+    /**
+     * Human-readable tag name (`property_options.string_value`).
+     */
+    name: string;
+    /**
+     * `property_options.id`.
+     */
+    optionId: string;
+};
+
+/**
+ * Response wrapper for tag update endpoint.
+ */
+export type KbTagsResponse = {
+    /**
+     * Current tags applied to the record.
+     */
+    tags: Array<KbTag>;
+};
+
+/**
  * Single safe source folder/key segment; never a path or authorization proof.
  */
 export type KeySegment = string;
@@ -16520,7 +18125,7 @@ export type LiveCallParticipant = {
      */
     tracks: Array<LiveCallTrack>;
     /**
-     * Macro account identifier, if this is a user.
+     * Rox account identifier, if this is a user.
      */
     userId?: string | null;
 };
@@ -16727,8 +18332,6 @@ export type LoggedTime = {
      */
     totalMinutes: number;
 };
-
-export type RoxUserIdStr = string;
 
 /**
  * Public body of `mail.received`.
@@ -17670,11 +19273,16 @@ export type MessagePatchedMetadata = {
  */
 export type MessagePostedMetadata = {
     /**
+     * Agent session that posted this message (when sent by an agent),
+     * propagated into `agent_session_source.acting_session_id` (v0.2 lineage writer).
+     */
+    acting_session_id?: string | null;
+    /**
      * Persisted attachments available to authorized consumers.
      */
     attachments: Array<MessageEventAttachment>;
     /**
-     * Macro Markdown body.
+     * Rox Markdown body.
      */
     content: string;
     /**
@@ -23426,6 +25034,8 @@ export type RowsResult = {
     kind: 'deleted';
 };
 
+export type RoxUserIdStr = string;
+
 /**
  * Character formatting changes (`None` = leave unchanged).
  */
@@ -23484,6 +25094,20 @@ export type RunPatch = {
      * Underline.
      */
     underline?: boolean | null;
+};
+
+/**
+ * Optional body for running a Smart Group with pagination overrides.
+ */
+export type RunSmartGroupRequest = {
+    /**
+     * Optional pagination cursor.
+     */
+    cursor?: string | null;
+    /**
+     * Optional page size override (`1..=100`, defaults to Smart Group's limit or 25).
+     */
+    limit?: number | null;
 };
 
 /**
@@ -27664,6 +29288,11 @@ export type TableVersion = number;
 export type TagFilterMode = 'any' | 'all';
 
 /**
+ * Tag Set scope for applying tags to KB records.
+ */
+export type TagScope = 'user' | 'team';
+
+/**
  * An id a request minted for something new that already names something,
  * which refuses the request: a retried request whose first attempt
  * committed, or an id minted twice.
@@ -29425,6 +31054,65 @@ export type UpdateInitiativeRequest = {
      */
     parentFolderId?: string | null;
     sharePermission?: null | UpdateSharePermissionRequestV2;
+};
+
+/**
+ * Command to update, rename, or file/move a KB record.
+ */
+export type UpdateKbRecordCommand = {
+    /**
+     * Move back to database root / unfiled Inbox when true.
+     */
+    clearGroup?: boolean;
+    /**
+     * Updated text body (re-extracts `@links` and updates `search_tsv`).
+     */
+    content?: string | null;
+    /**
+     * Destination Group `"Project"."id"` (`Some("")` or explicit null handled via `clear_group`).
+     */
+    groupId?: string | null;
+    inboxState?: null | InboxState;
+    /**
+     * New title / name.
+     */
+    name?: string | null;
+};
+
+/**
+ * Command to add or remove tags on a KB record.
+ */
+export type UpdateKbRecordTagsCommand = {
+    /**
+     * Tag names to add (auto-created in the selected Tag Set if missing).
+     */
+    add?: Array<string>;
+    /**
+     * Tag names to remove (case-insensitive).
+     */
+    remove?: Array<string>;
+    scope?: null | TagScope;
+    /**
+     * Explicit `property_options.id` UUIDs to replace or add.
+     */
+    setOptionIds?: Array<string> | null;
+};
+
+/**
+ * Command to update an existing KB Smart Group.
+ */
+export type UpdateKbSmartGroupCommand = {
+    /**
+     * Optional limit (`1..=100`).
+     */
+    limit?: number | null;
+    /**
+     * Optional new name.
+     */
+    name?: string | null;
+    predicate?: null | KbSmartGroupPredicate;
+    sort?: null | KbSortField;
+    sortDirection?: null | SortDirection;
 };
 
 /**
@@ -40035,6 +41723,483 @@ export type StreamEventsResponses = {
 
 export type StreamEventsResponse = StreamEventsResponses[keyof StreamEventsResponses];
 
+export type ExtensionsCatalogData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Free text over name, summary and keywords.
+         */
+        query?: string;
+        /**
+         * Category id from the manifest vocabulary.
+         */
+        category?: string;
+        /**
+         * Profile whose install state fills `installed`; access-checked like any profile read.
+         */
+        profileId?: string;
+    };
+    url: '/extensions/catalog';
+};
+
+export type ExtensionsCatalogErrors = {
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsCatalogError = ExtensionsCatalogErrors[keyof ExtensionsCatalogErrors];
+
+export type ExtensionsCatalogResponses = {
+    200: ExtensionCatalogPage;
+};
+
+export type ExtensionsCatalogResponse = ExtensionsCatalogResponses[keyof ExtensionsCatalogResponses];
+
+export type ExtensionsPackageData = {
+    body?: never;
+    path: {
+        package: string;
+    };
+    query?: {
+        /**
+         * Profile whose install and grants fill `installed` and `granted`.
+         */
+        profileId?: string;
+    };
+    url: '/extensions/catalog/{package}';
+};
+
+export type ExtensionsPackageErrors = {
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsPackageError = ExtensionsPackageErrors[keyof ExtensionsPackageErrors];
+
+export type ExtensionsPackageResponses = {
+    200: ExtensionPackageDetail;
+};
+
+export type ExtensionsPackageResponse = ExtensionsPackageResponses[keyof ExtensionsPackageResponses];
+
+export type ExtensionsEffectiveData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/extensions/effective';
+};
+
+export type ExtensionsEffectiveErrors = {
+    403: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsEffectiveError = ExtensionsEffectiveErrors[keyof ExtensionsEffectiveErrors];
+
+export type ExtensionsEffectiveResponses = {
+    200: ExtensionEffectiveSet;
+};
+
+export type ExtensionsEffectiveResponse = ExtensionsEffectiveResponses[keyof ExtensionsEffectiveResponses];
+
+export type ExtensionsProfilesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/extensions/profiles';
+};
+
+export type ExtensionsProfilesErrors = {
+    403: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsProfilesError = ExtensionsProfilesErrors[keyof ExtensionsProfilesErrors];
+
+export type ExtensionsProfilesResponses = {
+    200: Array<ExtensionProfile>;
+};
+
+export type ExtensionsProfilesResponse = ExtensionsProfilesResponses[keyof ExtensionsProfilesResponses];
+
+export type ExtensionsAuditData = {
+    body?: never;
+    path: {
+        profile: string;
+    };
+    query?: {
+        /**
+         * Opaque cursor from the previous page.
+         */
+        cursor?: string;
+        /**
+         * Page size, 1 to 200; default 50.
+         */
+        limit?: number;
+        /**
+         * Limit to one package.
+         */
+        packageId?: string;
+    };
+    url: '/extensions/profiles/{profile}/audit';
+};
+
+export type ExtensionsAuditErrors = {
+    400: ExtensionFailure;
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsAuditError = ExtensionsAuditErrors[keyof ExtensionsAuditErrors];
+
+export type ExtensionsAuditResponses = {
+    200: ExtensionAuditPage;
+};
+
+export type ExtensionsAuditResponse = ExtensionsAuditResponses[keyof ExtensionsAuditResponses];
+
+export type ExtensionsDiagnosticsData = {
+    body?: never;
+    path: {
+        profile: string;
+    };
+    query?: {
+        /**
+         * Limit to one package.
+         */
+        packageId?: string;
+    };
+    url: '/extensions/profiles/{profile}/diagnostics';
+};
+
+export type ExtensionsDiagnosticsErrors = {
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsDiagnosticsError = ExtensionsDiagnosticsErrors[keyof ExtensionsDiagnosticsErrors];
+
+export type ExtensionsDiagnosticsResponses = {
+    200: Array<ExtensionInstallHealth>;
+};
+
+export type ExtensionsDiagnosticsResponse = ExtensionsDiagnosticsResponses[keyof ExtensionsDiagnosticsResponses];
+
+export type ExtensionsDisableData = {
+    body: ExtensionPlanConfirmation;
+    headers: {
+        /**
+         * Required CSRF header; send 1
+         */
+        'X-Rox-Extensions': string;
+    };
+    path: {
+        profile: string;
+        package: string;
+    };
+    query?: never;
+    url: '/extensions/profiles/{profile}/packages/{package}/disable';
+};
+
+export type ExtensionsDisableErrors = {
+    400: ExtensionFailure;
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    409: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsDisableError = ExtensionsDisableErrors[keyof ExtensionsDisableErrors];
+
+export type ExtensionsDisableResponses = {
+    200: ExtensionApplyOutcome;
+};
+
+export type ExtensionsDisableResponse = ExtensionsDisableResponses[keyof ExtensionsDisableResponses];
+
+export type ExtensionsEnableData = {
+    body: ExtensionPlanConfirmation;
+    headers: {
+        /**
+         * Required CSRF header; send 1
+         */
+        'X-Rox-Extensions': string;
+    };
+    path: {
+        profile: string;
+        package: string;
+    };
+    query?: never;
+    url: '/extensions/profiles/{profile}/packages/{package}/enable';
+};
+
+export type ExtensionsEnableErrors = {
+    400: ExtensionFailure;
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    409: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsEnableError = ExtensionsEnableErrors[keyof ExtensionsEnableErrors];
+
+export type ExtensionsEnableResponses = {
+    200: ExtensionApplyOutcome;
+};
+
+export type ExtensionsEnableResponse = ExtensionsEnableResponses[keyof ExtensionsEnableResponses];
+
+export type ExtensionsInstallData = {
+    body: ExtensionPlanConfirmation;
+    headers: {
+        /**
+         * Required CSRF header; send 1
+         */
+        'X-Rox-Extensions': string;
+    };
+    path: {
+        profile: string;
+        package: string;
+    };
+    query?: never;
+    url: '/extensions/profiles/{profile}/packages/{package}/install';
+};
+
+export type ExtensionsInstallErrors = {
+    400: ExtensionFailure;
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    409: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsInstallError = ExtensionsInstallErrors[keyof ExtensionsInstallErrors];
+
+export type ExtensionsInstallResponses = {
+    200: ExtensionApplyOutcome;
+};
+
+export type ExtensionsInstallResponse = ExtensionsInstallResponses[keyof ExtensionsInstallResponses];
+
+export type ExtensionsRevokeData = {
+    body: ExtensionRevokeRequest;
+    headers: {
+        /**
+         * Required CSRF header; send 1
+         */
+        'X-Rox-Extensions': string;
+    };
+    path: {
+        profile: string;
+        package: string;
+    };
+    query?: never;
+    url: '/extensions/profiles/{profile}/packages/{package}/permissions/revoke';
+};
+
+export type ExtensionsRevokeErrors = {
+    400: ExtensionFailure;
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    409: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsRevokeError = ExtensionsRevokeErrors[keyof ExtensionsRevokeErrors];
+
+export type ExtensionsRevokeResponses = {
+    200: ExtensionRevokeOutcome;
+};
+
+export type ExtensionsRevokeResponse = ExtensionsRevokeResponses[keyof ExtensionsRevokeResponses];
+
+export type ExtensionsRemoveData = {
+    body: ExtensionPlanConfirmation;
+    headers: {
+        /**
+         * Required CSRF header; send 1
+         */
+        'X-Rox-Extensions': string;
+    };
+    path: {
+        profile: string;
+        package: string;
+    };
+    query?: never;
+    url: '/extensions/profiles/{profile}/packages/{package}/remove';
+};
+
+export type ExtensionsRemoveErrors = {
+    400: ExtensionFailure;
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    409: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsRemoveError = ExtensionsRemoveErrors[keyof ExtensionsRemoveErrors];
+
+export type ExtensionsRemoveResponses = {
+    200: ExtensionApplyOutcome;
+};
+
+export type ExtensionsRemoveResponse = ExtensionsRemoveResponses[keyof ExtensionsRemoveResponses];
+
+export type ExtensionsRollbackData = {
+    body: ExtensionPlanConfirmation;
+    headers: {
+        /**
+         * Required CSRF header; send 1
+         */
+        'X-Rox-Extensions': string;
+    };
+    path: {
+        profile: string;
+        package: string;
+    };
+    query?: never;
+    url: '/extensions/profiles/{profile}/packages/{package}/rollback';
+};
+
+export type ExtensionsRollbackErrors = {
+    400: ExtensionFailure;
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    409: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsRollbackError = ExtensionsRollbackErrors[keyof ExtensionsRollbackErrors];
+
+export type ExtensionsRollbackResponses = {
+    200: ExtensionApplyOutcome;
+};
+
+export type ExtensionsRollbackResponse = ExtensionsRollbackResponses[keyof ExtensionsRollbackResponses];
+
+export type ExtensionsUpdateData = {
+    body: ExtensionPlanConfirmation;
+    headers: {
+        /**
+         * Required CSRF header; send 1
+         */
+        'X-Rox-Extensions': string;
+    };
+    path: {
+        profile: string;
+        package: string;
+    };
+    query?: never;
+    url: '/extensions/profiles/{profile}/packages/{package}/update';
+};
+
+export type ExtensionsUpdateErrors = {
+    400: ExtensionFailure;
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    409: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsUpdateError = ExtensionsUpdateErrors[keyof ExtensionsUpdateErrors];
+
+export type ExtensionsUpdateResponses = {
+    200: ExtensionApplyOutcome;
+};
+
+export type ExtensionsUpdateResponse = ExtensionsUpdateResponses[keyof ExtensionsUpdateResponses];
+
+export type ExtensionsPermissionsData = {
+    body?: never;
+    path: {
+        profile: string;
+    };
+    query?: never;
+    url: '/extensions/profiles/{profile}/permissions';
+};
+
+export type ExtensionsPermissionsErrors = {
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsPermissionsError = ExtensionsPermissionsErrors[keyof ExtensionsPermissionsErrors];
+
+export type ExtensionsPermissionsResponses = {
+    200: Array<ExtensionPermission>;
+};
+
+export type ExtensionsPermissionsResponse = ExtensionsPermissionsResponses[keyof ExtensionsPermissionsResponses];
+
+export type ExtensionsPlanData = {
+    body: ExtensionPlanRequest;
+    headers: {
+        /**
+         * Required CSRF header; send 1
+         */
+        'X-Rox-Extensions': string;
+    };
+    path: {
+        profile: string;
+    };
+    query?: never;
+    url: '/extensions/profiles/{profile}/plans';
+};
+
+export type ExtensionsPlanErrors = {
+    400: ExtensionFailure;
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    409: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsPlanError = ExtensionsPlanErrors[keyof ExtensionsPlanErrors];
+
+export type ExtensionsPlanResponses = {
+    200: ExtensionPlan;
+};
+
+export type ExtensionsPlanResponse = ExtensionsPlanResponses[keyof ExtensionsPlanResponses];
+
+export type ExtensionsConsentData = {
+    body: ExtensionConsentRequest;
+    headers: {
+        /**
+         * Required CSRF header; send 1
+         */
+        'X-Rox-Extensions': string;
+    };
+    path: {
+        profile: string;
+        plan: string;
+    };
+    query?: never;
+    url: '/extensions/profiles/{profile}/plans/{plan}/consent';
+};
+
+export type ExtensionsConsentErrors = {
+    400: ExtensionFailure;
+    403: ExtensionFailure;
+    404: ExtensionFailure;
+    409: ExtensionFailure;
+    503: ExtensionFailure;
+};
+
+export type ExtensionsConsentError = ExtensionsConsentErrors[keyof ExtensionsConsentErrors];
+
+export type ExtensionsConsentResponses = {
+    200: ExtensionConsentReceipt;
+};
+
+export type ExtensionsConsentResponse = ExtensionsConsentResponses[keyof ExtensionsConsentResponses];
+
 export type ExternalChatsData = {
     body?: never;
     path?: never;
@@ -41927,6 +44092,294 @@ export type PostItemsSoupAstGroupedResponses = {
 };
 
 export type PostItemsSoupAstGroupedResponse = PostItemsSoupAstGroupedResponses[keyof PostItemsSoupAstGroupedResponses];
+
+export type KbBootstrapData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/kb/v1/bootstrap';
+};
+
+export type KbBootstrapErrors = {
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbBootstrapError = KbBootstrapErrors[keyof KbBootstrapErrors];
+
+export type KbBootstrapResponses = {
+    200: KbBootstrapResponse;
+};
+
+export type KbBootstrapResponse2 = KbBootstrapResponses[keyof KbBootstrapResponses];
+
+export type KbCreateDatabaseData = {
+    body: CreateKbDatabaseCommand;
+    path?: never;
+    query?: never;
+    url: '/kb/v1/databases';
+};
+
+export type KbCreateDatabaseErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbCreateDatabaseError = KbCreateDatabaseErrors[keyof KbCreateDatabaseErrors];
+
+export type KbCreateDatabaseResponses = {
+    200: KbDatabase;
+};
+
+export type KbCreateDatabaseResponse = KbCreateDatabaseResponses[keyof KbCreateDatabaseResponses];
+
+export type KbCreateGroupData = {
+    body: CreateKbGroupCommand;
+    path?: never;
+    query?: never;
+    url: '/kb/v1/groups';
+};
+
+export type KbCreateGroupErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbCreateGroupError = KbCreateGroupErrors[keyof KbCreateGroupErrors];
+
+export type KbCreateGroupResponses = {
+    200: KbGroup;
+};
+
+export type KbCreateGroupResponse = KbCreateGroupResponses[keyof KbCreateGroupResponses];
+
+export type KbCreateRecordData = {
+    body: CreateKbRecordCommand;
+    path?: never;
+    query?: never;
+    url: '/kb/v1/records';
+};
+
+export type KbCreateRecordErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbCreateRecordError = KbCreateRecordErrors[keyof KbCreateRecordErrors];
+
+export type KbCreateRecordResponses = {
+    200: KbRecordSummary;
+};
+
+export type KbCreateRecordResponse = KbCreateRecordResponses[keyof KbCreateRecordResponses];
+
+export type KbGetRecordData = {
+    body?: never;
+    path: {
+        /**
+         * Document ID or canonical rox://kb/<id> URI
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/records/{id}';
+};
+
+export type KbGetRecordErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbGetRecordError = KbGetRecordErrors[keyof KbGetRecordErrors];
+
+export type KbGetRecordResponses = {
+    200: KbRecordDetail;
+};
+
+export type KbGetRecordResponse = KbGetRecordResponses[keyof KbGetRecordResponses];
+
+export type KbUpdateRecordData = {
+    body: UpdateKbRecordCommand;
+    path: {
+        /**
+         * Document ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/records/{id}';
+};
+
+export type KbUpdateRecordErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbUpdateRecordError = KbUpdateRecordErrors[keyof KbUpdateRecordErrors];
+
+export type KbUpdateRecordResponses = {
+    200: KbRecordDetail;
+};
+
+export type KbUpdateRecordResponse = KbUpdateRecordResponses[keyof KbUpdateRecordResponses];
+
+export type KbUpdateRecordTagsData = {
+    body: UpdateKbRecordTagsCommand;
+    path: {
+        /**
+         * Document ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/records/{id}/tags';
+};
+
+export type KbUpdateRecordTagsErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbUpdateRecordTagsError = KbUpdateRecordTagsErrors[keyof KbUpdateRecordTagsErrors];
+
+export type KbUpdateRecordTagsResponses = {
+    200: KbTagsResponse;
+};
+
+export type KbUpdateRecordTagsResponse = KbUpdateRecordTagsResponses[keyof KbUpdateRecordTagsResponses];
+
+export type KbSearchData = {
+    body: KbSearchQuery;
+    path?: never;
+    query?: never;
+    url: '/kb/v1/search';
+};
+
+export type KbSearchErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbSearchError = KbSearchErrors[keyof KbSearchErrors];
+
+export type KbSearchResponses = {
+    200: KbSearchResult;
+};
+
+export type KbSearchResponse = KbSearchResponses[keyof KbSearchResponses];
+
+export type KbCreateSmartGroupData = {
+    body: CreateKbSmartGroupCommand;
+    path?: never;
+    query?: never;
+    url: '/kb/v1/smart-groups';
+};
+
+export type KbCreateSmartGroupErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    403: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbCreateSmartGroupError = KbCreateSmartGroupErrors[keyof KbCreateSmartGroupErrors];
+
+export type KbCreateSmartGroupResponses = {
+    200: KbSmartGroup;
+};
+
+export type KbCreateSmartGroupResponse = KbCreateSmartGroupResponses[keyof KbCreateSmartGroupResponses];
+
+export type KbDeleteSmartGroupData = {
+    body?: never;
+    path: {
+        /**
+         * Smart Group ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/smart-groups/{id}';
+};
+
+export type KbDeleteSmartGroupErrors = {
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbDeleteSmartGroupError = KbDeleteSmartGroupErrors[keyof KbDeleteSmartGroupErrors];
+
+export type KbDeleteSmartGroupResponses = {
+    200: unknown;
+};
+
+export type KbUpdateSmartGroupData = {
+    body: UpdateKbSmartGroupCommand;
+    path: {
+        /**
+         * Smart Group ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/smart-groups/{id}';
+};
+
+export type KbUpdateSmartGroupErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbUpdateSmartGroupError = KbUpdateSmartGroupErrors[keyof KbUpdateSmartGroupErrors];
+
+export type KbUpdateSmartGroupResponses = {
+    200: KbSmartGroup;
+};
+
+export type KbUpdateSmartGroupResponse = KbUpdateSmartGroupResponses[keyof KbUpdateSmartGroupResponses];
+
+export type KbRunSmartGroupData = {
+    body: RunSmartGroupRequest;
+    path: {
+        /**
+         * Smart Group ID
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/kb/v1/smart-groups/{id}/run';
+};
+
+export type KbRunSmartGroupErrors = {
+    400: ErrorResponse;
+    401: ErrorResponse;
+    404: ErrorResponse;
+    500: ErrorResponse;
+};
+
+export type KbRunSmartGroupError = KbRunSmartGroupErrors[keyof KbRunSmartGroupErrors];
+
+export type KbRunSmartGroupResponses = {
+    200: KbSmartGroupRunResult;
+};
+
+export type KbRunSmartGroupResponse = KbRunSmartGroupResponses[keyof KbRunSmartGroupResponses];
 
 export type MessageTimelineData = {
     body?: never;

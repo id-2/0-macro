@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
 use entity_access_core::ports::EntityAccessService as _;
-use rox_user_id::cowlike::CowLike;
-use rox_user_id::user_id::RoxUserIdStr;
 use properties_types::DataType;
 use properties_types::service::property_option::PropertyOptionValue;
+use rox_user_id::cowlike::CowLike;
+use rox_user_id::user_id::RoxUserIdStr;
 
 use super::{ToolEntityAccessService, ToolPropertiesService};
 

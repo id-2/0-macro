@@ -21553,6 +21553,1425 @@
         }
       }
     },
+    "/extensions/catalog": {
+      "get": {
+        "tags": ["extensions"],
+        "summary": "Search the catalog of packages this build contains and the signed index allows.",
+        "operationId": "extensions_catalog",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "description": "Free text over name, summary and keywords.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "description": "Category id from the manifest vocabulary.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "profileId",
+            "in": "query",
+            "description": "Profile whose install state fills `installed`; access-checked like any profile read.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionCatalogPage"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/catalog/{package}": {
+      "get": {
+        "tags": ["extensions"],
+        "summary": "Read one package card, with install and grant state when a profile is given.",
+        "operationId": "extensions_package",
+        "parameters": [
+          {
+            "name": "package",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "profileId",
+            "in": "query",
+            "description": "Profile whose install and grants fill `installed` and `granted`.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionPackageDetail"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/effective": {
+      "get": {
+        "tags": ["extensions"],
+        "summary": "Resolve the caller's effective set of enabled, policy-admitted packages (team installs win over personal).",
+        "operationId": "extensions_effective",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionEffectiveSet"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/profiles": {
+      "get": {
+        "tags": ["extensions"],
+        "summary": "List the caller's personal profiles and the profiles of the caller's teams.",
+        "operationId": "extensions_profiles",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExtensionProfile"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/profiles/{profile}/audit": {
+      "get": {
+        "tags": ["extensions"],
+        "summary": "One page of the profile's audit journal, newest first. Profile managers only.",
+        "operationId": "extensions_audit",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Opaque cursor from the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "Page size, 1 to 200; default 50.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          },
+          {
+            "name": "packageId",
+            "in": "query",
+            "description": "Limit to one package.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionAuditPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/profiles/{profile}/diagnostics": {
+      "get": {
+        "tags": ["extensions"],
+        "summary": "Server health of the profile's installs. Codes and counts only.",
+        "operationId": "extensions_diagnostics",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "packageId",
+            "in": "query",
+            "description": "Limit to one package.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExtensionInstallHealth"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/profiles/{profile}/packages/{package}/disable": {
+      "post": {
+        "tags": ["extensions"],
+        "summary": "Apply a stored `disable` plan. Keeps settings and data.",
+        "operationId": "extensions_disable",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "package",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Rox-Extensions",
+            "in": "header",
+            "description": "Required CSRF header; send 1",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtensionPlanConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionApplyOutcome"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/profiles/{profile}/packages/{package}/enable": {
+      "post": {
+        "tags": ["extensions"],
+        "summary": "Apply a stored `enable` plan.",
+        "operationId": "extensions_enable",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "package",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Rox-Extensions",
+            "in": "header",
+            "description": "Required CSRF header; send 1",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtensionPlanConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionApplyOutcome"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/profiles/{profile}/packages/{package}/install": {
+      "post": {
+        "tags": ["extensions"],
+        "summary": "Apply a stored `install` plan.",
+        "operationId": "extensions_install",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "package",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Rox-Extensions",
+            "in": "header",
+            "description": "Required CSRF header; send 1",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtensionPlanConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionApplyOutcome"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/profiles/{profile}/packages/{package}/permissions/revoke": {
+      "post": {
+        "tags": ["extensions"],
+        "summary": "Revoke capabilities of one install. Needs no consent; idempotent on `operationId`.",
+        "operationId": "extensions_revoke",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "package",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Rox-Extensions",
+            "in": "header",
+            "description": "Required CSRF header; send 1",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtensionRevokeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionRevokeOutcome"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/profiles/{profile}/packages/{package}/remove": {
+      "post": {
+        "tags": ["extensions"],
+        "summary": "Apply a stored `remove` plan. Revokes grants, stops leases, keeps data, writes a tombstone.",
+        "operationId": "extensions_remove",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "package",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Rox-Extensions",
+            "in": "header",
+            "description": "Required CSRF header; send 1",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtensionPlanConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionApplyOutcome"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/profiles/{profile}/packages/{package}/rollback": {
+      "post": {
+        "tags": ["extensions"],
+        "summary": "Apply a stored `rollback` plan: pin the previous bundled release and restore its snapshot.",
+        "operationId": "extensions_rollback",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "package",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Rox-Extensions",
+            "in": "header",
+            "description": "Required CSRF header; send 1",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtensionPlanConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionApplyOutcome"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/profiles/{profile}/packages/{package}/update": {
+      "post": {
+        "tags": ["extensions"],
+        "summary": "Apply a stored `update` plan.",
+        "operationId": "extensions_update",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "package",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Rox-Extensions",
+            "in": "header",
+            "description": "Required CSRF header; send 1",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtensionPlanConfirmation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionApplyOutcome"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/profiles/{profile}/permissions": {
+      "get": {
+        "tags": ["extensions"],
+        "summary": "List live grants of the profile's installs.",
+        "operationId": "extensions_permissions",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ExtensionPermission"
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/profiles/{profile}/plans": {
+      "post": {
+        "tags": ["extensions"],
+        "summary": "Store a plan for one to 16 changes and return it with its digest. Changes no profile row.",
+        "operationId": "extensions_plan",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Rox-Extensions",
+            "in": "header",
+            "description": "Required CSRF header; send 1",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtensionPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionPlan"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/extensions/profiles/{profile}/plans/{plan}/consent": {
+      "post": {
+        "tags": ["extensions"],
+        "summary": "Store a person's consent to one plan digest. Programs get `program_cannot_consent`.",
+        "operationId": "extensions_consent",
+        "parameters": [
+          {
+            "name": "profile",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "plan",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "X-Rox-Extensions",
+            "in": "header",
+            "description": "Required CSRF header; send 1",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExtensionConsentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionConsentReceipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExtensionFailure"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/external-chats": {
       "get": {
         "tags": ["whatsapp_linked::inbound::router"],
@@ -26242,6 +27661,829 @@
           },
           "404": {
             "description": "The CRM record named by `crma` or a document `crm` literal is not visible to the caller",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/bootstrap": {
+      "get": {
+        "tags": ["kb"],
+        "summary": "Idempotently bootstrap the caller's Universal Inbox KB and return databases, groups, and Smart Groups.",
+        "operationId": "kb_bootstrap",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbBootstrapResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/databases": {
+      "post": {
+        "tags": ["kb"],
+        "summary": "Create a personal or team-shared Knowledge Base database.",
+        "operationId": "kb_create_database",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKbDatabaseCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbDatabase"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/groups": {
+      "post": {
+        "tags": ["kb"],
+        "summary": "Create a Group folder inside a Knowledge Base database.",
+        "operationId": "kb_create_group",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKbGroupCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/records": {
+      "post": {
+        "tags": ["kb"],
+        "summary": "Capture a file, quick note, web clip, or forwarded email into the Knowledge Base.",
+        "operationId": "kb_create_record",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKbRecordCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbRecordSummary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/records/{id}": {
+      "get": {
+        "tags": ["kb"],
+        "summary": "Fetch full Knowledge Base record details, tags, bidirectional `@links`, and `See Also` items.",
+        "operationId": "kb_get_record",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Document ID or canonical rox://kb/<id> URI",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbRecordDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["kb"],
+        "summary": "Rename, move to a Group, change inbox state, or update content on a Knowledge Base record.",
+        "operationId": "kb_update_record",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Document ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKbRecordCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbRecordDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/records/{id}/tags": {
+      "post": {
+        "tags": ["kb"],
+        "summary": "Add or remove tags on a Knowledge Base record.",
+        "operationId": "kb_update_record_tags",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Document ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKbRecordTagsCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbTagsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/search": {
+      "post": {
+        "tags": ["kb"],
+        "summary": "Search accessible Knowledge Base records with full-text + metadata filters and explicit `rank`.",
+        "operationId": "kb_search",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KbSearchQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbSearchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/smart-groups": {
+      "post": {
+        "tags": ["kb"],
+        "summary": "Create a Knowledge Base Smart Group persisted in `saved_view`.",
+        "operationId": "kb_create_smart_group",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKbSmartGroupCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbSmartGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/smart-groups/{id}": {
+      "delete": {
+        "tags": ["kb"],
+        "summary": "Delete an owner's Knowledge Base Smart Group.",
+        "operationId": "kb_delete_smart_group",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Smart Group ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "default": null
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": ["kb"],
+        "summary": "Update an owner's Knowledge Base Smart Group.",
+        "operationId": "kb_update_smart_group",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Smart Group ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateKbSmartGroupCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbSmartGroup"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/kb/v1/smart-groups/{id}/run": {
+      "post": {
+        "tags": ["kb"],
+        "summary": "Execute a Knowledge Base Smart Group returning ranked matching records.",
+        "operationId": "kb_run_smart_group",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Smart Group ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RunSmartGroupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KbSmartGroupRunResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
             "content": {
               "application/json": {
                 "schema": {
@@ -41532,7 +43774,7 @@
             "items": {
               "$ref": "#/components/schemas/CallRecordParticipant"
             },
-            "description": "Macro-account participants (both active and historic)."
+            "description": "Rox-account participants (both active and historic)."
           },
           "recordingEnabled": {
             "type": "boolean",
@@ -41578,7 +43820,7 @@
               },
               {
                 "$ref": "#/components/schemas/CallRecordSource",
-                "description": "External provenance for calls imported from another provider; `None`\nfor calls recorded in Macro."
+                "description": "External provenance for calls imported from another provider; `None`\nfor calls recorded in Rox."
               }
             ]
           },
@@ -41684,7 +43926,7 @@
           },
           "userId": {
             "type": "string",
-            "description": "The Macro user id."
+            "description": "The Rox user id."
           }
         }
       },
@@ -42374,6 +44616,20 @@
           }
         },
         "additionalProperties": false
+      },
+      "CaptureSource": {
+        "type": "string",
+        "description": "Provenance channel through which a KB record entered the workspace.",
+        "enum": [
+          "upload",
+          "drag_drop",
+          "quick_capture",
+          "web_clipper",
+          "mail_forward",
+          "share",
+          "mcp",
+          "seed"
+        ]
       },
       "CardPosition": {
         "type": "object",
@@ -44302,11 +46558,6 @@
         "description": "One member of an ordered stack.",
         "required": ["providerId", "number", "title", "status", "url"],
         "properties": {
-          "macroPrId": {
-            "type": ["string", "null"],
-            "format": "uuid",
-            "description": "A visible record in the anchor's source; absent for unindexed or inaccessible records."
-          },
           "number": {
             "type": "integer",
             "format": "int64",
@@ -44316,6 +46567,11 @@
           "providerId": {
             "type": "string",
             "description": "Stable opaque provider identity; never use this as a Macro navigation ID."
+          },
+          "roxPrId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "A visible record in the anchor's source; absent for unindexed or inaccessible records."
           },
           "status": {
             "$ref": "#/components/schemas/CodeReviewStackStatus",
@@ -46413,6 +48669,172 @@
         "properties": {
           "documentId": {
             "type": "string"
+          }
+        }
+      },
+      "CreateKbDatabaseCommand": {
+        "type": "object",
+        "description": "Command to create a new KB database.",
+        "required": ["name"],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "Optional description."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name for the database."
+          },
+          "teamId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional team UUID to share with."
+          }
+        }
+      },
+      "CreateKbGroupCommand": {
+        "type": "object",
+        "description": "Command to create a new Group inside a KB database.",
+        "required": ["databaseId", "name"],
+        "properties": {
+          "databaseId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Target KB database ID."
+          },
+          "icon": {
+            "type": ["string", "null"],
+            "description": "Optional icon identifier."
+          },
+          "name": {
+            "type": "string",
+            "description": "Group name."
+          },
+          "parentGroupId": {
+            "type": ["string", "null"],
+            "description": "Optional parent Group `\"Project\".\"id\"` (defaults to database root project)."
+          }
+        }
+      },
+      "CreateKbRecordCommand": {
+        "type": "object",
+        "description": "Command to capture a new KB record into Inbox or a specific Group.",
+        "properties": {
+          "captureSource": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/CaptureSource",
+                "description": "Capture source channel."
+              }
+            ]
+          },
+          "content": {
+            "type": ["string", "null"],
+            "description": "Plain-text or Markdown content."
+          },
+          "contentBase64": {
+            "type": ["string", "null"],
+            "description": "Base64-encoded binary or text file payload (`pdf`, `png`, `eml`, `md`, `txt`)."
+          },
+          "databaseId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Target KB database ID (defaults to caller's Universal Inbox database)."
+          },
+          "documentId": {
+            "type": ["string", "null"],
+            "description": "Existing `\"Document\".\"id\"` to wrap as a KB record, if already uploaded."
+          },
+          "embedding": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "description": "Optional 1536-dim embedding vector."
+          },
+          "fileName": {
+            "type": ["string", "null"],
+            "description": "Explicit filename if distinct from title."
+          },
+          "fileType": {
+            "type": ["string", "null"],
+            "description": "Normalized extension (`pdf`, `md`, `png`, `eml`, `txt`, etc.)."
+          },
+          "from": {
+            "type": ["string", "null"],
+            "description": "Optional Mail Forward sender when sent as structured JSON."
+          },
+          "groupId": {
+            "type": ["string", "null"],
+            "description": "Target Group `\"Project\".\"id\"` (if omitted, lands in `inbox` state)."
+          },
+          "html": {
+            "type": ["string", "null"],
+            "description": "Raw HTML content (for Web Clipper payloads)."
+          },
+          "rawEml": {
+            "type": ["string", "null"],
+            "description": "Raw RFC 5322 `.eml` message string (for Mail Forward payloads)."
+          },
+          "sourceUrl": {
+            "type": ["string", "null"],
+            "description": "Origin URL (for Web Clipper payloads)."
+          },
+          "subject": {
+            "type": ["string", "null"],
+            "description": "Optional Mail Forward subject when sent as structured JSON."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Initial tag names to apply immediately."
+          },
+          "title": {
+            "type": ["string", "null"],
+            "description": "Record title or filename (e.g., `\"notes.md\"` or `\"Research Paper\"`)."
+          },
+          "to": {
+            "type": ["string", "null"],
+            "description": "Optional Mail Forward recipient when sent as structured JSON."
+          }
+        }
+      },
+      "CreateKbSmartGroupCommand": {
+        "type": "object",
+        "description": "Command to create a KB Smart Group in `saved_view`.",
+        "required": ["name"],
+        "properties": {
+          "limit": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "Default page size (`1..=100`, default `25`)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name for the Smart Group."
+          },
+          "predicate": {
+            "$ref": "#/components/schemas/KbSmartGroupPredicate",
+            "description": "Predicate filters."
+          },
+          "sharedTeamId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional team UUID to share with."
+          },
+          "sort": {
+            "$ref": "#/components/schemas/KbSortField",
+            "description": "Sort column."
+          },
+          "sortDirection": {
+            "$ref": "#/components/schemas/SortDirection",
+            "description": "Sort direction."
           }
         }
       },
@@ -55011,6 +57433,41 @@
           }
         }
       },
+      "EmlParsedHeaders": {
+        "type": "object",
+        "description": "Parsed RFC 5322 email headers and body for `.eml` previews.",
+        "required": ["bodyText"],
+        "properties": {
+          "bodyHtml": {
+            "type": ["string", "null"],
+            "description": "Optional raw HTML part when present."
+          },
+          "bodyText": {
+            "type": "string",
+            "description": "Extracted plain-text body."
+          },
+          "date": {
+            "type": ["string", "null"],
+            "description": "`Date` header."
+          },
+          "from": {
+            "type": ["string", "null"],
+            "description": "`From` header."
+          },
+          "messageId": {
+            "type": ["string", "null"],
+            "description": "`Message-ID` header."
+          },
+          "subject": {
+            "type": ["string", "null"],
+            "description": "`Subject` header."
+          },
+          "to": {
+            "type": ["string", "null"],
+            "description": "`To` header."
+          }
+        }
+      },
       "EmptyResponse": {
         "type": "object",
         "description": "Empty response is required due to custom fetch forcing `response.json()`"
@@ -55763,6 +58220,1205 @@
           "presigned_url": {
             "type": "string",
             "description": "The presigned url to download the raw content of the document"
+          }
+        }
+      },
+      "ExtensionApplication": {
+        "type": "string",
+        "description": "Result class of an apply.",
+        "enum": [
+          "applied",
+          "restart_pending",
+          "confirmation_required",
+          "refused",
+          "failed",
+          "cancelled",
+          "unknown"
+        ]
+      },
+      "ExtensionApplyOutcome": {
+        "type": "object",
+        "description": "Result of an apply route. Repeating the call returns the stored result.",
+        "required": ["planId", "application", "changed", "restart"],
+        "properties": {
+          "activeVersion": {
+            "type": ["string", "null"],
+            "description": "Active release after the operation, when installed."
+          },
+          "application": {
+            "$ref": "#/components/schemas/ExtensionApplication",
+            "description": "Result class."
+          },
+          "changed": {
+            "type": "boolean",
+            "description": "False when the state already equalled the request."
+          },
+          "code": {
+            "type": ["string", "null"],
+            "description": "Code for `refused` and `failed`, such as `activation_failed`."
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Plan id."
+          },
+          "restart": {
+            "$ref": "#/components/schemas/ExtensionRestartScope",
+            "description": "Restart need."
+          },
+          "restored": {
+            "type": ["boolean", "null"],
+            "description": "For `failed`: whether compensation restored the previous state."
+          }
+        }
+      },
+      "ExtensionAuditEntry": {
+        "type": "object",
+        "description": "One audit row. Codes and opaque ids only (contract 8.5).",
+        "required": ["id", "occurredAt", "action", "decision"],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "Action from contract 8.5."
+          },
+          "actorId": {
+            "type": ["string", "null"],
+            "description": "Acting user id; shown only to profile managers."
+          },
+          "correlationId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Correlation id joining rows of one flow."
+          },
+          "decision": {
+            "type": "string",
+            "description": "`allow` or `deny`."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Row id."
+          },
+          "installId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Install id."
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened."
+          },
+          "operationId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Operation id."
+          },
+          "packageId": {
+            "type": ["string", "null"],
+            "description": "Package id."
+          },
+          "resultCode": {
+            "type": ["string", "null"],
+            "description": "Contract 6.6 code."
+          },
+          "version": {
+            "type": ["string", "null"],
+            "description": "Release."
+          }
+        }
+      },
+      "ExtensionAuditPage": {
+        "type": "object",
+        "description": "One audit page.",
+        "required": ["entries"],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionAuditEntry"
+            },
+            "description": "Rows, newest first."
+          },
+          "nextCursor": {
+            "type": ["string", "null"],
+            "description": "Cursor of the next page; absent on the last page."
+          }
+        }
+      },
+      "ExtensionBlastRadius": {
+        "type": "object",
+        "description": "Who the plan touches.",
+        "required": [
+          "profileKind",
+          "membersAffected",
+          "agentsAffected",
+          "computersAffected"
+        ],
+        "properties": {
+          "agentsAffected": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Agent teammates whose effective set changes.",
+            "minimum": 0
+          },
+          "computersAffected": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Computers whose runtime registrations change.",
+            "minimum": 0
+          },
+          "membersAffected": {
+            "type": "integer",
+            "format": "int32",
+            "description": "People whose effective set changes.",
+            "minimum": 0
+          },
+          "profileKind": {
+            "$ref": "#/components/schemas/ExtensionProfileKind",
+            "description": "Owner kind of the profile."
+          }
+        }
+      },
+      "ExtensionBlocker": {
+        "type": "object",
+        "description": "A reason the plan cannot apply, with the package it concerns.",
+        "required": ["code", "packageId"],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Contract 6.6 code, for example `dependency_cycle`."
+          },
+          "packageId": {
+            "type": "string",
+            "description": "Package id the code concerns."
+          }
+        }
+      },
+      "ExtensionCatalogItem": {
+        "type": "object",
+        "description": "One catalog row.",
+        "required": [
+          "packageId",
+          "nameKey",
+          "summaryKey",
+          "publisher",
+          "latestVersion",
+          "categories",
+          "compatibility",
+          "revoked",
+          "policy"
+        ],
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Category ids."
+          },
+          "compatibility": {
+            "$ref": "#/components/schemas/ExtensionCompatibilityVerdict",
+            "description": "Compatibility verdict for this build."
+          },
+          "installedVersion": {
+            "type": ["string", "null"],
+            "description": "Installed version in the requested profile, when a profile was given and it is installed."
+          },
+          "latestVersion": {
+            "type": "string",
+            "description": "Newest release the index allows for this build."
+          },
+          "nameKey": {
+            "type": "string",
+            "description": "i18n key of the display name."
+          },
+          "packageId": {
+            "type": "string",
+            "description": "Package id, for example `rox.team-tasks`."
+          },
+          "policy": {
+            "$ref": "#/components/schemas/ExtensionPolicyVerdict",
+            "description": "Team policy verdict for the caller (and requested profile, when given)."
+          },
+          "publisher": {
+            "type": "string",
+            "description": "Publisher id."
+          },
+          "revocationReason": {
+            "type": ["string", "null"],
+            "description": "Revocation reason code or message key when `revoked` is true."
+          },
+          "revoked": {
+            "type": "boolean",
+            "description": "Whether the latest release is revoked by the signed index."
+          },
+          "summaryKey": {
+            "type": "string",
+            "description": "i18n key of the one-line summary."
+          }
+        }
+      },
+      "ExtensionCatalogPage": {
+        "type": "object",
+        "description": "One page of catalog search.",
+        "required": ["items", "total", "shown"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionCatalogItem"
+            },
+            "description": "Matching items."
+          },
+          "shown": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Count of items in this page.",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Count of all matches.",
+            "minimum": 0
+          }
+        }
+      },
+      "ExtensionChange": {
+        "type": "object",
+        "description": "One requested change of a plan.",
+        "required": ["kind", "packageId"],
+        "properties": {
+          "capabilities": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "description": "Capabilities for `grant`."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ExtensionChangeKind",
+            "description": "What to do."
+          },
+          "packageId": {
+            "type": "string",
+            "description": "Package id."
+          },
+          "parts": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string"
+            },
+            "description": "Parts for `enable` and `disable`; absent means the whole package."
+          },
+          "settings": {
+            "type": ["object", "null"],
+            "description": "New setting values for `configure`; validated against the manifest by the service."
+          },
+          "version": {
+            "type": ["string", "null"],
+            "description": "Target release for `install` and `update`; absent means the newest allowed one."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExtensionChangeKind": {
+        "type": "string",
+        "description": "Kind of one requested change.",
+        "enum": [
+          "install",
+          "enable",
+          "disable",
+          "update",
+          "rollback",
+          "remove",
+          "configure",
+          "grant"
+        ]
+      },
+      "ExtensionCompatibilityVerdict": {
+        "type": "object",
+        "description": "Compatibility verdict of one release for the running Rox build.",
+        "required": ["ok"],
+        "properties": {
+          "code": {
+            "type": ["string", "null"],
+            "description": "Refusal code when incompatible, such as `sdk_too_old` or `platform_unsupported`."
+          },
+          "ok": {
+            "type": "boolean",
+            "description": "Whether this build can run the release."
+          }
+        }
+      },
+      "ExtensionConsentReceipt": {
+        "type": "object",
+        "description": "A stored consent row.",
+        "required": ["consentId", "expiresAt"],
+        "properties": {
+          "consentId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Consent row id."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "After this instant the consent is unusable."
+          }
+        }
+      },
+      "ExtensionConsentRequest": {
+        "type": "object",
+        "description": "Request body of the consent route; the plan id is in the path.",
+        "required": ["digest"],
+        "properties": {
+          "digest": {
+            "type": "string",
+            "description": "Digest from the plan route, as the person saw it."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExtensionConsentRequirement": {
+        "type": "string",
+        "description": "Whether applying the plan needs a stored consent first.",
+        "enum": ["not_required", "required"]
+      },
+      "ExtensionEffectiveIdentity": {
+        "type": "object",
+        "description": "Identity context of the caller's effective extension set (`GET /extensions/effective`).",
+        "required": ["userId", "profileId"],
+        "properties": {
+          "profileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Selected (or default) personal profile id."
+          },
+          "teamId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Active team id, when the caller belongs to a team with a profile."
+          },
+          "userId": {
+            "type": "string",
+            "description": "Signed-in user id."
+          }
+        }
+      },
+      "ExtensionEffectivePackage": {
+        "type": "object",
+        "description": "One enabled, policy-admitted package in the caller's effective set.",
+        "required": [
+          "id",
+          "version",
+          "installId",
+          "profileId",
+          "grantedCapabilities"
+        ],
+        "properties": {
+          "grantedCapabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Live granted capabilities admitted by team policy."
+          },
+          "id": {
+            "type": "string",
+            "description": "Package id."
+          },
+          "installId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Winning install id (team install wins over personal install)."
+          },
+          "profileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Profile holding the winning install."
+          },
+          "version": {
+            "type": "string",
+            "description": "Active release version."
+          }
+        }
+      },
+      "ExtensionEffectiveSet": {
+        "type": "object",
+        "description": "The caller's server-resolved effective set (contract 6.2 & 6.5): team installs win over personal installs,\nand packages denied by team policy are excluded.",
+        "required": ["identity", "packages"],
+        "properties": {
+          "identity": {
+            "$ref": "#/components/schemas/ExtensionEffectiveIdentity",
+            "description": "Identity the effective set was resolved for."
+          },
+          "packages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionEffectivePackage"
+            },
+            "description": "Enabled, policy-admitted packages sorted by package id."
+          }
+        }
+      },
+      "ExtensionErrorCode": {
+        "type": "string",
+        "description": "Closed management error vocabulary; a subset of contract 6.6 with identical snake-case names.\nManifest and set codes that only block a plan travel inside `Plan.effect.blockedBy` instead.",
+        "enum": [
+          "not_found",
+          "forbidden",
+          "policy_denied",
+          "program_cannot_consent",
+          "consent_missing",
+          "catalog_stale",
+          "catalog_untrusted",
+          "unknown_package",
+          "release_unknown",
+          "release_revoked",
+          "release_not_bundled",
+          "integrity_failed",
+          "plan_stale",
+          "plan_expired",
+          "idempotency_key_reused",
+          "operation_in_progress",
+          "too_late",
+          "has_dependents",
+          "not_installed",
+          "no_previous_version",
+          "dependency_missing",
+          "dependency_version_out_of_range",
+          "dependency_cycle",
+          "conflict_declared",
+          "capability_unknown",
+          "capability_unavailable",
+          "sdk_too_old",
+          "sdk_too_new",
+          "rox_too_old",
+          "rox_too_new",
+          "platform_unsupported",
+          "invalid_input",
+          "cancelled",
+          "host_unavailable"
+        ]
+      },
+      "ExtensionFailure": {
+        "type": "object",
+        "description": "Sanitized failure body. Never contains request values, ids or message text.",
+        "required": ["code"],
+        "properties": {
+          "code": {
+            "$ref": "#/components/schemas/ExtensionErrorCode",
+            "description": "Machine-readable code; the web client maps it to `error_<code>`."
+          }
+        }
+      },
+      "ExtensionHealthStatus": {
+        "type": "string",
+        "description": "Health status of one install.",
+        "enum": ["ok", "degraded", "failed"]
+      },
+      "ExtensionInstallHealth": {
+        "type": "object",
+        "description": "Server health record of one install (contract 14). Codes only.",
+        "required": [
+          "installId",
+          "packageId",
+          "state",
+          "enabled",
+          "restartPending",
+          "status",
+          "registrations",
+          "leases",
+          "policy"
+        ],
+        "properties": {
+          "activeVersion": {
+            "type": ["string", "null"],
+            "description": "Active release."
+          },
+          "availableUpdate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExtensionUpdateAvailability",
+                "description": "Newer release available in the catalog, with compatibility and permission-widening flags."
+              }
+            ]
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Enabled flag."
+          },
+          "installId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Install id."
+          },
+          "lastError": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExtensionLastError",
+                "description": "Last error."
+              }
+            ]
+          },
+          "lastOperation": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ExtensionLastOperation",
+                "description": "Last operation."
+              }
+            ]
+          },
+          "leases": {
+            "$ref": "#/components/schemas/ExtensionLeaseCounts",
+            "description": "Lease counts."
+          },
+          "packageId": {
+            "type": "string",
+            "description": "Package id."
+          },
+          "policy": {
+            "$ref": "#/components/schemas/ExtensionPolicyVerdict",
+            "description": "Team policy verdict for this package in the profile."
+          },
+          "previousVersion": {
+            "type": ["string", "null"],
+            "description": "Previous release, the rollback target."
+          },
+          "registrations": {
+            "$ref": "#/components/schemas/ExtensionRegistrationCounts",
+            "description": "Server registration counts."
+          },
+          "restartPending": {
+            "$ref": "#/components/schemas/ExtensionRestartScope",
+            "description": "Restart need."
+          },
+          "state": {
+            "type": "string",
+            "description": "Durable row state: `installing`, `installed`, `needs_attention`, `removing`, `removed`."
+          },
+          "status": {
+            "$ref": "#/components/schemas/ExtensionHealthStatus",
+            "description": "Health status."
+          }
+        }
+      },
+      "ExtensionLastError": {
+        "type": "object",
+        "description": "Last error of an install.",
+        "required": ["code", "at"],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened."
+          },
+          "code": {
+            "type": "string",
+            "description": "Error code."
+          }
+        }
+      },
+      "ExtensionLastOperation": {
+        "type": "object",
+        "description": "Last operation of an install.",
+        "required": ["operationId", "phase"],
+        "properties": {
+          "code": {
+            "type": ["string", "null"],
+            "description": "Error code, when it failed."
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Operation id."
+          },
+          "phase": {
+            "type": "string",
+            "description": "Phase name from contract 6.4."
+          }
+        }
+      },
+      "ExtensionLeaseCounts": {
+        "type": "object",
+        "description": "Lease counts of an install.",
+        "required": ["active", "cleanupDue"],
+        "properties": {
+          "active": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Active leases.",
+            "minimum": 0
+          },
+          "cleanupDue": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Leases whose cleanup is due.",
+            "minimum": 0
+          }
+        }
+      },
+      "ExtensionPackageDetail": {
+        "type": "object",
+        "description": "Package card.",
+        "required": [
+          "item",
+          "bundledVersions",
+          "releases",
+          "parts",
+          "permissions",
+          "dependencies"
+        ],
+        "properties": {
+          "bundledVersions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Releases contained in this build, newest first (at most two, lead decision 2)."
+          },
+          "dependencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Package ids the release depends on."
+          },
+          "item": {
+            "$ref": "#/components/schemas/ExtensionCatalogItem",
+            "description": "Catalog row."
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionPart"
+            },
+            "description": "Parts of the latest release."
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionPermissionRequirement"
+            },
+            "description": "Capabilities of the latest release."
+          },
+          "releases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionReleaseSummary"
+            },
+            "description": "Metadata for each bundled release (`publishedAt`, `contentHash`, `revoked`, `revocationReason`)."
+          }
+        }
+      },
+      "ExtensionPart": {
+        "type": "object",
+        "description": "A separately enabled group of contributions.",
+        "required": ["id", "nameKey", "enabled"],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether the part is enabled in the requested profile."
+          },
+          "id": {
+            "type": "string",
+            "description": "Part id from the manifest."
+          },
+          "nameKey": {
+            "type": "string",
+            "description": "i18n key of the part name."
+          }
+        }
+      },
+      "ExtensionPermission": {
+        "type": "object",
+        "description": "Live grant of one install.",
+        "required": [
+          "installId",
+          "packageId",
+          "capability",
+          "scope",
+          "audience",
+          "grantedForVersion",
+          "grantedAt"
+        ],
+        "properties": {
+          "audience": {
+            "type": "string",
+            "description": "`self` or `team`."
+          },
+          "capability": {
+            "type": "string",
+            "description": "Capability name."
+          },
+          "expiresAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "Expiry, when the grant is time-limited."
+          },
+          "grantedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Grant time."
+          },
+          "grantedForVersion": {
+            "type": "string",
+            "description": "Release the grant was made for."
+          },
+          "installId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Install id."
+          },
+          "packageId": {
+            "type": "string",
+            "description": "Package id."
+          },
+          "scope": {
+            "type": "string",
+            "description": "Scope string."
+          }
+        }
+      },
+      "ExtensionPermissionDelta": {
+        "type": "object",
+        "description": "A capability added or removed by a plan.",
+        "required": ["packageId", "capability", "scope"],
+        "properties": {
+          "capability": {
+            "type": "string",
+            "description": "Capability name."
+          },
+          "packageId": {
+            "type": "string",
+            "description": "Package id."
+          },
+          "scope": {
+            "type": "string",
+            "description": "Scope string."
+          }
+        }
+      },
+      "ExtensionPermissionRequirement": {
+        "type": "object",
+        "description": "A capability a release requests, with its state in the requested profile.",
+        "required": ["capability", "scope", "reasonKey", "granted"],
+        "properties": {
+          "capability": {
+            "type": "string",
+            "description": "Capability name from the closed vocabulary."
+          },
+          "granted": {
+            "type": "boolean",
+            "description": "Whether a live grant exists in the requested profile; false without a profile."
+          },
+          "reasonKey": {
+            "type": "string",
+            "description": "i18n key of the reason text the manifest gives."
+          },
+          "scope": {
+            "type": "string",
+            "description": "Scope string from the manifest."
+          }
+        }
+      },
+      "ExtensionPlan": {
+        "type": "object",
+        "description": "A stored plan. It changes no profile row.",
+        "required": [
+          "planId",
+          "profileId",
+          "digest",
+          "changes",
+          "effect",
+          "consent",
+          "expiresAt"
+        ],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionChange"
+            },
+            "description": "Changes as normalized by the service."
+          },
+          "consent": {
+            "$ref": "#/components/schemas/ExtensionConsentRequirement",
+            "description": "Whether a consent row is needed before apply."
+          },
+          "digest": {
+            "type": "string",
+            "description": "Digest the caller sends back with consent and apply."
+          },
+          "effect": {
+            "$ref": "#/components/schemas/ExtensionPlanEffect",
+            "description": "Effects."
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "After this instant consent and apply answer `plan_expired`."
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Operation row id; the service mints it."
+          },
+          "profileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Profile the plan targets."
+          }
+        }
+      },
+      "ExtensionPlanConfirmation": {
+        "type": "object",
+        "description": "Request body of consent and of every apply route: the plan and the digest the person saw.",
+        "required": ["planId", "digest"],
+        "properties": {
+          "digest": {
+            "type": "string",
+            "description": "Digest from the plan route."
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Plan id from the plan route."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExtensionPlanEffect": {
+        "type": "object",
+        "description": "Effects of a plan (contract 6.5).",
+        "required": [
+          "newDependencies",
+          "dependentsAffected",
+          "permissionsAdded",
+          "permissionsRemoved",
+          "widens",
+          "blastRadius",
+          "restart",
+          "removalConsequences",
+          "policyDecisions",
+          "blockedBy"
+        ],
+        "properties": {
+          "blastRadius": {
+            "$ref": "#/components/schemas/ExtensionBlastRadius",
+            "description": "Who the plan touches."
+          },
+          "blockedBy": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionBlocker"
+            },
+            "description": "Reasons the plan cannot apply; empty when it can."
+          },
+          "dependentsAffected": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Installed packages that depend on a changed one."
+          },
+          "newDependencies": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Packages the plan installs as dependencies."
+          },
+          "permissionsAdded": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionPermissionDelta"
+            },
+            "description": "Capabilities the plan adds."
+          },
+          "permissionsRemoved": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionPermissionDelta"
+            },
+            "description": "Capabilities the plan removes."
+          },
+          "policyDecisions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Team policy decision codes."
+          },
+          "removalConsequences": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Codes such as `listeners_removed`, `data_kept`."
+          },
+          "restart": {
+            "$ref": "#/components/schemas/ExtensionRestartScope",
+            "description": "Restart need after apply."
+          },
+          "widens": {
+            "type": "boolean",
+            "description": "Whether the plan widens permissions."
+          }
+        }
+      },
+      "ExtensionPlanRequest": {
+        "type": "object",
+        "description": "Request body of the plan route.",
+        "required": ["changes"],
+        "properties": {
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ExtensionChange"
+            },
+            "description": "One to 16 changes."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExtensionPolicyVerdict": {
+        "type": "object",
+        "description": "Team policy verdict for one package in the caller's context.",
+        "required": ["allowed"],
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "description": "Whether team policy allows the package."
+          },
+          "code": {
+            "type": ["string", "null"],
+            "description": "Refusal code when disallowed, such as `policy_denied`."
+          }
+        }
+      },
+      "ExtensionProfile": {
+        "type": "object",
+        "description": "A profile visible to the caller.",
+        "required": [
+          "profileId",
+          "kind",
+          "name",
+          "isDefault",
+          "selected",
+          "canManage",
+          "revision",
+          "installs",
+          "enabledInstalls"
+        ],
+        "properties": {
+          "canManage": {
+            "type": "boolean",
+            "description": "Whether the caller may change it: owner of a personal profile, team `Admin` or `Owner`."
+          },
+          "enabledInstalls": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of live enabled installs.",
+            "minimum": 0
+          },
+          "installs": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of live installs.",
+            "minimum": 0
+          },
+          "isDefault": {
+            "type": "boolean",
+            "description": "Whether this is the user's default personal profile."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ExtensionProfileKind",
+            "description": "Owner kind."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name the owner chose."
+          },
+          "profileId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Profile id."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Profile revision; a plan records it and goes stale when it moves."
+          },
+          "selected": {
+            "type": "boolean",
+            "description": "Whether the caller's sessions use this personal profile now."
+          },
+          "teamId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Team id of a team profile; absent for a personal profile."
+          }
+        }
+      },
+      "ExtensionProfileKind": {
+        "type": "string",
+        "description": "Owner kind of a profile.",
+        "enum": ["personal", "team"]
+      },
+      "ExtensionRegistrationCounts": {
+        "type": "object",
+        "description": "Server registration counts of an install.",
+        "required": [
+          "agentTools",
+          "serverEventHandlers",
+          "backgroundTasks",
+          "executorAdapters"
+        ],
+        "properties": {
+          "agentTools": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Agent tools.",
+            "minimum": 0
+          },
+          "backgroundTasks": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Background tasks.",
+            "minimum": 0
+          },
+          "executorAdapters": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Executor adapters.",
+            "minimum": 0
+          },
+          "serverEventHandlers": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Server event handlers.",
+            "minimum": 0
+          }
+        }
+      },
+      "ExtensionReleaseSummary": {
+        "type": "object",
+        "description": "Metadata of one bundled release of a package.",
+        "required": ["version", "contentHash", "revoked"],
+        "properties": {
+          "contentHash": {
+            "type": "string",
+            "description": "Content hash from the signed release metadata."
+          },
+          "publishedAt": {
+            "type": ["string", "null"],
+            "format": "date-time",
+            "description": "When the signed index published this release."
+          },
+          "revocationReason": {
+            "type": ["string", "null"],
+            "description": "Revocation reason code or message key when `revoked` is true."
+          },
+          "revoked": {
+            "type": "boolean",
+            "description": "Whether the signed index revoked this release."
+          },
+          "version": {
+            "type": "string",
+            "description": "Release version."
+          }
+        }
+      },
+      "ExtensionRestartScope": {
+        "type": "string",
+        "description": "Restart need after apply.",
+        "enum": ["none", "client_reload", "agent_session", "computer"]
+      },
+      "ExtensionRevokeOutcome": {
+        "type": "object",
+        "description": "Result of a revoke.",
+        "required": [
+          "operationId",
+          "revoked",
+          "stoppedLeases",
+          "deactivatedParts"
+        ],
+        "properties": {
+          "deactivatedParts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Parts deactivated because they need a revoked capability."
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Operation id."
+          },
+          "revoked": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Capabilities whose grants got `revoked_at`."
+          },
+          "stoppedLeases": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Leases moved to `stopping`.",
+            "minimum": 0
+          }
+        }
+      },
+      "ExtensionRevokeRequest": {
+        "type": "object",
+        "description": "Request body of the revoke route.",
+        "required": ["operationId", "capabilities"],
+        "properties": {
+          "capabilities": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "One to 64 capability names."
+          },
+          "operationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Caller-minted idempotency key; the same id with another body gives `idempotency_key_reused`."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ExtensionUpdateAvailability": {
+        "type": "object",
+        "description": "Update available for an installed package, relative to its live grants.",
+        "required": ["version", "compatible", "widens"],
+        "properties": {
+          "compatible": {
+            "type": "boolean",
+            "description": "Whether the newer release is compatible with this Rox build and not revoked."
+          },
+          "version": {
+            "type": "string",
+            "description": "Newer bundled release version."
+          },
+          "widens": {
+            "type": "boolean",
+            "description": "Whether updating to this release adds permissions not yet granted on the install."
           }
         }
       },
@@ -57685,6 +61341,7 @@
           "doc",
           "pptx",
           "xlsx",
+          "eml",
           "db",
           "sqlite",
           "sqlite3",
@@ -61354,6 +65011,11 @@
           }
         }
       },
+      "InboxState": {
+        "type": "string",
+        "description": "Inbox triage lifecycle state for a KB record.",
+        "enum": ["inbox", "filed", "archived"]
+      },
       "InferColumnTypeOutcome": {
         "type": "object",
         "description": "Settled schema and the version against which its first value can be written.",
@@ -61979,6 +65641,776 @@
           }
         }
       },
+      "KbBootstrapResponse": {
+        "type": "object",
+        "description": "Workspace bootstrap payload returning databases, groups, Smart Groups, and Inbox count.",
+        "required": [
+          "defaultDatabaseId",
+          "inboxCount",
+          "databases",
+          "groups",
+          "smartGroups"
+        ],
+        "properties": {
+          "databases": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbDatabase"
+            },
+            "description": "Accessible KB databases."
+          },
+          "defaultDatabaseId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Caller's default Universal Inbox database ID."
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbGroup"
+            },
+            "description": "Accessible KB groups across those databases."
+          },
+          "inboxCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Count of accessible records currently in `inbox` state."
+          },
+          "smartGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbSmartGroup"
+            },
+            "description": "Accessible KB Smart Groups with live batched counts."
+          }
+        }
+      },
+      "KbDatabase": {
+        "type": "object",
+        "description": "A Knowledge Base container backed by a root `\"Project\"`.",
+        "required": [
+          "id",
+          "userId",
+          "rootProjectId",
+          "name",
+          "description",
+          "isDefaultInbox",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation timestamp."
+          },
+          "description": {
+            "type": "string",
+            "description": "Optional description."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Sidecar `kb_databases.id` (UUIDv7)."
+          },
+          "isDefaultInbox": {
+            "type": "boolean",
+            "description": "Whether this database is the user's Universal Inbox database."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name."
+          },
+          "rootProjectId": {
+            "type": "string",
+            "description": "Root `\"Project\".\"id\"` anchored 1:1 to this database."
+          },
+          "teamId": {
+            "type": ["string", "null"],
+            "description": "Optional owning team ID."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last update timestamp."
+          },
+          "userId": {
+            "type": "string",
+            "description": "Creator user ID."
+          }
+        }
+      },
+      "KbGroup": {
+        "type": "object",
+        "description": "A nested Group folder inside a Knowledge Base, backed by `\"Project\"`.",
+        "required": [
+          "projectId",
+          "kbDatabaseId",
+          "name",
+          "isInboxGroup",
+          "recordCount",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation timestamp."
+          },
+          "icon": {
+            "type": ["string", "null"],
+            "description": "Optional icon identifier."
+          },
+          "isInboxGroup": {
+            "type": "boolean",
+            "description": "True if this group represents the Inbox holding area."
+          },
+          "kbDatabaseId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Owning `kb_databases.id`."
+          },
+          "name": {
+            "type": "string",
+            "description": "Group name."
+          },
+          "parentProjectId": {
+            "type": ["string", "null"],
+            "description": "Parent `\"Project\".\"parentId\"`."
+          },
+          "projectId": {
+            "type": "string",
+            "description": "`\"Project\".\"id\"`."
+          },
+          "recordCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Count of non-deleted KB records currently filed in this group."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last update timestamp."
+          }
+        }
+      },
+      "KbLink": {
+        "type": "object",
+        "description": "Bidirectional `@link` neighbor from `comms_entity_mentions`.",
+        "required": ["entityType", "entityId", "name"],
+        "properties": {
+          "entityId": {
+            "type": "string",
+            "description": "Referenced entity ID."
+          },
+          "entityType": {
+            "type": "string",
+            "description": "Entity type (`document`, `channel`, `task`, etc.)."
+          },
+          "fileType": {
+            "type": ["string", "null"],
+            "description": "Optional file type if the linked entity is a document."
+          },
+          "name": {
+            "type": "string",
+            "description": "Display title of the linked entity."
+          },
+          "uri": {
+            "type": ["string", "null"],
+            "description": "Canonical `rox://kb/<id>` URI when the target is a document."
+          }
+        }
+      },
+      "KbRecordDetail": {
+        "type": "object",
+        "description": "Full Knowledge Base record detail returned by `GET /kb/v1/records/{id}` and `kb_get`.",
+        "required": [
+          "id",
+          "uri",
+          "kbDatabaseId",
+          "name",
+          "fileType",
+          "inboxState",
+          "captureSource",
+          "sourceMeta",
+          "byteSize",
+          "extractedText",
+          "tags",
+          "inboundLinks",
+          "outboundLinks",
+          "seeAlso",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "byteSize": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Payload size in bytes."
+          },
+          "captureSource": {
+            "$ref": "#/components/schemas/CaptureSource",
+            "description": "Capture source."
+          },
+          "contentSha256": {
+            "type": ["string", "null"],
+            "description": "SHA-256 hex digest of captured bytes/text."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation timestamp."
+          },
+          "emlHeaders": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/EmlParsedHeaders",
+                "description": "Parsed `.eml` headers and body when `file_type == \"eml\"`."
+              }
+            ]
+          },
+          "extractedText": {
+            "type": "string",
+            "description": "Synchronously extracted plain text."
+          },
+          "fileType": {
+            "type": "string",
+            "description": "Normalized file type."
+          },
+          "groupId": {
+            "type": ["string", "null"],
+            "description": "Group `\"Project\".\"id\"` if filed."
+          },
+          "groupName": {
+            "type": ["string", "null"],
+            "description": "Group name if filed."
+          },
+          "id": {
+            "type": "string",
+            "description": "`\"Document\".\"id\"`."
+          },
+          "inboundLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbLink"
+            },
+            "description": "Accessible entities referencing this record (`Backlinks`)."
+          },
+          "inboxState": {
+            "$ref": "#/components/schemas/InboxState",
+            "description": "Inbox triage state."
+          },
+          "kbDatabaseId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Owning KB database ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "Title / filename."
+          },
+          "outboundLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbLink"
+            },
+            "description": "Accessible entities referenced by this record."
+          },
+          "seeAlso": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbSeeAlsoItem"
+            },
+            "description": "Top 10 ranked related KB records."
+          },
+          "sourceMeta": {
+            "description": "Structured provenance metadata (`png` dimensions, clipper metadata, etc.)."
+          },
+          "sourceUrl": {
+            "type": ["string", "null"],
+            "description": "Origin URL when captured from the web."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbTag"
+            },
+            "description": "Applied tags."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last update timestamp."
+          },
+          "uri": {
+            "type": "string",
+            "description": "Canonical `rox://kb/<id>` URI."
+          }
+        }
+      },
+      "KbRecordSummary": {
+        "type": "object",
+        "description": "Condensed KB record row returned in search, Inbox, and Smart Group lists.",
+        "required": [
+          "id",
+          "uri",
+          "kbDatabaseId",
+          "name",
+          "fileType",
+          "inboxState",
+          "captureSource",
+          "byteSize",
+          "snippet",
+          "rank",
+          "tags",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "byteSize": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Raw byte length of captured payload."
+          },
+          "captureSource": {
+            "$ref": "#/components/schemas/CaptureSource",
+            "description": "Capture source."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation timestamp."
+          },
+          "fileType": {
+            "type": "string",
+            "description": "Normalized file extension (`pdf`, `md`, `png`, `eml`, `txt`, etc.)."
+          },
+          "groupId": {
+            "type": ["string", "null"],
+            "description": "Current Group `\"Project\".\"id\"` when filed or scoped."
+          },
+          "groupName": {
+            "type": ["string", "null"],
+            "description": "Current Group name."
+          },
+          "id": {
+            "type": "string",
+            "description": "`\"Document\".\"id\"`."
+          },
+          "inboxState": {
+            "$ref": "#/components/schemas/InboxState",
+            "description": "Inbox triage state."
+          },
+          "kbDatabaseId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Owning KB database ID."
+          },
+          "name": {
+            "type": "string",
+            "description": "Record title / filename."
+          },
+          "rank": {
+            "type": "number",
+            "format": "double",
+            "description": "Deterministic relevance score in `0.0..=1.0`."
+          },
+          "snippet": {
+            "type": "string",
+            "description": "Short preview snippet from extracted text."
+          },
+          "sourceUrl": {
+            "type": ["string", "null"],
+            "description": "Optional origin URL (Web Clipper)."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbTag"
+            },
+            "description": "Applied tags."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last update timestamp."
+          },
+          "uri": {
+            "type": "string",
+            "description": "Canonical item link (`rox://kb/<id>`)."
+          }
+        }
+      },
+      "KbSearchQuery": {
+        "type": "object",
+        "description": "Query parameters for `POST /kb/v1/search`.",
+        "properties": {
+          "cursor": {
+            "type": ["string", "null"],
+            "description": "Opaque offset cursor."
+          },
+          "databaseId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional KB database scope."
+          },
+          "fileTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional normalized file extension filters."
+          },
+          "groupId": {
+            "type": ["string", "null"],
+            "description": "Optional Group `\"Project\".\"id\"` scope."
+          },
+          "inboxState": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InboxState",
+                "description": "Optional inbox state filter."
+              }
+            ]
+          },
+          "limit": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "Page size (`1..=100`, default `25`)."
+          },
+          "query": {
+            "type": ["string", "null"],
+            "description": "Free-text query string."
+          },
+          "queryEmbedding": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "number",
+              "format": "float"
+            },
+            "description": "Optional 1536-dim query embedding for hybrid cosine rerank."
+          },
+          "sort": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/KbSortField",
+                "description": "Sort column."
+              }
+            ]
+          },
+          "sortDirection": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SortDirection",
+                "description": "Sort direction."
+              }
+            ]
+          },
+          "tagNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Optional case-insensitive tag name filters."
+          },
+          "tagOptionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Optional explicit tag option UUID filters."
+          }
+        }
+      },
+      "KbSearchResult": {
+        "type": "object",
+        "description": "Paginated KB search result.",
+        "required": ["items", "totalCount"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbRecordSummary"
+            },
+            "description": "Matched records ordered by `sort` and `sort_direction`."
+          },
+          "nextCursor": {
+            "type": ["string", "null"],
+            "description": "Opaque offset cursor for the next page, if any."
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total accessible matching count."
+          }
+        }
+      },
+      "KbSeeAlsoItem": {
+        "type": "object",
+        "description": "Ranked related record surfaced in the `See Also` inspector tab.",
+        "required": ["id", "uri", "name", "fileType", "rank", "tags"],
+        "properties": {
+          "fileType": {
+            "type": "string",
+            "description": "Document file type."
+          },
+          "groupId": {
+            "type": ["string", "null"],
+            "description": "Group `\"Project\".\"id\"` if filed."
+          },
+          "groupName": {
+            "type": ["string", "null"],
+            "description": "Group name if filed."
+          },
+          "id": {
+            "type": "string",
+            "description": "Related `\"Document\".\"id\"`."
+          },
+          "name": {
+            "type": "string",
+            "description": "Document title."
+          },
+          "rank": {
+            "type": "number",
+            "format": "double",
+            "description": "Similarity rank in `0.0..=1.0`."
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbTag"
+            },
+            "description": "Shared/record tags."
+          },
+          "uri": {
+            "type": "string",
+            "description": "Canonical `rox://kb/<id>` URI."
+          }
+        }
+      },
+      "KbSmartGroup": {
+        "type": "object",
+        "description": "A saved Smart Group backed by `public.saved_view`.",
+        "required": [
+          "id",
+          "name",
+          "userId",
+          "revision",
+          "config",
+          "matchCount",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "config": {
+            "$ref": "#/components/schemas/KbSmartGroupConfig",
+            "description": "Parsed Smart Group configuration."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Creation timestamp."
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "`saved_view.id`."
+          },
+          "matchCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Live accessible record count matching this Smart Group."
+          },
+          "name": {
+            "type": "string",
+            "description": "Smart Group display name."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Optimistic revision number."
+          },
+          "sharedTeamId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Optional shared team ID."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Last update timestamp."
+          },
+          "userId": {
+            "type": "string",
+            "description": "Owner user ID."
+          }
+        }
+      },
+      "KbSmartGroupConfig": {
+        "type": "object",
+        "description": "Persisted configuration stored in `saved_view.config` for KB Smart Groups.",
+        "required": ["kind", "version"],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "description": "Must be `\"kb_smart_group\"`."
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Result page size (clamped to `1..=100`, default `25`)."
+          },
+          "predicate": {
+            "$ref": "#/components/schemas/KbSmartGroupPredicate",
+            "description": "Filter predicate."
+          },
+          "sort": {
+            "$ref": "#/components/schemas/KbSortField",
+            "description": "Sort column."
+          },
+          "sortDirection": {
+            "$ref": "#/components/schemas/SortDirection",
+            "description": "Sort direction."
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Schema version (`1`)."
+          }
+        }
+      },
+      "KbSmartGroupPredicate": {
+        "type": "object",
+        "description": "Filter predicate stored inside a KB Smart Group (`saved_view.config`).",
+        "properties": {
+          "databaseId": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Restrict to a specific KB database."
+          },
+          "fileTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Restrict to file extensions (e.g., `[\"pdf\", \"eml\"]`)."
+          },
+          "groupId": {
+            "type": ["string", "null"],
+            "description": "Restrict to a specific Group `\"Project\".\"id\"`."
+          },
+          "inboxState": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InboxState",
+                "description": "Restrict to an inbox triage state."
+              }
+            ]
+          },
+          "query": {
+            "type": ["string", "null"],
+            "description": "Optional full-text query string."
+          },
+          "tagNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Restrict to tag names (case-insensitive, e.g., `[\"research\"]`)."
+          },
+          "tagOptionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Restrict to explicit tag option UUIDs."
+          }
+        }
+      },
+      "KbSmartGroupRunResult": {
+        "type": "object",
+        "description": "Paginated Smart Group execution result.",
+        "required": ["smartGroup", "items", "totalCount"],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbRecordSummary"
+            },
+            "description": "Matched records ordered per the Smart Group configuration."
+          },
+          "nextCursor": {
+            "type": ["string", "null"],
+            "description": "Opaque offset cursor for the next page, if any."
+          },
+          "smartGroup": {
+            "$ref": "#/components/schemas/KbSmartGroup",
+            "description": "Executed Smart Group definition."
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Total accessible matching count."
+          }
+        }
+      },
+      "KbSortField": {
+        "type": "string",
+        "description": "Sort column for KB search and Smart Group execution.",
+        "enum": ["rank", "updated_at", "created_at", "name"]
+      },
+      "KbTag": {
+        "type": "object",
+        "description": "A tag applied to a KB record via `properties` Tag Sets.",
+        "required": ["optionId", "name"],
+        "properties": {
+          "color": {
+            "type": ["string", "null"],
+            "description": "Optional hex color (`#RRGGBB`)."
+          },
+          "name": {
+            "type": "string",
+            "description": "Human-readable tag name (`property_options.string_value`)."
+          },
+          "optionId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "`property_options.id`."
+          }
+        }
+      },
+      "KbTagsResponse": {
+        "type": "object",
+        "description": "Response wrapper for tag update endpoint.",
+        "required": ["tags"],
+        "properties": {
+          "tags": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/KbTag"
+            },
+            "description": "Current tags applied to the record."
+          }
+        }
+      },
       "KeySegment": {
         "type": "string",
         "description": "Single safe source folder/key segment; never a path or authorization proof."
@@ -62419,7 +66851,7 @@
           },
           "userId": {
             "type": ["string", "null"],
-            "description": "Macro account identifier, if this is a user."
+            "description": "Rox account identifier, if this is a user."
           }
         }
       },
@@ -62713,9 +67145,6 @@
             "minimum": 0
           }
         }
-      },
-      "RoxUserIdStr": {
-        "type": "string"
       },
       "MailReceivedMetadata": {
         "type": "object",
@@ -64143,6 +68572,11 @@
           "created_at"
         ],
         "properties": {
+          "acting_session_id": {
+            "type": ["string", "null"],
+            "format": "uuid",
+            "description": "Agent session that posted this message (when sent by an agent),\npropagated into `agent_session_source.acting_session_id` (v0.2 lineage writer)."
+          },
           "attachments": {
             "type": "array",
             "items": {
@@ -64152,7 +68586,7 @@
           },
           "content": {
             "type": "string",
-            "description": "Macro Markdown body."
+            "description": "Rox Markdown body."
           },
           "created_at": {
             "type": "string",
@@ -73220,6 +77654,9 @@
         ],
         "description": "What happened to a table's rows."
       },
+      "RoxUserIdStr": {
+        "type": "string"
+      },
       "RunPatch": {
         "type": "object",
         "description": "Character formatting changes (`None` = leave unchanged).",
@@ -73313,6 +77750,21 @@
           }
         },
         "additionalProperties": false
+      },
+      "RunSmartGroupRequest": {
+        "type": "object",
+        "description": "Optional body for running a Smart Group with pagination overrides.",
+        "properties": {
+          "cursor": {
+            "type": ["string", "null"],
+            "description": "Optional pagination cursor."
+          },
+          "limit": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "Optional page size override (`1..=100`, defaults to Smart Group's limit or 25)."
+          }
+        }
       },
       "RunningTimer": {
         "type": "object",
@@ -79855,6 +84307,11 @@
         "description": "How multiple `tag_option_ids` combine when filtering.",
         "enum": ["any", "all"]
       },
+      "TagScope": {
+        "type": "string",
+        "description": "Tag Set scope for applying tags to KB records.",
+        "enum": ["user", "team"]
+      },
       "TakenId": {
         "oneOf": [
           {
@@ -82451,6 +86908,126 @@
           }
         }
       },
+      "UpdateKbRecordCommand": {
+        "type": "object",
+        "description": "Command to update, rename, or file/move a KB record.",
+        "properties": {
+          "clearGroup": {
+            "type": "boolean",
+            "description": "Move back to database root / unfiled Inbox when true."
+          },
+          "content": {
+            "type": ["string", "null"],
+            "description": "Updated text body (re-extracts `@links` and updates `search_tsv`)."
+          },
+          "groupId": {
+            "type": ["string", "null"],
+            "description": "Destination Group `\"Project\".\"id\"` (`Some(\"\")` or explicit null handled via `clear_group`)."
+          },
+          "inboxState": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/InboxState",
+                "description": "Updated inbox triage state."
+              }
+            ]
+          },
+          "name": {
+            "type": ["string", "null"],
+            "description": "New title / name."
+          }
+        }
+      },
+      "UpdateKbRecordTagsCommand": {
+        "type": "object",
+        "description": "Command to add or remove tags on a KB record.",
+        "properties": {
+          "add": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tag names to add (auto-created in the selected Tag Set if missing)."
+          },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Tag names to remove (case-insensitive)."
+          },
+          "scope": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/TagScope",
+                "description": "Tag Set scope (`user` by default, or `team`)."
+              }
+            ]
+          },
+          "setOptionIds": {
+            "type": ["array", "null"],
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Explicit `property_options.id` UUIDs to replace or add."
+          }
+        }
+      },
+      "UpdateKbSmartGroupCommand": {
+        "type": "object",
+        "description": "Command to update an existing KB Smart Group.",
+        "properties": {
+          "limit": {
+            "type": ["integer", "null"],
+            "format": "int64",
+            "description": "Optional limit (`1..=100`)."
+          },
+          "name": {
+            "type": ["string", "null"],
+            "description": "Optional new name."
+          },
+          "predicate": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/KbSmartGroupPredicate",
+                "description": "Optional replacement predicate."
+              }
+            ]
+          },
+          "sort": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/KbSortField",
+                "description": "Optional sort column."
+              }
+            ]
+          },
+          "sortDirection": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/SortDirection",
+                "description": "Optional sort direction."
+              }
+            ]
+          }
+        }
+      },
       "UpdateMeetingRequest": {
         "type": "object",
         "description": "Changes to a meeting's title or scheduled time; omitted values stay unchanged.",
@@ -84466,7 +89043,7 @@
   "tags": [
     {
       "name": "macro cloud storage service",
-      "description": "Macro Cloud Storage Service"
+      "description": "Rox Cloud Storage Service"
     },
     {
       "name": "forms",

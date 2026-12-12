@@ -31,12 +31,12 @@ use frecency_core::services::FrecencyQueryServiceImpl;
 use frecency_outbound::postgres::FrecencyPgStorage;
 use image_generation_outbound::gemini::GeminiImageGenerator;
 use lexical_client::LexicalClient;
-use rox_env::Environment;
-use rox_env_var::{env_var, maybe_env_var};
 use notification_outbound::queue::SqsQueue;
 use notification_outbound::repository::DbNotificationRepository;
 use readonly_pool::ReadOnlyPool;
 use rootcause::compat::anyhow1::IntoAnyhow;
+use rox_env::Environment;
+use rox_env_var::{env_var, maybe_env_var};
 use search_service_client::SearchServiceClient;
 use secretsmanager_client::{SecretManager, SecretsManager};
 use service_urls::{
@@ -905,6 +905,7 @@ pub async fn build_tool_service_context_from_env(
             favorites_service,
             entity_access_service.clone(),
         ),
+        kb_tool_context: crate::tool_context::build_kb_tool_context(pool.clone()),
         initiative_tool_context,
         time_tracking_tool_context,
         team_tool_context: crate::tool_context::build_team_tool_context(pool.clone()),

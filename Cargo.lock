@@ -2342,6 +2342,7 @@ dependencies = [
  "item_filters",
  "jev_classifier_core",
  "jev_classifier_outbound",
+ "kb",
  "lexical_client",
  "lexical_mention_extractor",
  "memory_core",

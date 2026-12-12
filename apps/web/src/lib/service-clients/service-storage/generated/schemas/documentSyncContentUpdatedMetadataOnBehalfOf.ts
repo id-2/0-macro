@@ -6,5 +6,4 @@
  */
 import type { RoxUserIdStr } from './roxUserIdStr';
 
-export type DocumentSyncContentUpdatedMetadataOnBehalfOf =
-  null | RoxUserIdStr;
+export type DocumentSyncContentUpdatedMetadataOnBehalfOf = null | RoxUserIdStr;
