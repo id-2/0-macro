@@ -1,4 +1,5 @@
 import { ImperativeDialogHost } from '@app/components/ui/components/ImperativeDialog';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { ChannelDirectoryProvider } from '@core/context/channels';
 import { staticChannelDirectory } from '@queries/channel/directory';
 import { directoryChannel } from '@queries/channel/tests/directory-channel';
@@ -10,7 +11,24 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import type { ComponentProps, ParentProps } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { promptLabelName } from './ChannelLabelNameDialog';
 import { promptSectionChannels } from './next/SectionChannelsDialog';
 import { promptSection } from './next/SectionDialog';

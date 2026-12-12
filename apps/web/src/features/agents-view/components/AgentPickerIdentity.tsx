@@ -1,3 +1,4 @@
+import { interfaceLanguage } from '@app/lib/i18n';
 import { AgentOfflineBadge } from '@core/component/AgentOfflineBadge';
 import { modelLabel } from '@core/component/AI/constant/model-label';
 import Check from '@icon/system/regular/check.svg';
@@ -44,7 +45,9 @@ export function AgentPickerIdentity(props: {
             <AgentOfflineBadge />
           </Show>
           <Show when={props.agent.poweredOff}>
-            <AgentOfflineBadge label="Powered off" />
+            <AgentOfflineBadge
+              label={interfaceLanguage() === 'en' ? 'Powered off' : 'Выключен'}
+            />
           </Show>
         </span>
         <span

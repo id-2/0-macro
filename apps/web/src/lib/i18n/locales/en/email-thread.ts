@@ -10,8 +10,8 @@ export default {
   markNotDone: 'Mark as not done',
   // Draft reply: Macro writes a reply to the latest message as a saved draft.
   draftReply: 'Draft reply',
-  draftInstruction: 'Tell Macro what to say, or press Enter to let it decide',
-  rewriteInstruction: 'How should Macro change it?',
+  draftInstruction: 'Tell Rox what to say, or press Enter to let it decide',
+  rewriteInstruction: 'How should Rox change it?',
   cancelDraftInstruction: 'Cancel',
   writingReply: 'Writing a reply…',
   draftReplyFailed: 'Failed to draft a reply',

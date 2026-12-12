@@ -1,13 +1,88 @@
 // SolidJS views for `rox.activity-board` (B14).
 
-import type { ComponentProps } from '@rox-one/extension-sdk';
-import { createSignal, For, type JSX, onCleanup, Show } from 'solid-js';
+import type { ComponentProps, Host, SessionSnapshot } from '@rox-one/extension-sdk';
 import {
+  createEffect,
+  createSignal,
+  For,
+  type JSX,
+  onCleanup,
+  Show,
+} from 'solid-js';
+import {
+  type ActivityCard,
+  applyBoardEvent,
+  type BoardColumn,
   type BoardState,
   computeFreshness,
   createBoardState,
   groupCardsByProject,
 } from './model';
+
+function hydrateColumn(status?: string): BoardColumn {
+  switch (status) {
+    case 'failed':
+    case 'error':
+      return 'failed';
+    case 'waiting':
+      return 'attention';
+    case 'done':
+    case 'completed':
+    case 'closed':
+    case 'idle':
+      return 'completed';
+    default:
+      return 'working';
+  }
+}
+
+async function hydrateBoardFromHost(host: Host, nowMs: number): Promise<void> {
+  if (host.context.signal.aborted || !host.permissions.has('sessions.read')) {
+    return;
+  }
+  const listFn = host.data?.sessions?.list;
+  if (!listFn) return;
+  try {
+    const sessions = await listFn({ limit: 50 });
+    if (host.context.signal.aborted || !Array.isArray(sessions)) return;
+    let changed = false;
+    for (const session of sessions) {
+      const extra = session as SessionSnapshot & {
+        model?: string;
+        modifiedAt?: string;
+      };
+      const seq =
+        (extra.modifiedAt ? Date.parse(extra.modifiedAt) : Number.NaN) || 1;
+      const rawTitle = session.ref.title ?? session.ref.id;
+      const card: ActivityCard = {
+        sessionId: session.ref.id,
+        projectId: session.taskId ?? 'workspace',
+        projectName: session.taskId ? session.taskId : 'Rox',
+        title:
+          host.context.locale === 'ru' && rawTitle === 'Agent Session'
+            ? 'Сессия агента'
+            : rawTitle,
+        executorId: extra.model ?? 'Rox',
+        executorHealth: session.status === 'failed' ? 'offline' : 'connected',
+        column: hydrateColumn(session.status),
+        sequence: Number.isFinite(seq) ? seq : 1,
+      };
+      if (
+        applyBoardEvent(
+          activeBoard,
+          `hydrate:${session.ref.id}:${card.sequence}:${card.column}`,
+          card,
+          nowMs
+        )
+      ) {
+        changed = true;
+      }
+    }
+    if (changed) notifyBoard();
+  } catch {
+    // Keep existing board state if host call is unavailable.
+  }
+}
 
 let activeBoard: BoardState = createBoardState();
 const listeners = new Set<() => void>();
@@ -33,6 +108,12 @@ export function ActivityBoardPanel(
 ): JSX.Element {
   const [tick, setTick] = createSignal(0);
   onCleanup(subscribeBoard(() => setTick((n) => n + 1)));
+  createEffect(() => {
+    hydrateBoardFromHost(
+      props.host,
+      props.nowMs ? props.nowMs() : Date.now()
+    ).catch(() => {});
+  });
   const staleAfter = () =>
     Number(props.host.settings.get<number>('stale-after-seconds') ?? 60);
   const freshness = () => {

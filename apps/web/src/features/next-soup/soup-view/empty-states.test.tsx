@@ -5,9 +5,26 @@
 import { emailTabSearchUpdate } from '@app/features/email-view/email-route';
 import type { SearchOperatorValues } from '@app/features/next-soup/core/search-operator-completions';
 import type { SearchOperatorLookup } from '@app/features/next-soup/core/search-operator-filters';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { EmptyState, shouldShowLoadError } from './empty-states';
 
 const LOOKUP: SearchOperatorLookup = {

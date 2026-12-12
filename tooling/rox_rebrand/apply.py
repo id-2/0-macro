@@ -33,6 +33,8 @@ from rules import (  # noqa: E402
     PROTECTED_PATH_PREFIXES,
     RENAMED_CRATE_BASES,
     SKIP_DIRS,
+    UPSTREAM_DEPLOY_CALLERS,
+    UPSTREAM_REUSABLE_DEPLOYS,
     UPSTREAM_WORKFLOWS_DISABLE_AUTO_TRIGGERS,
     map_crate_name,
     transform_identifier_token,
@@ -410,18 +412,49 @@ def rewrite_cargo_toml(text: str) -> str:
     return "".join(out)
 
 
-def neutralize_upstream_workflow(text: str) -> str:
-    """Replace automatic push/schedule/workflow_run triggers with manual workflow_dispatch only."""
-    # Preserve header comments, replace top-level `on:` block up to `permissions:`/`env:`/`concurrency:`/`defaults:`/`jobs:`
-    pattern = re.compile(
-        r"(?m)^on:\s*(?:\n(?:[ \t]+.*|[ \t]*))+(?=^(?:permissions|env|concurrency|defaults|jobs):)"
-    )
-    if pattern.search(text):
-        return pattern.sub("on:\n  workflow_dispatch: {}\n\n", text, count=1)
-    pattern_inline = re.compile(r"(?m)^on:\s*\[[^\]]*\]\s*$")
-    if pattern_inline.search(text):
-        return pattern_inline.sub("on:\n  workflow_dispatch: {}", text, count=1)
-    return text
+def neutralize_upstream_workflow(text: str, wf_name: str) -> str:
+    """Allow manual entry points and retain generated contracts only for their deploy jobs."""
+    if wf_name not in UPSTREAM_DEPLOY_CALLERS and ".github/workflows/" in text:
+        calls = re.finditer(
+            r"""(?:^|[\s,{])['"]?uses['"]?[ \t]*:\s*['"]?(?:\./|[\w.-]+/[\w.-]+/)\.github/workflows/([\w.-]+)""",
+            text,
+        )
+        for call in calls:
+            if call[1] in UPSTREAM_REUSABLE_DEPLOYS:
+                raise ValueError(f"{wf_name}: unreviewed caller of {call[1]}; deploys must be manual")
+
+    if wf_name not in UPSTREAM_WORKFLOWS_DISABLE_AUTO_TRIGGERS:
+        return text
+
+    # xtask emits top-level keys and two-space event blocks. Never copy an
+    # automatic event, even when it follows a workflow_call or workflow_dispatch.
+    on = re.search(r"""(?m)^(?:on|'on'|"on")[ \t]*:.*\n((?:(?:[ \t#].*)?\n)*)""", text)
+    if not on:
+        raise ValueError(f"{wf_name}: cannot locate generated workflow triggers")
+    body = text[on.end():]
+    if wf_name in UPSTREAM_REUSABLE_DEPLOYS:
+        blocks = re.findall(r"(?m)^  workflow_(?:call|dispatch):.*\n(?:(?:    .*|[ \t]*#.*)?\n)*", on[1])
+        if not any(block.startswith("  workflow_call:") for block in blocks):
+            raise ValueError(f"{wf_name}: missing generated workflow_call contract")
+        events = "".join(blocks).rstrip() + "\n"
+    elif wf_name == "release-production.yml":
+        events = (
+            "  workflow_dispatch:\n"
+            "    inputs:\n"
+            "      release_tag:\n"
+            "        description: Confirm the selected production release tag\n"
+            "        required: true\n"
+            "        type: string\n"
+        )
+        # A dispatch is not a release event. Require explicit tag confirmation
+        # on each independent root job, including the production website.
+        body = body.replace(
+            "    if: github.event_name == 'release'\n",
+            "    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && inputs.release_tag == github.ref_name\n",
+        )
+    else:
+        events = "  workflow_dispatch: {}\n"
+    return text[:on.start()] + "on:\n" + events + "\n" + body
 
 
 def rewrite_text_content(rel: str, text: str) -> str:
@@ -429,9 +462,7 @@ def rewrite_text_content(rel: str, text: str) -> str:
 
     # 1. Upstream auto-deploy / noisy schedule workflow neutralization
     if rel.startswith(".github/workflows/"):
-        wf_name = Path(rel).name
-        if wf_name in UPSTREAM_WORKFLOWS_DISABLE_AUTO_TRIGGERS:
-            text = neutralize_upstream_workflow(text)
+        text = neutralize_upstream_workflow(text, Path(rel).name)
 
     # 2. Cargo.toml specialized handling
     if rel.endswith("Cargo.toml"):

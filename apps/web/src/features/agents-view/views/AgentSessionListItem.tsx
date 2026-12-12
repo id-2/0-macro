@@ -1,4 +1,5 @@
 import { TextShimmer } from '@app/features/block-agent/ui';
+import { interfaceLanguage } from '@app/lib/i18n';
 import { useSessionActivity } from '@core/agent-session/session-activity';
 import { openExternalUrl } from '@core/util/url';
 import type { AgentSessionEntity } from '@entity';
@@ -102,13 +103,23 @@ export function AgentSessionListItem(props: Props) {
           <Show when={props.entity.source === 'routine'}>
             <RoutineIcon
               aria-hidden={false}
-              aria-label="Routine run"
+              aria-label={
+                interfaceLanguage() === 'en' ? 'Routine run' : 'Запуск рутины'
+              }
               class="size-3.5 shrink-0 text-ink-extra-muted"
             />
           </Show>
           <Show when={props.surface === 'home' && (props.unread || failed())}>
             <span
-              aria-label={props.unread ? 'Unread' : 'Last turn failed'}
+              aria-label={
+                props.unread
+                  ? interfaceLanguage() === 'en'
+                    ? 'Unread'
+                    : 'Непрочитано'
+                  : interfaceLanguage() === 'en'
+                    ? 'Last turn failed'
+                    : 'Последний ход завершился ошибкой'
+              }
               class="size-1.5 shrink-0 rounded-full"
               classList={{
                 'bg-failure': failed(),

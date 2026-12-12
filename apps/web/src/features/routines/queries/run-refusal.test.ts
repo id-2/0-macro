@@ -1,8 +1,25 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { AI_USAGE_LIMIT_ERROR } from '@app/lib/service-clients/ai-usage-limit';
 import { throwOnErr } from '@core/util/result';
 import { scheduledActionClient } from '@service-scheduled-action/client';
 import { ResultAsync } from 'neverthrow';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  test,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { getErrorMessage } from '../core/routine-draft';
 import { runRefusalMessage } from './run-refusal';
 

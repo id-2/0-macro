@@ -1,10 +1,26 @@
 /** @vitest-environment jsdom */
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import type { InboxCategory } from '../core/inbox-filters';
 import { InboxClearMenu } from './inbox-clear-menu';
 
 afterEach(cleanup);
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const open = (filteredKinds: InboxCategory[], unreadOnly = false) => {
   const onClear = vi.fn();

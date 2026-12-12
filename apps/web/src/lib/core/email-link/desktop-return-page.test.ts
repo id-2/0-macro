@@ -24,10 +24,10 @@ describe('desktop inbox connect return page', () => {
     );
 
     expect(root.textContent).toContain(
-      'Authorization finished. Return to Macro to finish connecting your inbox.'
+      'Authorization finished. Return to Rox to finish connecting your inbox.'
     );
     const link = root.querySelector('a')!;
-    expect(link.textContent).toBe('Return to Macro');
+    expect(link.textContent).toBe('Return to Rox');
     const callback = new URL(link.href);
     expect(callback.protocol).toBe('macro:');
     expect(callback.pathname).toBe('/inbox-link-callback');
@@ -38,20 +38,20 @@ describe('desktop inbox connect return page', () => {
   });
 
   it.each([
-    ['cancelled', 'Connection canceled. Return to Macro to continue.'],
+    ['cancelled', 'Connection canceled. Return to Rox to continue.'],
     [
       'expired',
-      'This sign-in expired before it finished. Return to Macro to connect again.',
+      'This sign-in expired before it finished. Return to Rox to connect again.',
     ],
     [
       'admin_consent_required',
-      'Your organization requires an IT admin to approve Macro. Return to Macro to continue.',
+      'Your organization requires an IT admin to approve Rox. Return to Rox to continue.',
     ],
     [
       'gmail_not_granted',
-      'The email permissions were not granted, so the account was not connected. Return to Macro to try again.',
+      'The email permissions were not granted, so the account was not connected. Return to Rox to try again.',
     ],
-    ['failed', 'The account was not connected. Return to Macro to try again.'],
+    ['failed', 'The account was not connected. Return to Rox to try again.'],
   ])('says how a %s connect ended and passes it on', (error, message) => {
     const { root, returnToApp } = mountAt(
       `?link_id=${LINK_ID}&email_link_error=${error}&provider=outlook`
@@ -72,7 +72,7 @@ describe('desktop inbox connect return page', () => {
       const { root } = mountAt(`?link_id=${LINK_ID}&email_link_error=${error}`);
 
       expect(root.textContent).toContain(
-        'The account was not connected. Return to Macro to try again.'
+        'The account was not connected. Return to Rox to try again.'
       );
     }
   );
@@ -90,7 +90,7 @@ describe('desktop inbox connect return page', () => {
     const { root, returnToApp } = mountAt('');
 
     expect(root.textContent).toBe(
-      'This connection link has expired. Start again in Macro.'
+      'This connection link has expired. Start again in Rox.'
     );
     expect(root.querySelector('a')).toBeNull();
     expect(returnToApp).not.toHaveBeenCalled();

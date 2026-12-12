@@ -12,7 +12,12 @@ import {
   type HostEvent,
   type ObjectRef,
 } from '@rox-one/extension-sdk';
-import { closeTraceHub, notifyTraceRefresh, openTraceHub } from './core/store';
+import {
+  closeTraceHub,
+  notifyTraceRefresh,
+  openTraceHub,
+  refreshSessionTraces,
+} from './core/store';
 import manifestJson from './rox-extension.json';
 import { SettingsPage, TracePanel, TracesOverviewPanel } from './views';
 
@@ -51,6 +56,7 @@ async function onSessionUpdated(
     event.payload.sessionId ??
     (event.subject?.type === 'agent-session' ? event.subject.id : undefined);
   if (!sessionId) return;
+  await refreshSessionTraces(host, sessionId);
   notifyTraceRefresh(sessionId);
 }
 

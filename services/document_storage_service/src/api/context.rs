@@ -1112,6 +1112,9 @@ pub(crate) struct ApiContext {
     /// Extension dictation adapter state (v0.2, D21): delegates to `crates/dictation` or stub.
     pub extensions_dictation_state:
         extensions::inbound::http::dictation::DictationRouterState<AuthorizationService>,
+    /// Extension runtime host endpoints (`/storage`, `/settings`, `/calls`).
+    pub extensions_runtime_state:
+        crate::extensions_runtime::ExtensionRuntimeState<AuthorizationService>,
     pub dictation_state: DssDictationState,
     pub db: PgPool,
     pub readonly_db: ReadOnlyPool,

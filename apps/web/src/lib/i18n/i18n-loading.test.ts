@@ -48,10 +48,12 @@ afterEach(() => {
 });
 
 describe('the first language', () => {
-  it('starts in Russian and does not copy the browser', async () => {
+  it('starts in Russian synchronously on frame 0 and does not copy the browser', async () => {
     const i18n = await startInBrowser(['de-AT', 'en']);
     expect(i18n.browserInterfaceLanguage).toBeUndefined();
     expect(i18n.interfaceLanguage()).toBe(DEFAULT_LANGUAGE);
+    expect(document.documentElement.lang).toBe('ru');
+    expect(i18n.t('common.cancel')).toBe('Отмена');
   });
 
   it('keeps the language remembered on the device', async () => {
@@ -136,7 +138,7 @@ describe('a failed language load', () => {
 
 describe('showInEnglish', () => {
   it('shows English without changing the person’s own language', async () => {
-    const i18n = await startInBrowser(['de-AT']);
+    const i18n = await startInBrowser(['de-AT'], 'de');
     await i18n.interfaceLanguageReady(5000);
     i18n.showInEnglish(true);
     expect(i18n.t('entityActions.toastCopiedCount', { count: 1234 })).toBe(

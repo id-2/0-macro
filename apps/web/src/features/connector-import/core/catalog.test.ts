@@ -76,7 +76,7 @@ describe('offered import providers', () => {
     expect(agentLed.ledger).toBeUndefined();
     const handoff = agentImportHandoff(files, agentLed);
     expect(handoff.input).toBe(
-      'Import my most recent documents and files from Google Drive into my Macro Drive.'
+      'Import my most recent documents and files from Google Drive into my Rox Drive.'
     );
     expect(handoff.instructions).not.toContain('ImportFromGoogleDrive');
     expect(handoff.instructions).not.toContain('CreateImportEntity');
@@ -86,7 +86,7 @@ describe('offered import providers', () => {
     const reviewed = drive((flag) => flag.key === 'enable-google-drive-import');
     expect(reviewed.ledger).toBe('google_drive');
     const handoff = agentImportHandoff(files, reviewed);
-    expect(handoff.input).toBe('Import my Google Drive into Macro.');
+    expect(handoff.input).toBe('Import my Google Drive into Rox.');
     expect(handoff.instructions).toContain('ImportFromGoogleDrive');
   });
 

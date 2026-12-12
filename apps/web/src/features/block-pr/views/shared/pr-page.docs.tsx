@@ -573,9 +573,9 @@ function TitleDrawerDemo() {
                       )}
                     </For>
                   </section>
-                  <section aria-label="Ask Macro" class="flex flex-col gap-2">
+                  <section aria-label="Ask Rox" class="flex flex-col gap-2">
                     <Button size="lg" class={sheetActionClasses()} fullWidth>
-                      Ask Macro
+                      Ask Rox
                     </Button>
                   </section>
                 </div>
@@ -944,7 +944,7 @@ export default defineDoc({
     },
     {
       id: 'title-drawer-groups',
-      title: 'Title drawer: lifecycle and Ask Macro in separate inert groups',
+      title: 'Title drawer: lifecycle and Ask Rox in separate inert groups',
       render: TitleDrawerDemo,
       fill: true,
     },

@@ -7,11 +7,28 @@ import {
   CalendarNavigationProvider,
 } from '@app/features/calendar/context/calendar-navigation-context';
 import type { CalendarPeriodView } from '@app/features/calendar/types';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { addDays, startOfWeek } from 'date-fns';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { MonthDrawer } from './month-drawer';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 beforeEach(() => {
   vi.stubGlobal('scrollTo', vi.fn());

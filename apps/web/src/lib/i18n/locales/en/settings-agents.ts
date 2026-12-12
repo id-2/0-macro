@@ -13,7 +13,7 @@ export default {
   deleteFailed: 'Failed to delete agent',
   sharePrivate: 'Private',
   shareTeam: 'Team',
-  inMacro: 'In Macro',
+  inMacro: 'In Rox',
   inCursor: 'In Cursor',
   onYourMachineNamed: 'On your machine · {{machine}}',
   disconnectedMachine: 'Disconnected machine',
@@ -55,14 +55,14 @@ export default {
   modelSelectionUnsupported: 'Model selection is unsupported by this machine.',
   noModels: 'This machine did not return any models.',
   apiKeyPlanLockedSaved:
-    'Agent API keys are part of the Premium and Max plans. This agent runs on Macro usage until you upgrade.',
+    'Agent API keys are part of the Premium and Max plans. This agent runs on Rox usage until you upgrade.',
   apiKeyPlanLocked: 'Agent API keys are part of the Premium and Max plans.',
   apiKeyOtherProvider: 'The saved {{provider}} key isn’t used with this model.',
   apiKeyBills:
-    'Bills this agent’s usage to your {{provider}} account instead of Macro. Leave it empty to run on Macro.',
+    'Bills this agent’s usage to your {{provider}} account instead of Rox. Leave it empty to run on Rox.',
   apiKeyLabel: '{{provider}} API key',
   optional: '· Optional',
-  apiKeyOffer: 'Runs on Macro usage unless you add one.',
+  apiKeyOffer: 'Runs on Rox usage unless you add one.',
   addKey: 'Add key',
   cancelApiKey: 'Cancel API key',
   remove: 'Remove',
@@ -93,7 +93,7 @@ export default {
   whereItRuns: 'Where it runs',
   whereItRunsDescription: 'Pick where this agent does its work.',
   inMacroDescription:
-    'Fast and built in. Uses Macro tools and your connected apps.',
+    'Fast and built in. Uses Rox tools and your connected apps.',
   inCursorDescription: 'Runs as a Cursor Cloud agent on your Cursor plan.',
   inCursorConnectFirst:
     'Connect Cursor first. Runs as a Cursor Cloud agent on your Cursor plan.',
@@ -101,7 +101,7 @@ export default {
   connect: 'Connect',
   onYourMachine: 'On your machine',
   onYourMachineDescription:
-    'Your own agent on your own machine. Local Claude Code, Codex, or other harness, via Macrod.',
+    'Your own agent on your own machine. Local Claude Code, Codex, or other harness, via roxd.',
   setUpYourMachine: 'Set up your own machine',
   setUp: 'Set up',
   machine: 'Machine',

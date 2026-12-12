@@ -544,7 +544,7 @@ export function StagesSection() {
         )}
         body={
           <>
-            New pipelines start with Macro's default stages again. Existing
+            New pipelines start with Rox's default stages again. Existing
             pipelines keep their stages.
           </>
         }

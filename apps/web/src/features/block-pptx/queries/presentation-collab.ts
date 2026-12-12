@@ -109,7 +109,7 @@ function isSelection(value: unknown): value is PresentationSelection {
 }
 
 const NEWER_FORMAT =
-  'This presentation was saved by a newer version of Macro. Reload the page to edit it.';
+  'This presentation was saved by a newer version of Rox. Reload the page to edit it.';
 
 const isNewerFormat = (state: PresentationCollabState) =>
   state.t === 'error' && state.message === NEWER_FORMAT;

@@ -128,6 +128,181 @@ export async function deletePackageData(host: Host): Promise<number> {
   return keys.length;
 }
 
+function normalizeGraphStatus(raw?: string): GraphEvent['status'] {
+  switch (raw) {
+    case 'starting':
+    case 'stopping':
+    case 'running':
+      return 'running';
+    case 'waiting':
+    case 'queued':
+    case 'done':
+    case 'failed':
+    case 'cancelled':
+    case 'idle':
+      return raw;
+    case 'closed':
+    case 'completed':
+      return 'done';
+    case 'error':
+      return 'failed';
+    default:
+      return 'idle';
+  }
+}
+
+export async function hydrateGraphFromHost(
+  host: Host,
+  scopeSessionId?: string
+): Promise<void> {
+  const hub = activeHub;
+  if (
+    !hub ||
+    host.context.signal.aborted ||
+    !host.permissions.has('sessions.read')
+  ) {
+    return;
+  }
+  const visibleSessions = new Set<string>();
+  const visibility: VisibilityPolicy = {
+    canViewSession: (id) => visibleSessions.has(id),
+  };
+
+  try {
+    const listFn = host.data?.sessions?.list;
+    if (listFn) {
+      const sessions = await listFn({ limit: 50 });
+      if (host.context.signal.aborted) return;
+      for (const s of sessions) {
+        visibleSessions.add(s.ref.id);
+        const rawTitle = s.ref.title ?? s.ref.id;
+        const label =
+          host.context.locale === 'ru' && rawTitle === 'Agent Session'
+            ? 'Сессия агента'
+            : rawTitle;
+        let status = normalizeGraphStatus(s.status);
+        if (
+          status === 'idle' &&
+          hub.state.nodes.get(s.ref.id)?.status === 'running'
+        ) {
+          status = 'done';
+        }
+        hub.ingest(
+          {
+            eventId: `hydrate-session:${s.ref.id}:${status}:${label}`,
+            kind: 'session.started',
+            occurredAt:
+              (s as { createdAt?: string }).createdAt ??
+              new Date().toISOString(),
+            sessionId: s.ref.id,
+            taskId: s.taskId,
+            label,
+            status,
+          },
+          visibility
+        );
+      }
+    }
+
+    if (scopeSessionId && host.data?.sessions?.get) {
+      if (!visibleSessions.has(scopeSessionId)) {
+        const current = await host.data.sessions.get(scopeSessionId);
+        if (host.context.signal.aborted) return;
+        visibleSessions.add(current.ref.id);
+        const rawTitle = current.ref.title ?? current.ref.id;
+        const label =
+          host.context.locale === 'ru' && rawTitle === 'Agent Session'
+            ? 'Сессия агента'
+            : rawTitle;
+        let status = normalizeGraphStatus(current.status);
+        if (
+          status === 'idle' &&
+          hub.state.nodes.get(current.ref.id)?.status === 'running'
+        ) {
+          status = 'done';
+        }
+        hub.ingest(
+          {
+            eventId: `hydrate-session:${current.ref.id}:${status}:${label}`,
+            kind: 'session.started',
+            occurredAt:
+              (current as { createdAt?: string }).createdAt ??
+              new Date().toISOString(),
+            sessionId: current.ref.id,
+            taskId: current.taskId,
+            label,
+            status,
+          },
+          visibility
+        );
+      }
+      if (host.data?.sessions?.journal) {
+        const journal = await host.data.sessions.journal(scopeSessionId);
+        if (host.context.signal.aborted) return;
+        let lastLifecycle:
+          | { entryId: string; at: string; status: 'done' | 'failed' }
+          | undefined;
+        for (const entry of journal) {
+          if (entry.kind === 'tool_call' && entry.toolCallId) {
+            hub.ingest(
+              {
+                eventId: `hydrate-tool:${entry.entryId}`,
+                kind: 'tool.started',
+                occurredAt: entry.at,
+                sessionId: scopeSessionId,
+                callId: entry.toolCallId,
+                label: entry.toolName ?? 'tool',
+                status: normalizeGraphStatus(entry.status ?? 'running'),
+              },
+              visibility
+            );
+          } else if (entry.kind === 'tool_result' && entry.toolCallId) {
+            hub.ingest(
+              {
+                eventId: `hydrate-tool-end:${entry.entryId}`,
+                kind: 'tool.finished',
+                occurredAt: entry.at,
+                sessionId: scopeSessionId,
+                callId: entry.toolCallId,
+                status: normalizeGraphStatus(entry.status ?? 'done'),
+              },
+              visibility
+            );
+          } else if (entry.kind === 'lifecycle') {
+            if (entry.status === 'completed' || entry.status === 'done') {
+              lastLifecycle = {
+                entryId: entry.entryId,
+                at: entry.at,
+                status: 'done',
+              };
+            } else if (entry.status === 'failed' || entry.status === 'error') {
+              lastLifecycle = {
+                entryId: entry.entryId,
+                at: entry.at,
+                status: 'failed',
+              };
+            }
+          }
+        }
+        if (lastLifecycle) {
+          hub.ingest(
+            {
+              eventId: `hydrate-session-lifecycle:${scopeSessionId}:${lastLifecycle.entryId}`,
+              kind: 'session.updated',
+              occurredAt: lastLifecycle.at,
+              sessionId: scopeSessionId,
+              status: lastLifecycle.status,
+            },
+            visibility
+          );
+        }
+      }
+    }
+  } catch {
+    // Keep existing snapshot if host calls are unavailable.
+  }
+}
+
 /**
  * Navigates to the source object (session or task) for a graph node.
  * Verifies visibility via `sessions.get` / `tasks.get` before opening.

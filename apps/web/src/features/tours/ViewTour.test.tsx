@@ -98,7 +98,7 @@ describe('ViewTour', () => {
 
   it('saves a dismissal per user and stays hidden afterwards', () => {
     const view = render(() => <ViewTour tour={plain} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(saved('plain')).toEqual({ status: 'dismissed' });
     view.unmount();
@@ -108,15 +108,15 @@ describe('ViewTour', () => {
 
   it('completes and saves from the last step', () => {
     render(() => <ViewTour tour={plain} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Далее' }));
     expect(screen.getByRole('dialog', { name: 'Second step' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Got it' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Готово' }));
     expect(saved('plain')).toEqual({ status: 'completed' });
   });
 
   it('resumes an unfinished tour at the last step reached', () => {
     const view = render(() => <ViewTour tour={plain} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Далее' }));
     expect(saved('plain')).toEqual({ status: 'active', step: 1 });
     view.unmount();
     render(() => <ViewTour tour={plain} />);
@@ -133,7 +133,7 @@ describe('ViewTour', () => {
     vi.stubEnv('DEV', true);
     vi.stubGlobal('location', { hostname: 'localhost' });
     const view = render(() => <ViewTour tour={plain} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
     expect(saved('plain')).toEqual({ status: 'dismissed' });
     view.unmount();
     render(() => <ViewTour tour={plain} />);
@@ -147,13 +147,15 @@ describe('ViewTour', () => {
     localStorage.setItem(key('plain'), JSON.stringify({ status: 'dismissed' }));
     render(() => <ViewTour tour={plain} />);
     expect(screen.getByRole('dialog')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
     expect(saved('plain')).toEqual({ status: 'dismissed' });
   });
 
   it('unmounts off desktop without saving a dismissal', () => {
     render(() => <ViewTour tour={withVideo} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Watch Demo video' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Смотреть: Demo video' })
+    );
     expect(document.querySelector('iframe')).toBeTruthy();
     setDesktop(false);
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -165,10 +167,12 @@ describe('ViewTour', () => {
 
   it('closes the video from the × above it, with no YouTube link', () => {
     render(() => <ViewTour tour={withVideo} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Watch Demo video' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Смотреть: Demo video' })
+    );
     expect(document.querySelector('iframe')).toBeTruthy();
     expect(screen.queryByRole('link', { name: /YouTube/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Close video' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть видео' }));
     expect(document.querySelector('iframe')).toBeNull();
   });
 
@@ -180,13 +184,15 @@ describe('ViewTour', () => {
   it('offers the connector until the app is connected', () => {
     wiring.connected = ['notion'];
     const view = render(() => <ViewTour tour={linear} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Connect Linear' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Подключить Linear' }));
     expect(wiring.settings).toHaveBeenCalledWith('Connected');
     view.unmount();
 
     wiring.connected = ['linear'];
     render(() => <ViewTour tour={linear} />);
-    expect(screen.queryByRole('button', { name: 'Connect Linear' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Подключить Linear' })
+    ).toBeNull();
   });
 
   it('renders extra actions', () => {
@@ -253,9 +259,9 @@ describe('ViewTour waiting hint', () => {
     const hint = () => document.querySelector('[data-tour-hint]');
     expect(hint()?.textContent).toContain('Open the thing to continue');
     expect(hint()?.textContent).toContain('1 / 4');
-    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Закрыть' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Пропустить' }));
     expect(hint()?.textContent).toContain('2 / 4');
   });
 });

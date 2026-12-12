@@ -9,6 +9,7 @@
  * transcript that let each message decide showed every one of them working.
  */
 
+import { t } from '@app/lib/i18n';
 import {
   createCodeLinkDescriber,
   createCodeLinkOpener,
@@ -79,8 +80,14 @@ import { ToolCallPart } from './parts/ToolCallPart';
  * leaves the session usable - the next message starts a fresh turn - so the
  * instruction is the same whatever the runtime said went wrong.
  */
-const TURN_FAILED_LABEL =
-  'An error was encountered with your session. Send another message to continue';
+const TURN_FAILED_REPLY_TEXT =
+  'I ran into an error and stopped before finishing.';
+
+function localizeAgentText(text: string): string {
+  return text.trim() === TURN_FAILED_REPLY_TEXT
+    ? t('common.agentTurnFailedReply')
+    : text;
+}
 
 function AgentMessagePart(props: {
   part: MessagePart;
@@ -102,7 +109,7 @@ function AgentMessagePart(props: {
             text={
               props.message.author.kind === 'user'
                 ? stripAgentContext(part().text)
-                : linkChangedCode(changes, part().text)
+                : linkChangedCode(changes, localizeAgentText(part().text))
             }
             inFlight={props.inFlight}
             hideIncompleteXml={props.message.author.kind === 'agent'}
@@ -537,7 +544,7 @@ export function Message(props: {
                   when={failed().notice}
                   fallback={
                     <ActionLine
-                      label={TURN_FAILED_LABEL}
+                      label={t('common.agentTurnFailedBanner')}
                       detail={failed().message}
                       failed
                     />
