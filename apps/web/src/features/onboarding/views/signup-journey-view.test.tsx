@@ -71,16 +71,10 @@ describe('sign-up starts before authentication', () => {
     });
   });
 
-  it('skips the local opening slides without bypassing authentication', () => {
-    const { google } = setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Пропустить' }));
-    expect(readSignupDraft()?.step).toBe('work');
-    expect(google).not.toHaveBeenCalled();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Продолжить с Google' })
-    );
-    expect(google).toHaveBeenCalledOnce();
-    expect(readSignupDraft()?.authenticating).toBe(true);
+  it('hides the top-right skip button even in local development', () => {
+    setup();
+    expect(screen.queryByRole('button', { name: 'Пропустить' })).toBeNull();
+    expect(screen.queryByLabelText('Имя пользователя')).toBeNull();
   });
 
   it('restores the work-email step after an OAuth return or cancellation', () => {

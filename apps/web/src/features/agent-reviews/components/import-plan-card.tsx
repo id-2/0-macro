@@ -235,7 +235,7 @@ function PhaseStatus(props: {
         .with('unknown', () => (
           <p role="alert" class="text-sm text-failure">
             {error() ??
-              'The import may not have started. Check Macro before trying again.'}
+              'The import may not have started. Check Rox before trying again.'}
           </p>
         ))
         .exhaustive()}
@@ -252,7 +252,7 @@ function AlreadyInMacro(props: {
 }) {
   const [expanded, setExpanded] = createSignal(false);
   return (
-    <section aria-label="Already in Macro" class="flex min-w-0 flex-col gap-1">
+    <section aria-label="Already in Rox" class="flex min-w-0 flex-col gap-1">
       <button
         type="button"
         class="flex min-w-0 items-center gap-1.5 self-start rounded-sm text-left text-xs text-ink-muted touch:min-h-[44px] not-touch:hover:text-ink"
@@ -550,7 +550,7 @@ function PlanContents(
             >
               <p class="text-xs text-ink-muted">
                 {props.alreadyInMacro.length > 0
-                  ? 'Everything shared by this source is already in Macro.'
+                  ? 'Everything shared by this source is already in Rox.'
                   : 'The plan has no items to show.'}
               </p>
             </Show>

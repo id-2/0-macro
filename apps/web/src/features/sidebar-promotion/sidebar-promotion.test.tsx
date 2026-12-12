@@ -54,7 +54,7 @@ describe('SidebarPromotion', () => {
     expect(action).toHaveBeenCalledWith(expect.any(HTMLButtonElement));
     expect(secondary).toHaveBeenCalled();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Dismiss connect tools' })
+      screen.getByRole('button', { name: 'Скрыть «Connect tools»' })
     );
     expect(screen.queryByText('Set up')).toBeNull();
     expect(server.dismiss).toHaveBeenCalledWith('test');

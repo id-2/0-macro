@@ -1,7 +1,5 @@
-import { LOCAL_ONLY } from '@core/constant/featureFlags';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { type JSX, onCleanup, Show } from 'solid-js';
-import { BypassButton } from '../components/bypass-button';
 import { GoogleAccountsStep } from '../components/google-accounts-step';
 import {
   animateStepChange,
@@ -70,11 +68,6 @@ export function SignupJourneyView(props: {
             onAgentSignup={props.onAgentSignup}
           />
         ) : undefined
-      }
-      overlay={
-        <Show when={LOCAL_ONLY && storyStep()}>
-          <BypassButton disabled={false} onBypass={() => goTo('work')} />
-        </Show>
       }
       explainer={
         journey.step() === 'work' ? (

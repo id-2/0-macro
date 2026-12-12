@@ -1,42 +1,29 @@
-/* Keep the onboarding palette local; the app's theme selection owns light/dark. */
-.onboarding-flow {
-  color-scheme: dark;
-  --color-surface: #000;
-  --color-ink: #fff;
-  --color-ink-muted: #a8a8a8;
-  --color-ink-extra-muted: #737373;
-  --color-edge: #292929;
-  --color-edge-muted: #1c1c1c;
-  --color-accent: var(--color-ink);
-  --color-accent-contrast: #000;
-  --color-accent-contrast-muted: #292929;
-  --color-input: #171717;
-  --color-ink-placeholder: #737373;
-  --glass-tint: #fff;
-  --glass-shade-color: #000;
-  --glass-highlight-base: 6%;
-}
-
-html[data-theme-light='true'] .onboarding-flow {
+/* Always use the light Lapis blue palette across onboarding regardless of app or OS theme. */
+.onboarding-flow,
+html[data-theme-light='true'] .onboarding-flow,
+html[data-theme-light='false'] .onboarding-flow {
   color-scheme: light;
-  --onboarding-intro-background: linear-gradient(145deg, #fdfcfb, #faf8f3);
-  --onboarding-intro-shadow: 0 8px 30px -12px #1d1c1a20;
-  --color-surface: #f5f1e8;
-  --color-surface-0: #f5f1e8;
-  --color-surface-1: #faf8f3;
-  --color-surface-2: #fcfbf8;
-  --color-surface-3: #fdfcfb;
-  --color-surface-4: #fefefd;
-  --color-panel: #faf8f3;
-  --color-ink: #1d1c1a;
-  --color-ink-muted: #54524f;
-  --color-ink-extra-muted: #72706c;
-  --color-ink-placeholder: #8f8c86;
-  --color-edge: #d9d4ca;
-  --color-edge-muted: #e6e1d7;
-  --color-accent-contrast: #f5f1e8;
-  --color-accent-contrast-muted: #e6e1d7;
-  --color-input: #faf8f3;
+  --onboarding-intro-background: linear-gradient(145deg, #f7f9fc, #e8eef6);
+  --onboarding-intro-shadow: 0 8px 30px -12px #232b3520;
+  --color-surface: #e8eef6;
+  --color-surface-0: #e8eef6;
+  --color-surface-1: #f1f5fa;
+  --color-surface-2: #f6f9fc;
+  --color-surface-3: #f9fbfd;
+  --color-surface-4: #ffffff;
+  --color-panel: #f1f5fa;
+  --color-ink: #232b35;
+  --color-ink-muted: #4b5563;
+  --color-ink-extra-muted: #6c7784;
+  --color-ink-placeholder: #6c7784;
+  --color-edge: #d5dde7;
+  --color-edge-muted: #e2e8f0;
+  --color-accent: var(--color-ink);
+  --color-accent-contrast: #e8eef6;
+  --color-accent-contrast-muted: #d5dde7;
+  --color-input: #f6f9fc;
+  --glass-tint: #232b35;
+  --glass-shade-color: #232b35;
   --glass-highlight-base: 18%;
   --glass-shade-base: 3%;
 }
@@ -47,35 +34,35 @@ html[data-theme-light='true'] .onboarding-flow {
   background-color: oklch(from var(--color-ink) l c h / 0.1);
 }
 
-html[data-theme-light='true'] .onboarding-flow h1,
-html[data-theme-light='true'] .onboarding-flow h2 {
-  color: #000;
+.onboarding-flow h1,
+.onboarding-flow h2 {
+  color: var(--color-ink);
 }
 
-html[data-theme-light='true'] .onboarding-flow .onboarding-tool-icon {
-  background: #faf8f3;
+.onboarding-flow .onboarding-tool-icon {
+  background: #f1f5fa;
 }
 
-html[data-theme-light='true'] .onboarding-flow :is(.feature-flow-icon, .feature-flow-core) {
-  background: linear-gradient(145deg, #fffdf5a6, #f5f1e833);
+.onboarding-flow :is(.feature-flow-icon, .feature-flow-core) {
+  background: linear-gradient(145deg, #f7f9fca6, #e8eef633);
 }
 
-html[data-theme-light='true'] [data-workspace-intro] {
+[data-workspace-intro] {
   --workspace-grain-opacity: 0.42;
   --workspace-accent-ring-width: 2.667px;
-  --workspace-accent-ring-color: #8c8478;
+  --workspace-accent-ring-color: #6c7784;
 }
 
-html[data-theme-light='true'] [data-workspace-intro] [data-accent-option='Pearl'] {
+[data-workspace-intro] [data-accent-option='Pearl'] {
   display: none;
 }
 
-/* Slightly stronger cream display type; keep the existing font metrics/layout. */
-html[data-theme-light='true'] .onboarding-flow [class*='font-[Roboto_Slab'] {
+/* Slightly stronger display type on light Lapis; keep the existing font metrics/layout. */
+.onboarding-flow [class*='font-[Roboto_Slab'] {
   font-weight: 330;
 }
 
-/* Forced light Lapis palette for canonical sign-in screens regardless of app or OS theme (R-00, R-09). */
+/* Forced Inter 300 typography for canonical sign-in screens (R-00, R-09). */
 .onboarding-flow.onboarding-lapis-light,
 html[data-theme-light='true'] .onboarding-flow.onboarding-lapis-light,
 html[data-theme-light='false'] .onboarding-flow.onboarding-lapis-light {

@@ -115,9 +115,8 @@ local development guide. Every rule below is required for a production rollout.
 - Onboarding always finishes on the free plan. No Stripe checkout is called from
   onboarding, and `finishPremium`/`startPremiumCheckout` are not onboarding
   paths.
-- Legacy saved steps are migrated: `vision`/`security` → `handle` (or `work`
-  when the viewer already has a handle), `plan` → `team` (or `routines` when
-  the team is skipped). Never restore a removed step.
+- Legacy saved steps are migrated: `handle`/`vision`/`security` → `welcome` (when the viewer has no handle) or `work` (when the viewer already has a handle), `plan` → `team` (or `routines` when the team is skipped). Never restore a removed step.
+- Signed-in onboarding combines workspace accent selection and `@rox.one` handle claiming (when `!viewer.handle`) on the `welcome` screen, always uses the light Lapis blue palette (`#e8eef6`) with Sky Blue default accent, and hides the top-right `Пропустить` bypass button.
 - Completion must remain resilient: `POST /cognition/onboarding/complete` and
   the tutorial PATCH must succeed before the app leaves onboarding. The
   previously observed "Couldn't finish setup" was a crash-looping
@@ -208,8 +207,8 @@ curl -fsS -o /dev/null -w 'icon %{http_code} %{size_download}\n' https://app.rox
 
 Then in a browser with a fresh account:
 1. Login screens are English; email code flow opens.
-2. Workspace intro shows the full-bleed Rox icon, not a broken image.
-3. After Workspace intro, onboarding advances straight to handle/inbox connection (`security` and features slides never appear).
+2. Workspace intro uses the light Lapis blue palette with Sky Blue default accent, shows the full-bleed Rox icon (not a broken image), and has no top-right `Пропустить` button.
+3. When the user has no `@rox.one` handle yet, the username claim input with the `@rox.one` pill appears on the Workspace intro (`welcome`) screen; submitting `Начать →` saves the accent, claims the handle (without failing on `ALREADY_INITIALIZED` or reader-only 503), and advances straight to inbox connection (`work`) without a separate `handle` or `security`/features slide.
 4. No Pro/Stripe screen appears at any point.
 5. The routines screen finishes into `/app/home` without
    "Не удалось завершить настройку".

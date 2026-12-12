@@ -150,7 +150,7 @@ export default {
   addAddress: 'Add {{email}}',
   inviteAddress: 'Invite {{email}}',
   addressWithoutAccountDescription:
-    '{{email}} isn’t on Macro yet. Share with them to invite them.',
+    '{{email}} isn’t on Rox yet. Share with them to invite them.',
   addressLookupFailed: 'Couldn’t look up {{email}}.',
   inviteFailed: 'Couldn’t open Share to invite {{email}}',
   createdBy: 'Created by',

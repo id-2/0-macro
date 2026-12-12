@@ -1,6 +1,14 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { useSearchSoupQuery } from '@queries/soup/search';
 import { fireEvent, render, screen } from '@solidjs/testing-library';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 vi.mock('@app/features/calendar/hooks/use-calendar-ui-flag', () => ({
   useCalendarSearchUiFlag: () => () => true,

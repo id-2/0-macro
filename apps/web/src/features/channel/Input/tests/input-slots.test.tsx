@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import type { MentionsOptions } from '@core/component/LexicalMarkdown/builder/types';
 import {
   type MentionPeople,
@@ -18,7 +19,22 @@ import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import userEvent from '@testing-library/user-event';
 import { createSignal, type JSX, onMount } from 'solid-js';
 import { Portal } from 'solid-js/web';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const editorMocks = vi.hoisted(() => ({
   codexEnabled: false,

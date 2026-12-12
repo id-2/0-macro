@@ -1,3 +1,4 @@
+import { interfaceLanguage } from '@app/lib/i18n';
 import { currentModelId } from '@core/component/AI/constant/model';
 import {
   CURSOR_BOT_HANDLE,
@@ -104,6 +105,8 @@ export type RosterInput = {
   cursorDefaultModel?: string;
 };
 
+const tr = (ru: string, en: string) => (interfaceLanguage() === 'en' ? en : ru);
+
 /** The product name of a runtime, from the harness slug bots are stored with. */
 export function runtimeLabel(
   harness: string,
@@ -119,7 +122,7 @@ export function runtimeLabel(
     case 'macrod':
       return (
         runtimes.find((runtime) => runtime.id === harnessId)?.name ??
-        'Disconnected machine'
+        tr('Отключённое устройство', 'Disconnected machine')
       );
     default:
       return harness;
@@ -162,27 +165,44 @@ function availability(
 ): Pick<RosterAgent, 'connectLabel' | 'unavailableReason'> {
   if (agent.harness === 'cursor' && input.cursorNeedsConnection)
     return {
-      connectLabel: 'Connect Cursor',
+      connectLabel: tr('Подключить Cursor', 'Connect Cursor'),
       unavailableReason: state.connected
         ? undefined
-        : 'Connect Cursor to start it',
+        : tr(
+            'Подключите Cursor, чтобы запустить',
+            'Connect Cursor to start it'
+          ),
     };
   if (state.needsRuntimeAccess)
     return {
-      connectLabel: 'Request access',
-      unavailableReason: 'You need access to its machine',
+      connectLabel: tr('Запросить доступ', 'Request access'),
+      unavailableReason: tr(
+        'Нужен доступ к этому устройству',
+        'You need access to its machine'
+      ),
     };
   if (state.poweredOff)
     return {
-      unavailableReason: 'Turn its computer on in Settings → Machines',
+      unavailableReason: tr(
+        'Включите компьютер в Настройках → Устройства',
+        'Turn its computer on in Settings → Machines'
+      ),
     };
   if (state.disconnected)
     return {
-      connectLabel: 'Reconnect machine',
-      unavailableReason: 'Its machine is disconnected',
+      connectLabel: tr('Переподключить устройство', 'Reconnect machine'),
+      unavailableReason: tr(
+        'Устройство отключено',
+        'Its machine is disconnected'
+      ),
     };
   if (agent.harness === 'cursor' && !state.connected)
-    return { unavailableReason: 'Connect Cursor to start it' };
+    return {
+      unavailableReason: tr(
+        'Подключите Cursor, чтобы запустить',
+        'Connect Cursor to start it'
+      ),
+    };
   return {};
 }
 
@@ -262,15 +282,23 @@ export function buildAgentRoster(input: RosterInput): RosterAgent[] {
       kind: 'coder',
       name: CURSOR_BOT_NAME,
       handle: CURSOR_BOT_HANDLE,
-      description: 'Cursor cloud agents, run with your Cursor account.',
+      description: tr(
+        'Облачные агенты Cursor, работают с вашим аккаунтом Cursor.',
+        'Cursor cloud agents, run with your Cursor account.'
+      ),
       harness: 'cursor',
       defaultModel: input.cursorDefaultModel,
       share: 'system',
       runtime: { label: 'Cursor', connected: input.cursorConnected },
       unavailableReason: input.cursorConnected
         ? undefined
-        : 'Connect Cursor to start it',
-      connectLabel: input.cursorNeedsConnection ? 'Connect Cursor' : undefined,
+        : tr(
+            'Подключите Cursor, чтобы запустить',
+            'Connect Cursor to start it'
+          ),
+      connectLabel: input.cursorNeedsConnection
+        ? tr('Подключить Cursor', 'Connect Cursor')
+        : undefined,
     },
     ...input.agents.map((agent) => persistedAgent(agent, input)),
   ];

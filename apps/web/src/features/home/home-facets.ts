@@ -5,6 +5,7 @@ import {
   type FacetOption,
   NIL_UUID,
 } from '@app/features/soup/filters';
+import { interfaceLanguage } from '@app/lib/i18n';
 import {
   type EntityData,
   isGithubPrEntity,
@@ -38,14 +39,18 @@ function readClause(seen: boolean): FacetClause {
   };
 }
 
+const tr = (ru: string, en: string) => (interfaceLanguage() === 'en' ? en : ru);
+
 function readOption(
   id: HomeReadFilter,
-  label: string,
+  label: () => string,
   seen: boolean
 ): HomeFacetOption {
   return {
     id,
-    label,
+    get label() {
+      return label();
+    },
     clause: readClause(seen),
     predicate: (entity, context) => {
       const source = context.notificationSource;
@@ -74,7 +79,9 @@ function readOption(
 const typeOptions: Record<HomeTypeFilter, HomeFacetOption> = {
   documents: {
     id: 'documents',
-    label: 'Documents',
+    get label() {
+      return tr('Документы', 'Documents');
+    },
     clause: {
       df: clause.not(clause.eq('subType', 'task')),
     },
@@ -82,19 +89,25 @@ const typeOptions: Record<HomeTypeFilter, HomeFacetOption> = {
   },
   tasks: {
     id: 'tasks',
-    label: 'Tasks',
+    get label() {
+      return tr('Задачи', 'Tasks');
+    },
     clause: { df: clause.eq('subType', 'task') },
     predicate: isTaskEntity,
   },
   email: {
     id: 'email',
-    label: 'Email',
+    get label() {
+      return tr('Почта', 'Email');
+    },
     clause: { ef: clause.not(clause.eq('threadId', NIL_UUID)) },
     predicate: (entity) => entity.type === 'email',
   },
   channels: {
     id: 'channels',
-    label: 'Channels',
+    get label() {
+      return tr('Каналы', 'Channels');
+    },
     clause: {
       chanf: clause.not(clause.eq('channelId', NIL_UUID)),
       cthf: clause.not(clause.eq('channelThreadId', NIL_UUID)),
@@ -106,7 +119,9 @@ const typeOptions: Record<HomeTypeFilter, HomeFacetOption> = {
   },
   agents: {
     id: 'agents',
-    label: 'Agents',
+    get label() {
+      return tr('Агенты', 'Agents');
+    },
     clause: {
       cf: clause.not(clause.eq('chatId', NIL_UUID)),
       asf: clause.not(clause.eq('agentSessionId', NIL_UUID)),
@@ -116,13 +131,17 @@ const typeOptions: Record<HomeTypeFilter, HomeFacetOption> = {
   },
   folders: {
     id: 'folders',
-    label: 'Folders',
+    get label() {
+      return tr('Папки', 'Folders');
+    },
     clause: { pf: clause.not(clause.eq('folderId', NIL_UUID)) },
     predicate: (entity) => entity.type === 'project',
   },
   initiatives: {
     id: 'initiatives',
-    label: 'Projects',
+    get label() {
+      return tr('Проекты', 'Projects');
+    },
     clause: { if: clause.eq('includeInitiatives', true) },
     predicate: (entity) => entity.type === 'initiative',
   },
@@ -136,7 +155,9 @@ const typeOptions: Record<HomeTypeFilter, HomeFacetOption> = {
   },
   calendar: {
     id: 'calendar',
-    label: 'Calendar',
+    get label() {
+      return tr('Календарь', 'Calendar');
+    },
     clause: {
       calf: clause.not(clause.eq('calendarEventId', NIL_UUID)),
     },
@@ -153,7 +174,9 @@ type HomeFilterGroup = {
 export const HOME_TYPE_FILTER_GROUPS: HomeFilterGroup[] = [
   {
     id: 'type',
-    label: 'Entity types',
+    get label() {
+      return tr('Типы объектов', 'Entity types');
+    },
     options: Object.values(typeOptions),
   },
 ];
@@ -167,8 +190,8 @@ export const HOME_FACETS: Facet<
     id: 'read',
     mode: 'or',
     options: [
-      readOption('unread', 'Unread', false),
-      readOption('read', 'Read', true),
+      readOption('unread', () => tr('Непрочитанные', 'Unread'), false),
+      readOption('read', () => tr('Прочитанные', 'Read'), true),
     ],
   },
   {
@@ -179,7 +202,14 @@ export const HOME_FACETS: Facet<
     // allowed targets represents hiding every type, including in server queries.
     options: [
       ...Object.values(typeOptions),
-      { id: 'none', label: 'None', clause: {}, predicate: () => false },
+      {
+        id: 'none',
+        get label() {
+          return tr('Ничего', 'None');
+        },
+        clause: {},
+        predicate: () => false,
+      },
     ],
   },
 ];

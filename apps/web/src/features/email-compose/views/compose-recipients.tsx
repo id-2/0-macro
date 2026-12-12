@@ -221,7 +221,7 @@ export function ComposeRecipients(props: {
           activate(field);
         }
       }}
-      placeholder={ctx.isMobile() ? '' : 'Macro users or email addresses'}
+      placeholder={ctx.isMobile() ? '' : 'Rox users or email addresses'}
       focusOnMount={opts?.focusOnMount}
       openOnFocus={false}
       hideBorder

@@ -19,13 +19,15 @@ describe('Home time sections', () => {
   });
   it('uses non-overlapping fine-grained sections throughout the day', () => {
     expect(homeDateBucket(todayAt(19, 58), evening).label).toBe(
-      'Last few minutes'
+      'Несколько минут назад'
     );
-    expect(homeDateBucket(todayAt(19, 55), evening).label).toBe('Last hour');
-    expect(homeDateBucket(todayAt(19), evening).label).toBe('This evening');
-    expect(homeDateBucket(todayAt(15), evening).label).toBe('This afternoon');
-    expect(homeDateBucket(todayAt(9), evening).label).toBe('This morning');
-    expect(homeDateBucket(todayAt(3), evening).label).toBe('Earlier today');
+    expect(homeDateBucket(todayAt(19, 55), evening).label).toBe(
+      'За последний час'
+    );
+    expect(homeDateBucket(todayAt(19), evening).label).toBe('Сегодня вечером');
+    expect(homeDateBucket(todayAt(15), evening).label).toBe('Сегодня днём');
+    expect(homeDateBucket(todayAt(9), evening).label).toBe('Сегодня утром');
+    expect(homeDateBucket(todayAt(3), evening).label).toBe('Ранее сегодня');
   });
   it('moves an unchanged item between groups as the clock advances', () => {
     const item = todayAt(9);

@@ -333,6 +333,24 @@ export function splitLocationFromContent(
     return { route: paneRoute({ id: 'settings', params: { tab: 'account' } }) };
   }
 
+  if (content.type === 'component' && content.id === 'extension-view') {
+    const extensionId = content.params?.extension;
+    const viewId = content.params?.view;
+    if (
+      typeof extensionId === 'string' &&
+      extensionId.length > 0 &&
+      typeof viewId === 'string' &&
+      viewId.length > 0
+    ) {
+      return {
+        route: paneRoute({
+          id: 'view-extension',
+          params: { extensionId, viewId },
+        }),
+      };
+    }
+  }
+
   if (content.type === 'component') {
     const viewId = `view-${content.id}`;
     if (routes.byId.has(viewId)) {
@@ -482,6 +500,23 @@ export function splitContentFromLocation(
     if (typeof routineId === 'string' && routineId.length > 0)
       return routineContent(routineId);
     throw new Error('Invalid routine detail split route');
+  }
+
+  if (root.id === 'view-extension') {
+    const { extensionId, viewId } = routeParams(location.route);
+    if (
+      typeof extensionId === 'string' &&
+      extensionId.length > 0 &&
+      typeof viewId === 'string' &&
+      viewId.length > 0
+    ) {
+      return {
+        type: 'component',
+        id: 'extension-view',
+        params: { extension: extensionId, view: viewId },
+      };
+    }
+    throw new Error('Invalid extension view split route');
   }
 
   if (root.id.startsWith('view-'))

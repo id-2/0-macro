@@ -4,6 +4,7 @@ import {
   ViewSidebar,
 } from '@app/components/view-shell';
 import { ConnectorsOutageBanner } from '@app/features/settings/connections/outage-banner';
+import { interfaceLanguage } from '@app/lib/i18n';
 import { DragDropWrapper } from '@core/component/AI/component/DragDrop';
 import { ChatInputProvider } from '@core/component/AI/context';
 import { Skeleton } from '@ui';
@@ -19,7 +20,9 @@ export function HomeChatStart() {
     <ChatInputProvider>
       <Show when={showHomeTopBar()}>
         <ViewShell.TopBar>
-          <ViewSidebar.Title caret={false}>Home</ViewSidebar.Title>
+          <ViewSidebar.Title caret={false}>
+            {interfaceLanguage() === 'en' ? 'Home' : 'Главная'}
+          </ViewSidebar.Title>
         </ViewShell.TopBar>
       </Show>
       <DragDropWrapper class="relative min-h-0 min-w-0 flex-1 overflow-y-auto px-6">
@@ -52,7 +55,13 @@ export function HomeChatStart() {
             <div class="min-w-0">
               <Suspense
                 fallback={
-                  <Skeleton.Root label="Loading composer">
+                  <Skeleton.Root
+                    label={
+                      interfaceLanguage() === 'en'
+                        ? 'Loading composer'
+                        : 'Загрузка поля ввода'
+                    }
+                  >
                     <Skeleton.Box radius="xl" class="min-h-24 w-full" />
                   </Skeleton.Root>
                 }

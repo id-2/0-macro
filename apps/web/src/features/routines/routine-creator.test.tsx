@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import ClockIcon from '@icon/system/regular/clock.svg';
 import FileTextIcon from '@icon/system/regular/file-text.svg';
 import { queryClient } from '@queries/client';
@@ -18,7 +19,24 @@ import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
 import { ok } from 'neverthrow';
 import { createSignal, type JSX } from 'solid-js';
 import { match } from 'ts-pattern';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { buildAgentRoster } from '../agents-view/core/roster';
 import {
   createDraftsOnScreen,

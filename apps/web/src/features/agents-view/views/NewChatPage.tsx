@@ -1,7 +1,7 @@
 import { promptActionOf } from '@app/features/block-agent/component/prompt-action';
 import { createRecentAgentSelections } from '@app/features/block-agent/context/recent-agent-selections';
 import { requestRuntimeAccess } from '@app/features/runtime-sharing/core/request-access';
-import { t } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import {
   type InputAttachmentData,
   uploadInputAttachments,
@@ -480,9 +480,12 @@ export function NewChatPage(props: {
   const canSelectRepository = () =>
     selected()?.harness === 'cursor' || localRuntime();
   const blocked = () => {
-    if (choosingMode()) return 'Choosing Chat or Code…';
+    const en = interfaceLanguage() === 'en';
+    if (choosingMode())
+      return en ? 'Choosing Chat or Code…' : 'Выбор режима Чат или Код…';
     const agent = selected();
-    if (!agent) return 'Choose an agent to start';
+    if (!agent)
+      return en ? 'Choose an agent to start' : 'Выберите агента для старта';
     if (agent.unavailableReason) return agent.unavailableReason;
     // A channel resolves against the live catalog; sending before it loads
     // would silently run the server default instead.
@@ -503,8 +506,12 @@ export function NewChatPage(props: {
       return t('agentControls.loadingTiers');
     }
     if (canSelectRepository() && repoUrl()) {
-      if (reachable.loading()) return 'Loading repositories';
-      if (reachable.error()) return 'Retry loading repositories before sending';
+      if (reachable.loading())
+        return en ? 'Loading repositories' : 'Загрузка репозиториев';
+      if (reachable.error())
+        return en
+          ? 'Retry loading repositories before sending'
+          : 'Повторите загрузку репозиториев перед отправкой';
     }
     return undefined;
   };
@@ -1035,7 +1042,9 @@ export function NewChatPage(props: {
       class={homeLayout() ? 'min-w-0' : 'shrink-0'}
     >
       <Tabs
-        aria-label="Conversation mode"
+        aria-label={
+          interfaceLanguage() === 'en' ? 'Conversation mode' : 'Режим диалога'
+        }
         options={[
           ...(ownMode.autoAvailable()
             ? [
@@ -1141,7 +1150,13 @@ export function NewChatPage(props: {
         </div>
       }
       drawerOpen
-      placeholder={coding() ? 'Describe what you want to build' : undefined}
+      placeholder={
+        coding()
+          ? interfaceLanguage() === 'en'
+            ? 'Describe what you want to build'
+            : 'Опишите, что хотите создать'
+          : undefined
+      }
       onSend={send}
       onMentionUser={selectMentionedAgent}
       modelName={catalogModelLabel(
@@ -1171,7 +1186,13 @@ export function NewChatPage(props: {
         </>
       }
     >
-      <section class="page newchat" data-active aria-label="New conversation">
+      <section
+        class="page newchat"
+        data-active
+        aria-label={
+          interfaceLanguage() === 'en' ? 'New conversation' : 'Новый диалог'
+        }
+      >
         <Show when={notice()}>
           <div class="notice">{notice()}</div>
         </Show>
@@ -1182,8 +1203,12 @@ export function NewChatPage(props: {
                 {(currentMode) => (
                   <span class="greeting-text">
                     {currentMode === 'code'
-                      ? 'What should we build?'
-                      : 'What should we work on?'}
+                      ? interfaceLanguage() === 'en'
+                        ? 'What should we build?'
+                        : 'Что будем создавать?'
+                      : interfaceLanguage() === 'en'
+                        ? 'What should we work on?'
+                        : 'Над чем поработаем?'}
                   </span>
                 )}
               </Show>

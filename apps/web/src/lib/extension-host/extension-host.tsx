@@ -3,7 +3,7 @@
  * `AppProviders`. Imports no package code: the generated table holds only
  * `import()` loaders, the manifest table only data.
  */
-import { t } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import { paneRoute } from '@app/routes/app-route';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import type { SplitContent } from '@components/app/split-layout/layoutManager';
@@ -11,15 +11,16 @@ import {
   sessionTurn,
   subscribeSessionTurns,
 } from '@core/agent-session/session-turn';
+import { toast } from '@core/component/Toast/Toast';
 import { SERVER_HOSTS } from '@core/constant/servers';
 import { fetchWithToken } from '@core/util/fetchWithToken';
 import { fireAndForget } from '@core/util/fireAndForget';
 import { getPlatform } from '@core/util/platform';
-import { Telemetry } from '@rox-one/observability';
 import type { NotificationSource } from '@notifications';
 import { subscribeAgentSessionUpdated } from '@queries/agent-session/session-metadata-sync';
 import { EXTENSIONS_CSRF_HEADER } from '@queries/extensions/client';
 import { useExtensionEffectiveSetQuery } from '@queries/extensions/effective-set';
+import { Telemetry } from '@rox-one/observability';
 import { onCleanup, type ParentProps } from 'solid-js';
 import type {
   EffectiveSetState,
@@ -38,7 +39,7 @@ import type {
   BrokerResponse,
   BrokerTransport,
 } from './primitives/broker';
-import { createExtensionHost } from './primitives/host';
+import { createExtensionHost, type ExtensionHost } from './primitives/host';
 import { HostCallError } from './primitives/host-call-error';
 
 /** The management API's effective set as the host's enablement source. Never suspends the app. */
@@ -149,7 +150,10 @@ function splitContentForRef(ref: ObjectRef): SplitContent | undefined {
   }
 }
 
-function openExtensionPanel(packageId: string, contributionId: string): void {
+export function openExtensionPanel(
+  packageId: string,
+  contributionId: string
+): void {
   const manager = globalSplitManager();
   if (!manager) return;
   manager.openWithSplit(
@@ -164,8 +168,58 @@ function openExtensionPanel(packageId: string, contributionId: string): void {
         }),
       },
     },
-    { activate: true }
+    { activate: true, search: {} }
   );
+}
+
+/**
+ * Runs a package's first-run action: opens its workspace panel (preferring
+ * `listing.firstRun.panel`, else the first non-side-panel `panel`), or runs its
+ * command (preferring `listing.firstRun.command`). Returns `false` when the
+ * package has neither (so callers fall back to the installed package card).
+ */
+export function launchPackageFirstRun(
+  host: ExtensionHost | undefined,
+  packageId: string,
+  options?: { onOpenPanel?: () => void }
+): boolean {
+  if (!host) return false;
+  const manifest = EXTENSION_MANIFESTS.find((m) => m.id === packageId);
+  const panels = host.registries
+    .rows('panel')
+    .filter(
+      (row) =>
+        row.packageId === packageId &&
+        row.contribution.placement !== 'side-panel'
+    );
+  const preferredPanelId = manifest?.listing?.firstRun?.panel;
+  const panel =
+    (preferredPanelId
+      ? panels.find((row) => row.contribution.id === preferredPanelId)
+      : undefined) ?? panels[0];
+  if (panel) {
+    openExtensionPanel(packageId, panel.contribution.id);
+    options?.onOpenPanel?.();
+    return true;
+  }
+
+  const commands = host.registries
+    .rows('command')
+    .filter((row) => row.packageId === packageId);
+  const preferredCommandId = manifest?.listing?.firstRun?.command;
+  const command =
+    (preferredCommandId
+      ? commands.find((row) => row.contribution.id === preferredCommandId)
+      : undefined) ?? commands[0];
+  if (command) {
+    fireAndForget(
+      host.runCommand(`${packageId}/${command.contribution.id}`),
+      'extension-host'
+    );
+    return true;
+  }
+
+  return false;
 }
 
 function openObjectBeside(target: ObjectRef, beside: ObjectRef): void {
@@ -205,13 +259,16 @@ export function ExtensionHostProvider(
     platform: getPlatform(),
     commands: HOTKEY_COMMAND_SINK,
     translate: translatePackage,
-    locale: () => document.documentElement.lang || 'en',
+    locale: () => interfaceLanguage(),
     notifications: notificationFeed(props.notificationSource),
     sessionUpdates: createSessionUpdateFeed(),
     transport: productionBrokerTransport,
     openPanel: openExtensionPanel,
     openBeside: openObjectBeside,
     protectedSurface: isProtectedSurface,
+    toast: (text) => {
+      toast.alert(text);
+    },
     reportError: (error, tags) => Telemetry.error(error, tags),
   });
   onCleanup(() => fireAndForget(host.dispose(), 'extension-host'));

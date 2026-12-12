@@ -1,3 +1,5 @@
+import { interfaceLanguage } from '@app/lib/i18n';
+
 /** Session kind used for routes and the agent workspace's presentation. */
 export type AgentsMode = 'chat' | 'code';
 
@@ -9,6 +11,7 @@ export type ComposerMode = AgentsMode | 'auto';
 
 /** The composer's mode switch calls chat agents "Chat" and coding agents "Code". */
 export function agentsModeLabel(mode: ComposerMode): string {
-  if (mode === 'auto') return 'Auto';
-  return mode === 'code' ? 'Code' : 'Chat';
+  const en = interfaceLanguage() === 'en';
+  if (mode === 'auto') return en ? 'Auto' : 'Авто';
+  return mode === 'code' ? (en ? 'Code' : 'Код') : en ? 'Chat' : 'Чат';
 }

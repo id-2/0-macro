@@ -1,6 +1,6 @@
 import { ViewSidebar } from '@app/components/view-shell';
 import { AgentSessionListItem } from '@app/features/agents-view/views/AgentSessionListItem';
-import { t } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import { ChannelMutedIndicator } from '@channel/components/ChannelMutedIndicator';
 import { groupChatName, isNamedForPeople } from '@channel/group-chat-name';
 import { useGlobalNotificationSource } from '@components/app/GlobalAppState';
@@ -170,7 +170,9 @@ export function HomeListEntity(props: HomeListEntityProps) {
                 fallback={
                   <Show when={unread()}>
                     <span
-                      aria-label="Unread"
+                      aria-label={
+                        interfaceLanguage() === 'en' ? 'Unread' : 'Непрочитано'
+                      }
                       class="size-1.5 shrink-0 rounded-full bg-accent"
                     />
                   </Show>
@@ -181,7 +183,9 @@ export function HomeListEntity(props: HomeListEntityProps) {
                 <span class="relative flex size-5 shrink-0 items-center justify-center">
                   <Show when={unread()}>
                     <span
-                      aria-label="Unread"
+                      aria-label={
+                        interfaceLanguage() === 'en' ? 'Unread' : 'Непрочитано'
+                      }
                       class="size-1.5 rounded-full bg-accent group-focus-within/home-item:hidden group-hover/home-item:hidden"
                     />
                   </Show>
@@ -239,16 +243,19 @@ function HomeThreadTitle(
       details: entity.sender,
     };
   };
+  const tr = (ru: string, en: string) =>
+    interfaceLanguage() === 'en' ? en : ru;
   const senderLabel = () => {
     const value = sender();
-    if (!value) return 'Someone';
-    if (!value.id) return value.displayName?.trim() || 'Someone';
-    if (value.id === currentUserId()) return 'You';
+    const someone = tr('Кто-то', 'Someone');
+    if (!value) return someone;
+    if (!value.id) return value.displayName?.trim() || someone;
+    if (value.id === currentUserId()) return tr('Вы', 'You');
     return (
       getBotDisplayName(value.id, value.details) ||
       getDisplayName(tryRoxId(value.id), { emailFallback: 'local-part' }) ||
       value.details?.name ||
-      'Someone'
+      someone
     );
   };
   // Channels go by "#name"; a DM, or a group chat named for its people, by
@@ -266,7 +273,7 @@ function HomeThreadTitle(
   return (
     <span class="flex min-w-0 items-center">
       <span class="max-w-1/2 truncate">{senderLabel()}</span>
-      <span class="shrink-0 whitespace-pre"> in </span>
+      <span class="shrink-0 whitespace-pre">{tr(' в ', ' in ')}</span>
       <span class="min-w-0 truncate">{location()}</span>
     </span>
   );
@@ -276,22 +283,31 @@ function HomeNotificationTitle(props: {
   entity: HomeListEntityProps['entity'];
   notification: UnifiedNotification;
 }) {
+  const tr = (ru: string, en: string) =>
+    interfaceLanguage() === 'en' ? en : ru;
   const sender = () => {
+    const someone = tr('Кто-то', 'Someone');
     const senderId = props.notification.sender_id;
     if (senderId) {
       return (
         getDisplayName(tryRoxId(senderId), { emailFallback: 'local-part' }) ||
-        'Someone'
+        someone
       );
     }
-    return getNotificationAgentSender(props.notification)?.name ?? 'Someone';
+    return getNotificationAgentSender(props.notification)?.name ?? someone;
   };
   const action = () =>
     match(props.notification.notification_metadata.tag)
-      .with('mentioned_in_document_comment', () => ' mentioned you on ')
-      .with('replied_to_document_comment_thread', () => ' replied on ')
-      .with('calendar_event_join_request', () => ' asked to join ')
-      .otherwise(() => ' commented on ');
+      .with('mentioned_in_document_comment', () =>
+        tr(' упомянул(а) вас в ', ' mentioned you on ')
+      )
+      .with('replied_to_document_comment_thread', () =>
+        tr(' ответил(а) в ', ' replied on ')
+      )
+      .with('calendar_event_join_request', () =>
+        tr(' просит присоединиться к ', ' asked to join ')
+      )
+      .otherwise(() => tr(' прокомментировал(а) ', ' commented on '));
   return (
     <span class="flex min-w-0 items-center">
       <span class="max-w-1/2 shrink-0 truncate">{sender()}</span>

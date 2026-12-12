@@ -1905,7 +1905,7 @@ describe('phone PR drawer navigation', () => {
         expect(first?.querySelector('[aria-label="Merge"]')).not.toBeNull();
         expect(first?.textContent).not.toContain('Convert to draft');
         expect(first?.textContent).not.toContain('Close');
-        expect(first?.textContent).not.toContain('Ask Macro');
+        expect(first?.textContent).not.toContain('Ask Rox');
         const viewAll = [...(first?.querySelectorAll('button') ?? [])].find(
           (button) => button.textContent?.trim() === 'View all checks'
         );

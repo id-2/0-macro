@@ -1,11 +1,19 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal } from 'solid-js';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 import type { FormCellValue } from '../../core/form-model';
 import { QuestionField } from './question-field';
 
 afterEach(cleanup);
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 it('records a checkbox answer as true or an explicit false once touched, and keeps a saved false', () => {
   const [value, setValue] = createSignal<FormCellValue | undefined>({

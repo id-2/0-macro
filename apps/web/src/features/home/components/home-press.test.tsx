@@ -98,27 +98,27 @@ describe('Home channel reply row', () => {
     const { row, setNotifications } = renderThread([
       replyNotification('macro|teo@rox.one'),
     ]);
-    expect(row.textContent).toContain('Teo in #bug-reports');
+    expect(row.textContent).toContain('Teo в #bug-reports');
 
     setNotifications([
       replyNotification(null, 'Codex'),
       replyNotification('macro|teo@rox.one'),
     ]);
-    expect(row.textContent).toContain('Codex in #bug-reports');
+    expect(row.textContent).toContain('Codex в #bug-reports');
     expect(row.textContent).not.toContain('Peter');
   });
 
   it.each([
     { senderId: 'macro|teo@rox.one', displayName: null, label: 'Teo' },
     { senderId: null, displayName: 'Codex', label: 'Codex' },
-    { senderId: 'test-user', displayName: null, label: 'You' },
-    { senderId: null, displayName: null, label: 'Someone' },
+    { senderId: 'test-user', displayName: null, label: 'Вы' },
+    { senderId: null, displayName: null, label: 'Кто-то' },
   ])(
     'names the mention sender as $label when a mention follows a reply',
     ({ senderId, displayName, label }) => {
       const previousReply = replyNotification('macro|peter@rox.one');
       const { row, setNotifications } = renderThread([previousReply]);
-      expect(row.textContent).toContain('Peter in #bug-reports');
+      expect(row.textContent).toContain('Peter в #bug-reports');
 
       setNotifications([
         {
@@ -141,19 +141,19 @@ describe('Home channel reply row', () => {
         previousReply,
       ]);
 
-      expect(row.textContent).toContain(`${label} in #bug-reports`);
+      expect(row.textContent).toContain(`${label} в #bug-reports`);
       expect(row.textContent).not.toContain('Peter');
     }
   );
 
   it('uses the thread author when there is no notification', () => {
-    expect(renderThread().row.textContent).toContain('Peter in #bug-reports');
+    expect(renderThread().row.textContent).toContain('Peter в #bug-reports');
   });
 
   it('keeps the reply sender when the same message also mentions a document', () => {
     const reply = replyNotification('macro|eric.hayes@rox.one');
     const { row, setNotifications } = renderThread([reply], 'test-user');
-    expect(row.textContent).toContain('Eric in #bug-reports');
+    expect(row.textContent).toContain('Eric в #bug-reports');
 
     const documentMention: UnifiedNotification = {
       ...reply,
@@ -177,30 +177,26 @@ describe('Home channel reply row', () => {
       },
     };
     setNotifications([documentMention, reply]);
-    expect(row.textContent).toContain('Eric in #bug-reports');
-    expect(row.textContent).not.toContain('You in');
+    expect(row.textContent).toContain('Eric в #bug-reports');
+    expect(row.textContent).not.toContain('Вы в');
 
     setNotifications([{ ...documentMention, state: 'done' }, reply]);
-    expect(row.textContent).toContain('Eric in #bug-reports');
+    expect(row.textContent).toContain('Eric в #bug-reports');
 
-    setNotifications([
-      replyNotification(null, 'Macro'),
-      documentMention,
-      reply,
-    ]);
-    expect(row.textContent).toContain('Macro in #bug-reports');
+    setNotifications([replyNotification(null, 'Rox'), documentMention, reply]);
+    expect(row.textContent).toContain('Rox в #bug-reports');
   });
 
   it('does not attribute an unnamed bot reply to the thread author', () => {
     expect(renderThread([replyNotification(null)]).row.textContent).toContain(
-      'Someone in #bug-reports'
+      'Кто-то в #bug-reports'
     );
   });
 
   it('keeps the current user label for human replies', () => {
     expect(
       renderThread([replyNotification('test-user')]).row.textContent
-    ).toContain('You in #bug-reports');
+    ).toContain('Вы в #bug-reports');
   });
 });
 
@@ -287,13 +283,13 @@ describe('Home document comment row', () => {
     'announces the comment mention while %s',
     (state) => {
       expect(renderRow(state).textContent).toContain(
-        'Peter mentioned you on Recent chat'
+        'Peter упомянул(а) вас в Recent chat'
       );
     }
   );
 
   it('reads as the plain document once the notification is done', () => {
-    expect(renderRow('done').textContent).not.toContain('mentioned you');
+    expect(renderRow('done').textContent).not.toContain('упомянул(а) вас');
   });
 
   it.each(['unseen', 'seen'] as const)(
@@ -301,8 +297,8 @@ describe('Home document comment row', () => {
     (state) => {
       const row = renderRow(state, '2026-10-01T17:02:49Z');
       expect(row.textContent).toContain('Recent chat');
-      expect(row.textContent).not.toContain('Peter mentioned');
-      expect(row.querySelector('[aria-label="Unread"]') !== null).toBe(
+      expect(row.textContent).not.toContain('Peter упомянул(а)');
+      expect(row.querySelector('[aria-label="Непрочитано"]') !== null).toBe(
         state === 'unseen'
       );
     }
@@ -310,7 +306,7 @@ describe('Home document comment row', () => {
 
   it('announces a comment that supplied the row timestamp', () => {
     expect(renderRow('seen', '2026-09-23T00:00:00Z').textContent).toContain(
-      'Peter mentioned you on Recent chat'
+      'Peter упомянул(а) вас в Recent chat'
     );
   });
 
@@ -333,7 +329,7 @@ describe('Home document comment row', () => {
                   content: {
                     commentId: 'comment-1',
                     documentName: 'Plan',
-                    senderDisplayName: 'Macro',
+                    senderDisplayName: 'Rox',
                   },
                 },
               },
@@ -344,8 +340,8 @@ describe('Home document comment row', () => {
       />
     )).container.querySelector<HTMLElement>('[data-home-item]')!;
 
-    expect(row.textContent).toContain('Macro replied on Recent chat');
-    expect(row.textContent).not.toContain('Someone');
+    expect(row.textContent).toContain('Rox ответил(а) в Recent chat');
+    expect(row.textContent).not.toContain('Кто-то');
   });
 });
 
@@ -419,22 +415,26 @@ describe('Home calendar join request row', () => {
 
   it('says who asked to join', () => {
     const { row } = renderEvent([joinRequest()]);
-    expect(row.textContent).toContain('Teo asked to join Recent chat');
+    expect(row.textContent).toContain(
+      'Teo просит присоединиться к Recent chat'
+    );
   });
 
   it('keeps the plain title when the newest outstanding notification is not a request', () => {
     const { row, setNotifications } = renderEvent([reminder, joinRequest()]);
-    expect(row.textContent).not.toContain('asked to join');
+    expect(row.textContent).not.toContain('просит присоединиться');
 
     setNotifications([joinRequest({ state: 'done' })]);
-    expect(row.textContent).not.toContain('asked to join');
+    expect(row.textContent).not.toContain('просит присоединиться');
 
     setNotifications([joinRequest()]);
-    expect(row.textContent).toContain('Teo asked to join Recent chat');
+    expect(row.textContent).toContain(
+      'Teo просит присоединиться к Recent chat'
+    );
   });
 
   it('does not let newer own activity borrow an older request', () => {
     const { row } = renderEvent([joinRequest()], '2026-10-23T18:00:00Z');
-    expect(row.textContent).not.toContain('asked to join');
+    expect(row.textContent).not.toContain('просит присоединиться');
   });
 });

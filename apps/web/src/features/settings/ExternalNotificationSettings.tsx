@@ -14,7 +14,7 @@ export function ExternalNotificationSettings(props: {
       <SettingsCard>
         <SettingsRow
           label={WHATSAPP_ON_MOBILE_LABEL}
-          description="Push WhatsApp messages to the Macro mobile app. Turn off if the WhatsApp app already alerts you. Desktop notifications and Inbox are unchanged."
+          description="Push WhatsApp messages to the Rox mobile app. Turn off if the WhatsApp app already alerts you. Desktop notifications and Inbox are unchanged."
         >
           <ToggleSwitch
             size="md"

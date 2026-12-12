@@ -1304,6 +1304,7 @@ export const enableWholeDayDates = defineFlag({
 export const pipedreamOutageBanner = defineFlag({
   key: 'pipedream-outage-banner',
   env: 'PIPEDREAM_OUTAGE_BANNER',
+  kind: 'stop',
 });
 
 /**

@@ -721,7 +721,7 @@ function CalendarSearchControl(props: {
                                 >
                                   <VideoCameraIcon class="size-3.5" />
                                   {link().kind === 'macro'
-                                    ? 'Macro'
+                                    ? 'Rox'
                                     : link().kind === 'google'
                                       ? 'Meet'
                                       : t('calendar.searchJoinAction')}

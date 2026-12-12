@@ -1,5 +1,6 @@
 import { LIST_VIEW_DOCS_URL } from '@app/constants/docs-links';
 import { openAgentsPage } from '@app/features/agents-view/primitives/open-page';
+import { interfaceLanguage } from '@app/lib/i18n';
 import { useSplitLayout } from '@components/app/split-layout/layout';
 import { useSettingsState } from '@core/constant/SettingsState';
 import ArrowUpRightIcon from '@icon/system/regular/arrow-up-right.svg';
@@ -34,32 +35,47 @@ const SETUP_ROW_ARROW_CLASSES = 'size-4 shrink-0 text-ink-extra-muted' as const;
 export function ChatTipsSection() {
   const layout = useSplitLayout();
   const { openSettings } = useSettingsState();
+  const tr = (ru: string, en: string) =>
+    interfaceLanguage() === 'en' ? en : ru;
 
   return (
     <section>
       <div class="mb-2 flex items-center px-1">
-        <span class="text-sm text-ink-muted">Tips</span>
+        <span class="text-sm text-ink-muted">{tr('Советы', 'Tips')}</span>
       </div>
       <div class="flex flex-col gap-2">
         <SetupRow
           icon={<AtIcon class="size-4" />}
-          title="@mention anything"
-          desc="Attach files, documents, emails & more as context for the AI"
+          title={tr('@упоминайте что угодно', '@mention anything')}
+          desc={tr(
+            'Прикрепляйте файлы, документы, письма и другое как контекст для ИИ',
+            'Attach files, documents, emails & more as context for the AI'
+          )}
         />
         <SetupRow
           icon={<PaperPlaneTiltIcon class="size-4" />}
-          title="Send in the background"
+          title={tr('Отправляйте в фоне', 'Send in the background')}
           desc={
-            <>
-              Press <Hotkey shortcut="meta+enter" theme="subtle" /> to send and
-              get notified when the AI responds
-            </>
+            interfaceLanguage() === 'en' ? (
+              <>
+                Press <Hotkey shortcut="meta+enter" theme="subtle" /> to send
+                and get notified when the AI responds
+              </>
+            ) : (
+              <>
+                Нажмите <Hotkey shortcut="meta+enter" theme="subtle" />, чтобы
+                отправить и получить уведомление, когда ИИ ответит
+              </>
+            )
           }
         />
         <SetupRow
           icon={<PlugsConnectedIcon class="size-4" />}
-          title="Connect your tools"
-          desc="Give the agent access to Linear, Notion, PostHog & more"
+          title={tr('Подключите инструменты', 'Connect your tools')}
+          desc={tr(
+            'Дайте агенту доступ к Linear, Notion, PostHog и другим сервисам',
+            'Give the agent access to Linear, Notion, PostHog & more'
+          )}
           trailing={
             /* The arrow MUST stay BLACK. See comment at top of file. */
             <ChevronRightIcon class={SETUP_ROW_ARROW_CLASSES} />
@@ -68,8 +84,11 @@ export function ChatTipsSection() {
         />
         <SetupRow
           icon={<PuzzlePieceIcon class="size-4" />}
-          title="Connect your own agents"
-          desc="Use Macro as a tool from Claude Code, Cursor, or any MCP client"
+          title={tr('Подключите своих агентов', 'Connect your own agents')}
+          desc={tr(
+            'Используйте Rox как инструмент в Claude Code, Cursor или любом MCP-клиенте',
+            'Use Rox as a tool from Claude Code, Cursor, or any MCP client'
+          )}
           trailing={
             /* The arrow MUST stay BLACK. See comment at top of file. */
             <ChevronRightIcon class={SETUP_ROW_ARROW_CLASSES} />
@@ -78,8 +97,11 @@ export function ChatTipsSection() {
         />
         <SetupRow
           icon={<BookOpenIcon class="size-4" />}
-          title="Learn about the agent"
-          desc="What it can do and how to get the most out of it"
+          title={tr('Узнайте об агенте', 'Learn about the agent')}
+          desc={tr(
+            'Что он умеет и как использовать его максимально эффективно',
+            'What it can do and how to get the most out of it'
+          )}
           trailing={
             /* The arrow MUST stay BLACK. See comment at top of file. */
             <ArrowUpRightIcon class={SETUP_ROW_ARROW_CLASSES} />

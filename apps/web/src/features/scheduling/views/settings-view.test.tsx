@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { queryClient } from '@queries/client';
 import {
   cleanup,
@@ -10,7 +11,24 @@ import {
 import { QueryObserver } from '@tanstack/solid-query';
 import { createSignal, type JSX, type ParentProps } from 'solid-js';
 import { createStore } from 'solid-js/store';
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { useCalendarPreferences } from '../../calendar/utils/preferences';
 import type { BookingLinksState } from '../booking-links-search';
 import { BookingRange } from '../components/booking-range';

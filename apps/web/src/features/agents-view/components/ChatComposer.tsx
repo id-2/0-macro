@@ -5,7 +5,7 @@ import {
   DictationPanel,
 } from '@app/features/dictation/components/dictation-controls';
 import { createComposerDictation } from '@app/features/dictation/composer-dictation';
-import { t } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import { InputProvider } from '@channel/Input/context';
 import { Input } from '@channel/Input/Input';
 import type { InputAttachmentData, InputCommands } from '@channel/Input/types';
@@ -337,11 +337,17 @@ export function ChatComposer(props: {
         placeholder={
           isTouchDevice()
             ? // Phones are too narrow for the full mention and skills hint.
-              'Message Macro AI'
+              interfaceLanguage() === 'en'
+              ? 'Message Rox AI'
+              : 'Написать Rox AI'
             : (props.placeholder ??
-              'Type @ to mention docs, people, or channels, / for skills')
+              (interfaceLanguage() === 'en'
+                ? 'Type @ to mention docs, people, or channels, / for skills'
+                : 'Введите @ для упоминания документов, людей или каналов, / для навыков'))
         }
-        ariaLabel="Message the agent"
+        ariaLabel={
+          interfaceLanguage() === 'en' ? 'Message the agent' : 'Написать агенту'
+        }
         autofocus={
           !isTouchDevice() &&
           (props.autoFocus ?? props.session?.autofocus ?? true)
@@ -367,7 +373,11 @@ export function ChatComposer(props: {
           <div
             class="composer-drawer-content"
             role="group"
-            aria-label="Conversation settings"
+            aria-label={
+              interfaceLanguage() === 'en'
+                ? 'Conversation settings'
+                : 'Настройки диалога'
+            }
           >
             {props.drawer}
           </div>
@@ -411,7 +421,7 @@ export function ChatComposer(props: {
             <SendButton
               appearance="composer"
               class="touch:bg-transparent touch:text-ink touch:data-disabled:bg-transparent"
-              aria-label="Send"
+              aria-label={interfaceLanguage() === 'en' ? 'Send' : 'Отправить'}
               title={props.blockedReason}
               disabled={
                 !hasContent() ||
@@ -437,8 +447,8 @@ export function ChatComposer(props: {
       }
     >
       <Button
-        aria-label="Stop"
-        tooltip="Stop"
+        aria-label={interfaceLanguage() === 'en' ? 'Stop' : 'Остановить'}
+        tooltip={interfaceLanguage() === 'en' ? 'Stop' : 'Остановить'}
         variant="secondary"
         size="icon-md"
         disabled={disabled()}
@@ -538,7 +548,11 @@ export function ChatComposer(props: {
                   <Show when={canAttach()}>
                     <Input.DropOverlay
                       class="rounded-[28px] touch:rounded-[32px]"
-                      hint="Drop files here to send them to the agent"
+                      hint={
+                        interfaceLanguage() === 'en'
+                          ? 'Drop files here to send them to the agent'
+                          : 'Перетащите файлы сюда, чтобы отправить их агенту'
+                      }
                     />
                   </Show>
                   <div
@@ -576,7 +590,11 @@ export function ChatComposer(props: {
                         data-composer-controls
                         class="order-2 ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2"
                         role="group"
-                        aria-label="Composer settings"
+                        aria-label={
+                          interfaceLanguage() === 'en'
+                            ? 'Composer settings'
+                            : 'Настройки ввода'
+                        }
                       >
                         <Show
                           when={
@@ -588,7 +606,11 @@ export function ChatComposer(props: {
                           <div
                             class="min-w-0 max-w-full"
                             role="group"
-                            aria-label="Conversation settings"
+                            aria-label={
+                              interfaceLanguage() === 'en'
+                                ? 'Conversation settings'
+                                : 'Настройки диалога'
+                            }
                             hidden={!drawerOpen()}
                           >
                             {props.drawer}

@@ -1,9 +1,9 @@
 export default {
   title: 'Downloads',
-  description: 'Get Macro on your computer and your phone.',
-  descriptionInDesktopApp: 'Get Macro on your phone.',
+  description: 'Get Rox on your computer and your phone.',
+  descriptionInDesktopApp: 'Get Rox on your phone.',
   desktopTitle: 'Desktop app (Alpha)',
-  desktopDownload: 'Download Macro Alpha',
+  desktopDownload: 'Download Rox Alpha',
   macosRequirement:
     'Requires macOS 14 (Sonoma) or later on a Mac with Apple silicon.',
   macosIntelRequirement:
@@ -19,10 +19,10 @@ export default {
   downloadForMacIntel: 'Download for Mac (Intel)',
   downloadForLinux: 'Download for Linux',
   mobileTitle: 'Mobile app',
-  scanDescription: 'Scan the code to get Macro on your phone.',
+  scanDescription: 'Scan the code to get Rox on your phone.',
   phone: 'Phone',
-  appStorePrompt: 'Download Macro on the App Store',
-  googlePlayPrompt: 'Get Macro on Google Play',
+  appStorePrompt: 'Download Rox on the App Store',
+  googlePlayPrompt: 'Get Rox on Google Play',
   copyLink: 'Copy link',
   copyStoreLink: 'Copy {{store}} link',
 };

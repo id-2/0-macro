@@ -1,3 +1,5 @@
+import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
+import { launchPackageFirstRun } from '@app/lib/extension-host/extension-host';
 import { interfaceLanguage, t } from '@app/lib/i18n';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { getPlatform } from '@core/util/platform';
@@ -26,7 +28,8 @@ export function ExtensionsSettingsTab() {
   const [tab, setTab] = createSignal<ExtensionsTab>('browse');
   const [packageId, setPackageId] = createSignal<string | undefined>(undefined);
   const [search, setSearch] = createSignal<ExtensionsSearch>({});
-  const { selectTab } = useSettingsState();
+  const { selectTab, closeSettings } = useSettingsState();
+  const extensionHost = useOptionalExtensionHost();
 
   const capabilities = {
     source: createExtensionsSource(extensionsClient),
@@ -54,6 +57,13 @@ export function ExtensionsSettingsTab() {
             setSearch: (patch) =>
               setSearch((current) => ({ ...current, ...patch })),
             openFirstRun: (id) => {
+              if (
+                launchPackageFirstRun(extensionHost, id, {
+                  onOpenPanel: () => closeSettings?.(),
+                })
+              ) {
+                return;
+              }
               setTab('installed');
               setPackageId(id);
             },

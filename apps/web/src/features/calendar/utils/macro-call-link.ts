@@ -62,7 +62,7 @@ export function calendarGeneratedMacroCallUrl(event: CalendarCallContent) {
       .replace(/<[^>]+>/g, '')
       .replace(/&amp;/g, '&')
       .trim();
-    const textUrl = text.match(/^Join Macro call:\s*(\S+)$/i)?.[1];
+    const textUrl = text.match(/^Join (?:Rox|Macro) call:\s*(\S+)$/i)?.[1];
     if (textUrl && macroCallUrl(textUrl) === url) return url;
   }
   return undefined;
@@ -86,8 +86,11 @@ export function removeCalendarMacroCall(
             .replace(/&amp;/g, '&')
             .trim();
           const linkedUrl = calendarMacroCallUrl({ description: paragraph });
-          const textUrl = text.match(/^Join Macro call:\s*(\S+)$/i)?.[1];
+          const textUrl = text.match(
+            /^Join (?:Rox|Macro) call:\s*(\S+)$/i
+          )?.[1];
           const generated =
+            text === 'Join Rox call' ||
             text === 'Join Macro call' ||
             (textUrl !== undefined && macroCallUrl(textUrl) === linkedUrl);
           return generated && linkedUrl ? '' : paragraph;
@@ -114,7 +117,7 @@ export function attachCalendarMacroCall(
 ) {
   const clean = removeCalendarMacroCall(content, existingUrl ?? url);
   return {
-    description: `${clean.description}${clean.description ? '\n' : ''}<p>Join Macro call: <a href="${url}">${url}</a></p>`,
+    description: `${clean.description}${clean.description ? '\n' : ''}<p>Join Rox call: <a href="${url}">${url}</a></p>`,
     location: clean.location.trim() ? clean.location : url,
   };
 }

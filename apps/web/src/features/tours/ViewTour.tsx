@@ -1,5 +1,6 @@
 import { VIEW_SHELL_TOUR } from '@app/components/view-shell/tour';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { interfaceLanguage } from '@app/lib/i18n';
 import { enableInAppTours } from '@core/constant/featureFlags';
 import { useSettingsState } from '@core/constant/SettingsState';
 import { useUserId } from '@core/context/user';
@@ -136,11 +137,18 @@ function ViewTourHint(props: { tour: ViewTourDefinition }) {
         <Tour.Progress />
       </div>
       <p class="mt-1.5 text-sm leading-5">
-        {tour.current().entryLabel ?? `Continue with ${props.tour.title}`}
+        {tour.current().entryLabel ??
+          (interfaceLanguage() === 'en'
+            ? `Continue with ${props.tour.title}`
+            : `Чтобы продолжить, откройте «${props.tour.title}»`)}
       </p>
       <div class="mt-3">
-        <Tour.Next variant="outline" size="md" doneLabel="Done">
-          Skip
+        <Tour.Next
+          variant="outline"
+          size="md"
+          doneLabel={interfaceLanguage() === 'en' ? 'Done' : 'Готово'}
+        >
+          {interfaceLanguage() === 'en' ? 'Skip' : 'Пропустить'}
         </Tour.Next>
       </div>
     </>
@@ -160,9 +168,22 @@ function ViewTourCard(props: ViewTourProps) {
     <>
       <div class="mb-5 flex items-center gap-1 text-ink-muted">
         <p class="mr-auto text-xs font-medium">{props.tour.title}</p>
-        <Tour.Previous />
+        <Tour.Previous
+          aria-label={
+            interfaceLanguage() === 'en' ? 'Previous step' : 'Предыдущий шаг'
+          }
+          tooltip={
+            interfaceLanguage() === 'en' ? 'Previous step' : 'Предыдущий шаг'
+          }
+        />
         <Tour.Progress class="min-w-10 text-center text-xs" />
-        <Tour.Next disabled={tour.isLast()} />
+        <Tour.Next
+          disabled={tour.isLast()}
+          aria-label={
+            interfaceLanguage() === 'en' ? 'Next step' : 'Следующий шаг'
+          }
+          tooltip={interfaceLanguage() === 'en' ? 'Next step' : 'Следующий шаг'}
+        />
       </div>
       <div aria-live="polite">
         <Tour.Title class="text-lg font-medium tracking-tight" />
@@ -181,10 +202,14 @@ function ViewTourCard(props: ViewTourProps) {
       </div>
       <div class="mt-5 flex items-center justify-end gap-2">
         <Tour.Close variant="ghost" size="md">
-          Dismiss
+          {interfaceLanguage() === 'en' ? 'Dismiss' : 'Закрыть'}
         </Tour.Close>
-        <Tour.Next variant="primary" size="md" doneLabel="Got it">
-          Next
+        <Tour.Next
+          variant="primary"
+          size="md"
+          doneLabel={interfaceLanguage() === 'en' ? 'Got it' : 'Готово'}
+        >
+          {interfaceLanguage() === 'en' ? 'Next' : 'Далее'}
         </Tour.Next>
       </div>
       <Show when={props.tour.video} keyed>
@@ -250,7 +275,9 @@ function McpConnectAction(props: {
 function ConnectButton(props: { label: string; onClick: () => void }) {
   return (
     <Button variant="secondary" size="sm" onClick={props.onClick}>
-      Connect {props.label}
+      {interfaceLanguage() === 'en'
+        ? `Connect ${props.label}`
+        : `Подключить ${props.label}`}
     </Button>
   );
 }

@@ -17,9 +17,9 @@ export function useAgentDmRecipients() {
     return [
       recipientEntityMapper('agent')({
         id: ROX_NEW_BOT_ID,
-        name: 'Macro',
+        name: 'Rox',
         handle: 'macro',
-        description: 'Your private conversation with Macro',
+        description: 'Your private conversation with Rox',
       }),
       ...visibleAgents
         .filter((agent) =>

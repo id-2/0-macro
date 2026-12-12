@@ -1,0 +1,106 @@
+import { setInterfaceLanguage } from '@app/lib/i18n';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bylineText } from './core/routine-suggestions';
+import {
+  WORKSPACE_ACCENTS,
+  workspaceAccentNamed,
+} from './core/workspace-accent';
+import {
+  claimHandleErrorMessage,
+  executeClaimHandle,
+} from './create-app-onboarding-context';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  setInterfaceLanguage('ru');
+});
+
+describe('claimHandleErrorMessage', () => {
+  it('localizes known error codes and HTTP statuses into Russian', () => {
+    expect(
+      claimHandleErrorMessage(409, JSON.stringify({ code: 'handle_taken' }))
+    ).toBe('Это имя пользователя уже занято. Выберите другое.');
+    expect(
+      claimHandleErrorMessage(
+        409,
+        JSON.stringify({ code: 'handle_already_claimed' })
+      )
+    ).toBe('Имя пользователя уже выбрано для этого аккаунта.');
+    expect(
+      claimHandleErrorMessage(
+        400,
+        JSON.stringify({ code: 'handle_invalid_or_reserved' })
+      )
+    ).toBe('Недопустимое или зарезервированное имя пользователя.');
+    expect(claimHandleErrorMessage(401, 'unauthorized')).toBe(
+      'Сессия истекла. Войдите снова и попробуйте ещё раз.'
+    );
+    expect(claimHandleErrorMessage(500, 'oops')).toBe(
+      'Не удалось закрепить имя пользователя. Попробуйте ещё раз.'
+    );
+  });
+});
+
+describe('executeClaimHandle', () => {
+  it.each([
+    { tag: 'AlreadyInitialized' },
+    { tag: 'FailedToInitialize', message: 'Failed to initialize' },
+    {
+      tag: 'FailedToInitialize',
+      message:
+        'Rox mailbox writes are not enabled in the reader-only rollout stage',
+    },
+  ])(
+    'treats non-blocking initEmailLink error ($tag) as warning and still syncs',
+    async (error) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const onSynced = vi.fn().mockResolvedValue(undefined);
+
+      await expect(
+        executeClaimHandle('ada', {
+          fetchHandle: async () => new Response('{}', { status: 200 }),
+          initEmailLink: async () => ({
+            isErr: () => true,
+            error,
+          }),
+          onSynced,
+        })
+      ).resolves.toBeUndefined();
+
+      expect(warn).toHaveBeenCalledOnce();
+      expect(onSynced).toHaveBeenCalledOnce();
+    }
+  );
+
+  it('throws a localized Russian error when handle claim fails', async () => {
+    const onSynced = vi.fn().mockResolvedValue(undefined);
+    await expect(
+      executeClaimHandle('taken', {
+        fetchHandle: async () =>
+          new Response(JSON.stringify({ code: 'handle_taken' }), {
+            status: 409,
+          }),
+        initEmailLink: async () => ({ isErr: () => false }),
+        onSynced,
+      })
+    ).rejects.toThrow('Это имя пользователя уже занято. Выберите другое.');
+    expect(onSynced).not.toHaveBeenCalled();
+  });
+});
+
+describe('workspace accents and routine byline', () => {
+  it('defaults to Sky Blue when accent name is unknown', () => {
+    expect(workspaceAccentNamed('unknown')).toEqual(WORKSPACE_ACCENTS[5]);
+    expect(workspaceAccentNamed('unknown')).toEqual({
+      name: 'Sky',
+      color: '#7abde5',
+    });
+  });
+
+  it('localizes Rox template byline in Russian by default and English when selected', () => {
+    setInterfaceLanguage('ru');
+    expect(bylineText({ from: 'macro' })).toBe('Шаблон от Rox');
+    setInterfaceLanguage('en');
+    expect(bylineText({ from: 'macro' })).toBe('Template from Rox');
+  });
+});

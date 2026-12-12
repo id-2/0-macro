@@ -56,7 +56,7 @@ export function PublicBookingBrand(props: { target?: '_blank' }) {
       rel={props.target ? 'noopener noreferrer' : undefined}
       class="inline-flex items-center gap-2 text-sm font-semibold tracking-tight"
     >
-      Macro{' '}
+      Rox{' '}
       <span class="font-normal text-ink-muted">
         / {t('bookingPage.brandProduct')}
       </span>
