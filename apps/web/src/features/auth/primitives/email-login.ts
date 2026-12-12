@@ -132,6 +132,8 @@ export function createEmailLogin(
   options: {
     intent: AuthIntent;
     initialEmail?: string;
+    /** Open directly on the email or verify step when returning from an email link. */
+    initialStep?: 'email' | 'verify';
     /** Send the code for `initialEmail` right away (dev persona links). */
     autoStart?: boolean;
     /** After a verified sign-in, before the session swaps the page. */
@@ -141,7 +143,11 @@ export function createEmailLogin(
   }
 ) {
   const [step, setStep] = createSignal<LoginStep>(
-    options.initialEmail || options.fallbackNotice ? 'email' : 'choose'
+    options.initialStep === 'verify' && options.initialEmail
+      ? 'verify'
+      : options.initialEmail || options.fallbackNotice
+        ? 'email'
+        : 'choose'
   );
   const [email, setEmail] = createSignal(options.initialEmail ?? '');
   const [handle, setHandle] = createSignal('');
@@ -418,7 +424,10 @@ export function createEmailLogin(
     sending,
     sendError,
     code,
-    setCode,
+    setCode: (value: string) => {
+      if (value !== code()) setVerifyError();
+      return setCode(value);
+    },
     verifying,
     verifyError,
     resendIn,
