@@ -1,5 +1,5 @@
-import GoogleIcon from '@icon/rox-google.svg';
 import MicrosoftIcon from '@icon/microsoft-color.svg';
+import GoogleIcon from '@icon/rox-google.svg';
 import CheckIcon from '@icon/system/regular/check.svg';
 import EnvelopeIcon from '@icon/system/regular/envelope.svg';
 import HandIcon from '@icon/system/regular/hand-palm.svg';
@@ -60,7 +60,6 @@ export interface GoogleAccountsStepProps {
 export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
   let root!: HTMLDivElement;
   onMount(() => {
-    if (root.closest('[data-security-handoff]')) return;
     const animation = animateOnboardingStep(root, 'in');
     onCleanup(() => animation?.cancel());
   });
@@ -118,8 +117,8 @@ export function GoogleAccountsStep(props: GoogleAccountsStepProps) {
             }
           >
             <Match when={withImap()}>
-              Читайте письма и отвечайте на них в Rox через почтовый ящик
-              вашего адреса входа.
+              Читайте письма и отвечайте на них в Rox через почтовый ящик вашего
+              адреса входа.
             </Match>
             <Match when={withMicrosoft()}>
               {/* Fixed breaks: line 2 is 60–80% of line 1, and line 1 is no

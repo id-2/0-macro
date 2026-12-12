@@ -3,8 +3,9 @@ import { canBypassOnboarding, isMacroStaffEmail } from './staff';
 import { ONBOARDING_STEPS, restoreOnboardingStep } from './steps';
 
 describe('onboarding steps', () => {
-  it('contains no removed features or paid-plan steps', () => {
+  it('contains no removed features, security, or paid-plan steps', () => {
     expect(ONBOARDING_STEPS).not.toContain('vision');
+    expect(ONBOARDING_STEPS).not.toContain('security');
     expect(ONBOARDING_STEPS).not.toContain('plan');
   });
 
@@ -13,7 +14,8 @@ describe('onboarding steps', () => {
     ['connect-linear', 'tools'],
     ['building', 'team'],
     ['summary', 'team'],
-    ['vision', 'security'],
+    ['vision', 'handle'],
+    ['security', 'handle'],
     ['plan', 'team'],
     ['personal', 'personal'],
     ['team', 'team'],
@@ -26,6 +28,7 @@ describe('onboarding steps', () => {
       expect(restoreOnboardingStep(saved)).toBe(saved);
     }
     expect(restoreOnboardingStep('vision')).not.toBe('vision');
+    expect(restoreOnboardingStep('security')).not.toBe('security');
     expect(restoreOnboardingStep('plan')).not.toBe('plan');
   });
 
@@ -47,12 +50,13 @@ describe('onboarding steps', () => {
 
   it('opens a valid step link when nothing is saved', () => {
     expect(restoreOnboardingStep(undefined, 'work')).toBe('work');
-    expect(restoreOnboardingStep(undefined, 'security')).toBe('security');
+    expect(restoreOnboardingStep(undefined, 'tools')).toBe('tools');
   });
 
   it('migrates removed step links instead of restoring them', () => {
     expect(restoreOnboardingStep(undefined, 'plan')).toBe('team');
-    expect(restoreOnboardingStep(undefined, 'vision')).toBe('security');
+    expect(restoreOnboardingStep(undefined, 'vision')).toBe('handle');
+    expect(restoreOnboardingStep(undefined, 'security')).toBe('handle');
     expect(
       restoreOnboardingStep(undefined, 'plan', { teamSkipped: true })
     ).toBe('routines');

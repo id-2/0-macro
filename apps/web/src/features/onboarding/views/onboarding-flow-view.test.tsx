@@ -179,7 +179,9 @@ describe('onboarding flow', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Небесный' }));
     click('Начать');
     expect(fake.calls()).toContain('applyAccent:#7abde5');
-    await heading('Рабочее пространство, которому можно доверять.');
+    await heading(/Подключите рабочую/);
+    expect(screen.queryByText('Привлечено $30M+')).toBeNull();
+    expect(screen.queryByText('Открытый исходный код')).toBeNull();
   });
 
   it('keeps workspace creation for the owner of their own team', async () => {
@@ -207,7 +209,8 @@ describe('onboarding flow', () => {
       screen.queryByRole('heading', { name: 'Создайте рабочее пространство' })
     ).toBeNull();
     click('Начать');
-    await heading('Рабочее пространство, которому можно доверять.');
+    await heading(/Подключите рабочую/);
+    expect(screen.queryByText('Привлечено $30M+')).toBeNull();
   });
 
   it('walks every kept step and finishes with Free', async () => {
@@ -218,13 +221,16 @@ describe('onboarding flow', () => {
     click('Начать');
     expect(fake.calls()).toContain('applyAccent:#7abde5');
 
-    await heading('Рабочее пространство, которому можно доверять.');
+    await heading(/Подключите рабочую/);
     expect(
       screen.queryByText('Which features do you want to try first?')
     ).toBeNull();
-    click('Продолжить');
-
-    await heading(/Подключите рабочую/);
+    expect(screen.queryByText('Привлечено $30M+')).toBeNull();
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Рабочее пространство, которому можно доверять.',
+      })
+    ).toBeNull();
     click('Импортировать рабочую почту');
     await screen.findByText('ada@acme.com');
     click('Продолжить');
@@ -275,7 +281,7 @@ describe('onboarding flow', () => {
         .events()
         .filter((e) => e.event === 'onboarding_v4_step')
         .map((e) => e.data)
-    ).toContainEqual({ step: 'personal', index: 4, state: 'skipped' });
+    ).toContainEqual({ step: 'personal', index: 3, state: 'skipped' });
     expect(screen.queryByText('Get more with Pro.')).toBeNull();
     expect(screen.queryByText('Free Claude & GPT for 30 days.')).toBeNull();
   });
@@ -499,13 +505,24 @@ describe('onboarding flow', () => {
     );
   });
 
-  it('opens a kept step link and migrates a removed plan link', async () => {
-    const { fake } = setup({ step: 'security' });
-    await heading('Рабочее пространство, которому можно доверять.');
+  it('opens a kept step link and migrates removed security or plan links', async () => {
+    const { fake } = setup({ step: 'tools' });
+    await heading('Подключите инструменты.');
     expect(fake.events()).toContainEqual({
       event: 'onboarding_v4_started',
-      data: { signup_method: 'email_code', entry_step: 'security' },
+      data: { signup_method: 'email_code', entry_step: 'tools' },
     });
+    cleanup();
+    localStorage.clear();
+    sessionStorage.clear();
+    setup({ step: 'security' });
+    await heading(/Подключите рабочую/);
+    expect(screen.queryByText('Привлечено $30M+')).toBeNull();
+    expect(
+      screen.queryByRole('heading', {
+        name: 'Рабочее пространство, которому можно доверять.',
+      })
+    ).toBeNull();
     cleanup();
     localStorage.clear();
     sessionStorage.clear();

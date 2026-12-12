@@ -11,17 +11,14 @@ import {
 import type { StoryStep } from '../core/steps';
 import type { Welcome } from '../core/team';
 import type { WorkspaceAccent } from '../core/workspace-accent';
-import { animateSecurityHandoff } from './motion/security-handoff';
-import { SecurityStep } from './story-steps';
+import { transitionOnboardingStep } from './motion/step-transition';
 import { WorkspaceIntro } from './workspace-intro';
 
 /** Owns the measured handoffs between the opening story slides. */
 export function StoryStage(props: {
   step: StoryStep;
   accent: WorkspaceAccent;
-  githubStars: number | undefined;
   onSelectAccent: (name: string) => void;
-  onNext: () => void;
   onWorkspaceContinue: (color: string) => void;
   children: JSX.Element;
   durationMs?: number;
@@ -35,18 +32,8 @@ export function StoryStage(props: {
   let disposeMotion: (() => void) | undefined;
   onCleanup(() => disposeMotion?.());
 
-  const advance = () => {
-    if (!moving() && !stage.closest('[inert], [data-security-handoff]'))
-      props.onNext();
-  };
-
   const transitionTo = (next: StoryStep) => {
     disposeMotion?.();
-    // The outer handoff snapshots the full slide before shell layout changes.
-    if (stage?.parentElement?.closest('[data-security-handoff]')) {
-      setShown(next);
-      return;
-    }
     if (
       !stage ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -59,11 +46,7 @@ export function StoryStage(props: {
       return;
     }
     if (shown() === 'welcome') {
-      disposeMotion = animateSecurityHandoff(
-        stage,
-        () => setShown(next),
-        'intro'
-      );
+      disposeMotion = transitionOnboardingStep(stage, () => setShown(next));
       return;
     }
     const bounds = stage.getBoundingClientRect();
@@ -180,9 +163,6 @@ export function StoryStage(props: {
           '[data-constellation-tool], [data-tool-surface]'
         )
       );
-      const security = stage
-        .querySelector('[data-security-scene]')
-        ?.getBoundingClientRect();
       targets.forEach((target) => {
         if (target.dataset.constellationTool) {
           target.style.animation = 'none';
@@ -219,19 +199,6 @@ export function StoryStage(props: {
           );
           animate(ghost, [{ opacity: 1 }, { opacity: 0 }], 0.76, 0.92);
           animate(target, [{ opacity: 0 }, { opacity: 1 }], 0.76, 0.94);
-        } else if (security) {
-          animate(
-            ghost,
-            [
-              { transform: 'translate(0,0) scale(1)', opacity: 1 },
-              {
-                transform: `translate(${security.left + security.width / 2 - rect.left - rect.width / 2}px,${security.top + security.height / 2 - rect.top - rect.height / 2}px) scale(.25)`,
-                opacity: 0,
-              },
-            ],
-            0,
-            0.58
-          );
         } else {
           animate(ghost, [{ opacity: 1 }, { opacity: 0 }], 0, 0.34);
         }
@@ -278,12 +245,6 @@ export function StoryStage(props: {
             </h1>
             <div>{props.children}</div>
           </div>
-        </Match>
-        <Match when={shown() === 'security'}>
-          <SecurityStep
-            githubStars={props.githubStars}
-            onContinue={() => advance()}
-          />
         </Match>
       </Switch>
     </div>

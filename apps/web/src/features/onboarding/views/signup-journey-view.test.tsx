@@ -43,7 +43,7 @@ function setup() {
 }
 
 describe('sign-up starts before authentication', () => {
-  it('walks through color and security before starting Google signup', () => {
+  it('walks directly from color to Google signup without removed slides', () => {
     const { google } = setup();
     expect(
       screen.getByRole('heading', { name: 'Создайте рабочее пространство' })
@@ -51,14 +51,13 @@ describe('sign-up starts before authentication', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Коралловый' }));
     fireEvent.click(screen.getByRole('button', { name: 'Начать' }));
     expect(screen.queryByRole('heading', { name: /Какие функции/ })).toBeNull();
+    expect(document.querySelector('[data-security-scene]')).toBeNull();
+    expect(screen.queryByText('Привлечено $30M+')).toBeNull();
     expect(readSignupDraft()).toEqual({
-      step: 'security',
+      step: 'work',
       accent: '#f77d67',
       authenticating: false,
     });
-    const security = document.querySelector('[data-security-scene]');
-    expect(security).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Продолжить' }));
     expect(google).not.toHaveBeenCalled();
     fireEvent.click(
       screen.getByRole('button', { name: 'Продолжить с Google' })
@@ -121,7 +120,7 @@ describe('sign-up starts before authentication', () => {
       screen.getByRole('button', { name: 'Вернуться на предыдущий шаг' })
     );
     expect(readSignupDraft()).toEqual({
-      step: 'security',
+      step: 'welcome',
       accent: '#65d8ac',
       authenticating: false,
     });
