@@ -375,7 +375,52 @@ Different fields, named views and positions synchronize separately. A
 concurrent edit to the same field or same named view follows the document
 map's conflict resolution. Reopen a stale draft to compare before saving.
 
-On desktop, Markdown documents with at least three headings show a tick rail in
+## Notes and references in a document
+
+In **Block actions**, choose **Add a margin note**. Select a phrase in the
+source preview or annotate the whole block. The note is visible to everyone
+who can read the document. It is independent of comment threads. Editors
+can edit it or confirm deletion for everyone. Deleting the block leaves a
+detached note. A changed or ambiguous phrase is flagged for review. Open
+the note to select a replacement phrase or choose **Entire block**.
+
+With room for both columns, notes align beside their passages. Choose the
+source in a note to return to the passage. In narrower panes find the same
+notes below the text. Drag the outline divider or use its arrow keys to
+adjust the width. The layout is local to the open pane.
+
+Open **Block references** in the block actions or on a row or card to link
+another block in this document. Search for the target and choose it. The
+outline shows its latest text and the target lists the incoming link.
+Cycles stay one level deep. Missing or ambiguous destinations are marked
+unavailable. Remove the link from either end without deleting any text.
+
+The whiteboard draws connections between matching cards. On a card title,
+use Left or Right to move through the results, or Home and End to jump to
+the first and last cards. The board mounts nearby cards and keeps focused
+and dragged cards available. The move handle still uses arrows for movement.
+
+## Saved calculations and filters
+
+In **Views**, open **Filters and calculations**. Give a calculated column a
+name and use braces around numeric property names, for example
+`{Unit price} * {Quantity}`. Use parentheses, decimal points, addition,
+subtraction, multiplication and division. Calculations use original fields
+only. A missing or nonnumeric input or division by zero displays a dash.
+Results use 15 significant digits. Use the results for approximate
+comparisons. Renaming an input field requires updating the formula.
+
+Combine up to twelve conditions with **all** or **any** in addition to tag
+and text search. Greater and less comparisons use numeric values or dates
+in YYYY-MM-DD format. Use **Apply to view** to preview changes locally.
+Save or update the named view to share up to eight calculated columns and
+the conditions. Opening a shared view does not write derived values back
+to the blocks. Tables and galleries can group or sort by a calculation.
+
+## Compact heading navigation
+
+When the block outline is closed, desktop Markdown documents with at least
+three headings show a tick rail in
 the left margin. The rail appears only where the text column's left margin is
 wide enough to hold it clear of the text, so it never overlaps the checkbox
 markers of a checklist; a document whose margin comments have pushed the text

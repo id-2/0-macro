@@ -8,6 +8,10 @@ import { Key } from '@solid-primitives/keyed';
 import { Button, Scroll } from '@ui';
 import type { LexicalEditor, NodeKey } from 'lexical';
 import { createMemo, createSignal, onCleanup, onMount, Show } from 'solid-js';
+import {
+  BlockReferenceButton,
+  BlockReferenceExcerpts,
+} from './BlockReferences';
 import { BlockWorkspace } from './BlockWorkspace';
 import {
   $isOutlineTarget,
@@ -111,9 +115,12 @@ export function BlockOutline(props: {
       aria-label={t('markdownEditor.blockOutline')}
       class="ph-no-capture absolute inset-0 z-1 flex flex-col bg-surface text-ink touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom) print:hidden"
       onKeyDown={(event) => {
+        // A portaled dialog owns its own Escape even though Solid bubbles
+        // keyboard events through the component that opened it.
         if (
           event.isComposing ||
           event.key !== 'Escape' ||
+          !event.currentTarget.contains(event.target) ||
           event.defaultPrevented
         )
           return;
@@ -262,6 +269,7 @@ export function BlockOutline(props: {
                           {row().text || t('markdownEditor.emptyBlock')}
                         </span>
                       </Button>
+                      <BlockReferenceButton row={row()} linkedOnly />
                       <Show when={row().hasChildren && branch() !== row().key}>
                         <Button
                           variant="ghost"
@@ -293,6 +301,7 @@ export function BlockOutline(props: {
                         </Button>
                       </Show>
                     </div>
+                    <BlockReferenceExcerpts row={row()} onOpen={openSource} />
                     <Show
                       when={
                         active() === row().key &&

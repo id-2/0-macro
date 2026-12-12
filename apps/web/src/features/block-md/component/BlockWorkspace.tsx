@@ -12,6 +12,7 @@ import {
   useContext,
 } from 'solid-js';
 import { BlockProperties, type PropertyDraft } from './BlockProperties';
+import { BlockReferences } from './BlockReferences';
 import { BlockViews } from './BlockViews';
 import {
   $projectRow,
@@ -55,11 +56,26 @@ type WorkspaceProps = ParentProps<{
 }>;
 
 export function BlockWorkspace(props: WorkspaceProps) {
+  return (
+    <BlockReferences
+      editor={props.editor}
+      rows={props.rows}
+      onOpen={props.onOpen}
+      canEdit={props.canEdit}
+      allowLinks={props.allowLinks}
+    >
+      <WorkspacePanel {...props} />
+    </BlockReferences>
+  );
+}
+
+function WorkspacePanel(props: WorkspaceProps) {
   const editor = props.editor;
   const [selected, setSelected] = createSignal<SavedView>();
   const [config, setConfig] = createSignal<BlockViewConfig>();
   const [draft, setDraft] = createSignal<PropertyDraft>();
   const [warning, setWarning] = createSignal('');
+  const [editingRules, setEditingRules] = createSignal(false);
   const [naming, setNaming] = createSignal(false);
   const [viewName, setViewName] = createSignal('');
   const [deleting, setDeleting] = createSignal(false);
@@ -90,7 +106,7 @@ export function BlockWorkspace(props: WorkspaceProps) {
   // Follow saved changes from another editor until this pane has a draft.
   createEffect(() => {
     const current = selected();
-    if (!current || changed()) return;
+    if (!current || changed() || editingRules()) return;
     const next = data()?.views.find((view) => view.name === current.name);
     if (!next) select(defaultBlockViewConfig());
     else if (JSON.stringify(next) !== JSON.stringify(current))
@@ -162,7 +178,11 @@ export function BlockWorkspace(props: WorkspaceProps) {
       keyed
       fallback={
         <>
-          <div class="ph-no-capture flex shrink-0 flex-col gap-1.5 border-b border-edge-muted px-3 py-2">
+          <div
+            class="ph-no-capture shrink-0 flex-col gap-1.5 border-b border-edge-muted px-3 py-2"
+            classList={{ flex: !editingRules(), hidden: editingRules() }}
+            inert={editingRules()}
+          >
             <div class="flex flex-wrap items-center justify-between gap-1">
               <div class="flex flex-wrap items-center gap-1">
                 <Tabs<'outline' | 'views'>
@@ -329,6 +349,11 @@ export function BlockWorkspace(props: WorkspaceProps) {
               <BlockViews
                 rows={rows()}
                 config={options()}
+                onEditingRules={(editing) => {
+                  setEditingRules(editing);
+                  setDeleting(false);
+                  setNaming(false);
+                }}
                 onConfig={(next) => {
                   setConfig(next);
                   setDeleting(false);

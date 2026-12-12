@@ -662,3 +662,459 @@ describe('document block metadata', () => {
     );
   });
 });
+
+import { type BlockRules, rulesSchema } from './block-rules';
+
+describe('computed document columns', () => {
+  const rules: BlockRules = {
+    match: 'all',
+    formulas: [{ name: 'Total', expression: '({Unit price} - 0.5) * {Count}' }],
+    conditions: [],
+  };
+  const view = { ...defaultBlockViewConfig(), rules, sort: 'calc:Total' };
+  const start: BlockViewRow = {
+    id: 'a',
+    key: 'a',
+    depth: 0,
+    heading: false,
+    hasChildren: false,
+    text: 'one',
+    tags: [],
+    fields: { 'Unit price': '10.5', Count: '-2', Total: '900' },
+    fieldTypes: { 'Unit price': 'number', Count: 'number', Total: 'text' },
+  };
+  const rows = [
+    start,
+    { ...start, key: 'b', fields: { ...start.fields, Count: '0' } },
+    { ...start, key: 'c', fields: { ...start.fields, Count: '-12' } },
+    { ...start, key: 'd', fields: { ...start.fields, Count: '' } },
+    {
+      ...start,
+      key: 'e',
+      fieldTypes: { ...start.fieldTypes, Count: 'text' as const },
+    },
+  ];
+  it('sorts signed results without conflating zero, untyped data or an empty field', () => {
+    const result = projectBlocks(rows, view, 'en').visible;
+    expect(result.map((r) => r.calculations?.Total)).toEqual([
+      -120,
+      -20,
+      0,
+      null,
+      null,
+    ]);
+    expect(result[1].fields.Total).toBe('900');
+    expect(start.calculations).toBeUndefined();
+    expect(
+      projectBlocks(rows, { ...view, descending: true }, 'en').visible.map(
+        (r) => r.key
+      )
+    ).toEqual(['b', 'a', 'c', 'd', 'e']);
+  });
+  it('rejects invalid syntax and fails closed for undefined intermediate results', () => {
+    for (const expression of [
+      '{Count} +',
+      'alert(1)',
+      '1 0',
+      '2{Count}',
+      '1'.repeat(257),
+    ]) {
+      expect(
+        rulesSchema.safeParse({
+          ...rules,
+          formulas: [{ name: 'X', expression }],
+        }).success
+      ).toBe(false);
+    }
+    const formulas = [
+      '1 / (1 / 0)',
+      '{missing}',
+      '1e300*1e15',
+      '-{Count}*3+2',
+    ].map((expression, i) => ({ name: String(i), expression }));
+    const result = projectBlocks(
+      [start],
+      { ...view, rules: { ...rules, formulas } },
+      'en'
+    ).visible[0];
+    expect(Object.values(result.calculations ?? {})).toEqual([
+      null,
+      null,
+      null,
+      8,
+    ]);
+  });
+  it('filters calculated fields with all or any conditions without resurrecting untagged rows', () => {
+    const conditions: BlockRules['conditions'] = [
+      { column: 'calc:Total', op: 'gt', value: '-25' },
+      { column: 'field:Count', op: 'lt', value: '-1' },
+    ];
+    const filtered = projectBlocks(
+      rows,
+      { ...view, rules: { ...rules, conditions } },
+      'en'
+    );
+    expect(filtered.visible.map((r) => r.key)).toEqual(['a']);
+    const either = projectBlocks(
+      rows,
+      { ...view, rules: { ...rules, conditions, match: 'any' } },
+      'en'
+    );
+    expect(either.visible.map((r) => r.key)).toEqual(['c', 'a', 'b']);
+    expect(
+      projectBlocks(
+        rows,
+        {
+          ...view,
+          tag: 'absent',
+          rules: { ...rules, conditions, match: 'any' },
+        },
+        'en'
+      ).visible
+    ).toEqual([]);
+  });
+  it('keeps older tabs readable with calculated tabs across an editor reload', () => {
+    const editor = createEditor();
+    editor.update(() => $getRoot().append($createParagraphNode()), {
+      discrete: true,
+    });
+    const value = {
+      views: [
+        { name: 'Plain', config: defaultBlockViewConfig() },
+        { name: 'Costs', config: view },
+      ],
+      templates: [],
+    };
+    expect(
+      editBlockData(editor, () => true, {
+        kind: 'workspace',
+        before: { views: [], templates: [] },
+        value,
+      })
+    ).toBe(true);
+    const next = createEditor();
+    next.setEditorState(
+      next.parseEditorState(editor.getEditorState().toJSON())
+    );
+    expect(next.getEditorState().read($readWorkspace)).toEqual(value);
+  });
+});
+
+import { $readBlockReferences } from './block-references';
+
+describe('live block references', () => {
+  it('reprojects live text and backlinks after reorder and reopen, including a cycle', () => {
+    const editor = createEditor();
+    editor.update(
+      () => {
+        for (const id of ['source', 'target', 'other']) {
+          const node = $createParagraphNode().append($createTextNode('Same'));
+          $setId(node, id);
+          $getRoot().append(node);
+        }
+      },
+      { discrete: true }
+    );
+    const [row, target] = editor.getEditorState().read($readBlockOutline);
+    const change = { kind: 'link' as const, row, target };
+    expect(editBlockData(editor, () => false, change)).toBe(false);
+    expect(editBlockData(editor, () => true, { ...change, target: row })).toBe(
+      false
+    );
+    expect(editBlockData(editor, () => true, change)).toBe(true);
+    expect(editBlockData(editor, () => true, change)).toBe(false);
+    expect(
+      editBlockData(editor, () => true, { ...change, row: target, target: row })
+    ).toBe(true);
+    editor.update(
+      () => {
+        const [, second] = $getRoot().getChildren();
+        const leaf = $getRoot().getAllTextNodes()[1];
+        if ($isTextNode(leaf)) leaf.setTextContent('New label');
+        $getRoot().append(second);
+      },
+      { discrete: true }
+    );
+    const reopened = createEditor();
+    reopened.setEditorState(
+      reopened.parseEditorState(editor.getEditorState().toJSON())
+    );
+    const graph = reopened
+      .getEditorState()
+      .read(() => $readBlockReferences($readBlockOutline()));
+    expect(graph.edges).toHaveLength(2);
+    expect(graph.incoming.get('target')).toEqual(['source']);
+    expect(graph.outgoing.get('target')).toEqual(['source']);
+    expect(graph.byId.get('target')?.text).toBe('New label');
+    expect(graph.order.get('target')).toBe(3);
+    expect(graph.incoming.has('other')).toBe(false);
+    expect(editBlockData(reopened, () => true, change)).toBe(false);
+  });
+
+  it('never resolves a duplicate ID or a deleted destination by label, and removes a dangling link through its surviving endpoint', () => {
+    const editor = createEditor();
+    editor.update(
+      () => {
+        const source = $createParagraphNode().append($createTextNode('First'));
+        const target = $createParagraphNode().append($createTextNode('Second'));
+        $setId(source, 'a');
+        $setId(target, 'b');
+        $getRoot().append(source, target);
+      },
+      { discrete: true }
+    );
+    const [row, target] = editor.getEditorState().read($readBlockOutline);
+    const graph = () =>
+      editor
+        .getEditorState()
+        .read(() => $readBlockReferences($readBlockOutline()));
+    expect(
+      editBlockData(editor, () => true, { kind: 'link', row, target })
+    ).toBe(true);
+    editor.update(
+      () => {
+        const clone = $createParagraphNode().append($createTextNode('Second'));
+        $setId(clone, 'c');
+        $setId(clone.getFirstChildOrThrow(), 'b');
+        $getRoot().append(clone);
+      },
+      { discrete: true }
+    );
+    expect(graph().edges).toEqual([]);
+    expect(graph().byId.has('b')).toBe(false);
+    expect(graph().outgoing.get('a')).toEqual(['b']);
+    editor.update(
+      () => {
+        const [, destination] = $getRoot().getChildren();
+        destination.remove();
+      },
+      { discrete: true }
+    );
+    const [source, other] = editor.getEditorState().read($readBlockOutline);
+    expect(graph().edges).toEqual([]);
+    const unlink = {
+      kind: 'unlink' as const,
+      row: source,
+      edge: { source: 'a', target: 'b' },
+    };
+    expect(editBlockData(editor, () => true, { ...unlink, row: other })).toBe(
+      false
+    );
+    expect(editBlockData(editor, () => false, unlink)).toBe(false);
+    expect(editBlockData(editor, () => true, unlink)).toBe(true);
+    expect(graph().outgoing.size).toBe(0);
+    expect(editor.getEditorState().read($readBlockOutline)).toEqual([
+      source,
+      other,
+    ]);
+  });
+});
+
+import { boardConnections, cardsInWindow, connectorPath } from './block-board';
+
+describe('document board', () => {
+  const seed: BlockViewRow = {
+    id: 'a',
+    key: '0',
+    text: 'Same',
+    tags: [],
+    depth: 0,
+    heading: false,
+    hasChildren: false,
+    fields: {},
+  };
+  const rows = [
+    seed,
+    { ...seed, key: '1', id: 'b' },
+    { ...seed, key: '2', id: 'c' },
+    { ...seed, key: '3', id: 'd' },
+  ];
+  const positions = new Map([
+    ['0', { x: 0, y: 0 }],
+    ['1', { x: 8000, y: 0 }],
+    ['2', { x: 7850, y: 1900 }],
+    ['3', { x: 8110, y: 0 }],
+  ]);
+  it('keeps clipped, focused and dragged cards without reviving filtered results', () => {
+    const bounds = { left: 8000, top: 2000, right: 8200, bottom: 2200 };
+    expect(cardsInWindow(rows, positions, bounds, '0', '3')).toEqual([
+      rows[0],
+      rows[2],
+      rows[3],
+    ]);
+    expect(cardsInWindow(rows.slice(1), positions, bounds, '0')).toEqual([
+      rows[2],
+    ]);
+  });
+
+  it('uses stable endpoints across the viewport, suppressing hidden and overlapping links', () => {
+    const bounds = { left: 3900, top: 0, right: 4100, bottom: 200 };
+    const edges = [{ source: 'a', target: 'b' }];
+    const links = boardConnections(rows, edges);
+    expect(boardConnections(rows.slice(1), edges)).toEqual([]);
+    expect(connectorPath(links, positions, bounds)).not.toBe('');
+    expect(
+      connectorPath(links, positions, bounds, {
+        key: '1',
+        point: { x: 110, y: 0 },
+      })
+    ).toBe('');
+    expect(
+      connectorPath(
+        links,
+        positions,
+        { ...bounds, left: 0 },
+        { key: '1', point: { x: 110, y: 0 } }
+      )
+    ).toBe('');
+  });
+});
+
+import { $readMarginNotes, locatePhrase, noteAnchor } from './block-notes';
+
+describe('margin notes', () => {
+  it('keeps an exact phrase as text moves and declines ambiguous or changed targets', () => {
+    const phrase = noteAnchor('A 🌿 word', 2, 4)!;
+    expect(locatePhrase('Longer 🌿 word', phrase)).toEqual({
+      start: 7,
+      phrase: '🌿',
+    });
+    expect(locatePhrase('A 🌿 now', phrase)).toEqual({
+      start: 2,
+      phrase: '🌿',
+    });
+    expect(locatePhrase('A 🌿 and 🌿 word', phrase)).toBeUndefined();
+    expect(locatePhrase('A 🥑 word', phrase)).toBeUndefined();
+    expect(noteAnchor('A 🌿 word', 1, 2)).toBeUndefined();
+    const repeated = noteAnchor('act and act', 8, 11)!;
+    expect(locatePhrase('act and act', repeated)).toEqual({
+      start: 8,
+      phrase: 'act',
+    });
+    expect(locatePhrase('act', repeated)).toBeUndefined();
+  });
+
+  it('leaves a detached note for review and rejects stale edits and read-only deletion', () => {
+    const editor = createEditor();
+    editor.update(
+      () => {
+        const block = $createParagraphNode().append(
+          $createTextNode('green tree')
+        );
+        $setId(block, 'anchor');
+        $getRoot().append(block);
+      },
+      { discrete: true }
+    );
+    const [row] = editor.getEditorState().read($readBlockOutline);
+    const entry = {
+      id: 'a',
+      block: 'anchor',
+      body: 'Example',
+      anchor: noteAnchor('green tree', 6, 10),
+    };
+    expect(
+      editBlockData(editor, () => true, {
+        kind: 'note',
+        change: { row, value: entry },
+      })
+    ).toBe(true);
+    expect(
+      JSON.stringify(editor.getEditorState().toJSON().root.$)
+    ).not.toContain('tree');
+    expect(
+      editor.getEditorState().read($readMarginNotes)[0].phrase?.phrase
+    ).toBe('tree');
+    editor.update(
+      () => {
+        $getRoot()
+          .clear()
+          .append($createParagraphNode().append($createTextNode('green tree')));
+      },
+      { discrete: true }
+    );
+    const [detached] = editor.getEditorState().read($readMarginNotes);
+    expect(detached.row).toBeUndefined();
+    expect(detached.entry.body).toBe('Example');
+    expect(
+      editBlockData(editor, () => true, {
+        kind: 'note',
+        change: { before: { ...entry, body: 'Old' } },
+      })
+    ).toBe(false);
+    expect(
+      editBlockData(editor, () => false, {
+        kind: 'note',
+        change: { before: entry },
+      })
+    ).toBe(false);
+    expect(
+      editBlockData(editor, () => true, {
+        kind: 'note',
+        change: { before: entry },
+      })
+    ).toBe(true);
+    expect(editor.getEditorState().read($readMarginNotes)).toEqual([]);
+  });
+});
+
+import { $writeBlockNote } from '@core/component/LexicalMarkdown/collaboration/workspace-state';
+
+it('isolates corrupt notes and refuses ambiguous source ids or replacement of unreadable data', () => {
+  const editor = createEditor();
+  editor.update(
+    () => {
+      const leaf = $createTextNode('first');
+      const block = $createParagraphNode().append(leaf);
+      $setId(block, 'target');
+      $setId(leaf, 'target');
+      $getRoot().append(block);
+      $writeBlockNote('invalid', {
+        id: 'other',
+        block: 'target',
+        body: 'wrong key',
+      });
+      $writeBlockNote('unexpected', 'unexpected');
+      $writeBlockNote('good', { id: 'good', block: 'target', body: 'visible' });
+    },
+    { discrete: true }
+  );
+  const notes = editor.getEditorState().read($readMarginNotes);
+  expect(notes.map((n) => n.entry.id)).toEqual(['good']);
+  expect(notes[0].row).toBeUndefined();
+  const [row] = editor.getEditorState().read($readBlockOutline);
+  expect(
+    editBlockData(editor, () => true, {
+      kind: 'note',
+      change: { row, value: { id: 'new', block: 'target', body: 'ambiguous' } },
+    })
+  ).toBe(false);
+  editor.update(
+    () => {
+      const leaf = $getRoot().getAllTextNodes()[0];
+      $setId(leaf, 'unique');
+    },
+    { discrete: true }
+  );
+  expect(
+    editBlockData(editor, () => true, {
+      kind: 'note',
+      change: {
+        row,
+        value: { id: 'invalid', block: 'target', body: 'changed' },
+      },
+    })
+  ).toBe(false);
+  expect(
+    editBlockData(editor, () => true, {
+      kind: 'note',
+      change: { row, value: { id: 'new', block: 'target', body: 'new' } },
+    })
+  ).toBe(true);
+  expect(
+    editor
+      .getEditorState()
+      .read($readMarginNotes)
+      .map((n) => n.entry.id)
+  ).toEqual(['good', 'new']);
+});

@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { TraceFlow, useFlow } from '@app/observability/flow';
 import { useIsAuthenticated, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
@@ -46,6 +47,7 @@ import { HistoryProvider } from '../history/HistoryContext';
 import { HistoryWorkspace } from '../history/HistoryWorkspace';
 import { stampLoroSnapshotState } from '../observability';
 import type { MarkdownDocumentKind, MarkdownDocumentSource } from '../types';
+import { MarginReader } from './BlockNotes';
 import { BlockOutline, WorkspaceConnection } from './BlockOutline';
 import { MarkdownNameProvider } from './MarkdownNameProvider';
 import { MarkdownSkeleton } from './MarkdownSkeleton';
@@ -316,6 +318,15 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
   const size = createElementSize(element);
   const wide = () => (size.width ?? 0) >= 960;
   const [expanded, setExpanded] = createSignal(false);
+  const [planWidth, setPlanWidth] = createSignal<number>();
+  const maxWidth = () => Math.floor((size.width ?? 0) / 2);
+  const paneWidth = () =>
+    Math.max(300, Math.min(planWidth() ?? 360, maxWidth()));
+  const canWrite = () =>
+    documentSource().type === 'sync' &&
+    permissions.canEdit() &&
+    signedIn() === true &&
+    !!viewer();
   const split = () => !!outline() && wide() && !expanded();
   const outline = createMemo(() => {
     if (kind() !== 'document' || !md.outlineOpen) return;
@@ -343,7 +354,14 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
     <div class="w-full grow overflow-hidden relative" data-block-content>
       <Scroll
         inert={!!outline() && !split()}
-        style={split() ? { 'margin-left': '40%', width: '60%' } : {}}
+        style={
+          split()
+            ? {
+                'margin-left': paneWidth() + 'px',
+                width: `calc(100% - ${paneWidth()}px)`,
+              }
+            : {}
+        }
         class="relative"
         scrollRef={(element) => {
           state.editor.setMd({
@@ -352,16 +370,22 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
         }}
       >
         <div class="relative portal-scope touch:pt-(--mobile-content-inset-top) touch:pb-(--mobile-content-inset-bottom)">
-          <Suspense fallback={<MarkdownSkeleton />}>
-            <TraceFlow name="doc.editor">
-              <Notebook
-                loroManager={loroManager}
-                documentId={documentId}
-                hotkeyScope={props.hotkeyScope}
-                autoFocus={props.autoFocus ?? false}
-              />
-            </TraceFlow>
-          </Suspense>
+          <MarginReader
+            editor={kind() === 'document' ? md.editor : undefined}
+            scrollContainer={md.scrollContainer}
+            canEdit={kind() === 'document' && canWrite()}
+          >
+            <Suspense fallback={<MarkdownSkeleton />}>
+              <TraceFlow name="doc.editor">
+                <Notebook
+                  loroManager={loroManager}
+                  documentId={documentId}
+                  hotkeyScope={props.hotkeyScope}
+                  autoFocus={props.autoFocus ?? false}
+                />
+              </TraceFlow>
+            </Suspense>
+          </MarginReader>
         </div>
       </Scroll>
       <Show when={outline()} keyed>
@@ -369,7 +393,7 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
           <div
             class="absolute inset-0 z-1"
             classList={{ 'border-r border-edge-muted': split() }}
-            style={{ right: split() ? '60%' : undefined }}
+            style={{ width: split() ? paneWidth() + 'px' : undefined }}
           >
             <WorkspaceConnection.Provider
               value={() => {
@@ -384,12 +408,7 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
                 split={split()}
                 toggleSplit={wide() ? () => setExpanded((v) => !v) : undefined}
                 allowLinks={documentSource().type === 'sync'}
-                canEdit={
-                  documentSource().type === 'sync' &&
-                  permissions.canEdit() &&
-                  signedIn() === true &&
-                  !!viewer()
-                }
+                canEdit={canWrite()}
                 editor={surface.editor}
                 scrollContainer={surface.scrollContainer}
                 onClose={() => {
@@ -398,6 +417,44 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
                 }}
               />
             </WorkspaceConnection.Provider>
+            <Show when={split()}>
+              <div
+                role="separator"
+                aria-label={t('markdownEditor.planWidth')}
+                aria-orientation="vertical"
+                aria-valuenow={paneWidth()}
+                aria-valuemin={300}
+                aria-valuemax={maxWidth()}
+                tabIndex={0}
+                class="absolute inset-y-0 right-0 z-2 w-2 translate-x-1/2 cursor-col-resize touch-none hover:bg-accent/20 focus-visible:bg-accent/30"
+                onPointerDown={(event) => {
+                  if (event.button !== 0) return;
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                  event.preventDefault();
+                }}
+                onPointerMove={(event) => {
+                  if (!event.currentTarget.hasPointerCapture(event.pointerId))
+                    return;
+                  const parent = event.currentTarget.parentElement;
+                  if (parent)
+                    setPlanWidth(
+                      Math.round(
+                        event.clientX - parent.getBoundingClientRect().left
+                      )
+                    );
+                }}
+                onDblClick={() => setPlanWidth(undefined)}
+                onKeyDown={(event) => {
+                  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')
+                    return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setPlanWidth(
+                    paneWidth() + (event.key === 'ArrowLeft' ? -24 : 24)
+                  );
+                }}
+              />
+            </Show>
           </div>
         )}
       </Show>

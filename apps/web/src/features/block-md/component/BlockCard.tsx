@@ -2,6 +2,8 @@ import { formatLocale, t } from '@app/lib/i18n';
 import Pencil from '@icon/system/regular/pencil.svg';
 import { Button, Card, TagDot } from '@ui';
 import { For, type JSX, Show } from 'solid-js';
+import { BlockReferenceButton } from './BlockReferences';
+import type { OutlineBlock } from './block-outline';
 import type { BlockViewRow } from './block-views';
 
 export function displayField(row: BlockViewRow, name: string) {
@@ -95,7 +97,12 @@ export function BlockTags(props: { tags: readonly string[] }) {
   );
 }
 
-export function BlockCard(props: BlockActionProps & { handle?: JSX.Element }) {
+export function BlockCard(
+  props: BlockActionProps & {
+    handle?: JSX.Element;
+    onLocate?: (row: OutlineBlock) => boolean;
+  }
+) {
   return (
     <Card
       variant="filled"
@@ -106,10 +113,27 @@ export function BlockCard(props: BlockActionProps & { handle?: JSX.Element }) {
         <div class="flex min-w-0 grow items-center gap-1 overflow-hidden">
           <BlockTags tags={props.row.tags} />
         </div>
+        <BlockReferenceButton row={props.row} onLocate={props.onLocate} />
         <EditBlock row={props.row} onEdit={props.onEdit} />
       </div>
       <OpenBlock row={props.row} onOpen={props.onOpen} />
       <dl class="mt-auto flex flex-col gap-1 overflow-hidden px-2 pb-1 text-xs">
+        <For each={Object.entries(props.row.calculations ?? {})}>
+          {([name, value]) => (
+            <div class="flex min-w-0 gap-2">
+              <dt class="shrink-0 max-w-2/5 truncate text-ink-muted">
+                ƒ {name}
+              </dt>
+              <dd dir="auto" class="truncate">
+                {value == null
+                  ? '—'
+                  : value.toLocaleString(formatLocale(), {
+                      maximumSignificantDigits: 15,
+                    })}
+              </dd>
+            </div>
+          )}
+        </For>
         <For each={Object.keys(props.row.fields)}>
           {(name) => (
             <div class="flex min-w-0 gap-2">

@@ -9,6 +9,8 @@ import Outdent from '@icon/system/regular/text-outdent.svg';
 import { Button, Input } from '@ui';
 import type { LexicalEditor } from 'lexical';
 import { createMemo, createSignal, onMount, Show } from 'solid-js';
+import { BlockNoteEditor } from './BlockNotes';
+import { BlockReferenceButton } from './BlockReferences';
 import { BlockPropertiesButton } from './BlockWorkspace';
 import type { OutlineBlock } from './block-outline';
 import {
@@ -222,10 +224,14 @@ export function OutlineActions(props: {
                 }
               </Show>
             </Show>
-            <Show when={props.canEdit}>
-              <Show when={props.canEdit}>
-                <BlockPropertiesButton row={props.row} />
-              </Show>
+            <Show when={props.canEdit && props.allowLinks && props.row.id}>
+              <BlockReferenceButton row={props.row} />
+              <BlockPropertiesButton row={props.row} />
+              <BlockNoteEditor
+                row={props.row}
+                editor={props.editor}
+                canEdit={props.canEdit}
+              />
             </Show>
             <Show when={props.canEdit && options()?.text === undefined}>
               <p class="w-full text-xs text-ink-muted">

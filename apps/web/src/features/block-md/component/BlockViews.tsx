@@ -2,6 +2,7 @@ import { formatLocale, t } from '@app/lib/i18n';
 import Check from '@icon/system/regular/check.svg';
 import Board from '@icon/system/regular/frame-corners.svg';
 import Funnel from '@icon/system/regular/funnel.svg';
+import Adjust from '@icon/system/regular/sliders-horizontal.svg';
 import Ascending from '@icon/system/regular/sort-ascending.svg';
 import Descending from '@icon/system/regular/sort-descending.svg';
 import Gallery from '@icon/system/regular/squares-four.svg';
@@ -11,6 +12,7 @@ import { Key } from '@solid-primitives/keyed';
 import { createElementSize } from '@solid-primitives/resize-observer';
 import { Button, Dropdown, Input, Scroll, Tabs } from '@ui';
 import {
+  batch,
   createMemo,
   createSignal,
   For,
@@ -26,6 +28,8 @@ import {
   EditBlock,
   OpenBlock,
 } from './BlockCard';
+import { BlockReferenceButton } from './BlockReferences';
+import { BlockRuleEditor } from './BlockRuleEditor';
 import { BlockWhiteboard } from './BlockWhiteboard';
 import {
   type BlockViewConfig,
@@ -44,6 +48,7 @@ type ViewProps = {
   rows: readonly BlockViewRow[];
   config: BlockViewConfig;
   onConfig: (next: BlockViewConfig) => void;
+  onEditingRules?: (editing: boolean) => void;
   onOpen: (row: BlockViewRow) => void;
   onEdit?: (row: BlockViewRow) => void;
   onMove?: (row: BlockViewRow, point: CardPosition) => void;
@@ -97,6 +102,7 @@ function Toolbar(
   props: Pick<ViewProps, 'config' | 'onConfig'> & {
     fields: string[];
     tags: string[];
+    onRules: () => void;
   }
 ) {
   let toolbar!: HTMLDivElement;
@@ -106,6 +112,10 @@ function Toolbar(
   const propertyChoices = () => [
     { id: 'tag', label: t('markdownEditor.viewFirstTag') },
     ...props.fields.map((label) => ({ id: `field:${label}`, label })),
+    ...(props.config.rules?.formulas.map((f) => ({
+      id: 'calc:' + f.name,
+      label: 'ƒ ' + f.name,
+    })) ?? []),
   ];
   return (
     <div
@@ -143,6 +153,15 @@ function Toolbar(
         />
       </div>
       <div class="ml-auto flex items-center gap-1">
+        <Button
+          variant={props.config.rules ? 'secondary' : 'ghost'}
+          size="icon-sm"
+          aria-label={t('markdownEditor.rulesTitle')}
+          tooltip={t('markdownEditor.rulesTitle')}
+          onClick={props.onRules}
+        >
+          <Adjust class="size-4 touch:size-5" />
+        </Button>
         <Options
           label={t('markdownEditor.viewTags')}
           icon={<Funnel class="size-4 touch:size-5" />}
@@ -213,7 +232,10 @@ function Toolbar(
 }
 
 function BlockTable(
-  props: Pick<ViewProps, 'rows' | 'onOpen' | 'onEdit'> & { fields: string[] }
+  props: Pick<ViewProps, 'rows' | 'onOpen' | 'onEdit'> & {
+    fields: string[];
+    formulas: string[];
+  }
 ) {
   return (
     <table class="w-full border-collapse text-start text-sm">
@@ -235,6 +257,16 @@ function BlockTable(
               </th>
             )}
           </For>
+          <For each={props.formulas}>
+            {(name) => (
+              <th
+                scope="col"
+                class="min-w-24 max-w-52 px-3 py-2 text-end font-medium wrap-anywhere"
+              >
+                ƒ {name}
+              </th>
+            )}
+          </For>
         </tr>
       </thead>
       <tbody>
@@ -246,6 +278,7 @@ function BlockTable(
                   <div class="min-w-0 grow">
                     <OpenBlock row={row()} onOpen={props.onOpen} />
                   </div>
+                  <BlockReferenceButton row={row()} />
                   <EditBlock row={row()} onEdit={props.onEdit} />
                 </div>
               </th>
@@ -261,6 +294,16 @@ function BlockTable(
                   </td>
                 )}
               </For>
+              <For each={props.formulas}>
+                {(name) => (
+                  <td class="max-w-64 px-3 py-1 text-end tabular-nums">
+                    {row().calculations?.[name]?.toLocaleString(
+                      formatLocale(),
+                      { maximumSignificantDigits: 15 }
+                    ) ?? '—'}
+                  </td>
+                )}
+              </For>
             </tr>
           )}
         </Key>
@@ -273,6 +316,46 @@ const PAGE_SIZE = 90;
 
 export function BlockViews(props: ViewProps) {
   let section!: HTMLElement;
+  const [editing, setEditing] = createSignal<BlockViewConfig>();
+  const active = () => editing() === props.config;
+  function editRules(start: boolean, next?: BlockViewConfig) {
+    // Avoid following an incoming saved tab between closing and applying a draft.
+    batch(() => {
+      if (next) props.onConfig(next);
+      setEditing(start ? props.config : undefined);
+      props.onEditingRules?.(start);
+    });
+  }
+  const numbers = createMemo(() =>
+    !active()
+      ? []
+      : Array.from(
+          new Set(
+            props.rows.flatMap((row) =>
+              Object.entries(row.fieldTypes ?? {})
+                .filter(
+                  ([name, type]) => type === 'number' && !/[{}]/.test(name)
+                )
+                .map(([name]) => name)
+            )
+          )
+        )
+  );
+  const dates = createMemo(
+    () =>
+      new Set(
+        active()
+          ? props.rows.flatMap((row) =>
+              Object.entries(row.fieldTypes ?? {})
+                .filter(([, type]) => type === 'date')
+                .map(([name]) => name)
+            )
+          : []
+      )
+  );
+  const formulas = createMemo(
+    () => props.config.rules?.formulas.map((f) => f.name) ?? []
+  );
   const [expanded, setExpanded] = createSignal<{
     config: BlockViewConfig;
     limit: number;
@@ -324,96 +407,125 @@ export function BlockViews(props: ViewProps) {
       aria-label={t('markdownEditor.viewLayout')}
       class="ph-no-capture flex min-h-0 min-w-0 grow flex-col bg-surface text-ink"
     >
-      <Toolbar
-        config={props.config}
-        onConfig={props.onConfig}
-        fields={fields()}
-        tags={tags()}
-      />
-      <Switch>
-        <Match when={!projection().visible.length}>
-          <div
-            role="status"
-            class="flex grow flex-col items-center justify-center gap-3 p-4 text-sm text-ink-muted"
-          >
-            {t('markdownEditor.viewNoMatches')}
-            <Show when={props.config.tag || props.config.query}>
-              <Button
-                size="sm"
-                variant="secondary"
-                onClick={() =>
-                  props.onConfig({ ...props.config, tag: '', query: '' })
+      <Show
+        when={!active()}
+        fallback={
+          <BlockRuleEditor
+            fields={fields()}
+            numbers={numbers()}
+            dates={dates()}
+            original={props.config}
+            onClose={() => editRules(false)}
+            onApply={(next) => editRules(false, next)}
+          />
+        }
+      >
+        <Toolbar
+          onRules={() => editRules(true)}
+          config={props.config}
+          onConfig={props.onConfig}
+          fields={fields()}
+          tags={tags()}
+        />
+        <Switch>
+          <Match when={!projection().visible.length}>
+            <div
+              role="status"
+              class="flex grow flex-col items-center justify-center gap-3 p-4 text-sm text-ink-muted"
+            >
+              {t('markdownEditor.viewNoMatches')}
+              <Show
+                when={
+                  props.config.tag ||
+                  props.config.query ||
+                  props.config.rules?.conditions.length
                 }
               >
-                {t('markdownEditor.viewReset')}
-              </Button>
-            </Show>
-          </div>
-        </Match>
-        <Match when={props.config.layout === 'board'}>
-          <BlockWhiteboard
-            rows={props.rows}
-            visible={projection().visible}
-            onOpen={props.onOpen}
-            onEdit={props.onEdit}
-            onMove={props.onMove}
-          />
-        </Match>
-        <Match when={true}>
-          <Scroll orientation="both">
-            <For each={Array.from(page().keys())}>
-              {(group) => (
-                <div>
-                  <Show when={props.config.group}>
-                    <h3 class="flex items-center gap-2 border-y border-edge-muted bg-inset px-4 py-2 text-sm font-medium wrap-anywhere">
-                      {group || t('markdownEditor.viewNoValue')}
-                      <span class="text-xs text-ink-muted tabular-nums">
-                        {projection()
-                          .groups.get(group)
-                          ?.length.toLocaleString(formatLocale())}
-                      </span>
-                    </h3>
-                  </Show>
-                  <Show
-                    when={props.config.layout === 'table'}
-                    fallback={
-                      <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3 p-4">
-                        <Key each={page().get(group)} by="key">
-                          {(row) => (
-                            <BlockCard
-                              row={row()}
-                              onOpen={props.onOpen}
-                              onEdit={props.onEdit}
-                            />
-                          )}
-                        </Key>
-                      </div>
-                    }
-                  >
-                    <BlockTable
-                      rows={page().get(group) ?? []}
-                      fields={fields()}
-                      onOpen={props.onOpen}
-                      onEdit={props.onEdit}
-                    />
-                  </Show>
-                </div>
-              )}
-            </For>
-            <Show when={limit() < projection().visible.length}>
-              <div class="flex items-center justify-center gap-2 p-3">
-                <Button variant="secondary" size="sm" onClick={showMore}>
-                  {t('common.showMore')}
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() =>
+                    props.onConfig({
+                      ...props.config,
+                      tag: '',
+                      query: '',
+                      rules: props.config.rules?.formulas.length
+                        ? { ...props.config.rules, conditions: [] }
+                        : undefined,
+                    })
+                  }
+                >
+                  {t('markdownEditor.viewReset')}
                 </Button>
-                <span class="text-xs text-ink-muted tabular-nums">
-                  {limit().toLocaleString(formatLocale())} /{' '}
-                  {projection().visible.length.toLocaleString(formatLocale())}
-                </span>
-              </div>
-            </Show>
-          </Scroll>
-        </Match>
-      </Switch>
+              </Show>
+            </div>
+          </Match>
+          <Match when={props.config.layout === 'board'}>
+            <BlockWhiteboard
+              rows={props.rows}
+              visible={projection().visible}
+              onOpen={props.onOpen}
+              onEdit={props.onEdit}
+              onMove={props.onMove}
+            />
+          </Match>
+          <Match when={true}>
+            <Scroll orientation="both">
+              <For each={Array.from(page().keys())}>
+                {(group) => (
+                  <div>
+                    <Show when={props.config.group}>
+                      <h3 class="flex items-center gap-2 border-y border-edge-muted bg-inset px-4 py-2 text-sm font-medium wrap-anywhere">
+                        {group || t('markdownEditor.viewNoValue')}
+                        <span class="text-xs text-ink-muted tabular-nums">
+                          {projection()
+                            .groups.get(group)
+                            ?.length.toLocaleString(formatLocale())}
+                        </span>
+                      </h3>
+                    </Show>
+                    <Show
+                      when={props.config.layout === 'table'}
+                      fallback={
+                        <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3 p-4">
+                          <Key each={page().get(group)} by="key">
+                            {(row) => (
+                              <BlockCard
+                                row={row()}
+                                onOpen={props.onOpen}
+                                onEdit={props.onEdit}
+                              />
+                            )}
+                          </Key>
+                        </div>
+                      }
+                    >
+                      <BlockTable
+                        rows={page().get(group) ?? []}
+                        formulas={formulas()}
+                        fields={fields()}
+                        onOpen={props.onOpen}
+                        onEdit={props.onEdit}
+                      />
+                    </Show>
+                  </div>
+                )}
+              </For>
+              <Show when={limit() < projection().visible.length}>
+                <div class="flex items-center justify-center gap-2 p-3">
+                  <Button variant="secondary" size="sm" onClick={showMore}>
+                    {t('common.showMore')}
+                  </Button>
+                  <span class="text-xs text-ink-muted tabular-nums">
+                    {limit().toLocaleString(formatLocale())} /{' '}
+                    {projection().visible.length.toLocaleString(formatLocale())}
+                  </span>
+                </div>
+              </Show>
+            </Scroll>
+          </Match>
+        </Switch>
+      </Show>
     </section>
   );
 }

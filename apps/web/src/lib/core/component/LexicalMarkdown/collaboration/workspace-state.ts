@@ -10,7 +10,13 @@ import {
 
 // Each name gets its own scalar in the existing Loro $ map. Nested plain
 // objects may otherwise be replaced when unrelated metadata is serialized.
-type Group = 'blockView' | 'blockTemplate' | 'blockField' | 'blockTag';
+type Group =
+  | 'blockView'
+  | 'blockTemplate'
+  | 'blockField'
+  | 'blockTag'
+  | 'blockNote'
+  | 'blockLink';
 type Bag = Record<string, unknown>;
 const keys = new WeakMap<
   LexicalEditor,
@@ -56,24 +62,103 @@ function $replaceGroup(node: LexicalNode, group: Group, next: Bag) {
 export function $receiveWorkspace(next: Bag = {}) {
   $replaceGroup($getRoot(), 'blockView', next);
   $replaceGroup($getRoot(), 'blockTemplate', next);
+  $replaceGroup($getRoot(), 'blockNote', next);
+  $replaceGroup($getRoot(), 'blockLink', next);
+}
+
+// Links are a set. Adding or dropping one pair must not rewrite an index
+// on any other pair while a collaborator is adding or removing links.
+function linkKey(source: string, target: string) {
+  return 'blockLink-' + encodeURIComponent(JSON.stringify([source, target]));
+}
+
+export function $writeBlockLink(
+  source: string,
+  target: string,
+  linked: boolean
+) {
+  $setState($getRoot(), $entry(linkKey(source, target)), linked ? '1' : '');
+}
+
+export function readBlockLinks(bag: Bag) {
+  const links: { source: string; target: string }[] = [];
+  for (const key of groupKeys(bag, 'blockLink').sort()) {
+    if (bag[key] !== '1') continue;
+    try {
+      const pair: unknown = JSON.parse(
+        decodeURIComponent(key.slice('blockLink-'.length))
+      );
+      if (!Array.isArray(pair) || pair.length !== 2) continue;
+      const [source, target] = pair;
+      if (
+        typeof source === 'string' &&
+        typeof target === 'string' &&
+        source &&
+        target &&
+        source !== target &&
+        linkKey(source, target) === key
+      )
+        links.push({ source, target });
+    } catch {
+      // Ignore a malformed key without erasing this or any other link.
+    }
+  }
+  return links;
+}
+
+// Notes are independent records, ordered by their block in the outline.
+// Removing one never renumbers or overwrites a peer's edit to another.
+export function blockNoteKey(name: string) {
+  return 'blockNote-' + encodeURIComponent(JSON.stringify(name));
+}
+
+export function $writeBlockNote(name: string, value?: unknown) {
+  const key = blockNoteKey(name);
+  const next = value === undefined ? '' : JSON.stringify([0, value]);
+  $setState($getRoot(), $entry(key), next);
 }
 
 export function $writeRecords<T>(
   node: LexicalNode,
-  group: Group,
+  group: Exclude<Group, 'blockNote' | 'blockLink'>,
   entries: T[],
   name: (item: T) => string
 ) {
+  // Position and content share one register. Closing a gap after deletion
+  // would write the old content of every following record over remote edits.
+  // Leave those positions alone, appending only new or reordered records.
+  const previous = orderedRecords(node.exportJSON().$ ?? {}, group);
+  if (!previous) return;
+  const positions = new Map(previous.map(({ key, index }) => [key, index]));
+  let last = previous.at(-1)?.index ?? -1;
+  const records: { key: string; index: number; value: T }[] = [];
+  for (const value of entries) {
+    const key = group + '-' + encodeURIComponent(JSON.stringify(name(value)));
+    const record = { key, index: positions.get(key) ?? ++last, value };
+    const prior = records.at(-1);
+    if (prior && compareRecords(prior, record) > 0) record.index = ++last;
+    records.push(record);
+  }
   const bag: Bag = {};
-  entries.forEach((entry, index) => {
-    const key = group + '-' + encodeURIComponent(JSON.stringify(name(entry)));
-    bag[key] = JSON.stringify([index, entry]);
+  // An imported position can already be at Number.MAX_SAFE_INTEGER.
+  const compact = !Number.isSafeInteger(last);
+  records.forEach(({ key, index, value }, offset) => {
+    bag[key] = JSON.stringify([compact ? offset : index, value]);
   });
   $replaceGroup(node, group, bag);
 }
 
-export function readRecords(bag: Bag, group: Group): unknown[] | undefined {
-  const items = [];
+type RecordOrder = { key: string; index: number };
+
+// Concurrent additions at the same index sort identically on both peers.
+function compareRecords(a: RecordOrder, b: RecordOrder) {
+  if (a.index !== b.index) return a.index - b.index;
+  if (a.key === b.key) return 0;
+  return a.key < b.key ? -1 : 1;
+}
+
+function orderedRecords(bag: Bag, group: Exclude<Group, 'blockLink'>) {
+  const items: (RecordOrder & { value: unknown })[] = [];
   for (const key of groupKeys(bag, group)) {
     const raw = bag[key];
     if (raw == null) continue;
@@ -91,8 +176,12 @@ export function readRecords(bag: Bag, group: Group): unknown[] | undefined {
       return;
     }
   }
-  // Concurrent additions at the same index must sort identically on both peers.
-  return items
-    .sort((a, b) => a.index - b.index || (a.key < b.key ? -1 : 1))
-    .map((item) => item.value);
+  return items.sort(compareRecords);
+}
+
+export function readRecords(
+  bag: Bag,
+  group: Exclude<Group, 'blockLink'>
+): unknown[] | undefined {
+  return orderedRecords(bag, group)?.map((item) => item.value);
 }

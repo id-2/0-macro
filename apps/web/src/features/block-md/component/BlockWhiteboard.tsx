@@ -4,9 +4,21 @@ import Crosshair from '@icon/system/regular/crosshair.svg';
 import Minus from '@icon/system/regular/minus.svg';
 import Plus from '@icon/system/regular/plus.svg';
 import { Key } from '@solid-primitives/keyed';
+import { createElementSize } from '@solid-primitives/resize-observer';
 import { Button } from '@ui';
-import { createEffect, createMemo, createSignal, on, Show } from 'solid-js';
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  createUniqueId,
+  on,
+  onCleanup,
+  Show,
+} from 'solid-js';
 import { BlockCard } from './BlockCard';
+import { useBlockReferences } from './BlockReferences';
+import { boardConnections, cardsInWindow, connectorPath } from './block-board';
+import type { OutlineBlock } from './block-outline';
 import {
   type BlockViewRow,
   CARD_HEIGHT,
@@ -19,6 +31,7 @@ import {
 type MoveHandler = (row: BlockViewRow, position: CardPosition) => void;
 
 type Drag = {
+  key: string;
   pointer: number;
   start: CardPosition;
   base: CardPosition;
@@ -29,11 +42,15 @@ function BoardCard(props: {
   row: BlockViewRow;
   point: CardPosition;
   zoom: number;
+  drag?: Drag;
+  onDrag: (next: Drag | undefined) => void;
+  onLocate: (row: OutlineBlock) => boolean;
   onMove?: MoveHandler;
   onOpen: (row: BlockViewRow) => void;
   onEdit?: (row: BlockViewRow) => void;
 }) {
-  const [drag, setDrag] = createSignal<Drag>();
+  const drag = () => props.drag;
+  const setDrag = props.onDrag;
   const movable = () => props.row.id && props.onMove && props.onEdit;
   const position = () => drag()?.point ?? props.point;
 
@@ -89,6 +106,7 @@ function BoardCard(props: {
 
   return (
     <div
+      data-board-card={props.row.key}
       class="absolute focus-within:z-10 [content-visibility:auto]"
       classList={{ 'z-20 shadow-md': !!drag() }}
       style={{
@@ -102,33 +120,42 @@ function BoardCard(props: {
         row={props.row}
         onEdit={props.onEdit}
         onOpen={props.onOpen}
+        onLocate={props.onLocate}
         handle={
           <Show when={movable()}>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={t('markdownEditor.viewMove')}
-              tooltip={t('markdownEditor.viewMove')}
-              class="touch-none cursor-grab active:cursor-grabbing"
-              onPointerDown={(event) => {
-                if (event.button !== 0 || !event.isPrimary) return;
-                event.stopPropagation();
-                event.currentTarget.setPointerCapture(event.pointerId);
-                setDrag({
-                  pointer: event.pointerId,
-                  start: { x: event.clientX, y: event.clientY },
-                  base: props.point,
-                  point: props.point,
-                });
-              }}
-              onPointerMove={(event) => move(event, false)}
-              onPointerUp={(event) => move(event, true)}
-              onPointerCancel={() => setDrag(undefined)}
-              onLostPointerCapture={() => setDrag(undefined)}
-              onKeyDown={keyboardMove}
-            >
-              <Move class="size-4 touch:size-5" />
-            </Button>
+            {(_enabled) => {
+              // The browser drops pointer capture without notifying the
+              // handle when it is removed after an access change.
+              onCleanup(() => setDrag(undefined));
+              return (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={t('markdownEditor.viewMove')}
+                  tooltip={t('markdownEditor.viewMove')}
+                  class="touch-none cursor-grab active:cursor-grabbing"
+                  onPointerDown={(event) => {
+                    if (event.button !== 0 || !event.isPrimary) return;
+                    event.stopPropagation();
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                    setDrag({
+                      key: props.row.key,
+                      pointer: event.pointerId,
+                      start: { x: event.clientX, y: event.clientY },
+                      base: props.point,
+                      point: props.point,
+                    });
+                  }}
+                  onPointerMove={(event) => move(event, false)}
+                  onPointerUp={(event) => move(event, true)}
+                  onPointerCancel={() => setDrag(undefined)}
+                  onLostPointerCapture={() => setDrag(undefined)}
+                  onKeyDown={keyboardMove}
+                >
+                  <Move class="size-4 touch:size-5" />
+                </Button>
+              );
+            }}
           </Show>
         }
       />
@@ -147,6 +174,109 @@ export function BlockWhiteboard(props: {
   let pan: { pointer: number; x: number; y: number } | undefined;
   const [zoom, setZoom] = createSignal(1);
   const board = createMemo(() => placeBlockCards(props.rows));
+  const references = useBlockReferences();
+  const help = createUniqueId();
+  const size = createElementSize(() => viewport);
+  const [focused, setFocused] = createSignal<string>();
+  const [drag, setDrag] = createSignal<Drag>();
+  // Quantize scrolling so the window only changes once per card-sized step.
+  // One extra card on each side keeps partially visible cards mounted.
+  const [origin, setOrigin] = createSignal(
+    { x: 0, y: 0 },
+    {
+      equals: (a, b) => a.x === b.x && a.y === b.y,
+    }
+  );
+  function readScroll() {
+    setOrigin({
+      x: Math.floor(viewport.scrollLeft / zoom() / CARD_WIDTH) * CARD_WIDTH,
+      y: Math.floor(viewport.scrollTop / zoom() / CARD_HEIGHT) * CARD_HEIGHT,
+    });
+  }
+  const bounds = createMemo(() => ({
+    left: origin().x - CARD_WIDTH,
+    top: origin().y - CARD_HEIGHT,
+    right: origin().x + (size.width ?? 0) / zoom() + 2 * CARD_WIDTH,
+    bottom: origin().y + (size.height ?? 0) / zoom() + 2 * CARD_HEIGHT,
+  }));
+  const draggedKey = createMemo(() => drag()?.key);
+  const mounted = createMemo(() =>
+    cardsInWindow(
+      props.visible,
+      board().positions,
+      bounds(),
+      focused(),
+      draggedKey()
+    )
+  );
+  const links = createMemo(() =>
+    boardConnections(props.visible, references?.edges() ?? [])
+  );
+  const lines = createMemo(() =>
+    connectorPath(links(), board().positions, bounds(), drag())
+  );
+
+  function locate(row: OutlineBlock) {
+    const point = board().positions.get(row.key);
+    if (
+      !point ||
+      !props.visible.some((r) => r.key === row.key && r.id === row.id)
+    )
+      return false;
+    viewport.scrollTo(
+      Math.max(
+        0,
+        (point.x + CARD_WIDTH / 2) * zoom() - viewport.clientWidth / 2
+      ),
+      Math.max(
+        0,
+        (point.y + CARD_HEIGHT / 2) * zoom() - viewport.clientHeight / 2
+      )
+    );
+    readScroll();
+    queueMicrotask(() => {
+      if (!viewport.isConnected) return;
+      const card = viewport.querySelector<HTMLElement>(
+        `[data-board-card="${CSS.escape(row.key)}"]`
+      );
+      card
+        ?.querySelector<HTMLElement>('[data-view-source]')
+        ?.focus({ preventScroll: true });
+    });
+    return true;
+  }
+
+  function navigate(event: KeyboardEvent) {
+    if (
+      event.altKey ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.isComposing ||
+      drag()
+    )
+      return;
+    if (
+      event.target !== viewport &&
+      !(
+        event.target instanceof HTMLElement &&
+        event.target.closest('[data-view-source]')
+      )
+    )
+      return;
+    const rows = props.visible;
+    let row: BlockViewRow | undefined;
+    if (event.key === 'Home') row = rows[0];
+    else if (event.key === 'End') row = rows.at(-1);
+    else if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      const index = rows.findIndex((item) => item.key === focused());
+      const next = index + (event.key === 'ArrowRight' ? 1 : -1);
+      row = rows[Math.max(0, Math.min(next, rows.length - 1))];
+    }
+    if (!row || !locate(row)) return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
 
   function firstCard() {
     const first = props.visible[0];
@@ -157,6 +287,7 @@ export function BlockWhiteboard(props: {
       Math.max(0, point.x - 16) * zoom(),
       Math.max(0, point.y - 16) * zoom()
     );
+    readScroll();
   }
 
   // A matching card may be far outside the current window after filtering.
@@ -171,17 +302,42 @@ export function BlockWhiteboard(props: {
       x * ratio - viewport.clientWidth / 2,
       y * ratio - viewport.clientHeight / 2
     );
+    readScroll();
   }
 
   return (
     <div class="relative min-h-0 grow">
+      <span id={help} class="sr-only">
+        {t('markdownEditor.boardKeys')}
+      </span>
       <div
         ref={viewport}
         class="absolute inset-0 overflow-auto overscroll-contain"
         data-pager-swipe-ignore=""
         aria-label={t('markdownEditor.viewBoard')}
+        aria-describedby={help}
+        aria-keyshortcuts="Home End ArrowLeft ArrowRight"
         role="region"
         tabIndex={0}
+        onScroll={readScroll}
+        onKeyDown={navigate}
+        onFocusIn={(event) => {
+          if (event.target instanceof HTMLElement) {
+            setFocused(
+              event.target.closest<HTMLElement>('[data-board-card]')?.dataset
+                .boardCard
+            );
+          }
+        }}
+        onFocusOut={(event) => {
+          if (
+            !(
+              event.relatedTarget instanceof Node &&
+              viewport.contains(event.relatedTarget)
+            )
+          )
+            setFocused(undefined);
+        }}
       >
         <div
           class="relative min-h-full min-w-full overflow-hidden"
@@ -218,21 +374,48 @@ export function BlockWhiteboard(props: {
             class="absolute top-0 left-0 origin-top-left"
             style={{ transform: `scale(${zoom()})` }}
           >
-            <Key each={props.visible} by="key">
-              {(row) => (
-                <Show when={board().positions.get(row().key)}>
-                  {(point) => (
-                    <BoardCard
-                      row={row()}
-                      point={point()}
-                      zoom={zoom()}
-                      onMove={props.onMove}
-                      onEdit={props.onEdit}
-                      onOpen={props.onOpen}
-                    />
-                  )}
-                </Show>
-              )}
+            <Show when={lines()}>
+              <svg
+                aria-hidden="true"
+                width="1"
+                height="1"
+                class="pointer-events-none absolute top-0 left-0 overflow-visible text-accent"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+              >
+                <path d={lines()} />
+              </svg>
+            </Show>
+            <Key each={mounted()} by="key">
+              {(row) => {
+                const key = row().key;
+                return (
+                  <Show when={board().positions.get(row().key)}>
+                    {(point) => (
+                      <BoardCard
+                        row={row()}
+                        point={point()}
+                        zoom={zoom()}
+                        drag={drag()?.key === key ? drag() : undefined}
+                        onDrag={(next) =>
+                          setDrag(
+                            (current) =>
+                              next ??
+                              (current?.key === key ? undefined : current)
+                          )
+                        }
+                        onLocate={locate}
+                        onMove={props.onMove}
+                        onEdit={props.onEdit}
+                        onOpen={props.onOpen}
+                      />
+                    )}
+                  </Show>
+                );
+              }}
             </Key>
           </div>
         </div>

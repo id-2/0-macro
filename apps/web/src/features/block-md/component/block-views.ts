@@ -1,12 +1,15 @@
 import type { Field } from './block-data';
 import type { OutlineBlock } from './block-outline';
 
+import { type BlockRules, blockField, compileBlockRules } from './block-rules';
+
 export type CardPosition = { x: number; y: number };
 export type BlockViewRow = OutlineBlock & {
   tags: string[];
   fields: Record<string, string>;
   fieldTypes?: Record<string, Field['type']>;
   position?: CardPosition;
+  calculations?: Record<string, number | null>;
 };
 
 export type BlockViewConfig = {
@@ -16,6 +19,7 @@ export type BlockViewConfig = {
   group: string;
   sort: string;
   descending: boolean;
+  rules?: BlockRules;
 };
 
 export function defaultBlockViewConfig(): BlockViewConfig {
@@ -29,15 +33,6 @@ export function defaultBlockViewConfig(): BlockViewConfig {
   };
 }
 
-// Prefix user field names so fields called "text" or "tag" stay distinct.
-export function blockField(row: BlockViewRow, column: string): string {
-  if (column === 'text') return row.text;
-  if (column === 'tag') return row.tags[0] ?? '';
-  if (!column.startsWith('field:')) return '';
-  const key = column.slice(6);
-  return Object.hasOwn(row.fields, key) ? row.fields[key] : '';
-}
-
 export function projectBlocks(
   rows: readonly BlockViewRow[],
   config: BlockViewConfig,
@@ -48,19 +43,25 @@ export function projectBlocks(
     .toLocaleLowerCase(locale)
     .split(/\s+/)
     .filter(Boolean);
-  const visible = rows.filter((row) => {
-    if (config.tag && !row.tags.includes(config.tag)) return false;
-    if (!terms.length) return true;
-    const text = [
-      row.searchText ?? row.text,
-      ...row.tags,
-      ...Object.keys(row.fields),
-      ...Object.values(row.fields),
-    ]
-      .join(' ')
-      .toLocaleLowerCase(locale);
-    return terms.every((term) => text.includes(term));
-  });
+  const applyRules = compileBlockRules(config.rules, locale);
+  const visible: BlockViewRow[] = [];
+  for (const row of rows) {
+    if (config.tag && !row.tags.includes(config.tag)) continue;
+    const next = applyRules(row);
+    if (!next) continue;
+    if (terms.length) {
+      const text = [
+        row.searchText ?? row.text,
+        ...row.tags,
+        ...Object.keys(row.fields),
+        ...Object.values(row.fields),
+      ]
+        .join(' ')
+        .toLocaleLowerCase(locale);
+      if (!terms.every((term) => text.includes(term))) continue;
+    }
+    visible.push(next);
+  }
 
   const groups = new Map<string, BlockViewRow[]>();
   // Only the source order and saved card positions define spatial layout.
@@ -74,13 +75,14 @@ export function projectBlocks(
     // comparator for the whole column to keep the result transitive.
     const field = config.sort.startsWith('field:') ? config.sort.slice(6) : '';
     const numeric =
-      !!field &&
-      visible.every(
-        (row) =>
-          !blockField(row, config.sort) ||
-          (row.fieldTypes?.[field] === 'number' &&
-            Number.isFinite(Number(row.fields[field])))
-      );
+      config.sort.startsWith('calc:') ||
+      (!!field &&
+        visible.every(
+          (row) =>
+            !blockField(row, config.sort) ||
+            (row.fieldTypes?.[field] === 'number' &&
+              Number.isFinite(Number(row.fields[field])))
+        ));
     visible.sort((a, b) => {
       const left = blockField(a, config.sort);
       const right = blockField(b, config.sort);

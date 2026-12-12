@@ -14,7 +14,10 @@ import {
   SKIP_SCROLL_INTO_VIEW_TAG,
 } from 'lexical';
 import { z } from 'zod';
+import { $applyNote, type NoteChange } from './block-notes';
 import { $isOutlineTarget, type OutlineBlock } from './block-outline';
+import { $changeReference, type ReferenceChange } from './block-references';
+import { rulesSchema } from './block-rules';
 import type { BlockViewRow, CardPosition } from './block-views';
 
 const name = z.string().trim().min(1).max(80);
@@ -36,13 +39,16 @@ const saved = z.strictObject({
     group: z.string().max(96),
     sort: z.string().max(96),
     descending: z.boolean(),
+    rules: rulesSchema.optional(),
   }),
 });
+// Independent additions can cross the authoring limit after synchronization.
+// Keep the merged set readable and allow it to shrink back below the limit.
 const workspace = z.strictObject({
-  views: z.array(saved).max(64),
-  templates: z
-    .array(z.strictObject({ tag: name, columns: z.array(column).max(64) }))
-    .max(128),
+  views: z.array(saved),
+  templates: z.array(
+    z.strictObject({ tag: name, columns: z.array(column).max(64) })
+  ),
 });
 const coordinate = z.number().int().min(0).max(1_000_000);
 const position = z.strictObject({ x: coordinate, y: coordinate });
@@ -156,6 +162,8 @@ export function validateBlockData(data: BlockData) {
 }
 
 type Change =
+  | { kind: 'note'; change: NoteChange }
+  | ReferenceChange
   | { kind: 'workspace'; before: Workspace; value: Workspace }
   | {
       kind: 'properties';
@@ -172,6 +180,8 @@ function $changeWorkspace(before: Workspace, value: Workspace) {
   if (
     !current ||
     !checked ||
+    checked.views.length > Math.max(64, current.views.length) ||
+    checked.templates.length > Math.max(128, current.templates.length) ||
     JSON.stringify(before) !== JSON.stringify(current)
   )
     return false;
@@ -196,8 +206,12 @@ function $changeProperties(change: Extract<Change, { kind: 'properties' }>) {
     const tag = parsed.tags[0];
     if (!tag) return false;
     const columns = parsed.fields.map(({ name, type }) => ({ name, type }));
-    const templates = template.templates.filter((t) => t.tag !== tag);
-    if (columns.length) templates.push({ tag, columns });
+    const templates = template.templates.slice();
+    const index = templates.findIndex((t) => t.tag === tag);
+    if (index >= 0) {
+      if (columns.length) templates[index] = { tag, columns };
+      else templates.splice(index, 1);
+    } else if (columns.length) templates.push({ tag, columns });
     if (!$changeWorkspace(template, { ...template, templates })) return false;
   }
   $writeRecords(node, 'blockTag', parsed.tags, (tag) => tag);
@@ -206,8 +220,11 @@ function $changeProperties(change: Extract<Change, { kind: 'properties' }>) {
 }
 
 function $apply(change: Change) {
+  if (change.kind === 'note') return $applyNote(change.change);
   if (change.kind === 'workspace')
     return $changeWorkspace(change.before, change.value);
+  if (change.kind === 'link' || change.kind === 'unlink')
+    return $changeReference(change);
   const { row } = change;
   if (!row.id || !$isOutlineTarget(row)) return false;
   if (change.kind === 'properties') return $changeProperties(change);
