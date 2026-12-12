@@ -8,6 +8,8 @@ import type { ContainerType } from 'loro-crdt';
  * Options for schema definitions
  */
 export interface SchemaOptions {
+  /** Use one deterministic child map for concurrent first writes to an absent key. */
+  mergeable?: boolean;
   /** Whether the field is required */
   required?: boolean;
   /** Default value for the field */

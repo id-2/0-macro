@@ -310,6 +310,16 @@ schema.String({
 });
 ```
 
+For an optional child map that several peers may populate at once, use
+`schema.LoroMap(fields, { required: false, mergeable: true })`. The first
+writes share a deterministic map when all writers support
+`LoroMap.ensureMergeableMap`. Existing maps retain their IDs. Older runtimes
+continue to create regular maps, so simultaneous initialization there can
+hide one peer's changes. Verify all readers support the mergeable map
+encoding before rollout. To remove the last field without hiding a parallel
+addition, write an empty map. Removing the parent key deletes the map itself.
+Recreating a deleted map starts with fresh fields.
+
 ## API Reference
 
 ### `schema`
