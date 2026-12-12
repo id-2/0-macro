@@ -16,7 +16,7 @@ from typing import Any, Callable, Optional
 
 from .config import Config
 from .deepwiki import DeepWikiClient, synthesize_task_spec
-from .github_client import GitHubClient
+from .github_client import GitHubClient, GitHubIssue
 from .linear_client import LinearClient, LinearIssue
 from .security import (
     detect_prompt_injection,
@@ -33,6 +33,10 @@ from .worker import WorktreeWorker
 
 LOG = logging.getLogger("rox_automation.server")
 LINEAR_ID_RE = re.compile(r"\b([A-Z]{2,10}-\d+)\b")
+
+
+def _has_intake_origin(issue: LinearIssue) -> bool:
+    return any(n.lower() in ("source:slack", "source:github") for n in issue.label_names)
 
 
 class Orchestrator:
@@ -94,6 +98,50 @@ class Orchestrator:
         )
         t.start()
         return True
+
+    def _mirror_to_github(
+        self,
+        issue: LinearIssue,
+        *,
+        slack_channel: str | None = None,
+        slack_ts: str | None = None,
+        blocked_trust: bool = False,
+    ) -> tuple[TaskRecord, GitHubIssue | None]:
+        fields = dict(
+            canonical_key=f"linear:{issue.id}",
+            source="slack" if slack_channel else "linear",
+            linear_issue_id=issue.id,
+            linear_identifier=issue.identifier,
+            branch_name=issue.branch_name,
+            slack_channel=slack_channel,
+            slack_ts=slack_ts,
+        )
+        if not self.store.try_claim_github_mirror(**fields):
+            # A callback may have won before Slack received the Linear ID. Keep the thread.
+            return self.store.upsert_task(**fields), None
+
+        labels = ["needs-human" if blocked_trust else "ready-for-agent", "linear-synced"]
+        if slack_channel:
+            labels.append("origin:slack-intake")
+        body = scan_and_redact_public_text(
+            f"Linear: {issue.identifier} ({issue.url})\n\n{issue.description}",
+            self.config.extra_privacy_patterns,
+        ).redacted_text
+        try:
+            mirror = self.github.create_issue(title=f"[{issue.identifier}] {issue.title}", body=body, labels=labels)
+        except Exception:
+            # GitHub may already have accepted the POST. Never automatically retry it.
+            self.store.upsert_task(**fields, status="needs_human")
+            raise
+
+        task = self.store.upsert_task(
+            **fields, github_issue_number=mirror.number, status="needs_human" if blocked_trust else "queued"
+        )
+        try:
+            self.linear.attach_url(issue.id, f"GitHub Issue #{mirror.number}", mirror.html_url)
+        except Exception:
+            LOG.warning("Failed attaching GitHub issue URL to %s", issue.identifier)
+        return task, mirror
 
     # ---- Stage A + B: Slack Intake ----
 
@@ -182,46 +230,12 @@ class Orchestrator:
                 self.store.delete_event(dedup_key)
             raise
 
-        canonical_key = f"linear:{linear_issue.id}"
-        self.store.upsert_task(
-            canonical_key=canonical_key,
-            source="slack",
-            slack_channel=channel,
-            slack_ts=ts,
-            linear_issue_id=linear_issue.id,
-            linear_identifier=linear_issue.identifier,
-            branch_name=linear_issue.branch_name,
-            status="creating",
+        task, gh_issue = self._mirror_to_github(
+            linear_issue, slack_channel=channel, slack_ts=ts, blocked_trust=blocked_trust
         )
-
-        gh_labels = ["origin:slack-intake", "linear-synced"]
-        gh_labels.append("needs-human" if blocked_trust else "ready-for-agent")
-        gh_body = scan_and_redact_public_text(
-            f"Linear: {linear_issue.identifier} ({linear_issue.url})\n\n{spec.markdown_body}",
-            self.config.extra_privacy_patterns,
-        ).redacted_text
-        gh_issue = self.github.create_issue(
-            title=f"[{linear_issue.identifier}] {spec.title}",
-            body=gh_body,
-            labels=gh_labels,
-        )
-
-        try:
-            self.linear.attach_url(linear_issue.id, f"GitHub Issue #{gh_issue.number}", gh_issue.html_url)
-        except Exception:
-            LOG.warning("Failed attaching GitHub issue URL to %s", linear_issue.identifier)
-
-        task = self.store.upsert_task(
-            canonical_key=canonical_key,
-            source="slack",
-            slack_channel=channel,
-            slack_ts=ts,
-            linear_issue_id=linear_issue.id,
-            linear_identifier=linear_issue.identifier,
-            github_issue_number=gh_issue.number,
-            branch_name=linear_issue.branch_name,
-            status="needs_human" if blocked_trust else "queued",
-        )
+        if gh_issue is None:
+            return {"status": "duplicate" if task.github_issue_number else task.status,
+                    "linear": linear_issue.identifier, "github": task.github_issue_number}
 
         if blocked_trust:
             reason = "non-allowlisted Slack author" if not authorized else "prompt-injection heuristic triggered"
@@ -289,40 +303,20 @@ class Orchestrator:
         if not has_ready and not (action == "create" and self.config.auto_execute_owner_issues):
             return 200, {"status": "ignored", "reason": "missing_ready_label"}
 
-        # Check existing correlation to avoid duplicate GitHub mirrors / duplicate workers
-        existing = self.store.find_task(linear_issue_id=issue.id, linear_identifier=issue.identifier)
-        if existing is not None and existing.status == "creating":
+        task = self.store.find_task(linear_issue_id=issue.id)
+        if task is not None and task.status == "creating":
             return 200, {"status": "deduplicated_in_flight", "linear": issue.identifier}
-        if action == "create" and any(n.lower() in ("source:slack", "source:github") for n in issue.label_names):
+        # Both create and update can precede the originating intake's Linear response.
+        if _has_intake_origin(issue) and (action == "create" or not task or task.github_issue_number is None):
             return 200, {"status": "deduplicated_origin_intake", "linear": issue.identifier}
-        gh_num = existing.github_issue_number if existing else None
-        if gh_num is None:
-            gh_body = scan_and_redact_public_text(
-                f"Linear: {issue.identifier} ({issue.url})\n\n{issue.description}",
-                self.config.extra_privacy_patterns,
-            ).redacted_text
-            gh_issue = self.github.create_issue(
-                title=f"[{issue.identifier}] {issue.title}",
-                body=gh_body,
-                labels=["ready-for-agent", "linear-synced"],
-            )
-            gh_num = gh_issue.number
-            try:
-                self.linear.attach_url(issue.id, f"GitHub Issue #{gh_num}", gh_issue.html_url)
-            except Exception:
-                pass
-
-        task = self.store.upsert_task(
-            canonical_key=f"linear:{issue.id}",
-            source="linear",
-            linear_issue_id=issue.id,
-            linear_identifier=issue.identifier,
-            github_issue_number=gh_num,
-            branch_name=issue.branch_name,
-            status="queued",
-        )
+        if task is None or task.github_issue_number is None:
+            task, mirror = self._mirror_to_github(issue)
+            if mirror is None:
+                status = "deduplicated_in_flight" if task.status == "creating" else task.status
+                return 200, {"status": status, "linear": issue.identifier, "github": task.github_issue_number}
         dispatched = self._dispatch_worker(task, issue.title, issue.description, issue)
-        return 200, {"status": "dispatched" if dispatched else "queued", "linear": issue.identifier, "github": gh_num}
+        return 200, {"status": "dispatched" if dispatched else "queued", "linear": issue.identifier,
+                     "github": task.github_issue_number}
 
     # ---- Stage C2: GitHub Webhook ----
 
@@ -363,13 +357,8 @@ class Orchestrator:
         lin_match = LINEAR_ID_RE.search(f"{title}\n{body}")
         if lin_match:
             lin_ident = lin_match.group(1)
-            by_ident = self.store.find_task(linear_identifier=lin_ident)
-            if by_ident is not None:
-                self.store.upsert_task(
-                    canonical_key=by_ident.canonical_key,
-                    source=by_ident.source,
-                    github_issue_number=gh_num,
-                )
+            # Title/body are author-controlled, even for a signed webhook. Never bind by text.
+            if self.store.find_task(linear_identifier=lin_ident) is not None:
                 return 200, {"status": "ignored", "reason": "mirrored_linear_task", "linear": lin_ident}
             if "linear-synced" in labels or "origin:slack-intake" in labels:
                 return 200, {"status": "ignored", "reason": "mirror_label_present"}
@@ -459,7 +448,9 @@ class Orchestrator:
         for issue in issues:
             if any(n.lower() == self.config.linear_needs_human_label.lower() for n in issue.label_names):
                 continue
-            existing = self.store.find_task(linear_issue_id=issue.id, linear_identifier=issue.identifier)
+            existing = self.store.find_task(linear_issue_id=issue.id)
+            if _has_intake_origin(issue) and (not existing or existing.github_issue_number is None):
+                continue
             if existing is not None and existing.status in ("creating", "running", "in_review", "needs_human", "completed"):
                 continue
             task = self.store.upsert_task(

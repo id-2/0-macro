@@ -9,8 +9,8 @@ use agent_session_core::activity_summary::{ActivityDigest, ActivitySummarizer};
 use std::sync::Arc;
 use {ai_usage_core::UsageContext, ai_usage_core::UsageRecorder};
 
-/// Fast and cheap; already serving Command K's extraction.
-const ACTIVITY_SUMMARY_MODEL: &str = "fireworks/nemotron-lightning-3p5-30b-a3b";
+/// Summarizes live session activity through the Rox gateway model.
+const ACTIVITY_SUMMARY_MODEL: &str = "rox/rox-r1-max";
 const ACTIVITY_SUMMARY_SYSTEM_PROMPT: &str = include_str!("activity_summarizer_prompt.md");
 /// Longest line kept, in characters; the prompt asks for far less.
 const MAX_SUMMARY_CHARS: usize = 60;

@@ -2,7 +2,48 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/deploy_web_app.rs
 name: Deploy Web App
 on:
-  workflow_dispatch: {}
+  workflow_call:
+    inputs:
+      environment:
+        description: The environment to build for. e.g. (dev, prod)
+        required: true
+        type: string
+      notify:
+        required: false
+        type: boolean
+      prebuilt:
+        description: The caller already ran build_web_app.yml in this run
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      AWS_ACCESS_KEY:
+        required: true
+      AWS_SECRET_ACCESS_KEY:
+        required: true
+      PULUMI_ACCESS_TOKEN:
+        required: true
+      DD_APP_KEY:
+        required: true
+      DD_API_KEY:
+        required: true
+      SEGMENT_WRITE_KEY:
+        required: true
+      POSTHOG_API_KEY:
+        required: true
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: The environment to build for
+        required: true
+        type: choice
+        options:
+          - dev
+          - prod
+      notify:
+        description: Whether to notify the Slack channel of the deployment completion
+        required: false
+        type: boolean
 
 jobs:
   build:
