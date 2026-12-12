@@ -27,9 +27,9 @@ use tokio_util::sync::CancellationToken;
 use tracing::Instrument as _;
 use {ai_usage_core::UsageContext, ai_usage_core::UsageRecorder};
 
-/// The fastest small model that judged every whole-reply-or-not case right.
-/// Cerebras gpt-oss-120b was about 4x faster but rate-limited under load.
-pub(super) const MODEL: &str = "openai/gpt-5.4-mini";
+/// Fast Rox gateway model used to write the opening line without depending on
+/// external third-party provider keys.
+pub(super) const MODEL: &str = "rox/rox-r1-max";
 
 /// How long the turn waits for the opener's first deliverable text (on turn 1)
 /// or full short line (on follow-ups). Past it, the turn's own model is close

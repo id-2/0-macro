@@ -169,6 +169,38 @@ class AutomationStore:
                     return self._row_to_task(row)
             return None
 
+    def try_claim_github_mirror(
+        self,
+        *,
+        canonical_key: str,
+        source: str,
+        linear_issue_id: str,
+        linear_identifier: str,
+        branch_name: str,
+        slack_channel: str | None = None,
+        slack_ts: str | None = None,
+    ) -> bool:
+        """Commit ownership before POST. Unlike worker leases, a mirror claim never expires."""
+        now = time.time()
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                """
+                INSERT INTO canonical_tasks(
+                    canonical_key, source, linear_issue_id, linear_identifier, branch_name,
+                    slack_channel, slack_ts, status, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'creating', ?, ?)
+                ON CONFLICT(linear_issue_id) WHERE linear_issue_id IS NOT NULL DO UPDATE SET
+                    status = 'creating',
+                    slack_channel = COALESCE(excluded.slack_channel, slack_channel),
+                    slack_ts = COALESCE(excluded.slack_ts, slack_ts),
+                    updated_at = excluded.updated_at
+                WHERE status = 'queued' AND github_issue_number IS NULL
+                """,
+                (canonical_key, source, linear_issue_id, linear_identifier, branch_name,
+                 slack_channel, slack_ts, now, now),
+            )
+            return cur.rowcount == 1
+
     def upsert_task(
         self,
         *,
@@ -184,12 +216,13 @@ class AutomationStore:
         status: str = "queued",
     ) -> TaskRecord:
         now = time.time()
-        with self._lock:
+        with self._lock, self._conn:
+            self._conn.execute("BEGIN IMMEDIATE")
             existing = self.find_task(
                 slack_channel=slack_channel,
                 slack_ts=slack_ts,
                 linear_issue_id=linear_issue_id,
-                linear_identifier=linear_identifier,
+                linear_identifier=None if linear_issue_id else linear_identifier,
                 github_issue_number=github_issue_number,
             )
             if existing is None:
@@ -199,6 +232,13 @@ class AutomationStore:
                 existing = self._row_to_task(row_by_key)
 
             if existing is not None:
+                if linear_issue_id and existing.linear_issue_id not in (None, linear_issue_id):
+                    raise ValueError("Cannot reassign a task to another Linear issue")
+                if github_issue_number is not None and existing.github_issue_number not in (None, github_issue_number):
+                    raise ValueError("Cannot reassign a task to another GitHub issue")
+                # A stale reconciler or concurrent intake can add metadata, not release a claim.
+                if existing.status != "creating" or (github_issue_number is None and status != "needs_human"):
+                    status = existing.status
                 self._conn.execute(
                     """
                     UPDATE canonical_tasks SET
@@ -209,7 +249,7 @@ class AutomationStore:
                         github_issue_number = COALESCE(?, github_issue_number),
                         pr_number = COALESCE(?, pr_number),
                         branch_name = COALESCE(?, branch_name),
-                        status = CASE WHEN status = 'creating' THEN ? ELSE status END,
+                        status = ?,
                         updated_at = ?
                     WHERE canonical_key = ?
                     """,
@@ -226,7 +266,6 @@ class AutomationStore:
                         existing.canonical_key,
                     ),
                 )
-                self._conn.commit()
                 row = self._conn.execute(
                     "SELECT * FROM canonical_tasks WHERE canonical_key = ?", (existing.canonical_key,)
                 ).fetchone()
@@ -255,7 +294,6 @@ class AutomationStore:
                     now,
                 ),
             )
-            self._conn.commit()
             row = self._conn.execute(
                 "SELECT * FROM canonical_tasks WHERE canonical_key = ?", (canonical_key,)
             ).fetchone()

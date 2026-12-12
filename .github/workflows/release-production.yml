@@ -4,12 +4,16 @@ name: Deploy Production Release
 env:
   MODE: production
 on:
-  release:
-    types:
-      - released
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Confirm the selected production release tag
+        required: true
+        type: string
+
 jobs:
   deploy-cloud-storage:
-    if: github.event_name == 'release'
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && inputs.release_tag == github.ref_name
     name: Deploy Cloud Storage Services
     uses: ./.github/workflows/deploy_all_services.yml
     with:
@@ -57,7 +61,7 @@ jobs:
       AWS_ACCESS_KEY: ${{ secrets.AWS_ACCESS_KEY }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
   deploy-website:
-    if: github.event_name == 'release'
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && inputs.release_tag == github.ref_name
     name: Deploy Website
     uses: ./.github/workflows/deploy_website.yml
     with:
@@ -76,7 +80,7 @@ jobs:
     secrets:
       IOS_RELEASE_DOPPLER_TOKEN: ${{ secrets.IOS_RELEASE_DOPPLER_TOKEN }}
   build:
-    if: github.event_name == 'release'
+    if: github.event_name == 'workflow_dispatch' && github.ref_type == 'tag' && inputs.release_tag == github.ref_name
     name: Build Web App
     uses: ./.github/workflows/build_web_app.yml
     with:
