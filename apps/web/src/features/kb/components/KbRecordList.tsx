@@ -315,7 +315,7 @@ export function KbRecordList() {
                     size="xs"
                     variant="ghost"
                     onClick={() => {
-                      if (kb.recordsQuery.hasNextPage) {
+                      if (kb.recordsQuery.isFetchNextPageError) {
                         kb.loadMoreRecords();
                       } else {
                         fireAndForget(kb.recordsQuery.refetch(), 'kb');

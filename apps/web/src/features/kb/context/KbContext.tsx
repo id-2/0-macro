@@ -130,6 +130,7 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
     sort: sortField,
     sortDirection,
     smartGroupPredicate: () => activeSmartGroup()?.config.predicate,
+    bootstrapPending: () => bootstrapQuery.isPending && !bootstrapQuery.data,
   });
   const detailQuery = useKbRecordDetailQuery(selectedRecordId);
 

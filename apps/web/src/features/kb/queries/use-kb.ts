@@ -113,9 +113,20 @@ async function fetchKbRecordsPage(params: {
   }
 
   if (scope.kind === 'smartGroup') {
+    let pred = smartGroupPredicate;
+    if (pred === undefined) {
+      const fresh = await throwOnErr(() =>
+        storageServiceClient.kb.runSmartGroup(
+          scope.smartGroupId,
+          { limit: 1, cursor: null },
+          params.signal
+        )
+      );
+      pred = fresh.smartGroup.config.predicate;
+    }
     return await searchKbRecords(
       buildSmartGroupSearchPayload({
-        pred: smartGroupPredicate,
+        pred,
         query,
         sort,
         sortDirection,
@@ -153,12 +164,14 @@ function kbRecordsQueryOptions(
   sort: KbSortField,
   sortDirection: KbSortDirection,
   smartGroupPredicate: KbSmartGroupPredicate | null | undefined,
+  bootstrapPending: boolean,
   enabled: boolean
 ) {
   const waitingForSmartGroupPredicate =
     scope.kind === 'smartGroup' &&
     query.length > 0 &&
-    smartGroupPredicate === undefined;
+    smartGroupPredicate === undefined &&
+    bootstrapPending;
 
   return infiniteQueryOptions<
     KbSearchResult,
@@ -197,6 +210,7 @@ export function useKbRecordsQuery(params: {
   sort: Accessor<KbSortField>;
   sortDirection: Accessor<KbSortDirection>;
   smartGroupPredicate?: Accessor<KbSmartGroupPredicate | null | undefined>;
+  bootstrapPending?: Accessor<boolean>;
   enabled?: Accessor<boolean>;
 }) {
   const account = useQueryAccount();
@@ -208,6 +222,7 @@ export function useKbRecordsQuery(params: {
       params.sort(),
       params.sortDirection(),
       params.smartGroupPredicate?.(),
+      params.bootstrapPending?.() ?? false,
       params.enabled?.() ?? true
     )
   );

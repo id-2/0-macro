@@ -13,7 +13,10 @@ import type { KbGroup } from '@service-storage/generated/schemas/kbGroup';
 import { Badge, Button, cn } from '@ui';
 import { For, type JSX, Show } from 'solid-js';
 import { useKb } from '../context/KbContext';
-import { useDeleteKbSmartGroupMutation } from '../queries/use-kb';
+import {
+  invalidateKbAll,
+  useDeleteKbSmartGroupMutation,
+} from '../queries/use-kb';
 
 export function KbNavigationTree(props: { class?: string }) {
   const kb = useKb();
@@ -45,6 +48,7 @@ export function KbNavigationTree(props: { class?: string }) {
         kb.selectScope({ kind: 'inbox' });
       }
     } catch {
+      await invalidateKbAll();
       toast.failure(t('kb.saveError'));
     }
   };

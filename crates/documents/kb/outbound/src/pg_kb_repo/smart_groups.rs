@@ -186,31 +186,41 @@ impl PgKbRepo {
             })
             .ok_or(KbError::NotFound)?;
 
-        let deleted = storage
-            .delete(smart_group_id, user_id, existing.revision)
-            .await
-            .map_err(anyhow::Error::from)?;
-
-        if !deleted {
-            let still_exists = storage
-                .get(smart_group_id)
-                .await
-                .map_err(anyhow::Error::from)?
-                .is_some_and(|v| {
-                    v.user_id == user_id
-                        && v.config.get("kind").and_then(|k| k.as_str())
-                            == Some(KB_SMART_GROUP_KIND)
-                });
-            if still_exists {
-                return Err(KbError::Conflict(
-                    "smart group was modified concurrently; retry delete".into(),
-                ));
-            }
-            return Err(KbError::NotFound);
-        }
-        Ok(())
+        delete_smart_group_at_revision(&storage, smart_group_id, user_id, existing.revision).await
     }
+}
 
+pub(super) async fn delete_smart_group_at_revision(
+    storage: &PgViewStorage,
+    smart_group_id: Uuid,
+    user_id: &str,
+    expected_revision: i64,
+) -> Result<(), KbError> {
+    let deleted = storage
+        .delete(smart_group_id, user_id, expected_revision)
+        .await
+        .map_err(anyhow::Error::from)?;
+
+    if !deleted {
+        let still_exists = storage
+            .get(smart_group_id)
+            .await
+            .map_err(anyhow::Error::from)?
+            .is_some_and(|v| {
+                v.user_id == user_id
+                    && v.config.get("kind").and_then(|k| k.as_str()) == Some(KB_SMART_GROUP_KIND)
+            });
+        if still_exists {
+            return Err(KbError::Conflict(
+                "smart group was modified concurrently; retry delete".into(),
+            ));
+        }
+        return Err(KbError::NotFound);
+    }
+    Ok(())
+}
+
+impl PgKbRepo {
     pub(super) async fn run_smart_group_impl(
         &self,
         user_id: &str,

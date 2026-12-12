@@ -331,5 +331,6 @@ fn enforces_payload_field_and_pdf_decompression_bounds() {
     }
     multi_stream_pdf.extend_from_slice(b"%%EOF");
     let pdf_text = extract_pdf_text(&multi_stream_pdf, None);
+    assert!(pdf_text.len() >= 3 * 3 * 1024 * 1024);
     assert!(pdf_text.len() <= crate::models::MAX_KB_PAYLOAD_BYTES);
 }

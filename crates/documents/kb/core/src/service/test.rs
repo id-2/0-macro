@@ -298,6 +298,18 @@ async fn service_enforces_canonical_uri_clamping_and_owner_isolation() {
     .await
     .expect("tag: search parses tag_names and strips token");
 
+    // Multi-byte UTF-8 boundaries at byte 3 and 4 must not panic
+    svc.search(
+        "macro|alice@rox.one",
+        KbSearchQuery {
+            query: Some("café 日本語 tag:\"café\"".into()),
+            limit: Some(10),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("multi-byte UTF-8 search tokens must not panic");
+
     let excessive_inline_tags = (0..65)
         .map(|i| format!("tag:t{i}"))
         .collect::<Vec<_>>()

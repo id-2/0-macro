@@ -539,6 +539,7 @@ where
         (status = 200, body = ()),
         (status = 401, body = ErrorResponse),
         (status = 404, body = ErrorResponse),
+        (status = 409, body = ErrorResponse),
         (status = 500, body = ErrorResponse),
     )
 )]

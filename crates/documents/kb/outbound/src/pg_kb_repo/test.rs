@@ -983,4 +983,37 @@ async fn security_acl_tags_smart_groups_and_unfiled_custom_db_invariants(pool: P
         .await
         .expect_err("stale revision must fail");
     assert!(matches!(rev_err, KbError::Conflict(_)));
+
+    // Delete Smart Group security, NotFound, concurrent Conflict, and success paths
+    let missing_del = svc.delete_smart_group(ALICE, Uuid::now_v7()).await;
+    assert!(matches!(missing_del, Err(KbError::NotFound)));
+
+    let other_owner_del = svc.delete_smart_group(BOB, sg.id).await;
+    assert!(matches!(other_owner_del, Err(KbError::NotFound)));
+
+    let sg_bumped = svc
+        .update_smart_group(
+            ALICE,
+            sg.id,
+            UpdateKbSmartGroupCommand {
+                name: Some("Updated SG Before Delete".into()),
+                revision: Some(sg.revision),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("bump smart group revision");
+
+    let storage = saved_views_outbound::PgViewStorage::new(pool.clone());
+    let del_conflict =
+        super::smart_groups::delete_smart_group_at_revision(&storage, sg.id, ALICE, sg.revision)
+            .await;
+    assert!(matches!(del_conflict, Err(KbError::Conflict(_))));
+    assert!(sg_bumped.revision > sg.revision);
+
+    svc.delete_smart_group(ALICE, sg.id)
+        .await
+        .expect("owner deletes smart group");
+    let deleted_again = svc.delete_smart_group(ALICE, sg.id).await;
+    assert!(matches!(deleted_again, Err(KbError::NotFound)));
 }

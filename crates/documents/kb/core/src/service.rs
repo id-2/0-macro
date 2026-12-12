@@ -98,7 +98,10 @@ fn parse_search_query_tokens(raw_query: &str) -> (Option<String>, Vec<String>) {
     let mut parsed_tags: Vec<String> = Vec::new();
     let mut text_terms = Vec::new();
     for token in tokenize_search_input(raw_query) {
-        if token.len() >= 4 && token[..4].eq_ignore_ascii_case("tag:") {
+        if token
+            .get(..4)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("tag:"))
+        {
             let tag = strip_tag_value(&token[4..]);
             if !tag.is_empty() {
                 let tag_lower = tag.to_lowercase();
@@ -108,7 +111,11 @@ fn parse_search_query_tokens(raw_query: &str) -> (Option<String>, Vec<String>) {
                 continue;
             }
         }
-        if text_terms.is_empty() && token.len() >= 3 && token[..3].eq_ignore_ascii_case("kb:") {
+        if text_terms.is_empty()
+            && token
+                .get(..3)
+                .is_some_and(|prefix| prefix.eq_ignore_ascii_case("kb:"))
+        {
             let remainder = &token[3..];
             if !remainder.is_empty() {
                 text_terms.push(remainder);
