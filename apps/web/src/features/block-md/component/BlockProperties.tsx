@@ -1,0 +1,227 @@
+import { t } from '@app/lib/i18n';
+import { Button, Checkbox, Input, Scroll } from '@ui';
+import { createSignal, For, Index, onMount, Show } from 'solid-js';
+import {
+  type BlockData,
+  type Field,
+  splitTags,
+  validateBlockData,
+  type Workspace,
+  withTemplates,
+} from './block-data';
+import type { OutlineBlock } from './block-outline';
+
+export type PropertyDraft = {
+  row: OutlineBlock;
+  data: BlockData;
+  workspace: Workspace;
+};
+
+export function BlockProperties(props: {
+  draft: PropertyDraft;
+  onCancel: () => void;
+  onSave: (value: BlockData, template: boolean) => boolean;
+}) {
+  const { data, workspace, row } = props.draft;
+  const [names, setNames] = createSignal(data.tags.join(', '));
+  const [fields, setFields] = createSignal(data.fields);
+  const [remember, setRemember] = createSignal(false);
+  const [error, setError] = createSignal('');
+  let first: HTMLInputElement | undefined;
+  onMount(() => first?.focus());
+
+  function applyTags(value: string) {
+    const next = withTemplates(
+      { tags: splitTags(value), fields: fields() },
+      workspace.templates
+    );
+    setFields(next.fields);
+  }
+  function patch(index: number, values: Partial<Field>) {
+    setFields((old) =>
+      old.map((f, i) => (i === index ? { ...f, ...values } : f))
+    );
+  }
+  function save() {
+    const tags = splitTags(names());
+    const value = validateBlockData({ tags, fields: fields() });
+    if (!value || (remember() && !tags.length)) {
+      setError(t('markdownEditor.wsInvalid'));
+      return;
+    }
+    if (!props.onSave(value, remember()))
+      setError(t('markdownEditor.wsChanged'));
+  }
+  return (
+    <Scroll>
+      <div
+        class="ph-no-capture mx-auto flex max-w-xl flex-col gap-3 p-4 text-sm"
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (!event.isComposing && event.key === 'Escape') props.onCancel();
+        }}
+      >
+        <div class="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={props.onCancel}>
+            {t('common.back')}
+          </Button>
+          <span class="truncate font-medium">
+            {row.text || t('markdownEditor.emptyBlock')}
+          </span>
+        </div>
+        <label class="flex flex-col gap-1">
+          <span class="text-xs text-ink-muted">
+            {t('markdownEditor.wsTags')}
+          </span>
+          <Input
+            ref={(el) => {
+              first = el;
+            }}
+            value={names()}
+            onInput={(event) => setNames(event.currentTarget.value)}
+            onBlur={() => applyTags(names())}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.isComposing) {
+                e.preventDefault();
+                applyTags(names());
+              }
+            }}
+          />
+        </label>
+        <Show when={workspace.templates.length}>
+          <div class="flex flex-wrap items-center gap-1 text-xs text-ink-muted">
+            {t('markdownEditor.wsTemplates')}
+            <For each={workspace.templates}>
+              {(item) => (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    const value = splitTags(names() + ',' + item.tag).join(
+                      ', '
+                    );
+                    setNames(value);
+                    applyTags(value);
+                  }}
+                >
+                  #{item.tag}
+                </Button>
+              )}
+            </For>
+          </div>
+        </Show>
+        <Index each={fields()}>
+          {(field, i) => (
+            <div class="flex flex-col gap-2 rounded-md border border-edge-muted p-2">
+              <div class="flex flex-wrap items-center gap-1">
+                <div class="min-w-24 flex-1">
+                  <Input
+                    aria-label={t('markdownEditor.wsField')}
+                    placeholder={t('markdownEditor.wsField')}
+                    value={field().name}
+                    onInput={(e) => patch(i, { name: e.currentTarget.value })}
+                  />
+                </div>
+                <select
+                  class="rounded border border-edge-muted bg-surface p-1 text-sm"
+                  aria-label={t('markdownEditor.wsType')}
+                  value={field().type}
+                  onChange={(e) => {
+                    const type = e.currentTarget.value;
+                    if (
+                      type === 'text' ||
+                      type === 'number' ||
+                      type === 'date' ||
+                      type === 'checkbox'
+                    )
+                      patch(i, { type });
+                  }}
+                >
+                  <option value="text">{t('markdownEditor.wsText')}</option>
+                  <option value="number">{t('markdownEditor.wsNumber')}</option>
+                  <option value="date">{t('markdownEditor.wsDate')}</option>
+                  <option value="checkbox">
+                    {t('markdownEditor.wsCheck')}
+                  </option>
+                </select>
+              </div>
+              <div class="flex flex-wrap items-center gap-1">
+                <div class="min-w-24 flex-1">
+                  <Show
+                    when={field().type === 'checkbox'}
+                    fallback={
+                      <Input
+                        aria-label={t('markdownEditor.wsValue')}
+                        placeholder={t('markdownEditor.wsValue')}
+                        type={field().type === 'date' ? 'date' : 'text'}
+                        inputMode={
+                          field().type === 'number' ? 'decimal' : 'text'
+                        }
+                        value={field().value}
+                        onInput={(e) =>
+                          patch(i, { value: e.currentTarget.value })
+                        }
+                      />
+                    }
+                  >
+                    <Checkbox
+                      checked={field().value === 'true'}
+                      onChange={(checked) =>
+                        patch(i, { value: String(checked) })
+                      }
+                    >
+                      <Checkbox.Control />
+                      <Checkbox.Label>
+                        {field().name || t('markdownEditor.wsValue')}
+                      </Checkbox.Label>
+                    </Checkbox>
+                  </Show>
+                </div>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() =>
+                    setFields((old) => old.filter((_, index) => i !== index))
+                  }
+                >
+                  {t('markdownEditor.wsRemove')}
+                </Button>
+              </div>
+            </div>
+          )}
+        </Index>
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={fields().length >= 64}
+          onClick={() =>
+            setFields((list) => [
+              ...list,
+              { name: '', type: 'text', value: '' },
+            ])
+          }
+        >
+          + {t('markdownEditor.wsAdd')}
+        </Button>
+        <Checkbox checked={remember()} onChange={setRemember}>
+          <Checkbox.Control />
+          <Checkbox.Label>{t('markdownEditor.wsTemplate')}</Checkbox.Label>
+        </Checkbox>
+        <p class="text-xs text-ink-muted">{t('markdownEditor.wsShared')}</p>
+        <Show when={error()}>
+          <p class="text-sm text-failure-ink" role="alert">
+            {error()}
+          </p>
+        </Show>
+        <div class="flex gap-2">
+          <Button size="sm" onClick={save}>
+            {t('markdownEditor.outlineApply')}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={props.onCancel}>
+            {t('common.cancel')}
+          </Button>
+        </div>
+      </div>
+    </Scroll>
+  );
+}

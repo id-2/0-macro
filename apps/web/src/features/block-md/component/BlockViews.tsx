@@ -1,0 +1,419 @@
+import { formatLocale, t } from '@app/lib/i18n';
+import Check from '@icon/system/regular/check.svg';
+import Board from '@icon/system/regular/frame-corners.svg';
+import Funnel from '@icon/system/regular/funnel.svg';
+import Ascending from '@icon/system/regular/sort-ascending.svg';
+import Descending from '@icon/system/regular/sort-descending.svg';
+import Gallery from '@icon/system/regular/squares-four.svg';
+import Stack from '@icon/system/regular/stack.svg';
+import Table from '@icon/system/regular/table.svg';
+import { Key } from '@solid-primitives/keyed';
+import { createElementSize } from '@solid-primitives/resize-observer';
+import { Button, Dropdown, Input, Scroll, Tabs } from '@ui';
+import {
+  createMemo,
+  createSignal,
+  For,
+  type JSX,
+  Match,
+  Show,
+  Switch,
+} from 'solid-js';
+import {
+  BlockCard,
+  BlockTags,
+  displayField,
+  EditBlock,
+  OpenBlock,
+} from './BlockCard';
+import { BlockWhiteboard } from './BlockWhiteboard';
+import {
+  type BlockViewConfig,
+  type BlockViewRow,
+  type CardPosition,
+  projectBlocks,
+} from './block-views';
+
+export {
+  type BlockViewConfig,
+  type BlockViewRow,
+  defaultBlockViewConfig,
+} from './block-views';
+
+type ViewProps = {
+  rows: readonly BlockViewRow[];
+  config: BlockViewConfig;
+  onConfig: (next: BlockViewConfig) => void;
+  onOpen: (row: BlockViewRow) => void;
+  onEdit?: (row: BlockViewRow) => void;
+  onMove?: (row: BlockViewRow, point: CardPosition) => void;
+};
+
+type Choice = { id: string; label: string };
+
+function Options(props: {
+  label: string;
+  icon: JSX.Element;
+  choices: Choice[];
+  value: string;
+  onChange: (value: string) => void;
+  children?: JSX.Element;
+}) {
+  const hint = () =>
+    props.choices.find((c) => c.id === props.value)?.label ?? props.label;
+  return (
+    <Dropdown>
+      <Dropdown.Trigger
+        variant={props.value ? 'secondary' : 'ghost'}
+        size="icon-sm"
+        aria-label={props.label}
+        tooltip={props.value ? hint() : props.label}
+      >
+        {props.icon}
+      </Dropdown.Trigger>
+      <Dropdown.Content class="min-w-44 max-w-[min(20rem,90vw)] max-h-[60dvh] overflow-y-auto">
+        <Dropdown.Group>
+          <Dropdown.GroupLabel>{props.label}</Dropdown.GroupLabel>
+          <Dropdown.RadioGroup value={props.value} onChange={props.onChange}>
+            <For each={props.choices}>
+              {(choice) => (
+                <Dropdown.RadioItem value={choice.id} closeOnSelect>
+                  <span class="min-w-0 grow truncate">{choice.label}</span>
+                  <Dropdown.ItemIndicator>
+                    <Check class="size-4" />
+                  </Dropdown.ItemIndicator>
+                </Dropdown.RadioItem>
+              )}
+            </For>
+          </Dropdown.RadioGroup>
+        </Dropdown.Group>
+        {props.children}
+      </Dropdown.Content>
+    </Dropdown>
+  );
+}
+
+function Toolbar(
+  props: Pick<ViewProps, 'config' | 'onConfig'> & {
+    fields: string[];
+    tags: string[];
+  }
+) {
+  let toolbar!: HTMLDivElement;
+  const size = createElementSize(() => toolbar);
+  const update = (change: Partial<BlockViewConfig>) =>
+    props.onConfig({ ...props.config, ...change });
+  const propertyChoices = () => [
+    { id: 'tag', label: t('markdownEditor.viewFirstTag') },
+    ...props.fields.map((label) => ({ id: `field:${label}`, label })),
+  ];
+  return (
+    <div
+      ref={toolbar}
+      class="flex shrink-0 flex-wrap items-center gap-2 border-b border-edge-muted px-3 py-2"
+    >
+      <Tabs<BlockViewConfig['layout']>
+        size="sm"
+        touch="grouped"
+        iconOnly={(size.width ?? 0) < 670}
+        aria-label={t('markdownEditor.viewLayout')}
+        options={[
+          { value: 'table', label: t('markdownEditor.viewTable'), icon: Table },
+          {
+            value: 'gallery',
+            label: t('markdownEditor.viewGallery'),
+            icon: Gallery,
+          },
+          { value: 'board', label: t('markdownEditor.viewBoard'), icon: Board },
+        ]}
+        value={props.config.layout}
+        onChange={(layout) => update({ layout })}
+      />
+      <div
+        class="min-w-0 grow basis-36"
+        classList={{ 'order-last basis-full': (size.width ?? 0) < 430 }}
+      >
+        <Input
+          size="sm"
+          type="search"
+          aria-label={t('markdownEditor.viewSearch')}
+          placeholder={t('markdownEditor.viewSearch')}
+          value={props.config.query}
+          onInput={(event) => update({ query: event.currentTarget.value })}
+        />
+      </div>
+      <div class="ml-auto flex items-center gap-1">
+        <Options
+          label={t('markdownEditor.viewTags')}
+          icon={<Funnel class="size-4 touch:size-5" />}
+          choices={[
+            { id: '', label: t('markdownEditor.viewAllTags') },
+            ...props.tags.map((tag) => ({ id: tag, label: tag })),
+          ]}
+          value={props.config.tag}
+          onChange={(tag) => update({ tag })}
+        />
+        <Show when={props.config.layout !== 'board'}>
+          <Options
+            label={t('markdownEditor.viewGroup')}
+            icon={<Stack class="size-4 touch:size-5" />}
+            choices={[
+              { id: '', label: t('markdownEditor.viewNoGroup') },
+              ...propertyChoices(),
+            ]}
+            value={props.config.group}
+            onChange={(group) => update({ group })}
+          />
+          <Options
+            label={t('markdownEditor.viewSort')}
+            icon={
+              props.config.descending ? (
+                <Descending class="size-4 touch:size-5" />
+              ) : (
+                <Ascending class="size-4 touch:size-5" />
+              )
+            }
+            choices={[
+              { id: '', label: t('markdownEditor.viewOriginal') },
+              { id: 'text', label: t('markdownEditor.viewBlock') },
+              ...propertyChoices(),
+            ]}
+            value={props.config.sort}
+            onChange={(sort) =>
+              update({ sort, descending: !!sort && props.config.descending })
+            }
+          >
+            <Show when={props.config.sort}>
+              <Dropdown.Separator />
+              <Dropdown.RadioGroup
+                value={props.config.descending ? 'desc' : 'asc'}
+                onChange={(value) => update({ descending: value === 'desc' })}
+              >
+                <Dropdown.RadioItem value="asc" closeOnSelect>
+                  <Ascending class="size-4 touch:size-5" />
+                  {t('markdownEditor.viewAscending')}
+                  <Dropdown.ItemIndicator>
+                    <Check class="size-4 touch:size-5" />
+                  </Dropdown.ItemIndicator>
+                </Dropdown.RadioItem>
+                <Dropdown.RadioItem value="desc" closeOnSelect>
+                  <Descending class="size-4 touch:size-5" />
+                  {t('markdownEditor.viewDescending')}
+                  <Dropdown.ItemIndicator>
+                    <Check class="size-4 touch:size-5" />
+                  </Dropdown.ItemIndicator>
+                </Dropdown.RadioItem>
+              </Dropdown.RadioGroup>
+            </Show>
+          </Options>
+        </Show>
+      </div>
+    </div>
+  );
+}
+
+function BlockTable(
+  props: Pick<ViewProps, 'rows' | 'onOpen' | 'onEdit'> & { fields: string[] }
+) {
+  return (
+    <table class="w-full border-collapse text-start text-sm">
+      <thead class="sticky top-0 z-1 bg-surface text-xs text-ink-muted">
+        <tr class="border-b border-edge-muted">
+          <th scope="col" class="min-w-40 px-3 py-2 text-start font-medium">
+            {t('markdownEditor.viewBlock')}
+          </th>
+          <th scope="col" class="min-w-24 px-3 py-2 text-start font-medium">
+            {t('markdownEditor.viewTags')}
+          </th>
+          <For each={props.fields}>
+            {(name) => (
+              <th
+                scope="col"
+                class="min-w-24 max-w-52 px-3 py-2 text-start font-medium wrap-anywhere"
+              >
+                {name}
+              </th>
+            )}
+          </For>
+        </tr>
+      </thead>
+      <tbody>
+        <Key each={props.rows} by="key">
+          {(row) => (
+            <tr class="border-b border-edge-muted last:border-0 not-touch:hover:bg-inset">
+              <th scope="row" class="max-w-md px-1 py-1 font-normal">
+                <div class="flex items-center">
+                  <div class="min-w-0 grow">
+                    <OpenBlock row={row()} onOpen={props.onOpen} />
+                  </div>
+                  <EditBlock row={row()} onEdit={props.onEdit} />
+                </div>
+              </th>
+              <td class="max-w-52 px-3 py-1">
+                <div class="flex flex-wrap items-center gap-1">
+                  <BlockTags tags={row().tags} />
+                </div>
+              </td>
+              <For each={props.fields}>
+                {(name) => (
+                  <td class="max-w-64 px-3 py-1 text-ink-muted wrap-anywhere">
+                    {displayField(row(), name)}
+                  </td>
+                )}
+              </For>
+            </tr>
+          )}
+        </Key>
+      </tbody>
+    </table>
+  );
+}
+
+const PAGE_SIZE = 90;
+
+export function BlockViews(props: ViewProps) {
+  let section!: HTMLElement;
+  const [expanded, setExpanded] = createSignal<{
+    config: BlockViewConfig;
+    limit: number;
+  }>();
+  const limit = () => {
+    const current = expanded();
+    return current?.config === props.config ? current.limit : PAGE_SIZE;
+  };
+  function showMore(event: MouseEvent) {
+    const start = limit();
+    setExpanded({ config: props.config, limit: start + PAGE_SIZE });
+    // When the final page removes the button, keyboard focus should land on
+    // the first new result, including when this crosses a group boundary.
+    if (event.detail === 0)
+      queueMicrotask(() => {
+        const opened =
+          section.querySelectorAll<HTMLButtonElement>('[data-view-source]');
+        opened[start]?.focus();
+      });
+  }
+
+  const projection = createMemo(() =>
+    projectBlocks(props.rows, props.config, formatLocale())
+  );
+  // Group and order the full result before limiting the rendered rows.
+  // A single page budget is shared by every group in its display order.
+  const page = createMemo(() => {
+    let remaining = limit();
+    const groups = new Map<string, BlockViewRow[]>();
+    for (const [group, rows] of projection().groups) {
+      groups.set(
+        group,
+        rows.length <= remaining ? rows : rows.slice(0, remaining)
+      );
+      remaining -= rows.length;
+      if (remaining <= 0) break;
+    }
+    return groups;
+  });
+  const fields = createMemo(() =>
+    Array.from(new Set(props.rows.flatMap((row) => Object.keys(row.fields))))
+  );
+  const tags = createMemo(() =>
+    Array.from(new Set(props.rows.flatMap((row) => row.tags)))
+  );
+  return (
+    <section
+      ref={section}
+      aria-label={t('markdownEditor.viewLayout')}
+      class="ph-no-capture flex min-h-0 min-w-0 grow flex-col bg-surface text-ink"
+    >
+      <Toolbar
+        config={props.config}
+        onConfig={props.onConfig}
+        fields={fields()}
+        tags={tags()}
+      />
+      <Switch>
+        <Match when={!projection().visible.length}>
+          <div
+            role="status"
+            class="flex grow flex-col items-center justify-center gap-3 p-4 text-sm text-ink-muted"
+          >
+            {t('markdownEditor.viewNoMatches')}
+            <Show when={props.config.tag || props.config.query}>
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() =>
+                  props.onConfig({ ...props.config, tag: '', query: '' })
+                }
+              >
+                {t('markdownEditor.viewReset')}
+              </Button>
+            </Show>
+          </div>
+        </Match>
+        <Match when={props.config.layout === 'board'}>
+          <BlockWhiteboard
+            rows={props.rows}
+            visible={projection().visible}
+            onOpen={props.onOpen}
+            onEdit={props.onEdit}
+            onMove={props.onMove}
+          />
+        </Match>
+        <Match when={true}>
+          <Scroll orientation="both">
+            <For each={Array.from(page().keys())}>
+              {(group) => (
+                <div>
+                  <Show when={props.config.group}>
+                    <h3 class="flex items-center gap-2 border-y border-edge-muted bg-inset px-4 py-2 text-sm font-medium wrap-anywhere">
+                      {group || t('markdownEditor.viewNoValue')}
+                      <span class="text-xs text-ink-muted tabular-nums">
+                        {projection()
+                          .groups.get(group)
+                          ?.length.toLocaleString(formatLocale())}
+                      </span>
+                    </h3>
+                  </Show>
+                  <Show
+                    when={props.config.layout === 'table'}
+                    fallback={
+                      <div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-3 p-4">
+                        <Key each={page().get(group)} by="key">
+                          {(row) => (
+                            <BlockCard
+                              row={row()}
+                              onOpen={props.onOpen}
+                              onEdit={props.onEdit}
+                            />
+                          )}
+                        </Key>
+                      </div>
+                    }
+                  >
+                    <BlockTable
+                      rows={page().get(group) ?? []}
+                      fields={fields()}
+                      onOpen={props.onOpen}
+                      onEdit={props.onEdit}
+                    />
+                  </Show>
+                </div>
+              )}
+            </For>
+            <Show when={limit() < projection().visible.length}>
+              <div class="flex items-center justify-center gap-2 p-3">
+                <Button variant="secondary" size="sm" onClick={showMore}>
+                  {t('common.showMore')}
+                </Button>
+                <span class="text-xs text-ink-muted tabular-nums">
+                  {limit().toLocaleString(formatLocale())} /{' '}
+                  {projection().visible.length.toLocaleString(formatLocale())}
+                </span>
+              </div>
+            </Show>
+          </Scroll>
+        </Match>
+      </Switch>
+    </section>
+  );
+}

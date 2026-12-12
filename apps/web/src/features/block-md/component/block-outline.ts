@@ -14,6 +14,7 @@ export type OutlineBlock = {
   id: string | null;
   depth: number;
   text: string;
+  searchText?: string;
   heading: boolean;
   hasChildren: boolean;
 };
@@ -38,6 +39,7 @@ export function $readBlockOutline(): OutlineBlock[] {
       key: node.getKey(),
       id: $getId(node),
       depth,
+      ...(text.length > PREVIEW_LENGTH ? { searchText: text } : {}),
       text:
         text.length > PREVIEW_LENGTH
           ? `${text.slice(0, PREVIEW_LENGTH)}…`

@@ -1,4 +1,5 @@
 import { TraceFlow, useFlow } from '@app/observability/flow';
+import { useIsAuthenticated, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { DocumentEntity } from '@entity';
 import {
@@ -20,6 +21,7 @@ import {
 } from '@rox-one/collaboration/collab/wal';
 import { MARKDOWN_LORO_SCHEMA } from '@rox-one/lexical-core/markdown-loro-schema';
 import type { Span } from '@rox-one/observability';
+import { createElementSize } from '@solid-primitives/resize-observer';
 import { Scroll } from '@ui';
 import type { ResultAsync } from 'neverthrow';
 import {
@@ -44,7 +46,7 @@ import { HistoryProvider } from '../history/HistoryContext';
 import { HistoryWorkspace } from '../history/HistoryWorkspace';
 import { stampLoroSnapshotState } from '../observability';
 import type { MarkdownDocumentKind, MarkdownDocumentSource } from '../types';
-import { BlockOutline } from './BlockOutline';
+import { BlockOutline, WorkspaceConnection } from './BlockOutline';
 import { MarkdownNameProvider } from './MarkdownNameProvider';
 import { MarkdownSkeleton } from './MarkdownSkeleton';
 import { Notebook } from './Notebook';
@@ -305,12 +307,28 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
     state,
     kind,
     element,
+    permissions,
+    documentSource,
   } = useMarkdownDocument();
   const { md, setMd } = state.editor;
+  const signedIn = useIsAuthenticated();
+  const viewer = useUserId();
+  const size = createElementSize(element);
+  const wide = () => (size.width ?? 0) >= 960;
+  const [expanded, setExpanded] = createSignal(false);
+  const split = () => !!outline() && wide() && !expanded();
   const outline = createMemo(() => {
     if (kind() !== 'document' || !md.outlineOpen) return;
     const { editor, scrollContainer } = md;
-    if (editor && scrollContainer) return { editor, scrollContainer };
+    if (editor && scrollContainer)
+      return {
+        editor,
+        scrollContainer,
+        viewer: viewer(),
+        signedIn: signedIn(),
+        editable: permissions.canEdit(),
+        source: documentSource().type,
+      };
   });
   const documentId = getDocumentId();
 
@@ -324,7 +342,8 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
   return (
     <div class="w-full grow overflow-hidden relative" data-block-content>
       <Scroll
-        inert={!!outline()}
+        inert={!!outline() && !split()}
+        style={split() ? { 'margin-left': '40%', width: '60%' } : {}}
         class="relative"
         scrollRef={(element) => {
           state.editor.setMd({
@@ -347,14 +366,39 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
       </Scroll>
       <Show when={outline()} keyed>
         {(surface) => (
-          <BlockOutline
-            editor={surface.editor}
-            scrollContainer={surface.scrollContainer}
-            onClose={() => {
-              setMd('outlineOpen', false);
-              element()?.focus({ preventScroll: true });
-            }}
-          />
+          <div
+            class="absolute inset-0 z-1"
+            classList={{ 'border-r border-edge-muted': split() }}
+            style={{ right: split() ? '60%' : undefined }}
+          >
+            <WorkspaceConnection.Provider
+              value={() => {
+                const source = documentSource();
+                return source.type === 'sync'
+                  ? source.source.status()
+                  : undefined;
+              }}
+            >
+              <BlockOutline
+                documentId={documentId}
+                split={split()}
+                toggleSplit={wide() ? () => setExpanded((v) => !v) : undefined}
+                allowLinks={documentSource().type === 'sync'}
+                canEdit={
+                  documentSource().type === 'sync' &&
+                  permissions.canEdit() &&
+                  signedIn() === true &&
+                  !!viewer()
+                }
+                editor={surface.editor}
+                scrollContainer={surface.scrollContainer}
+                onClose={() => {
+                  setMd('outlineOpen', false);
+                  element()?.focus({ preventScroll: true });
+                }}
+              />
+            </WorkspaceConnection.Provider>
+          </div>
         )}
       </Show>
     </div>

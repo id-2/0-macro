@@ -337,10 +337,43 @@ to see headings, paragraphs, and nested list items in this pane. Code blocks
 and tables each occupy one row. Use the carets to fold branches in the plan,
 or the arrows beside a branch to focus just that branch. **Back** restores
 the full plan. Choose a row to reveal its original block in the editor.
-Close without choosing a row to keep your reading position. Escape leaves a
-focused branch first, then closes the plan. The plan is read-only, including
-for people who can edit the document. It resets when closed and leaves other
-panes alone. Tasks, snippets, and skills keep their usual menus.
+A wide pane opens the plan next to the text. Use **Expand** or **Side by
+side** to switch. A narrow pane shows one surface at a time. Escape closes
+the current action, then leaves a focused branch, then closes the plan.
+Folding and focus are local to the open pane. Tasks, snippets, and skills
+keep their usual menus.
+
+In an editable live document, open **Block actions** to edit a simple line,
+add a line below it, move adjacent paragraphs, move a list item with its
+children or change its indent. A heading moves with its section among peers
+of the same level. Edit mixed formatting and embedded content in the source.
+**Copy block link** uses the unique stored block ID. Opening a copied link
+still requires document access.
+
+## Block properties and views
+
+Use **Edit tags and properties** to enter comma-separated tags and add
+text, number, date or checkbox fields. **Reuse these fields for the first
+tag** stores the field names and types as a template. Choose that tag on
+another block to add empty fields without copying values. Saving a template
+with no fields removes the template. Existing values on other blocks remain.
+
+Open **Views** for a table, gallery or whiteboard of the same document.
+Search includes the entire block text, tags, field names and values. Filter
+by tag or sort and group a table or gallery. Drag a card by its handle or
+focus the handle and use arrow keys. Zoom and filtering are local. The card
+position belongs to the block and is shared by all boards of this document.
+Card movement preserves the order in the text.
+
+Choose **Save view** to share a named layout, including its search and
+filters. Select the tab to return to it. Update the tab explicitly or save
+a new one. Removing a view leaves its blocks intact. Readers may explore
+and open blocks but cannot save shared changes. People and agent counts
+come from other active cursors. A participant without a cursor may be absent.
+
+Different fields, named views and positions synchronize separately. A
+concurrent edit to the same field or same named view follows the document
+map's conflict resolution. Reopen a stale draft to compare before saving.
 
 On desktop, Markdown documents with at least three headings show a tick rail in
 the left margin. The rail appears only where the text column's left margin is
