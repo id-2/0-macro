@@ -46,7 +46,7 @@ pub const SUBAGENT_CURSOR: &str = include_str!("../../fixtures/real/subagent_cur
 /// `{ "result": "<answer>" }` response on completion. Nothing of the child is
 /// streamed.
 pub const SUBAGENT_MACRO_INMEM: &str =
-    include_str!("../../fixtures/real/subagent_macro_inmem.jsonl");
+    include_str!("../../fixtures/real/subagent_rox_inmem.jsonl");
 
 /// A real Claude Code turn where `AskUserQuestion` asks a single-select
 /// question through `elicitation/create`, the client answers with both the

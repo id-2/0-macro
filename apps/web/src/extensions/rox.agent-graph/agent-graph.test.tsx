@@ -592,4 +592,85 @@ describe('B09 rox.agent-graph', () => {
     expect(node?.status).toBe('done');
     expect(node?.label).toBe('Короткое имя');
   });
+
+  it('replaces an initial raw UUID label when re-hydrated after session rename at unchanged status', async () => {
+    const rawId = '01a26af0-8b31-7eeb-942b-fa4eed809e9c';
+    const hub = openGraphHub();
+    hub.ingest(
+      {
+        eventId: 'initial-uuid-event',
+        kind: 'session.started',
+        occurredAt: '2026-12-12T10:00:00.000Z',
+        sessionId: rawId,
+        status: 'done',
+      },
+      { canViewSession: (id) => id === rawId }
+    );
+    expect(
+      hub
+        .snapshot({ canViewSession: (id) => id === rawId })
+        .nodes.find((n) => n.id === rawId)?.label
+    ).toBe(rawId);
+
+    let currentTitle = 'Agent Session';
+    const host = {
+      context: {
+        packageId: 'rox.agent-graph',
+        version: '0.1.1',
+        profileId: 'p',
+        installId: 'i',
+        locale: 'ru',
+        signal: new AbortController().signal,
+      },
+      ui: {
+        open: async () => {},
+        openBeside: async () => {},
+        toast: () => {},
+        t: (k: string) => k,
+      },
+      data: {
+        sessions: {
+          list: async () => [
+            {
+              ref: { type: 'agent-session', id: rawId, title: currentTitle },
+              status: 'done',
+            },
+          ],
+          get: async () => ({
+            ref: { type: 'agent-session', id: rawId, title: currentTitle },
+            status: 'done',
+          }),
+          journal: async () => [],
+        },
+      },
+      storage: {
+        get: async () => undefined,
+        set: async () => ({ revision: 1 }),
+        delete: async () => {},
+        list: async () => [],
+      },
+      permissions: { has: () => true, onChange: () => () => {} },
+      settings: {
+        get: () => 'type' as never,
+        set: async () => {},
+        onChange: () => () => {},
+      },
+      log: { info: () => {}, warn: () => {}, error: () => {} },
+    } as unknown as Host;
+
+    await hydrateGraphFromHost(host, rawId);
+    expect(
+      hub
+        .snapshot({ canViewSession: (id) => id === rawId })
+        .nodes.find((n) => n.id === rawId)?.label
+    ).toBe('Сессия агента');
+
+    currentTitle = 'Простое сложение';
+    await hydrateGraphFromHost(host, rawId);
+    expect(
+      hub
+        .snapshot({ canViewSession: (id) => id === rawId })
+        .nodes.find((n) => n.id === rawId)?.label
+    ).toBe('Простое сложение');
+  });
 });
