@@ -8,6 +8,7 @@
 	},
 	"scripts": {
 		"generate": "bun scripts/generate.ts",
+		"capabilities": "bun scripts/generate.ts --capabilities",
 		"test": "bun scripts/generate.ts && vitest run",
 		"type-check": "bun scripts/generate.ts && tsc --noEmit --project tsconfig.json"
 	},
