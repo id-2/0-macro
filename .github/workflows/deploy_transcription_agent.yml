@@ -2,12 +2,6 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/deploy_transcription_agent.rs
 name: Deploy Transcription Agent
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - .github/workflows/deploy_transcription_agent.yml
-      - services/transcription_service/**
   workflow_call:
     inputs:
       environment:
@@ -29,6 +23,7 @@ on:
           - dev
           - prod
         default: dev
+
 permissions:
   contents: read
 jobs:
