@@ -4,6 +4,7 @@
     "./src/lib/core/component/Emoji/cldr-tags.json",
     "./tests/engines/**/*",
     "./tests/ui/**/*",
+    "./tests/kb/**/*",
     "../../crates/ai/sessions/agent_harness/core/sandbox_sizes.json",
     "../marketing/seo/download-redirects.json"
   ],

@@ -1155,3 +1155,22 @@ forwarder's copy of the token, which is kept mode 0600 in
 `~/.local/state/macro/local-telemetry/forwarder/` and mounted read-only. A
 settings file that can't be used (invalid, unreadable, or `services = true`
 without a token) leaves the forwarder as it is, with a warning.
+
+## Knowledge Base Phase 1 verification and benchmark
+
+Run the live PostgreSQL integration tests (including the 10,000-record seed and single-query FTS benchmark, `p95 < 400ms`), AI toolset authorization tests, SDK generation checks, and the browser E2E suite against your local Postgres instance (`postgres://user:password@localhost:5432/roxdb`):
+
+```bash
+# Rust migration check & integration tests (incl. 10k benchmark & negative ACL tests)
+sqlx migrate run --source crates/rox_db/rox_db_client/migrations --database-url "$DATABASE_URL"
+DATABASE_URL="postgres://user:password@localhost:5432/roxdb" cargo test -p model_file_type -p kb_core -p kb_inbound -p kb_outbound --all-features
+DATABASE_URL="postgres://user:password@localhost:5432/roxdb" cargo test -p agent_tools --lib
+
+# TypeScript SDK type check and unit tests
+bun run --cwd packages/sdk check && bun test packages/sdk/src/entities/kb/kb.test.ts
+bun run --cwd packages/sdk-mcp type-check && bun run --cwd packages/sdk-mcp test
+
+# Web KB unit tests, Russian locale parity, and Playwright browser fixture
+bun --cwd apps/web vitest run src/features/kb src/features/command/kb-items.test.ts src/lib/core/util/roxAppUrl.test.ts src/lib/i18n/i18n.test.ts
+bunx --cwd apps/web playwright test --config tests/kb/playwright.config.ts
+```
