@@ -509,6 +509,10 @@ export class Macro<T extends RoxOpts = RoxOpts> {
   }
 }
 
+Object.defineProperty(Macro, 'name', { value: 'Rox' });
+export const Rox = Macro;
+export type Rox<T extends RoxOpts = RoxOpts> = Macro<T>;
+
 export {
   type ApprovalDanger,
   ApprovalNotFoundError,

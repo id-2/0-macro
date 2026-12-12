@@ -834,6 +834,29 @@ def apply_downstream_patches(root: Path, check_only: bool) -> list[str]:
                 if not check_only:
                     channels_ts.write_text(new_ch, encoding="utf-8")
 
+    # 7. Export Rox SDK client alias alongside class Macro in packages/sdk/src/macro.ts (satisfies TypeDoc AST & rox-alias.test.ts)
+    sdk_macro_ts = root / "packages/sdk/src/macro.ts"
+    if sdk_macro_ts.is_file():
+        sm_txt = sdk_macro_ts.read_text(encoding="utf-8")
+        if "export class Macro<" in sm_txt and "export const Rox = Macro;" not in sm_txt:
+            sdk_anchor = (
+                "  requestedAs(user: User): Macro<T> {\n"
+                "    return new Macro({ ...this.opts, requestedAs: user.id });\n"
+                "  }\n"
+                "}"
+            )
+            if sdk_anchor in sm_txt:
+                sdk_repl = (
+                    sdk_anchor
+                    + "\n\nObject.defineProperty(Macro, 'name', { value: 'Rox' });\n"
+                    + "export const Rox = Macro;\n"
+                    + "export type Rox<T extends RoxOpts = RoxOpts> = Macro<T>;"
+                )
+                new_sm = sm_txt.replace(sdk_anchor, sdk_repl, 1)
+                patched.append("packages/sdk/src/macro.ts")
+                if not check_only:
+                    sdk_macro_ts.write_text(new_sm, encoding="utf-8")
+
     return patched
 
 
