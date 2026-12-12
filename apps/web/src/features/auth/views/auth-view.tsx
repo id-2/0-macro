@@ -48,6 +48,7 @@ export function AuthView(props: {
   /** The header yields to the on-screen keyboard on phones. */
   compact: boolean;
   initialEmail?: string;
+  initialStep?: 'email' | 'verify';
   autoStart?: boolean;
   /** Why a provider sign-in just failed; the email step opens instead. */
   ssoFallbackNotice?: string;
@@ -72,6 +73,7 @@ export function AuthView(props: {
   const login = createEmailLogin(context, {
     intent: props.intent,
     initialEmail: props.initialEmail,
+    initialStep: props.initialStep,
     autoStart: props.autoStart,
     onVerified: props.onVerified,
     fallbackNotice: props.ssoFallbackNotice,

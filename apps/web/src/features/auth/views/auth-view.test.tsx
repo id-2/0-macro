@@ -19,6 +19,7 @@ function setup(
     intent?: AuthIntent;
     world?: Partial<FakeAuthWorld>;
     initialEmail?: string;
+    initialStep?: 'email' | 'verify';
     autoStart?: boolean;
     token?: string;
     ssoFallbackNotice?: string;
@@ -35,6 +36,7 @@ function setup(
         showApple={options.showApple ?? false}
         compact={false}
         initialEmail={options.initialEmail}
+        initialStep={options.initialStep}
         autoStart={options.autoStart}
         token={options.token}
         ssoFallbackNotice={options.ssoFallbackNotice}
@@ -343,6 +345,29 @@ describe('email sign-in', () => {
     await screen.findByPlaceholderText('name@company.com');
     click('Back to sign in');
     await screen.findByRole('button', { name: 'Continue with email' });
+  });
+
+  it('opens directly on the verify step for an email CTA return without resending, and clears errors on input', async () => {
+    const { fake } = setup({
+      initialEmail: 'returning@example.com',
+      initialStep: 'verify',
+      autoStart: false,
+    });
+    expect(await screen.findByText('returning@example.com')).toBeTruthy();
+    expect(screen.getByText('Enter the 6-digit code sent to')).toBeTruthy();
+    expect(
+      fake.calls().filter((call) => call.startsWith('sendCode:'))
+    ).toHaveLength(0);
+
+    await typeCode('000000');
+    await screen.findByText('Invalid code. Please try again.');
+    expect(screen.queryByText('CODE COMPLETE')).toBeNull();
+
+    await typeCode('9');
+    expect(screen.queryByText('Invalid code. Please try again.')).toBeNull();
+
+    await typeCode('919513');
+    await screen.findByTestId('signed-in');
   });
 
   it('signs straight in from a dev persona link when the backend returns the code', async () => {

@@ -49,9 +49,25 @@ export function FormError(props: { message?: string }) {
     <Show when={props.message}>
       <p
         role="alert"
-        class="rounded-2xl border border-failure/20 bg-failure/[0.06] px-4 py-2.5 text-center font-['Inter',sans-serif] text-[13px] font-light not-italic leading-snug text-failure"
+        class="flex items-center justify-center gap-2 rounded-2xl border border-failure/20 bg-failure/[0.06] px-4 py-3 text-center font-['Inter',sans-serif] text-[13px] font-light not-italic leading-snug text-failure"
       >
-        {props.message}
+        <svg
+          width="15"
+          height="15"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          class="shrink-0"
+        >
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 8v4" />
+          <path d="M12 16h.01" />
+        </svg>
+        <span>{props.message}</span>
       </p>
     </Show>
   );
