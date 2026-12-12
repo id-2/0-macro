@@ -114,7 +114,7 @@ export function TeamInviteLinkAcceptance(props: { token: string }) {
           body={
             <>
               You've been invited to join{' '}
-              <span class="text-ink">{teamName()}</span> on Macro.
+              <span class="text-ink">{teamName()}</span> on Rox.
             </>
           }
         >

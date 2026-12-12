@@ -2,11 +2,28 @@
  * @vitest-environment jsdom
  */
 
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import type { Link as EmailLink } from '@service-email/generated/schemas';
 import { cleanup, render, screen, within } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
 import { createSignal } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const mocks = vi.hoisted(() => ({ startAddInbox: vi.fn() }));
 
@@ -51,7 +68,7 @@ import { SetupBanner, SetupStatus } from './SetupStatus';
 
 const CONNECT_DESCRIPTION =
   'Connect a Google or Microsoft account to show your calendar events.';
-const GRANT_DESCRIPTION = 'Grant calendar access to show your events in Macro.';
+const GRANT_DESCRIPTION = 'Grant calendar access to show your events in Rox.';
 
 // The calendar view puts the banner above the grid and the status over it.
 function renderSetup() {
@@ -262,7 +279,7 @@ describe('SetupStatus', () => {
         .getByText('Calendar for stopped@example.com stopped syncing')
     ).toBeTruthy();
     expect(
-      view.aboveGrid().getByText('Reconnect to show its events in Macro again.')
+      view.aboveGrid().getByText('Reconnect to show its events in Rox again.')
     ).toBeTruthy();
     expect(view.grid().queryByRole('button')).toBeNull();
     await user.click(
@@ -337,7 +354,7 @@ describe('SetupStatus', () => {
         .getByText('Calendar for stopped@example.com stopped syncing')
     ).toBeTruthy();
     expect(
-      view.aboveGrid().getByText('Reconnect to show its events in Macro again.')
+      view.aboveGrid().getByText('Reconnect to show its events in Rox again.')
     ).toBeTruthy();
     expect(view.grid().queryByRole('button')).toBeNull();
   });

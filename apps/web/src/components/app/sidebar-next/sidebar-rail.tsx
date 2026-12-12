@@ -2,6 +2,9 @@ import { useCalendarPreferences } from '@app/features/calendar/utils/preferences
 import { useHasActiveChannelsCall } from '@app/features/channels-view/use-has-active-call';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { useOptionalExtensionHost } from '@app/lib/extension-host/context/extension-host-context';
+import { openExtensionPanel } from '@app/lib/extension-host/extension-host';
+import { t } from '@app/lib/i18n';
 import { globalSplitManager } from '@app/signal/splitLayout';
 import { navigateToSidebarView } from '@components/app/app-sidebar/sidebar';
 import { useSplitLayout } from '@components/app/split-layout/layout';
@@ -11,7 +14,19 @@ import {
   hotkeyScopeNeutralAttribute,
 } from '@core/dom-selectors';
 import { lazyNamed } from '@core/util/lazyNamed';
+import FolderIcon from '@icon/system/regular/folder.svg';
+import GaugeIcon from '@icon/system/regular/gauge.svg';
+import GitForkIcon from '@icon/system/regular/git-fork.svg';
+import GitPullRequestIcon from '@icon/system/regular/git-pull-request.svg';
+import KanbanIcon from '@icon/system/regular/kanban.svg';
+import MagnifyingGlassIcon from '@icon/system/regular/magnifying-glass.svg';
+import PulseIcon from '@icon/system/regular/pulse.svg';
+import PuzzlePieceIcon from '@icon/system/regular/puzzle-piece.svg';
+import StackIcon from '@icon/system/regular/stack.svg';
+import TreeStructureIcon from '@icon/system/regular/tree-structure.svg';
+import UsersIcon from '@icon/system/regular/users.svg';
 import { createResizeObserver } from '@solid-primitives/resize-observer';
+import { Button, cn } from '@ui';
 import {
   createMemo,
   createSignal,
@@ -21,11 +36,13 @@ import {
   Suspense,
   Switch,
 } from 'solid-js';
+import { Dynamic } from 'solid-js/web';
 import { useNavigationUnread } from '../use-navigation-unread';
 import { SidebarRailCreateButton } from './create-button';
 import { FooterActions } from './footer-actions';
 import { ListNav, type ListNavProps } from './list-nav';
 import { MoreMenu } from './more-menu';
+import type { NavIcon } from './nav-glyph';
 import { visibleNavItems } from './nav-items';
 import { useNextMeetingBadge } from './queries/use-next-meeting-badge';
 import { railNavFitCount } from './rail-fit';
@@ -48,6 +65,23 @@ function CalendarListNav(props: Omit<ListNavProps, 'badge'>) {
   return <ListNav {...props} badge={badge()?.label} />;
 }
 
+const RAIL_EXTENSION_ICONS: Record<string, NavIcon> = {
+  activity: PulseIcon,
+  'git-fork': GitForkIcon,
+  layers: StackIcon,
+  'package-search': MagnifyingGlassIcon,
+  kanban: KanbanIcon,
+  'git-pull-request': GitPullRequestIcon,
+  folder: FolderIcon,
+  gauge: GaugeIcon,
+  users: UsersIcon,
+  'folder-tree': TreeStructureIcon,
+};
+
+function railExtensionIcon(name: string | undefined): NavIcon {
+  return (name && RAIL_EXTENSION_ICONS[name]) || PuzzlePieceIcon;
+}
+
 /**
  * The app sidebar: a single always-narrow column of 40px icon buttons, labels
  * in tooltips.
@@ -68,6 +102,11 @@ export const SidebarRail = () => {
   const layout = useSplitLayout();
   const unread = useNavigationUnread();
   const [calendarPreferences] = useCalendarPreferences();
+  const extensionHost = useOptionalExtensionHost();
+  const railExtensionPanels = () =>
+    (extensionHost?.registries.rows('panel') ?? []).filter(
+      (row) => row.contribution.placement === 'rail'
+    );
 
   // The nav and the spacer under More share the rail's free height: the
   // spacer (flex-basis 0) only takes what the nav leaves, and an overflowing
@@ -168,6 +207,61 @@ export const SidebarRail = () => {
       </nav>
 
       <MoreMenu gates={gates()} overflowItems={overflowItems()} />
+
+      <Show when={railExtensionPanels().length > 0}>
+        <ul
+          class="flex shrink-0 flex-col items-center gap-1 pt-1"
+          data-sidebar-extension-rail
+        >
+          <For each={railExtensionPanels()}>
+            {(row) => {
+              const title = () =>
+                t(
+                  `${row.namespace}.${row.contribution.titleKey}` as Parameters<
+                    typeof t
+                  >[0]
+                );
+              const isActive = () => {
+                const active = globalSplitManager()?.activeSplit()?.content();
+                return (
+                  active?.type === 'component' &&
+                  active.id === 'extension-view' &&
+                  active.params?.extension === row.packageId &&
+                  active.params?.view === row.contribution.id
+                );
+              };
+              return (
+                <li class="flex">
+                  <Button
+                    aria-label={title()}
+                    variant="ghost"
+                    size="icon-md"
+                    class={cn(
+                      'size-10 cursor-default rounded-xl',
+                      isActive() && 'bg-hover text-ink'
+                    )}
+                    tooltip={{ content: title(), placement: 'right' }}
+                    draggable={false}
+                    aria-current={isActive() ? 'page' : undefined}
+                    data-active={isActive() ? '' : undefined}
+                    data-sidebar-extension-item={row.key}
+                    onClick={() => {
+                      openExtensionPanel(row.packageId, row.contribution.id);
+                      globalSplitManager()?.returnFocus();
+                    }}
+                  >
+                    <Dynamic
+                      component={railExtensionIcon(row.contribution.icon)}
+                      aria-hidden="true"
+                      class="size-5"
+                    />
+                  </Button>
+                </li>
+              );
+            }}
+          </For>
+        </ul>
+      </Show>
 
       <div ref={spacer} class="min-h-0 flex-1" />
 

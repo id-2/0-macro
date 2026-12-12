@@ -1,3 +1,4 @@
+import { interfaceLanguage } from '@app/lib/i18n';
 import ArrowUp from '@icon/system/bold/arrow-up-bold.svg';
 import { Button } from '@ui';
 import { useMobileComposer } from './context';
@@ -10,14 +11,15 @@ type MobileComposerSendProps = {
 
 export function MobileComposerSend(props: MobileComposerSendProps) {
   const state = useMobileComposer();
+  const label = () => (interfaceLanguage() === 'en' ? 'Send' : 'Отправить');
   return (
     <Button
       variant="primary"
       finish="flat"
       size={state.collapsed() ? 'icon-lg' : 'icon-md'}
       class="rounded-full bg-composer-action text-composer-action-ink data-disabled:opacity-50"
-      aria-label="Send"
-      tooltip="Send"
+      aria-label={label()}
+      tooltip={label()}
       title={props.blockedReason}
       disabled={props.disabled}
       onClick={props.onSend}

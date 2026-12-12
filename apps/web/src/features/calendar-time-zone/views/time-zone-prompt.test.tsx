@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { FakeToaster } from '@core/component/Toast/tests/fake-toast';
 import type { TimeZoneSettings } from '@service-calendar/generated/schemas/timeZoneSettings';
 import { cleanup, render, screen } from '@solidjs/testing-library';
@@ -10,12 +11,20 @@ import { createSignal } from 'solid-js';
 import {
   afterAll,
   afterEach,
+  beforeAll,
   beforeEach,
   describe,
   expect,
   it,
   vi,
 } from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const mocks = vi.hoisted(() => ({ mutate: vi.fn() }));
 

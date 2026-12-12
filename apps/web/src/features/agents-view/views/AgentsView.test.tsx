@@ -619,7 +619,7 @@ it('renders the archive route through the real workspace shell', () => {
   state.realShell = true;
   state.contentId.current = 'agents-archive';
   render(() => <AgentsView />);
-  const heading = screen.getByRole('heading', { name: 'Archived' });
+  const heading = screen.getByRole('heading', { name: 'В архиве' });
   const main = heading.closest('[data-view-shell-main]');
   const content = heading.closest('section');
   expect(main?.firstElementChild).toBe(content);
@@ -635,7 +635,7 @@ it('renders the phone archive heading in its collection without a hidden compose
   state.width = () => 390;
   state.contentId.current = 'agents-archive';
   render(() => <AgentsView />);
-  const heading = screen.getByRole('heading', { name: 'Archived' });
+  const heading = screen.getByRole('heading', { name: 'В архиве' });
   const main = heading.closest('[data-view-shell-main]');
   expect(
     main?.querySelector('.main, .body, [data-split-panel-header]')

@@ -1,18 +1,76 @@
 import { dateBucket } from '@app/features/soup/collection/date-buckets';
+import { interfaceLanguage } from '@app/lib/i18n';
+
+const tr = (ru: string, en: string) => (interfaceLanguage() === 'en' ? en : ru);
 
 /** Section order is independent of which source/page supplied the first row. */
 const HOME_DATE_BUCKETS = [
-  { key: 'last-few-minutes', label: 'Last few minutes' },
-  { key: 'last-hour', label: 'Last hour' },
-  { key: 'this-evening', label: 'This evening' },
-  { key: 'this-afternoon', label: 'This afternoon' },
-  { key: 'this-morning', label: 'This morning' },
-  { key: 'earlier-today', label: 'Earlier today' },
-  { key: 'yesterday', label: 'Yesterday' },
-  { key: 'last-7-days', label: 'Last 7 days' },
-  { key: 'earlier-this-month', label: 'Earlier this month' },
-  { key: 'last-month', label: 'Last month' },
-  { key: 'older', label: 'Older' },
+  {
+    key: 'last-few-minutes',
+    get label() {
+      return tr('Несколько минут назад', 'Last few minutes');
+    },
+  },
+  {
+    key: 'last-hour',
+    get label() {
+      return tr('За последний час', 'Last hour');
+    },
+  },
+  {
+    key: 'this-evening',
+    get label() {
+      return tr('Сегодня вечером', 'This evening');
+    },
+  },
+  {
+    key: 'this-afternoon',
+    get label() {
+      return tr('Сегодня днём', 'This afternoon');
+    },
+  },
+  {
+    key: 'this-morning',
+    get label() {
+      return tr('Сегодня утром', 'This morning');
+    },
+  },
+  {
+    key: 'earlier-today',
+    get label() {
+      return tr('Ранее сегодня', 'Earlier today');
+    },
+  },
+  {
+    key: 'yesterday',
+    get label() {
+      return tr('Вчера', 'Yesterday');
+    },
+  },
+  {
+    key: 'last-7-days',
+    get label() {
+      return tr('За последние 7 дней', 'Last 7 days');
+    },
+  },
+  {
+    key: 'earlier-this-month',
+    get label() {
+      return tr('Ранее в этом месяце', 'Earlier this month');
+    },
+  },
+  {
+    key: 'last-month',
+    get label() {
+      return tr('В прошлом месяце', 'Last month');
+    },
+  },
+  {
+    key: 'older',
+    get label() {
+      return tr('Ранее', 'Older');
+    },
+  },
 ] as const;
 
 export function homeTimestamp(value: unknown): number | undefined {
@@ -43,7 +101,9 @@ export function homeDateBucket(value: unknown, now = new Date()) {
 
   const date = new Date(timestamp);
   const day = dateBucket(date, now);
-  if (day.key !== 'today') return day;
+  if (day.key !== 'today') {
+    return HOME_DATE_BUCKETS.find((bucket) => bucket.key === day.key) ?? day;
+  }
   const hour = date.getHours();
   if (hour >= 18) return HOME_DATE_BUCKETS[2];
   if (hour >= 12) return HOME_DATE_BUCKETS[3];

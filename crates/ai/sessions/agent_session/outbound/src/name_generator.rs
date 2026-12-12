@@ -20,6 +20,7 @@ Do not explain what you are doing.
 
 Return only the session title.
 The title must be 2-6 words, concise, neutral, and specific to the user's task.
+Write the title in the same language as the user's message (e.g., Russian for Russian prompts).
 Use title case.
 No quotes, bullets, trailing punctuation, labels, or prefixes.
 
@@ -31,7 +32,13 @@ Input: add caching to the search endpoint
 Output: Add Search Endpoint Caching
 
 Input: investigate why deploys are failing
-Output: Investigate Deployment Failures"#;
+Output: Investigate Deployment Failures
+
+Input: Привет! Сколько будет 2+2?
+Output: Простое сложение чисел
+
+Input: исправь падающие тесты авторизации
+Output: Исправление тестов авторизации"#;
 
 const AGENT_SESSION_RETITLE_SYSTEM_PROMPT: &str = r#"You retitle AI agent sessions so people can find them in a long list.
 
@@ -42,6 +49,7 @@ Do not explain what you are doing.
 
 Return only the new session title.
 The title must be 2-6 words, concise, neutral, and name the specific subject the conversation is about now: the system, feature, bug, or document involved, not a generic activity.
+Write the title in the same language as the conversation.
 Use title case.
 No quotes, bullets, trailing punctuation, labels, or prefixes.
 
@@ -52,7 +60,11 @@ Output: OAuth Callback Redirect Loop
 
 Current title: Review Comment
 Conversation: the user asked to address a review comment about retry backoff in the email sync worker
-Output: Email Sync Retry Backoff"#;
+Output: Email Sync Retry Backoff
+
+Current title: Сессия агента
+Conversation: пользователь попросил настроить авторизацию через одноразовый код и проверить доставку писем
+Output: Авторизация по одноразовому коду"#;
 
 /// Generates agent-session names with the predefined fast model.
 #[derive(Clone)]

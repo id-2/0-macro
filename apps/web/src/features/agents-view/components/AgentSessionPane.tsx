@@ -31,6 +31,7 @@ import { useBlockEntityCommands } from '@app/features/next-soup/actions';
 import { SessionAgentRuntime } from '@app/features/runtime-sharing/views/SessionAgentRuntime';
 import { ConnectorsOutageBanner } from '@app/features/settings/connections/outage-banner';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
+import { interfaceLanguage } from '@app/lib/i18n';
 import { FloatRegion } from '@components/app/mobile/float-regions/FloatRegion';
 import { SplitHeaderScope } from '@components/app/SplitHeaderScope';
 import { SidePanel, useSidePanel } from '@components/app/side-panel';
@@ -278,8 +279,12 @@ function SessionContent(props: {
                                     const provider =
                                       session()?.external?.provider;
                                     return provider
-                                      ? `Open in ${provider.charAt(0).toUpperCase()}${provider.slice(1)}`
-                                      : 'Open externally';
+                                      ? interfaceLanguage() === 'en'
+                                        ? `Open in ${provider.charAt(0).toUpperCase()}${provider.slice(1)}`
+                                        : `Открыть в ${provider.charAt(0).toUpperCase()}${provider.slice(1)}`
+                                      : interfaceLanguage() === 'en'
+                                        ? 'Open externally'
+                                        : 'Открыть во внешнем окне';
                                   },
                                   icon: ArrowSquareOut,
                                   condition: () =>
@@ -290,7 +295,11 @@ function SessionContent(props: {
                                   },
                                 },
                                 {
-                                  label: 'Share',
+                                  get label() {
+                                    return interfaceLanguage() === 'en'
+                                      ? 'Share'
+                                      : 'Поделиться';
+                                  },
                                   icon: ShareIcon,
                                   action: openShare,
                                 },
@@ -345,7 +354,11 @@ function SessionContent(props: {
               <section
                 class="page pane size-full min-w-0 @container/agent-session"
                 data-active
-                aria-label="Agent session"
+                aria-label={
+                  interfaceLanguage() === 'en'
+                    ? 'Agent session'
+                    : 'Сессия агента'
+                }
               >
                 <Show
                   when={!loadFailed()}
@@ -357,15 +370,27 @@ function SessionContent(props: {
                           when={accessDenied()}
                           fallback={
                             <LoadErrorPanel
-                              title="Unable to load this session"
+                              title={
+                                interfaceLanguage() === 'en'
+                                  ? 'Unable to load this session'
+                                  : 'Не удалось загрузить эту сессию'
+                              }
                               onRetry={loadRetryable() ? retryLoad : undefined}
                             />
                           }
                         >
                           <EmptyStatePanel
                             centered
-                            title="You don't have access to this session"
-                            description="Ask a participant to share it with you."
+                            title={
+                              interfaceLanguage() === 'en'
+                                ? "You don't have access to this session"
+                                : 'У вас нет доступа к этой сессии'
+                            }
+                            description={
+                              interfaceLanguage() === 'en'
+                                ? 'Ask a participant to share it with you.'
+                                : 'Попросите участника поделиться ею с вами.'
+                            }
                           />
                         </Show>
                       }
@@ -373,12 +398,19 @@ function SessionContent(props: {
                       {(error) => (
                         <EmptyStatePanel
                           centered
-                          title="The agent could not be started"
+                          title={
+                            interfaceLanguage() === 'en'
+                              ? 'The agent could not be started'
+                              : 'Не удалось запустить агента'
+                          }
                           description={error()}
                           primaryAction={
                             retryStartup()
                               ? {
-                                  label: 'Retry',
+                                  label:
+                                    interfaceLanguage() === 'en'
+                                      ? 'Retry'
+                                      : 'Повторить',
                                   onClick: () => retryStartup()?.(),
                                 }
                               : undefined

@@ -1,3 +1,4 @@
+import { interfaceLanguage } from '@app/lib/i18n';
 import GitBranchIcon from '@icon/system/regular/git-branch.svg';
 import GitMergeIcon from '@icon/system/regular/git-merge.svg';
 import GitPullRequestIcon from '@icon/system/regular/git-pull-request.svg';
@@ -17,12 +18,14 @@ export function AgentSessionCodeDetails(props: {
     [props.details.repository, props.details.branch]
       .filter(Boolean)
       .join(' · ');
+  const tr = (ru: string, en: string) =>
+    interfaceLanguage() === 'en' ? en : ru;
   const statusLabel = () =>
     match(props.details.pullRequest?.status)
-      .with('open', () => 'Open')
-      .with('draft', () => 'Draft')
-      .with('merged', () => 'Merged')
-      .with('closed', () => 'Closed')
+      .with('open', () => tr('Открыт', 'Open'))
+      .with('draft', () => tr('Черновик', 'Draft'))
+      .with('merged', () => tr('Влит', 'Merged'))
+      .with('closed', () => tr('Закрыт', 'Closed'))
       .otherwise(() => undefined);
   const statusClass = () =>
     match(props.details.pullRequest?.status)
@@ -44,7 +47,10 @@ export function AgentSessionCodeDetails(props: {
             target="_blank"
             rel="noreferrer"
             class="pointer-events-auto relative inline-flex shrink-0 items-center gap-1.5 rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-accent"
-            aria-label={`Open pull request #${pr().number}${statusLabel() ? `, ${statusLabel()}` : ''} on GitHub`}
+            aria-label={tr(
+              `Открыть pull request #${pr().number}${statusLabel() ? ` (${statusLabel()})` : ''} на GitHub`,
+              `Open pull request #${pr().number}${statusLabel() ? `, ${statusLabel()}` : ''} on GitHub`
+            )}
             onMouseDown={(event) => {
               if (props.onOpenPullRequest) event.preventDefault();
             }}

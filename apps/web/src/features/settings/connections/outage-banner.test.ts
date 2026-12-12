@@ -29,6 +29,7 @@ describe('pipedream outage banner gate', () => {
     expect(pipedreamOutageBanner).toEqual({
       key: 'pipedream-outage-banner',
       override: undefined,
+      fallback: false,
     });
     expect(isFeatureEnabled(pipedreamOutageBanner)).toBe(false);
 

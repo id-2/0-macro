@@ -26,6 +26,7 @@ import type { GraphSnapshot } from './core/reducer';
 import {
   DEFAULT_VIEW_PREFS,
   getGraphHub,
+  hydrateGraphFromHost,
   loadViewPreferences,
   openNodeSource,
   saveViewPreferences,
@@ -96,6 +97,11 @@ function GraphCanvas(props: {
   });
   const hub = getGraphHub();
   const disposeHub = hub?.subscribe((next) => setSnapshot(next));
+  createEffect(() => {
+    const id = props.scopeSessionId;
+    if (!hasPermission()) return;
+    hydrateGraphFromHost(props.host, id).catch(() => {});
+  });
   onCleanup(() => {
     disposePerm();
     disposeHub?.();

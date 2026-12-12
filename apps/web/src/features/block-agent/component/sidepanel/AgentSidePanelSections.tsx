@@ -9,6 +9,7 @@
  * use the shared PR changes controller.
  */
 
+import { t } from '@app/lib/i18n';
 import { DiffCounts } from '@app/components/diff-view';
 import { AgentActivitySourceProvider } from '@app/features/agent-session-activity/context/agent-activity-source';
 import { createAgentActivitySource } from '@app/features/agent-session-activity/queries/create-agent-activity-source';
@@ -66,14 +67,19 @@ export function AgentSidePanelSections() {
       <Show when={sessionActivityFlag().enabled && sessionId()}>
         {(id) => <SessionActivitySection sessionId={id()} />}
       </Show>
-      <SidePanel.Section id="session" title="Session" defaultOpen order={10}>
+      <SidePanel.Section
+        id="session"
+        title={t('common.session')}
+        defaultOpen
+        order={10}
+      >
         <SidePanel.Grid>
-          <SidePanel.Row label="Status">
+          <SidePanel.Row label={t('common.status')}>
             <SessionStatusPill status={sessionStatus(metadata())} />
           </SidePanel.Row>
           <Show when={bot()?.name}>
             {(name) => (
-              <SidePanel.Row label="Agent">
+              <SidePanel.Row label={t('common.agent')}>
                 <SidePanel.Pill>
                   <span class="truncate">{name()}</span>
                 </SidePanel.Pill>
@@ -81,7 +87,7 @@ export function AgentSidePanelSections() {
             )}
           </Show>
           <Show when={showsSessionHarness(session() ?? {})}>
-            <SidePanel.Row label="Runtime">
+            <SidePanel.Row label={t('common.runtime')}>
               <SidePanel.Pill>
                 <span class="truncate">
                   {sessionHarnessTitle(session() ?? {})}
@@ -91,7 +97,7 @@ export function AgentSidePanelSections() {
           </Show>
           <Show when={shownModel()}>
             {(model) => (
-              <SidePanel.Row label="Model">
+              <SidePanel.Row label={t('common.model')}>
                 <SidePanel.Pill>
                   <ModelIcon model={model()} class="size-3" />
                   <span class="truncate">
@@ -106,7 +112,7 @@ export function AgentSidePanelSections() {
           </Show>
           <Show when={sessionRepositoryUrl(session())}>
             {(url) => (
-              <SidePanel.Row label="Repository">
+              <SidePanel.Row label={t('common.repository')}>
                 <button
                   type="button"
                   class={`${SidePanel.pillClass} hover:bg-hover`}
@@ -120,14 +126,14 @@ export function AgentSidePanelSections() {
           </Show>
           <Show when={session()?.taskId}>
             {(taskId) => (
-              <SidePanel.Row label="Task">
+              <SidePanel.Row label={t('common.task')}>
                 <AgentTaskChip taskId={taskId()} />
               </SidePanel.Row>
             )}
           </Show>
           <Show when={session()?.pullRequestUrl}>
             {(url) => (
-              <SidePanel.Row label="Pull request">
+              <SidePanel.Row label={t('common.pullRequest')}>
                 <AgentPullRequestChip url={url()} />
               </SidePanel.Row>
             )}
@@ -137,7 +143,12 @@ export function AgentSidePanelSections() {
 
       <Show when={plan()}>
         {(entries) => (
-          <SidePanel.Section id="plan" title="Plan" defaultOpen order={15}>
+          <SidePanel.Section
+            id="plan"
+            title={t('common.plan')}
+            defaultOpen
+            order={15}
+          >
             <TodoList
               todos={entries().map((entry) => ({
                 content: entry.content,

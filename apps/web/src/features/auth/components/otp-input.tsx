@@ -162,19 +162,17 @@ export function OtpInput(props: {
           </Index>
         </div>
       </div>
-      <p
-        aria-live="polite"
-        class={cn(
-          'mt-2.5 text-center font-mono text-[10.5px] font-normal uppercase tracking-[0.16em]',
-          props.verifying
-            ? 'text-emerald-700'
-            : props.error
-              ? 'text-failure'
-              : 'text-ink-extra-muted'
-        )}
-      >
-        {statusText()}
-      </p>
+      <Show when={!props.error}>
+        <p
+          aria-live="polite"
+          class={cn(
+            'mt-3 text-center font-mono text-[10.5px] font-normal uppercase tracking-[0.16em]',
+            props.verifying ? 'text-emerald-700' : 'text-ink-extra-muted'
+          )}
+        >
+          {statusText()}
+        </p>
+      </Show>
     </div>
   );
 }

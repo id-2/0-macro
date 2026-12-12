@@ -8,8 +8,8 @@ import { agentPickerGroups } from './agent-picker-groups';
 import {
   buildAgentRoster,
   kindForBot,
-  ROX_PERSONA_ID,
   type PersistedAgentLike,
+  ROX_PERSONA_ID,
   type RosterInput,
   rosterAgentForMention,
   rosterForAgentPicker,
@@ -50,8 +50,10 @@ describe('buildAgentRoster', () => {
 
   it('offers to connect Cursor until it is connected', () => {
     const cursor = buildAgentRoster(EMPTY).find((a) => a.id === CURSOR_BOT_ID);
-    expect(cursor?.unavailableReason).toBe('Connect Cursor to start it');
-    expect(cursor?.connectLabel).toBe('Connect Cursor');
+    expect(cursor?.unavailableReason).toBe(
+      'Подключите Cursor, чтобы запустить'
+    );
+    expect(cursor?.connectLabel).toBe('Подключить Cursor');
     expect(cursor?.runtime.connected).toBe(false);
 
     const connected = buildAgentRoster({
@@ -103,11 +105,11 @@ describe('buildAgentRoster', () => {
       label: 'wolf-laptop',
       connected: false,
     });
-    expect(saved[2]?.unavailableReason).toBe('Its machine is disconnected');
-    expect(saved[2]?.connectLabel).toBe('Reconnect machine');
+    expect(saved[2]?.unavailableReason).toBe('Устройство отключено');
+    expect(saved[2]?.connectLabel).toBe('Переподключить устройство');
     expect(saved[2]?.offline).toBe(true);
     expect(saved[1]?.offline).toBeFalsy();
-    expect(saved[3]?.runtime.label).toBe('Disconnected machine');
+    expect(saved[3]?.runtime.label).toBe('Отключённое устройство');
   });
 
   it("starts a Macro agent saved on a retired model on that model's replacement", () => {
@@ -140,7 +142,7 @@ describe('buildAgentRoster', () => {
     expect(agent?.offline).toBe(false);
     expect(agent?.connectLabel).toBeUndefined();
     expect(agent?.unavailableReason).toBe(
-      'Turn its computer on in Settings → Machines'
+      'Включите компьютер в Настройках → Устройства'
     );
     expect(
       agentPickerGroups(roster).map((group) => [
@@ -148,8 +150,8 @@ describe('buildAgentRoster', () => {
         group.agents.map((item) => item.id),
       ])
     ).toEqual([
-      ['Your agents', ['bot-macrod']],
-      ['Needs connection', [CURSOR_BOT_ID]],
+      ['Ваши агенты', ['bot-macrod']],
+      ['Требует подключения', [CURSOR_BOT_ID]],
     ]);
   });
 
@@ -175,7 +177,7 @@ describe('buildAgentRoster', () => {
         agents: [persisted({ harness: 'macrod', harness_id: 'h1' })],
       });
       expect(roster.at(-1)?.needsRuntimeAccess).toBe(true);
-      expect(roster.at(-1)?.connectLabel).toBe('Request access');
+      expect(roster.at(-1)?.connectLabel).toBe('Запросить доступ');
     }
   );
 

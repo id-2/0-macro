@@ -24,6 +24,11 @@ const isReport = (v: unknown): v is WorkCostReportView =>
   v !== null &&
   typeof (v as { pricingVersion?: unknown }).pricingVersion === 'number';
 
+function formatUsd(amount: number): string {
+  if (amount > 0 && amount < 0.01) return amount.toFixed(4);
+  return amount.toFixed(2);
+}
+
 export function WorkCostPanel(props: ComponentProps): JSX.Element {
   const sessionId = () =>
     props.target?.type === 'agent-session' ? props.target.id : undefined;
@@ -55,20 +60,20 @@ export function WorkCostPanel(props: ComponentProps): JSX.Element {
               </div>
               <div>
                 {props.host.ui.t('label_session_total', {
-                  amount: r().sessionTotalUsd.toFixed(2),
+                  amount: formatUsd(r().sessionTotalUsd),
                   currency: r().currency,
                 })}
               </div>
               <div>
                 {props.host.ui.t('label_family_total', {
-                  amount: r().familyTotalUsd.toFixed(2),
+                  amount: formatUsd(r().familyTotalUsd),
                   currency: r().currency,
                 })}
               </div>
               <div>
                 {props.host.ui.t('label_cache_split', {
-                  read: r().cacheSplit.readUsd.toFixed(2),
-                  write: r().cacheSplit.writeUsd.toFixed(2),
+                  read: formatUsd(r().cacheSplit.readUsd),
+                  write: formatUsd(r().cacheSplit.writeUsd),
                   currency: r().currency,
                 })}
               </div>
@@ -100,7 +105,7 @@ export function WorkCostCard(props: ChatCardProps): JSX.Element {
           </span>
           <span>
             {props.host.ui.t('label_family_total', {
-              amount: r().familyTotalUsd.toFixed(2),
+              amount: formatUsd(r().familyTotalUsd),
               currency: r().currency,
             })}
           </span>

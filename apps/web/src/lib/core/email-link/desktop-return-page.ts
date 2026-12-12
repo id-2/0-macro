@@ -13,20 +13,20 @@ const CALLBACK_KEYS = [
 ];
 
 const CONNECTED_TEXT =
-  'Authorization finished. Return to Macro to finish connecting your inbox.';
+  'Authorization finished. Return to Rox to finish connecting your inbox.';
 
 const ERROR_TEXT: Record<string, string> = {
-  cancelled: 'Connection canceled. Return to Macro to continue.',
+  cancelled: 'Connection canceled. Return to Rox to continue.',
   expired:
-    'This sign-in expired before it finished. Return to Macro to connect again.',
+    'This sign-in expired before it finished. Return to Rox to connect again.',
   admin_consent_required:
-    'Your organization requires an IT admin to approve Macro. Return to Macro to continue.',
+    'Your organization requires an IT admin to approve Rox. Return to Rox to continue.',
   gmail_not_granted:
-    'The email permissions were not granted, so the account was not connected. Return to Macro to try again.',
+    'The email permissions were not granted, so the account was not connected. Return to Rox to try again.',
 };
 
 const FAILED_TEXT =
-  'The account was not connected. Return to Macro to try again.';
+  'The account was not connected. Return to Rox to try again.';
 
 /** Only the table's own codes; the query is anyone's to write. */
 function errorText(error: string): string {
@@ -47,8 +47,7 @@ export function mountDesktopInboxLinkReturn(
   history.replaceState(null, '', window.location.pathname);
   const error = params.get('email_link_error');
   if (!error && !params.get('link_id')) {
-    root.textContent =
-      'This connection link has expired. Start again in Macro.';
+    root.textContent = 'This connection link has expired. Start again in Rox.';
     return;
   }
   const callback = new URL(DESKTOP_INBOX_LINK_CALLBACK);
@@ -59,7 +58,7 @@ export function mountDesktopInboxLinkReturn(
   root.textContent = error ? errorText(error) : CONNECTED_TEXT;
   const link = document.createElement('a');
   link.href = callback.href;
-  link.textContent = 'Return to Macro';
+  link.textContent = 'Return to Rox';
   root.appendChild(link);
   // Hand back to the app without waiting for a click; the link stays as the
   // fallback when the browser blocks or the person dismisses the prompt.

@@ -1,6 +1,6 @@
 import ArrowUpIcon from '@icon/system/regular/arrow-up.svg';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
-import { For, type JSX, Match, Show, Switch } from 'solid-js';
+import { For, type JSX, Show } from 'solid-js';
 
 function EvidenceLink(props: { href: string; children: JSX.Element }) {
   return (
@@ -96,7 +96,8 @@ const MICROSOFT_QUESTIONS: TrustQuestion[] = [
     ),
   },
   {
-    title: 'Что делать, если организации нужен администратор для одобрения Rox?',
+    title:
+      'Что делать, если организации нужен администратор для одобрения Rox?',
     answer: () => (
       <>
         В некоторых рабочих и учебных аккаунтах только администратор может
@@ -109,64 +110,9 @@ const MICROSOFT_QUESTIONS: TrustQuestion[] = [
   },
 ];
 
-const SECURITY_QUESTIONS: TrustQuestion[] = [
-  {
-    title: 'Что означает нулевое хранение данных?',
-    answer: () => (
-      <>
-        Когда вы используете агента, информация, необходимая для запроса,
-        обрабатывается поставщиком модели. Наши соглашения с OpenAI и Anthropic
-        предусматривают нулевое хранение данных и запрет обучения на них. Это
-        касается обработки моделями: Rox по-прежнему хранит содержимое рабочего
-        пространства, необходимое для предоставления сервиса.
-      </>
-    ),
-  },
-  {
-    title: 'Кто имеет доступ к продакшен-данным?',
-    answer: () => (
-      <>
-        Доступ к продакшену ограничен уполномоченными инженерами, а разработка
-        ведётся в отдельной среде. Сотрудники, обрабатывающие данные клиентов,
-        связаны обязательствами о конфиденциальности.
-      </>
-    ),
-  },
-  {
-    title: 'Может ли моя команда ознакомиться с доказательствами безопасности?',
-    answer: () => (
-      <>
-        Да. Наша программа безопасности включает SOC 2, ISO 27001 и Google CASA
-        Tier 2, а также внешние аудиты и тесты на проникновение. Посетите наш{' '}
-        <EvidenceLink href="https://security.rox.one">
-          Центр доверия
-        </EvidenceLink>
-        , чтобы узнать о безопасности. Наше{' '}
-        <EvidenceLink href="https://rox.one/dpa">
-          Соглашение об обработке данных
-        </EvidenceLink>{' '}
-        описывает конфиденциальность, меры защиты, субпроцессоров и возврат или
-        удаление данных.
-      </>
-    ),
-  },
-  {
-    title: 'Rox — открытый исходный код?',
-    answer: () => (
-      <>
-        Да, Rox имеет открытый исходный код: вы можете изучить наш{' '}
-        <EvidenceLink href="https://github.com/macro-inc/macro">
-          код на GitHub
-        </EvidenceLink>
-        .
-      </>
-    ),
-  },
-];
-
-/** Optional reading, grounded in Rox's privacy policy, DPA, and security material. */
+/** Optional reading, grounded in Rox's privacy policy and Google/Microsoft permissions. */
 export function OnboardingTrustDetails(props: {
-  topic: 'security' | 'google';
+  topic: 'google';
   /**
    * The step also offers Microsoft: adds what Microsoft sign-in asks for and
    * the Outlook consent that follows it.
@@ -175,71 +121,42 @@ export function OnboardingTrustDetails(props: {
   /** Fine print shown under the policy links, such as sign-up terms. */
   legal?: JSX.Element;
 }) {
-  const google = () => props.topic === 'google';
-  const microsoft = () => google() && props.microsoft === true;
-  const questions = () => {
-    if (!google()) return SECURITY_QUESTIONS;
-    return microsoft()
+  const microsoft = () => props.microsoft === true;
+  const questions = () =>
+    microsoft()
       ? [...GOOGLE_QUESTIONS, ...MICROSOFT_QUESTIONS]
       : GOOGLE_QUESTIONS;
-  };
 
   return (
     <section class="mx-auto w-full max-w-[608px] px-6 pb-20 pt-20 font-[Inter_Variable] text-sm leading-7 text-ink-muted sm:pb-28 sm:pt-24 sm:text-[15px]">
       <div class="mb-10 h-px w-12 bg-edge" aria-hidden="true" />
       <p class="mb-4 text-xs text-ink-extra-muted">
-        <Switch fallback="Безопасность и конфиденциальность">
-          <Match when={microsoft()}>
-            Подключение аккаунта Google или Microsoft
-          </Match>
-          <Match when={google()}>Подключение аккаунта Google</Match>
-        </Switch>
+        {microsoft()
+          ? 'Подключение аккаунта Google или Microsoft'
+          : 'Подключение аккаунта Google'}
       </p>
       <h2
         tabindex="-1"
         class="mb-7 text-2xl font-medium leading-8 tracking-tight text-ink outline-none sm:text-[28px] sm:leading-9"
       >
-        {google() ? 'Разрешения для почты и календаря' : 'Защита данных'}
+        Разрешения для почты и календаря
       </h2>
       <div class="space-y-5">
-        <Show
-          when={google()}
-          fallback={
-            <>
-              <p>
-                Rox хранит содержимое вашего рабочего пространства, чтобы
-                предоставлять сервис. Мы не продаём ваши данные.
-              </p>
-              <p>
-                Ваши данные шифруются при передаче и хранении. Доступ к
-                продакшену ограничен уполномоченными инженерами. Разработка
-                ведётся в отдельной среде.
-              </p>
-              <p>
-                Rox — открытый проект. Наша программа безопасности включает
-                независимые аудиты и тесты на проникновение. В FAQ ниже есть
-                ссылки на наш код, информацию о безопасности и политики
-                обработки данных.
-              </p>
-            </>
-          }
-        >
-          <p>
-            Rox запрашивает доступ к аккаунту Google, чтобы читать, отправлять и
-            упорядочивать почту и управлять подключёнными календарями. Google
-            перечисляет разрешения до того, как вы одобрите подключение.
-          </p>
-          <p>
-            Почтовые агенты Rox показывают черновик и спрашивают разрешение
-            перед отправкой.
-          </p>
-          <p>
-            Вы входите через Google. Rox не получает ваш пароль Google. Вход в
-            Rox остаётся прежним; личный аккаунт подключается по желанию.
-            Подключение можно отключить в настройках Rox или отозвать доступ в
-            аккаунте Google.
-          </p>
-        </Show>
+        <p>
+          Rox запрашивает доступ к аккаунту Google, чтобы читать, отправлять и
+          упорядочивать почту и управлять подключёнными календарями. Google
+          перечисляет разрешения до того, как вы одобрите подключение.
+        </p>
+        <p>
+          Почтовые агенты Rox показывают черновик и спрашивают разрешение перед
+          отправкой.
+        </p>
+        <p>
+          Вы входите через Google. Rox не получает ваш пароль Google. Вход в Rox
+          остаётся прежним; личный аккаунт подключается по желанию. Подключение
+          можно отключить в настройках Rox или отозвать доступ в аккаунте
+          Google.
+        </p>
       </div>
       <Show when={microsoft()}>
         <h3 class="mb-3 mt-12 text-base font-medium text-ink">

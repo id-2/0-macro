@@ -81,7 +81,7 @@ export function TeamInvitePreview(props: { lab: BillingLab }) {
             body={
               <>
                 You've been invited to join{' '}
-                <span class="text-ink">{invite().teamName}</span> on Macro.
+                <span class="text-ink">{invite().teamName}</span> on Rox.
               </>
             }
           >

@@ -8,6 +8,8 @@ import { REDACTED } from './core/redact';
 import {
   cacheSessionTotals,
   deletePackageData,
+  getSessionTurns,
+  refreshSessionTraces,
   setSessionTurns,
   subscribeTraceRefresh,
   traceListenerCount,
@@ -334,5 +336,59 @@ describe('B13 rox.agent-traces', () => {
     expect(
       Object.values(rollbackHost.registrations()).every((n) => n === 0)
     ).toBe(true);
+  });
+
+  it('hydrates turns from host.data.sessions.journal via refreshSessionTraces', async () => {
+    const journalHost = {
+      context: {
+        packageId: 'rox.agent-traces',
+        version: '0.1.1',
+        profileId: 'p',
+        installId: 'i',
+        locale: 'ru',
+        signal: new AbortController().signal,
+      },
+      permissions: { has: () => true, onChange: () => () => {} },
+      data: {
+        sessions: {
+          journal: async () => [
+            {
+              entryId: 'j1',
+              at: '2026-12-12T10:00:00.000Z',
+              turn: 1,
+              kind: 'user_prompt',
+              text: 'Привет',
+            },
+            {
+              entryId: 'j2',
+              at: '2026-12-12T10:00:02.000Z',
+              turn: 1,
+              kind: 'tool_call',
+              toolCallId: 'tc1',
+              toolName: 'run_code',
+              toolKind: 'command',
+              text: '1+1',
+            },
+            {
+              entryId: 'j3',
+              at: '2026-12-12T10:00:03.000Z',
+              turn: 1,
+              kind: 'tool_result',
+              toolCallId: 'tc1',
+              toolName: 'run_code',
+              status: 'completed',
+              text: '2',
+            },
+          ],
+        },
+      },
+    } as unknown as Host;
+
+    const turns = await refreshSessionTraces(journalHost, 's-hydrate');
+    expect(turns).toHaveLength(1);
+    expect(getSessionTurns('s-hydrate')).toHaveLength(1);
+    expect(turns[0]?.spans.some((s) => s.name.includes('run_code'))).toBe(
+      true
+    );
   });
 });

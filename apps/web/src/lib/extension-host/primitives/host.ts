@@ -8,6 +8,7 @@ import {
   type Component,
   createEffect,
   createRoot,
+  createSignal,
   getOwner,
   on,
   untrack,
@@ -115,6 +116,8 @@ export type ExtensionHost = {
   allHealth(): readonly ExtensionHealth[];
   stats(): { loadedChunks: readonly PackageId[]; liveRegistrations: number };
   registries: Pick<ExtensionRegistries, 'rows'>;
+  /** True until the first effective set settles or while an apply is running. */
+  enablementPending?: () => boolean;
   /** Fire an activation event. Resolves true when the package is active. */
   ensureActive(id: PackageId, event: ActivationEvent): Promise<boolean>;
   deactivate(id: PackageId, reason: DeactivationReason): Promise<void>;
@@ -802,12 +805,16 @@ export function createExtensionHost(
     }
   };
 
+  const [applyingCount, setApplyingCount] = createSignal(0);
   let applying: Promise<void> = Promise.resolve();
   createEffect(
     on(services.enablement.effectiveSet, (state) => {
       if (state.status !== 'ready') return;
+      setApplyingCount((n) => n + 1);
       // Serialize: a profile switch waits for the previous apply to finish.
-      applying = applying.then(() => applySet(state.set));
+      applying = applying
+        .then(() => applySet(state.set))
+        .finally(() => setApplyingCount((n) => Math.max(0, n - 1)));
     })
   );
 
@@ -826,6 +833,9 @@ export function createExtensionHost(
       liveRegistrations: registries.total(),
     }),
     registries: { rows: (kind) => registries.rows(kind) },
+    enablementPending: () =>
+      services.enablement.effectiveSet().status === 'pending' ||
+      applyingCount() > 0,
     ensureActive,
     deactivate: async (id, reason) => {
       if (reason === 'disabled') return disable(id, reason);
