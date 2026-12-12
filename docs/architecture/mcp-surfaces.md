@@ -58,16 +58,18 @@ names fail. Normal generation and the published tool surface stay unchanged.
 
 - `operations` connects each method to its grouped tool, differing hints,
   definition and statically reachable HTTP routes. Routes use service, verb
-  and default path. Repeated OpenAPI names appear in `duplicateOperationIds`.
+  and default path. The full report also includes `duplicateOperationIds`
+  for OpenAPI operation IDs repeated within a single service.
   A client route absent from the specifications appears in `missingRoutes`.
 - `definitions` uses snapshot-local file and offset keys relative to the SDK.
   SHA-256 covers declaration text including attached documentation. Identical
   text alone cannot identify a reusable compilation result.
 - The graph follows resolved TypeScript calls, including calls inside inline
   callbacks and alternative branches. It does not evaluate arguments, lazy
-  loaders, constructors, default parameters or dynamic dispatch. `boundaries` records calls outside the resolved
-  graph, including standard library calls. An empty route list proves nothing
-  about side effects.
-- `documentedHost` reads the extension interface comments and capability
-  vocabulary separately. Neither these declarations nor tool hints grant
-  access. Check the actual broker and service before relying on a policy.
+  loaders, constructors, default parameters or dynamic dispatch. The
+  `boundaries` list records calls outside the resolved graph, including
+  standard library calls. An empty route list proves nothing about effects.
+- The full report also includes `documentedHost`, which lists extension
+  interface comments as documented capability requirements. Neither these
+  declarations nor tool hints grant access. Check the actual broker and
+  service before relying on a policy.
