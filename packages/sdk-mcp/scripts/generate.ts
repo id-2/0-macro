@@ -28,6 +28,8 @@ import type {
   Schema,
 } from '../src/catalog';
 import { buildTools } from '../src/tools';
+import { capabilityIndex } from './capabilities';
+import { attachEffects, policyReport } from './policy';
 
 const sdkRoot = fileURLToPath(new URL('../../sdk/', import.meta.url));
 const outputPath = fileURLToPath(
@@ -922,28 +924,38 @@ const catalog: Catalog = {
 const entities = buildTools(catalog, 'entity');
 const methods = buildTools(catalog, 'method');
 
+const REPORT_CAPABILITIES = process.argv[2] === '--capabilities';
 const REPORT_EFFECTS = process.argv[2] === '--effects';
-if (REPORT_EFFECTS || process.argv[2] === '--capabilities') {
-  if (!REPORT_EFFECTS && process.argv.length > 4)
-    throw new Error('Expected at most one operation name');
-  if (REPORT_EFFECTS && program.getSyntacticDiagnostics().length)
-    throw new Error('Cannot report effects for invalid SDK syntax');
-  const { capabilityIndex } = await import('./capabilities');
-  const index = capabilityIndex(
-    sdkRoot,
-    checker,
-    declarations,
-    entities,
-    methods,
-    REPORT_EFFECTS ? undefined : process.argv[3]
-  );
+if (REPORT_CAPABILITIES && process.argv.length > 4)
+  throw new Error('Expected at most one operation name');
+if (!REPORT_CAPABILITIES && program.getSyntacticDiagnostics().length)
+  throw new Error('Cannot report effects for invalid SDK syntax');
+const SDK_INDEX = capabilityIndex(
+  sdkRoot,
+  checker,
+  declarations,
+  entities,
+  methods,
+  {
+    selected: REPORT_CAPABILITIES ? process.argv[3] : undefined,
+    sdkOnly: !REPORT_CAPABILITIES && !REPORT_EFFECTS,
+  }
+);
+if (REPORT_EFFECTS || REPORT_CAPABILITIES) {
   const report = REPORT_EFFECTS
     ? (await import('./effect-report')).effectReport(
         sdkRoot,
-        index,
+        SDK_INDEX,
         process.argv.slice(3)
       )
-    : index;
+    : SDK_INDEX;
+  await Bun.write(Bun.stdout, JSON.stringify(report, null, 2) + '\n');
+  process.exit(0);
+}
+
+attachEffects(operations, SDK_INDEX);
+if (process.argv[2] === '--policy') {
+  const report = policyReport(operations, process.argv.slice(3));
   await Bun.write(Bun.stdout, JSON.stringify(report, null, 2) + '\n');
   process.exit(0);
 }

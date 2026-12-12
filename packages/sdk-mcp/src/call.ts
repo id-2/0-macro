@@ -2,6 +2,7 @@ import { match, P } from 'ts-pattern';
 import type { Macro } from '../../sdk/src/macro';
 import { RoxApiError, RoxError } from '../../sdk/src/utils/unwrap';
 import type { Catalog, Operation, PathStep } from './catalog';
+import { observePolicy, type PolicyAssessment } from './policy';
 import { DEFAULT_MAX_ITEMS, MAX_ITEMS_INPUT } from './tools';
 import { HandleInput, type InputValidators } from './validate';
 
@@ -226,6 +227,8 @@ export async function runOperation(options: {
   catalog: Catalog;
   classes: HandleClasses;
   validators: InputValidators;
+  /** Opt in to hypothetical policy decisions on valid SDK inputs only. */
+  observePolicy?: (assessment: PolicyAssessment) => void;
 }): Promise<OperationResult> {
   const { operation, input, macro, catalog, classes, validators } = options;
   try {
@@ -239,6 +242,9 @@ export async function runOperation(options: {
           )
           .join('; ')
       );
+    if (options.observePolicy)
+      void observePolicy(operation, parsed.data, options.observePolicy);
+
     const values = asObject(
       mint(parsed.data, macro._client, classes, catalog),
       'input'

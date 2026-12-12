@@ -1,4 +1,12 @@
-import { Telemetry } from '@rox-one/observability';
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
+import {
+  CallToolRequestSchema,
+  ErrorCode,
+  ListToolsRequestSchema,
+  McpError,
+} from '@modelcontextprotocol/sdk/types.js';
+import { type Span, Telemetry } from '@rox-one/observability';
 import {
   buildTools,
   catalog,
@@ -13,14 +21,6 @@ import {
   type Tool,
   type ToolGrouping,
 } from '@rox-one/sdk-mcp';
-import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
-import {
-  CallToolRequestSchema,
-  ErrorCode,
-  ListToolsRequestSchema,
-  McpError,
-} from '@modelcontextprotocol/sdk/types.js';
 import { match } from 'ts-pattern';
 import { HOSTS, type ServiceName } from '../../../packages/sdk/src/config';
 import { Macro } from '../../../packages/sdk/src/macro';
@@ -141,12 +141,18 @@ function unauthorized(config: Config) {
   );
 }
 
+function traceToolCall(
+  run: (span: Pick<Span, 'setAttr'>) => Promise<OperationResult>
+) {
+  return Telemetry.span('mcp_chatgpt.tool_call', run);
+}
+
 /**
  * The Worker's request handler: protected-resource metadata, and the MCP
  * endpoint, a stateless Streamable HTTP server whose tools run the SDK as
  * the bearer token's user.
  */
-export function createHandler(config: Config) {
+export function createHandler(config: Config, withToolSpan = traceToolCall) {
   const tools = buildTools(catalog, config.TOOL_GROUPING);
   const toolsByName = new Map(tools.map((tool) => [tool.name, tool]));
   const listed = tools.map(
@@ -253,7 +259,7 @@ export function createHandler(config: Config) {
     args: Readonly<Record<string, unknown>>,
     token: string
   ): Promise<OperationResult> {
-    return Telemetry.span('mcp_chatgpt.tool_call', async (span) => {
+    return withToolSpan(async (span) => {
       span.setAttr('mcp.tool', tool.name);
       const selected = selectOperation(config.TOOL_GROUPING, tool, args);
       if (!selected) {
@@ -288,6 +294,17 @@ export function createHandler(config: Config) {
         catalog,
         classes: handleClasses,
         validators,
+        observePolicy:
+          config.EFFECT_POLICY_MODE === 'shadow'
+            ? ({ decision, reason, effects }) => {
+                span.setAttr('mcp.policy.mode', 'shadow');
+                span.setAttr('mcp.policy.version', '1');
+                span.setAttr('mcp.policy.decision', decision);
+                span.setAttr('mcp.policy.reason', reason);
+                if (effects.length)
+                  span.setAttr('mcp.policy.effects', effects.join(','));
+              }
+            : undefined,
       });
       // ChatGPT sees people as tokens, never their user ids or emails.
       let result: OperationResult;

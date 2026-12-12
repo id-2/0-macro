@@ -139,7 +139,7 @@ export function capabilityIndex(
   declarations: Map<string, ts.MethodDeclaration>,
   entityTools: Tool[],
   methodTools: Tool[],
-  selected?: string
+  { selected, sdkOnly }: { selected?: string; sdkOnly?: boolean } = {}
 ) {
   const groups = byOperation(entityTools);
   const methods = byOperation(methodTools);
@@ -192,6 +192,8 @@ export function capabilityIndex(
       routes: routes.filter((route) => referenced.has(route.key)),
     };
 
+  // Catalog generation never needs to read the extension SDK or web host.
+  if (sdkOnly) return { ...graph, routes, duplicateOperationIds };
   const extension = join(sdkRoot, '../extension-sdk/src');
   const documentedHost = hostData(
     readFileSync(join(extension, 'index.ts'), 'utf8'),
