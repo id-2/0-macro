@@ -18,7 +18,7 @@ use crate::{
 };
 
 /// Maximum handle reservation attempts per key per minute.
-const HANDLE_RESERVATIONS_PER_MINUTE: u64 = 20;
+const HANDLE_RESERVATIONS_PER_MINUTE: u64 = 60;
 
 /// Fallback rate-limit subject used when neither proxy IP headers nor a valid
 /// server-issued `__Host-rox-reg-session` cookie is present.

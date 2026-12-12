@@ -22,7 +22,7 @@ impl LoginCodeAttempts for Counters {
 }
 
 #[tokio::test]
-async fn the_minute_limit_admits_five_attempts() {
+async fn the_minute_limit_admits_configured_attempts() {
     let counters = Counters::default();
     for _ in 0..RATE_LIMIT_CONFIG.login_code.0 {
         assert_eq!(admit(&counters, "alice@example.com").await, Ok(()));

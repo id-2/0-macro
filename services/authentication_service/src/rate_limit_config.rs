@@ -18,18 +18,18 @@ pub struct RateLimitConfig {
 }
 
 pub static RATE_LIMIT_CONFIG: RateLimitConfig = RateLimitConfig {
-    passwordless: (1, 30),           // 1 attempt per 30 seconds
-    passwordless_daily: (20, 86400), // 20 attempts per day
-    login_code: (5, 60),
-    login_code_daily: (100, 86400),
+    passwordless: (10, 60),           // 10 email code requests per minute
+    passwordless_daily: (200, 86400), // 200 per day
+    login_code: (30, 60),             // 30 verification attempts per minute
+    login_code_daily: (500, 86400),
     // sso: (5, 300),
-    verify_email_minute: (5, 60),
-    verify_email_daily: (5, 86400),
+    verify_email_minute: (20, 60),
+    verify_email_daily: (100, 86400),
 
-    merge_email_minute: (5, 60),
-    merge_email_daily: (5, 86400),
+    merge_email_minute: (20, 60),
+    merge_email_daily: (100, 86400),
 
-    create_user_hourly: (50, 3600),
+    create_user_hourly: (200, 3600),
     // 100 attempts per hour per IP. Mobile carriers put thousands of phones
     // behind one CGNAT address, so a low cap here rejects real visitors on the
     // marketing site's mobile signup form rather than abusers. Abuse stays

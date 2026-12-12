@@ -197,6 +197,10 @@ describe('email sign-in', () => {
     click('Use this address');
     await typeCode('919513');
     await screen.findByRole('button', { name: 'Add passkey' });
+    const passkeyBackBtn = screen.getByRole('button', { name: 'Back' });
+    expect(passkeyBackBtn.className).toContain('border-0');
+    expect(passkeyBackBtn.className).toContain('bg-transparent');
+    expect(document.body.textContent ?? '').not.toMatch(/[А-Яа-яЁё]/);
     click('Add passkey');
     await screen.findByTestId('signed-in');
     expect(screen.getByTestId('signed-in').textContent).toBe(
@@ -309,9 +313,9 @@ describe('email sign-in', () => {
     click('Continue');
     await screen.findByText('returning@example.com');
     expect(
-      screen.getByRole('button', { name: /Resend \(45s\)/ })
+      screen.getByRole('button', { name: /Resend \(15s\)/ })
     ).toHaveProperty('disabled', true);
-    await vi.advanceTimersByTimeAsync(45_000);
+    await vi.advanceTimersByTimeAsync(15_000);
     click('Resend');
     await waitFor(() =>
       expect(

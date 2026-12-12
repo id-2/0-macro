@@ -163,6 +163,38 @@ const PASSKEY_MISSING = 'No passkey was created.';
 const PASSKEY_UNREACHABLE =
   'Could not reach Rox. Please check your connection and try again.';
 
+/**
+ * Maps raw passkey endpoint responses into calm, actionable English copy so
+ * low-level strings like "rate limit exceeded" never appear directly in the UI.
+ */
+export function formatPasskeyError(raw: string, status?: number): string {
+  const normalized = raw.trim().toLowerCase();
+  if (status === 429 || /rate[\s_-]?limit|too\s+many/i.test(normalized)) {
+    return 'Too many attempts right now. Please wait a moment and try again.';
+  }
+  if (
+    status === 401 ||
+    /registration session expired|session expired|session required/i.test(
+      normalized
+    )
+  ) {
+    return 'Your sign-in session expired. Go back to request a fresh code.';
+  }
+  if (/challenge expired|challenge mismatch/i.test(normalized)) {
+    return 'The verification prompt expired. Tap the button to try again.';
+  }
+  if (/credential already registered/i.test(normalized)) {
+    return 'This passkey is already saved to your account.';
+  }
+  if (/origin mismatch|rpidhash mismatch/i.test(normalized)) {
+    return 'Passkey domain mismatch. Reload the page and try again.';
+  }
+  if (/account is inactive/i.test(normalized)) {
+    return 'This account is currently inactive.';
+  }
+  return 'Could not complete passkey verification. Please try again.';
+}
+
 function bytesFromBase64Url(value: string): Uint8Array<ArrayBuffer> {
   const padded = value.replace(/-/g, '+').replace(/_/g, '/');
   const pad =
@@ -200,8 +232,11 @@ async function postPasskey(
   ).catch(() => undefined);
   if (!response) return { ok: false, message: PASSKEY_UNREACHABLE };
   if (!response.ok) {
-    const message = (await response.text()).trim();
-    return { ok: false, message: message || PASSKEY_UNREACHABLE };
+    const message = await response.text();
+    return {
+      ok: false,
+      message: formatPasskeyError(message, response.status),
+    };
   }
   return { ok: true };
 }
@@ -219,23 +254,30 @@ async function issuedChallenge(
     }
   | { message: string }
 > {
-  const response = await platformFetch(
-    `${SERVER_HOSTS['auth-service']}/login/passwordless/passkey/challenge`,
-    {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email,
-        ceremony,
-        ...(attemptId && { attempt_id: attemptId }),
-      }),
-    }
-  ).catch(() => undefined);
+  const fetchChallenge = () =>
+    platformFetch(
+      `${SERVER_HOSTS['auth-service']}/login/passwordless/passkey/challenge`,
+      {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email,
+          ceremony,
+          ...(attemptId && { attempt_id: attemptId }),
+        }),
+      }
+    ).catch(() => undefined);
+
+  let response = await fetchChallenge();
+  if (!response || response.status >= 500) {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    response = await fetchChallenge();
+  }
   if (!response) return { message: PASSKEY_UNREACHABLE };
   if (!response.ok) {
-    const message = (await response.text()).trim();
-    return { message: message || PASSKEY_UNREACHABLE };
+    const message = await response.text();
+    return { message: formatPasskeyError(message, response.status) };
   }
   const body = (await response.json().catch(() => undefined)) as
     | {

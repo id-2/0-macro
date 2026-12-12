@@ -5,6 +5,7 @@ import type {
   PasskeyLookup,
   VerifyCodeResult,
 } from '../context/auth-context';
+import { formatPasskeyError } from '../queries/auth-requests';
 import {
   createEmailLogin,
   formatSendError,
@@ -250,4 +251,22 @@ it('maps auth error payloads to human-readable English on the start screen witho
   } finally {
     debugSpy.mockRestore();
   }
+});
+
+it('humanizes raw passkey error payloads without leaking rate limit internals', () => {
+  const rateLimitMsg = formatPasskeyError('rate limit exceeded', 429);
+  expect(rateLimitMsg).toBe(
+    'Too many attempts right now. Please wait a moment and try again.'
+  );
+  expect(rateLimitMsg).not.toBe('rate limit exceeded');
+
+  expect(formatPasskeyError('registration session expired', 401)).toBe(
+    'Your sign-in session expired. Go back to request a fresh code.'
+  );
+  expect(formatPasskeyError('challenge expired', 400)).toBe(
+    'The verification prompt expired. Tap the button to try again.'
+  );
+  expect(formatPasskeyError('{"error":"unexpected db failure"}', 500)).toBe(
+    'Could not complete passkey verification. Please try again.'
+  );
 });
