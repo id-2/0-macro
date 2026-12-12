@@ -86,6 +86,7 @@ import {
   FormRespondRoutePage,
   ForYouRouteView,
   HomeEntityDetailRouteView,
+  KbRouteView,
   MailRouteView,
   MeetingRouter,
   NotFound,
@@ -191,6 +192,7 @@ import {
   internalInviteLinksRoute,
   internalSystemStatusRoute,
   inviteRoute,
+  kbRoute,
   legacyContentRoute,
   licenseRoute,
   loginPopupSuccessRoute,
@@ -474,6 +476,7 @@ export function appRouteElements(): JSX.Element {
           component={PasswordsRouteView}
           loading={PasswordsViewSkeleton}
         />
+        <Route definition={kbRoute} component={KbRouteView} />
         <Route definition={extensionsRoute} component={ExtensionsRouteView} />
         <Route definition={extensionViewRoute} component={ExtensionRouteView} />
         <Route

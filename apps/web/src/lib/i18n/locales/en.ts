@@ -98,6 +98,7 @@ import extensions from './en/extensions';
 import githubConnect from './en/github-connect';
 import imap from './en/imap';
 import importJobs from './en/import-jobs';
+import kb from './en/kb';
 import localRuntime from './en/local-runtime';
 import markdownEditor from './en/markdown-editor';
 import messageActions from './en/message-actions';
@@ -244,6 +245,7 @@ export default {
   githubConnect,
   imap,
   importJobs,
+  kb,
   localRuntime,
   markdownEditor,
   messageActions,

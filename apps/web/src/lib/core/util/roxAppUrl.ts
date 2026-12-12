@@ -53,15 +53,45 @@ type InternalAppLink = {
 };
 
 /**
- * Parses an absolute URL pointing at the Macro web app (e.g.
- * `https://rox.one/app/channel/<id>?message=<id>`) into a router path, query
- * and fragment; a booking receipt link keeps its private token in the fragment.
- * Returns null for anything that is not a Macro `/app` URL.
+ * Parses a canonical `rox://kb/<document_id>` item link into its document ID.
+ * Explicitly rejects unsupported schemes (`x-devonthink*`, `x-rox://`, etc.).
+ */
+export function parseKbItemLink(url: string): string | null {
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  const lower = trimmed.toLowerCase();
+  if (lower.startsWith('x-devonthink') || lower.startsWith('x-rox://')) {
+    return null;
+  }
+  if (!lower.startsWith('rox://kb/')) {
+    return null;
+  }
+  const rest = trimmed.slice('rox://kb/'.length);
+  const id = rest.split(/[?#]/)[0]?.trim() ?? '';
+  if (!id || id.includes('/')) {
+    return null;
+  }
+  return id;
+}
+
+/**
+ * Parses an absolute URL pointing at the Rox web app (e.g.
+ * `https://rox.one/app/channel/<id>?message=<id>` or `rox://kb/<id>`) into a
+ * router path, query and fragment; a booking receipt link keeps its private
+ * token in the fragment. Returns null for anything that is not a recognized
+ * Rox link or uses a rejected scheme.
  *
  * The `/app` prefix is stripped because the Tauri router uses `/` as its
  * base (mirrors `RoxScheme::from_url` on the Rust side).
  */
 export function parseInternalAppLink(url: string): InternalAppLink | null {
+  const kbRecordId = parseKbItemLink(url);
+  if (kbRecordId !== null) {
+    return {
+      path: '/kb',
+      query: `record=${encodeURIComponent(kbRecordId)}`,
+    };
+  }
   let parsed: URL;
   try {
     parsed = new URL(url);

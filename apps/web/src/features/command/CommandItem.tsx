@@ -2,16 +2,23 @@ import { t } from '@app/lib/i18n';
 import { UserIcon } from '@core/component/UserIcon';
 import { hasValidHotkey } from '@core/hotkey/utils';
 import { getShownEmailFor } from '@core/user';
+import { fireAndForget } from '@core/util/fireAndForget';
 import { type CrmContactEntity, Entity, type EntityData } from '@entity';
+import CopyIcon from '@icon/system/regular/copy.svg';
 import ProjectIcon from '@icon/system/regular/cube.svg';
+import FolderSimpleIcon from '@icon/system/regular/folder-simple.svg';
 import SearchIcon from '@icon/system/regular/magnifying-glass.svg';
 import PlusIcon from '@icon/system/regular/plus.svg';
 import WideStar from '@icon/system/regular/sparkle.svg';
 import Terminal from '@icon/system/regular/terminal.svg?component-solid';
+import BooksIcon from '@phosphor/books.svg';
 import { enqueueDocumentWakeup, isWakeableDocument } from '@queries/preview';
-import { CommandMenuListItem, Hotkey } from '@ui';
+import { useNavigate } from '@solidjs/router';
+import { Badge, Button, CommandMenuListItem, Hotkey } from '@ui';
 import { createEffect, For, Match, Show, Switch } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
+import { buildKbOpenPath, copyKbUriToClipboard } from './kb-items';
+import { CommandState } from './state';
 import type { DisplayHotkeyStep } from './types';
 import {
   type AskAiItem,
@@ -19,6 +26,8 @@ import {
   isAskAiItem,
   isCommandItem,
   isEntityItem,
+  isKbCommandItem,
+  isKbUriItem,
   isSearchItem,
   isUserItem,
   type SearchItem,
@@ -225,8 +234,84 @@ function AskAiDisplay(props: { item: AskAiItem }) {
 }
 
 export function ItemDisplay(props: { item: CommandMenuItem }) {
+  const navigate = useNavigate();
+
   return (
     <Switch>
+      <Match when={isKbUriItem(props.item) && props.item}>
+        {(item) => (
+          <div class="flex flex-1 min-w-0 items-center gap-2">
+            <BooksIcon class="size-4 text-ink-muted shrink-0" />
+            <span class="truncate">
+              {item().rejected
+                ? t('commandMenu.kbUnsupportedItemLink')
+                : t('commandMenu.kbOpenItemLink', { uri: item().uri })}
+            </span>
+            <Badge size="sm" variant={item().rejected ? 'outline' : 'accent'}>
+              {t('commandMenu.kbBadge')}
+            </Badge>
+          </div>
+        )}
+      </Match>
+      <Match when={isKbCommandItem(props.item) && props.item}>
+        {(item) => (
+          <div class="flex flex-1 min-w-0 items-center gap-2">
+            <BooksIcon class="size-4 text-ink-muted shrink-0" />
+            <div class="flex min-w-0 flex-1 items-center gap-1.5">
+              <span class="truncate text-ink">{item().name}</span>
+              <Show when={item().groupName}>
+                {(grp) => (
+                  <span class="truncate text-xs text-ink-muted">{grp()}</span>
+                )}
+              </Show>
+              <Badge size="sm" variant="secondary">
+                {item().fileType.toUpperCase()}
+              </Badge>
+              <span class="text-[11px] tabular-nums text-ink-extra-muted">
+                {item().rank.toFixed(2)}
+              </span>
+            </div>
+            <div class="ml-auto flex shrink-0 items-center gap-1">
+              <Show when={item().groupId}>
+                <Button
+                  size="icon-xs"
+                  variant="ghost"
+                  aria-label={t('commandMenu.kbRevealInGroup')}
+                  data-testid={`cmdk-kb-reveal-${item().recordId}`}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    CommandState.close();
+                    CommandState.setQuery('');
+                    navigate(
+                      buildKbOpenPath({
+                        recordId: item().recordId,
+                        groupId: item().groupId,
+                        revealGroup: true,
+                      })
+                    );
+                  }}
+                >
+                  <FolderSimpleIcon class="size-3.5" />
+                </Button>
+              </Show>
+              <Button
+                size="icon-xs"
+                variant="ghost"
+                aria-label={t('commandMenu.kbCopyItemLink')}
+                data-testid={`cmdk-kb-copy-${item().recordId}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  fireAndForget(copyKbUriToClipboard(item().uri), 'kb');
+                }}
+              >
+                <CopyIcon class="size-3.5" />
+              </Button>
+            </div>
+          </div>
+        )}
+      </Match>
       <Match
         when={
           isEntityItem(props.item) &&

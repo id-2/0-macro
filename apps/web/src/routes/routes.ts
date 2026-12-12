@@ -657,6 +657,13 @@ export const passwordsRoute = defineRoute({
   claim: () => ({ namespace: 'component', id: 'passwords' }),
 });
 
+export const kbRoute = defineRoute({
+  id: 'view-kb',
+  path: 'kb',
+  search: ['record', 'database', 'group', 'smartGroup'],
+  claim: () => ({ namespace: 'component', id: 'kb' }),
+});
+
 // Closed to agents in v0.1 (lead decision 15): no `info: OPEN_TO_AGENTS`, so an
 // agent cannot navigate a person's pane to install or grant anything.
 export const extensionsRoute = defineRoute({

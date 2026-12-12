@@ -36,6 +36,8 @@ function displayName(item: CommandMenuItem): string {
       { kind: 'search' },
       { kind: 'ask-ai' },
       { kind: 'new-project' },
+      { kind: 'kb-record' },
+      { kind: 'kb-uri' },
       (row) => row.searchText
     )
     .exhaustive();
@@ -380,6 +382,9 @@ export function rankCommandSearchItems<T extends CommandMenuItem>(
   // Match quality decides next. Among equally good matches, teammates and
   // conversations with them lead, then other Macro users and DMs, then
   // documents and channels.
+  const kbScore = (item: CommandMenuItem): number =>
+    item.kind === 'kb-record' ? item.rank : -1;
+
   const scored = search(eligible, query)
     .map((result) => {
       const nameMatchRank =
@@ -406,6 +411,7 @@ export function rankCommandSearchItems<T extends CommandMenuItem>(
     .sort(
       (left, right) =>
         right.group - left.group ||
+        kbScore(right.item) - kbScore(left.item) ||
         right.nameMatchRank - left.nameMatchRank ||
         Number(left.stranger) - Number(right.stranger) ||
         Number(withTeammate(right.item)) - Number(withTeammate(left.item)) ||
@@ -443,6 +449,8 @@ export function rankCommandSearchItems<T extends CommandMenuItem>(
   };
   const preserved = (item: CommandMenuItem) =>
     options.preservedIds?.has(item.id) ||
+    item.kind === 'kb-record' ||
+    item.kind === 'kb-uri' ||
     (options.preserveAdditionalEntityMatches && item.kind === 'entity');
   // Cache search accepts broader subsequences than the menu's fuzzy matcher.
   // Keep these additional matches reachable after the regular ranked results,

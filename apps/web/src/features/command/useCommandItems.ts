@@ -18,6 +18,7 @@ import { startsWordsOf } from '@core/util/name-match-score';
 import type { CrmContactEntity } from '@entity';
 import { type Accessor, createMemo } from 'solid-js';
 import { channelNameQuery } from './core/channel-name-query';
+import { type KbCommandMenuItem, useKbCommandItems } from './kb-items';
 import {
   type CreateProjectCommandItem,
   newProjectCommand,
@@ -75,7 +76,8 @@ type CommandMenuItem =
   | CommandItem
   | SearchItem
   | AskAiItem
-  | CreateProjectCommandItem;
+  | CreateProjectCommandItem
+  | KbCommandMenuItem;
 
 export type PaginationControls = {
   windowKey?: Accessor<string | undefined>;
@@ -111,6 +113,18 @@ function isSearchItem(item: CommandMenuItem): item is SearchItem {
 
 function isAskAiItem(item: CommandMenuItem): item is AskAiItem {
   return item.kind === 'ask-ai';
+}
+
+function isKbCommandItem(
+  item: CommandMenuItem
+): item is Extract<KbCommandMenuItem, { kind: 'kb-record' }> {
+  return item.kind === 'kb-record';
+}
+
+function isKbUriItem(
+  item: CommandMenuItem
+): item is Extract<KbCommandMenuItem, { kind: 'kb-uri' }> {
+  return item.kind === 'kb-uri';
 }
 
 /** Categories that surface a "Search for [query]" row in the command menu */
@@ -398,6 +412,10 @@ export function useCommandItems(
     contactDiscovery: options?.contactDiscovery,
     serviceSearch: options?.serviceSearch,
   });
+  const kbSearchEnabled = () =>
+    entityEnabled() &&
+    (categoryFilter() === 'all' || categoryFilter() === 'documents');
+  const kbSearch = useKbCommandItems(query, kbSearchEnabled);
   const categoryItems = (): CommandMenuItem[] => {
     if (
       commandScopeCommands().length > 0 ||
@@ -406,15 +424,19 @@ export function useCommandItems(
     )
       return commands();
     if (listCategory() === 'all')
-      return entities.withDiscovery(
-        mergeSortedArrays<CommandMenuItem>(
-          entities.cachedItems(),
-          commands(),
-          (a, b) => b.sortTimestamp - a.sortTimestamp
-        )
-      );
+      return [
+        ...kbSearch.items(),
+        ...entities.withDiscovery(
+          mergeSortedArrays<CommandMenuItem>(
+            entities.cachedItems(),
+            commands(),
+            (a, b) => b.sortTimestamp - a.sortTimestamp
+          )
+        ),
+      ];
     const items = entities.items();
     return [
+      ...(categoryFilter() === 'documents' ? kbSearch.items() : []),
       ...items,
       ...(listCategory() === 'projects' ? [newProjectCommand] : []),
     ];
@@ -484,11 +506,20 @@ export function useCommandItems(
   return {
     items: filteredItems,
     isLoadingEntities: entities.isLoadingEntities,
-    isSearchingEntities: entities.isSearchingEntities,
+    isSearchingEntities: () =>
+      entities.isSearchingEntities() || kbSearch.isSearching(),
     isSettling: entities.isSettling,
     pagination: entities.pagination,
   };
 }
 
 export type { AskAiItem, CommandMenuItem, SearchItem, UserItem };
-export { isAskAiItem, isCommandItem, isEntityItem, isSearchItem, isUserItem };
+export {
+  isAskAiItem,
+  isCommandItem,
+  isEntityItem,
+  isKbCommandItem,
+  isKbUriItem,
+  isSearchItem,
+  isUserItem,
+};

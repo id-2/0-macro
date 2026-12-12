@@ -1,6 +1,7 @@
 export default {
   // Destinations
   home: 'Home',
+  kb: 'Knowledge Base',
   notifications: 'Notifications',
   search: 'Search',
   drive: 'Drive',

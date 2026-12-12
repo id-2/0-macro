@@ -1,0 +1,394 @@
+import { t } from '@app/lib/i18n';
+import { fireAndForget } from '@core/util/fireAndForget';
+import type { InboxState } from '@service-storage/generated/schemas/inboxState';
+import { Button, Dialog, Input } from '@ui';
+import { createEffect, createSignal, For, Match, Switch } from 'solid-js';
+import { useKb } from '../context/KbContext';
+import { parseCommaList } from '../core/file-capture';
+import {
+  useCreateKbDatabaseMutation,
+  useCreateKbGroupMutation,
+  useCreateKbRecordMutation,
+  useCreateKbSmartGroupMutation,
+  useUpdateKbSmartGroupMutation,
+} from '../queries/use-kb';
+
+export function KbDialogs() {
+  const kb = useKb();
+
+  const createDb = useCreateKbDatabaseMutation();
+  const createGroup = useCreateKbGroupMutation();
+  const createRecord = useCreateKbRecordMutation();
+  const createSmartGroup = useCreateKbSmartGroupMutation();
+  const updateSmartGroup = useUpdateKbSmartGroupMutation();
+
+  const [dbName, setDbName] = createSignal('');
+  const [dbDesc, setDbDesc] = createSignal('');
+  const [groupName, setGroupName] = createSignal('');
+  const [capTitle, setCapTitle] = createSignal('');
+  const [capUrl, setCapUrl] = createSignal('');
+  const [capFormat, setCapFormat] = createSignal<'md' | 'html' | 'eml' | 'txt'>(
+    'md'
+  );
+  const [capContent, setCapContent] = createSignal('');
+  const [capTags, setCapTags] = createSignal('');
+
+  const [sgName, setSgName] = createSignal('');
+  const [sgQuery, setSgQuery] = createSignal('');
+  const [sgTags, setSgTags] = createSignal('');
+  const [sgTypes, setSgTypes] = createSignal('');
+  const [sgState, setSgState] = createSignal<InboxState | ''>('');
+
+  createEffect(() => {
+    const state = kb.dialog();
+    if (state.kind === 'new-smart-group') {
+      setSgName('');
+      setSgQuery('');
+      setSgTags('');
+      setSgTypes('');
+      setSgState('');
+    } else if (state.kind === 'edit-smart-group') {
+      const pred = state.smartGroup.config.predicate;
+      setSgName(state.smartGroup.name);
+      setSgQuery(pred?.query ?? '');
+      setSgTags((pred?.tagNames ?? []).join(', '));
+      setSgTypes((pred?.fileTypes ?? []).join(', '));
+      setSgState(pred?.inboxState ?? '');
+    }
+  });
+
+  const close = () => kb.setDialog({ kind: 'closed' });
+
+  const submitCreateDatabase = async () => {
+    const name = dbName().trim();
+    if (!name) return;
+    const created = await createDb.mutateAsync({
+      name,
+      description: dbDesc().trim(),
+    });
+    kb.selectScope({ kind: 'database', databaseId: created.id });
+    setDbName('');
+    setDbDesc('');
+    close();
+  };
+
+  const submitCreateGroup = async (databaseId: string) => {
+    const name = groupName().trim();
+    if (!name) return;
+    const created = await createGroup.mutateAsync({ databaseId, name });
+    kb.selectScope({
+      kind: 'group',
+      groupId: created.projectId,
+      databaseId: created.kbDatabaseId,
+    });
+    setGroupName('');
+    close();
+  };
+
+  const submitCapture = async () => {
+    const format = capFormat();
+    const body = capContent();
+    const tags = parseCommaList(capTags());
+    const created = await createRecord.mutateAsync({
+      title: capTitle().trim() || undefined,
+      fileType: format,
+      databaseId: kb.activeDatabaseId() ?? null,
+      groupId: kb.activeGroupId() ?? null,
+      sourceUrl: capUrl().trim() || null,
+      captureSource: capUrl().trim() ? 'web_clipper' : 'quick_capture',
+      content: format === 'md' || format === 'txt' ? body : null,
+      html: format === 'html' ? body : null,
+      rawEml: format === 'eml' ? body : null,
+      tags,
+    });
+    kb.selectRecord(created.id);
+    setCapTitle('');
+    setCapUrl('');
+    setCapContent('');
+    setCapTags('');
+    close();
+  };
+
+  const submitSmartGroup = async () => {
+    const name = sgName().trim();
+    if (!name) return;
+    const predicate = {
+      query: sgQuery().trim() || null,
+      tagNames: parseCommaList(sgTags()),
+      fileTypes: parseCommaList(sgTypes()),
+      inboxState: sgState() || null,
+    };
+    const current = kb.dialog();
+    if (current.kind === 'edit-smart-group') {
+      await updateSmartGroup.mutateAsync({
+        id: current.smartGroup.id,
+        body: { name, predicate },
+      });
+      close();
+      return;
+    }
+    const created = await createSmartGroup.mutateAsync({
+      name,
+      predicate,
+      sort: 'rank',
+      sortDirection: 'desc',
+    });
+    kb.selectScope({ kind: 'smartGroup', smartGroupId: created.id });
+    close();
+  };
+
+  return (
+    <Dialog
+      open={kb.dialog().kind !== 'closed'}
+      onOpenChange={(open) => {
+        if (!open) close();
+      }}
+    >
+      <div class="w-full max-w-md rounded-xl border border-edge bg-surface p-5 shadow-lg">
+        <Switch>
+          <Match when={kb.dialog().kind === 'new-database'}>
+            <form
+              class="flex flex-col gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                fireAndForget(submitCreateDatabase(), 'kb');
+              }}
+            >
+              <h2 class="text-sm font-semibold text-ink">
+                {t('kb.dialogCreateDatabaseTitle')}
+              </h2>
+              <label class="text-xs text-ink-muted">
+                {t('kb.dialogDatabaseNameLabel')}
+                <Input
+                  class="mt-1"
+                  value={dbName()}
+                  placeholder={t('kb.dialogDatabaseNamePlaceholder')}
+                  data-testid="kb-dialog-db-name"
+                  onInput={(e) => setDbName(e.currentTarget.value)}
+                />
+              </label>
+              <label class="text-xs text-ink-muted">
+                {t('kb.dialogDatabaseDescriptionLabel')}
+                <Input
+                  class="mt-1"
+                  value={dbDesc()}
+                  placeholder={t('kb.dialogDatabaseDescriptionPlaceholder')}
+                  onInput={(e) => setDbDesc(e.currentTarget.value)}
+                />
+              </label>
+              <div class="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="ghost" onClick={close}>
+                  {t('kb.actionCancel')}
+                </Button>
+                <Button type="submit" data-testid="kb-dialog-db-submit">
+                  {t('kb.actionCreate')}
+                </Button>
+              </div>
+            </form>
+          </Match>
+
+          <Match when={kb.dialog().kind === 'new-group'}>
+            <form
+              class="flex flex-col gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const current = kb.dialog();
+                if (current.kind !== 'new-group') return;
+                fireAndForget(submitCreateGroup(current.databaseId), 'kb');
+              }}
+            >
+              <h2 class="text-sm font-semibold text-ink">
+                {t('kb.dialogCreateGroupTitle')}
+              </h2>
+              <label class="text-xs text-ink-muted">
+                {t('kb.dialogGroupNameLabel')}
+                <Input
+                  class="mt-1"
+                  value={groupName()}
+                  placeholder={t('kb.dialogGroupNamePlaceholder')}
+                  data-testid="kb-dialog-group-name"
+                  onInput={(e) => setGroupName(e.currentTarget.value)}
+                />
+              </label>
+              <div class="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="ghost" onClick={close}>
+                  {t('kb.actionCancel')}
+                </Button>
+                <Button type="submit" data-testid="kb-dialog-group-submit">
+                  {t('kb.actionCreate')}
+                </Button>
+              </div>
+            </form>
+          </Match>
+
+          <Match when={kb.dialog().kind === 'quick-capture'}>
+            <form
+              class="flex flex-col gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                fireAndForget(submitCapture(), 'kb');
+              }}
+            >
+              <h2 class="text-sm font-semibold text-ink">
+                {t('kb.dialogCaptureTitle')}
+              </h2>
+              <label class="text-xs text-ink-muted">
+                {t('kb.dialogCaptureTitleLabel')}
+                <Input
+                  class="mt-1"
+                  value={capTitle()}
+                  placeholder={t('kb.dialogCaptureTitlePlaceholder')}
+                  data-testid="kb-dialog-capture-title"
+                  onInput={(e) => setCapTitle(e.currentTarget.value)}
+                />
+              </label>
+              <div class="flex flex-wrap gap-1.5">
+                <For each={['md', 'html', 'eml', 'txt'] as const}>
+                  {(fmt) => (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant={capFormat() === fmt ? 'primary' : 'secondary'}
+                      onClick={() => setCapFormat(fmt)}
+                    >
+                      {fmt.toUpperCase()}
+                    </Button>
+                  )}
+                </For>
+              </div>
+              <label class="text-xs text-ink-muted">
+                {t('kb.dialogCaptureSourceUrlLabel')}
+                <Input
+                  class="mt-1"
+                  value={capUrl()}
+                  placeholder={t('kb.dialogCaptureSourceUrlPlaceholder')}
+                  onInput={(e) => setCapUrl(e.currentTarget.value)}
+                />
+              </label>
+              <label class="text-xs text-ink-muted">
+                {t('kb.dialogCaptureContentLabel')}
+                <textarea
+                  rows={5}
+                  value={capContent()}
+                  placeholder={t('kb.dialogCaptureContentPlaceholder')}
+                  data-testid="kb-dialog-capture-content"
+                  onInput={(e) => setCapContent(e.currentTarget.value)}
+                  class="mt-1 w-full rounded-md border border-edge bg-surface px-2.5 py-2 text-xs text-ink outline-none focus:ring-2 focus:ring-accent"
+                />
+              </label>
+              <label class="text-xs text-ink-muted">
+                {t('kb.dialogCaptureTagsLabel')}
+                <Input
+                  class="mt-1"
+                  value={capTags()}
+                  placeholder={t('kb.dialogCaptureTagsPlaceholder')}
+                  onInput={(e) => setCapTags(e.currentTarget.value)}
+                />
+              </label>
+              <div class="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="ghost" onClick={close}>
+                  {t('kb.actionCancel')}
+                </Button>
+                <Button type="submit" data-testid="kb-dialog-capture-submit">
+                  {t('kb.actionCapture')}
+                </Button>
+              </div>
+            </form>
+          </Match>
+
+          <Match
+            when={
+              kb.dialog().kind === 'new-smart-group' ||
+              kb.dialog().kind === 'edit-smart-group'
+            }
+          >
+            <form
+              class="flex flex-col gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                fireAndForget(submitSmartGroup(), 'kb');
+              }}
+            >
+              <h2 class="text-sm font-semibold text-ink">
+                {kb.dialog().kind === 'edit-smart-group'
+                  ? t('kb.dialogSmartGroupEditTitle')
+                  : t('kb.dialogSmartGroupCreateTitle')}
+              </h2>
+              <label class="text-xs text-ink-muted">
+                {t('kb.dialogSmartGroupNameLabel')}
+                <Input
+                  class="mt-1"
+                  value={sgName()}
+                  placeholder={t('kb.dialogSmartGroupNamePlaceholder')}
+                  data-testid="kb-dialog-sg-name"
+                  onInput={(e) => setSgName(e.currentTarget.value)}
+                />
+              </label>
+              <label class="text-xs text-ink-muted">
+                {t('kb.dialogSmartGroupQueryLabel')}
+                <Input
+                  class="mt-1"
+                  value={sgQuery()}
+                  placeholder={t('kb.dialogSmartGroupQueryPlaceholder')}
+                  data-testid="kb-dialog-sg-query"
+                  onInput={(e) => setSgQuery(e.currentTarget.value)}
+                />
+              </label>
+              <label class="text-xs text-ink-muted">
+                {t('kb.dialogSmartGroupTagsLabel')}
+                <Input
+                  class="mt-1"
+                  value={sgTags()}
+                  placeholder={t('kb.dialogSmartGroupTagsPlaceholder')}
+                  data-testid="kb-dialog-sg-tags"
+                  onInput={(e) => setSgTags(e.currentTarget.value)}
+                />
+              </label>
+              <label class="text-xs text-ink-muted">
+                {t('kb.dialogSmartGroupFileTypesLabel')}
+                <Input
+                  class="mt-1"
+                  value={sgTypes()}
+                  placeholder={t('kb.dialogSmartGroupFileTypesPlaceholder')}
+                  data-testid="kb-dialog-sg-types"
+                  onInput={(e) => setSgTypes(e.currentTarget.value)}
+                />
+              </label>
+              <div class="flex flex-wrap gap-1.5">
+                <For
+                  each={
+                    [
+                      ['', t('kb.dialogAnyState')],
+                      ['inbox', t('kb.dialogStateInbox')],
+                      ['filed', t('kb.dialogStateFiled')],
+                      ['archived', t('kb.dialogStateArchived')],
+                    ] as const
+                  }
+                >
+                  {([value, label]) => (
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant={sgState() === value ? 'primary' : 'secondary'}
+                      onClick={() => setSgState(value)}
+                    >
+                      {label}
+                    </Button>
+                  )}
+                </For>
+              </div>
+              <div class="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="ghost" onClick={close}>
+                  {t('kb.actionCancel')}
+                </Button>
+                <Button type="submit" data-testid="kb-dialog-sg-submit">
+                  {t('kb.actionSave')}
+                </Button>
+              </div>
+            </form>
+          </Match>
+        </Switch>
+      </div>
+    </Dialog>
+  );
+}

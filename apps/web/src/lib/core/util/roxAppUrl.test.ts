@@ -1,6 +1,6 @@
 import { isTauri } from '@core/util/platform';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parseInternalAppLink } from './roxAppUrl';
+import { parseInternalAppLink, parseKbItemLink } from './roxAppUrl';
 
 vi.mock('@core/util/platform', () => ({
   isTauri: vi.fn(() => false),
@@ -74,12 +74,10 @@ describe('parseInternalAppLink', () => {
 
   it('accepts prod macro links under Tauri', () => {
     vi.mocked(isTauri).mockReturnValue(true);
-    expect(parseInternalAppLink('https://rox.one/app/component/abc')).toEqual(
-      {
-        path: '/component/abc',
-        query: '',
-      }
-    );
+    expect(parseInternalAppLink('https://rox.one/app/component/abc')).toEqual({
+      path: '/component/abc',
+      query: '',
+    });
   });
 
   it('accepts staging macro links under Tauri', () => {
@@ -102,9 +100,9 @@ describe('parseInternalAppLink', () => {
       value: { hostname: 'tauri.localhost' },
     });
     try {
-      expect(
-        parseInternalAppLink('https://rox.one/app/component/abc')
-      ).toEqual({ path: '/component/abc', query: '' });
+      expect(parseInternalAppLink('https://rox.one/app/component/abc')).toEqual(
+        { path: '/component/abc', query: '' }
+      );
     } finally {
       Object.defineProperty(window, 'location', {
         configurable: true,
@@ -116,5 +114,17 @@ describe('parseInternalAppLink', () => {
   it('rejects invalid urls', () => {
     expect(parseInternalAppLink('not a url')).toBeNull();
     expect(parseInternalAppLink('/app/component/abc')).toBeNull();
+  });
+
+  it('resolves canonical rox://kb/<id> deep links and rejects legacy schemes', () => {
+    expect(parseKbItemLink('rox://kb/doc_123')).toBe('doc_123');
+    expect(parseInternalAppLink('rox://kb/doc_123')).toEqual({
+      path: '/kb',
+      query: 'record=doc_123',
+    });
+    expect(parseKbItemLink('x-devonthink-item://ABC-123')).toBeNull();
+    expect(parseInternalAppLink('x-devonthink-item://ABC-123')).toBeNull();
+    expect(parseKbItemLink('x-rox://kb/doc_123')).toBeNull();
+    expect(parseInternalAppLink('x-rox://kb/doc_123')).toBeNull();
   });
 });

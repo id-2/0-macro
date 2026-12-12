@@ -34,6 +34,8 @@ import PlugIcon from '@icon/system/regular/plug.svg';
 import PulseIcon from '@icon/system/regular/pulse.svg';
 import PuzzlePieceIcon from '@icon/system/regular/puzzle-piece.svg';
 import AgentIcon from '@icon/system/regular/sparkle.svg';
+import BooksIcon from '@phosphor/books.svg';
+import BooksFillIcon from '@phosphor-fill/books-fill.svg';
 import PulseFillIcon from '@phosphor-fill/pulse-fill.svg';
 import PuzzlePieceFillIcon from '@phosphor-fill/puzzle-piece-fill.svg';
 import type { NavIcon } from './nav-glyph';
@@ -110,6 +112,15 @@ export const SIDEBAR_NEXT_NAV_ITEMS = [
     iconActive: FolderSimpleFillIcon,
     hotkey: 'f',
     hotkeyToken: TOKENS.sidebar.goTo.documents,
+  },
+  {
+    id: 'kb',
+    get label() {
+      return t('nav.kb');
+    },
+    href: '/kb',
+    icon: BooksIcon,
+    iconActive: BooksFillIcon,
   },
   {
     id: 'mail',
