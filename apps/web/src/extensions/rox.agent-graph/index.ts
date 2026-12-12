@@ -11,6 +11,7 @@ import {
   type Host,
   type HostEvent,
   type ObjectRef,
+  type SessionSnapshot,
 } from '@rox-one/extension-sdk';
 import type { NodeStatus } from './core/layout';
 import type {
@@ -108,13 +109,13 @@ async function onSessionUpdated(
     p.taskId ?? (event.subject?.type === 'task' ? event.subject.id : undefined);
 
   // Check visibility via the host before ingesting any session node.
-  const visibleSessions = new Set<string>();
+  const visibleSessions = new Map<string, SessionSnapshot>();
   const checkSession = async (id: string | undefined): Promise<boolean> => {
     if (!id) return true;
     if (p.visible === false) return false;
     try {
-      await host.data.sessions.get(id);
-      visibleSessions.add(id);
+      const snapshot = await host.data.sessions.get(id);
+      visibleSessions.set(id, snapshot);
       return true;
     } catch {
       return false;
@@ -128,7 +129,10 @@ async function onSessionUpdated(
     canViewSession: (id) => visibleSessions.has(id),
   };
 
-  const rawTitle = p.label ?? event.subject?.title;
+  const rawTitle =
+    p.label ??
+    event.subject?.title ??
+    (sessionId ? visibleSessions.get(sessionId)?.ref.title : undefined);
   const label =
     host.context.locale === 'ru' && rawTitle === 'Agent Session'
       ? 'Сессия агента'

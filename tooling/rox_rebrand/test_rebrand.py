@@ -167,6 +167,70 @@ class RoxRebrandTests(unittest.TestCase):
             res2 = run_engine(root, check_only=True)
             self.assertEqual(sum(res2.values()), 0, f"Expected idempotent second pass, got {res2}")
 
+    def test_deploy_sync_keeps_call_contracts_but_requires_manual_release(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            workflows = root / ".github" / "workflows"
+            workflows.mkdir(parents=True)
+            worker = workflows / "deploy_ai_editing_worker.yml"
+            contract = (
+                "  workflow_call:\n"
+                "    inputs:\n"
+                "      environment:\n"
+                "        required: true\n"
+                "        type: string\n"
+                "    secrets:\n"
+                "      CLOUDFLARE_API_TOKEN:\n"
+                "        required: true\n"
+                "  workflow_dispatch:\n"
+                "    inputs:\n"
+                "      environment:\n"
+                "        type: choice\n"
+                "        options: [dev, prod]\n"
+            )
+            jobs = "jobs:\n  deploy:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo deploy\n"
+            worker.write_text("on:\n  push:\n" + contract + "  schedule:\n    - cron: '0 1 * * *'\n" + jobs)
+            release = workflows / "release-production.yml"
+            release.write_text(
+                "on:\n  release:\n    types: [released]\n"
+                "jobs:\n  deploy:\n    if: github.event_name == 'release'\n"
+                "    uses: ./.github/workflows/deploy_ai_editing_worker.yml\n"
+                "    with:\n      environment: prod\n    secrets: inherit\n"
+            )
+
+            run_engine(root)
+            self.assertEqual(worker.read_text(), "on:\n" + contract + "\n" + jobs)
+            events, release_jobs = release.read_text().split("jobs:\n")
+            self.assertIn("workflow_dispatch:", events)
+            self.assertIn("release_tag:", events)
+            self.assertNotIn("  release:", events)
+            self.assertNotIn("workflow_call:", events)
+            self.assertIn("github.ref_type == 'tag' && inputs.release_tag == github.ref_name", release_jobs)
+            self.assertNotIn("github.event_name == 'release'", release_jobs)
+            self.assertEqual(sum(run_engine(root, check_only=True).values()), 0)
+
+    def test_unreviewed_caller_cannot_automate_a_reusable_deploy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            workflows = root / ".github" / "workflows"
+            workflows.mkdir(parents=True)
+            (workflows / "new-deploy.yml").write_text(
+                "on: [push]\njobs:\n  deploy:\n"
+                "    uses: './.github/workflows/deploy_all_services.yml'\n"
+                "    with:\n      environment: prod\n    secrets: inherit\n"
+            )
+            with self.assertRaisesRegex(ValueError, "new-deploy.yml"):
+                run_engine(root, check_only=True)
+
+    def test_missing_reusable_deploy_contract_stops_sync(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            workflows = root / ".github" / "workflows"
+            workflows.mkdir(parents=True)
+            (workflows / "deploy_web_app.yml").write_text("on:\n  workflow_dispatch: {}\njobs: {}\n")
+            with self.assertRaisesRegex(ValueError, "deploy_web_app.yml"):
+                run_engine(root)
+
     def test_zero_macro_com_email_and_domain_rewrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

@@ -205,16 +205,19 @@ FORBIDDEN_THIRD_PARTY_TRACKER_IDS: tuple[str, ...] = (
     "Gk2rCI7svaccEO2FpY4p",
 )
 
-# Workflow files belonging to upstream Macro's AWS/Pulumi/Cloudflare deployment and release watchers
-# whose automatic `push:` and `schedule:` triggers must be neutralized in the Rox fork.
-UPSTREAM_WORKFLOWS_DISABLE_AUTO_TRIGGERS: frozenset[str] = frozenset({
-    "deploy_on_push.yml",
+# Only these manual entry points may call the reusable upstream deployments.
+UPSTREAM_DEPLOY_CALLERS = frozenset({"deploy_on_push.yml", "release-production.yml"})
+UPSTREAM_REUSABLE_DEPLOYS = frozenset({
     "deploy_all_services.yml",
     "deploy_web_app.yml",
     "deploy_website.yml",
     "deploy_sync_service.yml",
     "deploy_mcp_chatgpt_worker.yml",
     "deploy_ai_editing_worker.yml",
+    "deploy_transcription_agent.yml",
+})
+
+UPSTREAM_WORKFLOWS_DISABLE_AUTO_TRIGGERS = UPSTREAM_DEPLOY_CALLERS | UPSTREAM_REUSABLE_DEPLOYS | frozenset({
     "deploy_cla_worker.yml",
     "deploy_fusionauth_instance.yml",
     "deploy_sdk_docs.yml",

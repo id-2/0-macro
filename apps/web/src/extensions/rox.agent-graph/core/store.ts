@@ -176,6 +176,10 @@ export async function hydrateGraphFromHost(
       for (const s of sessions) {
         visibleSessions.add(s.ref.id);
         const rawTitle = s.ref.title ?? s.ref.id;
+        const label =
+          host.context.locale === 'ru' && rawTitle === 'Agent Session'
+            ? 'Сессия агента'
+            : rawTitle;
         let status = normalizeGraphStatus(s.status);
         if (
           status === 'idle' &&
@@ -185,17 +189,14 @@ export async function hydrateGraphFromHost(
         }
         hub.ingest(
           {
-            eventId: `hydrate-session:${s.ref.id}:${status}`,
+            eventId: `hydrate-session:${s.ref.id}:${status}:${label}`,
             kind: 'session.started',
             occurredAt:
               (s as { createdAt?: string }).createdAt ??
               new Date().toISOString(),
             sessionId: s.ref.id,
             taskId: s.taskId,
-            label:
-              host.context.locale === 'ru' && rawTitle === 'Agent Session'
-                ? 'Сессия агента'
-                : rawTitle,
+            label,
             status,
           },
           visibility
@@ -209,6 +210,10 @@ export async function hydrateGraphFromHost(
         if (host.context.signal.aborted) return;
         visibleSessions.add(current.ref.id);
         const rawTitle = current.ref.title ?? current.ref.id;
+        const label =
+          host.context.locale === 'ru' && rawTitle === 'Agent Session'
+            ? 'Сессия агента'
+            : rawTitle;
         let status = normalizeGraphStatus(current.status);
         if (
           status === 'idle' &&
@@ -218,17 +223,14 @@ export async function hydrateGraphFromHost(
         }
         hub.ingest(
           {
-            eventId: `hydrate-session:${current.ref.id}:${status}`,
+            eventId: `hydrate-session:${current.ref.id}:${status}:${label}`,
             kind: 'session.started',
             occurredAt:
               (current as { createdAt?: string }).createdAt ??
               new Date().toISOString(),
             sessionId: current.ref.id,
             taskId: current.taskId,
-            label:
-              host.context.locale === 'ru' && rawTitle === 'Agent Session'
-                ? 'Сессия агента'
-                : rawTitle,
+            label,
             status,
           },
           visibility
