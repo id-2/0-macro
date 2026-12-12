@@ -922,9 +922,12 @@ const catalog: Catalog = {
 const entities = buildTools(catalog, 'entity');
 const methods = buildTools(catalog, 'method');
 
-if (process.argv[2] === '--capabilities') {
-  if (process.argv.length > 4)
+const REPORT_EFFECTS = process.argv[2] === '--effects';
+if (REPORT_EFFECTS || process.argv[2] === '--capabilities') {
+  if (!REPORT_EFFECTS && process.argv.length > 4)
     throw new Error('Expected at most one operation name');
+  if (REPORT_EFFECTS && program.getSyntacticDiagnostics().length)
+    throw new Error('Cannot report effects for invalid SDK syntax');
   const { capabilityIndex } = await import('./capabilities');
   const index = capabilityIndex(
     sdkRoot,
@@ -932,9 +935,16 @@ if (process.argv[2] === '--capabilities') {
     declarations,
     entities,
     methods,
-    process.argv[3]
+    REPORT_EFFECTS ? undefined : process.argv[3]
   );
-  await Bun.write(Bun.stdout, JSON.stringify(index, null, 2) + '\n');
+  const report = REPORT_EFFECTS
+    ? (await import('./effect-report')).effectReport(
+        sdkRoot,
+        index,
+        process.argv.slice(3)
+      )
+    : index;
+  await Bun.write(Bun.stdout, JSON.stringify(report, null, 2) + '\n');
   process.exit(0);
 }
 

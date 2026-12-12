@@ -73,3 +73,59 @@ names fail. Normal generation and the published tool surface stay unchanged.
   interface comments as documented capability requirements. Neither these
   declarations nor tool hints grant access. Check the actual broker and
   service before relying on a policy.
+
+## Effect registry
+
+From `packages/sdk-mcp`, inspect possible actions without invoking a tool,
+loading credentials or changing the generated catalog.
+
+```sh
+bun run effects > /tmp/before.json
+bun run effects Document.delete
+bun run effects Document.delete '{}'
+bun run effects Document.delete '{"opts":{"permanent":true}}'
+bun run effects Document.access.grant '{"accessLevel":"view"}'
+bun run effects --diff /tmp/before.json
+```
+
+With a name alone, `operation.effects` includes every branch covered by
+the rule. Passing a JSON object adds `selected`. Only supply the options
+shown here. No identifiers or real request bodies are needed.
+
+- For `Document.delete`, `{}` and `opts.permanent: false` select trash.
+  Only `true` selects irreversible deletion. Both require owner access in
+  the inspected handlers. Restore applies to soft deletion only.
+- For the supported `*.access.grant` calls, `view`, `comment` or `edit`
+  requests a direct level. Omitting `accessLevel` revokes the direct grant.
+  Inherited access can remain. The preview rejects `owner` and invalid
+  shapes. Actual levels depend on the entity and the caller.
+- For `Document.content`, only a null text response triggers export and
+  download via a signed URL. Options cannot select a response-dependent
+  branch. `routeKeys` always covers the static graph across branches.
+
+The full report lists every SDK operation. A `mapped` entry describes
+reviewed possibilities, with selected document access requirements recorded
+by hand. An `unmapped` entry has no rule. A `stale` entry has a changed
+fingerprint or a route missing from the specifications. Both return
+`effects: null`. Neither this report nor the SDK hint authorizes an action.
+
+For a stale entry, inspect the scoped capability index and server handlers
+before editing `scripts/effects.ts`. The fingerprint covers resolved SDK
+declaration text (including comments), call edges, file names, boundary
+names, client route keys and method hints. Offsets are excluded. Changes
+outside this graph, including server-only changes and imported types, can
+escape detection. Recheck document access against the document router and
+storage service when those handlers change.
+
+The separate `host` list compares extension documentation with the literal
+`DATA_CAPABILITIES` tables in the web broker and test host. Differences
+need inspection. For example, the session fork handler checks both reading
+the source and starting a session. The tables list only the latter.
+The task link test host accepts either `sessions.link` or `tasks.write`,
+while the web broker checks `tasks.write`. Table comparison alone cannot
+establish effective permissions.
+
+After a change, `--diff` compares a prior full report with the checkout by
+name. It emits only changed rows, using a null before or after value for
+additions or removals. Differences exit successfully. Malformed, scoped
+or duplicate inputs fail. No workflow or runtime gate consumes the report.

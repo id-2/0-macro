@@ -43,3 +43,7 @@ tag changes the snapshots: review the diff, then `bunx vitest run -u`.
 Run `bun run capabilities` for a read-only JSON report, or pass an SDK name
 such as `Document.content` to include source for one call graph. Keep those
 slices local. See [scope and limitations](../../docs/architecture/mcp-surfaces.md#capability-index).
+
+Run `bun run effects` for the [effect registry](../../docs/architecture/mcp-surfaces.md#effect-registry).
+Recheck changed SDK helpers and handler behavior before updating a stale
+fingerprint. Keep unknown effects explicit. Never authorize from these reports.
