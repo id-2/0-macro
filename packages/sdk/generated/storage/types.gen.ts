@@ -44353,6 +44353,7 @@ export type KbUpdateSmartGroupErrors = {
     400: ErrorResponse;
     401: ErrorResponse;
     404: ErrorResponse;
+    409: ErrorResponse;
     500: ErrorResponse;
 };
 

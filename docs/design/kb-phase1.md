@@ -234,7 +234,7 @@ Every read and mutation enforces multi-tenant and channel/team/user permissions 
 | `POST /kb/v1/records/{id}/tags` | Add/remove/set tags on a record by tag names (auto-creating options in caller's personal/team Tag Set) or option IDs. | Edit access on record. |
 | `POST /kb/v1/search` | Full-text + metadata + optional `pgvector` hybrid search with explicit `rank` column. | Keyset/offset cursor pagination (`limit` default `25`, max `100`). |
 | `POST /kb/v1/smart-groups` | Create a KB Smart Group in `saved_view` (`config.kind = "kb_smart_group"`). | Personal or verified team share. |
-| `PATCH /kb/v1/smart-groups/{id}` | Update Smart Group name or predicate/sort/limit. | Owner only (`404` otherwise). |
+| `PATCH /kb/v1/smart-groups/{id}` | Update Smart Group name or predicate/sort/limit. | Owner only (`404` if missing/not owned, `409` on concurrent revision conflict). |
 | `DELETE /kb/v1/smart-groups/{id}` | Delete a Smart Group. | Owner only (`404` if missing/not owned, `409` on concurrent revision conflict). |
 | `POST /kb/v1/smart-groups/{id}/run` | Execute a saved Smart Group returning `items` with `rank`, `totalCount`, and `nextCursor`. | View access on Smart Group + per-record `entity_access` filtering; default `limit = 25`. |
 
