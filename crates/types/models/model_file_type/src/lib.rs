@@ -704,6 +704,7 @@ generate_file_types!(
     (Doc, "doc", "application/msword", Document),
     (Pptx, "pptx", "application/xml", Document),
     (Xlsx, "xlsx", "application/xml", Document),
+    (Eml, "eml", "message/rfc822", Document),
     // Database files
     (Db, "db", "application/octet-stream", Database),
     (Sqlite, "sqlite", "application/vnd.sqlite3", Database),
