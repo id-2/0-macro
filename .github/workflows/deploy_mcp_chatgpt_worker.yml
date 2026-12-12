@@ -2,7 +2,25 @@
 # Source: tooling/xtask/crates/xtask_workflows/src/workflows/deploy_mcp_chatgpt_worker.rs
 name: Deploy MCP ChatGPT Worker
 on:
-  workflow_dispatch: {}
+  workflow_call:
+    inputs:
+      environment:
+        description: The environment to deploy to. e.g. (dev, prod)
+        required: true
+        type: string
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: The environment to deploy to
+        required: true
+        type: choice
+        options:
+          - dev
+          - prod
+        default: dev
 
 jobs:
   deploy:

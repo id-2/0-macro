@@ -412,4 +412,21 @@ fn rox_fallback_routes_fast_and_unknown_models_to_rox_r1_max() {
     ));
     assert_eq!(routed_default.provider(), "rox");
     assert_eq!(routed_default.model_name(), "rox-r1-max");
+
+    for external_model in [
+        "openai/gpt-5.4-mini",
+        "google/gemini-4-hydrogen",
+        "fireworks/nemotron-lightning-3p5-30b-a3b",
+        "cerebras/gpt-oss-120b",
+        "anthropic/claude-haiku-4-5",
+    ] {
+        let routed = enabled.route(external_model).unwrap();
+        assert!(matches!(routed, RoutedModel::OpenAiChatCompletions(_)));
+        assert_eq!(routed.provider(), "rox", "failed for {external_model}");
+        assert_eq!(
+            routed.model_name(),
+            "rox-r1-max",
+            "failed for {external_model}"
+        );
+    }
 }

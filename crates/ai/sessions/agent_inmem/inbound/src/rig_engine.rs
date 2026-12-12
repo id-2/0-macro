@@ -690,12 +690,14 @@ async fn drive_turn(
     // key pays for goes without one; so does a reply read only once it is
     // finished, which gains nothing from it, and a custom agent's session
     // with instructions, which the fast model never reads (`opens_replies`).
-    let frontier = requires_gemini_4_client(&model);
-    // An opener's text is not part of Gemini's signed native response.
-    let opening = !summarizing
-        && !frontier
-        && funding.agent_key().is_none()
-        && opens_replies(delivery, identity.as_ref(), instructions.as_deref());
+    let opening = should_open_turn(
+        summarizing,
+        &model,
+        funding.agent_key().is_some(),
+        delivery,
+        identity.as_ref(),
+        instructions.as_deref(),
+    );
 
     // Started before anything else so its line is out before the turn's
     // model has a first token.
@@ -1162,6 +1164,24 @@ fn opens_replies(
     let custom_agent = identity.is_some_and(|identity| identity.bot != bot_id::ROX_NEW_BOT_ID);
     let persona = custom_agent && stated(instructions).is_some();
     delivery == ReplyDelivery::Streamed && !persona
+}
+
+/// Whether `opener::spawn` should race the turn's own model: never during
+/// summarization, Gemini-4 signed native replies, agent-funded turns, custom
+/// personas, or when the turn itself already runs on `opener::MODEL`.
+fn should_open_turn(
+    summarizing: bool,
+    model: &str,
+    has_agent_key: bool,
+    delivery: ReplyDelivery,
+    identity: Option<&AgentIdentity>,
+    instructions: Option<&str>,
+) -> bool {
+    !summarizing
+        && !requires_gemini_4_client(model)
+        && !model.eq_ignore_ascii_case(opener::MODEL)
+        && !has_agent_key
+        && opens_replies(delivery, identity, instructions)
 }
 
 /// Instructions with something in them: blank ones are "none" stated
