@@ -23,7 +23,7 @@ const VERIFY_ERRORS = {
 const PASSKEY_LOOKUP_ERROR = 'Could not check your passkey. Please try again.';
 
 const HANDLE_ERROR =
-  'Выберите от 3 до 32 строчных букв, цифр, точек, подчёркиваний или дефисов. Зарезервированные имена и подряд идущие точки не допускаются.';
+  'Use 3 to 32 lowercase letters, numbers, dots, underscores, or hyphens. Reserved names and consecutive dots are not allowed.';
 
 export const SEND_ERROR_SIGNUP_DISABLED =
   'Registration is currently restricted. Try another email or request access.';
@@ -42,11 +42,8 @@ export function roxReservePrompt(desiredHandle: string): string {
 
 const KNOWN_CLIENT_MESSAGES = new Set([
   'Could not reach Rox. Please check your connection and try again.',
-  'Не удалось связаться с Rox.',
   'Could not sign in. Check your email and password, then try again.',
-  'Не удалось войти. Проверьте почту и пароль, затем попробуйте снова.',
   'Could not start SSO sign-in for this email.',
-  'Не удалось начать вход через SSO для этой почты.',
   SEND_ERROR_SIGNUP_DISABLED,
   SEND_ERROR_ROX_DOMAIN_SIGNUP,
   SEND_ERROR_RATE_LIMIT,
@@ -76,7 +73,7 @@ function extractServerErrorDetail(raw: string): string {
 }
 
 /**
- * Maps auth server errors to human-readable Russian messages (R-10).
+ * Maps auth server errors to human-readable English messages (R-10).
  * Never surfaces raw JSON payloads or raw technical server strings to the UI.
  */
 export function formatSendError(
@@ -302,7 +299,6 @@ export function createEmailLogin(
         result.t === 'failed' &&
         (result.status === undefined || result.status >= 500) &&
         !result.message.toLowerCase().includes('signup is not allowed') &&
-        !result.message.toLowerCase().includes('пароль') &&
         !result.message.toLowerCase().includes('password')
       ) {
         await new Promise((resolve) => setTimeout(resolve, 350));
@@ -385,8 +381,8 @@ export function createEmailLogin(
     }
     if (passkeyKind() === 'enroll') {
       pushOnboardingToast(
-        'Ключ доступа добавлен',
-        'Учётная запись защищена passkey'
+        'Passkey added',
+        'Your account is protected with a passkey'
       );
     }
     try {

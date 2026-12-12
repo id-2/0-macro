@@ -27,12 +27,12 @@ export function VerifyForm(props: {
     >
       <div class="mb-0.5 text-center font-['Inter',sans-serif] not-italic">
         <p class="text-[13px] font-light leading-relaxed text-ink-muted">
-          Enter the code sent to
+          Enter the 6-digit code sent to
         </p>
         <p
           translate="no"
           title={props.email}
-          class="mt-0.5 truncate text-[14px] font-normal tracking-[-0.01em] text-ink"
+          class="mt-1 truncate text-[14px] font-normal tracking-[-0.01em] text-ink"
         >
           {props.email}
         </p>
@@ -40,6 +40,8 @@ export function VerifyForm(props: {
       <OtpInput
         value={props.code}
         disabled={props.verifying}
+        error={Boolean(props.error)}
+        verifying={props.verifying}
         onInput={props.onCodeInput}
         onComplete={(code) => props.onVerify(code)}
       />

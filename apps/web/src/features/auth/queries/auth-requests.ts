@@ -51,7 +51,7 @@ export async function sendEmailCode(input: {
       ? {
           t: 'failed',
           message:
-            'Не удалось войти. Проверьте почту и пароль, затем попробуйте снова.',
+            'Could not sign in. Check your email and password, then try again.',
         }
       : { t: 'signed-in' };
   }
@@ -74,7 +74,12 @@ export async function sendEmailCode(input: {
       }),
     }
   ).catch(() => undefined);
-  if (!response) return { t: 'failed', message: 'Не удалось связаться с Rox.' };
+  if (!response)
+    return {
+      t: 'failed',
+      message:
+        'Could not reach Rox. Please check your connection and try again.',
+    };
   if (!response.ok) {
     const message = await response.text();
     // An unknown address needs a handle; the form asks for one and resends.
@@ -98,7 +103,7 @@ export async function sendEmailCode(input: {
     )
       return {
         t: 'failed',
-        message: 'Не удалось начать вход через SSO для этой почты.',
+        message: 'Could not start SSO sign-in for this email.',
       };
     const sso = new URL(`${SERVER_HOSTS['auth-service']}/login/sso`);
     sso.searchParams.set('idp_id', body.idp_id);
@@ -153,9 +158,10 @@ export async function verifyEmailCode(input: {
   return { t: 'verified' };
 }
 
-const PASSKEY_BROWSER = 'Этот браузер не поддерживает ключи доступа.';
-const PASSKEY_MISSING = 'Ключ доступа не создан.';
-const PASSKEY_UNREACHABLE = 'Не удалось связаться с Rox.';
+const PASSKEY_BROWSER = 'This browser does not support passkeys.';
+const PASSKEY_MISSING = 'No passkey was created.';
+const PASSKEY_UNREACHABLE =
+  'Could not reach Rox. Please check your connection and try again.';
 
 function bytesFromBase64Url(value: string): Uint8Array<ArrayBuffer> {
   const padded = value.replace(/-/g, '+').replace(/_/g, '/');

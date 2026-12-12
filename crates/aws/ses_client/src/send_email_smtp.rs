@@ -173,32 +173,63 @@ fn mailbox(email: &str) -> Result<Mailbox> {
 
 fn html_to_plain_text(html: &str) -> String {
     let mut out = String::with_capacity(html.len());
+    let mut tag_buf = String::new();
     let mut in_tag = false;
-    let mut prev_space = false;
+    let mut skip_depth: usize = 0;
+
     for ch in html.chars() {
         match ch {
             '<' => {
                 in_tag = true;
-                if !out.ends_with('\n') && !out.is_empty() && !prev_space {
-                    out.push(' ');
-                    prev_space = true;
+                tag_buf.clear();
+            }
+            '>' if in_tag => {
+                in_tag = false;
+                let tag = tag_buf.trim().to_ascii_lowercase();
+                let name = tag
+                    .trim_start_matches('/')
+                    .split(|c: char| c.is_whitespace() || c == '/')
+                    .next()
+                    .unwrap_or("");
+                let is_closing = tag.starts_with('/');
+
+                if matches!(name, "head" | "style" | "script") {
+                    if is_closing {
+                        skip_depth = skip_depth.saturating_sub(1);
+                    } else if !tag.ends_with('/') {
+                        skip_depth += 1;
+                    }
+                    continue;
+                }
+
+                if skip_depth == 0
+                    && matches!(
+                        name,
+                        "p" | "div" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "tr" | "br" | "li"
+                    )
+                    && (is_closing || name == "br")
+                    && !out.is_empty()
+                    && !out.ends_with('\n')
+                {
+                    out.push('\n');
                 }
             }
-            '>' => in_tag = false,
-            _ if in_tag => {}
+            c if in_tag => tag_buf.push(c),
+            _ if skip_depth > 0 => {}
             c if c.is_whitespace() => {
-                if !prev_space && !out.is_empty() {
+                if !out.is_empty() && !out.ends_with([' ', '\n']) {
                     out.push(' ');
-                    prev_space = true;
                 }
             }
-            c => {
-                out.push(c);
-                prev_space = false;
-            }
+            c => out.push(c),
         }
     }
-    out.trim().to_string()
+
+    out.lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[cfg(test)]
@@ -281,9 +312,9 @@ mod tests {
 
     #[test]
     fn mailbox_parses_display_name_and_bare_address() {
-        let named = mailbox("Rox <no-reply@rox.one>").expect("named mailbox");
+        let named = mailbox("Rox <welcome@rox.one>").expect("named mailbox");
         assert_eq!(named.name.as_deref(), Some("Rox"));
-        assert_eq!(named.email.to_string(), "no-reply@rox.one");
+        assert_eq!(named.email.to_string(), "welcome@rox.one");
 
         let bare = mailbox("no-reply@rox.one").expect("bare mailbox");
         assert_eq!(bare.name, None);
@@ -291,8 +322,10 @@ mod tests {
     }
 
     #[test]
-    fn html_to_plain_text_strips_tags_cleanly() {
-        let plain = html_to_plain_text("<p>Your code:</p><div><strong>424242</strong></div>");
-        assert_eq!(plain, "Your code: 424242");
+    fn html_to_plain_text_strips_tags_and_skips_head_cleanly() {
+        let plain = html_to_plain_text(
+            "<html><head><title>Hidden</title><style>.x{color:red}</style></head><body><p>Ваш код:</p><div><span>919513</span></div></body></html>",
+        );
+        assert_eq!(plain, "Ваш код:\n919513");
     }
 }

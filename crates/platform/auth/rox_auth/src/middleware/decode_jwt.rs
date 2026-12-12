@@ -127,10 +127,13 @@ pub struct RoxAccessToken {
     /// The fusionauth id of the user
     pub fusion_user_id: String,
     /// The macro user id of the user
+    #[serde(alias = "macro_user_id")]
     pub rox_user_id: String,
     /// The organization id for the user if they belong to one
+    #[serde(alias = "macro_organization_id")]
     pub rox_organization_id: Option<i32>,
     /// The root macro id. If provided, if None, use fusion_user_id
+    #[serde(alias = "root_macro_id")]
     pub root_rox_id: Option<String>,
 }
 
@@ -824,6 +827,52 @@ CwIDAQAB
         .context("expected error")?;
 
         assert_eq!(result.to_string(), "jwt is expired");
+
+        Ok(())
+    }
+
+    #[test]
+    fn test_decode_legacy_macro_user_id_claim_alias() -> anyhow::Result<()> {
+        let secret = "test-jwt-secret";
+        let args = JwtValidationArgs {
+            audience: Audience::new_testing("test-aud"),
+            issuer: Issuer::new_testing("test-iss"),
+            jwt_secret: LocalOrRemoteSecret::Local(JwtSecretKey::new_testing(secret)),
+            rox_api_token_public_key: LocalOrRemoteSecret::Local(
+                RoxApiTokenPublicKey::new_testing(""),
+            ),
+            rox_api_token_issuer: RoxApiTokenIssuer::new_testing(""),
+        };
+
+        let exp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as usize
+            + 3600;
+        let claims = serde_json::json!({
+            "aud": "test-aud",
+            "exp": exp,
+            "tid": "tenant-1",
+            "iss": "test-iss",
+            "email": "legacy@rox.one",
+            "fusion_user_id": "fa-123",
+            "macro_user_id": "macro|legacy@rox.one",
+            "macro_organization_id": 42,
+            "root_macro_id": "root-1"
+        });
+        let token = jsonwebtoken::encode(
+            &jsonwebtoken::Header::new(Algorithm::HS256),
+            &claims,
+            &jsonwebtoken::EncodingKey::from_secret(secret.as_bytes()),
+        )?;
+
+        let decoded_id = decode_macro_access_token_allow_expired(&token, &args)?;
+        assert_eq!(decoded_id.as_ref(), "macro|legacy@rox.one");
+
+        let validated = validate_macro_access_token(&token, &args)?;
+        assert_eq!(validated.rox_user_id, "macro|legacy@rox.one");
+        assert_eq!(validated.rox_organization_id, Some(42));
+        assert_eq!(validated.root_rox_id.as_deref(), Some("root-1"));
 
         Ok(())
     }

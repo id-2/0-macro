@@ -145,12 +145,18 @@ impl fusionauth::LoginAudit for EnterpriseLoginAudit {
                 })
             };
             let decoded = decode_macro_access_token_allow_expired(access_token, &self.jwt_args)
-                .map_err(|_| failure())?;
-            let actor = RoxUserIdStr::parse_from_str(decoded.as_ref()).map_err(|_| failure())?;
-            self.enterprise
-                .record_login(&actor)
-                .await
-                .map_err(|_| failure())
+                .map_err(|error| {
+                    tracing::warn!(error = ?error, "login audit failed decoding access token");
+                    failure()
+                })?;
+            let actor = RoxUserIdStr::parse_from_str(decoded.as_ref()).map_err(|error| {
+                tracing::warn!(error = ?error, "login audit failed parsing actor user id");
+                failure()
+            })?;
+            self.enterprise.record_login(&actor).await.map_err(|error| {
+                tracing::warn!(error = ?error, "login audit failed persisting enterprise_audit row");
+                failure()
+            })
         })
     }
 }

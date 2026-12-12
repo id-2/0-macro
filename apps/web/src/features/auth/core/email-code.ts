@@ -1,12 +1,12 @@
-/** Length of newly issued email login codes. */
-export const EMAIL_CODE_LENGTH = 8;
+/** Length of newly issued email login codes (matches FusionAuth 6-digit generator). */
+export const EMAIL_CODE_LENGTH = 6;
 
 /** Seconds before the verify step offers to resend the code. */
 export const RESEND_AFTER_SECONDS = 45;
 
-/** Allow manual submission of shorter codes during the generator rollout. */
+/** True once all 6 digits have been entered. */
 export const isCompleteCode = (code: string) =>
-  code.length >= 6 && code.length <= EMAIL_CODE_LENGTH;
+  code.length === EMAIL_CODE_LENGTH;
 
 /**
  * The session code the auth service appended to the return URL. A redirect

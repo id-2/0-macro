@@ -24,9 +24,8 @@ export const CANONICAL_TAGLINE =
 const ru: EntryCopy = {
   welcome: (name) => `Welcome to ${name}`,
   tagline: CANONICAL_TAGLINE,
-  agentTitle: 'Регистрация агента',
-  agentSubtitle:
-    'Используйте свою электронную почту. Далее вы получите токен SDK.',
+  agentTitle: 'Sign up as an agent',
+  agentSubtitle: 'Use your email address. You get an SDK token next.',
   continueEmail: 'Continue with email',
   continueApple: 'Continue with Apple',
   passwordPlaceholder: 'Password',

@@ -122,3 +122,25 @@ html[data-theme-light='false'] .onboarding-flow.onboarding-lapis-light {
 .onboarding-flow.onboarding-lapis-light h2 {
   color: var(--color-ink);
 }
+
+@keyframes otp-pop {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.84) translateY(2px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes otp-caret {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
