@@ -10,21 +10,16 @@ export type ExtensionViewParams = { extension: string; view: string };
 
 /**
  * The split component `extension-view` and the page of route
- * `ext/:extensionId/:viewId`: one `panel` with placement `rail` or `split`.
- * A restored layout or link of a disabled package lands on the "off" state;
- * the pane, layout and history stay. The component receives SDK
- * `ComponentProps` without a target.
+ * `ext/:extensionId/:viewId`: renders any registered `panel` contribution
+ * (`rail`, `split`, or `side-panel` opened from catalog first-run). A restored
+ * layout or link of a disabled package lands on the "off" state; the pane,
+ * layout and history stay. The component receives SDK `ComponentProps` without a target.
  */
 export function ExtensionViewPane(props: { params: ExtensionViewParams }) {
   const host = useExtensionHost();
   const panel = useSplitPanel();
   const key = () => `${props.params.extension}/${props.params.view}`;
-  const row = () =>
-    host.registries
-      .rows('panel')
-      .find(
-        (r) => r.key === key() && r.contribution.placement !== 'side-panel'
-      );
+  const row = () => host.registries.rows('panel').find((r) => r.key === key());
   const pending = () => !row() && (host.enablementPending?.() ?? false);
 
   createEffect(() => {
