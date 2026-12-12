@@ -205,7 +205,7 @@ curl -fsS -o /dev/null -w 'icon %{http_code} %{size_download}\n' https://app.rox
 ```
 
 Then in a browser with a fresh account:
-1. Login screens are Russian; email code flow opens.
+1. Login screens are English; email code flow opens.
 2. Workspace intro shows the full-bleed Rox icon, not a broken image.
 3. The next screen is security, not the features screen.
 4. No Pro/Stripe screen appears at any point.

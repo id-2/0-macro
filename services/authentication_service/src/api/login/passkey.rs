@@ -8,7 +8,9 @@ use chrono::Duration;
 use rox_auth::constant::{ROX_REGISTRATION_SESSION_COOKIE, SessionCookieScope};
 use rox_authorization_core::models::RoxUserAuthentication;
 use rox_authorization_inbound::{OptionalMacroAuthorizationExtractor, UserOnly};
-use rox_db_client::user::account::AccountStatus;
+use rox_db_client::user::{account::AccountStatus, handles::HandleError};
+use rox_user_id::handle::MailboxHandle;
+use sqlx::Row;
 use tower_cookies::Cookies;
 use uuid::Uuid;
 
@@ -20,9 +22,15 @@ use crate::{
             create_access_token_cookie, create_refresh_token_cookie,
         },
     },
-    service::webauthn::{
-        self, AssertionInput, CHALLENGE_TTL_SECONDS, ChallengeCeremony, RegistrationInput,
-        RegistrationSessionStore, WebAuthnConfig, WebAuthnError,
+    service::{
+        activation::{
+            ActivationError, CompleteRegistrationInput, PERSONAL_QUOTA_BYTES,
+            complete_registration_in_tx,
+        },
+        webauthn::{
+            self, AssertionInput, CHALLENGE_TTL_SECONDS, ChallengeCeremony, RegistrationInput,
+            RegistrationSessionStore, WebAuthnConfig, WebAuthnError,
+        },
     },
 };
 
@@ -274,21 +282,102 @@ async fn authorize_passkey_registration_async(
     ))
 }
 
-/// Forbids bypassing transactional `POST /registration/complete` (`complete_registration_in_tx`)
-/// for `pending` accounts and blocks `suspended`/`closed` accounts from registering passkeys.
+/// Allows `active`, `pending`, or unlinked accounts to register a passkey and blocks
+/// `suspended`/`closed` accounts. `pending` accounts are atomically activated inside the same
+/// PostgreSQL transaction as passkey storage before session cookies are released.
 fn ensure_account_status_allows_direct_passkey_register(
     status: Option<AccountStatus>,
 ) -> Result<(), Response> {
     match status {
-        Some(AccountStatus::Pending) => Err(text(
-            StatusCode::FORBIDDEN,
-            "pending accounts must complete registration via /registration/complete",
-        )),
         Some(AccountStatus::Suspended | AccountStatus::Closed) => {
             Err(text(StatusCode::FORBIDDEN, "account is inactive"))
         }
-        Some(AccountStatus::Active) | None => Ok(()),
+        Some(AccountStatus::Active) | Some(AccountStatus::Pending) | None => Ok(()),
     }
+}
+
+fn map_activation_error(err: ActivationError) -> Response {
+    match err {
+        ActivationError::AccountNotFound => text(StatusCode::NOT_FOUND, "account not found"),
+        ActivationError::AccountSuspended | ActivationError::AccountClosed => {
+            text(StatusCode::FORBIDDEN, "account is inactive")
+        }
+        ActivationError::Handle(
+            HandleError::AlreadyTaken
+            | HandleError::ReservationExpired
+            | HandleError::AlreadyHasActiveHandle
+            | HandleError::HandleChangeDisabled,
+        ) => text(StatusCode::CONFLICT, "handle conflict during registration"),
+        ActivationError::Handle(HandleError::InvalidOrReserved) => {
+            text(StatusCode::BAD_REQUEST, "invalid or reserved handle")
+        }
+        ActivationError::Handle(HandleError::RateLimited) => {
+            text(StatusCode::TOO_MANY_REQUESTS, "too many handle requests")
+        }
+        ActivationError::Handle(HandleError::Database(_))
+        | ActivationError::Provisioning(_)
+        | ActivationError::Database(_)
+        | ActivationError::Serialization(_) => {
+            tracing::error!(error = ?err, "failed to activate account during passkey registration");
+            text(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "unable to complete registration",
+            )
+        }
+    }
+}
+
+/// Resolves an immutable `account_id` for a verified `email`, lazily provisioning a missing
+/// FusionAuth user into `roxdb` (`rox_user` + `accounts` + `account_user_links`) when needed.
+async fn ensure_account_id_for_verified_email(
+    ctx: &ApiContext,
+    email: &str,
+) -> Result<Option<Uuid>, Response> {
+    if let Some(account_id) = webauthn::resolve_or_ensure_account_id_for_email(&ctx.db, email)
+        .await
+        .map_err(map_webauthn_error)?
+    {
+        return Ok(Some(account_id));
+    }
+
+    let fusionauth_user_id = match ctx.auth_client.get_user_id_by_email(email).await {
+        Ok(user_id) => user_id,
+        Err(err) => {
+            tracing::warn!(
+                email = %email,
+                error = ?err,
+                "verified passkey email has no account in roxdb or FusionAuth"
+            );
+            return Ok(None);
+        }
+    };
+
+    tracing::info!(
+        email = %email,
+        fusionauth_user_id = %fusionauth_user_id,
+        "lazily provisioning FusionAuth user into roxdb before passkey registration"
+    );
+    if let Err(err) = crate::service::user::create_user::create_user(
+        &fusionauth_user_id,
+        email,
+        email,
+        true,
+        &ctx.db,
+        &ctx.stripe_client,
+        false,
+    )
+    .await
+    {
+        tracing::warn!(
+            email = %email,
+            error = ?err,
+            "lazy roxdb provisioning returned error; re-checking account link"
+        );
+    }
+
+    webauthn::resolve_or_ensure_account_id_for_email(&ctx.db, email)
+        .await
+        .map_err(map_webauthn_error)
 }
 
 async fn upgrade_registration_session(
@@ -565,21 +654,25 @@ pub(in crate::api) async fn register_passkey(
     )
     .map_err(map_webauthn_error)?;
 
-    let account_id = webauthn::resolve_or_ensure_account_id_for_email(&ctx.db, &email)
-        .await
-        .map_err(map_webauthn_error)?
+    let account_id = ensure_account_id_for_verified_email(&ctx, &email)
+        .await?
         .ok_or_else(|| text(StatusCode::NOT_FOUND, "account not found"))?;
 
-    // Re-verify persisted status after resolve/ensure so a newly created pending account
-    // cannot bypass `POST /registration/complete`.
+    // Re-verify persisted status after resolve/ensure so suspended/closed accounts stay blocked.
     let refreshed_state = webauthn::get_account_passkey_state_for_email(&ctx.db, &email)
         .await
         .map_err(map_webauthn_error)?;
     ensure_account_status_allows_direct_passkey_register(refreshed_state.status)?;
 
     let transports = req.transports.unwrap_or_default();
-    webauthn::store_verified_credential(
-        &ctx.db,
+    let mut tx = ctx
+        .db
+        .begin()
+        .await
+        .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
+
+    webauthn::store_verified_credential_in_tx(
+        &mut tx,
         account_id,
         &verified,
         &transports,
@@ -587,6 +680,121 @@ pub(in crate::api) async fn register_passkey(
     )
     .await
     .map_err(map_webauthn_error)?;
+
+    if refreshed_state.status == Some(AccountStatus::Pending) {
+        let user_row = sqlx::query(
+            r#"
+            SELECT u.id, u.username
+            FROM account_user_links l
+            INNER JOIN rox_user u ON u.id = l.rox_user_id
+            WHERE l.account_id = $1
+            ORDER BY l.is_primary DESC, l.created_at ASC
+            LIMIT 1
+            "#,
+        )
+        .bind(account_id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
+
+        let rox_user_id = match user_row {
+            Some(row) => {
+                let uid: Uuid = row
+                    .try_get("id")
+                    .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
+                let username: String = row
+                    .try_get("username")
+                    .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
+                Some((uid, username))
+            }
+            None => None,
+        };
+
+        if let Some((uid, ref username)) = rox_user_id
+            && let Ok(handle) = MailboxHandle::parse_normalized(username)
+        {
+            complete_registration_in_tx(
+                &mut tx,
+                &CompleteRegistrationInput {
+                    account_id,
+                    handle: handle.into_string(),
+                    reservation_id: None,
+                    rox_user_id: Some(uid),
+                },
+            )
+            .await
+            .map_err(map_activation_error)?;
+        } else {
+            sqlx::query(
+                r#"
+                UPDATE accounts
+                SET status = 'active',
+                    activated_at = COALESCE(activated_at, NOW())
+                WHERE id = $1
+                  AND status = 'pending'
+                "#,
+            )
+            .bind(account_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
+
+            sqlx::query(
+                r#"
+                INSERT INTO public_profiles (
+                    owner_kind,
+                    owner_id,
+                    visibility,
+                    allow_indexing,
+                    show_rox_email,
+                    dm_policy
+                )
+                VALUES ('account', $1, 'private', FALSE, FALSE, 'requests')
+                ON CONFLICT (owner_kind, owner_id) DO NOTHING
+                "#,
+            )
+            .bind(account_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
+
+            sqlx::query(
+                r#"
+                INSERT INTO storage_accounts (
+                    owner_kind,
+                    owner_id,
+                    quota_bytes
+                )
+                VALUES ('account', $1, $2)
+                ON CONFLICT (owner_kind, owner_id) DO NOTHING
+                "#,
+            )
+            .bind(account_id)
+            .bind(PERSONAL_QUOTA_BYTES)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
+        }
+
+        if let Some((uid, _)) = rox_user_id {
+            sqlx::query(
+                r#"
+                UPDATE rox_user
+                SET signup_confirmed = TRUE
+                WHERE id = $1
+                  AND signup_confirmed = FALSE
+                "#,
+            )
+            .bind(uid)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
+        }
+    }
+
+    tx.commit()
+        .await
+        .map_err(|e| map_webauthn_error(WebAuthnError::Database(e.to_string())))?;
 
     let issued_access_token = upgrade_registration_session(
         &cookies,
@@ -921,13 +1129,7 @@ mod tests {
             PasskeyRegistrationAuth::AuthenticatedHumanSession { attempt_id: None }
         );
 
-        // 6. Pending/Suspended/Closed accounts cannot bypass `/registration/complete` via `register_passkey`.
-        assert_eq!(
-            ensure_account_status_allows_direct_passkey_register(Some(AccountStatus::Pending))
-                .expect_err("pending account must be rejected")
-                .status(),
-            StatusCode::FORBIDDEN
-        );
+        // 6. Suspended/Closed accounts remain blocked, while Pending/Active/unlinked accounts are allowed.
         assert_eq!(
             ensure_account_status_allows_direct_passkey_register(Some(AccountStatus::Suspended))
                 .expect_err("suspended account must be rejected")
@@ -941,8 +1143,13 @@ mod tests {
             StatusCode::FORBIDDEN
         );
         assert!(
+            ensure_account_status_allows_direct_passkey_register(Some(AccountStatus::Pending))
+                .is_ok()
+        );
+        assert!(
             ensure_account_status_allows_direct_passkey_register(Some(AccountStatus::Active))
                 .is_ok()
         );
+        assert!(ensure_account_status_allows_direct_passkey_register(None).is_ok());
     }
 }

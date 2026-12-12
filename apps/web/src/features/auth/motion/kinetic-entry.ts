@@ -97,13 +97,28 @@ export function animateKineticEntry(targets: {
   }
 
   if (targets.primaryButton) {
+    const button = targets.primaryButton;
+    const targetOpacity =
+      button instanceof HTMLButtonElement && button.disabled ? 0.4 : 1;
+    let stopped = false;
     try {
       const ctrl = motionAnimate(
-        targets.primaryButton,
-        { opacity: [0, 1], y: [16, 0] },
+        button,
+        { opacity: [0, targetOpacity], y: [16, 0] },
         { delay: 0.34, type: 'spring', stiffness: 340, damping: 26 }
       );
-      cleanups.push(() => ctrl.stop());
+      void Promise.resolve(ctrl.finished).then(
+        () => {
+          if (stopped) return;
+          button.style.removeProperty('opacity');
+          button.style.removeProperty('transform');
+        },
+        () => {}
+      );
+      cleanups.push(() => {
+        stopped = true;
+        ctrl.stop();
+      });
     } catch {
       // Non-fatal
     }
