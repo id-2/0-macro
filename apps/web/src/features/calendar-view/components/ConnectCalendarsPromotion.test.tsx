@@ -1,6 +1,23 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { createUserScopedStorage } from '@core/util/userScopedStorage';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { ConnectCalendarsPromotion } from './ConnectCalendarsPromotion';
 
 const host = vi.hoisted(() => ({
@@ -165,7 +182,7 @@ describe('ConnectCalendarsPromotion', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        'Reconnect work@example.com to show its events in Macro again.'
+        'Reconnect work@example.com to show its events in Rox again.'
       )
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Reconnect calendar' }));

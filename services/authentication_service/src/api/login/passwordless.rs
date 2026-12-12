@@ -26,7 +26,17 @@ use shared_types::authentication::login::{
 
 const OTP_EMAIL_FROM: &str = "Rox <welcome@rox.one>";
 
-fn render_passwordless_email_html(code: &str) -> String {
+fn passwordless_return_url(email: &str) -> String {
+    let mut url = url::Url::parse("https://app.rox.one/app/welcome")
+        .expect("static welcome URL is valid");
+    url.query_pairs_mut()
+        .append_pair("email", email)
+        .append_pair("step", "verify");
+    url.to_string()
+}
+
+fn render_passwordless_email_html(email: &str, code: &str) -> String {
+    let return_url = passwordless_return_url(email);
     html! {
         (maud::DOCTYPE)
         html lang="ru" {
@@ -69,8 +79,8 @@ fn render_passwordless_email_html(code: &str) -> String {
                                 }
                             }
                             div style="margin:0 0 24px;text-align:center;" {
-                                a href="https://app.rox.one/app/welcome" style="display:inline-block;padding:12px 24px;border-radius:9999px;background-color:#232b35;color:#ffffff;text-decoration:none;font-size:14px;font-weight:500;line-height:1.2;" {
-                                    "Вернуться в Rox →"
+                                a href=(return_url) style="display:inline-block;padding:12px 24px;border-radius:9999px;background-color:#232b35;color:#ffffff;text-decoration:none;font-size:14px;font-weight:500;line-height:1.2;" {
+                                    "Ввести код в Rox →"
                                 }
                             }
                             p style="margin:0 0 20px;font-size:13px;line-height:1.55;color:#6c7784;" {
@@ -275,7 +285,7 @@ pub async fn handler(
     // Send the login code through the configured email transport (SES in
     // dev/prod, SMTP when configured) instead of FusionAuth's mailer.
     let subject = format!("Ваш код для входа в Rox: {}", code.as_str());
-    let html = render_passwordless_email_html(code.as_str());
+    let html = render_passwordless_email_html(&lowercase_email, code.as_str());
 
     ctx.ses_client
         .send_email(OTP_EMAIL_FROM, &lowercase_email, &subject, &html)
@@ -315,10 +325,12 @@ mod tests {
     fn passwordless_email_uses_welcome_sender_and_russian_branded_template() {
         assert_eq!(OTP_EMAIL_FROM, "Rox <welcome@rox.one>");
 
-        let html = render_passwordless_email_html("919513");
+        let html = render_passwordless_email_html("user@example.com", "919513");
         assert!(html.contains(r#"lang="ru""#));
         assert!(html.contains("Добро пожаловать в Rox"));
         assert!(html.contains("https://app.rox.one/rox-mark.png"));
+        assert!(html.contains("https://app.rox.one/app/welcome?email=user%40example.com&amp;step=verify"));
+        assert!(html.contains("Ввести код в Rox →"));
         assert!(html.contains("user-select:all"));
         assert!(html.contains(">919513<"));
         assert!(!html.contains("?code=919513"));

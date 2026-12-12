@@ -460,7 +460,7 @@ export function EventEditor(props: EventEditorProps) {
                   >
                     <For
                       each={[
-                        { kind: 'macro', label: 'Macro call' },
+                        { kind: 'macro', label: 'Rox call' },
                         { kind: 'google', label: 'Video meeting' },
                         { kind: 'custom', label: 'Custom' },
                       ]}
@@ -471,8 +471,7 @@ export function EventEditor(props: EventEditorProps) {
                             ? props.draft.roxCall
                             : option.kind === 'google'
                               ? props.draft.googleMeet
-                              : !props.draft.roxCall &&
-                                !props.draft.googleMeet;
+                              : !props.draft.roxCall && !props.draft.googleMeet;
                         return (
                           <Button
                             type="button"
@@ -506,9 +505,7 @@ export function EventEditor(props: EventEditorProps) {
                       }}
                     </For>
                   </div>
-                  <Show
-                    when={!props.draft.roxCall && !props.draft.googleMeet}
-                  >
+                  <Show when={!props.draft.roxCall && !props.draft.googleMeet}>
                     <TextInput
                       size="lg"
                       class="w-full text-base sm:text-sm"

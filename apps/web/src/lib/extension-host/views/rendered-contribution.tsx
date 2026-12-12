@@ -35,7 +35,15 @@ export function RenderedContribution<P extends ComponentProps>(props: {
     LIVE_STATES.has(props.host.health(packageId())?.state ?? '');
   return (
     <Show when={live()} fallback={<OffState />}>
-      <LoadedContribution<P> {...props} packageName={packageId()} />
+      <Show when={props.contributionKey} keyed>
+        {(key) => (
+          <LoadedContribution<P>
+            {...props}
+            contributionKey={key}
+            packageName={packageId()}
+          />
+        )}
+      </Show>
     </Show>
   );
 }

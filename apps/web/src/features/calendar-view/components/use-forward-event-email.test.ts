@@ -7,8 +7,25 @@ import {
   DEFAULT_GUEST_POLICY,
   NO_VIEWER_CAPABILITIES,
 } from '@app/features/calendar/types';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { err, ok } from 'neverthrow';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { useForwardEventEmail } from './use-forward-event-email';
 
 const mocks = vi.hoisted(() => ({

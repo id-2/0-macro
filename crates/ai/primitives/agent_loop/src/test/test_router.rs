@@ -375,3 +375,58 @@ fn luna_defaults_to_low_effort_like_the_mini_it_replaces() {
         "high"
     );
 }
+
+#[test]
+fn rox_fallback_routes_fast_and_unknown_models_to_rox_r1_max() {
+    let rox_client = openai::CompletionsClient::builder()
+        .api_key("test-rox-key")
+        .base_url("https://api.rox.one/v1")
+        .build()
+        .unwrap();
+
+    let disabled = test_router().with_openai_client("rox", rox_client.clone());
+    assert!(matches!(
+        disabled
+            .route(&PredefinedModel::Fast.to_string())
+            .unwrap(),
+        RoutedModel::Anthropic(_)
+    ));
+    assert!(matches!(
+        disabled.route_or_default("unknown/model").unwrap(),
+        RoutedModel::Anthropic(_)
+    ));
+
+    let enabled = test_router()
+        .with_openai_client("rox", rox_client)
+        .with_rox_fallback(true);
+    let fast_model = PredefinedModel::Fast.to_string();
+    let routed_fast = enabled.route(&fast_model).unwrap();
+    assert!(matches!(routed_fast, RoutedModel::OpenAiChatCompletions(_)));
+    assert_eq!(routed_fast.provider(), "rox");
+    assert_eq!(routed_fast.model_name(), "rox-r1-max");
+
+    let routed_default = enabled.route_or_default("unknown/model").unwrap();
+    assert!(matches!(
+        routed_default,
+        RoutedModel::OpenAiChatCompletions(_)
+    ));
+    assert_eq!(routed_default.provider(), "rox");
+    assert_eq!(routed_default.model_name(), "rox-r1-max");
+
+    for external_model in [
+        "openai/gpt-5.4-mini",
+        "google/gemini-4-hydrogen",
+        "fireworks/nemotron-lightning-3p5-30b-a3b",
+        "cerebras/gpt-oss-120b",
+        "anthropic/claude-haiku-4-5",
+    ] {
+        let routed = enabled.route(external_model).unwrap();
+        assert!(matches!(routed, RoutedModel::OpenAiChatCompletions(_)));
+        assert_eq!(routed.provider(), "rox", "failed for {external_model}");
+        assert_eq!(
+            routed.model_name(),
+            "rox-r1-max",
+            "failed for {external_model}"
+        );
+    }
+}

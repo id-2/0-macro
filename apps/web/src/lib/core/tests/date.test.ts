@@ -1,3 +1,4 @@
+import { Language, setInterfaceLanguage } from '@app/lib/i18n';
 import { max } from 'date-fns';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -14,6 +15,7 @@ const NEW_YORK_TZ = 'America/New_York';
 
 describe('Date Utilities (core/utils/date.ts)', () => {
   beforeEach(() => {
+    setInterfaceLanguage(Language.en);
     // default system time to UTC
     process.env.TZ = 'UTC';
 
@@ -476,5 +478,21 @@ describe('formatTimeZoneAbbreviation', () => {
     expect(formatTimeZoneAbbreviation(summer, 'America/New_York')).toBe('EDT');
     expect(formatTimeZoneAbbreviation(winter, 'America/New_York')).toBe('EST');
     expect(formatTimeZoneAbbreviation(winter, 'UTC')).toBe('UTC');
+  });
+});
+
+describe('Russian locale date formatting', () => {
+  beforeEach(() => {
+    process.env.TZ = 'UTC';
+    vi.setSystemTime(mockNow);
+    setInterfaceLanguage(Language.ru);
+  });
+
+  it('formats today and yesterday dates in Russian', () => {
+    expect(formatDate(mockNow)).toBe('14:15');
+    expect(formatDate(new Date('2025-06-13T23:00:00.000Z'))).toBe(
+      'Вчера в 23:00'
+    );
+    setInterfaceLanguage(Language.en);
   });
 });

@@ -37,7 +37,7 @@ fn code_activity_survives_native_and_mcp_json_output() {
                 "params": {"sessionId": "s1", "update": {
                     "sessionUpdate": "tool_call", "toolCallId": "code-1", "title": "Execute code",
                     "kind": "execute", "status": "completed", "rawInput": {}, "rawOutput": output,
-                    "_meta": {(namespace): {"toolName": "mcp__macro_internal__ExecuteCode"}}
+                    "_meta": {(namespace): {"toolName": "mcp__rox_internal__ExecuteCode"}}
                 }}
             }}),
             json!({"direction": "to_server", "content": {

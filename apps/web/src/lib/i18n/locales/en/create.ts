@@ -136,7 +136,7 @@ export default {
   agentDescription: 'Create agent session',
   agentHint: 'Dedicated Agent Session',
   routineLabel: 'Routine',
-  routineDescription: 'Run a model or agent on a schedule or Macro activity',
+  routineDescription: 'Run a model or agent on a schedule or Rox activity',
   routineHint: 'Schedules and activity triggers',
   databaseLabel: 'Database',
   databaseDescription: 'Create database',
@@ -381,7 +381,7 @@ export default {
   projectShortTagline: 'Organize related tasks',
   reminderTagline: 'Nudge yourself at a time you pick',
   reminderDetails:
-    'Set a reminder for something you want to revisit.\nChoose a time and let Macro bring it back.',
+    'Set a reminder for something you want to revisit.\nChoose a time and let Rox bring it back.',
   reminderExample1: 'Call back',
   reminderExample2: 'Check in Friday',
   reminderExample3: 'Renew license',

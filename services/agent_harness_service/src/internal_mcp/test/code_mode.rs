@@ -255,16 +255,16 @@ async fn authenticated_mcp_runs_javascript_and_persists_source_and_result(pool: 
         Arc::new(
             mcp_toolset::CombinedToolSet::new(Arc::new(AsyncToolCollection::<()>::new()), remote)
                 .with_eager_mcp_tools(&[
-                    "mcp__macro_internal__ExecuteCode",
-                    "mcp__macro_internal__DescribeCodeTools",
+                    "mcp__rox_internal__ExecuteCode",
+                    "mcp__rox_internal__DescribeCodeTools",
                 ]),
         ),
         Arc::from([]),
     );
     let schemas = remote.request_schemas().unwrap();
     for name in [
-        "mcp__macro_internal__ExecuteCode",
-        "mcp__macro_internal__DescribeCodeTools",
+        "mcp__rox_internal__ExecuteCode",
+        "mcp__rox_internal__DescribeCodeTools",
     ] {
         let schema = schemas.iter().find(|schema| schema.name == name).unwrap();
         assert!(!schema.description.is_empty());
@@ -280,7 +280,7 @@ async fn authenticated_mcp_runs_javascript_and_persists_source_and_result(pool: 
         .try_tool_call(
             (),
             RequestContext::new(session.owner_user().unwrap().clone()),
-            "mcp__macro_internal__DescribeCodeTools",
+            "mcp__rox_internal__DescribeCodeTools",
             &json!({"names": ["documents"]}),
         )
         .await
@@ -291,7 +291,7 @@ async fn authenticated_mcp_runs_javascript_and_persists_source_and_result(pool: 
         .try_tool_call(
             (),
             RequestContext::new(session.owner_user().unwrap().clone()),
-            "mcp__macro_internal__ExecuteCode",
+            "mcp__rox_internal__ExecuteCode",
             &json!({"acting_as": "owner", "turn_id": "00000000-0000-0000-0000-000000000003", "execution_id": ExecutionId::mint(), "source": source}),
         )
         .await

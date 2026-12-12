@@ -1,6 +1,15 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import type { UnifiedNotification } from '@notifications/types';
 import type { NotifEvent } from '@service-notification/generated/schemas';
-import { describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { channelStacks } from '../core/channel-stacks';
 import { stackLabel } from './stack-label';
 

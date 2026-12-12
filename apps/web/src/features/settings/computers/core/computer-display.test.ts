@@ -55,7 +55,7 @@ it('renders absent setup as generic setup without a step detail', () => {
 it.each<{ step: SetupStep; label: string; position: number }>([
   { step: 'creating', label: 'Creating the computer', position: 1 },
   { step: 'booting', label: 'Starting up', position: 2 },
-  { step: 'connecting', label: 'Connecting to Macro', position: 3 },
+  { step: 'connecting', label: 'Connecting to Rox', position: 3 },
 ])(
   'renders $step as one of the three setup phases',
   ({ step, label, position }) => {
@@ -95,7 +95,7 @@ describe('unhealthy', () => {
     const computer: ComputerStatus = { ...waiting, status: 'unhealthy' };
     expect(computerStatusLabel(computer)).toEqual({
       label: 'Not responding',
-      detail: "It's back once it reconnects; Macro restarts it if it doesn't",
+      detail: "It's back once it reconnects; Rox restarts it if it doesn't",
       tone: 'failure',
     });
     expect(canTogglePower(computer)).toBe(true);
@@ -134,7 +134,7 @@ describe('offerFailure', () => {
   it('sends plan problems to Billing without a retry', () => {
     expect(offerFailure(failure('NO_PAID_PLAN'))).toEqual({
       message:
-        'Computers need a paid Macro plan. Your team does not have one yet.',
+        'Computers need a paid Rox plan. Your team does not have one yet.',
       remedy: 'billing',
     });
     expect(offerFailure(failure('TEAM_ON_TRIAL'))).toEqual({
@@ -165,7 +165,7 @@ describe('offerFailure', () => {
       remedy: 'retry',
     });
     expect(offerFailure(failure('NETWORK_ERROR'))).toEqual({
-      message: "Couldn't reach Macro. Check your connection and try again.",
+      message: "Couldn't reach Rox. Check your connection and try again.",
       remedy: 'retry',
     });
     expect(offerFailure(failure('SERVER_ERROR'))).toEqual({

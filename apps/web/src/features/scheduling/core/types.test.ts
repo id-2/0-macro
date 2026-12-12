@@ -38,7 +38,7 @@ describe('scheduling form validation', () => {
     const event = newEventType('schedule', ['host'], false);
     expect(event.roxCall).toBe(true);
     expect(event.googleMeet).toBe(false);
-    expect(meetingPlaceLabel(event)).toBe('Macro call');
+    expect(meetingPlaceLabel(event)).toBe('Rox call');
     expect(
       meetingPlaceLabel({ ...event, roxCall: false, googleMeet: true })
     ).toBe('Video meeting');

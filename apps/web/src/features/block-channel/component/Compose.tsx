@@ -227,7 +227,7 @@ export function ChannelCompose() {
               placeholder={
                 ENABLE_AGENT_DMS
                   ? 'To: People, agents, channels, or email addresses'
-                  : 'To: Macro users, channels, or email addresses'
+                  : 'To: Rox users, channels, or email addresses'
               }
               triedToSubmit={triedToSubmit}
               focusOnMount
@@ -236,10 +236,10 @@ export function ChannelCompose() {
             <div class="mt-6 p-3 flex flex-row items-center border border-edge-muted text-ink-placeholder rounded-md">
               <InfoIcon class="shrink-0 size-8 mr-4 fill-edge" />
               <p class="text-xs">
-                Send a Macro message to anyone. Share your files, tasks, emails;
+                Send a Rox message to anyone. Share your files, tasks, emails;
                 you can <code>@mention</code> anything. If your message
-                recipient is not already a Macro user, they will receive an
-                email letting them know they received a message on Macro.
+                recipient is not already a Rox user, they will receive an email
+                letting them know they received a message on Rox.
               </p>
             </div>
           </div>

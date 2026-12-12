@@ -339,7 +339,7 @@ describe('Chat session input', () => {
       );
       try {
         const hint =
-          'Type @ to mention docs, people, or channels, / for skills';
+          'Введите @ для упоминания документов, людей или каналов, / для навыков';
         expect(screen.getByTestId('editor').textContent).toBe(hint);
         vi.advanceTimersByTime(30000);
         expect(screen.getByTestId('editor').textContent).toBe(hint);
@@ -510,14 +510,14 @@ describe('Chat session input', () => {
       <ChatSessionInput modelControl={<button>Model</button>} onSend={send} />
     ));
     expect(
-      screen.getByRole('group', { name: 'Composer settings' }).textContent
+      screen.getByRole('group', { name: 'Настройки ввода' }).textContent
     ).toBe('Model');
     type('  Follow up  ');
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
     expect(send).toHaveBeenCalledWith('Follow up', []);
     expect(editor.clear).toHaveBeenCalledOnce();
     expect(
-      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')
+      screen.getByRole('button', { name: 'Отправить' }).hasAttribute('disabled')
     ).toBe(true);
   });
 
@@ -559,7 +559,7 @@ describe('Chat session input', () => {
     };
     const first = render(() => <View />);
     type('Send and forget');
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
     expect(send).toHaveBeenCalledWith('Send and forget', []);
     first.unmount();
     editor.text = '';
@@ -581,10 +581,10 @@ describe('Chat session input', () => {
     const send = vi.fn();
     const stop = vi.fn();
     render(() => <ChatSessionInput busy onSend={send} onStop={stop} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Остановить' }));
     expect(stop).toHaveBeenCalledOnce();
     type('Next request');
-    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
     expect(send).toHaveBeenCalledWith('Next request', []);
   });
 
@@ -613,7 +613,7 @@ describe('Chat session input', () => {
       expect(editor.enter?.(undefined, editor.text)).toBe(false);
       expect(send).not.toHaveBeenCalled();
       expect(editor.clear).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
       expect(send).toHaveBeenCalledWith('first line', []);
     });
 
@@ -711,7 +711,7 @@ describe('Chat session input', () => {
       const input = screen.getByTestId('editor');
       const drawer = touch
         ? container.querySelector('.composer-drawer')
-        : container.querySelector('[aria-label="Conversation settings"]');
+        : container.querySelector('[aria-label="Настройки диалога"]');
       const layout = container.querySelector('[data-composer-compact]');
       expect(layout?.getAttribute('data-composer-compact')).toBe('true');
       expect(
@@ -733,7 +733,7 @@ describe('Chat session input', () => {
       expect(screen.getByTestId('editor')).toBe(input);
       if (touch) expect((drawer as HTMLElement).inert).toBe(true);
       else expect((drawer as HTMLElement).hidden).toBe(true);
-      const settings = screen.getByRole('group', { name: 'Composer settings' });
+      const settings = screen.getByRole('group', { name: 'Настройки ввода' });
       expect(
         settings.contains(screen.getByRole('button', { name: 'Agent' }))
       ).toBe(true);
@@ -855,7 +855,7 @@ describe('attachments in the shared composer', () => {
       />
     ));
     expect(
-      screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')
+      screen.getByRole('button', { name: 'Отправить' }).hasAttribute('disabled')
     ).toBe(true);
     editor.enter?.(undefined, '');
     expect(send).not.toHaveBeenCalled();
@@ -906,7 +906,7 @@ it.each([undefined, 'Describe what you want to build'])(
         selector={<button>Model</button>}
       />
     ));
-    expect(screen.getByTestId('editor').textContent).toBe('Message Macro AI');
+    expect(screen.getByTestId('editor').textContent).toBe('Написать Rox AI');
   }
 );
 
@@ -1002,7 +1002,7 @@ it('reveals the mobile model trigger after focusing the input', () => {
   expect(preloadAgentFold).toHaveBeenCalled();
 });
 
-it.each(['Send', 'Attach files', 'Model'])(
+it.each(['Отправить', 'Attach files', 'Model'])(
   'keeps the expanded Home composer stable through an iOS %s tap',
   (control) => {
     vi.mocked(isTouchDevice).mockReturnValue(true);
@@ -1027,14 +1027,14 @@ it.each(['Send', 'Attach files', 'Model'])(
     fireEvent.focusOut(input, { relatedTarget: null });
     expect(clipped()).toBe(false);
     fireEvent.click(button);
-    if (control === 'Send')
+    if (control === 'Отправить')
       expect(send).toHaveBeenCalledWith('First line\nSecond line', []);
     fireEvent.pointerDown(document.body);
     expect(clipped()).toBe(true);
   }
 );
 
-it.each(['Repository', 'Branch'])(
+it.each(['Репозиторий', 'Ветка'])(
   'keeps the mobile composer expanded while the portaled %s picker has focus',
   async (control) => {
     vi.mocked(isTouchDevice).mockReturnValue(true);
@@ -1104,9 +1104,9 @@ it.each(['Repository', 'Branch'])(
     expect(controlsOpen()).toBe(true);
     await waitFor(() => expect(controlsOpen()).toBe(false));
     expect(screen.getByTestId('editor')).toBe(input);
-    if (control === 'Branch') {
+    if (control === 'Ветка') {
       input.focus();
-      fireEvent.click(screen.getByRole('button', { name: 'Branch' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Ветка' }));
       expect(controlsOpen()).toBe(true);
       setRepoUrl(undefined);
       await waitFor(() => expect(controlsOpen()).toBe(false));
@@ -1350,15 +1350,15 @@ it('blocks existing images on text-only models and preserves the draft until swi
     />
   ));
   type('Describe this');
-  expect(screen.queryByText(/This model does not support images/)).toBeNull();
+  expect(screen.queryByText(/не поддерживает изображения/)).toBeNull();
   expect(
-    screen.getByRole('button', { name: 'Send' }).hasAttribute('disabled')
+    screen.getByRole('button', { name: 'Отправить' }).hasAttribute('disabled')
   ).toBe(true);
   editor.enter?.(undefined, 'Describe this');
   expect(send).not.toHaveBeenCalled();
   expect(editor.clear).not.toHaveBeenCalled();
   setSupportsImages(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Отправить' }));
   expect(send).toHaveBeenCalledWith('Describe this', [attachment]);
 });
 

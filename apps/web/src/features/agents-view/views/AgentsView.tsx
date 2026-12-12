@@ -59,7 +59,7 @@ import {
 } from '@app/features/agent-creator/primitives/agent-drafts';
 import { changeSessionArchiveState } from '@app/features/block-agent/queries/change-session-archive-state';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
-import { t } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import {
   beginInteraction,
   TraceFlow,
@@ -916,7 +916,9 @@ function AgentsWorkspace(props: AgentsViewProps) {
                                   value={() => (
                                     <div class="px-4 py-16 text-center">
                                       <ComposerGreeting>
-                                        What should we work on?
+                                        {interfaceLanguage() === 'en'
+                                          ? 'What should we work on?'
+                                          : 'Над чем поработаем?'}
                                       </ComposerGreeting>
                                     </div>
                                   )}

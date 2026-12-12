@@ -111,6 +111,7 @@ env_var! {
 }
 
 #[derive(serde::Serialize, serde::Deserialize, Eq, PartialEq, Debug, Clone)]
+#[serde(try_from = "RawRoxAccessToken")]
 pub struct RoxAccessToken {
     /// The audience of the token
     /// This is the fuisionauth application id
@@ -127,14 +128,55 @@ pub struct RoxAccessToken {
     /// The fusionauth id of the user
     pub fusion_user_id: String,
     /// The macro user id of the user
-    #[serde(alias = "macro_user_id")]
     pub rox_user_id: String,
     /// The organization id for the user if they belong to one
-    #[serde(alias = "macro_organization_id")]
     pub rox_organization_id: Option<i32>,
     /// The root macro id. If provided, if None, use fusion_user_id
-    #[serde(alias = "root_macro_id")]
     pub root_rox_id: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+struct RawRoxAccessToken {
+    aud: String,
+    exp: usize,
+    tid: String,
+    iss: String,
+    email: String,
+    fusion_user_id: String,
+    #[serde(default)]
+    rox_user_id: Option<String>,
+    #[serde(default)]
+    macro_user_id: Option<String>,
+    #[serde(default)]
+    rox_organization_id: Option<i32>,
+    #[serde(default)]
+    macro_organization_id: Option<i32>,
+    #[serde(default)]
+    root_rox_id: Option<String>,
+    #[serde(default)]
+    root_macro_id: Option<String>,
+}
+
+impl TryFrom<RawRoxAccessToken> for RoxAccessToken {
+    type Error = &'static str;
+
+    fn try_from(raw: RawRoxAccessToken) -> Result<Self, Self::Error> {
+        let rox_user_id = raw
+            .rox_user_id
+            .or(raw.macro_user_id)
+            .ok_or("missing field `rox_user_id`")?;
+        Ok(Self {
+            aud: raw.aud,
+            exp: raw.exp,
+            tid: raw.tid,
+            iss: raw.iss,
+            email: raw.email,
+            fusion_user_id: raw.fusion_user_id,
+            rox_user_id,
+            rox_organization_id: raw.rox_organization_id.or(raw.macro_organization_id),
+            root_rox_id: raw.root_rox_id.or(raw.root_macro_id),
+        })
+    }
 }
 
 /// Signs a synthetic personal-session token for isolated test stacks.
@@ -873,6 +915,49 @@ CwIDAQAB
         assert_eq!(validated.rox_user_id, "macro|legacy@rox.one");
         assert_eq!(validated.rox_organization_id, Some(42));
         assert_eq!(validated.root_rox_id.as_deref(), Some("root-1"));
+
+        Ok(())
+    }
+
+    #[test]
+    fn test_decode_dual_rox_and_macro_user_id_claims() -> anyhow::Result<()> {
+        let secret = "test-jwt-secret";
+        let args = JwtValidationArgs {
+            audience: Audience::new_testing("test-aud"),
+            issuer: Issuer::new_testing("test-iss"),
+            jwt_secret: LocalOrRemoteSecret::Local(JwtSecretKey::new_testing(secret)),
+            rox_api_token_public_key: LocalOrRemoteSecret::Local(
+                RoxApiTokenPublicKey::new_testing(""),
+            ),
+            rox_api_token_issuer: RoxApiTokenIssuer::new_testing(""),
+        };
+
+        let exp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as usize
+            + 3600;
+        let claims = serde_json::json!({
+            "aud": "test-aud",
+            "exp": exp,
+            "tid": "tenant-1",
+            "iss": "test-iss",
+            "email": "dual@rox.one",
+            "fusion_user_id": "fa-456",
+            "rox_user_id": "macro|dual@rox.one",
+            "macro_user_id": "macro|dual@rox.one"
+        });
+        let token = jsonwebtoken::encode(
+            &jsonwebtoken::Header::new(Algorithm::HS256),
+            &claims,
+            &jsonwebtoken::EncodingKey::from_secret(secret.as_bytes()),
+        )?;
+
+        let decoded_id = decode_macro_access_token_allow_expired(&token, &args)?;
+        assert_eq!(decoded_id.as_ref(), "macro|dual@rox.one");
+
+        let validated = validate_macro_access_token(&token, &args)?;
+        assert_eq!(validated.rox_user_id, "macro|dual@rox.one");
 
         Ok(())
     }

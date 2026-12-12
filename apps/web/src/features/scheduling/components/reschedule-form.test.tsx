@@ -1,6 +1,15 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, render, screen } from '@solidjs/testing-library';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { RescheduleRefusedError, TimeTakenError } from '../core/booking-error';
 import { RescheduleForm } from './reschedule-form';
 
@@ -19,6 +28,13 @@ vi.mock('@app/components/timezone-select/TimezoneSelect', () => ({
     </select>
   ),
 }));
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });

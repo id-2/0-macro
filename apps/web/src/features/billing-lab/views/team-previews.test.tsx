@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { EmailLinksContextProvider } from '@core/context/emailLinks';
 import { UserContextProvider } from '@core/context/user';
 import { queryClient } from '@queries/client';
@@ -17,8 +18,12 @@ import { fixtureSnapshot } from '../queries/fixture-snapshot';
 import { TeamInvitePreview, TeamSettingsPreview } from './team-previews';
 
 // Closing a dialog restores the page's scroll, which jsdom doesn't implement.
-beforeEach(() => vi.spyOn(window, 'scrollTo').mockImplementation(() => {}));
+beforeEach(() => {
+  setInterfaceLanguage('en');
+  vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+});
 afterEach(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
   cleanup();
   vi.restoreAllMocks();
 });
