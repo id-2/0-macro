@@ -221,4 +221,35 @@ describe('rox.activity-board web (B14)', () => {
     expect(prevManifest.version).toBe('0.1.0');
     await prevHost.deactivate();
   });
+
+  it('hydrates board cards from host.data.sessions.list on mount', async () => {
+    resetBoardState();
+    const baseHost = makeRenderHost();
+    const liveHost: Host = {
+      ...baseHost,
+      context: { ...baseHost.context, locale: 'ru' },
+      data: {
+        sessions: {
+          list: async () => [
+            {
+              ref: { type: 'agent-session', id: 'S-live', title: 'Agent Session' },
+              status: 'running',
+            },
+          ],
+        },
+      } as unknown as Host['data'],
+    };
+
+    const ui = render(() =>
+      ActivityBoardPanel({ host: liveHost, nowMs: () => 5000 })
+    );
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(getBoardState().cardsBySession.get('S-live')?.title).toBe(
+      'Сессия агента'
+    );
+    expect(ui.getByTestId('card-S-live').textContent).toContain('Сессия агента');
+    ui.unmount();
+  });
 });

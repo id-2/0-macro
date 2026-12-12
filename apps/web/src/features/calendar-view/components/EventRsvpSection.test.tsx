@@ -4,9 +4,27 @@ import {
   DEFAULT_GUEST_POLICY,
   NO_VIEWER_CAPABILITIES,
 } from '@app/features/calendar/types';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { type JSX, Show } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { EventRsvpSection } from './EventRsvpSection';
 
 const mutate = vi.hoisted(() => vi.fn());

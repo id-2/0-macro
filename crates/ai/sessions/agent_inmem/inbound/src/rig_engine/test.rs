@@ -533,6 +533,15 @@ fn a_custom_agent_with_instructions_gets_no_opening_line() {
     assert!(!rox_context.to_string().contains(opener::NOT_OPENED));
 }
 
+#[test]
+fn should_open_turn_skips_same_model_summarizing_and_agent_keys() {
+    let streamed = ReplyDelivery::Streamed;
+    assert!(!should_open_turn(false, opener::MODEL, false, streamed, None, None));
+    assert!(!should_open_turn(true, "anthropic/claude-sonnet-5-5", false, streamed, None, None));
+    assert!(!should_open_turn(false, "anthropic/claude-sonnet-5-5", true, streamed, None, None));
+    assert!(should_open_turn(false, "anthropic/claude-sonnet-5-5", false, streamed, None, None));
+}
+
 fn receiver_stream<T>(rx: mpsc::Receiver<T>) -> impl futures::Stream<Item = T> {
     futures::stream::unfold(rx, |mut rx| async move {
         rx.recv().await.map(|item| (item, rx))
@@ -1070,7 +1079,7 @@ fn opening_transcript_renders_tool_calls_with_text_and_handles_tool_only_turns()
                     id: "call-1".to_owned(),
                 },
                 AssistantMessagePart::ToolCallResponseJson {
-                    name: "mcp__macro_internal__ExecuteCode".to_owned(),
+                    name: "mcp__rox_internal__ExecuteCode".to_owned(),
                     json: serde_json::json!({"result": "raw output"}),
                     id: "call-1".to_owned(),
                 },
@@ -1082,7 +1091,7 @@ fn opening_transcript_renders_tool_calls_with_text_and_handles_tool_only_turns()
                     id: "call-2".to_owned(),
                 },
                 AssistantMessagePart::ToolCall {
-                    name: "mcp__macro_internal__PresentReview".to_owned(),
+                    name: "mcp__rox_internal__PresentReview".to_owned(),
                     json: serde_json::json!({}),
                     id: "call-3".to_owned(),
                 },
@@ -1384,7 +1393,7 @@ async fn a_remote_mcp_tool_runs_only_when_the_gate_lets_it() {
         remote: Some(remote.clone()),
     };
     let owner = RoxUserIdStr::try_from_email("owner@example.com").unwrap();
-    for refused in ["mcp__slack__send_message", "mcp__macro_internal__post"] {
+    for refused in ["mcp__slack__send_message", "mcp__rox_internal__post"] {
         let result = tools
             .dispatch_tool_call(
                 "context".into(),
@@ -1404,22 +1413,22 @@ async fn a_remote_mcp_tool_runs_only_when_the_gate_lets_it() {
         .dispatch_tool_call(
             "context".into(),
             RequestContext::new(owner.clone()),
-            "mcp__macro_internal__ExecuteCode",
+            "mcp__rox_internal__ExecuteCode",
             &serde_json::Value::Null,
         )
         .await
         .unwrap();
     assert_eq!(
         result.unwrap(),
-        serde_json::json!("mcp__macro_internal__ExecuteCode")
+        serde_json::json!("mcp__rox_internal__ExecuteCode")
     );
     assert_eq!(
         *gate.0.lock().unwrap(),
-        vec!["mcp__slack__send_message", "mcp__macro_internal__post"]
+        vec!["mcp__slack__send_message", "mcp__rox_internal__post"]
     );
     assert_eq!(
         *inner.0.lock().unwrap(),
-        vec!["mcp__macro_internal__ExecuteCode"]
+        vec!["mcp__rox_internal__ExecuteCode"]
     );
 
     let unscoped = GatedToolSet {

@@ -1,3 +1,4 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import * as uiOperations from '@app/observability/ui-operation';
 import {
   cleanup,
@@ -8,7 +9,15 @@ import {
   within,
 } from '@solidjs/testing-library';
 import { errAsync, ResultAsync } from 'neverthrow';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { FormProvider } from '../context/form-context';
 import type { FormDetail } from '../core/form-model';
 import { createMockFormContext } from '../tests/mock-context';
@@ -21,7 +30,11 @@ afterEach(() => {
 
 // jsdom has no layout, so no scrolling into view.
 beforeAll(() => {
+  setInterfaceLanguage('en');
   Element.prototype.scrollIntoView = () => {};
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
 });
 
 function offsite(): FormDetail {
@@ -372,7 +385,7 @@ describe('RespondView', () => {
     ));
     expect(
       screen.getByText(
-        '“Your host” picks from Macro, which needs you to sign in.'
+        '“Your host” picks from Rox, which needs you to sign in.'
       )
     ).toBeTruthy();
   });

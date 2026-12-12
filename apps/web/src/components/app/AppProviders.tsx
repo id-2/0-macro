@@ -29,6 +29,7 @@ import { toast } from '@core/component/Toast/Toast';
 import { useChannelDirectory } from '@core/context/channels';
 import { TeamContextProvider } from '@core/context/team';
 import { useIsAuthenticated, useUserId, useUserInfo } from '@core/context/user';
+import { useEmailLinks } from '@core/email-link';
 import { isNativeMobilePlatform } from '@core/mobile/isNativeMobilePlatform';
 import { createBlockOrchestrator } from '@core/orchestrator';
 import { getShownEmailFor } from '@core/user/displayName';
@@ -50,7 +51,7 @@ import {
 } from '@service-connection/client';
 import { useResumeFolderUploads } from '@service-storage/util/pendingFolderUploads';
 import { ImperativeDialogHost } from '@ui';
-import type { ParentProps } from 'solid-js';
+import { createEffect, type ParentProps } from 'solid-js';
 
 function ConfiguredGlobalAppStateProvider(props: ParentProps) {
   const authenticated = useIsAuthenticated();
@@ -117,6 +118,26 @@ function ConfiguredGlobalAppStateProvider(props: ParentProps) {
 
   const blockOrchestrator = createBlockOrchestrator();
   const userInfo = useUserInfo();
+  const emailLinks = useEmailLinks();
+  let roxMailboxInitAttemptedFor: string | undefined;
+  createEffect(() => {
+    const info = userInfo();
+    if (!info?.userId || !info.handle || !emailLinks.query.isSuccess) return;
+    if (roxMailboxInitAttemptedFor === info.userId) return;
+    const hasRoxMailbox = emailLinks.query.data.links.some(
+      (link) => link.provider === 'ROX' && link.rox_id === info.userId
+    );
+    roxMailboxInitAttemptedFor = info.userId;
+    if (hasRoxMailbox) return;
+    fireAndForget(
+      emailLinks.initEmailLink().match(
+        () => {},
+        (error) =>
+          console.warn('Auto Rox mailbox initialization skipped:', error)
+      ),
+      'email-links'
+    );
+  });
   const posthog = usePosthog();
   usePendingNotificationNavigationEffect(
     notificationSource,

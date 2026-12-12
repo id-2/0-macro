@@ -1,6 +1,23 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { CalendarMutationError } from '@queries/calendar/graphql/mutations';
 import { createRoot, createSignal } from 'solid-js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import { createCalendarEventFormController } from '../components/composer/create-calendar-event-form-controller';
 import {
   calendarEventToEditorInitialValues,
@@ -269,7 +286,7 @@ describe('editing event times', () => {
       form.setField('title', 'A new point call');
       await editor.save(form.submitValues()!);
       expect(editor.saveError()).toBe(
-        'Give this event a duration before adding a Macro call.'
+        'Give this event a duration before adding a Rox call.'
       );
       expect(editor.pending()).toBe(false);
       expect(mocks.updateEvent).not.toHaveBeenCalled();
@@ -423,7 +440,7 @@ describe('editing event times', () => {
       location: 'Meeting room',
       description: '<p>Deploy checklist</p>',
     },
-    { label: 'Macro call', location: savedEvent.location },
+    { label: 'Rox call', location: savedEvent.location },
   ])('sends only reminders on an invited $label event', async (overrides) => {
     const { editor, form, onSaved, dispose } = editorFor({
       ...overrides,
@@ -787,7 +804,7 @@ describe('scheduling a Macro call', () => {
     async (conferenceChoice) => {
       const event = {
         ...savedEvent,
-        description: `<p>Roadmap discussion</p><p>Join Macro call: <a href="${savedEvent.location}">${savedEvent.location}</a></p>`,
+        description: `<p>Roadmap discussion</p><p>Join Rox call: <a href="${savedEvent.location}">${savedEvent.location}</a></p>`,
       };
       const [editor, dispose] = createRoot(
         (dispose) =>

@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import 'fake-indexeddb/auto';
 import { ViewSidebar } from '@app/components/view-shell';
 import type { CalendarOccurrenceDataOptions } from '@app/features/calendar/hooks/use-calendar-occurrence-data';
@@ -34,7 +35,24 @@ import {
 import userEvent from '@testing-library/user-event';
 import { addDays, format } from 'date-fns';
 import { createSignal, type JSX, type ParentProps } from 'solid-js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import type { CalendarFocusOccurrence } from '../calendar-focus-target';
 import { CalendarBookingLinksSection } from '../views/booking-links-section';
 import {

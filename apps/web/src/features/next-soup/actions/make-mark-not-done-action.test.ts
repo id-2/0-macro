@@ -1,8 +1,24 @@
 import type { executeMarkEntitiesUndone } from '@app/features/next-soup/utils';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import type { EntityData } from '@entity';
 import type { NotificationSource } from '@notifications';
 import type { EmailArchiveDisposition } from '@queries/email/integration';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 type UndoneArgs = Parameters<typeof executeMarkEntitiesUndone>[0];
 const mocks = vi.hoisted(() => ({

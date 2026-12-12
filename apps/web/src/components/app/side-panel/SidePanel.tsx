@@ -1,5 +1,5 @@
 import { CollapsibleSection } from '@app/components/view-shell/CollapsibleSection';
-import { t } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import { usePreference } from '@app/preferences/use-preference';
 import { useMaybeBlockAliasedName } from '@core/block';
 import { Resize, ResizeZoneContext } from '@core/component/Resize/Resize';
@@ -536,7 +536,15 @@ function Toggle(
     if (unseen() > 0) return large() ? 'md' : 'sm';
     return large() ? 'icon-md' : 'icon-sm';
   };
+  const isRu = () => interfaceLanguage() === 'ru';
   const label = () => {
+    if (isRu()) {
+      if (open()) return 'Скрыть подробности';
+      if (unseen() === 0) return 'Показать подробности';
+      if (unseen() === 1)
+        return 'Показать подробности, 1 непросмотренный элемент';
+      return `Показать подробности, непросмотренных элементов: ${unseen()}`;
+    }
     if (open()) return 'Hide details';
     if (unseen() === 0) return 'Show details';
     if (unseen() === 1) return 'Show details, 1 unseen item';
@@ -545,7 +553,10 @@ function Toggle(
 
   return (
     <Show when={ctx.hasSections() || local.open !== undefined}>
-      <HeaderActionGroup label="Details" size={local.size}>
+      <HeaderActionGroup
+        label={isRu() ? 'Подробности' : 'Details'}
+        size={local.size}
+      >
         <ButtonGroup.Button
           variant="ghost"
           size={size()}
@@ -557,13 +568,21 @@ function Toggle(
             local.class
           )}
           tooltip={{
-            content: isTouchDevice()
-              ? open()
-                ? 'Hide details'
-                : 'Show details'
-              : open()
-                ? 'Hide Side Panel'
-                : 'Show Side Panel',
+            content: isRu()
+              ? isTouchDevice()
+                ? open()
+                  ? 'Скрыть подробности'
+                  : 'Показать подробности'
+                : open()
+                  ? 'Скрыть боковую панель'
+                  : 'Показать боковую панель'
+              : isTouchDevice()
+                ? open()
+                  ? 'Hide details'
+                  : 'Show details'
+                : open()
+                  ? 'Hide Side Panel'
+                  : 'Show Side Panel',
             hotkey: TOKENS.block.toggleSidePanel,
           }}
           aria-haspopup={isTouchDevice() ? 'dialog' : undefined}

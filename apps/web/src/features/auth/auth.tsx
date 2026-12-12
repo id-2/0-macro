@@ -30,6 +30,7 @@ export function Login(props: { signupMode?: boolean }) {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const email = typeof params.email === 'string' ? params.email : undefined;
+  const isVerifyReturn = params.step === 'verify' && email !== undefined;
   return (
     <AuthProvider value={createAppAuthContext()}>
       <AuthView
@@ -37,8 +38,12 @@ export function Login(props: { signupMode?: boolean }) {
         showApple={getNativeMobilePlatform() === 'ios'}
         compact={virtualKeyboardVisible()}
         initialEmail={email}
-        // Dev persona links (`?email=`) sign straight in against a local backend.
-        autoStart={import.meta.env.DEV && email !== undefined}
+        initialStep={isVerifyReturn ? 'verify' : undefined}
+        // Dev persona links (`?email=`) sign straight in against a local backend,
+        // unless returning from the email CTA (`?step=verify`) where the user already has a code.
+        autoStart={
+          import.meta.env.DEV && email !== undefined && !isVerifyReturn
+        }
         token={sessionTokenParam(params.token)}
         ssoFallbackNotice={ssoFallbackNotice(
           typeof params.sso_error === 'string' ? params.sso_error : undefined

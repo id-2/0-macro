@@ -138,9 +138,9 @@ async fn unseen_turns_get_only_code_mode() {
     assert_eq!(
         names,
         [
-            "mcp__macro_internal__DescribeCodeTools",
-            "mcp__macro_internal__ExecuteCode",
-            "mcp__macro_internal__ReadCodeDocs",
+            "mcp__rox_internal__DescribeCodeTools",
+            "mcp__rox_internal__ExecuteCode",
+            "mcp__rox_internal__ReadCodeDocs",
         ]
     );
     assert_eq!(
@@ -156,7 +156,7 @@ async fn unseen_turns_get_only_code_mode() {
         &set,
         (),
         RequestContext::new(RoxUserIdStr::try_from_email("owner@example.com").unwrap()),
-        "mcp__macro_internal__PresentReview",
+        "mcp__rox_internal__PresentReview",
         &serde_json::json!({}),
     )
     .await;

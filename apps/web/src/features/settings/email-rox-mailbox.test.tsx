@@ -54,7 +54,8 @@ it('shows the sign-in address apart from the Rox mailbox and keeps the copy on t
   render(() => <RoxMailboxSettings />);
   expect(screen.getByText('person@example.com')).toBeTruthy();
   expect(screen.getByText('Sign-in')).toBeTruthy();
-  expect(screen.getByText('Rox mailbox')).toBeTruthy();
+  expect(screen.getByRole('heading', { name: 'Rox mailbox' })).toBeTruthy();
+  expect(screen.getByText('Rox mailbox', { selector: 'div' })).toBeTruthy();
   expect(
     screen.getByRole('switch', { name: 'Copy incoming mail to a channel' })
   ).toBeTruthy();
@@ -85,7 +86,8 @@ it('previews name@rox.one and claims the name without calling the mail host', as
   typeMailboxName('ada');
   expect(screen.getByText(mailbox)).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Use this mailbox' }));
-  await vi.waitFor(() => expect(mocks.platformFetch).toHaveBeenCalledOnce());
+  await vi.waitFor(() => expect(mocks.success).toHaveBeenCalledOnce());
+  expect(mocks.platformFetch).toHaveBeenCalledOnce();
   const [url, init] = mocks.platformFetch.mock.calls[0] as [
     string,
     { method: string; body: string },
@@ -94,5 +96,6 @@ it('previews name@rox.one and claims the name without calling the mail host', as
   expect(url).not.toContain('mail.rox.one');
   expect(init.method).toBe('PUT');
   expect(JSON.parse(init.body)).toEqual({ handle: 'ada' });
+  expect(mocks.initEmailLink).toHaveBeenCalledOnce();
   expect(mocks.initEmailLink).toHaveBeenCalledWith();
 });

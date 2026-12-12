@@ -40,8 +40,8 @@ import Plus from '@icon/system/regular/plus.svg';
 import LogoutIcon from '@icon/system/regular/sign-out.svg';
 import Upload from '@icon/system/regular/upload.svg';
 import UserIcon from '@icon/system/regular/user.svg';
-import { Telemetry } from '@rox-one/observability';
 import { useMutationUndoContext } from '@queries/undo';
+import { Telemetry } from '@rox-one/observability';
 import { debounce } from '@solid-primitives/scheduled';
 import { ThemeChips } from '@theme/components/ThemeChips';
 import {
@@ -554,7 +554,13 @@ export default function GlobalShortcuts() {
     icon: IconGear,
     runWithInputFocused: true,
     displayPriority: 9,
-    tags: ['mcp', 'model context protocol', 'setup', 'connect macro'],
+    tags: [
+      'mcp',
+      'model context protocol',
+      'setup',
+      'connect rox',
+      'connect macro',
+    ],
   });
 
   const setThemeScope = registerHotkey({

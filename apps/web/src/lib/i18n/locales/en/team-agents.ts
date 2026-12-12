@@ -82,17 +82,17 @@ export default {
   railDismissDraft: 'Dismiss {{name}}',
   connectClaudeTitle: 'Connect {{name}} to your Claude plan',
   connectClaudeBody:
-    '{{name}} uses your Claude Pro or Max plan instead of Macro credits, starting with its next task.',
+    '{{name}} uses your Claude Pro or Max plan instead of Rox credits, starting with its next task.',
   connectClaudeFootnote:
     "Only {{name}}'s computer keeps this sign-in. Revoke it any time in claude.ai settings.",
   claudeSignedIn: '{{name}} now uses your Claude plan',
-  claudeCredits: 'Claude: Macro credits',
+  claudeCredits: 'Claude: Rox credits',
   claudeSignedInState: 'Claude: your plan',
   claudeExpired: 'Claude sign-in expired',
-  useCreditsTitle: 'Switch {{name}} to Macro credits?',
+  useCreditsTitle: 'Switch {{name}} to Rox credits?',
   useCreditsBody:
-    "{{name}} signs out of Claude and runs on your team's Macro credits.",
-  useCreditsFailed: "Couldn't switch {{name}} to Macro credits. Try again.",
+    "{{name}} signs out of Claude and runs on your team's Rox credits.",
+  useCreditsFailed: "Couldn't switch {{name}} to Rox credits. Try again.",
   connections: 'Connections',
   connectionsTitle: 'Connections for {{name}}',
   connectionsIntro:
@@ -133,5 +133,5 @@ export default {
   addingServer: 'Adding…',
   addServerFailed: "Couldn't add the server. Check the URL and try again.",
   addServerNeedsHttps:
-    'Use an https:// URL. Macro reaches MCP servers over https only.',
+    'Use an https:// URL. Rox reaches MCP servers over https only.',
 };

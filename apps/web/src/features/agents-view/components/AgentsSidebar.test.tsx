@@ -240,9 +240,13 @@ describe('mixed Agents sidebar', () => {
         onLoadMore={vi.fn()}
       />
     ));
-    for (const label of ['Agents', 'Routines', 'Connections']) {
+    for (const [label, page] of [
+      ['Агенты', 'agents'],
+      ['Рутины', 'routines'],
+      ['Подключения', 'connections'],
+    ] as const) {
       fireEvent.click(screen.getByRole('button', { name: label }));
-      expect(openPage).toHaveBeenLastCalledWith(label.toLowerCase());
+      expect(openPage).toHaveBeenLastCalledWith(page);
     }
 
     expect(screen.queryByRole('radio', { name: 'Work' })).toBeNull();
@@ -250,11 +254,11 @@ describe('mixed Agents sidebar', () => {
       screen
         .getAllByRole('heading', { level: 3 })
         .map((heading) => heading.textContent)
-    ).toEqual(['Needs you1', 'Recent']);
+    ).toEqual(['Ждёт вас1', 'Недавние']);
     // Archived starts collapsed; its header expands it. It carries no count:
     // it holds only the archived sessions among the pages loaded so far.
-    const archivedToggle = screen.getByRole('button', { name: /Archived/ });
-    expect(archivedToggle.textContent).toBe('Archived');
+    const archivedToggle = screen.getByRole('button', { name: /Архив/ });
+    expect(archivedToggle.textContent).toBe('Архив');
     expect(archivedToggle.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByRole('button', { name: /Old spike/ })).toBeNull();
     fireEvent.click(archivedToggle);
@@ -280,21 +284,21 @@ describe('mixed Agents sidebar', () => {
     setFilters({ ...EMPTY_CONVERSATION_FILTERS, status: ['waiting'] });
     expect(screen.getByRole('button', { name: /Fix build/ })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Plan launch/ })).toBeNull();
-    expect(screen.queryByText('Archived')).toBeNull();
+    expect(screen.queryByText('Архив')).toBeNull();
 
     fireEvent.keyDown(
-      screen.getByRole('button', { name: 'New conversation or agent' }),
+      screen.getByRole('button', { name: 'Новый диалог или агент' }),
       { key: 'ArrowDown' }
     );
     const conversationItem = await screen.findByRole('menuitem', {
-      name: 'Conversation',
+      name: 'Беседа',
     });
     const menuItems = screen.getAllByRole('menuitem');
     expect(menuItems.map((item) => item.textContent?.trim())).toEqual([
-      'Conversation',
-      'Work agent',
-      'Coding agent',
-      'Routine',
+      'Беседа',
+      'Рабочий агент',
+      'Агент для кода',
+      'Рутина',
     ]);
     expect(
       menuItems.map((item) => item.getAttribute('aria-describedby'))
@@ -338,10 +342,8 @@ describe('mixed Agents sidebar', () => {
       />
     ));
     expect(loadMore).toHaveBeenCalledOnce();
-    expect(
-      screen.getByText('No conversations match these filters.')
-    ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('Нет диалогов по этим фильтрам.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Сбросить фильтры' }));
     expect(clear).toHaveBeenCalledOnce();
   });
 
@@ -401,14 +403,14 @@ describe('mixed Agents sidebar', () => {
     const run = screen
       .getByRole('button', { name: 'Morning digest' })
       .closest('[data-agent-session-row]');
-    expect(run?.querySelector('[aria-label="Routine run"]')).toBeTruthy();
+    expect(run?.querySelector('[aria-label="Запуск рутины"]')).toBeTruthy();
     const mine = screen
       .getByRole('button', { name: 'Plan launch' })
       .closest('[data-agent-session-row]');
-    expect(mine?.querySelector('[aria-label="Routine run"]')).toBeNull();
+    expect(mine?.querySelector('[aria-label="Запуск рутины"]')).toBeNull();
 
     const filterMenu = screen.getByRole('button', {
-      name: 'Filter conversations',
+      name: 'Фильтр диалогов',
     });
     // Tooltip portals also leave an empty hidden span beside the trigger.
     const badge = () =>
@@ -421,7 +423,7 @@ describe('mixed Agents sidebar', () => {
 
     expect(badge()).toBeNull();
     fireEvent.keyDown(
-      await openOption('Show hidden routine runs', 'menuitemcheckbox'),
+      await openOption('Показать скрытые запуски рутин', 'menuitemcheckbox'),
       { key: 'Enter' }
     );
     await waitFor(() => expect(change).toHaveBeenLastCalledWith(true));
@@ -430,7 +432,7 @@ describe('mixed Agents sidebar', () => {
     await waitFor(() =>
       expect(filterMenu.getAttribute('aria-expanded')).toBe('false')
     );
-    fireEvent.keyDown(await openOption('Clear filters'), { key: 'Enter' });
+    fireEvent.keyDown(await openOption('Сбросить фильтры'), { key: 'Enter' });
     await waitFor(() => expect(clear).toHaveBeenCalledOnce());
     expect(change).toHaveBeenLastCalledWith(false);
     expect(badge()).toBeNull();
@@ -499,7 +501,7 @@ describe('mixed Agents sidebar', () => {
       sessionMenu.getByRole('menuitem', { name: 'Copy Link' })
     ).toBeTruthy();
     // Archive and Unarchive come from the shared entity menu, like Search's.
-    expect(screen.getByText('Archived')).toBeTruthy();
+    expect(screen.getByText('Архив')).toBeTruthy();
 
     const chat = screen.getByRole('button', { name: /Plan launch/ });
     fireEvent.contextMenu(chat);
@@ -592,9 +594,9 @@ describe('Open PRs sidebar section', () => {
     sidebarState.agentUpdates = true;
     const onOpenConversation = renderSidebar(conversations);
     const section = screen.getByRole('navigation', {
-      name: 'Open pull requests',
+      name: 'Открытые pull request',
     });
-    expect(screen.getByRole('button', { name: 'Open PRs 2' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Открытые PR 2' })).toBeTruthy();
     expect(
       within(section)
         .getAllByRole('button')
@@ -623,7 +625,7 @@ describe('Open PRs sidebar section', () => {
     }
     expect(
       within(
-        screen.getByRole('navigation', { name: 'Recent conversations' })
+        screen.getByRole('navigation', { name: 'Недавние диалоги' })
       ).getByRole('button', { name: 'Fix build' })
     ).toBeTruthy();
 
@@ -635,7 +637,7 @@ describe('Open PRs sidebar section', () => {
 
   it('hides the section when the flag is off or there are no matching sessions', () => {
     renderSidebar(conversations);
-    expect(screen.queryByText('Open PRs')).toBeNull();
+    expect(screen.queryByText('Открытые PR')).toBeNull();
     cleanup();
 
     sidebarState.agentUpdates = true;
@@ -645,14 +647,14 @@ describe('Open PRs sidebar section', () => {
           conversation.id !== 'open-pr' && conversation.id !== 'draft-pr'
       )
     );
-    expect(screen.queryByText('Open PRs')).toBeNull();
+    expect(screen.queryByText('Открытые PR')).toBeNull();
   });
 
   it('keeps PR context actions available when conversation filters exclude the row', () => {
     sidebarState.agentUpdates = true;
     renderSidebar([open], { ...EMPTY_CONVERSATION_FILTERS, type: ['chat'] });
     const section = screen.getByRole('navigation', {
-      name: 'Open pull requests',
+      name: 'Открытые pull request',
     });
     const row = within(section).getByRole('button', { name: 'Fix build' });
     expect(row.closest('[data-entity-context-menu]')).not.toBeNull();
@@ -663,7 +665,7 @@ describe('Open PRs sidebar section', () => {
     sidebarState.touch = true;
     const onOpenConversation = renderSidebar([open]);
     const section = screen.getByRole('navigation', {
-      name: 'Open pull requests',
+      name: 'Открытые pull request',
     });
     fireEvent.click(within(section).getByRole('button', { name: 'Fix build' }));
     expect(onOpenConversation).toHaveBeenCalledWith(open, expect.anything());
@@ -739,7 +741,7 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
       pullRequestState: 'open',
     });
     const pr = screen.getByRole('link', {
-      name: 'Open pull request #42, Open on GitHub',
+      name: 'Открыть pull request #42 (Открыт) на GitHub',
     });
     expect(pr.getAttribute('href')).toBe(
       'https://github.com/macro-inc/macro/pull/42'
@@ -747,7 +749,7 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
     expect(pr.closest('button')).toBeNull();
     expect(view.container.querySelector('[data-kind="code"]')).toBeTruthy();
     expect(screen.getByText('#42')).toBeTruthy();
-    expect(screen.queryByText('Open')).toBeNull();
+    expect(screen.queryByText('Открыт')).toBeNull();
     fireEvent.mouseDown(pr, { button: 0, detail: 1 });
     fireEvent.click(pr);
     expect(open).not.toHaveBeenCalled();
@@ -765,12 +767,12 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
     });
     expect(
       screen.getByRole('link', {
-        name: 'Open pull request #42, Merged on GitHub',
+        name: 'Открыть pull request #42 (Влит) на GitHub',
       })
     ).toBeTruthy();
     expect(screen.getByText('#42')).toBeTruthy();
-    expect(screen.queryByText('Merged')).toBeNull();
-    expect(screen.queryByText('Open')).toBeNull();
+    expect(screen.queryByText('Влит')).toBeNull();
+    expect(screen.queryByText('Открыт')).toBeNull();
   });
 
   it('keeps non-coding agents to one line even if unrelated coding metadata exists', () => {
@@ -863,9 +865,9 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
       pullRequestUrl: 'https://github.com/macro-inc/macro/pull/42',
     });
     expect(
-      screen.getByRole('link', { name: 'Open pull request #42 on GitHub' })
+      screen.getByRole('link', { name: 'Открыть pull request #42 на GitHub' })
     ).toBeTruthy();
-    expect(screen.queryByText('Open')).toBeNull();
+    expect(screen.queryByText('Открыт')).toBeNull();
   });
 
   it('does not substitute a label or starting branch for missing repository metadata', () => {
@@ -886,7 +888,7 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
   it('combines unread and activity in the Agents dot while Home keeps its trailing unread dot', () => {
     unreadFilter.mockReturnValue(true);
     const { view, setEntity } = setup();
-    const dot = () => screen.getByLabelText('Unread');
+    const dot = () => screen.getByLabelText('Непрочитано');
     const isInCodeDetails = () => !!dot().closest('[data-agent-code-details]');
     const isTrailing = () =>
       !dot().closest('[data-view-sidebar-icon]') &&
@@ -895,7 +897,7 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
 
     for (const turnState of ['running', 'blocked', 'idle']) {
       setEntity({ ...conversation, turnState });
-      expect(screen.getAllByLabelText('Unread')).toHaveLength(1);
+      expect(screen.getAllByLabelText('Непрочитано')).toHaveLength(1);
       expect(
         view.container.querySelectorAll('[data-agent-status-indicator]')
       ).toHaveLength(surface === 'sidebar' ? 1 : 0);
@@ -914,7 +916,7 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
 
     unreadFilter.mockReturnValue(false);
     setEntity({ ...conversation, turnState: 'running' });
-    expect(screen.queryByLabelText('Unread')).toBeNull();
+    expect(screen.queryByLabelText('Непрочитано')).toBeNull();
     expect(
       view.container.querySelectorAll('[data-agent-status-indicator]')
     ).toHaveLength(surface === 'sidebar' ? 1 : 0);
@@ -935,7 +937,7 @@ describe.each(['home', 'sidebar'] as const)('%s agent rows', (surface) => {
     openWithSplit.mockClear();
     fireEvent.click(
       screen.getByRole('link', {
-        name: 'Open pull request #42, Merged on GitHub',
+        name: 'Открыть pull request #42 (Влит) на GitHub',
       })
     );
     expect(open).not.toHaveBeenCalled();
@@ -1046,7 +1048,7 @@ describe('Agents sidebar keyboard list', () => {
     }
 
     render(() => <Harness />);
-    const list = () => screen.getByRole('group', { name: 'Conversations' });
+    const list = () => screen.getByRole('group', { name: 'Диалоги' });
     // The name a screen reader reads for the row the list points at.
     const focusedRow = () => {
       const row = document.getElementById(
@@ -1055,11 +1057,9 @@ describe('Agents sidebar keyboard list', () => {
       return row?.getAttribute('aria-label') ?? row?.textContent;
     };
     const enterList = async () => {
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Search conversations' })
-      );
+      fireEvent.click(screen.getByRole('button', { name: 'Поиск диалогов' }));
       const field = await screen.findByRole('searchbox', {
-        name: 'Search conversations',
+        name: 'Поиск диалогов',
       });
       field.focus();
       press(field, 'ArrowDown');
@@ -1079,11 +1079,9 @@ describe('Agents sidebar keyboard list', () => {
 
   it('moves from the search field into the results and keeps the search on Escape', async () => {
     const { search, setSearch, list, focusedRow } = setup();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Search conversations' })
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Поиск диалогов' }));
     const field = await screen.findByRole('searchbox', {
-      name: 'Search conversations',
+      name: 'Поиск диалогов',
     });
     setSearch('fix');
     field.focus();
@@ -1161,7 +1159,7 @@ describe('Agents sidebar keyboard list', () => {
         },
       ],
     });
-    fireEvent.click(screen.getByRole('button', { name: /Archived/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Архив/ }));
     await screen.findByRole('button', { name: 'Old spike' });
 
     await enterList();
@@ -1178,7 +1176,7 @@ describe('Agents sidebar keyboard list', () => {
       'Old spike',
     ]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Conversations' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Диалоги' }));
     press(list(), 'Home');
     press(list(), 'j');
     expect(focusedRow()).toBe('Old spike');

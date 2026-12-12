@@ -1,10 +1,15 @@
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import type { SubscriptionBilling } from '@service-auth/generated/schemas';
 import { cleanup, render, screen } from '@solidjs/testing-library';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import { PriceBreakdown } from './price-breakdown';
 import { TeamBillingBreakdown } from './team-billing-breakdown';
 
-afterEach(cleanup);
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => {
+  cleanup();
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 it('shows provider charges as they are, with the next invoice beside them', () => {
   const billing: SubscriptionBilling = {
@@ -16,7 +21,7 @@ it('shows provider charges as they are, with the next invoice beside them', () =
     lineItems: [
       {
         kind: 'other',
-        name: 'Macro computer (billed before computers were free)',
+        name: 'Rox computer (billed before computers were free)',
         quantity: 1,
         unitAmount: 3000,
         amount: 3000,
@@ -25,7 +30,7 @@ it('shows provider charges as they are, with the next invoice beside them', () =
   };
   render(() => <TeamBillingBreakdown billing={billing} />);
   expect(
-    screen.getByText('Macro computer (billed before computers were free)')
+    screen.getByText('Rox computer (billed before computers were free)')
   ).toBeTruthy();
   expect(screen.getByText('$30.00')).toBeTruthy();
   expect(screen.getByText('$50.00')).toBeTruthy();

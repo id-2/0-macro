@@ -3658,12 +3658,12 @@ fn a_program_run_through_the_internal_mcp_server_is_counted() {
     let mut output = TurnOutput::default();
     output.observe(&StreamPart::ToolResponse(ToolResponse::Json {
         id: "call-1".to_owned(),
-        name: "mcp__macro_internal__ExecuteCode".to_owned(),
+        name: "mcp__rox_internal__ExecuteCode".to_owned(),
         json: serde_json::json!({"executionId": "e1", "status": "failed", "error": "boom"}),
     }));
     output.observe(&StreamPart::ToolResponse(ToolResponse::Err {
         id: "call-2".to_owned(),
-        name: "mcp__macro_internal__ExecuteCode".to_owned(),
+        name: "mcp__rox_internal__ExecuteCode".to_owned(),
         description: "timed out".to_owned(),
     }));
 

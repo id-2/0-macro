@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
 import { ThrownResultError } from '@core/util/result';
 import { INVALID_REVIEW_DECISION } from '@service-agent-harness/reviews';
 import type {
@@ -17,7 +18,24 @@ import {
 } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
 import { match } from 'ts-pattern';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
+
 import type { Review, ReviewDecision } from '../core/review';
 import { ReviewStack } from './review-stack';
 

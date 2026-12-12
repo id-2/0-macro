@@ -39,7 +39,7 @@ export default {
   empty: 'No passwords here yet',
   loading: 'Loading passwords…',
   failed: 'Could not complete this action. Please try again.',
-  unreachable: "Can't reach Macro. Check your connection.",
+  unreachable: "Can't reach Rox. Check your connection.",
   serviceUnavailable:
     'Passwords is temporarily unavailable. Try again in a minute.',
   vaultNotProvisioned: "This team's vault isn't set up yet.",

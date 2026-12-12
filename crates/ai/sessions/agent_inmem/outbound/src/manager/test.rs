@@ -1463,7 +1463,7 @@ async fn mcp_tool_calls_rebuild_identically_and_the_session_releases() {
             .clone()
     };
     let (sheets, execute_code) = (mangled("add_row"), mangled("ExecuteCode"));
-    assert_eq!(execute_code, "mcp__macro_internal__ExecuteCode");
+    assert_eq!(execute_code, "mcp__rox_internal__ExecuteCode");
     let routed = |name: &str| {
         ai_toolset::ToolSet::<()>::routing_description(&remote, name).map(
             |ai_toolset::ToolInfo::ExternalTool {
@@ -1636,7 +1636,7 @@ impl TurnEngine for FailingMidCallEngine {
             let _ = parts
                 .send(Ok(StreamPart::ToolCall(agent_loop::ToolCall {
                     id: "call-code".to_owned(),
-                    name: "mcp__macro_internal__ExecuteCode".to_owned(),
+                    name: "mcp__rox_internal__ExecuteCode".to_owned(),
                     json: serde_json::json!({"code": "return 1"}),
                     mcp: Some(agent_loop::McpInfo {
                         service: "rox_internal".to_owned(),
@@ -1806,7 +1806,7 @@ impl TurnEngine for HeldCallEngine {
             let _ = parts
                 .send(Ok(StreamPart::ToolCall(agent_loop::ToolCall {
                     id: "call-code".to_owned(),
-                    name: "mcp__macro_internal__ExecuteCode".to_owned(),
+                    name: "mcp__rox_internal__ExecuteCode".to_owned(),
                     json: serde_json::json!({"code": "execution.views.present(view)"}),
                     mcp: Some(execute_code),
                 })))
@@ -1820,7 +1820,7 @@ impl TurnEngine for HeldCallEngine {
                     agent_loop::ToolResponse::Json {
                         id: "call-code".to_owned(),
                         json: serde_json::json!({"status": "succeeded"}),
-                        name: "mcp__macro_internal__ExecuteCode".to_owned(),
+                        name: "mcp__rox_internal__ExecuteCode".to_owned(),
                     },
                 )))
                 .await;
@@ -1907,7 +1907,7 @@ async fn a_view_presented_mid_turn_rebuilds_identically() {
             owner(),
             agent_session_core::model::SessionToolPresentation {
                 tool_call_id: "view_01".to_owned(),
-                title: "mcp__macro_internal__PresentView".to_owned(),
+                title: "mcp__rox_internal__PresentView".to_owned(),
                 raw_input: serde_json::json!({"view": {"widgets": [{"type": "cards"}]}}),
                 raw_output: serde_json::json!({"view": "presented"}),
             },

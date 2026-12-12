@@ -6,7 +6,7 @@ use std::time::Duration;
 fn card() -> SessionToolPresentation {
     SessionToolPresentation {
         tool_call_id: "review_stable-id".into(),
-        title: "mcp__macro_internal__PresentReview".into(),
+        title: "mcp__rox_internal__PresentReview".into(),
         raw_input: serde_json::json!({"reviewId":"stable-id","kind":"email","title":"Draft"}),
         raw_output: serde_json::json!({"reviewId":"stable-id","message":"Presented to the user"}),
     }
