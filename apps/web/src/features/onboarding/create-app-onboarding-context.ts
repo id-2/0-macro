@@ -225,9 +225,19 @@ export async function executeClaimHandle(
     );
   }
   if (!claimed.ok) {
-    throw new Error(
-      claimHandleErrorMessage(claimed.status, await claimed.text())
-    );
+    const bodyText = await claimed.text();
+    let code: string | undefined;
+    try {
+      const parsed = JSON.parse(bodyText) as { code?: unknown };
+      if (typeof parsed.code === 'string') code = parsed.code;
+    } catch {
+      // Non-JSON error body; fall through to standard error mapping.
+    }
+    if (claimed.status === 409 && code === 'handle_already_claimed') {
+      console.warn('Rox handle already claimed for this account; continuing.');
+    } else {
+      throw new Error(claimHandleErrorMessage(claimed.status, bodyText));
+    }
   }
   const initialized = await deps.initEmailLink();
   if (initialized.isErr()) {
