@@ -168,8 +168,12 @@ where
             post(create_record_handler::<S, Auth>)
                 .layer(DefaultBodyLimit::max(MAX_KB_RECORD_HTTP_BODY_BYTES)),
         )
-        .route("/records/{id}", get(get_record_handler::<S, Auth>))
-        .route("/records/{id}", patch(update_record_handler::<S, Auth>))
+        .route(
+            "/records/{id}",
+            get(get_record_handler::<S, Auth>)
+                .patch(update_record_handler::<S, Auth>)
+                .layer(DefaultBodyLimit::max(MAX_KB_RECORD_HTTP_BODY_BYTES)),
+        )
         .route(
             "/records/{id}/tags",
             post(update_record_tags_handler::<S, Auth>),

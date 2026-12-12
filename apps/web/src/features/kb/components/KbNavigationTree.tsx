@@ -1,4 +1,5 @@
 import { t } from '@app/lib/i18n';
+import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
 import FolderSimpleIcon from '@icon/system/regular/folder-simple.svg';
 import FunnelIcon from '@icon/system/regular/funnel.svg';
@@ -34,6 +35,18 @@ export function KbNavigationTree(props: { class?: string }) {
   const isTagActive = (tagName: string) => {
     const s = kb.scope();
     return s.kind === 'tag' && s.tagName === tagName;
+  };
+
+  const handleDeleteSmartGroup = async (smartGroupId: string) => {
+    const wasActive = isSmartGroupActive(smartGroupId);
+    try {
+      await deleteSmartGroup.mutateAsync(smartGroupId);
+      if (wasActive) {
+        kb.selectScope({ kind: 'inbox' });
+      }
+    } catch {
+      toast.failure(t('kb.saveError'));
+    }
   };
 
   return (
@@ -269,11 +282,8 @@ export function KbNavigationTree(props: { class?: string }) {
                     data-testid={`kb-delete-smart-group-${smartGroup.id}`}
                     disabled={deleteSmartGroup.isPending}
                     onClick={() => {
-                      if (isSmartGroupActive(smartGroup.id)) {
-                        kb.selectScope({ kind: 'inbox' });
-                      }
                       fireAndForget(
-                        deleteSmartGroup.mutateAsync(smartGroup.id),
+                        handleDeleteSmartGroup(smartGroup.id),
                         'kb'
                       );
                     }}

@@ -127,10 +127,10 @@ export function KbRecordList() {
             <h1 class="truncate text-sm font-semibold text-ink">
               {scopeTitle()}
             </h1>
-            <Show when={kb.recordsQuery.data}>
-              {(data) => (
+            <Show when={kb.recordsQuery.data?.pages[0]}>
+              {(firstPage) => (
                 <span class="shrink-0 text-xs text-ink-muted">
-                  {t('kb.countRecords', { count: data().totalCount })}
+                  {t('kb.countRecords', { count: firstPage().totalCount })}
                 </span>
               )}
             </Show>
@@ -222,7 +222,7 @@ export function KbRecordList() {
             />
           </Match>
 
-          <Match when={kb.recordsQuery.isError}>
+          <Match when={kb.recordsQuery.isError && records().length === 0}>
             <EmptyStatePanel
               title={t('kb.loadError')}
               primaryAction={{
@@ -300,12 +300,38 @@ export function KbRecordList() {
                   );
                 }}
               </For>
+              <Show
+                when={
+                  kb.recordsQuery.isFetchNextPageError ||
+                  kb.recordsQuery.isError
+                }
+              >
+                <div
+                  class="flex items-center justify-between gap-2 border-t border-edge-subtle bg-surface-subtle px-3 py-2 text-xs text-ink-muted"
+                  data-testid="kb-load-more-error"
+                >
+                  <span>{t('kb.loadError')}</span>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    onClick={() => {
+                      if (kb.recordsQuery.hasNextPage) {
+                        kb.loadMoreRecords();
+                      } else {
+                        fireAndForget(kb.recordsQuery.refetch(), 'kb');
+                      }
+                    }}
+                  >
+                    {t('kb.retry')}
+                  </Button>
+                </div>
+              </Show>
               <Show when={kb.hasMoreRecords()}>
                 <div class="flex justify-center p-2">
                   <Button
                     size="xs"
                     variant="ghost"
-                    disabled={kb.recordsQuery.isFetching}
+                    disabled={kb.recordsQuery.isFetchingNextPage}
                     data-testid="kb-load-more-btn"
                     onClick={() => kb.loadMoreRecords()}
                   >

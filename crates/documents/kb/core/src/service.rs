@@ -57,23 +57,60 @@ fn validate_embedding(embedding: &[f32], field: &str) -> Result<(), KbError> {
     Ok(())
 }
 
+fn tokenize_search_input(raw_query: &str) -> Vec<&str> {
+    let mut tokens = Vec::new();
+    let mut in_quotes = false;
+    let mut token_start: Option<usize> = None;
+
+    for (idx, ch) in raw_query.char_indices() {
+        if ch == '"' {
+            in_quotes = !in_quotes;
+            token_start.get_or_insert(idx);
+        } else if ch.is_whitespace() && !in_quotes {
+            if let Some(start) = token_start.take() {
+                tokens.push(&raw_query[start..idx]);
+            }
+        } else {
+            token_start.get_or_insert(idx);
+        }
+    }
+    if let Some(start) = token_start {
+        tokens.push(&raw_query[start..]);
+    }
+    tokens
+}
+
+fn strip_tag_value(raw: &str) -> &str {
+    let trimmed = raw.trim();
+    if let Some(inner) = trimmed.strip_prefix('"').and_then(|s| s.strip_suffix('"')) {
+        return inner.trim();
+    }
+    if let Some(inner) = trimmed
+        .strip_prefix('\'')
+        .and_then(|s| s.strip_suffix('\''))
+    {
+        return inner.trim();
+    }
+    trimmed.trim_matches(|c: char| matches!(c, ',' | ';' | ')' | '('))
+}
+
 fn parse_search_query_tokens(raw_query: &str) -> (Option<String>, Vec<String>) {
-    let mut parsed_tags = Vec::new();
+    let mut parsed_tags: Vec<String> = Vec::new();
     let mut text_terms = Vec::new();
-    for token in raw_query.split_whitespace() {
-        let lower = token.to_ascii_lowercase();
-        if let Some(rest) = lower.strip_prefix("tag:") {
-            let tag = rest.trim_matches(|c: char| !(c.is_ascii_alphanumeric() || c == '-' || c == '_'));
+    for token in tokenize_search_input(raw_query) {
+        if token.len() >= 4 && token[..4].eq_ignore_ascii_case("tag:") {
+            let tag = strip_tag_value(&token[4..]);
             if !tag.is_empty() {
-                if !parsed_tags.iter().any(|t| t == tag) {
-                    parsed_tags.push(tag.to_string());
+                let tag_lower = tag.to_lowercase();
+                if !parsed_tags.iter().any(|t| t.to_lowercase() == tag_lower) {
+                    parsed_tags.push(tag_lower);
                 }
                 continue;
             }
         }
-        if text_terms.is_empty() && let Some(stripped) = lower.strip_prefix("kb:") {
+        if text_terms.is_empty() && token.len() >= 3 && token[..3].eq_ignore_ascii_case("kb:") {
             let remainder = &token[3..];
-            if !stripped.is_empty() {
+            if !remainder.is_empty() {
                 text_terms.push(remainder);
             }
             continue;
@@ -230,10 +267,20 @@ impl<R: KbRepository> KbService for KbServiceImpl<R> {
             let (clean_q, inline_tags) = parse_search_query_tokens(&raw_q);
             query.query = clean_q;
             for t in inline_tags {
-                if !query.tag_names.iter().any(|existing| existing.eq_ignore_ascii_case(&t)) {
+                let t_lower = t.to_lowercase();
+                if !query
+                    .tag_names
+                    .iter()
+                    .any(|existing| existing.trim().to_lowercase() == t_lower)
+                {
                     query.tag_names.push(t);
                 }
             }
+        }
+        if query.tag_names.len() > MAX_KB_TAG_BATCH {
+            return Err(KbError::BadRequest(format!(
+                "too many tag filters in one request (max {MAX_KB_TAG_BATCH})"
+            )));
         }
         self.repo.search(user_id, &query).await
     }

@@ -767,7 +767,10 @@ async fn security_acl_tags_smart_groups_and_unfiled_custom_db_invariants(pool: P
     .execute(&pool)
     .await
     .expect("insert non-doc mention");
-    let after_mention = svc.get_record(ALICE, &unfiled.id).await.expect("get after mention");
+    let after_mention = svc
+        .get_record(ALICE, &unfiled.id)
+        .await
+        .expect("get after mention");
     assert!(
         after_mention.inbound_links.is_empty(),
         "private message mentions must not leak"
@@ -888,7 +891,11 @@ async fn security_acl_tags_smart_groups_and_unfiled_custom_db_invariants(pool: P
     .await
     .expect("bob personal tag");
 
-    let alice_tags = svc.get_record(ALICE, &unfiled.id).await.expect("alice tags").tags;
+    let alice_tags = svc
+        .get_record(ALICE, &unfiled.id)
+        .await
+        .expect("alice tags")
+        .tags;
     let alice_names: Vec<&str> = alice_tags.iter().map(|t| t.name.as_str()).collect();
     assert!(alice_names.contains(&"alpha") && alice_names.contains(&"beta"));
     assert!(
@@ -957,7 +964,11 @@ async fn security_acl_tags_smart_groups_and_unfiled_custom_db_invariants(pool: P
         .run_smart_group(ALICE, sg.id, None, None)
         .await
         .expect("run smart group without explicit limit");
-    assert_eq!(sg_run.items.len(), 1, "saved Smart Group limit=1 must be honored");
+    assert_eq!(
+        sg_run.items.len(),
+        1,
+        "saved Smart Group limit=1 must be honored"
+    );
 
     let rev_err = svc
         .update_smart_group(

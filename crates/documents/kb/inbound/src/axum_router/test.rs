@@ -13,9 +13,7 @@ use http_body_util::BodyExt as _;
 use model_user::UserContext;
 use rootcause::Report;
 use rox_authorization_core::{
-    models::{
-        InternalIdentityClaims, RoxAuthorizationError, ValidatedCredential,
-    },
+    models::{InternalIdentityClaims, RoxAuthorizationError, ValidatedCredential},
     ports::RoxAuthorizationService,
 };
 use rox_authorization_inbound::{
@@ -216,7 +214,11 @@ impl KbService for StubKbService {
         Ok(vec![])
     }
 
-    async fn search(&self, _user_id: &str, _query: KbSearchQuery) -> Result<KbSearchResult, KbError> {
+    async fn search(
+        &self,
+        _user_id: &str,
+        _query: KbSearchQuery,
+    ) -> Result<KbSearchResult, KbError> {
         Ok(KbSearchResult {
             items: vec![],
             total_count: 0,
@@ -252,7 +254,11 @@ impl KbService for StubKbService {
         Err(KbError::NotFound)
     }
 
-    async fn delete_smart_group(&self, _user_id: &str, _smart_group_id: Uuid) -> Result<(), KbError> {
+    async fn delete_smart_group(
+        &self,
+        _user_id: &str,
+        _smart_group_id: Uuid,
+    ) -> Result<(), KbError> {
         Ok(())
     }
 
@@ -311,9 +317,16 @@ fn req_with_user(method: Method, uri: &str, body: Option<Value>) -> Request<Body
 async fn kb_http_error_maps_all_domain_statuses() {
     use axum::response::IntoResponse as _;
 
-    assert_eq!(KbHttpError::from(KbError::NotFound).into_response().status(), StatusCode::NOT_FOUND);
     assert_eq!(
-        KbHttpError::from(KbError::Unauthorized).into_response().status(),
+        KbHttpError::from(KbError::NotFound)
+            .into_response()
+            .status(),
+        StatusCode::NOT_FOUND
+    );
+    assert_eq!(
+        KbHttpError::from(KbError::Unauthorized)
+            .into_response()
+            .status(),
         StatusCode::FORBIDDEN
     );
     assert_eq!(
@@ -346,7 +359,12 @@ async fn router_handles_bootstrap_uri_decode_optional_run_body_and_sharing_refus
 
     // 1. GET /bootstrap unauthenticated returns 401
     let unauth_resp = app(svc.clone())
-        .oneshot(Request::builder().uri("/bootstrap").body(Body::empty()).unwrap())
+        .oneshot(
+            Request::builder()
+                .uri("/bootstrap")
+                .body(Body::empty())
+                .unwrap(),
+        )
         .await
         .unwrap();
     assert_eq!(unauth_resp.status(), StatusCode::UNAUTHORIZED);
@@ -409,7 +427,28 @@ async fn router_handles_bootstrap_uri_decode_optional_run_body_and_sharing_refus
     assert_eq!(body_run.status(), StatusCode::OK);
     assert_eq!(*svc.seen_run_limits.lock().unwrap(), vec![None, Some(10)]);
 
-    // 6. Scoped agent (NoSend) refuses team-shared database / smart-group creation with 403
+    // 6. Scoped agent (NoSend) refuses team-shared database / smart-group creation with 403,
+    // while unrestricted requests to the same endpoints return 200 OK.
+    let ok_team_db = app(svc.clone())
+        .oneshot(req_with_user(
+            Method::POST,
+            "/databases",
+            Some(json!({ "name": "Team KB Control", "teamId": Uuid::now_v7() })),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(ok_team_db.status(), StatusCode::OK);
+
+    let ok_team_sg = app(svc.clone())
+        .oneshot(req_with_user(
+            Method::POST,
+            "/smart-groups",
+            Some(json!({ "name": "Shared SG Control", "sharedTeamId": Uuid::now_v7() })),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(ok_team_sg.status(), StatusCode::OK);
+
     let restricted = Attribution {
         scope: Some(SessionScope::NoSend),
         ..Attribution::default()

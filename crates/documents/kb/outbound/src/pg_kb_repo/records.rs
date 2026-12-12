@@ -128,8 +128,7 @@ impl PgKbRepo {
             }
 
             let moves_project = existing.projectId.as_deref() != Some(target_project_id.as_str());
-            if moves_project && !check_document_owner_tx(&mut tx, user_id, existing_doc_id).await?
-            {
+            if moves_project && !check_document_owner_tx(&mut tx, user_id, existing_doc_id).await? {
                 return Err(KbError::Unauthorized);
             }
 
@@ -153,9 +152,14 @@ impl PgKbRepo {
                         .map_err(map_sqlx_error)?;
                 }
                 if let Some(new_proj_uuid) = target_proj_uuid {
-                    inherit_project_grants(&mut tx, &doc_uuid, EntityType::Document, &new_proj_uuid)
-                        .await
-                        .map_err(map_sqlx_error)?;
+                    inherit_project_grants(
+                        &mut tx,
+                        &doc_uuid,
+                        EntityType::Document,
+                        &new_proj_uuid,
+                    )
+                    .await
+                    .map_err(map_sqlx_error)?;
                 }
             }
 
@@ -293,8 +297,7 @@ impl PgKbRepo {
         .await
         .map_err(anyhow::Error::from)?;
 
-        let supplied_text =
-            cmd.content.is_some() || cmd.html.is_some() || cmd.raw_eml.is_some();
+        let supplied_text = cmd.content.is_some() || cmd.html.is_some() || cmd.raw_eml.is_some();
         if cmd.document_id.is_none() || supplied_text {
             sync_outbound_mentions_tx(&mut tx, user_id, &doc_id, &extracted.mentioned_document_ids)
                 .await?;
@@ -639,10 +642,32 @@ impl PgKbRepo {
                 UNION
                 (
                     SELECT rm2.document_id
-                    FROM kb_record_meta rm2, ref_doc
+                    FROM kb_record_meta rm2
+                    CROSS JOIN ref_doc
+                    JOIN "Document" d2 ON d2.id = rm2.document_id AND d2."deletedAt" IS NULL
+                    LEFT JOIN "Project" p2 ON p2.id = d2."projectId" AND p2."deletedAt" IS NULL
                     WHERE ref_doc.embedding IS NOT NULL
                       AND rm2.embedding IS NOT NULL
                       AND rm2.document_id <> $2
+                      AND (
+                          d2.owner = $1
+                          OR EXISTS (
+                              SELECT 1 FROM entity_access ea
+                              JOIN caller_sources cs ON cs.source_id = ea.source_id
+                              WHERE ea.entity_type = 'document' AND ea.entity_id::text = d2.id
+                          )
+                          OR (
+                              d2."projectId" IS NOT NULL
+                              AND (
+                                  (p2.id IS NOT NULL AND p2."userId" = $1)
+                                  OR EXISTS (
+                                      SELECT 1 FROM entity_access ea
+                                      JOIN caller_sources cs ON cs.source_id = ea.source_id
+                                      WHERE ea.entity_type = 'project' AND ea.entity_id::text = d2."projectId"
+                                  )
+                              )
+                          )
+                      )
                     ORDER BY rm2.embedding <=> ref_doc.embedding ASC
                     LIMIT 50
                 )

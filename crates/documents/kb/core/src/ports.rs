@@ -95,6 +95,8 @@ pub trait KbRepository: Send + Sync + 'static {
     ) -> impl Future<Output = Result<(), KbError>> + Send;
 
     /// Execute a Smart Group query in one SQL query.
+    ///
+    /// When `limit` is `None`, the Smart Group's stored limit is used (which defaults to `25`).
     fn run_smart_group(
         &self,
         user_id: &str,

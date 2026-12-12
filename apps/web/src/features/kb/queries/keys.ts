@@ -1,4 +1,5 @@
 import { createQueryKeys } from '@lukemorales/query-key-factory';
+import type { KbSmartGroupPredicate } from '@service-storage/generated/schemas/kbSmartGroupPredicate';
 import type { KbSortField } from '@service-storage/generated/schemas/kbSortField';
 import type { KbSortDirection } from '@service-storage/kb';
 
@@ -18,7 +19,7 @@ export const kbKeys = createQueryKeys('kb', {
       query: string;
       sort: KbSortField;
       sortDirection: KbSortDirection;
-      cursor: string | null;
+      smartGroupPredicate: KbSmartGroupPredicate | null | undefined;
     }
   ) => [accountId, params],
   detail: (accountId: string | undefined, recordId: string | undefined) => [

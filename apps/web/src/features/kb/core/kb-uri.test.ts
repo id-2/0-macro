@@ -42,7 +42,8 @@ describe('kb-uri', () => {
         maximumFractionDigits: 0,
       }).format(512)
     );
-    expect(formatByteSize(2048, 'en')).toBe('2.0 kB');
+    expect(formatByteSize(2000, 'en')).toBe('2.0 kB');
+    expect(formatByteSize(1_500_000, 'en')).toBe('1.5 MB');
     expect(formatByteSize(512, 'ru')).toBe(
       new Intl.NumberFormat('ru', {
         style: 'unit',

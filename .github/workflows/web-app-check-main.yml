@@ -119,7 +119,8 @@ jobs:
               - 'apps/web/tests/kb/**'
               - 'apps/web/src/features/kb/**'
               - 'apps/web/src/features/command/kb-items*'
-              - 'apps/web/src/lib/service-clients/service-storage/kb.ts'
+              - 'apps/web/src/lib/i18n/**'
+              - 'apps/web/src/lib/service-clients/service-storage/**'
             pptx_changed:
               - 'apps/web/tests/engines/pptx/**'
               - 'apps/web/scripts/sandboxed-frame-bundle.ts'

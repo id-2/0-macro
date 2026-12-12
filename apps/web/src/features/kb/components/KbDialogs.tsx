@@ -1,6 +1,7 @@
 import { t } from '@app/lib/i18n';
 import { toast } from '@core/component/Toast/Toast';
 import { fireAndForget } from '@core/util/fireAndForget';
+import { thrownResultErrorHasCode } from '@core/util/result';
 import type { InboxState } from '@service-storage/generated/schemas/inboxState';
 import { Button, Dialog, Input } from '@ui';
 import { createEffect, createSignal, For, Match, Switch } from 'solid-js';
@@ -71,12 +72,14 @@ export function KbDialogs() {
         name,
         description: dbDesc().trim(),
       });
-      kb.selectScope({ kind: 'database', databaseId: created.id });
-      setDbName('');
-      setDbDesc('');
-      if (kb.dialog() === activeDialog) close();
+      if (kb.dialog() === activeDialog) {
+        kb.selectScope({ kind: 'database', databaseId: created.id });
+        setDbName('');
+        setDbDesc('');
+        close();
+      }
     } catch {
-      toast.failure(t('kb.listCaptureError'));
+      toast.failure(t('kb.saveError'));
     } finally {
       setSubmitting(false);
     }
@@ -89,15 +92,17 @@ export function KbDialogs() {
     setSubmitting(true);
     try {
       const created = await createGroup.mutateAsync({ databaseId, name });
-      kb.selectScope({
-        kind: 'group',
-        groupId: created.projectId,
-        databaseId: created.kbDatabaseId,
-      });
-      setGroupName('');
-      if (kb.dialog() === activeDialog) close();
+      if (kb.dialog() === activeDialog) {
+        kb.selectScope({
+          kind: 'group',
+          groupId: created.projectId,
+          databaseId: created.kbDatabaseId,
+        });
+        setGroupName('');
+        close();
+      }
     } catch {
-      toast.failure(t('kb.listCaptureError'));
+      toast.failure(t('kb.saveError'));
     } finally {
       setSubmitting(false);
     }
@@ -123,17 +128,45 @@ export function KbDialogs() {
         rawEml: format === 'eml' ? body : null,
         tags,
       });
-      kb.selectRecord(created.id);
-      setCapTitle('');
-      setCapUrl('');
-      setCapContent('');
-      setCapTags('');
-      if (kb.dialog() === activeDialog) close();
+      if (kb.dialog() === activeDialog) {
+        kb.selectRecord(created.id);
+        setCapTitle('');
+        setCapUrl('');
+        setCapContent('');
+        setCapTags('');
+        close();
+      }
     } catch {
       toast.failure(t('kb.listCaptureError'));
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleSmartGroupError = async (
+    current: ReturnType<typeof kb.dialog>,
+    error: unknown
+  ) => {
+    if (current.kind !== 'edit-smart-group') {
+      toast.failure(t('kb.listCaptureError'));
+      return;
+    }
+    const isConflict =
+      thrownResultErrorHasCode(error, '409') ||
+      (error instanceof Error &&
+        /conflict|revision|modified concurrently/i.test(error.message));
+    if (isConflict) {
+      const refreshed = await kb.bootstrapQuery.refetch();
+      const latest = refreshed.data?.smartGroups.find(
+        (sg) => sg.id === current.smartGroup.id
+      );
+      if (latest && kb.dialog() === current) {
+        kb.setDialog({ kind: 'edit-smart-group', smartGroup: latest });
+      }
+      toast.failure(t('kb.smartGroupConflictError'));
+      return;
+    }
+    toast.failure(t('kb.saveError'));
   };
 
   const submitSmartGroup = async () => {
@@ -144,42 +177,42 @@ export function KbDialogs() {
     try {
       if (current.kind === 'edit-smart-group') {
         const existingPredicate = current.smartGroup.config.predicate;
-        const predicate = {
-          databaseId: existingPredicate?.databaseId ?? null,
-          groupId: existingPredicate?.groupId ?? null,
-          tagOptionIds: existingPredicate?.tagOptionIds,
-          query: sgQuery().trim() || null,
-          tagNames: parseCommaList(sgTags()),
-          fileTypes: parseCommaList(sgTypes()),
-          inboxState: sgState() || null,
-        };
         await updateSmartGroup.mutateAsync({
           id: current.smartGroup.id,
           body: {
             name,
-            predicate,
+            predicate: {
+              databaseId: existingPredicate?.databaseId ?? null,
+              groupId: existingPredicate?.groupId ?? null,
+              tagOptionIds: existingPredicate?.tagOptionIds,
+              query: sgQuery().trim() || null,
+              tagNames: parseCommaList(sgTags()),
+              fileTypes: parseCommaList(sgTypes()),
+              inboxState: sgState() || null,
+            },
             revision: current.smartGroup.revision,
           },
         });
         if (kb.dialog() === current) close();
         return;
       }
-      const predicate = {
-        query: sgQuery().trim() || null,
-        tagNames: parseCommaList(sgTags()),
-        fileTypes: parseCommaList(sgTypes()),
-        inboxState: sgState() || null,
-      };
       const created = await createSmartGroup.mutateAsync({
         name,
-        predicate,
+        predicate: {
+          query: sgQuery().trim() || null,
+          tagNames: parseCommaList(sgTags()),
+          fileTypes: parseCommaList(sgTypes()),
+          inboxState: sgState() || null,
+        },
         sort: 'rank',
         sortDirection: 'desc',
       });
-      kb.selectScope({ kind: 'smartGroup', smartGroupId: created.id });
-      if (kb.dialog() === current) close();
-    } catch {
-      toast.failure(t('kb.listCaptureError'));
+      if (kb.dialog() === current) {
+        kb.selectScope({ kind: 'smartGroup', smartGroupId: created.id });
+        close();
+      }
+    } catch (error) {
+      await handleSmartGroupError(current, error);
     } finally {
       setSubmitting(false);
     }

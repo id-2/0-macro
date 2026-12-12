@@ -375,14 +375,15 @@ pub async fn apply_tags_tx(
     let remove_lower: Vec<String> = cmd
         .remove
         .iter()
-        .map(|s| s.trim().to_ascii_lowercase())
+        .map(|s| s.trim().to_lowercase())
         .filter(|s| !s.is_empty())
         .collect();
 
     // When removal omits scope, clear matching tag names across caller's personal and accessible team Tag Sets (#26).
     if cmd.scope.is_none() && cmd.add.is_empty() && cmd.set_option_ids.is_none() {
         if !remove_lower.is_empty() {
-            remove_across_accessible_definitions_tx(tx, user_id, document_id, &remove_lower).await?;
+            remove_across_accessible_definitions_tx(tx, user_id, document_id, &remove_lower)
+                .await?;
         }
         return fetch_document_tags_tx(tx, user_id, document_id).await;
     }
@@ -432,7 +433,11 @@ pub async fn apply_tags_tx(
     if let Some(explicit) = &cmd.set_option_ids {
         let unique_explicit: Vec<Uuid> = {
             let mut seen = HashSet::new();
-            explicit.iter().copied().filter(|id| seen.insert(*id)).collect()
+            explicit
+                .iter()
+                .copied()
+                .filter(|id| seen.insert(*id))
+                .collect()
         };
         if !unique_explicit.is_empty() {
             let valid_count: i64 = sqlx::query_scalar!(

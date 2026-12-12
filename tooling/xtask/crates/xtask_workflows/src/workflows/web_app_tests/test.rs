@@ -231,6 +231,7 @@ fn a_failing_browser_suite_does_not_skip_the_rest() {
     for name in [
         "Interface Language Browser Tests",
         "Database Grid Browser Tests",
+        "KB Browser Tests",
     ] {
         let step = browser_step(&yaml, name);
         let condition = step["if"].as_str().expect("condition");

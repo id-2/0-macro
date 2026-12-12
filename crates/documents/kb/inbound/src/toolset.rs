@@ -546,7 +546,7 @@ impl<S: KbService> AsyncTool<KbToolContext<S>> for KbTagTool {
 pub struct KbSmartgroupRun {
     /// Smart Group UUID.
     pub id: Uuid,
-    /// Page size (`1..=100`, default `25`).
+    /// Page size (`1..=100`; omitted defaults to the Smart Group's stored limit, which defaults to `25`).
     #[serde(default)]
     pub limit: Option<i64>,
     /// Optional pagination cursor.

@@ -338,7 +338,21 @@ export function createFakeKbApi() {
     updatedAt: rec.updatedAt,
   });
 
-  const runSearch = (query: KbSearchPayload): KbSearchResult => {
+  const parseOffsetCursor = (
+    cursor: string | null | undefined
+  ): number | null => {
+    if (cursor === undefined || cursor === null) return 0;
+    const trimmed = cursor.trim();
+    if (!trimmed) return 0;
+    if (!/^\d+$/.test(trimmed)) return null;
+    const parsed = Number.parseInt(trimmed, 10);
+    return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+  };
+
+  const runSearch = (
+    query: KbSearchPayload,
+    offset: number
+  ): KbSearchResult => {
     const rawQuery = query.query ?? '';
     const filtered = records.filter((rec) => matchesSearch(rec, query));
     const sortDir = query.sortDirection === 'asc' ? 1 : -1;
@@ -362,9 +376,6 @@ export function createFakeKbApi() {
       );
     });
     const limit = query.limit ?? 25;
-    const parsedOffset = query.cursor ? Number.parseInt(query.cursor, 10) : 0;
-    const offset =
-      Number.isFinite(parsedOffset) && parsedOffset >= 0 ? parsedOffset : 0;
     const page = sorted
       .slice(offset, offset + limit)
       .map((rec) => toSummary(rec, rawQuery));
@@ -403,6 +414,27 @@ export function createFakeKbApi() {
     createdAt: sg.createdAt,
     updatedAt: sg.updatedAt,
   });
+
+  const buildRunSmartGroupPayload = (
+    sg: (typeof smartGroups)[number],
+    body?: RunSmartGroupRequest
+  ): KbSearchPayload => {
+    const pred = sg.config.predicate;
+    const sortDir: KbSortDirection =
+      sg.config.sortDirection === 'asc' ? 'asc' : 'desc';
+    return {
+      query: pred?.query ?? null,
+      databaseId: pred?.databaseId ?? null,
+      groupId: pred?.groupId ?? null,
+      inboxState: pred?.inboxState ?? null,
+      tagNames: pred?.tagNames ?? [],
+      fileTypes: pred?.fileTypes ?? [],
+      sort: sg.config.sort ?? 'updated_at',
+      sortDirection: sortDir,
+      limit: body?.limit ?? sg.config.limit ?? 25,
+      cursor: body?.cursor ?? null,
+    };
+  };
 
   return {
     async bootstrap() {
@@ -645,7 +677,9 @@ export function createFakeKbApi() {
     },
 
     async search(body: KbSearchPayload) {
-      return ok(runSearch(body));
+      const offset = parseOffsetCursor(body.cursor);
+      if (offset === null) return err(statusError(400));
+      return ok(runSearch(body, offset));
     },
 
     async createSmartGroup(body: CreateKbSmartGroupPayload) {
@@ -697,21 +731,9 @@ export function createFakeKbApi() {
     async runSmartGroup(id: string, body?: RunSmartGroupRequest) {
       const sg = smartGroups.find((item) => item.id === id);
       if (!sg) return err(statusError(404));
-      const pred = sg.config.predicate;
-      const sortDir: KbSortDirection =
-        sg.config.sortDirection === 'asc' ? 'asc' : 'desc';
-      const result = runSearch({
-        query: pred?.query ?? null,
-        databaseId: pred?.databaseId ?? null,
-        groupId: pred?.groupId ?? null,
-        inboxState: pred?.inboxState ?? null,
-        tagNames: pred?.tagNames ?? [],
-        fileTypes: pred?.fileTypes ?? [],
-        sort: sg.config.sort ?? 'updated_at',
-        sortDirection: sortDir,
-        limit: body?.limit ?? sg.config.limit ?? 25,
-        cursor: body?.cursor ?? null,
-      });
+      const offset = parseOffsetCursor(body?.cursor);
+      if (offset === null) return err(statusError(400));
+      const result = runSearch(buildRunSmartGroupPayload(sg, body), offset);
       const out: KbSmartGroupRunResult = {
         smartGroup: buildSmartGroupDto(sg),
         items: result.items,

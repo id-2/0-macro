@@ -23,10 +23,10 @@ export const KbRouteView = withAuth<KbInitialParams>((props) => {
   const initial = createMemo<KbInitialParams>(() => {
     const params = new URLSearchParams(location.search);
     return {
-      recordId: params.get('record') ?? props.recordId ?? undefined,
-      databaseId: params.get('database') ?? props.databaseId ?? undefined,
-      groupId: params.get('group') ?? props.groupId ?? undefined,
-      smartGroupId: params.get('smartGroup') ?? props.smartGroupId ?? undefined,
+      recordId: props.recordId ?? params.get('record') ?? undefined,
+      databaseId: props.databaseId ?? params.get('database') ?? undefined,
+      groupId: props.groupId ?? params.get('group') ?? undefined,
+      smartGroupId: props.smartGroupId ?? params.get('smartGroup') ?? undefined,
     };
   });
 

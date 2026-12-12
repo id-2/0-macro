@@ -161,51 +161,38 @@ export function createCommandResultOpener(
 
     if (isSearchItem(item)) return openSearch(item, openInNewSplit);
 
+    const openKbRecord = (recordId: string, inNewSplit: boolean) => {
+      if (inNewSplit) {
+        openWithSplit(
+          {
+            type: 'component',
+            id: 'kb',
+            preserveParams: true,
+            params: { recordId },
+          },
+          {
+            referredFrom,
+            preferNewSplit: true,
+            allowDuplicate: true,
+            duplicateWhenRoom: true,
+          }
+        );
+      } else {
+        navigate(buildKbOpenPath({ recordId }));
+      }
+    };
+
     if (isKbUriItem(item)) {
       if (item.rejected) {
         toast.failure(t('commandMenu.kbUnsupportedItemLink'));
         return false;
       }
-      if (openInNewSplit) {
-        openWithSplit(
-          {
-            type: 'component',
-            id: 'kb',
-            preserveParams: true,
-            params: { recordId: item.recordId },
-          },
-          {
-            referredFrom,
-            preferNewSplit: true,
-            allowDuplicate: true,
-            duplicateWhenRoom: true,
-          }
-        );
-      } else {
-        navigate(buildKbOpenPath({ recordId: item.recordId }));
-      }
+      openKbRecord(item.recordId, openInNewSplit);
       return true;
     }
 
     if (isKbCommandItem(item)) {
-      if (openInNewSplit) {
-        openWithSplit(
-          {
-            type: 'component',
-            id: 'kb',
-            preserveParams: true,
-            params: { recordId: item.recordId },
-          },
-          {
-            referredFrom,
-            preferNewSplit: true,
-            allowDuplicate: true,
-            duplicateWhenRoom: true,
-          }
-        );
-      } else {
-        navigate(buildKbOpenPath({ recordId: item.recordId }));
-      }
+      openKbRecord(item.recordId, openInNewSplit);
       return true;
     }
 

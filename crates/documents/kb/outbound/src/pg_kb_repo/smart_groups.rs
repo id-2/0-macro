@@ -192,6 +192,20 @@ impl PgKbRepo {
             .map_err(anyhow::Error::from)?;
 
         if !deleted {
+            let still_exists = storage
+                .get(smart_group_id)
+                .await
+                .map_err(anyhow::Error::from)?
+                .is_some_and(|v| {
+                    v.user_id == user_id
+                        && v.config.get("kind").and_then(|k| k.as_str())
+                            == Some(KB_SMART_GROUP_KIND)
+                });
+            if still_exists {
+                return Err(KbError::Conflict(
+                    "smart group was modified concurrently; retry delete".into(),
+                ));
+            }
             return Err(KbError::NotFound);
         }
         Ok(())

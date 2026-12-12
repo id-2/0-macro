@@ -147,7 +147,7 @@ fn strips_html_for_web_clipper_and_rejects_legacy_uris() {
 }
 
 #[test]
-fn handles_nested_multipart_eml_mentions_in_html_entities_compressed_pdf_and_bounds() {
+fn handles_nested_multipart_eml_mentions_in_html_entities_and_compressed_pdf() {
     use flate2::{Compression, write::ZlibEncoder};
     use std::io::Write as _;
 
@@ -256,4 +256,80 @@ Content-Type: text/html; charset=utf-8\r\n\
     };
     let wrap_out = extract_payload(&wrap_cmd).expect("wrap extract");
     assert_eq!(wrap_out.name, "");
+}
+
+#[test]
+fn enforces_payload_field_and_pdf_decompression_bounds() {
+    use flate2::{Compression, write::ZlibEncoder};
+    use std::io::Write as _;
+
+    // Oversized base64 reports MAX_KB_BASE64_LEN in chars
+    let too_long_b64 = "A".repeat(crate::models::MAX_KB_BASE64_LEN + 1);
+    let b64_err = extract_payload(&CreateKbRecordCommand {
+        document_id: None,
+        title: None,
+        file_name: None,
+        file_type: Some("txt".into()),
+        content: None,
+        html: None,
+        content_base64: Some(too_long_b64),
+        raw_eml: None,
+        subject: None,
+        from: None,
+        to: None,
+        source_url: None,
+        capture_source: Some(CaptureSource::Upload),
+        database_id: None,
+        group_id: None,
+        tags: vec![],
+        embedding: None,
+    })
+    .expect_err("oversized contentBase64 must fail");
+    assert!(
+        b64_err
+            .to_string()
+            .contains(&crate::models::MAX_KB_BASE64_LEN.to_string())
+    );
+    assert!(b64_err.to_string().contains("chars limit"));
+
+    // Conflicting oversized raw_eml cannot bypass validation when content_base64 is valid
+    let oversized_eml = "x".repeat(crate::models::MAX_KB_PAYLOAD_BYTES + 1);
+    let mixed_err = extract_payload(&CreateKbRecordCommand {
+        document_id: None,
+        title: None,
+        file_name: Some("msg.eml".into()),
+        file_type: Some("eml".into()),
+        content: None,
+        html: None,
+        content_base64: Some("aGVsbG8=".into()),
+        raw_eml: Some(oversized_eml),
+        subject: None,
+        from: None,
+        to: None,
+        source_url: None,
+        capture_source: Some(CaptureSource::Upload),
+        database_id: None,
+        group_id: None,
+        tags: vec![],
+        embedding: None,
+    })
+    .expect_err("oversized rawEml alongside valid contentBase64 must fail");
+    assert!(mixed_err.to_string().contains("rawEml exceeds"));
+
+    // Multi-stream FlateDecode PDF is bounded by MAX_TOTAL_PDF_DECOMPRESSED_BYTES across all streams
+    let chunk = format!("BT ({}) Tj ET", "a".repeat(3 * 1024 * 1024));
+    let mut encoder = ZlibEncoder::new(Vec::new(), Compression::best());
+    encoder.write_all(chunk.as_bytes()).unwrap();
+    let compressed = encoder.finish().unwrap();
+    let mut multi_stream_pdf = b"%PDF-1.4\n".to_vec();
+    for i in 0..6 {
+        multi_stream_pdf.extend_from_slice(
+            format!("{i} 0 obj\n<< /Filter /FlateDecode >>\nstream\n").as_bytes(),
+        );
+        multi_stream_pdf.extend_from_slice(&compressed);
+        multi_stream_pdf.extend_from_slice(b"\nendstream\nendobj\n");
+    }
+    multi_stream_pdf.extend_from_slice(b"%%EOF");
+    let pdf_text = extract_pdf_text(&multi_stream_pdf, None);
+    assert!(pdf_text.len() <= crate::models::MAX_KB_PAYLOAD_BYTES);
 }

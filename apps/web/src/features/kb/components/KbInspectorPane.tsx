@@ -55,7 +55,7 @@ export function KbInspectorPane() {
       });
       setNewTagInput('');
     } catch {
-      toast.failure(t('kb.loadError'));
+      toast.failure(t('kb.saveError'));
     }
   };
 
@@ -67,7 +67,7 @@ export function KbInspectorPane() {
         body: { remove: [tagName], scope: tagScope() },
       });
     } catch {
-      toast.failure(t('kb.loadError'));
+      toast.failure(t('kb.saveError'));
     }
   };
 
@@ -79,7 +79,7 @@ export function KbInspectorPane() {
     try {
       await updateRecord.mutateAsync({ id, body });
     } catch {
-      toast.failure(t('kb.loadError'));
+      toast.failure(t('kb.saveError'));
     }
   };
 

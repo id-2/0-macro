@@ -134,7 +134,7 @@ pub async fn execute_single_search_query(
     let tag_names: Vec<String> = query
         .tag_names
         .iter()
-        .map(|s| s.trim().to_ascii_lowercase())
+        .map(|s| s.trim().to_lowercase())
         .filter(|s| !s.is_empty())
         .collect();
     let tag_option_ids: Vec<String> = query.tag_option_ids.iter().map(Uuid::to_string).collect();
@@ -441,6 +441,7 @@ pub async fn execute_single_search_query(
                     rm.byte_size AS byte_size,
                     left(rm.extracted_text, 400) AS extracted_text,
                     GREATEST(0.0, ROUND((1.0 - (rm.embedding <=> $10::vector))::numeric, 4))::float8 AS rank,
+                    (rm.embedding <=> $10::vector) AS vec_dist,
                     (d."createdAt" AT TIME ZONE 'UTC') AS created_at,
                     (d."updatedAt" AT TIME ZONE 'UTC') AS updated_at
                 FROM kb_record_meta rm
@@ -449,7 +450,7 @@ pub async fn execute_single_search_query(
                 LEFT JOIN "Project" p ON p.id = d."projectId" AND p."deletedAt" IS NULL
                 LEFT JOIN kb_group_meta gm ON gm.project_id = p.id
                 WHERE rm.embedding IS NOT NULL
-                ORDER BY rm.embedding <=> $10::vector ASC
+                ORDER BY rm.embedding <=> $10::vector ASC, d.id DESC
                 LIMIT $8 OFFSET $9
             )
             SELECT
@@ -491,6 +492,7 @@ pub async fn execute_single_search_query(
                 s.updated_at AS "updated_at!",
                 (SELECT COUNT(*) FROM filtered_ids) AS "total_count!"
             FROM top_vec s
+            ORDER BY s.vec_dist ASC, s.id DESC
             "#,
             user_id,
             query.database_id,
@@ -685,7 +687,7 @@ pub async fn execute_single_search_query(
     }
 }
 
-/// Run `EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)` for the KB FTS search query.
+/// Run `EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)` for the production FTS + ACL KB search query shape.
 #[cfg(test)]
 pub(crate) async fn explain_search_query(
     pool: &PgPool,
@@ -696,7 +698,15 @@ pub(crate) async fn explain_search_query(
     let rows: Vec<(String,)> = sqlx::query_as(
         r#"
         EXPLAIN (ANALYZE, BUFFERS, FORMAT TEXT)
-        WITH ts_q AS (
+        WITH caller_sources AS (
+            SELECT $1::text AS source_id
+            UNION ALL
+            SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1
+            UNION ALL
+            SELECT cp.channel_id::text FROM comms_channel_participants cp
+            WHERE cp.user_id = $1 AND cp.left_at IS NULL
+        ),
+        ts_q AS (
             SELECT (
                 websearch_to_tsquery('simple', $2) ||
                 websearch_to_tsquery('english', $2)
@@ -706,9 +716,31 @@ pub(crate) async fn explain_search_query(
         FROM kb_record_meta rm
         CROSS JOIN ts_q
         JOIN "Document" d ON d.id = rm.document_id
+        LEFT JOIN "Project" p ON p.id = d."projectId" AND p."deletedAt" IS NULL
         WHERE d."deletedAt" IS NULL
-          AND d.owner = $1
           AND (rm.search_tsv @@ ts_q.q OR rm.title_snapshot ILIKE $3 ESCAPE '\')
+          AND (
+              d.owner = $1
+              OR EXISTS (
+                  SELECT 1 FROM entity_access ea
+                  JOIN caller_sources cs ON cs.source_id = ea.source_id
+                  WHERE ea.entity_type = 'document'
+                    AND ea.entity_id::text = d.id
+              )
+              OR (
+                  d."projectId" IS NOT NULL
+                  AND (
+                      (p.id IS NOT NULL AND p."userId" = $1)
+                      OR EXISTS (
+                          SELECT 1 FROM entity_access ea
+                          JOIN caller_sources cs ON cs.source_id = ea.source_id
+                          WHERE ea.entity_type = 'project'
+                            AND ea.entity_id::text = d."projectId"
+                      )
+                  )
+              )
+          )
+        ORDER BY d."updatedAt" DESC, d.id DESC
         LIMIT 25
         "#,
     )

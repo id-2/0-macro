@@ -3,6 +3,9 @@ export default {
   subtitle: 'Databases, Groups, Inbox, Smart Groups, and Tags',
   loading: 'Loading Knowledge Base…',
   loadError: 'Unable to load Knowledge Base.',
+  saveError: 'Unable to save Knowledge Base changes.',
+  smartGroupConflictError:
+    'This Smart Group was updated elsewhere. Reloaded the latest version; please review and save again.',
   retry: 'Retry',
   openNavigation: 'Open navigation',
   navigationTitle: 'Knowledge Base navigation',

@@ -44,7 +44,7 @@ export function formatByteSize(
   locale: string = formatLocale()
 ): string {
   const safeBytes = Number.isFinite(bytes) ? Math.max(0, bytes) : 0;
-  if (safeBytes < 1024) {
+  if (safeBytes < 1000) {
     return new Intl.NumberFormat(locale, {
       style: 'unit',
       unit: 'byte',
@@ -52,14 +52,14 @@ export function formatByteSize(
       maximumFractionDigits: 0,
     }).format(safeBytes);
   }
-  if (safeBytes < 1024 * 1024) {
+  if (safeBytes < 1_000_000) {
     return new Intl.NumberFormat(locale, {
       style: 'unit',
       unit: 'kilobyte',
       unitDisplay: 'short',
       minimumFractionDigits: 1,
       maximumFractionDigits: 1,
-    }).format(safeBytes / 1024);
+    }).format(safeBytes / 1000);
   }
   return new Intl.NumberFormat(locale, {
     style: 'unit',
@@ -67,5 +67,5 @@ export function formatByteSize(
     unitDisplay: 'short',
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
-  }).format(safeBytes / (1024 * 1024));
+  }).format(safeBytes / 1_000_000);
 }

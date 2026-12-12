@@ -75,5 +75,16 @@ describe('file-capture', () => {
       { type: 'application/octet-stream' }
     );
     await expect(fileToCreateKbRecordCommand(huge)).rejects.toThrow(/10 MiB/);
+
+    // Invalid UTF-8 bytes expand into 3-byte U+FFFD replacement chars on decode.
+    const invalidUtf8 = new Uint8Array(
+      Math.floor(MAX_KB_FILE_CAPTURE_BYTES / 2)
+    ).fill(0xff);
+    const expandedText = new File([invalidUtf8], 'expanded.txt', {
+      type: 'text/plain',
+    });
+    await expect(fileToCreateKbRecordCommand(expandedText)).rejects.toThrow(
+      /10 MiB/
+    );
   });
 });

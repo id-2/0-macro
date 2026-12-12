@@ -106,7 +106,7 @@ describe('command palette KB search & rox://kb links', () => {
       captureSource: 'upload',
       sourceUrl: null,
       byteSize: 100,
-      snippet: 'Deep dive into quantum indexing architecture',
+      snippet: 'Deep dive into indexing architecture',
       rank: 0.99,
       tags: [],
       createdAt: '2026-12-12T00:00:00Z',

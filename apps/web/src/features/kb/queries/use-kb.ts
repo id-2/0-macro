@@ -18,11 +18,17 @@ import type {
   KbSortDirection,
   UpdateKbSmartGroupPayload,
 } from '@service-storage/kb';
-import { queryOptions, useMutation, useQuery } from '@tanstack/solid-query';
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+} from '@tanstack/solid-query';
 import type { Accessor } from 'solid-js';
-import { kbKeys, type KbScope } from './keys';
+import { type KbScope, kbKeys } from './keys';
 
-export { kbKeys, type KbScope };
+export { type KbScope, kbKeys };
 
 /** Execute a KB search query from feature queries or command palette. */
 export function searchKbRecords(
@@ -56,83 +62,131 @@ export function useKbBootstrapQuery(enabled: Accessor<boolean> = () => true) {
   );
 }
 
+function buildSmartGroupSearchPayload(params: {
+  pred: KbSmartGroupPredicate | null | undefined;
+  query: string;
+  sort: KbSortField;
+  sortDirection: KbSortDirection;
+  pageCursor: string | null;
+}): KbSearchPayload {
+  const { pred, query, sort, sortDirection, pageCursor } = params;
+  const combinedQuery = [pred?.query?.trim(), query].filter(Boolean).join(' ');
+  return {
+    query: combinedQuery || null,
+    databaseId: pred?.databaseId ?? null,
+    groupId: pred?.groupId ?? null,
+    inboxState: pred?.inboxState ?? null,
+    fileTypes: pred?.fileTypes,
+    tagNames: pred?.tagNames,
+    tagOptionIds: pred?.tagOptionIds,
+    sort,
+    sortDirection,
+    limit: 50,
+    cursor: pageCursor,
+  };
+}
+
+async function fetchKbRecordsPage(params: {
+  scope: KbScope;
+  query: string;
+  sort: KbSortField;
+  sortDirection: KbSortDirection;
+  smartGroupPredicate: KbSmartGroupPredicate | null | undefined;
+  pageCursor: string | null;
+  signal: AbortSignal;
+}): Promise<KbSearchResult> {
+  const { scope, query, sort, sortDirection, smartGroupPredicate, pageCursor } =
+    params;
+  if (scope.kind === 'smartGroup' && query.length === 0) {
+    const result = await throwOnErr(() =>
+      storageServiceClient.kb.runSmartGroup(
+        scope.smartGroupId,
+        { limit: 100, cursor: pageCursor },
+        params.signal
+      )
+    );
+    return {
+      items: result.items,
+      totalCount: result.totalCount,
+      nextCursor: result.nextCursor ?? null,
+    };
+  }
+
+  if (scope.kind === 'smartGroup') {
+    return await searchKbRecords(
+      buildSmartGroupSearchPayload({
+        pred: smartGroupPredicate,
+        query,
+        sort,
+        sortDirection,
+        pageCursor,
+      }),
+      params.signal
+    );
+  }
+
+  const resolvedDatabaseId =
+    scope.kind === 'database' || scope.kind === 'group'
+      ? scope.databaseId || null
+      : null;
+
+  return await searchKbRecords(
+    {
+      query: query || null,
+      sort,
+      sortDirection,
+      limit: 50,
+      cursor: pageCursor,
+      inboxState: scope.kind === 'inbox' ? 'inbox' : null,
+      databaseId: resolvedDatabaseId,
+      groupId: scope.kind === 'group' ? scope.groupId : null,
+      tagNames: scope.kind === 'tag' ? [scope.tagName] : undefined,
+    },
+    params.signal
+  );
+}
+
 function kbRecordsQueryOptions(
   accountId: string | undefined,
   scope: KbScope,
   query: string,
   sort: KbSortField,
   sortDirection: KbSortDirection,
-  cursor: string | null,
   smartGroupPredicate: KbSmartGroupPredicate | null | undefined,
   enabled: boolean
 ) {
-  return queryOptions<KbSearchResult>({
+  const waitingForSmartGroupPredicate =
+    scope.kind === 'smartGroup' &&
+    query.length > 0 &&
+    smartGroupPredicate === undefined;
+
+  return infiniteQueryOptions<
+    KbSearchResult,
+    Error,
+    { pages: KbSearchResult[]; pageParams: (string | null)[] },
+    readonly unknown[],
+    string | null
+  >({
     queryKey: kbKeys.records(accountId, {
       scope,
       query,
       sort,
       sortDirection,
-      cursor,
+      smartGroupPredicate,
     }).queryKey,
-    enabled: enabled && Boolean(accountId),
-    placeholderData: (previousData) => previousData,
-    queryFn: async ({ signal }): Promise<KbSearchResult> => {
-      if (scope.kind === 'smartGroup' && query.length === 0) {
-        const result = await throwOnErr(() =>
-          storageServiceClient.kb.runSmartGroup(
-            scope.smartGroupId,
-            { limit: 100, cursor },
-            signal
-          )
-        );
-        return {
-          items: result.items,
-          totalCount: result.totalCount,
-          nextCursor: result.nextCursor ?? null,
-        };
-      }
-
-      if (scope.kind === 'smartGroup') {
-        const pred = smartGroupPredicate;
-        const combinedQuery = [pred?.query?.trim(), query]
-          .filter(Boolean)
-          .join(' ');
-        const searchBody: KbSearchPayload = {
-          query: combinedQuery || null,
-          databaseId: pred?.databaseId ?? null,
-          groupId: pred?.groupId ?? null,
-          inboxState: pred?.inboxState ?? null,
-          fileTypes: pred?.fileTypes,
-          tagNames: pred?.tagNames,
-          tagOptionIds: pred?.tagOptionIds,
-          sort,
-          sortDirection,
-          limit: 50,
-          cursor,
-        };
-        return await searchKbRecords(searchBody, signal);
-      }
-
-      const resolvedDatabaseId =
-        scope.kind === 'database'
-          ? scope.databaseId || null
-          : scope.kind === 'group'
-            ? scope.databaseId || null
-            : null;
-
-      const searchBody: KbSearchPayload = {
-        query: query || null,
+    enabled: enabled && Boolean(accountId) && !waitingForSmartGroupPredicate,
+    initialPageParam: null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    queryFn: ({ pageParam, signal }) =>
+      fetchKbRecordsPage({
+        scope,
+        query,
         sort,
         sortDirection,
-        limit: 50,
-        cursor,
-        inboxState: scope.kind === 'inbox' ? 'inbox' : null,
-        databaseId: resolvedDatabaseId,
-        groupId: scope.kind === 'group' ? scope.groupId : null,
-        tagNames: scope.kind === 'tag' ? [scope.tagName] : undefined,
-      };
-      return await searchKbRecords(searchBody, signal);
-    },
+        smartGroupPredicate,
+        pageCursor: pageParam ?? null,
+        signal,
+      }),
     staleTime: 5_000,
   });
 }
@@ -142,19 +196,17 @@ export function useKbRecordsQuery(params: {
   query: Accessor<string>;
   sort: Accessor<KbSortField>;
   sortDirection: Accessor<KbSortDirection>;
-  cursor?: Accessor<string | null>;
   smartGroupPredicate?: Accessor<KbSmartGroupPredicate | null | undefined>;
   enabled?: Accessor<boolean>;
 }) {
   const account = useQueryAccount();
-  return useQuery<KbSearchResult>(() =>
+  return useInfiniteQuery(() =>
     kbRecordsQueryOptions(
       account()?.userId,
       params.scope(),
       params.query().trim(),
       params.sort(),
       params.sortDirection(),
-      params.cursor?.() ?? null,
       params.smartGroupPredicate?.(),
       params.enabled?.() ?? true
     )

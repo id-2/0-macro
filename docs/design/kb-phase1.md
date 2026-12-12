@@ -251,7 +251,7 @@ Public MCP (`services/agent_harness_service/src/public_mcp.rs`) serves two clien
 | `kb.get` | `kb_get` | `{ id }` (accepts `<id>` or `rox://kb/<id>`) | `{ id, uri, name, file_type, inbox_state, capture_source, source_url, byte_size, extracted_text, tags, inbound_links, outbound_links, see_also }` |
 | `kb.create` | `kb_create` | `{ title, content?, file_type? ("md"\|"txt"\|"eml"\|"pdf"\|"png"), content_base64?, source_url?, capture_source?, database_id?, group_id?, tags? }` | `{ id, uri, name, file_type, inbox_state, database_id, group_id }` |
 | `kb.tag` | `kb_tag` | `{ id, add?: string[], remove?: string[], scope?: "user"\|"team" }` | `{ id, uri, tags: [{ option_id, name, color }] }` |
-| `kb.smartgroup.run` | `kb_smartgroup_run` | `{ id, limit? (default 25), cursor? }` | `{ smart_group: { id, name }, items: [...], total_count, next_cursor }` |
+| `kb.smartgroup.run` | `kb_smartgroup_run` | `{ id, limit? (defaults to the Smart Group's stored limit, 25 by default), cursor? }` | `{ smart_group: { id, name }, items: [...], total_count, next_cursor }` |
 
 ## Frontend UX flow (`apps/web`)
 

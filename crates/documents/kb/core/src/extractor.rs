@@ -17,6 +17,7 @@ use super::models::{
 const MAX_SNIPPET_CHARS: usize = 240;
 const MAX_EML_MULTIPART_DEPTH: usize = 8;
 const MAX_PDF_STREAM_BYTES: u64 = 4 * 1024 * 1024;
+const MAX_TOTAL_PDF_DECOMPRESSED_BYTES: usize = MAX_KB_PAYLOAD_BYTES;
 
 /// Extract plain text, SHA-256, byte size, structured metadata, and `@links`
 /// from a KB record capture command.
@@ -154,12 +155,30 @@ pub fn extract_payload(cmd: &CreateKbRecordCommand) -> Result<ExtractedPayload, 
     })
 }
 
+fn validate_text_payload_limits(cmd: &CreateKbRecordCommand) -> Result<(), KbError> {
+    for (field, value) in [
+        ("rawEml", cmd.raw_eml.as_deref()),
+        ("content", cmd.content.as_deref()),
+        ("html", cmd.html.as_deref()),
+    ] {
+        if let Some(s) = value
+            && s.len() > MAX_KB_PAYLOAD_BYTES
+        {
+            return Err(KbError::BadRequest(format!(
+                "{field} exceeds {MAX_KB_PAYLOAD_BYTES} bytes limit"
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn decode_raw_bytes(cmd: &CreateKbRecordCommand) -> Result<Vec<u8>, KbError> {
+    validate_text_payload_limits(cmd)?;
+
     if let Some(b64) = &cmd.content_base64 {
         if b64.len() > MAX_KB_BASE64_LEN {
             return Err(KbError::BadRequest(format!(
-                "contentBase64 exceeds {} bytes limit",
-                MAX_KB_PAYLOAD_BYTES
+                "contentBase64 exceeds {MAX_KB_BASE64_LEN} chars limit"
             )));
         }
         let cleaned: String = b64.chars().filter(|c| !c.is_whitespace()).collect();
@@ -168,37 +187,18 @@ fn decode_raw_bytes(cmd: &CreateKbRecordCommand) -> Result<Vec<u8>, KbError> {
             .map_err(|err| KbError::BadRequest(format!("invalid contentBase64: {err}")))?;
         if decoded.len() > MAX_KB_PAYLOAD_BYTES {
             return Err(KbError::BadRequest(format!(
-                "decoded payload exceeds {} bytes limit",
-                MAX_KB_PAYLOAD_BYTES
+                "decoded payload exceeds {MAX_KB_PAYLOAD_BYTES} bytes limit"
             )));
         }
         return Ok(decoded);
     }
     if let Some(raw_eml) = &cmd.raw_eml {
-        if raw_eml.len() > MAX_KB_PAYLOAD_BYTES {
-            return Err(KbError::BadRequest(format!(
-                "rawEml exceeds {} bytes limit",
-                MAX_KB_PAYLOAD_BYTES
-            )));
-        }
         return Ok(raw_eml.as_bytes().to_vec());
     }
     if let Some(content) = &cmd.content {
-        if content.len() > MAX_KB_PAYLOAD_BYTES {
-            return Err(KbError::BadRequest(format!(
-                "content exceeds {} bytes limit",
-                MAX_KB_PAYLOAD_BYTES
-            )));
-        }
         return Ok(content.as_bytes().to_vec());
     }
     if let Some(html) = &cmd.html {
-        if html.len() > MAX_KB_PAYLOAD_BYTES {
-            return Err(KbError::BadRequest(format!(
-                "html exceeds {} bytes limit",
-                MAX_KB_PAYLOAD_BYTES
-            )));
-        }
         return Ok(html.as_bytes().to_vec());
     }
     Ok(Vec::new())
@@ -485,8 +485,11 @@ fn extract_pdf_paren_literals(text: &str, literals: &mut Vec<String>) {
 
 fn decompress_flate_pdf_streams(bytes: &[u8]) -> Vec<String> {
     let mut outputs = Vec::new();
+    let mut total_decompressed = 0usize;
     let mut pos = 0usize;
-    while let Some(rel) = bytes[pos..].windows(6).position(|w| w == b"stream") {
+    while total_decompressed < MAX_TOTAL_PDF_DECOMPRESSED_BYTES
+        && let Some(rel) = bytes[pos..].windows(6).position(|w| w == b"stream")
+    {
         let mut s = pos + rel + 6;
         if bytes.get(s) == Some(&b'\r') {
             s += 1;
@@ -500,9 +503,12 @@ fn decompress_flate_pdf_streams(bytes: &[u8]) -> Vec<String> {
         let raw_stream = &bytes[s..s + end_rel];
         let trimmed_stream = raw_stream.strip_suffix(b"\n").unwrap_or(raw_stream);
         let trimmed_stream = trimmed_stream.strip_suffix(b"\r").unwrap_or(trimmed_stream);
-        let mut decoder = ZlibDecoder::new(trimmed_stream).take(MAX_PDF_STREAM_BYTES);
+        let remaining = (MAX_TOTAL_PDF_DECOMPRESSED_BYTES - total_decompressed) as u64;
+        let cap = remaining.min(MAX_PDF_STREAM_BYTES);
+        let mut decoder = ZlibDecoder::new(trimmed_stream).take(cap);
         let mut decoded = Vec::new();
         if decoder.read_to_end(&mut decoded).is_ok() && !decoded.is_empty() {
+            total_decompressed = total_decompressed.saturating_add(decoded.len());
             outputs.push(String::from_utf8_lossy(&decoded).into_owned());
         }
         pos = s + end_rel + 9;

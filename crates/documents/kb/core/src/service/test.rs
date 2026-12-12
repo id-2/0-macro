@@ -165,11 +165,15 @@ impl KbRepository for FakeRepo {
         _user_id: &str,
         query: &KbSearchQuery,
     ) -> Result<KbSearchResult, KbError> {
+        let clamped = query.limit.expect("search service always clamps limit");
+        assert!((1..=MAX_KB_LIMIT).contains(&clamped));
         if query.query.is_none() && query.tag_names.is_empty() {
-            assert_eq!(query.limit, Some(MAX_KB_LIMIT));
+            assert_eq!(clamped, MAX_KB_LIMIT);
         }
         if query.tag_names.iter().any(|t| t == "research") {
             assert_eq!(query.query.as_deref(), Some("hnsw"));
+            assert!(query.tag_names.iter().any(|t| t == "q3 plan"));
+            assert!(query.tag_names.iter().any(|t| t == "🎉"));
         }
         Ok(KbSearchResult {
             items: vec![],
@@ -282,17 +286,33 @@ async fn service_enforces_canonical_uri_clamping_and_owner_isolation() {
     .await
     .expect("clamped search succeeds");
 
-    // Inline `tag:` token parsing (#23)
+    // Inline `tag:` token parsing (#23) including quoted/Unicode tags + tag batch limit (#13)
     svc.search(
         "macro|alice@rox.one",
         KbSearchQuery {
-            query: Some("tag:Research hnsw".into()),
+            query: Some("tag:Research tag:\"Q3 Plan\" tag:\"🎉\" hnsw".into()),
             limit: Some(10),
             ..Default::default()
         },
     )
     .await
     .expect("tag: search parses tag_names and strips token");
+
+    let excessive_inline_tags = (0..65)
+        .map(|i| format!("tag:t{i}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let inline_tag_err = svc
+        .search(
+            "macro|alice@rox.one",
+            KbSearchQuery {
+                query: Some(excessive_inline_tags),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect_err("excessive inline tag: filters must be rejected");
+    assert!(matches!(inline_tag_err, KbError::BadRequest(_)));
 
     // Reject non-finite query embedding
     let mut bad_vec = vec![0.0_f32; 1536];

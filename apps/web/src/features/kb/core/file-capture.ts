@@ -81,8 +81,20 @@ export async function fileToCreateKbRecordCommand(
     tags: options.tags ?? [],
   };
 
+  function assertUtf8WithinLimit(text: string, fileName: string): string {
+    if (new TextEncoder().encode(text).byteLength > MAX_KB_FILE_CAPTURE_BYTES) {
+      throw new Error(
+        `KB file "${fileName}" exceeds the ${Math.floor(MAX_KB_FILE_CAPTURE_BYTES / (1024 * 1024))} MiB upload limit`
+      );
+    }
+    return text;
+  }
+
   if (EML_EXTENSIONS.has(ext)) {
-    const rawEml = new TextDecoder().decode(bytes);
+    const rawEml = assertUtf8WithinLimit(
+      new TextDecoder().decode(bytes),
+      file.name
+    );
     return {
       ...base,
       captureSource: options.captureSource ?? 'mail_forward',
@@ -91,7 +103,10 @@ export async function fileToCreateKbRecordCommand(
   }
 
   if (HTML_EXTENSIONS.has(ext)) {
-    const html = new TextDecoder().decode(bytes);
+    const html = assertUtf8WithinLimit(
+      new TextDecoder().decode(bytes),
+      file.name
+    );
     return {
       ...base,
       html,
@@ -99,7 +114,10 @@ export async function fileToCreateKbRecordCommand(
   }
 
   if (TEXT_EXTENSIONS.has(ext)) {
-    const content = new TextDecoder().decode(bytes);
+    const content = assertUtf8WithinLimit(
+      new TextDecoder().decode(bytes),
+      file.name
+    );
     return {
       ...base,
       content,

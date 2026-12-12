@@ -61,6 +61,26 @@ function scopeFromInitial(initial: KbInitialParams): KbScope {
   return { kind: 'inbox' };
 }
 
+function scopeEquals(a: KbScope, b: KbScope): boolean {
+  if (a.kind !== b.kind) return false;
+  switch (a.kind) {
+    case 'inbox':
+      return true;
+    case 'database':
+      return b.kind === 'database' && a.databaseId === b.databaseId;
+    case 'group':
+      return (
+        b.kind === 'group' &&
+        a.groupId === b.groupId &&
+        a.databaseId === b.databaseId
+      );
+    case 'smartGroup':
+      return b.kind === 'smartGroup' && a.smartGroupId === b.smartGroupId;
+    case 'tag':
+      return b.kind === 'tag' && a.tagName === b.tagName;
+  }
+}
+
 function serializeInitial(initial: KbInitialParams): string {
   return `${initial.recordId ?? ''}|${initial.databaseId ?? ''}|${initial.groupId ?? ''}|${initial.smartGroupId ?? ''}`;
 }
@@ -76,11 +96,13 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
   const [sortField, setSortField] = createSignal<KbSortField>('updated_at');
   const [sortDirection, setSortDirection] =
     createSignal<KbSortDirection>('desc');
-  const [cursor, setCursor] = createSignal<string | null>(null);
-  const [previousPageItems, setPreviousPageItems] = createSignal<
-    KbRecordSummary[]
-  >([]);
   const [isCapturingFiles, setIsCapturingFiles] = createSignal(false);
+  const pendingCaptureBatches: Array<{
+    files: File[];
+    source: 'upload' | 'drag_drop';
+    databaseId: string | undefined;
+    groupId: string | undefined;
+  }> = [];
   const [inspectorTab, setInspectorTab] = createSignal<KbInspectorTab>('info');
   const [mobileNavOpen, setMobileNavOpen] = createSignal(false);
   const [dialog, setDialogSignal] = createSignal<KbDialogState>({
@@ -107,38 +129,19 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
     query: debouncedSearch,
     sort: sortField,
     sortDirection,
-    cursor,
     smartGroupPredicate: () => activeSmartGroup()?.config.predicate,
   });
   const detailQuery = useKbRecordDetailQuery(selectedRecordId);
-
-  createEffect(() => {
-    // Track scope, debounced search, sort, and direction to reset cursor pagination.
-    scope();
-    debouncedSearch();
-    sortField();
-    sortDirection();
-    setCursor(null);
-    setPreviousPageItems([]);
-  });
 
   const applyInitialParams = (next: KbInitialParams) => {
     const key = serializeInitial(next);
     if (key === lastInitialKey) return;
     lastInitialKey = key;
-    if (
-      next.smartGroupId ||
-      next.groupId ||
-      next.databaseId ||
-      next.recordId !== undefined
-    ) {
-      if (next.smartGroupId || next.groupId || next.databaseId) {
-        setScope(scopeFromInitial(next));
-      }
-      if (next.recordId !== undefined) {
-        setSelectedRecordId(next.recordId);
-      }
+    const nextScope = scopeFromInitial(next);
+    if (!scopeEquals(scope(), nextScope)) {
+      setScope(nextScope);
     }
+    setSelectedRecordId(next.recordId);
   };
 
   // Resolve initial group's databaseId once bootstrap arrives if URL omitted `?database=`.
@@ -157,20 +160,26 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
   });
 
   const visibleRecords = createMemo<KbRecordSummary[]>(() => {
-    const current = recordsQuery.data?.items ?? [];
-    const prev = previousPageItems();
-    if (prev.length === 0) return current;
-    const seen = new Set(prev.map((item) => item.id));
-    return [...prev, ...current.filter((item) => !seen.has(item.id))];
+    const pages = recordsQuery.data?.pages ?? [];
+    if (pages.length === 0) return [];
+    const seen = new Set<string>();
+    const combined: KbRecordSummary[] = [];
+    for (const page of pages) {
+      for (const item of page.items) {
+        if (!seen.has(item.id)) {
+          seen.add(item.id);
+          combined.push(item);
+        }
+      }
+    }
+    return combined;
   });
 
-  const hasMoreRecords = () => Boolean(recordsQuery.data?.nextCursor);
+  const hasMoreRecords = () => Boolean(recordsQuery.hasNextPage);
 
   const loadMoreRecords = () => {
-    const next = recordsQuery.data?.nextCursor;
-    if (!next || recordsQuery.isFetching) return;
-    setPreviousPageItems(visibleRecords());
-    setCursor(next);
+    if (!recordsQuery.hasNextPage || recordsQuery.isFetchingNextPage) return;
+    fireAndForget(recordsQuery.fetchNextPage(), 'kb');
   };
 
   // Collect all known tags across visible records for sidebar filtering.
@@ -255,37 +264,48 @@ export function createKbContextValue(initial: KbInitialParams = {}) {
     files: File[],
     source: 'upload' | 'drag_drop' = 'upload'
   ) => {
-    if (files.length === 0 || isCapturingFiles()) return;
+    if (files.length === 0) return;
+    pendingCaptureBatches.push({
+      files: [...files],
+      source,
+      databaseId: activeDatabaseId(),
+      groupId: activeGroupId(),
+    });
+    if (isCapturingFiles()) return;
     setIsCapturingFiles(true);
-    const targetDb = activeDatabaseId();
-    const targetGroup = activeGroupId();
-    const capturedIds: string[] = [];
-    let failedCount = 0;
     try {
-      for (const file of files) {
-        try {
-          const cmd = await fileToCreateKbRecordCommand(file, {
-            databaseId: targetDb,
-            groupId: targetGroup,
-            captureSource: file.name.toLowerCase().endsWith('.eml')
-              ? 'mail_forward'
-              : source,
-          });
-          const created = await throwOnErr(() =>
-            storageServiceClient.kb.createRecord(cmd)
-          );
-          capturedIds.push(created.id);
-        } catch {
-          failedCount += 1;
+      while (pendingCaptureBatches.length > 0) {
+        const batch = pendingCaptureBatches.shift();
+        if (!batch) break;
+        const capturedIds: string[] = [];
+        let failedCount = 0;
+        for (const file of batch.files) {
+          try {
+            const cmd = await fileToCreateKbRecordCommand(file, {
+              databaseId: batch.databaseId,
+              groupId: batch.groupId,
+              captureSource: file.name.toLowerCase().endsWith('.eml')
+                ? 'mail_forward'
+                : batch.source,
+            });
+            const created = await throwOnErr(() =>
+              storageServiceClient.kb.createRecord(cmd)
+            );
+            capturedIds.push(created.id);
+          } catch {
+            failedCount += 1;
+          }
         }
-      }
-      if (capturedIds.length > 0) {
-        await invalidateKbAll();
-        setSelectedRecordId(capturedIds[capturedIds.length - 1]);
-        toast.success(t('kb.listCaptureToast', { count: capturedIds.length }));
-      }
-      if (failedCount > 0) {
-        toast.failure(t('kb.listCaptureError'));
+        if (capturedIds.length > 0) {
+          await invalidateKbAll();
+          setSelectedRecordId(capturedIds[capturedIds.length - 1]);
+          toast.success(
+            t('kb.listCaptureToast', { count: capturedIds.length })
+          );
+        }
+        if (failedCount > 0) {
+          toast.failure(t('kb.listCaptureError'));
+        }
       }
     } finally {
       setIsCapturingFiles(false);
