@@ -3,7 +3,10 @@
 import { StaticMarkdown } from '@core/component/LexicalMarkdown/component/core/StaticMarkdown';
 import { channelTheme } from '@core/component/LexicalMarkdown/theme';
 import { createMemo, onCleanup, onMount } from 'solid-js';
-import { hideIncompleteRoxXml } from './hideIncompleteRoxXml';
+import {
+  hideIncompleteRoxXml,
+  stripLeakedReasoningTags,
+} from './hideIncompleteRoxXml';
 
 export function TextPart(props: {
   text: string;
@@ -20,11 +23,16 @@ export function TextPart(props: {
 }) {
   // Memoized so an `inFlight` flip that leaves the text unchanged does not
   // rebuild the markdown DOM and reload its images.
-  const markdown = createMemo(() =>
-    props.inFlight || props.hideIncompleteXml
-      ? hideIncompleteRoxXml(props.text)
-      : props.text
-  );
+  const markdown = createMemo(() => {
+    const cleaned = props.hideIncompleteXml
+      ? stripLeakedReasoningTags(props.text, {
+          inFlight: Boolean(props.inFlight),
+        })
+      : props.text;
+    return props.inFlight || props.hideIncompleteXml
+      ? hideIncompleteRoxXml(cleaned)
+      : cleaned;
+  });
   let content!: HTMLDivElement;
   onMount(() => {
     const stop = props.observeRender?.(content);

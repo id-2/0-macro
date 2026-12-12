@@ -533,6 +533,15 @@ fn a_custom_agent_with_instructions_gets_no_opening_line() {
     assert!(!rox_context.to_string().contains(opener::NOT_OPENED));
 }
 
+#[test]
+fn should_open_turn_skips_same_model_summarizing_and_agent_keys() {
+    let streamed = ReplyDelivery::Streamed;
+    assert!(!should_open_turn(false, opener::MODEL, false, streamed, None, None));
+    assert!(!should_open_turn(true, "anthropic/claude-sonnet-5-5", false, streamed, None, None));
+    assert!(!should_open_turn(false, "anthropic/claude-sonnet-5-5", true, streamed, None, None));
+    assert!(should_open_turn(false, "anthropic/claude-sonnet-5-5", false, streamed, None, None));
+}
+
 fn receiver_stream<T>(rx: mpsc::Receiver<T>) -> impl futures::Stream<Item = T> {
     futures::stream::unfold(rx, |mut rx| async move {
         rx.recv().await.map(|item| (item, rx))
