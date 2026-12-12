@@ -64,10 +64,11 @@ const VALID_STATUSES: ReadonlySet<string> = new Set([
 ]);
 
 function normalizeStatus(raw?: string): NodeStatus {
+  if (raw === 'starting' || raw === 'stopping') return 'running';
   if (raw && VALID_STATUSES.has(raw)) return raw as NodeStatus;
   if (raw === 'closed' || raw === 'completed') return 'done';
   if (raw === 'error') return 'failed';
-  return 'running';
+  return 'idle';
 }
 
 async function openGraphAction(
@@ -127,6 +128,20 @@ async function onSessionUpdated(
     canViewSession: (id) => visibleSessions.has(id),
   };
 
+  const rawTitle = p.label ?? event.subject?.title;
+  const label =
+    host.context.locale === 'ru' && rawTitle === 'Agent Session'
+      ? 'Сессия агента'
+      : rawTitle;
+  let status = normalizeStatus(p.status);
+  if (
+    status === 'idle' &&
+    sessionId &&
+    hub.state.nodes.get(sessionId)?.status === 'running'
+  ) {
+    status = 'done';
+  }
+
   const graphEvent: GraphEvent = {
     eventId: event.eventId,
     kind: p.eventKind ?? 'session.updated',
@@ -137,9 +152,9 @@ async function onSessionUpdated(
     taskId,
     runId: p.runId,
     callId: p.callId,
-    label: p.label ?? event.subject?.title,
+    label,
     sublabel: p.sublabel,
-    status: normalizeStatus(p.status),
+    status,
   };
 
   hub.ingest(graphEvent, visibility);

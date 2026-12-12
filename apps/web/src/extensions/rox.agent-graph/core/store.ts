@@ -130,7 +130,10 @@ export async function deletePackageData(host: Host): Promise<number> {
 
 function normalizeGraphStatus(raw?: string): GraphEvent['status'] {
   switch (raw) {
+    case 'starting':
+    case 'stopping':
     case 'running':
+      return 'running';
     case 'waiting':
     case 'queued':
     case 'done':
@@ -173,9 +176,16 @@ export async function hydrateGraphFromHost(
       for (const s of sessions) {
         visibleSessions.add(s.ref.id);
         const rawTitle = s.ref.title ?? s.ref.id;
+        let status = normalizeGraphStatus(s.status);
+        if (
+          status === 'idle' &&
+          hub.state.nodes.get(s.ref.id)?.status === 'running'
+        ) {
+          status = 'done';
+        }
         hub.ingest(
           {
-            eventId: `hydrate-session:${s.ref.id}:${s.status}`,
+            eventId: `hydrate-session:${s.ref.id}:${status}`,
             kind: 'session.started',
             occurredAt:
               (s as { createdAt?: string }).createdAt ??
@@ -186,7 +196,7 @@ export async function hydrateGraphFromHost(
               host.context.locale === 'ru' && rawTitle === 'Agent Session'
                 ? 'Сессия агента'
                 : rawTitle,
-            status: normalizeGraphStatus(s.status),
+            status,
           },
           visibility
         );
@@ -199,9 +209,16 @@ export async function hydrateGraphFromHost(
         if (host.context.signal.aborted) return;
         visibleSessions.add(current.ref.id);
         const rawTitle = current.ref.title ?? current.ref.id;
+        let status = normalizeGraphStatus(current.status);
+        if (
+          status === 'idle' &&
+          hub.state.nodes.get(current.ref.id)?.status === 'running'
+        ) {
+          status = 'done';
+        }
         hub.ingest(
           {
-            eventId: `hydrate-session:${current.ref.id}:${current.status}`,
+            eventId: `hydrate-session:${current.ref.id}:${status}`,
             kind: 'session.started',
             occurredAt:
               (current as { createdAt?: string }).createdAt ??
@@ -212,7 +229,7 @@ export async function hydrateGraphFromHost(
               host.context.locale === 'ru' && rawTitle === 'Agent Session'
                 ? 'Сессия агента'
                 : rawTitle,
-            status: normalizeGraphStatus(current.status),
+            status,
           },
           visibility
         );
@@ -220,6 +237,9 @@ export async function hydrateGraphFromHost(
       if (host.data?.sessions?.journal) {
         const journal = await host.data.sessions.journal(scopeSessionId);
         if (host.context.signal.aborted) return;
+        let lastLifecycle:
+          | { entryId: string; at: string; status: 'done' | 'failed' }
+          | undefined;
         for (const entry of journal) {
           if (entry.kind === 'tool_call' && entry.toolCallId) {
             hub.ingest(
@@ -246,7 +266,33 @@ export async function hydrateGraphFromHost(
               },
               visibility
             );
+          } else if (entry.kind === 'lifecycle') {
+            if (entry.status === 'completed' || entry.status === 'done') {
+              lastLifecycle = {
+                entryId: entry.entryId,
+                at: entry.at,
+                status: 'done',
+              };
+            } else if (entry.status === 'failed' || entry.status === 'error') {
+              lastLifecycle = {
+                entryId: entry.entryId,
+                at: entry.at,
+                status: 'failed',
+              };
+            }
           }
+        }
+        if (lastLifecycle) {
+          hub.ingest(
+            {
+              eventId: `hydrate-session-lifecycle:${scopeSessionId}:${lastLifecycle.entryId}`,
+              kind: 'session.updated',
+              occurredAt: lastLifecycle.at,
+              sessionId: scopeSessionId,
+              status: lastLifecycle.status,
+            },
+            visibility
+          );
         }
       }
     }

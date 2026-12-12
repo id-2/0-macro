@@ -409,7 +409,11 @@ describe('B09 rox.agent-graph', () => {
         sessions: {
           list: async () => [
             {
-              ref: { type: 'agent-session', id: 'S-hyd', title: 'Agent Session' },
+              ref: {
+                type: 'agent-session',
+                id: 'S-hyd',
+                title: 'Agent Session',
+              },
               status: 'idle',
             },
           ],
@@ -447,9 +451,145 @@ describe('B09 rox.agent-graph', () => {
 
     await hydrateGraphFromHost(host, 'S-hyd');
     const snap = hub.snapshot({ canViewSession: (id) => id === 'S-hyd' });
-    expect(snap.nodes.find((n) => n.id === 'S-hyd')?.label).toBe('Сессия агента');
+    expect(snap.nodes.find((n) => n.id === 'S-hyd')?.label).toBe(
+      'Сессия агента'
+    );
     expect(snap.nodes.find((n) => n.id === 'call-hyd-1')?.label).toBe(
       'search_web'
     );
+  });
+
+  it('transitions running session to done on idle session.updated and ignores unknown updated status', async () => {
+    const sessionsGet = vi.fn(
+      async (id: string): Promise<SessionSnapshot> => ({
+        ref: fixtureRef('agent-session', id),
+        status: 'running',
+      })
+    );
+    const testHost = createTestHost({
+      manifest: webManifest,
+      module: moduleCurrent,
+      data: { 'sessions.get': sessionsGet as never },
+    });
+    await testHost.activate();
+
+    await testHost.emit({
+      name: 'session.updated',
+      payload: {
+        sessionId: 'S-run',
+        status: 'running',
+        label: 'Agent Session',
+      },
+    });
+    expect(
+      getGraphHub()
+        ?.snapshot()
+        .nodes.find((n) => n.id === 'S-run')?.status
+    ).toBe('running');
+
+    await testHost.emit({
+      name: 'session.updated',
+      payload: {
+        sessionId: 'S-run',
+        status: 'idle',
+        label: 'Named Session Title',
+      },
+    });
+    const node = getGraphHub()
+      ?.snapshot()
+      .nodes.find((n) => n.id === 'S-run');
+    expect(node?.status).toBe('done');
+    expect(node?.label).toBe('Named Session Title');
+
+    await testHost.emit({
+      name: 'session.updated',
+      payload: { sessionId: 'S-unk', status: 'updated' },
+    });
+    expect(
+      getGraphHub()
+        ?.snapshot()
+        .nodes.find((n) => n.id === 'S-unk')?.status
+    ).toBe('idle');
+
+    await testHost.deactivate();
+  });
+
+  it('hydrates completed lifecycle journal entry as done and preserves real title over placeholder regardless of order', async () => {
+    const hub = openGraphHub();
+    const host = {
+      context: {
+        packageId: 'rox.agent-graph',
+        version: '0.1.1',
+        profileId: 'p',
+        installId: 'i',
+        locale: 'ru',
+        signal: new AbortController().signal,
+      },
+      ui: {
+        open: async () => {},
+        openBeside: async () => {},
+        toast: () => {},
+        t: (k: string) => k,
+      },
+      data: {
+        sessions: {
+          list: async () => [
+            {
+              ref: {
+                type: 'agent-session',
+                id: 'S-done',
+                title: 'Короткое имя',
+              },
+              status: 'idle',
+            },
+          ],
+          get: async (id: string) => ({
+            ref: { type: 'agent-session', id, title: 'Agent Session' },
+            status: 'idle',
+          }),
+          journal: async () => [
+            {
+              entryId: 'life-1',
+              at: '2026-12-12T10:01:00.000Z',
+              turn: 1,
+              kind: 'lifecycle',
+              status: 'completed',
+            },
+          ],
+        },
+      },
+      storage: {
+        get: async () => undefined,
+        set: async () => ({ revision: 1 }),
+        delete: async () => {},
+        list: async () => [],
+      },
+      permissions: { has: () => true, onChange: () => () => {} },
+      settings: {
+        get: () => 'type' as never,
+        set: async () => {},
+        onChange: () => () => {},
+      },
+      log: { info: () => {}, warn: () => {}, error: () => {} },
+    } as unknown as Host;
+
+    await hydrateGraphFromHost(host, 'S-done');
+    // Even if a longer Russian placeholder arrives later, real title stays.
+    hub.ingest(
+      {
+        eventId: 'late-placeholder',
+        kind: 'session.updated',
+        occurredAt: '2026-12-12T10:02:00.000Z',
+        sessionId: 'S-done',
+        label: 'Сессия агента',
+        status: 'idle',
+      },
+      { canViewSession: (id) => id === 'S-done' }
+    );
+    const node = hub
+      .snapshot({ canViewSession: (id) => id === 'S-done' })
+      .nodes.find((n) => n.id === 'S-done');
+    expect(node?.status).toBe('done');
+    expect(node?.label).toBe('Короткое имя');
   });
 });

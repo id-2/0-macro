@@ -79,7 +79,7 @@ function createSessionUpdateFeed(): SessionUpdateFeed {
       const offMetadata = subscribeAgentSessionUpdated((event) => {
         listener({
           sessionId: event.agentSessionId,
-          status: sessionTurn(event.agentSessionId) ?? 'updated',
+          status: sessionTurn(event.agentSessionId) ?? 'idle',
         });
       });
       return () => {
