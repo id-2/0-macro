@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH caller_sources AS (\n                SELECT $1::text AS source_id\n                UNION ALL\n                SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1\n                UNION ALL\n                SELECT cp.channel_id::text FROM comms_channel_participants cp\n                WHERE cp.user_id = $1 AND cp.left_at IS NULL\n            )\n            SELECT DISTINCT\n                m.source_entity_type,\n                m.source_entity_id,\n                COALESCE(d.name, m.source_entity_id) AS \"source_name!\",\n                d.\"fileType\" AS source_file_type\n            FROM comms_entity_mentions m\n            LEFT JOIN \"Document\" d\n              ON m.source_entity_type = 'document'\n             AND d.id = m.source_entity_id\n             AND d.\"deletedAt\" IS NULL\n            LEFT JOIN \"Project\" p ON p.id = d.\"projectId\" AND p.\"deletedAt\" IS NULL\n            WHERE m.entity_type = 'document'\n              AND m.entity_id = $2\n              AND (\n                  m.source_entity_type <> 'document'\n                  OR (\n                      d.id IS NOT NULL\n                      AND (\n                          d.owner = $1\n                          OR EXISTS (\n                              SELECT 1 FROM entity_access ea\n                              JOIN caller_sources cs ON cs.source_id = ea.source_id\n                              WHERE ea.entity_type = 'document' AND ea.entity_id::text = d.id\n                          )\n                          OR (\n                              d.\"projectId\" IS NOT NULL\n                              AND (\n                                  (p.id IS NOT NULL AND p.\"userId\" = $1)\n                                  OR EXISTS (\n                                      SELECT 1 FROM entity_access ea\n                                      JOIN caller_sources cs ON cs.source_id = ea.source_id\n                                      WHERE ea.entity_type = 'project' AND ea.entity_id::text = d.\"projectId\"\n                                  )\n                              )\n                          )\n                      )\n                  )\n              )\n            ORDER BY \"source_name!\" ASC\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "source_entity_type",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 1,
+        "name": "source_entity_id",
+        "type_info": "Varchar"
+      },
+      {
+        "ordinal": 2,
+        "name": "source_name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "source_file_type",
+        "type_info": "Text"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      true
+    ]
+  },
+  "hash": "d19be70b80e2fad43ea112ff23ccd05081cdd346d556c4ccd81c966181f270c7"
+}

@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level, granted_from_project_id)\n            SELECT $1, 'project', ea.source_id, ea.source_type, ea.access_level, $2\n            FROM entity_access ea\n            WHERE ea.entity_type = 'project'\n              AND ea.entity_id::text = $2\n              AND ea.source_id <> $3\n            ON CONFLICT DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "5619fa9c09ad70cef144513bd93e3d077a3e96f50d6810da774d4c5fcae06011"
+}

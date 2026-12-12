@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            DELETE FROM saved_view\n            WHERE id = $1\n              AND user_id = $2\n              AND config->>'kind' = $3\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8944f82eabedca57fdb5b10faa0bfca18b78e461de270fd51c47a848b47308c2"
+}

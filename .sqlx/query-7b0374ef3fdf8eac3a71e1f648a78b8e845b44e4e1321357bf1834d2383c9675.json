@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        INSERT INTO kb_group_meta (project_id, kb_database_id, is_inbox_group, icon, created_at, updated_at)\n        VALUES ($1, $2, TRUE, 'inbox', $3, $3)\n        ON CONFLICT (project_id) DO NOTHING\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "7b0374ef3fdf8eac3a71e1f648a78b8e845b44e4e1321357bf1834d2383c9675"
+}

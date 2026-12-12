@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH caller_sources AS (\n            SELECT $1::text AS source_id\n            UNION ALL\n            SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1\n            UNION ALL\n            SELECT cp.channel_id::text FROM comms_channel_participants cp\n            WHERE cp.user_id = $1 AND cp.left_at IS NULL\n        )\n        SELECT EXISTS (\n            SELECT 1\n            FROM \"Project\" p\n            WHERE p.id = $2\n              AND p.\"deletedAt\" IS NULL\n              AND (\n                  p.\"userId\" = $1\n                  OR EXISTS (\n                      SELECT 1\n                      FROM entity_access ea\n                      JOIN caller_sources cs ON cs.source_id = ea.source_id\n                      WHERE ea.entity_type = 'project'\n                        AND ea.entity_id::text = p.id\n                        AND ea.access_level IN ('edit'::\"AccessLevel\", 'owner'::\"AccessLevel\")\n                  )\n              )\n        ) AS \"allowed!\"\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "allowed!",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "4ce9134a53c4045c67cab3520c36387dc1ccbded33e3a9477573473fed36f996"
+}

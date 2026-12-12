@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n                    SELECT gm.kb_database_id, gm.is_inbox_group\n                    FROM kb_group_meta gm\n                    JOIN kb_databases kb ON kb.id = gm.kb_database_id AND kb.deleted_at IS NULL\n                    JOIN \"Project\" p ON p.id = gm.project_id AND p.\"deletedAt\" IS NULL\n                    WHERE gm.project_id = $1\n                    ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kb_database_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "is_inbox_group",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "b90fd722d2a003abdd4648e7e205876f91798b1d6a5d379f1f5258cd29e36c9f"
+}

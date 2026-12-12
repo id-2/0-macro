@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO entity_access (entity_id, entity_type, source_id, source_type, access_level)\n            VALUES ($1, 'project', $2, 'user'::entity_access_source_type, 'owner'::\"AccessLevel\")\n            ON CONFLICT DO NOTHING\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b31ca46ea67c5a14305eaf0f33c2098e9b198e9df7c852da363d7f5d62a722aa"
+}

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        DELETE FROM comms_entity_mentions\n        WHERE source_entity_type = 'document'\n          AND source_entity_id = $1\n          AND entity_type = 'document'\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "41f64d102f493e78a246a42709b7e7b7b5cb18057f09ec3133f0a068b626ff3f"
+}

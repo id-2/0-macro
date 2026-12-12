@@ -1,0 +1,279 @@
+use std::sync::{Arc, Mutex};
+
+use chrono::Utc;
+use uuid::Uuid;
+
+use super::*;
+use crate::domain::models::{
+    CaptureSource, ExtractedPayload, InboxState, KbDatabase, KbGroup, KbRecordDetail,
+    KbRecordSummary, KbSmartGroup, KbSmartGroupConfig, KbSmartGroupRunResult, kb_record_uri,
+};
+
+#[derive(Default, Clone)]
+struct FakeRepo {
+    records: Arc<Mutex<Vec<(String, KbRecordDetail)>>>,
+}
+
+impl KbRepository for FakeRepo {
+    async fn bootstrap(&self, user_id: &str) -> Result<KbBootstrapResponse, KbError> {
+        Ok(KbBootstrapResponse {
+            default_database_id: Uuid::nil(),
+            inbox_count: 0,
+            databases: vec![KbDatabase {
+                id: Uuid::nil(),
+                user_id: user_id.to_string(),
+                team_id: None,
+                root_project_id: "proj-root".to_string(),
+                name: "Inbox".to_string(),
+                description: String::new(),
+                is_default_inbox: true,
+                created_at: Utc::now(),
+                updated_at: Utc::now(),
+            }],
+            groups: vec![],
+            smart_groups: vec![],
+        })
+    }
+
+    async fn create_database(
+        &self,
+        user_id: &str,
+        cmd: &CreateKbDatabaseCommand,
+    ) -> Result<KbDatabase, KbError> {
+        Ok(KbDatabase {
+            id: Uuid::now_v7(),
+            user_id: user_id.to_string(),
+            team_id: cmd.team_id.map(|id| id.to_string()),
+            root_project_id: "proj-1".to_string(),
+            name: cmd.name.clone(),
+            description: cmd.description.clone(),
+            is_default_inbox: false,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        })
+    }
+
+    async fn create_group(
+        &self,
+        _user_id: &str,
+        cmd: &CreateKbGroupCommand,
+    ) -> Result<KbGroup, KbError> {
+        Ok(KbGroup {
+            project_id: "grp-1".to_string(),
+            kb_database_id: cmd.database_id,
+            parent_project_id: cmd.parent_group_id.clone(),
+            name: cmd.name.clone(),
+            is_inbox_group: false,
+            icon: cmd.icon.clone(),
+            record_count: 0,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        })
+    }
+
+    async fn create_record(
+        &self,
+        user_id: &str,
+        cmd: &CreateKbRecordCommand,
+        extracted: &ExtractedPayload,
+    ) -> Result<KbRecordSummary, KbError> {
+        let id = Uuid::now_v7().to_string();
+        let now = Utc::now();
+        let summary = KbRecordSummary {
+            id: id.clone(),
+            uri: kb_record_uri(&id),
+            kb_database_id: cmd.database_id.unwrap_or_else(Uuid::nil),
+            group_id: cmd.group_id.clone(),
+            group_name: None,
+            name: extracted.name.clone(),
+            file_type: extracted.file_type.clone(),
+            inbox_state: InboxState::Inbox,
+            capture_source: cmd.capture_source.unwrap_or(CaptureSource::Upload),
+            source_url: cmd.source_url.clone(),
+            byte_size: extracted.byte_size,
+            snippet: extracted.snippet.clone(),
+            rank: 1.0,
+            tags: vec![],
+            created_at: now,
+            updated_at: now,
+        };
+        let detail = KbRecordDetail {
+            id: id.clone(),
+            uri: summary.uri.clone(),
+            kb_database_id: summary.kb_database_id,
+            group_id: summary.group_id.clone(),
+            group_name: None,
+            name: summary.name.clone(),
+            file_type: summary.file_type.clone(),
+            inbox_state: summary.inbox_state,
+            capture_source: summary.capture_source,
+            source_url: summary.source_url.clone(),
+            source_meta: extracted.source_meta.clone(),
+            eml_headers: None,
+            byte_size: summary.byte_size,
+            content_sha256: Some(extracted.content_sha256.clone()),
+            extracted_text: extracted.extracted_text.clone(),
+            tags: vec![],
+            inbound_links: vec![],
+            outbound_links: vec![],
+            see_also: vec![],
+            created_at: now,
+            updated_at: now,
+        };
+        self.records
+            .lock()
+            .unwrap()
+            .push((user_id.to_string(), detail));
+        Ok(summary)
+    }
+
+    async fn get_record(
+        &self,
+        user_id: &str,
+        document_id: &str,
+    ) -> Result<KbRecordDetail, KbError> {
+        self.records
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(owner, rec)| owner == user_id && rec.id == document_id)
+            .map(|(_, rec)| rec.clone())
+            .ok_or(KbError::NotFound)
+    }
+
+    async fn update_record(
+        &self,
+        _user_id: &str,
+        _document_id: &str,
+        _cmd: &UpdateKbRecordCommand,
+        _mentioned_document_ids: Option<&[String]>,
+    ) -> Result<KbRecordDetail, KbError> {
+        Err(KbError::NotFound)
+    }
+
+    async fn update_record_tags(
+        &self,
+        _user_id: &str,
+        _document_id: &str,
+        _cmd: &UpdateKbRecordTagsCommand,
+    ) -> Result<Vec<KbTag>, KbError> {
+        Ok(vec![])
+    }
+
+    async fn search(
+        &self,
+        _user_id: &str,
+        query: &KbSearchQuery,
+    ) -> Result<KbSearchResult, KbError> {
+        assert_eq!(query.limit, Some(MAX_KB_LIMIT));
+        Ok(KbSearchResult {
+            items: vec![],
+            total_count: 0,
+            next_cursor: None,
+        })
+    }
+
+    async fn create_smart_group(
+        &self,
+        user_id: &str,
+        cmd: &CreateKbSmartGroupCommand,
+    ) -> Result<KbSmartGroup, KbError> {
+        Ok(KbSmartGroup {
+            id: Uuid::now_v7(),
+            name: cmd.name.clone(),
+            user_id: user_id.to_string(),
+            shared_team_id: cmd.shared_team_id,
+            revision: 1,
+            config: KbSmartGroupConfig::default(),
+            match_count: 0,
+            created_at: Utc::now(),
+            updated_at: Utc::now(),
+        })
+    }
+
+    async fn update_smart_group(
+        &self,
+        _user_id: &str,
+        _smart_group_id: Uuid,
+        _cmd: &UpdateKbSmartGroupCommand,
+    ) -> Result<KbSmartGroup, KbError> {
+        Err(KbError::NotFound)
+    }
+
+    async fn delete_smart_group(
+        &self,
+        _user_id: &str,
+        _smart_group_id: Uuid,
+    ) -> Result<(), KbError> {
+        Err(KbError::NotFound)
+    }
+
+    async fn run_smart_group(
+        &self,
+        _user_id: &str,
+        _smart_group_id: Uuid,
+        _limit: i64,
+        _cursor: Option<&str>,
+    ) -> Result<KbSmartGroupRunResult, KbError> {
+        Err(KbError::NotFound)
+    }
+}
+
+#[tokio::test]
+async fn service_enforces_canonical_uri_clamping_and_owner_isolation() {
+    let svc = KbServiceImpl::new(FakeRepo::default());
+    let created = svc
+        .create_record(
+            "macro|alice@rox.one",
+            CreateKbRecordCommand {
+                document_id: None,
+                title: Some("Note".to_string()),
+                file_name: None,
+                file_type: Some("md".to_string()),
+                content: Some("Hello world".to_string()),
+                html: None,
+                content_base64: None,
+                raw_eml: None,
+                subject: None,
+                from: None,
+                to: None,
+                source_url: None,
+                capture_source: Some(CaptureSource::QuickCapture),
+                database_id: None,
+                group_id: None,
+                tags: vec![],
+                embedding: None,
+            },
+        )
+        .await
+        .expect("capture succeeds");
+
+    assert!(created.uri.starts_with("rox://kb/"));
+    let fetched = svc
+        .get_record("macro|alice@rox.one", &created.uri)
+        .await
+        .expect("owner reads by rox://kb/<id>");
+    assert_eq!(fetched.id, created.id);
+
+    let denied = svc
+        .get_record("macro|bob@rox.one", &created.uri)
+        .await
+        .expect_err("cross-user lookup must return NotFound");
+    assert!(matches!(denied, KbError::NotFound));
+
+    let bad_uri = svc
+        .get_record("macro|alice@rox.one", "x-devonthink-item://123")
+        .await
+        .expect_err("legacy URI must be rejected");
+    assert!(matches!(bad_uri, KbError::BadRequest(_)));
+
+    svc.search(
+        "macro|alice@rox.one",
+        KbSearchQuery {
+            limit: Some(500),
+            ..Default::default()
+        },
+    )
+    .await
+    .expect("clamped search succeeds");
+}

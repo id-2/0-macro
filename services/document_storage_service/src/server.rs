@@ -51,13 +51,17 @@ use github_outbound::pull_request_diff::GithubPullRequestDiffClient;
 use github_outbound::pull_request_images::GithubPullRequestImageClient;
 use graphql_scheduled_action::ScheduledActionGraphqlContext;
 use harnesses_outbound::pg_harness_repo::PgHarnessRepo;
+use kb::{
+    domain::service::KbServiceImpl, inbound::axum_router::KbRouterState,
+    outbound::pg_kb_repo::PgKbRepo,
+};
 use lexical_client::LexicalClient;
-use rox_auth::middleware::decode_jwt::JwtValidationArgs;
-use rox_env_var::maybe_env_vars;
-use rox_sha_count_client::Redis;
 use notification_inbound::notification_consumer::NotificationTopicConsumer;
 use notification_outbound::queue::SqsQueue;
 use opensearch_client::OpensearchClient;
+use rox_auth::middleware::decode_jwt::JwtValidationArgs;
+use rox_env_var::maybe_env_vars;
+use rox_sha_count_client::Redis;
 use scheduled_action_core::read_service::ScheduledActionReadServiceImpl;
 use scheduled_action_outbound::pg_scheduled_action_repo::PgScheduledActionRepo;
 use secretsmanager_client::SecretManager;
@@ -166,22 +170,6 @@ use {
     github_pull_requests_outbound::s3_patch_store::S3GithubPullRequestPatchStore,
 };
 use {
-    rox_authorization_core::models::InternalAuthConfig,
-    rox_authorization_core::service::RoxAuthorizationServiceImpl,
-    rox_authorization_inbound::RoxAuthorizationState,
-    rox_authorization_outbound::RoxAuthJwtValidator,
-    rox_authorization_outbound::PgBotAuthorizationRepo,
-    rox_authorization_outbound::PgBotAuthorizer,
-    rox_authorization_outbound::PgHarnessAuthorizationRepo,
-    rox_authorization_outbound::PgHarnessAuthorizer,
-    rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
-    rox_authorization_outbound::PgUserApiKeyAuthorizer,
-};
-use {
-    rox_event_broker_core::RoxEventBrokerService,
-    rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher,
-};
-use {
     notification_core::service::NotificationReaderService,
     notification_core::service::PlatformArnConfig,
     notification_core::service::SqsNotificationIngress,
@@ -205,6 +193,22 @@ use {
     reminders_outbound::notification_notifier::NotificationReminderNotifier,
     reminders_outbound::pg_reminders_repo::PgRemindersRepo,
     reminders_outbound::sqs_dispatch_queue::SqsDispatchQueue,
+};
+use {
+    rox_authorization_core::models::InternalAuthConfig,
+    rox_authorization_core::service::RoxAuthorizationServiceImpl,
+    rox_authorization_inbound::RoxAuthorizationState,
+    rox_authorization_outbound::PgBotAuthorizationRepo,
+    rox_authorization_outbound::PgBotAuthorizer,
+    rox_authorization_outbound::PgHarnessAuthorizationRepo,
+    rox_authorization_outbound::PgHarnessAuthorizer,
+    rox_authorization_outbound::PgUserApiKeyAuthorizationRepo,
+    rox_authorization_outbound::PgUserApiKeyAuthorizer,
+    rox_authorization_outbound::RoxAuthJwtValidator,
+};
+use {
+    rox_event_broker_core::RoxEventBrokerService,
+    rox_event_broker_outbound::kafka_event_publisher::KafkaEventPublisher,
 };
 use {
     soup_core::service::SoupImpl, soup_inbound::axum_router::SoupRouterState,
@@ -2135,10 +2139,7 @@ async fn run_server() -> anyhow::Result<()> {
     let admission = rox_agent_tool_context.admission.clone();
     // The pipeline entry and CSV routes run through the same workflows the
     // agent's pipeline tools use.
-    let pipeline_workflows = rox_agent_tool_context
-        .pipeline_tool_context
-        .service
-        .clone();
+    let pipeline_workflows = rox_agent_tool_context.pipeline_tool_context.service.clone();
     let crm_transfer = rox_agent_tool_context
         .crm_transfer_tool_context
         .service
@@ -3268,6 +3269,10 @@ async fn run_server() -> anyhow::Result<()> {
         favorites_state: FavoritesRouterState::new(
             favorites_service.clone(),
             entity_access_service.clone(),
+            authorization_state.clone(),
+        ),
+        kb_state: KbRouterState::new(
+            Arc::new(KbServiceImpl::new(PgKbRepo::new(db.clone()))),
             authorization_state.clone(),
         ),
         favorites_service,

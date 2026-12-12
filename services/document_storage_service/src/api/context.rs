@@ -22,6 +22,10 @@ use documents_outbound::pg_document_repo::PgDocumentRepo;
 use documents_outbound::s3_upload_url::S3UploadUrlAdapter;
 use dynamodb_client::DynamodbClient;
 use entity_access_outbound::PgAccessRepository;
+use kb::{
+    domain::service::KbServiceImpl, inbound::axum_router::KbRouterState,
+    outbound::pg_kb_repo::PgKbRepo,
+};
 use {
     account_manager_core::service::AccountManagerServiceImpl,
     account_manager_inbound::axum_router::AccountManagerRouterState,
@@ -136,12 +140,6 @@ use github_pull_requests_inbound::changes_router::GithubPullRequestChangesRouter
 use github_pull_requests_inbound::images_router::GithubPullRequestImagesRouterState;
 use github_pull_requests_outbound::pg_github_pull_request_repo::PgGithubPullRequestRepo;
 use github_pull_requests_outbound::s3_patch_store::S3GithubPullRequestPatchStore;
-use rox_auth::middleware::decode_jwt::JwtValidationArgs;
-use rox_authorization_core::service::RoxAuthorizationServiceImpl;
-use rox_authorization_inbound::RoxAuthorizationState;
-use rox_authorization_outbound::RoxAuthJwtValidator;
-use rox_env_var::env_var;
-use rox_sha_count_client::Redis;
 use notification_core::service::SqsNotificationIngress;
 use notification_outbound::queue::SqsQueue;
 use opensearch_client::OpensearchClient;
@@ -158,6 +156,12 @@ use properties_types::service::property_value::PropertyValue;
 use readonly_pool::ReadOnlyPool;
 use reminders_inbound::axum_router::RemindersRouterState;
 use reminders_outbound::pg_reminders_repo::PgRemindersRepo;
+use rox_auth::middleware::decode_jwt::JwtValidationArgs;
+use rox_authorization_core::service::RoxAuthorizationServiceImpl;
+use rox_authorization_inbound::RoxAuthorizationState;
+use rox_authorization_outbound::RoxAuthJwtValidator;
+use rox_env_var::env_var;
+use rox_sha_count_client::Redis;
 use search_service_inbound::api::context::SearchHandlerState;
 use search_service_outbound::adapters::PgSearchAdapters;
 use soup_core::service::SoupImpl;
@@ -184,10 +188,8 @@ use {
 };
 
 /// Event broker shared by DSS services.
-pub(crate) type DssEventBroker = RoxEventBrokerService<
-    KafkaEventPublisher,
-    rox_event_broker_outbound::spawner::TrackedSpawner,
->;
+pub(crate) type DssEventBroker =
+    RoxEventBrokerService<KafkaEventPublisher, rox_event_broker_outbound::spawner::TrackedSpawner>;
 
 /// The notification service behind the GraphQL mutations that change a
 /// notification's state. Unlike [`agent_tools::ToolNotificationService`], it
@@ -784,6 +786,12 @@ pub(crate) type DssTimeReportState = time_tracking_inbound::report_router::TimeR
 pub(crate) type DssFavoritesState =
     FavoritesRouterState<FavoritesServiceType, EntityAccessService, AuthorizationService>;
 
+/// Type alias for the Knowledge Base service.
+pub(crate) type DssKbService = KbServiceImpl<PgKbRepo>;
+
+/// Type alias for the Knowledge Base router state.
+pub(crate) type DssKbState = KbRouterState<DssKbService, AuthorizationService>;
+
 /// Type alias for the account manager service.
 pub(crate) type AccountManagerServiceType = AccountManagerServiceImpl<
     PgAccountManagerRepo,
@@ -1137,6 +1145,7 @@ pub(crate) struct ApiContext {
     pub activity_reader: DssActivityReader,
     pub graphql_entity_mutation_service: Arc<DssEntityMutationService>,
     pub favorites_state: DssFavoritesState,
+    pub kb_state: DssKbState,
     pub favorites_service: Arc<FavoritesServiceType>,
     pub favorites_mutation_service: Arc<FavoritesMutationServiceType>,
     pub channel_labels_state: DssChannelLabelsState,

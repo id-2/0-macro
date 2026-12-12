@@ -1,0 +1,128 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            WITH caller_sources AS (\n                SELECT $1::text AS source_id\n                UNION ALL\n                SELECT t.team_id::text FROM team_user t WHERE t.user_id = $1\n                UNION ALL\n                SELECT cp.channel_id::text FROM comms_channel_participants cp\n                WHERE cp.user_id = $1 AND cp.left_at IS NULL\n            ),\n            ts_q AS (\n                SELECT (\n                    websearch_to_tsquery('simple', $2) ||\n                    websearch_to_tsquery('english', $2)\n                ) AS q\n            ),\n            scored AS (\n                SELECT\n                    d.id AS id,\n                    rm.kb_database_id AS kb_database_id,\n                    CASE WHEN gm.is_inbox_group THEN NULL ELSE d.\"projectId\" END AS group_id,\n                    CASE WHEN gm.is_inbox_group THEN NULL ELSE p.name END AS group_name,\n                    d.name AS name,\n                    COALESCE(d.\"fileType\", 'txt') AS file_type,\n                    rm.inbox_state AS inbox_state,\n                    rm.capture_source AS capture_source,\n                    rm.source_url AS source_url,\n                    rm.byte_size AS byte_size,\n                    left(rm.extracted_text, 400) AS extracted_text,\n                    (\n                        CASE\n                            WHEN $11::vector IS NOT NULL AND rm.embedding IS NOT NULL THEN\n                                LEAST(1.0, ROUND((\n                                    0.65 * LEAST(1.0, ts_rank_cd(rm.search_tsv, ts_q.q, 32)::float8 + CASE WHEN d.name ILIKE '%' || $2 || '%' THEN 0.25 ELSE 0.0 END)\n                                    + 0.35 * GREATEST(0.0, 1.0 - (rm.embedding <=> $11::vector))\n                                )::numeric, 4))::float8\n                            ELSE\n                                LEAST(1.0, ROUND((\n                                    LEAST(1.0, ts_rank_cd(rm.search_tsv, ts_q.q, 32)::float8 + CASE WHEN d.name ILIKE '%' || $2 || '%' THEN 0.25 ELSE 0.0 END)\n                                )::numeric, 4))::float8\n                        END\n                    ) AS rank,\n                    (d.\"createdAt\" AT TIME ZONE 'UTC') AS created_at,\n                    (d.\"updatedAt\" AT TIME ZONE 'UTC') AS updated_at\n                FROM kb_record_meta rm\n                CROSS JOIN ts_q\n                JOIN \"Document\" d ON d.id = rm.document_id\n                LEFT JOIN \"Project\" p ON p.id = d.\"projectId\" AND p.\"deletedAt\" IS NULL\n                LEFT JOIN kb_group_meta gm ON gm.project_id = p.id\n                WHERE d.\"deletedAt\" IS NULL\n                  AND (rm.search_tsv @@ ts_q.q OR d.name ILIKE '%' || $2 || '%')\n                  AND (\n                      d.owner = $1\n                      OR EXISTS (\n                          SELECT 1 FROM entity_access ea\n                          JOIN caller_sources cs ON cs.source_id = ea.source_id\n                          WHERE ea.entity_type = 'document'\n                            AND ea.entity_id::text = d.id\n                      )\n                      OR (\n                          d.\"projectId\" IS NOT NULL\n                          AND (\n                              (p.id IS NOT NULL AND p.\"userId\" = $1)\n                              OR EXISTS (\n                                  SELECT 1 FROM entity_access ea\n                                  JOIN caller_sources cs ON cs.source_id = ea.source_id\n                                  WHERE ea.entity_type = 'project'\n                                    AND ea.entity_id::text = d.\"projectId\"\n                              )\n                          )\n                      )\n                  )\n                  AND ($3::uuid IS NULL OR rm.kb_database_id = $3)\n                  AND ($4::text IS NULL OR d.\"projectId\" = $4)\n                  AND ($5::text IS NULL OR rm.inbox_state = $5)\n                  AND (cardinality($6::text[]) = 0 OR lower(COALESCE(d.\"fileType\", '')) = ANY($6::text[]))\n                  AND (\n                      (cardinality($7::text[]) = 0 AND cardinality($8::text[]) = 0)\n                      OR EXISTS (\n                          SELECT 1\n                          FROM entity_properties ep\n                          CROSS JOIN LATERAL jsonb_array_elements_text(\n                              CASE WHEN jsonb_typeof(ep.values->'value') = 'array' THEN ep.values->'value' ELSE '[]'::jsonb END\n                          ) AS opt_id(val)\n                          JOIN property_definitions pd ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type\n                          JOIN property_options po ON po.id::text = opt_id.val AND po.property_definition_id = pd.id\n                          WHERE ep.entity_id = d.id\n                            AND ep.entity_type = 'DOCUMENT'::property_entity_type\n                            AND (\n                                (cardinality($7::text[]) > 0 AND lower(po.string_value) = ANY($7::text[]))\n                                OR (cardinality($8::text[]) > 0 AND po.id::text = ANY($8::text[]))\n                            )\n                      )\n                  )\n            )\n            SELECT\n                s.id AS \"id!\",\n                s.kb_database_id AS \"kb_database_id!\",\n                s.group_id,\n                s.group_name,\n                s.name AS \"name!\",\n                s.file_type AS \"file_type!\",\n                s.inbox_state AS \"inbox_state!\",\n                s.capture_source AS \"capture_source!\",\n                s.source_url,\n                s.byte_size AS \"byte_size!\",\n                s.extracted_text AS \"extracted_text!\",\n                s.rank AS \"rank!\",\n                COALESCE((\n                    SELECT jsonb_agg(\n                        jsonb_build_object(\n                            'optionId', po.id,\n                            'name', po.string_value,\n                            'color', po.color\n                        )\n                        ORDER BY po.string_value\n                    )\n                    FROM entity_properties ep\n                    CROSS JOIN LATERAL jsonb_array_elements_text(\n                        CASE WHEN jsonb_typeof(ep.values->'value') = 'array' THEN ep.values->'value' ELSE '[]'::jsonb END\n                    ) AS opt_id(val)\n                    JOIN property_definitions pd ON pd.id = ep.property_definition_id AND pd.data_type = 'TAG'::property_data_type\n                    JOIN property_options po ON po.id::text = opt_id.val AND po.property_definition_id = pd.id\n                    WHERE ep.entity_id = s.id\n                      AND ep.entity_type = 'DOCUMENT'::property_entity_type\n                ), '[]'::jsonb) AS \"tags_json!\",\n                s.created_at AS \"created_at!\",\n                s.updated_at AS \"updated_at!\",\n                COUNT(*) OVER() AS \"total_count!\"\n            FROM scored s\n            ORDER BY\n                CASE WHEN $12 = 'rank_desc' THEN s.rank END DESC,\n                CASE WHEN $12 = 'rank_asc' THEN s.rank END ASC,\n                CASE WHEN $12 = 'updated_desc' THEN s.updated_at END DESC,\n                CASE WHEN $12 = 'updated_asc' THEN s.updated_at END ASC,\n                CASE WHEN $12 = 'created_desc' THEN s.created_at END DESC,\n                CASE WHEN $12 = 'created_asc' THEN s.created_at END ASC,\n                CASE WHEN $12 = 'name_asc' THEN lower(s.name) END ASC,\n                CASE WHEN $12 = 'name_desc' THEN lower(s.name) END DESC,\n                s.updated_at DESC,\n                s.id DESC\n            LIMIT $9 OFFSET $10\n            ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 1,
+        "name": "kb_database_id!",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "group_id",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "group_name",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "name!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 5,
+        "name": "file_type!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 6,
+        "name": "inbox_state!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "capture_source!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "source_url",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 9,
+        "name": "byte_size!",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 10,
+        "name": "extracted_text!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 11,
+        "name": "rank!",
+        "type_info": "Float8"
+      },
+      {
+        "ordinal": 12,
+        "name": "tags_json!",
+        "type_info": "Jsonb"
+      },
+      {
+        "ordinal": 13,
+        "name": "created_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 14,
+        "name": "updated_at!",
+        "type_info": "Timestamptz"
+      },
+      {
+        "ordinal": 15,
+        "name": "total_count!",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Uuid",
+        "Text",
+        "Text",
+        "TextArray",
+        "TextArray",
+        "TextArray",
+        "Int8",
+        "Int8",
+        {
+          "Custom": {
+            "name": "vector",
+            "kind": "Simple"
+          }
+        },
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      false,
+      null,
+      false,
+      false,
+      true,
+      false,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "c75758d6251b26b318e30ffcf9682865ab8fa994ae15b5a74cc0bf25b7beadf3"
+}

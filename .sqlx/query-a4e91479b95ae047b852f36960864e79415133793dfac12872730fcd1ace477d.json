@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n            INSERT INTO saved_view (id, user_id, name, config, created_at, updated_at, revision, shared_team_id)\n            VALUES ($1, $2, $3, $4, $5, $5, 1, $6)\n            ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Jsonb",
+        "Timestamptz",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a4e91479b95ae047b852f36960864e79415133793dfac12872730fcd1ace477d"
+}
