@@ -76,7 +76,8 @@ local development guide. Every rule below is required for a production rollout.
 ## 5. Email
 
 - Resend is the production SMTP provider. `rox.one` is a verified Resend domain.
-  The sender is `no-reply@rox.one`.
+  The OTP login sender is `Rox <welcome@rox.one>`, delivering a branded Russian
+  HTML + plain-text multipart email.
 - Passwordless login codes are sent by `authentication_service` through its
   `ses_client` SMTP transport, not by FusionAuth's mailer. The transport uses
   STARTTLS and SMTP auth from the env above. Do not remove the
@@ -122,9 +123,11 @@ local development guide. Every rule below is required for a production rollout.
 
 ## 8. Language and branding
 
-- All auth/login screens and all onboarding slides are Russian. Keep brand and
-  product names (Rox, Google, Microsoft, GitHub, OpenAI, Anthropic, etc.) in
-  their original form.
+- All sign-in/auth screens (`Welcome to Rox`, email entry, 6-digit OTP verify,
+  username claim, passkey steps) are English, with no top-right toast toggle.
+  Post-authentication onboarding slides remain Russian. Keep brand and product
+  names (Rox, Google, Microsoft, GitHub, OpenAI, Anthropic, etc.) in their
+  original form.
 - The brand icon is `apps/web/public/rox-mark.png` (the 1024×1024 Rox macOS
   icon). It must fill its rounded-square/circular container edge-to-edge with
   `object-fit: cover`; never render it as a small centered image.

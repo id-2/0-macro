@@ -29,7 +29,7 @@ export function redeemSessionToken(
         console.error('Failed to redeem session code', error);
       }
       if (!redeemed)
-        context.notifyFailure('Не удалось войти. Попробуйте ещё раз.');
+        context.notifyFailure('Could not sign in. Please try again.');
     })
   );
 }

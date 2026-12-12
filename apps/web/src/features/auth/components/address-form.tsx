@@ -40,8 +40,8 @@ export function AddressForm(props: {
     animateConfirmWave(waveRef, checkSvgRef);
     fireOnboardingConfetti(submitBtnRef);
     pushOnboardingToast(
-      `Выбран юзернейм @${local}`,
-      `Адрес ${mailboxAddress(local)} и профиль rox.one/@${local}`
+      `Username @${local} selected`,
+      `Address ${mailboxAddress(local)} and profile rox.one/@${local}`
     );
     props.onSubmit();
   };
@@ -49,11 +49,11 @@ export function AddressForm(props: {
   return (
     <form class="flex flex-col gap-3" onSubmit={handleSubmit}>
       <h2 class="font-['Inter',sans-serif] text-base font-light not-italic text-ink">
-        Выберите имя пользователя
+        Choose your username
       </h2>
       <p class="font-['Inter',sans-serif] text-sm font-light not-italic leading-snug text-ink-muted">
-        Имя перед <strong class="font-normal text-ink">@rox.one</strong>. Ваш
-        профиль будет доступен по адресу{' '}
+        The name before <strong class="font-normal text-ink">@rox.one</strong>.
+        Your profile will be available at{' '}
         <strong class="font-normal text-ink">
           rox.one/@{cleanLocal() || 'username'}
         </strong>
@@ -67,7 +67,7 @@ export function AddressForm(props: {
           id="rox-handle"
           name="rox-handle"
           type="text"
-          placeholder="Ваше имя"
+          placeholder="your-name"
           autocomplete="off"
           required
           value={props.local}
@@ -86,7 +86,7 @@ export function AddressForm(props: {
       </div>
       <Show when={preview()}>
         <p class="font-['Inter',sans-serif] text-xs font-light not-italic text-ink-muted">
-          Ваш адрес: <span class="font-normal text-ink">{preview()}</span>
+          Your address: <span class="font-normal text-ink">{preview()}</span>
         </p>
       </Show>
       <FormError message={props.error} />
@@ -94,8 +94,8 @@ export function AddressForm(props: {
         ref={submitBtnRef}
         type="submit"
         disabled={props.sending}
-        aria-label="Использовать этот адрес"
-        title="Использовать этот адрес"
+        aria-label="Use this address"
+        title="Use this address"
         class="relative overflow-hidden"
       >
         <span
@@ -130,8 +130,8 @@ export function AddressForm(props: {
       <AuthButton
         variant="ghost"
         onClick={props.onBack}
-        aria-label="Назад"
-        title="Назад"
+        aria-label="Back"
+        title="Back"
       >
         <ArrowLeft class="size-6 shrink-0" aria-hidden="true" />
       </AuthButton>

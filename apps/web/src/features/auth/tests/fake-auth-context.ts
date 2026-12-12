@@ -51,7 +51,7 @@ export function defaultFakeAuthWorld(): FakeAuthWorld {
   return {
     user: null,
     accounts: { 'returning@example.com': { tutorialComplete: true } },
-    code: 'aB3kX9mQ',
+    code: '919513',
     codeAttemptLimit: 5,
     codeAttempts: {},
     passwordAccounts: {},
@@ -150,7 +150,7 @@ export function createFakeAuth(
           return {
             t: 'failed',
             message:
-              'Не удалось войти. Проверьте почту и пароль, затем попробуйте снова.',
+              'Could not sign in. Check your email and password, then try again.',
           };
         signIn(email);
         return { t: 'signed-in' };
@@ -205,7 +205,7 @@ export function createFakeAuth(
     },
     assertPasskey: async ({ email }) => {
       if (!world.passkeys[email])
-        return { t: 'failed', message: 'Ключ доступа не создан.' };
+        return { t: 'failed', message: 'No passkey was created.' };
       return { t: 'asserted' };
     },
     completeLogin: async () => {

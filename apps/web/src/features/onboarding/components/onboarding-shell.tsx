@@ -65,7 +65,11 @@ export function OnboardingShell(props: {
         <Show when={props.onBack}>
           <button
             type="button"
-            aria-label="Вернуться на предыдущий шаг"
+            aria-label={
+              props.forceLapis
+                ? 'Back to previous step'
+                : 'Вернуться на предыдущий шаг'
+            }
             onClick={() => props.onBack?.()}
             class="grid size-[68px] -ml-2.5 place-items-center rounded-full text-ink hover:bg-ink/5 focus-visible:outline-2 focus-visible:outline-ink"
           >
@@ -115,7 +119,8 @@ export function OnboardingShell(props: {
                 });
               }}
             >
-              {props.explainerLabel ?? 'Подробнее'}
+              {props.explainerLabel ??
+                (props.forceLapis ? 'Learn more' : 'Подробнее')}
               <ArrowDownIcon class="size-5" aria-hidden="true" />
             </button>
           </Show>

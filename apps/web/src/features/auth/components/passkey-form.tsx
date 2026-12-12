@@ -20,20 +20,20 @@ export function PasskeyForm(props: {
       }}
     >
       <h2 class="font-['Inter',sans-serif] text-base font-light not-italic text-ink">
-        {enroll() ? 'Добавить ключ доступа' : 'Использовать ключ доступа'}
+        {enroll() ? 'Add passkey' : 'Use passkey'}
       </h2>
       <Show when={enroll()}>
         <p class="font-['Inter',sans-serif] text-sm font-light not-italic leading-snug text-ink-muted">
-          Этот ключ остаётся на этом устройстве и подтверждает, что это вы.
+          This passkey stays on this device and confirms it’s you.
         </p>
       </Show>
       <FormError message={props.error} />
       <AuthButton type="submit" disabled={props.busy}>
-        {enroll() ? 'Добавить ключ доступа' : 'Использовать ключ доступа'}
+        {enroll() ? 'Add passkey' : 'Use passkey'}
       </AuthButton>
       <AuthButton variant="secondary" onClick={props.onBack}>
         <ArrowLeft class="size-5 shrink-0" />
-        Назад
+        Back
       </AuthButton>
     </form>
   );
