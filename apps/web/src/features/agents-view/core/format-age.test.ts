@@ -1,5 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { Language, setInterfaceLanguage } from '@app/lib/i18n';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { compactAge, relativeAge } from './format-age';
+
+beforeEach(() => {
+  setInterfaceLanguage(Language.en);
+});
 
 const NOW = Date.parse('2026-09-15T12:00:00Z');
 const ago = (ms: number) => NOW - ms;
@@ -29,6 +34,13 @@ describe('compactAge', () => {
     expect(compactAge(ago(2 * DAY), NOW, 'fr-FR')).toBe('2j');
     expect(compactAge(ago(10 * DAY), NOW, 'fr-FR')).toBe('5 sept.');
     expect(compactAge(ago(4 * MINUTE), NOW)).toBe('4m');
+  });
+
+  it('uses Russian locale when interface language is ru', () => {
+    setInterfaceLanguage(Language.ru);
+    expect(compactAge(ago(20_000), NOW)).toBe('сейчас');
+    expect(relativeAge(ago(5_000), NOW)).toBe('только что');
+    setInterfaceLanguage(Language.en);
   });
 });
 

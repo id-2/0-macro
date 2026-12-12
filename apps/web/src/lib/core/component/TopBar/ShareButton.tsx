@@ -14,6 +14,7 @@ import {
   updatePipelineTeamShare,
 } from '@app/features/crm/sharing-adapter';
 import { useAnalytics } from '@app/lib/analytics/analytics-context';
+import { t } from '@app/lib/i18n';
 import { useChannelParticipants } from '@channel/use-channel-participants';
 import { HeaderActionButton } from '@components/app/HeaderActionButton';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
@@ -2176,7 +2177,7 @@ export function ShareTrigger(props: {
         <HeaderActionButton
           grouped
           size={isTouchDevice() ? undefined : props.size}
-          label="Share"
+          label={t('common.share')}
           disabled={props.disabled}
           tooltip={tooltip()}
           count={requests.count()}
