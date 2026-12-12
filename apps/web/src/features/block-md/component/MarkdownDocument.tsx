@@ -1,4 +1,5 @@
 import { TraceFlow, useFlow } from '@app/observability/flow';
+import { useIsAuthenticated, useUserId } from '@core/context/user';
 import { fireAndForget } from '@core/util/fireAndForget';
 import type { DocumentEntity } from '@entity';
 import {
@@ -27,6 +28,7 @@ import {
   createSignal,
   on,
   type ParentProps,
+  Show,
   Suspense,
 } from 'solid-js';
 import {
@@ -45,6 +47,7 @@ import type { MarkdownDocumentKind, MarkdownDocumentSource } from '../types';
 import { MarkdownNameProvider } from './MarkdownNameProvider';
 import { MarkdownSkeleton } from './MarkdownSkeleton';
 import { Notebook } from './Notebook';
+import { ListEditRecovery } from './RecoveredListEdits';
 
 type MarkdownLoroManager = LoroManager<typeof MARKDOWN_LORO_SCHEMA>;
 type SnapshotResult = {
@@ -309,6 +312,7 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
 
   return (
     <div class="w-full grow overflow-hidden relative" data-block-content>
+      <ListRecoveryForViewer manager={loroManager} />
       <Scroll
         class="relative"
         scrollRef={(element) => {
@@ -331,5 +335,25 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
         </div>
       </Scroll>
     </div>
+  );
+}
+
+function ListRecoveryForViewer(props: { manager: MarkdownLoroManager }) {
+  const { kind, documentSource, permissions } = useMarkdownDocument();
+  const viewer = useUserId();
+  const isAuthenticated = useIsAuthenticated();
+  return (
+    <Show
+      when={
+        kind() === 'document' &&
+        documentSource().type === 'sync' &&
+        permissions.canEdit() &&
+        isAuthenticated() === true &&
+        viewer()
+      }
+      keyed
+    >
+      {(_viewer) => <ListEditRecovery manager={props.manager} />}
+    </Show>
   );
 }

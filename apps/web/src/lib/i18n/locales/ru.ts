@@ -252,7 +252,8 @@ export default {
     agentStopFailed: 'Не удалось остановить агента',
     agentTurnFailedBanner:
       'В сессии произошла ошибка. Отправьте ещё одно сообщение, чтобы продолжить',
-    agentTurnFailedReply: 'Возникла ошибка, и работа была остановлена до завершения.',
+    agentTurnFailedReply:
+      'Возникла ошибка, и работа была остановлена до завершения.',
     agentStatusReady: 'Готов',
     agentStatusStarting: 'Запуск',
     agentStatusDisconnected: 'Отключён',
@@ -1948,6 +1949,16 @@ export default {
     missingContact: 'Отсутствующий контакт',
     missingDatabase: 'Отсутствующая база данных',
     missingCall: 'Отсутствующий звонок',
+    recoveryTitle: 'Проверьте правку в списке',
+    recoveryHint:
+      'Пока вы печатали, пункт переместили. Скопируйте свой текст до закрытия панели.',
+    recoveryLocal: 'До переноса',
+    recoveryIncoming: 'После переноса',
+    recoveryEmpty: 'Пустой текст',
+    recoveryCopy: 'Скопировать вариант',
+    recoveryDismiss: 'Убрать эту копию',
+    recoveryFailed:
+      'Не удалось скопировать. Выделите свой текст и скопируйте вручную.',
   },
   passwords: {
     title: 'Пароли',

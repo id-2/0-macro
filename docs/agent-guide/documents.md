@@ -319,6 +319,23 @@ When an editor's selection spans two or more checklist items, the button reads
 **N tasks** and creates one task per item without opening the composer; each
 item is replaced by its task mention and a **Created N tasks** toast appears.
 
+## Recover text after a concurrent list move
+
+If someone moves a list item while you type in it or in a nested item, the
+shared version can lose sight of the text you entered. In an open, editable
+Markdown document, a notice lets you compare the displaced plain text with
+the text at the time of the move. Choose **Copy this version**, then paste what
+you need into the document. If clipboard access is unavailable, select and
+copy the text manually. Each **Dismiss this copy** action removes one notice.
+Viewing, copying and dismissing never write to the shared document.
+
+This is a temporary copy in the editing pane. Copy before closing the pane,
+switching accounts or losing edit access. It covers concurrent replacement
+of text in a list item, including text inside links and comment marks,
+when both the item and text node IDs survive.
+Deleting the item, replacing its IDs or reopening the document does not
+produce a recovery notice.
+
 ## Images in lists
 
 An image inserted or dropped while the caret is in a list item goes under that

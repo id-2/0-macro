@@ -19,4 +19,13 @@ export default {
   missingContact: 'Missing contact',
   missingDatabase: 'Missing database',
   missingCall: 'Missing call',
+  recoveryTitle: 'A list edit needs review',
+  recoveryHint:
+    'The item moved while you were editing. Copy your text before closing this panel.',
+  recoveryLocal: 'Before the move',
+  recoveryIncoming: 'After the move',
+  recoveryEmpty: 'Empty text',
+  recoveryCopy: 'Copy this version',
+  recoveryDismiss: 'Dismiss this copy',
+  recoveryFailed: 'Could not copy. Select your text and copy it manually.',
 };

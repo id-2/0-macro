@@ -1,0 +1,116 @@
+import {
+  type ContainerID,
+  type Frontiers,
+  idStrToId,
+  type LoroDoc,
+  type LoroEventBatch,
+  LoroMap,
+  LoroText,
+} from 'loro-crdt';
+
+export type RecoveredListEdit = { local: string; incoming: string };
+
+function stableId(node: LoroMap) {
+  const state = node.get('$');
+  const id = state instanceof LoroMap ? state.get('id') : undefined;
+  return typeof id === 'string' && id ? id : undefined;
+}
+
+// A list move can recreate a whole subtree. Match the stable item and
+// text node together, never a line number, cursor or displayed string.
+function listTextKey(text: LoroText) {
+  const leaf = text.parent();
+  if (!(leaf instanceof LoroMap) || leaf.get('type') !== 'text') return;
+  let item = leaf.parent()?.parent();
+  while (item instanceof LoroMap) {
+    const type = item.get('type');
+    if (type !== 'link' && type !== 'autolink' && type !== 'comment-mark')
+      break;
+    item = item.parent()?.parent();
+  }
+  if (!(item instanceof LoroMap) || item.get('type') !== 'listitem') return;
+  const itemId = stableId(item);
+  const leafId = stableId(leaf);
+  if (itemId && leafId) return JSON.stringify([itemId, leafId]);
+}
+
+function isOpId(value: string): value is `${number}@${number}` {
+  return /^\d+@\d+$/.test(value);
+}
+
+/** Observe one editing session. Never write a remote version back to Loro. */
+export function observeListEdits(
+  doc: LoroDoc,
+  onConflicts: (edits: RecoveredListEdit[]) => void
+) {
+  // One reference per locally edited leaf. No text snapshots or document
+  // scans while typing, and no need to revisit unaffected edits on import.
+  const edits = new Map<string, { id: ContainerID; version: Frontiers }>();
+
+  function rememberLocalEdits(batch: LoroEventBatch) {
+    if (batch.origin !== 'to-loro') return;
+    for (const event of batch.events) {
+      if (
+        event.diff.type !== 'text' ||
+        !event.diff.diff.some((part) => part.insert || part.delete)
+      )
+        continue;
+      const text = doc.getContainerById(event.target);
+      if (!(text instanceof LoroText)) continue;
+      const key = listTextKey(text);
+      if (key) edits.set(key, { id: event.target, version: batch.to });
+    }
+  }
+
+  function findReplacements(batch: LoroEventBatch) {
+    // Reparenting creates a new text container. Its map assignment is
+    // present even if the new text is empty and emits no text event.
+    const replacements = new Map<string, LoroText | undefined>();
+    for (const { diff } of batch.events) {
+      if (diff.type !== 'map') continue;
+      const text = diff.updated.text;
+      if (!(text instanceof LoroText) || text.isDeleted()) continue;
+      const key = listTextKey(text);
+      if (!key || !edits.has(key)) continue;
+      // Do not guess which copy to compare when IDs are ambiguous.
+      replacements.set(key, replacements.has(key) ? undefined : text);
+    }
+    return replacements;
+  }
+
+  return doc.subscribe((batch) => {
+    if (batch.by === 'checkout') {
+      edits.clear();
+      return;
+    }
+    if (batch.by === 'local') {
+      rememberLocalEdits(batch);
+      return;
+    }
+    if (!edits.size || !batch.events.some((e) => e.diff.type === 'list'))
+      return;
+
+    const replacements = findReplacements(batch);
+    const conflicts: RecoveredListEdit[] = [];
+    for (const [key, next] of replacements) {
+      const prior = edits.get(key);
+      if (!prior) continue;
+      const old = doc.getContainerById(prior.id);
+      if (!(old instanceof LoroText) || !old.isDeleted()) continue;
+      edits.delete(key);
+      if (!next) continue;
+      // A nested container ID encodes the operation that created it.
+      // Only incomparable frontiers establish a concurrent replacement.
+      const op = next.id.split(':')[1];
+      if (
+        !isOpId(op) ||
+        doc.cmpFrontiers(prior.version, [idStrToId(op)]) !== undefined
+      )
+        continue;
+      const local = old.toString();
+      const incoming = next.toString();
+      if (local && local !== incoming) conflicts.push({ local, incoming });
+    }
+    if (conflicts.length) onConflicts(conflicts);
+  });
+}
