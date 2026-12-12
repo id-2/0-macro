@@ -353,7 +353,18 @@ function ListRecoveryForViewer(props: { manager: MarkdownLoroManager }) {
       }
       keyed
     >
-      {(_viewer) => <ListEditRecovery manager={props.manager} />}
+      {(activeViewer) => (
+        <ListEditRecovery
+          manager={props.manager}
+          canReplay={() =>
+            viewer() === activeViewer &&
+            isAuthenticated() === true &&
+            permissions.canEdit() === true &&
+            documentSource().type === 'sync' &&
+            kind() === 'document'
+          }
+        />
+      )}
     </Show>
   );
 }

@@ -3,6 +3,7 @@ import {
   observeListEdits,
   type RecoveredListEdit,
 } from '@core/component/LexicalMarkdown/collaboration/list-edit-recovery';
+import { hasListWriter } from '@core/component/LexicalMarkdown/collaboration/list-insertion';
 import type { LoroManager } from '@rox-one/collaboration/collab/manager';
 import type { MARKDOWN_LORO_SCHEMA } from '@rox-one/lexical-core/markdown-loro-schema';
 import { Button } from '@ui';
@@ -13,20 +14,33 @@ type Manager = Pick<
   'doc' | 'onStateChange'
 >;
 
-export function ListEditRecovery(props: { manager: Manager }) {
+export function ListEditRecovery(props: {
+  manager: Manager;
+  canReplay?: () => boolean;
+}) {
   const [edits, setEdits] = createSignal<RecoveredListEdit[]>([]);
   const manager = props.manager;
   const enqueue = (entries: RecoveredListEdit[]) =>
     setEdits((items) => items.concat(entries));
+  function observe(doc: Manager['doc']) {
+    return observeListEdits(
+      doc,
+      enqueue,
+      () =>
+        manager.doc === doc &&
+        props.canReplay?.() === true &&
+        hasListWriter(manager)
+    );
+  }
   let doc = manager.doc;
-  let stop = observeListEdits(doc, enqueue);
+  let stop = observe(doc);
 
   // A reset installs a new LoroDoc without toggling initialized.
   const stopManager = manager.onStateChange(() => {
     if (manager.doc === doc) return;
     stop();
     doc = manager.doc;
-    stop = observeListEdits(doc, enqueue);
+    stop = observe(doc);
   });
   onCleanup(() => {
     stopManager();

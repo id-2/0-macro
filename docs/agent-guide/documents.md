@@ -321,9 +321,15 @@ item is replaced by its task mention and a **Created N tasks** toast appears.
 
 ## Recover text after a concurrent list move
 
-If someone moves a list item while you type in it or in a nested item, the
-shared version can lose sight of the text you entered. In an open, editable
-Markdown document, a notice lets you compare the displaced plain text with
+When a list item changes parents while someone is typing, the open editor
+can automatically carry one concurrent plain-text insertion into the moved
+item or its descendant. The author sends one additional update only when
+the old and new items and text nodes match uniquely, the operation history
+proves the insertion, and the original text and formatting still match.
+The editor must still be able to write to the same live document.
+
+If the editor detects displaced text but cannot prove a safe insertion,
+a notice lets you compare the displaced plain text with
 the text at the time of the move. Choose **Copy this version**, then paste what
 you need into the document. If clipboard access is unavailable, select and
 copy the text manually. Each **Dismiss this copy** action removes one notice.

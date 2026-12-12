@@ -7,6 +7,7 @@ import {
   LoroMap,
   LoroText,
 } from 'loro-crdt';
+import { type DisplacedText, replayListInsertions } from './list-insertion';
 
 export type RecoveredListEdit = { local: string; incoming: string };
 
@@ -38,10 +39,11 @@ function isOpId(value: string): value is `${number}@${number}` {
   return /^\d+@\d+$/.test(value);
 }
 
-/** Observe one editing session. Never write a remote version back to Loro. */
+/** Recovery-only by default. Writable sessions may replay a proven local insertion. */
 export function observeListEdits(
   doc: LoroDoc,
-  onConflicts: (edits: RecoveredListEdit[]) => void
+  onConflicts: (edits: RecoveredListEdit[]) => void,
+  canReplay?: () => boolean
 ) {
   // One reference per locally edited leaf. No text snapshots or document
   // scans while typing, and no need to revisit unaffected edits on import.
@@ -78,7 +80,8 @@ export function observeListEdits(
     return replacements;
   }
 
-  return doc.subscribe((batch) => {
+  let disposed = false;
+  const stop = doc.subscribe((batch) => {
     if (batch.by === 'checkout') {
       edits.clear();
       return;
@@ -91,7 +94,7 @@ export function observeListEdits(
       return;
 
     const replacements = findReplacements(batch);
-    const conflicts: RecoveredListEdit[] = [];
+    const conflicts: DisplacedText[] = [];
     for (const [key, next] of replacements) {
       const prior = edits.get(key);
       if (!prior) continue;
@@ -109,8 +112,34 @@ export function observeListEdits(
         continue;
       const local = old.toString();
       const incoming = next.toString();
-      if (local && local !== incoming) conflicts.push({ local, incoming });
+      if (local && local !== incoming)
+        conflicts.push({ local, incoming, old, next });
     }
-    if (conflicts.length) onConflicts(conflicts);
+    if (!conflicts.length) return;
+    function notify(entries: DisplacedText[]) {
+      if (entries.length)
+        onConflicts(
+          entries.map(({ local, incoming }) => ({ local, incoming }))
+        );
+    }
+    if (!canReplay) return notify(conflicts);
+    // Import callbacks cannot mutate Loro. Recheck the session and frontier
+    // after leaving the transaction and before inserting anything.
+    queueMicrotask(() => {
+      if (disposed) return;
+      let pending = conflicts;
+      try {
+        if (canReplay())
+          pending = replayListInsertions(doc, batch.from, batch.to, conflicts);
+      } catch {
+        // A shallow snapshot can omit the operations needed for proof.
+      }
+      notify(pending);
+    });
   });
+
+  return () => {
+    disposed = true;
+    stop();
+  };
 }

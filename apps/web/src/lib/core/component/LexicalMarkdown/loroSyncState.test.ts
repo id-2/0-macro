@@ -761,3 +761,119 @@ describe('concurrent list text recovery', () => {
     }
   );
 });
+
+describe('replaying a local insertion in a moved list item', () => {
+  it.each([
+    'move',
+    'revoked',
+    'detached',
+    'same parent',
+    'changed target',
+    'edited after import',
+    'edited then reverted',
+    'duplicate id',
+    'changed format',
+    'local replacement',
+    'third writer',
+    'dismissed session',
+  ])('checks both histories and the live session for %s', async (scenario) => {
+    const author = new LoroDoc();
+    const lists = author
+      .getMap('root')
+      .setContainer('children', new LoroMovableList());
+    function addList(id: string) {
+      const list = lists.insertContainer(lists.length, new LoroMap());
+      list.set('type', 'list');
+      list.setContainer('$', new LoroMap()).set('id', id);
+      list.setContainer('children', new LoroMovableList());
+    }
+    function addItem(doc: LoroDoc, index: number, value: string) {
+      const list = doc.getByPath(`root/children/${index}/children`);
+      if (!(list instanceof LoroMovableList)) throw new Error('Missing list');
+      const item = list.insertContainer(0, new LoroMap());
+      item.set('type', 'listitem');
+      item.setContainer('$', new LoroMap()).set('id', 'item');
+      const leaf = item
+        .setContainer('children', new LoroMovableList())
+        .insertContainer(0, new LoroMap());
+      leaf.set('type', 'text');
+      leaf.setContainer('$', new LoroMap()).set('id', 'leaf');
+      const text = leaf.setContainer('text', new LoroText());
+      text.insert(0, value);
+      return { leaf, text };
+    }
+    addList('left');
+    addList('right');
+    const { text } = addItem(author, 0, 'A😀Z');
+    if (scenario === 'duplicate id') addItem(author, 0, 'unrelated');
+    author.commit();
+    const mover = author.fork();
+    const notices: RecoveredListEdit[] = [];
+    let canEdit = true;
+    const stop = observeListEdits(
+      author,
+      (entries) => notices.push(...entries),
+      () => canEdit
+    );
+    cleanups.push(() => {
+      stop();
+      author.free();
+      mover.free();
+    });
+
+    if (scenario === 'local replacement') text.delete(3, 1);
+    text.insert(3, 'мир');
+    author.commit({ origin: 'to-loro' });
+    await Promise.resolve();
+    const left = mover.getByPath('root/children/0/children');
+    if (!(left instanceof LoroMovableList)) throw new Error('Missing old path');
+    left.delete(0, left.length);
+    const target = addItem(
+      mover,
+      scenario === 'same parent' ? 0 : 1,
+      scenario === 'changed target' ? 'new' : 'A😀Z'
+    );
+    if (scenario === 'changed format') target.leaf.set('format', 1);
+    mover.commit();
+    if (scenario === 'edited then reverted') {
+      target.text.insert(0, 'x');
+      mover.commit();
+      target.text.delete(0, 1);
+      mover.commit();
+    }
+    if (scenario === 'third writer') {
+      const third = mover.fork();
+      third.getText(target.text.id).insert(0, 'x');
+      third.commit();
+      mover.import(third.export({ mode: 'update' }));
+      third.free();
+    }
+    const packet = mover.export({ mode: 'update' });
+    author.import(packet);
+    author.import(packet);
+    if (scenario === 'edited after import') {
+      author.getText(target.text.id).insert(0, 'x');
+      author.commit();
+    }
+    if (scenario === 'revoked') canEdit = false;
+    if (scenario === 'dismissed session') stop();
+    if (scenario === 'detached') author.detach();
+    const imported = author.frontiers();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const replays = scenario === 'move';
+    const visible = author.getText(target.text.id).toString();
+    let expected = target.text.toString();
+    if (replays) expected = 'A😀мирZ';
+    if (scenario === 'edited after import') expected = 'xA😀Z';
+    expect(visible).toBe(expected);
+    expect(author.cmpFrontiers(author.frontiers(), imported)).toBe(
+      replays ? 1 : 0
+    );
+    const manual = !replays && scenario !== 'dismissed session';
+    expect(notices.map((notice) => notice.local)).toEqual(
+      manual ? [text.toString()] : []
+    );
+  });
+});
