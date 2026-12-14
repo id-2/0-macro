@@ -292,7 +292,9 @@ export function BlockWhiteboard(props: {
   }
 
   // A matching card may be far outside the current window after filtering.
-  createEffect(on(() => props.visible[0]?.key, firstCard));
+  // Property edits recreate the rows without changing the first card.
+  const firstVisibleKey = createMemo(() => props.visible[0]?.key);
+  createEffect(on(firstVisibleKey, firstCard));
 
   function adjustZoom(delta: number) {
     const previous = zoom();
