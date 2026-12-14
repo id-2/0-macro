@@ -73,7 +73,7 @@ vi.mock('@queries/email/link', () => ({
 import { SetupBanner, SetupStatus } from './SetupStatus';
 
 const CONNECT_DESCRIPTION =
-  'Connect a Google or Microsoft account to show your calendar events.';
+  'Connect your existing calendars if you want to see their events here.';
 const GRANT_DESCRIPTION = 'Grant calendar access to show your events in Rox.';
 
 // The calendar view puts the banner above the grid and the status over it.

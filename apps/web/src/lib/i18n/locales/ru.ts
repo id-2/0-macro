@@ -2640,7 +2640,7 @@ export default {
     connectAccount: 'Подключить аккаунт календаря',
     setupConnectTitle: 'Подключите календарь',
     setupConnectDescription:
-      'Подключите аккаунт Google или Microsoft, чтобы видеть события календаря.',
+      'Если хотите, подключите свои существующие календари.',
     setupConnectAction: 'Подключить календарь',
     setupPermissionTitle: 'Включить календарь',
     setupPermissionDescription:
@@ -3866,6 +3866,7 @@ export default {
       'Rox продолжает попытки. Если проблема не исчезнет, попросите владельца ящика переподключить его.',
     reconnect: 'Переподключить',
     beta: 'Бета',
+    comingSoon: 'Скоро',
   },
   emailAccounts: {
     accounts: 'Аккаунты',

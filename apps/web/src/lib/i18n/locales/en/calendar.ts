@@ -150,7 +150,7 @@ export default {
   // translated yet.
   setupConnectTitle: 'Connect your calendar',
   setupConnectDescription:
-    'Connect a Google or Microsoft account to show your calendar events.',
+    'Connect your existing calendars if you want to see their events here.',
   setupConnectAction: 'Connect calendar',
   setupPermissionTitle: 'Enable calendar',
   setupPermissionDescription:
