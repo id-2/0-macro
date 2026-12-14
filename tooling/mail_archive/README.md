@@ -101,3 +101,18 @@ True
 >>> area.cleanup()
 
 ```
+
+An envelope can span several input chunks. It is consumed without buffering
+the full line and does not count toward the message-size limit.
+
+```pycon
+>>> from tooling.mail_archive.archive import mboxrd_file
+>>> with TemporaryDirectory() as temporary:
+...     path = Path(temporary) / "long-envelope.mbox"
+...     raw = b"Subject: Long envelope\n\n>From body\n"
+...     _ = path.write_bytes(b"From " + b"x" * (1024 * 1024 + 32) + b"\n" + raw)
+...     restored = list(mboxrd_file(path))
+>>> restored == [(b"Subject: Long envelope\n\nFrom body\n", None)]
+True
+
+```

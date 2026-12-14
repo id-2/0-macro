@@ -53,19 +53,6 @@ def payload_v1(data, kind):
     return d["Payload"]
 
 
-def mboxrd(data: bytes):
-    # Deliberately one dialect. Keep trailing blank lines. Do not infer mboxcl.
-    if not data.startswith(b"From "):
-        raise ValueError("missing_envelope")
-    for part in re.split(rb"(?m)^From ", data)[1:]:
-        envelope, sep, raw = part.partition(b"\n")
-        if not sep or not envelope.strip():
-            # Preserve the next record's position even when this separator is damaged.
-            yield None
-            continue
-        yield re.sub(rb"(?m)^>(>*From )", rb"\1", raw)
-
-
 def mboxrd_file(path: Path):
     """Stream a stationary mboxrd with a bounded buffer for each message."""
     if path.is_symlink() or not path.is_file():
@@ -73,6 +60,8 @@ def mboxrd_file(path: Path):
     current = bytearray()
     seen = False
     at_start = True
+    envelope_open = False
+    envelope_has_text = False
     error = None
     with path.open("rb") as stream:
         while chunk := stream.readline(1024 * 1024):
@@ -85,15 +74,22 @@ def mboxrd_file(path: Path):
                     )
                 current.clear()
                 seen = True
+                envelope_open = not chunk.endswith(b"\n")
+                envelope_has_text = bool(chunk[5:].strip())
                 error = (
-                    None
-                    if chunk.endswith(b"\n") and chunk[5:].strip()
-                    else "invalid_envelope"
+                    None if envelope_open or envelope_has_text else "invalid_envelope"
                 )
             else:
                 if not seen:
                     raise ValueError("missing_envelope")
-                if not error:
+                if envelope_open:
+                    # Envelope bytes are not message bytes. Consume an arbitrarily
+                    # long envelope without buffering it or rejecting a partial line.
+                    envelope_has_text = envelope_has_text or bool(chunk.strip())
+                    envelope_open = not chunk.endswith(b"\n")
+                    if not envelope_open and not envelope_has_text:
+                        error = "invalid_envelope"
+                elif not error:
                     if len(current) + len(chunk) > LIMIT:
                         error = "oversize"
                         current.clear()
@@ -103,6 +99,8 @@ def mboxrd_file(path: Path):
             at_start = chunk.endswith(b"\n")
     if not seen:
         raise ValueError("missing_envelope")
+    if envelope_open:
+        error = "invalid_envelope"
     yield (
         (None, error)
         if error

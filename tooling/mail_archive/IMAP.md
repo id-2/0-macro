@@ -21,6 +21,8 @@ OAuth uses XOAUTH2; obtaining or refreshing the token is outside this command.
 Provider OAuth app registration, Gmail consent and a migration setup wizard are
 not part of this CLI stage.
 Account secrets never appear in command arguments, state files or reports.
+LOGIN usernames are quoted as IMAP strings, including embedded spaces, quotes
+and backslashes. This quoting is separate from imaplib's password quoting.
 
 ```sh
 python3 tooling/mail_archive/imap_source.py \
@@ -53,6 +55,9 @@ LIST syntax fails rather than silently omitting folders. Optional
 several names deliberately creates multiple destination memberships. Override
 names are literal destination paths. With explicit `--folder`
 selection, provider-specific hierarchy separators are not inferred.
+Destination paths use the same rules as the transfer plan: no empty, `.` or `..`
+segments, control characters, or components longer than 200 UTF-8 bytes. Invalid
+paths are rejected before capturing any source messages or creating a snapshot.
 The mapping may mention only selected folders and cannot change during retry.
 Discovery is repeated on retry; a changed selectable-folder set or hierarchy
 requires a new snapshot rather than silently enlarging the saved source scope.
@@ -129,7 +134,10 @@ snapshots also are not an atomic account-wide point in time.
 
 The default limits are 100,000 selected occurrences and 2 GiB of retained EML.
 `--max-messages` and `--max-bytes` can raise those limits. A single message is
-limited to the archive's 32 MiB. Partial body requests are at most 1 MiB plus
+limited to the archive's 32 MiB. Lowering `--max-messages` below the saved UID
+count on retry returns `message_limit_exceeded`, marks the existing manifest
+incomplete and performs no source reads. Restore a sufficient limit to resume.
+Partial body requests are at most 1 MiB plus
 one final size-check byte, and oversized server literals are rejected before
 allocation. A temporary EML can add up to 32 MiB of disk usage. MIME validation
 loads one complete message into memory and adds parser/decoder overhead.
@@ -159,18 +167,34 @@ quota recovery, UIDVALIDITY rejection and integrity failure. Live transport
 acceptance additionally needs the disposable host in `TRANSFER.md`.
 
 ```pycon
->>> import json, re
+>>> import imaplib, json, re
 >>> from pathlib import Path
 >>> from tempfile import TemporaryDirectory
->>> from tooling.mail_archive.imap_source import capture, mailbox_argument, internal_date, SourceError, credentials, discover_folders
+>>> from unittest.mock import patch
+>>> from tooling.mail_archive.imap_source import capture, connect, mailbox_argument, internal_date, SourceError, credentials, discover_folders, list_token, validate_destination_path
 >>> from tooling.mail_archive.archive import ingest, key
+>>> class LoginFixture(imaplib.IMAP4):
+...     def __init__(self, *args, **kwargs):
+...         self.state = 'NONAUTH'
+...     def _simple_command(self, command, *args):
+...         assert command == 'LOGIN'
+...         self.login_arguments = args
+...         return 'OK', [b'synthetic login']
+>>> login_name = 'synthetic "identity" \\ path'
+>>> with patch('tooling.mail_archive.imap_source.BoundedIMAP', LoginFixture):
+...     login = connect('127.0.0.1', 143, {'username': login_name, 'password': 'synthetic password'}, plain_loopback=True)
+>>> parsed_name, remainder, quoted = list_token(login.login_arguments[0].encode())
+>>> (parsed_name.decode(), remainder, quoted) == (login_name, b'', True)
+True
 >>> class Source:
 ...     validity = 17
 ...     flags = b'\\Seen \\Flagged'
 ...     body_calls = 0
+...     select_calls = 0
 ...     messages = {11: b'Message-ID: <same>\r\nSubject: First\r\n\r\nfirst', 12: b'Message-ID: <same>\r\nSubject: Second\r\n\r\nsecond'}
 ...     def select(self, mailbox, readonly=False):
 ...         assert readonly and mailbox == '"INBOX"'
+...         self.select_calls += 1
 ...         return 'OK', [b'2']
 ...     def response(self, name):
 ...         assert name == 'UIDVALIDITY'
@@ -206,6 +230,27 @@ acceptance additionally needs the disposable host in `TRANSFER.md`.
 >>> replay = capture(fake, base / 'spool', 'test-source', 'opaque-origin', folders)
 >>> replay['repeated'], replay['copied'], fake.body_calls
 (2, 0, 2)
+>>> reads = (fake.select_calls, fake.body_calls)
+>>> lowered = capture(fake, base / 'spool', 'test-source', 'opaque-origin', folders, max_messages=1)
+>>> lowered['complete'], lowered['snapshot_messages'], lowered['errors'][0]['reason']
+(False, 2, 'message_limit_exceeded')
+>>> failed_manifest = json.loads((base / 'spool' / '.source.json').read_text())
+>>> failed_manifest['complete'], failed_manifest['source_errors'][0]['reason'], reads == (fake.select_calls, fake.body_calls)
+(False, 'message_limit_exceeded', True)
+>>> capture(fake, base / 'spool', 'test-source', 'opaque-origin', folders, max_messages=2)['complete']
+True
+>>> reads = (fake.select_calls, fake.body_calls)
+>>> invalid_paths = ['A//B', '/leading', 'trailing/', 'A/./B', 'A/../B', 'x' * 201, 'я' * 101]
+>>> for number, destination in enumerate(invalid_paths):
+...     try:
+...         capture(fake, base / f'bad-path-{number}', 'path', 'opaque-origin', [('INBOX', [destination])])
+...     except SourceError as error:
+...         assert str(error) == 'invalid_folder_mapping'
+...     else:
+...         raise AssertionError('invalid destination path accepted')
+>>> reads == (fake.select_calls, fake.body_calls) and not any(base.glob('bad-path-*'))
+True
+>>> validate_destination_path('я' * 100)
 >>> fake.validity = 18
 >>> capture(fake, base / 'spool', 'test-source', 'opaque-origin', folders)['errors'][0]['reason']
 'uidvalidity_changed'

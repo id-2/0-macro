@@ -12,10 +12,13 @@ supports EML, known mboxrd exports and decrypted Proton export pairs.
 
 ## Plan before writing
 
-Put credentials in a JSON file with mode 0600. Supply exactly `username` and
-`password`, or exactly `bearer`. Never put secrets in a command-line argument,
-plan, source tree or log. The operator obtains the account ID from the target
-JMAP session. Accounts, API and blob endpoints are confirmed on every run.
+Put credentials in a regular JSON file owned by the operator, with mode 0600
+and a maximum size of 64 KiB. Supply exactly `username` and `password`, or
+exactly `bearer`. Symlinks and non-regular files are rejected. Never put secrets
+in a command-line argument, plan, source tree or log. The operator obtains the
+account ID from the target JMAP session. Accounts, API and blob endpoints are
+confirmed on every run. Plans and mappings must also be private regular files
+owned by the operator; their size limit is 34 MiB.
 
 Run from the repository root, replacing the paths and endpoint with the
 chosen test account. The plan command performs discovery and reads folders.
@@ -42,7 +45,7 @@ A Proton archive requires an explicit complete mapping for each message.
 Its raw sidecar is preserved, but unrecognized label IDs are never guessed.
 
 Review the plan's account, folder paths, message count, byte count and dates.
-Each plan creates a unique parent folder containing the mapped tree. Multiple
+Applying a plan creates a unique parent folder containing the mapped tree. Multiple
 source labels become memberships in multiple folders under that parent.
 Special source roles are kept as folder names. The command does not move old
 drafts into the target's active Drafts folder or assign sending identities.
@@ -132,8 +135,8 @@ leave exactly three destination messages. Verification downloads the actual
 stored blobs. The server is then restarted to check durable recovery. A changed
 flag must fail verification, and deleting a migrated message must not silently
 recreate it. Temporary credentials, messages and the datastore are removed when
-the verifier exits. A final `ok: true` requires all assertions to pass; do not
-run the verifier with Python's `-O` option.
+the verifier exits. A final `ok: true` requires all explicit checks to pass,
+including when Python optimization is enabled.
 
 This is a protocol verification against the pinned server version. It does not
 establish application UI integration or compatibility with every JMAP provider.
@@ -158,5 +161,82 @@ plan_inventory_mismatch
 ... except TransferError as error:
 ...     print(error)
 plan_inventory_mismatch
+
+```
+
+Received dates retain nonzero fractional seconds, including precision beyond
+Python's microsecond field. Equivalent zero fractions normalize to whole seconds,
+following [RFC 8620 section 1.4](https://www.rfc-editor.org/rfc/rfc8620#section-1.4).
+No rounding is used when comparing destination dates.
+
+```pycon
+>>> from transfer import utc
+>>> utc("2001-01-01T03:00:00.999+03:00")
+'2001-01-01T00:00:00.999Z'
+>>> utc("2001-01-01T00:00:00.123456789Z")
+'2001-01-01T00:00:00.123456789Z'
+>>> utc("2001-01-01T00:00:00.0000Z")
+'2001-01-01T00:00:00Z'
+>>> utc("2001-01-01T00:00:00.1234567Z") != utc("2001-01-01T00:00:00.1234568Z")
+True
+>>> try:
+...     utc("2001-01-01T00:00:00+00:99")
+... except TransferError as error:
+...     print(error)
+invalid_date
+>>> try:
+...     utc("2001-01-01T00:00:00.١Z")
+... except TransferError as error:
+...     print(error)
+invalid_date
+
+```
+
+The source-completeness field must be an explicitly empty list. A missing or
+incorrectly typed value is rejected before destination discovery or writing.
+
+```pycon
+>>> import archive
+>>> from pathlib import Path
+>>> from tempfile import TemporaryDirectory
+>>> from transfer import make_plan, write_private
+>>> area = TemporaryDirectory()
+>>> base = Path(area.name)
+>>> source = base / "source"
+>>> source.mkdir()
+>>> _ = (source / "one.eml").write_bytes(b"Subject: Snapshot\r\n\r\nBody")
+>>> archive.ingest(source, base / "archive.db", "example")["new"]
+1
+>>> reasons = []
+>>> for n, value in enumerate([None, False, "", {}, 0, "missing"]):
+...     mapping = {"version": 1, "complete": True, "entries": {}}
+...     if n != 5:
+...         mapping["source_errors"] = value
+...     mapping_path = base / f"mapping-{n}.json"
+...     write_private(mapping_path, mapping)
+...     try:
+...         make_plan(base / "archive.db", None, base / "plan.json", mapping_path)
+...     except TransferError as error:
+...         reasons.append(str(error))
+>>> reasons == ["source_snapshot_incomplete"] * 6
+True
+>>> (base / "plan.json").exists()
+False
+>>> area.cleanup()
+
+```
+
+A server's nullable result map is handled as an absent result. Other malformed
+containers fail with a bounded code; an ambiguous import stays uncertain.
+
+```pycon
+>>> from transfer import response_entry
+>>> response_entry({"created": None}, "created", "mail", "invalid_import_response") is None
+True
+>>> try:
+...     response_entry({"created": []}, "created", "mail", "invalid_import_response")
+... except TransferError as error:
+...     print(error)
+invalid_import_response
 
 ```

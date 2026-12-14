@@ -8,9 +8,11 @@ It never configures SMTP, IMAP, public DNS or a real mail account.
 
 import argparse
 import base64
+import errno
 import hashlib
 import json
 import os
+import re
 import secrets
 import socket
 import subprocess
@@ -31,15 +33,21 @@ from jmap_client import CORE, Client, NoRedirect, TransferError
 ADMIN = "urn:stalwart:jmap"
 
 
+def require(condition, code):
+    """Keep every verification check active when Python optimization is enabled."""
+    if not condition:
+        raise RuntimeError(code)
+
+
+class PortInUse(RuntimeError):
+    """A startup log confirmed another listener owns this fixture's port."""
+
+
 class Fixture:
     """Small explicit bootstrap for the tested Stalwart 1.3.0 schema."""
 
     def __init__(self, binary, root):
         self.binary, self.root = binary, root
-        with socket.socket() as listener:
-            listener.bind(("127.0.0.1", 0))
-            self.port = listener.getsockname()[1]
-        self.base = f"http://127.0.0.1:{self.port}"
         self.password = secrets.token_urlsafe(32)
         self.admin_password = secrets.token_urlsafe(32)
         self.credentials = root / "credentials.json"
@@ -53,6 +61,39 @@ class Fixture:
         self.opener = urllib.request.build_opener(
             urllib.request.ProxyHandler({}), NoRedirect(),
         )
+        self.port_reservation = socket.socket()
+        try:
+            self.port_reservation.bind(("127.0.0.1", 0))
+            self.port = self.port_reservation.getsockname()[1]
+        except BaseException:
+            self.port_reservation.close()
+            raise
+        self.base = f"http://127.0.0.1:{self.port}"
+
+    def close(self):
+        if self.port_reservation is not None:
+            self.port_reservation.close()
+            self.port_reservation = None
+
+    def check_port_conflict(self, offset):
+        # Only this process start's diagnostics can identify a bind conflict.
+        with (self.root / "server.log").open("rb") as stream:
+            stream.seek(offset)
+            text = stream.read().decode("utf-8", errors="replace")
+        text = re.sub(r"\x1b\[[0-9;]*m", "", text)
+        for line in text.splitlines():
+            address = (
+                re.search(r"\blocalIp\s*=\s*127\.0\.0\.1\b", line)
+                and re.search(rf"\blocalPort\s*=\s*{self.port}\b", line)
+            )
+            bind_failure = (
+                address and "(network.listen-error)" in line
+            ) or f"Failed to bind to 127.0.0.1:{self.port}:" in line
+            if bind_failure and (
+                "address already in use" in line.lower()
+                or f"os error {errno.EADDRINUSE})" in line
+            ):
+                raise PortInUse("fixture_port_in_use")
 
     def request(self, path, body=None, admin=False):
         username = "fixture-admin" if admin else "fixture@example.invalid"
@@ -105,6 +146,10 @@ class Fixture:
             env["STALWART_RECOVERY_MODE"] = "1"
             env["STALWART_RECOVERY_ADMIN"] = "fixture-admin:" + self.admin_password
         with (self.root / "server.log").open("ab") as log:
+            offset = log.tell()
+            # The reservation narrows the unavoidable bind/exec handoff race.
+            # A confirmed conflict restarts the entire fixture with a new store.
+            self.close()
             process = subprocess.Popen(
                 [str(self.binary), "--config", str(self.root / "config.json")],
                 cwd=self.root, env=env, stdout=log, stderr=log,
@@ -116,17 +161,19 @@ class Fixture:
                 deadline = started + 180
                 last_notice = 0
                 while time.monotonic() < deadline:
+                    self.check_port_conflict(offset)
                     if process.poll() is not None:
                         raise RuntimeError("fixture_server_exited")
                     try:
                         self.request("/.well-known/jmap", admin=recovery)
                         break
                     except (OSError, ValueError):
-                        elapsed = int(time.monotonic() - started)
-                        if elapsed >= last_notice + 30:
-                            print(json.dumps({"phase": "fixture_startup", "recovery": recovery, "elapsed_seconds": elapsed}), flush=True)
-                            last_notice = elapsed
-                        time.sleep(0.1)
+                        pass
+                    elapsed = int(time.monotonic() - started)
+                    if elapsed >= last_notice + 30:
+                        print(json.dumps({"phase": "fixture_startup", "recovery": recovery, "elapsed_seconds": elapsed}), flush=True)
+                        last_notice = elapsed
+                    time.sleep(0.1)
                 else:
                     raise RuntimeError("fixture_startup_timeout")
                 yield
@@ -161,9 +208,9 @@ class Fixture:
             if configured.get("notUpdated"):
                 raise RuntimeError("fixture_settings_failed")
             listeners = self.admin("x:NetworkListener/get", {"ids": None})["list"]
-            assert len(listeners) == 1
-            assert listeners[0]["bind"] == {f"127.0.0.1:{self.port}": True}
-            assert listeners[0]["protocol"] == "http"
+            require(len(listeners) == 1, "fixture_listener_count_mismatch")
+            require(listeners[0]["bind"] == {f"127.0.0.1:{self.port}": True}, "fixture_listener_address_mismatch")
+            require(listeners[0]["protocol"] == "http", "fixture_listener_protocol_mismatch")
 
     def client(self):
         return Client(
@@ -199,7 +246,7 @@ def exercise(fixture):
         (source / f"{i}.eml").write_bytes(raw)
     db, journal, plan_file = root / "archive.db", root / "journal.db", root / "plan.json"
     imported = archive.ingest(source, db, "live-fixture")
-    assert imported["ok"] and imported["new"] == 3
+    require(imported["ok"] and imported["new"] == 3, "source_ingest_failed")
     mapping = {row["key"]: {
         "sha256": row["sha256"], "size": row["size"],
         "mailboxes": ["Alpha/Sub", "Beta"] if i == 0 else ["Beta"],
@@ -214,7 +261,7 @@ def exercise(fixture):
         client = fixture.client()
         transfer.make_plan(db, client, plan_file, mapping_file)
         plan = transfer.read_plan(plan_file)
-        assert all(row["receivedAt"] == "2001-01-01T00:00:00Z" for row in plan["entries"])
+        require(all(row["receivedAt"] == "2001-01-01T00:00:00Z" for row in plan["entries"]), "plan_date_mismatch")
         report("source_and_plan", occurrences=3, unique_mime=2, attachment_bytes=len(attachment))
         original_call = client.call
         lost = False
@@ -226,52 +273,71 @@ def exercise(fixture):
                 lost = True
                 marker = next(k for k in args["emails"]["mail"]["keywords"] if k.startswith("rox-import-"))
                 ids = original_call("Email/query", {"filter": {"hasKeyword": marker}, "limit": 2})["ids"]
-                assert len(ids) == 1
+                require(len(ids) == 1, "marker_not_immediately_searchable")
                 report("marker_immediately_searchable")
                 raise TransferError("simulated_lost_reply")
             return response
 
         client.call = lose_import_reply
         result = transfer.execute(db, plan, client, journal)
-        assert not result["ok"] and result["counts"] == {"simulated_lost_reply": 1, "verified_new": 2}
+        require(not result["ok"] and result["counts"] == {"simulated_lost_reply": 1, "verified_new": 2}, "lost_reply_not_detected")
         client.call = original_call
         report("lost_reply_after_actual_import")
         resumed = transfer.execute(db, plan, client, journal)
-        assert resumed["ok"] and resumed["counts"] == {"verified_existing": 3}
+        require(resumed["ok"] and resumed["counts"] == {"verified_existing": 3}, "resume_not_idempotent")
         ids = [client.lookup(row["marker"]) for row in plan["entries"]]
-        assert None not in ids and len(set(ids)) == 3
+        require(None not in ids and len(set(ids)) == 3, "remote_occurrence_count_mismatch")
         report("resume_without_duplicates", distinct_remote_occurrences=len(set(ids)))
         for row, email_id in zip(plan["entries"], ids):
             downloaded = client.download(client.get_email(email_id)["blobId"])
-            assert len(downloaded) == row["size"] and hashlib.sha256(downloaded).hexdigest() == row["sha256"]
+            require(len(downloaded) == row["size"] and hashlib.sha256(downloaded).hexdigest() == row["sha256"], "download_content_mismatch")
             if row["size"] == len(large):
                 parsed = BytesParser(policy=policy.default).parsebytes(downloaded)
                 parts = list(parsed.iter_attachments())
-                assert len(parts) == 1 and parts[0].get_payload(decode=True) == attachment
-        assert transfer.execute(db, plan, client, journal, verify_only=True)["ok"]
+                require(len(parts) == 1 and parts[0].get_payload(decode=True) == attachment, "decoded_attachment_mismatch")
+        require(transfer.execute(db, plan, client, journal, verify_only=True)["ok"], "initial_verification_failed")
         report("raw_bytes_attachment_folders_flags_and_date_verified")
         changed = client.call("Email/set", {"update": {ids[0]: {"keywords/fixture-change": True}}})
-        assert not changed.get("notUpdated")
+        require(not changed.get("notUpdated"), "remote_metadata_edit_failed")
         negative = transfer.execute(db, plan, client, journal, verify_only=True)
-        assert not negative["ok"] and negative["counts"].get("metadata_mismatch") == 1
+        require(not negative["ok"] and negative["counts"].get("metadata_mismatch") == 1, "remote_metadata_change_not_detected")
         restored = client.call("Email/set", {"update": {ids[0]: {"keywords/fixture-change": None}}})
-        assert not restored.get("notUpdated")
+        require(not restored.get("notUpdated"), "remote_metadata_restore_failed")
         report("remote_metadata_change_detected")
     # The same store and journal survive an actual process stop/start.
     with fixture.server():
         client = fixture.client()
         resumed = transfer.execute(db, plan, client, journal)
-        assert resumed["ok"] and resumed["counts"] == {"verified_existing": 3}
-        assert transfer.execute(db, plan, client, journal, verify_only=True)["ok"]
+        require(resumed["ok"] and resumed["counts"] == {"verified_existing": 3}, "restart_resume_failed")
+        require(transfer.execute(db, plan, client, journal, verify_only=True)["ok"], "restart_verification_failed")
         ids = [client.lookup(row["marker"]) for row in plan["entries"]]
-        assert len(set(ids)) == 3 and None not in ids
+        require(len(set(ids)) == 3 and None not in ids, "restart_occurrence_count_mismatch")
         report("restart_and_repeat_without_duplicates")
         removed = client.call("Email/set", {"destroy": [ids[0]]})
-        assert not removed.get("notDestroyed")
+        require(not removed.get("notDestroyed"), "remote_delete_failed")
         negative = transfer.execute(db, plan, client, journal)
-        assert not negative["ok"] and negative["counts"].get("email_missing") == 1
-        assert client.lookup(plan["entries"][0]["marker"]) is None
+        require(not negative["ok"] and negative["counts"].get("email_missing") == 1, "remote_deletion_not_detected")
+        require(client.lookup(plan["entries"][0]["marker"]) is None, "deleted_message_recreated")
         report("deleted_message_not_silently_recreated")
+
+
+def verify(binary, version):
+    for attempt in range(1, 4):
+        try:
+            with TemporaryDirectory(prefix="rox-stalwart-proof-") as temporary:
+                fixture = Fixture(binary, Path(temporary))
+                try:
+                    fixture.provision()
+                    report("fresh_loopback_only_fixture", version=version)
+                    exercise(fixture)
+                finally:
+                    fixture.close()
+            print(json.dumps({"ok": True, "server_version": version, "temporary_fixture_removed": True, "attempts": attempt}), flush=True)
+            return
+        except PortInUse:
+            if attempt == 3:
+                raise
+            print(json.dumps({"phase": "fixture_retry", "reason": "port_in_use", "attempt": attempt}), flush=True)
 
 
 def main():
@@ -283,12 +349,7 @@ def main():
     version = subprocess.run([str(binary), "--version"], check=True, capture_output=True, text=True, timeout=10).stdout.strip()
     if version != "1.3.0":
         raise RuntimeError("fixture_requires_stalwart_1_3_0")
-    with TemporaryDirectory(prefix="rox-stalwart-proof-") as temporary:
-        fixture = Fixture(binary, Path(temporary))
-        fixture.provision()
-        report("fresh_loopback_only_fixture", version=version)
-        exercise(fixture)
-    print(json.dumps({"ok": True, "server_version": version, "temporary_fixture_removed": True}), flush=True)
+    verify(binary, version)
 
 
 if __name__ == "__main__":

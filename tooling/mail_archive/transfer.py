@@ -40,13 +40,32 @@ def write_private(path, value):
 def utc(value):
     if not isinstance(value, str):
         raise TransferError("date_required")
+    # Keep the fractional part as decimal text. datetime alone silently drops
+    # precision beyond microseconds, which could hide a changed receivedAt.
+    match = re.fullmatch(
+        r"(\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2})(?:\.(\d{1,100}))?"
+        r"([Zz]|[+-]\d{2}:\d{2})",
+        value,
+        flags=re.ASCII,
+    )
+    if match is None:
+        raise TransferError("invalid_date")
     try:
-        date = dt.datetime.fromisoformat(value)
+        zone = match[3]
+        if zone.upper() != "Z" and (int(zone[1:3]) > 23 or int(zone[4:]) > 59):
+            raise ValueError()
+        date = dt.datetime.fromisoformat((match[1] + match[3]).upper())
         if date.tzinfo is None:
             raise ValueError()
-    except ValueError:
+        normalized = (
+            date.astimezone(UTC)
+            .isoformat(timespec="seconds")
+            .removesuffix("+00:00")
+        )
+    except (ValueError, OverflowError):
         raise TransferError("invalid_date") from None
-    return date.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    fraction = (match[2] or "").rstrip("0")
+    return normalized + ("." + fraction if fraction else "") + "Z"
 
 
 def metadata(raw, value, fallback_date, folder):
@@ -139,9 +158,10 @@ def make_plan(db, client, output, mapping=None, fallback_date=None):
     if mapping:
         mapped_file = private_json(mapping)
         if (
-            mapped_file.get("version") != 1
+            type(mapped_file.get("version")) is not int
+            or mapped_file["version"] != 1
             or mapped_file.get("complete") is not True
-            or mapped_file.get("source_errors")
+            or mapped_file.get("source_errors") != []
         ):
             raise TransferError("source_snapshot_incomplete")
         mapped = mapped_file.get("entries")
@@ -319,6 +339,16 @@ class Journal:
         os.close(self.lock)
 
 
+def response_entry(response, field, key, reason):
+    """JMAP result maps may be null, but other non-object values are invalid."""
+    values = response.get(field)
+    if values is None:
+        return None
+    if not isinstance(values, dict):
+        raise TransferError(reason)
+    return values.get(key)
+
+
 def ensure_folders(client, plan, journal, verify_only):
     known = dict(journal.conn.execute("SELECT path,id FROM folder"))
     remote = client.mailboxes()
@@ -351,12 +381,18 @@ def ensure_folders(client, plan, journal, verify_only):
                 "Mailbox/set",
                 {"create": {"folder": {"name": name, "parentId": parent_id}}},
             )
-            row = created.get("created", {}).get("folder")
+            row = response_entry(created, "created", "folder", "folder_creation_failed")
             if not isinstance(row, dict) or not isinstance(row.get("id"), str):
                 raise TransferError("folder_creation_failed")
             # Re-read so a writable existing object and a new object obey the same check.
             remote = client.mailboxes()
-            matches = [m for m in remote if m.get("id") == row["id"]]
+            matches = [
+                m
+                for m in remote
+                if m.get("id") == row["id"]
+                and m.get("name") == name
+                and m.get("parentId") == parent_id
+            ]
         if (
             len(matches) != 1
             or matches[0].get("myRights", {}).get("mayAddItems") is not True
@@ -427,8 +463,8 @@ def transfer_one(client, row, raw, folders, journal, verify_only):
                 }
             },
         )
-        created = response.get("created", {}).get("mail")
-        rejected = response.get("notCreated", {}).get("mail")
+        created = response_entry(response, "created", "mail", "invalid_import_response")
+        rejected = response_entry(response, "notCreated", "mail", "invalid_import_response")
         if (
             isinstance(created, dict)
             and isinstance(created.get("id"), str)
@@ -443,7 +479,7 @@ def transfer_one(client, row, raw, folders, journal, verify_only):
             code = rejected.get("type", "unknown")
             code = (
                 code
-                if isinstance(code, str) and re.fullmatch("[A-Za-z]+", code)
+                if isinstance(code, str) and re.fullmatch("[A-Za-z]{1,64}", code)
                 else "unknown"
             )
             if code == "alreadyExists":

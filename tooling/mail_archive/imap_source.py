@@ -410,7 +410,8 @@ def connect(host, port, auth, plain_loopback=False, ca_file=None, timeout=30):
     client.debug = 0
     try:
         if "password" in auth:
-            status, _ = client.login(auth["username"], auth["password"])
+            # imaplib.login quotes the password but passes the username verbatim.
+            status, _ = client.login(client._quote(auth["username"]), auth["password"])
         else:
             initial = f"user={auth['username']}\x01auth=Bearer {auth['bearer']}\x01\x01".encode()
             responses = iter((initial, b""))
@@ -588,6 +589,21 @@ def progress_database(path):
     return database
 
 
+def validate_destination_path(name):
+    """Match the destination path grammar enforced by transfer.metadata."""
+    if not isinstance(name, str) or not name or any(ord(c) < 32 for c in name):
+        raise SourceError("invalid_folder_mapping")
+    try:
+        invalid = any(
+            not part or part in (".", "..") or len(part.encode()) > 200
+            for part in name.split("/")
+        )
+    except UnicodeEncodeError:
+        raise SourceError("invalid_folder_mapping") from None
+    if invalid:
+        raise SourceError("invalid_folder_mapping")
+
+
 def capture(
     client,
     output,
@@ -626,7 +642,7 @@ def capture(
         ):
             raise SourceError("invalid_folder_mapping")
         for target in targets:
-            mailbox_argument(target)
+            validate_destination_path(target)
         normalized.append(["INBOX" if name.upper() == "INBOX" else name, targets])
     if len({name for name, _ in normalized}) != len(normalized):
         raise SourceError("duplicate_source_mailbox")
@@ -787,7 +803,13 @@ def _capture(
         atomic_json(output / ".source.json", manifest)
         errors, warnings = [], []
         copied = repeated = 0
-        for name, targets in folders:
+        folders_to_read = folders
+        if sum(len(saved["uids"]) for saved in snapshots.values()) > max_messages:
+            errors.append(
+                {"ref": archive.key(origin), "reason": "message_limit_exceeded"}
+            )
+            folders_to_read = []
+        for name, targets in folders_to_read:
             folder_ref = archive.key(origin, name)
             try:
                 validity, current_uids = select_snapshot(client, name)

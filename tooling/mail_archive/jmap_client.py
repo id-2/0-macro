@@ -1,6 +1,7 @@
 """Small authenticated JMAP transport for an explicitly chosen mail account."""
 
 import base64
+import http.client
 import ipaddress
 import json
 import os
@@ -11,11 +12,11 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from pathlib import Path
 
 CORE = "urn:ietf:params:jmap:core"
 MAIL = "urn:ietf:params:jmap:mail"
 LIMIT = 34 * 1024 * 1024
+CREDENTIAL_LIMIT = 64 * 1024
 
 
 class TransferError(ValueError):
@@ -45,10 +46,17 @@ def normalize_keywords(value):
 
 
 def origin(url):
-    parts = urllib.parse.urlsplit(url)
+    if not isinstance(url, str):
+        raise TransferError("invalid_url")
+    try:
+        parts = urllib.parse.urlsplit(url)
+        host = parts.hostname
+        port = parts.port
+    except ValueError:
+        raise TransferError("invalid_url") from None
     if (
         parts.scheme not in ("http", "https")
-        or not parts.hostname
+        or not host
         or parts.username is not None
         or parts.password is not None
         or parts.fragment
@@ -56,18 +64,38 @@ def origin(url):
         raise TransferError("invalid_url")
     return (
         parts.scheme,
-        parts.hostname.lower(),
-        parts.port or (443 if parts.scheme == "https" else 80),
+        host.lower(),
+        port if port is not None else (443 if parts.scheme == "https" else 80),
     )
 
 
-def private_json(path):
-    path = Path(path)
-    mode = path.lstat().st_mode
-    if not stat.S_ISREG(mode) or (os.name == "posix" and mode & 0o077):
+def private_json(path, *, limit=LIMIT):
+    if type(limit) is not int or not 0 < limit <= LIMIT:
+        raise TransferError("invalid_file_limit")
+    if os.name != "posix":
         raise TransferError("file_not_private")
-    data = path.read_bytes()
-    if len(data) > LIMIT:
+    try:
+        fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+    except (OSError, ValueError):
+        raise TransferError("file_not_private") from None
+    try:
+        info = os.fstat(fd)
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.getuid()
+            or info.st_mode & 0o077
+        ):
+            raise TransferError("file_not_private")
+        if info.st_size > limit:
+            raise TransferError("file_too_large")
+        # Validate and read the same open file even if its path is replaced.
+        with os.fdopen(fd, "rb", closefd=False) as source:
+            data = source.read(limit + 1)
+    except OSError:
+        raise TransferError("file_unreadable") from None
+    finally:
+        os.close(fd)
+    if len(data) > limit:
         raise TransferError("file_too_large")
     try:
         value = json.loads(data)
@@ -79,7 +107,7 @@ def private_json(path):
 
 
 def credentials(path):
-    value = private_json(path)
+    value = private_json(path, limit=CREDENTIAL_LIMIT)
     if (
         set(value) == {"bearer"}
         and isinstance(value["bearer"], str)
@@ -124,11 +152,28 @@ class Client:
         self.events = []
         self.session_url = session_url
         self.session = self.request("GET", session_url, discovery=True)
-        account = self.session.get("accounts", {}).get(account_id)
+        accounts = self.session.get("accounts")
+        capabilities = self.session.get("capabilities", {})
+        if not isinstance(accounts, dict) or not isinstance(capabilities, dict):
+            raise TransferError("invalid_session_response")
+        core = capabilities.get(CORE, {})
+        if not isinstance(core, dict):
+            raise TransferError("invalid_session_response")
+        self.upload_limit = core.get("maxSizeUpload")
+        if self.upload_limit is not None and (
+            type(self.upload_limit) is not int or self.upload_limit < 0
+        ):
+            raise TransferError("invalid_session_response")
+        account = accounts.get(account_id)
         if not isinstance(account, dict) or account.get("isReadOnly") is not False:
             raise TransferError("account_not_writable")
-        if MAIL not in account.get("accountCapabilities", {}):
+        account_capabilities = account.get("accountCapabilities", {})
+        if not isinstance(account_capabilities, dict):
+            raise TransferError("invalid_session_response")
+        if MAIL not in account_capabilities:
             raise TransferError("mail_capability_missing")
+        if not isinstance(account_capabilities[MAIL], dict):
+            raise TransferError("invalid_session_response")
         for key in ("apiUrl", "uploadUrl", "downloadUrl"):
             url = self.session.get(key)
             if not isinstance(url, str) or origin(url) != self.origin:
@@ -176,7 +221,10 @@ class Client:
                         raise TransferError("response_too_large")
                     if binary:
                         return raw
-                    value = json.loads(raw)
+                    try:
+                        value = json.loads(raw)
+                    except (ValueError, UnicodeError, RecursionError):
+                        raise TransferError("invalid_response") from None
                     if not isinstance(value, dict):
                         raise TransferError("invalid_response")
                     return value
@@ -196,10 +244,14 @@ class Client:
                         continue
                     raise TransferError(f"http_{exc.code}") from None
             raise TransferError("redirect_rejected")
-        except (urllib.error.URLError, TimeoutError, ConnectionError, OSError):
+        except (
+            urllib.error.URLError,
+            TimeoutError,
+            ConnectionError,
+            OSError,
+            http.client.HTTPException,
+        ):
             raise TransferError("transport_failed") from None
-        except (json.JSONDecodeError, UnicodeError, RecursionError):
-            raise TransferError("invalid_response") from None
         finally:
             self.events.append(
                 {
@@ -228,7 +280,7 @@ class Client:
         result = matches[0]
         if result[0] == "error":
             code = result[1].get("type", "unknown")
-            if not isinstance(code, str) or not re.fullmatch("[A-Za-z]+", code):
+            if not isinstance(code, str) or not re.fullmatch("[A-Za-z]{1,64}", code):
                 code = "unknown"
             raise TransferError("method_" + code)
         if result[0] != name or result[1].get("accountId") != self.account_id:
@@ -244,16 +296,17 @@ class Client:
         return url
 
     def upload(self, raw):
-        limit = self.session.get("capabilities", {}).get(CORE, {}).get("maxSizeUpload")
-        if isinstance(limit, int) and len(raw) > limit:
+        if self.upload_limit is not None and len(raw) > self.upload_limit:
             raise TransferError("server_upload_limit")
         response = self.request(
             "POST", self.template("uploadUrl"), raw, mime="message/rfc822"
         )
         if (
             response.get("accountId") != self.account_id
+            or type(response.get("size")) is not int
             or response.get("size") != len(raw)
             or not isinstance(response.get("blobId"), str)
+            or not response["blobId"]
         ):
             raise TransferError("invalid_upload_response")
         return response["blobId"]
@@ -278,9 +331,12 @@ class Client:
             response.get("notFound")
             or not isinstance(rows, list)
             or len(rows) != 1
+            or not isinstance(rows[0], dict)
             or rows[0].get("id") != email_id
         ):
             raise TransferError("email_missing")
+        if not isinstance(rows[0].get("blobId"), str) or not rows[0]["blobId"]:
+            raise TransferError("invalid_email_response")
         return rows[0]
 
     def download(self, blob_id):
@@ -310,6 +366,16 @@ class Client:
             "Mailbox/get", {"properties": ["id", "name", "parentId", "myRights"]}
         )
         rows = response.get("list")
-        if not isinstance(rows, list):
+        if not isinstance(rows, list) or any(
+            not isinstance(row, dict)
+            or not isinstance(row.get("id"), str)
+            or not row["id"]
+            or not isinstance(row.get("name"), str)
+            or (
+                row.get("parentId") is not None and not isinstance(row["parentId"], str)
+            )
+            or not isinstance(row.get("myRights"), dict)
+            for row in rows
+        ):
             raise TransferError("invalid_mailbox_response")
         return rows
