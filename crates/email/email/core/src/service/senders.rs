@@ -28,6 +28,9 @@ impl<T, U, E, CS, Eam, B> EmailServiceImpl<T, U, E, CS, Eam, B> {
                 photo_url: None,
             });
         };
+        if link.provider != crate::models::UserProvider::Gmail {
+            return Err(EmailErr::InvalidSender);
+        }
         let senders = self.sender_provider.send_as(link, refresh).await?;
         let sender = senders
             .into_iter()
