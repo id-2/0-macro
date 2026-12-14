@@ -10,6 +10,10 @@ import {
 import { type DisplacedText, replayListInsertions } from './list-insertion';
 
 export type RecoveredListEdit = { local: string; incoming: string };
+export type ListEditHistory = Map<
+  string,
+  { id: ContainerID; version: Frontiers }
+>;
 
 function stableId(node: LoroMap) {
   const state = node.get('$');
@@ -43,14 +47,41 @@ function isOpId(value: string): value is `${number}@${number}` {
 export function observeListEdits(
   doc: LoroDoc,
   onConflicts: (edits: RecoveredListEdit[]) => void,
-  canReplay?: () => boolean
+  canReplay?: () => boolean,
+  options: { history?: ListEditHistory; isCurrent?: () => boolean } = {}
 ) {
-  // One reference per locally edited leaf. No text snapshots or document
-  // scans while typing, and no need to revisit unaffected edits on import.
-  const edits = new Map<string, { id: ContainerID; version: Frontiers }>();
+  // One reference per live, locally edited leaf. The pane may retain these
+  // across a manager reset, but never carries text snapshots between docs.
+  const edits: ListEditHistory = options.history ?? new Map();
+
+  function pruneEdits(checkVersion = false) {
+    for (const [key, prior] of edits) {
+      try {
+        const text = doc.getContainerById(prior.id);
+        if (
+          !(text instanceof LoroText) ||
+          text.isDeleted() ||
+          listTextKey(text) !== key
+        ) {
+          edits.delete(key);
+          continue;
+        }
+        if (checkVersion) {
+          const order = doc.cmpFrontiers(prior.version, doc.frontiers());
+          if (order === undefined || order > 0) edits.delete(key);
+        }
+      } catch {
+        // A replacement snapshot may omit the old container or its history.
+        edits.delete(key);
+      }
+    }
+  }
+  pruneEdits(true);
 
   function rememberLocalEdits(batch: LoroEventBatch) {
-    if (batch.origin !== 'to-loro') return;
+    // A replay is still this writer's text. Track its new container if a
+    // peer moves the item again before receiving the recovered insertion.
+    if (batch.origin !== 'to-loro' && batch.origin !== 'list-insertion') return;
     for (const event of batch.events) {
       if (
         event.diff.type !== 'text' ||
@@ -81,17 +112,21 @@ export function observeListEdits(
   }
 
   let disposed = false;
+  let generation = 0;
   const stop = doc.subscribe((batch) => {
+    if (disposed || options.isCurrent?.() === false) return;
     if (batch.by === 'checkout') {
+      generation++;
       edits.clear();
       return;
     }
+    const structural = batch.events.some((event) => event.diff.type === 'list');
     if (batch.by === 'local') {
       rememberLocalEdits(batch);
+      if (structural) pruneEdits();
       return;
     }
-    if (!edits.size || !batch.events.some((e) => e.diff.type === 'list'))
-      return;
+    if (!edits.size || !structural) return;
 
     const replacements = findReplacements(batch);
     const conflicts: DisplacedText[] = [];
@@ -115,6 +150,7 @@ export function observeListEdits(
       if (local && local !== incoming)
         conflicts.push({ local, incoming, old, next });
     }
+    pruneEdits();
     if (!conflicts.length) return;
     function notify(entries: DisplacedText[]) {
       if (entries.length)
@@ -125,8 +161,14 @@ export function observeListEdits(
     if (!canReplay) return notify(conflicts);
     // Import callbacks cannot mutate Loro. Recheck the session and frontier
     // after leaving the transaction and before inserting anything.
+    const observedGeneration = generation;
     queueMicrotask(() => {
-      if (disposed) return;
+      if (
+        disposed ||
+        generation !== observedGeneration ||
+        options.isCurrent?.() === false
+      )
+        return;
       let pending = conflicts;
       try {
         if (canReplay())

@@ -3,6 +3,10 @@
 type Lookup = (name: string) => number | undefined;
 type Expression = (field: Lookup) => number | null;
 
+export function arithmeticField(name: string): string {
+  return /[\\{}]/.test(name) ? `[${JSON.stringify(name)}]` : `{${name}}`;
+}
+
 export function compileArithmetic(
   text: string,
   fields = false
@@ -32,18 +36,36 @@ export function compileArithmetic(
       at++;
       return inner;
     }
-    if (fields && token === '{') {
-      const end = text.indexOf('}', at + 1);
-      if (end < 0) return null;
-      const name = text.slice(at + 1, end).trim();
-      if (!name || name.includes('{')) return null;
-      at = end + 1;
+    if (fields && (token === '{' || token === '[')) {
+      let name: string;
+      if (token === '[') {
+        // Quoted references use a new syntax so persisted {names} retain
+        // their literal backslashes. Reinterpreting those would change data.
+        const quoted = /^\[\s*("(?:[^"\\\u0000-\u001f]|\\.)*")\s*\]/.exec(
+          text.slice(at)
+        );
+        if (!quoted) return null;
+        try {
+          name = JSON.parse(quoted[1]);
+        } catch {
+          return null;
+        }
+        at += quoted[0].length;
+      } else {
+        const end = text.indexOf('}', at + 1);
+        if (end === -1) return null;
+        name = text.slice(at + 1, end);
+        if (name.includes('{')) return null;
+        at = end + 1;
+      }
+      name = name.trim();
+      if (!name) return null;
       return (field) => {
         const value = field(name);
         return value !== undefined && Number.isFinite(value) ? value : null;
       };
     }
-    const literal = /^\d*\.?\d+(e[+-]?\d+)?/i.exec(text.slice(at));
+    const literal = /^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/i.exec(text.slice(at));
     if (!literal) return null;
     at += literal[0].length;
     const n = Number(literal[0]);

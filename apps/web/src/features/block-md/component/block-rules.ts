@@ -76,6 +76,39 @@ export function validDay(day: string) {
   );
 }
 
+// A missing property may return on another block. Retain its saved condition,
+// but validate comparisons against the types currently present in the document.
+export function conditionsMatchFields(
+  rules: BlockRules,
+  rows: readonly Pick<BlockViewRow, 'fields' | 'fieldTypes'>[]
+) {
+  const types = new Map<string, Set<string>>();
+  for (const row of rows) {
+    for (const name of Object.keys(row.fields)) {
+      const known = types.get(name) ?? new Set<string>();
+      known.add(row.fieldTypes?.[name] ?? 'text');
+      types.set(name, known);
+    }
+  }
+  return rules.conditions.every(({ column, op, value }) => {
+    if (
+      !column.startsWith('field:') ||
+      op === 'empty' ||
+      op === 'present' ||
+      op === 'contains'
+    )
+      return true;
+    const known = types.get(column.slice(6));
+    if (!known) return true;
+    return [...known].some((type) => {
+      if (type === 'number') return numeric(value) !== undefined;
+      if (type === 'date') return validDay(value);
+      if (op !== 'equals') return false;
+      return type !== 'checkbox' || value === 'true' || value === 'false';
+    });
+  });
+}
+
 export function blockField(row: BlockViewRow, column: string): string {
   if (column === 'text') return row.text;
   if (column === 'tag') return row.tags[0] ?? '';

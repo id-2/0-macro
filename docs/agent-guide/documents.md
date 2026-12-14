@@ -322,15 +322,19 @@ item is replaced by its task mention and a **Created N tasks** toast appears.
 ## Recover text after a concurrent list move
 
 When a list item changes parents while someone is typing, the open editor
-can automatically carry one concurrent plain-text insertion into the moved
+can automatically carry one concurrent text insertion into the moved
 item or its descendant. The author sends one additional update only when
 the old and new items and text nodes match uniquely, the operation history
 proves the insertion, and the original text and formatting still match.
-The editor must still be able to write to the same live document.
+The editor must still be able to write to the same live document. Text inside
+unchanged links or comment marks can be carried too; formatting-only changes
+are not reconstructed. A second concurrent move can carry the recovered text
+again when the same history checks succeed.
 
 If the editor detects displaced text but cannot prove a safe insertion,
 a notice lets you compare the displaced plain text with
-the text at the time of the move. Choose **Copy this version**, then paste what
+the text at the time of the move. **Copy this version** copies the displaced
+local text. Paste what
 you need into the document. If clipboard access is unavailable, select and
 copy the text manually. Each **Dismiss this copy** action removes one notice.
 Viewing, copying and dismissing never write to the shared document.
@@ -340,7 +344,8 @@ switching accounts or losing edit access. It covers concurrent replacement
 of text in a list item, including text inside links and comment marks,
 when both the item and text node IDs survive.
 Deleting the item, replacing its IDs or reopening the document does not
-produce a recovery notice.
+produce a recovery notice. Resetting the live document or previewing history
+clears visible notices and cancels queued writes from the previous instance.
 
 ## Images in lists
 
@@ -380,6 +385,13 @@ text, number, date or checkbox fields. **Reuse these fields for the first
 tag** stores the field names and types as a template. Choose that tag on
 another block to add empty fields without copying values. Saving a template
 with no fields removes the template. Existing values on other blocks remain.
+Changing a field type keeps a compatible value and clears an incompatible
+draft value before saving. New additions are limited to 64 fields and 32 tags
+per block. Concurrent additions may produce a larger merged set; all existing
+values remain readable and editable, and can be removed, without allowing
+further growth. Applying a template that would exceed the permitted size
+leaves the draft intact and explains the limit. Template names and field
+names must remain unique after trimming.
 
 Open **Views** for a table, gallery or whiteboard of the same document.
 Search includes the entire block text, tags, field names and values. Filter
@@ -393,6 +405,8 @@ filters. Select the tab to return to it. Update the tab explicitly or save
 a new one. Removing a view leaves its blocks intact. Readers may explore
 and open blocks but cannot save shared changes. People and agent counts
 come from other active cursors. A participant without a cursor may be absent.
+A document accepts at most 64 named views. At that limit, update an existing
+view or remove one before saving another.
 
 Different fields, named views and positions synchronize separately. A
 concurrent edit to the same field or same named view follows the document
@@ -411,6 +425,9 @@ With room for both columns, notes align beside their passages. Choose the
 source in a note to return to the passage. In narrower panes find the same
 notes below the text. Drag the outline divider or use its arrow keys to
 adjust the width. The layout is local to the open pane.
+Phrase highlighting excludes child list items. When a phrase spans text on
+both sides of an excluded list, navigation highlights the containing block
+instead of selecting the child item's text as part of the phrase.
 
 Open **Block references** in the block actions or on a row or card to link
 another block in this document. Search for the target and choose it. The
@@ -428,7 +445,10 @@ and dragged cards available. The move handle still uses arrows for movement.
 In **Views**, open **Filters and calculations**. Give a calculated column a
 name and use braces around numeric property names, for example
 `{Unit price} * {Quantity}`. Use parentheses, decimal points, addition,
-subtraction, multiplication and division. Calculations use original fields
+subtraction, multiplication and division. Choose a property button to insert
+a safe reference for names containing braces or backslashes, such as
+`["price}net"]`. Previously saved `{name}` references retain literal
+backslashes. Calculations use original fields
 only. A missing or nonnumeric input or division by zero displays a dash.
 Results use 15 significant digits. Use the results for approximate
 comparisons. Renaming an input field requires updating the formula.

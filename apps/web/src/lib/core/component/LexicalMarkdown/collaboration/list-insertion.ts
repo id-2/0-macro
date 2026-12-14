@@ -68,9 +68,15 @@ function singleInsertion(ops?: JsonOp['content'][]) {
   if (op.type === 'insert' && 'text' in op && op.text) return op;
 }
 
-function directText(text: LoroText) {
+function listItemText(text: LoroText) {
   const leaf = text.parent();
-  const item = leaf?.parent()?.parent();
+  let item = leaf?.parent()?.parent();
+  while (item instanceof LoroMap) {
+    const type = item.get('type');
+    if (type !== 'link' && type !== 'autolink' && type !== 'comment-mark')
+      break;
+    item = item.parent()?.parent();
+  }
   if (!(leaf instanceof LoroMap) || !(item instanceof LoroMap)) return;
   if (item.get('type') !== 'listitem') return;
   const list = item.parent();
@@ -125,8 +131,8 @@ function replayWindow(doc: LoroDoc, from: Frontiers, to: Frontiers) {
 
 function eligiblePair(history: ReplayWindow, entry: DisplacedText) {
   const { old, next, incoming, local } = entry;
-  const original = directText(old);
-  const moved = directText(next);
+  const original = listItemText(old);
+  const moved = listItemText(next);
   if (!original || !moved || next.isDeleted() || !old.isDeleted()) return;
   if (
     original.listId === moved.listId ||

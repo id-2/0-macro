@@ -4128,7 +4128,13 @@
     "viewMenus.unattendedCalls": "4f5b07c258",
     "viewMenus.unread": "1b9f384c14",
     "viewMenus.urgent": "1b015904cc",
-    "viewMenus.videos": "c9a9639463"
+    "viewMenus.videos": "c9a9639463",
+    "markdownEditor.wsFieldLimit": "8ff9e0a693",
+    "markdownEditor.wsViewLimit": "29995f806c",
+    "markdownEditor.wsTemplateLimit": "21c34534b2",
+    "markdownEditor.wsInvalidView": "0be408aca7",
+    "markdownEditor.wsDetails": "a133b6ecd4",
+    "markdownEditor.recoveryNotice": "4ebbdf1bd3"
   },
   "exceptions": {}
 }

@@ -38,7 +38,7 @@ export function WorkspacePresence(props: { editor: LexicalEditor }) {
   return (
     <Show when={status?.() !== undefined}>
       <div class="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-        <span class="flex items-center gap-1">
+        <span class="flex items-center gap-1" role="status">
           <span
             class="size-1.5 rounded-full"
             classList={{

@@ -20,15 +20,22 @@ import { $changeReference, type ReferenceChange } from './block-references';
 import { rulesSchema } from './block-rules';
 import type { BlockViewRow, CardPosition } from './block-views';
 
+export const MAX_BLOCK_FIELDS = 64;
+export const MAX_BLOCK_TAGS = 32;
+export const MAX_SAVED_VIEWS = 64;
+export const MAX_TAG_TEMPLATES = 128;
+
 const name = z.string().trim().min(1).max(80);
 const column = z.strictObject({
   name,
   type: z.enum(['text', 'number', 'date', 'checkbox']),
 });
 const field = column.extend({ value: z.string().max(2048) });
+// Concurrent additions can exceed authoring limits without invalidating
+// the existing records. Enforce aggregate limits when writing, not reading.
 const metadata = z.strictObject({
-  tags: z.array(name).max(32),
-  fields: z.array(field).max(64),
+  tags: z.array(name),
+  fields: z.array(field),
 });
 const saved = z.strictObject({
   name,
@@ -47,7 +54,10 @@ const saved = z.strictObject({
 const workspace = z.strictObject({
   views: z.array(saved),
   templates: z.array(
-    z.strictObject({ tag: name, columns: z.array(column).max(64) })
+    z.strictObject({
+      tag: name,
+      columns: z.array(column).max(MAX_BLOCK_FIELDS),
+    })
   ),
 });
 const coordinate = z.number().int().min(0).max(1_000_000);
@@ -133,7 +143,7 @@ export function withTemplates(
   return { ...data, fields: [...data.fields, ...added] };
 }
 
-function validField(f: Field) {
+export function validFieldValue(f: Field) {
   if (f.value === '') return true;
   if (f.type === 'checkbox') return f.value === 'true' || f.value === 'false';
   if (f.type === 'number')
@@ -149,13 +159,38 @@ function validField(f: Field) {
   );
 }
 
-export function validateBlockData(data: BlockData) {
+export function validateBlockData(data: BlockData, existing?: BlockData) {
   const parsed = metadata.safeParse(data).data;
-  if (!parsed || !parsed.fields.every(validField)) return;
+  if (
+    !parsed ||
+    parsed.fields.length >
+      Math.max(MAX_BLOCK_FIELDS, existing?.fields.length ?? 0) ||
+    parsed.tags.length > Math.max(MAX_BLOCK_TAGS, existing?.tags.length ?? 0) ||
+    !parsed.fields.every(validFieldValue)
+  )
+    return;
   const unique = new Set(parsed.fields.map((f) => f.name));
   if (
     unique.size !== parsed.fields.length ||
     new Set(parsed.tags).size !== parsed.tags.length
+  )
+    return;
+  return parsed;
+}
+
+export function validateWorkspace(value: Workspace) {
+  const parsed = workspace.safeParse(value).data;
+  if (
+    !parsed ||
+    new Set(parsed.views.map((view) => view.name)).size !==
+      parsed.views.length ||
+    new Set(parsed.templates.map((template) => template.tag)).size !==
+      parsed.templates.length ||
+    parsed.templates.some(
+      (template) =>
+        new Set(template.columns.map((column) => column.name)).size !==
+        template.columns.length
+    )
   )
     return;
   return parsed;
@@ -176,16 +211,15 @@ type Change =
 
 function $changeWorkspace(before: Workspace, value: Workspace) {
   const current = $readWorkspace();
-  const checked = workspace.safeParse(value).data;
+  const checked = validateWorkspace(value);
   if (
     !current ||
     !checked ||
-    checked.views.length > Math.max(64, current.views.length) ||
-    checked.templates.length > Math.max(128, current.templates.length) ||
+    checked.views.length > Math.max(MAX_SAVED_VIEWS, current.views.length) ||
+    checked.templates.length >
+      Math.max(MAX_TAG_TEMPLATES, current.templates.length) ||
     JSON.stringify(before) !== JSON.stringify(current)
   )
-    return false;
-  if (new Set(checked.views.map((v) => v.name)).size !== checked.views.length)
     return false;
   $writeRecords($getRoot(), 'blockView', checked.views, (v) => v.name);
   $writeRecords($getRoot(), 'blockTemplate', checked.templates, (t) => t.tag);
@@ -195,12 +229,9 @@ function $changeWorkspace(before: Workspace, value: Workspace) {
 function $changeProperties(change: Extract<Change, { kind: 'properties' }>) {
   const { row, before, value, template } = change;
   const node = $getNodeByKey(row.key);
-  const parsed = validateBlockData(value);
-  if (
-    !node ||
-    !parsed ||
-    JSON.stringify(before) !== JSON.stringify($readProperties(row))
-  )
+  const current = $readProperties(row);
+  const parsed = current && validateBlockData(value, current);
+  if (!node || !parsed || JSON.stringify(before) !== JSON.stringify(current))
     return false;
   if (template) {
     const tag = parsed.tags[0];

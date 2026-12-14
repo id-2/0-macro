@@ -83,6 +83,14 @@ export default {
   wsChanged:
     'Data changed or the block is unavailable. Reopen to review the latest version.',
   wsInvalid: 'Check the field values and use unique names.',
+  wsFieldLimit:
+    'A block can have at most 64 fields. Remove fields or tags before applying this template.',
+  wsViewLimit:
+    'A document can have at most 64 saved views. Update or remove a view before saving another.',
+  wsTemplateLimit:
+    'A document can have at most 128 tag templates. Reuse an existing tag.',
+  wsInvalidView: 'Check the view name, search text and rules before saving.',
+  wsDetails: 'Calculations and properties',
   wsDuplicate: 'Use a unique name for this view.',
   wsShared: 'Visible to everyone with document access',
   wsLive: 'Connected',
@@ -155,6 +163,7 @@ export default {
   missingDatabase: 'Missing database',
   missingCall: 'Missing call',
   recoveryTitle: 'A list edit needs review',
+  recoveryNotice: 'List edits awaiting review: {{count}}.',
   recoveryHint:
     'The item moved while you were editing. Copy your text before closing this panel.',
   recoveryLocal: 'Before the move',

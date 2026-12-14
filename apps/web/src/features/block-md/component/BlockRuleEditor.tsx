@@ -1,17 +1,17 @@
 import { t } from '@app/lib/i18n';
+import { arithmeticField } from '@app/lib/utils/arithmetic';
 import Trash from '@icon/system/regular/trash.svg';
 import { Button, Input, Scroll } from '@ui';
 import { createMemo, createSignal, For, Index, Show } from 'solid-js';
 import {
   type BlockRules,
+  conditionsMatchFields,
   MAX_CONDITIONS,
   MAX_FORMULAS,
-  numeric,
   OPERATORS,
   rulesSchema,
-  validDay,
 } from './block-rules';
-import type { BlockViewConfig } from './block-views';
+import type { BlockViewConfig, BlockViewRow } from './block-views';
 
 const LABELS = {
   contains: 'markdownEditor.rulesContains',
@@ -23,6 +23,7 @@ const LABELS = {
 } as const;
 
 export function BlockRuleEditor(props: {
+  rows: readonly Pick<BlockViewRow, 'fields' | 'fieldTypes'>[];
   fields: string[];
   numbers: string[];
   dates: Set<string>;
@@ -111,15 +112,8 @@ export function BlockRuleEditor(props: {
       })),
       match: match(),
     }).data;
-    const invalid = rules?.conditions.some(({ column, value, op }) => {
-      if (!column.startsWith('field:') || (op !== 'gt' && op !== 'lt'))
-        return false;
-      const name = column.slice(6);
-      if (props.numbers.includes(name) && numeric(value) !== undefined)
-        return false;
-      return !props.dates.has(name) || !validDay(value);
-    });
-    if (!rules || invalid) return setError(true);
+    if (!rules || !conditionsMatchFields(rules, props.rows))
+      return setError(true);
     const next = {
       ...initial,
       sort: savedColumn(sort),
@@ -208,7 +202,8 @@ export function BlockRuleEditor(props: {
                         size="xs"
                         onClick={() =>
                           patchFormula(i, {
-                            expression: formula().expression + '{' + name + '}',
+                            expression:
+                              formula().expression + arithmeticField(name),
                           })
                         }
                       >

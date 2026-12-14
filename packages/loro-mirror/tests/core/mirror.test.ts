@@ -49,6 +49,38 @@ describe('concurrent initialization of an optional map', () => {
     right.dispose();
   });
 
+  it('keeps the same shared map through later independent edits', () => {
+    const first = new LoroDoc();
+    const left = new Mirror({ doc: first, schema: shape });
+    left.setState({ root: { metadata: { note: 'initial', link: 'initial' } } });
+    const shared = first.getMap('root').get('metadata');
+    if (!(shared instanceof LoroMap)) throw new Error('Missing shared map');
+    const second = first.fork();
+    const right = new Mirror({ doc: second, schema: shape });
+
+    left.setState({ root: { metadata: { note: 'second', link: 'initial' } } });
+    left.setState({ root: { metadata: { note: 'third', link: 'initial' } } });
+    right.setState({ root: { metadata: { note: 'initial', link: 'second' } } });
+    right.setState({ root: { metadata: { note: 'initial', link: 'third' } } });
+    const a = first.export({ mode: 'update' });
+    first.import(second.export({ mode: 'update' }));
+    second.import(a);
+
+    const leftMap = first.getMap('root').get('metadata');
+    const rightMap = second.getMap('root').get('metadata');
+    if (!(leftMap instanceof LoroMap) || !(rightMap instanceof LoroMap))
+      throw new Error('Missing updated shared map');
+    expect(leftMap.id).toBe(shared.id);
+    expect(rightMap.id).toBe(shared.id);
+    const expected = { root: { metadata: { note: 'third', link: 'third' } } };
+    expect(left.syncFromLoro()).toEqual(expected);
+    expect(right.syncFromLoro()).toEqual(expected);
+    left.dispose();
+    right.dispose();
+    first.free();
+    second.free();
+  });
+
   it('edits a preexisting regular map in place', () => {
     const doc = new LoroDoc();
     const parent = doc.getMap('root');

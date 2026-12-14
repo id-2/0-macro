@@ -31,6 +31,7 @@ import {
 import { LoroDoc, LoroMap, LoroMovableList, LoroText } from 'loro-crdt';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  type ListEditHistory,
   observeListEdits,
   type RecoveredListEdit,
 } from './collaboration/list-edit-recovery';
@@ -685,10 +686,12 @@ describe('concurrent list text recovery', () => {
     { change: 'format', incoming: 'revised', notify: false },
     { change: 'link', incoming: 'draft', notify: true },
     { change: 'comment-mark', incoming: 'draft', notify: true },
+    { change: 'reset snapshot', incoming: 'draft', notify: true },
+    { change: 'reset without local edit', incoming: 'draft', notify: false },
   ])(
     'handles $change replacement with "$incoming"',
     async ({ change, incoming, notify }) => {
-      const author = new LoroDoc();
+      let author = new LoroDoc();
       const items = author.getMovableList('items');
       function addItem(list: LoroMovableList, id: string, value: string) {
         const item = list.insertContainer(0, new LoroMap());
@@ -716,9 +719,13 @@ describe('concurrent list text recovery', () => {
       author.commit();
       const mover = author.fork();
       const notices: RecoveredListEdit[] = [];
-      const stop = observeListEdits(author, (edits) => {
-        notices.push(...edits);
-      });
+      const history: ListEditHistory = new Map();
+      let stop = observeListEdits(
+        author,
+        (edits) => notices.push(...edits),
+        undefined,
+        { history }
+      );
       cleanups.push(() => {
         stop();
         author.free();
@@ -732,6 +739,23 @@ describe('concurrent list text recovery', () => {
       second?.insert(5, '?');
       author.commit({ origin: 'to-loro' });
       await Promise.resolve();
+      if (
+        change === 'reset snapshot' ||
+        change === 'reset without local edit'
+      ) {
+        const snapshot = (change === 'reset snapshot' ? author : mover).export({
+          mode: 'snapshot',
+        });
+        stop();
+        author.free();
+        author = LoroDoc.fromSnapshot(snapshot);
+        stop = observeListEdits(
+          author,
+          (edits) => notices.push(...edits),
+          undefined,
+          { history }
+        );
+      }
       if (change === 'sequential')
         mover.import(author.export({ mode: 'update' }));
       mover.getMovableList('items').delete(0, second ? 2 : 1);
@@ -755,6 +779,7 @@ describe('concurrent list text recovery', () => {
       if (second) expected.push({ local: 'other?', incoming: 'other' });
       expect(notices).toHaveLength(expected.length);
       expect(notices).toEqual(expect.arrayContaining(expected));
+      expect(history.size).toBe(0);
       expect(author.toJSON()).toEqual(control.toJSON());
       expect(author.frontiers()).toEqual(control.frontiers());
       control.free();
@@ -765,6 +790,7 @@ describe('concurrent list text recovery', () => {
 describe('replaying a local insertion in a moved list item', () => {
   it.each([
     'move',
+    'move twice',
     'revoked',
     'detached',
     'same parent',
@@ -776,6 +802,13 @@ describe('replaying a local insertion in a moved list item', () => {
     'local replacement',
     'third writer',
     'dismissed session',
+    'checkout before replay',
+    'checkout and return before replay',
+    'replaced session',
+    'link',
+    'autolink',
+    'comment-mark',
+    'nested inline',
   ])('checks both histories and the live session for %s', async (scenario) => {
     const author = new LoroDoc();
     const lists = author
@@ -793,7 +826,21 @@ describe('replaying a local insertion in a moved list item', () => {
       const item = list.insertContainer(0, new LoroMap());
       item.set('type', 'listitem');
       item.setContainer('$', new LoroMap()).set('id', 'item');
-      const leaf = item
+      let parent = item;
+      const wrappers =
+        scenario === 'nested inline'
+          ? ['link', 'comment-mark']
+          : ['link', 'autolink', 'comment-mark'].filter(
+              (type) => type === scenario
+            );
+      for (const type of wrappers) {
+        parent = parent
+          .setContainer('children', new LoroMovableList())
+          .insertContainer(0, new LoroMap());
+        parent.set('type', type);
+        parent.setContainer('$', new LoroMap()).set('id', type);
+      }
+      const leaf = parent
         .setContainer('children', new LoroMovableList())
         .insertContainer(0, new LoroMap());
       leaf.set('type', 'text');
@@ -810,10 +857,12 @@ describe('replaying a local insertion in a moved list item', () => {
     const mover = author.fork();
     const notices: RecoveredListEdit[] = [];
     let canEdit = true;
+    let current = true;
     const stop = observeListEdits(
       author,
       (entries) => notices.push(...entries),
-      () => canEdit
+      () => canEdit,
+      { isCurrent: () => current }
     );
     cleanups.push(() => {
       stop();
@@ -828,7 +877,7 @@ describe('replaying a local insertion in a moved list item', () => {
     const left = mover.getByPath('root/children/0/children');
     if (!(left instanceof LoroMovableList)) throw new Error('Missing old path');
     left.delete(0, left.length);
-    const target = addItem(
+    let target = addItem(
       mover,
       scenario === 'same parent' ? 0 : 1,
       scenario === 'changed target' ? 'new' : 'A😀Z'
@@ -856,24 +905,58 @@ describe('replaying a local insertion in a moved list item', () => {
       author.commit();
     }
     if (scenario === 'revoked') canEdit = false;
+    if (scenario === 'replaced session') current = false;
     if (scenario === 'dismissed session') stop();
     if (scenario === 'detached') author.detach();
-    const imported = author.frontiers();
+    if (scenario === 'checkout before replay') author.checkout([]);
+    if (scenario === 'checkout and return before replay') {
+      author.checkout([]);
+      author.attach();
+    }
+    let imported = author.frontiers();
     await Promise.resolve();
     await Promise.resolve();
 
-    const replays = scenario === 'move';
+    if (scenario === 'move twice') {
+      const moved = mover.getByPath('root/children/1/children');
+      if (!(moved instanceof LoroMovableList))
+        throw new Error('Missing moved path');
+      moved.delete(0, moved.length);
+      target = addItem(mover, 0, 'A😀Z');
+      mover.commit();
+      author.import(mover.export({ mode: 'update' }));
+      imported = author.frontiers();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+
+    const replays = [
+      'move',
+      'move twice',
+      'link',
+      'autolink',
+      'comment-mark',
+      'nested inline',
+    ].includes(scenario);
     const visible = author.getText(target.text.id).toString();
     let expected = target.text.toString();
     if (replays) expected = 'A😀мирZ';
     if (scenario === 'edited after import') expected = 'xA😀Z';
+    if (scenario === 'checkout before replay') expected = '';
     expect(visible).toBe(expected);
     expect(author.cmpFrontiers(author.frontiers(), imported)).toBe(
       replays ? 1 : 0
     );
-    const manual = !replays && scenario !== 'dismissed session';
-    expect(notices.map((notice) => notice.local)).toEqual(
-      manual ? [text.toString()] : []
+    const manual =
+      !replays &&
+      scenario !== 'dismissed session' &&
+      scenario !== 'replaced session' &&
+      scenario !== 'checkout before replay' &&
+      scenario !== 'checkout and return before replay';
+    expect(notices).toEqual(
+      manual
+        ? [{ local: text.toString(), incoming: target.text.toString() }]
+        : []
     );
   });
 });

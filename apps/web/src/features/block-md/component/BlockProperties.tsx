@@ -4,8 +4,11 @@ import { createSignal, For, Index, onMount, Show } from 'solid-js';
 import {
   type BlockData,
   type Field,
+  MAX_BLOCK_FIELDS,
+  MAX_TAG_TEMPLATES,
   splitTags,
   validateBlockData,
+  validFieldValue,
   type Workspace,
   withTemplates,
 } from './block-data';
@@ -27,6 +30,7 @@ export function BlockProperties(props: {
   const [fields, setFields] = createSignal(data.fields);
   const [remember, setRemember] = createSignal(false);
   const [error, setError] = createSignal('');
+  const [templateOverflow, setTemplateOverflow] = createSignal(false);
   let first: HTMLInputElement | undefined;
   onMount(() => first?.focus());
 
@@ -35,7 +39,16 @@ export function BlockProperties(props: {
       { tags: splitTags(value), fields: fields() },
       workspace.templates
     );
+    const overflow =
+      next.fields.length > Math.max(MAX_BLOCK_FIELDS, data.fields.length);
+    setTemplateOverflow(overflow);
+    if (overflow) {
+      setError(t('markdownEditor.wsFieldLimit'));
+      return false;
+    }
     setFields(next.fields);
+    setError('');
+    return true;
   }
   function patch(index: number, values: Partial<Field>) {
     setFields((old) =>
@@ -43,10 +56,24 @@ export function BlockProperties(props: {
     );
   }
   function save() {
+    if (templateOverflow() && !applyTags(names())) return;
     const tags = splitTags(names());
-    const value = validateBlockData({ tags, fields: fields() });
+    const value = validateBlockData({ tags, fields: fields() }, data);
     if (!value || (remember() && !tags.length)) {
       setError(t('markdownEditor.wsInvalid'));
+      return;
+    }
+    if (remember() && value.fields.length > MAX_BLOCK_FIELDS) {
+      setError(t('markdownEditor.wsFieldLimit'));
+      return;
+    }
+    if (
+      remember() &&
+      value.fields.length > 0 &&
+      workspace.templates.length >= MAX_TAG_TEMPLATES &&
+      !workspace.templates.some((template) => template.tag === tags[0])
+    ) {
+      setError(t('markdownEditor.wsTemplateLimit'));
       return;
     }
     if (!props.onSave(value, remember()))
@@ -116,7 +143,7 @@ export function BlockProperties(props: {
               <div class="flex flex-wrap items-center gap-1">
                 <div class="min-w-24 flex-1">
                   <Input
-                    aria-label={t('markdownEditor.wsField')}
+                    aria-label={`${t('markdownEditor.wsField')} ${i + 1}`}
                     placeholder={t('markdownEditor.wsField')}
                     value={field().name}
                     onInput={(e) => patch(i, { name: e.currentTarget.value })}
@@ -124,7 +151,7 @@ export function BlockProperties(props: {
                 </div>
                 <select
                   class="rounded border border-edge-muted bg-surface p-1 text-sm"
-                  aria-label={t('markdownEditor.wsType')}
+                  aria-label={`${t('markdownEditor.wsType')} ${i + 1}`}
                   value={field().type}
                   onChange={(e) => {
                     const type = e.currentTarget.value;
@@ -133,8 +160,13 @@ export function BlockProperties(props: {
                       type === 'number' ||
                       type === 'date' ||
                       type === 'checkbox'
-                    )
-                      patch(i, { type });
+                    ) {
+                      const next = { ...field(), type };
+                      patch(i, {
+                        type,
+                        value: validFieldValue(next) ? next.value : '',
+                      });
+                    }
                   }}
                 >
                   <option value="text">{t('markdownEditor.wsText')}</option>
@@ -151,7 +183,7 @@ export function BlockProperties(props: {
                     when={field().type === 'checkbox'}
                     fallback={
                       <Input
-                        aria-label={t('markdownEditor.wsValue')}
+                        aria-label={`${t('markdownEditor.wsValue')} ${i + 1}`}
                         placeholder={t('markdownEditor.wsValue')}
                         type={field().type === 'date' ? 'date' : 'text'}
                         inputMode={
@@ -180,6 +212,7 @@ export function BlockProperties(props: {
                 <Button
                   size="sm"
                   variant="ghost"
+                  aria-label={`${t('markdownEditor.wsRemove')} ${i + 1}`}
                   onClick={() =>
                     setFields((old) => old.filter((_, index) => i !== index))
                   }
@@ -193,7 +226,7 @@ export function BlockProperties(props: {
         <Button
           variant="ghost"
           size="sm"
-          disabled={fields().length >= 64}
+          disabled={fields().length >= MAX_BLOCK_FIELDS}
           onClick={() =>
             setFields((list) => [
               ...list,

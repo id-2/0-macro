@@ -538,6 +538,7 @@ describe('document block projections', () => {
 });
 
 import { $receiveWorkspace } from '@core/component/LexicalMarkdown/collaboration/workspace-state';
+import { LoroDoc } from 'loro-crdt';
 import {
   $projectRow,
   $readProperties,
@@ -563,6 +564,145 @@ describe('document block metadata', () => {
     const [row] = editor.getEditorState().read($readBlockOutline);
     return { editor, row };
   }
+
+  it('keeps independently merged metadata readable and editable without permitting further growth', () => {
+    const left = new LoroDoc();
+    function write(
+      doc: LoroDoc,
+      group: 'blockField' | 'blockTag',
+      name: string,
+      value: unknown,
+      index: number
+    ) {
+      doc
+        .getMap('metadata')
+        .set(
+          group + '-' + encodeURIComponent(JSON.stringify(name)),
+          JSON.stringify([index, value])
+        );
+    }
+    function open(bag: Record<string, unknown>) {
+      const { editor } = session();
+      const snapshot = editor.getEditorState().toJSON();
+      const paragraph = snapshot.root.children[0];
+      paragraph.$ = { ...paragraph.$, ...bag };
+      editor.setEditorState(editor.parseEditorState(snapshot));
+      const [row] = editor.getEditorState().read($readBlockOutline);
+      const read = () =>
+        editor.getEditorState().read(() => $readProperties(row));
+      return { editor, row, read };
+    }
+    for (let i = 0; i < 63; i++)
+      write(
+        left,
+        'blockField',
+        'F' + i,
+        { name: 'F' + i, type: 'text', value: String(i) },
+        i
+      );
+    for (let i = 0; i < 31; i++) write(left, 'blockTag', 'T' + i, 'T' + i, i);
+    left.commit();
+    const right = left.fork();
+    try {
+      for (const [i, doc] of [left, right].entries()) {
+        write(
+          doc,
+          'blockField',
+          'New' + i,
+          { name: 'New' + i, type: 'text', value: 'peer' + i },
+          63
+        );
+        write(doc, 'blockTag', 'New' + i, 'New' + i, 31);
+        doc.commit();
+        const authored = open(doc.getMap('metadata').toJSON()).read();
+        if (!authored) throw new Error('Missing authored metadata');
+        expect(validateBlockData(authored)).toBeDefined();
+      }
+      const packet = left.export({ mode: 'update' });
+      left.import(right.export({ mode: 'update' }));
+      right.import(packet);
+      const bag = left.getMap('metadata').toJSON();
+      expect(right.getMap('metadata').toJSON()).toEqual(bag);
+      const { editor, row, read } = open(bag);
+      const merged = read();
+      expect(merged?.fields).toHaveLength(65);
+      expect(merged?.tags).toHaveLength(33);
+      expect(
+        editor.getEditorState().read(() => $projectRow(row)).fields
+      ).toMatchObject({ New0: 'peer0', New1: 'peer1' });
+      if (!merged) throw new Error('Missing merged metadata');
+      expect(validateBlockData(merged)).toBeUndefined();
+      const before = editor.getEditorState().toJSON();
+      for (const value of [
+        {
+          ...merged,
+          fields: [
+            ...merged.fields,
+            { name: 'More', type: 'text' as const, value: '' },
+          ],
+        },
+        { ...merged, tags: [...merged.tags, 'More'] },
+      ]) {
+        expect(
+          editBlockData(editor, () => true, {
+            kind: 'properties',
+            row,
+            before: merged,
+            value,
+          })
+        ).toBe(false);
+        expect(editor.getEditorState().toJSON()).toEqual(before);
+      }
+      const edited = {
+        ...merged,
+        fields: merged.fields.map((field, index) =>
+          index ? field : { ...field, value: 'edited' }
+        ),
+      };
+      expect(
+        editBlockData(editor, () => true, {
+          kind: 'properties',
+          row,
+          before: merged,
+          value: edited,
+        })
+      ).toBe(true);
+      expect(read()).toEqual(edited);
+      expect(
+        editBlockData(editor, () => true, {
+          kind: 'properties',
+          row,
+          before: merged,
+          value: merged,
+        })
+      ).toBe(false);
+      const reduced = {
+        tags: edited.tags.slice(0, 32),
+        fields: edited.fields.slice(0, 64),
+      };
+      expect(
+        editBlockData(editor, () => true, {
+          kind: 'properties',
+          row,
+          before: edited,
+          value: reduced,
+        })
+      ).toBe(true);
+      expect(read()).toEqual(reduced);
+      expect(
+        editBlockData(editor, () => true, {
+          kind: 'properties',
+          row,
+          before: reduced,
+          value: edited,
+        })
+      ).toBe(false);
+      expect(read()).toEqual(reduced);
+    } finally {
+      left.free();
+      right.free();
+    }
+  });
 
   it('rejects an invalid field without committing part of a tag template', () => {
     const { editor, row } = session();
@@ -663,7 +803,12 @@ describe('document block metadata', () => {
   });
 });
 
-import { type BlockRules, rulesSchema } from './block-rules';
+import { arithmeticField } from '@app/lib/utils/arithmetic';
+import {
+  type BlockRules,
+  conditionsMatchFields,
+  rulesSchema,
+} from './block-rules';
 
 describe('computed document columns', () => {
   const rules: BlockRules = {
@@ -743,6 +888,177 @@ describe('computed document columns', () => {
       null,
       8,
     ]);
+  });
+  it('calculates fields containing reference delimiters without changing their names', () => {
+    const row = {
+      ...start,
+      fields: { 'a}b': '4', '{unit}': '2', 'path\\name': '3' },
+      fieldTypes: {
+        'a}b': 'number',
+        '{unit}': 'number',
+        'path\\name': 'number',
+      } as const,
+    };
+    const expression =
+      arithmeticField('a}b') +
+      ' * ' +
+      arithmeticField('{unit}') +
+      ' + ' +
+      arithmeticField('path\\name');
+    const next = { ...rules, formulas: [{ name: 'Value', expression }] };
+    expect(rulesSchema.safeParse(next).success).toBe(true);
+    expect(
+      projectBlocks([row], { ...view, rules: next }, 'en').visible[0]
+        .calculations?.Value
+    ).toBe(11);
+    expect(row.fields).toEqual({
+      'a}b': '4',
+      '{unit}': '2',
+      'path\\name': '3',
+    });
+  });
+  it('validates typed equality and preserves a condition whose property is temporarily absent', () => {
+    const base: BlockRules = {
+      match: 'all',
+      formulas: [],
+      conditions: [{ column: 'field:Price', op: 'equals', value: 'abc' }],
+    };
+    const typed = [
+      {
+        fields: { Price: '3', Due: '2026-02-28', Label: 'abc', Done: 'false' },
+        fieldTypes: {
+          Price: 'number',
+          Due: 'date',
+          Label: 'text',
+          Done: 'checkbox',
+        } as const,
+      },
+    ];
+    expect(conditionsMatchFields(base, typed)).toBe(false);
+    expect(
+      conditionsMatchFields(
+        {
+          ...base,
+          conditions: [{ column: 'field:Price', op: 'equals', value: '-1.e2' }],
+        },
+        typed
+      )
+    ).toBe(true);
+    expect(
+      conditionsMatchFields(
+        {
+          ...base,
+          conditions: [
+            { column: 'field:Due', op: 'equals', value: '2026-02-30' },
+          ],
+        },
+        typed
+      )
+    ).toBe(false);
+    expect(
+      conditionsMatchFields(
+        {
+          ...base,
+          conditions: [
+            { column: 'field:Due', op: 'equals', value: '2026-02-28' },
+          ],
+        },
+        typed
+      )
+    ).toBe(true);
+    expect(
+      conditionsMatchFields(
+        {
+          ...base,
+          conditions: [{ column: 'field:Removed', op: 'gt', value: '5' }],
+        },
+        typed
+      )
+    ).toBe(true);
+    expect(
+      conditionsMatchFields(
+        {
+          ...base,
+          conditions: [{ column: 'field:Label', op: 'gt', value: '5' }],
+        },
+        typed
+      )
+    ).toBe(false);
+    expect(
+      conditionsMatchFields(
+        {
+          ...base,
+          conditions: [{ column: 'field:Price', op: 'empty', value: '' }],
+        },
+        typed
+      )
+    ).toBe(true);
+    expect(
+      conditionsMatchFields(
+        {
+          ...base,
+          conditions: [{ column: 'field:Done', op: 'equals', value: 'yes' }],
+        },
+        typed
+      )
+    ).toBe(false);
+    expect(
+      conditionsMatchFields(
+        {
+          ...base,
+          conditions: [{ column: 'field:Done', op: 'equals', value: 'true' }],
+        },
+        typed
+      )
+    ).toBe(true);
+    const mixed = [...typed, { fields: { Price: 'abc' }, fieldTypes: {} }];
+    expect(conditionsMatchFields(base, mixed)).toBe(true);
+    const matching = projectBlocks(
+      mixed.map((row, index) => ({
+        ...start,
+        ...row,
+        fieldTypes: row.fieldTypes ?? {},
+        key: String(index),
+      })),
+      { ...view, rules: base },
+      'en'
+    );
+    expect(matching.visible.map((row) => row.key)).toEqual(['1']);
+  });
+  it('preserves literal backslashes in persisted field references', () => {
+    const single = String.raw`a\b`;
+    const double = String.raw`a\\b`;
+    const row = {
+      ...start,
+      fields: { [single]: '2', [double]: '7' },
+      fieldTypes: { [single]: 'number', [double]: 'number' } as const,
+    };
+    const formulas = [
+      { name: 'Legacy', expression: `{${single}} * 10 + {${double}}` },
+      {
+        name: 'Quoted',
+        expression: `${arithmeticField(single)} * 10 + ${arithmeticField(double)}`,
+      },
+    ];
+    const next = { ...rules, formulas };
+    expect(rulesSchema.safeParse(next).success).toBe(true);
+    expect(
+      projectBlocks([row], { ...view, rules: next }, 'en').visible[0]
+        .calculations
+    ).toEqual({ Legacy: 27, Quoted: 27 });
+    for (const expression of [
+      '["bad\\q"]',
+      '["missing"',
+      '[0]',
+      '["x", "y"]',
+    ]) {
+      expect(
+        rulesSchema.safeParse({
+          ...rules,
+          formulas: [{ name: 'X', expression }],
+        }).success
+      ).toBe(false);
+    }
   });
   it('filters calculated fields with all or any conditions without resurrecting untagged rows', () => {
     const conditions: BlockRules['conditions'] = [
@@ -1117,4 +1433,105 @@ it('isolates corrupt notes and refuses ambiguous source ids or replacement of un
       .read($readMarginNotes)
       .map((n) => n.entry.id)
   ).toEqual(['good', 'new']);
+});
+
+describe('outline and workspace review regressions', () => {
+  it('moves a peer above the previous nested subtree without separating its child', () => {
+    const editor = createEditor({ nodes: [ListNode, ListItemNode] });
+    editor.update(
+      () => {
+        const items = ['A', 'B', 'C'].map((label) => {
+          const item = $createListItemNode().append($createTextNode(label));
+          $setId(item, label);
+          return item;
+        });
+        $getRoot().append($createListNode('bullet').append(...items));
+        items[1].setIndent(1);
+      },
+      { discrete: true }
+    );
+    const state = () => editor.getEditorState().read($readBlockOutline);
+    expect(state().map((row) => [row.id, row.depth])).toEqual([
+      ['A', 0],
+      ['B', 1],
+      ['C', 0],
+    ]);
+    const last = state()[2];
+    expect(editor.getEditorState().read(() => $outlineOptions(last)?.up)).toBe(
+      true
+    );
+    expect(
+      applyOutlineChange(editor, () => true, {
+        type: 'move',
+        row: last,
+        direction: 'up',
+      })
+    ).toBe(true);
+    expect(state().map((row) => [row.id, row.depth])).toEqual([
+      ['C', 0],
+      ['A', 0],
+      ['B', 1],
+    ]);
+    expect(
+      applyOutlineChange(editor, () => true, {
+        type: 'move',
+        row: last,
+        direction: 'down',
+      })
+    ).toBe(true);
+    expect(state().map((row) => [row.id, row.depth])).toEqual([
+      ['A', 0],
+      ['B', 1],
+      ['C', 0],
+    ]);
+  });
+
+  it.each([
+    {
+      label: 'tag names',
+      templates: [
+        { tag: 'Task', columns: [{ name: 'Score', type: 'number' as const }] },
+        { tag: ' Task ', columns: [{ name: 'Owner', type: 'text' as const }] },
+      ],
+    },
+    {
+      label: 'column names',
+      templates: [
+        {
+          tag: 'Task',
+          columns: [
+            { name: 'Score', type: 'number' as const },
+            { name: ' Score ', type: 'text' as const },
+          ],
+        },
+      ],
+    },
+  ])(
+    'rejects ambiguous template $label without overwriting a record',
+    ({ templates }) => {
+      const editor = createEditor();
+      editor.update(
+        () => {
+          $getRoot().append(
+            $createParagraphNode().append($createTextNode('Unchanged'))
+          );
+        },
+        { discrete: true }
+      );
+      const initial = { views: [], templates: [] };
+      const before = editor.getEditorState().toJSON();
+      expect(
+        editBlockData(editor, () => true, {
+          kind: 'workspace',
+          before: initial,
+          value: {
+            views: [{ name: 'Valid view', config: defaultBlockViewConfig() }],
+            templates,
+          },
+        })
+      ).toBe(false);
+      expect(editor.getEditorState().toJSON()).toEqual(before);
+      expect(editor.getEditorState().read($readWorkspace)).toEqual(initial);
+    }
+  );
 });

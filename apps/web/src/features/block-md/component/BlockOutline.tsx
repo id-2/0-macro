@@ -51,6 +51,8 @@ export function BlockOutline(props: {
   );
   let list: HTMLDivElement | undefined;
   let close: HTMLButtonElement | undefined;
+  let actionsTrigger: HTMLButtonElement | undefined;
+  let actionsRow: HTMLDivElement | undefined;
 
   // The title menu restores focus to its trigger on a deferred close.
   // Only reclaim that fallback focus. A user may already be on a row.
@@ -76,9 +78,10 @@ export function BlockOutline(props: {
       ({ editorState, dirtyElements, dirtyLeaves }) => {
         if (!dirtyElements.size && !dirtyLeaves.size) return;
         const next = editorState.read($readBlockOutline);
+        const focusInActionsRow = actionsRow?.contains(document.activeElement);
         setRows(next);
         if (active() && !next.some((row) => row.key === active())) {
-          setActive(undefined);
+          closeActions(!!focusInActionsRow);
           setLostTarget(true);
         }
         if (branch() && !next.some((row) => row.key === branch())) {
@@ -88,6 +91,16 @@ export function BlockOutline(props: {
       }
     )
   );
+
+  function closeActions(restoreFocus = true) {
+    // Keep keyboard navigation inside the plan when its focused action
+    // or input is about to be removed.
+    if (restoreFocus)
+      (actionsTrigger?.isConnected ? actionsTrigger : close)?.focus({
+        preventScroll: true,
+      });
+    setActive(undefined);
+  }
 
   function focusBranch(key?: NodeKey) {
     setActive(undefined);
@@ -126,7 +139,7 @@ export function BlockOutline(props: {
           return;
         event.preventDefault();
         event.stopPropagation();
-        if (active()) setActive(undefined);
+        if (active()) closeActions();
         else if (branch()) focusBranch();
         else props.onClose();
       }}
@@ -214,13 +227,18 @@ export function BlockOutline(props: {
               }
             >
               {(row) => {
+                let element: HTMLDivElement | undefined;
                 const expanded = () => !collapsed().has(row().key);
                 const foldLabel = () =>
                   expanded()
                     ? t('markdownEditor.collapseSection')
                     : t('markdownEditor.expandSection');
                 return (
-                  <div>
+                  <div
+                    ref={(el) => {
+                      element = el;
+                    }}
+                  >
                     <div
                       class="flex items-center gap-1 py-0.5"
                       style={{
@@ -290,7 +308,9 @@ export function BlockOutline(props: {
                           aria-label={t('markdownEditor.outlineActions')}
                           tooltip={t('markdownEditor.outlineActions')}
                           aria-expanded={active() === row().key}
-                          onClick={() => {
+                          onClick={(event) => {
+                            actionsTrigger = event.currentTarget;
+                            actionsRow = element;
                             setLostTarget(false);
                             setActive(
                               active() === row().key ? undefined : row().key
@@ -316,7 +336,7 @@ export function BlockOutline(props: {
                           documentId={props.documentId}
                           allowLinks={props.allowLinks}
                           canEdit={props.canEdit}
-                          onClose={() => setActive(undefined)}
+                          onClose={closeActions}
                           onMissing={() => setLostTarget(true)}
                         />
                       )}

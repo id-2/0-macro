@@ -87,11 +87,21 @@ export function OutlineActions(props: {
     before?: string;
   }>();
   const [copy, setCopy] = createSignal<'copied' | { url: string }>();
+  let editButton: HTMLButtonElement | undefined;
+  let insertButton: HTMLButtonElement | undefined;
   const options = createMemo(() => {
     const row = props.row;
     return props.editor.getEditorState().read(() => $outlineOptions(row));
   });
   const canEdit = () => props.canEdit;
+  function cancelDraft() {
+    const inserting = draft()?.before === undefined;
+    setDraft(undefined);
+    queueMicrotask(() => {
+      const button = inserting ? insertButton : editButton;
+      if (button?.isConnected) button.focus({ preventScroll: true });
+    });
+  }
   function move(direction: OutlineMove) {
     if (
       !applyOutlineChange(props.editor, canEdit, {
@@ -127,6 +137,9 @@ export function OutlineActions(props: {
                 <>
                   <Show when={available().text !== undefined}>
                     <Button
+                      ref={(element) => {
+                        editButton = element;
+                      }}
                       size="icon-md"
                       variant="ghost"
                       aria-label={t('markdownEditor.outlineEdit')}
@@ -140,6 +153,9 @@ export function OutlineActions(props: {
                   </Show>
                   <Show when={available().insert}>
                     <Button
+                      ref={(element) => {
+                        insertButton = element;
+                      }}
                       size="icon-md"
                       variant="ghost"
                       aria-label={t('markdownEditor.outlineInsert')}
@@ -249,7 +265,7 @@ export function OutlineActions(props: {
                 ? t('markdownEditor.outlineInsert')
                 : t('markdownEditor.outlineEdit')
             }
-            onCancel={() => setDraft(undefined)}
+            onCancel={cancelDraft}
             apply={(text) => {
               const row = active.row;
               const applied = applyOutlineChange(

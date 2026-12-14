@@ -19,8 +19,9 @@ import {
   $readProperties,
   $readWorkspace,
   editBlockData,
+  MAX_SAVED_VIEWS,
   type SavedView,
-  type Workspace,
+  validateWorkspace,
 } from './block-data';
 import type { OutlineBlock } from './block-outline';
 import {
@@ -146,6 +147,10 @@ function WorkspacePanel(props: WorkspaceProps) {
       setWarning(t('markdownEditor.wsDuplicate'));
       return;
     }
+    if (action === 'add' && views.length >= MAX_SAVED_VIEWS) {
+      setWarning(t('markdownEditor.wsViewLimit'));
+      return;
+    }
     if (
       action !== 'add' &&
       (index === -1 || JSON.stringify(views[index]) !== JSON.stringify(active))
@@ -157,7 +162,11 @@ function WorkspacePanel(props: WorkspaceProps) {
     if (action === 'add') views.push(view);
     else if (action === 'remove') views.splice(index, 1);
     else views[index] = view;
-    const value: Workspace = { ...current, views };
+    const value = validateWorkspace({ ...current, views });
+    if (!value) {
+      setWarning(t('markdownEditor.wsInvalidView'));
+      return;
+    }
     if (
       !editBlockData(editor, canEdit, {
         kind: 'workspace',
@@ -232,7 +241,12 @@ function WorkspacePanel(props: WorkspaceProps) {
                     >
                       <span class="max-w-44 truncate">{view.name}</span>
                       <Show when={selected()?.name === view.name && changed()}>
-                        <span aria-label={t('markdownEditor.wsDraft')}>•</span>
+                        <span
+                          role="img"
+                          aria-label={t('markdownEditor.wsDraft')}
+                        >
+                          •
+                        </span>
                       </Show>
                     </Button>
                   )}

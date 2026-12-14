@@ -101,6 +101,7 @@ export function BlockCard(
   props: BlockActionProps & {
     handle?: JSX.Element;
     onLocate?: (row: OutlineBlock) => boolean;
+    scrollDetails?: boolean;
   }
 ) {
   return (
@@ -117,34 +118,52 @@ export function BlockCard(
         <EditBlock row={props.row} onEdit={props.onEdit} />
       </div>
       <OpenBlock row={props.row} onOpen={props.onOpen} />
-      <dl class="mt-auto flex flex-col gap-1 overflow-hidden px-2 pb-1 text-xs">
-        <For each={Object.entries(props.row.calculations ?? {})}>
-          {([name, value]) => (
-            <div class="flex min-w-0 gap-2">
-              <dt class="shrink-0 max-w-2/5 truncate text-ink-muted">
-                ƒ {name}
-              </dt>
-              <dd dir="auto" class="truncate">
-                {value == null
-                  ? '—'
-                  : value.toLocaleString(formatLocale(), {
-                      maximumSignificantDigits: 15,
-                    })}
-              </dd>
-            </div>
-          )}
-        </For>
-        <For each={Object.keys(props.row.fields)}>
-          {(name) => (
-            <div class="flex min-w-0 gap-2">
-              <dt class="shrink-0 max-w-2/5 truncate text-ink-muted">{name}</dt>
-              <dd dir="auto" class="truncate">
-                {displayField(props.row, name)}
-              </dd>
-            </div>
-          )}
-        </For>
-      </dl>
+      <Show
+        when={
+          Object.keys(props.row.fields).length ||
+          Object.keys(props.row.calculations ?? {}).length
+        }
+      >
+        <div
+          class="mt-auto min-h-0 overflow-y-auto overscroll-contain px-2 pb-1 text-xs"
+          role={props.scrollDetails ? 'region' : undefined}
+          tabIndex={props.scrollDetails ? 0 : undefined}
+          aria-label={
+            props.scrollDetails ? t('markdownEditor.wsDetails') : undefined
+          }
+        >
+          <dl class="flex flex-col gap-1">
+            <For each={Object.entries(props.row.calculations ?? {})}>
+              {([name, value]) => (
+                <div class="flex min-w-0 shrink-0 gap-2">
+                  <dt class="shrink-0 max-w-2/5 truncate text-ink-muted">
+                    ƒ {name}
+                  </dt>
+                  <dd dir="auto" class="truncate">
+                    {value == null
+                      ? '—'
+                      : value.toLocaleString(formatLocale(), {
+                          maximumSignificantDigits: 15,
+                        })}
+                  </dd>
+                </div>
+              )}
+            </For>
+            <For each={Object.keys(props.row.fields)}>
+              {(name) => (
+                <div class="flex min-w-0 shrink-0 gap-2">
+                  <dt class="shrink-0 max-w-2/5 truncate text-ink-muted">
+                    {name}
+                  </dt>
+                  <dd dir="auto" class="truncate">
+                    {displayField(props.row, name)}
+                  </dd>
+                </div>
+              )}
+            </For>
+          </dl>
+        </div>
+      </Show>
     </Card>
   );
 }

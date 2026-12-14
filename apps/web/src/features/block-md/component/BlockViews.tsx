@@ -333,9 +333,7 @@ export function BlockViews(props: ViewProps) {
           new Set(
             props.rows.flatMap((row) =>
               Object.entries(row.fieldTypes ?? {})
-                .filter(
-                  ([name, type]) => type === 'number' && !/[{}]/.test(name)
-                )
+                .filter(([, type]) => type === 'number')
                 .map(([name]) => name)
             )
           )
@@ -411,6 +409,7 @@ export function BlockViews(props: ViewProps) {
         when={!active()}
         fallback={
           <BlockRuleEditor
+            rows={props.rows}
             fields={fields()}
             numbers={numbers()}
             dates={dates()}

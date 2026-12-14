@@ -173,23 +173,42 @@ type ReaderProps = {
 function phraseRange(block: HTMLElement, item: NoteRow) {
   const phrase = item.phrase;
   if (!phrase || !item.entry.anchor) return;
-  const text = block.textContent;
-  if (!text || locatePhrase(text, item.entry.anchor)?.start !== phrase.start)
-    return;
   const walker = block.ownerDocument.createTreeWalker(
     block,
-    NodeFilter.SHOW_TEXT
+    NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+    {
+      acceptNode(node) {
+        // The source preview excludes nested lists. Exclude those same direct
+        // children from offsets. A spanning DOM Range is checked below too.
+        if (
+          node.parentNode === block &&
+          (node.nodeName === 'UL' || node.nodeName === 'OL')
+        )
+          return NodeFilter.FILTER_REJECT;
+        return node.nodeType === Node.TEXT_NODE
+          ? NodeFilter.FILTER_ACCEPT
+          : NodeFilter.FILTER_SKIP;
+      },
+    }
   );
+  const nodes: Node[] = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode())
+    nodes.push(node);
+  const text = nodes.map((node) => node.textContent ?? '').join('');
+  if (!text || locatePhrase(text, item.entry.anchor)?.start !== phrase.start)
+    return;
   let offset = 0;
   const end = phrase.start + phrase.phrase.length;
   const range = block.ownerDocument.createRange();
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+  for (const node of nodes) {
     const next = offset + (node.textContent?.length ?? 0);
     if (offset <= phrase.start && phrase.start < next)
       range.setStart(node, phrase.start - offset);
     if (end <= next) {
       range.setEnd(node, end - offset);
-      return range;
+      // A single DOM Range cannot skip a list between two text nodes. Fall
+      // back to the block instead of highlighting another item's content.
+      return range.toString() === phrase.phrase ? range : undefined;
     }
     offset = next;
   }

@@ -118,6 +118,7 @@ function BoardCard(props: {
     >
       <BlockCard
         row={props.row}
+        scrollDetails
         onEdit={props.onEdit}
         onOpen={props.onOpen}
         onLocate={props.onLocate}
