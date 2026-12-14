@@ -28,8 +28,12 @@ import {
   type SerializedEditorState,
   TextNode,
 } from 'lexical';
-import { LoroMap, LoroMovableList } from 'loro-crdt';
+import { LoroDoc, LoroMap, LoroMovableList, LoroText } from 'loro-crdt';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  observeListEdits,
+  type RecoveredListEdit,
+} from './collaboration/list-edit-recovery';
 import { $reconcileLexicalState } from './collaboration/reconcile';
 import { documentMetadataPlugin } from './plugins/document-metadata/documentMetadataPlugin';
 import { loroSyncState, recordChangedBlocks } from './utils';
@@ -665,5 +669,211 @@ describe('canvas card viewport serialization', () => {
       { previewData: canvas.previewData, previewBox: ['100%', '400px'] },
       { previewData: secondView, previewBox: ['100%', '500px'] },
     ]);
+  });
+});
+
+describe('concurrent list text recovery', () => {
+  it.each([
+    { change: 'concurrent', incoming: 'draft', notify: true },
+    { change: 'concurrent', incoming: '', notify: true },
+    { change: 'concurrent', incoming: 'draft!', notify: false },
+    { change: 'sequential', incoming: 'revised', notify: false },
+    { change: 'other item', incoming: 'draft', notify: false },
+    { change: 'duplicate', incoming: 'draft', notify: false },
+    { change: 'deleted', incoming: '', notify: false },
+    { change: 'multiple', incoming: 'draft', notify: true },
+    { change: 'format', incoming: 'revised', notify: false },
+    { change: 'link', incoming: 'draft', notify: true },
+    { change: 'comment-mark', incoming: 'draft', notify: true },
+  ])(
+    'handles $change replacement with "$incoming"',
+    async ({ change, incoming, notify }) => {
+      const author = new LoroDoc();
+      const items = author.getMovableList('items');
+      function addItem(list: LoroMovableList, id: string, value: string) {
+        const item = list.insertContainer(0, new LoroMap());
+        item.set('type', 'listitem');
+        item.setContainer('$', new LoroMap()).set('id', id);
+        let parent = item;
+        if (change === 'link' || change === 'comment-mark') {
+          parent = item
+            .setContainer('children', new LoroMovableList())
+            .insertContainer(0, new LoroMap());
+          parent.set('type', change);
+        }
+        const leaf = parent
+          .setContainer('children', new LoroMovableList())
+          .insertContainer(0, new LoroMap());
+        leaf.set('type', 'text');
+        leaf.setContainer('$', new LoroMap()).set('id', 'leaf');
+        const text = leaf.setContainer('text', new LoroText());
+        if (value) text.insert(0, value);
+        return text;
+      }
+      const original = addItem(items, 'item', 'draft');
+      const second =
+        change === 'multiple' ? addItem(items, 'second', 'other') : undefined;
+      author.commit();
+      const mover = author.fork();
+      const notices: RecoveredListEdit[] = [];
+      const stop = observeListEdits(author, (edits) => {
+        notices.push(...edits);
+      });
+      cleanups.push(() => {
+        stop();
+        author.free();
+        mover.free();
+      });
+
+      if (change === 'format') {
+        author.configTextStyle({ bold: { expand: 'after' } });
+        original.mark({ start: 0, end: 3 }, 'bold', true);
+      } else original.insert(5, '!');
+      second?.insert(5, '?');
+      author.commit({ origin: 'to-loro' });
+      await Promise.resolve();
+      if (change === 'sequential')
+        mover.import(author.export({ mode: 'update' }));
+      mover.getMovableList('items').delete(0, second ? 2 : 1);
+      const destination = mover.getMovableList('destination');
+      if (change !== 'deleted') {
+        addItem(
+          destination,
+          change === 'other item' ? 'other' : 'item',
+          incoming
+        );
+        if (second) addItem(destination, 'second', 'other');
+        if (change === 'duplicate') addItem(destination, 'item', incoming);
+      }
+      const packet = mover.export({ mode: 'update' });
+      const control = author.fork();
+      control.import(packet);
+      author.import(packet);
+      author.import(packet);
+      await Promise.resolve();
+      const expected = notify ? [{ local: 'draft!', incoming }] : [];
+      if (second) expected.push({ local: 'other?', incoming: 'other' });
+      expect(notices).toHaveLength(expected.length);
+      expect(notices).toEqual(expect.arrayContaining(expected));
+      expect(author.toJSON()).toEqual(control.toJSON());
+      expect(author.frontiers()).toEqual(control.frontiers());
+      control.free();
+    }
+  );
+});
+
+describe('replaying a local insertion in a moved list item', () => {
+  it.each([
+    'move',
+    'revoked',
+    'detached',
+    'same parent',
+    'changed target',
+    'edited after import',
+    'edited then reverted',
+    'duplicate id',
+    'changed format',
+    'local replacement',
+    'third writer',
+    'dismissed session',
+  ])('checks both histories and the live session for %s', async (scenario) => {
+    const author = new LoroDoc();
+    const lists = author
+      .getMap('root')
+      .setContainer('children', new LoroMovableList());
+    function addList(id: string) {
+      const list = lists.insertContainer(lists.length, new LoroMap());
+      list.set('type', 'list');
+      list.setContainer('$', new LoroMap()).set('id', id);
+      list.setContainer('children', new LoroMovableList());
+    }
+    function addItem(doc: LoroDoc, index: number, value: string) {
+      const list = doc.getByPath(`root/children/${index}/children`);
+      if (!(list instanceof LoroMovableList)) throw new Error('Missing list');
+      const item = list.insertContainer(0, new LoroMap());
+      item.set('type', 'listitem');
+      item.setContainer('$', new LoroMap()).set('id', 'item');
+      const leaf = item
+        .setContainer('children', new LoroMovableList())
+        .insertContainer(0, new LoroMap());
+      leaf.set('type', 'text');
+      leaf.setContainer('$', new LoroMap()).set('id', 'leaf');
+      const text = leaf.setContainer('text', new LoroText());
+      text.insert(0, value);
+      return { leaf, text };
+    }
+    addList('left');
+    addList('right');
+    const { text } = addItem(author, 0, 'A😀Z');
+    if (scenario === 'duplicate id') addItem(author, 0, 'unrelated');
+    author.commit();
+    const mover = author.fork();
+    const notices: RecoveredListEdit[] = [];
+    let canEdit = true;
+    const stop = observeListEdits(
+      author,
+      (entries) => notices.push(...entries),
+      () => canEdit
+    );
+    cleanups.push(() => {
+      stop();
+      author.free();
+      mover.free();
+    });
+
+    if (scenario === 'local replacement') text.delete(3, 1);
+    text.insert(3, 'мир');
+    author.commit({ origin: 'to-loro' });
+    await Promise.resolve();
+    const left = mover.getByPath('root/children/0/children');
+    if (!(left instanceof LoroMovableList)) throw new Error('Missing old path');
+    left.delete(0, left.length);
+    const target = addItem(
+      mover,
+      scenario === 'same parent' ? 0 : 1,
+      scenario === 'changed target' ? 'new' : 'A😀Z'
+    );
+    if (scenario === 'changed format') target.leaf.set('format', 1);
+    mover.commit();
+    if (scenario === 'edited then reverted') {
+      target.text.insert(0, 'x');
+      mover.commit();
+      target.text.delete(0, 1);
+      mover.commit();
+    }
+    if (scenario === 'third writer') {
+      const third = mover.fork();
+      third.getText(target.text.id).insert(0, 'x');
+      third.commit();
+      mover.import(third.export({ mode: 'update' }));
+      third.free();
+    }
+    const packet = mover.export({ mode: 'update' });
+    author.import(packet);
+    author.import(packet);
+    if (scenario === 'edited after import') {
+      author.getText(target.text.id).insert(0, 'x');
+      author.commit();
+    }
+    if (scenario === 'revoked') canEdit = false;
+    if (scenario === 'dismissed session') stop();
+    if (scenario === 'detached') author.detach();
+    const imported = author.frontiers();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const replays = scenario === 'move';
+    const visible = author.getText(target.text.id).toString();
+    let expected = target.text.toString();
+    if (replays) expected = 'A😀мирZ';
+    if (scenario === 'edited after import') expected = 'xA😀Z';
+    expect(visible).toBe(expected);
+    expect(author.cmpFrontiers(author.frontiers(), imported)).toBe(
+      replays ? 1 : 0
+    );
+    const manual = !replays && scenario !== 'dismissed session';
+    expect(notices.map((notice) => notice.local)).toEqual(
+      manual ? [text.toString()] : []
+    );
   });
 });

@@ -22,6 +22,7 @@ import type {
 } from '../comments/commentType';
 
 type MdData = {
+  outlineOpen?: boolean;
   editor?: LexicalEditor;
   /** Durable nodeId <-> nodeKey mapping for the main editor (from the nodeId plugin). */
   mapping?: NodeIdMappings;

@@ -1,8 +1,79 @@
-import { LoroDoc } from 'loro-crdt';
+import { LoroDoc, LoroMap } from 'loro-crdt';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Mirror, SyncDirection } from '../../src/core/mirror';
 import { valueIsContainer, valueIsContainerOfType } from '../../src/core/utils';
 import { schema } from '../../src/schema';
+
+describe('concurrent initialization of an optional map', () => {
+  const shape = schema({
+    root: schema.LoroMap({
+      metadata: schema.LoroMap({}, { required: false, mergeable: true }),
+    }),
+  });
+
+  it('keeps both peers’ first edits to different keys, including after reopening', () => {
+    const first = new LoroDoc();
+    const second = first.fork();
+    const left = new Mirror({ doc: first, schema: shape });
+    const right = new Mirror({ doc: second, schema: shape });
+    left.setState({ root: { metadata: { note: 'a' } } });
+    right.setState({ root: { metadata: { link: 'b' } } });
+    const a = first.export({ mode: 'update' });
+    const b = second.export({ mode: 'update' });
+    first.import(b);
+    second.import(a);
+    const expected = { root: { metadata: { note: 'a', link: 'b' } } };
+    expect(left.syncFromLoro()).toEqual(expected);
+    expect(right.syncFromLoro()).toEqual(expected);
+    const reopened = LoroDoc.fromSnapshot(first.export({ mode: 'snapshot' }));
+    expect(reopened.toJSON()).toEqual(expected);
+    left.dispose();
+    right.dispose();
+  });
+
+  it('keeps a concurrent new field when deleting the last field', () => {
+    const first = new LoroDoc();
+    const left = new Mirror({ doc: first, schema: shape });
+    left.setState({ root: { metadata: { note: 'old' } } });
+    const second = first.fork();
+    const right = new Mirror({ doc: second, schema: shape });
+    left.setState({ root: { metadata: {} } });
+    right.setState({ root: { metadata: { note: 'old', link: 'new' } } });
+    const a = first.export({ mode: 'update' });
+    first.import(second.export({ mode: 'update' }));
+    second.import(a);
+    const expected = { root: { metadata: { link: 'new' } } };
+    expect(left.syncFromLoro()).toEqual(expected);
+    expect(right.syncFromLoro()).toEqual(expected);
+    left.dispose();
+    right.dispose();
+  });
+
+  it('edits a preexisting regular map in place', () => {
+    const doc = new LoroDoc();
+    const parent = doc.getMap('root');
+    const existing = parent.setContainer('metadata', new LoroMap());
+    existing.set('note', 'a');
+    doc.commit();
+    const mirror = new Mirror({ doc, schema: shape });
+    mirror.setState({ root: { metadata: { note: 'a', link: 'b' } } });
+    expect(existing.get('link')).toBe('b');
+    expect(parent.toJSON()).toEqual({ metadata: { note: 'a', link: 'b' } });
+    mirror.dispose();
+  });
+
+  it('does not revive prior fields when a deleted map is created again', () => {
+    const doc = new LoroDoc();
+    const mirror = new Mirror({ doc, schema: shape });
+    mirror.setState({ root: { metadata: { note: 'a' } } });
+    doc.getMap('root').delete('metadata');
+    doc.commit();
+    mirror.syncFromLoro();
+    mirror.setState({ root: { metadata: { link: 'b' } } });
+    expect(doc.getMap('root').toJSON()).toEqual({ metadata: { link: 'b' } });
+    mirror.dispose();
+  });
+});
 
 describe('Mirror - State Consistency', () => {
   let doc: LoroDoc;

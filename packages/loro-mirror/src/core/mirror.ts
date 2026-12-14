@@ -721,6 +721,23 @@ export class Mirror<S extends SchemaType> {
     key: string,
     value: any
   ) {
+    // Two peers can initialize an absent child at the same time. Creating
+    // independent maps would hide one whole branch behind the parent's LWW
+    // register. Existing regular maps retain their original identity.
+    if (
+      schema?.type === 'loro-map' &&
+      schema.options.mergeable &&
+      typeof map.ensureMergeableMap === 'function' &&
+      map.get(key) === undefined
+    ) {
+      const child = map.ensureMergeableMap(key);
+      // Reopening a deleted mergeable slot reveals its previous contents.
+      // A fresh insert must not resurrect fields from the deleted child.
+      if (child.size > 0) child.clear();
+      this.containerRegistry.register(child.id, schema);
+      this.initializeContainer(child, 'Map', schema, value);
+      return;
+    }
     const [detachedContainer, containerType] = this.createContainerFromSchema(
       schema,
       value

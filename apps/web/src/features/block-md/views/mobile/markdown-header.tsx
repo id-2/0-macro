@@ -38,6 +38,7 @@ export function mobileMarkdownHeaderMenu(
   return [
     ...(isMobile() ? [] : [actions.history, actions.wideMode]),
     ...(timer ? [timer] : []),
+    actions.blockOutline,
     actions.askMacro,
     actions.codeActions,
     actions.share,

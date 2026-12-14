@@ -1,0 +1,266 @@
+import {
+  $writeRecords,
+  readRecords,
+} from '@core/component/LexicalMarkdown/collaboration/workspace-state';
+import {
+  $getNodeByKey,
+  $getRoot,
+  $getState,
+  $setState,
+  createState,
+  HISTORY_PUSH_TAG,
+  type LexicalEditor,
+  SKIP_DOM_SELECTION_TAG,
+  SKIP_SCROLL_INTO_VIEW_TAG,
+} from 'lexical';
+import { z } from 'zod';
+import { $applyNote, type NoteChange } from './block-notes';
+import { $isOutlineTarget, type OutlineBlock } from './block-outline';
+import { $changeReference, type ReferenceChange } from './block-references';
+import { rulesSchema } from './block-rules';
+import type { BlockViewRow, CardPosition } from './block-views';
+
+const name = z.string().trim().min(1).max(80);
+const column = z.strictObject({
+  name,
+  type: z.enum(['text', 'number', 'date', 'checkbox']),
+});
+const field = column.extend({ value: z.string().max(2048) });
+const metadata = z.strictObject({
+  tags: z.array(name).max(32),
+  fields: z.array(field).max(64),
+});
+const saved = z.strictObject({
+  name,
+  config: z.strictObject({
+    layout: z.enum(['table', 'gallery', 'board']),
+    query: z.string().max(1024),
+    tag: z.string().max(80),
+    group: z.string().max(96),
+    sort: z.string().max(96),
+    descending: z.boolean(),
+    rules: rulesSchema.optional(),
+  }),
+});
+// Independent additions can cross the authoring limit after synchronization.
+// Keep the merged set readable and allow it to shrink back below the limit.
+const workspace = z.strictObject({
+  views: z.array(saved),
+  templates: z.array(
+    z.strictObject({ tag: name, columns: z.array(column).max(64) })
+  ),
+});
+const coordinate = z.number().int().min(0).max(1_000_000);
+const position = z.strictObject({ x: coordinate, y: coordinate });
+export type BlockData = z.infer<typeof metadata>;
+export type Field = z.infer<typeof field>;
+export type Workspace = z.infer<typeof workspace>;
+export type SavedView = z.infer<typeof saved>;
+
+function parseJson<T>(raw: unknown, schema: z.ZodType<T>): T | undefined {
+  if (typeof raw !== 'string') return;
+  try {
+    return schema.safeParse(JSON.parse(raw)).data;
+  } catch {
+    return;
+  }
+}
+
+const location = createState('blockPosition', {
+  parse: (value) => (typeof value === 'string' ? value : ''),
+});
+
+export function $readWorkspace(): Workspace | undefined {
+  const bag = $getRoot().exportJSON().$ ?? {};
+  return workspace.safeParse({
+    views: readRecords(bag, 'blockView'),
+    templates: readRecords(bag, 'blockTemplate'),
+  }).data;
+}
+
+export function $readProperties(row: OutlineBlock): BlockData | undefined {
+  const node = $getNodeByKey(row.key);
+  if (!node || !$isOutlineTarget(row)) return;
+  const bag = node.exportJSON().$ ?? {};
+  return metadata.safeParse({
+    tags: readRecords(bag, 'blockTag'),
+    fields: readRecords(bag, 'blockField'),
+  }).data;
+}
+
+export function $projectRow(row: OutlineBlock): BlockViewRow {
+  const node = $getNodeByKey(row.key);
+  const data = $readProperties(row);
+  return {
+    ...row,
+    tags: data?.tags ?? [],
+    fieldTypes: Object.fromEntries(
+      data?.fields.map((f) => [f.name, f.type]) ?? []
+    ),
+    fields: Object.fromEntries(
+      data?.fields.map((f) => [f.name, f.value]) ?? []
+    ),
+    position: node ? parseJson($getState(node, location), position) : undefined,
+  };
+}
+
+export function splitTags(value: string) {
+  return [
+    ...new Set(
+      value
+        .split(/[,，\n]/)
+        .map((v) => v.trim().replace(/^#+/, '').trim())
+        .filter(Boolean)
+    ),
+  ];
+}
+
+export function withTemplates(
+  data: BlockData,
+  templates: Workspace['templates']
+) {
+  const fields = new Map(data.fields.map((f) => [f.name, f]));
+  const added: Field[] = [];
+  for (const tag of data.tags) {
+    const template = templates.find((t) => t.tag === tag);
+    for (const col of template?.columns ?? []) {
+      if (fields.has(col.name)) continue;
+      const item = { ...col, value: '' };
+      fields.set(item.name, item);
+      added.push(item);
+    }
+  }
+  return { ...data, fields: [...data.fields, ...added] };
+}
+
+function validField(f: Field) {
+  if (f.value === '') return true;
+  if (f.type === 'checkbox') return f.value === 'true' || f.value === 'false';
+  if (f.type === 'number')
+    return (
+      /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(f.value) &&
+      Number.isFinite(Number(f.value))
+    );
+  if (f.type !== 'date') return true;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.value)) return false;
+  const d = new Date(f.value);
+  return (
+    Number.isFinite(d.valueOf()) && d.toISOString().slice(0, 10) === f.value
+  );
+}
+
+export function validateBlockData(data: BlockData) {
+  const parsed = metadata.safeParse(data).data;
+  if (!parsed || !parsed.fields.every(validField)) return;
+  const unique = new Set(parsed.fields.map((f) => f.name));
+  if (
+    unique.size !== parsed.fields.length ||
+    new Set(parsed.tags).size !== parsed.tags.length
+  )
+    return;
+  return parsed;
+}
+
+type Change =
+  | { kind: 'note'; change: NoteChange }
+  | ReferenceChange
+  | { kind: 'workspace'; before: Workspace; value: Workspace }
+  | {
+      kind: 'properties';
+      row: OutlineBlock;
+      before: BlockData;
+      value: BlockData;
+      template?: Workspace;
+    }
+  | { kind: 'move'; row: BlockViewRow; value: CardPosition };
+
+function $changeWorkspace(before: Workspace, value: Workspace) {
+  const current = $readWorkspace();
+  const checked = workspace.safeParse(value).data;
+  if (
+    !current ||
+    !checked ||
+    checked.views.length > Math.max(64, current.views.length) ||
+    checked.templates.length > Math.max(128, current.templates.length) ||
+    JSON.stringify(before) !== JSON.stringify(current)
+  )
+    return false;
+  if (new Set(checked.views.map((v) => v.name)).size !== checked.views.length)
+    return false;
+  $writeRecords($getRoot(), 'blockView', checked.views, (v) => v.name);
+  $writeRecords($getRoot(), 'blockTemplate', checked.templates, (t) => t.tag);
+  return true;
+}
+
+function $changeProperties(change: Extract<Change, { kind: 'properties' }>) {
+  const { row, before, value, template } = change;
+  const node = $getNodeByKey(row.key);
+  const parsed = validateBlockData(value);
+  if (
+    !node ||
+    !parsed ||
+    JSON.stringify(before) !== JSON.stringify($readProperties(row))
+  )
+    return false;
+  if (template) {
+    const tag = parsed.tags[0];
+    if (!tag) return false;
+    const columns = parsed.fields.map(({ name, type }) => ({ name, type }));
+    const templates = template.templates.slice();
+    const index = templates.findIndex((t) => t.tag === tag);
+    if (index >= 0) {
+      if (columns.length) templates[index] = { tag, columns };
+      else templates.splice(index, 1);
+    } else if (columns.length) templates.push({ tag, columns });
+    if (!$changeWorkspace(template, { ...template, templates })) return false;
+  }
+  $writeRecords(node, 'blockTag', parsed.tags, (tag) => tag);
+  $writeRecords(node, 'blockField', parsed.fields, (f) => f.name);
+  return true;
+}
+
+function $apply(change: Change) {
+  if (change.kind === 'note') return $applyNote(change.change);
+  if (change.kind === 'workspace')
+    return $changeWorkspace(change.before, change.value);
+  if (change.kind === 'link' || change.kind === 'unlink')
+    return $changeReference(change);
+  const { row } = change;
+  if (!row.id || !$isOutlineTarget(row)) return false;
+  if (change.kind === 'properties') return $changeProperties(change);
+  const node = $getNodeByKey(row.key);
+  const point = position.safeParse(change.value).data;
+  if (!node || !point) return false;
+  const old = parseJson($getState(node, location), position);
+  if (old?.x !== change.row.position?.x || old?.y !== change.row.position?.y)
+    return false;
+  $setState(node, location, JSON.stringify(point));
+  return true;
+}
+
+export function editBlockData(
+  editor: LexicalEditor,
+  canEdit: () => boolean,
+  change: Change
+) {
+  const allowed = () =>
+    editor.isEditable() &&
+    canEdit() &&
+    editor.getRootElement()?.getAttribute('aria-readonly') !== 'true';
+  if (!allowed()) return false;
+  let success = false;
+  editor.update(
+    () => {
+      if (allowed()) success = $apply(change);
+    },
+    {
+      discrete: true,
+      tag: [
+        SKIP_DOM_SELECTION_TAG,
+        HISTORY_PUSH_TAG,
+        SKIP_SCROLL_INTO_VIEW_TAG,
+      ],
+    }
+  );
+  return success;
+}
