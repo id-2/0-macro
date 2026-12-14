@@ -9,10 +9,18 @@ import {
   useSetAvailabilityCalendarMutation,
 } from '@queries/calendar/availability';
 import { useEmailLinksQuery } from '@queries/email/link';
-import { createMemo, createSignal, Suspense } from 'solid-js';
+import { ToggleSwitch } from '@ui';
+import { createMemo, createSignal, Show, Suspense } from 'solid-js';
 import { CalendarTeamSettings } from '../calendar-team/calendar-team';
 import { CalendarTimeZoneSettings } from '../calendar-time-zone/time-zone-settings';
-import { SettingsPage } from '../settings/primitives';
+import { SettingsSelect } from '../settings/components/settings-select';
+import {
+  SettingsCard,
+  SettingsPage,
+  SettingsRow,
+  SettingsSection,
+} from '../settings/primitives';
+import { workingHoursTimeOptions } from './utils/working-hours';
 import {
   type ConnectedCalendarAccount,
   ConnectedCalendars,
@@ -186,6 +194,75 @@ export function CalendarConnectionSettings() {
   );
 }
 
+function CalendarDisplaySettingsSection() {
+  const [preferences, setPreferences] = useCalendarPreferences();
+  const timeOptions = createMemo(() =>
+    workingHoursTimeOptions(preferences.timeFormat)
+  );
+  return (
+    <SettingsSection
+      title={t('calendar.settingsDisplay')}
+      target="Schedule display"
+      description={t('calendar.settingsDisplayDescription')}
+    >
+      <SettingsCard>
+        <SettingsRow
+          label={t('calendar.highlightWeekends')}
+          target="Highlight weekends"
+          description={t('calendar.highlightWeekendsDescription')}
+        >
+          <ToggleSwitch
+            size="md"
+            label={t('calendar.highlightWeekends')}
+            labelClass="sr-only"
+            checked={preferences.highlightWeekends}
+            onChange={(checked) => setPreferences('highlightWeekends', checked)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          label={t('calendar.showWorkingHours')}
+          target="Show working hours"
+          description={t('calendar.showWorkingHoursDescription')}
+        >
+          <ToggleSwitch
+            size="md"
+            label={t('calendar.showWorkingHours')}
+            labelClass="sr-only"
+            checked={preferences.showWorkingHours}
+            onChange={(checked) => setPreferences('showWorkingHours', checked)}
+          />
+        </SettingsRow>
+        <Show when={preferences.showWorkingHours}>
+          <SettingsRow
+            label={t('calendar.workingHoursStart')}
+            target="Workday starts"
+          >
+            <SettingsSelect
+              label={t('calendar.workingHoursStart')}
+              class="w-32 shrink-0"
+              options={timeOptions()}
+              value={preferences.workingHoursStart}
+              onChange={(value) => setPreferences('workingHoursStart', value)}
+            />
+          </SettingsRow>
+          <SettingsRow
+            label={t('calendar.workingHoursEnd')}
+            target="Workday ends"
+          >
+            <SettingsSelect
+              label={t('calendar.workingHoursEnd')}
+              class="w-32 shrink-0"
+              options={timeOptions()}
+              value={preferences.workingHoursEnd}
+              onChange={(value) => setPreferences('workingHoursEnd', value)}
+            />
+          </SettingsRow>
+        </Show>
+      </SettingsCard>
+    </SettingsSection>
+  );
+}
+
 export function CalendarSettings() {
   return (
     <SettingsPage
@@ -193,6 +270,7 @@ export function CalendarSettings() {
       description={t('calendar.settingsPageDescription')}
     >
       <CalendarConnectionSettings />
+      <CalendarDisplaySettingsSection />
       <CalendarTimeZoneSettings />
       <NextMeetingCountdownSetting />
       <CalendarTeamSettings />

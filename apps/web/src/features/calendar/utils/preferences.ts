@@ -14,6 +14,13 @@ import type {
   CalendarWeekStart,
 } from '../types';
 import { getDefaultCalendarTimeFormat } from './time-format';
+import {
+  DEFAULT_WORKING_DAYS,
+  DEFAULT_WORKING_HOURS_END,
+  DEFAULT_WORKING_HOURS_START,
+  isValidWorkingTime,
+  normalizeWorkingDays,
+} from './working-hours';
 
 interface CalendarPreferences {
   periodView: CalendarPeriodView;
@@ -22,6 +29,11 @@ interface CalendarPreferences {
   sourceColors: Record<string, string | undefined>;
   accountColors: Record<string, string | undefined>;
   showWeekends: boolean;
+  highlightWeekends: boolean;
+  showWorkingHours: boolean;
+  workingHoursStart: string;
+  workingHoursEnd: string;
+  workingDays: number[];
   weekStartsOn: CalendarWeekStart;
   timeFormat: CalendarTimeFormat;
   showNextMeetingBadge: boolean;
@@ -40,6 +52,11 @@ export const useCalendarPreferences = createSharedRoot(() => {
     sourceColors: {},
     accountColors: {},
     showWeekends: true,
+    highlightWeekends: true,
+    showWorkingHours: true,
+    workingHoursStart: DEFAULT_WORKING_HOURS_START,
+    workingHoursEnd: DEFAULT_WORKING_HOURS_END,
+    workingDays: [...DEFAULT_WORKING_DAYS],
     weekStartsOn: 1,
     timeFormat: getDefaultCalendarTimeFormat(),
     showNextMeetingBadge: true,
@@ -49,10 +66,28 @@ export const useCalendarPreferences = createSharedRoot(() => {
     createStore<CalendarPreferences>(defaultPreferences),
     {
       name: CALENDAR_PREFERENCES_KEY,
-      deserialize: (value) => ({
-        ...defaultPreferences,
-        ...(JSON.parse(value) as Partial<CalendarPreferences>),
-      }),
+      deserialize: (value) => {
+        const parsed = JSON.parse(value) as Partial<CalendarPreferences>;
+        return {
+          ...defaultPreferences,
+          ...parsed,
+          highlightWeekends:
+            typeof parsed.highlightWeekends === 'boolean'
+              ? parsed.highlightWeekends
+              : defaultPreferences.highlightWeekends,
+          showWorkingHours:
+            typeof parsed.showWorkingHours === 'boolean'
+              ? parsed.showWorkingHours
+              : defaultPreferences.showWorkingHours,
+          workingHoursStart: isValidWorkingTime(parsed.workingHoursStart)
+            ? parsed.workingHoursStart
+            : defaultPreferences.workingHoursStart,
+          workingHoursEnd: isValidWorkingTime(parsed.workingHoursEnd)
+            ? parsed.workingHoursEnd
+            : defaultPreferences.workingHoursEnd,
+          workingDays: normalizeWorkingDays(parsed.workingDays),
+        };
+      },
     }
   );
   return [preferences, setPreferences] as const;

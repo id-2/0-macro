@@ -10,7 +10,7 @@ import {
   waitFor,
 } from '@solidjs/testing-library';
 import { QueryClient, QueryClientProvider } from '@tanstack/solid-query';
-import { createSignal } from 'solid-js';
+import { createRoot, createSignal } from 'solid-js';
 import {
   afterAll,
   afterEach,
@@ -60,6 +60,7 @@ installMatchMedia();
 const { UserContextProvider } = await import('@core/context/user');
 const { CalendarSettingsDropdown } = await import('./CalendarSettingsDropdown');
 const { TurnOffCalendarDialog } = await import('./TurnOffCalendarDialog');
+const { useCalendarPreferences } = await import('../utils/preferences');
 
 function setPhoneMode(phone: boolean) {
   coarsePointer = phone;
@@ -80,13 +81,19 @@ const CONNECTED_ACCOUNT: CalendarAccount = {
   stoppedSyncing: false,
 };
 
-function renderSettingsMenu() {
+function renderSettingsMenu(
+  overrides?: Partial<CalendarSettingsMenuControls>
+) {
   const [turnOffTarget, setTurnOffTarget] =
     createSignal<TurnOffCalendarTarget | null>(null);
   const controls: CalendarSettingsMenuControls = {
     calendarView: {
       displaySettings: {
         showWeekends: true,
+        highlightWeekends: true,
+        showWorkingHours: true,
+        workingHoursStart: '09:00',
+        workingHoursEnd: '18:00',
         weekStartsOn: 0,
         timeFormat: '12-hour',
       },
@@ -94,8 +101,13 @@ function renderSettingsMenu() {
     weekStartLabel: () => 'Sunday',
     timeFormatLabel: () => '12-hour',
     changeShowWeekends: vi.fn(),
+    changeHighlightWeekends: vi.fn(),
+    changeShowWorkingHours: vi.fn(),
+    changeWorkingHoursStart: vi.fn(),
+    changeWorkingHoursEnd: vi.fn(),
     changeWeekStartsOn: vi.fn(),
     changeTimeFormat: vi.fn(),
+    printSchedule: vi.fn(),
     accounts: () => [CONNECTED_ACCOUNT],
     runAccountAction: (account) => {
       if (account.action === 'turnOff') {
@@ -108,6 +120,7 @@ function renderSettingsMenu() {
     connectAnotherAccount: vi.fn(),
     turnOffTarget,
     clearTurnOffTarget: () => setTurnOffTarget(null),
+    ...overrides,
   };
 
   const queryClient = new QueryClient();
@@ -121,6 +134,7 @@ function renderSettingsMenu() {
   ));
 
   return {
+    controls,
     trigger: () => screen.getByRole('button', { name: 'Calendar settings' }),
   };
 }
@@ -293,5 +307,53 @@ describe('CalendarSettingsDropdown turn-off confirmation focus', () => {
     fireEvent.click(cancelButton);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(document.activeElement).toBe(disconnect));
+  });
+});
+
+describe('CalendarSettingsDropdown display and print controls', () => {
+  it('defaults calendar preferences to Monday week start, weekend tinting, and 09:00-18:00 working hours', () => {
+    localStorage.clear();
+    createRoot((dispose) => {
+      const [preferences] = useCalendarPreferences();
+      expect(preferences.weekStartsOn).toBe(1);
+      expect(preferences.highlightWeekends).toBe(true);
+      expect(preferences.showWorkingHours).toBe(true);
+      expect(preferences.workingHoursStart).toBe('09:00');
+      expect(preferences.workingHoursEnd).toBe('18:00');
+      expect(preferences.workingDays).toEqual([1, 2, 3, 4, 5]);
+      dispose();
+    });
+  });
+
+  it('toggles weekend highlighting, working hours, and invokes Print / PDF', async () => {
+    setPhoneMode(false);
+    const { trigger, controls } = renderSettingsMenu();
+    const button = trigger();
+    button.focus();
+    fireEvent.keyDown(button, { key: 'Enter' });
+
+    const highlightToggle = await screen.findByRole('menuitemcheckbox', {
+      name: 'Highlight weekends',
+    });
+    const workingHoursToggle = await screen.findByRole('menuitemcheckbox', {
+      name: 'Show working hours',
+    });
+    expect(highlightToggle.getAttribute('aria-checked')).toBe('true');
+    expect(workingHoursToggle.getAttribute('aria-checked')).toBe('true');
+
+    highlightToggle.focus();
+    fireEvent.keyDown(highlightToggle, { key: 'Enter' });
+    expect(controls.changeHighlightWeekends).toHaveBeenCalledWith(false);
+
+    workingHoursToggle.focus();
+    fireEvent.keyDown(workingHoursToggle, { key: 'Enter' });
+    expect(controls.changeShowWorkingHours).toHaveBeenCalledWith(false);
+
+    const printItem = await screen.findByRole('menuitem', {
+      name: 'Print / PDF',
+    });
+    printItem.focus();
+    fireEvent.keyDown(printItem, { key: 'Enter' });
+    expect(controls.printSchedule).toHaveBeenCalledTimes(1);
   });
 });

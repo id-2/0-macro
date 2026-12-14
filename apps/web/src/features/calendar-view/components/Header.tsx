@@ -41,6 +41,7 @@ import CalendarBlankIcon from '@icon/system/regular/calendar-blank.svg';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import CaretLeftIcon from '@icon/system/regular/caret-left.svg';
 import CaretRightIcon from '@icon/system/regular/caret-right.svg';
+import PrinterIcon from '@icon/system/regular/printer.svg';
 import SearchIcon from '@icon/system/regular/magnifying-glass.svg';
 import { createElementSize } from '@solid-primitives/resize-observer';
 import { Button, ButtonGroup, cn } from '@ui';
@@ -465,6 +466,16 @@ export function Header(props: {
                   onChange={navigation.changeView}
                 />
               </Show>
+              <Button
+                aria-label={t('calendar.printSchedule')}
+                tooltip={{ content: t('calendar.printSchedule') }}
+                variant="ghost"
+                size="icon-md"
+                class="border-transparent bg-transparent"
+                onClick={() => window.print()}
+              >
+                <PrinterIcon class="size-4" />
+              </Button>
               {headerCreateMenu()}
             </div>
             <Show when={searchEnabled()}>

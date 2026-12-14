@@ -1302,3 +1302,53 @@ html[data-touch-device="true"] .calendar-view-content {
 		transition: none;
 	}
 }
+
+.calendar-view[data-highlight-weekends="true"] .fc .fc-day-sat,
+.calendar-view[data-highlight-weekends="true"] .fc .fc-day-sun {
+	background-color: color-mix(in oklch, var(--color-ink) 3.5%, transparent);
+}
+
+.calendar-view[data-show-working-hours="true"] .fc .fc-non-business {
+	background: color-mix(in oklch, var(--color-ink) 4.5%, transparent);
+}
+
+@media print {
+	[data-ui="sidebar-rail"],
+	[data-calendar-sidebar],
+	[data-view-shell-aside],
+	[data-view-shell-top-bar],
+	[data-view-shell-header],
+	[data-split-panel-header],
+	[data-split-panel-toolbar],
+	[data-split-panel-footer],
+	[data-split-panel-close],
+	[data-calendar-print-hide="true"],
+	.calendar-view .fc .fc-popover {
+		display: none !important;
+	}
+
+	[data-view-shell-main],
+	[data-view-shell-content],
+	.calendar-view-content,
+	.calendar-view,
+	.calendar-view-host,
+	.calendar-view .fc,
+	.calendar-view .fc .fc-view-harness,
+	.calendar-view .fc .fc-scroller {
+		width: 100% !important;
+		height: auto !important;
+		max-height: none !important;
+		margin: 0 !important;
+		overflow: visible !important;
+		background: transparent !important;
+	}
+
+	.calendar-view,
+	.calendar-view .fc .fc-event,
+	.calendar-view .fc .fc-day-sat,
+	.calendar-view .fc .fc-day-sun,
+	.calendar-view .fc .fc-non-business {
+		print-color-adjust: exact;
+		-webkit-print-color-adjust: exact;
+	}
+}

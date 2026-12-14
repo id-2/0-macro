@@ -90,6 +90,11 @@ import {
   formatCompactCalendarTime,
 } from '../utils/time-format';
 import { TIME_GRID_OPENING_SCROLL_TIME } from '../utils/time-grid-scroller';
+import {
+  DEFAULT_WORKING_DAYS,
+  DEFAULT_WORKING_HOURS_END,
+  DEFAULT_WORKING_HOURS_START,
+} from '../utils/working-hours';
 import { mergeWorkingLocationEvents } from '../utils/working-location-events';
 import { DayDraftContent } from './DayDraftContent';
 import { EventContent } from './EventContent';
@@ -288,6 +293,11 @@ export interface CalendarGridSettings {
   /** Hide the all-day axis label for the phone's external hour gutter. */
   compactAllDaySlot?: boolean;
   showWeekends: boolean;
+  highlightWeekends?: boolean;
+  showWorkingHours?: boolean;
+  workingHoursStart?: string;
+  workingHoursEnd?: string;
+  workingDays?: readonly number[];
   weekStartsOn: CalendarWeekStart;
   timeFormat: CalendarTimeFormat;
   useNarrowDayHeaders: boolean;
@@ -376,6 +386,8 @@ export interface CalendarGridProps {
 function CalendarGridHost(props: {
   selectionColor: string;
   initialScrollTop?: number;
+  highlightWeekends?: boolean;
+  showWorkingHours?: boolean;
   eventElements: Map<string, HTMLElement>;
   chipMounts: Accessor<undefined>;
   lockOf: (chip: HTMLElement) => CalendarEventTimeLock | undefined;
@@ -396,7 +408,11 @@ function CalendarGridHost(props: {
 
   return (
     <>
-      <div class="calendar-view size-full min-w-0 min-h-0 overflow-hidden">
+      <div
+        class="calendar-view size-full min-w-0 min-h-0 overflow-hidden"
+        data-highlight-weekends={props.highlightWeekends ? 'true' : undefined}
+        data-show-working-hours={props.showWorkingHours ? 'true' : undefined}
+      >
         <FullCalendar.Host
           tabIndex={-1}
           ref={setElement}
@@ -533,6 +549,18 @@ export function CalendarGrid(props: CalendarGridProps) {
     props.settings.dayCount === undefined
       ? undefined
       : { days: props.settings.dayCount }
+  );
+  const businessHours = createMemo<CalendarOptions['businessHours']>(() =>
+    props.settings.showWorkingHours
+      ? {
+          daysOfWeek: [
+            ...(props.settings.workingDays ?? DEFAULT_WORKING_DAYS),
+          ],
+          startTime:
+            props.settings.workingHoursStart ?? DEFAULT_WORKING_HOURS_START,
+          endTime: props.settings.workingHoursEnd ?? DEFAULT_WORKING_HOURS_END,
+        }
+      : false
   );
   const dayHeaderFormat = createMemo(() => ({
     weekday: props.settings.useNarrowDayHeaders
@@ -711,6 +739,7 @@ export function CalendarGrid(props: CalendarGridProps) {
       scrollTime={TIME_GRID_OPENING_SCROLL_TIME}
       scrollTimeReset={false}
       weekends={props.settings.showWeekends}
+      businessHours={businessHours()}
       firstDay={props.settings.weekStartsOn}
       slotLabelFormat={CALENDAR_TIME_FORMAT_OPTIONS[props.settings.timeFormat]}
       eventTimeFormat={CALENDAR_TIME_FORMAT_OPTIONS[props.settings.timeFormat]}
@@ -930,6 +959,8 @@ export function CalendarGrid(props: CalendarGridProps) {
       <CalendarGridHost
         selectionColor={props.selection.color}
         initialScrollTop={props.initialScrollTop}
+        highlightWeekends={props.settings.highlightWeekends}
+        showWorkingHours={props.settings.showWorkingHours}
         eventElements={eventElements}
         chipMounts={chipMounts}
         lockOf={timeLockOf}
