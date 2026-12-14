@@ -1,4 +1,4 @@
-import { SyncDirection, schema } from '@loro-mirror/core';
+import { type InferType, SyncDirection, schema } from '@loro-mirror/core';
 import { Telemetry } from '@rox-one/observability';
 import { LoroDoc } from 'loro-crdt';
 import { err, ok, ResultAsync } from 'neverthrow';
@@ -610,6 +610,217 @@ describe('queued remote state delivery', () => {
       first: schema.String({ required: false }),
       second: schema.String({ required: false }),
     }),
+  });
+
+  it.each([
+    'captured writes',
+    'readonly',
+    'throw',
+    'write error',
+    'restart',
+    'reset',
+    'missing dependency',
+    'capture after import',
+  ])('preserves native remote operations with %s', async (mode) => {
+    const seed = new LoroDoc();
+    seed.getMap('root').set('remote', 'initial');
+    seed.getMap('root').set('first', 'initial');
+    seed.getMap('root').set('second', 'initial');
+    seed.commit();
+    const manager = new LoroManager(protocol, {
+      documentId: 'captured-state',
+      ownsTelemetry: false,
+    });
+    expect(
+      (
+        await manager.initializeFromSnapshot(seed.export({ mode: 'snapshot' }))
+      ).isOk()
+    ).toBe(true);
+    const peer = seed.fork();
+    const initial = peer.oplogVersion();
+    peer.getMap('root').set('remote', 'incoming');
+    peer.commit();
+    const firstPacket = peer.export({ mode: 'update', from: initial });
+    const dependency = peer.oplogVersion();
+    peer.getMap('root').set('second', 'peer');
+    peer.commit();
+    const secondPacket = peer.export({ mode: 'update', from: dependency });
+    const source = new MockLiveSyncSource();
+    source.pushUpdate.mockImplementation(async (updates) => {
+      for (const update of updates) peer.import(update);
+      return true;
+    });
+    source.requestSnapshot.mockImplementation(() =>
+      ResultAsync.fromSafePromise(
+        Promise.resolve(peer.export({ mode: 'snapshot' }))
+      )
+    );
+    source.requestUpdatesSince
+      .mockImplementationOnce(() =>
+        ResultAsync.fromSafePromise(Promise.resolve(new Uint8Array()))
+      )
+      .mockImplementation(() =>
+        ResultAsync.fromSafePromise(
+          Promise.resolve(peer.export({ mode: 'update' }))
+        )
+      );
+    const { wal } = makeTestWAL(source);
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
+    const captured = Promise.withResolvers<void>();
+    const delivered = Promise.withResolvers<void>();
+    const restarted = Promise.withResolvers<void>();
+    const writes: Promise<void>[] = [];
+    let readonly = false;
+    let starts = 0;
+    let writeCount = 0;
+    let view: InferType<typeof protocol> = {
+      root: { remote: 'initial', first: 'initial', second: 'initial' },
+    };
+    const received: (typeof view)[] = [];
+    let expectedFirst = 'second';
+    if (mode === 'restart') expectedFirst = 'third';
+    else if (['readonly', 'throw', 'reset', 'write error'].includes(mode))
+      expectedFirst = 'first';
+    const nativeWrite = manager.syncToLoro.bind(manager);
+    const nativeImport = manager.importUpdate.bind(manager);
+    const reset = vi.spyOn(manager, 'reset');
+    const imports: RawUpdate[] = [];
+    const owner = createRoot((dispose) => {
+      const awareness = createAwareness(manager.peerIdStr, 'viewer', {
+        encode: (value: string) => value,
+        decode: (value: string) => value,
+      });
+      const engine = new SyncEngine({
+        loroManager: manager,
+        awareness,
+        syncs: { wal, live: source },
+        readonly: () => readonly,
+        onRunningChange: (running) => {
+          if (running && ++starts === 2) restarted.resolve();
+        },
+        bindings: {
+          onRemoteState: (state) => {
+            view = structuredClone(state);
+            received.push(view);
+            if (
+              view.root.first === expectedFirst &&
+              view.root.remote === 'incoming' &&
+              view.root.second === 'peer'
+            )
+              delivered.resolve();
+          },
+        },
+      });
+      const off = manager.onStateChange((state) => engine.onStateUpdate(state));
+      manager.syncToLoro = async (state) => {
+        writeCount++;
+        if (mode === 'write error' && writeCount === 2)
+          return err([
+            { code: LoroManagerError.SyncFailed, message: 'write failed' },
+          ]);
+        const result = await nativeWrite(state);
+        if (writeCount === 1 && mode !== 'capture after import') {
+          entered.resolve();
+          await release.promise;
+        }
+        return result;
+      };
+      manager.importUpdate = (update) => {
+        imports.push(update);
+        const result = nativeImport(update);
+        if (mode === 'capture after import')
+          queueMicrotask(() => {
+            // Like an editor snapshot, this copies only the last delivered
+            // view. A projection queued behind this capture would be too late.
+            view = { root: { ...view.root, first: 'second' } };
+            writes.push(engine.syncStateToLoro(structuredClone(view)));
+            captured.resolve();
+          });
+        return result;
+      };
+      return { engine, off, dispose };
+    });
+
+    try {
+      owner.engine.start();
+      if (mode === 'capture after import') {
+        source.emit({
+          type: 'update',
+          update: peer.export({ mode: 'update' }),
+        });
+        await captured.promise;
+      } else {
+        writes.push(
+          owner.engine.syncStateToLoro({
+            root: { remote: 'initial', first: 'first', second: 'initial' },
+          })
+        );
+        await entered.promise;
+        if (mode !== 'missing dependency')
+          source.emit({ type: 'update', update: firstPacket });
+        source.emit({ type: 'update', update: secondPacket });
+        // This full snapshot still has the unseen peer fields. It must be
+        // written before the packets, without borrowing their values in a builder.
+        writes.push(
+          owner.engine.syncStateToLoro(() => {
+            if (mode === 'throw') throw new Error('builder failed');
+            return {
+              root: { remote: 'initial', first: 'second', second: 'initial' },
+            };
+          })
+        );
+        if (mode === 'readonly') readonly = true;
+        if (mode === 'restart') {
+          owner.engine.stop();
+          owner.engine.start();
+          writes.push(
+            owner.engine.syncStateToLoro({
+              root: { remote: 'initial', first: 'third', second: 'initial' },
+            })
+          );
+        }
+        if (mode === 'reset') writes.push(owner.engine.reset());
+        expect(imports).toEqual([]);
+        release.resolve();
+      }
+
+      const settled = await Promise.allSettled(writes);
+      expect(
+        settled.filter((result) => result.status === 'rejected')
+      ).toHaveLength(mode === 'throw' ? 1 : 0);
+      if (mode === 'write error') await restarted.promise;
+      if (mode !== 'capture after import') await delivered.promise;
+      await wal.flushPending();
+      const expected = {
+        root: { remote: 'incoming', first: expectedFirst, second: 'peer' },
+      };
+      expect(manager.state?.state).toEqual(expected);
+      expect(view).toEqual(expected);
+      expect(peer.toJSON()).toEqual(expected);
+      expect((await wal.summary()).dirty).toBe(0);
+      expect(reset).toHaveBeenCalledTimes(
+        ['reset', 'write error'].includes(mode) ? 1 : 0
+      );
+      if (['reset', 'restart', 'write error'].includes(mode)) {
+        expect(imports).not.toContain(firstPacket);
+        expect(imports).not.toContain(secondPacket);
+      }
+      if (mode === 'capture after import') {
+        expect(received).toEqual([
+          { root: { remote: 'incoming', first: 'initial', second: 'peer' } },
+        ]);
+      }
+    } finally {
+      release.resolve();
+      owner.off();
+      owner.engine.stop();
+      wal.destroy();
+      owner.dispose();
+      manager.dispose();
+      peer.free();
+      seed.free();
+    }
   });
 
   it.each([
