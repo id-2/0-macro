@@ -57,7 +57,7 @@ export function AvailabilityMonthPicker(props: {
           <MiniCalendar
             required
             fixedWeeks
-            startOfWeek={0}
+            startOfWeek={1}
             value={parseISO(props.date)}
             month={month()}
             focusedDay={focusedDay()}

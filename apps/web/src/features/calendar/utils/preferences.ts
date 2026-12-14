@@ -40,7 +40,7 @@ export const useCalendarPreferences = createSharedRoot(() => {
     sourceColors: {},
     accountColors: {},
     showWeekends: true,
-    weekStartsOn: 0,
+    weekStartsOn: 1,
     timeFormat: getDefaultCalendarTimeFormat(),
     showNextMeetingBadge: true,
     conferenceChoicesByAccount: {},

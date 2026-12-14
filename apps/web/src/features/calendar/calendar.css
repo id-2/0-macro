@@ -262,40 +262,25 @@ html:not([data-touch-device="true"]) .calendar-view .fc .fc-more-popover:has(.ca
 	margin-left: 0.375rem;
 }
 
-/* Rich, opaque blocks keep busy schedules readable. Bound lightness for
-   dark-text contrast and boost chroma without turning neutral calendars colorful. */
+/* Translucent tinted blocks with a crisp accent strip keep dense schedules light
+   and scannable across light and dark themes. */
 .calendar-view .fc .fc-event,
 .calendar-agenda-event,
 .phone-month-bar {
-	--calendar-event-provider-fill: oklch(from var(--event-calendar-color, var(--color-calendar)) clamp(0.67, l, 0.72) min(calc(c * 1.65), 0.2) h);
-	--calendar-event-fill: var(--calendar-event-provider-fill);
-	--calendar-event-ink: oklch(0.2 0 0);
-	--fc-event-bg-color: var(--calendar-event-fill);
-	--fc-event-border-color: var(--color-panel);
+	--calendar-event-provider-fill: oklch(from var(--event-calendar-color, var(--color-calendar)) clamp(0.58, l, 0.7) min(calc(c * 1.5), 0.2) h);
+	--calendar-event-fill: var(--event-calendar-picked-color, var(--calendar-event-provider-fill));
+	--calendar-event-ink: var(--color-ink);
+	--fc-event-bg-color: color-mix(in oklch, var(--calendar-event-fill) 18%, var(--color-panel));
+	--fc-event-border-color: color-mix(in oklch, var(--calendar-event-fill) 30%, var(--color-panel));
 	--fc-event-text-color: var(--calendar-event-ink);
+	--calendar-event-accent-bar: inset 3px 0 0 0 var(--calendar-event-fill);
 	--calendar-event-ring: 0 0 0 0 transparent;
 	border: 1px solid var(--fc-event-border-color);
 	border-radius: 0.375rem;
 	background-color: var(--fc-event-bg-color);
 	color: var(--fc-event-text-color);
-	box-shadow: var(--calendar-event-ring);
-	transition: filter 120ms ease-out, opacity 120ms ease-out;
-}
-
-/* A color the person picked fills the event as picked, so it matches their
-   swatch. The ink then follows the final fill of each response state: white
-   below a relative luminance of 0.1968, where white and the dark ink (0.008)
-   have equal contrast with it, (0.1968 + 0.05)² = 1.05 × 0.058. The ink is
-   built in xyz-d65 to read that luminance, scaled to the D65 white point so
-   it stays neutral. A browser without math on color channels keeps the
-   evened-out fill and dark ink. */
-@supports (color: oklch(from color(from red xyz-d65 x clamp(0, (0.2 - y) * 2, 1) z) l 0 0)) {
-	.calendar-view .fc .fc-event,
-	.calendar-agenda-event,
-	.phone-month-bar {
-		--calendar-event-fill: var(--event-calendar-picked-color, var(--calendar-event-provider-fill));
-		--calendar-event-ink: oklch(from color(from var(--fc-event-bg-color) xyz-d65 calc(0.95047 * clamp(0.008, (0.1968 - y) * 100000, 1)) clamp(0.008, (0.1968 - y) * 100000, 1) calc(1.08883 * clamp(0.008, (0.1968 - y) * 100000, 1))) l 0 0);
-	}
+	box-shadow: var(--calendar-event-accent-bar), var(--calendar-event-ring);
+	transition: filter 120ms ease-out, opacity 120ms ease-out, background-color 120ms ease-out;
 }
 
 .calendar-view .fc .fc-event.fc-event-draggable {
@@ -365,7 +350,7 @@ html:not([data-touch-device="true"]) .calendar-view .fc .fc-more-popover:has(.ca
 .calendar-view .fc .calendar-multi-day-selection-preview-event {
 	border: 1px solid var(--calendar-selection-color, var(--color-accent));
 	border-radius: 0.375rem;
-	background: var(--calendar-selection-color, var(--color-accent));
+	background: color-mix(in oklch, var(--calendar-selection-color, var(--color-accent)) 16%, transparent);
 	box-shadow: none;
 }
 
@@ -420,8 +405,12 @@ html:not([data-touch-device="true"]) .calendar-view .fc .fc-more-popover:has(.ca
 	color: inherit;
 }
 
+.calendar-view .fc .fc-event-mirror:not(:has(.calendar-event-selection-preview)) {
+	background: color-mix(in oklch, var(--calendar-selection-color, var(--color-accent)) 85%, transparent);
+}
+
 /* Drag and resize mirrors use a filled accent background. */
-.calendar-view .fc .fc-event-mirror .calendar-event-content {
+.calendar-view .fc .fc-event-mirror:not(:has(.calendar-event-selection-preview)) .calendar-event-content {
 	color: var(--color-surface);
 }
 
@@ -430,7 +419,7 @@ html:not([data-touch-device="true"]) .calendar-view .fc .fc-more-popover:has(.ca
 	.fc
 	.calendar-multi-day-selection-preview-event
 	.calendar-event-selection-preview {
-	filter: invert(1) grayscale(1) contrast(100);
+	color: var(--calendar-selection-color, var(--color-accent));
 }
 
 /* Keep the resize mirror legible over the same dashed draft treatment. */
@@ -571,11 +560,16 @@ html:not([data-touch-device="true"]) .calendar-view .fc .fc-more-popover:has(.ca
 	background: transparent;
 }
 
-/* Unanswered and tentative invitations stay filled, with a softer tint. */
+/* Unanswered and tentative invitations use a softer tint and subtle diagonal stripes. */
 .calendar-view .fc .fc-event:not(.fc-event-mirror):not(:has(.calendar-event-content-selected)):has(.calendar-event-content:is([data-response-status="tentative"], [data-response-status="needs_action"])),
 .calendar-agenda-event:not([data-selected="true"]):is([data-response-status="tentative"], [data-response-status="needs_action"]),
 .phone-month-bar:is([data-response-status="tentative"], [data-response-status="needs_action"]) {
-	--fc-event-bg-color: color-mix(in oklch, var(--calendar-event-fill) 85%, white);
+	--fc-event-bg-color: color-mix(in oklch, var(--calendar-event-fill) 10%, var(--color-panel));
+	background-image: repeating-linear-gradient(
+		-45deg,
+		transparent 0 5px,
+		color-mix(in oklch, var(--calendar-event-fill) 11%, transparent) 5px 10px
+	);
 }
 
 .calendar-view
@@ -583,7 +577,16 @@ html:not([data-touch-device="true"]) .calendar-view .fc .fc-more-popover:has(.ca
 	.fc-event:not(.fc-event-mirror):not(:has(.calendar-event-content-selected)):has(.calendar-event-content[data-response-status="declined"]),
 .calendar-agenda-event:not([data-selected="true"])[data-response-status="declined"],
 .phone-month-bar[data-response-status="declined"] {
-	--fc-event-bg-color: oklch(from var(--calendar-event-fill) l calc(c * 0.25) h);
+	--calendar-event-muted: oklch(from var(--calendar-event-fill) l calc(c * 0.25) h);
+	--fc-event-bg-color: color-mix(in oklch, var(--calendar-event-muted) 10%, var(--color-panel));
+	--fc-event-border-color: color-mix(in oklch, var(--calendar-event-muted) 26%, var(--color-panel));
+	--calendar-event-accent-bar: inset 3px 0 0 0 var(--calendar-event-muted);
+	background-image: repeating-linear-gradient(
+		-45deg,
+		transparent 0 5px,
+		color-mix(in oklch, var(--calendar-event-muted) 10%, transparent) 5px 10px
+	);
+	opacity: 0.78;
 }
 
 .calendar-view
@@ -638,6 +641,8 @@ html:not([data-touch-device="true"]) .calendar-view .fc .fc-more-popover:has(.ca
 	--fc-event-border-color: var(--color-accent);
 	--fc-event-bg-color: var(--color-accent);
 	--fc-event-text-color: var(--button-accent-ink);
+	--calendar-event-accent-bar: inset 3px 0 0 0 var(--color-accent);
+	background-image: none;
 	opacity: 1;
 }
 

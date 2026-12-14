@@ -490,8 +490,12 @@ function CalendarTable(props: {
   const calendar = CorvuCalendar.useContext();
   const longWeekday = () =>
     new Intl.DateTimeFormat(formatLocale(), { weekday: 'long' });
-  const narrowWeekday = () =>
-    new Intl.DateTimeFormat(formatLocale(), { weekday: 'narrow' });
+  const narrowWeekday = () => {
+    const locale = formatLocale();
+    return new Intl.DateTimeFormat(locale, {
+      weekday: locale.startsWith('ru') ? 'short' : 'narrow',
+    });
+  };
   return (
     <CorvuCalendar.Table class="w-full table-fixed border-collapse">
       <thead>
