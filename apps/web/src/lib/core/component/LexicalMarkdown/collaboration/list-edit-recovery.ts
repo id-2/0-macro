@@ -39,6 +39,35 @@ function listTextKey(text: LoroText) {
   if (itemId && leafId) return JSON.stringify([itemId, leafId]);
 }
 
+type TextDeltaPart = { insert?: string; delete?: number };
+
+function nextInsertedLength(
+  initial: number | undefined,
+  parts: TextDeltaPart[],
+  historic: boolean
+): number | undefined {
+  let inserted = initial;
+  // A remount can start observing inside an older Undo group. A mixed
+  // reversal may restore unseen edits, so its net length proves nothing.
+  if (
+    historic &&
+    parts.some((part) => part.insert) &&
+    parts.some((part) => part.delete)
+  ) {
+    return undefined;
+  }
+  for (const part of parts) {
+    if (part.delete) {
+      inserted =
+        historic && inserted !== undefined ? inserted - part.delete : undefined;
+    }
+    if (part.insert && inserted !== undefined) {
+      inserted += part.insert.length;
+    }
+  }
+  return inserted !== undefined && inserted < 0 ? undefined : inserted;
+}
+
 function isOpId(value: string): value is `${number}@${number}` {
   return /^\d+@\d+$/.test(value);
 }
@@ -109,29 +138,15 @@ export function observeListEdits(
       // Count only a known history of our own insertions, in the UTF-16
       // units used by Loro events. Remote insertions never enter this count.
       // Mixed edits remain a conservative copy instead of guessing ownership.
-      let inserted = prior?.id === event.target ? prior.inserted : 0;
-      // A remount can start observing inside an older Undo group. A mixed
-      // reversal may restore unseen edits, so its net length proves nothing.
-      if (
-        historic &&
-        event.diff.diff.some((part) => part.insert) &&
-        event.diff.diff.some((part) => part.delete)
-      )
-        inserted = undefined;
-      for (const part of event.diff.diff) {
-        if (part.delete)
-          inserted =
-            historic && inserted !== undefined
-              ? inserted - part.delete
-              : undefined;
-        if (part.insert && inserted !== undefined)
-          inserted += part.insert.length;
-      }
+      const inserted = nextInsertedLength(
+        prior?.id === event.target ? prior.inserted : 0,
+        event.diff.diff,
+        historic
+      );
       if (inserted === 0) {
         edits.delete(key);
         continue;
       }
-      if (inserted !== undefined && inserted < 0) inserted = undefined;
       edits.set(key, { id: event.target, version: batch.to, inserted });
     }
   }

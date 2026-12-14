@@ -135,6 +135,34 @@ function replayWindow(doc: LoroDoc, from: Frontiers, to: Frontiers) {
   }
 }
 
+function formatsMatch(
+  original: NonNullable<ReturnType<typeof listItemText>>,
+  moved: NonNullable<ReturnType<typeof listItemText>>
+) {
+  return ['format', 'style', 'mode', 'detail'].every(
+    (key) => original.leaf.get(key) === moved.leaf.get(key)
+  );
+}
+
+function wrappersUnchanged(
+  history: ReplayWindow,
+  original: NonNullable<ReturnType<typeof listItemText>>,
+  moved: NonNullable<ReturnType<typeof listItemText>>
+) {
+  if (!deepEqual(original.wrappers, moved.wrappers)) return false;
+  for (const id of original.wrappers) {
+    const before = history.before.get(id);
+    const after = history.after.get(id);
+    if (!before || !after) return false;
+    // A moved label must keep its link/comment meaning. Use the snapshots
+    // before and after import: the move can also mutate the old wrapper.
+    const { children: _oldChildren, ...oldWrapper } = before;
+    const { children: _newChildren, ...newWrapper } = after;
+    if (!deepEqual(oldWrapper, newWrapper)) return false;
+  }
+  return true;
+}
+
 function eligiblePair(history: ReplayWindow, entry: DisplacedText) {
   const { old, next, incoming, local } = entry;
   const original = listItemText(old);
@@ -151,22 +179,8 @@ function eligiblePair(history: ReplayWindow, entry: DisplacedText) {
     history.target.has(old.id)
   )
     return;
-  for (const key of ['format', 'style', 'mode', 'detail']) {
-    if (original.leaf.get(key) !== moved.leaf.get(key)) return;
-  }
-  if (!deepEqual(original.wrappers, moved.wrappers)) return;
-  for (const id of original.wrappers) {
-    const before = history.before.get(id);
-    const after = history.after.get(id);
-    if (!before || !after) return;
-    // A moved label must keep its link/comment meaning. Use the snapshots
-    // before and after import: the move can also mutate the old wrapper.
-    const { children: _oldChildren, ...oldWrapper } = before;
-    const { children: _newChildren, ...newWrapper } = after;
-    if (!deepEqual(oldWrapper, newWrapper)) return;
-  }
-
-  return true;
+  if (!formatsMatch(original, moved)) return;
+  return wrappersUnchanged(history, original, moved) || undefined;
 }
 
 function insertion(history: ReplayWindow, entry: DisplacedText) {
