@@ -457,6 +457,15 @@ describe('SetupStatus', () => {
     expect(screen.getByText('Reconnect calendar')).toBeTruthy();
   });
 
+  it('hides the connect banner while calendars are still empty when an own Rox link exists', () => {
+    setLinks([link('rox', { provider: 'ROX', email_address: 'alex@rox.one' })]);
+    setCalendars([]);
+    const view = renderSetup();
+
+    expect(view.aboveGrid().queryByRole('button')).toBeNull();
+    expect(screen.queryByText('Connect your calendar')).toBeNull();
+  });
+
   it('shows the connect banner when no calendars and no external links exist', () => {
     setLinks([]);
     setCalendars([]);

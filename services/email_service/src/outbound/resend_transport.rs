@@ -78,7 +78,7 @@ struct ResendSuccessResponse {
 
 #[derive(Debug, Deserialize)]
 struct ResendErrorResponse {
-    message: Option<String>,
+    name: Option<String>,
 }
 
 impl ResendMailTransport {
@@ -175,22 +175,28 @@ impl ResendMailTransport {
             return Ok(parsed.id);
         }
 
-        let detail = response
+        let error_code = response
             .json::<ResendErrorResponse>()
             .await
             .ok()
-            .and_then(|err| err.message)
-            .map(|msg| msg.trim().chars().take(240).collect::<String>())
-            .filter(|msg| !msg.is_empty());
+            .and_then(|err| err.name)
+            .map(|name| name.trim().chars().take(64).collect::<String>())
+            .filter(|name| {
+                !name.is_empty()
+                    && name
+                        .chars()
+                        .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')
+            });
 
         match status.as_u16() {
-            401 | 403 => Err(SubmissionError::Rejected(EmailApiError::Forbidden.into())),
+            401 => Err(SubmissionError::Rejected(EmailApiError::AuthRequired.into())),
+            403 => Err(SubmissionError::Rejected(EmailApiError::Forbidden.into())),
             400 | 422 => Err(SubmissionError::Rejected(
                 EmailApiError::SendRejected {
                     reason: SendRejectionReason::ProviderRejected,
                     refusal: None,
-                    message: match detail {
-                        Some(msg) => format!("Resend rejected outbound email ({status}): {msg}"),
+                    message: match error_code {
+                        Some(code) => format!("Resend rejected outbound email ({status}: {code})"),
                         None => format!("Resend rejected outbound email ({status})"),
                     },
                 }
@@ -334,6 +340,18 @@ mod test {
             missing_key.send(msg_id, &payload).await,
             Err(SubmissionError::Rejected(_))
         ));
+
+        let (base_401, _, s401) =
+            spawn_mock_resend("401 Unauthorized", "", r#"{"name":"invalid_api_key"}"#).await;
+        let err = ResendMailTransport::new(Some("k".into()), base_401)
+            .send(msg_id, &payload)
+            .await
+            .unwrap_err();
+        assert!(matches!(
+            err,
+            SubmissionError::Rejected(e) if matches!(e.downcast_ref::<EmailApiError>(), Some(EmailApiError::AuthRequired))
+        ));
+        s401.await.unwrap();
 
         let (base_403, _, s403) =
             spawn_mock_resend("403 Forbidden", "", r#"{"message":"forbidden"}"#).await;

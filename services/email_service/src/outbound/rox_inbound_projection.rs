@@ -345,6 +345,18 @@ async fn ensure_recipient_rox_link(
     account_id: Uuid,
     recipient_address: &str,
 ) -> anyhow::Result<Option<(Uuid, String)>> {
+    let linked_identities: Vec<String> = sqlx::query_scalar!(
+        r#"
+        SELECT user_profile_id
+        FROM account_user_links
+        WHERE account_id = $1
+        ORDER BY is_primary DESC, created_at ASC
+        "#,
+        account_id,
+    )
+    .fetch_all(pool)
+    .await?;
+
     if let Some(existing) = sqlx::query!(
         r#"
         SELECT id, rox_id, fusionauth_user_id
@@ -359,6 +371,13 @@ async fn ensure_recipient_rox_link(
     .fetch_optional(pool)
     .await?
     {
+        if !linked_identities.is_empty()
+            && !linked_identities.iter().any(|id| id == &existing.rox_id)
+        {
+            anyhow::bail!(
+                "Rox email_link ownership mismatch for account {account_id}"
+            );
+        }
         let mut tx = pool.begin().await?;
         let local = recipient_address
             .split_once('@')

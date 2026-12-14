@@ -1,8 +1,8 @@
 # calendar_events
 
-The `CalendarEvent` entity, its Google, Outlook, built-in Rox (`rox_provider.rs`) and invitation sources,
-occurrences, mutations, reminders and team availability. Scheduling lives in
-`crates/calendar/calendar_scheduling`; the sync outbox in `services/calendar_service`. Layers: `core`, `inbound`, `outbound`.
+The `CalendarEvent` entity (Google, Outlook, native Rox in `rox_provider.rs`, invitations),
+occurrences, mutations, reminders and team availability. Scheduling: `calendar_scheduling`;
+sync outbox: `services/calendar_service`. Layers: `core`, `inbound`, `outbound`.
 
 ## Checks
 

@@ -89,6 +89,12 @@ function useCalendarSetup(props: SetupProps) {
     linksQuery.isSuccess &&
     (linksQuery.data?.links ?? []).some(isWorkingCalendar);
 
+  const hasOwnRoxLink = () =>
+    linksQuery.isSuccess &&
+    (linksQuery.data?.links ?? []).some(
+      (link) => link.rox_id === userId() && link.provider === 'ROX'
+    );
+
   const hasVisibleCalendar = () =>
     calendarsQuery.isSuccess &&
     calendarsQuery.data.some(
@@ -109,7 +115,7 @@ function useCalendarSetup(props: SetupProps) {
 
     const links = ownLinks();
     if (links.length === 0) {
-      return seesWorkingCalendar() || hasVisibleCalendar()
+      return seesWorkingCalendar() || hasVisibleCalendar() || hasOwnRoxLink()
         ? undefined
         : 'connect';
     }

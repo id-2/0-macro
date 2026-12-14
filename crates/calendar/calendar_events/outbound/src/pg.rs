@@ -3290,7 +3290,15 @@ impl PgCalendarRepository {
                 true, true, false, $3,
                 $4, $5, $6, $7
             )
-            ON CONFLICT (account_id, provider_calendar_id) DO NOTHING
+            ON CONFLICT (account_id, provider_calendar_id) DO UPDATE
+            SET is_deleted = false,
+                is_selected = true,
+                synced_at = EXCLUDED.synced_at,
+                materialized_starts_at = COALESCE(calendars.materialized_starts_at, EXCLUDED.materialized_starts_at),
+                materialized_ends_at = COALESCE(calendars.materialized_ends_at, EXCLUDED.materialized_ends_at),
+                materialized_start_date = COALESCE(calendars.materialized_start_date, EXCLUDED.materialized_start_date),
+                materialized_end_date = COALESCE(calendars.materialized_end_date, EXCLUDED.materialized_end_date)
+            WHERE calendars.is_deleted
             RETURNING id
             "#,
             new_calendar_id,

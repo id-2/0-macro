@@ -204,11 +204,12 @@ async fn rox_recent_messages(
     let mut conn = db.acquire().await.map_err(|error| EmailApiError::Transient {
         message: format!("failed to acquire DB connection for Rox recent messages: {error}"),
     })?;
-    let senders_map = email_db_client::contacts::get::get_senders_contacts_map(&mut *conn, &message_ids)
-        .await
-        .map_err(|error| EmailApiError::Transient {
-            message: format!("failed to load Rox message senders: {error}"),
-        })?;
+    let senders_map =
+        email_db_client::contacts::get::fetch_senders_by_message_ids(&mut *conn, &message_ids)
+            .await
+            .map_err(|error| EmailApiError::Transient {
+                message: format!("failed to load Rox message senders: {error}"),
+            })?;
     let recipients_map =
         email_db_client::contacts::get::fetch_db_recipients_in_bulk(&mut *conn, &message_ids)
             .await
