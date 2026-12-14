@@ -47,18 +47,33 @@ async fn preflight_is_cacheable_for_two_hours() {
     let app = Router::new()
         .route("/items/soup/graphql", post(|| async {}))
         .layer(cors_layer());
-    let preflight = Request::builder()
-        .method(Method::OPTIONS)
-        .uri("/items/soup/graphql")
-        .header(header::ORIGIN, "https://rox.one")
-        .header(header::ACCESS_CONTROL_REQUEST_METHOD, "POST")
-        .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "content-type")
-        .body(Body::empty())
-        .unwrap();
+    for origin in [
+        "https://rox.one",
+        "tauri://localhost",
+        "http://tauri.localhost",
+        "https://tauri.localhost",
+    ] {
+        let preflight = Request::builder()
+            .method(Method::OPTIONS)
+            .uri("/items/soup/graphql")
+            .header(header::ORIGIN, origin)
+            .header(header::ACCESS_CONTROL_REQUEST_METHOD, "POST")
+            .header(header::ACCESS_CONTROL_REQUEST_HEADERS, "content-type")
+            .body(Body::empty())
+            .unwrap();
 
-    let response = app.oneshot(preflight).await.unwrap();
+        let response = app.clone().oneshot(preflight).await.unwrap();
 
-    assert_eq!(response.headers()[header::ACCESS_CONTROL_MAX_AGE], "7200");
+        assert_eq!(response.headers()[header::ACCESS_CONTROL_MAX_AGE], "7200");
+        assert_eq!(
+            response.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+            origin
+        );
+        assert_eq!(
+            response.headers()[header::ACCESS_CONTROL_ALLOW_CREDENTIALS],
+            "true"
+        );
+    }
 }
 
 #[tokio::test]

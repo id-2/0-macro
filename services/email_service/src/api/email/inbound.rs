@@ -39,7 +39,8 @@ use uuid::Uuid;
 use zeroize::Zeroizing;
 
 use crate::api::context::ApiContext;
-pub use crate::composition::api::PgInboundStore;
+#[cfg(test)]
+use crate::composition::api::PgInboundStore;
 
 #[cfg(test)]
 mod test;
@@ -290,6 +291,9 @@ pub struct InboundMessageDraft {
     pub subject: String,
     pub text_body: Option<String>,
     pub html_body: Option<String>,
+    pub raw_mime: Option<String>,
+    pub from_header: Option<String>,
+    pub to_headers: Vec<String>,
     pub attachments: Vec<InboundAttachmentMetadata>,
     pub received_at_unix: i64,
 }
@@ -711,6 +715,9 @@ impl InboundEmailProcessor {
                 subject,
                 text_body,
                 html_body,
+                raw_mime: payload.raw_mime,
+                from_header: payload.from_header,
+                to_headers: payload.to_headers,
                 attachments,
                 received_at_unix,
             })

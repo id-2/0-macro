@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { availabilityWeekGroups } from './availability-summary';
 import {
   meetingPlaceLabel,
@@ -8,6 +9,9 @@ import {
   validateEvent,
   validateSchedule,
 } from './types';
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 describe('scheduling form validation', () => {
   it('rejects overlapping hours and allows adjacent windows', () => {

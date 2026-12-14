@@ -175,12 +175,18 @@ impl ViewerCapabilities {
         });
         if is_organizer || access.attendees.is_empty() {
             let is_google = inbox.is_some_and(|inbox| inbox.provider == CalendarProvider::Google);
+            let supports_organizer_rsvp = inbox.is_some_and(|inbox| {
+                matches!(
+                    inbox.provider,
+                    CalendarProvider::Google | CalendarProvider::Rox
+                )
+            });
             return Self {
                 edit_details: true,
                 invite_guests: true,
                 remove_guests: true,
                 set_guest_policy: is_google,
-                rsvp: is_guest && is_google,
+                rsvp: is_guest && supports_organizer_rsvp,
                 organize: true,
             };
         }
@@ -201,7 +207,7 @@ impl ViewerCapabilities {
                 rsvp: true,
                 organize: false,
             },
-            CalendarProvider::Outlook => Self {
+            CalendarProvider::Outlook | CalendarProvider::Rox => Self {
                 rsvp: true,
                 ..Self::NONE
             },

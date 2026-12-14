@@ -101,6 +101,10 @@ export default {
   settingsMenuLabel: 'Calendar settings',
   settingsMenuDisplay: 'Display',
   settingsMenuShowWeekends: 'Show weekends',
+  settingsMenuHighlightWeekends: 'Highlight weekends',
+  settingsMenuShowWorkingHours: 'Show working hours',
+  settingsMenuWorkingHours: 'Working hours',
+  settingsMenuPrint: 'Print / PDF',
   settingsMenuWeekStartsOn: 'Week starts on',
   settingsMenuSunday: 'Sunday',
   settingsMenuMonday: 'Monday',
@@ -137,6 +141,7 @@ export default {
   navigation: 'Calendar navigation',
   views: 'Calendar views',
   calendars: 'Calendars',
+  personalCalendar: 'Personal',
   subscriptionCalendar: 'Subscription calendar',
   syncFailed: 'Sync failed: {{error}}',
   connectAccount: 'Connect a calendar account',
@@ -149,7 +154,7 @@ export default {
   // translated yet.
   setupConnectTitle: 'Connect your calendar',
   setupConnectDescription:
-    'Connect a Google or Microsoft account to show your calendar events.',
+    'Connect your existing calendars if you want to see their events here.',
   setupConnectAction: 'Connect calendar',
   setupPermissionTitle: 'Enable calendar',
   setupPermissionDescription:
@@ -223,6 +228,18 @@ export default {
   loadingCalendars: 'Loading calendars…',
   display: 'Display',
   showWeekends: 'Show weekends',
+  highlightWeekends: 'Highlight weekends',
+  highlightWeekendsDescription:
+    'Tint Saturday and Sunday columns on the calendar grid.',
+  showWorkingHours: 'Show working hours',
+  showWorkingHoursDescription:
+    'Subtly shade hours outside your working schedule.',
+  workingHoursStart: 'Workday starts',
+  workingHoursEnd: 'Workday ends',
+  settingsDisplay: 'Schedule display',
+  settingsDisplayDescription:
+    'Customize weekend tinting and working hours on your calendar.',
+  printSchedule: 'Print / PDF',
   weekStartsOn: 'Week starts on',
   sunday: 'Sunday',
   monday: 'Monday',

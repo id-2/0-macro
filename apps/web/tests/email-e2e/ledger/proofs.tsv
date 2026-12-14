@@ -127,7 +127,7 @@ AC-314	on a phone, tapping a new email's folded Subject does not open it for typ
 AC-315	on a phone, a tap beside the Draft options sheet does not close it
 AC-316	on a phone, Back on an untouched new email does not close the composer
 AC-320	clicking a cloud attachment's chip in the composer does not open the file's page
-AC-321	The Connect Gmail button of the composer's no-account banner in EmailPermissionsBanner.tsx returns from its click handler without starting the inbox link.
+AC-321	The Connect email button of the composer's no-account banner in EmailPermissionsBanner.tsx returns from its click handler without starting the inbox link.
 AC-400	the Draft could not be synced banner's Retry discard does not throw the draft away
 AC-401	Cancel in the "Sign out and remove local drafts?" dialog no longer stops sign-out: logout.ts does not return when the dialog is cancelled, so Cancel signs the user out like Sign out.
 AC-402	the Reload draft offered after Use mailbox version does not load the mailbox's copy

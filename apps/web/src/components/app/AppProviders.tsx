@@ -42,6 +42,7 @@ import {
 } from '@notifications';
 import { maybeHandlePlatformNotification } from '@notifications/notification-platform';
 import { useChatRenameWebsocketSync } from '@queries/chat';
+import { refreshMailAccounts } from '@queries/email/mail-accounts';
 import { useWarmPromptDismissals } from '@queries/prompt-dismissals';
 import { useQuerySync } from '@queries/sync/use-query-sync';
 import { MutationUndoProvider } from '@queries/undo';
@@ -131,7 +132,9 @@ function ConfiguredGlobalAppStateProvider(props: ParentProps) {
     if (hasRoxMailbox) return;
     fireAndForget(
       emailLinks.initEmailLink().match(
-        () => {},
+        async () => {
+          await refreshMailAccounts();
+        },
         (error) =>
           console.warn('Auto Rox mailbox initialization skipped:', error)
       ),

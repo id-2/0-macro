@@ -360,7 +360,7 @@ impl CalendarChangeRepository for PgCalendarRepository {
         .fetch_all(&self.pool)
         .await
         .map_err(report)?;
-        Ok(rows.into_iter().map(visible_calendar).collect())
+        rows.into_iter().map(visible_calendar).collect()
     }
 
     async fn owned_inboxes(&self, viewer: &str) -> Result<Vec<OwnedInbox>, Report> {

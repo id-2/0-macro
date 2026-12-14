@@ -1,6 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CalendarSource } from '../types';
 import { groupCalendarSourcesByAccount } from './calendar-source-groups';
+
+beforeAll(() => {
+  setInterfaceLanguage('en');
+});
+afterAll(() => {
+  setInterfaceLanguage(DEFAULT_LANGUAGE);
+});
 
 const source = (overrides: Partial<CalendarSource>): CalendarSource => ({
   id: 'cal',
@@ -49,5 +57,21 @@ describe('groupCalendarSourcesByAccount', () => {
     expect(groups).toHaveLength(1);
     expect(groups[0]?.key).toBe('calendar');
     expect(groups[0]?.emailAddress).toBe('Calendar');
+  });
+
+  it('uses a localized Personal label for rox calendars instead of synthetic addresses', () => {
+    const groups = groupCalendarSourcesByAccount([
+      source({
+        id: 'rox-cal',
+        provider: 'rox',
+        name: 'calendar-user@rox.one',
+        emailAddress: 'calendar-user@rox.one',
+        emailLinkId: 'rox-link',
+      }),
+    ]);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.key).toBe('rox-link');
+    expect(groups[0]?.emailAddress).toBe('Personal');
   });
 });

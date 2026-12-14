@@ -78,6 +78,11 @@ export function CalendarEmbed(props: CalendarEmbedProps) {
             !props.settings.collapseEmptyAllDaySlot ||
             props.events.some(rendersInAllDaySlot),
           showWeekends: props.settings.showWeekends,
+          highlightWeekends: props.settings.highlightWeekends,
+          showWorkingHours: props.settings.showWorkingHours,
+          workingHoursStart: props.settings.workingHoursStart,
+          workingHoursEnd: props.settings.workingHoursEnd,
+          workingDays: props.settings.workingDays,
           weekStartsOn: props.settings.weekStartsOn,
           timeFormat: props.settings.timeFormat,
           useNarrowDayHeaders: props.settings.useNarrowDayHeaders ?? isNarrow(),
