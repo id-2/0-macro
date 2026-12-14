@@ -186,3 +186,44 @@ counts, format and import id only.
 
 Verify the vault on an authenticated local stack at desktop and phone widths.
 
+### Vault state browser checklist
+
+The former `src/features/passwords/browser-test/states.browser.e2e.ts` depended
+on `/src/features/passwords/browser-test/vault.html`, which is absent from this
+checkout. That spec was not executable here. This checklist preserves its
+scenarios; it is not evidence of passing browser tests. Exercise them in the
+running local app or an existing CI-wired suite under `apps/web/tests/`, with
+synthetic data and controlled first-read failures.
+
+Run every scenario at both sizes: **desktop 1440 × 900** with mouse clicks, and
+**phone 390 × 844** with mobile/touch emulation and taps. The old `noTeam=1` and
+`load=<code>` parameters belonged to the missing fixture, not the app route.
+
+- [ ] With Passwords enabled and no selected team, show the heading
+  "Passwords is for teams" and the instruction "create a team or accept an
+  invitation".
+- [ ] In that state, "Create a team" invokes the create-team action and
+  "Open team settings" invokes the team-settings action. Verify the actual
+  dialog or navigation in the app. The former fixture only checked callback
+  markers `data-opened-create-team` and `data-opened-team-settings` on `body`.
+- [ ] For each first-list-read refusal below, show its expected heading.
+  A missing vault and denied access deliberately share the same state.
+
+| First-read code | Expected heading |
+| --- | --- |
+| `NOT_FOUND` | No vault to open |
+| `FORBIDDEN` | No vault to open |
+| `vault_unavailable` | Passwords storage is unavailable |
+| `NETWORK_ERROR` | Can't reach Rox. Check your connection. |
+| `SERVER_ERROR` | Could not load Passwords |
+
+- [ ] In the no-team state and every refusal state, no "New" button or vault
+  content appears behind the state panel. In particular, the synthetic row
+  "Agent requested login" is absent, rather than merely obscured.
+- [ ] In every refusal case, arrange for the next authorized list read to
+  succeed, then click or tap "Retry". The refusal heading disappears and the
+  synthetic "Agent requested login" row becomes visible. Retry does not bypass
+  a continuing access refusal.
+- [ ] At both widths, the no-team and refusal panels fit without horizontal
+  overflow: `document.documentElement.scrollWidth <= window.innerWidth`.
+

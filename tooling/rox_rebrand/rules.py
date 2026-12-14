@@ -1,7 +1,14 @@
 """Declarative rules for the deterministic Rox deep-rebrand and downstream patch engine."""
 
 from __future__ import annotations
+from pathlib import Path
 import re
+import sys
+import tomllib
+
+# Use the repository's frontmatter parser rather than matching markers in prose.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "checks/checks/python"))
+from postmortem_files import FrontmatterError, REQUIRED, parse_frontmatter  # noqa: E402
 
 # Directories never traversed or modified by the rebrand engine.
 SKIP_DIRS: frozenset[str] = frozenset({
@@ -29,7 +36,21 @@ PROTECTED_PATH_PREFIXES: tuple[str, ...] = (
     "scripts/check-old-brand.sh",
     "docs/old-brand-allowlist.md",
     "docs/rebrand-migration.md",
+    "postmortems/",
 )
+
+# These deployed JWT wire claims must coexist with their Rox replacements.
+# Keep the compatibility regression names too; crate imports still get renamed.
+PRESERVED_JWT_IDENTIFIERS_BY_PATH: dict[str, frozenset[str]] = {
+    "crates/platform/auth/rox_auth/src/middleware/decode_jwt.rs": frozenset({
+        "macro_user_id", "macro_organization_id", "root_macro_id",
+        "test_decode_legacy_macro_user_id_claim_alias",
+        "test_decode_dual_rox_and_macro_user_id_claims",
+    }),
+    "infra/stacks/fusionauth-instance/templates/populate_jwt_local.js": frozenset({
+        "macro_user_id",
+    }),
+}
 
 # Legacy upstream directories and brand media assets that must be purged in Rox.
 LEGACY_PURGE_PATHS: tuple[str, ...] = (
@@ -254,6 +275,55 @@ def map_crate_name(name: str) -> str:
         if name not in PRESERVED_IDENTIFIERS:
             return "rox_" + name[len("macro_"):]
     return name
+
+
+def rewrite_cargo_lock(text: str) -> str:
+    """Rename only local package identities and their references; keep resolved dependencies."""
+    packages = tomllib.loads(text).get("package", [])
+    renames = {
+        package["name"]: map_crate_name(package["name"])
+        for package in packages
+        if "source" not in package and map_crate_name(package["name"]) != package["name"]
+    }
+    if not renames:
+        return text
+    if any(package["name"] in renames and "source" in package for package in packages):
+        raise ValueError("Cannot safely rename a local crate that shares a name with an external package")
+    if any(package["name"] in renames.values() for package in packages):
+        raise ValueError("Local crate rename target already exists in the lockfile")
+    identities = [(renames.get(package["name"], package["name"]), package["version"], package.get("source")) for package in packages]
+    if len(set(identities)) != len(identities):
+        raise ValueError("Local crate rename would duplicate a locked package")
+    names = "|".join(re.escape(name) for name in sorted(renames))
+    return re.sub(
+        rf'(?m)^((?:name = | )")({names})(?=[" ])',
+        lambda match: match.group(1) + renames[match.group(2)],
+        text,
+    )
+
+
+def is_imported_postmortem(text: str) -> bool:
+    """Only known upstream imports may be removed; authored or unknown records stay."""
+    try:
+        metadata = parse_frontmatter(text)
+    except FrontmatterError:
+        return False
+    if not all(key in metadata for key in REQUIRED):
+        return False
+    if metadata.get("source") not in {"backfilled", "enriched"}:
+        return False
+    number = metadata.get("pr")
+    if type(number) is not int or number <= 0:
+        return False
+    header = text.partition("\n---\n")[2].split("\n## ", 1)[0]
+    if len(re.findall(r"\[[^\]\n]+\]\([^\)\n]+\)", header)) != 1:
+        return False
+    if len(re.findall(r"https?://github\.com/[^/\s)]+/[^/\s)]+/pull/\d+", header, re.IGNORECASE)) != 1:
+        return False
+    return re.search(
+        rf"(?m)^\[#{number}\]\(https://github\.com/macro-inc/macro/pull/{number}\)(?:[., ]|$)",
+        header,
+    ) is not None
 
 
 IDENTIFIER_TOKEN_RE = re.compile(

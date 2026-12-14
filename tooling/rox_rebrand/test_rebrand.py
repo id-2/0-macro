@@ -1,6 +1,7 @@
 import hashlib
 import json
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -8,6 +9,161 @@ from apply import run_engine
 
 
 class RoxRebrandTests(unittest.TestCase):
+    def test_authored_postmortem_content_survives_legacy_import_cleanup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            year = root / "postmortems/2026"
+            year.mkdir(parents=True)
+            authored_text = (
+                '---\npr: 123\ntitle: "fix(rebrand): preserve compatibility"\n'
+                'date: 2026-12-14\narea: "rebrand"\ncrates: []\n'
+                'paths:\n  - "apps/web/tauri/Cargo.lock"\nseverity: ci\nsource: "written"\n---\n\n'
+                '# Preserve compatibility\n\n'
+                '[#123](https://github.com/macro-inc/macro/pull/123).\n\n'
+                '## Symptom\n\nThe historical field was `macro_user_id`; Cargo.lock used its old package name.\n\n'
+                '## Root cause\n\nThe body mentions source: backfilled; that is not its metadata.\n\n'
+                '## Fix\n\nRetain the deployed claim.\n\n'
+                '## How it was found\n\nA failing check.\n\n'
+                '## Prevention\n\nPreserve this record byte for byte.\n\n'
+                '## Prior art\n\nNone found.\n'
+            )
+            authored = year / "2026-12-14-pr123-authored.md"
+            authored.write_text(authored_text)
+            unknown = year / "unclassified.md"
+            unknown_text = '# Notes\n\nsource: backfilled\nHistorical `macro_user_id` and Cargo.lock.\n'
+            unknown.write_text(unknown_text)
+            backfilled_text = authored_text.replace('source: "written"', 'source: backfilled')
+            imported = year / "2026-12-14-pr123-imported.md"
+            imported.write_text(backfilled_text)
+            enriched = year / "2026-12-14-pr123-enriched.md"
+            enriched.write_text(backfilled_text.replace('source: backfilled\n---', 'source: enriched\n---'))
+            local_import = year / "2026-12-14-pr123-local-import.md"
+            local_text = backfilled_text.replace(
+                'https://github.com/macro-inc/macro/pull/123',
+                'https://github.com/id-2/0-macro/pull/123',
+            ) + '\n[#123](https://github.com/macro-inc/macro/pull/123).\n'
+            local_import.write_text(local_text)
+            ambiguous = year / "2026-12-14-pr123-conflicting-links.md"
+            ambiguous_text = local_text.replace(
+                '[#123](https://github.com/id-2/0-macro/pull/123)',
+                '[Local review #456](https://github.com/id-2/0-macro/pull/456)',
+            ).replace(
+                '\n## Symptom',
+                '\n[#123](https://github.com/macro-inc/macro/pull/123).\n\n## Symptom',
+                1,
+            )
+            ambiguous.write_text(ambiguous_text)
+            raw_reference = year / "2026-12-14-pr123-raw-reference.md"
+            raw_text = backfilled_text.replace(
+                '\n## Symptom', '\nhttps://github.com/id-2/0-macro/pull/456\n\n## Symptom', 1,
+            )
+            raw_reference.write_text(raw_text)
+
+            pending = run_engine(root, check_only=True)
+            self.assertEqual(pending["moved_paths"], 2)
+            self.assertEqual(pending["rewritten_files"], 0)
+            self.assertTrue(imported.exists())
+            self.assertTrue(enriched.exists())
+            self.assertEqual(authored.read_bytes(), authored_text.encode())
+            run_engine(root)
+            self.assertFalse(imported.exists())
+            self.assertFalse(enriched.exists())
+            self.assertEqual(authored.read_bytes(), authored_text.encode())
+            self.assertEqual(unknown.read_bytes(), unknown_text.encode())
+            self.assertEqual(local_import.read_bytes(), local_text.encode())
+            self.assertEqual(ambiguous.read_bytes(), ambiguous_text.encode())
+            self.assertEqual(raw_reference.read_bytes(), raw_text.encode())
+            self.assertEqual(sum(run_engine(root, check_only=True).values()), 0)
+
+    def test_jwt_compatibility_fields_survive_without_duplicate_rox_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            rust_path = root / "crates/platform/auth/rox_auth/src/middleware/decode_jwt.rs"
+            rust_path.parent.mkdir(parents=True)
+            claims = (
+                "struct RawRoxAccessToken {\n"
+                "    rox_user_id: Option<String>,\n"
+                "    macro_user_id: Option<String>,\n"
+                "    rox_organization_id: Option<i32>,\n"
+                "    macro_organization_id: Option<i32>,\n"
+                "    root_rox_id: Option<String>,\n"
+                "    root_macro_id: Option<String>,\n"
+                "}\n"
+                "let id = raw.rox_user_id.or(raw.macro_user_id);\n"
+                "let org = raw.rox_organization_id.or(raw.macro_organization_id);\n"
+                "let root = raw.root_rox_id.or(raw.root_macro_id);\n"
+                "fn test_decode_legacy_macro_user_id_claim_alias() {}\n"
+                "fn test_decode_dual_rox_and_macro_user_id_claims() {}\n"
+                'let legacy = json!({"macro_user_id": "macro|legacy@example.invalid", '
+                '"macro_organization_id": 42, "root_macro_id": "root-1"});\n'
+                'let dual = json!({"rox_user_id": "new", "macro_user_id": "old"});\n'
+            )
+            rust_path.write_text("use macro_user_id::MacroUserIdStr;\n" + claims)
+            lambda_path = root / "infra/stacks/fusionauth-instance/templates/populate_jwt_local.js"
+            lambda_path.parent.mkdir(parents=True)
+            lambda_source = (
+                "function populate(jwt, user) {\n"
+                "  jwt.rox_user_id = 'macro|' + user.email;\n"
+                "  jwt.macro_user_id = 'macro|' + user.email;\n"
+                "}\n"
+            )
+            lambda_path.write_text(lambda_source)
+            unrelated = rust_path.parent / "other.rs"
+            unrelated.write_text("struct User { macro_user_id: String }\n")
+
+            run_engine(root)
+
+            self.assertEqual(rust_path.read_text(), "use rox_user_id::RoxUserIdStr;\n" + claims)
+            self.assertEqual(lambda_path.read_text(), lambda_source)
+            self.assertEqual(unrelated.read_text(), "struct User { rox_user_id: String }\n")
+            self.assertEqual(sum(run_engine(root, check_only=True).values()), 0)
+
+    def test_local_lock_names_and_references_change_without_dependency_updates(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lock = root / "Cargo.lock"
+            original = (
+                '# This file is automatically generated by Cargo.\nversion = 4\n\n'
+                '[[package]]\nname = "app"\nversion = "0.1.0"\ndependencies = [\n'
+                ' "macro_user_id",\n "macro_uuid 0.1.0",\n "macro_external",\n]\n\n'
+                '[[package]]\nname = "macro_user_id"\nversion = "0.1.0"\ndependencies = [\n "macro_uuid",\n]\n\n'
+                '[[package]]\nname = "macro_uuid"\nversion = "0.1.0"\n\n'
+                '[[package]]\nname = "macro_external"\nversion = "7.2.1"\n'
+                'source = "registry+https://github.com/rust-lang/crates.io-index"\n'
+                'checksum = "abcdef0123456789"\n'
+            )
+            lock.write_text(original)
+            run_engine(root)
+            before = tomllib.loads(original)
+            after = tomllib.loads(lock.read_text())
+            self.assertEqual(after["version"], before["version"])
+            self.assertEqual([p["name"] for p in after["package"]], ["app", "rox_user_id", "rox_uuid", "macro_external"])
+            self.assertEqual(after["package"][0]["dependencies"], ["rox_user_id", "rox_uuid 0.1.0", "macro_external"])
+            self.assertEqual(after["package"][1]["dependencies"], ["rox_uuid"])
+            self.assertEqual(after["package"][3], before["package"][3])
+            self.assertEqual([p["version"] for p in after["package"]], [p["version"] for p in before["package"]])
+            self.assertEqual(sum(run_engine(root, check_only=True).values()), 0)
+
+    def test_ambiguous_local_lock_rename_stops_without_changing_the_lock(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            lock = root / "Cargo.lock"
+            external = 'source = "registry+https://github.com/rust-lang/crates.io-index"\n'
+            for name, source, reason in (
+                ("macro_user_id", external, "shares a name with an external package"),
+                ("rox_user_id", external, "target already exists"),
+                ("rox_user_id", "", "target already exists"),
+            ):
+                with self.subTest(name=name, external=bool(source)):
+                    original = (
+                        'version = 4\n[[package]]\nname = "macro_user_id"\nversion = "0.1.0"\n'
+                        f'[[package]]\nname = "{name}"\nversion = "1.0.0"\n{source}'
+                    )
+                    lock.write_text(original)
+                    with self.assertRaisesRegex(ValueError, reason):
+                        run_engine(root)
+                    self.assertEqual(lock.read_text(), original)
+
     def test_deep_rebrand_and_idempotency(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

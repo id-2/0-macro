@@ -30,13 +30,16 @@ from rules import (  # noqa: E402
     NPM_SCOPE_FROM,
     NPM_SCOPE_TO,
     PRESERVED_IDENTIFIERS,
+    PRESERVED_JWT_IDENTIFIERS_BY_PATH,
     PROTECTED_PATH_PREFIXES,
     RENAMED_CRATE_BASES,
     SKIP_DIRS,
     UPSTREAM_DEPLOY_CALLERS,
     UPSTREAM_REUSABLE_DEPLOYS,
     UPSTREAM_WORKFLOWS_DISABLE_AUTO_TRIGGERS,
+    is_imported_postmortem,
     map_crate_name,
+    rewrite_cargo_lock,
     transform_identifier_token,
 )
 
@@ -54,7 +57,7 @@ DOMAIN_ONLY_EXTENSIONS: frozenset[str] = frozenset({
 })
 
 TEXT_FILENAMES: frozenset[str] = frozenset({
-    "justfile", "Dockerfile", "Caddyfile", "CODEOWNERS",
+    "justfile", "Dockerfile", "Caddyfile", "CODEOWNERS", "Cargo.lock",
 })
 
 # File-basename replacements in code/UI directories (excluding migrations & fixtures).
@@ -458,7 +461,10 @@ def neutralize_upstream_workflow(text: str, wf_name: str) -> str:
 
 
 def rewrite_text_content(rel: str, text: str) -> str:
+    if Path(rel).name == "Cargo.lock":
+        return rewrite_cargo_lock(text)
     orig = text
+    preserved = PRESERVED_JWT_IDENTIFIERS_BY_PATH.get(rel, frozenset())
 
     # 1. Upstream auto-deploy / noisy schedule workflow neutralization
     if rel.startswith(".github/workflows/"):
@@ -483,7 +489,10 @@ def rewrite_text_content(rel: str, text: str) -> str:
         for c in sorted(RENAMED_CRATE_BASES, key=len, reverse=True):
             text = re.sub(rf'"{re.escape(c)}"', f'"{map_crate_name(c)}"', text)
     else:
-        text = QUOTED_CRATE_NAME_RE.sub(lambda m: m.group(1) + map_crate_name(m.group(2)) + m.group(3), text)
+        text = QUOTED_CRATE_NAME_RE.sub(
+            lambda m: m.group(0) if m.group(2) in preserved else m.group(1) + map_crate_name(m.group(2)) + m.group(3),
+            text,
+        )
 
     # 5. File/component import path strings
     for old_s, new_s in IMPORT_STRING_SUBS:
@@ -537,7 +546,7 @@ def rewrite_text_content(rel: str, text: str) -> str:
 
     # 7. Code & UI identifier tokens (skips PRESERVED_IDENTIFIERS automatically)
     # Do not rewrite historical doc prose changelogs under apps/docs/changelog or legal notices
-    text = IDENTIFIER_TOKEN_RE.sub(lambda m: transform_identifier_token(m.group(0)), text)
+    text = IDENTIFIER_TOKEN_RE.sub(lambda m: m.group(0) if m.group(0) in preserved else transform_identifier_token(m.group(0)), text)
 
     # 8. Native Tauri / iOS / Android bundle, CSS, Groma, and test gates required by check-old-brand.sh
     text = text.replace("com.macro.app.prod", "com.rox.one")
@@ -912,16 +921,30 @@ def apply_downstream_patches(root: Path, check_only: bool) -> list[str]:
 
 
 def purge_legacy_artifacts(root: Path, check_only: bool) -> list[str]:
-    """Delete upstream Macro Inc. historical postmortems and legacy Macro logo binaries."""
+    """Delete identified upstream postmortem imports and legacy logo binaries."""
     purged: list[str] = []
 
     pm_root = root / "postmortems"
-    if pm_root.is_dir():
+    if pm_root.is_dir() and not pm_root.is_symlink():
         for child in sorted(pm_root.iterdir()):
-            if child.is_dir() and re.fullmatch(r"\d{4}", child.name):
-                purged.append(child.relative_to(root).as_posix())
-                if not check_only:
-                    shutil.rmtree(child)
+            if not child.is_dir() or child.is_symlink() or not re.fullmatch(r"\d{4}", child.name):
+                continue
+            imports = []
+            for record in sorted(child.glob("*.md")):
+                if not record.is_file() or record.is_symlink():
+                    continue
+                try:
+                    imported = is_imported_postmortem(record.read_text(encoding="utf-8"))
+                except (OSError, UnicodeError):
+                    continue
+                if imported:
+                    imports.append(record)
+                    purged.append(record.relative_to(root).as_posix())
+            if not check_only and imports:
+                for record in imports:
+                    record.unlink()
+                if not any(child.iterdir()):
+                    child.rmdir()
 
     for rel in LEGACY_PURGE_PATHS:
         target = root / rel
