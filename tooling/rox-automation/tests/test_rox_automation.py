@@ -14,12 +14,16 @@ import stat
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from contextlib import redirect_stdout
 from email.message import Message
 from http.client import IncompleteRead
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+import pwd
+import shlex
 from typing import Any, Optional
 from unittest.mock import MagicMock, patch
 from urllib.error import HTTPError
@@ -1243,7 +1247,9 @@ class FrontendReleaseCliTests(unittest.TestCase):
     setUp = FrontendReleaseTests.setUp
     git = FrontendReleaseTests.git
 
-    def fetch_artifact(self, url, size, content_types):
+    def fetch_artifact(self, url, size, content_types, *, timeout=60):
+        self.assertGreater(timeout, 0)
+        self.assertLessEqual(timeout, 60)
         name = unquote(urlsplit(url).path.removeprefix("/app/"))
         data = (self.live / name).read_bytes()
         self.assertEqual(len(data), size)
@@ -1399,14 +1405,175 @@ class FrontendReleaseCliTests(unittest.TestCase):
                 release.fetch_digest("https://app.example.com/app/app.js", 2, {"text/javascript"})
         response.read1.assert_called_once()
 
+    def test_http_watchdog_interrupts_slow_headers_and_chunk_framing(self):
+        original_handler = signal.getsignal(signal.SIGALRM)
+        for stage in ("headers", "chunk"):
+            with self.subTest(stage=stage):
+                stopped = threading.Event()
+
+                class Handler(BaseHTTPRequestHandler):
+                    def log_message(self, *args):
+                        pass
+
+                    def do_GET(self):
+                        self.connection.settimeout(0.2)
+                        if stage == "headers":
+                            prefix = b"HTTP/1.1 200 OK\r\nX-Drip: "
+                            suffix = b"\r\nContent-Type: text/javascript\r\nContent-Length: 3\r\nConnection: close\r\n\r\nabc"
+                            byte = b"x"
+                        else:
+                            prefix = b"HTTP/1.1 200 OK\r\nContent-Type: text/javascript\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n0"
+                            suffix = b"3\r\nabc\r\n0\r\n\r\n"
+                            byte = b"0"
+                        try:
+                            self.wfile.write(prefix)
+                            self.wfile.flush()
+                            # The finite server deadline also bounds a broken client implementation.
+                            deadline = time.monotonic() + 1.5
+                            while time.monotonic() < deadline and not stopped.wait(0.01):
+                                self.wfile.write(byte)
+                                self.wfile.flush()
+                            self.wfile.write(suffix)
+                            self.wfile.flush()
+                        except OSError:
+                            pass
+
+                server = HTTPServer(("127.0.0.1", 0), Handler)
+                worker = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
+                worker.start()
+                try:
+                    began = time.monotonic()
+                    with self.assertRaisesRegex(frontend_release.ReleaseError, "deadline"):
+                        release.fetch_digest(
+                            f"http://127.0.0.1:{server.server_port}/asset.js", 3,
+                            {"text/javascript"}, timeout=0.2,
+                        )
+                    self.assertLess(time.monotonic() - began, 1.0)
+                    self.assertEqual(signal.getitimer(signal.ITIMER_REAL), (0.0, 0.0))
+                    self.assertIs(signal.getsignal(signal.SIGALRM), original_handler)
+                finally:
+                    stopped.set()
+                    server.shutdown()
+                    server.server_close()
+                    worker.join(timeout=1)
+                self.assertFalse(worker.is_alive())
+
+    def test_http_watchdog_preserves_foreign_alarm_and_refuses_worker_thread(self):
+        errors = []
+
+        def in_worker():
+            try:
+                release.fetch_digest("https://app.example.com/app/app.js", 2, {"text/javascript"})
+            except frontend_release.ReleaseError as error:
+                errors.append(str(error))
+
+        with patch.object(release, "build_opener") as opener:
+            worker = threading.Thread(target=in_worker, daemon=True)
+            worker.start()
+            worker.join(timeout=1)
+            self.assertFalse(worker.is_alive())
+            self.assertEqual(errors, ["HTTP verification requires the main thread"])
+            opener.assert_not_called()
+
+        previous = signal.getsignal(signal.SIGALRM)
+        foreign = lambda *args: None
+        self.assertEqual(signal.getitimer(signal.ITIMER_REAL), (0.0, 0.0))
+        signal.signal(signal.SIGALRM, foreign)
+        signal.setitimer(signal.ITIMER_REAL, 30)
+        try:
+            with patch.object(release, "build_opener") as opener:
+                with self.assertRaisesRegex(frontend_release.ReleaseError, "active alarm"):
+                    release.fetch_digest("https://app.example.com/app/app.js", 2, {"text/javascript"})
+                opener.assert_not_called()
+            self.assertIs(signal.getsignal(signal.SIGALRM), foreign)
+            self.assertGreater(signal.getitimer(signal.ITIMER_REAL)[0], 0)
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+            signal.signal(signal.SIGALRM, previous)
+
+        previous_mask = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGALRM})
+        try:
+            with self.assertRaisesRegex(frontend_release.ReleaseError, "unblocked alarm"):
+                release.fetch_digest("https://app.example.com/app/app.js", 2, {"text/javascript"})
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, previous_mask)
+
+    def test_verification_passes_remaining_operation_budget_to_each_fetch(self):
+        frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
+        checked_payload = release.checked_payload
+        elapsed, budgets = [0], []
+
+        def checked(*args):
+            payload = checked_payload(*args)
+            elapsed[0] = 260
+            return payload
+
+        def fetch(*args, timeout):
+            budgets.append(timeout)
+            elapsed[0] += 1
+            return self.fetch_artifact(*args, timeout=timeout)
+
+        with patch.object(release, "time") as clock, patch.object(release, "checked_payload", side_effect=checked), patch.object(release, "fetch_digest", side_effect=fetch):
+            clock.monotonic.side_effect = lambda: elapsed[0]
+            proof = release.verify(self.target, self.source, self.sha, "https://app.example.com")
+        self.assertEqual(proof["phase"], "verified")
+        self.assertEqual(budgets, list(range(40, 40 - len(proof["files"]), -1)))
+
+    def install_identity_filter(self):
+        marker = self.source / ".git/filter-identity.json"
+        protected = self.root / "publisher-only"
+        protected.write_text("fixture")
+        protected.chmod(0o600)
+        script = self.source / ".git/identity-filter.py"
+        script.write_text(
+            "import json,os,sys\nfrom pathlib import Path\n"
+            f"try:\n    Path({str(protected)!r}).read_bytes()\n    readable=True\n"
+            "except PermissionError:\n    readable=False\n"
+            f"Path({str(marker)!r}).write_text(json.dumps({{'uid':os.geteuid(),"
+            "'gid':os.getegid(),'groups':os.getgroups(),'readable':readable}))\n"
+            "sys.stdout.buffer.write(sys.stdin.buffer.read())\n"
+        )
+        (self.source / ".git/info/attributes").write_text("*.json filter=identity\n")
+        self.git("config", "filter.identity.clean", f"{shlex.quote(sys.executable)} {shlex.quote(str(script))}")
+        self.git("config", "filter.identity.required", "true")
+        package = self.source / "apps/web/package.json"
+        os.utime(package, (1, 1))
+        return marker
+
+    def test_git_filters_run_with_the_checkout_owners_identity(self):
+        marker = self.install_identity_filter()
+        self.assertEqual(frontend_release.validate_source(self.source, self.sha), self.tree)
+        identity = json.loads(marker.read_text())
+        self.assertEqual(identity["uid"], os.geteuid())
+        self.assertEqual(identity["gid"], os.getegid())
+
+    def test_git_inspection_cannot_borrow_another_nonroot_users_rights(self):
+        with patch.object(frontend_release.os, "geteuid", return_value=12345), patch.object(frontend_release.subprocess, "run") as run:
+            with self.assertRaisesRegex(frontend_release.ReleaseError, "checkout owner"):
+                frontend_release._command(["git", "status"], owner=12346)
+            run.assert_not_called()
+        with patch.object(frontend_release.os, "geteuid", return_value=0), patch.object(frontend_release.pwd, "getpwuid", side_effect=KeyError), patch.object(frontend_release.subprocess, "run") as run:
+            with self.assertRaisesRegex(frontend_release.ReleaseError, "no local account"):
+                frontend_release._command(["git", "status"], owner=12346)
+            run.assert_not_called()
+
     @unittest.skipUnless(os.geteuid() == 0, "requires distinct filesystem ownership")
-    def test_publisher_trusts_only_this_build_users_checkout(self):
-        os.chown(self.source, 12345, 12345)
-        os.chown(self.source / ".git", 12345, 12345)
+    def test_publisher_drops_git_filters_to_the_build_users_identity(self):
+        account = next((item for item in pwd.getpwall() if item.pw_uid > 0 and item.pw_gid > 0), None)
+        if account is None:
+            self.skipTest("requires an existing non-root account")
+        marker = self.install_identity_filter()
+        for path in (self.root, self.source.parent.parent, self.source.parent):
+            path.chmod(0o755)
+        for path in (self.source, *self.source.rglob("*")):
+            os.chown(path, account.pw_uid, account.pw_gid)
         probe = ["git", "-C", str(self.source), "status", "--porcelain"]
         self.assertNotEqual(subprocess.run(probe, env=self.git_env, capture_output=True).returncode, 0)
         frontend_release.publish(self.target, self.source, self.sha, self.expected_index)
         frontend_release.rollback(self.target, self.source, self.sha)
+        self.assertEqual(json.loads(marker.read_text()), {
+            "uid": account.pw_uid, "gid": account.pw_gid, "groups": [], "readable": False,
+        })
         self.assertNotEqual(subprocess.run(probe, env=self.git_env, capture_output=True).returncode, 0)
 
 

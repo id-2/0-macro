@@ -159,7 +159,8 @@ defaults:
 ### Frontend: an explicit, version-pinned operation
 
 Use `tooling/rox-automation/rox_automation/release.py` from an approved control
-checkout. It is an adapter for the existing controller, not another scheduler.
+checkout that the build user cannot modify, and run outside the build checkout.
+It is an adapter for the existing controller, not another scheduler.
 It does not authorize or merge PRs. Before calling it, the controller must bind
 the current approved task, independent review and passing required checks to
 the exact PR head and merge result. A stale approval, foreign PR, stop flag,
@@ -251,10 +252,13 @@ no proxy restart. A retry returns the existing receipt only if the source,
 artifact, live files, and snapshot still match; an incomplete receipt requires
 inspection or rollback.
 
-Git inspection trusts only the validated release checkout path for that
-invocation, allowing a publisher to read a build-user-owned checkout without
-changing global Git trust. The two-user handoff still needs a real host check;
-its test is skipped when the test runner cannot create distinct ownership.
+Git inspection runs as the release checkout owner, retaining Git's ownership
+checks. A root publisher drops to that owner's UID and primary group and clears
+supplementary groups before starting Git, so a repository-local filter cannot
+inherit publisher privileges. A different non-root publisher fails closed.
+The unprivileged build account must own its checkout and have a local account
+entry. The two-user handoff still needs a real host check; its regression is
+skipped when the test runner cannot create distinct ownership.
 
 The publisher reserves 1 GiB beyond its conservative copy budget on each
 affected filesystem. Do not use `rsync --delete`: clients with an older index
@@ -286,8 +290,11 @@ verification blocked; do not disable TLS checks or call it a successful release.
 
 The resulting `frontend-verification.json` records the checked origin and means
 **public static files match**. A new failed attempt replaces its previous
-success state. Each asset has a bounded read deadline and the operation has a
-five-minute budget, with at most one in-flight asset timeout beyond that budget.
+success state. Each HTTP request has at most 60 seconds of wall time, including
+connection, headers, and body framing, and is limited to the remaining
+five-minute verification budget. Run the Unix CLI in its own main process;
+verification refuses a worker thread, an existing alarm, or a blocked alarm
+signal instead of weakening the deadline.
 It does not establish authentication, backend health, or product acceptance.
 Verify `/auth/health` and other changed service endpoints separately. In a
 normal browser, open the public manifest and confirm its full SHA/build, then

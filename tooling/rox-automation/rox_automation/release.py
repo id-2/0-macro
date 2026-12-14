@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
 from datetime import datetime, timezone
 import hashlib
 from http.client import HTTPException
 import json
 from pathlib import Path
 import re
+import signal
 import sys
+import threading
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, unquote, urlsplit
@@ -67,36 +70,60 @@ class NoRedirects(HTTPRedirectHandler):
         raise ReleaseError(f"Verification refused an HTTP {code} redirect")
 
 
-def fetch_digest(url: str, expected_size: int, content_types: set[str]) -> dict:
-    """Read exactly the expected public bytes with normal TLS, no cookies or redirects."""
-    request = Request(url, headers={"Accept-Encoding": "identity", "Cache-Control": "no-cache"})
-    opener = build_opener(ProxyHandler({}), NoRedirects())
-    deadline = time.monotonic() + 60
+@contextmanager
+def http_deadline(seconds: float):
+    """Interrupt HTTP headers and framing too; socket idle timeouts cannot do that."""
+    require(threading.current_thread() is threading.main_thread(), "HTTP verification requires the main thread")
+    require(0 < seconds <= 60, "Public asset verification deadline exceeded")
+    require(signal.getitimer(signal.ITIMER_REAL) == (0.0, 0.0), "HTTP verification refuses an active alarm")
+    require(signal.SIGALRM not in signal.pthread_sigmask(signal.SIG_BLOCK, []), "HTTP verification requires an unblocked alarm")
+    previous = signal.getsignal(signal.SIGALRM)
+
+    def expired(signum, frame):
+        raise ReleaseError("Public asset verification deadline exceeded")
+
+    signal.signal(signal.SIGALRM, expired)
     try:
-        with opener.open(request, timeout=30) as response:
-            require(response.status == 200, f"Verification returned HTTP {response.status}")
-            require(response.geturl() == url, "Verification response changed its URL")
-            content_type = response.headers.get_content_type().lower()
-            require(content_type in content_types, f"Unexpected response type: {content_type}")
-            require(response.headers.get("Content-Encoding", "identity").lower() == "identity", "Verification requires identity encoding")
-            declared = response.headers.get("Content-Length")
-            if declared is not None:
-                require(declared.isdecimal() and int(declared) == expected_size, "Response length differs from artifact")
-            result, count = hashlib.sha256(), 0
-            while count <= expected_size:
-                require(time.monotonic() < deadline, "Public asset verification deadline exceeded")
-                chunk = response.read1(min(1024 * 1024, expected_size - count + 1))
-                require(time.monotonic() < deadline, "Public asset verification deadline exceeded")
-                if not chunk:
-                    break
-                count += len(chunk)
-                result.update(chunk)
-            require(count == expected_size, "Response body length differs from artifact")
-            return {"sha": result.hexdigest(), "size": count, "contentType": content_type}
-    except HTTPError as exc:
-        raise ReleaseError(f"Verification returned HTTP {exc.code}") from None
-    except (URLError, TimeoutError, HTTPException, OSError):
-        raise ReleaseError("Public verification could not complete with verified TLS") from None
+        signal.setitimer(signal.ITIMER_REAL, seconds)
+        yield
+    finally:
+        try:
+            signal.setitimer(signal.ITIMER_REAL, 0)
+        finally:
+            signal.signal(signal.SIGALRM, previous)
+
+
+def fetch_digest(url: str, expected_size: int, content_types: set[str], *, timeout: float = 60) -> dict:
+    """Read exactly the expected public bytes with normal TLS, no cookies or redirects."""
+    with http_deadline(timeout):
+        request = Request(url, headers={"Accept-Encoding": "identity", "Cache-Control": "no-cache"})
+        opener = build_opener(ProxyHandler({}), NoRedirects())
+        deadline = time.monotonic() + timeout
+        try:
+            with opener.open(request, timeout=min(30, timeout)) as response:
+                require(response.status == 200, f"Verification returned HTTP {response.status}")
+                require(response.geturl() == url, "Verification response changed its URL")
+                content_type = response.headers.get_content_type().lower()
+                require(content_type in content_types, f"Unexpected response type: {content_type}")
+                require(response.headers.get("Content-Encoding", "identity").lower() == "identity", "Verification requires identity encoding")
+                declared = response.headers.get("Content-Length")
+                if declared is not None:
+                    require(declared.isdecimal() and int(declared) == expected_size, "Response length differs from artifact")
+                result, count = hashlib.sha256(), 0
+                while count <= expected_size:
+                    require(time.monotonic() < deadline, "Public asset verification deadline exceeded")
+                    chunk = response.read1(min(1024 * 1024, expected_size - count + 1))
+                    require(time.monotonic() < deadline, "Public asset verification deadline exceeded")
+                    if not chunk:
+                        break
+                    count += len(chunk)
+                    result.update(chunk)
+                require(count == expected_size, "Response body length differs from artifact")
+                return {"sha": result.hexdigest(), "size": count, "contentType": content_type}
+        except HTTPError as exc:
+            raise ReleaseError(f"Verification returned HTTP {exc.code}") from None
+        except (URLError, TimeoutError, HTTPException, OSError):
+            raise ReleaseError("Public verification could not complete with verified TLS") from None
 
 
 def selected_assets(root: Path, files: dict) -> dict[str, set[str]]:
@@ -160,10 +187,14 @@ def verify(target: ReleaseTarget, source: Path, sha: str, origin: str) -> dict:
                 require(time.monotonic() < deadline, "Public verification deadline exceeded")
                 require(digest(target.live / name) == files[name]["sha"], "Live files differ from release artifact")
                 phase_started = time.monotonic()
-                actual = fetch_digest(f"{origin}/app/{quote(name, safe='/.-_')}", files[name]["size"], content_types)
+                actual = fetch_digest(
+                    f"{origin}/app/{quote(name, safe='/.-_')}", files[name]["size"], content_types,
+                    timeout=min(60, deadline - phase_started),
+                )
                 require(actual["sha"] == files[name]["sha"], f"Public bytes differ for {name}")
                 checked[name] = {**actual, "durationMs": round((time.monotonic() - phase_started) * 1000)}
             require(digest(target.live / "index.html") == expected_index, "Index changed during verification")
+            require(time.monotonic() < deadline, "Public verification deadline exceeded")
         except (ReleaseError, OSError, ValueError, KeyError) as exc:
             write_receipt(verification_path, {
                 **attempt, "phase": "verification_failed", "failure": type(exc).__name__,

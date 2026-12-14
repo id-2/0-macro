@@ -12,6 +12,7 @@ import json
 import math
 import os
 from pathlib import Path, PurePosixPath
+import pwd
 import re
 import shutil
 import stat
@@ -99,11 +100,21 @@ def _safe_env() -> dict[str, str]:
     }
 
 
-def _command(args: list[str], *, env: Mapping[str, str] | None = None, allowed: tuple[int, ...] = (0,)) -> str:
+def _command(args: list[str], *, env: Mapping[str, str] | None = None,
+             allowed: tuple[int, ...] = (0,), owner: int | None = None) -> str:
+    identity = {}
+    if owner is not None and owner != os.geteuid():
+        _require(os.geteuid() == 0, "Git inspection requires the checkout owner or a publisher able to drop privileges")
+        try:
+            primary_group = pwd.getpwuid(owner).pw_gid
+        except KeyError as error:
+            raise ReleaseError("Checkout owner has no local account") from error
+        identity = {"user": owner, "group": primary_group, "extra_groups": []}
     try:
         result = subprocess.run(
             args, capture_output=True, text=True, timeout=60, check=False,
-            env=dict(env) if env is not None else _safe_env(),
+            env=dict(env) if env is not None else _safe_env(), stdin=subprocess.DEVNULL,
+            **identity,
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         raise ReleaseError(f"{args[0]} inspection could not complete") from error
@@ -156,21 +167,28 @@ def release_lock(target: ReleaseTarget, source: Path) -> Iterator[None]:
         os.close(fd)
 
 
+def _source_git(source: Path, *args: str, env: Mapping[str, str] | None = None,
+                allowed: tuple[int, ...] = (0,)) -> str:
+    # Local Git filters can execute build-user code even during status. Inspect
+    # as the checkout owner, never as a more privileged publisher; keep Git's
+    # ownership checks instead of granting safe.directory trust.
+    owner = source.stat().st_uid
+    prefix = ["git", "--no-optional-locks", "-c", "core.fsmonitor=false", "-C", str(source)]
+    return _command([*prefix, *args], env=env, allowed=allowed, owner=owner)
+
+
 def validate_source(source: Path, sha: str, *, env: Mapping[str, str] | None = None) -> str:
     """Require a clean detached checkout of sha; return its immutable Git tree."""
     source = _path(source, "directory")
     _require(re.fullmatch(r"[0-9a-f]{40}", sha), "A full lowercase 40-character commit SHA is required")
-    # The privileged publisher inspects the explicitly configured build-user
-    # checkout. Trust only this already-validated path for this invocation;
-    # never change global Git trust or inherit the caller's credentials.
-    prefix = ["git", "--no-optional-locks", "-c", f"safe.directory={source}",
-              "-c", "core.fsmonitor=false", "-C", str(source)]
-    _require(_command([*prefix, "rev-parse", "--show-toplevel"], env=env) == str(source), "Source is not the Git worktree root")
-    _require(_command([*prefix, "rev-parse", "HEAD"], env=env) == sha, "Source SHA differs from the requested release")
-    _require(not _command([*prefix, "symbolic-ref", "--quiet", "HEAD"], env=env, allowed=(0, 1)), "Source HEAD must be detached")
+    def git(*args: str, allowed: tuple[int, ...] = (0,)) -> str:
+        return _source_git(source, *args, env=env, allowed=allowed)
+    _require(git("rev-parse", "--show-toplevel") == str(source), "Source is not the Git worktree root")
+    _require(git("rev-parse", "HEAD") == sha, "Source SHA differs from the requested release")
+    _require(not git("symbolic-ref", "--quiet", "HEAD", allowed=(0, 1)), "Source HEAD must be detached")
     # Git ignores generated dist/node_modules/Wasm outputs according to the checkout's rules.
-    _require(not _command([*prefix, "status", "--porcelain=v1", "--untracked-files=all"], env=env), "Source has tracked or untracked changes")
-    tree = _command([*prefix, "rev-parse", "HEAD^{tree}"], env=env)
+    _require(not git("status", "--porcelain=v1", "--untracked-files=all"), "Source has tracked or untracked changes")
+    tree = git("rev-parse", "HEAD^{tree}")
     _require(re.fullmatch(r"[0-9a-f]{40}", tree), "Invalid source tree identity")
     return tree
 
@@ -368,8 +386,7 @@ def _validate_artifact(source: Path, sha: str, tree: str, files: Mapping[str, Fi
     version = read_json(source / "apps/web/package.json").get("version")
     _require(isinstance(version, str) and version, "Source package version is absent")
     _require(manifest.get("gitSha") == sha and manifest.get("appVersion") == version, "Artifact manifest does not match the source")
-    short = _command(["git", "--no-optional-locks", "-c", f"safe.directory={source}",
-                      "-C", str(source), "rev-parse", "--short", "HEAD"])
+    short = _source_git(source, "rev-parse", "--short", "HEAD")
     _require((dist / "semver.txt").read_text().strip() == f"{version}+{short}", "Semver differs from the source")
     build = manifest.get("bundleBuild")
     _require(type(build) is int and 0 <= build <= 2**53 - 1, "Invalid bundle build number")

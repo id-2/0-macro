@@ -6,7 +6,7 @@ Zero-dependency Python 3.12 orchestrator for **Slack -> DeepWiki + Repo Context 
 
 ```bash
 # Run full automated test suite
-python3 -m unittest discover -s tooling/rox-automation/tests -v
+PYTHONPATH=tooling/rox-automation python3 -m unittest discover -s tooling/rox-automation/tests -v
 
 # Start daemon (reads env vars documented in docs/guides/linear-slack-automation.md)
 PYTHONPATH=tooling/rox-automation python3 -m rox_automation.server
