@@ -604,12 +604,10 @@ describe('canvas card viewport serialization', () => {
         { children: [{ text: 'After' }] },
         { blockParams: canvas.blockParams, previewBox: ['100%', '500px'] },
       ]);
-      const storedCard = doc.stored()?.root.children[1];
-      if (hasView) {
-        expect(storedCard).toMatchObject({ previewData: oldPeerView });
-      } else {
-        expect(storedCard).not.toHaveProperty('previewData.view');
-      }
+      const storedCard = doc.stored()?.root.children[1] as
+        | { previewData?: { view?: unknown } }
+        | undefined;
+      expect(storedCard?.previewData?.view).toEqual(oldPeerView?.view);
     }
   );
 
@@ -681,6 +679,79 @@ describe('canvas card viewport serialization', () => {
   });
 });
 
+function addRecoveryItem(
+  list: LoroMovableList,
+  id: string,
+  value: string,
+  wrapperType?: 'link' | 'comment-mark'
+) {
+  const item = list.insertContainer(0, new LoroMap());
+  item.set('type', 'listitem');
+  item.setContainer('$', new LoroMap()).set('id', id);
+  let parent = item;
+  if (wrapperType) {
+    parent = item
+      .setContainer('children', new LoroMovableList())
+      .insertContainer(0, new LoroMap());
+    parent.set('type', wrapperType);
+  }
+  const leaf = parent
+    .setContainer('children', new LoroMovableList())
+    .insertContainer(0, new LoroMap());
+  leaf.set('type', 'text');
+  leaf.setContainer('$', new LoroMap()).set('id', 'leaf');
+  const text = leaf.setContainer('text', new LoroText());
+  if (value) text.insert(0, value);
+  return text;
+}
+
+async function applyAuthorRecoveryEdit(options: {
+  author: LoroDoc;
+  mover: LoroDoc;
+  original: LoroText;
+  second: LoroText | undefined;
+  undo: UndoManager | undefined;
+  change: string;
+}) {
+  const { author, mover, original, second, undo, change } = options;
+  if (change === 'format') {
+    author.configTextStyle({ bold: { expand: 'after' } });
+    original.mark({ start: 0, end: 3 }, 'bold', true);
+  } else {
+    original.insert(5, change === 'undo emoji insertion' ? '😀' : '!');
+  }
+  second?.insert(5, '?');
+  author.commit({ origin: 'to-loro' });
+  await Promise.resolve();
+  if (change === 'other origin after acknowledgement') {
+    mover.import(author.export({ mode: 'update' }));
+  }
+  if (
+    change === 'undo one insertion' ||
+    change === 'undo other origin' ||
+    change === 'other origin after acknowledgement'
+  ) {
+    original.insert(6, '?');
+    author.commit({
+      origin: change === 'undo one insertion' ? 'to-loro' : 'maintenance',
+    });
+    await Promise.resolve();
+  }
+  if (change === 'undo after remote insertion') {
+    mover.getText(original.id).insert(0, 'R');
+    mover.commit();
+    author.import(mover.export({ mode: 'update' }));
+    await Promise.resolve();
+  }
+  if (change === 'undo mixed group after remount') undo?.groupEnd();
+  undo?.undo();
+  if (undo) await Promise.resolve();
+  if (change === 'redo insertion') {
+    undo?.redo();
+    await Promise.resolve();
+  }
+}
+
 describe('concurrent list text recovery', () => {
   it.each([
     { change: 'concurrent', incoming: 'draft', notify: true },
@@ -720,30 +791,14 @@ describe('concurrent list text recovery', () => {
     'handles $change replacement with "$incoming"',
     async ({ change, incoming, notify }) => {
       let author = new LoroDoc();
+      const wrapperType =
+        change === 'link' || change === 'comment-mark' ? change : undefined;
       const items = author.getMovableList('items');
-      function addItem(list: LoroMovableList, id: string, value: string) {
-        const item = list.insertContainer(0, new LoroMap());
-        item.set('type', 'listitem');
-        item.setContainer('$', new LoroMap()).set('id', id);
-        let parent = item;
-        if (change === 'link' || change === 'comment-mark') {
-          parent = item
-            .setContainer('children', new LoroMovableList())
-            .insertContainer(0, new LoroMap());
-          parent.set('type', change);
-        }
-        const leaf = parent
-          .setContainer('children', new LoroMovableList())
-          .insertContainer(0, new LoroMap());
-        leaf.set('type', 'text');
-        leaf.setContainer('$', new LoroMap()).set('id', 'leaf');
-        const text = leaf.setContainer('text', new LoroText());
-        if (value) text.insert(0, value);
-        return text;
-      }
-      const original = addItem(items, 'item', 'draft');
+      const original = addRecoveryItem(items, 'item', 'draft', wrapperType);
       const second =
-        change === 'multiple' ? addItem(items, 'second', 'other') : undefined;
+        change === 'multiple'
+          ? addRecoveryItem(items, 'second', 'other', wrapperType)
+          : undefined;
       author.commit();
       const mover = author.fork();
       const notices: RecoveredListEdit[] = [];
@@ -775,39 +830,14 @@ describe('concurrent list text recovery', () => {
         mover.free();
       });
 
-      if (change === 'format') {
-        author.configTextStyle({ bold: { expand: 'after' } });
-        original.mark({ start: 0, end: 3 }, 'bold', true);
-      } else original.insert(5, change === 'undo emoji insertion' ? '😀' : '!');
-      second?.insert(5, '?');
-      author.commit({ origin: 'to-loro' });
-      await Promise.resolve();
-      if (change === 'other origin after acknowledgement')
-        mover.import(author.export({ mode: 'update' }));
-      if (
-        change === 'undo one insertion' ||
-        change === 'undo other origin' ||
-        change === 'other origin after acknowledgement'
-      ) {
-        original.insert(6, '?');
-        author.commit({
-          origin: change === 'undo one insertion' ? 'to-loro' : 'maintenance',
-        });
-        await Promise.resolve();
-      }
-      if (change === 'undo after remote insertion') {
-        mover.getText(original.id).insert(0, 'R');
-        mover.commit();
-        author.import(mover.export({ mode: 'update' }));
-        await Promise.resolve();
-      }
-      if (change === 'undo mixed group after remount') undo?.groupEnd();
-      undo?.undo();
-      if (undo) await Promise.resolve();
-      if (change === 'redo insertion') {
-        undo?.redo();
-        await Promise.resolve();
-      }
+      await applyAuthorRecoveryEdit({
+        author,
+        mover,
+        original,
+        second,
+        undo,
+        change,
+      });
       if (
         change === 'reset snapshot' ||
         change === 'reset without local edit'
@@ -830,13 +860,16 @@ describe('concurrent list text recovery', () => {
       mover.getMovableList('items').delete(0, second ? 2 : 1);
       const destination = mover.getMovableList('destination');
       if (change !== 'deleted') {
-        addItem(
+        addRecoveryItem(
           destination,
           change === 'other item' ? 'other' : 'item',
-          incoming
+          incoming,
+          wrapperType
         );
-        if (second) addItem(destination, 'second', 'other');
-        if (change === 'duplicate') addItem(destination, 'item', incoming);
+        if (second)
+          addRecoveryItem(destination, 'second', 'other', wrapperType);
+        if (change === 'duplicate')
+          addRecoveryItem(destination, 'item', incoming, wrapperType);
       }
       const packet = mover.export({ mode: 'update' });
       const control = author.fork();
@@ -845,13 +878,13 @@ describe('concurrent list text recovery', () => {
       author.import(packet);
       author.import(packet);
       await Promise.resolve();
-      const local =
-        change === 'undo mixed group after remount'
-          ? 'draft'
-          : change === 'other origin after acknowledgement'
-            ? 'draft!?'
-            : 'draft!';
-      const expected = notify ? [{ local, incoming }] : [];
+      const localByChange: Record<string, string> = {
+        'undo mixed group after remount': 'draft',
+        'other origin after acknowledgement': 'draft!?',
+      };
+      const expected = notify
+        ? [{ local: localByChange[change] ?? 'draft!', incoming }]
+        : [];
       if (second) expected.push({ local: 'other?', incoming: 'other' });
       expect(notices).toHaveLength(expected.length);
       expect(notices).toEqual(expect.arrayContaining(expected));
@@ -861,6 +894,129 @@ describe('concurrent list text recovery', () => {
     }
   );
 });
+
+function replayWrappersFor(scenario: string, index: number): string[] {
+  if (scenario === 'nested inline') return ['link', 'comment-mark'];
+  if (scenario === 'changed comment IDs') return ['comment-mark'];
+  if (
+    scenario === 'changed link URL' ||
+    scenario === 'changed wrapper ID' ||
+    scenario === 'changed wrapper type' ||
+    (scenario === 'removed wrapper' && index === 0)
+  ) {
+    return ['link'];
+  }
+  return ['link', 'autolink', 'comment-mark'].filter(
+    (type) => type === scenario
+  );
+}
+
+function addReplayList(lists: LoroMovableList, id: string) {
+  const list = lists.insertContainer(lists.length, new LoroMap());
+  list.set('type', 'list');
+  list.setContainer('$', new LoroMap()).set('id', id);
+  list.setContainer('children', new LoroMovableList());
+}
+
+function addReplayItem(
+  doc: LoroDoc,
+  index: number,
+  value: string,
+  scenario: string
+) {
+  const list = doc.getByPath(`root/children/${index}/children`);
+  if (!(list instanceof LoroMovableList)) throw new Error('Missing list');
+  const item = list.insertContainer(0, new LoroMap());
+  item.set('type', 'listitem');
+  item.setContainer('$', new LoroMap()).set('id', 'item');
+  let parent = item;
+  const wrapped: LoroMap[] = [];
+  for (const type of replayWrappersFor(scenario, index)) {
+    parent = parent
+      .setContainer('children', new LoroMovableList())
+      .insertContainer(0, new LoroMap());
+    parent.set('type', type);
+    parent.setContainer('$', new LoroMap()).set('id', type);
+    if (type === 'comment-mark') {
+      parent.setContainer('ids', new LoroList()).insert(0, 'comment-1');
+    } else {
+      parent.set('url', 'https://example.com/before');
+    }
+    wrapped.push(parent);
+  }
+  const leaf = parent
+    .setContainer('children', new LoroMovableList())
+    .insertContainer(0, new LoroMap());
+  leaf.set('type', 'text');
+  leaf.setContainer('$', new LoroMap()).set('id', 'leaf');
+  const text = leaf.setContainer('text', new LoroText());
+  text.insert(0, value);
+  return { leaf, text, wrapped };
+}
+
+function applyMoverReplayScenario(
+  mover: LoroDoc,
+  target: ReturnType<typeof addReplayItem>,
+  scenario: string
+) {
+  if (scenario === 'changed format') target.leaf.set('format', 1);
+  if (scenario === 'changed link URL') {
+    target.wrapped[0].set('url', 'https://example.com/after');
+  }
+  if (scenario === 'changed comment IDs') {
+    const ids = target.wrapped[0].get('ids');
+    if (!(ids instanceof LoroList)) throw new Error('Missing comment IDs');
+    ids.delete(0, 1);
+    ids.insert(0, 'comment-2');
+  }
+  if (scenario === 'changed wrapper ID') {
+    const data = target.wrapped[0].get('$');
+    if (!(data instanceof LoroMap)) throw new Error('Missing wrapper ID');
+    data.set('id', 'other-link');
+  }
+  if (scenario === 'changed wrapper type') {
+    target.wrapped[0].set('type', 'autolink');
+  }
+  mover.commit();
+  if (scenario === 'edited then reverted') {
+    target.text.insert(0, 'x');
+    mover.commit();
+    target.text.delete(0, 1);
+    mover.commit();
+  }
+  if (scenario === 'third writer') {
+    const third = mover.fork();
+    third.getText(target.text.id).insert(0, 'x');
+    third.commit();
+    mover.import(third.export({ mode: 'update' }));
+    third.free();
+  }
+}
+
+function applyAuthorReplayScenario(options: {
+  author: LoroDoc;
+  targetTextId: ReturnType<typeof addReplayItem>['text']['id'];
+  scenario: string;
+  stop: () => void;
+  setCanEdit: (value: boolean) => void;
+  setCurrent: (value: boolean) => void;
+}) {
+  const { author, targetTextId, scenario, stop, setCanEdit, setCurrent } =
+    options;
+  if (scenario === 'edited after import') {
+    author.getText(targetTextId).insert(0, 'x');
+    author.commit();
+  }
+  if (scenario === 'revoked') setCanEdit(false);
+  if (scenario === 'replaced session') setCurrent(false);
+  if (scenario === 'dismissed session') stop();
+  if (scenario === 'detached') author.detach();
+  if (scenario === 'checkout before replay') author.checkout([]);
+  if (scenario === 'checkout and return before replay') {
+    author.checkout([]);
+    author.attach();
+  }
+}
 
 describe('replaying a local insertion in a moved list item', () => {
   it.each([
@@ -895,57 +1051,11 @@ describe('replaying a local insertion in a moved list item', () => {
     const lists = author
       .getMap('root')
       .setContainer('children', new LoroMovableList());
-    function addList(id: string) {
-      const list = lists.insertContainer(lists.length, new LoroMap());
-      list.set('type', 'list');
-      list.setContainer('$', new LoroMap()).set('id', id);
-      list.setContainer('children', new LoroMovableList());
-    }
-    function addItem(doc: LoroDoc, index: number, value: string) {
-      const list = doc.getByPath(`root/children/${index}/children`);
-      if (!(list instanceof LoroMovableList)) throw new Error('Missing list');
-      const item = list.insertContainer(0, new LoroMap());
-      item.set('type', 'listitem');
-      item.setContainer('$', new LoroMap()).set('id', 'item');
-      let parent = item;
-      const wrapped: LoroMap[] = [];
-      const wrappers =
-        scenario === 'nested inline'
-          ? ['link', 'comment-mark']
-          : scenario === 'changed comment IDs'
-            ? ['comment-mark']
-            : scenario === 'changed link URL' ||
-                scenario === 'changed wrapper ID' ||
-                scenario === 'changed wrapper type' ||
-                (scenario === 'removed wrapper' && index === 0)
-              ? ['link']
-              : ['link', 'autolink', 'comment-mark'].filter(
-                  (type) => type === scenario
-                );
-      for (const type of wrappers) {
-        parent = parent
-          .setContainer('children', new LoroMovableList())
-          .insertContainer(0, new LoroMap());
-        parent.set('type', type);
-        parent.setContainer('$', new LoroMap()).set('id', type);
-        if (type === 'comment-mark')
-          parent.setContainer('ids', new LoroList()).insert(0, 'comment-1');
-        else parent.set('url', 'https://example.com/before');
-        wrapped.push(parent);
-      }
-      const leaf = parent
-        .setContainer('children', new LoroMovableList())
-        .insertContainer(0, new LoroMap());
-      leaf.set('type', 'text');
-      leaf.setContainer('$', new LoroMap()).set('id', 'leaf');
-      const text = leaf.setContainer('text', new LoroText());
-      text.insert(0, value);
-      return { leaf, text, wrapped };
-    }
-    addList('left');
-    addList('right');
-    const { text } = addItem(author, 0, 'A😀Z');
-    if (scenario === 'duplicate id') addItem(author, 0, 'unrelated');
+    addReplayList(lists, 'left');
+    addReplayList(lists, 'right');
+    const { text } = addReplayItem(author, 0, 'A😀Z', scenario);
+    if (scenario === 'duplicate id')
+      addReplayItem(author, 0, 'unrelated', scenario);
     author.commit();
     const mover = author.fork();
     const notices: RecoveredListEdit[] = [];
@@ -976,75 +1086,48 @@ describe('replaying a local insertion in a moved list item', () => {
     const left = mover.getByPath('root/children/0/children');
     if (!(left instanceof LoroMovableList)) throw new Error('Missing old path');
     left.delete(0, left.length);
-    let target = addItem(
+    let target = addReplayItem(
       mover,
       scenario === 'same parent' ? 0 : 1,
-      scenario === 'changed target' ? 'new' : 'A😀Z'
+      scenario === 'changed target' ? 'new' : 'A😀Z',
+      scenario
     );
-    if (scenario === 'changed format') target.leaf.set('format', 1);
-    if (scenario === 'changed link URL')
-      target.wrapped[0].set('url', 'https://example.com/after');
-    if (scenario === 'changed comment IDs') {
-      const ids = target.wrapped[0].get('ids');
-      if (!(ids instanceof LoroList)) throw new Error('Missing comment IDs');
-      ids.delete(0, 1);
-      ids.insert(0, 'comment-2');
-    }
-    if (scenario === 'changed wrapper ID') {
-      const data = target.wrapped[0].get('$');
-      if (!(data instanceof LoroMap)) throw new Error('Missing wrapper ID');
-      data.set('id', 'other-link');
-    }
-    if (scenario === 'changed wrapper type')
-      target.wrapped[0].set('type', 'autolink');
-    mover.commit();
-    if (scenario === 'edited then reverted') {
-      target.text.insert(0, 'x');
-      mover.commit();
-      target.text.delete(0, 1);
-      mover.commit();
-    }
-    if (scenario === 'third writer') {
-      const third = mover.fork();
-      third.getText(target.text.id).insert(0, 'x');
-      third.commit();
-      mover.import(third.export({ mode: 'update' }));
-      third.free();
-    }
+    applyMoverReplayScenario(mover, target, scenario);
     const packet = mover.export({ mode: 'update' });
     author.import(packet);
     author.import(packet);
-    if (scenario === 'edited after import') {
-      author.getText(target.text.id).insert(0, 'x');
-      author.commit();
-    }
-    if (scenario === 'revoked') canEdit = false;
-    if (scenario === 'replaced session') current = false;
-    if (scenario === 'dismissed session') stop();
-    if (scenario === 'detached') author.detach();
-    if (scenario === 'checkout before replay') author.checkout([]);
-    if (scenario === 'checkout and return before replay') {
-      author.checkout([]);
-      author.attach();
-    }
+    applyAuthorReplayScenario({
+      author,
+      targetTextId: target.text.id,
+      scenario,
+      stop,
+      setCanEdit: (value) => {
+        canEdit = value;
+      },
+      setCurrent: (value) => {
+        current = value;
+      },
+    });
     let imported = author.frontiers();
     await Promise.resolve();
     await Promise.resolve();
 
+    let historySizeAfterUndo = 0;
     if (undo) {
       undo.undo();
       undo.undo();
       await Promise.resolve();
       imported = author.frontiers();
-      expect(history.size).toBe(0);
+      historySizeAfterUndo = history.size;
     }
+    expect(historySizeAfterUndo).toBe(0);
 
     if (scenario === 'move twice') {
       const moved = mover.getByPath('root/children/1/children');
       if (!(moved instanceof LoroMovableList))
         throw new Error('Missing moved path');
       moved.delete(0, moved.length);
-      target = addItem(mover, 0, 'A😀Z');
+      target = addReplayItem(mover, 0, 'A😀Z', scenario);
       mover.commit();
       author.import(mover.export({ mode: 'update' }));
       imported = author.frontiers();
@@ -1061,21 +1144,25 @@ describe('replaying a local insertion in a moved list item', () => {
       'nested inline',
     ].includes(scenario);
     const visible = author.getText(target.text.id).toString();
-    let expected = target.text.toString();
-    if (replays) expected = 'A😀мирZ';
-    if (scenario === 'edited after import') expected = 'xA😀Z';
-    if (scenario === 'checkout before replay') expected = '';
+    const expectedByScenario: Record<string, string> = {
+      'edited after import': 'xA😀Z',
+      'checkout before replay': '',
+    };
+    const expected = replays
+      ? 'A😀мирZ'
+      : (expectedByScenario[scenario] ?? target.text.toString());
     expect(visible).toBe(expected);
     expect(author.cmpFrontiers(author.frontiers(), imported)).toBe(
       replays ? 1 : 0
     );
-    const manual =
-      !replays &&
-      scenario !== 'undo replay' &&
-      scenario !== 'dismissed session' &&
-      scenario !== 'replaced session' &&
-      scenario !== 'checkout before replay' &&
-      scenario !== 'checkout and return before replay';
+    const silentNonReplayScenarios = new Set([
+      'undo replay',
+      'dismissed session',
+      'replaced session',
+      'checkout before replay',
+      'checkout and return before replay',
+    ]);
+    const manual = !replays && !silentNonReplayScenarios.has(scenario);
     expect(notices).toEqual(
       manual
         ? [{ local: text.toString(), incoming: target.text.toString() }]

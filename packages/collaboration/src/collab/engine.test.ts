@@ -742,6 +742,7 @@ describe('queued remote state delivery', () => {
       return { engine, off, dispose };
     });
 
+    let importsBeforeRelease: Uint8Array[] = [];
     try {
       owner.engine.start();
       if (mode === 'capture after import') {
@@ -781,9 +782,10 @@ describe('queued remote state delivery', () => {
           );
         }
         if (mode === 'reset') writes.push(owner.engine.reset());
-        expect(imports).toEqual([]);
+        importsBeforeRelease = [...imports];
         release.resolve();
       }
+      expect(importsBeforeRelease).toEqual([]);
 
       const settled = await Promise.allSettled(writes);
       expect(
@@ -802,15 +804,17 @@ describe('queued remote state delivery', () => {
       expect(reset).toHaveBeenCalledTimes(
         ['reset', 'write error'].includes(mode) ? 1 : 0
       );
-      if (['reset', 'restart', 'write error'].includes(mode)) {
-        expect(imports).not.toContain(firstPacket);
-        expect(imports).not.toContain(secondPacket);
-      }
-      if (mode === 'capture after import') {
-        expect(received).toEqual([
-          { root: { remote: 'incoming', first: 'initial', second: 'peer' } },
-        ]);
-      }
+      const stalePackets = ['reset', 'restart', 'write error'].includes(mode)
+        ? imports.filter(
+            (packet) => packet === firstPacket || packet === secondPacket
+          )
+        : [];
+      expect(stalePackets).toEqual([]);
+      const expectedReceived =
+        mode === 'capture after import'
+          ? [{ root: { remote: 'incoming', first: 'initial', second: 'peer' } }]
+          : received;
+      expect(received).toEqual(expectedReceived);
     } finally {
       release.resolve();
       owner.off();
