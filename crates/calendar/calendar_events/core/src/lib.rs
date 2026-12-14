@@ -45,6 +45,8 @@ pub mod reminder_dispatch;
 pub mod replacement;
 /// Calendar business policy.
 pub mod service;
+/// Personal calendar sharing and public calendar links.
+pub mod sharing;
 
 /// Composition of provider-specific calendar capabilities.
 pub mod providers;

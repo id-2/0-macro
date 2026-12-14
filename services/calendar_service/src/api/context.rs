@@ -27,6 +27,10 @@ pub type CalendarTeamSvc = calendar_events_core::team::CalendarTeamServiceImpl<
     calendar_events_outbound::pg_team::PgCalendarTeamRepository,
     GatewayCalendarRefresh,
 >;
+/// Personal calendar sharing and public calendar link service.
+pub type CalendarSharingSvc = calendar_events_core::sharing::CalendarSharingServiceImpl<
+    calendar_events_outbound::pg_sharing::PgCalendarSharingRepository,
+>;
 /// Booking policy backed by calendar services and the team directory.
 pub type SchedulingService = calendar_scheduling_core::service::Service<
     calendar_scheduling_outbound::postgres::PostgresRepository,
@@ -67,6 +71,8 @@ pub struct ApiContext {
     pub calendar_mutation_service: Arc<CalendarMutationSvc>,
     /// Read-only team-sharing preferences and personal availability inclusion.
     pub calendar_team_service: Arc<CalendarTeamSvc>,
+    /// Personal calendar sharing and public link service.
+    pub calendar_sharing_service: Arc<CalendarSharingSvc>,
     /// Personal and team scheduling service.
     pub scheduling_service: Arc<SchedulingService>,
     /// Meeting-link client minting the Macro calls new events carry.

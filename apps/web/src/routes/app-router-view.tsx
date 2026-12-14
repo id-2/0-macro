@@ -106,6 +106,7 @@ import {
 } from './lazy-route-views';
 import {
   BookingReceiptRoutePage,
+  CalendarShareAcceptRoutePage,
   ConnectorCallbackRoutePage,
   EmailCallback,
   EmailLinkCallback,
@@ -116,6 +117,7 @@ import {
   MobileEmailSignupRedirect,
   OnboardingPage,
   PublicBookingRoutePage,
+  PublicCalendarRoutePage,
   SignupPage,
   TaskSlugPage,
   WelcomePage,
@@ -139,6 +141,7 @@ import {
   bookingReceiptRoute,
   calendarSearchRoute,
   calendarSettingsRoute,
+  calendarShareAcceptRoute,
   calendarSplitRoute,
   callDetailRoute,
   callsCallRoute,
@@ -206,6 +209,7 @@ import {
   projectDetailRoute,
   projectTaskRoute,
   publicBookingRoute,
+  publicCalendarRoute,
   publicRoute,
   recentRoute,
   reviewsPrRoute,
@@ -280,6 +284,10 @@ export function appRouteElements(): JSX.Element {
         <Route
           definition={publicBookingRoute}
           component={PublicBookingRoutePage}
+        />
+        <Route
+          definition={publicCalendarRoute}
+          component={PublicCalendarRoutePage}
         />
         <Route
           definition={bookingReceiptRoute}
@@ -573,6 +581,11 @@ export function appRouteElements(): JSX.Element {
         <Route
           definition={calendarSettingsRoute}
           component={CalendarSettingsRouteView}
+          loading={CalendarViewSkeleton}
+        />
+        <Route
+          definition={calendarShareAcceptRoute}
+          component={CalendarShareAcceptRoutePage}
           loading={CalendarViewSkeleton}
         />
         <Route

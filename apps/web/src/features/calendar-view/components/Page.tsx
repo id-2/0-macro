@@ -51,6 +51,11 @@ import {
   scrollEventChipIntoView,
   timeGridScroller,
 } from '@app/features/calendar/utils/time-grid-scroller';
+import { useSharedCalendarEvents } from '@app/features/calendar-sharing/queries';
+import {
+  type SharedEventDialogTarget,
+  SharedEventEditorDialog,
+} from '@app/features/calendar-sharing/SharedEventEditorDialog';
 import { mergeCalendarOverlays } from '@app/features/calendar-team/core/merge';
 import { useOpenEventComposer } from '@app/features/calendar-view/components/use-open-event-composer';
 import { TimeTrackingProvider } from '@app/features/time-tracking/time-tracking-provider';
@@ -341,6 +346,13 @@ export function Page(props: {
     isSourceVisible: isRenderedSourceVisible,
     refetchOnWindowFocus: isActive,
   });
+  const sharedCalendars = useSharedCalendarEvents({
+    range,
+    isSourceVisible: isRenderedSourceVisible,
+    refetchOnWindowFocus: isActive,
+  });
+  const [sharedEventTarget, setSharedEventTarget] =
+    createSignal<SharedEventDialogTarget | null>(null);
   // A slot can change dates during momentum; only its current range owns rows.
   const taskFlags = useCalendarTaskFlags({
     range: () => {
@@ -357,7 +369,10 @@ export function Page(props: {
   const [sessions, setSessions] = createSignal<CalendarSessionsHandle>();
   const [taskDrops, setTaskDrops] = createSignal<CalendarGridTaskDrops>();
   const sourceEvents = createMemo(() =>
-    mergeCalendarOverlays(data.visibleEvents(), teamOoo.events())
+    mergeCalendarOverlays(
+      mergeCalendarOverlays(data.visibleEvents(), teamOoo.events()),
+      sharedCalendars.events()
+    )
   );
   const sourceEventsById = createMemo(
     () => new Map(sourceEvents().map((event) => [event.id, event]))
@@ -598,6 +613,15 @@ export function Page(props: {
           requestDayDraftClose?.();
           return;
         }
+        if (event.sharedCalendar) {
+          sessions()?.closeDetails();
+          setSharedEventTarget({
+            mode: 'edit',
+            shareId: event.sharedCalendar.shareId,
+            event,
+          });
+          return;
+        }
         sessions()?.closeDetails();
         calendarView.selectEvent(event, element);
       },
@@ -708,6 +732,10 @@ export function Page(props: {
         onLoadingBlockingChange={setLoadingDecorationBlocking}
         scrollIndicators={!isMobile()}
         focusInOverlay={isPhoneMonth()}
+      />
+      <SharedEventEditorDialog
+        target={sharedEventTarget()}
+        onClose={() => setSharedEventTarget(null)}
       />
     </div>
   );

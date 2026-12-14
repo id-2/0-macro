@@ -215,6 +215,11 @@ async fn main() -> anyhow::Result<()> {
             config.team_sharing_enabled(),
         ),
     );
+    let calendar_sharing_service = Arc::new(
+        calendar_events_core::sharing::CalendarSharingServiceImpl::new(
+            calendar_events_outbound::pg_sharing::PgCalendarSharingRepository::new(db.clone()),
+        ),
+    );
     let outlook_provider =
         email_api_client_outbound::OutlookApiClientRepository::with_gate(Arc::new(
             email_api_client_outbound::microsoft_gate::RedisMicrosoftRequestGate::new(
@@ -389,6 +394,7 @@ async fn main() -> anyhow::Result<()> {
         calendar_service,
         calendar_mutation_service,
         calendar_team_service,
+        calendar_sharing_service,
         scheduling_service,
         meeting_links,
     })
