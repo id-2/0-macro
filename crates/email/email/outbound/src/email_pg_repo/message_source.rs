@@ -11,8 +11,11 @@ impl MessageSourceRepository for EmailPgRepo {
     ) -> Result<Option<MessageSourceRecord>, AttachmentError> {
         let Some(row) = sqlx::query!(
             r#"SELECT m.thread_id, m.link_id, m.provider_id AS "provider_id!", m.subject,
-                l.sync_generation, l.grant_generation
+                l.sync_generation, l.grant_generation,
+                b.object_key AS source_key, b.sha256 AS source_sha256,
+                b.size_bytes AS source_size
             FROM email_messages m JOIN email_links l ON l.id = m.link_id
+            LEFT JOIN email_message_source_blobs b ON b.message_id = m.id
             WHERE m.id = $1 AND NOT m.is_draft AND m.provider_id IS NOT NULL"#,
             id
         )
@@ -27,6 +30,13 @@ impl MessageSourceRepository for EmailPgRepo {
             .map_err(failed)?
             .ok_or(AttachmentError::NotFound)?;
         Ok(Some(MessageSourceRecord {
+            blob: match (row.source_key, row.source_sha256, row.source_size) {
+                (Some(key), Some(sha256), Some(size)) => {
+                    Some(StoredMessageSource { key, sha256, size })
+                }
+                (None, None, None) => None,
+                _ => return Err(AttachmentError::Infrastructure),
+            },
             message_id: id,
             thread_id: row.thread_id,
             message_provider_id: row.provider_id,

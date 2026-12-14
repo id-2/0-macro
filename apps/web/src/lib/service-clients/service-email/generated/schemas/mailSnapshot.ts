@@ -4,10 +4,11 @@
  * email_service
  * OpenAPI spec version: 0.1.0
  */
-import type { RoxUserIdStr } from './roxUserIdStr';
+
 import type { MailSnapshotDate } from './mailSnapshotDate';
 import type { MailSnapshotId } from './mailSnapshotId';
 import type { ProviderMessageId } from './providerMessageId';
+import type { RoxUserIdStr } from './roxUserIdStr';
 
 /**
  * What Macro keeps of one message in an agent's mailbox, for a card in a

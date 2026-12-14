@@ -1,4 +1,9 @@
+import { createHash } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
+import type {
+  CreateImport,
+  ImportJob,
+} from '../../src/lib/service-clients/service-email/generated/schemas';
 
 const fixture = '/tests/functional/settings-navigation/index.html';
 
@@ -7,7 +12,7 @@ async function openFixture(page: Page, width: number, height: number) {
   await page.routeWebSocket('**', (socket) => socket.close());
   await page.route('https://**', (route) => route.abort());
   await page.route('**/__macro_dev/**', (route) => route.abort());
-  await page.goto(fixture);
+  await page.goto(fixture, { waitUntil: 'commit' });
 }
 
 test('closes the narrow navigation overlay and reveals the target when picking a search result', async ({
@@ -107,3 +112,215 @@ test('keeps docked navigation open on wide viewports when picking a search resul
     page.getByRole('button', { name: 'Hide navigation' })
   ).toBeVisible();
 });
+
+for (const width of [390, 1280]) {
+  test(`imports EML only after approval and resumes matching pending content (${width}px)`, async ({
+    page,
+  }, testInfo) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    let job: ImportJob | undefined;
+    let manifest: CreateImport | undefined;
+    const uploads: { key: string; bytes: Buffer }[] = [];
+    let failFirstUpload = true;
+    const summarize = (value: ImportJob): ImportJob => ({
+      ...value,
+      counts: {
+        total: value.entries.length,
+        pending: value.entries.filter((item) => item.state === 'pending')
+          .length,
+        imported: value.entries.filter((item) => item.state === 'imported')
+          .length,
+        failed: value.entries.filter((item) => item.state === 'failed').length,
+        total_bytes: value.entries.reduce(
+          (sum, item) => sum + item.entry.size,
+          0
+        ),
+        imported_bytes: value.entries
+          .filter((item) => item.state === 'imported')
+          .reduce((sum, item) => sum + item.entry.size, 0),
+      },
+    });
+    await page.route('**/email/imports**', async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === 'POST' && path === '/email/imports') {
+        manifest = request.postDataJSON() as CreateImport;
+        job = summarize({
+          id: manifest.id,
+          target_link_id: manifest.target_link_id,
+          fallback_received_at: manifest.fallback_received_at,
+          created_at: manifest.fallback_received_at,
+          updated_at: manifest.fallback_received_at,
+          state: 'planned',
+          entries: manifest.entries.map((entry) => ({
+            entry,
+            state: 'pending',
+            deleted: false,
+            error: null,
+            message_id: null,
+            thread_id: null,
+          })),
+          counts: {
+            total: 0,
+            pending: 0,
+            imported: 0,
+            failed: 0,
+            total_bytes: 0,
+            imported_bytes: 0,
+          },
+        });
+      } else if (
+        request.method() === 'POST' &&
+        path.endsWith('/control') &&
+        job
+      ) {
+        const { action } = request.postDataJSON();
+        job = {
+          ...job,
+          state:
+            action === 'pause'
+              ? 'paused'
+              : action === 'cancel'
+                ? 'cancelled'
+                : 'running',
+        };
+      } else if (request.method() === 'PUT' && job) {
+        const key = path.split('/').at(-1)!;
+        const bytes = request.postDataBuffer()!;
+        uploads.push({ key, bytes });
+        if (failFirstUpload) {
+          failFirstUpload = false;
+          await route.fulfill({
+            status: 503,
+            json: { error: 'storage_unavailable' },
+          });
+          return;
+        }
+        const entry = job.entries.find((item) => item.entry.key === key)!;
+        expect(createHash('sha256').update(bytes).digest('hex')).toBe(
+          entry.entry.sha256
+        );
+        expect(bytes.length).toBe(entry.entry.size);
+        job = summarize({
+          ...job,
+          entries: job.entries.map((item) =>
+            item === entry
+              ? { ...item, state: 'imported', message_id: key, thread_id: key }
+              : item
+          ),
+        });
+        if (job.counts.pending === 0) job = { ...job, state: 'completed' };
+      }
+      await route.fulfill({
+        json:
+          path === '/email/imports' && request.method() === 'GET'
+            ? { jobs: job ? [job] : [] }
+            : job,
+      });
+    });
+    await openFixture(page, width, 844);
+    if (width < 600)
+      await page.getByRole('button', { name: 'Show navigation' }).click();
+    await page.getByRole('button', { name: 'Email', exact: true }).click();
+    const first = Buffer.from(
+      'From: sender@example.test\r\nTo: archive@example.test\r\nSubject: First\r\n\r\nStored message one.'
+    );
+    const second = Buffer.from(
+      'From: sender@example.test\r\nTo: archive@example.test\r\nSubject: Second\r\n\r\nStored message two.'
+    );
+    const input = page.locator('input[type="file"]');
+    await input.setInputFiles([
+      { name: 'first.eml', mimeType: 'message/rfc822', buffer: first },
+      { name: 'second.eml', mimeType: 'message/rfc822', buffer: second },
+    ]);
+    const confirm = page.getByRole('button', {
+      name: 'Import 2 messages',
+      exact: true,
+    });
+    await expect(confirm).toBeEnabled();
+    expect(uploads).toHaveLength(0);
+    expect(manifest?.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
+    expect(
+      manifest?.entries.map((entry) => ({
+        sha256: entry.sha256,
+        read: entry.is_read,
+        starred: entry.is_starred,
+      }))
+    ).toEqual([
+      {
+        sha256: createHash('sha256').update(first).digest('hex'),
+        read: true,
+        starred: false,
+      },
+      {
+        sha256: createHash('sha256').update(second).digest('hex'),
+        read: true,
+        starred: false,
+      },
+    ]);
+    await confirm.scrollIntoViewIfNeeded();
+    await expect(confirm).toBeInViewport();
+    await page.screenshot({
+      path: testInfo.outputPath(`mail-import-plan-${width}.png`),
+    });
+    await confirm.click();
+    await expect(
+      page.getByText('1 imported · 0 failed · 1 remaining')
+    ).toBeVisible();
+    expect(uploads).toHaveLength(2);
+    await page
+      .getByRole('button', { name: 'Refresh', exact: true })
+      .first()
+      .click();
+    await expect(
+      page.getByRole('button', {
+        name: 'Continue with 0 messages',
+        exact: true,
+      })
+    ).toBeDisabled();
+    await input.setInputFiles({
+      name: 'first.eml',
+      mimeType: 'message/rfc822',
+      buffer: Buffer.from(first.toString().replace('First', 'Other')),
+    });
+    await expect(
+      page.getByRole('button', {
+        name: 'Continue with 0 messages',
+        exact: true,
+      })
+    ).toBeDisabled();
+    await input.setInputFiles({
+      name: 'renamed.eml',
+      mimeType: 'message/rfc822',
+      buffer: first,
+    });
+    await page
+      .getByRole('button', { name: 'Continue with 1 message', exact: true })
+      .click();
+    await expect(
+      page.getByText('2 imported · 0 failed · 0 remaining')
+    ).toBeVisible();
+    expect(uploads).toHaveLength(3);
+    expect(job?.entries.map((item) => item.state)).toEqual([
+      'imported',
+      'imported',
+    ]);
+    await page
+      .getByRole('button', { name: 'Open message', exact: true })
+      .first()
+      .click();
+    await expect(page.getByTestId('opened-import-thread')).toHaveText(
+      `/app/mail/${manifest!.entries[0].key}`
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth
+      )
+    ).toBe(true);
+    await page.screenshot({
+      path: testInfo.outputPath(`mail-import-completed-${width}.png`),
+    });
+    expect(pageErrors).toEqual([]);
+  });
+}

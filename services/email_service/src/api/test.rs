@@ -7,6 +7,45 @@ use axum::{
 };
 use tower::ServiceExt;
 
+#[test]
+fn historical_import_requires_a_personal_non_program_session() -> anyhow::Result<()> {
+    use rox_authorization_core::models::{CredentialOrigin, RoxUserAuthentication};
+    use rox_user_id::user_id::RoxUserIdStr;
+
+    let mut user = RoxUserAuthentication {
+        origin: CredentialOrigin::Session,
+        agent_id: None,
+        agent_via: None,
+        routine_id: None,
+        artifact_id: None,
+        rox_user_id: RoxUserIdStr::parse_from_str("macro|user@example.com")?,
+        user_context: Default::default(),
+    };
+    let mut headers = axum::http::HeaderMap::new();
+    assert!(super::email::imports::require_owner_session(&user, &headers).is_ok());
+    for origin in [
+        CredentialOrigin::UserApiKey,
+        CredentialOrigin::RoxApiJwt,
+        CredentialOrigin::ScopedMacroApiJwt,
+        CredentialOrigin::Internal,
+        CredentialOrigin::Bot,
+        CredentialOrigin::Harness,
+    ] {
+        user.origin = origin;
+        assert!(super::email::imports::require_owner_session(&user, &headers).is_err());
+    }
+    user.origin = CredentialOrigin::Session;
+    user.routine_id = Some(uuid::Uuid::now_v7());
+    assert!(super::email::imports::require_owner_session(&user, &headers).is_err());
+    user.routine_id = None;
+    user.artifact_id = Some(uuid::Uuid::now_v7());
+    assert!(super::email::imports::require_owner_session(&user, &headers).is_err());
+    user.artifact_id = None;
+    headers.insert("x-macro-code-execution", "true".parse()?);
+    assert!(super::email::imports::require_owner_session(&user, &headers).is_err());
+    Ok(())
+}
+
 async fn ok() -> &'static str {
     "ok"
 }

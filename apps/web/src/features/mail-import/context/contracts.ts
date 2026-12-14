@@ -1,0 +1,73 @@
+import type { Result } from 'neverthrow';
+import type { Accessor } from 'solid-js';
+import type {
+  MailImportAction,
+  MailImportFailure,
+  MailImportJob,
+  MailImportPlan,
+} from '../core/mail-import';
+
+export type MailImportSource = {
+  create(
+    plan: MailImportPlan,
+    signal: AbortSignal
+  ): Promise<Result<MailImportJob, MailImportFailure>>;
+  get(
+    id: string,
+    signal: AbortSignal
+  ): Promise<Result<MailImportJob, MailImportFailure>>;
+  control(
+    id: string,
+    action: MailImportAction,
+    signal: AbortSignal
+  ): Promise<Result<MailImportJob, MailImportFailure>>;
+  upload(
+    id: string,
+    key: string,
+    file: File,
+    signal: AbortSignal
+  ): Promise<Result<MailImportJob, MailImportFailure>>;
+};
+
+/** Only bounded categories, opaque IDs and counts may cross this diagnostic port. */
+export type MailImportPhase = {
+  name: 'hash' | 'plan' | 'load' | 'control' | 'upload' | 'reconcile';
+  jobId: string;
+  bytes?: number;
+  count?: number;
+  action?: MailImportAction;
+};
+
+export type MailImportTraceContext = {
+  run<T>(work: () => T): T;
+  failed(failure: MailImportFailure): void;
+  cancelled(): void;
+};
+
+export type MailImportTrace = <T>(
+  phase: MailImportPhase,
+  work: (context: MailImportTraceContext) => Promise<T>
+) => Promise<T>;
+
+export type MailImportHistory = {
+  jobs: Accessor<readonly MailImportJob[]>;
+  loading: Accessor<boolean>;
+  failed: Accessor<boolean>;
+  refresh(): void;
+};
+
+export type MailImportInbox = { id: string; address: string };
+
+/** Display state contains no file handles, transport types or query clients. */
+export type MailImportDisplay =
+  | { kind: 'idle' }
+  | { kind: 'hashing'; done: number; total: number }
+  | { kind: 'planning' | 'loading' }
+  | { kind: 'failed'; failure: MailImportFailure; retryPlan: boolean }
+  | {
+      kind: 'job';
+      job: MailImportJob;
+      available: number;
+      busy: 'uploading' | 'controlling' | undefined;
+      failure?: MailImportFailure;
+    };

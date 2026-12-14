@@ -207,6 +207,83 @@ Test with synthetic credentials only.
 The chooser, the IMAP form, Mailbox settings and the Email empty states use the
 interface language; the rest of **Settings → Email** is still English.
 
+## Historical mail import
+
+**Settings → Email → Import mail** accepts EML files for an existing Rox inbox
+owned by the current account. Search Settings for `import`, `EML`, `archive`, or
+`migration` to reach the same section on desktop or in the phone settings sheet.
+This copies historical content into the selected Rox mailbox. Provisioning and
+live delivery continue to use the existing native-mail services.
+IMAP, MBOX, and Proton exports are prepared with the companion
+archive transfer tool; this browser picker accepts EML only.
+
+The screen validates at most 1,000 occurrences, 32 MiB per message, and 2 GiB
+per job before reading file contents. It hashes files sequentially on the
+current device. Preparing a plan sends filenames, sizes, digests and import
+metadata to the existing email service, without sending message bodies. The
+saved plan names the destination and explains that its existing inbox access
+applies: readers with inbox access can read imported content. Only the job's
+owner can operate its import session. A fresh client-generated UUIDv7 is the
+job's idempotency key; **Retry this plan** preserves that key and the immutable
+manifest if the create response was lost.
+
+**Import N messages** confirms the plan and starts sequential uploads. The
+browser imports as read and without a star, preserving separate occurrences
+of equal EML files. Message dates are used when available; otherwise the job's
+fixed fallback date applies. The server returns authoritative per-item results,
+including the normal thread id. **Open message** closes Settings and opens
+`/app/mail/<threadId>` through the existing mail view. A later-deleted imported
+occurrence is recorded but has no Open action, and retries cannot recreate it.
+
+**Pause** stops further uploads and pauses the server job. **Cancel remaining
+import** ends the job while preserving messages already committed. An upload
+already accepted by the server may have completed when its browser request is
+cancelled, so **Refresh** reads the server ledger. Transient request/storage
+failures leave an occurrence pending; other selected occurrences continue.
+Permanent content failures are recorded as failed. A completed job can contain
+both imported and failed items; failed bytes require a new corrected import,
+not resume of the terminal manifest.
+
+Closing the tab or leaving the view disposes file handles and stops dispatching
+new uploads. Recent jobs are loaded from the service, not from local storage.
+Reopen a job and choose its remaining files to continue: both SHA-256 and size
+must match each pending occurrence. A selected file can satisfy one occurrence
+only, even when multiple pending items have equal contents. Different filenames
+are allowed when the contents match. Choosing files never starts upload without
+another explicit confirmation. Switching accounts disposes the old controller,
+aborts its active request, drops its local file handles and ignores late
+responses. No source bytes are written to browser persistence.
+
+Historical ingestion uses its own import service, which has no CRM, model or
+calendar automation ports. Uploading an archive does not pass messages through
+the live-arrival pipeline, and the panel does not automatically open imported
+threads. Choosing **Open message** enters the ordinary native-mail view with
+its current permissions and actions, including native ROX send, draft, label,
+read and archive behavior. Import does not impose a provider-wide read-only
+policy or infer capabilities from provider/message ID prefixes.
+
+Implementation starts at `features/mail-import/mail-import.tsx`; its root
+adapter uses the generated email-service DTOs and the existing authenticated
+client. `core/` owns occurrence matching and limits; `primitives/import-flow.ts`
+owns abortable plan/control/upload phases. No import fields are added to the
+GraphQL thread schema. A `TraceFlow` holds the initial history/inbox reads;
+each submit owns a UI operation with hash, plan, control, upload and receipt
+reconciliation phases. Explicit phase context survives asynchronous boundaries
+and reaches the authenticated HTTP client before authentication yields. New
+trace fields contain only opaque job IDs, bounded actions/outcomes and counts
+or bytes; no filenames, digests, addresses, folder paths or MIME content.
+These local checks do not verify an exported production trace in Tempo.
+The settings navigation functional fixture mounts the
+actual panel/controller against an explicit HTTP test boundary; service
+persistence, ownership and original-byte retrieval require the backend tests.
+
+Check a desktop viewport and a 390 px phone viewport: plan without uploads,
+confirm and inspect per-item results, refresh a partially successful job,
+reselect one matching occurrence, and verify completion without horizontal
+page overflow. The existing import-jobs tests cover local hashing, immutable
+plan retry, duplicate occurrence matching, partial outcomes, pause, account
+disposal and explicit phase context after asynchronous boundaries.
+
 ## Account changes
 
 Channel and connected-inbox metadata belongs to the signed-in viewer. During a

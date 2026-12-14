@@ -64,9 +64,11 @@ import extConversationGroups from './en/extConversationGroups';
 import extConversationTitles from './en/extConversationTitles';
 import extDeepseekChatImport from './en/extDeepseekChatImport';
 import extExternalTaskboard from './en/extExternalTaskboard';
-import extGitWorktrees from './en/extGitWorktrees';
+import extensionHost from './en/extension-host';
+import extensions from './en/extensions';
 import extGithubAgent from './en/extGithubAgent';
 import extGitlabMergeRequests from './en/extGitlabMergeRequests';
+import extGitWorktrees from './en/extGitWorktrees';
 import extImBots from './en/extImBots';
 import extLinear from './en/extLinear';
 import extMachineFiles from './en/extMachineFiles';
@@ -93,12 +95,11 @@ import extVoiceInput from './en/extVoiceInput';
 import extWorkCost from './en/extWorkCost';
 import extWorkProgress from './en/extWorkProgress';
 import extWorkspaceEditor from './en/extWorkspaceEditor';
-import extensionHost from './en/extension-host';
-import extensions from './en/extensions';
 import githubConnect from './en/github-connect';
 import imap from './en/imap';
 import importJobs from './en/import-jobs';
 import localRuntime from './en/local-runtime';
+import mailImport from './en/mail-import';
 import markdownEditor from './en/markdown-editor';
 import messageActions from './en/message-actions';
 import mobile from './en/mobile';
@@ -142,7 +143,6 @@ import tutorials from './en/tutorials';
 import video from './en/video';
 import viewMenus from './en/view-menus';
 
-
 export default {
   accountManager,
   agentAssignee,
@@ -183,6 +183,7 @@ export default {
   dynamicUiWidgets,
   emailAccounts,
   emailConnect,
+  mailImport,
   emailEmpty,
   emailThread,
   emailViews,

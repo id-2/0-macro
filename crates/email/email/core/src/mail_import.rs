@@ -1,0 +1,417 @@
+//! Owner-only historical mail capture. This service has no live-mail, calendar,
+//! CRM, notification, agent or search ports: archive uploads cannot invoke them.
+pub mod models;
+
+use chrono::{DateTime, Utc};
+use email_types::service::message::Message;
+use models::*;
+use rox_user_id::user_id::RoxUserIdStr;
+use sha2::{Digest, Sha256};
+use std::{collections::HashSet, future::Future, time::Duration};
+use uuid::Uuid;
+
+pub const MAX_IMPORT_ENTRIES: usize = 1000;
+pub const MAX_IMPORT_MESSAGE_BYTES: usize = 32 * 1024 * 1024;
+pub const MAX_IMPORT_TOTAL_BYTES: u64 = 2 * 1024 * 1024 * 1024;
+pub const MAX_IMPORT_MANIFEST_BYTES: usize = 2 * 1024 * 1024;
+pub const IMPORT_LIST_LIMIT: i64 = 20;
+
+#[derive(Debug, thiserror::Error)]
+pub enum ImportError {
+    #[error("invalid import: {0}")]
+    Invalid(&'static str),
+    #[error("import not found")]
+    NotFound,
+    #[error("only the owner of a Rox archive inbox can import mail")]
+    Forbidden,
+    #[error("import conflict: {0}")]
+    Conflict(&'static str),
+    #[error("import is paused")]
+    Paused,
+    #[error("import is cancelled")]
+    Cancelled,
+    #[error("import exceeds its size limit")]
+    TooLarge,
+    #[error("message bytes do not match the frozen manifest")]
+    Integrity,
+    #[error("import storage is unavailable")]
+    Infrastructure,
+    #[error("import is busy; retry later")]
+    Busy,
+}
+impl ImportError {
+    pub fn code(&self) -> &'static str {
+        match self {
+            Self::Invalid(_) => "invalid_mime",
+            Self::Integrity => "integrity_mismatch",
+            Self::TooLarge => "size_limit",
+            Self::Busy => "busy",
+            _ => "storage_unavailable",
+        }
+    }
+}
+
+/// The importer accepts only the direct owner's non-removing Rox archive.
+/// Storage calls this policy again with facts read under the target lock.
+pub fn authorize_target(
+    owner: &str,
+    actor: &str,
+    is_rox: bool,
+    is_removing: bool,
+) -> Result<(), ImportError> {
+    if owner != actor || !is_rox || is_removing {
+        return Err(ImportError::Forbidden);
+    }
+    Ok(())
+}
+
+/// Enforce limits before any repository or object-store work.
+pub fn validate_manifest(manifest: &CreateImport) -> Result<(), ImportError> {
+    if manifest.id.get_version_num() != 7 || manifest.target_link_id.is_nil() {
+        return Err(ImportError::Invalid(
+            "job ID must be UUIDv7 and inbox ID must be non-nil",
+        ));
+    }
+    if manifest.entries.is_empty() || manifest.entries.len() > MAX_IMPORT_ENTRIES {
+        return Err(ImportError::Invalid("select between 1 and 1000 messages"));
+    }
+    if manifest.fallback_received_at.timestamp_subsec_nanos() % 1000 != 0
+        || manifest
+            .entries
+            .iter()
+            .filter_map(|entry| entry.received_at)
+            .any(|date| date.timestamp_subsec_nanos() % 1000 != 0)
+    {
+        return Err(ImportError::Invalid(
+            "received dates must use at most microsecond precision",
+        ));
+    }
+    let mut keys = HashSet::new();
+    let mut size = 0_u64;
+    for entry in &manifest.entries {
+        if entry.key.is_empty()
+            || entry.key.len() > 128
+            || !entry
+                .key
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_' | b'.'))
+            || matches!(entry.key.as_str(), "." | "..")
+            || !keys.insert(&entry.key)
+        {
+            return Err(ImportError::Invalid(
+                "occurrence keys must be unique and URL-safe",
+            ));
+        }
+        if entry.filename.is_empty()
+            || entry.filename.len() > 255
+            || entry.filename.chars().any(char::is_control)
+        {
+            return Err(ImportError::Invalid("invalid filename"));
+        }
+        if entry.sha256.len() != 64
+            || !entry
+                .sha256
+                .bytes()
+                .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+        {
+            return Err(ImportError::Invalid("sha256 must be lowercase hexadecimal"));
+        }
+        let entry_size = usize::try_from(entry.size).map_err(|_| ImportError::TooLarge)?;
+        if entry_size == 0 || entry_size > MAX_IMPORT_MESSAGE_BYTES {
+            return Err(ImportError::TooLarge);
+        }
+        size = size.checked_add(entry.size).ok_or(ImportError::TooLarge)?;
+        if size > MAX_IMPORT_TOTAL_BYTES {
+            return Err(ImportError::TooLarge);
+        }
+        if entry.folders.len() > 32 || entry.folders.iter().any(|folder| !valid_folder(folder)) {
+            return Err(ImportError::Invalid("invalid source folder path"));
+        }
+    }
+    if serde_json::to_vec(manifest)
+        .map_err(|_| ImportError::Infrastructure)?
+        .len()
+        > MAX_IMPORT_MANIFEST_BYTES
+    {
+        return Err(ImportError::TooLarge);
+    }
+    Ok(())
+}
+
+fn valid_folder(folder: &str) -> bool {
+    !folder.is_empty()
+        && folder.len() <= 1024
+        && !folder.chars().any(char::is_control)
+        && folder
+            .split('/')
+            .all(|part| !part.is_empty() && part.len() <= 200 && !matches!(part, "." | ".."))
+}
+
+/// Repository adapters apply this same policy while holding the job's lock.
+pub fn transition(state: ImportState, action: ImportAction) -> Result<ImportState, ImportError> {
+    use ImportAction as A;
+    use ImportState as S;
+    match (state, action) {
+        (S::Planned | S::Running, A::Start) | (S::Paused | S::Running, A::Resume) => Ok(S::Running),
+        (S::Running | S::Paused, A::Pause) => Ok(S::Paused),
+        (S::Planned | S::Running | S::Paused | S::Cancelled, A::Cancel) => Ok(S::Cancelled),
+        (S::Cancelled, _) => Err(ImportError::Cancelled),
+        _ => Err(ImportError::Conflict(
+            "job action is not valid in its current state",
+        )),
+    }
+}
+
+pub fn require_running(state: ImportState) -> Result<(), ImportError> {
+    match state {
+        ImportState::Running => Ok(()),
+        ImportState::Paused => Err(ImportError::Paused),
+        ImportState::Cancelled => Err(ImportError::Cancelled),
+        _ => Err(ImportError::Conflict(
+            "start the import before uploading messages",
+        )),
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct ImportBlob {
+    pub key: String,
+    pub sha256: String,
+    pub size: i64,
+    /// None is the byte-exact original MIME; Some is a decoded MIME part.
+    pub attachment_provider_id: Option<String>,
+}
+pub struct ImportObject {
+    pub reference: ImportBlob,
+    pub bytes: Vec<u8>,
+}
+pub struct ParsedImport {
+    pub message: Message,
+    pub attachments: Vec<(String, Vec<u8>)>,
+}
+
+/// Storage repeats ownership and running-state checks under link/job locks at
+/// staging and commit. An imported ledger entry always wins over an upsert,
+/// including after its message is deleted or the job is paused/cancelled.
+pub trait ImportRepository: Send + Sync + 'static {
+    fn create(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        manifest: &CreateImport,
+    ) -> impl Future<Output = Result<ImportJob, ImportError>> + Send;
+    fn list(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+    ) -> impl Future<Output = Result<Vec<ImportJob>, ImportError>> + Send;
+    fn get(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+    ) -> impl Future<Output = Result<ImportJob, ImportError>> + Send;
+    fn control(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+        action: ImportAction,
+    ) -> impl Future<Output = Result<ImportJob, ImportError>> + Send;
+    fn stage(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+        key: &str,
+        blobs: &[ImportBlob],
+    ) -> impl Future<Output = Result<Option<ImportJob>, ImportError>> + Send;
+    fn commit(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+        key: &str,
+        message: Message,
+        blobs: &[ImportBlob],
+    ) -> impl Future<Output = Result<ImportJob, ImportError>> + Send;
+    fn failed(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+        key: &str,
+        code: &'static str,
+        state: ImportItemState,
+    ) -> impl Future<Output = Result<(), ImportError>> + Send;
+}
+
+pub trait ImportParser: Send + Sync + 'static {
+    fn parse(
+        &self,
+        target: Uuid,
+        job_id: Uuid,
+        entry: &ImportEntry,
+        fallback: DateTime<Utc>,
+        bytes: &[u8],
+    ) -> Result<ParsedImport, ImportError>;
+}
+pub trait ImportStorage: Send + Sync + 'static {
+    fn put(&self, object: &ImportObject) -> impl Future<Output = Result<(), ImportError>> + Send;
+}
+
+pub struct MailImportService<R, P, S> {
+    pub repository: R,
+    pub parser: P,
+    pub storage: S,
+}
+impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R, P, S> {
+    pub async fn create(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        manifest: &CreateImport,
+    ) -> Result<ImportJob, ImportError> {
+        validate_manifest(manifest)?;
+        self.repository.create(actor, manifest).await
+    }
+    pub async fn list(&self, actor: &RoxUserIdStr<'static>) -> Result<Vec<ImportJob>, ImportError> {
+        self.repository.list(actor).await
+    }
+    pub async fn get(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+    ) -> Result<ImportJob, ImportError> {
+        self.repository.get(actor, id).await
+    }
+    pub async fn control(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+        action: ImportAction,
+    ) -> Result<ImportJob, ImportError> {
+        self.repository.control(actor, id, action).await
+    }
+    pub async fn upload(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        id: Uuid,
+        key: &str,
+        bytes: Vec<u8>,
+    ) -> Result<ImportJob, ImportError> {
+        let job = self.repository.get(actor, id).await?;
+        let item = job
+            .entries
+            .iter()
+            .find(|item| item.entry.key == key)
+            .ok_or(ImportError::NotFound)?;
+        if matches!(
+            item.state,
+            ImportItemState::Imported | ImportItemState::Failed
+        ) {
+            if bytes.len() > MAX_IMPORT_MESSAGE_BYTES {
+                return Err(ImportError::TooLarge);
+            }
+            if usize::try_from(item.entry.size).map_err(|_| ImportError::TooLarge)? != bytes.len()
+                || format!("{:x}", Sha256::digest(&bytes)) != item.entry.sha256
+            {
+                return Err(ImportError::Integrity);
+            }
+            // A lost HTTP response or a later user edit must never run the writer again.
+            return Ok(job);
+        }
+        require_running(job.state)?;
+        let result = self.upload_pending(actor, &job, &item.entry, bytes).await;
+        if let Err(error) = &result {
+            if matches!(
+                error,
+                ImportError::Invalid(_)
+                    | ImportError::TooLarge
+                    | ImportError::Integrity
+                    | ImportError::Infrastructure
+                    | ImportError::Busy
+            ) {
+                let state = if matches!(error, ImportError::Invalid(_)) {
+                    ImportItemState::Failed
+                } else {
+                    ImportItemState::Pending
+                };
+                self.repository
+                    .failed(actor, id, key, error.code(), state)
+                    .await?;
+            }
+        }
+        result
+    }
+    async fn upload_pending(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        job: &ImportJob,
+        entry: &ImportEntry,
+        bytes: Vec<u8>,
+    ) -> Result<ImportJob, ImportError> {
+        if bytes.len() > MAX_IMPORT_MESSAGE_BYTES {
+            return Err(ImportError::TooLarge);
+        }
+        if usize::try_from(entry.size).map_err(|_| ImportError::TooLarge)? != bytes.len()
+            || format!("{:x}", Sha256::digest(&bytes)) != entry.sha256
+        {
+            return Err(ImportError::Integrity);
+        }
+        let parsed = self.parser.parse(
+            job.target_link_id,
+            job.id,
+            entry,
+            job.fallback_received_at,
+            &bytes,
+        )?;
+        // Fresh attempt identity means a delayed garbage collector from an
+        // earlier attempt can never delete this upload's objects.
+        let attempt = rox_uuid::generate_uuid_v7();
+        let mut objects = vec![object(job.id, &entry.key, attempt, None, bytes)?];
+        for (part, bytes) in parsed.attachments {
+            objects.push(object(job.id, &entry.key, attempt, Some(part), bytes)?);
+        }
+        let references: Vec<_> = objects
+            .iter()
+            .map(|object| object.reference.clone())
+            .collect();
+        if let Some(existing) = self
+            .repository
+            .stage(actor, job.id, &entry.key, &references)
+            .await?
+        {
+            return Ok(existing);
+        }
+        // Cleanup is deferred for an hour; no request may still be uploading
+        // when its uncommitted objects become eligible for that queue.
+        tokio::time::timeout(Duration::from_secs(120), async {
+            for object in &objects {
+                self.storage.put(object).await?;
+            }
+            Ok::<_, ImportError>(())
+        })
+        .await
+        .map_err(|_| ImportError::Infrastructure)??;
+        self.repository
+            .commit(actor, job.id, &entry.key, parsed.message, &references)
+            .await
+    }
+}
+
+fn object(
+    job: Uuid,
+    key: &str,
+    attempt: Uuid,
+    part: Option<String>,
+    bytes: Vec<u8>,
+) -> Result<ImportObject, ImportError> {
+    let sha256 = format!("{:x}", Sha256::digest(&bytes));
+    let kind = if part.is_some() {
+        "attachment"
+    } else {
+        "source"
+    };
+    Ok(ImportObject {
+        reference: ImportBlob {
+            key: format!("mail-import/{job}/{key}/{attempt}/{kind}/{sha256}"),
+            sha256,
+            size: i64::try_from(bytes.len()).map_err(|_| ImportError::TooLarge)?,
+            attachment_provider_id: part,
+        },
+        bytes,
+    })
+}

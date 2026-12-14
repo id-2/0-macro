@@ -26,6 +26,7 @@ import type {
   CopyCalendarEventRequest,
   CreateDraftRequest,
   CreateDraftResponse,
+  CreateImport,
   CreateLabelRequest,
   CreateLabelResponse,
   CreateMailSnapshotRequest,
@@ -62,6 +63,9 @@ import type {
   ImapDiscoverRequest,
   ImapMailboxSettings,
   ImapSuggestion,
+  ImportControl,
+  ImportErrorResponse,
+  ImportJob,
   InitConflictResponse,
   InitErrorCodeResponse,
   InitResponse,
@@ -72,6 +76,7 @@ import type {
   ListBlockedResponse,
   ListContactsResponse,
   ListEmailFiltersResponse,
+  ListImportsResponse,
   ListLabelsResponse,
   ListLinksResponse,
   MailboxOperation,
@@ -3089,6 +3094,385 @@ export const deleteEmailFilter = async (
     status: res.status,
     headers: res.headers,
   } as deleteEmailFilterResponse;
+};
+
+/**
+ * @summary List the caller's recent historical imports, including interrupted uploads.
+ */
+export type listMailImportsResponse200 = {
+  data: ListImportsResponse;
+  status: 200;
+};
+
+export type listMailImportsResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type listMailImportsResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type listMailImportsResponse503 = {
+  data: ImportErrorResponse;
+  status: 503;
+};
+
+export type listMailImportsResponseSuccess = listMailImportsResponse200 & {
+  headers: Headers;
+};
+export type listMailImportsResponseError = (
+  | listMailImportsResponse401
+  | listMailImportsResponse403
+  | listMailImportsResponse503
+) & {
+  headers: Headers;
+};
+
+export type listMailImportsResponse =
+  | listMailImportsResponseSuccess
+  | listMailImportsResponseError;
+
+export const getListMailImportsUrl = () => {
+  return `/email/imports`;
+};
+
+export const listMailImports = async (
+  options?: RequestInit
+): Promise<listMailImportsResponse> => {
+  const res = await fetch(getListMailImportsUrl(), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listMailImportsResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as listMailImportsResponse;
+};
+
+/**
+ * @summary Freeze a manifest before any historical messages are uploaded.
+ */
+export type createMailImportResponse200 = {
+  data: ImportJob;
+  status: 200;
+};
+
+export type createMailImportResponse400 = {
+  data: ImportErrorResponse;
+  status: 400;
+};
+
+export type createMailImportResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type createMailImportResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type createMailImportResponse409 = {
+  data: ImportErrorResponse;
+  status: 409;
+};
+
+export type createMailImportResponse413 = {
+  data: ImportErrorResponse;
+  status: 413;
+};
+
+export type createMailImportResponse503 = {
+  data: ImportErrorResponse;
+  status: 503;
+};
+
+export type createMailImportResponseSuccess = createMailImportResponse200 & {
+  headers: Headers;
+};
+export type createMailImportResponseError = (
+  | createMailImportResponse400
+  | createMailImportResponse401
+  | createMailImportResponse403
+  | createMailImportResponse409
+  | createMailImportResponse413
+  | createMailImportResponse503
+) & {
+  headers: Headers;
+};
+
+export type createMailImportResponse =
+  | createMailImportResponseSuccess
+  | createMailImportResponseError;
+
+export const getCreateMailImportUrl = () => {
+  return `/email/imports`;
+};
+
+export const createMailImport = async (
+  createImport: CreateImport,
+  options?: RequestInit
+): Promise<createMailImportResponse> => {
+  const res = await fetch(getCreateMailImportUrl(), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(createImport),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: createMailImportResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as createMailImportResponse;
+};
+
+/**
+ * @summary Read the authoritative manifest and outcomes; a missing reply is not a failed import.
+ */
+export type getMailImportResponse200 = {
+  data: ImportJob;
+  status: 200;
+};
+
+export type getMailImportResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getMailImportResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type getMailImportResponse404 = {
+  data: ImportErrorResponse;
+  status: 404;
+};
+
+export type getMailImportResponse503 = {
+  data: ImportErrorResponse;
+  status: 503;
+};
+
+export type getMailImportResponseSuccess = getMailImportResponse200 & {
+  headers: Headers;
+};
+export type getMailImportResponseError = (
+  | getMailImportResponse401
+  | getMailImportResponse403
+  | getMailImportResponse404
+  | getMailImportResponse503
+) & {
+  headers: Headers;
+};
+
+export type getMailImportResponse =
+  | getMailImportResponseSuccess
+  | getMailImportResponseError;
+
+export const getGetMailImportUrl = (id: string) => {
+  return `/email/imports/${id}`;
+};
+
+export const getMailImport = async (
+  id: string,
+  options?: RequestInit
+): Promise<getMailImportResponse> => {
+  const res = await fetch(getGetMailImportUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getMailImportResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as getMailImportResponse;
+};
+
+/**
+ * @summary Start, pause, resume or cancel an import at the durable item boundary.
+ */
+export type controlMailImportResponse200 = {
+  data: ImportJob;
+  status: 200;
+};
+
+export type controlMailImportResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type controlMailImportResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type controlMailImportResponse404 = {
+  data: ImportErrorResponse;
+  status: 404;
+};
+
+export type controlMailImportResponse409 = {
+  data: ImportErrorResponse;
+  status: 409;
+};
+
+export type controlMailImportResponse503 = {
+  data: ImportErrorResponse;
+  status: 503;
+};
+
+export type controlMailImportResponseSuccess = controlMailImportResponse200 & {
+  headers: Headers;
+};
+export type controlMailImportResponseError = (
+  | controlMailImportResponse401
+  | controlMailImportResponse403
+  | controlMailImportResponse404
+  | controlMailImportResponse409
+  | controlMailImportResponse503
+) & {
+  headers: Headers;
+};
+
+export type controlMailImportResponse =
+  | controlMailImportResponseSuccess
+  | controlMailImportResponseError;
+
+export const getControlMailImportUrl = (id: string) => {
+  return `/email/imports/${id}/control`;
+};
+
+export const controlMailImport = async (
+  id: string,
+  importControl: ImportControl,
+  options?: RequestInit
+): Promise<controlMailImportResponse> => {
+  const res = await fetch(getControlMailImportUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(importControl),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: controlMailImportResponse['data'] = body ? JSON.parse(body) : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as controlMailImportResponse;
+};
+
+/**
+ * @summary Upload one exact RFC 822 occurrence. Retries use its immutable manifest key.
+ */
+export type uploadMailImportItemResponse200 = {
+  data: ImportJob;
+  status: 200;
+};
+
+export type uploadMailImportItemResponse400 = {
+  data: ImportErrorResponse;
+  status: 400;
+};
+
+export type uploadMailImportItemResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type uploadMailImportItemResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type uploadMailImportItemResponse404 = {
+  data: ImportErrorResponse;
+  status: 404;
+};
+
+export type uploadMailImportItemResponse409 = {
+  data: ImportErrorResponse;
+  status: 409;
+};
+
+export type uploadMailImportItemResponse413 = {
+  data: ImportErrorResponse;
+  status: 413;
+};
+
+export type uploadMailImportItemResponse503 = {
+  data: ImportErrorResponse;
+  status: 503;
+};
+
+export type uploadMailImportItemResponseSuccess =
+  uploadMailImportItemResponse200 & {
+    headers: Headers;
+  };
+export type uploadMailImportItemResponseError = (
+  | uploadMailImportItemResponse400
+  | uploadMailImportItemResponse401
+  | uploadMailImportItemResponse403
+  | uploadMailImportItemResponse404
+  | uploadMailImportItemResponse409
+  | uploadMailImportItemResponse413
+  | uploadMailImportItemResponse503
+) & {
+  headers: Headers;
+};
+
+export type uploadMailImportItemResponse =
+  | uploadMailImportItemResponseSuccess
+  | uploadMailImportItemResponseError;
+
+export const getUploadMailImportItemUrl = (id: string, key: string) => {
+  return `/email/imports/${id}/items/${key}`;
+};
+
+export const uploadMailImportItem = async (
+  id: string,
+  key: string,
+  emlFile: EmlFile,
+  options?: RequestInit
+): Promise<uploadMailImportItemResponse> => {
+  const res = await fetch(getUploadMailImportItemUrl(id, key), {
+    ...options,
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      ...options?.headers,
+    },
+    body: JSON.stringify(emlFile),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: uploadMailImportItemResponse['data'] = body
+    ? JSON.parse(body)
+    : {};
+  return {
+    data,
+    status: res.status,
+    headers: res.headers,
+  } as uploadMailImportItemResponse;
 };
 
 /**

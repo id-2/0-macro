@@ -259,3 +259,129 @@ async fn the_last_import_row_completes_when_settling_it_outlasts_a_renewal() {
     assert!(row.completed.load(Ordering::SeqCst));
     assert!(!row.released.load(Ordering::SeqCst));
 }
+
+mod historical_import {
+    use crate::mail_import::{models::*, *};
+    use chrono::{DateTime, Utc};
+    use uuid::Uuid;
+    fn manifest() -> CreateImport {
+        CreateImport {
+            id: Uuid::now_v7(),
+            target_link_id: Uuid::now_v7(),
+            fallback_received_at: DateTime::from_timestamp_micros(Utc::now().timestamp_micros())
+                .unwrap(),
+            entries: vec![ImportEntry {
+                key: "one".into(),
+                filename: "one.eml".into(),
+                sha256: "a".repeat(64),
+                size: 100,
+                received_at: None,
+                is_read: false,
+                is_starred: false,
+                folders: vec!["Archive/2024".into()],
+            }],
+        }
+    }
+    #[test]
+    fn immutable_manifest_rejects_duplicate_occurrences_and_unsafe_paths() {
+        let mut input = manifest();
+        assert!(validate_manifest(&input).is_ok());
+        input.entries.push(input.entries[0].clone());
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::Invalid(_))
+        ));
+        input.entries.pop();
+        for folder in ["/Inbox", "Archive//2024", "Archive/../Inbox", "Archive/."] {
+            input.entries[0].folders = vec![folder.into()];
+            assert!(matches!(
+                validate_manifest(&input),
+                Err(ImportError::Invalid(_))
+            ));
+        }
+    }
+    #[test]
+    fn manifest_enforces_message_count_and_total_byte_limits() {
+        let mut input = manifest();
+        input.entries[0].size = u64::try_from(MAX_IMPORT_MESSAGE_BYTES + 1).unwrap();
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::TooLarge)
+        ));
+        input.entries[0].size = u64::try_from(MAX_IMPORT_MESSAGE_BYTES).unwrap();
+        input.entries = (0..65)
+            .map(|i| {
+                let mut entry = input.entries[0].clone();
+                entry.key = i.to_string();
+                entry
+            })
+            .collect();
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::TooLarge)
+        ));
+        input.entries = (0..1001)
+            .map(|i| {
+                let mut entry = input.entries[0].clone();
+                entry.key = i.to_string();
+                entry.size = 1;
+                entry
+            })
+            .collect();
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::Invalid(_))
+        ));
+    }
+    #[test]
+    fn manifest_rejects_timestamp_precision_that_postgres_would_truncate() {
+        let mut input = manifest();
+        let mut json = serde_json::to_value(&input).unwrap();
+        json["entries"][0]["received_at"] = serde_json::json!("2020-01-01T00:00:00.0000000001Z");
+        assert!(serde_json::from_value::<CreateImport>(json).is_err());
+        for value in [
+            "2020-01-01T00:00:00.1234567Z",
+            "2020-01-01T00:00:00.12345678Z",
+            "2020-01-01T00:00:00.123456789Z",
+        ] {
+            input.entries[0].received_at = Some(value.parse().unwrap());
+            assert!(matches!(
+                validate_manifest(&input),
+                Err(ImportError::Invalid(_))
+            ));
+        }
+        input.entries[0].received_at = None;
+        input.fallback_received_at = "2020-01-01T00:00:00.000000001Z".parse().unwrap();
+        assert!(matches!(
+            validate_manifest(&input),
+            Err(ImportError::Invalid(_))
+        ));
+    }
+    #[test]
+    fn control_never_reopens_terminal_jobs_or_uploads_before_start() {
+        assert!(matches!(
+            require_running(ImportState::Planned),
+            Err(ImportError::Conflict(_))
+        ));
+        assert!(matches!(
+            transition(ImportState::Cancelled, ImportAction::Resume),
+            Err(ImportError::Cancelled)
+        ));
+        assert!(matches!(
+            transition(ImportState::Completed, ImportAction::Start),
+            Err(ImportError::Conflict(_))
+        ));
+        assert_eq!(
+            transition(ImportState::Running, ImportAction::Pause).unwrap(),
+            ImportState::Paused
+        );
+        assert_eq!(
+            transition(ImportState::Paused, ImportAction::Resume).unwrap(),
+            ImportState::Running
+        );
+        assert_eq!(
+            transition(ImportState::Cancelled, ImportAction::Cancel).unwrap(),
+            ImportState::Cancelled
+        );
+    }
+}

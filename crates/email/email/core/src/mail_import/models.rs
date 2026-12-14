@@ -1,0 +1,132 @@
+//! Transport-independent, authoritative schema for historical mail imports.
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
+use utoipa::ToSchema;
+use uuid::Uuid;
+
+/// One occurrence in a frozen archive manifest. Equal MIME bytes may have
+/// different keys: neither Message-ID nor a digest is an occurrence identity.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ImportEntry {
+    pub key: String,
+    pub filename: String,
+    pub sha256: String,
+    pub size: u64,
+    #[serde(default, deserialize_with = "optional_received_date")]
+    pub received_at: Option<DateTime<Utc>>,
+    pub is_read: bool,
+    pub is_starred: bool,
+    /// Original source paths, retained as provenance. They do not create inbox
+    /// arrivals or alter existing destination folders.
+    #[serde(default)]
+    pub folders: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CreateImport {
+    /// Client-generated UUID. Retrying the same immutable manifest is safe.
+    pub id: Uuid,
+    pub target_link_id: Uuid,
+    pub entries: Vec<ImportEntry>,
+    #[serde(deserialize_with = "received_date")]
+    pub fallback_received_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportState {
+    Planned,
+    Running,
+    Paused,
+    Completed,
+    Cancelled,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportItemState {
+    Pending,
+    Imported,
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ImportAction {
+    Start,
+    Pause,
+    Resume,
+    Cancel,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ImportControl {
+    pub action: ImportAction,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct ImportItem {
+    pub entry: ImportEntry,
+    pub state: ImportItemState,
+    pub message_id: Option<Uuid>,
+    pub thread_id: Option<Uuid>,
+    /// A committed occurrence stays imported after its message is deleted.
+    /// Retrying never recreates it.
+    pub deleted: bool,
+    /// Stable, bounded error code; no MIME, credentials or provider diagnostics.
+    pub error: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, ToSchema)]
+pub struct ImportCounts {
+    pub total: u32,
+    pub pending: u32,
+    pub imported: u32,
+    pub failed: u32,
+    pub total_bytes: u64,
+    pub imported_bytes: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct ImportJob {
+    pub id: Uuid,
+    pub target_link_id: Uuid,
+    pub state: ImportState,
+    pub entries: Vec<ImportItem>,
+    pub counts: ImportCounts,
+    pub fallback_received_at: DateTime<Utc>,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
+}
+
+// Validate before Chrono parses: it otherwise accepts extra fractional digits
+// and discards those beyond nanoseconds before the domain can inspect them.
+fn parse_received_date(value: &str) -> Result<DateTime<Utc>, &'static str> {
+    if let Some((_, fraction)) = value.split_once('.') {
+        let fraction = fraction
+            .split(|c: char| !c.is_ascii_digit())
+            .next()
+            .unwrap_or_default();
+        if fraction.trim_end_matches('0').len() > 6 {
+            return Err("received dates must use at most microsecond precision");
+        }
+    }
+    let date: DateTime<Utc> = value.parse().map_err(|_| "invalid received date")?;
+    if date.timestamp_subsec_nanos() % 1000 != 0 {
+        return Err("received dates must use at most microsecond precision");
+    }
+    Ok(date)
+}
+fn received_date<'de, D: Deserializer<'de>>(deserializer: D) -> Result<DateTime<Utc>, D::Error> {
+    parse_received_date(&String::deserialize(deserializer)?).map_err(D::Error::custom)
+}
+fn optional_received_date<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<DateTime<Utc>>, D::Error> {
+    Option::<String>::deserialize(deserializer)?
+        .map(|value| parse_received_date(&value).map_err(D::Error::custom))
+        .transpose()
+}

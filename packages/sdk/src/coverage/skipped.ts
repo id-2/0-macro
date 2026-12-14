@@ -277,6 +277,13 @@ export const contactsBacklog =
   [] as const satisfies readonly (keyof ContactsSdk)[];
 
 export const emailExcluded = [
+  // Historical import controls require the owner's personal session, including
+  // reads of manifests; API keys, agent runs and internal callers are refused.
+  'controlMailImport',
+  'createMailImport',
+  'getMailImport',
+  'listMailImports',
+  'uploadMailImportItem',
   'cancelBackfillGmail',
   'deleteLink',
   'disableLinkCalendar',

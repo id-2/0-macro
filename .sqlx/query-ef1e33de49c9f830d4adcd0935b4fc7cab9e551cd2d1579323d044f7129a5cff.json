@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT is_read,is_starred FROM email_messages WHERE id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "is_read",
+        "type_info": "Bool"
+      },
+      {
+        "ordinal": 1,
+        "name": "is_starred",
+        "type_info": "Bool"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false
+    ]
+  },
+  "hash": "ef1e33de49c9f830d4adcd0935b4fc7cab9e551cd2d1579323d044f7129a5cff"
+}

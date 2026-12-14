@@ -309,3 +309,441 @@ async fn all_mail_excludes_synced_macro_drafts_in_junk_and_trash(
     }
     Ok(())
 }
+
+#[cfg(feature = "mailbox")]
+mod historical_import {
+    use super::*;
+    use email_core::mail_import::{ImportBlob, ImportError, ImportRepository, models::*};
+    use email_types::service::{attachment::Attachment, message::Message};
+    use sha2::{Digest, Sha256};
+
+    const RAW: &[u8] = b"Subject: Historical\r\nContent-Type: multipart/mixed; boundary=x\r\n\r\n--x\r\nContent-Type: text/plain\r\n\r\nHistorical body\r\n--x\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=bytes.bin\r\nContent-Transfer-Encoding: base64\r\n\r\nAAH/\r\n--x--\r\n";
+
+    fn manifest(target: Uuid) -> CreateImport {
+        let entry = ImportEntry {
+            key: "first".into(),
+            filename: "historical.eml".into(),
+            sha256: format!("{:x}", Sha256::digest(RAW)),
+            size: RAW.len() as u64,
+            received_at: Some(Utc.with_ymd_and_hms(2020, 1, 2, 10, 0, 0).unwrap()),
+            is_read: false,
+            is_starred: true,
+            folders: vec!["Archive/2020".into()],
+        };
+        let mut second = entry.clone();
+        second.key = "second".into();
+        CreateImport {
+            id: Uuid::now_v7(),
+            target_link_id: target,
+            entries: vec![entry, second],
+            fallback_received_at: chrono::DateTime::from_timestamp_micros(
+                Utc::now().timestamp_micros(),
+            )
+            .unwrap(),
+        }
+    }
+    fn message(manifest: &CreateImport, entry: &ImportEntry) -> Message {
+        let now = Utc::now();
+        Message {
+            db_id: Uuid::now_v7(),
+            provider_id: Some(format!("import:{}:{}", manifest.id, entry.key)),
+            thread_db_id: Uuid::now_v7(),
+            provider_thread_id: Some(format!("import:{}:{}", manifest.id, entry.key)),
+            replying_to_id: None,
+            global_id: Some("<same-message-id@example.invalid>".into()),
+            link_id: manifest.target_link_id,
+            subject: Some("Historical".into()),
+            snippet: Some("Historical body".into()),
+            provider_history_id: None,
+            internal_date_ts: entry.received_at,
+            sent_at: entry.received_at,
+            size_estimate: Some(RAW.len() as i64),
+            is_read: false,
+            is_starred: true,
+            is_sent: false,
+            is_draft: false,
+            scheduled_send_time: None,
+            has_attachments: true,
+            from: None,
+            to: Vec::new(),
+            cc: Vec::new(),
+            bcc: Vec::new(),
+            labels: Vec::new(),
+            body_text: Some("Historical body".into()),
+            body_html_sanitized: None,
+            body_rox: None,
+            attachments: vec![Attachment {
+                db_id: Uuid::now_v7(),
+                provider_id: Some("2".into()),
+                data_url: None,
+                reference_url: None,
+                filename: Some("bytes.bin".into()),
+                mime_type: Some("application/octet-stream".into()),
+                size_bytes: Some(3),
+                content_id: None,
+                sfs_id: None,
+            }],
+            attachments_draft: Vec::new(),
+            attachments_forwarded: Vec::new(),
+            headers_json: None,
+            created_at: now,
+            updated_at: now,
+        }
+    }
+    fn blobs(manifest: &CreateImport, entry: &ImportEntry) -> Vec<ImportBlob> {
+        let prefix = format!(
+            "mail-import/{}/{}/{}/",
+            manifest.id,
+            entry.key,
+            Uuid::now_v7()
+        );
+        vec![
+            ImportBlob {
+                key: format!("{prefix}source/{}", entry.sha256),
+                sha256: entry.sha256.clone(),
+                size: entry.size as i64,
+                attachment_provider_id: None,
+            },
+            ImportBlob {
+                key: format!("{prefix}attachment/bytes"),
+                sha256: format!("{:x}", Sha256::digest([0, 1, 255])),
+                size: 3,
+                attachment_provider_id: Some("2".into()),
+            },
+        ]
+    }
+
+    #[sqlx::test(
+        migrator = "ROX_DB_MIGRATIONS",
+        fixtures(path = "../../../../fixtures", scripts("email_message"))
+    )]
+    async fn historical_import_is_owner_only_atomic_repeat_safe_and_does_not_resurrect_deleted_mail(
+        pool: Pool<Postgres>,
+    ) -> anyhow::Result<()> {
+        let owner = inbox_owner(&pool).await;
+        let target = Uuid::now_v7();
+        sqlx::query!(r#"INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,is_sync_active,is_primary)
+            VALUES ($1,$2,'fa-user-1','archive@example.invalid','ROX',false,false)"#, target, owner.as_ref()).execute(&pool).await?;
+        let repo = EmailPgRepo::new(
+            pool.clone(),
+            Arc::new(entity_access_outbound::PgAccessRepository::new(
+                pool.clone(),
+            )),
+        );
+        let input = manifest(target);
+        assert_eq!(
+            ImportRepository::create(&repo, &owner, &input).await?.state,
+            ImportState::Planned
+        );
+        assert_eq!(
+            ImportRepository::create(&repo, &owner, &input)
+                .await?
+                .counts
+                .total,
+            2
+        );
+        let mut changed = input.clone();
+        changed.entries[0].filename = "changed.eml".into();
+        assert!(matches!(
+            ImportRepository::create(&repo, &owner, &changed).await,
+            Err(ImportError::Conflict(_))
+        ));
+        let stranger = RoxUserIdStr::try_from_email("stranger@example.invalid")?;
+        assert!(matches!(
+            ImportRepository::get(&repo, &stranger, input.id).await,
+            Err(ImportError::NotFound)
+        ));
+        let mut foreign = input.clone();
+        foreign.id = Uuid::now_v7();
+        assert!(matches!(
+            ImportRepository::create(&repo, &stranger, &foreign).await,
+            Err(ImportError::Forbidden)
+        ));
+        let entry = &input.entries[0];
+        let references = blobs(&input, entry);
+        assert!(matches!(
+            repo.stage(&owner, input.id, &entry.key, &references).await,
+            Err(ImportError::Conflict(_))
+        ));
+        repo.control(&owner, input.id, ImportAction::Start).await?;
+        repo.stage(&owner, input.id, &entry.key, &references)
+            .await?;
+        let committed = repo
+            .commit(
+                &owner,
+                input.id,
+                &entry.key,
+                message(&input, entry),
+                &references,
+            )
+            .await?;
+        let receipt = &committed.entries[0];
+        let message_id = receipt.message_id.unwrap();
+        let thread_id = receipt.thread_id.unwrap();
+        assert_eq!(committed.counts.imported, 1);
+        let object_keys: Vec<_> = references.iter().map(|blob| blob.key.clone()).collect();
+        assert_eq!(sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM email_draft_object_cleanup WHERE object_key = ANY($1)"#, &object_keys).fetch_one(&pool).await?, 0);
+
+        let facts = sqlx::query!(r#"SELECT m.is_read,m.is_starred,m.is_draft,m.is_sent,t.inbox_visible,t.latest_non_spam_message_ts,
+            b.sha256,b.size_bytes FROM email_messages m JOIN email_threads t ON t.id = m.thread_id
+            JOIN email_message_source_blobs b ON b.message_id = m.id WHERE m.id = $1"#, message_id).fetch_one(&pool).await?;
+        assert!(
+            !facts.is_read
+                && facts.is_starred
+                && !facts.is_draft
+                && !facts.is_sent
+                && !facts.inbox_visible
+        );
+        assert_eq!(facts.latest_non_spam_message_ts, entry.received_at);
+        assert_eq!(facts.sha256, entry.sha256);
+        assert_eq!(facts.size_bytes, entry.size as i64);
+        assert_eq!(
+            sqlx::query_scalar!(
+                r#"SELECT count(*) AS "count!" FROM email_attachment_blobs b
+            JOIN email_attachments a ON a.id = b.attachment_id WHERE a.message_id = $1"#,
+                message_id
+            )
+            .fetch_one(&pool)
+            .await?,
+            1
+        );
+        let page = repo
+            .previews_for_view_cursor(
+                PreviewCursorQuery {
+                    view: PreviewView::StandardLabel(PreviewViewStandardLabel::All),
+                    link_ids: vec![target],
+                    limit: 10,
+                    team_id: None,
+                    query: Query::new(None, SimpleSortMethod::UpdatedAt, None),
+                },
+                owner.clone(),
+            )
+            .await?;
+        assert_eq!(
+            page.iter().map(|row| row.id).collect::<Vec<_>>(),
+            vec![thread_id]
+        );
+        sqlx::query!(
+            "UPDATE email_messages SET is_read = true,is_starred = false WHERE id = $1",
+            message_id
+        )
+        .execute(&pool)
+        .await?;
+        let retry = repo
+            .commit(
+                &owner,
+                input.id,
+                &entry.key,
+                message(&input, entry),
+                &references,
+            )
+            .await?;
+        assert_eq!(retry.entries[0].message_id, Some(message_id));
+        let flags = sqlx::query!(
+            "SELECT is_read,is_starred FROM email_messages WHERE id = $1",
+            message_id
+        )
+        .fetch_one(&pool)
+        .await?;
+        assert!(flags.is_read && !flags.is_starred);
+        sqlx::query!("DELETE FROM email_messages WHERE id = $1", message_id)
+            .execute(&pool)
+            .await?;
+        assert_eq!(sqlx::query_scalar!(r#"SELECT count(*) AS "count!" FROM email_draft_object_cleanup WHERE object_key = ANY($1)"#, &object_keys).fetch_one(&pool).await?, 2);
+        let deleted = repo
+            .commit(
+                &owner,
+                input.id,
+                &entry.key,
+                message(&input, entry),
+                &references,
+            )
+            .await?;
+        assert!(deleted.entries[0].deleted);
+        assert_eq!(deleted.entries[0].message_id, Some(message_id));
+        assert_eq!(deleted.counts.imported, 1);
+        let second = &input.entries[1];
+        let second_blobs = blobs(&input, second);
+        repo.stage(&owner, input.id, &second.key, &second_blobs)
+            .await?;
+        repo.control(&owner, input.id, ImportAction::Pause).await?;
+        assert!(matches!(
+            repo.commit(
+                &owner,
+                input.id,
+                &second.key,
+                message(&input, second),
+                &second_blobs
+            )
+            .await,
+            Err(ImportError::Paused)
+        ));
+        repo.control(&owner, input.id, ImportAction::Resume).await?;
+        let done = repo
+            .commit(
+                &owner,
+                input.id,
+                &second.key,
+                message(&input, second),
+                &second_blobs,
+            )
+            .await?;
+        assert_eq!(done.state, ImportState::Completed);
+        assert_eq!(done.counts.imported, 2);
+        assert_ne!(done.entries[1].message_id, Some(message_id));
+        assert!(matches!(
+            repo.control(&owner, input.id, ImportAction::Start).await,
+            Err(ImportError::Conflict(_))
+        ));
+        Ok(())
+    }
+
+    #[sqlx::test(
+        migrator = "ROX_DB_MIGRATIONS",
+        fixtures(path = "../../../../fixtures", scripts("email_message"))
+    )]
+    async fn historical_import_cancel_removal_and_expired_cleanup_reservations_fence_commit(
+        pool: Pool<Postgres>,
+    ) -> anyhow::Result<()> {
+        let owner = inbox_owner(&pool).await;
+        let target = Uuid::now_v7();
+        sqlx::query!(r#"INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,is_sync_active,is_primary)
+            VALUES ($1,$2,'fa-user-1','archive@example.invalid','ROX',false,false)"#, target, owner.as_ref()).execute(&pool).await?;
+        let repo = EmailPgRepo::new(
+            pool.clone(),
+            Arc::new(entity_access_outbound::PgAccessRepository::new(
+                pool.clone(),
+            )),
+        );
+        let input = manifest(target);
+        let entry = &input.entries[0];
+        let references = blobs(&input, entry);
+        ImportRepository::create(&repo, &owner, &input).await?;
+        repo.control(&owner, input.id, ImportAction::Start).await?;
+        repo.stage(&owner, input.id, &entry.key, &references)
+            .await?;
+        sqlx::query!(
+            "DELETE FROM email_draft_object_cleanup WHERE object_key = $1",
+            &references[0].key
+        )
+        .execute(&pool)
+        .await?;
+        assert!(matches!(
+            repo.commit(
+                &owner,
+                input.id,
+                &entry.key,
+                message(&input, entry),
+                &references
+            )
+            .await,
+            Err(ImportError::Busy)
+        ));
+        let fresh = blobs(&input, entry);
+        repo.stage(&owner, input.id, &entry.key, &fresh).await?;
+        sqlx::query!("UPDATE email_draft_object_cleanup SET lease_id = $2,lease_until = now() - interval '1 minute' WHERE object_key = $1",
+            &fresh[0].key, Uuid::now_v7()).execute(&pool).await?;
+        assert!(matches!(
+            repo.commit(&owner, input.id, &entry.key, message(&input, entry), &fresh)
+                .await,
+            Err(ImportError::Busy)
+        ));
+        repo.control(&owner, input.id, ImportAction::Cancel).await?;
+        assert!(matches!(
+            repo.commit(&owner, input.id, &entry.key, message(&input, entry), &fresh)
+                .await,
+            Err(ImportError::Cancelled)
+        ));
+        assert_eq!(
+            sqlx::query_scalar!(
+                r#"SELECT count(*) AS "count!" FROM email_messages WHERE link_id = $1"#,
+                target
+            )
+            .fetch_one(&pool)
+            .await?,
+            0
+        );
+        sqlx::query!(
+            "UPDATE email_links SET disconnect_requested_at = now() WHERE id = $1",
+            target
+        )
+        .execute(&pool)
+        .await?;
+        let mut new_input = input.clone();
+        new_input.id = Uuid::now_v7();
+        assert!(matches!(
+            ImportRepository::create(&repo, &owner, &new_input).await,
+            Err(ImportError::Forbidden)
+        ));
+        assert!(matches!(
+            ImportRepository::get(&repo, &owner, input.id).await,
+            Err(ImportError::NotFound)
+        ));
+        Ok(())
+    }
+    #[sqlx::test(
+        migrator = "ROX_DB_MIGRATIONS",
+        fixtures(path = "../../../../fixtures", scripts("email_message"))
+    )]
+    async fn historical_import_reports_permanent_failures_and_retries_transient_uploads(
+        pool: Pool<Postgres>,
+    ) -> anyhow::Result<()> {
+        let owner = inbox_owner(&pool).await;
+        let target = Uuid::now_v7();
+        sqlx::query!(r#"INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,is_sync_active,is_primary)
+            VALUES ($1,$2,'fa-user-1','archive@example.invalid','ROX',false,false)"#, target, owner.as_ref()).execute(&pool).await?;
+        let repo = EmailPgRepo::new(
+            pool.clone(),
+            Arc::new(entity_access_outbound::PgAccessRepository::new(
+                pool.clone(),
+            )),
+        );
+        let input = manifest(target);
+        ImportRepository::create(&repo, &owner, &input).await?;
+        repo.control(&owner, input.id, ImportAction::Start).await?;
+        for code in ["integrity_mismatch", "storage_unavailable", "busy"] {
+            repo.failed(&owner, input.id, "first", code, ImportItemState::Pending)
+                .await?;
+            let retryable = ImportRepository::get(&repo, &owner, input.id).await?;
+            assert_eq!(retryable.state, ImportState::Running);
+            assert_eq!(retryable.counts.pending, 2);
+            assert_eq!(retryable.counts.failed, 0);
+            assert_eq!(retryable.entries[0].error.as_deref(), Some(code));
+        }
+        repo.failed(
+            &owner,
+            input.id,
+            "first",
+            "invalid_mime",
+            ImportItemState::Failed,
+        )
+        .await?;
+        let partial = ImportRepository::get(&repo, &owner, input.id).await?;
+        assert_eq!(partial.state, ImportState::Running);
+        assert_eq!(partial.counts.failed, 1);
+        let entry = &input.entries[1];
+        let references = blobs(&input, entry);
+        repo.stage(&owner, input.id, &entry.key, &references)
+            .await?;
+        let completed = repo
+            .commit(
+                &owner,
+                input.id,
+                &entry.key,
+                message(&input, entry),
+                &references,
+            )
+            .await?;
+        assert_eq!(completed.state, ImportState::Completed);
+        assert_eq!(
+            (
+                completed.counts.imported,
+                completed.counts.failed,
+                completed.counts.pending
+            ),
+            (1, 1, 0)
+        );
+        assert!(completed.entries[0].message_id.is_none());
+        Ok(())
+    }
+}

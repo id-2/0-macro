@@ -41,6 +41,7 @@ import type {
   ApiPaginatedThreadCursor,
   CreateDraftRequest,
   CreateDraftResponse,
+  CreateImport,
   Discovery,
   DraftReplyInput,
   DraftReplyOrigins,
@@ -56,11 +57,14 @@ import type {
   ImapDiscoverRequest,
   ImapMailboxSettings,
   ImapSuggestion,
+  ImportControl,
+  ImportJob,
   InitConflictResponse,
   InitResponse,
   ListBackfillJobsResponse,
   ListContactsResponse,
   ListEmailFiltersResponse,
+  ListImportsResponse,
   ListLabelsResponse,
   ListLinksResponse,
   MailboxSettingsOperation,
@@ -717,6 +721,59 @@ export const emailClient = {
         method: 'GET',
       })
     ).map((result) => result);
+  },
+
+  listMailImports(signal: AbortSignal) {
+    return fetchWithToken<ListImportsResponse>(`${emailHost}/email/imports`, {
+      signal,
+      personalSession: true,
+    });
+  },
+
+  createMailImport(request: CreateImport, signal: AbortSignal) {
+    return fetchWithToken<ImportJob>(`${emailHost}/email/imports`, {
+      method: 'POST',
+      body: JSON.stringify(request),
+      signal,
+      personalSession: true,
+    });
+  },
+
+  getMailImport(id: string, signal: AbortSignal) {
+    return fetchWithToken<ImportJob>(
+      `${emailHost}/email/imports/${encodeURIComponent(id)}`,
+      { signal, personalSession: true }
+    );
+  },
+
+  controlMailImport(id: string, request: ImportControl, signal: AbortSignal) {
+    return fetchWithToken<ImportJob>(
+      `${emailHost}/email/imports/${encodeURIComponent(id)}/control`,
+      {
+        method: 'POST',
+        body: JSON.stringify(request),
+        signal,
+        personalSession: true,
+      }
+    );
+  },
+
+  uploadMailImportItem(
+    id: string,
+    key: string,
+    body: File,
+    signal: AbortSignal
+  ) {
+    return fetchWithToken<ImportJob>(
+      `${emailHost}/email/imports/${encodeURIComponent(id)}/items/${encodeURIComponent(key)}`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body,
+        signal,
+        personalSession: true,
+      }
+    );
   },
 
   // Patches the settings for one inbox. Scoped to `linkId` via the

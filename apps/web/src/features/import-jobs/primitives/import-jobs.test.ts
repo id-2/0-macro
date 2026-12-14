@@ -1,6 +1,20 @@
+import { File as NodeFile } from 'node:buffer';
+import { webcrypto } from 'node:crypto';
 import type { ImportRun } from '@service-cognition/import';
+import { err, ok, type Result } from 'neverthrow';
 import { createRoot, createSignal } from 'solid-js';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type {
+  MailImportPhase,
+  MailImportSource,
+  MailImportTrace,
+} from '../../mail-import/context/contracts';
+import type {
+  MailImportFailure,
+  MailImportJob,
+  MailImportPlan,
+} from '../../mail-import/core/mail-import';
+import { createMailImportFlow } from '../../mail-import/primitives/import-flow';
 import { createImportJobs } from './import-jobs';
 
 beforeEach(() => {
@@ -284,4 +298,375 @@ it('shows a new failure after a replan even though the old one was dismissed', (
     { kind: 'failed', errorKind: 'access_lost' },
   ]);
   dispose();
+});
+
+describe('historical mail uploads', () => {
+  beforeEach(() => {
+    vi.useRealTimers();
+    vi.stubGlobal('crypto', webcrypto);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const eml = (
+    name: string,
+    body = 'From: source@example.com\r\nSubject: Archive\r\n\r\nOriginal'
+  ) =>
+    new NodeFile([body], name, { type: 'message/rfc822' }) as unknown as File;
+  const fromPlan = (plan: MailImportPlan): MailImportJob => ({
+    id: plan.id,
+    targetLinkId: plan.targetLinkId,
+    fallbackReceivedAt: plan.fallbackReceivedAt,
+    createdAt: plan.fallbackReceivedAt,
+    state: 'planned',
+    items: plan.files.map((file) => ({
+      ...file,
+      state: 'pending',
+      deleted: false,
+    })),
+  });
+  function transport(initial?: MailImportJob) {
+    let current = initial;
+    const source: MailImportSource = {
+      create: vi.fn(async (plan) => {
+        current = fromPlan(plan);
+        return ok(current);
+      }),
+      get: vi.fn(async () => (current ? ok(current) : err('request-failed'))),
+      control: vi.fn(async (_id, action) => {
+        if (!current) return err('request-failed');
+        current = {
+          ...current,
+          state:
+            action === 'pause'
+              ? 'paused'
+              : action === 'cancel'
+                ? 'cancelled'
+                : 'running',
+        };
+        return ok(current);
+      }),
+      upload: vi.fn(async (_id, key) => {
+        if (!current) return err('request-failed');
+        const items = current.items.map((item) =>
+          item.key === key
+            ? { ...item, state: 'imported' as const, threadId: `thread-${key}` }
+            : item
+        );
+        current = {
+          ...current,
+          items,
+          state: items.some((item) => item.state === 'pending')
+            ? 'running'
+            : 'completed',
+        };
+        return ok(current);
+      }),
+    };
+    return {
+      source,
+      current: () => current!,
+      save: (job: MailImportJob) => {
+        current = job;
+      },
+    };
+  }
+  const mount = (source: MailImportSource, active = () => true) =>
+    createRoot((dispose) => ({
+      flow: createMailImportFlow(source, active),
+      dispose,
+    }));
+  const ready = async (flow: ReturnType<typeof createMailImportFlow>) => {
+    await vi.waitFor(() => expect(flow.state().t).toBe('job'));
+  };
+
+  it('hashes locally, saves a UUIDv7 plan, and uploads only after confirmation', async () => {
+    const api = transport();
+    const { flow, dispose } = mount(api.source);
+    try {
+      const file = eml('one.eml');
+      flow.select([file], 'archive');
+      await ready(flow);
+      expect(api.source.create).toHaveBeenCalledOnce();
+      const plan = vi.mocked(api.source.create).mock.calls[0][0];
+      expect(plan.id).toMatch(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+      );
+      expect(plan.files[0]).toMatchObject({
+        filename: 'one.eml',
+        size: file.size,
+      });
+      expect(plan.files[0].sha256).toMatch(/^[a-f0-9]{64}$/);
+      expect(api.source.control).not.toHaveBeenCalled();
+      expect(api.source.upload).not.toHaveBeenCalled();
+      flow.dispatch({ t: 'confirm' });
+      await ready(flow);
+      expect(api.current().state).toBe('completed');
+      expect(api.source.control).toHaveBeenCalledWith(
+        plan.id,
+        'start',
+        expect.any(AbortSignal)
+      );
+      expect(api.source.upload).toHaveBeenCalledExactlyOnceWith(
+        plan.id,
+        plan.files[0].key,
+        file,
+        expect.any(AbortSignal)
+      );
+    } finally {
+      dispose();
+    }
+  });
+
+  it('carries each bounded phase through async work and lost-response reconciliation', async () => {
+    const api = transport();
+    const phases: MailImportPhase[] = [];
+    const failures: MailImportFailure[] = [];
+    let active: MailImportPhase['name'] | undefined;
+    const trace: MailImportTrace = (phase, work) => {
+      phases.push(phase);
+      return work({
+        run: (operation) => {
+          const previous = active;
+          active = phase.name;
+          try {
+            return operation();
+          } finally {
+            active = previous;
+          }
+        },
+        failed: (failure) => failures.push(failure),
+        cancelled() {},
+      });
+    };
+    const source: MailImportSource = {
+      create: (...args) => {
+        expect(active).toBe('plan');
+        return api.source.create(...args);
+      },
+      control: (...args) => {
+        expect(active).toBe('control');
+        return api.source.control(...args);
+      },
+      upload: async (...args) => {
+        expect(active).toBe('upload');
+        await api.source.upload(...args);
+        // The import committed, but its HTTP receipt was lost.
+        return err('request-failed');
+      },
+      get: (...args) => {
+        expect(active).toBe('reconcile');
+        return api.source.get(...args);
+      },
+    };
+    const { flow, dispose } = createRoot((dispose) => ({
+      flow: createMailImportFlow(source, () => true, trace),
+      dispose,
+    }));
+    try {
+      const filename = 'sensitive-name.eml';
+      flow.select([eml(filename)], 'archive');
+      await ready(flow);
+      flow.dispatch({ t: 'confirm' });
+      await ready(flow);
+      expect(api.current().state).toBe('completed');
+      expect(phases.map((phase) => phase.name)).toEqual([
+        'hash',
+        'plan',
+        'control',
+        'upload',
+        'reconcile',
+      ]);
+      expect(phases.every((phase) => phase.jobId === api.current().id)).toBe(
+        true
+      );
+      expect(failures).toEqual(['request-failed']);
+      expect(JSON.stringify(phases)).not.toContain(filename);
+      expect(JSON.stringify(phases)).not.toContain('source@example.com');
+      expect(JSON.stringify(phases)).not.toContain('sha256');
+    } finally {
+      dispose();
+    }
+  });
+
+  it.each([true, false])(
+    'continues and reconciles a permanent content rejection, invalid first=%s',
+    async (invalidFirst) => {
+      const api = transport();
+      const normalUpload = api.source.upload;
+      api.source.upload = vi.fn(async (id, key, file, signal) => {
+        if (file.name === 'invalid.eml') {
+          const job = api.current();
+          const items = job.items.map((item) =>
+            item.key === key
+              ? { ...item, state: 'failed' as const, error: 'invalid_message' }
+              : item
+          );
+          api.save({
+            ...job,
+            items,
+            state: items.some((item) => item.state === 'pending')
+              ? 'running'
+              : 'completed',
+          });
+          return err('request-failed');
+        }
+        return normalUpload(id, key, file, signal);
+      });
+      const { flow, dispose } = mount(api.source);
+      try {
+        flow.select(
+          (invalidFirst
+            ? ['invalid.eml', 'valid.eml']
+            : ['valid.eml', 'invalid.eml']
+          ).map((name) => eml(name)),
+          'archive'
+        );
+        await ready(flow);
+        flow.dispatch({ t: 'confirm' });
+        await ready(flow);
+        expect(api.current().state).toBe('completed');
+        expect(api.current().items.map((item) => item.state)).toEqual(
+          invalidFirst ? ['failed', 'imported'] : ['imported', 'failed']
+        );
+        expect(api.source.get).toHaveBeenCalledOnce();
+        expect(api.source.upload).toHaveBeenCalledTimes(2);
+        flow.dispatch({ t: 'confirm' });
+        flow.select([eml('invalid.eml')], 'archive');
+        expect(api.source.upload).toHaveBeenCalledTimes(2);
+      } finally {
+        dispose();
+      }
+    }
+  );
+
+  it('does not reuse a single reselected file for two identical remaining occurrences', async () => {
+    const api = transport();
+    const first = mount(api.source);
+    first.flow.select([eml('one.eml'), eml('two.eml')], 'archive');
+    await ready(first.flow);
+    const planned = api.current();
+    first.dispose();
+    api.save({ ...planned, state: 'paused' });
+    const { flow, dispose } = mount(api.source);
+    try {
+      flow.dispatch({ t: 'open', id: planned.id });
+      await ready(flow);
+      flow.dispatch({ t: 'confirm' });
+      expect(api.source.upload).not.toHaveBeenCalled();
+      flow.select([eml('renamed.eml')], 'archive');
+      await ready(flow);
+      expect(flow.display()).toMatchObject({ kind: 'job', available: 1 });
+      flow.dispatch({ t: 'confirm' });
+      await ready(flow);
+      expect(api.source.upload).toHaveBeenCalledTimes(1);
+      expect(api.current().items.map((item) => item.state)).toEqual([
+        'imported',
+        'pending',
+      ]);
+      flow.dispatch({ t: 'confirm' });
+      expect(flow.display()).toMatchObject({ failure: 'files-missing' });
+      expect(api.source.upload).toHaveBeenCalledTimes(1);
+      flow.select([eml('renamed.eml', 'Different bytes')], 'archive');
+      await ready(flow);
+      expect(flow.display()).toMatchObject({ available: 0 });
+      flow.select([eml('renamed.eml')], 'archive');
+      await ready(flow);
+      flow.dispatch({ t: 'confirm' });
+      await ready(flow);
+      expect(api.current().state).toBe('completed');
+      expect(api.source.upload).toHaveBeenCalledTimes(2);
+    } finally {
+      dispose();
+    }
+  });
+
+  it('keeps the same immutable plan when its create response was lost', async () => {
+    const api = transport();
+    const create = api.source.create;
+    let first = true;
+    api.source.create = vi.fn(async (plan, signal) => {
+      const result = await create(plan, signal);
+      if (first) {
+        first = false;
+        return err('request-failed');
+      }
+      return result;
+    });
+    const { flow, dispose } = mount(api.source);
+    try {
+      flow.select([eml('one.eml')], 'archive');
+      await vi.waitFor(() =>
+        expect(flow.display()).toMatchObject({
+          kind: 'failed',
+          retryPlan: true,
+        })
+      );
+      flow.dispatch({ t: 'retry-plan' });
+      await ready(flow);
+      const calls = vi.mocked(api.source.create).mock.calls;
+      expect(calls[1][0]).toEqual(calls[0][0]);
+      expect(api.source.upload).not.toHaveBeenCalled();
+    } finally {
+      dispose();
+    }
+  });
+
+  it('aborts the active upload and rejects late results after account disposal', async () => {
+    const api = transport();
+    let settle!: (value: Result<MailImportJob, MailImportFailure>) => void;
+    api.source.upload = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          settle = resolve;
+        })
+    );
+    let active = true;
+    const { flow, dispose } = mount(api.source, () => active);
+    flow.select([eml('one.eml'), eml('two.eml')], 'archive');
+    await ready(flow);
+    flow.dispatch({ t: 'confirm' });
+    await vi.waitFor(() => expect(api.source.upload).toHaveBeenCalledOnce());
+    const signal = vi.mocked(api.source.upload).mock.calls[0][3];
+    active = false;
+    dispose();
+    expect(signal.aborted).toBe(true);
+    settle(ok(api.current()));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(api.source.upload).toHaveBeenCalledOnce();
+  });
+
+  it('pauses the server job, aborts the active upload, and ignores its late receipt', async () => {
+    const api = transport();
+    let settle!: (value: Result<MailImportJob, MailImportFailure>) => void;
+    api.source.upload = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          settle = resolve;
+        })
+    );
+    const { flow, dispose } = mount(api.source);
+    try {
+      flow.select([eml('one.eml'), eml('two.eml')], 'archive');
+      await ready(flow);
+      flow.dispatch({ t: 'confirm' });
+      await vi.waitFor(() => expect(api.source.upload).toHaveBeenCalledOnce());
+      const signal = vi.mocked(api.source.upload).mock.calls[0][3];
+      const late = { ...api.current(), state: 'completed' as const };
+      flow.dispatch({ t: 'control', action: 'pause' });
+      await ready(flow);
+      expect(signal.aborted).toBe(true);
+      expect(api.current().state).toBe('paused');
+      settle(ok(late));
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(flow.display()).toMatchObject({
+        kind: 'job',
+        job: { state: 'paused' },
+      });
+      expect(api.source.upload).toHaveBeenCalledOnce();
+    } finally {
+      dispose();
+    }
+  });
 });

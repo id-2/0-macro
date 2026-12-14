@@ -107,3 +107,117 @@ fn bounce_displays_delivery_failure_and_keeps_returned_mail_only_as_attachment()
     assert_eq!(message.attachments.len(), 1);
     assert_eq!(message.attachments[0].provider_id.as_deref(), Some("3"));
 }
+
+#[test]
+fn historical_import_reuses_mime_parser_and_preserves_decoded_attachments_without_active_drafts() {
+    use crate::outbound::mail_import::ImportMimeParser;
+    use email_core::mail_import::{ImportParser, models::ImportEntry};
+    let raw = b"From: sender@example.invalid\r\nTo: owner@example.invalid\r\nSubject: Archived\r\nDate: Wed, 01 Jan 2020 10:00:00 +0000\r\nX-Mozilla-Status: 0008\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=x\r\n\r\n--x\r\nContent-Type: text/html\r\n\r\n<p>Old mail</p><script>bad()</script>\r\n--x\r\nContent-Type: application/octet-stream\r\nContent-Disposition: attachment; filename=bytes.bin\r\nContent-Transfer-Encoding: base64\r\n\r\nAAH/\r\n--x--\r\n";
+    let received = chrono::DateTime::parse_from_rfc3339("2020-01-02T11:12:13.123Z")
+        .unwrap()
+        .to_utc();
+    let entry = ImportEntry {
+        key: "source-uid-1".into(),
+        filename: "archive.eml".into(),
+        sha256: String::new(),
+        size: raw.len() as u64,
+        received_at: Some(received),
+        is_read: false,
+        is_starred: true,
+        folders: vec!["Old/Drafts".into()],
+    };
+    let parsed = ImportMimeParser
+        .parse(Uuid::now_v7(), Uuid::now_v7(), &entry, Utc::now(), raw)
+        .unwrap();
+    assert_eq!(parsed.message.internal_date_ts, Some(received));
+    assert!(!parsed.message.is_draft && !parsed.message.is_sent && !parsed.message.is_read);
+    assert!(parsed.message.is_starred);
+    assert!(parsed.message.labels.is_empty());
+    assert!(
+        parsed
+            .message
+            .body_html_sanitized
+            .as_ref()
+            .is_some_and(|html| !html.contains("<script"))
+    );
+    assert_eq!(parsed.attachments, vec![("2".into(), vec![0, 1, 255])]);
+    assert!(
+        parsed
+            .message
+            .headers_json
+            .unwrap()
+            .to_string()
+            .contains("X-Mozilla-Status")
+    );
+    assert!(
+        ImportMimeParser
+            .parse(
+                Uuid::now_v7(),
+                Uuid::now_v7(),
+                &entry,
+                Utc::now(),
+                b"arbitrary file"
+            )
+            .is_err()
+    );
+}
+
+#[test]
+fn historical_import_bounds_delimiters_before_multipart_tree_allocation() {
+    use crate::outbound::mail_import::ImportMimeParser;
+    use email_core::mail_import::{ImportError, ImportParser, models::ImportEntry};
+    let raw = format!(
+        "Subject: bounded\r\nContent-Type: multipart/mixed; boundary=x\r\n\r\n{}--x--\r\n",
+        "--x\r\nContent-Type: text/plain\r\n\r\nbody\r\n".repeat(1025)
+    );
+    let entry = ImportEntry {
+        key: "many".into(),
+        filename: "many.eml".into(),
+        sha256: String::new(),
+        size: u64::try_from(raw.len()).unwrap(),
+        received_at: None,
+        is_read: false,
+        is_starred: false,
+        folders: Vec::new(),
+    };
+    assert!(matches!(
+        ImportMimeParser.parse(
+            Uuid::now_v7(),
+            Uuid::now_v7(),
+            &entry,
+            Utc::now(),
+            raw.as_bytes()
+        ),
+        Err(ImportError::Invalid("too many MIME boundary lines"))
+    ));
+}
+
+#[test]
+fn historical_eml_uses_header_date_unless_manifest_provides_received_date() {
+    use crate::outbound::mail_import::ImportMimeParser;
+    use email_core::mail_import::{ImportParser, models::ImportEntry};
+    let raw = b"Date: Wed, 01 Jan 2020 10:00:00 +0000\r\nSubject: Historical\r\n\r\nbody";
+    let fallback = Utc::now();
+    let mut entry = ImportEntry {
+        key: "date".into(),
+        filename: "date.eml".into(),
+        sha256: String::new(),
+        size: u64::try_from(raw.len()).unwrap(),
+        received_at: None,
+        is_read: false,
+        is_starred: false,
+        folders: Vec::new(),
+    };
+    let parsed = ImportMimeParser
+        .parse(Uuid::now_v7(), Uuid::now_v7(), &entry, fallback, raw)
+        .unwrap();
+    assert_eq!(
+        parsed.message.internal_date_ts.unwrap().to_rfc3339(),
+        "2020-01-01T10:00:00+00:00"
+    );
+    entry.received_at = Some(fallback);
+    let parsed = ImportMimeParser
+        .parse(Uuid::now_v7(), Uuid::now_v7(), &entry, fallback, raw)
+        .unwrap();
+    assert_eq!(parsed.message.internal_date_ts, Some(fallback));
+}

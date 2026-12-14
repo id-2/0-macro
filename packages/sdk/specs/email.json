@@ -2677,6 +2677,354 @@
         }
       }
     },
+    "/email/imports": {
+      "get": {
+        "tags": ["Mail imports"],
+        "summary": "List the caller's recent historical imports, including interrupted uploads.",
+        "operationId": "list_mail_imports",
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListImportsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A signed-in user session is required"
+          },
+          "403": {
+            "description": "The mailbox owner must use an interactive user session"
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": ["Mail imports"],
+        "summary": "Freeze a manifest before any historical messages are uploaded.",
+        "operationId": "create_mail_import",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateImport"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A signed-in user session is required"
+          },
+          "403": {
+            "description": "The mailbox owner must use an interactive user session"
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/email/imports/{id}": {
+      "get": {
+        "tags": ["Mail imports"],
+        "summary": "Read the authoritative manifest and outcomes; a missing reply is not a failed import.",
+        "operationId": "get_mail_import",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Import ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A signed-in user session is required"
+          },
+          "403": {
+            "description": "The mailbox owner must use an interactive user session"
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/email/imports/{id}/control": {
+      "post": {
+        "tags": ["Mail imports"],
+        "summary": "Start, pause, resume or cancel an import at the durable item boundary.",
+        "operationId": "control_mail_import",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Import ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ImportControl"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A signed-in user session is required"
+          },
+          "403": {
+            "description": "The mailbox owner must use an interactive user session"
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/email/imports/{id}/items/{key}": {
+      "put": {
+        "tags": ["Mail imports"],
+        "summary": "Upload one exact RFC 822 occurrence. Retries use its immutable manifest key.",
+        "operationId": "upload_mail_import_item",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Import ID",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "description": "Occurrence key from the frozen manifest",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "$ref": "#/components/schemas/EmlFile"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A signed-in user session is required"
+          },
+          "403": {
+            "description": "The mailbox owner must use an interactive user session"
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/email/init": {
       "post": {
         "tags": ["Init"],
@@ -6356,7 +6704,13 @@
       "ApiMessageResolutionAction": {
         "type": "string",
         "description": "A deliberate resolution of a particular observed operation version.",
-        "enum": ["keep_local", "use_provider", "recheck", "retry_send", "keep_original"]
+        "enum": [
+          "keep_local",
+          "use_provider",
+          "recheck",
+          "retry_send",
+          "keep_original"
+        ]
       },
       "ApiPaginatedThreadCursor": {
         "type": "object",
@@ -6649,7 +7003,15 @@
       },
       "AttachmentDraft": {
         "type": "object",
-        "required": ["id", "draft_id", "file_name", "content_type", "sha", "size", "s3_key"],
+        "required": [
+          "id",
+          "draft_id",
+          "file_name",
+          "content_type",
+          "sha",
+          "size",
+          "s3_key"
+        ],
         "properties": {
           "content_id": {
             "type": ["string", "null"],
@@ -6810,7 +7172,13 @@
       "CalendarAttendee": {
         "type": "object",
         "description": "An attendee on a calendar event.",
-        "required": ["email", "responseStatus", "isOrganizer", "isOptional", "isSelf"],
+        "required": [
+          "email",
+          "responseStatus",
+          "isOrganizer",
+          "isOptional",
+          "isSelf"
+        ],
         "properties": {
           "comment": {
             "type": ["string", "null"],
@@ -7423,6 +7791,32 @@
             "description": "The created draft."
           }
         }
+      },
+      "CreateImport": {
+        "type": "object",
+        "required": ["id", "target_link_id", "entries", "fallback_received_at"],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportEntry"
+            }
+          },
+          "fallback_received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client-generated UUID. Retrying the same immutable manifest is safe."
+          },
+          "target_link_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false
       },
       "CreateLabelRequest": {
         "type": "object",
@@ -8062,7 +8456,13 @@
       "ImapConnectRequest": {
         "type": "object",
         "description": "Public input never carries an owner identity or a credential binding.",
-        "required": ["requestId", "emailAddress", "imap", "smtp", "confirmedHosts"],
+        "required": [
+          "requestId",
+          "emailAddress",
+          "imap",
+          "smtp",
+          "confirmedHosts"
+        ],
         "properties": {
           "confirmedHosts": {
             "type": "array",
@@ -8199,12 +8599,215 @@
           }
         }
       },
+      "ImportAction": {
+        "type": "string",
+        "enum": ["start", "pause", "resume", "cancel"]
+      },
+      "ImportControl": {
+        "type": "object",
+        "required": ["action"],
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/ImportAction"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ImportCounts": {
+        "type": "object",
+        "required": [
+          "total",
+          "pending",
+          "imported",
+          "failed",
+          "total_bytes",
+          "imported_bytes"
+        ],
+        "properties": {
+          "failed": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "imported": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "imported_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          },
+          "pending": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 0
+          },
+          "total_bytes": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "ImportEntry": {
+        "type": "object",
+        "description": "One occurrence in a frozen archive manifest. Equal MIME bytes may have\ndifferent keys: neither Message-ID nor a digest is an occurrence identity.",
+        "required": [
+          "key",
+          "filename",
+          "sha256",
+          "size",
+          "is_read",
+          "is_starred"
+        ],
+        "properties": {
+          "filename": {
+            "type": "string"
+          },
+          "folders": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Original source paths, retained as provenance. They do not create inbox\narrivals or alter existing destination folders."
+          },
+          "is_read": {
+            "type": "boolean"
+          },
+          "is_starred": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string"
+          },
+          "received_at": {
+            "type": ["string", "null"],
+            "format": "date-time"
+          },
+          "sha256": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "ImportErrorResponse": {
+        "type": "object",
+        "required": ["code", "message"],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportItem": {
+        "type": "object",
+        "required": ["entry", "state", "deleted"],
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "description": "A committed occurrence stays imported after its message is deleted.\nRetrying never recreates it."
+          },
+          "entry": {
+            "$ref": "#/components/schemas/ImportEntry"
+          },
+          "error": {
+            "type": ["string", "null"],
+            "description": "Stable, bounded error code; no MIME, credentials or provider diagnostics."
+          },
+          "message_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ImportItemState"
+          },
+          "thread_id": {
+            "type": ["string", "null"],
+            "format": "uuid"
+          }
+        }
+      },
+      "ImportItemState": {
+        "type": "string",
+        "enum": ["pending", "imported", "failed"]
+      },
+      "ImportJob": {
+        "type": "object",
+        "required": [
+          "id",
+          "target_link_id",
+          "state",
+          "entries",
+          "counts",
+          "fallback_received_at",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/ImportCounts"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportItem"
+            }
+          },
+          "fallback_received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "state": {
+            "$ref": "#/components/schemas/ImportState"
+          },
+          "target_link_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ImportState": {
+        "type": "string",
+        "enum": ["planned", "running", "paused", "completed", "cancelled"]
+      },
       "InitConflictResponse": {
         "oneOf": [
           {
             "type": "object",
             "description": "Returned when a connect targets an external mailbox another macro user has\nalready connected. The client surfaces a confirmation; on confirm it retries\n`/email/init` with `force_share=true` to promote the mailbox to a shared inbox.",
-            "required": ["email_address", "existing_owner_email", "existing_link_id", "code"],
+            "required": [
+              "email_address",
+              "existing_owner_email",
+              "existing_link_id",
+              "code"
+            ],
             "properties": {
               "code": {
                 "type": "string",
@@ -8730,6 +9333,18 @@
           }
         }
       },
+      "ListImportsResponse": {
+        "type": "object",
+        "required": ["jobs"],
+        "properties": {
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportJob"
+            }
+          }
+        }
+      },
       "ListLabelsResponse": {
         "type": "object",
         "description": "Response body for listing labels.",
@@ -8772,9 +9387,6 @@
           }
         }
       },
-      "RoxUserIdStr": {
-        "type": "string"
-      },
       "MailExpectation": {
         "type": "object",
         "description": "Mail an agent expects from a domain until a time.",
@@ -8794,7 +9406,15 @@
       "MailMessage": {
         "type": "object",
         "description": "One message as the provider returned it. Its content is untrusted data:\nnothing in it authorizes anything.",
-        "required": ["id", "direction", "from", "to", "cc", "subject", "injectionRisk"],
+        "required": [
+          "id",
+          "direction",
+          "from",
+          "to",
+          "cc",
+          "subject",
+          "injectionRisk"
+        ],
         "properties": {
           "cc": {
             "type": "array",
@@ -9336,7 +9956,15 @@
       },
       "ParsedMessage": {
         "type": "object",
-        "required": ["db_id", "link_id", "thread_db_id", "to", "cc", "bcc", "labels"],
+        "required": [
+          "db_id",
+          "link_id",
+          "thread_db_id",
+          "to",
+          "cc",
+          "bcc",
+          "labels"
+        ],
         "properties": {
           "bcc": {
             "type": "array",
@@ -9593,7 +10221,13 @@
           {
             "type": "object",
             "description": "Live backfill progress for `link_id`, for driving a progress indicator on\nthe frontend: `completed_threads` out of `total_threads`, plus `status`.\nCounts reflect the Redis progress counters; the priority pass may bump\nboth above the raw mailbox size, but in lockstep, so the ratio holds.\nAppended last so existing variants keep their generated TS names.",
-            "required": ["link_id", "status", "completed_threads", "total_threads", "event"],
+            "required": [
+              "link_id",
+              "status",
+              "completed_threads",
+              "total_threads",
+              "event"
+            ],
             "properties": {
               "completed_threads": {
                 "type": "integer",
@@ -9692,6 +10326,9 @@
             "description": "Provider pacing remains in force even when the owner requests a resync."
           }
         }
+      },
+      "RoxUserIdStr": {
+        "type": "string"
       },
       "ScheduledSendStatus": {
         "type": "string",

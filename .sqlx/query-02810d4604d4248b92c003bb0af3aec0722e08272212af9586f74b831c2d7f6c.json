@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.thread_id, m.link_id, m.provider_id AS \"provider_id!\", m.subject,\n                l.sync_generation, l.grant_generation,\n                b.object_key AS source_key, b.sha256 AS source_sha256,\n                b.size_bytes AS source_size\n            FROM email_messages m JOIN email_links l ON l.id = m.link_id\n            LEFT JOIN email_message_source_blobs b ON b.message_id = m.id\n            WHERE m.id = $1 AND NOT m.is_draft AND m.provider_id IS NOT NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "thread_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 1,
+        "name": "link_id",
+        "type_info": "Uuid"
+      },
+      {
+        "ordinal": 2,
+        "name": "provider_id!",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 3,
+        "name": "subject",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 4,
+        "name": "sync_generation",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 5,
+        "name": "grant_generation",
+        "type_info": "Int8"
+      },
+      {
+        "ordinal": 6,
+        "name": "source_key",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 7,
+        "name": "source_sha256",
+        "type_info": "Text"
+      },
+      {
+        "ordinal": 8,
+        "name": "source_size",
+        "type_info": "Int8"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "02810d4604d4248b92c003bb0af3aec0722e08272212af9586f74b831c2d7f6c"
+}
