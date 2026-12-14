@@ -141,8 +141,8 @@ export function EventOutcomesChart(props: { rows: InsightOutcomeRow[] }) {
           {selected()
             ? label(selected()!)
             : total()
-              ? 'Each booking appears in one outcome.'
-              : 'No events in this period.'}
+              ? t('scheduling.chartEachBookingOneOutcome')
+              : t('scheduling.chartNoEventsInPeriod')}
         </p>
       </div>
     </div>

@@ -778,7 +778,7 @@ export function BookingWorkspaceView(props: {
                       !isTouchDevice() ? (
                         <div class="flex items-center gap-2">
                           <ViewSidebar.Title caret={false}>
-                            Insights
+                            {t('scheduling.tabInsights')}
                           </ViewSidebar.Title>
                           <div class="hidden @min-[900px]/split-header:flex">
                             <OwnerBadge scope={current.scope()} />
@@ -795,7 +795,7 @@ export function BookingWorkspaceView(props: {
                     pageTitle={
                       !isTouchDevice() ? (
                         <ViewSidebar.Title caret={false}>
-                          Booking page
+                          {t('scheduling.tabPage')}
                         </ViewSidebar.Title>
                       ) : undefined
                     }

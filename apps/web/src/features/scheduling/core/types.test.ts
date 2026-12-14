@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { availabilityWeekGroups } from './availability-summary';
 import {
   meetingPlaceLabel,
+  newDefaultBookingLink,
   newEventType,
   newSchedule,
   schedulingProfileForSave,
@@ -157,5 +158,22 @@ describe('availability card summaries', () => {
       { start: '00:00', end: '23:59' },
     ]);
     expect(groups[2].hours).toEqual({ windows: [], unavailableWindows: [] });
+  });
+});
+
+describe('default booking link copy', () => {
+  it('uses natural self-referential wording when first name is empty', () => {
+    const enSelf = newDefaultBookingLink('sched-1', 'user-1', '   ');
+    expect(enSelf.title).toBe('My Booking Link');
+    expect(enSelf.description).toBe('Book a meeting with me');
+
+    setInterfaceLanguage('ru');
+    const ruSelf = newDefaultBookingLink('sched-1', 'user-1', '');
+    expect(ruSelf.title).toBe('Моя встреча');
+    expect(ruSelf.description).toBe('Запишитесь на встречу со мной');
+
+    const ruNamed = newDefaultBookingLink('sched-1', 'user-1', 'Иван');
+    expect(ruNamed.title).toBe('Встреча — Иван');
+    expect(ruNamed.description).toBe('Запишитесь на встречу с Иван');
   });
 });
