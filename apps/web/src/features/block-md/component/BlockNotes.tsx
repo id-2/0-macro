@@ -76,13 +76,17 @@ function NoteForm(
     editor.getEditorState().read(() => $noteSource(row))
   );
   onCleanup(
-    editor.registerUpdateListener(({ editorState }) => {
-      setSource(editorState.read(() => $noteSource(row)));
-    })
+    editor.registerUpdateListener(
+      ({ editorState, dirtyElements, dirtyLeaves }) => {
+        if (!dirtyElements.size && !dirtyLeaves.size) return;
+        setSource(editorState.read(() => $noteSource(row)));
+      }
+    )
   );
   const [body, setBody] = createSignal(before?.body ?? '');
   const [target, setTarget] = createSignal(before?.anchor);
   const [error, setError] = createSignal(false);
+  const [selectionRejected, setSelectionRejected] = createSignal(false);
   const phrase = () => {
     const value = target();
     const text = source();
@@ -127,6 +131,7 @@ function NoteForm(
                   box.selectionStart,
                   box.selectionEnd
                 );
+                setSelectionRejected(!anchor);
                 if (anchor) {
                   setTarget(anchor);
                   setError(false);
@@ -135,6 +140,11 @@ function NoteForm(
             }}
           />
         </TextField>
+      </Show>
+      <Show when={selectionRejected()}>
+        <p role="alert" class="text-xs text-failure-ink">
+          {t('markdownEditor.noteSelectionInvalid')}
+        </p>
       </Show>
       <Show when={target()}>
         <div class="flex flex-wrap items-center gap-1">
@@ -147,6 +157,7 @@ function NoteForm(
             onClick={() => {
               setTarget(undefined);
               setError(false);
+              setSelectionRejected(false);
             }}
           >
             {t('markdownEditor.noteAll')}

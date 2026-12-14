@@ -41,7 +41,9 @@ export default {
   noteNew: 'Add a margin note',
   noteTitle: 'Margin notes',
   noteTarget:
-    'Select a phrase below or leave it unselected to annotate the entire block.',
+    'Select a phrase below. Use Entire block to remove a phrase target.',
+  noteSelectionInvalid:
+    'Select a phrase containing text. The note target is unchanged.',
   noteAll: 'Entire block',
   noteShared:
     'Everyone with access to this document can read the note. It remains if the block is deleted.',

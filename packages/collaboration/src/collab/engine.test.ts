@@ -1,8 +1,8 @@
-import { schema, SyncDirection } from '@loro-mirror/core';
+import { SyncDirection, schema } from '@loro-mirror/core';
 import { Telemetry } from '@rox-one/observability';
 import { LoroDoc } from 'loro-crdt';
-import { createRoot } from 'solid-js';
 import { err, ok, ResultAsync } from 'neverthrow';
+import { createRoot } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAwareness } from './awareness';
 import { SyncEngine } from './engine';

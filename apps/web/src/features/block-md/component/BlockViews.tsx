@@ -18,6 +18,7 @@ import {
   For,
   type JSX,
   Match,
+  onCleanup,
   Show,
   Switch,
 } from 'solid-js';
@@ -409,6 +410,41 @@ export function BlockViews(props: ViewProps) {
   const visibleFields = createMemo(() =>
     fields().slice(fieldStart(), fieldStart() + FIELD_PAGE_SIZE)
   );
+  let previousFields: HTMLButtonElement | undefined;
+  let nextFields: HTMLButtonElement | undefined;
+
+  function restoreFieldFocus(from: HTMLButtonElement) {
+    const document = from.ownerDocument;
+    queueMicrotask(() => {
+      if (
+        !section.isConnected ||
+        section.closest('[inert]') ||
+        !document.hasFocus() ||
+        (document.activeElement !== from &&
+          document.activeElement !== document.body) ||
+        (from.isConnected && !from.disabled)
+      )
+        return;
+      const target =
+        [previousFields, nextFields].find(
+          (button) => button?.isConnected && !button.disabled
+        ) ??
+        section.querySelector<HTMLButtonElement>('[data-view-source]') ??
+        section.querySelector<HTMLButtonElement>('button:not([disabled])');
+      target?.focus({ preventScroll: true });
+    });
+  }
+
+  function changeFieldPage(page: number, from: HTMLButtonElement) {
+    const ownedFocus = from.ownerDocument.activeElement === from;
+    setFieldPage(page);
+    const atBoundary =
+      from === previousFields
+        ? fieldStart() === 0
+        : fieldStart() + FIELD_PAGE_SIZE >= fields().length;
+    if (ownedFocus && atBoundary) restoreFieldFocus(from);
+  }
+
   return (
     <section
       ref={section}
@@ -441,31 +477,58 @@ export function BlockViews(props: ViewProps) {
             props.config.layout === 'table' && fields().length > FIELD_PAGE_SIZE
           }
         >
-          <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-edge-muted px-3 py-2 text-xs">
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={fieldStart() === 0}
-              onClick={() => setFieldPage(fieldStart() / FIELD_PAGE_SIZE - 1)}
-            >
-              {t('markdownEditor.viewPreviousFields')}
-            </Button>
-            <span role="status" class="tabular-nums">
-              {t('markdownEditor.viewFieldPage', {
-                start: fieldStart() + 1,
-                end: Math.min(fieldStart() + FIELD_PAGE_SIZE, fields().length),
-                total: fields().length,
-              })}
-            </span>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={fieldStart() + FIELD_PAGE_SIZE >= fields().length}
-              onClick={() => setFieldPage(fieldStart() / FIELD_PAGE_SIZE + 1)}
-            >
-              {t('markdownEditor.viewNextFields')}
-            </Button>
-          </div>
+          {(_visible) => {
+            // Capture ownership before removing a pager after remote fields
+            // shrink. A reader focused elsewhere keeps their current focus.
+            onCleanup(() => {
+              const focused = [previousFields, nextFields].find(
+                (button) => button === section.ownerDocument.activeElement
+              );
+              if (focused) restoreFieldFocus(focused);
+            });
+            return (
+              <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-edge-muted px-3 py-2 text-xs">
+                <Button
+                  ref={previousFields}
+                  size="sm"
+                  variant="ghost"
+                  disabled={fieldStart() === 0}
+                  onClick={(event) =>
+                    changeFieldPage(
+                      fieldStart() / FIELD_PAGE_SIZE - 1,
+                      event.currentTarget
+                    )
+                  }
+                >
+                  {t('markdownEditor.viewPreviousFields')}
+                </Button>
+                <span role="status" class="tabular-nums">
+                  {t('markdownEditor.viewFieldPage', {
+                    start: fieldStart() + 1,
+                    end: Math.min(
+                      fieldStart() + FIELD_PAGE_SIZE,
+                      fields().length
+                    ),
+                    total: fields().length,
+                  })}
+                </span>
+                <Button
+                  ref={nextFields}
+                  size="sm"
+                  variant="ghost"
+                  disabled={fieldStart() + FIELD_PAGE_SIZE >= fields().length}
+                  onClick={(event) =>
+                    changeFieldPage(
+                      fieldStart() / FIELD_PAGE_SIZE + 1,
+                      event.currentTarget
+                    )
+                  }
+                >
+                  {t('markdownEditor.viewNextFields')}
+                </Button>
+              </div>
+            );
+          }}
         </Show>
         <Switch>
           <Match when={!projection().visible.length}>
