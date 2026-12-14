@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { ListHeader } from '@app/components/view-shell/ListHeader';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { createResizeObserver } from '@solid-primitives/resize-observer';
@@ -27,10 +28,10 @@ export function BookingPageEditor(props: {
   const modeTabs = () => (
     <div class="pointer-events-auto rounded-full touch:bg-panel">
       <Tabs
-        aria-label="Booking page mode"
+        aria-label={t('scheduling.pageEditorMode')}
         options={[
-          { value: 'edit', label: 'Edit' },
-          { value: 'preview', label: 'Preview' },
+          { value: 'edit', label: t('scheduling.editAction') },
+          { value: 'preview', label: t('scheduling.previewAction') },
         ]}
         value={mode()}
         onChange={setMode}
@@ -41,33 +42,37 @@ export function BookingPageEditor(props: {
     <>
       <Show when={mode() === 'edit'}>
         <div class="pointer-events-auto flex items-center gap-2 touch:rounded-lg touch:bg-panel">
-          <HeaderActionGroup label="Booking page changes" size="md">
+          <HeaderActionGroup label={t('scheduling.pageEditorChanges')} size="md">
             <Show when={props.canEdit && props.hasChanges}>
               <ButtonGroup.Button
                 type="button"
                 variant="ghost"
-                aria-label="Revert booking page changes"
+                aria-label={t('scheduling.pageEditorRevert')}
                 disabled={props.saving}
                 onClick={props.onRevert}
               >
-                Revert
+                {t('scheduling.pageEditorRevertShort')}
               </ButtonGroup.Button>
             </Show>
             <ButtonGroup.Button
               type="submit"
               variant="primary"
               aria-label={
-                props.saving ? 'Saving booking page' : 'Save booking page'
+                props.saving
+                  ? t('scheduling.pageEditorSaving')
+                  : t('scheduling.pageEditorSave')
               }
               disabled={!props.canEdit || !props.hasChanges || props.saving}
             >
-              {props.saving ? 'Saving…' : 'Save'}
+              {props.saving
+                ? t('scheduling.saving')
+                : t('scheduling.pageEditorSaveShort')}
             </ButtonGroup.Button>
           </HeaderActionGroup>
         </div>
       </Show>
       <Show when={props.shareAction}>
-        <HeaderActionGroup label="Sharing">
+        <HeaderActionGroup label={t('scheduling.pageEditorSharing')}>
           {props.shareAction}
         </HeaderActionGroup>
       </Show>
@@ -75,7 +80,7 @@ export function BookingPageEditor(props: {
   );
   return (
     <form
-      aria-label="Booking page details"
+      aria-label={t('scheduling.pageEditorDetails')}
       aria-busy={props.saving}
       class={
         props.headerTitle
@@ -116,11 +121,11 @@ export function BookingPageEditor(props: {
       </Show>
       <Show when={props.hasChanges}>
         <span role="status" class="sr-only">
-          Unsaved changes
+          {t('scheduling.pageEditorUnsavedChanges')}
         </span>
       </Show>
       <section
-        aria-label="Booking page preview"
+        aria-label={t('scheduling.pageEditorPreview')}
         class={
           props.headerTitle
             ? 'mx-4 mb-4 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-edge-muted bg-panel'
@@ -142,10 +147,14 @@ export function BookingPageEditor(props: {
               <PublicBookingProfile
                 profile={props.profile}
                 heading={
-                  <Field label="Display name" labelClass="sr-only" class="mt-3">
+                  <Field
+                    label={t('scheduling.pageEditorDisplayName')}
+                    labelClass="sr-only"
+                    class="mt-3"
+                  >
                     <TextInput
                       class="h-[1lh] min-h-0 border-0 bg-transparent p-0 text-3xl font-semibold tracking-tight ring-1 ring-edge-frame ring-offset-4 ring-offset-panel @min-[640px]/public-booking:text-4xl"
-                      placeholder="Your name or team name"
+                      placeholder={t('scheduling.pageEditorDisplayNamePlaceholder')}
                       disabled={!props.canEdit || props.saving}
                       value={props.profile.name}
                       onInput={(event) =>
@@ -155,7 +164,11 @@ export function BookingPageEditor(props: {
                   </Field>
                 }
                 introduction={
-                  <Field label="Introduction" labelClass="sr-only" class="mt-4">
+                  <Field
+                    label={t('scheduling.pageEditorIntroduction')}
+                    labelClass="sr-only"
+                    class="mt-4"
+                  >
                     <TextArea
                       ref={(element) => {
                         let previousWidth = 0;
@@ -175,7 +188,9 @@ export function BookingPageEditor(props: {
                       autoResize
                       rows={1}
                       class="min-h-[1lh] overflow-hidden border-0 bg-transparent p-0 text-sm leading-relaxed text-ink-muted ring-1 ring-edge-frame ring-offset-4 ring-offset-panel"
-                      placeholder="Add an introduction for your guests"
+                      placeholder={t(
+                        'scheduling.pageEditorIntroductionPlaceholder'
+                      )}
                       disabled={!props.canEdit || props.saving}
                       value={props.profile.description}
                       onInput={(event) =>

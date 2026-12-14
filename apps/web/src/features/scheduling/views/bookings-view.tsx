@@ -1,6 +1,7 @@
 import { TimezoneSelect } from '@app/components/timezone-select/TimezoneSelect';
 import { timezoneOptions } from '@app/components/timezone-select/timezone-options';
 import { SearchBar } from '@app/components/view-shell';
+import { t } from '@app/lib/i18n';
 import {
   ListHeader,
   ListHeaderSearch,
@@ -51,21 +52,21 @@ export function BookingsView(props: {
     <SchedulingFilters
       grouped
       size="md"
-      title="Booking filters"
+      title={t('scheduling.bookingFilters')}
       activeCount={state.eventId() === 'all' ? 0 : 1}
       onClear={state.clearFilters}
       mobileChildren={
         <>
           <SchedulingFilterSection
             value="booking-links"
-            label="Booking links"
+            label={t('scheduling.tabLinks')}
             selected={state.eventId()}
             options={state.eventOptions()}
             onChange={state.setEventId}
           />
           <SchedulingFilterSection
             value="time-zone"
-            label="Time zone"
+            label={t('scheduling.timeZone')}
             selected={state.timeZone()}
             options={
               TIME_ZONES.some((option) => option.value === state.timeZone())
@@ -83,7 +84,7 @@ export function BookingsView(props: {
           />
           <MobileFilterDrawer.Section
             value="date-range"
-            label="Date range"
+            label={t('scheduling.dateRange')}
             activeCount={0}
           >
             {props.dateRange}
@@ -93,7 +94,7 @@ export function BookingsView(props: {
     >
       <div class="min-w-0">
         <SelectInput
-          label="Filter by booking link"
+          label={t('scheduling.filterByBookingLink')}
           value={state.eventId()}
           options={state.eventOptions()}
           onChange={state.setEventId}
@@ -115,15 +116,15 @@ export function BookingsView(props: {
       ref={panel}
       tabindex="-1"
       class="min-w-0 outline-none"
-      aria-label="Bookings list"
+      aria-label={t('scheduling.bookingsList')}
     >
       <Show
         when={props.headerTitle}
         fallback={
           <div class="mb-5 flex min-w-0 items-center gap-2">
             <SearchBar
-              label="Search bookings"
-              placeholder="Search bookings…"
+              label={t('scheduling.searchBookingsLabel')}
+              placeholder={t('scheduling.searchBookingsPlaceholder')}
               value={state.search()}
               onValueChange={state.setSearch}
               class="max-w-md min-w-0 flex-1"
@@ -144,11 +145,11 @@ export function BookingsView(props: {
             </div>
           }
         >
-          <HeaderActionGroup label="Booking filters" size="md">
+          <HeaderActionGroup label={t('scheduling.bookingFilters')} size="md">
             {filters()}
           </HeaderActionGroup>
           <ListHeaderSearch
-            label="Search bookings"
+            label={t('scheduling.searchBookingsLabel')}
             value={state.search()}
             onValueChange={state.setSearch}
             registerFocus={(focus) => props.registerSearchFocus?.(focus)}

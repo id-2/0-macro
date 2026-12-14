@@ -1,9 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { DEFAULT_LANGUAGE, setInterfaceLanguage } from '@app/lib/i18n';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   type BookingAccount,
   bookingAccountIssue,
   bookingAccountLabel,
 } from './booking-account';
+
+beforeEach(() => setInterfaceLanguage('en'));
+afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
 
 const PERSONAL: BookingAccount = {
   emailLinkId: 'personal',

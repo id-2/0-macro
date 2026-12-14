@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { MobileFilterDrawer } from '@app/components/view-shell/MobileFilterDrawer';
 import CaretDownIcon from '@icon/system/regular/caret-down.svg';
 import CaretRightIcon from '@icon/system/regular/caret-right.svg';
@@ -53,7 +54,7 @@ export function InsightsRangeSelector(props: {
   });
   const form = () => (
     <form
-      aria-label="Custom insights date range"
+      aria-label={t('scheduling.customRangeAria')}
       noValidate
       class="flex flex-col gap-3 p-3"
       onFocusIn={(event) => event.stopPropagation()}
@@ -82,18 +83,18 @@ export function InsightsRangeSelector(props: {
         props.onChange(from(), to());
       }}
     >
-      <Field label="Start date">
+      <Field label={t('scheduling.startDate')}>
         <DatePicker
           ref={setStartInput}
-          aria-label="Start date"
+          aria-label={t('scheduling.startDate')}
           required
           value={from()}
           onChange={setFrom}
         />
       </Field>
-      <Field label="End date">
+      <Field label={t('scheduling.endDate')}>
         <DatePicker
-          aria-label="End date"
+          aria-label={t('scheduling.endDate')}
           required
           min={from()}
           value={to()}
@@ -116,10 +117,10 @@ export function InsightsRangeSelector(props: {
             setError('');
           }}
         >
-          Clear
+          {t('common.clear')}
         </Button>
         <Button type="submit" variant="primary" class="flex-1">
-          Apply dates
+          {t('scheduling.applyDates')}
         </Button>
       </div>
     </form>
@@ -139,11 +140,13 @@ export function InsightsRangeSelector(props: {
         >
           <Dropdown.Trigger
             size="md"
-            aria-label="Insights date range"
+            aria-label={t('scheduling.insightsRangeAria')}
             class="w-full justify-between px-2 text-left font-normal"
           >
             <span class="min-w-0 flex-1 truncate text-left">
-              {selected() ? `Last ${selected()} days` : 'Custom range'}
+              {selected()
+                ? t('scheduling.lastDays', { count: selected()! })
+                : t('scheduling.customRange')}
             </span>
             <CaretDownIcon class="size-3 text-ink-extra-muted" />
           </Dropdown.Trigger>
@@ -164,7 +167,9 @@ export function InsightsRangeSelector(props: {
                 <For each={[7, 30, 90]}>
                   {(days) => (
                     <Dropdown.RadioItem value={days.toString()}>
-                      <span class="flex-1">Last {days} days</span>
+                      <span class="flex-1">
+                        {t('scheduling.lastDays', { count: days })}
+                      </span>
                       <Dropdown.ItemIndicator>
                         <CheckIcon class="size-3.5 text-accent" />
                       </Dropdown.ItemIndicator>
@@ -189,7 +194,7 @@ export function InsightsRangeSelector(props: {
                       if (customOpen()) event.preventDefault();
                     }}
                   >
-                    <span class="flex-1">Custom range</span>
+                    <span class="flex-1">{t('scheduling.customRange')}</span>
                     <Show when={!selected()}>
                       <CheckIcon class="size-3.5 text-accent" />
                     </Show>
@@ -210,10 +215,10 @@ export function InsightsRangeSelector(props: {
     >
       <MobileFilterDrawer.Section
         value="date-range"
-        label="Date range"
+        label={t('scheduling.dateRange')}
         activeCount={0}
       >
-        <div role="radiogroup" aria-label="Date range">
+        <div role="radiogroup" aria-label={t('scheduling.dateRange')}>
           <For each={[7, 30, 90]}>
             {(days) => (
               <MobileFilterDrawer.Option
@@ -231,13 +236,15 @@ export function InsightsRangeSelector(props: {
                   props.onChange(range.from, range.to);
                 }}
               >
-                Last {days} days
+                {t('scheduling.lastDays', { count: days })}
               </MobileFilterDrawer.Option>
             )}
           </For>
         </div>
         <div class="px-1 pb-2">
-          <p class="px-3 pt-3 text-sm font-medium">Custom range</p>
+          <p class="px-3 pt-3 text-sm font-medium">
+            {t('scheduling.customRange')}
+          </p>
           {form()}
         </div>
       </MobileFilterDrawer.Section>

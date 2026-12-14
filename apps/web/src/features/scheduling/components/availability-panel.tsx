@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import { touchHandler } from '@core/directive/touchHandler';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
@@ -38,15 +39,14 @@ import {
   availabilityWeekGroups,
 } from '../core/availability-summary';
 import type { AvailabilitySchedule, SchedulingProfile } from '../core/types';
-import { WEEKDAYS } from '../core/types';
+import { weekdayLong, weekdayShort } from '../core/types';
 import { AvailabilityHoursSummary } from './availability-hours-summary';
 import { SchedulingDrawerHeader } from './scheduling-drawer-header';
 
 function dayGroupLabel(days: number[]) {
-  const shortName = (day: number) => WEEKDAYS[day].slice(0, 3);
-  if (days.length === 7) return 'Every day';
-  if (days.length === 1) return shortName(days[0]);
-  return `${shortName(days[0])}–${shortName(days[days.length - 1])}`;
+  if (days.length === 7) return t('scheduling.everyDay');
+  if (days.length === 1) return weekdayShort(days[0]);
+  return `${weekdayShort(days[0])}–${weekdayShort(days[days.length - 1])}`;
 }
 
 function hoursLabel(
@@ -59,9 +59,10 @@ function hoursLabel(
         availabilityTimeLabel(window, timeFormat)
       ),
       ...hours.unavailableWindows.map(
-        (window) => `Unavailable ${availabilityTimeLabel(window, timeFormat)}`
+        (window) =>
+          `${t('scheduling.unavailable')} ${availabilityTimeLabel(window, timeFormat)}`
       ),
-    ].join(', ') || 'Not set'
+    ].join(', ') || t('scheduling.unset')
   );
 }
 
@@ -185,7 +186,7 @@ export function AvailabilityPanel(props: {
           <Show when={defaultId() !== menu.schedule.id}>
             <Item onSelect={(schedule) => props.onDefault(schedule)}>
               <Check class="size-4" />
-              Set as default
+              {t('scheduling.setAsDefault')}
             </Item>
           </Show>
           <Item
@@ -194,14 +195,16 @@ export function AvailabilityPanel(props: {
                 {
                   ...structuredClone(unwrap(schedule)),
                   id: crypto.randomUUID(),
-                  name: `${schedule.name.slice(0, 93)} (copy)`,
+                  name: t('scheduling.scheduleCopyName', {
+                    name: schedule.name.slice(0, 93),
+                  }),
                 },
                 opener
               )
             }
           >
             <Copy class="size-4" />
-            Copy schedule
+            {t('scheduling.copySchedule')}
           </Item>
         </Group>
         <Group>
@@ -224,7 +227,7 @@ export function AvailabilityPanel(props: {
       ref={panel}
       tabindex="-1"
       role="region"
-      aria-label="Availability schedules"
+      aria-label={t('scheduling.schedulesLabel')}
       class="@container/availability-cards min-w-0 outline-none"
     >
       <div class="grid min-w-0 gap-4 @min-[44rem]/availability-cards:grid-cols-2 @min-[76rem]/availability-cards:grid-cols-3">
@@ -235,13 +238,13 @@ export function AvailabilityPanel(props: {
               <Calendar class="size-8 text-ink-muted" />
               <h2 class="font-semibold">
                 {props.search?.trim()
-                  ? 'No matching schedules'
-                  : 'Set your working hours'}
+                  ? t('scheduling.noMatchingSchedules')
+                  : t('scheduling.setYourWorkingHours')}
               </h2>
               <p class="max-w-sm text-sm text-ink-muted">
                 {props.search?.trim()
-                  ? 'Try a different schedule name or time zone.'
-                  : 'Create a schedule to start accepting bookings.'}
+                  ? t('scheduling.tryDifferentSchedule')
+                  : t('scheduling.createScheduleToStart')}
               </p>
             </div>
           }
@@ -350,16 +353,16 @@ export function AvailabilityPanel(props: {
                   <div
                     class="grid grid-cols-7 gap-1.5"
                     role="group"
-                    aria-label="Weekly availability"
+                    aria-label={t('scheduling.weeklyAvailability')}
                   >
                     <For each={week()}>
                       {({ day, hours }) => (
                         <Tooltip
-                          label={`${WEEKDAYS[day]}: ${hoursLabel(hours, timeFormat())}`}
+                          label={`${weekdayLong(day)}: ${hoursLabel(hours, timeFormat())}`}
                           class="flex-col justify-center gap-2 rounded-lg border border-edge-muted bg-surface-1/40 px-1 py-2 text-xs"
                         >
                           <span class="sr-only">
-                            {WEEKDAYS[day]}: {hoursLabel(hours, timeFormat())}
+                            {weekdayLong(day)}: {hoursLabel(hours, timeFormat())}
                           </span>
                           <span
                             aria-hidden="true"
@@ -369,7 +372,7 @@ export function AvailabilityPanel(props: {
                               'text-ink-muted': !hours.windows.length,
                             }}
                           >
-                            {WEEKDAYS[day].slice(0, 3)}
+                            {weekdayShort(day)}
                           </span>
                           <span
                             aria-hidden="true"
@@ -410,9 +413,11 @@ export function AvailabilityPanel(props: {
                     </For>
                     <Show when={groups().length > 3}>
                       <div>
-                        <dt class="sr-only">Additional hours</dt>
+                        <dt class="sr-only">{t('scheduling.additionalHours')}</dt>
                         <dd class="text-ink-muted">
-                          +{groups().length - 3} more in preview
+                          {t('scheduling.moreInPreview', {
+                            count: groups().length - 3,
+                          })}
                         </dd>
                       </div>
                     </Show>
@@ -420,15 +425,15 @@ export function AvailabilityPanel(props: {
                   <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-ink-muted">
                     <span class="inline-flex items-center gap-1.5">
                       <Link class="size-3.5" />
-                      {links().length}{' '}
-                      {links().length === 1 ? 'booking link' : 'booking links'}
+                      {t('scheduling.bookingLinksCount', {
+                        count: links().length,
+                      })}
                     </span>
                     <span class="inline-flex items-center gap-1.5">
                       <CalendarCheck class="size-3.5" />
-                      {schedule.overrides.length}{' '}
-                      {schedule.overrides.length === 1
-                        ? 'date exception'
-                        : 'date exceptions'}
+                      {t('scheduling.dateExceptionsCount', {
+                        count: schedule.overrides.length,
+                      })}
                     </span>
                   </div>
                 </div>
@@ -448,7 +453,7 @@ export function AvailabilityPanel(props: {
                       }
                     >
                       <Pencil class="size-3.5" />
-                      Edit schedule
+                      {t('scheduling.editSchedule')}
                     </Button>
                   </Show>
                 </div>
@@ -470,11 +475,13 @@ export function AvailabilityPanel(props: {
         >
           <MobileDrawer.Portal>
             <MobileDrawer.Overlay />
-            <MobileDrawer.Content aria-label="Schedule actions">
+            <MobileDrawer.Content aria-label={t('scheduling.scheduleActions')}>
               <MobileDrawer.Handle class="pb-1" />
               <SchedulingDrawerHeader
-                title={drawerSchedule()?.name ?? 'Schedule'}
-                closeLabel="Close schedule actions"
+                title={
+                  drawerSchedule()?.name ?? t('scheduling.scheduleFallback')
+                }
+                closeLabel={t('scheduling.closeScheduleActions')}
                 onClose={() => setDrawerOpen(false)}
               />
               <MobileDrawer.ScrollBody
@@ -497,16 +504,28 @@ export function AvailabilityPanel(props: {
       </Show>
       <ConfirmDialog
         open={props.canEdit && !!removing()}
-        title={removalBlocked() ? 'Schedule is in use' : 'Delete schedule?'}
+        title={
+          removalBlocked()
+            ? t('scheduling.scheduleInUse')
+            : t('scheduling.deleteSchedulePrompt')
+        }
         body={
           removalBlocked()
-            ? `Move ${usedBy(remove() ?? '')
-                .map((event) => event.title)
-                .join(', ')} to another schedule before deleting this one.`
-            : `Delete “${removing()?.name ?? ''}”? This cannot be undone.`
+            ? t('scheduling.moveLinksBeforeDelete', {
+                names: usedBy(remove() ?? '')
+                  .map((event) => event.title)
+                  .join(', '),
+              })
+            : t('scheduling.deleteScheduleConfirmBody', {
+                name: removing()?.name ?? '',
+              })
         }
-        confirmLabel={removalBlocked() ? 'Got it' : 'Delete schedule'}
-        cancelLabel="Cancel"
+        confirmLabel={
+          removalBlocked()
+            ? t('scheduling.gotIt')
+            : t('scheduling.deleteSchedule')
+        }
+        cancelLabel={t('common.cancel')}
         tone={removalBlocked() ? 'default' : 'danger'}
         pending={props.saving}
         onOpenChange={(open) => {
@@ -581,7 +600,9 @@ function SchedulePreview(props: {
                   <For each={group.days}>
                     {(day) => (
                       <div class="grid grid-cols-[5rem_minmax(0,1fr)] gap-4">
-                        <dt class="pt-0.5 text-ink-muted">{WEEKDAYS[day]}</dt>
+                        <dt class="pt-0.5 text-ink-muted">
+                          {weekdayLong(day)}
+                        </dt>
                         <dd>
                           <AvailabilityHoursSummary
                             hours={group.hours}

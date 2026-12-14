@@ -198,7 +198,7 @@ export function AgentSidePanelSections() {
       </Show>
 
       <Show when={activity().some((item) => item.count > 0)}>
-        <SidePanel.Section id="activity" title="Activity" order={30}>
+        <SidePanel.Section id="activity" title={t('activity.title')} order={30}>
           <div class="text-xs text-ink-muted">
             <CountSummary items={activity()} />
           </div>

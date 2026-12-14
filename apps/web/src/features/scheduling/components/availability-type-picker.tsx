@@ -1,3 +1,4 @@
+import { t } from '@app/lib/i18n';
 import { Tabs } from '@ui';
 import type { AvailabilityChange } from '../core/availability';
 
@@ -10,12 +11,12 @@ export function AvailabilityTypePicker(props: {
   return (
     <Tabs
       touch="pills"
-      aria-label={props.label ?? 'Availability type'}
+      aria-label={props.label ?? t('scheduling.availabilityType')}
       size="sm"
       disabled={props.disabled}
       options={[
-        { value: 'available', label: 'Available' },
-        { value: 'unavailable', label: 'Unavailable' },
+        { value: 'available', label: t('scheduling.available') },
+        { value: 'unavailable', label: t('scheduling.unavailable') },
       ]}
       value={props.mode}
       onChange={props.onChange}

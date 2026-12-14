@@ -1,3 +1,5 @@
+import { t } from '@app/lib/i18n';
+
 export type BookingValueUnit = {
   id: string;
   label: string;
@@ -8,16 +10,62 @@ export type BookingValueUnit = {
 };
 
 export const MINUTE_UNITS: readonly BookingValueUnit[] = [
-  { id: 'minutes', label: 'Minutes', short: 'min', factor: 1 },
-  { id: 'hours', label: 'Hours', short: 'hours', factor: 60, decimalPlaces: 2 },
+  {
+    id: 'minutes',
+    get label() {
+      return t('scheduling.unitMinutes');
+    },
+    get short() {
+      return t('scheduling.unitMinutesShort');
+    },
+    factor: 1,
+  },
+  {
+    id: 'hours',
+    get label() {
+      return t('scheduling.unitHours');
+    },
+    get short() {
+      return t('scheduling.unitHoursShort');
+    },
+    factor: 60,
+    decimalPlaces: 2,
+  },
 ];
 export const NOTICE_UNITS: readonly BookingValueUnit[] = [
   ...MINUTE_UNITS,
-  { id: 'days', label: 'Days', short: 'days', factor: 1440 },
+  {
+    id: 'days',
+    get label() {
+      return t('scheduling.unitDays');
+    },
+    get short() {
+      return t('scheduling.unitDaysShort');
+    },
+    factor: 1440,
+  },
 ];
 export const DAY_UNITS: readonly BookingValueUnit[] = [
-  { id: 'days', label: 'Days', short: 'days', factor: 1 },
-  { id: 'weeks', label: 'Weeks', short: 'wk', factor: 7 },
+  {
+    id: 'days',
+    get label() {
+      return t('scheduling.unitDays');
+    },
+    get short() {
+      return t('scheduling.unitDaysShort');
+    },
+    factor: 1,
+  },
+  {
+    id: 'weeks',
+    get label() {
+      return t('scheduling.unitWeeks');
+    },
+    get short() {
+      return t('scheduling.unitWeeksShort');
+    },
+    factor: 7,
+  },
 ];
 
 /** Upgrade at thresholds only when the unit can preserve the stored amount. */

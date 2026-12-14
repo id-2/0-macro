@@ -1,4 +1,4 @@
-import { DEFAULT_LANGUAGE } from '@app/lib/i18n';
+import { interfaceLanguage, t } from '@app/lib/i18n';
 import { formatDuration } from '@core/util/duration';
 import CalendarBlank from '@icon/system/regular/calendar-blank.svg';
 import CalendarCheck from '@icon/system/regular/calendar-check.svg';
@@ -93,10 +93,14 @@ export function EventReview(props: {
   const buffers = () =>
     [
       props.draft.beforeMinutes
-        ? `${describeBookingValue(props.draft.beforeMinutes, MINUTE_UNITS)} before`
+        ? t('scheduling.beforeSummary', {
+            value: describeBookingValue(props.draft.beforeMinutes, MINUTE_UNITS),
+          })
         : '',
       props.draft.afterMinutes
-        ? `${describeBookingValue(props.draft.afterMinutes, MINUTE_UNITS)} after`
+        ? t('scheduling.afterSummary', {
+            value: describeBookingValue(props.draft.afterMinutes, MINUTE_UNITS),
+          })
         : '',
     ]
       .filter(Boolean)
@@ -110,7 +114,7 @@ export function EventReview(props: {
       await props.onCopyLink();
       return true;
     } catch {
-      setCopyError('Could not copy booking link. Try again.');
+      setCopyError(t('scheduling.couldNotCopyBookingLink'));
       return false;
     } finally {
       setCopying(false);
@@ -125,26 +129,28 @@ export function EventReview(props: {
         />
         <div class="flex min-w-0 flex-col gap-4">
           <dl class="grid gap-3">
-            <ReviewValue label="Title">
+            <ReviewValue label={t('scheduling.fieldTitle')}>
               <p data-booking-review-title>{props.draft.title}</p>
             </ReviewValue>
-            <ReviewValue label="Description">
+            <ReviewValue label={t('scheduling.fieldDescription')}>
               <Show
                 when={props.draft.description}
-                fallback={<p class="text-ink-muted">No description</p>}
+                fallback={
+                  <p class="text-ink-muted">{t('scheduling.noDescription')}</p>
+                }
               >
                 <p class="whitespace-pre-wrap">{props.draft.description}</p>
               </Show>
             </ReviewValue>
-            <ReviewValue label="Link">
+            <ReviewValue label={t('scheduling.fieldLink')}>
               <div class="flex min-w-0 items-start gap-2">
                 <span class="min-w-0 break-words [overflow-wrap:anywhere]">
                   {props.link}
                 </span>
                 <Show when={props.onCopyLink}>
                   <CopyButton
-                    aria-label="Copy booking link"
-                    tooltip="Copy booking link"
+                    aria-label={t('scheduling.copyBookingLink')}
+                    tooltip={t('scheduling.copyBookingLink')}
                     type="button"
                     variant="ghost"
                     size="icon-sm"
@@ -161,31 +167,31 @@ export function EventReview(props: {
             </ReviewValue>
           </dl>
           <dl class="mt-1 grid gap-x-8 gap-y-3 sm:grid-cols-2">
-            <ReviewValue label="Duration">
-              {formatDuration(props.draft.durationMinutes, DEFAULT_LANGUAGE)}
+            <ReviewValue label={t('scheduling.fieldDuration')}>
+              {formatDuration(props.draft.durationMinutes, interfaceLanguage())}
             </ReviewValue>
-            <ReviewValue label="Status">
+            <ReviewValue label={t('scheduling.fieldStatus')}>
               {props.active && !props.draft.requiresConfirmation
-                ? 'Active'
-                : 'Paused'}
+                ? t('scheduling.statusActive')
+                : t('scheduling.statusPaused')}
             </ReviewValue>
-            <ReviewValue label="Meeting location">
+            <ReviewValue label={t('scheduling.meetingLocation')}>
               {props.draft.roxCall ||
               props.draft.googleMeet ||
               props.draft.location
                 ? meetingPlaceLabel(props.draft)
-                : 'No location set'}
+                : t('scheduling.noLocationSet')}
             </ReviewValue>
-            <ReviewValue label="Availability">
-              {props.schedule?.name ?? 'No availability schedule'}
+            <ReviewValue label={t('scheduling.availability')}>
+              {props.schedule?.name ?? t('scheduling.noAvailabilitySchedule')}
             </ReviewValue>
             <Show when={props.schedule}>
-              <ReviewValue label="Time zone">
+              <ReviewValue label={t('scheduling.timeZone')}>
                 {props.schedule?.timeZone.replaceAll('_', ' ')}
               </ReviewValue>
             </Show>
             <Show when={props.account}>
-              <ReviewValue label="Calendar account">
+              <ReviewValue label={t('scheduling.calendarAccount')}>
                 {props.account}
               </ReviewValue>
             </Show>
@@ -195,22 +201,24 @@ export function EventReview(props: {
                 props.draft.location
               }
             >
-              <ReviewValue label="Joining instructions">
+              <ReviewValue label={t('scheduling.joiningInstructions')}>
                 {props.draft.location}
               </ReviewValue>
             </Show>
             <Show when={props.team}>
-              <ReviewValue label="Scheduling type">
+              <ReviewValue label={t('scheduling.schedulingType')}>
                 {props.draft.mode === 'roundRobin'
-                  ? 'Round robin'
-                  : 'Collective'}
+                  ? t('scheduling.roundRobin')
+                  : t('scheduling.collective')}
               </ReviewValue>
-              <ReviewValue label="Team hosts">
+              <ReviewValue label={t('scheduling.teamHosts')}>
                 {props.draft.hosts
                   .map((id) => {
                     const member = props.members.find((item) => item.id === id);
                     return (
-                      member?.name || member?.email || 'Former team member'
+                      member?.name ||
+                      member?.email ||
+                      t('scheduling.formerTeamMember')
                     );
                   })
                   .join(', ')}
@@ -220,12 +228,12 @@ export function EventReview(props: {
         </div>
       </section>
       <ReviewSection
-        label="Questions"
+        label={t('scheduling.questions')}
         icon={Question}
         headingAction={
           <BookingFieldInfo
-            label="Attendee details"
-            description="Name and email are always collected."
+            label={t('scheduling.attendeeDetails')}
+            description={t('scheduling.attendeeNameEmailNote')}
           >
             <Warning class="size-3.5" aria-hidden="true" />
           </BookingFieldInfo>
@@ -233,45 +241,51 @@ export function EventReview(props: {
       >
         <Show
           when={questions().length}
-          fallback={<p class="text-ink-muted">No custom questions</p>}
+          fallback={
+            <p class="text-ink-muted">{t('scheduling.noCustomQuestions')}</p>
+          }
         >
           <dl class="grid gap-x-8 gap-y-3 sm:grid-cols-2">
             <For each={questions()}>
               {(question) => (
                 <ReviewValue label={question.label}>
-                  {question.required ? 'Required' : 'Optional'}
+                  {question.required
+                    ? t('scheduling.required')
+                    : t('scheduling.optional')}
                 </ReviewValue>
               )}
             </For>
           </dl>
         </Show>
       </ReviewSection>
-      <ReviewSection label="Booking rules" icon={CalendarCheck}>
+      <ReviewSection label={t('scheduling.rulesLegend')} icon={CalendarCheck}>
         <dl class="grid gap-x-8 gap-y-3 sm:grid-cols-2">
-          <ReviewValue label="Time between meetings">
-            {buffers() || 'No buffers'}
+          <ReviewValue label={t('scheduling.buffersLabel')}>
+            {buffers() || t('scheduling.noBuffers')}
           </ReviewValue>
-          <ReviewValue label="Minimum notice">
+          <ReviewValue label={t('scheduling.minimumNotice')}>
             {props.draft.noticeMinutes
               ? describeBookingValue(props.draft.noticeMinutes, NOTICE_UNITS)
-              : 'No minimum notice'}
+              : t('scheduling.noMinimumNotice')}
           </ReviewValue>
-          <ReviewValue label="Booking window">
+          <ReviewValue label={t('scheduling.bookingWindow')}>
             {describeBookingValue(props.draft.horizonDays, DAY_UNITS)}
           </ReviewValue>
-          <ReviewValue label="Time-slot interval">
+          <ReviewValue label={t('scheduling.intervalLabel')}>
             {describeBookingValue(props.draft.intervalMinutes, MINUTE_UNITS)}
           </ReviewValue>
-          <ReviewValue label="Daily booking limit">
+          <ReviewValue label={t('scheduling.dailyLimitLabel')}>
             {props.draft.dailyLimit === null
-              ? 'No daily limit'
-              : `${props.draft.dailyLimit} booking${props.draft.dailyLimit === 1 ? '' : 's'} per day`}
+              ? t('scheduling.noDailyLimit')
+              : t('scheduling.dailyLimitSummary', {
+                  count: props.draft.dailyLimit,
+                })}
           </ReviewValue>
         </dl>
       </ReviewSection>
       <Show when={props.statusControl}>
         {(control) => (
-          <ReviewSection label="Enabled" icon={Power}>
+          <ReviewSection label={t('scheduling.statusEnabled')} icon={Power}>
             {control()}
           </ReviewSection>
         )}

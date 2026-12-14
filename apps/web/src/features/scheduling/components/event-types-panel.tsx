@@ -1,5 +1,5 @@
 import { SearchBar } from '@app/components/view-shell';
-import { DEFAULT_LANGUAGE } from '@app/lib/i18n';
+import { DEFAULT_LANGUAGE, t } from '@app/lib/i18n';
 import { MobileDrawer } from '@components/app/mobile/MobileDrawer';
 import {
   ContextMenuContent,
@@ -127,7 +127,7 @@ export function EventTypesPanel(props: {
             onSelect={() => props.onCopy(menu.event)}
           >
             <Copy class="size-4" />
-            Copy link
+            {t('scheduling.copyLink')}
           </Item>
           <Item
             class={menu.context ? MENU_ITEM_CLASS : undefined}
@@ -140,7 +140,7 @@ export function EventTypesPanel(props: {
             }}
           >
             <External class="size-4" />
-            Preview
+            {t('scheduling.previewAction')}
           </Item>
         </Group>
         <Show when={props.canEdit}>
@@ -155,7 +155,7 @@ export function EventTypesPanel(props: {
               }}
             >
               <Pencil class="size-4" />
-              Edit
+              {t('scheduling.editAction')}
             </Item>
             <Item
               class={menu.context ? MENU_ITEM_CLASS : undefined}
@@ -168,7 +168,7 @@ export function EventTypesPanel(props: {
               }}
             >
               <Copy class="size-4" />
-              Duplicate
+              {t('scheduling.duplicateAction')}
             </Item>
           </Group>
           <Group>
@@ -178,7 +178,7 @@ export function EventTypesPanel(props: {
               onSelect={() => setRemoving(menu.event.id)}
             >
               <Trash class="size-4" />
-              Delete
+              {t('common.delete')}
             </Item>
           </Group>
         </Show>
@@ -189,8 +189,8 @@ export function EventTypesPanel(props: {
     <div class="@container/booking-links flex min-w-0 flex-col gap-1">
       <Show when={props.search === undefined}>
         <SearchBar
-          label="Search booking links"
-          placeholder="Search booking links…"
+          label={t('scheduling.searchLinksLabel')}
+          placeholder={t('scheduling.searchLinksPlaceholder')}
           value={localSearch()}
           onValueChange={setSearch}
           class="mb-3 max-w-md"
@@ -206,13 +206,13 @@ export function EventTypesPanel(props: {
                 <Link class="size-7 text-ink-muted" />
                 <h2 class="font-semibold">
                   {search()
-                    ? 'No matching booking links'
-                    : 'Create your first booking link'}
+                    ? t('scheduling.noMatchingBookingLinks')
+                    : t('scheduling.createFirstBookingLink')}
                 </h2>
                 <p class="max-w-sm text-sm text-ink-muted">
                   {search()
-                    ? 'Try a different title or link.'
-                    : 'Choose a duration and availability, then share your link.'}
+                    ? t('scheduling.tryDifferentTitleOrLink')
+                    : t('scheduling.linksEmptyDescription')}
                 </p>
               </div>
             </Show>
@@ -433,20 +433,20 @@ export function EventTypesPanel(props: {
                   <Show when={props.canEdit && removing() === event.id}>
                     <div class="mt-4 flex flex-wrap items-center gap-3 border-t border-edge-muted pt-4">
                       <p class="flex-1 text-sm">
-                        Delete this booking link? Existing bookings are kept.
+                        {t('scheduling.deleteBookingLinkPrompt')}
                       </p>
                       <Button
                         variant="ghost"
                         onClick={() => setRemoving(undefined)}
                       >
-                        Keep
+                        {t('scheduling.keepAction')}
                       </Button>
                       <Button
                         variant="secondary"
                         disabled={props.saving}
                         onClick={() => props.onDelete(event)}
                       >
-                        Delete booking link
+                        {t('scheduling.deleteBookingLink')}
                       </Button>
                     </div>
                   </Show>
@@ -484,11 +484,11 @@ export function EventTypesPanel(props: {
         >
           <MobileDrawer.Portal>
             <MobileDrawer.Overlay />
-            <MobileDrawer.Content aria-label="Booking link actions">
+            <MobileDrawer.Content aria-label={t('scheduling.bookingLinkActions')}>
               <MobileDrawer.Handle class="pb-1" />
               <SchedulingDrawerHeader
-                title={drawerEvent()?.title ?? 'Booking link'}
-                closeLabel="Close booking link actions"
+                title={drawerEvent()?.title ?? t('scheduling.bookingLinkFallback')}
+                closeLabel={t('scheduling.closeBookingLinkActions')}
                 onClose={() => setDrawerOpen(false)}
               />
               <MobileDrawer.ScrollBody
