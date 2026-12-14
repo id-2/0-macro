@@ -50,11 +50,13 @@ function CalendarSettingsContent() {
     createSignal<TurnOffCalendarTarget | null>(null);
   const ownedLinks = () =>
     (links.isSuccess ? (links.data?.links ?? []) : []).filter(
-      (l) => l.rox_id === userId()
+      (l) =>
+        l.rox_id === userId() &&
+        (l.provider === 'GMAIL' || l.provider === 'OUTLOOK')
     );
   const accounts = (): ConnectedCalendarAccount[] => {
     const groups = groupCalendarSourcesByAccount(
-      sources().filter((s) => s.emailLinkId)
+      sources().filter((s) => s.emailLinkId || s.provider === 'rox')
     );
     const owned = ownedLinks();
     return [

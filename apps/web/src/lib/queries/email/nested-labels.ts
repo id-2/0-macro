@@ -43,7 +43,7 @@ export function nestLabels<Label extends { name: string }>(
 function hasNestedLabelNames(provider: GraphqlEmailProvider): boolean {
   return match(provider)
     .with('GMAIL', () => true)
-    .with('IMAP', 'OUTLOOK', () => false)
+    .with('IMAP', 'OUTLOOK', 'ROX', () => false)
     .exhaustive(() => false);
 }
 

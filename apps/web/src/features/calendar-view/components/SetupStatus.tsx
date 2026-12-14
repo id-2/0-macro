@@ -39,9 +39,13 @@ const SETUP_MESSAGES = {
   },
 } as const;
 
+function isExternalCalendarLink(link: EmailLink) {
+  return link.provider === 'GMAIL' || link.provider === 'OUTLOOK';
+}
+
 function isWorkingCalendar(link: EmailLink) {
   return (
-    link.provider !== 'IMAP' &&
+    isExternalCalendarLink(link) &&
     link.is_sync_active &&
     !link.calendar_disabled &&
     !link.needs_calendar_permission &&
@@ -70,11 +74,12 @@ function useCalendarSetup(props: SetupProps) {
   const userId = useUserId();
 
   // Delegated links belong to other users; the viewer cannot repair them,
-  // but a working delegated calendar still counts as connected.
+  // but a working delegated calendar still counts as connected. Only external
+  // OAuth links participate in OAuth setup/repair prompts.
   const ownLinks = () =>
     linksQuery.isSuccess
       ? (linksQuery.data?.links ?? []).filter(
-          (link) => link.rox_id === userId() && link.provider !== 'IMAP'
+          (link) => link.rox_id === userId() && isExternalCalendarLink(link)
         )
       : [];
 
@@ -83,6 +88,12 @@ function useCalendarSetup(props: SetupProps) {
   const seesWorkingCalendar = () =>
     linksQuery.isSuccess &&
     (linksQuery.data?.links ?? []).some(isWorkingCalendar);
+
+  const hasVisibleCalendar = () =>
+    calendarsQuery.isSuccess &&
+    calendarsQuery.data.some(
+      (calendar) => calendar.isWritable || calendar.provider === 'rox'
+    );
 
   // Old calendar data marks a revoked grant even after its events disappear.
   const stoppedLink = () => ownLinks().find(calendarStoppedSyncing);
@@ -98,7 +109,9 @@ function useCalendarSetup(props: SetupProps) {
 
     const links = ownLinks();
     if (links.length === 0) {
-      return seesWorkingCalendar() ? undefined : 'connect';
+      return seesWorkingCalendar() || hasVisibleCalendar()
+        ? undefined
+        : 'connect';
     }
 
     if (links.some(calendarStoppedSyncing)) return 'stopped';
@@ -114,7 +127,9 @@ function useCalendarSetup(props: SetupProps) {
         : 'permission';
     }
 
-    return seesWorkingCalendar() ? undefined : 'connect';
+    return seesWorkingCalendar() || hasVisibleCalendar()
+      ? undefined
+      : 'connect';
   });
 
   const setupMessage = createMemo(

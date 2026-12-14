@@ -231,6 +231,7 @@ export function EmailProviderSelectionDialog(
       .with('GMAIL', () => read?.gmail !== false)
       .with('OUTLOOK', () => read?.outlook === true)
       .with('IMAP', () => props.mailOnly && read?.imap === true)
+      .with('ROX', () => false)
       .exhaustive();
   };
   createEffect(() => {
