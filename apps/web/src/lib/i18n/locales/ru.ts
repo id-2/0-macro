@@ -252,7 +252,8 @@ export default {
     agentStopFailed: 'Не удалось остановить агента',
     agentTurnFailedBanner:
       'В сессии произошла ошибка. Отправьте ещё одно сообщение, чтобы продолжить',
-    agentTurnFailedReply: 'Возникла ошибка, и работа была остановлена до завершения.',
+    agentTurnFailedReply:
+      'Возникла ошибка, и работа была остановлена до завершения.',
     agentStatusReady: 'Готов',
     agentStatusStarting: 'Запуск',
     agentStatusDisconnected: 'Отключён',
@@ -1931,6 +1932,10 @@ export default {
       'Его инструменты Rox отклоняются до перезапуска. Пока агент занят, ваше сообщение дойдёт как есть.',
   },
   markdownEditor: {
+    blockOutline: 'План документа',
+    focusBranch: 'Показать только эту ветвь',
+    blockGone: 'Исходный блок больше недоступен.',
+    emptyBlock: 'Блок без названия',
     collapseSection: 'Свернуть раздел',
     expandSection: 'Развернуть раздел',
     insertLink: 'Вставить ссылку',

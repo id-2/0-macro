@@ -1,4 +1,8 @@
 export default {
+  blockOutline: 'Document structure',
+  focusBranch: 'Focus on this branch',
+  blockGone: 'The original block is no longer available.',
+  emptyBlock: 'Untitled block',
   // Fold control beside a document heading.
   collapseSection: 'Collapse section',
   expandSection: 'Expand section',

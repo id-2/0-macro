@@ -332,6 +332,16 @@ above. Markdown saves the image as an indented line under its item.
 
 ## Markdown outline
 
+Choose **Document structure** in an ordinary Markdown document's title menu
+to see headings, paragraphs, and nested list items in this pane. Code blocks
+and tables each occupy one row. Use the carets to fold branches in the plan,
+or the arrows beside a branch to focus just that branch. **Back** restores
+the full plan. Choose a row to reveal its original block in the editor.
+Close without choosing a row to keep your reading position. Escape leaves a
+focused branch first, then closes the plan. The plan is read-only, including
+for people who can edit the document. It resets when closed and leaves other
+panes alone. Tasks, snippets, and skills keep their usual menus.
+
 On desktop, Markdown documents with at least three headings show a tick rail in
 the left margin. The rail appears only where the text column's left margin is
 wide enough to hold it clear of the text, so it never overlaps the checkbox

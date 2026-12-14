@@ -24,9 +24,11 @@ import { Scroll } from '@ui';
 import type { ResultAsync } from 'neverthrow';
 import {
   createEffect,
+  createMemo,
   createSignal,
   on,
   type ParentProps,
+  Show,
   Suspense,
 } from 'solid-js';
 import {
@@ -42,6 +44,7 @@ import { HistoryProvider } from '../history/HistoryContext';
 import { HistoryWorkspace } from '../history/HistoryWorkspace';
 import { stampLoroSnapshotState } from '../observability';
 import type { MarkdownDocumentKind, MarkdownDocumentSource } from '../types';
+import { BlockOutline } from './BlockOutline';
 import { MarkdownNameProvider } from './MarkdownNameProvider';
 import { MarkdownSkeleton } from './MarkdownSkeleton';
 import { Notebook } from './Notebook';
@@ -297,7 +300,18 @@ export type MarkdownDocumentContentProps = MarkdownSnapshotIngestOptions & {
 };
 
 export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
-  const { documentId: getDocumentId, state } = useMarkdownDocument();
+  const {
+    documentId: getDocumentId,
+    state,
+    kind,
+    element,
+  } = useMarkdownDocument();
+  const { md, setMd } = state.editor;
+  const outline = createMemo(() => {
+    if (kind() !== 'document' || !md.outlineOpen) return;
+    const { editor, scrollContainer } = md;
+    if (editor && scrollContainer) return { editor, scrollContainer };
+  });
   const documentId = getDocumentId();
 
   const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, {
@@ -310,6 +324,7 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
   return (
     <div class="w-full grow overflow-hidden relative" data-block-content>
       <Scroll
+        inert={!!outline()}
         class="relative"
         scrollRef={(element) => {
           state.editor.setMd({
@@ -330,6 +345,18 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
           </Suspense>
         </div>
       </Scroll>
+      <Show when={outline()} keyed>
+        {(surface) => (
+          <BlockOutline
+            editor={surface.editor}
+            scrollContainer={surface.scrollContainer}
+            onClose={() => {
+              setMd('outlineOpen', false);
+              element()?.focus({ preventScroll: true });
+            }}
+          />
+        )}
+      </Show>
     </div>
   );
 }
