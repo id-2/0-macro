@@ -1112,6 +1112,9 @@ describe('computed document columns', () => {
       '["missing"',
       '[0]',
       '["x", "y"]',
+      '["bad\u0000x"]',
+      '["bad\nx"]',
+      '["bad\u001fx"]',
     ]) {
       expect(
         rulesSchema.safeParse({

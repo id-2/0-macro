@@ -330,19 +330,34 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
     signedIn() === true &&
     !!viewer();
   const split = () => !!outline() && wide() && !expanded();
-  const outline = createMemo(() => {
-    if (kind() !== 'document' || !md.outlineOpen) return;
-    const { editor, scrollContainer } = md;
-    if (editor && scrollContainer)
-      return {
-        editor,
-        scrollContainer,
-        viewer: viewer(),
-        signedIn: signedIn(),
-        editable: permissions.canEdit(),
-        source: documentSource().type,
-      };
-  });
+  const outline = createMemo(
+    () => {
+      if (kind() !== 'document' || !md.outlineOpen) return;
+      const { editor, scrollContainer } = md;
+      if (editor && scrollContainer)
+        return {
+          editor,
+          scrollContainer,
+          viewer: viewer(),
+          signedIn: signedIn(),
+          editable: permissions.canEdit(),
+          source: documentSource().type,
+        };
+    },
+    undefined,
+    {
+      equals: (prev, next) =>
+        prev === next ||
+        (prev !== undefined &&
+          next !== undefined &&
+          prev.editor === next.editor &&
+          prev.scrollContainer === next.scrollContainer &&
+          prev.viewer === next.viewer &&
+          prev.signedIn === next.signedIn &&
+          prev.editable === next.editable &&
+          prev.source === next.source),
+    }
+  );
   const documentId = getDocumentId();
 
   const loroManager = createLoroManager(MARKDOWN_LORO_SCHEMA, {

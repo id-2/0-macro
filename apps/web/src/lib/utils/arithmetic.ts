@@ -24,6 +24,29 @@ export function compileArithmetic(
     while (at < text.length && /\s/.test(text[at])) at++;
     return text[at];
   }
+  function readFieldName(token: '{' | '['): string | null {
+    let name: string;
+    if (token === '[') {
+      // Quoted references use a new syntax so persisted {names} retain
+      // their literal backslashes. Reinterpreting those would change data.
+      const quoted = /^\[\s*("(?:[^"\\]|\\.)*")\s*\]/.exec(text.slice(at));
+      if (!quoted || hasControlChar(quoted[1])) return null;
+      try {
+        name = JSON.parse(quoted[1]);
+      } catch {
+        return null;
+      }
+      at += quoted[0].length;
+    } else {
+      const end = text.indexOf('}', at + 1);
+      if (end === -1) return null;
+      name = text.slice(at + 1, end);
+      if (name.includes('{')) return null;
+      at = end + 1;
+    }
+    name = name.trim();
+    return name || null;
+  }
   function factor(depth: number): Expression | null {
     if (depth > 64) return null;
     const token = peek();
@@ -44,26 +67,7 @@ export function compileArithmetic(
       return inner;
     }
     if (fields && (token === '{' || token === '[')) {
-      let name: string;
-      if (token === '[') {
-        // Quoted references use a new syntax so persisted {names} retain
-        // their literal backslashes. Reinterpreting those would change data.
-        const quoted = /^\[\s*("(?:[^"\\]|\\.)*")\s*\]/.exec(text.slice(at));
-        if (!quoted || hasControlChar(quoted[1])) return null;
-        try {
-          name = JSON.parse(quoted[1]);
-        } catch {
-          return null;
-        }
-        at += quoted[0].length;
-      } else {
-        const end = text.indexOf('}', at + 1);
-        if (end === -1) return null;
-        name = text.slice(at + 1, end);
-        if (name.includes('{')) return null;
-        at = end + 1;
-      }
-      name = name.trim();
+      const name = readFieldName(token);
       if (!name) return null;
       return (field) => {
         const value = field(name);
