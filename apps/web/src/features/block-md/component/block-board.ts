@@ -90,14 +90,16 @@ export function connectorPath(
     const scale = Math.max(Math.abs(dx) / w, Math.abs(dy) / h);
     if (scale <= 2) continue;
     const distance = Math.hypot(dx, dy);
-    const inset = 1 / scale + 2 / distance;
-    if (inset >= 0.5) continue;
+    const gap = distance * (1 - 2 / scale);
+    const padding = Math.min(2, gap / 4);
+    const inset = 1 / scale + padding / distance;
     const x = b.x + w - dx * inset;
     const y = b.y + h - dy * inset;
-    const head = Math.min(7, distance * (1 - 2 * inset)) / distance;
+    path += `M${a.x + w + dx * inset} ${a.y + h + dy * inset}L${x} ${y}`;
+    if (gap - 2 * padding < 7) continue;
+    const head = 7 / distance;
     const u = dx * head;
     const v = dy * head;
-    path += `M${a.x + w + dx * inset} ${a.y + h + dy * inset}L${x} ${y}`;
     path += `m${-u + v / 2} ${-v - u / 2}L${x} ${y}l${-u - v / 2} ${-v + u / 2}`;
   }
   return path;

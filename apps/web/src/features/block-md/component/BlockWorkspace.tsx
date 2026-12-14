@@ -75,7 +75,14 @@ function WorkspacePanel(props: WorkspaceProps) {
   const [selected, setSelected] = createSignal<SavedView>();
   const [config, setConfig] = createSignal<BlockViewConfig>();
   const [draft, setDraft] = createSignal<PropertyDraft>();
-  const [warning, setWarning] = createSignal('');
+  const [warning, setWarning] = createSignal<
+    | 'markdownEditor.wsChanged'
+    | 'markdownEditor.wsDuplicate'
+    | 'markdownEditor.wsViewLimit'
+    | 'markdownEditor.wsInvalidView'
+  >();
+  let viewSurface: HTMLDivElement | undefined;
+  let editTrigger: HTMLElement | undefined;
   const [editingRules, setEditingRules] = createSignal(false);
   const [naming, setNaming] = createSignal(false);
   const [viewName, setViewName] = createSignal('');
@@ -119,17 +126,32 @@ function WorkspacePanel(props: WorkspaceProps) {
     const workspace = data();
     const value = editor.getEditorState().read(() => $readProperties(row));
     if (!workspace || !value || !row.id) {
-      setWarning(t('markdownEditor.wsChanged'));
+      setWarning('markdownEditor.wsChanged');
       return;
     }
+    const active = editor.getRootElement()?.ownerDocument.activeElement;
+    editTrigger = active instanceof HTMLElement ? active : undefined;
     setDraft({ row, data: value, workspace });
+  }
+  function closeProperties() {
+    setDraft(undefined);
+    queueMicrotask(() => {
+      if (!viewSurface?.isConnected) return;
+      const target =
+        editTrigger?.isConnected && viewSurface.contains(editTrigger)
+          ? editTrigger
+          : viewSurface.querySelector<HTMLElement>(
+              'button:not([disabled]), input:not([disabled])'
+            );
+      target?.focus({ preventScroll: true });
+    });
   }
   function move(row: BlockViewRow, value: CardPosition) {
     if (!editBlockData(editor, canEdit, { kind: 'move', row, value }))
-      setWarning(t('markdownEditor.wsChanged'));
+      setWarning('markdownEditor.wsChanged');
   }
   function select(config?: BlockViewConfig, view?: SavedView) {
-    setWarning('');
+    setWarning(undefined);
     setNaming(false);
     setDeleting(false);
     setSelected(view);
@@ -144,18 +166,18 @@ function WorkspacePanel(props: WorkspaceProps) {
     const views = current.views.slice();
     const index = views.findIndex((v) => v.name === name);
     if (action === 'add' && index !== -1) {
-      setWarning(t('markdownEditor.wsDuplicate'));
+      setWarning('markdownEditor.wsDuplicate');
       return;
     }
     if (action === 'add' && views.length >= MAX_SAVED_VIEWS) {
-      setWarning(t('markdownEditor.wsViewLimit'));
+      setWarning('markdownEditor.wsViewLimit');
       return;
     }
     if (
       action !== 'add' &&
       (index === -1 || JSON.stringify(views[index]) !== JSON.stringify(active))
     ) {
-      setWarning(t('markdownEditor.wsChanged'));
+      setWarning('markdownEditor.wsChanged');
       return;
     }
     const view = { name, config: options };
@@ -164,7 +186,7 @@ function WorkspacePanel(props: WorkspaceProps) {
     else views[index] = view;
     const value = validateWorkspace({ ...current, views });
     if (!value) {
-      setWarning(t('markdownEditor.wsInvalidView'));
+      setWarning('markdownEditor.wsInvalidView');
       return;
     }
     if (
@@ -174,7 +196,7 @@ function WorkspacePanel(props: WorkspaceProps) {
         value,
       })
     ) {
-      setWarning(t('markdownEditor.wsChanged'));
+      setWarning('markdownEditor.wsChanged');
       return;
     }
     if (action === 'remove') select(defaultBlockViewConfig());
@@ -182,222 +204,222 @@ function WorkspacePanel(props: WorkspaceProps) {
   }
 
   return (
-    <Show
-      when={draft()}
-      keyed
-      fallback={
-        <>
-          <div
-            class="ph-no-capture shrink-0 flex-col gap-1.5 border-b border-edge-muted px-3 py-2"
-            classList={{ flex: !editingRules(), hidden: editingRules() }}
-            inert={editingRules()}
-          >
-            <div class="flex flex-wrap items-center justify-between gap-1">
-              <div class="flex flex-wrap items-center gap-1">
-                <Tabs<'outline' | 'views'>
+    <div class="relative flex min-h-0 min-w-0 grow flex-col">
+      <div
+        ref={viewSurface}
+        class="flex min-h-0 min-w-0 grow flex-col"
+        inert={!!draft()}
+      >
+        <div
+          class="ph-no-capture shrink-0 flex-col gap-1.5 border-b border-edge-muted px-3 py-2"
+          classList={{ flex: !editingRules(), hidden: editingRules() }}
+          inert={editingRules()}
+        >
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <div class="flex flex-wrap items-center gap-1">
+              <Tabs<'outline' | 'views'>
+                size="sm"
+                touch="grouped"
+                aria-label={t('markdownEditor.wsTabs')}
+                options={[
+                  { value: 'outline', label: t('markdownEditor.wsPlan') },
+                  { value: 'views', label: t('markdownEditor.wsViews') },
+                ]}
+                value={config() ? 'views' : 'outline'}
+                onChange={(tab) =>
+                  select(tab === 'views' ? defaultBlockViewConfig() : undefined)
+                }
+              />
+              <Show when={props.toggleSplit}>
+                <Button
                   size="sm"
-                  touch="grouped"
-                  aria-label={t('markdownEditor.wsTabs')}
-                  options={[
-                    { value: 'outline', label: t('markdownEditor.wsPlan') },
-                    { value: 'views', label: t('markdownEditor.wsViews') },
-                  ]}
-                  value={config() ? 'views' : 'outline'}
-                  onChange={(tab) =>
-                    select(
-                      tab === 'views' ? defaultBlockViewConfig() : undefined
-                    )
-                  }
-                />
-                <Show when={props.toggleSplit}>
+                  variant="ghost"
+                  onClick={() => props.toggleSplit?.()}
+                >
+                  {props.split
+                    ? t('markdownEditor.wsFull')
+                    : t('markdownEditor.wsSplit')}
+                </Button>
+              </Show>
+            </div>
+            <WorkspacePresence editor={editor} />
+          </div>
+          <Show when={data()?.views.length}>
+            <div
+              class="flex min-w-0 gap-1 overflow-x-auto"
+              role="group"
+              aria-label={t('markdownEditor.wsTabs')}
+            >
+              <For each={data()?.views}>
+                {(view) => (
                   <Button
                     size="sm"
                     variant="ghost"
-                    onClick={() => props.toggleSplit?.()}
+                    class="shrink-0"
+                    aria-pressed={selected()?.name === view.name}
+                    classList={{ 'bg-inset': selected()?.name === view.name }}
+                    onClick={() => select(view.config, view)}
                   >
-                    {props.split
-                      ? t('markdownEditor.wsFull')
-                      : t('markdownEditor.wsSplit')}
+                    <span class="max-w-44 truncate">{view.name}</span>
+                    <Show when={selected()?.name === view.name && changed()}>
+                      <span role="img" aria-label={t('markdownEditor.wsDraft')}>
+                        •
+                      </span>
+                    </Show>
                   </Button>
-                </Show>
-              </div>
-              <WorkspacePresence editor={editor} />
+                )}
+              </For>
             </div>
-            <Show when={data()?.views.length}>
-              <div
-                class="flex min-w-0 gap-1 overflow-x-auto"
-                role="group"
-                aria-label={t('markdownEditor.wsTabs')}
-              >
-                <For each={data()?.views}>
-                  {(view) => (
+          </Show>
+          <Show when={config() && props.canEdit && data()}>
+            <div class="flex flex-wrap items-center gap-1">
+              <Show
+                when={!naming()}
+                fallback={
+                  <>
+                    <div class="min-w-24 grow">
+                      <Input
+                        aria-label={t('markdownEditor.wsName')}
+                        placeholder={t('markdownEditor.wsName')}
+                        maxlength={80}
+                        value={viewName()}
+                        onInput={(e) => setViewName(e.currentTarget.value)}
+                        onKeyDown={(e) => {
+                          e.stopPropagation();
+                          if (!e.isComposing && e.key === 'Enter')
+                            storeView('add');
+                          if (e.key === 'Escape') setNaming(false);
+                        }}
+                      />
+                    </div>
+                    <Button
+                      size="sm"
+                      disabled={!viewName().trim()}
+                      onClick={() => storeView('add')}
+                    >
+                      {t('markdownEditor.outlineApply')}
+                    </Button>
                     <Button
                       size="sm"
                       variant="ghost"
-                      class="shrink-0"
-                      aria-pressed={selected()?.name === view.name}
-                      classList={{ 'bg-inset': selected()?.name === view.name }}
-                      onClick={() => select(view.config, view)}
+                      onClick={() => setNaming(false)}
                     >
-                      <span class="max-w-44 truncate">{view.name}</span>
-                      <Show when={selected()?.name === view.name && changed()}>
-                        <span
-                          role="img"
-                          aria-label={t('markdownEditor.wsDraft')}
-                        >
-                          •
-                        </span>
-                      </Show>
+                      {t('common.cancel')}
                     </Button>
-                  )}
-                </For>
-              </div>
-            </Show>
-            <Show when={config() && props.canEdit && data()}>
-              <div class="flex flex-wrap items-center gap-1">
-                <Show
-                  when={!naming()}
-                  fallback={
-                    <>
-                      <div class="min-w-24 grow">
-                        <Input
-                          aria-label={t('markdownEditor.wsName')}
-                          placeholder={t('markdownEditor.wsName')}
-                          maxlength={80}
-                          value={viewName()}
-                          onInput={(e) => setViewName(e.currentTarget.value)}
-                          onKeyDown={(e) => {
-                            e.stopPropagation();
-                            if (!e.isComposing && e.key === 'Enter')
-                              storeView('add');
-                            if (e.key === 'Escape') setNaming(false);
-                          }}
-                        />
-                      </div>
-                      <Button
-                        size="sm"
-                        disabled={!viewName().trim()}
-                        onClick={() => storeView('add')}
-                      >
-                        {t('markdownEditor.outlineApply')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setNaming(false)}
-                      >
-                        {t('common.cancel')}
-                      </Button>
-                      <p class="w-full text-xs text-ink-muted">
-                        {t('markdownEditor.wsShared')}
-                      </p>
-                    </>
-                  }
+                    <p class="w-full text-xs text-ink-muted">
+                      {t('markdownEditor.wsShared')}
+                    </p>
+                  </>
+                }
+              >
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => {
+                    setViewName('');
+                    setDeleting(false);
+                    setNaming(true);
+                  }}
                 >
+                  {selected()
+                    ? t('markdownEditor.wsNew')
+                    : t('markdownEditor.wsSave')}
+                </Button>
+                <Show when={selected()}>
+                  <Show when={changed()}>
+                    <Button size="sm" onClick={() => storeView('update')}>
+                      {t('markdownEditor.wsUpdate')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => select(selected()?.config, selected())}
+                    >
+                      {t('markdownEditor.wsReset')}
+                    </Button>
+                  </Show>
                   <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => {
-                      setViewName('');
-                      setDeleting(false);
-                      setNaming(true);
+                      if (deleting()) storeView('remove');
+                      else setDeleting(true);
                     }}
                   >
-                    {selected()
-                      ? t('markdownEditor.wsNew')
-                      : t('markdownEditor.wsSave')}
+                    {deleting()
+                      ? t('markdownEditor.wsConfirm')
+                      : t('markdownEditor.wsDelete')}
                   </Button>
-                  <Show when={selected()}>
-                    <Show when={changed()}>
-                      <Button size="sm" onClick={() => storeView('update')}>
-                        {t('markdownEditor.wsUpdate')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => select(selected()?.config, selected())}
-                      >
-                        {t('markdownEditor.wsReset')}
-                      </Button>
-                    </Show>
+                  <Show when={deleting()}>
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => {
-                        if (deleting()) storeView('remove');
-                        else setDeleting(true);
-                      }}
+                      onClick={() => setDeleting(false)}
                     >
-                      {deleting()
-                        ? t('markdownEditor.wsConfirm')
-                        : t('markdownEditor.wsDelete')}
+                      {t('common.cancel')}
                     </Button>
-                    <Show when={deleting()}>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setDeleting(false)}
-                      >
-                        {t('common.cancel')}
-                      </Button>
-                    </Show>
                   </Show>
                 </Show>
-              </div>
-            </Show>
-            <Show when={warning()}>
+              </Show>
+            </div>
+          </Show>
+          <Show when={warning()}>
+            {(message) => (
               <p role="alert" class="text-xs text-failure-ink">
-                {warning()}
+                {t(message())}
               </p>
-            </Show>
-          </div>
-          <Show
-            when={config()}
-            fallback={
-              <EditContext.Provider value={edit}>
-                {props.children}
-              </EditContext.Provider>
-            }
-          >
-            {(options) => (
-              <BlockViews
-                rows={rows()}
-                config={options()}
-                onEditingRules={(editing) => {
-                  setEditingRules(editing);
-                  setDeleting(false);
-                  setNaming(false);
-                }}
-                onConfig={(next) => {
-                  setConfig(next);
-                  setDeleting(false);
-                }}
-                onOpen={props.onOpen}
-                onEdit={props.canEdit ? edit : undefined}
-                onMove={props.canEdit ? move : undefined}
-              />
             )}
           </Show>
-        </>
-      }
-    >
-      {(entry) => (
-        <BlockProperties
-          draft={entry}
-          onCancel={() => setDraft(undefined)}
-          onSave={(value, template) => {
-            const ok = editBlockData(editor, canEdit, {
-              kind: 'properties',
-              row: entry.row,
-              before: entry.data,
-              value,
-              template: template ? entry.workspace : undefined,
-            });
-            if (ok) setDraft(undefined);
-            return ok;
-          }}
-        />
-      )}
-    </Show>
+        </div>
+        <Show
+          when={config()}
+          fallback={
+            <EditContext.Provider value={edit}>
+              {props.children}
+            </EditContext.Provider>
+          }
+        >
+          {(options) => (
+            <BlockViews
+              rows={rows()}
+              config={options()}
+              onEditingRules={(editing) => {
+                setEditingRules(editing);
+                setDeleting(false);
+                setNaming(false);
+              }}
+              onConfig={(next) => {
+                setConfig(next);
+                setDeleting(false);
+              }}
+              onOpen={props.onOpen}
+              onEdit={props.canEdit ? edit : undefined}
+              onMove={props.canEdit ? move : undefined}
+            />
+          )}
+        </Show>
+      </div>
+      <Show when={draft()} keyed>
+        {(entry) => (
+          <div class="absolute inset-0 z-1 flex min-h-0 flex-col bg-surface">
+            <BlockProperties
+              draft={entry}
+              onCancel={closeProperties}
+              onSave={(value, template) => {
+                const ok = editBlockData(editor, canEdit, {
+                  kind: 'properties',
+                  row: entry.row,
+                  before: entry.data,
+                  value,
+                  template: template ? entry.workspace : undefined,
+                });
+                if (ok) closeProperties();
+                return ok;
+              }}
+            />
+          </div>
+        )}
+      </Show>
+    </div>
   );
 }

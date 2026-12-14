@@ -14,6 +14,7 @@ import {
 } from '@lexical/table';
 import { $setId } from '@rox-one/lexical-core/plugins/nodeIdPlugin';
 import {
+  $createLineBreakNode,
   $createParagraphNode,
   $createTextNode,
   $getRoot,
@@ -225,6 +226,66 @@ describe('block outline', () => {
 });
 
 describe('editing from the outline', () => {
+  it('creates the first paragraph in a whitespace-only document', () => {
+    const editor = createEditor();
+    editor.update(
+      () => {
+        $getRoot().append(
+          $createParagraphNode().append($createTextNode(' \t ')),
+          $createParagraphNode().append($createTextNode('\u00a0'))
+        );
+      },
+      { discrete: true }
+    );
+    expect(editor.getEditorState().read($readBlockOutline)).toEqual([]);
+    expect(
+      applyOutlineChange(editor, () => true, {
+        type: 'first',
+        text: 'First paragraph',
+      })
+    ).toBe(true);
+    expect(
+      editor
+        .getEditorState()
+        .read(() => $getRoot().getFirstChildOrThrow().getTextContent())
+    ).toBe('First paragraph');
+    expect(
+      editor
+        .getEditorState()
+        .read($readBlockOutline)
+        .map((row) => row.text)
+    ).toEqual(['First paragraph']);
+    const saved = editor.getEditorState().toJSON();
+    expect(
+      applyOutlineChange(editor, () => true, {
+        type: 'first',
+        text: 'Replacement',
+      })
+    ).toBe(false);
+    expect(editor.getEditorState().toJSON()).toEqual(saved);
+  });
+
+  it('preserves non-text paragraph children when the outline is empty', () => {
+    const editor = createEditor();
+    editor.update(
+      () => {
+        $getRoot().append(
+          $createParagraphNode().append($createLineBreakNode())
+        );
+      },
+      { discrete: true }
+    );
+    expect(editor.getEditorState().read($readBlockOutline)).toEqual([]);
+    const saved = editor.getEditorState().toJSON();
+    expect(
+      applyOutlineChange(editor, () => true, {
+        type: 'first',
+        text: 'Replacement',
+      })
+    ).toBe(false);
+    expect(editor.getEditorState().toJSON()).toEqual(saved);
+  });
+
   it('edits the full run, not its clipped preview, and rejects stale or unauthorized edits', () => {
     const editor = createEditor();
     const original = 'word '.repeat(50);
@@ -1229,6 +1290,41 @@ describe('live block references', () => {
 import { boardConnections, cardsInWindow, connectorPath } from './block-board';
 
 describe('document board', () => {
+  it('draws links through narrow horizontal, vertical and diagonal gaps', () => {
+    const bounds = { left: -100, top: -100, right: 1000, bottom: 1000 };
+    for (const point of [
+      { x: 243, y: 0 },
+      { x: 0, y: 179 },
+      { x: 242, y: 177 },
+    ]) {
+      const positions = new Map([
+        ['a', { x: 0, y: 0 }],
+        ['b', point],
+      ]);
+      expect(
+        connectorPath([{ from: 'a', to: 'b' }], positions, bounds)
+      ).not.toBe('');
+    }
+  });
+
+  it('suppresses links when card rectangles touch or overlap', () => {
+    const bounds = { left: -100, top: -100, right: 1000, bottom: 1000 };
+    for (const point of [
+      { x: 240, y: 0 },
+      { x: 0, y: 176 },
+      { x: 240, y: 176 },
+      { x: 239, y: 175 },
+    ]) {
+      const positions = new Map([
+        ['a', { x: 0, y: 0 }],
+        ['b', point],
+      ]);
+      expect(connectorPath([{ from: 'a', to: 'b' }], positions, bounds)).toBe(
+        ''
+      );
+    }
+  });
+
   const seed: BlockViewRow = {
     id: 'a',
     key: '0',

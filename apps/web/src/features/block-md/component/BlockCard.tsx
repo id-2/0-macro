@@ -1,7 +1,9 @@
 import { formatLocale, t } from '@app/lib/i18n';
+import { isMobile } from '@core/mobile/isMobile';
+import Info from '@icon/system/regular/info.svg';
 import Pencil from '@icon/system/regular/pencil.svg';
-import { Button, Card, TagDot } from '@ui';
-import { For, type JSX, Show } from 'solid-js';
+import { Button, Card, Dialog, Panel, TagDot } from '@ui';
+import { createSignal, For, type JSX, Show } from 'solid-js';
 import { BlockReferenceButton } from './BlockReferences';
 import type { OutlineBlock } from './block-outline';
 import type { BlockViewRow } from './block-views';
@@ -104,66 +106,147 @@ export function BlockCard(
     scrollDetails?: boolean;
   }
 ) {
+  const [details, setDetails] = createSignal(false);
+  let detailsButton: HTMLButtonElement | undefined;
   return (
-    <Card
-      variant="filled"
-      class="h-full gap-1 overflow-hidden p-2 not-touch:hover:border-edge-focus"
-    >
-      <div class="flex shrink-0 items-center gap-1">
-        {props.handle}
-        <div class="flex min-w-0 grow items-center gap-1 overflow-hidden">
-          <BlockTags tags={props.row.tags} />
-        </div>
-        <BlockReferenceButton row={props.row} onLocate={props.onLocate} />
-        <EditBlock row={props.row} onEdit={props.onEdit} />
-      </div>
-      <OpenBlock row={props.row} onOpen={props.onOpen} />
-      <Show
-        when={
-          Object.keys(props.row.fields).length ||
-          Object.keys(props.row.calculations ?? {}).length
-        }
+    <>
+      <Card
+        variant="filled"
+        class="h-full gap-1 overflow-hidden p-2 not-touch:hover:border-edge-focus"
       >
-        <div
-          class="mt-auto min-h-0 overflow-y-auto overscroll-contain px-2 pb-1 text-xs"
-          role={props.scrollDetails ? 'region' : undefined}
-          tabIndex={props.scrollDetails ? 0 : undefined}
-          aria-label={
-            props.scrollDetails ? t('markdownEditor.wsDetails') : undefined
+        <div class="flex shrink-0 items-center gap-1">
+          {props.handle}
+          <div class="flex min-w-0 grow items-center gap-1 overflow-hidden">
+            <BlockTags tags={props.row.tags} />
+          </div>
+          <BlockReferenceButton row={props.row} onLocate={props.onLocate} />
+          <Button
+            ref={detailsButton}
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t('markdownEditor.wsDetails')}
+            tooltip={t('markdownEditor.wsDetails')}
+            onClick={() => setDetails(true)}
+          >
+            <Info class="size-4 touch:size-5" />
+          </Button>
+          <EditBlock row={props.row} onEdit={props.onEdit} />
+        </div>
+        <OpenBlock row={props.row} onOpen={props.onOpen} />
+        <Show
+          when={
+            Object.keys(props.row.fields).length ||
+            Object.keys(props.row.calculations ?? {}).length
           }
         >
-          <dl class="flex flex-col gap-1">
-            <For each={Object.entries(props.row.calculations ?? {})}>
-              {([name, value]) => (
-                <div class="flex min-w-0 shrink-0 gap-2">
-                  <dt class="shrink-0 max-w-2/5 truncate text-ink-muted">
-                    ƒ {name}
-                  </dt>
-                  <dd dir="auto" class="truncate">
-                    {value == null
-                      ? '—'
-                      : value.toLocaleString(formatLocale(), {
-                          maximumSignificantDigits: 15,
-                        })}
-                  </dd>
-                </div>
-              )}
-            </For>
-            <For each={Object.keys(props.row.fields)}>
-              {(name) => (
-                <div class="flex min-w-0 shrink-0 gap-2">
-                  <dt class="shrink-0 max-w-2/5 truncate text-ink-muted">
-                    {name}
-                  </dt>
-                  <dd dir="auto" class="truncate">
-                    {displayField(props.row, name)}
-                  </dd>
-                </div>
-              )}
-            </For>
-          </dl>
-        </div>
-      </Show>
-    </Card>
+          <div
+            class="mt-auto min-h-0 overflow-y-auto overscroll-contain px-2 pb-1 text-xs"
+            role={props.scrollDetails ? 'region' : undefined}
+            tabIndex={props.scrollDetails ? 0 : undefined}
+            aria-label={
+              props.scrollDetails ? t('markdownEditor.wsDetails') : undefined
+            }
+          >
+            <dl class="flex flex-col gap-1">
+              <For each={Object.entries(props.row.calculations ?? {})}>
+                {([name, value]) => (
+                  <div class="flex min-w-0 shrink-0 gap-2">
+                    <dt class="shrink-0 max-w-2/5 truncate text-ink-muted">
+                      ƒ {name}
+                    </dt>
+                    <dd dir="auto" class="truncate">
+                      {value == null
+                        ? '—'
+                        : value.toLocaleString(formatLocale(), {
+                            maximumSignificantDigits: 15,
+                          })}
+                    </dd>
+                  </div>
+                )}
+              </For>
+              <For each={Object.keys(props.row.fields)}>
+                {(name) => (
+                  <div class="flex min-w-0 shrink-0 gap-2">
+                    <dt class="shrink-0 max-w-2/5 truncate text-ink-muted">
+                      {name}
+                    </dt>
+                    <dd dir="auto" class="truncate">
+                      {displayField(props.row, name)}
+                    </dd>
+                  </div>
+                )}
+              </For>
+            </dl>
+          </div>
+        </Show>
+      </Card>
+      <Dialog
+        open={details()}
+        onOpenChange={setDetails}
+        position="center"
+        class={isMobile() ? undefined : 'w-[min(40rem,90vw)]'}
+        layout={isMobile() ? undefined : 'flex'}
+        onCloseAutoFocus={(event) => {
+          if (detailsButton?.isConnected) {
+            event.preventDefault();
+            detailsButton.focus({ preventScroll: true });
+          }
+        }}
+      >
+        <Panel
+          depth={2}
+          class={isMobile() ? 'ph-no-capture' : 'ph-no-capture max-h-[85dvh]'}
+        >
+          <Panel.Header class="px-4">
+            <Dialog.Title>{t('markdownEditor.wsDetails')}</Dialog.Title>
+          </Panel.Header>
+          <Panel.Body scroll={!isMobile()} class="space-y-4 p-4 text-sm">
+            <p dir="auto" class="whitespace-pre-wrap wrap-anywhere">
+              {props.row.searchText ?? props.row.text}
+            </p>
+            <Show when={props.row.tags.length}>
+              <p dir="auto" class="wrap-anywhere">
+                {props.row.tags.join(', ')}
+              </p>
+            </Show>
+            <dl class="space-y-3">
+              <For each={Object.entries(props.row.calculations ?? {})}>
+                {([name, value]) => (
+                  <div>
+                    <dt dir="auto" class="font-medium wrap-anywhere">
+                      ƒ {name}
+                    </dt>
+                    <dd dir="auto" class="whitespace-pre-wrap wrap-anywhere">
+                      {value == null
+                        ? '—'
+                        : value.toLocaleString(formatLocale(), {
+                            maximumSignificantDigits: 15,
+                          })}
+                    </dd>
+                  </div>
+                )}
+              </For>
+              <For each={Object.keys(props.row.fields)}>
+                {(name) => (
+                  <div>
+                    <dt dir="auto" class="font-medium wrap-anywhere">
+                      {name}
+                    </dt>
+                    <dd dir="auto" class="whitespace-pre-wrap wrap-anywhere">
+                      {displayField(props.row, name)}
+                    </dd>
+                  </div>
+                )}
+              </For>
+            </dl>
+          </Panel.Body>
+          <Dialog.Footer class="justify-end px-4 py-3">
+            <Button variant="secondary" onClick={() => setDetails(false)}>
+              {t('common.close')}
+            </Button>
+          </Dialog.Footer>
+        </Panel>
+      </Dialog>
+    </>
   );
 }

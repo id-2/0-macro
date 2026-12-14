@@ -85,6 +85,8 @@ export class SyncEngine<S extends GenericRootSchema, D> {
   private readonly bindings: EngineBindings<S>;
   private readonly readonly: () => boolean;
   private readonly syncLock = new Mutex();
+  private pendingLocalWrites = 0;
+  private deliverAfterLocalWrite = false;
   private readonly health = CollaborationHealthTelemetry.sample();
   private unsubscribe?: () => void;
   private liveUnsubscribe?: () => void;
@@ -170,6 +172,7 @@ export class SyncEngine<S extends GenericRootSchema, D> {
 
     this._isRunning = true;
     this.lifecycleGeneration++;
+    this.deliverAfterLocalWrite = false;
     this.health?.start();
 
     this.liveUnsubscribe?.();
@@ -199,6 +202,7 @@ export class SyncEngine<S extends GenericRootSchema, D> {
   private stopSync() {
     this._isRunning = false;
     this.lifecycleGeneration++;
+    this.deliverAfterLocalWrite = false;
 
     this.unsubscribe?.();
     this.unsubscribe = undefined;
@@ -223,22 +227,41 @@ export class SyncEngine<S extends GenericRootSchema, D> {
   }
 
   public async syncStateToLoro(state: StateToSync<S>) {
-    if (!this._isRunning) return;
+    if (!this._isRunning || this.readonly()) return;
+    const generation = this.lifecycleGeneration;
+    this.pendingLocalWrites++;
 
     await this.syncLock.runExclusive(async () => {
-      // A builder runs here, under the lock remote updates also take, so the
-      // stored state it reads includes every earlier write and remote change.
-      const next =
-        typeof state === 'function'
-          ? state(this.loroManager.state?.state)
-          : state;
-      const syncResult = await this.loroManager.syncToLoro(next);
+      try {
+        if (!this.isActiveGeneration(generation) || this.readonly()) return;
+        // A builder runs here, under the lock remote updates also take, so the
+        // stored state it reads includes every earlier write and remote change.
+        const next =
+          typeof state === 'function'
+            ? state(this.loroManager.state?.state)
+            : state;
+        const syncResult = await this.loroManager.syncToLoro(next);
 
-      if (syncResult.isErr()) {
-        this.log('error', 'syncStateToLoro: failed, resetting engine', {
-          err: JSON.stringify(syncResult.error),
-        });
-        this.reset();
+        if (syncResult.isErr()) {
+          this.log('error', 'syncStateToLoro: failed, resetting engine', {
+            err: JSON.stringify(syncResult.error),
+          });
+          this.reset();
+        }
+      } finally {
+        this.pendingLocalWrites--;
+        // A queued save already appears in the editor. Deliver a remote
+        // projection only after those writes settle, including skipped or
+        // failed builders, so an older snapshot cannot erase it temporarily.
+        if (
+          this.pendingLocalWrites === 0 &&
+          this.deliverAfterLocalWrite &&
+          this.isActiveGeneration(generation)
+        ) {
+          this.deliverAfterLocalWrite = false;
+          const current = this.loroManager.state?.state;
+          if (current) this.bindings.onRemoteState(current);
+        }
       }
     });
   }
@@ -315,9 +338,17 @@ export class SyncEngine<S extends GenericRootSchema, D> {
 
     if (stateUpdate.metadata.direction === SyncDirection.TO_LORO) return;
     if (stateUpdate.metadata.tags?.includes(LoroStateTag.Initialize)) return;
-    this.syncLock.runExclusive(() =>
-      this.bindings.onRemoteState(stateUpdate.state)
-    );
+    const generation = this.lifecycleGeneration;
+    this.syncLock.runExclusive(() => {
+      if (!this.isActiveGeneration(generation)) return;
+      if (this.pendingLocalWrites > 0) {
+        this.deliverAfterLocalWrite = true;
+        return;
+      }
+      // A local write may have committed since this notification was queued.
+      const current = this.loroManager.state?.state;
+      if (current) this.bindings.onRemoteState(current);
+    });
   }
 
   public onLocalAwarenessChange() {

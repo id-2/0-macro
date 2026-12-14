@@ -30,7 +30,13 @@ export function BlockProperties(props: {
   const [names, setNames] = createSignal(data.tags.join(', '));
   const [fields, setFields] = createSignal(data.fields);
   const [remember, setRemember] = createSignal(false);
-  const [error, setError] = createSignal('');
+  const [error, setError] = createSignal<
+    | 'markdownEditor.wsChanged'
+    | 'markdownEditor.wsInvalid'
+    | 'markdownEditor.wsTagLimit'
+    | 'markdownEditor.wsFieldLimit'
+    | 'markdownEditor.wsTemplateLimit'
+  >();
   const [templateOverflow, setTemplateOverflow] = createSignal(false);
   let first: HTMLInputElement | undefined;
   onMount(() => first?.focus());
@@ -38,7 +44,7 @@ export function BlockProperties(props: {
   function applyTags(value: string) {
     const tags = splitTags(value);
     if (tags.length > Math.max(MAX_BLOCK_TAGS, data.tags.length)) {
-      setError(t('markdownEditor.wsTagLimit'));
+      setError('markdownEditor.wsTagLimit');
       return false;
     }
     const next = withTemplates({ tags, fields: fields() }, workspace.templates);
@@ -46,11 +52,11 @@ export function BlockProperties(props: {
       next.fields.length > Math.max(MAX_BLOCK_FIELDS, data.fields.length);
     setTemplateOverflow(overflow);
     if (overflow) {
-      setError(t('markdownEditor.wsFieldLimit'));
+      setError('markdownEditor.wsFieldLimit');
       return false;
     }
     setFields(next.fields);
-    setError('');
+    setError(undefined);
     return true;
   }
   function patch(index: number, values: Partial<Field>) {
@@ -62,16 +68,16 @@ export function BlockProperties(props: {
     if (templateOverflow() && !applyTags(names())) return;
     const tags = splitTags(names());
     if (tags.length > Math.max(MAX_BLOCK_TAGS, data.tags.length)) {
-      setError(t('markdownEditor.wsTagLimit'));
+      setError('markdownEditor.wsTagLimit');
       return;
     }
     const value = validateBlockData({ tags, fields: fields() }, data);
     if (!value || (remember() && !tags.length)) {
-      setError(t('markdownEditor.wsInvalid'));
+      setError('markdownEditor.wsInvalid');
       return;
     }
     if (remember() && value.fields.length > MAX_BLOCK_FIELDS) {
-      setError(t('markdownEditor.wsFieldLimit'));
+      setError('markdownEditor.wsFieldLimit');
       return;
     }
     if (
@@ -80,11 +86,10 @@ export function BlockProperties(props: {
       workspace.templates.length >= MAX_TAG_TEMPLATES &&
       !workspace.templates.some((template) => template.tag === tags[0])
     ) {
-      setError(t('markdownEditor.wsTemplateLimit'));
+      setError('markdownEditor.wsTemplateLimit');
       return;
     }
-    if (!props.onSave(value, remember()))
-      setError(t('markdownEditor.wsChanged'));
+    if (!props.onSave(value, remember())) setError('markdownEditor.wsChanged');
   }
   return (
     <Scroll>
@@ -249,9 +254,11 @@ export function BlockProperties(props: {
         </Checkbox>
         <p class="text-xs text-ink-muted">{t('markdownEditor.wsShared')}</p>
         <Show when={error()}>
-          <p class="text-sm text-failure-ink" role="alert">
-            {error()}
-          </p>
+          {(message) => (
+            <p class="text-sm text-failure-ink" role="alert">
+              {t(message())}
+            </p>
+          )}
         </Show>
         <div class="flex gap-2">
           <Button size="sm" onClick={save}>

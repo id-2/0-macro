@@ -405,6 +405,18 @@ focus the handle and use arrow keys. Zoom and filtering are local. The card
 position belongs to the block and is shared by all boards of this document.
 Card movement preserves the order in the text.
 
+Tables display fields in pages of 24 columns. **Previous fields** and **Next
+fields** expose the remaining columns; search, filtering, sorting and the
+stored schema still use all fields. Column paging is local and does not
+write to the document. Use a card's **Calculations and properties** button
+to read its complete text, tags, field names, values and calculation results,
+including when the compact card clips them or the document is read-only.
+
+Opening properties keeps the current view mounted underneath the form.
+Cancel and successful Save return keyboard focus to the invoking control,
+or an available workspace control if that result is no longer present.
+Pagination, board zoom and the underlying view's scroll state are retained.
+
 Choose **Save view** to share a named layout, including its search and
 filters. Select the tab to return to it. Update the tab explicitly or save
 a new one. Removing a view leaves its blocks intact. Readers may explore
@@ -425,6 +437,9 @@ who can read the document. It is independent of comment threads. Editors
 can edit it or confirm deletion for everyone. Deleting the block leaves a
 detached note. A changed or ambiguous phrase is flagged for review. Open
 the note to select a replacement phrase or choose **Entire block**.
+The source preview updates while the form is open without discarding the
+note body. A whitespace-only selection leaves the existing anchor intact;
+use **Entire block** to clear it explicitly.
 
 With room for both columns, notes align beside their passages. Choose the
 source in a note to return to the passage. In narrower panes find the same

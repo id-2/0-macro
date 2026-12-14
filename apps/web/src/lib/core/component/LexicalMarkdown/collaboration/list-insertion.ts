@@ -1,3 +1,4 @@
+import { deepEqual } from '@loro-mirror/core';
 import {
   type ContainerID,
   type Frontiers,
@@ -71,10 +72,15 @@ function singleInsertion(ops?: JsonOp['content'][]) {
 function listItemText(text: LoroText) {
   const leaf = text.parent();
   let item = leaf?.parent()?.parent();
+  const wrappers: string[] = [];
   while (item instanceof LoroMap) {
     const type = item.get('type');
     if (type !== 'link' && type !== 'autolink' && type !== 'comment-mark')
       break;
+    const data = item.get('$');
+    const id = data instanceof LoroMap ? data.get('id') : undefined;
+    if (typeof id !== 'string' || !id) return;
+    wrappers.push(id);
     item = item.parent()?.parent();
   }
   if (!(leaf instanceof LoroMap) || !(item instanceof LoroMap)) return;
@@ -87,7 +93,7 @@ function listItemText(text: LoroText) {
   const itemId = itemData.get('id');
   const leafId = leafData.get('id');
   if (typeof itemId !== 'string' || typeof leafId !== 'string') return;
-  return { itemId, leafId, leaf, listId: list.id };
+  return { itemId, leafId, leaf, listId: list.id, wrappers };
 }
 
 export type DisplacedText = {
@@ -147,6 +153,17 @@ function eligiblePair(history: ReplayWindow, entry: DisplacedText) {
     return;
   for (const key of ['format', 'style', 'mode', 'detail']) {
     if (original.leaf.get(key) !== moved.leaf.get(key)) return;
+  }
+  if (!deepEqual(original.wrappers, moved.wrappers)) return;
+  for (const id of original.wrappers) {
+    const before = history.before.get(id);
+    const after = history.after.get(id);
+    if (!before || !after) return;
+    // A moved label must keep its link/comment meaning. Use the snapshots
+    // before and after import: the move can also mutate the old wrapper.
+    const { children: _oldChildren, ...oldWrapper } = before;
+    const { children: _newChildren, ...newWrapper } = after;
+    if (!deepEqual(oldWrapper, newWrapper)) return;
   }
 
   return true;

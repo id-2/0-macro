@@ -1,9 +1,12 @@
+import { schema, SyncDirection } from '@loro-mirror/core';
 import { Telemetry } from '@rox-one/observability';
 import { LoroDoc } from 'loro-crdt';
+import { createRoot } from 'solid-js';
 import { err, ok, ResultAsync } from 'neverthrow';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createAwareness } from './awareness';
 import { SyncEngine } from './engine';
-import { LoroManagerError } from './manager';
+import { LoroManager, LoroManagerError, LoroStateTag } from './manager';
 import type { RawUpdate } from './shared';
 import { createNoopLiveSyncSource } from './source';
 import {
@@ -14,7 +17,7 @@ import {
   MockWALStore,
   makeTestWAL,
 } from './testing';
-import { WALSyncer } from './wal';
+import { InMemoryWALStore, WALSyncer } from './wal';
 
 const emptySnapshot = () => new LoroDoc().export({ mode: 'snapshot' });
 
@@ -597,5 +600,179 @@ describe('SyncEngine', () => {
     await Promise.resolve();
 
     expect(manager.importUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe('queued remote state delivery', () => {
+  const protocol = schema({
+    root: schema.LoroMap({
+      remote: schema.String({ required: false }),
+      first: schema.String({ required: false }),
+      second: schema.String({ required: false }),
+    }),
+  });
+
+  it.each([
+    { label: 'local then remote', before: 1, after: 0, mode: 'normal' },
+    { label: 'remote then local', before: 0, after: 1, mode: 'normal' },
+    { label: 'remote then two locals', before: 0, after: 2, mode: 'normal' },
+    { label: 'local, remote, local', before: 1, after: 1, mode: 'normal' },
+    { label: 'revoked queued write', before: 0, after: 1, mode: 'revoked' },
+    { label: 'throwing queued builder', before: 0, after: 1, mode: 'throw' },
+    {
+      label: 'failed write returns Err and resets',
+      before: 0,
+      after: 1,
+      mode: 'write error',
+    },
+    { label: 'owner stops after commit', before: 0, after: 1, mode: 'stop' },
+    { label: 'owner resets after commit', before: 0, after: 1, mode: 'reset' },
+    {
+      label: 'remote without a local write',
+      before: 0,
+      after: 0,
+      mode: 'normal',
+    },
+  ])('delivers current state for $label', async ({ before, after, mode }) => {
+    const seed = new LoroDoc();
+    seed.getMap('root').set('remote', 'initial');
+    seed.commit();
+    const manager = new LoroManager(protocol, {
+      documentId: 'delivery-test',
+      ownsTelemetry: false,
+    });
+    expect(
+      (
+        await manager.initializeFromSnapshot(seed.export({ mode: 'snapshot' }))
+      ).isOk()
+    ).toBe(true);
+    const peer = manager.doc.fork();
+    peer.getMap('root').set('remote', 'incoming');
+    peer.commit();
+    const resetDoc = new LoroDoc();
+    resetDoc.getMap('root').set('remote', 'reset');
+    resetDoc.commit();
+    const received: { root: Record<string, string | undefined> }[] = [];
+    const writes: Promise<void>[] = [];
+    const notified = Promise.withResolvers<void>();
+    const delivered = Promise.withResolvers<void>();
+    let seen = false;
+    let readonly = false;
+    let writeCount = 0;
+    let reset: Promise<void> | undefined;
+    const owner = createRoot((dispose) => {
+      const awareness = createAwareness(manager.peerIdStr, 'viewer', {
+        encode: (value: string) => value,
+        decode: (value: string) => value,
+      });
+      const live = createNoopLiveSyncSource('delivery-test');
+      if (mode === 'write error')
+        live.requestSnapshot = () =>
+          ResultAsync.fromSafePromise(
+            Promise.resolve(resetDoc.export({ mode: 'snapshot' }))
+          );
+      const wal = new WALSyncer(new InMemoryWALStore<Uint8Array>(), (updates) =>
+        live.pushUpdate(updates)
+      );
+      const engine = new SyncEngine({
+        loroManager: manager,
+        awareness,
+        syncs: { wal, live },
+        readonly: () => readonly,
+        bindings: {
+          onRemoteState: (state) => {
+            received.push(structuredClone(state));
+            delivered.resolve();
+          },
+        },
+      });
+      const save = () => {
+        const field = writeCount++ ? 'second' : 'first';
+        writes.push(
+          engine.syncStateToLoro((stored) => {
+            if (mode === 'throw') throw new Error('builder failed');
+            if (mode === 'write error') manager.doc.detach();
+            return { root: { ...stored?.root, [field]: 'saved' } };
+          })
+        );
+      };
+      const off = manager.onStateChange((update) => {
+        if (update.metadata.direction === SyncDirection.TO_LORO) {
+          if (mode === 'stop') engine.stop();
+          if (mode === 'reset' && !reset)
+            reset = engine.reset(() =>
+              ResultAsync.fromSafePromise(
+                Promise.resolve(resetDoc.export({ mode: 'snapshot' }))
+              )
+            );
+          engine.onStateUpdate(update);
+          return;
+        }
+        if (seen) {
+          engine.onStateUpdate(update);
+          return;
+        }
+        seen = true;
+        for (let i = 0; i < before; i++) save();
+        engine.onStateUpdate(update);
+        for (let i = 0; i < after; i++) save();
+        if (mode === 'revoked') readonly = true;
+        notified.resolve();
+      });
+      return { engine, wal, off, dispose };
+    });
+    try {
+      owner.engine.start();
+      expect(manager.importUpdate(peer.export({ mode: 'update' })).isOk()).toBe(
+        true
+      );
+      await notified.promise;
+      const settled = await Promise.allSettled(writes);
+      if (reset) await reset;
+      if (mode !== 'stop') await delivered.promise;
+      expect(
+        settled.filter((result) => result.status === 'rejected')
+      ).toHaveLength(mode === 'throw' ? 1 : 0);
+      const fields: Record<string, string> = {
+        remote: ['reset', 'write error'].includes(mode) ? 'reset' : 'incoming',
+      };
+      if (
+        !['revoked', 'throw', 'reset', 'write error'].includes(mode) &&
+        before + after > 0
+      )
+        fields.first = 'saved';
+      if (before + after > 1) fields.second = 'saved';
+      expect(manager.state?.state).toEqual({ root: fields });
+      expect(received).toEqual(mode === 'stop' ? [] : [{ root: fields }]);
+      // Ordinary local writes and ignored notifications never add deliveries.
+      readonly = false;
+      if (mode === 'stop') owner.engine.start();
+      const previousDeliveries = received.length;
+      await owner.engine.syncStateToLoro((stored) => stored ?? { root: {} });
+      const state = manager.state;
+      if (!state) throw new Error('Missing current state');
+      owner.engine.onStateUpdate({
+        ...state,
+        metadata: { direction: SyncDirection.TO_LORO },
+      });
+      owner.engine.onStateUpdate({
+        ...state,
+        metadata: {
+          direction: SyncDirection.FROM_LORO,
+          tags: [LoroStateTag.Initialize],
+        },
+      });
+      await Promise.resolve();
+      expect(received).toHaveLength(previousDeliveries);
+    } finally {
+      owner.off();
+      owner.engine.stop();
+      owner.wal.destroy();
+      owner.dispose();
+      manager.dispose();
+      peer.free();
+      seed.free();
+      resetDoc.free();
+    }
   });
 });

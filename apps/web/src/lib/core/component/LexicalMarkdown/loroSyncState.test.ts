@@ -30,6 +30,7 @@ import {
 } from 'lexical';
 import {
   LoroDoc,
+  LoroList,
   LoroMap,
   LoroMovableList,
   LoroText,
@@ -42,6 +43,7 @@ import {
   type RecoveredListEdit,
 } from './collaboration/list-edit-recovery';
 import { $reconcileLexicalState } from './collaboration/reconcile';
+import { $writeRecords, readRecords } from './collaboration/workspace-state';
 import { documentMetadataPlugin } from './plugins/document-metadata/documentMetadataPlugin';
 import { loroSyncState, recordChangedBlocks } from './utils';
 import { MARKDOWN_VERSION_COUNTER } from './version';
@@ -705,6 +707,11 @@ describe('concurrent list text recovery', () => {
     { change: 'undo emoji insertion', incoming: 'revised', notify: false },
     { change: 'undo other origin', incoming: 'draft', notify: true },
     {
+      change: 'other origin after acknowledgement',
+      incoming: 'draft!',
+      notify: true,
+    },
+    {
       change: 'undo mixed group after remount',
       incoming: 'drafX',
       notify: true,
@@ -775,10 +782,16 @@ describe('concurrent list text recovery', () => {
       second?.insert(5, '?');
       author.commit({ origin: 'to-loro' });
       await Promise.resolve();
-      if (change === 'undo one insertion' || change === 'undo other origin') {
+      if (change === 'other origin after acknowledgement')
+        mover.import(author.export({ mode: 'update' }));
+      if (
+        change === 'undo one insertion' ||
+        change === 'undo other origin' ||
+        change === 'other origin after acknowledgement'
+      ) {
         original.insert(6, '?');
         author.commit({
-          origin: change === 'undo other origin' ? 'maintenance' : 'to-loro',
+          origin: change === 'undo one insertion' ? 'to-loro' : 'maintenance',
         });
         await Promise.resolve();
       }
@@ -833,7 +846,11 @@ describe('concurrent list text recovery', () => {
       author.import(packet);
       await Promise.resolve();
       const local =
-        change === 'undo mixed group after remount' ? 'draft' : 'draft!';
+        change === 'undo mixed group after remount'
+          ? 'draft'
+          : change === 'other origin after acknowledgement'
+            ? 'draft!?'
+            : 'draft!';
       const expected = notify ? [{ local, incoming }] : [];
       if (second) expected.push({ local: 'other?', incoming: 'other' });
       expect(notices).toHaveLength(expected.length);
@@ -868,6 +885,11 @@ describe('replaying a local insertion in a moved list item', () => {
     'autolink',
     'comment-mark',
     'nested inline',
+    'changed link URL',
+    'changed comment IDs',
+    'changed wrapper ID',
+    'changed wrapper type',
+    'removed wrapper',
   ])('checks both histories and the live session for %s', async (scenario) => {
     const author = new LoroDoc();
     const lists = author
@@ -886,18 +908,30 @@ describe('replaying a local insertion in a moved list item', () => {
       item.set('type', 'listitem');
       item.setContainer('$', new LoroMap()).set('id', 'item');
       let parent = item;
+      const wrapped: LoroMap[] = [];
       const wrappers =
         scenario === 'nested inline'
           ? ['link', 'comment-mark']
-          : ['link', 'autolink', 'comment-mark'].filter(
-              (type) => type === scenario
-            );
+          : scenario === 'changed comment IDs'
+            ? ['comment-mark']
+            : scenario === 'changed link URL' ||
+                scenario === 'changed wrapper ID' ||
+                scenario === 'changed wrapper type' ||
+                (scenario === 'removed wrapper' && index === 0)
+              ? ['link']
+              : ['link', 'autolink', 'comment-mark'].filter(
+                  (type) => type === scenario
+                );
       for (const type of wrappers) {
         parent = parent
           .setContainer('children', new LoroMovableList())
           .insertContainer(0, new LoroMap());
         parent.set('type', type);
         parent.setContainer('$', new LoroMap()).set('id', type);
+        if (type === 'comment-mark')
+          parent.setContainer('ids', new LoroList()).insert(0, 'comment-1');
+        else parent.set('url', 'https://example.com/before');
+        wrapped.push(parent);
       }
       const leaf = parent
         .setContainer('children', new LoroMovableList())
@@ -906,7 +940,7 @@ describe('replaying a local insertion in a moved list item', () => {
       leaf.setContainer('$', new LoroMap()).set('id', 'leaf');
       const text = leaf.setContainer('text', new LoroText());
       text.insert(0, value);
-      return { leaf, text };
+      return { leaf, text, wrapped };
     }
     addList('left');
     addList('right');
@@ -948,6 +982,21 @@ describe('replaying a local insertion in a moved list item', () => {
       scenario === 'changed target' ? 'new' : 'A😀Z'
     );
     if (scenario === 'changed format') target.leaf.set('format', 1);
+    if (scenario === 'changed link URL')
+      target.wrapped[0].set('url', 'https://example.com/after');
+    if (scenario === 'changed comment IDs') {
+      const ids = target.wrapped[0].get('ids');
+      if (!(ids instanceof LoroList)) throw new Error('Missing comment IDs');
+      ids.delete(0, 1);
+      ids.insert(0, 'comment-2');
+    }
+    if (scenario === 'changed wrapper ID') {
+      const data = target.wrapped[0].get('$');
+      if (!(data instanceof LoroMap)) throw new Error('Missing wrapper ID');
+      data.set('id', 'other-link');
+    }
+    if (scenario === 'changed wrapper type')
+      target.wrapped[0].set('type', 'autolink');
     mover.commit();
     if (scenario === 'edited then reverted') {
       target.text.insert(0, 'x');
@@ -1033,4 +1082,168 @@ describe('replaying a local insertion in a moved list item', () => {
         : []
     );
   });
+});
+
+describe('independent workspace record writes', () => {
+  it.each([
+    {
+      label: 'head rename',
+      names: ['A', 'B'],
+      renamed: 'A',
+      edited: 'B',
+      removed: '',
+      equal: false,
+      boundary: false,
+      order: ['X', 'B'],
+    },
+    {
+      label: 'middle rename',
+      names: ['A', 'B', 'C'],
+      renamed: 'B',
+      edited: 'C',
+      removed: '',
+      equal: false,
+      boundary: false,
+      order: ['A', 'X', 'C'],
+    },
+    {
+      label: 'delete and rename',
+      names: ['A', 'B', 'C', 'D'],
+      renamed: 'C',
+      edited: 'D',
+      removed: 'A',
+      equal: false,
+      boundary: false,
+      order: ['B', 'X', 'D'],
+    },
+    {
+      label: 'head rename at a concurrent rank',
+      names: ['A', 'B'],
+      renamed: 'A',
+      edited: 'B',
+      removed: '',
+      equal: true,
+      boundary: false,
+      order: ['X', 'B'],
+    },
+    {
+      label: 'middle rename at a concurrent rank',
+      names: ['A', 'B', 'C'],
+      renamed: 'B',
+      edited: 'C',
+      removed: '',
+      equal: true,
+      boundary: false,
+      order: ['A', 'C', 'X'],
+    },
+    {
+      label: 'append at the integer boundary',
+      names: ['A', 'B'],
+      renamed: '',
+      edited: 'B',
+      removed: '',
+      equal: false,
+      boundary: true,
+      order: ['A', 'B', 'X'],
+    },
+  ])(
+    'preserves a concurrent $edited value during $label',
+    ({ names, renamed, edited, removed, equal, boundary, order }) => {
+      const base = new LoroDoc();
+      cleanups.push(() => base.free());
+      type Field = { name: string; type: 'text'; value: string };
+      function write(doc: LoroDoc, fields: Field[]) {
+        const editor = createEditor({
+          onError: (error) => {
+            throw error;
+          },
+        });
+        editor.update(() => $getRoot().append($createParagraphNode()), {
+          discrete: true,
+        });
+        const snapshot = editor.getEditorState().toJSON();
+        const before = doc.getMap('fields').toJSON();
+        snapshot.root.$ = before;
+        editor.setEditorState(editor.parseEditorState(snapshot));
+        editor.update(
+          () =>
+            $writeRecords(
+              $getRoot(),
+              'blockField',
+              fields,
+              (field) => field.name
+            ),
+          { discrete: true }
+        );
+        const after = editor.getEditorState().toJSON().root.$ ?? {};
+        for (const key of new Set([
+          ...Object.keys(before),
+          ...Object.keys(after),
+        ])) {
+          if (before[key] === after[key]) continue;
+          const value = after[key];
+          if (typeof value === 'string') doc.getMap('fields').set(key, value);
+          else if (value === undefined) doc.getMap('fields').delete(key);
+          else throw new Error('Invalid record value');
+        }
+        doc.commit();
+      }
+      const fields = names.map(
+        (name): Field => ({ name, type: 'text', value: 'old ' + name })
+      );
+      if (equal) {
+        // Real concurrent additions allocate the same rank independently.
+        const peers = fields.map(() => base.fork());
+        cleanups.push(...peers.map((peer) => () => peer.free()));
+        peers.forEach((peer, index) => write(peer, [fields[index]]));
+        for (const peer of peers) base.import(peer.export({ mode: 'update' }));
+      } else write(base, fields);
+      if (boundary) {
+        const key = 'blockField-' + encodeURIComponent(JSON.stringify(edited));
+        const raw = base.getMap('fields').get(key);
+        if (typeof raw !== 'string') throw new Error('Missing imported field');
+        const [, value] = JSON.parse(raw);
+        base
+          .getMap('fields')
+          .set(key, JSON.stringify([Number.MAX_SAFE_INTEGER, value]));
+        base.commit();
+      }
+      const rename = base.fork();
+      const edit = base.fork();
+      cleanups.push(
+        () => rename.free(),
+        () => edit.free()
+      );
+      rename.setPeerId('2');
+      edit.setPeerId('1');
+      const changedFields = fields
+        .filter((field) => field.name !== removed)
+        .map((field) =>
+          field.name === renamed ? { ...field, name: 'X' } : field
+        );
+      if (!renamed)
+        changedFields.push({ name: 'X', type: 'text', value: 'new X' });
+      write(rename, changedFields);
+      write(
+        edit,
+        fields.map((field) =>
+          field.name === edited ? { ...field, value: 'peer edit' } : field
+        )
+      );
+      const packet = rename.export({ mode: 'update' });
+      rename.import(edit.export({ mode: 'update' }));
+      edit.import(packet);
+      const expected = order.map((name) => {
+        const field = changedFields.find((field) => field.name === name);
+        if (!field) throw new Error('Missing expected field');
+        return { ...field, value: name === edited ? 'peer edit' : field.value };
+      });
+      expect(
+        readRecords(rename.getMap('fields').toJSON(), 'blockField')
+      ).toEqual(expected);
+      expect(readRecords(edit.getMap('fields').toJSON(), 'blockField')).toEqual(
+        expected
+      );
+    }
+  );
 });

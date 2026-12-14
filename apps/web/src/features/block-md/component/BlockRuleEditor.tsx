@@ -288,7 +288,7 @@ export function BlockRuleEditor(props: {
                 class="min-w-0 max-w-full rounded-md border border-edge-muted bg-surface px-2 py-1 text-sm grow basis-28"
                 aria-label={t('markdownEditor.rulesColumn')}
                 onChange={(e) => {
-                  const column = draftColumn(e.currentTarget.value);
+                  const column = e.currentTarget.value;
                   const op = condition().op;
                   patchCondition(i, {
                     column,
@@ -312,7 +312,7 @@ export function BlockRuleEditor(props: {
                   {(column) => (
                     <option
                       selected={column.key === condition().column}
-                      value={savedColumn(column.key)}
+                      value={column.key}
                     >
                       {column.label}
                     </option>

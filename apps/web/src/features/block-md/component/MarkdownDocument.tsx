@@ -321,8 +321,9 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
   const [expanded, setExpanded] = createSignal(false);
   const [planWidth, setPlanWidth] = createSignal<number>();
   const maxWidth = () => Math.floor((size.width ?? 0) / 2);
-  const paneWidth = () =>
-    Math.max(300, Math.min(planWidth() ?? 360, maxWidth()));
+  const clampWidth = (value: number) =>
+    Math.max(300, Math.min(value, maxWidth()));
+  const paneWidth = () => clampWidth(planWidth() ?? 360);
   const canWrite = () =>
     documentSource().type === 'sync' &&
     permissions.canEdit() &&
@@ -440,8 +441,10 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
                   const parent = event.currentTarget.parentElement;
                   if (parent)
                     setPlanWidth(
-                      Math.round(
-                        event.clientX - parent.getBoundingClientRect().left
+                      clampWidth(
+                        Math.round(
+                          event.clientX - parent.getBoundingClientRect().left
+                        )
                       )
                     );
                 }}
@@ -452,7 +455,9 @@ export function MarkdownDocumentContent(props: MarkdownDocumentContentProps) {
                   event.preventDefault();
                   event.stopPropagation();
                   setPlanWidth(
-                    paneWidth() + (event.key === 'ArrowLeft' ? -24 : 24)
+                    clampWidth(
+                      paneWidth() + (event.key === 'ArrowLeft' ? -24 : 24)
+                    )
                   );
                 }}
               />

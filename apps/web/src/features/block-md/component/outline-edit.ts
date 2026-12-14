@@ -155,11 +155,27 @@ function $applyChange(change: Change) {
     return false;
   if (change.type === 'first') {
     const root = $getRoot();
-    if (root.getChildren().some((n) => !$isParagraphNode(n) || !n.isEmpty()))
+    if (
+      root
+        .getChildren()
+        .some(
+          (node) =>
+            !$isParagraphNode(node) ||
+            node
+              .getChildren()
+              .some(
+                (child) =>
+                  !$isTextNode(child) ||
+                  !child.isSimpleText() ||
+                  child.getTextContent().trim() !== ''
+              )
+        )
+    )
       return false;
     const first = root.getFirstChild();
     const paragraph = $isParagraphNode(first) ? first : $createParagraphNode();
     if (!first) root.append(paragraph);
+    paragraph.clear();
     paragraph.append($createTextNode(change.text));
     return true;
   }

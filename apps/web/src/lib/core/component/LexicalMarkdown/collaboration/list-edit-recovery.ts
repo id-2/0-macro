@@ -99,7 +99,11 @@ export function observeListEdits(
       if (!authored && !historic) {
         // An untracked local edit can also be undone; its deletion must
         // never cancel the accounting for an earlier authored insertion.
-        if (prior) prior.inserted = undefined;
+        if (prior) {
+          prior.id = event.target;
+          prior.version = batch.to;
+          prior.inserted = undefined;
+        }
         continue;
       }
       // Count only a known history of our own insertions, in the UTF-16

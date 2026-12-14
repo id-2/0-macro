@@ -124,26 +124,58 @@ export function $writeRecords<T>(
   entries: T[],
   name: (item: T) => string
 ) {
-  // Position and content share one register. Closing a gap after deletion
-  // would write the old content of every following record over remote edits.
-  // Leave those positions alone, appending only new or reordered records.
+  // Position and content share one register. Keep every existing position:
+  // moving an unchanged record would also publish its stale value. New keys
+  // may reuse a released slot or precede the first record; otherwise append.
+  // Reordering existing keys requires a separate ordering contract.
   const previous = orderedRecords(node.exportJSON().$ ?? {}, group);
   if (!previous) return;
   const positions = new Map(previous.map(({ key, index }) => [key, index]));
+  const next = entries.map((value) => ({
+    key: group + '-' + encodeURIComponent(JSON.stringify(name(value))),
+    value,
+  }));
+  const names = new Set(next.map(({ key }) => key));
+  // A rename replaces a key in place. Reuse its vacated position instead
+  // of pushing unchanged following records (and their stale values) back.
+  const available = previous.filter(({ key }) => !names.has(key));
   let last = previous.at(-1)?.index ?? -1;
   const records: { key: string; index: number; value: T }[] = [];
-  for (const value of entries) {
-    const key = group + '-' + encodeURIComponent(JSON.stringify(name(value)));
-    const record = { key, index: positions.get(key) ?? ++last, value };
-    const prior = records.at(-1);
-    if (prior && compareRecords(prior, record) > 0) record.index = ++last;
-    records.push(record);
+  for (const [offset, { key, value }] of next.entries()) {
+    let index = positions.get(key);
+    if (index === undefined) {
+      const prior = records.at(-1);
+      const following = next
+        .slice(offset + 1)
+        .find((entry) => positions.has(entry.key));
+      const after = following && {
+        key: following.key,
+        index: positions.get(following.key)!,
+      };
+      const released = available.findIndex((slot) => {
+        const candidate = { key, index: slot.index };
+        return (
+          (!prior || compareRecords(prior, candidate) < 0) &&
+          (!after || compareRecords(candidate, after) < 0)
+        );
+      });
+      if (released >= 0) index = available.splice(released, 1)[0].index;
+      else if (!prior && after && Number.isSafeInteger(after.index - 1))
+        index = after.index - 1;
+      else {
+        // No released slot fits here. Append the new key instead of
+        // rewriting an unchanged peer's content to move it.
+        last = Math.min(Number.MAX_SAFE_INTEGER, last + 1);
+        index = last;
+      }
+    }
+    records.push({ key, index, value });
   }
   const bag: Bag = {};
-  // An imported position can already be at Number.MAX_SAFE_INTEGER.
-  const compact = !Number.isSafeInteger(last);
-  records.forEach(({ key, index, value }, offset) => {
-    bag[key] = JSON.stringify([compact ? offset : index, value]);
+  // At the integer boundary, stable key order breaks ties. Never compact
+  // existing records: their values may have changed on another replica.
+  records.forEach(({ key, index, value }) => {
+    bag[key] = JSON.stringify([index, value]);
   });
   $replaceGroup(node, group, bag);
 }

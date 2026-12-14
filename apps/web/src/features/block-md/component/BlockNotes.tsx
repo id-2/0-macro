@@ -72,13 +72,21 @@ function NoteForm(
   props: NoteProps & { before?: BlockNote; onDone: (saved: boolean) => void }
 ) {
   const { editor, row, before } = props;
-  const source = editor.getEditorState().read(() => $noteSource(row));
+  const [source, setSource] = createSignal(
+    editor.getEditorState().read(() => $noteSource(row))
+  );
+  onCleanup(
+    editor.registerUpdateListener(({ editorState }) => {
+      setSource(editorState.read(() => $noteSource(row)));
+    })
+  );
   const [body, setBody] = createSignal(before?.body ?? '');
   const [target, setTarget] = createSignal(before?.anchor);
   const [error, setError] = createSignal(false);
   const phrase = () => {
     const value = target();
-    if (source && value) return locatePhrase(source, value)?.phrase;
+    const text = source();
+    if (text && value) return locatePhrase(text, value)?.phrase;
   };
   const save = () => {
     if (!row.id || !body().trim() || (target() && !phrase())) return;
@@ -105,18 +113,25 @@ function NoteForm(
         if (event.key === 'Escape' && !event.isComposing) props.onDone(false);
       }}
     >
-      <Show when={source}>
-        <TextField value={source} readOnly>
+      <Show when={source()}>
+        <TextField value={source()} readOnly>
           <TextField.Label>{t('markdownEditor.noteTarget')}</TextField.Label>
           <TextField.TextArea
             rows={3}
             class="select-text"
             onSelect={(event) => {
               const box = event.currentTarget;
-              if (box.selectionStart !== box.selectionEnd)
-                setTarget(
-                  noteAnchor(box.value, box.selectionStart, box.selectionEnd)
+              if (box.selectionStart !== box.selectionEnd) {
+                const anchor = noteAnchor(
+                  box.value,
+                  box.selectionStart,
+                  box.selectionEnd
                 );
+                if (anchor) {
+                  setTarget(anchor);
+                  setError(false);
+                }
+              }
             }}
           />
         </TextField>
@@ -129,7 +144,10 @@ function NoteForm(
           <Button
             variant="ghost"
             size="sm"
-            onClick={() => setTarget(undefined)}
+            onClick={() => {
+              setTarget(undefined);
+              setError(false);
+            }}
           >
             {t('markdownEditor.noteAll')}
           </Button>

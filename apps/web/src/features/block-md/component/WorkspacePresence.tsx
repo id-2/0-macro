@@ -54,10 +54,10 @@ export function WorkspacePresence(props: { editor: LexicalEditor }) {
           {label()}
         </span>
         <Show when={connected() && peers().people}>
-          {t('markdownEditor.wsPeople')} {peers().people}
+          {t('markdownEditor.wsPeople', { count: peers().people })}
         </Show>
         <Show when={connected() && peers().agents}>
-          {t('markdownEditor.wsAgents')} {peers().agents}
+          {t('markdownEditor.wsAgents', { count: peers().agents })}
         </Show>
       </div>
     </Show>

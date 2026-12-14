@@ -62,7 +62,7 @@ export function ListEditRecovery(props: {
       <Show when={edits().length > 0}>
         <aside
           aria-label={t('markdownEditor.recoveryTitle')}
-          class="ph-no-capture absolute inset-x-3 bottom-3 z-10 mx-auto max-h-[55%] max-w-lg overflow-y-auto overscroll-contain rounded-lg border border-alert/30 bg-surface p-3 text-sm text-ink shadow-md touch:mb-(--mobile-content-inset-bottom) print:hidden"
+          class="ph-no-capture menu-surface absolute inset-x-3 bottom-3 z-10 mx-auto max-h-[55%] max-w-lg overflow-y-auto overscroll-contain p-3 text-sm touch:mb-(--mobile-content-inset-bottom) print:hidden"
         >
           <p class="font-medium">{t('markdownEditor.recoveryTitle')}</p>
           <p class="mt-1 text-ink-muted">{t('markdownEditor.recoveryHint')}</p>

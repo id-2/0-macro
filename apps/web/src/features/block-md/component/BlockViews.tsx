@@ -313,6 +313,7 @@ function BlockTable(
 }
 
 const PAGE_SIZE = 90;
+const FIELD_PAGE_SIZE = 24;
 
 export function BlockViews(props: ViewProps) {
   let section!: HTMLElement;
@@ -399,6 +400,15 @@ export function BlockViews(props: ViewProps) {
   const tags = createMemo(() =>
     Array.from(new Set(props.rows.flatMap((row) => row.tags)))
   );
+  const [fieldPage, setFieldPage] = createSignal(0);
+  const fieldStart = () =>
+    Math.min(
+      fieldPage(),
+      Math.floor(Math.max(0, fields().length - 1) / FIELD_PAGE_SIZE)
+    ) * FIELD_PAGE_SIZE;
+  const visibleFields = createMemo(() =>
+    fields().slice(fieldStart(), fieldStart() + FIELD_PAGE_SIZE)
+  );
   return (
     <section
       ref={section}
@@ -426,6 +436,37 @@ export function BlockViews(props: ViewProps) {
           fields={fields()}
           tags={tags()}
         />
+        <Show
+          when={
+            props.config.layout === 'table' && fields().length > FIELD_PAGE_SIZE
+          }
+        >
+          <div class="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-edge-muted px-3 py-2 text-xs">
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={fieldStart() === 0}
+              onClick={() => setFieldPage(fieldStart() / FIELD_PAGE_SIZE - 1)}
+            >
+              {t('markdownEditor.viewPreviousFields')}
+            </Button>
+            <span role="status" class="tabular-nums">
+              {t('markdownEditor.viewFieldPage', {
+                start: fieldStart() + 1,
+                end: Math.min(fieldStart() + FIELD_PAGE_SIZE, fields().length),
+                total: fields().length,
+              })}
+            </span>
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={fieldStart() + FIELD_PAGE_SIZE >= fields().length}
+              onClick={() => setFieldPage(fieldStart() / FIELD_PAGE_SIZE + 1)}
+            >
+              {t('markdownEditor.viewNextFields')}
+            </Button>
+          </div>
+        </Show>
         <Switch>
           <Match when={!projection().visible.length}>
             <div
@@ -502,7 +543,7 @@ export function BlockViews(props: ViewProps) {
                       <BlockTable
                         rows={page().get(group) ?? []}
                         formulas={formulas()}
-                        fields={fields()}
+                        fields={visibleFields()}
                         onOpen={props.onOpen}
                         onEdit={props.onEdit}
                       />
