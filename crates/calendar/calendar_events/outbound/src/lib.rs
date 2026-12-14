@@ -21,6 +21,9 @@ pub mod pg;
 /// PostgreSQL facts for team-calendar sharing.
 #[cfg(feature = "postgres")]
 pub mod pg_team;
+/// Built-in Rox calendar provider adapter.
+#[cfg(feature = "postgres")]
+pub mod rox_provider;
 /// SQS calendar reminder dispatch queue.
 #[cfg(feature = "dispatch-sqs")]
 pub mod sqs_dispatch_queue;

@@ -87,7 +87,18 @@ impl CalendarSyncHealthReader for PgCalendarRepository {
         .map_err(report)?;
 
         let mut health = CalendarSyncHealth::default();
+        let now = Utc::now();
         for row in rows {
+            if row.provider == "rox" {
+                if let Some(calendar_id) = row.calendar_id {
+                    health.calendars.push(CalendarFreshness {
+                        calendar_id,
+                        refresh_due_at: Some(now),
+                        failure: None,
+                    });
+                }
+                continue;
+            }
             let Some(calendar_id) = row.calendar_id else {
                 if !row.account_synced {
                     health.unlisted_inboxes.push(row.email_link_id);
