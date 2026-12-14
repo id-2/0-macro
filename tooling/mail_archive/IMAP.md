@@ -56,7 +56,7 @@ several names deliberately creates multiple destination memberships. Override
 names are literal destination paths. With explicit `--folder`
 selection, provider-specific hierarchy separators are not inferred.
 Destination paths use the same rules as the transfer plan: no empty, `.` or `..`
-segments, control characters, or components longer than 200 UTF-8 bytes. Invalid
+segments, ASCII control characters below U+0020, or components longer than 200 UTF-8 bytes. Invalid
 paths are rejected before capturing any source messages or creating a snapshot.
 The mapping may mention only selected folders and cannot change during retry.
 Discovery is repeated on retry; a changed selectable-folder set or hierarchy

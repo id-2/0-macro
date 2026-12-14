@@ -128,11 +128,11 @@ def credentials(path):
     return token
 
 
-class Client:
-    def __init__(
-        self, session_url, auth_file, account_id, *, allow_loopback_http=False
-    ):
-        self.origin = origin(session_url)
+class HttpTransport:
+    """Bounded authenticated requests pinned to one explicitly chosen origin."""
+
+    def __init__(self, root_url, authorization, *, allow_loopback_http=False):
+        self.origin = origin(root_url)
         if self.origin[0] == "http":
             try:
                 local = ipaddress.ip_address(self.origin[1]).is_loopback
@@ -140,47 +140,21 @@ class Client:
                 local = False
             if not allow_loopback_http or not local:
                 raise TransferError("https_required")
-        self.auth = credentials(auth_file)
+        self.auth = authorization
         handlers = [NoRedirect()]
         if self.origin[0] == "http":
             # Explicit test traffic must stay on loopback even when the shell
             # supplies HTTP_PROXY without a corresponding NO_PROXY exemption.
             handlers.append(urllib.request.ProxyHandler({}))
         self.opener = urllib.request.build_opener(*handlers)
-        self.account_id = account_id
+        if (
+            not isinstance(authorization, str)
+            or not authorization.isascii()
+            or any(ord(c) < 32 or ord(c) == 127 for c in authorization)
+        ):
+            raise TransferError("invalid_credentials")
         self.trace_id = uuid.uuid4().hex
         self.events = []
-        self.session_url = session_url
-        self.session = self.request("GET", session_url, discovery=True)
-        accounts = self.session.get("accounts")
-        capabilities = self.session.get("capabilities", {})
-        if not isinstance(accounts, dict) or not isinstance(capabilities, dict):
-            raise TransferError("invalid_session_response")
-        core = capabilities.get(CORE, {})
-        if not isinstance(core, dict):
-            raise TransferError("invalid_session_response")
-        self.upload_limit = core.get("maxSizeUpload")
-        if self.upload_limit is not None and (
-            type(self.upload_limit) is not int or self.upload_limit < 0
-        ):
-            raise TransferError("invalid_session_response")
-        account = accounts.get(account_id)
-        if not isinstance(account, dict) or account.get("isReadOnly") is not False:
-            raise TransferError("account_not_writable")
-        account_capabilities = account.get("accountCapabilities", {})
-        if not isinstance(account_capabilities, dict):
-            raise TransferError("invalid_session_response")
-        if MAIL not in account_capabilities:
-            raise TransferError("mail_capability_missing")
-        if not isinstance(account_capabilities[MAIL], dict):
-            raise TransferError("invalid_session_response")
-        for key in ("apiUrl", "uploadUrl", "downloadUrl"):
-            url = self.session.get(key)
-            if not isinstance(url, str) or origin(url) != self.origin:
-                raise TransferError("endpoint_origin_changed")
-        self.endpoints = {
-            key: self.session[key] for key in ("apiUrl", "uploadUrl", "downloadUrl")
-        }
 
     def request(
         self,
@@ -199,7 +173,7 @@ class Client:
             "download"
             if binary
             else "upload"
-            if mime == "message/rfc822"
+            if mime in ("message/rfc822", "application/octet-stream")
             else method.lower()
         )
         try:
@@ -259,6 +233,47 @@ class Client:
                     "duration_ms": round((time.monotonic() - started) * 1000),
                 }
             )
+
+
+class Client(HttpTransport):
+    def __init__(
+        self, session_url, auth_file, account_id, *, allow_loopback_http=False
+    ):
+        super().__init__(
+            session_url, credentials(auth_file), allow_loopback_http=allow_loopback_http
+        )
+        self.account_id = account_id
+        self.session_url = session_url
+        self.session = self.request("GET", session_url, discovery=True)
+        accounts = self.session.get("accounts")
+        capabilities = self.session.get("capabilities", {})
+        if not isinstance(accounts, dict) or not isinstance(capabilities, dict):
+            raise TransferError("invalid_session_response")
+        core = capabilities.get(CORE, {})
+        if not isinstance(core, dict):
+            raise TransferError("invalid_session_response")
+        self.upload_limit = core.get("maxSizeUpload")
+        if self.upload_limit is not None and (
+            type(self.upload_limit) is not int or self.upload_limit < 0
+        ):
+            raise TransferError("invalid_session_response")
+        account = accounts.get(account_id)
+        if not isinstance(account, dict) or account.get("isReadOnly") is not False:
+            raise TransferError("account_not_writable")
+        account_capabilities = account.get("accountCapabilities", {})
+        if not isinstance(account_capabilities, dict):
+            raise TransferError("invalid_session_response")
+        if MAIL not in account_capabilities:
+            raise TransferError("mail_capability_missing")
+        if not isinstance(account_capabilities[MAIL], dict):
+            raise TransferError("invalid_session_response")
+        for key in ("apiUrl", "uploadUrl", "downloadUrl"):
+            url = self.session.get(key)
+            if not isinstance(url, str) or origin(url) != self.origin:
+                raise TransferError("endpoint_origin_changed")
+        self.endpoints = {
+            key: self.session[key] for key in ("apiUrl", "uploadUrl", "downloadUrl")
+        }
 
     def call(self, name, args):
         tag = uuid.uuid4().hex

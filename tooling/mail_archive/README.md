@@ -116,3 +116,9 @@ the full line and does not count toward the message-size limit.
 True
 
 ```
+
+The verified archive can also be imported into the application's ordinary mail
+view with `rox_import.py`. See [TRANSFER.md](TRANSFER.md#read-the-archive-in-the-application)
+for the owner-session requirement, supported metadata, bounded batches and
+independent original-byte verification. This path needs the historical import
+API; it does not provision a mail host or configure incoming mail routing.

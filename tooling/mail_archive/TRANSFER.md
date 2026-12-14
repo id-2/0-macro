@@ -1,4 +1,11 @@
-# Deliver a verified archive to a JMAP account
+# Deliver a verified archive to a mail account
+
+Two explicit destinations are available. `transfer.py` delivers to a JMAP
+account. `rox_import.py` delivers to the application's historical import API,
+so imported messages can be read in its normal mail view. Choose one destination
+for an occurrence; these commands do not reconcile two independently imported
+copies. The application API must be deployed separately before the second path
+can be used. Neither command provisions a mailbox or changes mail routing.
 
 Use Python 3.12+ on Linux or macOS and a private working directory. The target
 is an account the operator owns or is authorized to migrate. The command uses
@@ -193,7 +200,8 @@ invalid_date
 ```
 
 The source-completeness field must be an explicitly empty list. A missing or
-incorrectly typed value is rejected before destination discovery or writing.
+incorrectly typed value is rejected before folder reads or destination writes.
+The CLI has already authenticated and read the JMAP session at this point.
 
 ```pycon
 >>> import archive
@@ -238,5 +246,165 @@ True
 ... except TransferError as error:
 ...     print(error)
 invalid_import_response
+
+```
+
+## Read the archive in the application
+
+The historical import API accepts at most 1,000 occurrences, 2 GiB total and
+32 MiB per message per job. Use separate, explicitly reviewed archive batches
+for larger sources. A job preserves exact RFC 822 bytes and decoded attachments,
+the received date to PostgreSQL microsecond precision, read/starred flags,
+and source folder paths as provenance. Finer source date precision is refused
+before an API write, while the original MIME header stays untouched.
+It creates read-only history in All Mail. Source folders do not become a new
+folder tree; draft, sent, deleted and custom keywords are not applied. The plan
+lists those keywords in `unapplied_keywords`, and keeps the source metadata.
+
+Create and review an offline plan. No target discovery or authentication occurs
+during this command. `--api` is the email service base URL; deployments that
+mount the service behind a gateway may require a path prefix.
+
+```sh
+python3 tooling/mail_archive/rox_import.py plan ./archive.db ./rox-plan.json \
+  --api https://mail-api.example.invalid \
+  --mailbox 00000000-0000-4000-8000-000000000001 \
+  --mapping ./snapshot/.source.json
+```
+
+The target must already be an owned first-party mail link. This command does
+not create the link or provision a mail host. An EML-only archive may omit the
+mapping; an absent Date then requires `--fallback-date`. An IMAP capture, mboxrd
+archive or decrypted Proton export uses the same validated archive input as
+the JMAP path above. Proton metadata must still be explicitly mapped.
+
+Put a valid personal session JWT in a private regular file containing exactly
+`{"bearer":"<personal-session-jwt>"}`. The API refuses account API keys, scoped
+program tokens, managers and internal callers. Never put this value into the
+command line, plan, repository or report. Renew an expired session in the
+normal sign-in flow and replace only the private credential file.
+
+```sh
+python3 tooling/mail_archive/rox_import.py apply ./archive.db ./rox-plan.json \
+  --credentials ./session.json
+python3 tooling/mail_archive/rox_import.py verify ./archive.db ./rox-plan.json \
+  --credentials ./session.json
+```
+
+The server owns the durable journal. Reuse the same plan after a crash or lost
+reply; do not generate another UUID for a retry. `apply` starts a planned job,
+continues a running one, and verifies committed occurrences. A paused job
+requires the explicit `resume` command. `pause` and `cancel` use the same
+archive, plan and credential arguments. Cancellation retains accepted mail;
+it never performs a destructive rollback. A completed occurrence that the user
+subsequently deleted is reported as `deleted_after_import`, never recreated.
+
+Verification downloads each original through the normal
+`/email/messages/{id}/eml` endpoint and compares its byte count and SHA-256.
+Exit 0 means every planned original was independently read back; exit 2 means
+the report contains pending, failed, deleted or mismatching occurrences.
+Original byte verification includes the encoded attachment bytes; it does not
+replace a server-side test of decoded attachment delivery. No command runs a
+mail-arrival, notification, calendar, CRM or agent operation. Search and live
+cache projection of historical messages are separate integration work.
+
+### Executable client regressions
+
+These cases exercise the client against a small contract double, not a running
+application service. The separate Stalwart fixture still checks real JMAP I/O.
+
+```pycon
+>>> import copy, uuid
+>>> import rox_import
+>>> from tempfile import TemporaryDirectory
+>>> from pathlib import Path
+>>> folder = TemporaryDirectory()
+>>> root = Path(folder.name)
+>>> source = root / "source"
+>>> source.mkdir()
+>>> raw = b"From: sender@example.invalid\r\nTo: reader@example.invalid\r\nDate: Tue, 01 Jan 2019 12:00:00 +0000\r\nSubject: Archive\r\n\r\nOriginal bytes.\r\n"
+>>> _ = (source / "one.eml").write_bytes(raw)
+>>> _ = (source / "two.eml").write_bytes(raw)
+>>> _ = archive.ingest(source, root / "archive.db", "fixture")
+>>> result = rox_import.plan(root / "archive.db", root / "plan.json", "https://mail-api.example.invalid", "00000000-0000-4000-8000-000000000001")
+>>> result["planned"], uuid.UUID(result["job"]).version
+(2, 7)
+>>> saved = rox_import.load_plan(root / "plan.json", root / "archive.db")
+>>> len({entry["key"] for entry in saved["manifest"]["entries"]})
+2
+>>> len({entry["sha256"] for entry in saved["manifest"]["entries"]})
+1
+>>> class Target:
+...     def __init__(self, value):
+...         self.base = value["api"]
+...         self.manifest = value["manifest"]
+...         self.state = {**copy.deepcopy(self.manifest), "state": "planned", "entries": [{"entry": copy.deepcopy(entry), "state": "pending", "deleted": False} for entry in self.manifest["entries"]]}
+...         self.puts = 0
+...         self.lose_reply = True
+...         self.bytes = raw
+...     def job(self, manifest):
+...         return copy.deepcopy(self.state)
+...     def control(self, manifest, action):
+...         self.state["state"] = {"start": "running", "pause": "paused", "resume": "running", "cancel": "cancelled"}[action]
+...         return self.job(manifest)
+...     def request(self, method, url, body=None, **options):
+...         if method == "POST":
+...             return self.job(self.manifest)
+...         if method == "GET":
+...             return self.bytes
+...         item = next(item for item in self.state["entries"] if url.endswith("/" + item["entry"]["key"]))
+...         self.puts += 1
+...         item.update(state="imported", message_id=str(uuid.uuid4()), thread_id=str(uuid.uuid4()))
+...         if all(item["state"] == "imported" for item in self.state["entries"]):
+...             self.state["state"] = "completed"
+...         if self.lose_reply:
+...             self.lose_reply = False
+...             raise TransferError("transport_failed")
+...         return self.job(self.manifest)
+>>> target = Target(saved)
+>>> rox_import.execute(root / "archive.db", saved, target)["counts"]
+{'verified': 2}
+>>> target.puts
+2
+>>> rox_import.execute(root / "archive.db", saved, target)["counts"], target.puts
+({'verified': 2}, 2)
+>>> target.state["entries"][0]["deleted"] = True
+>>> rox_import.execute(root / "archive.db", saved, target)["counts"], target.puts
+({'deleted_after_import': 1, 'verified': 1}, 2)
+>>> target.bytes = b"changed"
+>>> rox_import.execute(root / "archive.db", saved, target, verify_only=True)["counts"]
+{'deleted_after_import': 1, 'source_mismatch': 1}
+>>> target = Target(saved)
+>>> _ = target.control(saved["manifest"], "pause")
+>>> try:
+...     rox_import.execute(root / "archive.db", saved, target)
+... except TransferError as error:
+...     print(error)
+import_paused_use_resume
+>>> target.puts
+0
+>>> rox_import.execute(root / "archive.db", saved, target, resume=True)["ok"]
+True
+>>> malformed = copy.deepcopy(target.state)
+>>> malformed["entries"][0]["entry"]["size"] += 1
+>>> try:
+...     rox_import.receipt(malformed, saved["manifest"])
+... except TransferError as error:
+...     print(error)
+manifest_changed
+>>> fractional = copy.deepcopy(saved["manifest"])
+>>> fractional["entries"][0]["received_at"] = "2019-01-01T12:00:00.12Z"
+>>> server = copy.deepcopy(target.state)
+>>> server["entries"][0]["entry"]["received_at"] = "2019-01-01T12:00:00.120Z"
+>>> len(rox_import.receipt(server, fractional))
+2
+>>> finer = copy.deepcopy(saved["source_rows"])
+>>> finer[0]["receivedAt"] = "2019-01-01T12:00:00.1234567Z"
+>>> try:
+...     rox_import.manifest_from_rows(finer, saved["manifest"]["target_link_id"], saved["manifest"]["id"], saved["manifest"]["fallback_received_at"])
+... except TransferError as error:
+...     print(error)
+unsupported_date_precision
+>>> folder.cleanup()
 
 ```

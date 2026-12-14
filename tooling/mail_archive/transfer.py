@@ -58,9 +58,7 @@ def utc(value):
         if date.tzinfo is None:
             raise ValueError()
         normalized = (
-            date.astimezone(UTC)
-            .isoformat(timespec="seconds")
-            .removesuffix("+00:00")
+            date.astimezone(UTC).isoformat(timespec="seconds").removesuffix("+00:00")
         )
     except (ValueError, OverflowError):
         raise TransferError("invalid_date") from None
@@ -152,7 +150,8 @@ def inventory(db):
     return rows
 
 
-def make_plan(db, client, output, mapping=None, fallback_date=None):
+def source_rows(db, mapping=None, fallback_date=None):
+    """Validate archive occurrences and explicit metadata before a target write."""
     rows = inventory(db)
     mapped = {}
     if mapping:
@@ -169,8 +168,6 @@ def make_plan(db, client, output, mapping=None, fallback_date=None):
             raise TransferError("mapping_inventory_mismatch")
         if any(not isinstance(v, dict) for v in mapped.values()):
             raise TransferError("invalid_mapping_entry")
-    plan_id = uuid.uuid4().hex
-    folders = set()
     with closing(archive.connect(db, False)) as conn:
         for row in rows:
             raw, meta = conn.execute(
@@ -196,11 +193,19 @@ def make_plan(db, client, output, mapping=None, fallback_date=None):
                     for k in ("source_ref", "source_flags")
                     if k in item_mapping
                 }
-            row["marker"] = "rox-import-" + archive.key(plan_id, row["key"])[:32]
-            row["keywords"][row["marker"]] = True
-            for folder in row["mailboxes"]:
-                parts = folder.split("/")
-                folders.update("/".join(parts[:i]) for i in range(1, len(parts) + 1))
+    return rows
+
+
+def make_plan(db, client, output, mapping=None, fallback_date=None):
+    rows = source_rows(db, mapping, fallback_date)
+    plan_id = uuid.uuid4().hex
+    folders = set()
+    for row in rows:
+        row["marker"] = "rox-import-" + archive.key(plan_id, row["key"])[:32]
+        row["keywords"][row["marker"]] = True
+        for folder in row["mailboxes"]:
+            parts = folder.split("/")
+            folders.update("/".join(parts[:i]) for i in range(1, len(parts) + 1))
     # A unique parent prevents a plan from modifying pre-existing folder rules.
     root_name = "Imported-" + plan_id[:12]
     existing = client.mailboxes()
@@ -464,7 +469,9 @@ def transfer_one(client, row, raw, folders, journal, verify_only):
             },
         )
         created = response_entry(response, "created", "mail", "invalid_import_response")
-        rejected = response_entry(response, "notCreated", "mail", "invalid_import_response")
+        rejected = response_entry(
+            response, "notCreated", "mail", "invalid_import_response"
+        )
         if (
             isinstance(created, dict)
             and isinstance(created.get("id"), str)
