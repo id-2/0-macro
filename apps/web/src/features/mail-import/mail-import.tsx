@@ -125,6 +125,11 @@ function MailImportForAccount(props: { account: QueryAccount }) {
       jobs={history.jobs()}
       historyLoading={history.loading()}
       historyFailed={history.failed()}
+      historyFetching={history.fetching()}
+      historyPaused={history.paused()}
+      historyHasMore={history.hasMore()}
+      historyLoadingMore={history.loadingMore()}
+      historyLoadMoreFailed={history.loadMoreFailed()}
       onSelectFiles={(files, target) =>
         act('prepare', () => flow.select(files, target))
       }
@@ -141,6 +146,7 @@ function MailImportForAccount(props: { account: QueryAccount }) {
       }
       onOpenJob={(id) => act('open', () => flow.dispatch({ t: 'open', id }))}
       onRefreshHistory={history.refresh}
+      onLoadMoreHistory={history.loadMore}
       onOpenThread={(id) => {
         closeSettings();
         navigate(`/app/mail/${encodeURIComponent(id)}`);

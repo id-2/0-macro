@@ -475,6 +475,24 @@ mod historical_import {
                 .total,
             2
         );
+        for state in ["pending", "failed"] {
+            let projection = Uuid::now_v7();
+            for (message_id, thread_id) in [(Some(projection), None), (None, Some(projection))] {
+                let error = sqlx::query!(
+                    "UPDATE email_import_items SET state = $3,message_id = $4,thread_id = $5 WHERE job_id = $1 AND key = $2",
+                    input.id, "first", state, message_id, thread_id,
+                )
+                .execute(&pool)
+                .await
+                .expect_err("a pending or failed receipt must not store half an ID pair");
+                assert_eq!(
+                    error
+                        .as_database_error()
+                        .and_then(|error| error.constraint()),
+                    Some("email_import_items_projection_ids_paired")
+                );
+            }
+        }
         let mut changed = input.clone();
         changed.entries[0].filename = "changed.eml".into();
         assert!(matches!(
@@ -887,8 +905,9 @@ mod historical_import {
             tracing::callsite::rebuild_interest_cache();
             let read = async {
                 if list {
-                    ImportRepository::list(&repo, &owner)
+                    ImportRepository::list(&repo, &owner, None)
                         .await?
+                        .items
                         .into_iter()
                         .find(|job| job.id == input.id)
                         .ok_or(ImportError::NotFound)
@@ -927,6 +946,79 @@ mod historical_import {
             assert_eq!(current.state, ImportState::Completed);
             assert_eq!((current.counts.pending, current.counts.failed), (0, 2));
         }
+
+        // Reuse the owned inbox for tied creation dates, hidden raw pages, and
+        // an unfinished job that lies beyond the first twenty jobs.
+        sqlx::query!(
+            "DELETE FROM email_import_jobs WHERE target_link_id = $1",
+            target
+        )
+        .execute(&pool)
+        .await?;
+        let hidden_target = Uuid::now_v7();
+        sqlx::query!(r#"INSERT INTO email_links (id,rox_id,fusionauth_user_id,email_address,provider,is_sync_active,is_primary)
+            VALUES ($1,$2,'fa-user-1','hidden-archive@example.invalid','ROX',false,false)"#, hidden_target, owner.as_ref()).execute(&pool).await?;
+        let mut ids = Vec::new();
+        for ordinal in 0..21 {
+            let mut input = manifest(if ordinal == 0 { target } else { hidden_target });
+            input.id = Uuid::from_u128(0x0190_0000_0000_7000_8000_0000_0000_0000 + ordinal);
+            ImportRepository::create(&repo, &owner, &input).await?;
+            if ordinal != 0 {
+                repo.control(&owner, input.id, ImportAction::Cancel).await?;
+            }
+            ids.push(input.id);
+        }
+        let created = Utc.with_ymd_and_hms(2020, 1, 1, 0, 0, 0).unwrap();
+        sqlx::query!(
+            "UPDATE email_import_jobs SET created_at = $1 WHERE owner_id = $2",
+            created,
+            owner.as_ref()
+        )
+        .execute(&pool)
+        .await?;
+        let first = ImportRepository::list(&repo, &owner, None).await?;
+        assert_eq!(
+            first.items.iter().map(|job| job.id).collect::<Vec<_>>(),
+            ids[1..].iter().rev().copied().collect::<Vec<_>>()
+        );
+        let cursor = first
+            .next_cursor
+            .ok_or_else(|| anyhow::anyhow!("missing older page"))?;
+        assert_eq!((cursor.created_at, cursor.id), (created, ids[1]));
+        let older = ImportRepository::list(&repo, &owner, Some(&cursor)).await?;
+        assert_eq!(older.items.len(), 1);
+        assert_eq!(
+            (older.items[0].id, older.items[0].state),
+            (ids[0], ImportState::Planned)
+        );
+        assert!(older.next_cursor.is_none());
+
+        sqlx::query!(
+            "UPDATE email_links SET disconnect_requested_at = now() WHERE id = $1",
+            hidden_target
+        )
+        .execute(&pool)
+        .await?;
+        let hidden = ImportRepository::list(&repo, &owner, None).await?;
+        assert!(hidden.items.is_empty());
+        assert_eq!(hidden.next_cursor.as_ref(), Some(&cursor));
+        let older = ImportRepository::list(&repo, &owner, hidden.next_cursor.as_ref()).await?;
+        assert_eq!(older.items.len(), 1);
+        assert_eq!(older.items[0].id, ids[0]);
+        assert!(older.next_cursor.is_none());
+        let stranger = RoxUserIdStr::try_from_email("stranger@example.invalid")?;
+        for position in [None, Some(&cursor)] {
+            let foreign = ImportRepository::list(&repo, &stranger, position).await?;
+            assert!(foreign.items.is_empty());
+            assert!(foreign.next_cursor.is_none());
+        }
+        sqlx::query!("DELETE FROM email_import_jobs WHERE id = $1", cursor.id)
+            .execute(&pool)
+            .await?;
+        let after_deletion = ImportRepository::list(&repo, &owner, Some(&cursor)).await?;
+        assert_eq!(after_deletion.items.len(), 1);
+        assert_eq!(after_deletion.items[0].id, ids[0]);
+        assert!(after_deletion.next_cursor.is_none());
         Ok(())
     }
 

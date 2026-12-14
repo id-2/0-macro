@@ -344,6 +344,13 @@ mod historical_import {
         let mut json = serde_json::to_value(&input).unwrap();
         json["entries"][0]["received_at"] = serde_json::json!("2020-01-01T00:00:00.0000000001Z");
         assert!(serde_json::from_value::<CreateImport>(json).is_err());
+        assert!(
+            serde_json::from_value::<ImportCursor>(serde_json::json!({
+                "id": input.id,
+                "created_at": "2020-01-01T00:00:00.0000000001Z"
+            }))
+            .is_err()
+        );
         for value in [
             "2020-01-01T00:00:00.1234567Z",
             "2020-01-01T00:00:00.12345678Z",
@@ -354,6 +361,13 @@ mod historical_import {
                 validate_manifest(&input),
                 Err(ImportError::Invalid(_))
             ));
+            assert!(
+                serde_json::from_value::<ImportCursor>(serde_json::json!({
+                    "id": input.id,
+                    "created_at": value
+                }))
+                .is_err()
+            );
         }
         input.entries[0].received_at = None;
         input.fallback_received_at = "2020-01-01T00:00:00.000000001Z".parse().unwrap();
@@ -403,7 +417,8 @@ mod historical_import {
         async fn list(
             &self,
             _: &rox_user_id::user_id::RoxUserIdStr<'static>,
-        ) -> Result<Vec<ImportJob>, ImportError> {
+            _: Option<&ImportCursor>,
+        ) -> Result<ImportPage, ImportError> {
             Err(ImportError::Infrastructure)
         }
         async fn get(

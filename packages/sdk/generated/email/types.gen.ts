@@ -228,15 +228,15 @@ export type ApiDraftInput = {
      */
     body_html?: string | null;
     /**
-     * Macro body format.
-     */
-    body_rox?: string | null;
-    /**
      * The body written as Markdown, rendered into the HTML and plain-text
      * parts before it is stored, the way a confirmed send renders its body.
      * Leave `body_text`, `body_html` and `body_rox` out with it.
      */
     body_markdown?: string | null;
+    /**
+     * Macro body format.
+     */
+    body_rox?: string | null;
     /**
      * Plain text body, stored and sent verbatim: Markdown in it goes out as
      * typed.
@@ -395,8 +395,8 @@ export type ApiMessage = {
     attachments_forwarded: Array<ApiAttachmentForwarded>;
     bcc: Array<ApiContactInfo>;
     body_html_sanitized?: string | null;
-    body_rox?: string | null;
     body_replyless?: string | null;
+    body_rox?: string | null;
     body_text?: string | null;
     calendar_invitations?: Array<CalendarInvitation>;
     cc: Array<ApiContactInfo>;
@@ -1747,6 +1747,9 @@ export type ImportEntry = {
     size: number;
 };
 
+/**
+ * A bounded error code, never a provider response or message body.
+ */
 export type ImportErrorResponse = {
     code: string;
     message: string;
@@ -1980,9 +1983,9 @@ export type Link = {
     email_address: string;
     fusionauth_user_id: string;
     /**
-     * Whether Macro holds calendar data for this inbox. Drives the turn-off
+     * Whether Rox holds calendar data for this inbox. Drives the turn-off
      * control on its own, so removing that data never depends on the recorded
-     * scopes still matching the set Macro requests today — a set that changes
+     * scopes still matching the set Rox requests today — a set that changes
      * as the integration narrows, stranding data behind a capability check
      * that no longer recognizes an older grant.
      */
@@ -1996,7 +1999,6 @@ export type Link = {
     is_own: boolean;
     is_primary: boolean;
     is_sync_active: boolean;
-    rox_id: string;
     mailbox_issue?: null | MailboxIssue;
     /**
      * Whether the link's Google grant is missing the calendar scope. True for
@@ -2020,6 +2022,7 @@ export type Link = {
      * in the background. It leaves the list once that finishes.
      */
     removing: boolean;
+    rox_id: string;
     settings: Settings;
     /**
      * Reports `INACTIVE` while the inbox is being removed: clients released
@@ -2068,6 +2071,10 @@ export type ListEmailFiltersResponse = {
 
 export type ListImportsResponse = {
     jobs: Array<ImportJob>;
+    /**
+     * Continue even when this page contains no currently accessible inboxes.
+     */
+    next_cursor?: string | null;
 };
 
 /**
@@ -2992,7 +2999,7 @@ export type UpsertScheduledResponse = {
     send_time: string;
 };
 
-export type UserProvider = 'GMAIL' | 'OUTLOOK' | 'IMAP' | 'ROX';
+export type UserProvider = 'GMAIL' | 'OUTLOOK' | 'ROX' | 'IMAP';
 
 export type Value = unknown;
 
@@ -4240,11 +4247,17 @@ export type DeleteEmailFilterResponse = DeleteEmailFilterResponses[keyof DeleteE
 export type ListMailImportsData = {
     body?: never;
     path?: never;
-    query?: never;
+    query?: {
+        /**
+         * Opaque continuation from the previous response. Omit for the newest page.
+         */
+        cursor?: string;
+    };
     url: '/email/imports';
 };
 
 export type ListMailImportsErrors = {
+    400: ImportErrorResponse;
     /**
      * A signed-in user session is required
      */

@@ -5,15 +5,19 @@ import type {
   MailImportJob,
 } from '@app/features/mail-import/core/mail-import';
 import { createMailImportFlow } from '@app/features/mail-import/primitives/import-flow';
+import { mailImportKeys } from '@app/features/mail-import/queries/keys';
+import { createMailImportHistory } from '@app/features/mail-import/queries/mail-import-history';
 import {
   toMailImportJob,
   toMailImportRequest,
+  updateMailImportHistory,
 } from '@app/features/mail-import/queries/mail-import-source';
 import type {
   ImportJob,
   ListImportsResponse,
 } from '@service-email/generated/schemas';
-import { type Result, ResultAsync } from 'neverthrow';
+import { QueryClient } from '@tanstack/solid-query';
+import { ok, type Result, ResultAsync } from 'neverthrow';
 import '../../../src/index.css';
 import { useViewShell, ViewShell } from '@app/components/view-shell';
 import { SettingsSearchTarget } from '@app/features/settings/components/settings-search-target';
@@ -31,8 +35,7 @@ import { applyTheme } from '@app/features/theme/utils/themeUtils';
 import type { SettingsTab } from '@core/constant/SettingsState';
 import { SETTINGS_TAB_GROUPS } from '@core/constant/settingsTabsConfig';
 import { isTouchDevice } from '@core/mobile/isTouchDevice';
-import { fireAndForget } from '@core/util/fireAndForget';
-import { createMemo, createSignal, onMount, Show } from 'solid-js';
+import { createMemo, createSignal, onCleanup, Show } from 'solid-js';
 import { render } from 'solid-js/web';
 
 const GROUPS = SETTINGS_TAB_GROUPS.map((group) => ({
@@ -51,9 +54,13 @@ function SettingsNavigationBar() {
 
 /** The actual panel/controller with an explicit HTTP test boundary, not an app auth replacement. */
 function MailImportFixture() {
-  const [jobs, setJobs] = createSignal<MailImportJob[]>([]);
-  const [loading, setLoading] = createSignal(true);
-  const [failed, setFailed] = createSignal(false);
+  const account = { userId: 'fixture-account', session: 1 };
+  const queryClient = new QueryClient();
+  queryClient.mount();
+  onCleanup(() => {
+    queryClient.unmount();
+    queryClient.clear();
+  });
   const [opened, setOpened] = createSignal('');
   const loadReceipt = async (
     path: string,
@@ -63,8 +70,13 @@ function MailImportFixture() {
     if (!response.ok) throw new Error('HTTP boundary rejected request');
     return response.json();
   };
-  const loadHistory = async (): Promise<ListImportsResponse> => {
-    const response = await fetch('/email/imports');
+  const loadHistory = async (
+    signal: AbortSignal,
+    cursor?: string
+  ): Promise<ListImportsResponse> => {
+    const url = new URL('/email/imports', window.location.origin);
+    if (cursor !== undefined) url.searchParams.set('cursor', cursor);
+    const response = await fetch(url, { signal });
     if (!response.ok) throw new Error('History unavailable');
     return response.json();
   };
@@ -76,14 +88,15 @@ function MailImportFixture() {
       loadReceipt(path, init),
       () => 'request-failed' as const
     );
-    return response.map((wire) => {
-      const job = toMailImportJob(wire);
-      setJobs((current) => [
-        job,
-        ...current.filter((old) => old.id !== job.id),
-      ]);
-      return job;
-    });
+    if (response.isErr()) return response;
+    const job = toMailImportJob(response.value);
+    await updateMailImportHistory(
+      queryClient,
+      mailImportKeys.historyPages(account.userId, account.session).queryKey,
+      job,
+      () => true
+    );
+    return ok(job);
   };
   const source: MailImportSource = {
     create: (plan, signal) =>
@@ -110,18 +123,14 @@ function MailImportFixture() {
       }),
   };
   const flow = createMailImportFlow(source, () => true);
-  const refresh = async () => {
-    setLoading(true);
-    const result = await ResultAsync.fromPromise(
-      loadHistory(),
-      () => 'request-failed' as const
-    );
-    setLoading(false);
-    setFailed(result.isErr());
-    if (result.isOk()) setJobs(result.value.jobs.map(toMailImportJob));
-  };
-  onMount(() => {
-    fireAndForget(refresh(), 'mail-import-fixture');
+  const history = createMailImportHistory({
+    account,
+    client: {
+      listMailImports: async (signal, cursor) =>
+        ok(await loadHistory(signal, cursor)),
+    },
+    queryClient,
+    assertAccount: () => {},
   });
   return (
     <SettingsPage title="Email">
@@ -130,9 +139,14 @@ function MailImportFixture() {
         inboxes={[{ id: 'archive-inbox', address: 'archive@example.test' }]}
         inboxStatus="ready"
         onRefreshInboxes={() => {}}
-        jobs={jobs()}
-        historyLoading={loading()}
-        historyFailed={failed()}
+        jobs={history.jobs()}
+        historyLoading={history.loading()}
+        historyFailed={history.failed()}
+        historyFetching={history.fetching()}
+        historyPaused={history.paused()}
+        historyHasMore={history.hasMore()}
+        historyLoadingMore={history.loadingMore()}
+        historyLoadMoreFailed={history.loadMoreFailed()}
         onSelectFiles={flow.select}
         onConfirm={() => flow.dispatch({ t: 'confirm' })}
         onPause={() => flow.dispatch({ t: 'control', action: 'pause' })}
@@ -140,9 +154,8 @@ function MailImportFixture() {
         onReset={() => flow.dispatch({ t: 'reset' })}
         onRetryPlan={() => flow.dispatch({ t: 'retry-plan' })}
         onOpenJob={(id) => flow.dispatch({ t: 'open', id })}
-        onRefreshHistory={() => {
-          fireAndForget(refresh(), 'mail-import-fixture');
-        }}
+        onRefreshHistory={history.refresh}
+        onLoadMoreHistory={history.loadMore}
         onOpenThread={(id) => setOpened(`/app/mail/${encodeURIComponent(id)}`)}
       />
       <Show when={opened()}>

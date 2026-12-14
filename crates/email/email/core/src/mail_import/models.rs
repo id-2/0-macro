@@ -1,5 +1,6 @@
 //! Transport-independent, authoritative schema for historical mail imports.
 use chrono::{DateTime, Utc};
+use pagination_types::Paginated;
 use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use utoipa::ToSchema;
 use uuid::Uuid;
@@ -104,6 +105,18 @@ pub struct ImportJob {
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
+
+/// Position in the owner's immutable creation order, never an access grant.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ImportCursor {
+    #[serde(deserialize_with = "received_date")]
+    pub created_at: DateTime<Utc>,
+    pub id: Uuid,
+}
+
+/// A bounded scan can return no accessible jobs and still have a continuation.
+pub type ImportPage = Paginated<ImportJob, ImportCursor>;
 
 // Validate before Chrono parses: it otherwise accepts extra fractional digits
 // and discards those beyond nanoseconds before the domain can inspect them.

@@ -5,7 +5,10 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ImportJob } from './importJob';
+import type { ListImportsResponseNextCursor } from './listImportsResponseNextCursor';
 
 export interface ListImportsResponse {
   jobs: ImportJob[];
+  /** Continue even when this page contains no currently accessible inboxes. */
+  next_cursor?: ListImportsResponseNextCursor;
 }

@@ -79,6 +79,7 @@ import type {
   ListImportsResponse,
   ListLabelsResponse,
   ListLinksResponse,
+  ListMailImportsParams,
   MailboxOperation,
   MailboxSettingsOperation,
   MailExpectation,
@@ -3097,11 +3098,16 @@ export const deleteEmailFilter = async (
 };
 
 /**
- * @summary List the caller's recent historical imports, including interrupted uploads.
+ * @summary Scan one bounded page of the caller's historical imports, newest first.
  */
 export type listMailImportsResponse200 = {
   data: ListImportsResponse;
   status: 200;
+};
+
+export type listMailImportsResponse400 = {
+  data: ImportErrorResponse;
+  status: 400;
 };
 
 export type listMailImportsResponse401 = {
@@ -3123,6 +3129,7 @@ export type listMailImportsResponseSuccess = listMailImportsResponse200 & {
   headers: Headers;
 };
 export type listMailImportsResponseError = (
+  | listMailImportsResponse400
   | listMailImportsResponse401
   | listMailImportsResponse403
   | listMailImportsResponse503
@@ -3134,14 +3141,27 @@ export type listMailImportsResponse =
   | listMailImportsResponseSuccess
   | listMailImportsResponseError;
 
-export const getListMailImportsUrl = () => {
-  return `/email/imports`;
+export const getListMailImportsUrl = (params?: ListMailImportsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/email/imports?${stringifiedParams}`
+    : `/email/imports`;
 };
 
 export const listMailImports = async (
+  params?: ListMailImportsParams,
   options?: RequestInit
 ): Promise<listMailImportsResponse> => {
-  const res = await fetch(getListMailImportsUrl(), {
+  const res = await fetch(getListMailImportsUrl(params), {
     ...options,
     method: 'GET',
   });

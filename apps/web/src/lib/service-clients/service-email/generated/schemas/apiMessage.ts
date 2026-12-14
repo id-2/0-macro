@@ -39,8 +39,8 @@ export interface ApiMessage {
   attachments_forwarded: ApiAttachmentForwarded[];
   bcc: ApiContactInfo[];
   body_html_sanitized?: ApiMessageBodyHtmlSanitized;
-  body_rox?: ApiMessageBodyRox;
   body_replyless?: ApiMessageBodyReplyless;
+  body_rox?: ApiMessageBodyRox;
   body_text?: ApiMessageBodyText;
   calendar_invitations?: CalendarInvitation[];
   cc: ApiContactInfo[];

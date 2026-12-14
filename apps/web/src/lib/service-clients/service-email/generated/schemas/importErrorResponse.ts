@@ -5,6 +5,9 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * A bounded error code, never a provider response or message body.
+ */
 export interface ImportErrorResponse {
   code: string;
   message: string;

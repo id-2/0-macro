@@ -257,17 +257,78 @@ impl ImportRepository for EmailPgRepo {
         Ok(result)
     }
 
-    async fn list(&self, actor: &RoxUserIdStr<'static>) -> Result<Vec<ImportJob>, ImportError> {
+    async fn list(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        cursor: Option<&ImportCursor>,
+    ) -> Result<ImportPage, ImportError> {
         let mut tx = begin_read(&self.pool).await?;
-        let rows = sqlx::query_as!(JobRow, r#"
-            SELECT j.id,j.owner_id,j.target_link_id,j.manifest,j.state,j.created_at,j.updated_at
-            FROM email_import_jobs j JOIN email_links l ON l.id = j.target_link_id
-            WHERE j.owner_id = $1 AND l.rox_id = $1 AND l.provider = 'ROX' AND l.disconnect_requested_at IS NULL AND l.deleting_at IS NULL
-            ORDER BY j.created_at DESC,j.id DESC LIMIT $2
-        "#, actor.as_ref(), IMPORT_LIST_LIMIT).fetch_all(&mut *tx).await.map_err(database)?;
-        let result = assemble(&mut tx, rows).await?;
+        // Bound the owner scan before checking current inbox access. Otherwise
+        // many removing inboxes could make a short page scan the whole history.
+        let mut rows = sqlx::query!(
+            r#"
+            WITH page AS MATERIALIZED (
+                SELECT id,owner_id,target_link_id,manifest,state,created_at,updated_at
+                FROM email_import_jobs
+                WHERE owner_id = $1 AND (created_at,id) < (
+                    COALESCE($2::timestamptz,'infinity'::timestamptz),
+                    COALESCE($3::uuid,'ffffffff-ffff-ffff-ffff-ffffffffffff'::uuid)
+                )
+                ORDER BY created_at DESC,id DESC LIMIT $4
+            )
+            SELECT page.id AS "id!",page.owner_id AS "owner_id!",
+                page.target_link_id AS "target_link_id!",page.manifest AS "manifest!",
+                page.state AS "state!",page.created_at AS "created_at!",
+                page.updated_at AS "updated_at!",COALESCE(l.eligible,false) AS "eligible!"
+            FROM page
+            LEFT JOIN LATERAL (
+                SELECT rox_id = $1 AND provider = 'ROX'
+                    AND disconnect_requested_at IS NULL AND deleting_at IS NULL AS eligible
+                FROM email_links WHERE id = page.target_link_id OFFSET 0
+            ) l ON true
+            ORDER BY page.created_at DESC,page.id DESC
+            "#,
+            actor.as_ref(),
+            cursor.map(|cursor| cursor.created_at),
+            cursor.map(|cursor| cursor.id),
+            IMPORT_LIST_LIMIT + 1,
+        )
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(database)?;
+        let limit = usize::try_from(IMPORT_LIST_LIMIT).map_err(infrastructure)?;
+        let more = rows.len() > limit;
+        rows.truncate(limit);
+        // The boundary belongs to the raw owner page, including hidden inboxes.
+        // It never grants access and remains usable after its job is deleted.
+        let next_cursor = if more {
+            rows.last().map(|row| ImportCursor {
+                created_at: row.created_at,
+                id: row.id,
+            })
+        } else {
+            None
+        };
+        let jobs: Vec<_> = rows
+            .into_iter()
+            .filter(|row| row.eligible)
+            .map(|row| JobRow {
+                id: row.id,
+                owner_id: row.owner_id,
+                target_link_id: row.target_link_id,
+                manifest: row.manifest,
+                state: row.state,
+                created_at: row.created_at,
+                updated_at: row.updated_at,
+            })
+            .collect();
+        let result = if jobs.is_empty() {
+            Vec::new()
+        } else {
+            assemble(&mut tx, jobs).await?
+        };
         tx.commit().await.map_err(database)?;
-        Ok(result)
+        Ok(ImportPage::from_parts(result, next_cursor))
     }
 
     async fn get(&self, actor: &RoxUserIdStr<'static>, id: Uuid) -> Result<ImportJob, ImportError> {

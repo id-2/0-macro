@@ -241,7 +241,7 @@ for (const width of [390, 1280]) {
         await route.fulfill({
           json:
             path === '/email/imports' && request.method() === 'GET'
-              ? { jobs: job ? [job] : [] }
+              ? { jobs: job ? [job] : [], next_cursor: null }
               : job,
         });
       });
@@ -375,6 +375,178 @@ for (const width of [390, 1280]) {
       await testInfo.attach('browser-console-errors', {
         body: JSON.stringify(consoleErrors, null, 2),
         contentType: 'application/json',
+      });
+      expect(pageErrors).toEqual([]);
+    });
+
+    test(`finds and reopens an unfinished import beyond an empty page and a retry (${width}px)`, async ({
+      page,
+    }, testInfo) => {
+      const pageErrors: string[] = [];
+      page.on('pageerror', (error) => pageErrors.push(error.message));
+      const content = Buffer.from(
+        'From: sender@example.test\r\nTo: archive@example.test\r\nSubject: Historical\r\n\r\nA pending message.'
+      );
+      const unfinished: ImportJob = {
+        id: 'older-import',
+        target_link_id: 'archive-inbox',
+        state: 'paused',
+        created_at: '2026-10-01T12:00:00Z',
+        updated_at: '2026-10-01T12:00:00Z',
+        fallback_received_at: '2026-10-01T12:00:00Z',
+        entries: [
+          {
+            entry: {
+              key: 'pending-message',
+              filename: 'historical.eml',
+              sha256: createHash('sha256').update(content).digest('hex'),
+              size: content.length,
+              is_read: true,
+              is_starred: false,
+            },
+            state: 'pending',
+            deleted: false,
+          },
+        ],
+        counts: {
+          pending: 1,
+          imported: 0,
+          failed: 0,
+          total: 1,
+          total_bytes: content.length,
+          imported_bytes: 0,
+        },
+      };
+      const recent: ImportJob = {
+        ...unfinished,
+        id: 'recent-import',
+        state: 'completed',
+        created_at: '2026-12-14T12:00:00Z',
+        updated_at: '2026-12-14T12:00:00Z',
+        entries: [
+          {
+            ...unfinished.entries[0],
+            state: 'imported',
+            message_id: 'recent-message',
+            thread_id: 'recent-thread',
+          },
+        ],
+        counts: {
+          ...unfinished.counts,
+          pending: 0,
+          imported: 1,
+          imported_bytes: content.length,
+        },
+      };
+      let failOlderPage = true;
+      const writes: string[] = [];
+      await page.route('**/email/imports**', async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        if (request.method() !== 'GET') {
+          writes.push(request.method());
+          await route.fulfill({ status: 405 });
+          return;
+        }
+        if (url.pathname === '/email/imports/older-import') {
+          await route.fulfill({ json: unfinished });
+          return;
+        }
+        if (url.pathname !== '/email/imports') {
+          await route.fulfill({ status: 404 });
+          return;
+        }
+        const cursor = url.searchParams.get('cursor');
+        if (cursor === null) {
+          await route.fulfill({
+            json: { jobs: [recent], next_cursor: 'empty-page' },
+          });
+          return;
+        }
+        if (cursor === 'empty-page') {
+          await route.fulfill({
+            json: { jobs: [], next_cursor: 'older-page' },
+          });
+          return;
+        }
+        if (cursor === 'older-page' && failOlderPage) {
+          failOlderPage = false;
+          await route.fulfill({ status: 503 });
+          return;
+        }
+        if (cursor === 'older-page') {
+          await route.fulfill({
+            json: { jobs: [unfinished], next_cursor: null },
+          });
+          return;
+        }
+        await route.fulfill({ status: 400 });
+      });
+      await openFixture(page, width, 844);
+      if (width < 600)
+        await page.getByRole('button', { name: 'Show navigation' }).click();
+      await page.getByRole('button', { name: 'Email', exact: true }).click();
+      const imports = page.getByRole('button', {
+        name: 'View import',
+        exact: true,
+      });
+      const more = page.getByRole('button', {
+        name: 'Load older imports',
+        exact: true,
+      });
+      await expect(imports).toHaveCount(1);
+      const emptyPage = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).searchParams.get('cursor') === 'empty-page'
+      );
+      await more.click();
+      await emptyPage;
+      await expect(more).toBeEnabled();
+      await expect(imports).toHaveCount(1);
+      await more.click();
+      await expect(
+        page.getByText(
+          'Could not load older imports. Previously loaded results are kept.'
+        )
+      ).toBeVisible();
+      await expect(imports).toHaveCount(1);
+      await page
+        .getByRole('button', { name: 'Retry older imports', exact: true })
+        .click();
+      await expect(imports).toHaveCount(2);
+      await expect(more).toHaveCount(0);
+      await imports.last().click();
+      await expect(
+        page
+          .getByRole('region', { name: 'Import files and results' })
+          .getByText('historical.eml', { exact: true })
+      ).toBeVisible();
+      await expect(
+        page.getByRole('button', {
+          name: 'Continue with 0 messages',
+          exact: true,
+        })
+      ).toBeDisabled();
+      await page.locator('input[type="file"]').setInputFiles({
+        name: 'renamed.eml',
+        mimeType: 'message/rfc822',
+        buffer: content,
+      });
+      await expect(
+        page.getByRole('button', {
+          name: 'Continue with 1 message',
+          exact: true,
+        })
+      ).toBeEnabled();
+      await expect(imports).toHaveCount(2);
+      expect(writes).toEqual([]);
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth
+        )
+      ).toBe(true);
+      await page.screenshot({
+        path: testInfo.outputPath(`mail-import-history-${width}.png`),
       });
       expect(pageErrors).toEqual([]);
     });

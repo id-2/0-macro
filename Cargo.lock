@@ -11534,6 +11534,7 @@ dependencies = [
  "notification_outbound",
  "opentelemetry",
  "opentelemetry_sdk",
+ "pagination_types",
  "properties_types",
  "rand 0.9.4",
  "redis",

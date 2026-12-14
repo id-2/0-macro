@@ -5,20 +5,22 @@ use axum::{
     Json, Router,
     body::Bytes,
     extract::{
-        DefaultBodyLimit, Path, State,
-        rejection::{BytesRejection, JsonRejection, PathRejection},
+        DefaultBodyLimit, Path, Query, State,
+        rejection::{BytesRejection, JsonRejection, PathRejection, QueryRejection},
     },
     http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     routing::{get, post, put},
 };
+use chrono::Datelike;
 use email_core::mail_import::{
     ImportError, MAX_IMPORT_MANIFEST_BYTES, MAX_IMPORT_MESSAGE_BYTES,
-    models::{CreateImport, ImportControl, ImportJob},
+    models::{CreateImport, ImportControl, ImportCursor, ImportJob},
 };
+use pagination_types::Base64Str;
 use rox_authorization_inbound::{RoxAuthorizationExtractor, UserOnly};
-use serde::Serialize;
-use utoipa::ToSchema;
+use serde::{Deserialize, Serialize};
+use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
 pub(crate) fn router() -> Router<ApiContext> {
@@ -36,6 +38,35 @@ pub(crate) fn router() -> Router<ApiContext> {
 #[derive(Serialize, ToSchema)]
 pub(crate) struct ListImportsResponse {
     pub jobs: Vec<ImportJob>,
+    /// Continue even when this page contains no currently accessible inboxes.
+    pub next_cursor: Option<String>,
+}
+
+#[derive(Deserialize, IntoParams)]
+#[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
+pub(crate) struct ListImportsQuery {
+    /// Opaque continuation from the previous response. Omit for the newest page.
+    #[param(max_length = 512)]
+    pub cursor: Option<String>,
+}
+
+impl ListImportsQuery {
+    pub(crate) fn into_cursor(self) -> Result<Option<ImportCursor>, ImportApiError> {
+        let Some(encoded) = self.cursor else {
+            return Ok(None);
+        };
+        if encoded.len() > 512 {
+            return Err(ImportError::Invalid("invalid import cursor").into());
+        }
+        let cursor = Base64Str::<ImportCursor>::new_from_string(encoded)
+            .decode_json()
+            .map_err(|_| ImportError::Invalid("invalid import cursor"))?;
+        if cursor.id.get_version_num() != 7 || !(1..=9999).contains(&cursor.created_at.year()) {
+            return Err(ImportError::Invalid("invalid import cursor").into());
+        }
+        Ok(Some(cursor))
+    }
 }
 
 /// A bounded error code, never a provider response or message body.
@@ -66,6 +97,12 @@ impl From<JsonRejection> for ImportApiError {
 impl From<PathRejection> for ImportApiError {
     fn from(_: PathRejection) -> Self {
         Self(ImportError::Invalid("invalid import path"))
+    }
+}
+
+impl From<QueryRejection> for ImportApiError {
+    fn from(_: QueryRejection) -> Self {
+        Self(ImportError::Invalid("invalid import query"))
     }
 }
 
@@ -167,11 +204,13 @@ pub(crate) async fn create(
     ))
 }
 
-/// List the caller's recent historical imports, including interrupted uploads.
+/// Scan one bounded page of the caller's historical imports, newest first.
 #[utoipa::path(
     get, tag = "Mail imports", path = "/email/imports", operation_id = "list_mail_imports",
+    params(ListImportsQuery),
     responses(
         (status = 200, body = ListImportsResponse),
+        (status = 400, body = ImportErrorResponse),
         (status = 401, description = "A signed-in user session is required"),
         (status = 403, description = "The mailbox owner must use an interactive user session"),
         (status = 503, body = ImportErrorResponse)
@@ -182,13 +221,19 @@ pub(crate) async fn list(
     State(ctx): State<ApiContext>,
     authorization: RoxAuthorizationExtractor<AuthorizationService, UserOnly>,
     headers: HeaderMap,
+    query: Result<Query<ListImportsQuery>, QueryRejection>,
 ) -> Result<Json<ListImportsResponse>, ImportApiError> {
     require_owner_session(&authorization.authorization, &headers)?;
+    let Query(query) = query?;
+    let cursor = query.into_cursor()?;
+    let page = ctx
+        .mail_imports
+        .list(&authorization.authorization.rox_user_id, cursor.as_ref())
+        .await?;
+    let (jobs, next_cursor) = page.into_parts();
     Ok(Json(ListImportsResponse {
-        jobs: ctx
-            .mail_imports
-            .list(&authorization.authorization.rox_user_id)
-            .await?,
+        jobs,
+        next_cursor: next_cursor.map(|cursor| Base64Str::encode_json(cursor).type_erase()),
     }))
 }
 

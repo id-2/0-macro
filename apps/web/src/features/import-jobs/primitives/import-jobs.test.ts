@@ -1,6 +1,14 @@
 import { webcrypto } from 'node:crypto';
 import type { ImportRun } from '@service-cognition/import';
-import { QueryClient } from '@tanstack/query-core';
+import type {
+  ImportJob,
+  ListImportsResponse,
+} from '@service-email/generated/schemas';
+import {
+  InfiniteQueryObserver,
+  onlineManager,
+  QueryClient,
+} from '@tanstack/query-core';
 import { err, ok, type Result, ResultAsync } from 'neverthrow';
 import { createRoot, createSignal } from 'solid-js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,7 +23,14 @@ import type {
   MailImportPlan,
 } from '../../mail-import/core/mail-import';
 import { createMailImportFlow } from '../../mail-import/primitives/import-flow';
-import { updateMailImportHistory } from '../../mail-import/queries/mail-import-source';
+import { mailImportKeys } from '../../mail-import/queries/keys';
+import { mailImportHistoryQueryOptions } from '../../mail-import/queries/mail-import-history';
+import {
+  createMailImportSource,
+  type MailImportHistoryData,
+  type MailImportHistoryPage,
+  updateMailImportHistory,
+} from '../../mail-import/queries/mail-import-source';
 import { createImportJobs } from './import-jobs';
 
 beforeEach(() => {
@@ -683,7 +698,7 @@ describe('historical mail uploads', () => {
     }
   });
 
-  it('keeps unknown history incomplete and prevents an older list from replacing a receipt', async () => {
+  it('keeps unknown history incomplete and preserves loaded pages when a receipt cancels an old list', async () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -700,29 +715,385 @@ describe('historical mail uploads', () => {
       await updateMailImportHistory(client, queryKey, job, () => true);
       expect(client.getQueryData(queryKey)).toBeUndefined();
       const older = { ...job, id: 'older', state: 'paused' as const };
-      client.setQueryData(queryKey, [older]);
-      let settle!: (jobs: MailImportJob[]) => void;
-      const oldList = new Promise<MailImportJob[]>((resolve) => {
+      const oldest = { ...job, id: 'oldest', state: 'running' as const };
+      const history: MailImportHistoryData = {
+        pages: [
+          { jobs: [older], nextCursor: 'page-two' },
+          { jobs: [oldest], nextCursor: 'page-three' },
+        ],
+        pageParams: [undefined, 'page-two'],
+      };
+      client.setQueryData(queryKey, history);
+      let settle!: (page: MailImportHistoryPage) => void;
+      const oldList = new Promise<MailImportHistoryPage>((resolve) => {
         settle = resolve;
       });
       const request = ResultAsync.fromPromise(
-        client.fetchQuery({
+        client.fetchInfiniteQuery({
           queryKey,
+          initialPageParam: undefined,
           queryFn: () => oldList,
+          getNextPageParam: () => undefined,
         }),
         () => 'cancelled'
       );
       await updateMailImportHistory(client, queryKey, job, () => true);
-      settle([]);
+      settle({ jobs: [], nextCursor: null });
       await request;
-      expect(client.getQueryData(queryKey)).toEqual([job, older]);
+      const expected = {
+        ...history,
+        pages: [{ ...history.pages[0], jobs: [job, older] }, history.pages[1]],
+      };
+      expect(client.getQueryData(queryKey)).toEqual(expected);
       await updateMailImportHistory(
         client,
         queryKey,
         { ...job, state: 'cancelled' },
         () => false
       );
-      expect(client.getQueryData(queryKey)).toEqual([job, older]);
+      expect(client.getQueryData(queryKey)).toEqual(expected);
+      await updateMailImportHistory(
+        client,
+        queryKey,
+        { ...oldest, state: 'paused' },
+        () => true
+      );
+      expect(client.getQueryData(queryKey)).toEqual({
+        ...expected,
+        pages: [
+          expected.pages[0],
+          { ...history.pages[1], jobs: [{ ...oldest, state: 'paused' }] },
+        ],
+      });
+    } finally {
+      client.clear();
+    }
+  });
+
+  it('keeps explicit requests fresh and traced without replaying writes or retaining interrupted receipts', async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: { mutations: { retry: 2 } },
+    });
+    const account = { userId: 'owner', session: 1 };
+    const queryKey = mailImportKeys.historyPages(
+      account.userId,
+      account.session
+    ).queryKey;
+    const job: ImportJob = {
+      id: 'job',
+      target_link_id: 'archive',
+      state: 'paused',
+      entries: [],
+      created_at: '2026-12-14T12:00:00Z',
+      updated_at: '2026-12-14T12:00:00Z',
+      fallback_received_at: '2026-12-14T12:00:00Z',
+      counts: {
+        pending: 0,
+        imported: 0,
+        failed: 0,
+        total: 0,
+        total_bytes: 0,
+        imported_bytes: 0,
+      },
+    };
+    let active = true;
+    let phase: string | undefined;
+    const observed: (string | undefined)[] = [];
+    let controlRequests = 0;
+    let uploads = 0;
+    let reads = 0;
+    let serverJob = job;
+    let started = Promise.withResolvers<void>();
+    let receipt = Promise.withResolvers<ImportJob>();
+    const source = createMailImportSource({
+      account,
+      queryClient,
+      isCurrentAccount: () => active,
+      captureTrace: () => {
+        const captured = phase;
+        return {
+          run(work) {
+            const previous = phase;
+            phase = captured;
+            try {
+              return work();
+            } finally {
+              phase = previous;
+            }
+          },
+        };
+      },
+      client: {
+        createMailImport: async () => {
+          observed.push(phase);
+          return ok(job);
+        },
+        getMailImport: async () => {
+          reads++;
+          observed.push(phase);
+          return ok(serverJob);
+        },
+        controlMailImport: async () => {
+          controlRequests++;
+          return err([{ code: 'HTTP_ERROR', message: 'Offline' }]);
+        },
+        uploadMailImportItem: async () => {
+          observed.push(phase);
+          uploads++;
+          started.resolve();
+          return ok(await receipt.promise);
+        },
+      },
+    });
+    queryClient.setQueryData<MailImportHistoryData>(queryKey, {
+      pages: [{ jobs: [], nextCursor: 'older' }],
+      pageParams: [undefined],
+    });
+    const failures: unknown[] = [];
+    const unsubscribe = queryClient.getMutationCache().subscribe((event) => {
+      if (event.type === 'updated' && event.mutation.state.status === 'error')
+        failures.push(event.mutation.state.error);
+    });
+    const wasOnline = onlineManager.isOnline();
+    queryClient.mount();
+    onlineManager.setOnline(false);
+    try {
+      phase = 'plan';
+      const planned = source.create(
+        {
+          id: 'job',
+          targetLinkId: 'archive',
+          files: [],
+          fallbackReceivedAt: job.created_at,
+        },
+        new AbortController().signal
+      );
+      phase = undefined;
+      expect(queryClient.getMutationCache().getAll()[0]?.state.isPaused).toBe(
+        false
+      );
+      expect((await planned).isOk()).toBe(true);
+      expect(observed).toEqual(['plan']);
+      expect(
+        (
+          await source.control('job', 'pause', new AbortController().signal)
+        ).isErr()
+      ).toBe(true);
+      expect(controlRequests).toBe(1);
+      expect(failures).toHaveLength(1);
+      expect(queryClient.getMutationCache().getAll()).toEqual([]);
+      onlineManager.setOnline(true);
+      await queryClient.resumePausedMutations();
+      expect(controlRequests).toBe(1);
+      onlineManager.setOnline(false);
+      const jobKey = mailImportKeys.job(
+        account.userId,
+        account.session,
+        job.id
+      ).queryKey;
+      queryClient.setQueryData(jobKey, job);
+      const oldStarted = Promise.withResolvers<void>();
+      const oldReceipt = Promise.withResolvers<ImportJob>();
+      const oldRead = ResultAsync.fromPromise(
+        queryClient.fetchQuery({
+          queryKey: jobKey,
+          networkMode: 'always',
+          queryFn: () => {
+            oldStarted.resolve();
+            return oldReceipt.promise;
+          },
+        }),
+        () => 'cancelled'
+      );
+      await oldStarted.promise;
+      serverJob = { ...job, state: 'running' };
+      phase = 'reconcile';
+      const fresh = source.get(job.id, new AbortController().signal);
+      phase = undefined;
+      expect((await fresh).map((job) => job.state)).toEqual(ok('running'));
+      expect(observed.at(-1)).toBe('reconcile');
+      oldReceipt.resolve(job);
+      await oldRead;
+      expect(queryClient.getQueryData<ImportJob>(jobKey)?.state).toBe(
+        'running'
+      );
+      serverJob = { ...job, state: 'completed' };
+      expect(
+        (await source.get(job.id, new AbortController().signal)).map(
+          (job) => job.state
+        )
+      ).toEqual(ok('completed'));
+      expect(reads).toBe(2);
+      const history = queryClient.getQueryData(queryKey);
+      for (const interruption of ['abort', 'account'] as const) {
+        started = Promise.withResolvers<void>();
+        receipt = Promise.withResolvers<ImportJob>();
+        const controller = new AbortController();
+        phase = `upload-${interruption}`;
+        const pending = source.upload(
+          'job',
+          'message',
+          eml('message.eml'),
+          controller.signal
+        );
+        phase = undefined;
+        await started.promise;
+        expect(observed.at(-1)).toBe(`upload-${interruption}`);
+        expect(queryClient.isMutating()).toBe(1);
+        expect(queryClient.getMutationCache().getAll()[0]?.state.isPaused).toBe(
+          false
+        );
+        if (interruption === 'abort') controller.abort();
+        else active = false;
+        receipt.resolve({ ...job, state: 'cancelled' });
+        expect((await pending).isErr()).toBe(true);
+        expect(queryClient.getQueryData(queryKey)).toEqual(history);
+        expect(queryClient.getMutationCache().getAll()).toEqual([]);
+      }
+      expect(
+        (
+          await source.control('job', 'pause', new AbortController().signal)
+        ).isErr()
+      ).toBe(true);
+      expect(controlRequests).toBe(1);
+      expect(uploads).toBe(2);
+    } finally {
+      unsubscribe();
+      onlineManager.setOnline(wasOnline);
+      queryClient.unmount();
+      queryClient.clear();
+    }
+  });
+
+  it('resumes history after reconnecting and retries beyond an empty page without losing loaded jobs', async () => {
+    const client = new QueryClient();
+    const wasOnline = onlineManager.isOnline();
+    const newer: ImportJob = {
+      id: 'newer',
+      target_link_id: 'archive',
+      state: 'paused',
+      created_at: '2026-12-14T12:00:00.100Z',
+      updated_at: '2026-12-14T12:00:00Z',
+      fallback_received_at: '2026-12-14T12:00:00Z',
+      counts: {
+        pending: 1,
+        imported: 0,
+        failed: 0,
+        total: 1,
+        total_bytes: 10,
+        imported_bytes: 0,
+      },
+      entries: [
+        {
+          deleted: false,
+          state: 'pending',
+          entry: {
+            key: 'message',
+            filename: 'message.eml',
+            sha256: 'a'.repeat(64),
+            size: 10,
+            is_read: true,
+            is_starred: false,
+          },
+        },
+      ],
+    };
+    const older = { ...newer, id: 'older', created_at: '2026-12-14T12:00:00Z' };
+    let failedOnce = false;
+    const options = mailImportHistoryQueryOptions(
+      { userId: 'owner', session: 1 },
+      {
+        async listMailImports(_signal, cursor) {
+          if (cursor === undefined)
+            return ok({ jobs: [], next_cursor: 'visible-page' });
+          if (cursor === 'visible-page')
+            return ok({ jobs: [newer], next_cursor: 'older-page' });
+          if (cursor !== 'older-page') throw new Error('Unexpected cursor');
+          if (!failedOnce) {
+            failedOnce = true;
+            throw new Error('Older page unavailable');
+          }
+          return ok({ jobs: [older], next_cursor: null });
+        },
+      },
+      () => {}
+    );
+    const observer = new InfiniteQueryObserver(client, {
+      ...options,
+      enabled: false,
+    });
+    const unsubscribe = observer.subscribe(() => {});
+    client.mount();
+    try {
+      onlineManager.setOnline(false);
+      const first = observer.fetchNextPage();
+      expect(observer.getCurrentResult().isPaused).toBe(true);
+      onlineManager.setOnline(true);
+      await first;
+      expect(observer.getCurrentResult().data).toEqual([]);
+      expect(observer.getCurrentResult().hasNextPage).toBe(true);
+      await observer.fetchNextPage();
+      expect(observer.getCurrentResult().data?.map((job) => job.id)).toEqual([
+        'newer',
+      ]);
+      await observer.fetchNextPage();
+      expect(observer.getCurrentResult().isFetchNextPageError).toBe(true);
+      expect(observer.getCurrentResult().data?.map((job) => job.id)).toEqual([
+        'newer',
+      ]);
+      expect(
+        client.getQueryData<MailImportHistoryData>(options.queryKey)?.pageParams
+      ).toEqual([undefined, 'visible-page']);
+      await observer.fetchNextPage();
+      expect(observer.getCurrentResult().data?.map((job) => job.id)).toEqual([
+        'newer',
+        'older',
+      ]);
+      expect(observer.getCurrentResult().hasNextPage).toBe(false);
+      expect(
+        client.getQueryData<MailImportHistoryData>(options.queryKey)?.pageParams
+      ).toEqual([undefined, 'visible-page', 'older-page']);
+    } finally {
+      onlineManager.setOnline(wasOnline);
+      unsubscribe();
+      client.unmount();
+      client.clear();
+    }
+  });
+
+  it('rejects a history page that arrives after the account changes', async () => {
+    const client = new QueryClient();
+    let active = true;
+    let started!: () => void;
+    const begin = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    let settle!: (response: ListImportsResponse) => void;
+    const pending = new Promise<ListImportsResponse>((resolve) => {
+      settle = resolve;
+    });
+    const options = mailImportHistoryQueryOptions(
+      { userId: 'previous-owner', session: 1 },
+      {
+        async listMailImports() {
+          started();
+          return ok(await pending);
+        },
+      },
+      () => {
+        if (!active) throw new Error('Account changed');
+      }
+    );
+    try {
+      const request = ResultAsync.fromPromise(
+        client.fetchInfiniteQuery(options),
+        () => 'account-changed'
+      );
+      await begin;
+      active = false;
+      settle({ jobs: [], next_cursor: 'obsolete-page' });
+      expect((await request).isErr()).toBe(true);
+      expect(client.getQueryData(options.queryKey)).toBeUndefined();
     } finally {
       client.clear();
     }

@@ -206,7 +206,8 @@ pub trait ImportRepository: Send + Sync + 'static {
     fn list(
         &self,
         actor: &RoxUserIdStr<'static>,
-    ) -> impl Future<Output = Result<Vec<ImportJob>, ImportError>> + Send;
+        cursor: Option<&ImportCursor>,
+    ) -> impl Future<Output = Result<ImportPage, ImportError>> + Send;
     fn get(
         &self,
         actor: &RoxUserIdStr<'static>,
@@ -281,8 +282,12 @@ impl<R: ImportRepository, P: ImportParser, S: ImportStorage> MailImportService<R
         validate_manifest(manifest)?;
         self.repository.create(actor, manifest).await
     }
-    pub async fn list(&self, actor: &RoxUserIdStr<'static>) -> Result<Vec<ImportJob>, ImportError> {
-        self.repository.list(actor).await
+    pub async fn list(
+        &self,
+        actor: &RoxUserIdStr<'static>,
+        cursor: Option<&ImportCursor>,
+    ) -> Result<ImportPage, ImportError> {
+        self.repository.list(actor, cursor).await
     }
     pub async fn get(
         &self,

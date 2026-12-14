@@ -91,12 +91,29 @@ re-enqueues the original and attachment keys when the message is deleted;
 current reference rows still guard any shared objects. Failed or cancelled
 attempts keep their delayed reservations and become collectible. MIME bytes are excluded from S3 tracing spans.
 
-SQL reads are scoped by owner/job/occurrence, bounded by 20 recent jobs and
+SQL reads are scoped by owner/job/occurrence, bounded by 20 jobs per page and
 1000 items per job, with a 15-second statement timeout and a 5-second lock
-wait. Get/list responses read the job and its occurrence receipts in one
+wait. History continues with an opaque `(created_at, id)` cursor, so old
+unfinished imports remain discoverable. The repository scans at most 21 owner
+rows before checking current inbox eligibility; the extra row only determines
+whether another page exists and never loads occurrence receipts. A page may
+contain no visible jobs and still have a continuation cursor. The cursor is a
+position, not authorization; every page repeats the owner and inbox checks.
+Get/list responses read the job and its occurrence receipts in one
 read-only repeatable-read snapshot, so concurrent completion or deletion cannot
 mix states from different points in time. The additive migration uses a 1-second DDL lock timeout; it neither
 rewrites historical email tables nor changes existing rows.
+
+A forward check requires receipt message/thread IDs to be present together or
+absent together, including pending and failed occurrences. It is added without
+scanning existing rows and validated in a separate migration, preserving normal
+reads and writes during the validation scan. The complete pair remains after
+message deletion; no receipt foreign key can erase those tombstones.
+
+Upload responses still contain the complete job. Pagination does not reduce
+repeated manifest and ledger assembly during a large upload. The coordinated
+[item-receipt follow-up](../../../../../../docs/design/historical-mail-item-receipts.md)
+covers that separate API, storage and client change.
 
 ## Validation boundaries
 

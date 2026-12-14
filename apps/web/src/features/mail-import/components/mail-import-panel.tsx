@@ -100,6 +100,11 @@ export function MailImportPanel(props: {
   jobs: readonly MailImportJob[];
   historyLoading: boolean;
   historyFailed: boolean;
+  historyFetching: boolean;
+  historyPaused: boolean;
+  historyHasMore: boolean;
+  historyLoadingMore: boolean;
+  historyLoadMoreFailed: boolean;
   onSelectFiles: (files: readonly File[], targetLinkId: string) => void;
   onConfirm: () => void;
   onPause: () => void;
@@ -108,6 +113,7 @@ export function MailImportPanel(props: {
   onRetryPlan: () => void;
   onOpenJob: (id: string) => void;
   onRefreshHistory: () => void;
+  onLoadMoreHistory: () => void;
   onOpenThread: (id: string) => void;
 }) {
   const [target, setTarget] = createSignal('');
@@ -431,18 +437,23 @@ export function MailImportPanel(props: {
           <Button
             variant="ghost"
             size="sm"
-            disabled={busy()}
+            disabled={busy() || props.historyFetching || props.historyPaused}
             onClick={props.onRefreshHistory}
           >
             {t('mailImport.refresh')}
           </Button>
         </SettingsRow>
-        <Show when={props.historyLoading}>
+        <Show when={props.historyLoading && !props.historyPaused}>
           <div class="p-4">
             <Skeleton.Root label={t('mailImport.loadingHistory')}>
               <Skeleton.Line size="base" width="3/5" />
             </Skeleton.Root>
           </div>
+        </Show>
+        <Show when={props.historyPaused}>
+          <p role="status" class="px-4 py-3 text-sm text-ink-muted">
+            {t('mailImport.historyPaused')}
+          </p>
         </Show>
         <Show when={props.historyFailed}>
           <p role="alert" class="px-4 py-3 text-sm text-failure">
@@ -453,6 +464,7 @@ export function MailImportPanel(props: {
           when={
             !props.historyLoading &&
             !props.historyFailed &&
+            !props.historyHasMore &&
             props.jobs.length === 0
           }
         >
@@ -481,6 +493,30 @@ export function MailImportPanel(props: {
             </SettingsRow>
           )}
         </For>
+        <Show when={props.historyLoadMoreFailed}>
+          <p role="alert" class="px-4 py-3 text-sm text-failure">
+            {t('mailImport.olderHistoryFailed')}
+          </p>
+        </Show>
+        <Show when={props.historyHasMore}>
+          <div class="px-4 py-3">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={busy() || props.historyFetching || props.historyPaused}
+              onClick={props.onLoadMoreHistory}
+            >
+              <Switch fallback={t('mailImport.loadOlder')}>
+                <Match when={props.historyLoadingMore}>
+                  {t('mailImport.loadingOlder')}
+                </Match>
+                <Match when={props.historyLoadMoreFailed}>
+                  {t('mailImport.retryOlder')}
+                </Match>
+              </Switch>
+            </Button>
+          </div>
+        </Show>
       </SettingsCard>
     </SettingsSection>
   );

@@ -53,7 +53,13 @@ export type MailImportHistory = {
   jobs: Accessor<readonly MailImportJob[]>;
   loading: Accessor<boolean>;
   failed: Accessor<boolean>;
+  fetching: Accessor<boolean>;
+  paused: Accessor<boolean>;
+  hasMore: Accessor<boolean>;
+  loadingMore: Accessor<boolean>;
+  loadMoreFailed: Accessor<boolean>;
   refresh(): void;
+  loadMore(): void;
 };
 
 export type MailImportInbox = { id: string; address: string };

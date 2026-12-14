@@ -67,11 +67,18 @@ export default {
   refresh: 'Refresh',
   closeDetails: 'Back to imports',
   retryPlan: 'Retry this plan',
-  history: 'Recent imports',
+  history: 'Import history',
   loadingHistory: 'Loading imports',
-  noHistory: 'No recent imports.',
+  noHistory: 'No imports yet.',
+  historyPaused:
+    'Waiting for a connection. Import history will continue loading automatically.',
   historyFailed:
     'Could not refresh imports. Previously loaded results are kept.',
+  loadOlder: 'Load older imports',
+  loadingOlder: 'Loading older imports',
+  retryOlder: 'Retry older imports',
+  olderHistoryFailed:
+    'Could not load older imports. Previously loaded results are kept.',
   historyEntry: {
     one: '{{count}} message · {{date}}',
     other: '{{count}} messages · {{date}}',

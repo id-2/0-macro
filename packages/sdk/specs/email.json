@@ -2680,8 +2680,20 @@
     "/email/imports": {
       "get": {
         "tags": ["Mail imports"],
-        "summary": "List the caller's recent historical imports, including interrupted uploads.",
+        "summary": "Scan one bounded page of the caller's historical imports, newest first.",
         "operationId": "list_mail_imports",
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Opaque continuation from the previous response. Omit for the newest page.",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 512
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "",
@@ -2689,6 +2701,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListImportsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportErrorResponse"
                 }
               }
             }
@@ -3385,7 +3407,7 @@
       "post": {
         "tags": ["Links"],
         "summary": "Probes the live auth state of each of the caller's inboxes (owned and delegated)\nagainst the auth service and records the result on each link. A grant that died\nwhile the caller was inactive is detected here within minutes instead of waiting on\nthe daily refresh sweep; the side effects (clearing or setting the reauth flag, and\nthe one-time reauth fan-out) are handled by the email service token source.",
-        "description": "Probes are durably queued and the response returns immediately to stay off the\nload path; each persisted flag is picked up by the next links read. Probes are\nthrottled per link in Redis so frequent calls — and many sharers of a shared inbox —\ncollapse to one refresh per window.",
+        "description": "Probes are durably queued and the response returns immediately to stay off the\nload path; each persisted flag is picked up by the next links read. Probes are\nthrottled per link in Redis so frequent calls \u2014 and many sharers of a shared inbox \u2014\ncollapse to one refresh per window.",
         "operationId": "health_check_links",
         "responses": {
           "202": {
@@ -6080,13 +6102,13 @@
             "type": ["string", "null"],
             "description": "HTML body (base64 URL_SAFE_NO_PAD encoded). Sanitized before storage."
           },
-          "body_rox": {
-            "type": ["string", "null"],
-            "description": "Macro body format."
-          },
           "body_markdown": {
             "type": ["string", "null"],
             "description": "The body written as Markdown, rendered into the HTML and plain-text\nparts before it is stored, the way a confirmed send renders its body.\nLeave `body_text`, `body_html` and `body_rox` out with it."
+          },
+          "body_rox": {
+            "type": ["string", "null"],
+            "description": "Macro body format."
           },
           "body_text": {
             "type": ["string", "null"],
@@ -6377,10 +6399,10 @@
           "body_html_sanitized": {
             "type": ["string", "null"]
           },
-          "body_rox": {
+          "body_replyless": {
             "type": ["string", "null"]
           },
-          "body_replyless": {
+          "body_rox": {
             "type": ["string", "null"]
           },
           "body_text": {
@@ -8707,6 +8729,7 @@
       },
       "ImportErrorResponse": {
         "type": "object",
+        "description": "A bounded error code, never a provider response or message body.",
         "required": ["code", "message"],
         "properties": {
           "code": {
@@ -9196,7 +9219,7 @@
         "properties": {
           "calendar_disabled": {
             "type": "boolean",
-            "description": "Whether the user turned calendar off for this inbox, which also removed\nits calendar data. `needs_calendar_permission` is true either way, so\nthis is what separates \"never granted\" from \"deliberately off\" —\nunprompted calendar nags must stay quiet for the latter."
+            "description": "Whether the user turned calendar off for this inbox, which also removed\nits calendar data. `needs_calendar_permission` is true either way, so\nthis is what separates \"never granted\" from \"deliberately off\" \u2014\nunprompted calendar nags must stay quiet for the latter."
           },
           "created_at": {
             "type": "string",
@@ -9210,7 +9233,7 @@
           },
           "has_calendar_data": {
             "type": "boolean",
-            "description": "Whether Macro holds calendar data for this inbox. Drives the turn-off\ncontrol on its own, so removing that data never depends on the recorded\nscopes still matching the set Macro requests today — a set that changes\nas the integration narrows, stranding data behind a capability check\nthat no longer recognizes an older grant."
+            "description": "Whether Rox holds calendar data for this inbox. Drives the turn-off\ncontrol on its own, so removing that data never depends on the recorded\nscopes still matching the set Rox requests today \u2014 a set that changes\nas the integration narrows, stranding data behind a capability check\nthat no longer recognizes an older grant."
           },
           "id": {
             "type": "string",
@@ -9225,9 +9248,6 @@
           },
           "is_sync_active": {
             "type": "boolean"
-          },
-          "rox_id": {
-            "type": "string"
           },
           "mailbox_issue": {
             "oneOf": [
@@ -9258,6 +9278,9 @@
           "removing": {
             "type": "boolean",
             "description": "Whether the inbox was disconnected and its data is still being deleted\nin the background. It leaves the list once that finishes."
+          },
+          "rox_id": {
+            "type": "string"
           },
           "settings": {
             "$ref": "#/components/schemas/Settings"
@@ -9347,6 +9370,10 @@
             "items": {
               "$ref": "#/components/schemas/ImportJob"
             }
+          },
+          "next_cursor": {
+            "type": ["string", "null"],
+            "description": "Continue even when this page contains no currently accessible inboxes."
           }
         }
       },
@@ -10119,7 +10146,7 @@
         "properties": {
           "id": {
             "$ref": "#/components/schemas/ProviderMessageId",
-            "description": "The queued message's id (`queued-…`) until it goes out; cancel it by this."
+            "description": "The queued message's id (`queued-\u2026`) until it goes out; cancel it by this."
           },
           "sendAt": {
             "type": "string",
@@ -11110,7 +11137,7 @@
       },
       "UserProvider": {
         "type": "string",
-        "enum": ["GMAIL", "OUTLOOK", "IMAP", "ROX"]
+        "enum": ["GMAIL", "OUTLOOK", "ROX", "IMAP"]
       },
       "Value": {},
       "VendorMode": {
@@ -11204,7 +11231,7 @@
   "tags": [
     {
       "name": "Email Service",
-      "description": "Rox Email Service"
+      "description": "Macro Email Service"
     }
   ]
 }

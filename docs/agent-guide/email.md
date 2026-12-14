@@ -251,7 +251,12 @@ both imported and failed items; failed bytes require a new corrected import,
 not resume of the terminal manifest.
 
 Closing the tab or leaving the view disposes file handles and stops dispatching
-new uploads. Recent jobs are loaded from the service, not from local storage.
+new uploads. Import history loads from the service in pages of 20, not from
+local storage. **Load older imports** continues beyond the first page so an old
+unfinished job can be reopened. A failed next-page request keeps the history
+already shown and retries that same position. An empty intermediate page may
+still offer continuation when its inboxes are no longer available; only the
+server's missing cursor means the history is exhausted.
 Reopen a job and choose its remaining files to continue: both SHA-256 and size
 must match each pending occurrence. A selected file can satisfy one occurrence
 only, even when multiple pending items have equal contents. Different filenames
@@ -273,8 +278,10 @@ read and archive behavior. Import does not impose a provider-wide read-only
 policy or infer capabilities from provider/message ID prefixes.
 
 Implementation starts at `features/mail-import/mail-import.tsx`; its root
-adapter uses the generated email-service DTOs and the existing authenticated
-client. `core/` owns occurrence matching and limits; `primitives/import-flow.ts`
+adapter wires the authenticated client, query cache and account guards into
+`queries/`. That layer owns paginated history, request/response orchestration
+and cache reconciliation using the generated email-service DTOs. `core/` owns
+occurrence matching and limits; `primitives/import-flow.ts`
 owns abortable plan/control/upload phases. No import fields are added to the
 GraphQL thread schema. A `TraceFlow` holds the initial history/inbox reads;
 each submit owns a UI operation with hash, plan, control, upload and receipt

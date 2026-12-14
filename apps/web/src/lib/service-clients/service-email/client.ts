@@ -723,8 +723,13 @@ export const emailClient = {
     ).map((result) => result);
   },
 
-  listMailImports(signal: AbortSignal) {
-    return fetchWithToken<ListImportsResponse>(`${emailHost}/email/imports`, {
+  listMailImports(signal: AbortSignal, cursor?: string) {
+    const params = new URLSearchParams();
+    if (cursor !== undefined) params.set('cursor', cursor);
+    const query = params.toString();
+    const path = query ? `/email/imports?${query}` : '/email/imports';
+
+    return fetchWithToken<ListImportsResponse>(`${emailHost}${path}`, {
       signal,
       personalSession: true,
     });

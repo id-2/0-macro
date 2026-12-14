@@ -479,7 +479,7 @@ export class Sdk extends HeyApiClient {
     }
 
     /**
-     * List the caller's recent historical imports, including interrupted uploads.
+     * Scan one bounded page of the caller's historical imports, newest first.
      */
     public listMailImports<ThrowOnError extends boolean = false>(options?: Options<ListMailImportsData, ThrowOnError>): RequestResult<ListMailImportsResponses, ListMailImportsErrors, ThrowOnError> {
         return (options?.client ?? this.client).get<ListMailImportsResponses, ListMailImportsErrors, ThrowOnError>({ url: '/email/imports', ...options });
