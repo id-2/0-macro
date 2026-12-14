@@ -567,6 +567,11 @@ export function Page(props: {
       return {
         initialView: pager.periodView(),
         showWeekends: calendarView.displaySettings.showWeekends,
+        highlightWeekends: calendarView.displaySettings.highlightWeekends,
+        showWorkingHours: calendarView.displaySettings.showWorkingHours,
+        workingHoursStart: calendarView.displaySettings.workingHoursStart,
+        workingHoursEnd: calendarView.displaySettings.workingHoursEnd,
+        workingDays: calendarView.displaySettings.workingDays,
         compactAllDaySlot: isMobile(),
         weekStartsOn: calendarView.displaySettings.weekStartsOn,
         timeFormat: calendarView.displaySettings.timeFormat,

@@ -5,11 +5,11 @@ import GmailIcon from '@icon/gmail-color.svg';
 import OutlookIcon from '@icon/outlook-color.svg';
 import CaretRightIcon from '@icon/system/regular/caret-right.svg';
 import EnvelopeIcon from '@icon/system/regular/envelope.svg?component-solid';
-import { Telemetry } from '@rox-one/observability';
 import {
   cachedEmailConnectionProviders,
   fetchEmailConnectionProviders,
 } from '@queries/auth/outlook-link';
+import { Telemetry } from '@rox-one/observability';
 import type { UserProvider } from '@service-email/generated/schemas/userProvider';
 import {
   Button,
@@ -138,29 +138,36 @@ export function EmailProviderDialog(
                     />
                   </Button>
                 </Show>
-                <Show when={props.outlookAvailable}>
-                  <Button
-                    variant="secondary"
-                    size="lg"
-                    fullWidth
-                    class="justify-start"
-                    disabled={props.disabled}
-                    onClick={() => props.onSelect('OUTLOOK')}
+                <Button
+                  variant="secondary"
+                  size="lg"
+                  fullWidth
+                  class="justify-start"
+                  disabled={props.disabled || !props.outlookAvailable}
+                  onClick={() => props.onSelect('OUTLOOK')}
+                >
+                  <span
+                    aria-hidden="true"
+                    class="flex size-5 shrink-0 items-center justify-center"
                   >
-                    <span
-                      aria-hidden="true"
-                      class="flex size-5 shrink-0 items-center justify-center"
-                    >
-                      <OutlookIcon class="size-5" />
-                    </span>
-                    {t('emailConnect.outlook')}
+                    <OutlookIcon class="size-5" />
+                  </span>
+                  {t('emailConnect.outlook')}
+                  <Show
+                    when={props.outlookAvailable}
+                    fallback={
+                      <span class="ml-auto rounded-full bg-surface-muted px-2 py-0.5 text-[11px] font-medium text-ink-muted">
+                        {t('emailConnect.comingSoon')}
+                      </span>
+                    }
+                  >
                     <BetaBadge />
                     <CaretRightIcon
                       class="ml-auto size-4 shrink-0 text-ink-extra-muted"
                       aria-hidden="true"
                     />
-                  </Button>
-                </Show>
+                  </Show>
+                </Button>
                 <Show when={props.imapAvailable}>
                   <Button
                     variant="secondary"
@@ -244,34 +251,6 @@ export function EmailProviderSelectionDialog(
     if (availability.loading) setPending(provider);
     else props.onSelect(provider);
   };
-  let automaticallySelected = false;
-  createEffect(() => {
-    if (!props.open) {
-      automaticallySelected = false;
-      return;
-    }
-    if (
-      availability.loading ||
-      availability.error ||
-      props.disabled ||
-      automaticallySelected
-    )
-      return;
-    const offered = availability();
-    // A failed or pending read never authorizes a provider. IMAP keeps its
-    // explicit chooser and server-confirmation flow even when it is alone.
-    if (!offered || (props.mailOnly && offered.imap)) return;
-    const choices: UserProvider[] = [];
-    if (offered.gmail !== false) choices.push('GMAIL');
-    if (offered.outlook) choices.push('OUTLOOK');
-    const [single] = choices;
-    if (choices.length !== 1 || !single) return;
-    automaticallySelected = true;
-    fireAndForget(
-      untrack(() => props.onSelect(single)),
-      'email-provider-selection'
-    );
-  });
   return (
     <EmailProviderDialog
       {...props}

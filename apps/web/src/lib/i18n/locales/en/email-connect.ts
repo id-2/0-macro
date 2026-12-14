@@ -37,4 +37,5 @@ export default {
     'Rox keeps retrying. If this continues, ask the inbox owner to reconnect.',
   reconnect: 'Reconnect',
   beta: 'Beta',
+  comingSoon: 'Soon',
 };
