@@ -1,3 +1,4 @@
+import { formatLocale, interfaceLanguage, t } from '@app/lib/i18n';
 import type { PlotOptions } from '@observablehq/plot';
 import type { InsightDay, InsightMetric } from '../core/insights';
 import type { InsightPlotModule } from './insight-plot';
@@ -16,13 +17,15 @@ const TIP = {
 const integerTick = (value: number) =>
   Number.isInteger(value) ? value.toLocaleString() : '';
 const dateLabel = (date: Date) =>
-  new Intl.DateTimeFormat(undefined, {
+  new Intl.DateTimeFormat(formatLocale(), {
     timeZone: 'UTC',
     month: 'short',
     day: 'numeric',
   }).format(date);
 export const hourLabel = (hour: number) =>
-  `${hour % 12 || 12}${hour < 12 ? 'am' : 'pm'}`;
+  interfaceLanguage() === 'ru'
+    ? `${String(hour).padStart(2, '0')}:00`
+    : `${hour % 12 || 12}${hour < 12 ? 'am' : 'pm'}`;
 
 export function trendPlot(
   Plot: InsightPlotModule,
@@ -50,7 +53,7 @@ export function trendPlot(
     marginBottom: 42,
     x: {
       type: 'utc',
-      label: 'Booking start date',
+      label: t('scheduling.chartBookingStartDate'),
       domain:
         domain.length === 1
           ? [
@@ -114,7 +117,10 @@ export function hourPlot(
   const data = hours.map((count, hour) => ({
     hour,
     count,
-    tip: `${hourLabel(hour)}: ${count} ${count === 1 ? 'booking' : 'bookings'}`,
+    tip: t('scheduling.chartHourBookingsTooltip', {
+      hour: hourLabel(hour),
+      count,
+    }),
   }));
   return {
     width,

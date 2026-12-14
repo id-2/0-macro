@@ -394,7 +394,7 @@ export function EventEditor(props: EventEditorProps) {
                             disabled={props.saving}
                             onClick={() => props.onRemoveDetail('link')}
                           >
-                            Reset to title
+                            {t('scheduling.resetToTitle')}
                           </Button>
                         </Popover.Content>
                       </Popover.Portal>
@@ -411,7 +411,7 @@ export function EventEditor(props: EventEditorProps) {
                   for={descriptionId}
                   class="text-sm font-normal text-ink-muted"
                 >
-                  Description
+                  {t('scheduling.fieldDescription')}
                 </label>
                 <TextArea
                   id={descriptionId}

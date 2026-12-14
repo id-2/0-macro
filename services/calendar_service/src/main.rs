@@ -338,24 +338,36 @@ async fn main() -> anyhow::Result<()> {
         });
     }
 
+    let app_service_url = AppServiceUrl::new()?;
     let meeting_links = Arc::new(
         calendar_scheduling_outbound::meeting_links::HttpMeetingLinks::new(
             DocumentStorageServiceUrl::new()?.as_str(),
-            AppServiceUrl::new()?.as_str(),
+            app_service_url.as_str(),
             config.internal_api_key.to_string(),
         ),
     );
+    let management_origin = match config.environment {
+        Environment::Production => Some("https://rox.one".into()),
+        Environment::Develop => Some("https://dev.rox.one".into()),
+        Environment::Local => {
+            let origin = app_service_url.as_str().trim_end_matches('/');
+            let host = origin
+                .strip_prefix("https://")
+                .and_then(|rest| rest.split(['/', ':']).next());
+            matches!(
+                host,
+                Some(h) if !h.is_empty() && h != "localhost" && h != "127.0.0.1"
+            )
+            .then(|| origin.to_string())
+        }
+    };
     let scheduling_service = Arc::new(calendar_scheduling_core::service::Service::new(
         calendar_scheduling_outbound::postgres::PostgresRepository::new(db.clone()),
         calendar_scheduling_outbound::rox_services::RoxCalendars::with_meeting_links(
             calendar_service.clone(),
             calendar_mutation_service.clone(),
             meeting_links.clone(),
-            match config.environment {
-                Environment::Production => Some("https://rox.one".into()),
-                Environment::Develop => Some("https://dev.rox.one".into()),
-                Environment::Local => None,
-            },
+            management_origin,
         ),
         calendar_scheduling_outbound::rox_services::RoxDirectory(
             teams_outbound::team_repo::TeamRepositoryImpl::new(db.clone()),
