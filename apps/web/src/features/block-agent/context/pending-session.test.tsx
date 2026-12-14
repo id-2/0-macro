@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 
-import type { FoldInput } from '@core/agent-fold/client';
+import type { FoldInput, SessionFoldSnapshot } from '@core/agent-fold/client';
 import { holdMobile, MOBILE_DEVICES } from '@core/agent-session/tests/device';
 import type { FoldedStreamEvent } from '@service-agent-fold/generated/types';
 import type {
@@ -145,6 +145,41 @@ const snapshots = () =>
   fold.pushSession.mock.calls
     .flatMap((call) => call[1] as FoldInput[])
     .filter((input) => input.kind === 'snapshot');
+
+function modelSnapshot(model: string | null): SessionFoldSnapshot {
+  return {
+    messages: [],
+    metadata: {
+      model,
+      configOptions: [],
+      notifications: [],
+      reviewRevisions: [],
+      noopTurn: null,
+      harness: 'cursor',
+      supportedModels: [],
+      title: null,
+      availableCommands: [],
+      status: null,
+      pendingInteractions: [],
+      turn: 'idle',
+    },
+  };
+}
+
+function reportModel(snapshot: SessionFoldSnapshot, model: string) {
+  snapshot.metadata.model = model;
+  snapshot.metadata.configOptions = [
+    {
+      id: 'model',
+      name: 'Model',
+      description: null,
+      category: 'model',
+      type: 'select',
+      currentValue: model,
+      options: [{ value: model, name: model, description: null, group: null }],
+    },
+  ];
+}
 
 const TestQueryClientProvider = (props: { children: JSX.Element }) => (
   <QueryClientProvider client={new QueryClient()}>
@@ -468,6 +503,99 @@ it('refuses a model release channel the backend cannot resolve', () => {
 });
 
 describe('first prompt on the create', () => {
+  it('keeps an explicit model prompt unsent until the runtime reports that model', async () => {
+    const snapshot = modelSnapshot(null);
+    fold.readSession.mockResolvedValue(snapshot);
+    const onDelivered = vi.fn();
+    const id = startPendingSession({
+      prompt: 'Hello',
+      modelOverride: 'selected',
+      onDelivered,
+    });
+    await settle();
+
+    expect(harness.create.mock.calls[0][0]).toEqual({ id, model: 'selected' });
+    expect(harness.control).not.toHaveBeenCalled();
+    expect(onDelivered).not.toHaveBeenCalled();
+    expect(pendingSession(id)?.sessionId()).toBeUndefined();
+
+    reportModel(snapshot, 'selected');
+    fold.pushSession.mockResolvedValueOnce([
+      { kind: 'metadata', metadata: snapshot.metadata },
+    ] satisfies FoldedStreamEvent[]);
+    deliver(id, {
+      id: 'configured-row',
+      createdAt: new Date().toISOString(),
+      direction: 'to_server',
+      content: { type: 'acp', jsonrpc: '2.0' },
+    });
+    await settle();
+
+    expect(harness.control).toHaveBeenCalledOnce();
+    expect(harness.control.mock.calls[0][1]).toMatchObject({
+      type: 'prompt',
+      prompt: 'Hello',
+    });
+    expect(onDelivered).toHaveBeenCalledOnce();
+    expect(pendingSession(id)?.sessionId()).toBe(id);
+  });
+
+  it('restores the draft without sending when an accepted model control reports a different model', async () => {
+    const snapshot = modelSnapshot('different');
+    reportModel(snapshot, 'different');
+    fold.readSession.mockResolvedValue(snapshot);
+    const onDelivered = vi.fn();
+    const onFailure = vi.fn();
+    const id = startPendingSession({
+      prompt: 'Keep this draft',
+      modelOverride: 'selected',
+      onDelivered,
+      onFailure,
+    });
+    await settle();
+
+    expect(harness.create.mock.calls[0][0]).toEqual({ id, model: 'selected' });
+    expect(harness.control).toHaveBeenCalledOnce();
+    const request: ControlRequest = harness.control.mock.calls[0][1];
+    expect(request.type).toBe('setModel');
+    expect(onDelivered).not.toHaveBeenCalled();
+    snapshot.messages.push({
+      agentSessionId: id,
+      key: '1:user',
+      turn: 1,
+      author: { kind: 'user', userId: null },
+      requestId: request.actionId ?? null,
+      pending: false,
+      parts: [
+        {
+          kind: 'control',
+          control: { kind: 'set_model', model: 'selected' },
+          outcome: { kind: 'accepted' },
+        },
+      ],
+      stop: null,
+      segments: [],
+      phase: null,
+      postedAt: null,
+    });
+    fold.pushSession.mockResolvedValueOnce([
+      { kind: 'replace', messages: snapshot.messages },
+    ] satisfies FoldedStreamEvent[]);
+    deliver(id, {
+      id: 'confirmed-row',
+      createdAt: new Date().toISOString(),
+      direction: 'to_server',
+      content: { type: 'acp', jsonrpc: '2.0' },
+    });
+    await settle();
+
+    expect(pendingSession(id)?.failed()).toBe(true);
+    expect(onFailure).toHaveBeenCalledOnce();
+    expect(onDelivered).not.toHaveBeenCalled();
+    expect(harness.control).toHaveBeenCalledOnce();
+    expect(AgentSession.get(id)).toBeUndefined();
+  });
+
   it("sends the default persona's first prompt with the create and traces it from there", async () => {
     const id = startPendingSession({ prompt: 'Hello', userId: 'me' });
     await settle();

@@ -120,8 +120,15 @@ Repeat with the default model and with an explicit model/effort selection.
 The first visible output and the first answer text should appear as they arrive;
 later chunks can arrive in batches. Reasoning or a tool row should not delay the
 first prose. Verify a second prompt and a reload preserve the complete answer.
-A model selected before the first prompt is part of the create request, and the
-runtime starts on it; no model change appears in the new session's transcript.
+A model selected before the first prompt is part of the create request. The
+client waits for the runtime to report that model before sending the prompt;
+a matching report needs no model change in the transcript. If the runtime
+starts on another model, a model control must be accepted and report the
+selected model before the prompt can proceed. Rejection, missing configuration,
+or a different reported model stops startup and restores the submitting draft.
+Verify that the prompt is absent from the create request for an explicit model,
+that it waits while configuration is unavailable, and that a rejected or
+mismatched model sends no prompt or attachments.
 Resuming or reconnecting a session also applies its saved model without a
 line — that is not a switch the user made. A selected effort is confirmed
 before the first prompt; settings the runtime already reports do not need
@@ -130,7 +137,7 @@ A model the user picks mid-session is a line between turns. Work from before
 the change stays above it; anything the agent says after appears below it.
 With `enable-first-prompt-on-create` on, the default agent's first prompt rides
 on the create (`prompt` + `promptActionId`) and no `/control` request follows;
-a persona, effort, or speed keeps the control request. Either way the prompt
+a persona, explicit model, effort, or speed keeps the control request. Either way the prompt
 shows as one bubble that the logged row confirms in place.
 
 Switching a disconnected session's model wakes its runtime first; the
