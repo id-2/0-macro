@@ -77,6 +77,14 @@ export interface CalendarEvent {
     /** Legacy OOO status does not carry an availability classification. */
     contributesToAvailability?: boolean;
   };
+  /** A personal shared-calendar occurrence overlaid from another Rox user. */
+  sharedCalendar?: {
+    shareId: string;
+    role: 'free_busy' | 'view' | 'edit';
+    ownerEmail?: string;
+    canEdit: boolean;
+    isBusyOnly: boolean;
+  };
   /** Stable identifier for this rendered occurrence. */
   id: string;
   /** Stable canonical calendar event identifier. */

@@ -107,6 +107,12 @@ export const publicBookingRoute = defineRoute({
   externalSearch: '*',
 });
 
+export const publicCalendarRoute = defineRoute({
+  id: 'public-calendar',
+  path: 'shared-calendar/:token',
+  externalSearch: '*',
+});
+
 /** A form's respond page, outside the split layout so public forms skip login. */
 export const formRespondRoute = defineRoute({
   id: 'form-respond',
@@ -925,6 +931,10 @@ export const calendarSettingsRoute = defineRoute({
   info: OPEN_TO_AGENTS,
   id: 'view-calendar-settings',
   path: 'calendar/settings',
+});
+export const calendarShareAcceptRoute = defineRoute({
+  id: 'view-calendar-share-accept',
+  path: 'calendar/share/:token',
 });
 export const calendarSplitRoute = defineRoute({
   info: OPEN_TO_AGENTS,

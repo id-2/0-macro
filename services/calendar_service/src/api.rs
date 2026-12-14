@@ -15,6 +15,12 @@ use {
     calendar_events_inbound::replacement_router::CalendarReplacementRouterState,
     calendar_events_inbound::replacement_router::calendar_replacement_router,
 };
+use {
+    calendar_events_inbound::sharing_router::CalendarSharingRouterState,
+    calendar_events_inbound::sharing_router::PublicCalendarRouterState,
+    calendar_events_inbound::sharing_router::calendar_sharing_router,
+    calendar_events_inbound::sharing_router::public_calendar_router,
+};
 
 pub mod context;
 
@@ -92,7 +98,15 @@ fn api_router(state: ApiContext) -> Router<ApiContext> {
             state.calendar_service.clone(),
             state.authorization_state.clone(),
         ),
-    ));
+    ))
+    .merge(calendar_sharing_router(CalendarSharingRouterState::new(
+        state.calendar_sharing_service.clone(),
+        state.calendar_mutation_service.clone(),
+        state.authorization_state.clone(),
+    )))
+    .merge(public_calendar_router(PublicCalendarRouterState::new(
+        state.calendar_sharing_service.clone(),
+    )));
     // Calendar mutations follow the calendar sync kill switch: without sync a
     // provider write would never be reflected locally.
     if state.config.calendar_sync_enabled {

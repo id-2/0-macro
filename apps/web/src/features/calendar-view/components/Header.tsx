@@ -22,6 +22,7 @@ import {
   type CalendarMonthLabelFormat,
   calendarMonthLabel,
 } from '@app/features/calendar/utils/calendar-label';
+import { ShareCalendarDialog } from '@app/features/calendar-sharing/ShareCalendarDialog';
 import { type TranslationKey, t } from '@app/lib/i18n';
 import { useNavigate } from '@app/lib/split-router';
 import { beginInteraction } from '@app/observability/flow';
@@ -43,6 +44,7 @@ import CaretLeftIcon from '@icon/system/regular/caret-left.svg';
 import CaretRightIcon from '@icon/system/regular/caret-right.svg';
 import SearchIcon from '@icon/system/regular/magnifying-glass.svg';
 import PrinterIcon from '@icon/system/regular/printer.svg';
+import ShareIcon from '@icon/system/regular/share-network.svg';
 import { createElementSize } from '@solid-primitives/resize-observer';
 import { Button, ButtonGroup, cn } from '@ui';
 import { tourTarget } from '@ui/components/Tour';
@@ -129,6 +131,7 @@ export function Header(props: {
   const isCompactHeader = () => collapsed('views');
   const searchOverlaysControls = () => collapsed('search');
   const today = createLocalToday();
+  const [shareDialogOpen, setShareDialogOpen] = createSignal(false);
   const [searchExpanded, setSearchExpandedInternal] = createSignal(false);
   // A pane too narrow for one row wraps the actions below the date controls;
   // there an open Search takes a row of its own instead of covering them.
@@ -351,180 +354,207 @@ export function Header(props: {
     );
   };
   return (
-    <Switch>
-      <Match when={usesTouchHeader()}>
-        <TouchHeader>
-          <TouchHeaderLeft>
-            <HeaderIsland class="min-w-0 shrink px-1">
-              <MonthDrawer month={currentDate()} pageOptions={pageOptions()} />
-            </HeaderIsland>
-          </TouchHeaderLeft>
+    <>
+      <Switch>
+        <Match when={usesTouchHeader()}>
+          <TouchHeader>
+            <TouchHeaderLeft>
+              <HeaderIsland class="min-w-0 shrink px-1">
+                <MonthDrawer
+                  month={currentDate()}
+                  pageOptions={pageOptions()}
+                />
+              </HeaderIsland>
+            </TouchHeaderLeft>
 
-          <TouchHeaderRight>
-            {todayButton('touch')}
-            <Show when={searchEnabled()}>
-              <Button
-                variant="ghost"
-                size="icon-md"
-                finish="island"
-                aria-label={t('calendar.searchEvents')}
-                onClick={() =>
-                  fireAndForget(
-                    navigate({ route: calendarSearchRoute }),
-                    'calendar-search'
-                  )
-                }
-              >
-                <SearchIcon class="size-6 shrink-0" />
-              </Button>
-            </Show>
-          </TouchHeaderRight>
-        </TouchHeader>
-      </Match>
-      <Match when={!usesTouchHeader()}>
-        <ViewShell.TopBar
-          navigation={false}
-          class={cn(
-            'h-auto min-h-12 gap-2 py-2 [--view-search-height:2rem]',
-            collapsed('title') && 'gap-1'
-          )}
-        >
-          <div
+            <TouchHeaderRight>
+              {todayButton('touch')}
+              <Show when={searchEnabled()}>
+                <Button
+                  variant="ghost"
+                  size="icon-md"
+                  finish="island"
+                  aria-label={t('calendar.searchEvents')}
+                  onClick={() =>
+                    fireAndForget(
+                      navigate({ route: calendarSearchRoute }),
+                      'calendar-search'
+                    )
+                  }
+                >
+                  <SearchIcon class="size-6 shrink-0" />
+                </Button>
+              </Show>
+            </TouchHeaderRight>
+          </TouchHeader>
+        </Match>
+        <Match when={!usesTouchHeader()}>
+          <ViewShell.TopBar
+            navigation={false}
             class={cn(
-              'relative flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2',
-              collapsed('gaps') && 'gap-1'
+              'h-auto min-h-12 gap-2 py-2 [--view-search-height:2rem]',
+              collapsed('title') && 'gap-1'
             )}
-            data-calendar-period-controls=""
-            ref={(element) => {
-              setPeriodControls(element);
-              periodTourTarget(element);
-            }}
-            onClick={() => setSearchExpanded(false)}
           >
             <div
-              ref={setLeadingControls}
               class={cn(
-                'flex min-w-0 shrink-0 items-center gap-2',
-                collapsed('gaps') && 'gap-1',
-                searchCoversControls() && 'pointer-events-none invisible'
+                'relative flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2',
+                collapsed('gaps') && 'gap-1'
               )}
-            >
-              <ViewNavigationControls size="icon-md" />
-              {props.leading}
-              <HeaderActionGroup label={t('calendar.navigation')} size="md">
-                {previous()}
-                {next()}
-              </HeaderActionGroup>
-              {todayButton(collapsed('today') ? 'date' : 'label')}
-            </div>
-            <h1
-              class="grid min-w-0 max-w-full shrink-0 grid-cols-[minmax(0,max-content)] overflow-hidden"
-              classList={{
-                invisible: searchCoversControls(),
-                'pointer-events-none': searchCoversControls(),
+              data-calendar-period-controls=""
+              ref={(element) => {
+                setPeriodControls(element);
+                periodTourTarget(element);
               }}
+              onClick={() => setSearchExpanded(false)}
             >
-              <MonthTitleWidth labels={titleWidthLabels()} />
-              <span class="col-start-1 row-start-1 flex min-w-0">
-                <MonthYearPickerPopover
-                  value={currentDate()}
-                  open={monthPicker.open}
-                  focusGoToDate={monthPicker.focusGoToDate}
-                  onOpenChange={(open) =>
-                    setMonthPicker({ open, focusGoToDate: false })
-                  }
-                  onChange={chooseMonth}
-                  onGoToDate={selectDate}
-                  showGoToDateHotkey
-                  triggerSize="md"
-                >
-                  <span class="min-w-0 truncate text-xl font-semibold text-ink tabular-nums">
-                    {title()}
-                  </span>
-                  <CaretDownIcon class="size-3 shrink-0 text-ink-muted" />
-                </MonthYearPickerPopover>
-              </span>
-            </h1>
-            <div class="min-w-0 flex-1" />
-            <div
-              class={cn(
-                'ml-auto flex shrink-0 items-center gap-2',
-                collapsed('gaps') && 'gap-1',
-                searchCoversControls() && 'pointer-events-none invisible'
-              )}
-            >
-              <Show
-                when={!isCompactHeader()}
-                fallback={
-                  <HeaderActionGroup label={t('calendar.viewLabel')} size="md">
-                    <PeriodSelector isNarrow={isNarrow()} compact grouped />
-                  </HeaderActionGroup>
-                }
-              >
-                <CalendarViewTabs
-                  value={navigation.periodView()}
-                  onChange={navigation.changeView}
-                />
-              </Show>
-              <Button
-                aria-label={t('calendar.printSchedule')}
-                tooltip={{ content: t('calendar.printSchedule') }}
-                variant="ghost"
-                size="icon-md"
-                class="border-transparent bg-transparent"
-                onClick={() => window.print()}
-              >
-                <PrinterIcon class="size-4" />
-              </Button>
-              {headerCreateMenu()}
-            </div>
-            <Show when={searchEnabled()}>
               <div
-                data-calendar-header-search=""
+                ref={setLeadingControls}
                 class={cn(
-                  'relative h-8 shrink-0',
-                  searchOverlaysControls() ? 'w-8' : 'w-52',
-                  searchOnOwnRow() && 'w-full basis-full'
+                  'flex min-w-0 shrink-0 items-center gap-2',
+                  collapsed('gaps') && 'gap-1',
+                  searchCoversControls() && 'pointer-events-none invisible'
                 )}
-                onTransitionEnd={handleSearchTransitionEnd}
-                onClick={(event) => event.stopPropagation()}
               >
-                <div
-                  class={cn(
-                    'h-8',
-                    searchCoversControls() &&
-                      'absolute right-0 top-0 transition-[width] duration-200 ease-out motion-reduce:transition-none'
-                  )}
-                  style={
-                    searchOverlaysControls() && !searchOnOwnRow()
-                      ? {
-                          width: searchExpanded()
-                            ? 'min(100cqw, 28rem)'
-                            : '2rem',
-                        }
-                      : undefined
+                <ViewNavigationControls size="icon-md" />
+                {props.leading}
+                <HeaderActionGroup label={t('calendar.navigation')} size="md">
+                  {previous()}
+                  {next()}
+                </HeaderActionGroup>
+                {todayButton(collapsed('today') ? 'date' : 'label')}
+              </div>
+              <h1
+                class="grid min-w-0 max-w-full shrink-0 grid-cols-[minmax(0,max-content)] overflow-hidden"
+                classList={{
+                  invisible: searchCoversControls(),
+                  'pointer-events-none': searchCoversControls(),
+                }}
+              >
+                <MonthTitleWidth labels={titleWidthLabels()} />
+                <span class="col-start-1 row-start-1 flex min-w-0">
+                  <MonthYearPickerPopover
+                    value={currentDate()}
+                    open={monthPicker.open}
+                    focusGoToDate={monthPicker.focusGoToDate}
+                    onOpenChange={(open) =>
+                      setMonthPicker({ open, focusGoToDate: false })
+                    }
+                    onChange={chooseMonth}
+                    onGoToDate={selectDate}
+                    showGoToDateHotkey
+                    triggerSize="md"
+                  >
+                    <span class="min-w-0 truncate text-xl font-semibold text-ink tabular-nums">
+                      {title()}
+                    </span>
+                    <CaretDownIcon class="size-3 shrink-0 text-ink-muted" />
+                  </MonthYearPickerPopover>
+                </span>
+              </h1>
+              <div class="min-w-0 flex-1" />
+              <div
+                class={cn(
+                  'ml-auto flex shrink-0 items-center gap-2',
+                  collapsed('gaps') && 'gap-1',
+                  searchCoversControls() && 'pointer-events-none invisible'
+                )}
+              >
+                <Show
+                  when={!isCompactHeader()}
+                  fallback={
+                    <HeaderActionGroup
+                      label={t('calendar.viewLabel')}
+                      size="md"
+                    >
+                      <PeriodSelector isNarrow={isNarrow()} compact grouped />
+                    </HeaderActionGroup>
                   }
                 >
-                  <CalendarSearch
-                    compact={searchOverlaysControls()}
-                    expanded={
-                      searchOverlaysControls() ? searchExpanded() : undefined
-                    }
-                    popupReady={!searchOverlaysControls() || searchPopupReady()}
-                    onExpand={() => setSearchExpanded(true)}
-                    onOpenChange={setSearchExpanded}
-                    onDismiss={
-                      searchOverlaysControls()
-                        ? () => setSearchExpanded(false)
+                  <CalendarViewTabs
+                    value={navigation.periodView()}
+                    onChange={navigation.changeView}
+                  />
+                </Show>
+                <Button
+                  aria-label={t('calendar.shareButton')}
+                  tooltip={{ content: t('calendar.shareButton') }}
+                  variant="secondary"
+                  size="sm"
+                  class="gap-1.5"
+                  onClick={() => setShareDialogOpen(true)}
+                >
+                  <ShareIcon class="size-4" />
+                  <Show when={!isCompactHeader()}>
+                    <span>{t('calendar.shareButton')}</span>
+                  </Show>
+                </Button>
+                <Button
+                  aria-label={t('calendar.printSchedule')}
+                  tooltip={{ content: t('calendar.printSchedule') }}
+                  variant="ghost"
+                  size="icon-md"
+                  class="border-transparent bg-transparent"
+                  onClick={() => window.print()}
+                >
+                  <PrinterIcon class="size-4" />
+                </Button>
+                {headerCreateMenu()}
+              </div>
+              <Show when={searchEnabled()}>
+                <div
+                  data-calendar-header-search=""
+                  class={cn(
+                    'relative h-8 shrink-0',
+                    searchOverlaysControls() ? 'w-8' : 'w-52',
+                    searchOnOwnRow() && 'w-full basis-full'
+                  )}
+                  onTransitionEnd={handleSearchTransitionEnd}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <div
+                    class={cn(
+                      'h-8',
+                      searchCoversControls() &&
+                        'absolute right-0 top-0 transition-[width] duration-200 ease-out motion-reduce:transition-none'
+                    )}
+                    style={
+                      searchOverlaysControls() && !searchOnOwnRow()
+                        ? {
+                            width: searchExpanded()
+                              ? 'min(100cqw, 28rem)'
+                              : '2rem',
+                          }
                         : undefined
                     }
-                  />
+                  >
+                    <CalendarSearch
+                      compact={searchOverlaysControls()}
+                      expanded={
+                        searchOverlaysControls() ? searchExpanded() : undefined
+                      }
+                      popupReady={
+                        !searchOverlaysControls() || searchPopupReady()
+                      }
+                      onExpand={() => setSearchExpanded(true)}
+                      onOpenChange={setSearchExpanded}
+                      onDismiss={
+                        searchOverlaysControls()
+                          ? () => setSearchExpanded(false)
+                          : undefined
+                      }
+                    />
+                  </div>
                 </div>
-              </div>
-            </Show>
-          </div>
-        </ViewShell.TopBar>
-      </Match>
-    </Switch>
+              </Show>
+            </div>
+          </ViewShell.TopBar>
+        </Match>
+      </Switch>
+      <ShareCalendarDialog
+        open={shareDialogOpen()}
+        onClose={() => setShareDialogOpen(false)}
+      />
+    </>
   );
 }

@@ -30,3 +30,6 @@ pub mod team_toolset;
 
 /// Confirmed replacement HTTP operations.
 pub mod replacement_router;
+
+/// Axum routes for personal calendar sharing and public calendar links.
+pub mod sharing_router;

@@ -32,6 +32,7 @@ import {
 import { calendarMonthLabel } from '@app/features/calendar/utils/calendar-label';
 import { closeMenuWithoutCreatingEvent } from '@app/features/calendar/utils/open-event-outside-press';
 import { eventRecurrenceDescription } from '@app/features/calendar/utils/recurrence';
+import { SharedCalendarsSidebarSection } from '@app/features/calendar-sharing/SharedCalendarsSidebarSection';
 import { SidebarRoutineSuggestions } from '@app/features/routine-suggestions/routine-suggestions';
 import {
   type TutorialEntryWording,
@@ -660,6 +661,7 @@ function DesktopCalendarSidebar() {
         <CalendarBookingLinksSection />
         <UpcomingEventsSection />
         <CalendarSourcesSection />
+        <SharedCalendarsSidebarSection />
       </ViewSidebar.Content>
       {/* Outside the scrolling list, so a long list never slides it under Settings. */}
       <ConnectCalendarsPromotion class="px-(--sidebar-gutter) pt-2" />
