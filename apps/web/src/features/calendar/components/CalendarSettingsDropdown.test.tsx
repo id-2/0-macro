@@ -81,9 +81,7 @@ const CONNECTED_ACCOUNT: CalendarAccount = {
   stoppedSyncing: false,
 };
 
-function renderSettingsMenu(
-  overrides?: Partial<CalendarSettingsMenuControls>
-) {
+function renderSettingsMenu(overrides?: Partial<CalendarSettingsMenuControls>) {
   const [turnOffTarget, setTurnOffTarget] =
     createSignal<TurnOffCalendarTarget | null>(null);
   const controls: CalendarSettingsMenuControls = {

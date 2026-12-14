@@ -111,7 +111,9 @@ export function SchedulingMobileHeader(props: {
                   </MobileDrawer.Trigger>
                   <MobileDrawer.Portal>
                     <MobileDrawer.Overlay />
-                    <MobileDrawer.Content aria-label={t('scheduling.calendarOwner')}>
+                    <MobileDrawer.Content
+                      aria-label={t('scheduling.calendarOwner')}
+                    >
                       <MobileDrawer.Handle />
                       <MobileDrawer.Title class="px-6 pb-3 text-base font-semibold">
                         Calendar owner

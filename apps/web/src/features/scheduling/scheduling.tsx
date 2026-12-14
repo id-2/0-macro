@@ -1,7 +1,7 @@
 import { useViewControlHotkeys } from '@app/components/view-shell';
-import { t } from '@app/lib/i18n';
 import { useConnectCalendar } from '@app/features/calendar/hooks/use-connect-calendar';
 import { openChatWithInput } from '@app/features/chat/ChatWithAgentButton';
+import { t } from '@app/lib/i18n';
 import { createSearchParams, useBeforeLeave } from '@app/lib/split-router';
 import {
   useSplitDisplayName,
@@ -139,7 +139,9 @@ export function BookingLinksWorkspace() {
     <SplitPanel.Root>
       <SplitPanel.Body>
         <Suspense
-          fallback={<Skeleton.Pane label={t('scheduling.loadingBookingLinks')} />}
+          fallback={
+            <Skeleton.Pane label={t('scheduling.loadingBookingLinks')} />
+          }
         >
           <SchedulingHost>
             <BookingWorkspaceView

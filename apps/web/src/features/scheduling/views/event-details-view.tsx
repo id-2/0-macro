@@ -141,7 +141,9 @@ export function EventDetailsDialog(props: EventDetailsDialogProps) {
       >
         <MobileDrawer.Portal>
           <MobileDrawer.Overlay />
-          <MobileDrawer.Content aria-label={t('scheduling.bookingLinkDetailsTitle')}>
+          <MobileDrawer.Content
+            aria-label={t('scheduling.bookingLinkDetailsTitle')}
+          >
             <MobileDrawer.Handle class="pb-1" />
             <SchedulingDrawerHeader
               title={t('scheduling.bookingLinkDetailsTitle')}

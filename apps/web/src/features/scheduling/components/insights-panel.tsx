@@ -1,5 +1,5 @@
-import { formatLocale, t } from '@app/lib/i18n';
 import { ListHeader } from '@app/components/view-shell/ListHeader';
+import { formatLocale, t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import DownloadIcon from '@icon/system/regular/download-simple.svg';
 import InfoIcon from '@icon/system/regular/info.svg';
@@ -633,7 +633,9 @@ export function InsightsPanel(props: {
                   />
                 </div>
               </InsightSection>
-              <InsightSection title={t('scheduling.insightsSectionPerformance')}>
+              <InsightSection
+                title={t('scheduling.insightsSectionPerformance')}
+              >
                 <div class="grid grid-cols-1 divide-y divide-edge-muted @sm/insight-main:grid-cols-2 @3xl/insight-main:grid-cols-4 @3xl/insight-main:divide-x @3xl/insight-main:divide-y-0">
                   <Metric
                     label={t('scheduling.metricHoursInMeetings')}

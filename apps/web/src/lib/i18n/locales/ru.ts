@@ -4497,8 +4497,7 @@ export default {
     },
     editExceptionDate: 'Изменить исключение {{date}}',
     removeExceptionDate: 'Удалить исключение {{date}}',
-    removeExceptionTooltip:
-      'Удалить исключение и вернуться к часам по неделям',
+    removeExceptionTooltip: 'Удалить исключение и вернуться к часам по неделям',
     applyException: 'Применить исключение',
     applyToDates: {
       one: 'Применить к {{count}} дате',
@@ -4654,7 +4653,8 @@ export default {
     cancelBooking: 'Отменить запись',
     declineBookingQuestion: 'Отклонить этот запрос на запись?',
     cancelBookingQuestion: 'Отменить эту запись?',
-    cancelReleasesTime: 'Это освободит забронированное время, отменить действие нельзя.',
+    cancelReleasesTime:
+      'Это освободит забронированное время, отменить действие нельзя.',
     notOnOwnCalendarNote:
       'Не удалось добавить запись в ваш календарь, поэтому она не подтверждена. Отмените её, чтобы освободить время.',
     notOnHostCalendarNote:
@@ -4720,8 +4720,7 @@ export default {
       'Суммарная длительность состоявшихся встреч по расписанию.',
     metricAverageDurationDef:
       'Средняя запланированная длительность подтверждённых встреч в этом периоде, в минутах.',
-    metricHostNoShowDef:
-      'Записи, явно отмеченные как неявка организатора.',
+    metricHostNoShowDef: 'Записи, явно отмеченные как неявка организатора.',
     metricGuestNoShowDef: 'Записи, явно отмеченные как неявка гостя.',
     metricUnitHrs: 'ч',
     metricUnitMin: 'мин',
@@ -4800,7 +4799,8 @@ export default {
     validationEventTitleRequired: 'Укажите название ссылки для записи.',
     validationSlugPattern:
       'Используйте только строчные латинские буквы, цифры и дефисы.',
-    validationSlugDuplicate: 'Другая ссылка для записи уже использует этот адрес.',
+    validationSlugDuplicate:
+      'Другая ссылка для записи уже использует этот адрес.',
     validationHostRequired: 'Выберите хотя бы одного организатора.',
     validationDurationBounds: 'Длительность должна быть от 5 мин до 8 ч.',
     validationIntervalBounds: 'Шаг слотов должен быть 5–480 минут.',
@@ -4809,7 +4809,8 @@ export default {
       'Буферы и уведомление должны быть от 0 до 10 080 минут.',
     validationHorizonAfterNotice:
       'Горизонт записи должен превышать минимальное время уведомления.',
-    validationDailyLimitBounds: 'Дневной лимит должен быть от 1 до 100 записей.',
+    validationDailyLimitBounds:
+      'Дневной лимит должен быть от 1 до 100 записей.',
     validationQuestionLabelRequired: 'Каждый вопрос должен иметь текст.',
     validationChooseAvailabilitySchedule: 'Выберите график доступности.',
     validationSchedulingLoadFailed:

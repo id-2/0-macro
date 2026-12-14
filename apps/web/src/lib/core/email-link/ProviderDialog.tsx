@@ -5,11 +5,11 @@ import GmailIcon from '@icon/gmail-color.svg';
 import OutlookIcon from '@icon/outlook-color.svg';
 import CaretRightIcon from '@icon/system/regular/caret-right.svg';
 import EnvelopeIcon from '@icon/system/regular/envelope.svg?component-solid';
-import { Telemetry } from '@rox-one/observability';
 import {
   cachedEmailConnectionProviders,
   fetchEmailConnectionProviders,
 } from '@queries/auth/outlook-link';
+import { Telemetry } from '@rox-one/observability';
 import type { UserProvider } from '@service-email/generated/schemas/userProvider';
 import {
   Button,

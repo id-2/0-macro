@@ -267,8 +267,7 @@ export default {
   },
   editExceptionDate: 'Edit exception {{date}}',
   removeExceptionDate: 'Remove exception {{date}}',
-  removeExceptionTooltip:
-    'Remove this exception and use weekly hours again',
+  removeExceptionTooltip: 'Remove this exception and use weekly hours again',
   applyException: 'Apply exception',
   applyToDates: {
     one: 'Apply to {{count}} date',
@@ -548,8 +547,7 @@ export default {
   validationInvalidTimeZone: 'Choose a valid time zone.',
   validationRangeEndAfterStart: 'Each time range must end after it starts.',
   validationRangesCannotOverlap: 'Time ranges cannot overlap.',
-  validationMaxTimeOffRanges:
-    'Use at most {{max}} time-off ranges per day.',
+  validationMaxTimeOffRanges: 'Use at most {{max}} time-off ranges per day.',
   validationHoursAndTimeOffOverlap:
     'Available hours and time off cannot overlap.',
   validationOneOverridePerDate: 'Use only one override per date.',

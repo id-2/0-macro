@@ -1,4 +1,4 @@
-import { t } from '@app/lib/i18n';
+import { type TranslationKey, t } from '@app/lib/i18n';
 import Calendar from '@icon/system/regular/calendar-blank.svg';
 import { Button, Tabs } from '@ui';
 import { For, Show } from 'solid-js';
@@ -6,7 +6,7 @@ import type { BookingDateGroup, BookingTab } from '../core/booking-list';
 import type { Booking, SchedulingMember } from '../core/types';
 import { BookingCard } from './booking-card';
 
-const BOOKING_TAB_KEYS: Record<BookingTab, string> = {
+const BOOKING_TAB_KEYS: Record<BookingTab, TranslationKey> = {
   Upcoming: 'scheduling.bookingTabUpcoming',
   Unconfirmed: 'scheduling.bookingTabUnconfirmed',
   Past: 'scheduling.bookingTabPast',
@@ -15,7 +15,7 @@ const BOOKING_TAB_KEYS: Record<BookingTab, string> = {
 };
 
 function bookingTabLabel(tab: BookingTab): string {
-  return t(BOOKING_TAB_KEYS[tab] as never);
+  return t(BOOKING_TAB_KEYS[tab]);
 }
 
 export function BookingsPanel(props: {

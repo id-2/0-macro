@@ -1,5 +1,5 @@
-import { TZDateMini } from '@date-fns/tz';
 import { t } from '@app/lib/i18n';
+import { TZDateMini } from '@date-fns/tz';
 import type { Booking } from './types';
 
 export type InsightRange = { from: string; to: string };

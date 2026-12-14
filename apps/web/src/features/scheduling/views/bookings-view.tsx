@@ -1,12 +1,12 @@
 import { TimezoneSelect } from '@app/components/timezone-select/TimezoneSelect';
 import { timezoneOptions } from '@app/components/timezone-select/timezone-options';
 import { SearchBar } from '@app/components/view-shell';
-import { t } from '@app/lib/i18n';
 import {
   ListHeader,
   ListHeaderSearch,
 } from '@app/components/view-shell/ListHeader';
 import { MobileFilterDrawer } from '@app/components/view-shell/MobileFilterDrawer';
+import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { type JSX, Show } from 'solid-js';
 import { useCalendarPreferences } from '../../calendar/utils/preferences';

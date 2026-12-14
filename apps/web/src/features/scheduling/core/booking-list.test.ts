@@ -11,6 +11,7 @@ import {
 
 beforeEach(() => setInterfaceLanguage('en'));
 afterEach(() => setInterfaceLanguage(DEFAULT_LANGUAGE));
+
 import type { Booking } from './types';
 
 const now = Date.parse('2026-09-18T16:00:00Z');

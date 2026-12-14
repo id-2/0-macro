@@ -362,7 +362,8 @@ export function AvailabilityPanel(props: {
                           class="flex-col justify-center gap-2 rounded-lg border border-edge-muted bg-surface-1/40 px-1 py-2 text-xs"
                         >
                           <span class="sr-only">
-                            {weekdayLong(day)}: {hoursLabel(hours, timeFormat())}
+                            {weekdayLong(day)}:{' '}
+                            {hoursLabel(hours, timeFormat())}
                           </span>
                           <span
                             aria-hidden="true"
@@ -413,7 +414,9 @@ export function AvailabilityPanel(props: {
                     </For>
                     <Show when={groups().length > 3}>
                       <div>
-                        <dt class="sr-only">{t('scheduling.additionalHours')}</dt>
+                        <dt class="sr-only">
+                          {t('scheduling.additionalHours')}
+                        </dt>
                         <dd class="text-ink-muted">
                           {t('scheduling.moreInPreview', {
                             count: groups().length - 3,

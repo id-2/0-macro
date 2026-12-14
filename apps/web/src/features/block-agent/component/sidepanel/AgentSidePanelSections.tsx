@@ -9,7 +9,6 @@
  * use the shared PR changes controller.
  */
 
-import { t } from '@app/lib/i18n';
 import { DiffCounts } from '@app/components/diff-view';
 import { AgentActivitySourceProvider } from '@app/features/agent-session-activity/context/agent-activity-source';
 import { createAgentActivitySource } from '@app/features/agent-session-activity/queries/create-agent-activity-source';
@@ -17,6 +16,7 @@ import { AgentActivitySection } from '@app/features/agent-session-activity/views
 import { useOptionalChanges } from '@app/features/changes/context/changes-controller';
 import { useFeatureFlag } from '@app/lib/analytics/posthog';
 import { ExtensionSidePanelSections } from '@app/lib/extension-host/views/extension-side-panel-sections';
+import { t } from '@app/lib/i18n';
 import { SidePanel } from '@components/app/side-panel';
 import { EntityMetadata } from '@components/app/side-panel/EntityMetadata';
 import { ModelIcon } from '@core/component/AI/component/ProviderIcon';

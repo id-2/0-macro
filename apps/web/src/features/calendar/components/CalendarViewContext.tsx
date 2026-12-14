@@ -2,7 +2,6 @@ import { useCalendarFocus } from '@app/features/calendar-view/calendar-focus-tar
 import { beginInteraction } from '@app/observability/flow';
 import { createAssertedContextProvider } from '@core/context/createContext';
 import { parseLocalDate } from '@core/util/local-date';
-import { Telemetry } from '@rox-one/observability';
 import {
   type CalendarOccurrenceMove,
   type CalendarOccurrenceRef,
@@ -16,6 +15,7 @@ import {
   subscribeToTeamCalendarReset,
   subscribeToTeamOutOfOfficeAnswers,
 } from '@queries/calendar/team-cache';
+import { Telemetry } from '@rox-one/observability';
 import {
   batch,
   createEffect,

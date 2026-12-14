@@ -213,7 +213,7 @@ const WEEKDAY_SHORT_KEYS = [
 
 export function weekdayLong(day: number): string {
   const key = WEEKDAY_LONG_KEYS[day];
-  return key ? t(key) : WEEKDAYS[day] ?? '';
+  return key ? t(key) : (WEEKDAYS[day] ?? '');
 }
 
 export function weekdayShort(day: number): string {
@@ -334,7 +334,8 @@ export function slugify(value: string): string {
 export function validateSchedule(
   schedule: AvailabilitySchedule
 ): string | undefined {
-  if (!schedule.name.trim()) return t('scheduling.validationScheduleNameRequired');
+  if (!schedule.name.trim())
+    return t('scheduling.validationScheduleNameRequired');
   try {
     new Intl.DateTimeFormat('en', { timeZone: schedule.timeZone });
   } catch {

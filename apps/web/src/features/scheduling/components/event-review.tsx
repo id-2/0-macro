@@ -94,7 +94,10 @@ export function EventReview(props: {
     [
       props.draft.beforeMinutes
         ? t('scheduling.beforeSummary', {
-            value: describeBookingValue(props.draft.beforeMinutes, MINUTE_UNITS),
+            value: describeBookingValue(
+              props.draft.beforeMinutes,
+              MINUTE_UNITS
+            ),
           })
         : '',
       props.draft.afterMinutes

@@ -82,7 +82,9 @@ export function AvailabilityHoursEditor(props: {
                   <AvailabilityFieldRow icon={<Clock />}>
                     <div
                       role="group"
-                      aria-label={t('scheduling.hoursRange', { index: index + 1 })}
+                      aria-label={t('scheduling.hoursRange', {
+                        index: index + 1,
+                      })}
                       data-availability-range
                       class="@container/hours-range flex min-w-0 flex-col gap-3"
                     >

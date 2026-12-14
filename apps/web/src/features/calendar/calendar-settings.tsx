@@ -20,7 +20,6 @@ import {
   SettingsRow,
   SettingsSection,
 } from '../settings/primitives';
-import { workingHoursTimeOptions } from './utils/working-hours';
 import {
   type ConnectedCalendarAccount,
   ConnectedCalendars,
@@ -34,6 +33,7 @@ import { useSetCalendarColor } from './hooks/use-calendar-color';
 import { useCalendarSources } from './hooks/use-calendar-sources';
 import { groupCalendarSourcesByAccount } from './utils/calendar-source-groups';
 import { useCalendarPreferences } from './utils/preferences';
+import { workingHoursTimeOptions } from './utils/working-hours';
 
 function CalendarSettingsContent() {
   const links = useEmailLinksQuery();

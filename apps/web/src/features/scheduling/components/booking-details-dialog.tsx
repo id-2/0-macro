@@ -287,9 +287,7 @@ export function BookingDetailsDialog(props: {
                 {props.booking.rescheduleCount}{' '}
                 {props.booking.rescheduleCount === 1 ? 'time' : 'times'}
                 <Show when={props.booking.rescheduledAt}>
-                  {(at) => (
-                    <p class="mt-1 text-ink-muted">{date(at())}</p>
-                  )}
+                  {(at) => <p class="mt-1 text-ink-muted">{date(at())}</p>}
                 </Show>
               </DetailField>
             </Show>

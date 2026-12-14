@@ -10,7 +10,8 @@ export function WeeklyHoursSummary(props: { schedule: AvailabilitySchedule }) {
       data-weekly-hours
     >
       <p class="text-xs text-ink-muted">
-        {t('scheduling.timeZone')}: {props.schedule.timeZone.replaceAll('_', ' ')}
+        {t('scheduling.timeZone')}:{' '}
+        {props.schedule.timeZone.replaceAll('_', ' ')}
       </p>
       <dl class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-xs">
         <For each={props.schedule.weekly}>

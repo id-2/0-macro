@@ -334,10 +334,7 @@ export function ScheduleFields(props: {
         </section>
 
         <div class="flex min-w-0 flex-col gap-8">
-          <section
-            aria-label={t('scheduling.calendarPreview')}
-            class="min-w-0"
-          >
+          <section aria-label={t('scheduling.calendarPreview')} class="min-w-0">
             <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
               <div class="flex items-center gap-3">
                 <CalendarBlank class="size-5 text-ink-muted" />

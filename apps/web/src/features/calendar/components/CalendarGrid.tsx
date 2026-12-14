@@ -553,9 +553,7 @@ export function CalendarGrid(props: CalendarGridProps) {
   const businessHours = createMemo<CalendarOptions['businessHours']>(() =>
     props.settings.showWorkingHours
       ? {
-          daysOfWeek: [
-            ...(props.settings.workingDays ?? DEFAULT_WORKING_DAYS),
-          ],
+          daysOfWeek: [...(props.settings.workingDays ?? DEFAULT_WORKING_DAYS)],
           startTime:
             props.settings.workingHoursStart ?? DEFAULT_WORKING_HOURS_START,
           endTime: props.settings.workingHoursEnd ?? DEFAULT_WORKING_HOURS_END,

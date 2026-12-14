@@ -1,5 +1,5 @@
-import { t } from '@app/lib/i18n';
 import { ListHeader } from '@app/components/view-shell/ListHeader';
+import { t } from '@app/lib/i18n';
 import { HeaderActionGroup } from '@components/app/HeaderActionGroup';
 import { createResizeObserver } from '@solid-primitives/resize-observer';
 import { ButtonGroup, Tabs } from '@ui';
@@ -42,7 +42,10 @@ export function BookingPageEditor(props: {
     <>
       <Show when={mode() === 'edit'}>
         <div class="pointer-events-auto flex items-center gap-2 touch:rounded-lg touch:bg-panel">
-          <HeaderActionGroup label={t('scheduling.pageEditorChanges')} size="md">
+          <HeaderActionGroup
+            label={t('scheduling.pageEditorChanges')}
+            size="md"
+          >
             <Show when={props.canEdit && props.hasChanges}>
               <ButtonGroup.Button
                 type="button"
@@ -154,7 +157,9 @@ export function BookingPageEditor(props: {
                   >
                     <TextInput
                       class="h-[1lh] min-h-0 border-0 bg-transparent p-0 text-3xl font-semibold tracking-tight ring-1 ring-edge-frame ring-offset-4 ring-offset-panel @min-[640px]/public-booking:text-4xl"
-                      placeholder={t('scheduling.pageEditorDisplayNamePlaceholder')}
+                      placeholder={t(
+                        'scheduling.pageEditorDisplayNamePlaceholder'
+                      )}
                       disabled={!props.canEdit || props.saving}
                       value={props.profile.name}
                       onInput={(event) =>

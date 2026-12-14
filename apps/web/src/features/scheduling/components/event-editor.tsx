@@ -225,9 +225,7 @@ export function EventEditor(props: EventEditorProps) {
     );
   const primaryLabel = () =>
     props.submitLabel ??
-    (props.isNew
-      ? t('scheduling.createLink')
-      : t('scheduling.saveChanges'));
+    (props.isNew ? t('scheduling.createLink') : t('scheduling.saveChanges'));
   createEffect(
     on(
       () => [props.step, props.validationAttempt] as const,
@@ -485,7 +483,7 @@ export function EventEditor(props: EventEditorProps) {
                         },
                         {
                           kind: 'custom',
-                          label: () => t('rules.customPreset'),
+                          label: () => t('scheduling.customPreset'),
                         },
                       ]}
                     >

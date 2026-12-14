@@ -484,10 +484,14 @@ export function EventTypesPanel(props: {
         >
           <MobileDrawer.Portal>
             <MobileDrawer.Overlay />
-            <MobileDrawer.Content aria-label={t('scheduling.bookingLinkActions')}>
+            <MobileDrawer.Content
+              aria-label={t('scheduling.bookingLinkActions')}
+            >
               <MobileDrawer.Handle class="pb-1" />
               <SchedulingDrawerHeader
-                title={drawerEvent()?.title ?? t('scheduling.bookingLinkFallback')}
+                title={
+                  drawerEvent()?.title ?? t('scheduling.bookingLinkFallback')
+                }
                 closeLabel={t('scheduling.closeBookingLinkActions')}
                 onClose={() => setDrawerOpen(false)}
               />

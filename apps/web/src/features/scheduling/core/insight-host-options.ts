@@ -47,8 +47,5 @@ export function insightHostOptions(
       }
     }
   }
-  return [
-    { value: 'all', label: t('scheduling.allHosts') },
-    ...hosts.values(),
-  ];
+  return [{ value: 'all', label: t('scheduling.allHosts') }, ...hosts.values()];
 }

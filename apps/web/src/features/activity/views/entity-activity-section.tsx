@@ -64,7 +64,9 @@ export function EntityActivitySectionConditional(
 }
 
 function EntityActivitySkeleton() {
-  return <ActivityFeedSkeleton label={t('activity.loading')} count={3} compact />;
+  return (
+    <ActivityFeedSkeleton label={t('activity.loading')} count={3} compact />
+  );
 }
 
 /** The section itself. Reads `ActivityContext`. */
@@ -81,7 +83,11 @@ export function EntityActivitySection(props: EntityActivitySectionProps) {
 
   return (
     <Show when={state.isEnabled()}>
-      <SidePanel.Section id="activity" title={t('activity.title')} order={props.order}>
+      <SidePanel.Section
+        id="activity"
+        title={t('activity.title')}
+        order={props.order}
+      >
         <Suspense fallback={<EntityActivitySkeleton />}>
           <Switch>
             <Match when={state.view().t === 'loading'}>
