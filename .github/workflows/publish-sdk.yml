@@ -50,12 +50,20 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
         working-directory: packages/sdk
+      - id: resolve
+        name: Resolve release version
+        run: bun scripts/resolve-release.ts
+        working-directory: packages/sdk
       - name: Validate SDK
+        if: steps.resolve.outputs.release == 'true'
         run: bun run check && bun test && bun run coverage && bun run build && bun run check:pack
         working-directory: packages/sdk
       - name: Publish package
-        run: npm publish --access public
+        if: steps.resolve.outputs.release == 'true'
+        run: npm publish --access public --tag "$DIST_TAG"
+        env:
+          DIST_TAG: ${{ steps.resolve.outputs.dist_tag }}
         working-directory: packages/sdk
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: sdk-npm-publish
   cancel-in-progress: false

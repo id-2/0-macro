@@ -1,11 +1,10 @@
 //! `Publish SDK` — validates and publishes `@rox-one/sdk` when an `sdk-v*` tag
 //! is pushed. Generated into `publish-sdk.yml`.
 
-use gh_workflow::expr::typed::github;
 use gh_workflow::{Concurrency, Event, Job, Level, Permissions, Push, Run, Step, Use, Workflow};
 
 use crate::workflows::actions::ActionsSetupNode;
-use crate::workflows::steps;
+use crate::workflows::{release_sdk, steps};
 
 #[cfg(test)]
 mod test;
@@ -16,10 +15,7 @@ const SDK_TAG_PATTERN: &str = "sdk-v*";
 pub fn publish_sdk() -> Workflow {
     Workflow::new("Publish SDK")
         .on(Event::default().push(Push::default().add_tag(SDK_TAG_PATTERN)))
-        .concurrency(
-            Concurrency::new(format!("{}-{}", github().workflow(), github().git_ref()))
-                .cancel_in_progress(false),
-        )
+        .concurrency(Concurrency::new(release_sdk::PUBLISH_CONCURRENCY).cancel_in_progress(false))
         .add_job("publish", publish())
 }
 
@@ -39,8 +35,9 @@ fn publish() -> Job {
         .add_step(setup_npm())
         .add_step(verify_release())
         .add_step(install_dependencies())
-        .add_step(validate())
-        .add_step(publish_package())
+        .add_step(release_sdk::resolve_release())
+        .add_step(release_sdk::guard(validate()))
+        .add_step(release_sdk::guard(publish_package()))
 }
 
 fn setup_node() -> Step<Use> {
@@ -85,6 +82,7 @@ fn validate() -> Step<Run> {
 
 fn publish_package() -> Step<Run> {
     Step::new("Publish package")
-        .run("npm publish --access public")
+        .run("npm publish --access public --tag \"$DIST_TAG\"")
         .working_directory(xtask_paths::repo_dir!("packages/sdk"))
+        .add_env(("DIST_TAG", release_sdk::RESOLVE.outputs.dist_tag.read()))
 }

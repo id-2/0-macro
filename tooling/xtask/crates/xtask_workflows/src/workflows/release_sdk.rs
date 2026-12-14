@@ -14,9 +14,10 @@
 //!
 //! [`publish_sdk`](super::publish_sdk) keeps its tag trigger as the manual
 //! recovery path. A tag pushed from here uses `GITHUB_TOKEN`, which by design
-//! does not start another workflow run, so the two never double-publish.
+//! does not start another workflow run. Both entry points share a concurrency
+//! group and version policy, including manually pushed recovery tags.
 
-use gh_workflow::expr::typed::{Flag, StepHandle, StepOutput, Str, always, github};
+use gh_workflow::expr::typed::{Flag, StepHandle, StepOutput, Str, always};
 use gh_workflow::{
     Concurrency, Event, Job, Level, Permissions, Push, Run, Step, Use, Workflow, ZizmorRule,
 };
@@ -30,6 +31,12 @@ mod test;
 const PACKAGE_NAME: &str = "@rox-one/sdk";
 const REGISTRY: &str = "https://registry.npmjs.org";
 
+/// Serialize every publisher of this package, regardless of trigger or ref.
+pub(crate) const PUBLISH_CONCURRENCY: &str = "sdk-npm-publish";
+
+const PUBLISH: StepHandle<()> = StepHandle::new("publish", ());
+const TAG: StepHandle<()> = StepHandle::new("tag", ());
+
 /// Build the workflow.
 pub fn release_sdk() -> Workflow {
     Workflow::new("Release SDK")
@@ -40,9 +47,9 @@ pub fn release_sdk() -> Workflow {
                 .add_path(xtask_paths::repo_glob!(".github/workflows/release-sdk.yml")),
         ))
         .concurrency(
-            // Serialize releases: two bumps landing back to back must publish in
-            // order, and cancelling a run mid-publish could orphan the tag.
-            Concurrency::new(github().workflow().to_string()).cancel_in_progress(false),
+            // A cancelled publish could orphan its tag. Queue order is not
+            // guaranteed, so the resolver also rejects older versions.
+            Concurrency::new(PUBLISH_CONCURRENCY).cancel_in_progress(false),
         )
         .add_job("release", release())
 }
@@ -96,7 +103,7 @@ pub(crate) const RESOLVE: StepHandle<ResolveOutputs> = StepHandle::new(
 );
 
 /// Every step after the resolver runs only for an actual release.
-fn guard(step: Step<Run>) -> Step<Run> {
+pub(crate) fn guard(step: Step<Run>) -> Step<Run> {
     step.if_condition(RESOLVE.outputs.release.read().is_set())
 }
 
@@ -114,7 +121,7 @@ fn setup_npm() -> Step<Run> {
 /// Decide whether this push is a release. The policy and its semver
 /// comparisons live in `packages/sdk/scripts/release.ts`, shared with
 /// `just bump` and unit-tested, so this step stays a single call.
-fn resolve_release() -> Step<Run> {
+pub(crate) fn resolve_release() -> Step<Run> {
     Step::new("Resolve release version")
         .run("bun scripts/resolve-release.ts")
         .working_directory(xtask_paths::repo_dir!("packages/sdk"))
@@ -136,6 +143,7 @@ fn validate() -> Step<Run> {
 fn publish_package() -> Step<Run> {
     Step::new("Publish package")
         .run("npm publish --access public --tag \"$DIST_TAG\"")
+        .id(PUBLISH.id())
         .working_directory(xtask_paths::repo_dir!("packages/sdk"))
         .add_env(("DIST_TAG", RESOLVE.outputs.dist_tag.read()))
 }
@@ -149,26 +157,30 @@ fn tag_release() -> Step<Run> {
             git tag "$RELEASE_TAG" "$GITHUB_SHA"
             git push origin "refs/tags/$RELEASE_TAG"
         "#})
+        .id(TAG.id())
         .add_env(("RELEASE_TAG", RESOLVE.outputs.tag.read()))
 }
 
 fn summarize() -> Step<Run> {
     Step::new("Summarize")
         .run(indoc::indoc! {r#"
-            case "$IS_RELEASE" in
-              true)
-                echo "Published PACKAGE_NAME@$RELEASE_VERSION ($RELEASE_TAG)" >> "$GITHUB_STEP_SUMMARY"
-                ;;
-              false)
-                echo "No SDK release: packages/sdk version $RELEASE_VERSION is already published." >> "$GITHUB_STEP_SUMMARY"
-                ;;
-              *)
-                echo "SDK release did not resolve; see the failed step above." >> "$GITHUB_STEP_SUMMARY"
-                ;;
-            esac
+            if [ "$RESOLVE_OUTCOME" != success ]; then
+              echo "SDK release did not resolve successfully; see the failed step above." >> "$GITHUB_STEP_SUMMARY"
+            elif [ "$IS_RELEASE" != true ]; then
+              echo "No SDK release: packages/sdk version $RELEASE_VERSION is already published." >> "$GITHUB_STEP_SUMMARY"
+            elif [ "$PUBLISH_OUTCOME" != success ]; then
+              echo "SDK publication was not confirmed for PACKAGE_NAME@$RELEASE_VERSION; check npm and the failed step before retrying." >> "$GITHUB_STEP_SUMMARY"
+            elif [ "$TAG_OUTCOME" != success ]; then
+              echo "Published PACKAGE_NAME@$RELEASE_VERSION, but release tag $RELEASE_TAG was not confirmed; check the tag step." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Published PACKAGE_NAME@$RELEASE_VERSION ($RELEASE_TAG)" >> "$GITHUB_STEP_SUMMARY"
+            fi
         "#}
         .replace("PACKAGE_NAME", PACKAGE_NAME))
         .if_condition(always())
+        .add_env(("RESOLVE_OUTCOME", RESOLVE.outcome()))
+        .add_env(("PUBLISH_OUTCOME", PUBLISH.outcome()))
+        .add_env(("TAG_OUTCOME", TAG.outcome()))
         .add_env(("IS_RELEASE", RESOLVE.outputs.release.read()))
         .add_env(("RELEASE_VERSION", RESOLVE.outputs.version.read()))
         .add_env(("RELEASE_TAG", RESOLVE.outputs.tag.read()))

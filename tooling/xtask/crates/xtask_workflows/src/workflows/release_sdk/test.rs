@@ -53,3 +53,45 @@ fn tags_only_after_a_successful_publish() {
         "the release tag must be pushed after npm publish"
     );
 }
+
+#[test]
+fn summary_distinguishes_failed_publication_resolution_and_tagging() {
+    let workflow: serde_yaml::Value =
+        serde_yaml::from_str(&rendered_yaml()).expect("parsed workflow");
+    let summary = workflow["jobs"]["release"]["steps"]
+        .as_sequence()
+        .expect("release steps")
+        .iter()
+        .find(|step| step["name"].as_str() == Some("Summarize"))
+        .expect("summary step");
+    let script = summary["run"].as_str().expect("summary script");
+    let reports = [
+        ("success", "true", "success", "success"),
+        ("success", "true", "failure", "skipped"),
+        ("failure", "false", "skipped", "skipped"),
+        ("success", "false", "skipped", "skipped"),
+        ("success", "true", "success", "failure"),
+    ]
+    .map(|(resolved, is_release, published, tagged)| {
+        let file = tempfile::NamedTempFile::new().expect("summary file");
+        let output = std::process::Command::new("bash")
+            .args(["-euo", "pipefail", "-c", script])
+            .env_remove("BASH_ENV")
+            .env("GITHUB_STEP_SUMMARY", file.path())
+            .env("RESOLVE_OUTCOME", resolved)
+            .env("IS_RELEASE", is_release)
+            .env("PUBLISH_OUTCOME", published)
+            .env("TAG_OUTCOME", tagged)
+            .env("RELEASE_VERSION", "1.2.3")
+            .env("RELEASE_TAG", "sdk-v1.2.3")
+            .output()
+            .expect("run release summary");
+        assert!(output.status.success(), "{output:?}");
+        std::fs::read_to_string(file.path()).expect("read release summary")
+    });
+
+    assert_ne!(reports[0], reports[1], "failed publish is not success");
+    assert_ne!(reports[2], reports[3], "rejected version is not published");
+    assert_ne!(reports[0], reports[4], "failed tagging must remain visible");
+    assert!(!reports[1].starts_with("Published "));
+}
