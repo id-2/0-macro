@@ -214,3 +214,24 @@ fn missing_forwarded_sources_fail_before_provider_submission() {
         ));
     }
 }
+
+#[test]
+fn strip_bcc_headers_removes_folded_bcc_without_touching_body_or_other_headers() {
+    let raw = concat!(
+        "From: Alice <alice@rox.one>\r\n",
+        "To: Bob <bob@rox.one>\r\n",
+        "Bcc: secret@example.com,\r\n",
+        "  hidden@rox.one\r\n",
+        "Cc: Carol <carol@rox.one>\r\n",
+        "Subject: Hello\r\n",
+        "\r\n",
+        "Bcc: literal text inside body must stay\r\n"
+    );
+    let cleaned = super::strip_bcc_headers_from_raw_mime(raw);
+    assert!(!cleaned.contains("secret@example.com"));
+    assert!(!cleaned.contains("hidden@rox.one"));
+    assert!(cleaned.contains("From: Alice <alice@rox.one>\r\n"));
+    assert!(cleaned.contains("To: Bob <bob@rox.one>\r\n"));
+    assert!(cleaned.contains("Cc: Carol <carol@rox.one>\r\n"));
+    assert!(cleaned.contains("\r\n\r\nBcc: literal text inside body must stay\r\n"));
+}

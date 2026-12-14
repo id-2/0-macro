@@ -187,11 +187,6 @@ where
             TransferPreparation::Completed(receipt) => return Ok(receipt),
             TransferPreparation::Pending(plan) => plan,
         };
-        if plan.destination_provider == UserProvider::Rox {
-            return Err(EmailErr::InvalidDraft(
-                "first-party mailbox attachments are not available".to_string(),
-            ));
-        }
         let maximum = i64::from(plan.destination_provider.max_message_bytes());
         let mut total = plan
             .uploads
