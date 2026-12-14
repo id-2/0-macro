@@ -173,7 +173,7 @@ export function BlockProperties(props: {
                       type === 'date' ||
                       type === 'checkbox'
                     ) {
-                      const next = { ...field(), type };
+                      const next: Field = { ...field(), type };
                       patch(i, {
                         type,
                         value: validFieldValue(next) ? next.value : '',

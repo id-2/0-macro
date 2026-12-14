@@ -3,6 +3,13 @@
 type Lookup = (name: string) => number | undefined;
 type Expression = (field: Lookup) => number | null;
 
+function hasControlChar(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    if (value.charCodeAt(i) < 0x20) return true;
+  }
+  return false;
+}
+
 export function arithmeticField(name: string): string {
   return /[\\{}]/.test(name) ? `[${JSON.stringify(name)}]` : `{${name}}`;
 }
@@ -41,10 +48,8 @@ export function compileArithmetic(
       if (token === '[') {
         // Quoted references use a new syntax so persisted {names} retain
         // their literal backslashes. Reinterpreting those would change data.
-        const quoted = /^\[\s*("(?:[^"\\\u0000-\u001f]|\\.)*")\s*\]/.exec(
-          text.slice(at)
-        );
-        if (!quoted) return null;
+        const quoted = /^\[\s*("(?:[^"\\]|\\.)*")\s*\]/.exec(text.slice(at));
+        if (!quoted || hasControlChar(quoted[1])) return null;
         try {
           name = JSON.parse(quoted[1]);
         } catch {

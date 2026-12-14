@@ -493,7 +493,9 @@ export function BlockViews(props: ViewProps) {
                   size="sm"
                   variant="ghost"
                   disabled={fieldStart() === 0}
-                  onClick={(event) =>
+                  onClick={(
+                    event: MouseEvent & { currentTarget: HTMLButtonElement }
+                  ) =>
                     changeFieldPage(
                       fieldStart() / FIELD_PAGE_SIZE - 1,
                       event.currentTarget
@@ -517,7 +519,9 @@ export function BlockViews(props: ViewProps) {
                   size="sm"
                   variant="ghost"
                   disabled={fieldStart() + FIELD_PAGE_SIZE >= fields().length}
-                  onClick={(event) =>
+                  onClick={(
+                    event: MouseEvent & { currentTarget: HTMLButtonElement }
+                  ) =>
                     changeFieldPage(
                       fieldStart() / FIELD_PAGE_SIZE + 1,
                       event.currentTarget
