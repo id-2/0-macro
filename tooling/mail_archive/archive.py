@@ -196,11 +196,6 @@ def ingest(root, db, source, kind="eml"):
             err(k, "duplicate_in_batch")
             return
         seen.add(k)
-        try:
-            validate_mime(raw)
-        except ValueError as e:
-            err(k, str(e))
-            return
         h = digest(raw)
         with c:
             prev = c.execute(
@@ -208,6 +203,13 @@ def ingest(root, db, source, kind="eml"):
             ).fetchone()
             if prev and prev != (h, meta, digest(meta), catalog_id):
                 err(k, "source_conflict")
+                return
+            # An occurrence is immutable even when its replacement is not MIME.
+            # Check that conflict before validating a new or repeated message.
+            try:
+                validate_mime(raw)
+            except ValueError as e:
+                err(k, str(e))
                 return
             if not prev:
                 c.execute("INSERT OR IGNORE INTO blob VALUES(?,?)", (h, raw))

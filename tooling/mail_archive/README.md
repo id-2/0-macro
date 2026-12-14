@@ -93,6 +93,10 @@ directory and synthetic messages. The two messages share a Message-ID.
 >>> report = ingest(source, db, "sample")
 >>> report["ok"], sorted(row["reason"] for row in report["errors"])
 (False, ['malformed_mime', 'source_conflict'])
+>>> _ = (source / "0.eml").write_bytes(b"Content-Transfer-Encoding: base64\r\n\r\n!!!!")
+>>> report = ingest(source, db, "sample")
+>>> report["ok"], sorted(row["reason"] for row in report["errors"])
+(False, ['malformed_mime', 'source_conflict'])
 >>> _ = source.rename(base / "unavailable")
 >>> export(db, out)["exported"]
 2

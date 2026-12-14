@@ -312,6 +312,8 @@ cache projection of historical messages are separate integration work.
 
 These cases exercise the client against a small contract double, not a running
 application service. The separate Stalwart fixture still checks real JMAP I/O.
+Corrupted source rows are rejected before opening the archive or loading
+credentials, with a bounded JSON error and no traceback from the CLI.
 
 ```pycon
 >>> import copy, uuid
@@ -334,6 +336,30 @@ application service. The separate Stalwart fixture still checks real JMAP I/O.
 2
 >>> len({entry["sha256"] for entry in saved["manifest"]["entries"]})
 1
+>>> invalid_fields = {"key": [], "sha256": None, "metadata_sha256": "bad", "catalogue_sha256": {}, "size": "12", "receivedAt": [], "keywords": [], "mailboxes": [None], "date_source": None, "source_metadata": {"source_flags": [False]}}
+>>> for field, invalid in invalid_fields.items():
+...     broken = copy.deepcopy(saved)
+...     broken["source_rows"][0][field] = invalid
+...     bad_plan = root / ("bad-" + field + ".json")
+...     write_private(bad_plan, broken)
+...     try:
+...         rox_import.load_plan(bad_plan, root / "unopened-archive.db")
+...     except TransferError as error:
+...         print(field, error)
+key invalid_plan
+sha256 invalid_plan
+metadata_sha256 invalid_plan
+catalogue_sha256 invalid_plan
+size invalid_plan
+receivedAt invalid_plan
+keywords invalid_plan
+mailboxes invalid_plan
+date_source invalid_plan
+source_metadata invalid_plan
+>>> import json, subprocess, sys
+>>> rejected = subprocess.run([sys.executable, "-B", rox_import.__file__, "apply", str(root / "unopened-archive.db"), str(root / "bad-keywords.json"), "--credentials", str(root / "unopened-credentials.json")], capture_output=True, text=True, check=False)
+>>> rejected.returncode, json.loads(rejected.stdout), rejected.stderr
+(1, {'ok': False, 'error': 'invalid_plan'}, '')
 >>> class Target:
 ...     def __init__(self, value):
 ...         self.base = value["api"]

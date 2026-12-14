@@ -20,7 +20,7 @@ from jmap_client import (
     origin,
     private_json,
 )
-from transfer import inventory, json_bytes, source_rows, utc, write_private
+from transfer import inventory, json_bytes, metadata, source_rows, utc, write_private
 
 MANIFEST_LIMIT = 2 * 1024 * 1024
 
@@ -65,6 +65,61 @@ def endpoint(value):
 
 
 def manifest_from_rows(rows, target, job_id, fallback):
+    if not isinstance(rows, list):
+        raise TransferError("invalid_plan")
+    if not rows or len(rows) > 1000:
+        raise TransferError("import_batch_limit")
+    for row in rows:
+        if not isinstance(row, dict):
+            raise TransferError("invalid_plan")
+        for field in ("key", "sha256", "metadata_sha256"):
+            if not isinstance(row.get(field), str) or not re.fullmatch(
+                "[0-9a-f]{64}", row[field]
+            ):
+                raise TransferError("invalid_plan")
+        if "catalogue_sha256" in row and (
+            not isinstance(row["catalogue_sha256"], str)
+            or not re.fullmatch("[0-9a-f]{64}", row["catalogue_sha256"])
+        ):
+            raise TransferError("invalid_plan")
+        if (
+            type(row.get("size")) is not int
+            or not isinstance(row.get("receivedAt"), str)
+            or not isinstance(row.get("keywords"), dict)
+            or not isinstance(row.get("mailboxes"), list)
+            or row.get("date_source")
+            not in ("message_date", "explicit_fallback", "source_metadata")
+        ):
+            raise TransferError("invalid_plan")
+        if "source_metadata" in row:
+            source_metadata = row["source_metadata"]
+            if not isinstance(source_metadata, dict) or set(source_metadata) - {
+                "source_ref",
+                "source_flags",
+            }:
+                raise TransferError("invalid_plan")
+            if "source_ref" in source_metadata and not isinstance(
+                source_metadata["source_ref"], str
+            ):
+                raise TransferError("invalid_plan")
+            if "source_flags" in source_metadata and (
+                not isinstance(source_metadata["source_flags"], list)
+                or any(
+                    not isinstance(flag, str)
+                    for flag in source_metadata["source_flags"]
+                )
+            ):
+                raise TransferError("invalid_plan")
+        # Reuse source metadata rules before reading fields or contacting a target.
+        try:
+            canonical = metadata(b"", row, None, "Archive")
+        except (TransferError, UnicodeError):
+            raise TransferError("invalid_plan") from None
+        if any(
+            canonical[field] != row[field]
+            for field in ("mailboxes", "keywords", "receivedAt")
+        ):
+            raise TransferError("invalid_plan")
     entries = [
         {
             "key": row["key"],
@@ -84,11 +139,7 @@ def manifest_from_rows(rows, target, job_id, fallback):
         "fallback_received_at": utc(fallback),
         "entries": entries,
     }
-    if (
-        not entries
-        or len(entries) > 1000
-        or sum(row["size"] for row in entries) > 2 * 1024**3
-    ):
+    if sum(row["size"] for row in entries) > 2 * 1024**3:
         raise TransferError("import_batch_limit")
     if len(json_bytes(manifest)) > MANIFEST_LIMIT:
         raise TransferError("manifest_too_large")
@@ -100,7 +151,7 @@ def manifest_from_rows(rows, target, job_id, fallback):
         if fraction and len(fraction[1]) > 6:
             raise TransferError("unsupported_date_precision")
     for row in entries:
-        if type(row["size"]) is not int or not 0 < row["size"] <= archive.LIMIT:
+        if not 0 < row["size"] <= archive.LIMIT:
             raise TransferError("message_size_limit")
         if len(row["folders"]) > 32 or any(
             len(folder.encode()) > 1024
@@ -153,11 +204,16 @@ def load_plan(path, db):
     ):
         raise TransferError("invalid_plan")
     manifest = value.get("manifest")
-    if not isinstance(manifest, dict):
+    if not isinstance(manifest, dict) or set(manifest) != {
+        "id",
+        "target_link_id",
+        "fallback_received_at",
+        "entries",
+    }:
         raise TransferError("invalid_plan")
     if (
         manifest_from_rows(
-            value["source_rows"],
+            value.get("source_rows"),
             manifest["target_link_id"],
             manifest["id"],
             manifest["fallback_received_at"],
