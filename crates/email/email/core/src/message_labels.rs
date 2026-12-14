@@ -356,6 +356,7 @@ where
         let provider_message_ids: Vec<Uuid> = provider_messages.iter().map(|(id, _)| *id).collect();
         let mut failed_ids = Vec::new();
         if !provider_messages.is_empty()
+            && link.provider != UserProvider::Rox
             && self
                 .enqueuer
                 .enqueue_gmail_ops_modify_labels_batch(

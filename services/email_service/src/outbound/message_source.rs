@@ -14,6 +14,8 @@ use {
 };
 
 pub struct ProviderMessageSource<R, T, L> {
+    pub s3: s3_client::S3,
+    pub bucket: String,
     pub gmail: GmailApi,
     pub imap: super::email_api::imap::ImapMailboxGateway,
     pub outlook: MailboxApiService<R, T, L>,
@@ -51,7 +53,21 @@ where
                     .await
                     .map_err(provider_error)
             }
-            UserProvider::Rox => Err(AttachmentError::NotFound),
+            UserProvider::Rox => {
+                let key = format!("rox-eml/{}/{}.eml", record.link.id, record.message_id);
+                self.s3.get(&self.bucket, &key).await.map_err(|error| {
+                    let is_missing = error.chain().any(|cause| {
+                        cause
+                            .downcast_ref::<aws_sdk_s3::operation::get_object::GetObjectError>()
+                            .is_some_and(|e| e.is_no_such_key())
+                    });
+                    if is_missing {
+                        AttachmentError::NotFound
+                    } else {
+                        AttachmentError::Infrastructure
+                    }
+                })
+            }
         }
     }
 }

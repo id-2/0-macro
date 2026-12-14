@@ -33,6 +33,7 @@ pub const DEFAULT_MAX_BACKOFF_SECS: i64 = 30 * 60;
 /// Canonical provisioning slots initialized when a human account activates (`account.activated.v1`).
 pub const ACCOUNT_PROVISIONING_SLOTS: &[(ResourceKind, &str)] = &[
     (ResourceKind::Mailbox, "primary"),
+    (ResourceKind::Calendar, "personal"),
     (ResourceKind::DriveFolder, "personal"),
     (ResourceKind::InferenceKey, "default"),
     (ResourceKind::StarterContent, "default"),
@@ -135,6 +136,7 @@ impl fmt::Display for OwnerKind {
 #[serde(rename_all = "snake_case")]
 pub enum ResourceKind {
     Mailbox,
+    Calendar,
     DriveFolder,
     InferenceKey,
     StarterContent,
@@ -146,6 +148,7 @@ impl ResourceKind {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Mailbox => "mailbox",
+            Self::Calendar => "calendar",
             Self::DriveFolder => "drive_folder",
             Self::InferenceKey => "inference_key",
             Self::StarterContent => "starter_content",
@@ -157,6 +160,7 @@ impl ResourceKind {
     pub fn parse(raw: &str) -> Option<Self> {
         match raw {
             "mailbox" => Some(Self::Mailbox),
+            "calendar" => Some(Self::Calendar),
             "drive_folder" => Some(Self::DriveFolder),
             "inference_key" => Some(Self::InferenceKey),
             "starter_content" => Some(Self::StarterContent),
@@ -1435,6 +1439,651 @@ impl ResourceProvisioner for DefaultIdempotentProvisioner {
     }
 }
 
+const ROX_SYSTEM_EMAIL_LABELS: [&str; 8] = [
+    "INBOX",
+    "SENT",
+    "DRAFT",
+    "TRASH",
+    "SPAM",
+    "UNREAD",
+    "STARRED",
+    "IMPORTANT",
+];
+
+struct AccountRoxIdentity {
+    handle: rox_user_id::handle::MailboxHandle,
+    address: String,
+    rox_id: String,
+    fusionauth_user_id: String,
+}
+
+enum RoxLinkResolution {
+    Ready(Uuid),
+    Blocked(&'static str),
+}
+
+#[allow(
+    clippy::disallowed_methods,
+    reason = "provisioning worker uses runtime sqlx queries across additive provisioning tables"
+)]
+async fn load_account_rox_identity_in_tx(
+    conn: &mut PgConnection,
+    account_id: Uuid,
+) -> Result<Result<AccountRoxIdentity, &'static str>, sqlx::Error> {
+    let handle_raw: Option<String> = sqlx::query_scalar(
+        r#"
+        SELECT normalized
+        FROM handles
+        WHERE owner_kind = 'account'
+          AND account_id = $1
+          AND state = 'active'
+        LIMIT 1
+        "#,
+    )
+    .bind(account_id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let Some(handle_raw) = handle_raw else {
+        return Ok(Err("missing_active_handle"));
+    };
+    let Ok(handle) = rox_user_id::handle::MailboxHandle::parse(&handle_raw) else {
+        return Ok(Err("invalid_active_handle"));
+    };
+    let link_row = sqlx::query(
+        r#"
+        SELECT rox_user_id, user_profile_id
+        FROM account_user_links
+        WHERE account_id = $1
+        ORDER BY is_primary DESC, created_at ASC
+        LIMIT 1
+        "#,
+    )
+    .bind(account_id)
+    .fetch_optional(&mut *conn)
+    .await?;
+    let Some(link_row) = link_row else {
+        return Ok(Err("missing_account_user_link"));
+    };
+    let rox_user_id: Option<Uuid> = link_row.try_get("rox_user_id")?;
+    let user_profile_id: String = link_row.try_get("user_profile_id")?;
+    let fusionauth_user_id = rox_user_id
+        .map(|id| id.to_string())
+        .unwrap_or_else(|| user_profile_id.clone());
+    let address = handle.email_address();
+    Ok(Ok(AccountRoxIdentity {
+        handle,
+        address,
+        rox_id: user_profile_id,
+        fusionauth_user_id,
+    }))
+}
+
+#[allow(
+    clippy::disallowed_methods,
+    reason = "provisioning worker uses runtime sqlx queries across additive provisioning tables"
+)]
+async fn ensure_rox_email_link_in_tx(
+    conn: &mut PgConnection,
+    identity: &AccountRoxIdentity,
+) -> Result<RoxLinkResolution, sqlx::Error> {
+    sqlx::query("SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended($1, 0))")
+        .bind(format!("rox-mailbox:{}", identity.address))
+        .fetch_one(&mut *conn)
+        .await?;
+
+    let existing = sqlx::query(
+        r#"
+        SELECT id, rox_id, fusionauth_user_id
+        FROM email_links
+        WHERE lower(email_address) = lower($1)
+          AND provider = 'ROX'
+          AND deleting_at IS NULL
+        ORDER BY created_at ASC
+        LIMIT 1
+        "#,
+    )
+    .bind(&identity.address)
+    .fetch_optional(&mut *conn)
+    .await?;
+    if let Some(row) = existing {
+        let link_id: Uuid = row.try_get("id")?;
+        let rox_id: String = row.try_get("rox_id")?;
+        let fusionauth_user_id: String = row.try_get("fusionauth_user_id")?;
+        if rox_id != identity.rox_id || fusionauth_user_id != identity.fusionauth_user_id {
+            return Ok(RoxLinkResolution::Blocked("rox_mailbox_link_conflict"));
+        }
+        return Ok(RoxLinkResolution::Ready(link_id));
+    }
+
+    let has_external_primary: bool = sqlx::query_scalar(
+        r#"
+        SELECT EXISTS (
+            SELECT 1
+            FROM email_links
+            WHERE rox_id = $1
+              AND is_primary
+              AND deleting_at IS NULL
+        )
+        "#,
+    )
+    .bind(&identity.rox_id)
+    .fetch_one(&mut *conn)
+    .await?;
+
+    let new_link_id = rox_uuid::generate_uuid_v7();
+    sqlx::query(
+        r#"
+        INSERT INTO email_links (
+            id, rox_id, fusionauth_user_id, email_address, provider, is_sync_active, is_primary
+        )
+        VALUES ($1, $2, $3, $4, 'ROX', false, $5)
+        ON CONFLICT (fusionauth_user_id, email_address, provider) DO NOTHING
+        "#,
+    )
+    .bind(new_link_id)
+    .bind(&identity.rox_id)
+    .bind(&identity.fusionauth_user_id)
+    .bind(&identity.address)
+    .bind(!has_external_primary)
+    .execute(&mut *conn)
+    .await?;
+
+    let link_id: Option<Uuid> = sqlx::query_scalar(
+        r#"
+        SELECT id
+        FROM email_links
+        WHERE rox_id = $1
+          AND provider = 'ROX'
+          AND deleting_at IS NULL
+        ORDER BY (LOWER(email_address) = LOWER($2)) DESC, created_at DESC
+        LIMIT 1
+        "#,
+    )
+    .bind(&identity.rox_id)
+    .bind(&identity.address)
+    .fetch_optional(&mut *conn)
+    .await?;
+
+    Ok(match link_id {
+        Some(id) => RoxLinkResolution::Ready(id),
+        None => RoxLinkResolution::Blocked("rox_mailbox_link_conflict"),
+    })
+}
+
+/// PostgreSQL-backed idempotent provisioner for `@rox.one` personal mailboxes.
+struct PgMailboxProvisioner {
+    pool: PgPool,
+}
+
+#[async_trait::async_trait]
+impl ResourceProvisioner for PgMailboxProvisioner {
+    fn resource_kind(&self) -> ResourceKind {
+        ResourceKind::Mailbox
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "provisioning worker uses runtime sqlx queries across mailbox tables"
+    )]
+    async fn provision(&self, op: &ProvisioningOperation) -> ProvisionAttemptResult {
+        if op.owner_kind != OwnerKind::Account {
+            return ProvisionAttemptResult::Blocked {
+                error_code: "unsupported_owner_kind".to_owned(),
+            };
+        }
+        let Ok(mut tx) = self.pool.begin().await else {
+            return ProvisionAttemptResult::Retryable {
+                error_code: "db_begin_failed".to_owned(),
+            };
+        };
+        let identity = match load_account_rox_identity_in_tx(&mut tx, op.owner_id).await {
+            Ok(Ok(identity)) => identity,
+            Ok(Err(code)) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Blocked {
+                    error_code: code.to_owned(),
+                };
+            }
+            Err(_) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Retryable {
+                    error_code: "load_account_identity_failed".to_owned(),
+                };
+            }
+        };
+
+        let link_id = match ensure_rox_email_link_in_tx(&mut tx, &identity).await {
+            Ok(RoxLinkResolution::Ready(id)) => id,
+            Ok(RoxLinkResolution::Blocked(code)) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Blocked {
+                    error_code: code.to_owned(),
+                };
+            }
+            Err(_) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Retryable {
+                    error_code: "ensure_rox_link_failed".to_owned(),
+                };
+            }
+        };
+
+        let existing_handle_owner: Option<Uuid> =
+            match sqlx::query_scalar("SELECT account_id FROM rox_mailboxes WHERE handle = $1")
+                .bind(identity.handle.as_str())
+                .fetch_optional(&mut *tx)
+                .await
+            {
+                Ok(owner) => owner,
+                Err(_) => {
+                    let _ = tx.rollback().await;
+                    return ProvisionAttemptResult::Retryable {
+                        error_code: "rox_mailbox_lookup_failed".to_owned(),
+                    };
+                }
+            };
+        if existing_handle_owner.is_some_and(|owner| owner != op.owner_id) {
+            let _ = tx.rollback().await;
+            return ProvisionAttemptResult::Blocked {
+                error_code: "rox_mailbox_handle_conflict".to_owned(),
+            };
+        }
+
+        if sqlx::query(
+            r#"
+            INSERT INTO rox_mailboxes (
+                account_id, handle, state, inbound_ready, outbound_ready, updated_at
+            )
+            VALUES ($1, $2, 'outbound_ready', true, true, NOW())
+            ON CONFLICT (account_id) DO UPDATE
+            SET handle = EXCLUDED.handle,
+                state = CASE
+                    WHEN rox_mailboxes.state = 'blocked' THEN 'blocked'
+                    ELSE 'outbound_ready'
+                END,
+                inbound_ready = CASE
+                    WHEN rox_mailboxes.state = 'blocked' THEN false
+                    ELSE true
+                END,
+                outbound_ready = CASE
+                    WHEN rox_mailboxes.state = 'blocked' THEN false
+                    ELSE true
+                END,
+                updated_at = NOW()
+            "#,
+        )
+        .bind(op.owner_id)
+        .bind(identity.handle.as_str())
+        .execute(&mut *tx)
+        .await
+        .is_err()
+        {
+            let _ = tx.rollback().await;
+            return ProvisionAttemptResult::Retryable {
+                error_code: "upsert_rox_mailbox_failed".to_owned(),
+            };
+        }
+
+        if sqlx::query(
+            "INSERT INTO email_settings (link_id) VALUES ($1) ON CONFLICT (link_id) DO NOTHING",
+        )
+        .bind(link_id)
+        .execute(&mut *tx)
+        .await
+        .is_err()
+        {
+            let _ = tx.rollback().await;
+            return ProvisionAttemptResult::Retryable {
+                error_code: "upsert_email_settings_failed".to_owned(),
+            };
+        }
+
+        let label_ids: Vec<Uuid> = (0..ROX_SYSTEM_EMAIL_LABELS.len())
+            .map(|_| rox_uuid::generate_uuid_v7())
+            .collect();
+        let label_names: Vec<String> = ROX_SYSTEM_EMAIL_LABELS
+            .iter()
+            .map(|label| (*label).to_owned())
+            .collect();
+        if sqlx::query(
+            r#"
+            INSERT INTO email_labels (id, link_id, provider_label_id, name, type)
+            SELECT id, $2, label, label, 'System'::email_label_type_enum
+            FROM UNNEST($1::uuid[], $3::text[]) AS t(id, label)
+            ON CONFLICT (link_id, provider_label_id) DO NOTHING
+            "#,
+        )
+        .bind(&label_ids)
+        .bind(link_id)
+        .bind(&label_names)
+        .execute(&mut *tx)
+        .await
+        .is_err()
+        {
+            let _ = tx.rollback().await;
+            return ProvisionAttemptResult::Retryable {
+                error_code: "upsert_email_labels_failed".to_owned(),
+            };
+        }
+
+        if tx.commit().await.is_err() {
+            return ProvisionAttemptResult::Retryable {
+                error_code: "mailbox_tx_commit_failed".to_owned(),
+            };
+        }
+
+        ProvisionAttemptResult::Ready {
+            external_id: format!("rox-mailbox:{link_id}"),
+        }
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "reconcile reads rox_mailboxes and email_links"
+    )]
+    async fn reconcile_by_operation_id(&self, op: &ProvisioningOperation) -> ReconcileResult {
+        let row = sqlx::query(
+            r#"
+            SELECT l.id
+            FROM rox_mailboxes m
+            JOIN account_user_links aul ON aul.account_id = m.account_id
+            JOIN email_links l
+              ON l.rox_id = aul.user_profile_id
+             AND l.provider = 'ROX'
+             AND l.deleting_at IS NULL
+            WHERE m.account_id = $1
+              AND m.outbound_ready = true
+            LIMIT 1
+            "#,
+        )
+        .bind(op.owner_id)
+        .fetch_optional(&self.pool)
+        .await;
+        match row {
+            Ok(Some(row)) => match row.try_get::<Uuid, _>("id") {
+                Ok(link_id) => ReconcileResult::Found {
+                    external_id: format!("rox-mailbox:{link_id}"),
+                },
+                Err(err) => ReconcileResult::Unknown {
+                    error_code: err.to_string(),
+                },
+            },
+            Ok(None) => ReconcileResult::NotFound,
+            Err(err) => ReconcileResult::Unknown {
+                error_code: err.to_string(),
+            },
+        }
+    }
+}
+
+/// PostgreSQL-backed idempotent provisioner for the built-in personal Rox calendar.
+struct PgCalendarProvisioner {
+    pool: PgPool,
+}
+
+#[async_trait::async_trait]
+impl ResourceProvisioner for PgCalendarProvisioner {
+    fn resource_kind(&self) -> ResourceKind {
+        ResourceKind::Calendar
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "provisioning worker uses runtime sqlx queries across calendar tables"
+    )]
+    async fn provision(&self, op: &ProvisioningOperation) -> ProvisionAttemptResult {
+        if op.owner_kind != OwnerKind::Account {
+            return ProvisionAttemptResult::Blocked {
+                error_code: "unsupported_owner_kind".to_owned(),
+            };
+        }
+        let Ok(mut tx) = self.pool.begin().await else {
+            return ProvisionAttemptResult::Retryable {
+                error_code: "db_begin_failed".to_owned(),
+            };
+        };
+        let identity = match load_account_rox_identity_in_tx(&mut tx, op.owner_id).await {
+            Ok(Ok(identity)) => identity,
+            Ok(Err(code)) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Blocked {
+                    error_code: code.to_owned(),
+                };
+            }
+            Err(_) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Retryable {
+                    error_code: "load_account_identity_failed".to_owned(),
+                };
+            }
+        };
+
+        if sqlx::query("SELECT 1 AS locked FROM pg_advisory_xact_lock(hashtextextended($1, 0))")
+            .bind(format!("rox-calendar:{}", identity.rox_id))
+            .fetch_one(&mut *tx)
+            .await
+            .is_err()
+        {
+            let _ = tx.rollback().await;
+            return ProvisionAttemptResult::Retryable {
+                error_code: "calendar_lock_failed".to_owned(),
+            };
+        }
+
+        let link_id = match ensure_rox_email_link_in_tx(&mut tx, &identity).await {
+            Ok(RoxLinkResolution::Ready(id)) => id,
+            Ok(RoxLinkResolution::Blocked(code)) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Blocked {
+                    error_code: code.to_owned(),
+                };
+            }
+            Err(_) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Retryable {
+                    error_code: "ensure_rox_link_failed".to_owned(),
+                };
+            }
+        };
+
+        let new_account_id = rox_uuid::generate_uuid_v7();
+        let provider_account_id = format!("rox:{}", identity.rox_id);
+        if sqlx::query(
+            r#"
+            INSERT INTO calendar_accounts (
+                id, owner_id, email_link_id, provider, provider_account_id, sync_status, last_synced_at
+            )
+            VALUES ($1, $2, $3, 'rox', $4, 'ready', NOW())
+            ON CONFLICT (email_link_id) DO NOTHING
+            "#,
+        )
+        .bind(new_account_id)
+        .bind(&identity.rox_id)
+        .bind(link_id)
+        .bind(&provider_account_id)
+        .execute(&mut *tx)
+        .await
+        .is_err()
+        {
+            let _ = tx.rollback().await;
+            return ProvisionAttemptResult::Retryable {
+                error_code: "upsert_calendar_account_failed".to_owned(),
+            };
+        }
+
+        let calendar_account_id: Uuid = match sqlx::query_scalar(
+            "SELECT id FROM calendar_accounts WHERE email_link_id = $1 LIMIT 1",
+        )
+        .bind(link_id)
+        .fetch_one(&mut *tx)
+        .await
+        {
+            Ok(id) => id,
+            Err(_) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Retryable {
+                    error_code: "fetch_calendar_account_failed".to_owned(),
+                };
+            }
+        };
+
+        let now = Utc::now();
+        let range = calendar_events_core::models::OccurrenceRange::maintenance_horizon(now);
+        let new_calendar_id = rox_uuid::generate_uuid_v7();
+        let inserted_calendar_id: Option<Uuid> = match sqlx::query_scalar(
+            r#"
+            INSERT INTO calendars (
+                id, account_id, provider_calendar_id, name, time_zone, access_role,
+                is_primary, is_selected, is_deleted, synced_at,
+                materialized_starts_at, materialized_ends_at,
+                materialized_start_date, materialized_end_date
+            )
+            VALUES (
+                $1, $2, 'primary', 'Personal', 'UTC', 'owner',
+                true, true, false, $3,
+                $4, $5, $6, $7
+            )
+            ON CONFLICT (account_id, provider_calendar_id) DO NOTHING
+            RETURNING id
+            "#,
+        )
+        .bind(new_calendar_id)
+        .bind(calendar_account_id)
+        .bind(now)
+        .bind(range.starts_at)
+        .bind(range.ends_at)
+        .bind(range.start_date)
+        .bind(range.end_date)
+        .fetch_optional(&mut *tx)
+        .await
+        {
+            Ok(id) => id,
+            Err(_) => {
+                let _ = tx.rollback().await;
+                return ProvisionAttemptResult::Retryable {
+                    error_code: "upsert_personal_calendar_failed".to_owned(),
+                };
+            }
+        };
+
+        let calendar_id = match inserted_calendar_id {
+            Some(id) => {
+                let seq: i64 = match sqlx::query_scalar(
+                    r#"
+                    INSERT INTO calendar_change_counters (link_id, seq)
+                    VALUES ($1, 1)
+                    ON CONFLICT (link_id) DO UPDATE
+                    SET seq = calendar_change_counters.seq + 1,
+                        updated_at = NOW()
+                    RETURNING seq
+                    "#,
+                )
+                .bind(link_id)
+                .fetch_one(&mut *tx)
+                .await
+                {
+                    Ok(seq) => seq,
+                    Err(_) => {
+                        let _ = tx.rollback().await;
+                        return ProvisionAttemptResult::Retryable {
+                            error_code: "append_calendar_counter_failed".to_owned(),
+                        };
+                    }
+                };
+                if sqlx::query(
+                    r#"
+                    INSERT INTO calendar_change_log (link_id, seq, kind, event_id, calendar_id)
+                    VALUES ($1, $2, 3, NULL, $3)
+                    "#,
+                )
+                .bind(link_id)
+                .bind(seq)
+                .bind(id)
+                .execute(&mut *tx)
+                .await
+                .is_err()
+                {
+                    let _ = tx.rollback().await;
+                    return ProvisionAttemptResult::Retryable {
+                        error_code: "append_calendar_change_log_failed".to_owned(),
+                    };
+                }
+                id
+            }
+            None => match sqlx::query_scalar(
+                r#"
+                SELECT id
+                FROM calendars
+                WHERE account_id = $1
+                  AND provider_calendar_id = 'primary'
+                LIMIT 1
+                "#,
+            )
+            .bind(calendar_account_id)
+            .fetch_one(&mut *tx)
+            .await
+            {
+                Ok(id) => id,
+                Err(_) => {
+                    let _ = tx.rollback().await;
+                    return ProvisionAttemptResult::Retryable {
+                        error_code: "fetch_personal_calendar_failed".to_owned(),
+                    };
+                }
+            },
+        };
+
+        if tx.commit().await.is_err() {
+            return ProvisionAttemptResult::Retryable {
+                error_code: "calendar_tx_commit_failed".to_owned(),
+            };
+        }
+
+        ProvisionAttemptResult::Ready {
+            external_id: format!("rox-calendar:{calendar_id}"),
+        }
+    }
+
+    #[allow(
+        clippy::disallowed_methods,
+        reason = "reconcile reads calendar_accounts and calendars"
+    )]
+    async fn reconcile_by_operation_id(&self, op: &ProvisioningOperation) -> ReconcileResult {
+        let row: Result<Option<Uuid>, sqlx::Error> = sqlx::query_scalar(
+            r#"
+            SELECT c.id
+            FROM account_user_links aul
+            JOIN email_links l
+              ON l.rox_id = aul.user_profile_id
+             AND l.provider = 'ROX'
+             AND l.deleting_at IS NULL
+            JOIN calendar_accounts ca
+              ON ca.email_link_id = l.id
+             AND ca.provider = 'rox'
+             AND ca.sync_status <> 'disabled'
+            JOIN calendars c
+              ON c.account_id = ca.id
+             AND c.provider_calendar_id = 'primary'
+             AND NOT c.is_deleted
+            WHERE aul.account_id = $1
+            LIMIT 1
+            "#,
+        )
+        .bind(op.owner_id)
+        .fetch_optional(&self.pool)
+        .await;
+        match row {
+            Ok(Some(calendar_id)) => ReconcileResult::Found {
+                external_id: format!("rox-calendar:{calendar_id}"),
+            },
+            Ok(None) => ReconcileResult::NotFound,
+            Err(err) => ReconcileResult::Unknown {
+                error_code: err.to_string(),
+            },
+        }
+    }
+}
+
 /// Drains a bounded batch of unpublished `domain_outbox` events and seeds their
 /// corresponding idempotent `provisioning_operations` rows inside one transaction.
 #[allow(
@@ -1570,10 +2219,9 @@ async fn run_provisioning_worker_tick_scoped(
     let mut engine = ProvisioningEngine::new(store);
 
     if flags.rox_mailbox_enabled {
-        engine.register_provisioner(Arc::new(DefaultIdempotentProvisioner {
-            kind: ResourceKind::Mailbox,
-        }));
+        engine.register_provisioner(Arc::new(PgMailboxProvisioner { pool: pool.clone() }));
     }
+    engine.register_provisioner(Arc::new(PgCalendarProvisioner { pool: pool.clone() }));
     if flags.google_drive_writes_enabled {
         engine.register_provisioner(Arc::new(DefaultIdempotentProvisioner {
             kind: ResourceKind::DriveFolder,
@@ -2019,7 +2667,7 @@ mod tests {
             .enqueue_from_activation(account_id, t0)
             .await
             .expect("initial activation enqueue succeeds");
-        assert_eq!(first.len(), 4);
+        assert_eq!(first.len(), 5);
 
         let initial_op_ids: HashMap<(ResourceKind, String), Uuid> = first
             .iter()
@@ -2032,7 +2680,7 @@ mod tests {
                 .enqueue_from_activation(account_id, t0 + Duration::seconds(i))
                 .await
                 .expect("duplicate activation enqueue is idempotent");
-            assert_eq!(repeated.len(), 4);
+            assert_eq!(repeated.len(), 5);
             for op in &repeated {
                 assert_eq!(
                     initial_op_ids.get(&(op.resource_kind, op.slot.clone())),
@@ -2042,12 +2690,12 @@ mod tests {
             }
         }
 
-        assert_eq!(store.total_operations(), 4);
+        assert_eq!(store.total_operations(), 5);
         let listed = store
             .list_operations_for_owner(OwnerKind::Account, account_id)
             .await
             .unwrap();
-        assert_eq!(listed.len(), 4);
+        assert_eq!(listed.len(), 5);
     }
 
     #[tokio::test]
@@ -2259,6 +2907,7 @@ mod tests {
         let drive_flag = drive_healthy.clone();
 
         let mailbox = StubProvisioner::always_ready(ResourceKind::Mailbox, "mbox");
+        let calendar = StubProvisioner::always_ready(ResourceKind::Calendar, "cal");
         let inference = StubProvisioner::always_ready(ResourceKind::InferenceKey, "key");
         let starter = StubProvisioner::always_ready(ResourceKind::StarterContent, "starter");
         let drive = StubProvisioner::custom(
@@ -2278,6 +2927,7 @@ mod tests {
         );
 
         engine.register_provisioner(mailbox.clone());
+        engine.register_provisioner(calendar.clone());
         engine.register_provisioner(inference.clone());
         engine.register_provisioner(starter.clone());
         engine.register_provisioner(drive.clone());
@@ -2289,9 +2939,9 @@ mod tests {
             .await
             .unwrap();
 
-        // First wave: Google Drive fails, while mailbox, inference_key, and starter_content succeed.
+        // First wave: Google Drive fails, while mailbox, calendar, inference_key, and starter_content succeed.
         let wave1 = engine.run_all_due_once(t0).await.unwrap();
-        assert_eq!(wave1.len(), 4);
+        assert_eq!(wave1.len(), 5);
 
         let mailbox_op = store
             .get_operation_by_slot(
@@ -2544,8 +3194,8 @@ mod tests {
             .enqueue_from_activation(account_id, t0 + Duration::seconds(5))
             .await
             .expect("repeat pg enqueue");
-        assert_eq!(first.len(), 4);
-        assert_eq!(second.len(), 4);
+        assert_eq!(first.len(), 5);
+        assert_eq!(second.len(), 5);
         for (a, b) in first.iter().zip(second.iter()) {
             assert_eq!(a.id, b.id);
             assert_eq!(a.operation_id, b.operation_id);
@@ -2645,7 +3295,13 @@ mod tests {
             .expect("connect to test PostgreSQL");
 
         let account_id = Uuid::now_v7();
+        let rox_user_id = Uuid::now_v7();
         let outbox_id = Uuid::now_v7();
+        let suffix = &account_id.simple().to_string()[..8];
+        let handle = format!("m4prov{suffix}");
+        let external_email = format!("m4prov-{suffix}@external.example");
+        let profile_id = format!("macro|{external_email}");
+        let stripe_id = format!("cus_m4prov_{suffix}");
         let t0 = Utc::now();
 
         sqlx::query(
@@ -2655,6 +3311,39 @@ mod tests {
         .execute(&pool)
         .await
         .expect("insert active account");
+
+        sqlx::query(
+            "INSERT INTO rox_user (id, username, stripe_customer_id, email, has_trialed) VALUES ($1, $2, $3, $4, false)",
+        )
+        .bind(rox_user_id)
+        .bind(&handle)
+        .bind(&stripe_id)
+        .bind(&external_email)
+        .execute(&pool)
+        .await
+        .expect("insert rox_user");
+
+        sqlx::query(
+            "INSERT INTO account_user_links (account_id, rox_user_id, user_profile_id, is_primary) VALUES ($1, $2, $3, TRUE)",
+        )
+        .bind(account_id)
+        .bind(rox_user_id)
+        .bind(&profile_id)
+        .execute(&pool)
+        .await
+        .expect("insert account_user_link");
+
+        sqlx::query(
+            r#"
+            INSERT INTO handles (normalized, owner_kind, account_id, state)
+            VALUES ($1, 'account', $2, 'active')
+            "#,
+        )
+        .bind(&handle)
+        .bind(account_id)
+        .execute(&pool)
+        .await
+        .expect("insert active handle");
 
         sqlx::query(
             r#"
@@ -2703,7 +3392,7 @@ mod tests {
             "disabled and dry-run must not mutate domain_outbox"
         );
 
-        // 3. Enabled live mode: drains domain_outbox, seeds and completes all 4 slots.
+        // 3. Enabled live mode: drains domain_outbox, seeds and completes all 5 slots.
         let live_report = run_provisioning_worker_tick_scoped(
             &pool,
             RoxAccountFlags::all_enabled(),
@@ -2715,15 +3404,60 @@ mod tests {
         assert!(!live_report.skipped_disabled);
         assert!(!live_report.skipped_dry_run);
         assert_eq!(live_report.outbox_events_processed, 1);
-        assert_eq!(live_report.operations_processed, 4);
+        assert_eq!(live_report.operations_processed, 5);
 
         let store = PgProvisioningStore::new(pool.clone());
         let ops = store
             .list_operations_for_owner(OwnerKind::Account, account_id)
             .await
             .unwrap();
-        assert_eq!(ops.len(), 4);
+        assert_eq!(ops.len(), 5);
         assert!(ops.iter().all(|op| op.state == ProvisioningState::Ready));
+
+        // Verify real PG provisioning for Mailbox and Personal Calendar.
+        let mailbox_state: (String, bool, bool) = sqlx::query_as(
+            "SELECT state, inbound_ready, outbound_ready FROM rox_mailboxes WHERE account_id = $1 AND handle = $2",
+        )
+        .bind(account_id)
+        .bind(&handle)
+        .fetch_one(&pool)
+        .await
+        .expect("rox_mailboxes row provisioned");
+        assert_eq!(mailbox_state, ("outbound_ready".to_owned(), true, true));
+
+        let link_id: Uuid = sqlx::query_scalar(
+            "SELECT id FROM email_links WHERE rox_id = $1 AND provider = 'ROX' AND email_address = $2",
+        )
+        .bind(&profile_id)
+        .bind(format!("{handle}@rox.one"))
+        .fetch_one(&pool)
+        .await
+        .expect("ROX email_link provisioned");
+
+        let label_count: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM email_labels WHERE link_id = $1 AND type = 'System'",
+        )
+        .bind(link_id)
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+        assert_eq!(label_count, 8);
+
+        let calendar_row: (String, String, bool, bool) = sqlx::query_as(
+            r#"
+            SELECT c.name, c.access_role, c.is_primary, c.is_selected
+            FROM calendar_accounts ca
+            JOIN calendars c ON c.account_id = ca.id
+            WHERE ca.email_link_id = $1
+              AND ca.provider = 'rox'
+              AND ca.sync_status = 'ready'
+            "#,
+        )
+        .bind(link_id)
+        .fetch_one(&pool)
+        .await
+        .expect("Personal calendar provisioned");
+        assert_eq!(calendar_row, ("Personal".to_owned(), "owner".to_owned(), true, true));
 
         // 4. Subsequent tick is strictly idempotent (zero duplicate work for this account).
         let repeat_report = run_provisioning_worker_tick_scoped(
@@ -2739,11 +3473,31 @@ mod tests {
 
         // 5. `spawn_provisioning_worker` starts and stops cleanly via CancellationToken.
         let stop = CancellationToken::new();
-        let handle = spawn_provisioning_worker(pool.clone(), stop.clone());
+        let handle_join = spawn_provisioning_worker(pool.clone(), stop.clone());
         stop.cancel();
-        handle.await.expect("provisioning worker exits cleanly");
+        handle_join.await.expect("provisioning worker exits cleanly");
 
         // Cleanup test fixtures.
+        let _ = sqlx::query("DELETE FROM email_links WHERE id = $1")
+            .bind(link_id)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM rox_mailboxes WHERE account_id = $1")
+            .bind(account_id)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM handles WHERE normalized = $1")
+            .bind(&handle)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM account_user_links WHERE account_id = $1")
+            .bind(account_id)
+            .execute(&pool)
+            .await;
+        let _ = sqlx::query("DELETE FROM rox_user WHERE id = $1")
+            .bind(rox_user_id)
+            .execute(&pool)
+            .await;
         sqlx::query(
             "DELETE FROM provisioning_operations WHERE owner_kind = 'account' AND owner_id = $1",
         )

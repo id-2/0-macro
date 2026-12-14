@@ -22,6 +22,7 @@ export default {
   syncingInboxDescription:
     'Your existing mail will appear here as it syncs. You can keep using Rox while it finishes.',
   connectEmail: 'Connect email',
+  noEmailAccountConnected: 'No email account connected.',
   connectCalendar: 'Connect calendar',
   retry: 'Try again',
   credentialsUnreadableTitle: 'Reconnect your inbox',

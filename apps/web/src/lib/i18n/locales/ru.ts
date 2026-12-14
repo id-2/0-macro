@@ -2634,6 +2634,7 @@ export default {
     navigation: 'Навигация по календарю',
     views: 'Представления календаря',
     calendars: 'Календари',
+    personalCalendar: 'Личный календарь',
     subscriptionCalendar: 'Календарь по подписке',
     syncFailed: 'Ошибка синхронизации: {{error}}',
     connectAccount: 'Подключить аккаунт календаря',
@@ -3850,6 +3851,7 @@ export default {
     syncingInboxDescription:
       'Ваши существующие письма появятся здесь по мере синхронизации. Можно продолжать пользоваться Rox.',
     connectEmail: 'Подключить почту',
+    noEmailAccountConnected: 'Почтовый ящик не подключён.',
     connectCalendar: 'Подключить календарь',
     retry: 'Повторить попытку',
     credentialsUnreadableTitle: 'Переподключите почтовый ящик',

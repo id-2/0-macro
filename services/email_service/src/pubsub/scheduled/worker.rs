@@ -22,7 +22,11 @@ pub fn context(
     rox_event_broker: PubSubEventBroker,
     read_receipts: crate::composition::ReadReceipts,
     scheduled_queue: sqs_client::SQS,
+    resend_transport: crate::outbound::resend_transport::ResendMailTransport,
 ) -> ScheduledContext {
+    let rox_inbound_store = crate::composition::api::PgInboundStore::new(db.clone())
+        .with_s3(s3_client.clone(), attachment_bucket.clone())
+        .with_event_broker(rox_event_broker.clone());
     let adapter = crate::outbound::scheduled_delivery::ScheduledDeliveryAdapter {
         db: db.clone(),
         forwarded_attachments: email_core::forwarded_attachments::ForwardedAttachmentService::new(
@@ -35,6 +39,8 @@ pub fn context(
         rox_event_broker,
         read_receipts,
         scheduled_queue,
+        resend_transport,
+        rox_inbound_store,
     };
     ScheduledContext {
         sqs_worker: worker,

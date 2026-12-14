@@ -137,6 +137,7 @@ export default {
   navigation: 'Calendar navigation',
   views: 'Calendar views',
   calendars: 'Calendars',
+  personalCalendar: 'Personal',
   subscriptionCalendar: 'Subscription calendar',
   syncFailed: 'Sync failed: {{error}}',
   connectAccount: 'Connect a calendar account',

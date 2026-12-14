@@ -38,6 +38,10 @@ maybe_env_vars! {
     pub struct ImapTestEndpointMap;
     /// Local-only PEM trust root for the lab's TLS certificates.
     pub struct ImapTestTrustRootPem;
+    /// Optional Resend API key for outbound `@rox.one` email delivery.
+    pub struct ResendApiKey;
+    /// Optional Resend API base URL; defaults to `https://api.resend.com`.
+    pub struct ResendApiBaseUrl;
 }
 
 #[derive(rox_config::RoxConfig)]
@@ -54,7 +58,7 @@ pub struct Config {
     pub outlook_writes_enabled: bool,
     /// Create first-party ROX links only after every reader accepts ROX rows.
     /// Disabled is the reader-only rollout stage: existing ROX links still load.
-    #[rox_config_default(false)]
+    #[rox_config_default(true)]
     pub rox_mailbox_writes_enabled: bool,
     /// Stop claiming Outlook import work (first imports and re-imports) while
     /// true; live changes keep importing. Read at startup, so a change takes
@@ -210,6 +214,12 @@ pub struct Config {
 
     /// Local IMAP lab trust root; refused outside the local environment.
     pub imap_test_trust_root_pem: ImapTestTrustRootPem,
+
+    /// Optional Resend API key (see [`ResendApiKey`]).
+    pub resend_api_key: ResendApiKey,
+
+    /// Optional Resend API base URL (see [`ResendApiBaseUrl`]).
+    pub resend_api_base_url: ResendApiBaseUrl,
 }
 
 impl Config {
@@ -223,5 +233,21 @@ impl Config {
         self.posthog_api_key
             .value()
             .filter(|value| !value.trim().is_empty())
+    }
+
+    /// The Resend API key, when one is configured. A blank value counts as none.
+    pub fn resend_api_key(&self) -> Option<&str> {
+        self.resend_api_key
+            .value()
+            .filter(|value| !value.trim().is_empty())
+    }
+
+    /// The Resend API base URL, defaulting to `https://api.resend.com`.
+    pub fn resend_api_base_url(&self) -> &str {
+        self.resend_api_base_url
+            .value()
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .unwrap_or("https://api.resend.com")
     }
 }

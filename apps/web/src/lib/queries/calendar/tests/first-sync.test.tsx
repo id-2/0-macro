@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   fetchUncached: vi.fn(),
   links: [] as {
     id: string;
+    provider: 'GMAIL' | 'OUTLOOK' | 'IMAP' | 'ROX';
     is_sync_active: boolean;
     needs_reauth: boolean;
     needs_calendar_permission: boolean;
@@ -46,6 +47,7 @@ const statusPage = (syncStatus: 'READY' | 'SYNCING') => ({
 
 const connectedLink = {
   id: 'connected',
+  provider: 'GMAIL' as const,
   is_sync_active: true,
   needs_reauth: false,
   needs_calendar_permission: false,
@@ -99,6 +101,14 @@ it('does not wait for a settled read-only inbox', () => {
 
 it('does not wait for an inbox that needs calendar access', () => {
   mocks.links = [{ ...connectedLink, needs_calendar_permission: true }];
+  openProbe();
+
+  expect(screen.getByText('Idle')).toBeTruthy();
+  expect(mocks.fetchUncached).not.toHaveBeenCalled();
+});
+
+it('does not wait for a built-in ROX inbox', () => {
+  mocks.links = [{ ...connectedLink, id: 'rox', provider: 'ROX' }];
   openProbe();
 
   expect(screen.getByText('Idle')).toBeTruthy();

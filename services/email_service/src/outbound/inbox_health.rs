@@ -135,9 +135,7 @@ impl<T: MailboxTokenSource, B: RoxEventBroker, C: ContactsIngress + ContactListI
                         message: "Microsoft token health is temporarily unavailable".into(),
                     },
                 }),
-            UserProvider::Rox => Err(EmailApiError::Permanent {
-                message: "first-party token health is not available".into(),
-            }),
+            UserProvider::Rox => Ok(()),
         }
     }
     async fn renew_gmail_watch(

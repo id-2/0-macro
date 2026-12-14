@@ -1429,6 +1429,36 @@ describe('closing once a save is queued', () => {
     }
   });
 
+  it('labels a rox calendar as Personal without exposing synthetic addresses', () => {
+    mocks.calendars = [
+      {
+        id: 'rox-cal',
+        emailLinkId: 'rox-link',
+        emailAddress: 'calendar-user@rox.one',
+        isWritable: true,
+        isPrimary: true,
+        name: 'calendar-user@rox.one',
+        provider: 'rox',
+        defaultReminders: [],
+        capabilities: { guestPolicy: false },
+      },
+    ];
+    const { hook, dispose } = editor();
+    try {
+      expect(hook.calendarOptions()).toEqual([
+        expect.objectContaining({
+          id: 'rox-cal',
+          provider: 'rox',
+          label: 'Personal',
+          name: 'Personal',
+          accountLabel: undefined,
+        }),
+      ]);
+    } finally {
+      dispose();
+    }
+  });
+
   it('closes a create still queued behind older writes without reporting its local id', async () => {
     mocks.queuedIds.add('local-2');
     mocks.createEvent.mockImplementationOnce(

@@ -232,15 +232,20 @@ export function useEventEditor(props: UseEventEditorProps) {
       const reminderCalendar = calendars.find(
         (candidate) => candidate.id === reminderCalendarIdOf(event)
       );
+      const provider = calendar?.provider ?? event.calendar.provider;
+      const isRox = provider === 'rox';
+      const personalLabel = t('calendar.personalCalendar');
       return [
         {
           id: calendarId,
           accountId: calendar?.emailLinkId ?? event.calendar.emailLinkId,
-          provider: calendar?.provider ?? event.calendar.provider,
+          provider,
           capabilities: calendar?.capabilities ?? event.calendar.capabilities,
-          label: event.calendar.name || t('calendar.calendarFallbackName'),
-          name: event.calendar.name,
-          accountLabel: calendar?.emailAddress,
+          label: isRox
+            ? personalLabel
+            : event.calendar.name || t('calendar.calendarFallbackName'),
+          name: isRox ? personalLabel : event.calendar.name,
+          accountLabel: isRox ? undefined : calendar?.emailAddress,
           // The composer shows this swatch: use the color every other surface
           // shows, whichever copy of the event was opened.
           color: sourceById().get(calendarId)?.color ?? event.calendar.color,
@@ -251,20 +256,23 @@ export function useEventEditor(props: UseEventEditorProps) {
       ];
     }
 
-    return writableCalendars().map((calendar) => ({
-      id: calendar.id,
-      accountId: calendar.emailLinkId,
-      provider: calendar.provider,
-      capabilities: calendar.capabilities,
-      label: calendarDisplayLabel(calendar, spansInboxes()),
-      name: calendar.name,
-      accountLabel: calendar.emailAddress,
-      color:
-        sourceById().get(calendar.id)?.color ?? DEFAULT_CALENDAR_SOURCE.color,
-      source: sourceById().get(calendar.id),
-      defaultReminders: calendar.defaultReminders,
-      isPrimary: calendar.isPrimary,
-    }));
+    return writableCalendars().map((calendar) => {
+      const isRox = calendar.provider === 'rox';
+      return {
+        id: calendar.id,
+        accountId: calendar.emailLinkId,
+        provider: calendar.provider,
+        capabilities: calendar.capabilities,
+        label: calendarDisplayLabel(calendar, spansInboxes()),
+        name: isRox ? t('calendar.personalCalendar') : calendar.name,
+        accountLabel: isRox ? undefined : calendar.emailAddress,
+        color:
+          sourceById().get(calendar.id)?.color ?? DEFAULT_CALENDAR_SOURCE.color,
+        source: sourceById().get(calendar.id),
+        defaultReminders: calendar.defaultReminders,
+        isPrimary: calendar.isPrimary,
+      };
+    });
   });
 
   /**
